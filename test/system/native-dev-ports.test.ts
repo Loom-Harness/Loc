@@ -11,6 +11,7 @@
 // server ignored it.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
@@ -24,10 +25,10 @@ function model(backend: string, frontend?: { framework: string; design?: string 
   // Every scaffolded ui needs its aggregate's routes served; only the reference
   // pair also names the api its scaffold reads through.
   const referencePair = frontend?.framework === "react" && frontend.design === "shadcn";
-  return `
+  return bindUiApis(`
   system Clinic {
     subdomain Care {
-      context Scheduling${frontend ? " has handlers" : ""} {
+      context Scheduling has handlers {
         aggregate Doctor has crud {
           name: string
         }
@@ -54,7 +55,7 @@ function model(backend: string, frontend?: { framework: string; design?: string 
         : ""
     }
   }
-`;
+`);
 }
 
 /** The `PORT ?? <n>` / `PORT || "<n>"` default a native run falls back to. */

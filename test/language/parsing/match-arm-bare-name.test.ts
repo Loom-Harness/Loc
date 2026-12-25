@@ -22,14 +22,15 @@
 // the same reasoning that already keeps `Lambda` out of binary operands.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { parseString } from "../../_helpers/parse.js";
 
-const ui = (body: string) => `
+const ui = (body: string) =>
+  bindUiApis(`
 system M {
   subdomain S { context C has handlers { aggregate T is optimisticallyConcurrent, has crud { n: string } } }
   api CApi has routes(of: S)
   ui W {
-    api C: CApi
     page P {
       route: "/"
       state { pwOk: bool = false  other: bool = true }
@@ -39,8 +40,8 @@ system M {
   storage primary { type: postgres }
   resource cs { for: C, kind: state, use: primary }
   deployable api { platform: node, contexts: [C], dataSources: [cs], serves: CApi, port: 3000 }
-  deployable w { platform: web design: mantine, targets: api, ui: W { C: api }, port: 3001 }
-}`;
+  deployable w { platform: web design: mantine, targets: api, ui: W, port: 3001 }
+}`);
 
 async function errorsFor(body: string): Promise<string[]> {
   const { errors } = await parseString(ui(body));
@@ -93,6 +94,6 @@ describe("a bare-name condition in a predicate match", () => {
     // The narrowing is scoped to an arm CONDITION.  A lambda in a value slot —
     // the `data:` callback here — must keep parsing, or the fix traded one
     // breakage for another.
-    expect(await errorsFor(`QueryView { of: C.T.all, data: rows => Text { "n" } }`)).toEqual([]);
+    expect(await errorsFor(`QueryView { of: CApi.T.all, data: rows => Text { "n" } }`)).toEqual([]);
   });
 });

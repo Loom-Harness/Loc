@@ -942,9 +942,17 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (action) {
         const agg = action.aggregate;
         const ref = actionRef(action, ctx);
+        // A permission probe's body evaluates the read gate enrichment put in
+        // front of it, so a `requires true` operation alone does not open it.
+        const probeReadGates =
+          action.kind === "gateProbe"
+            ? handler.statements.flatMap((s) =>
+                s.kind === "requires" && s.readGateOf ? [s.expr] : [],
+              )
+            : [];
         http(action.kind, method, path, {
           tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
-          gates: operationEntryGates(ref, agg, ctx),
+          gates: [...probeReadGates, ...operationEntryGates(ref, agg, ctx)],
           owner: {
             context: ctx.name,
             aggregate: agg.name,

@@ -30,7 +30,7 @@ system ReadAuditCommand {
       }
       workflow Restock transactional {
         create(box: Box id, label: string): Box or Sealed {
-          send RelabelBoxCommand { id: box, label: label }
+          send RelabelBox { id: box, label: label }
           let b = Box.get(box)
           return b
         }

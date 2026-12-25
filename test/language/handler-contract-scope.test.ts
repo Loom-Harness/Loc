@@ -30,7 +30,7 @@ const PRELUDE = `
         }
         response OrderResponse { status: string  version: int }
         query GetOrderQuery { orderId: Order id }
-        command CancelOrderCommand { reason: string }
+        command CancelOrderCommand { orderId: Order id  reason: string }
 `;
 
 /** One context wrapping `PRELUDE` plus whatever members the case adds. */
@@ -51,7 +51,7 @@ const HANDLERS = `
           return o
         }
         commandHandler CancelOrder(cmd: CancelOrderCommand): OrderResponse {
-          let o = Order.get(cmd.reason)
+          let o = Order.get(cmd.orderId)
           o.cancel()
           return o
         }

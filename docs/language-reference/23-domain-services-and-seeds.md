@@ -177,7 +177,7 @@ await accounts.save(dst);
 
 Plus an **anemic-domain warning** (`loom.domain-service-single-aggregate`) when every operation takes exactly one aggregate parameter — that behaviour could be an `operation` on the aggregate instead. The cross-context gate is permanent by design: another context's data crosses at its public surface (a `resource { kind: api }` call or a projection over its published events, both from a workflow) — see [`../domain-services.md`](../domain-services.md) § "Cross-context data".
 
-A `domainService` may also carry unit `test` blocks (see [Testing](18-testing.md)); statement bodies only (no `= expr` shorthand), and no `private` / `extern` / `audited` / `when` modifiers.
+A `domainService` may also carry unit `test` blocks (see [Testing](18-testing.md)); statement bodies only (no `= expr` shorthand), and no `private` / `extern` / `when` modifiers.
 
 ## `seed` — declarative first-boot data
 

@@ -7,12 +7,19 @@
 // cross-file shared-kernel value object or a root enum. Here the index is
 // DERIVED from the documents of the compilation unit: nobody installs it.
 //
-// Resolution order, written once: the enclosing context, then the same
-// document's root (and its `system`), then the built-in declarations the
+// Resolution order, written once: the enclosing context (whatever kind it
+// declares the name as, `local-decl.ts`), then the same document's root (and its `system`), then the built-in declarations the
 // context sees (`builtin-libraries.ts`), then any other document of the unit.
 
 import { type AstNode, AstUtils } from "langium";
-import { lowerFirst, plural, snake } from "../../util/naming.js";
+import {
+  inLanguageOf,
+  lowerFirst,
+  type NamedInLanguage,
+  plural,
+  snake,
+} from "../../util/naming.js";
+import { listCallName } from "../../util/openapi-ids.js";
 import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { builtinDecl, builtinEnumsDeclaring } from "../builtin-libraries.js";
@@ -72,6 +79,8 @@ import {
   isValueObject,
   isWorkflow,
 } from "../generated/ast.js";
+import { languageOf } from "../language-terms.js";
+import { localDeclarations } from "../local-decl.js";
 import { routeContextRef, routeHandlerName, routeStartCreate } from "../route-target.js";
 import { boundAggregate, type TenancyDecl, tenancyAt, tenancyDecls } from "../tenancy-scope.js";
 
@@ -145,11 +154,21 @@ export class DeclIndex {
   constructor(
     readonly models: readonly Model[],
     composed: readonly Model[] = [],
+    /** The whole project's dictionary, for the part of it `models` is not. */
+    private readonly dictionary: NamedInLanguage = languageOf([...composed, ...models]),
   ) {
     for (const m of models) this.collect(m.members ?? []);
     for (const m of composed) this.collectUsers(m.members ?? []);
     this.tenancies = tenancyDecls([...models, ...composed].flatMap((m) => m.members ?? []));
-    this.composedIndex = composed.length > 0 ? new DeclIndex(composed) : undefined;
+    this.composedIndex = composed.length > 0 ? new DeclIndex(composed, [], dictionary) : undefined;
+    // Infrastructure is the project's, wherever it is written: a resource may
+    // bind a context, and an api cover a subdomain, of another file.  This
+    // unit's own come first.
+    if (this.composedIndex) {
+      this.contexts.push(...this.composedIndex.contexts);
+      this.apis.push(...this.composedIndex.apis);
+      this.resources.push(...this.composedIndex.resources);
+    }
   }
 
   private collectUsers(members: readonly AstNode[]): void {
@@ -222,7 +241,9 @@ export class DeclIndex {
   }
 
   /** The declaration of `kind` named `name` visible from `from`: the enclosing
-   *  context first, then the same document, then the rest of the unit. */
+   *  context first, then the same document, then the rest of the unit.  A
+   *  context that declares `name` as ANOTHER kind hides every declaration of
+   *  `kind` outside it (`local-decl.ts`). */
   find<K extends DeclKind>(
     kind: K,
     name: string,
@@ -241,6 +262,10 @@ export class DeclIndex {
     }
     const all = this.byName.get(name);
     const guard = GUARDS[kind];
+    const local = localDeclarations(from, name);
+    const own = local.find((n): n is DeclKinds[K] => guard(n));
+    if (own) return own;
+    if (local.length > 0) return undefined;
     const cands = (all ?? []).filter((n): n is DeclKinds[K] => guard(n));
     if (cands.length === 0) {
       const builtin = builtinDecl(name, from);
@@ -248,11 +273,6 @@ export class DeclIndex {
       return this.composedIndex?.find(kind, name, from);
     }
     if (cands.length === 1 || !from) return cands[0];
-    const ctx = from && AstUtils.getContainerOfType(from, isBoundedContext);
-    if (ctx) {
-      const local = cands.find((c) => AstUtils.getContainerOfType(c, isBoundedContext) === ctx);
-      if (local) return local;
-    }
     const doc = AstUtils.getContainerOfType(from, isModel);
     const sameDoc = cands.find((c) => AstUtils.getContainerOfType(c, isModel) === doc);
     return sameDoc ?? cands[0];
@@ -290,14 +310,15 @@ export class DeclIndex {
           m.set(key, e);
         }
       };
+      const spellings = (name: string): string[] =>
+        inLanguageOf(this.dictionary, () => [
+          lowerFirst(name),
+          routeSegmentFor(name),
+          lowerFirst(plural(name)),
+        ]);
       for (const list of this.byName.values()) {
         for (const n of list) {
-          if (isAggregate(n))
-            put(
-              [lowerFirst(n.name), routeSegmentFor(n.name), lowerFirst(plural(n.name))],
-              "aggregate",
-              n as never,
-            );
+          if (isAggregate(n)) put(spellings(n.name), "aggregate", n as never);
           else if (isProjection(n))
             put([lowerFirst(n.name), snake(n.name)], "projection", n as never);
           else if (isWorkflow(n)) put([lowerFirst(n.name), snake(n.name)], "workflow", n as never);
@@ -309,6 +330,12 @@ export class DeclIndex {
     // The rest of the import closure declares the deployable's other models.
     return own ?? this.composedIndex?.e2eHandle(slug) ?? {};
   }
+  /** The name a `.ddd` caller writes for `aggregate`'s list read, spelled in
+   *  the project's dictionary. */
+  listCall(aggregate: string): string {
+    return inLanguageOf(this.dictionary, () => listCallName(aggregate));
+  }
+
   private e2eHandles:
     | Map<string, { aggregate?: Aggregate; projection?: Projection; workflow?: Workflow }>
     | undefined;
@@ -343,12 +370,14 @@ export class DeclIndex {
     return this.composedIndex?.routedHandler(contextSlug, handlerSlug);
   }
 
-  /** The enums declaring a value named `name`, nearest level first: the
-   *  enclosing context's enums shadow the rest as a level. */
+  /** The enums of the project declaring a value named `name`, nearest level
+   *  first, as lowering ranks them (`enumCandidatesFor`): the enclosing
+   *  context's, else the model root's in any file, else another context's. */
   enumsDeclaringValue(name: string, from: AstNode | undefined): EnumDecl[] {
     // A context's built-in enums count as its own.
     const builtins = builtinEnumsDeclaring(name, from).filter(isEnumDecl);
-    const owners = [...(this.enumValueOwners.get(name) ?? []), ...builtins];
+    const declared = [this, this.composedIndex].flatMap((i) => i?.enumValueOwners.get(name) ?? []);
+    const owners = [...declared, ...builtins];
     if (owners.length <= 1 || !from) return owners;
     const ctx = AstUtils.getContainerOfType(from, isBoundedContext);
     const local = owners.filter(

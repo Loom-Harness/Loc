@@ -62,10 +62,10 @@ function modifierInventory(): Modifier[] {
       id: `capability ${c}`,
       coveredBy: has(CAPABILITIES, c),
     })),
-    // `audited` parses only to be refused (`loom.removed-audited`).
-    ...aggregateHeaderFlags()
-      .filter((f) => f !== "audited")
-      .map((f) => ({ id: `header ${f}`, coveredBy: has(CAPABILITIES, f) })),
+    ...aggregateHeaderFlags().map((f) => ({
+      id: `header ${f}`,
+      coveredBy: has(CAPABILITIES, f),
+    })),
     ...VALUE_MENUS.ShapeEntry.shape.values.map((s) => ({
       id: `shape ${s}`,
       coveredBy: has(SHAPES, s),
@@ -126,12 +126,7 @@ const WAIVERS: Record<string, Waiver> = {
     issue: "#5119",
   },
   "capability tenantRegistry": {
-    deferred: "needs a `tenancy by` system in the composed source before it can be crossed",
-    reviewUntil: "2027-02-28",
-    issue: "#5119",
-  },
-  "header crossTenant": {
-    deferred: "needs a `tenancy by` system in the composed source before it can be crossed",
+    deferred: "needs a `tenancy using` system in the composed source before it can be crossed",
     reviewUntil: "2027-02-28",
     issue: "#5119",
   },

@@ -39,14 +39,14 @@ import { nodeFile } from "../_helpers/node-layout.js";
 const SRC = `
 system VoXCtx {
   subdomain S1 {
-    context Owner {
+    context Owner has handlers {
       published valueObject Code { value: string }
       published enum Grade { A, B }
       aggregate Home is optimisticallyConcurrent, has crud { spot: Code  g: Grade }
     }
   }
   subdomain S2 {
-    context Consumer {
+    context Consumer has handlers {
       aggregate Away is optimisticallyConcurrent, has crud { spot: Owner.Code  g: Owner.Grade }
     }
   }
@@ -129,13 +129,13 @@ describe("a value object / enum from a sibling context resolves for every emitte
 const SRC_TESTS = `
 system EnumXCtx {
   subdomain S1 {
-    context Owner {
+    context Owner has handlers {
       published enum Grade { A, B }
       aggregate Home is optimisticallyConcurrent, has crud { name: string }
     }
   }
   subdomain S2 {
-    context Consumer {
+    context Consumer has handlers {
       aggregate Away is optimisticallyConcurrent, has crud {
         g: Owner.Grade
         title: string

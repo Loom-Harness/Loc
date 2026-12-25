@@ -1,3 +1,0 @@
-{
-  "test/system/diagnostic-firing-census.test.ts#042cc16ec0 :: ir-differs": {"n": 10, "why": "the document's text changed when `scaffold(...)` named its api (or a test model was reformatted for it), so its count moved to this key; scaffold-synthesised page chains and route calls have no source text; plus the frame `scaffold` writes on React/shadcn: its builder calls (Frame / Nav / NavSection / NavLink / Anchor / Group / LocaleSwitcher, and SessionMenu's Button under `auth: ui`) lower to a component record rec:<Primitive> where the pass types a slot; one NavSection per context (#8490)"}
-}

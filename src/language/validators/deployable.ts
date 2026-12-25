@@ -26,7 +26,8 @@ import {
   parseBuiltinDesignRef,
 } from "../../util/builtin-formats.js";
 import { nearestName } from "../../util/edit-distance.js";
-import type { Deployable, Ui, UiComposeBinding } from "../generated/ast.js";
+import type { Api, Deployable, Ui } from "../generated/ast.js";
+import { apisOfUi, uiBackendName, uiClauseFor } from "../ui-apis.js";
 import {
   builtinPackNamesForFormat,
   expectedFrameworkFor,
@@ -746,161 +747,104 @@ export function checkDeployableServes(d: Deployable, accept: ValidationAcceptor)
   }
 }
 
-/** `ui: WebApp { Sales: salesApi, ... }` compose-block
- *  validations.  Each binding maps a UI api parameter (declared as
- *  `api Sales: SalesApi` in the ui block) to a backend deployable
- *  that supplies its contract.  The rule applies to any deployable
- *  that mounts a UI (`platformMountsUi`) — split frontends (react /
- *  static) AND fullstack backends (elixir, fullstack dotnet);
- *  in the fullstack case the deployable can be both source and
- *  target of its own bindings (it serves the api it consumes).
- *    - Each binding's `name` must match a UiApiParam in the ui.
- *    - Each binding's `source` must resolve AND `serves:` the
- *      param's declared api.
- *    - No duplicate param bindings.
- *    - Every UI api param must have a matching binding (no
- *      param left unbound). */
+/** `ui: WebApp { SalesApi: salesBackend, … }`: a deployable binds each api its
+ *  ui names to the backend that serves it.
+ *    - Every api the ui names is bound, once; nothing else is.
+ *    - The source resolves, lists the api in its `serves:`, and is the backend
+ *      the ui is generated against: the deployable's `targets:`, or the
+ *      deployable itself when a backend hosts the ui.
+ *  A `hosts:` mount has no binding block, so a ui that names an api is mounted
+ *  with `ui:`. */
 export function checkDeployableUiCompose(d: Deployable, accept: ValidationAcceptor): void {
-  // Single-ui mount (`ui:` sugar / `compose`) carries its
-  // bindings in `d.uiCompose`.
-  const legacyUi = d.uiSugar?.ref?.ref ?? d.uiCompose?.ref?.ref;
-  if (legacyUi) checkUiApiBindings(d, legacyUi, d.uiCompose, accept);
-  // `hosts:`-mounted uis (D-PHOENIX-SURFACE) get the SAME api-binding
-  // validation (C7).  A `hosts:` mount
-  // carries no compose bindings, so a hosted ui that declares `api X: <Api>`
-  // params has nothing to fill them and is told to switch to the `ui: X {…}`
-  // compose form; a hosted ui with no api params validates clean.
+  const ui = (d.uiSugar ?? d.uiCompose)?.ref?.ref;
+  if (ui) checkUiApiBindings(d, ui, accept);
   for (const r of d.hosts ?? []) {
-    const ui = r.ref;
-    if (ui) checkUiApiBindings(d, ui, undefined, accept);
+    if (r.ref) reportUnbound(d, r.ref, apisOfUi(r.ref), accept);
   }
 }
 
-function checkUiApiBindings(
-  d: Deployable,
-  ui: Ui,
-  compose: UiComposeBinding | undefined,
-  accept: ValidationAcceptor,
-): void {
-  // Collect declared UI api params (param name → required api name).
-  const requiredParams = new Map<string, string>();
-  for (const m of ui.members) {
-    if (m.$type !== "UiApiParam") continue;
-    const apiName = m.apiRef?.$refText ?? "";
-    if (apiName) requiredParams.set(m.name, apiName);
-  }
-
-  if (requiredParams.size === 0) {
-    // UI has no api params — extra ui-compose bindings are pointless.
-    const bindings = compose?.bindings ?? [];
-    for (const b of bindings) {
-      accept(
-        "error",
-        diagMessage("loom.ui-binding-unknown-param", {
-          name: d.name,
-          param: b.name,
-          uiName: ui.name,
-        }),
-        { node: b, property: "name", code: "loom.ui-binding-unknown-param" },
-      );
+function checkUiApiBindings(d: Deployable, ui: Ui, accept: ValidationAcceptor): void {
+  const named = apisOfUi(ui);
+  const backend = uiBackendName(d);
+  const seen = new Set<string>();
+  for (const b of d.uiCompose?.bindings ?? []) {
+    const api = b.api.$refText;
+    const name = d.name;
+    const uiName = ui.name;
+    if (seen.has(api)) {
+      accept("error", diagMessage("loom.ui-binding-duplicate", { name, api }), {
+        node: b,
+        property: "api",
+        code: "loom.ui-binding-duplicate",
+      });
+      continue;
     }
-    return;
-  }
-
-  // UI has api params → must use the compose-block form.
-  if (!compose) {
-    const paramList = [...requiredParams.entries()]
-      .map(([n, a]) => `${n}: <backend serving ${a}>`)
-      .join(", ");
-    accept(
-      "error",
-      diagMessage("loom.ui-binding-missing#no-compose", {
-        name: d.name,
-        uiName: ui.name,
-        paramList,
-      }),
-      { node: d, property: "name", code: "loom.ui-binding-missing" },
-    );
-    return;
-  }
-
-  const bindings = compose.bindings ?? [];
-  const seenNames = new Set<string>();
-  const boundNames = new Set<string>();
-  for (const b of bindings) {
-    const paramName = b.name;
+    seen.add(api);
+    if (!b.api.ref) continue; // the unresolved name is the linker's error
+    if (!named.some((a) => a.name === api)) {
+      accept("error", diagMessage("loom.ui-binding-unused", { name, api, uiName }), {
+        node: b,
+        property: "api",
+        code: "loom.ui-binding-unused",
+      });
+    }
     const sourceName = b.source?.$refText ?? "";
-    if (seenNames.has(paramName)) {
+    const source = b.source?.ref;
+    if (!source) {
       accept(
         "error",
-        diagMessage("loom.ui-binding-duplicate", { name: d.name, param: paramName }),
+        diagMessage("loom.ui-binding-unknown-source", { name, uiName, api, sourceName }),
         {
           node: b,
-          property: "name",
-          code: "loom.ui-binding-duplicate",
+          property: "source",
+          code: "loom.ui-binding-unknown-source",
         },
       );
-      continue;
-    }
-    seenNames.add(paramName);
-
-    const requiredApi = requiredParams.get(paramName);
-    if (!requiredApi) {
+    } else if (!source.serves.some((r) => r.$refText === api)) {
       accept(
         "error",
-        diagMessage("loom.ui-binding-unknown-param", {
-          name: d.name,
-          param: paramName,
-          uiName: ui.name,
-        }),
-        { node: b, property: "name", code: "loom.ui-binding-unknown-param" },
-      );
-      continue;
-    }
-    boundNames.add(paramName);
-
-    if (!b.source?.ref) {
-      accept(
-        "error",
-        diagMessage("loom.ui-binding-unknown-source", {
-          name: d.name,
-          uiName: ui.name,
-          param: paramName,
-          sourceName,
-        }),
-        { node: b, property: "source", code: "loom.ui-binding-unknown-source" },
-      );
-      continue;
-    }
-    const source = b.source.ref;
-    const sourceServes = (source.serves ?? []).some((r) => r?.$refText === requiredApi);
-    if (!sourceServes) {
-      accept(
-        "error",
-        diagMessage("loom.ui-binding-source-not-serving", {
-          sourceName,
-          requiredApi,
-          param: paramName,
-          uiName: ui.name,
-        }),
+        diagMessage("loom.ui-binding-source-not-serving", { uiName, api, sourceName }),
         { node: b, property: "source", code: "loom.ui-binding-source-not-serving" },
       );
-    }
-  }
-
-  // Every UI api param must be bound.
-  for (const [name, apiName] of requiredParams) {
-    if (!boundNames.has(name)) {
+    } else if (sourceName !== backend) {
       accept(
         "error",
-        diagMessage("loom.ui-binding-missing#param", {
-          name: d.name,
-          param: name,
-          apiName,
-          uiName: ui.name,
+        diagMessage("loom.ui-binding-source-not-target", {
+          name,
+          uiName,
+          api,
+          sourceName,
+          backend,
         }),
-        { node: d, property: "name", code: "loom.ui-binding-missing" },
+        { node: b, property: "source", code: "loom.ui-binding-source-not-target" },
       );
     }
   }
+  reportUnbound(
+    d,
+    ui,
+    named.filter((a) => !seen.has(a.name)),
+    accept,
+  );
+}
+
+/** One error for the apis `ui` names and `d` leaves unbound, with the whole
+ *  `ui:` clause to write. */
+function reportUnbound(
+  d: Deployable,
+  ui: Ui,
+  unbound: readonly Api[],
+  accept: ValidationAcceptor,
+): void {
+  if (unbound.length === 0) return;
+  accept(
+    "error",
+    diagMessage("loom.ui-binding-missing", {
+      name: d.name,
+      uiName: ui.name,
+      apis: unbound.map((a) => `'${a.name}'`).join(", "),
+      clause: uiClauseFor(d, ui),
+    }),
+    { node: d, property: "name", code: "loom.ui-binding-missing" },
+  );
 }

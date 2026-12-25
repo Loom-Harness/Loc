@@ -353,7 +353,7 @@ QueryView { of: Order.history(id),        data: entries => Timeline { of: entrie
 QueryView { of: Sales.Order.history(id),  data: entries => Timeline { of: entries } }
 ```
 
-The second — routed through the ui's api handle — is the one the scaffold itself
+The second — read through the api — is the one the scaffold itself
 emits. It is worth stating because for a while it was the one the validator
 *refused*: `listValidApiOperations` (the phase-④ allowlist behind
 `checkApiBodyRefs`) knew the CRUD verbs, the public operations and the declared

@@ -2,7 +2,7 @@
 // request, from two sources.
 //
 // The reference OpenAPI document and `ddd diff` read a request's contract off its
-// declared `command` record (`Create<Agg>Command`, `<Op><Agg>Command`).  Every
+// declared `command` record (`Create<Agg>`, `<Op><Agg>`).  Every
 // backend's request-DTO / request-schema emitter reads the IR inputs
 // instead: a state-based aggregate's canonical create takes
 // `createInputFields(agg)` and its input-only params, an event-sourced one its single `create` action's
@@ -124,11 +124,11 @@ describe("command records agree with the request DTOs (corpus census)", () => {
                       })),
                     ];
                 const verb = es?.name ? upperFirst(es.name) : "Create";
-                compare(`${verb}${agg.name}Command`, dto);
+                compare(`${verb}${agg.name}`, dto);
               }
               for (const op of agg.operations) {
                 if (op.visibility !== "public") continue;
-                compare(`${upperFirst(op.name)}${agg.name}Command`, [
+                compare(`${upperFirst(op.name)}${agg.name}`, [
                   idInput(agg.name),
                   ...op.params.map((p) => ({
                     name: p.name,

@@ -60,18 +60,20 @@ describe("paletteBlockers — system view", () => {
     expect(b.get("api")).toMatch(/subdomain/);
     expect(addConstructSource(src, "api")).toBeNull();
   });
+
+  it("a new api routes the subdomain, the spelling the language has", () => {
+    expect(addConstructSource(FULL, "api")).toMatch(/api \w+ has routes\(of: Sales\)/);
+  });
 });
 
 describe("paletteBlockers — context view", () => {
-  it("repository needs an aggregate, channel needs an event — in THIS context", () => {
+  it("channel needs an event — in THIS context", () => {
     const b = paletteBlockers(parseDdd(BARE).ast, [
       { kind: "system", name: "S" },
       { kind: "subdomain", name: "Sales" },
       { kind: "context", name: "Orders" },
     ]);
-    expect(b.get("repository")).toMatch(/aggregate/);
     expect(b.get("channel")).toMatch(/event/);
-    expect(addConstructSource(BARE, "repository", { context: "Orders" })).toBeNull();
     expect(addContextExtraSource(BARE, "Orders", "channel")).toBeNull();
   });
 
@@ -83,7 +85,6 @@ describe("paletteBlockers — context view", () => {
     ] as const;
     const b = paletteBlockers(parseDdd(FULL).ast, [...path]);
     expect([...b.keys()]).toEqual([]);
-    expect(addConstructSource(FULL, "repository", { context: "Orders" })).not.toBeNull();
     expect(addContextExtraSource(FULL, "Orders", "channel")).not.toBeNull();
     const sys = paletteBlockers(parseDdd(FULL).ast, [{ kind: "system", name: "S" }]);
     expect(sys.has("resource")).toBe(false);

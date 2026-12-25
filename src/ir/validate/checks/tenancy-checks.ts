@@ -62,10 +62,10 @@ function whenKey(when: ExprIR | undefined): string {
  *   - `loom.policy-unknown-aggregate` — the target names no aggregate in the
  *     policy's own context (the read ladder scopes a concrete tenant-owned
  *     aggregate; a bare name must resolve locally).
- *   - `loom.policy-target-not-tenant-owned` — the target exists but isn't
- *     `is tenantOwned`.  A read level only refines the tenant floor, which
- *     only tenant-owned aggregates carry (`crossTenant` / unscoped / the
- *     self-keyed registry have no `tenantId` to scope by).
+ *   - `loom.policy-target-not-tenant-owned` — a level rule on the registry,
+ *     whose rows are tenants and take the rung only, or a rung on a folded
+ *     projection with no tenant floor to open.  An aggregate with no tenant
+ *     takes level rules: its floor is every row.
  *   - `loom.policy-duplicate-target` — two rules select the same aggregate, so
  *     the effective level is ambiguous.
  */
@@ -127,7 +127,7 @@ function validatePolicyReadLevels(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
           });
           continue;
         }
-        if (!hasTenantOwned(agg) && !(rule.level === "crossTenant" && hasTenantRegistry(agg))) {
+        if (rule.level !== "crossTenant" && hasTenantRegistry(agg)) {
           diags.push({
             severity: "error",
             code: "loom.policy-target-not-tenant-owned",
@@ -148,8 +148,8 @@ function validatePolicyReadLevels(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
 /** Validate `policy { allow write local on <Aggregate> }` rules.  Fail-closed
  *  with the shared target checks (`loom.policy-unknown-aggregate`,
  *  `loom.policy-target-not-tenant-owned`, `loom.policy-duplicate-target`): a
- *  write rule scopes a concrete tenant-owned aggregate, and a context may hold
- *  at most one write rule per aggregate. */
+ *  write level scopes any aggregate but the registry, and a context may hold at
+ *  most one write rule per aggregate. */
 function validatePolicyWriteLevels(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
@@ -190,7 +190,7 @@ function validatePolicyWriteLevels(sys: DeclaredSystemIR, diags: LoomDiagnostic[
           });
           continue;
         }
-        if (!hasTenantOwned(agg) && !(rule.level === "crossTenant" && hasTenantRegistry(agg))) {
+        if (rule.level !== "crossTenant" && hasTenantRegistry(agg)) {
           diags.push({
             severity: "error",
             code: "loom.policy-target-not-tenant-owned",
@@ -498,12 +498,13 @@ function validateRootCreateGated(sys: SystemIR, diags: LoomDiagnostic[]): void {
 /** A backend deployable that hosts a tenant-stamped aggregate or the registry
  *  serves tenant data, so it must say how a request names its tenant.  One that
  *  serves no api and no ui takes no request: its listeners get their tenant
- *  from the event, on the claim the system's other deployables name.  With no
- *  such claim its user type would lack the operating tenant its stores read. */
+ *  from the event.  A frozen backend holds that tenant in the claim, so it
+ *  needs one the system's other deployables name. */
 function hostsTenantData(sys: SystemIR, d: SystemIR["deployables"][number]): boolean {
   if (!backendPlatformNames().includes(d.platform)) return false;
   const takesRequests = d.serves.length > 0 || d.uiName !== undefined || d.hostedUiNames.length > 0;
-  if (!takesRequests && sys.tenancy?.claimField) return false;
+  if (!takesRequests && (sys.tenancy?.claimField || factsFor(d.platform)?.frozen === false))
+    return false;
   const hosted = new Set(d.contextNames);
   for (const sd of sys.subdomains)
     for (const ctx of sd.contexts) {

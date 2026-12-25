@@ -83,7 +83,7 @@ describe("usage-derived needs", () => {
   // deep walk now covers handlers too.
   const HANDLER_SRC = `
 system Sys {
-  subdomain Sales { context Sales {
+  subdomain Sales { context Sales has handlers {
     aggregate Order is optimisticallyConcurrent { name: string }
     commandHandler Stash(name: string) { salesFiles.put("k/" + name, name) }
   } }
@@ -129,7 +129,7 @@ describe("resource-op validation", () => {
 // ── mailer kind (M-T4.6) ─────────────────────────────────────────────
 const MAILER = `
 system Sys {
-  subdomain Sales { context Sales {
+  subdomain Sales { context Sales has handlers {
     aggregate Order is optimisticallyConcurrent { customerEmail: string }
     workflow Notify { create(customerEmail: string) { __BODY__ } }
   } }

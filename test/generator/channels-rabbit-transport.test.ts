@@ -16,7 +16,7 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const FIXTURE = `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order has crud {
         customerId: string
         status: string
@@ -52,6 +52,7 @@ system Acme {
           send CreateShipment { orderRef: \`{p.order}\`, status: "Pending" }
         }
       }
+      response ShipmentResponse { orderRef: string, status: string }
     }
   }
   storage primary { type: postgres }

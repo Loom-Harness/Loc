@@ -25,6 +25,9 @@ system S {
 language Domain { term Door { plural: Doors }  term Watch { plural: Watches } }
 `;
 
+/** The record a context without `has handlers` answers its aggregate with. */
+const DOOR = "response DoorResponse { name: string }";
+
 /** Every file declaring `watchInstanceWire`, with the declaration's body. */
 const declared = (files: ReadonlyMap<string, string>): [string, string][] =>
   [...files].flatMap(([path, text]) => {
@@ -46,14 +49,14 @@ describe("a workflow's own routes answer its instance", () => {
     [
       "no record",
       "",
-      "",
+      DOOR,
       '{ route POST "/watches" send C.StartWatch }',
       "api/host/workflows.wire.ts",
     ],
     [
       "a record names less",
       "",
-      "response WatchInstance { door: Door id }",
+      `${DOOR}  response WatchInstance { door: Door id }`,
       '{ route POST "/watches" send C.StartWatch }',
       "api/host/workflows.wire.ts",
     ],

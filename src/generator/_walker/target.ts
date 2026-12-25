@@ -403,6 +403,8 @@ export interface ChartDataSpec {
   /** The already-rendered `of:` projection read — a JSX query-hook variable, a
    *  Feliz `Remote<'T list>` Model field, a Flutter provider read. */
   queryExpr: string;
+  /** The rows of a JSX query hook, `[]` until they arrive. */
+  rowsExpr: string;
   /** Row field the category axis keys on (`x: r => r.status` → `"status"`). */
   dataKey: string;
   /** Row field the series plots (`y: r => r.revenue` → `"revenue"`). */
@@ -581,7 +583,7 @@ export interface DataGridChild {
  *    HEEx: emit `MyApp.Sales.create_customer!(args)` inline; no
  *          hoisting — LiveView reads in `mount/3` / `handle_event`. */
 export interface ApiCallSite {
-  /** The local UI api parameter name (e.g. "Sales"). */
+  /** The api the read names (e.g. "SalesApi"). */
   apiHandle: string;
   /** The aggregate accessed off the api handle (e.g. "Customer"). */
   aggregateName: string;
@@ -1000,6 +1002,11 @@ export interface WalkerTarget {
    *  `string` and Dart's interpolation would print `undefined` / `null`, so
    *  those targets read it. */
   renderInterpolation(jsExpr: string, exprType?: TypeIR, absent?: InterpolationAbsence): string;
+
+  /** The text of a `json` value, for a target whose markup takes no arbitrary
+   *  value as a child: React types one as `ReactNode`.  An absent value has no
+   *  text.  Omitted, the value is interpolated as it is. */
+  renderJsonText?(jsExpr: string): string;
 
   /** A RICH-TEXT sentence in child position — `Text { "Read the ", Bold { "terms" },
    *  " first" }`.  The message is ONE catalog entry whose emphasis is carried as

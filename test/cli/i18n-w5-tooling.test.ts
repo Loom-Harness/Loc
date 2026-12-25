@@ -1,8 +1,8 @@
 // Translator-tooling round trips through the real CLI entry points:
 //
 //   - `sync` re-keys the source-language overrides and the parked-stale
-//     sidecar with a rename, and refuses an unqualified step two contexts match;
-//   - `extract` refuses a model whose systems declare different source languages;
+//     sidecar with a rename, and leaves them alone on a step two contexts match;
+//   - `extract` refuses a model with two systems, which would mix two trees;
 //   - `export` carries the `.ddd` file:line of a page literal and of a
 //     model-identity key (XLIFF `<context>` and PO `#:`);
 //   - the catalog holds a `label(…)` that only an action body uses.
@@ -19,23 +19,29 @@ import {
   runI18nSync,
 } from "../../src/cli/i18n/index.js";
 import { readNamespaceDir, writeNamespaceDir } from "../../src/cli/i18n/tree.js";
+import { InvalidModelError } from "../../src/cli/project.js";
 import { joinCatalog } from "../../src/i18n/namespace.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 
-const model = (opts: { order: string; migration?: string; page?: string }) => `
+const model = (opts: { order: string; migration?: string; page?: string }) =>
+  bindUiApis(`
   system S {
     subdomain M {
-      context Sales {
+      context Sales has handlers {
         aggregate ${opts.order} has crud { qty: int }
       }
     }
+    api MApi has routes(of: M)
     ui WebApp has scaffold(subdomains: [M]) {
       ${opts.page ?? ""}
     }
-    deployable api { platform: node, contexts: [Sales], port: 3000, serves: none }
+    storage apiPg { type: postgres }
+    resource apiSales { for: Sales, kind: state, use: apiPg }
+    deployable api { platform: node, contexts: [Sales], dataSources: [apiSales], port: 3000, serves: MApi }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
   ${opts.migration ?? ""}
-`;
+`);
 
 let tmp: string;
 let ddd: string;
@@ -95,15 +101,20 @@ describe("ddd i18n sync - renames reach the overrides and the stale sidecar", ()
   });
 
   it("carries nothing for an unqualified step that two contexts both satisfy", async () => {
-    const two = (name: string, migration = "") => `
+    const two = (name: string, migration = "") =>
+      bindUiApis(`
       system S {
         subdomain M {
-          context Sales { aggregate ${name} { qty: int  invariant qtyBound: qty >= 0 } }
-          context Billing { aggregate ${name} { qty: int  invariant qtyBound: qty >= 0 } }
+          context Sales has handlers { aggregate ${name} { qty: int  invariant qtyBound: qty >= 0 } }
+          context Billing has handlers { aggregate ${name} { qty: int  invariant qtyBound: qty >= 0 } }
         }
-        deployable api { platform: node, contexts: [Sales, Billing], port: 3000, serves: none }
+        storage pg { type: postgres }
+        resource stSales { for: Sales, kind: state, use: pg }
+        resource stBilling { for: Billing, kind: state, use: pg }
+        deployable api { platform: node, contexts: [Sales], dataSources: [stSales], port: 3000, serves: none }
+        deployable bill { platform: node, contexts: [Billing], dataSources: [stBilling], port: 3002, serves: none }
       }
-      ${migration}`;
+      ${migration}`);
     write(two("Order"));
     await runI18nInit(ddd, "fr", { dir });
     writeNamespaceDir(
@@ -118,34 +129,25 @@ describe("ddd i18n sync - renames reach the overrides and the stale sidecar", ()
 
     write(two("Invoice", 'migration "m" { Order -> Invoice }'));
     logs.length = 0;
-    await runI18nSync(ddd, { dir });
-    expect(logs.join("\n")).toContain("ambiguous rename: Order -> Invoice");
+    // the model refuses the step (`loom.migration-step-ambiguous`), so nothing
+    // is re-keyed or dropped
+    await expect(runI18nSync(ddd, { dir })).rejects.toThrow(InvalidModelError);
+    expect(logs.join("\n")).toContain("loom.migration-step-ambiguous");
+    expect(flat("fr")["Sales.Order.rule.qtyBound"]).toBe("Bornee");
+    expect(flat("fr")["Billing.Order.rule.qtyBound"]).toBe("Bornee");
     expect(flat("fr")["Sales.Invoice.rule.qtyBound"]).toBeUndefined();
-    expect(flat("fr")["Billing.Invoice.rule.qtyBound"]).toBeUndefined();
   });
 });
 
-describe("ddd i18n extract - source language", () => {
-  it("rejects systems that declare different source languages", async () => {
+describe("ddd i18n extract - one system", () => {
+  // One translator tree holds one source language, and a project has one system.
+  it("rejects a project with two systems", async () => {
     write(`
-      system A { i18n { source: "en" }
-        subdomain M { context C { } }
-        ui WebA { page P { route: "/a" body: Heading { "Hello" } } }
-        deployable api { platform: node, contexts: [C], port: 3000, serves: none
-}
-        deployable web { platform: web design: mantine, targets: api, ui: WebA, port: 3001 }
-      }
-      system B { i18n { source: "de" }
-        subdomain N { context D { } }
-        ui WebB { page Q { route: "/b" body: Heading { "Hallo" } } }
-        deployable api2 { platform: node, contexts: [D], port: 3010, serves: none
-}
-        deployable web2 { platform: web design: mantine, targets: api2, ui: WebB, port: 3011 }
-      }
+      system A { i18n { source: "en" } }
+      system B { i18n { source: "de" } }
     `);
-    await expect(extractProject(ddd, { dir })).rejects.toThrow(
-      /different i18n source languages: en \(A\); de \(B\)/,
-    );
+    await expect(extractProject(ddd, { dir })).rejects.toThrow(InvalidModelError);
+    expect(logs.join("\n")).toContain("a project has exactly one");
   });
 });
 
@@ -186,9 +188,10 @@ describe("ddd i18n export - source locations", () => {
 });
 
 describe("ddd i18n extract - action bodies", () => {
-  const plain = (action: string) => `
+  const plain = (action: string) =>
+    bindUiApis(`
     system S {
-      subdomain M { context Sales { aggregate Order has crud { qty: int } } }
+      subdomain M { context Sales has handlers { aggregate Order has crud { qty: int } } }
       ui WebApp {
         page Hello {
           route: "/hello"
@@ -196,9 +199,11 @@ describe("ddd i18n extract - action bodies", () => {
           body: Stack { Heading { "Hi" }, Button { "Go", onClick: done } }
         }
       }
-      deployable api { platform: node, contexts: [Sales], port: 3000, serves: none }
+      storage apiPg { type: postgres }
+      resource apiSales { for: Sales, kind: state, use: apiPg }
+      deployable api { platform: node, contexts: [Sales], dataSources: [apiSales], port: 3000, serves: none }
       deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
-    }`;
+    }`);
 
   it("catalogues a label(…) that only an action body uses", async () => {
     write(plain("action done() { toast(label(Order.qty)) }"));

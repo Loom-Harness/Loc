@@ -43,7 +43,7 @@ import { walkExprDeep, walkExprStmtsDeep, walkStmtsDeep } from "../../ir/util/wa
 import { humanize } from "../../util/naming.js";
 import { isDefaultNavPage } from "../_frontend/menu-emitter.js";
 import { sourceText } from "../_i18n/source-text.js";
-import { WIRE_ERROR_MESSAGES } from "../_i18n/wire-error-text.js";
+import { LIVE_WIRE_ERROR_MESSAGES, WIRE_ERROR_MESSAGES } from "../_i18n/wire-error-text.js";
 import { type MessageEntry, pageNameEntry } from "./i18n-extract.js";
 import { implicitModelTextEntries, type PickerLabels } from "./model-text-sites.js";
 import { gridHasFilterableColumn, gridHasSelection } from "./primitives/data-grid-shape.js";
@@ -441,6 +441,9 @@ export interface FormSentenceScope {
    *  correlation id and a reload action), so {@link CRASH_PANEL_CHROME} belongs
    *  in the catalog. */
   readonly crashPanel?: boolean;
+  /** The rendering frontend words the codes only live targets know, so
+   *  {@link LIVE_WIRE_ERROR_MESSAGES} belongs in the catalog. */
+  readonly liveProblems?: boolean;
   /** The rendering target emits {@link FALLBACK_LABEL_CHROME} placeholders. */
   readonly fallbackLabels?: boolean;
   /** The rendering frontend labels an untitled page by its name, so that page's
@@ -933,6 +936,7 @@ export function chromeMergedWhenEnabled(
   if (scope?.sessionView) Object.assign(out, SESSION_VIEW_CHROME);
   if (scope?.signInNotice) Object.assign(out, SIGN_IN_NOTICE_CHROME);
   if (scope?.crashPanel) Object.assign(out, CRASH_PANEL_CHROME);
+  if (scope?.liveProblems) Object.assign(out, LIVE_WIRE_ERROR_MESSAGES);
   if (ui && uiUsesProvenanceInfo(ui)) Object.assign(out, PROVENANCE_CHROME);
   if (ui) {
     for (const name of sentenceChromeNamesForUi(ui, scope)) {

@@ -1,0 +1,14 @@
+// advice: Bind it with 'let' and 'match' that name.
+system S {
+ subdomain Sub { context C has handlers {
+ error Closed { why: string }
+ error Rejected { reason: string }
+ event Bumped { q: int }
+ 
+ aggregate Counter has crud {
+ n: int
+ operation probe(): Counter or Rejected { fail Rejected { reason: "x" } }
+ operation touch() { let x = probe()
+ match x { Counter a => { n := 1 }, Rejected e => { n := 2 } } }
+ }
+ } } }

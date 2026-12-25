@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -7,7 +8,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // fact (src/ir/enrich/codec.ts): a seed-row literal is a Decimal, never a float.
 
 function sys(platform: string, body: string): string {
-  return `system R {
+  return bindUiApis(`system R {
   subdomain S {
     context C has handlers {
 ${body}
@@ -18,7 +19,7 @@ ${body}
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 }
 }
-`;
+`);
 }
 
 function gen(src: string): Promise<Map<string, string>> {

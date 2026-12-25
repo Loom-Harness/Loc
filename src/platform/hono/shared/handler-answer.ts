@@ -213,6 +213,11 @@ export function answered(
   return recorded(serialized(t, value, ctx, home, body), read);
 }
 
+/** One row of a page, serialized.  It names what is recorded of it, and the route
+ *  that answers the page records them. */
+export const answeredRow = (t: TypeIR, row: string, ctx: EnrichedBoundedContextIR): string =>
+  serialized(t, row, ctx, ctx.name, "modelled").value;
+
 const serialized = (
   t: TypeIR,
   value: string,

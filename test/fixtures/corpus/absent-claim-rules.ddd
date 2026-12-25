@@ -68,7 +68,7 @@ system AbsentClaimRules {
       }
       workflow Filing {
         create(title: string) requires currentUser.desk != "north" {
-          send CreateReportCommand { title: title }
+          send CreateReport { title: title }
         }
       }
       policy {

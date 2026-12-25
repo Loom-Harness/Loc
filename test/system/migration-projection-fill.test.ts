@@ -24,8 +24,8 @@ ${opts.step ? `migration "add-board" { ${opts.step} }` : ""}
 system Shop {
   ${opts.tenancy ? "user { id: string  tenantId: string }" : ""}
   subdomain Core {
-    ${opts.tenancy ? "tenancy using Org\n    context Orgs { aggregate Org { name: string } }" : ""}
-    context Sales ${opts.tenancy ? "has multitenancy " : ""}{
+    ${opts.tenancy ? "tenancy using Org\n    context Orgs has handlers { aggregate Org { name: string } }" : ""}
+    context Sales has ${opts.tenancy ? "multitenancy, " : ""}handlers {
       event OrderPlaced { order: Order id, total: int }
       aggregate Order ${opts.tenancy ? "is tenantOwned " : ""}{ total: int  ref: string }
       aggregate Note persistedAs: eventLog { n: int  create() { } apply(e: OrderPlaced) { n := e.total } }

@@ -27,10 +27,10 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SRC = `
 system X {
   subdomain S {
-    context A {
+    context A has handlers {
       aggregate WorkOrder is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
     }
-    context B {
+    context B has handlers {
       aggregate Bar is optimisticallyConcurrent, has crud { tag: string  derived display: string = tag }
     }
   }

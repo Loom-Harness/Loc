@@ -4,9 +4,11 @@
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { buildLoomModel } from "../_helpers/index.js";
 
-const source = (form: string): string => `
+const source = (form: string): string =>
+  bindUiApis(`
 system S {
   subdomain Sales {
     context C has handlers {
@@ -14,14 +16,14 @@ system S {
     }
   }
   api A has routes(of: Sales)
-  ui W { api Sales: A  page P { route: "/o/:id"  body: ${form} } }
+  ui W { page P { route: "/o/:id"  body: ${form} } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: web design: shadcn targets: api ui: W { Sales: api } port: 3001 }
+  deployable web { platform: web design: shadcn targets: api ui: W port: 3001 }
 }
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
 const refused = async (form: string): Promise<string[]> =>
   validateLoomModel(await buildLoomModel(source(form)))

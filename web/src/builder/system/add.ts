@@ -16,7 +16,6 @@ const CONSTRUCT_BASE: Partial<Record<NodeKind, string>> = {
   aggregate: "Aggregate",
   valueobject: "ValueObject",
   event: "Event",
-  repository: "Repository",
   workflow: "Workflow",
   api: "Api",
   storage: "Storage",
@@ -74,16 +73,8 @@ export function firstAggregateName(ast: Model): string | undefined {
   return undefined;
 }
 
-function firstAggregateIn(ctx: BoundedContext): string | undefined {
-  for (const m of ctx.members) {
-    if (m.$type === "Aggregate") return (m as { name?: string }).name;
-  }
-  return undefined;
-}
-
-// Minimal-but-valid source for a freshly added construct. repository
-// references an aggregate in its own context; `api` references a subdomain —
-// returning null (so the add is skipped) when no such target exists.
+// Minimal-but-valid source for a freshly added construct. `api`
+// routes a subdomain; null (so the add is skipped) when there is none.
 function constructTemplate(
   kind: NodeKind,
   name: string,
@@ -100,10 +91,6 @@ function constructTemplate(
       return `\n    event ${name} {\n    }\n`;
     case "workflow":
       return `\n    workflow ${name} {\n    }\n`;
-    case "repository": {
-      const agg = firstAggregateIn(container as BoundedContext);
-      return agg ? `\n    repository ${name} for ${agg} {\n    }\n` : null;
-    }
     case "storage":
       return `\n  storage ${name} {\n    type: postgres\n  }\n`;
     case "ui":
@@ -112,7 +99,7 @@ function constructTemplate(
       return `\n  deployable ${name} {\n    platform: node\n  }\n`;
     case "api": {
       const sub = opts.subdomain ?? listSubdomainNames(ast)[0];
-      return sub ? `\n  api ${name} from ${sub}\n` : null;
+      return sub ? `\n  api ${name} has routes(of: ${sub})\n` : null;
     }
     default:
       return null;
@@ -162,7 +149,7 @@ export function addSubdomainSource(source: string): string | null {
 // `channelSource` / `timerSource` each carry a mandatory cross-ref
 // (`for:` a context / channel / event respectively); the add targets the
 // first suitable construct already in the model and returns null when none
-// exists, same convention as `repository` / `api` above. `capability` has no
+// exists, same convention as `api` above. `capability` has no
 // mandatory ref.
 // ---------------------------------------------------------------------------
 

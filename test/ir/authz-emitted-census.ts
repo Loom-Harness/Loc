@@ -282,12 +282,12 @@ function ownPredicate(e: ExprIR | undefined): FilterFact | undefined {
 
 /** The documented bypass semantics (`docs/tenancy.md`, F2-ADP-1): `ignoring *`
  *  drops every BYPASSABLE conjunct, `ignoring A, B` drops the ones those
- *  capabilities contributed, and the `deny` carve-out is NEVER bypassable —
- *  deny wins over an authored `ignoring *`. */
+ *  capabilities contributed.  A conjunct no capability contributed is NEVER
+ *  bypassable: a bare `filter`, the caller's reach on data with no tenant, and
+ *  the `deny` carve-out, which wins over an authored `ignoring *`. */
 export function isBypassed(f: FilterFact, b: BypassFact): boolean {
-  if (f.kind === "deny") return false;
-  if (b.bypassAll) return true;
-  return f.origin !== undefined && b.bypassCaps.includes(f.origin);
+  if (f.kind === "deny" || f.origin === undefined) return false;
+  return b.bypassAll || b.bypassCaps.includes(f.origin);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1345,6 +1345,10 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
       label === `${n}projection` ||
       label === `${n}qp` ||
       label === `readquery${n}` ||
+      // The same read, one page of it.
+      label === `readquery${n}page` ||
+      label === `${n}page` ||
+      label === `${n}projectionpage` ||
       // A read port runs the `from` query of another database's projection.
       label === `${n}source` ||
       label === `run${n}` ||

@@ -63,13 +63,10 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../../types/loom-ir.js";
-import {
-  type ApiOperationIR,
-  apiStatusContext,
-  deriveAggregateOperations,
-} from "../../util/api-surface.js";
+import { type ApiOperationIR, apiStatusContext } from "../../util/api-surface.js";
 import { canonicalDestroy } from "../../util/canonical-lifecycle.js";
 import { declaredResponseFor } from "../../util/declared-response.js";
+import { deriveAggregateOperations } from "../../util/derived-operations.js";
 import {
   e2eDestroyIfMatchApplies,
   e2eIfMatchApplies,
@@ -77,6 +74,7 @@ import {
 } from "../../util/e2e-call-options.js";
 import { findWorkflowBySlug } from "../../util/e2e-workflow-accessor.js";
 import { isRequestRecordType, requestRecordFor } from "../../util/handler-contracts.js";
+import { isMergePatchUpdate } from "../../util/merge-patch.js";
 import { responseWireFor } from "../../util/response-wire.js";
 import {
   apisServedBy,
@@ -89,7 +87,7 @@ import { emitsInstanceRoutes } from "../../util/workflow-instances.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** One `<magicId>.<slug>.<verb>(…)` call found in an e2e body. */
-interface MagicCall {
+export interface MagicCall {
   slug: string;
   verb: string;
   /** The call's arguments, in source order — the PAYLOAD half of this file
@@ -744,7 +742,7 @@ function collectMagicCalls(statements: readonly TestStmtIR[], magicId: "api" | "
   return out;
 }
 
-function matchMagicCall(e: ExprIR, magicId: "api" | "ui"): MagicCall | null {
+export function matchMagicCall(e: ExprIR, magicId: "api" | "ui"): MagicCall | null {
   if (e.kind !== "method-call") return null;
   if (e.receiver.kind !== "member") return null;
   const r = e.receiver;
@@ -755,7 +753,7 @@ function matchMagicCall(e: ExprIR, magicId: "api" | "ui"): MagicCall | null {
 /** The aggregate a slug names, with the repository serving it and the context
  *  it lives in — the three inputs `deriveAggregateOperations` needs.  Slug
  *  spellings mirror `findAggregateBySlug` in both renderers. */
-function resolveAggregate(
+export function resolveAggregate(
   slug: string,
   contexts: BoundedContextIR[],
 ): { agg: AggregateIR; repo: RepositoryIR | undefined; ctx: BoundedContextIR } | undefined {
@@ -788,7 +786,7 @@ function projectionBySlug(slug: string, contexts: BoundedContextIR[]): Projectio
   return undefined;
 }
 
-function collectContexts(
+export function collectContexts(
   d: { contextNames: string[] },
   modulesByName: Map<string, SubdomainIR>,
 ): BoundedContextIR[] {
@@ -959,13 +957,16 @@ function checkApiPayload(
   // (`renderOperationCall`: `args[1] ?? "{}"`).  A zero-param operation
   // legitimately passes no body at all.
   if (op) {
+    // A merge-patch `update` takes every key as optional on the wire.
+    const patch = isMergePatchUpdate(op);
     checkBody(
       call,
       call.args[1],
-      // `required: false` throughout, deliberately: the omission arm in
-      // `checkBody` is create-only (see the note there), so computing a
-      // required-set for an operation would be a value nothing reads.
-      op.params.map((p) => ({ name: p.name, type: p.type, required: false })),
+      op.params.map((p) => ({
+        name: p.name,
+        type: p.type,
+        required: !patch && p.type.kind !== "optional",
+      })),
       contexts,
       source,
       diags,
@@ -1080,11 +1081,12 @@ function checkBody(
 ): void {
   // Only an object literal is a body this layer can read.  A bare `ref`
   // (`api.orders.confirm(id, payload)`) carries a shape from somewhere else.
-  if (body?.kind !== "object") return;
+  // No argument at all is sent as `{}`.
+  if (body && body.kind !== "object") return;
   const byName = new Map(contract.map((c) => [c.name, c]));
   const seen = new Set<string>();
   let sawUnknownKey = false;
-  for (const entry of body.fields) {
+  for (const entry of body?.fields ?? []) {
     seen.add(entry.name);
     const declared = byName.get(entry.name);
     if (!declared) {
@@ -1135,18 +1137,10 @@ function checkBody(
     }
     checkLiteralAgainstType(call, entry.name, entry.value, declared.type, contexts, source, diags);
   }
-  // Missing required input — create and `run` only.  An OPERATION's declared
-  // params are NOT all client-supplied on every backend (a defaulted param is
-  // seeded by the scaffolded form), and no corpus site exercises the omission,
-  // so claiming it there would be a guess.
-  //
-  // A workflow `run` body is not that case and is admitted: the emitted
-  // `<Wf>Request` is built straight from the facade's params with no per-param
-  // optionality beyond the TYPE's (hono `zodFor(p.type)` over `wf.params`, and
-  // its four twins), so a non-optional param is required on the wire even when
-  // it carries an `= default` — the default is applied in the body, after the
-  // schema has already rejected the request.
-  if (site.kind === "operation") return;
+  // Missing required input.  Every backend builds its request schema from the
+  // declared list, so a non-optional field or parameter is required on the wire
+  // even when it carries an `= default` — the default is applied in the body,
+  // after the schema has already rejected the request.
   // ONE MISTAKE, ONE DIAGNOSTIC, again: a misspelled key makes the field it
   // meant to spell "missing" too, and `{ kode: "A" }` reporting both an unknown
   // `kode` AND an absent `code` is one typo described twice.  The unknown key
@@ -1169,6 +1163,19 @@ function checkBody(
             .filter((c) => c.required)
             .map((c) => c.name)
             .join(", ") || "(none)",
+      }),
+    });
+    return;
+  }
+  if (site.kind === "operation") {
+    diags.push({
+      severity: "error",
+      code: "loom.e2e-missing-required-field",
+      source,
+      message: diagMessage("loom.e2e-missing-required-field#operation", {
+        slug: call.slug,
+        verb: call.verb,
+        missing: missing.map((m) => `'${m}'`).join(", "),
       }),
     });
     return;

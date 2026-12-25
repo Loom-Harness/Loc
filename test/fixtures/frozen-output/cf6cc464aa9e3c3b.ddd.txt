@@ -14,12 +14,11 @@ system Demo {
         group by c.name
         select name = c.name, n = count()
       }
-      workflow Signup { create(n: string) { send CreateCustomerCommand { name: n } } }
+      workflow Signup { create(n: string) { send CreateCustomer { name: n } } }
     }
   }
   api CApi has routes(of: S)
   ui Web {
-    api C: CApi
     component Inner() {
       state { shown: bool = false  pg: int = 1  pic: File }
       body: Stack { Text { "hi" }, Text { shown } }
@@ -33,7 +32,7 @@ system Demo {
   resource cBlobs { for: C, kind: objectStore, use: blobs }
   deployable phoenixApp {
     platform: elixir design: coreComponents contexts: [C] dataSources: [cState, cBlobs] serves: CApi
-    ui: Web { C: phoenixApp } port: 4000
+    ui: Web port: 4000
   }
 }
 

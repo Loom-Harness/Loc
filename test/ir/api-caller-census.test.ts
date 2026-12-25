@@ -692,7 +692,7 @@ describe("api caller census — cross-checked against the wire goldens", () => {
 const MUT_HEAD = `
 system Mut {
   subdomain Core {
-    context Ops {
+    context Ops has handlers {
       aggregate Widget has crud {
         name: string
         operation rename(to: string) { name := to }

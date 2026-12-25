@@ -37,7 +37,7 @@ system CacheById {
       }
       workflow relabel {
         create(item: Item id, to: string) {
-          send RenameItemCommand { id: item, to: to }
+          send RenameItem { id: item, to: to }
         }
       }
       policy {
@@ -81,7 +81,7 @@ system CacheById {
     expect(api.items.getById(lamp).name).toBe("Floor lamp")
     expect(api.items.getById(lamp)).toBeCached()
     // …a workflow write…
-    api.relabel.run({ item: lamp.id, to: "Reading lamp" })
+    api.relabel.run({ item: lamp, to: "Reading lamp" })
     expect(api.items.getById(lamp)).not.toBeCached()
     expect(api.items.getById(lamp).name).toBe("Reading lamp")
     // …and a soft delete: nobody reads the row after it, cached or not.

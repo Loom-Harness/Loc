@@ -46,7 +46,7 @@ system MaskReads {
           count := count + 1
         }
       }
-      queryHandler AllPayments(): Payments[] {
+      queryHandler AllPayments(): Payments paged {
         let rows = Payments.all()
         return rows
       }
@@ -64,10 +64,6 @@ system MaskReads {
         let found = Employee.all(Named(name))
         return all ? found : found.take(1)
       }
-      queryHandler AnyPayment(): Payments? {
-        let rows = Payments.all()
-        return rows.firstOrNull
-      }
       queryHandler OnePayment(employee: Employee id): Payments {
         let row = Payments.get(employee)
         return row
@@ -77,7 +73,6 @@ system MaskReads {
   api PeopleApi has routes(of: People) {
     route GET "/all-payments" -> Staff.AllPayments
     route GET "/some-employees" -> Staff.SomeEmployees
-    route GET "/any-payment" -> Staff.AnyPayment
     route GET "/one-payment/{employee}" -> Staff.OnePayment
   }
   storage primary { type: postgres }
@@ -115,9 +110,8 @@ system MaskReads {
     expect(mine.cost.lineage.inputs.where(i => i.path == "salary").first().value).toBe("92000.0000")
     expect(api.payments.byKey(e).total).toBe(40)
     expect(api.payments.list().first().total).toBe(40)
-    expect(api.staff.anyPayment().total).toBe(40)
     expect(api.staff.someEmployees("Ada", true).first().salary).not.toBeNull()
-    expect(api.staff.allPayments().first().total).toBe(40)
+    expect(api.staff.allPayments().items.first().total).toBe(40)
     expect(api.staff.onePayment(e).total).toBe(40)
 
     as { id: "s", role: "staff" }
@@ -135,13 +129,11 @@ system MaskReads {
     expect(api.payments.byKey(e).total).toBeNull()
     expect(api.payments.byKey(e).count).toBe(1)
     expect(api.payments.list().first().total).toBeNull()
-    expect(api.staff.anyPayment().total).toBeNull()
     // Whichever branch answers, the rows go out as the aggregate's response.
     expect(api.staff.someEmployees("Ada", true).first().salary).toBeNull()
     expect(api.staff.someEmployees("Ada", true).first().name).toBe("Ada")
     expect(api.staff.someEmployees("Ada", false).first().salary).toBeNull()
-    expect(api.staff.anyPayment().count).toBe(1)
-    expect(api.staff.allPayments().first().total).toBeNull()
+    expect(api.staff.allPayments().items.first().total).toBeNull()
     expect(api.staff.onePayment(e).total).toBeNull()
 
     // The redaction copies the row: the stored value is intact.

@@ -36,7 +36,7 @@ system LintResidue {
       workflow assign {
         create(job: Job id, tech: Tech id) {
           let t = Tech.get(tech)
-          send MarkJobCommand { id: job, n: "x" }
+          send MarkJob { id: job, n: "x" }
         }
       }
     }

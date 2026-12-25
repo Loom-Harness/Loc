@@ -61,7 +61,6 @@ system M {
 ${
   frontend
     ? `  ui Web {
-    api Sales: A
     page Home { route: "/"  title: "Home"  body: Stack { Heading { "Home", level: 1 } } }
   }`
     : ""
@@ -79,7 +78,7 @@ ${
     platform: web
     design: mantine
     targets: d
-    ui: Web { Sales: d }
+    ui: Web
     port: 5173
   }`
     : ""

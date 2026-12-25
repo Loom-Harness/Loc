@@ -11,7 +11,7 @@ Every aggregate body lowers through one shared `lowerStatement`, so an `operatio
 `[private] operation name(params) [: ReturnType] [extern] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out.
 
 ```ddd
-context Orders {
+context Orders has handlers {
   enum Status { Draft, Placed, Done }
   event OrderConfirmed { order: Order id, at: datetime }
 
@@ -142,7 +142,7 @@ workflow assignJob {
   create(jobId: Job id, techId: Technician id) {
     let tech = Technician.get(techId)
     let job = Job.get(jobId)
-    send AssignJobCommand { id: jobId, assignTo: techId, skilled: tech.skills.contains(job.requiredSkill) }
+    send AssignJob { id: jobId, assignTo: techId, skilled: tech.skills.contains(job.requiredSkill) }
   }
 }
 ```
@@ -546,6 +546,25 @@ A collection `-=` removes **every** element equal to the value, not only the fir
 
 `+=` / `-=` on a `contains` collection append/remove an entity part; on an `X id[]` reference collection they attach/detach a target id (the join-table row is written on save).
 
+## Call statements
+
+A call on a line of its own is a statement: a sibling operation or function
+(`recalculate()`), an operation on a value (`order.confirm()`), a domain-service
+or port operation (`Pricing.quote(order)`), a resource verb, or a delete
+(`Order.remove(o)`).
+
+```ddd
+commandHandler Close(id: Order id) {
+  let o = Order.get(id)   // a read binds with `let`
+  o.close()               // a call statement
+}
+```
+
+A head that answers no call is refused (`loom.statement-receiver`): a
+criterion, enum, value object, event, projection, payload or channel; an
+operation a domain service or port does not declare; and, in a handler or
+workflow body, a read or `create` whose result the line would drop.
+
 ## `create` / `destroy` — lifecycle actions
 
 `create [name](params) { body }` is the factory marker: an **unnamed** `create(...)` makes the aggregate constructible over HTTP (`POST /<aggs>` + a static factory whose input is the parameter list — or, for the empty `create()`, the whole client-suppliable field set; see below); `destroy [name][(params)] { body }` is the terminator (`DELETE /{id}`). Neither is ever `private` or `extern`. The `crud` capability injects the canonical pair plus an `update`. Two gates are distinct: the **domain factory** `Agg.create(...)` is emitted for every *constructible* aggregate — one that declares a create, or whose every invariant is satisfiable from the create input (`isConstructible`, `src/ir/enrich/wire-projection.ts`) — and is parameterized over the create-input field set, while the **REST** `POST /<aggs>` appears only when a canonical `create` is actually declared (by hand or by `crud`). Field defaults do not decide either: a default only makes that field optional *input*.
@@ -840,7 +859,7 @@ The full runnable example is [`examples/event-sourcing.ddd`](../../examples/even
 `operation foo(): X or Error { … return … }` declares an `or`-union return; instead of throwing, the body answers a designed-in outcome that the route translates: `return` a success, answered 200 (on a hand-written route, at the success status its api declares), and [`fail`](#fail--the-declared-error) a declared error, answered at its RFC-7807 status. Each answer is tagged at lowering with the variant whose structural shape matches the returned value. An `error` with no stdlib status and no `httpStatus <Error> -> <code>` line on the serving `api` defaults to **500** and warns (`loom.unmapped-error-status`).
 
 ```ddd
-context Orders {
+context Orders has handlers {
   error NotAllowed { reason: string }
   aggregate Order is optimisticallyConcurrent {
     status: Status
@@ -1116,12 +1135,11 @@ The frontend form awaits a remote operation and matches its result:
 
 ```ddd
 ui Console {
-  api Orders: OrdersApi
   page OrderPage(id: Order id) {
     route: "/orders/:id"
     state { message: string = "" }
     action place() {
-      match await Orders.Order.place() {
+      match await OrdersApi.Order.place() {
         Order o      => { message := "placed" }
         NotAllowed e => { message := e.reason }
       }
@@ -1131,7 +1149,7 @@ ui Console {
 }
 ```
 
-The `await` is the **effect marker**. A bare `Orders.Order.place()` in an action body is `loom.missing-effect-marker` (an error — every remote mutating command is awaited and its result matched); the same call inside a render-tree lambda is `loom.effect-in-lambda`; an instance op needs a `:id` route param in scope (`loom.instance-effect-needs-route-id`); the call's arguments must match the operation signature (`loom.match-await-arg-mismatch` / `loom.match-await-arg-type`). A context-local `error` resolves in an arm only when the page's `api X: Y` handle binds the context that owns it.
+The `await` is the **effect marker**. A bare `OrdersApi.Order.place()` in an action body is `loom.missing-effect-marker` (an error — every remote mutating command is awaited and its result matched); the same call inside a render-tree lambda is `loom.effect-in-lambda`; an instance op needs a `:id` route param in scope (`loom.instance-effect-needs-route-id`); the call's arguments must match the operation signature (`loom.match-await-arg-mismatch` / `loom.match-await-arg-type`). A context-local `error` resolves in an arm only when an api of the page's system routes the context that owns it.
 
 ::: tabs frontend
 == react
@@ -1248,7 +1266,7 @@ An `extern` handler keeps the routed dispatch but calls a user-owned implementat
 
 ## `if` — the boolean branch
 
-`if cond { … } [else if cond { … }]* [else { … }]` branches on a boolean expression inside any domain body (an `operation`, `create`, `destroy`, applier, or domain-service body). `else` is optional and `else if` chains. The condition is a full boolean expression except that a form opening its own `{` (a part / value-object construction, an object literal, a `match`) must be parenthesised, or it would claim the `if`'s body block. A `return` inside a branch is an early exit: lowering moves the statements after the `if` into the branch that does not return, so every backend receives each `return` as the last statement of its block. A `ui` body refuses it with `loom.if-stmt-page-body-unsupported` — a page expresses a condition as a value (`cond ? a : b` or `match`).
+`if cond { … } [else if cond { … }]* [else { … }]` branches on a boolean expression inside any domain body (an `operation`, `create`, `destroy`, applier, or domain-service body). `else` is optional and `else if` chains. The condition is a `bool` (`loom.if-not-bool`): a number or a text is compared, not tested. It is a full boolean expression except that a form opening its own `{` (a part / value-object construction, an object literal, a `match`) and a ternary must be parenthesised, or it would claim the `if`'s body block. A `return` inside a branch is an early exit: lowering moves the statements after the `if` into the branch that does not return, so every backend receives each `return` as the last statement of its block. A `ui` body refuses it with `loom.if-stmt-page-body-unsupported` — a page expresses a condition as a value (`cond ? a : b` or `match`).
 
 ```ddd
 context Tasks {
@@ -1423,7 +1441,7 @@ system Shop {
       workflow checkout transactional {
         orderId: Order id
         create(target: Order id) by target {
-          send PlaceOrderCommand { id: target }
+          send PlaceOrder { id: target }
         }
       }
 
@@ -1444,7 +1462,6 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui Web {
-    api Shop: ShopApi
     page Home {
       route: "/"
       state { count: int = 0 }
@@ -1453,7 +1470,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: Web { Shop: api } port: 3001 }
+  deployable web { platform: web design: mantine targets: api ui: Web port: 3001 }
 }
 ```
 

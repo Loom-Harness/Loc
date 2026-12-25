@@ -28,6 +28,7 @@
 // `jsExprLeaves.exprConvert` emits `new Decimal(…)` for a cast to money.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -38,7 +39,8 @@ const PAGE_OF: Record<string, RegExp> = {
   angular: /\/src\/app\/pages\/p\.component\.ts$/,
 };
 
-const SYSTEM = (framework: string, body: string): string => `
+const SYSTEM = (framework: string, body: string): string =>
+  bindUiApis(`
 system S {
   subdomain D {
     context C has handlers {
@@ -50,7 +52,6 @@ system S {
   resource st { for: C, kind: state, use: pg }
   ui W {
     framework: ${framework}
-    api C: Api
     page P {
       route: "/p"
       state { amt: money = money("1.50")  cap: money = money("9.99") }
@@ -58,9 +59,9 @@ system S {
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-  deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: W { C: api }, port: 3001 }
+  deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: W, port: 3001 }
 }
-`;
+`);
 
 async function page(framework: string, body: string): Promise<string> {
   const files = await generateSystemFiles(SYSTEM(framework, body));
@@ -110,11 +111,10 @@ describe("money intrinsics render in a page body on every JS frontend", () => {
         resource st { for: C, kind: state, use: pg }
         ui W {
           framework: react
-          api C: Api
           page P { route: "/p" state { n: int = 1 } body: Text(string(n.abs())) }
         }
         deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: W { C: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: W, port: 3001 }
       }
     `);
     const src = [...files].find(([k]) => PAGE_OF.react!.test(k))?.[1] ?? "";
@@ -142,7 +142,8 @@ function decimalImportLines(src: string): string[] {
   return src.split("\n").filter((l) => /^\s*import\s.*\bfrom\s+["']decimal\.js["']/.test(l));
 }
 
-const MONEY_FORM_SYSTEM = (framework: string): string => `
+const MONEY_FORM_SYSTEM = (framework: string): string =>
+  bindUiApis(`
 system MF {
   subdomain D {
     context C has handlers {
@@ -154,16 +155,15 @@ system MF {
   resource st { for: C, kind: state, use: pg }
   ui W {
     framework: ${framework}
-    api C: Api
     page P {
       route: "/p"
       body: CreateForm(of: A)
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-  deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: W { C: api }, port: 3001 }
+  deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: W, port: 3001 }
 }
-`;
+`);
 
 describe("a money form field yields exactly one decimal.js import (M-T1.23)", () => {
   it("react and svelte — a money input builds no Decimal, and the page imports none", async () => {
@@ -242,11 +242,10 @@ describe("the FormState alias rides a type-only import specifier (M-T1.23)", () 
         resource st { for: C, kind: state, use: pg }
         ui W {
           framework: svelte
-          api C: Api
           page P(id: A id) { route: "/p/:id" body: OperationForm(of: A, op: reprice) }
         }
         deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-        deployable web { platform: web design: shadcnSvelte, targets: api, ui: W { C: api }, port: 3001 }
+        deployable web { platform: web design: shadcnSvelte, targets: api, ui: W, port: 3001 }
       }
     `);
     const src = [...files].find(([k]) => PAGE_OF.svelte!.test(k))?.[1] ?? "";
@@ -278,7 +277,6 @@ describe("a React component brings its own `Decimal` into scope (M-T1.23)", () =
         resource st { for: C, kind: state, use: pg }
         ui W {
           framework: react
-          api C: Api
           component Wallet() {
             state { amt: money = money("1.50") }
             body: Text(string(amt))
@@ -286,7 +284,7 @@ describe("a React component brings its own `Decimal` into scope (M-T1.23)", () =
           page P { route: "/p" body: Wallet() }
         }
         deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: W { C: api }, port: 3001 }
+        deployable web { platform: web design: mantine, targets: api, ui: W, port: 3001 }
       }
     `);
     const src = [...files].find(([k]) => /\/src\/components\/Wallet\.tsx$/.test(k))?.[1] ?? "";
@@ -326,9 +324,9 @@ describe("the Svelte api module exports the dual FormState/Payload aliases (M-T1
       api Api has routes(of: D)
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
-      ui W { framework: svelte  api C: Api  page P { route: "/p" body: CreateForm(of: A) } }
+      ui W { framework: svelte  page P { route: "/p" body: CreateForm(of: A) } }
       deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-      deployable web { platform: web design: shadcnSvelte, targets: api, ui: W { C: api }, port: 3001 }
+      deployable web { platform: web design: shadcnSvelte, targets: api, ui: W, port: 3001 }
     }
   `;
 
@@ -357,9 +355,9 @@ describe("the Svelte api module exports the dual FormState/Payload aliases (M-T1
         api Api has routes(of: D)
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        ui W { framework: svelte  api C: Api  page P { route: "/p" body: CreateForm(of: B) } }
+        ui W { framework: svelte  page P { route: "/p" body: CreateForm(of: B) } }
         deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-        deployable web { platform: web design: shadcnSvelte, targets: api, ui: W { C: api }, port: 3001 }
+        deployable web { platform: web design: shadcnSvelte, targets: api, ui: W, port: 3001 }
       }
     `);
     const src = [...files].find(([k]) => /\/src\/lib\/api\/b\.ts$/.test(k))?.[1] ?? "";

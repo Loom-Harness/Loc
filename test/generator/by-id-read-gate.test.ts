@@ -64,7 +64,7 @@ const BACKENDS = [
     name: "node",
     file: "orders/dispatch.ts",
     region: (out: string): string =>
-      sliceFrom(out, "export async function dispatchGetOrderByIdQuery(", "\n}\n"),
+      sliceFrom(out, "export async function dispatchGetOrderById(", "\n}\n"),
     guard:
       'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError("Forbidden: find byId");',
     read: "orders.findById(",

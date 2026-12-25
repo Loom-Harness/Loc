@@ -110,7 +110,7 @@ system ReadAuditSys {
       workflow Greeter {
         on(e: Admitted) {
           send VisitOf { visit: e.visit }
-          send CreatePatientCommand { name: "greeted", home: Address { street: "-", city: "-" } }
+          send CreatePatient { name: "greeted", home: Address { street: "-", city: "-" } }
         }
       }
 
@@ -125,14 +125,26 @@ system ReadAuditSys {
         return v.findings
       }
 
+      projection VisitTotals { visits: int  from Visit as v  select visits = count() }
       queryHandler CardCount(): int {
-        let cards = VisitCard.all()
-        return cards.count
+        let totals = VisitTotals.get()
+        return totals.visits
       }
 
-      queryHandler Cards(): VisitCard[] {
+      // A body that reads a row and answers nothing of it.
+      queryHandler WasAdmitted(visit: Visit id): bool {
+        let a = Admissions.get(visit)
+        return a.visit == visit
+      }
+
+      queryHandler Cards(): VisitCard paged {
         let cards = VisitCard.all()
         return cards
+      }
+
+      queryHandler AdmissionPage(): Admissions paged {
+        let rows = Admissions.all()
+        return rows
       }
 
       criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
@@ -160,6 +172,8 @@ system ReadAuditSys {
     route GET "/visits/{visit}/ward-findings" -> Wards.Findings
     route GET "/cards/count" -> Wards.CardCount
     route GET "/cards" -> Wards.Cards
+    route GET "/admission-page" -> Wards.AdmissionPage
+    route GET "/visits/{visit}/was-admitted" -> Wards.WasAdmitted
     route GET "/trail/{row}" -> Wards.Trail
   }
   storage pg { type: postgres }
@@ -255,7 +269,7 @@ system ReadAuditSys {
     expect(api.wards.trail(v.id).total).toBe(0)
 
     as { id: "mia", role: "medic" }
-    expect(api.wards.cards().where(c => c.patientName == "Ada").count).toBeGreaterThanOrEqual(1)
+    expect(api.wards.cards().items.where(c => c.patientName == "Ada").count).toBeGreaterThanOrEqual(1)
     as { id: "ann", role: "auditor" }
     let card = api.wards.trail(v.id).items.where(e => e.targetType == "VisitCard")
     expect(card.count).toBe(2)
@@ -296,6 +310,16 @@ system ReadAuditSys {
     expect(trail.count).toBe(1)
     expect(trail.first().targetType).toBe("Admissions")
     expect(trail.first().subjectId).toBe(ada.id)
+
+    // A page of the rows records each one it serves; a body that only reads one, none.
+    as { id: "mia", role: "medic" }
+    expect(api.wards.wasAdmitted(v)).toBe(true)
+    expect(api.wards.admissionPage().total).toBeGreaterThanOrEqual(1)
+    as { id: "ann", role: "auditor" }
+    expect(api.wards.trail(v.id).total).toBe(2)
+    let paged = api.wards.trail(v.id).items.where(e => e.action == "AdmissionPage")
+    expect(paged.count).toBe(1)
+    expect(paged.first().subjectId).toBe(ada.id)
   }
 
   test e2e "a part answered by itself, and the row's history" against d {

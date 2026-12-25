@@ -1,4 +1,0 @@
-{
-  "test/language/parsing/multifile-project.test.ts#bf000b47fc :: nobody-knows": {"n": 1, "why": "a page calling a file-level component (`TaskActions`): the pass does not resolve file-level components", "issue": "#6138"},
-  "test/language/parsing/multifile-project.test.ts#bf000b47fc :: unknown{unresolved-name}": {"n": 1, "why": "a page calling a file-level component (`TaskActions`): the pass does not resolve file-level components", "issue": "#6138"}
-}

@@ -15,6 +15,7 @@
 // JS-family frontend gets the same zero value.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -39,12 +40,12 @@ async function genPage(
   framework: "react" | "svelte" = "react",
   action = "",
 ): Promise<string> {
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(
+    bindUiApis(`
     system S {
       ${DOMAIN}
       ui WebApp {
         framework: ${framework}
-        api Sales: SalesApi
         page X {
           route: "/x"
           ${state}
@@ -57,10 +58,11 @@ async function genPage(
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web {
         platform: web${designClauseFor(framework)},
-        targets: api, ui: WebApp { Sales: api }, port: 3001
+        targets: api, ui: WebApp, port: 3001
       }
     }
-  `);
+  `),
+  );
   const key = [...files.keys()].find((k) => /\/(x\.tsx|\+page\.svelte)$/.test(k));
   if (!key) throw new Error(`page not found; have:\n${[...files.keys()].join("\n")}`);
   return files.get(key)!;

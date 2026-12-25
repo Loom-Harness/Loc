@@ -17,7 +17,7 @@ const src = `
     storage db { type: postgres }
     resource st { for: C, kind: state, use: db }
     deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
-    deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
+    deployable web { platform: web design: shadcn, targets: api, ui: W { A: api }, port: 3001 }
   }
 
   language Domain {

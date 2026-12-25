@@ -11,20 +11,6 @@ import { execFileSync, execSync } from "node:child_process";
 import * as net from "node:net";
 import { expect } from "vitest";
 
-/**
- * Unwrap a list-endpoint body to its row array.  The default `findAll`
- * (`GET /api/<plural>`) returns a paged envelope `{ items, page, pageSize,
- * total, totalPages }`; some list routes (e.g. `by_number`) still return a
- * bare array.  Accept either so the isolation assertions are shape-agnostic.
- */
-function rows<T>(body: unknown): T[] {
-  if (Array.isArray(body)) return body as T[];
-  if (body && typeof body === "object" && Array.isArray((body as { items?: unknown }).items)) {
-    return (body as { items: T[] }).items;
-  }
-  throw new Error(`expected a list or {items:[…]} envelope, got: ${JSON.stringify(body)}`);
-}
-
 /** The dev-stub verifier merges this base64-JSON over the built-in stub user. */
 export function claims(tenantId: string): Record<string, string> {
   return {
@@ -40,6 +26,7 @@ export function claims(tenantId: string): Record<string, string> {
 // names locally, so the `hasDocker()` call below was an unresolved identifier
 // (TS2304, and a ReferenceError on the docker-absent path).
 import { hasDocker, requireDocker } from "./docker-probe.js";
+import { listedRows } from "./listed-rows.js";
 
 export { hasDocker, requireDocker };
 
@@ -186,11 +173,11 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   expect(crossRead.status).toBe(404);
 
   // tenant-b's list does not contain the row; tenant-a's does.
-  const listB = rows<{ id: string }>(
+  const listB = listedRows<{ id: string }>(
     await (await fetch(`${base}/api/invoices`, { headers: claims("org-b") })).json(),
   );
   expect(listB.map((r) => r.id)).not.toContain(id);
-  const listA = rows<{ id: string }>(
+  const listA = listedRows<{ id: string }>(
     await (await fetch(`${base}/api/invoices`, { headers: claims("org-a") })).json(),
   );
   expect(listA.map((r) => r.id)).toContain(id);
@@ -261,7 +248,7 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   expect(foreignOrg.status).toBe(404);
 
   // …and the list is scoped to exactly your own tenant.
-  const orgList = rows<{ id: string }>(
+  const orgList = listedRows<{ id: string }>(
     await (await fetch(`${base}/api/organizations`, { headers: claims(orgAId) })).json(),
   );
   expect(orgList.map((o) => o.id)).toEqual([orgAId]);
@@ -282,7 +269,7 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   const malformed = claims("not-a-guid");
   const badList = await fetch(`${base}/api/organizations`, { headers: malformed });
   expect(badList.status, await badList.clone().text()).toBe(200);
-  expect(rows<{ id: string }>(await badList.json())).toEqual([]);
+  expect(listedRows<{ id: string }>(await badList.json())).toEqual([]);
 
   const badGet = await fetch(`${base}/api/organizations/${orgAId}`, { headers: malformed });
   expect(badGet.status, await badGet.clone().text()).toBe(404);
@@ -292,7 +279,7 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   // nothing this principal owns.
   const badInvoices = await fetch(`${base}/api/invoices`, { headers: malformed });
   expect(badInvoices.status, await badInvoices.clone().text()).toBe(200);
-  expect(rows<{ id: string }>(await badInvoices.json()).map((r) => r.id)).not.toContain(id);
+  expect(listedRows<{ id: string }>(await badInvoices.json()).map((r) => r.id)).not.toContain(id);
 }
 
 /** The parts of a refusal a client can observe, minus the per-request ones
@@ -378,7 +365,7 @@ async function assertReferenceAdmission(
 
   // Nothing the refused requests named reached a row: tenant-b still has the one
   // payment, still linked to its own invoice.
-  const payments = rows<{ id: string; invoice: string }>(
+  const payments = listedRows<{ id: string; invoice: string }>(
     await (await fetch(`${base}/api/payments`, { headers: asB })).json(),
   );
   expect(payments.map((p) => [p.id, p.invoice])).toEqual([[payment, invB]]);
@@ -479,7 +466,7 @@ export async function assertHierarchyIsolation(base: string, pg: Postgres): Prom
   async function labels(plural: string, orgId: string): Promise<string[]> {
     const r = await fetch(`${base}/api/${plural}`, { headers: claims(orgId) });
     expect(r.status, await r.clone().text()).toBe(200);
-    return rows<{ label: string }>(await r.json())
+    return listedRows<{ label: string }>(await r.json())
       .map((x) => x.label)
       .sort();
   }
@@ -621,7 +608,7 @@ export async function assertTenantContextGate(
   async function labels(headers: Record<string, string>): Promise<string[]> {
     const r = await fetch(`${base}/api/accounts`, { headers });
     expect(r.status, await r.clone().text()).toBe(200);
-    return rows<{ label: string }>(await r.json())
+    return listedRows<{ label: string }>(await r.json())
       .map((x) => x.label)
       .sort();
   }
@@ -799,7 +786,7 @@ export async function assertShareable(base: string): Promise<void> {
   async function names(who: Record<string, string>): Promise<string[]> {
     const r = await send(who, "GET", "/api/categories");
     expect(r.status, r.text).toBe(200);
-    return rows<{ name: string }>(r.json)
+    return listedRows<{ name: string }>(r.json)
       .map((x) => x.name)
       .sort();
   }
@@ -867,7 +854,7 @@ export async function assertShareable(base: string): Promise<void> {
   const folded = async (who: Record<string, string>): Promise<string[]> => {
     const r = await send(who, "GET", "/api/projections/renames");
     expect(r.status, r.text).toBe(200);
-    return rows<{ category: string }>(r.json).map((x) => x.category);
+    return listedRows<{ category: string }>(r.json).map((x) => x.category);
   };
   // The fold is a durable listener, delivered from the outbox by the relay.
   await expect.poll(() => folded(sharer), { timeout: 20_000, interval: 250 }).toEqual([tools]);
@@ -945,7 +932,7 @@ export async function assertAccessRecord(base: string, pg: Postgres): Promise<vo
   async function recordsIn(org: string): Promise<Record_[]> {
     const r = await list(principal(org, "agent", uuid()));
     expect(r.status, await r.clone().text()).toBe(200);
-    return rows<Record_>(await r.json());
+    return listedRows<Record_>(await r.json());
   }
 
   const table = runSql(

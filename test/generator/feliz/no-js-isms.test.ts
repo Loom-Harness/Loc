@@ -83,17 +83,16 @@ system Shop {
         operation rename(newName: string) { name := newName }
       }
       workflow restock transactional {
-        create(sku: string, qty: int) { precondition qty > 0  send CreateProductCommand { name: sku, price: 0, inStock: true, status: Status.active, contact: Contact { email: sku, phone: sku } } }
+        create(sku: string, qty: int) { precondition qty > 0  send CreateProduct { name: sku, price: 0, inStock: true, status: Status.active, contact: Contact { email: sku, phone: sku } } }
       }
     }
   }
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp has scaffold(aggregates: [Product, Category], workflows: [restock], api: [ShopApi]) {
-    api Shop: ShopApi
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 }
 }
 `;
 
@@ -125,20 +124,22 @@ system Shop {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page Products {
       route: "/"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: Stack {
         Heading { "Products", level: 1 },
         Badge { "beta" },
         Divider { },
         QueryView {
-          of: Shop.Product.all,
+          of: ShopApi.Product.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
           loading: Skeleton { },
           error: Alert { "Failed" },
           empty: Text { "None" },
           data: rows => Table {
-            rows: rows,
+            rows: rows.items,
+            page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
             Column { "Product", p => Stack {
               Text { p.name },
               Money { p.price },
@@ -152,7 +153,7 @@ system Shop {
     page ProductDetail {
       route: "/p/:id"
       body: QueryView {
-        of: Shop.Product.byId(id), single: true,
+        of: ShopApi.Product.byId(id), single: true,
         loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
         data: p => Stack {
           Heading { p.name, level: 1 },
@@ -165,7 +166,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 }
 }
 `;
 
@@ -184,14 +185,13 @@ system Shop {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     page Home {
       route: "/"
       body: Stack { Heading { "Hi", level: 1 }, Text { currentUser.email } }
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { Shop: api } port: 3005 auth: ui }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 auth: ui }
 }
 `;
 

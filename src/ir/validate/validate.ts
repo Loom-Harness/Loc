@@ -4,6 +4,7 @@ import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loo
 import { allContexts } from "../types/loom-ir.js";
 import { membershipAggregateOf } from "../util/membership-aggregate.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
+import { validateAnonymousPrincipalReads } from "./checks/anonymous-principal-checks.js";
 import { validateAnonymousRoutes } from "./checks/anonymous-route-checks.js";
 import {
   validateApiHttpStatuses,
@@ -23,7 +24,9 @@ import {
 } from "./checks/body-stmt-vocabulary.js";
 import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
+import { validateCapabilitiesOnEventSourced } from "./checks/capability-event-sourced-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
+import { validateContextRootNames } from "./checks/context-root-name-checks.js";
 import { validateContractNames } from "./checks/contract-name-checks.js";
 import { validateCreateCallSites } from "./checks/create-call-checks.js";
 import { validateDeclaredCreateParams } from "./checks/create-params-checks.js";
@@ -32,8 +35,10 @@ import { validateCrudishHardDelete } from "./checks/crud-hard-delete-checks.js";
 import { validateCustomDesignPacks } from "./checks/design-pack-checks.js";
 import type { LoomDiagnostic } from "./checks/diagnostic.js";
 import { validateDomainServices } from "./checks/domain-service-checks.js";
+import { validateE2ECallShapes } from "./checks/e2e-call-shape-checks.js";
 import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks.js";
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
+import { validateEventKeys } from "./checks/event-key-checks.js";
 import { validateEventDefaults, validateEventStreamReads } from "./checks/event-stream-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
 import { validateFrozenTargets } from "./checks/frozen-target-checks.js";
@@ -43,7 +48,7 @@ import { validateHandlerUnionAnswer } from "./checks/handler-union-answer-checks
 import {
   validateHistoryReads,
   validateTrailReadable,
-  validateUnpagedHistoryReads,
+  validateUnpagedListReads,
 } from "./checks/history-read-checks.js";
 import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
@@ -71,6 +76,7 @@ import { validateObservers } from "./checks/observe-checks.js";
 import { validateOptionalBindings } from "./checks/optional-binding-checks.js";
 import { validateOrglessGates } from "./checks/orgless-gate-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
+import { validatePermissionRefs } from "./checks/permission-ref-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
 import { validatePortBindings, validatePortContext } from "./checks/port-checks.js";
 import { validateProjections } from "./checks/projection-checks.js";
@@ -95,14 +101,17 @@ import {
   validateReadObservers,
   validateSubjectFields,
 } from "./checks/read-observe-checks.js";
+import { validateRemoteCallArgs } from "./checks/remote-call-args-checks.js";
 import { validateMemberRepositoryAccess } from "./checks/repo-access-checks.js";
 import { validateReservedFieldNames } from "./checks/reserved-field-name-checks.js";
 import { validateReservedSurfaces } from "./checks/reserved-surfaces.js";
 import { validateResourceOpPlacement } from "./checks/resource-op-positions.js";
 import { validateResourceReadGates } from "./checks/resource-read-gate-checks.js";
 import { validateResponseRecords } from "./checks/response-record-checks.js";
+import { validateRootTypeNames } from "./checks/root-type-name-checks.js";
 import { validateRowRuledEvents } from "./checks/row-ruled-event-checks.js";
 import { validateSavePreconditions } from "./checks/save-precondition-checks.js";
+import { validateSeedRequiredFields } from "./checks/seed-required-checks.js";
 import { validateSensitiveFlow } from "./checks/sensitive-flow-checks.js";
 import {
   validateSensitiveCommandResults,
@@ -123,9 +132,7 @@ import {
   validateFunctionBlockBodies,
   validateLifecycleBodyDropped,
   validateNamedLifecycleDropped,
-  validatePermissionRefs,
   validateReservedStructuralErrorNames,
-  validateUiPermissionRefs,
   validateUniqueColumns,
   validateUniqueTpcBase,
   validateUnmappedErrorStatuses,
@@ -208,10 +215,7 @@ import { validateTestThrowShapes } from "./checks/test-throw-checks.js";
 import { validateThemeTokens } from "./checks/theme-token-checks.js";
 import { validateTimerSources } from "./checks/timer-checks.js";
 import { validateTransactionHints } from "./checks/transaction-hint-checks.js";
-import {
-  validateUiBackendBindings,
-  validateUiReadsServed,
-} from "./checks/ui-backend-binding-checks.js";
+import { validateUiReadsServed } from "./checks/ui-backend-binding-checks.js";
 import {
   validateUiBodyRules,
   validateUiBodyVocabulary,
@@ -248,6 +252,7 @@ export {
 } from "./checks/diagnostic.js";
 export { firstNonQueryableNode } from "./checks/shared.js";
 
+import { inLanguageOf } from "../../util/naming.js";
 import { contextView } from "../util/tenancy-view.js";
 import { validateCreatePosition } from "./checks/create-position-checks.js";
 import { validateInstanceViews } from "./checks/instance-view-checks.js";
@@ -298,12 +303,23 @@ export function validateLoomModel(
   loom: EnrichedLoomModel,
   options: ValidateLoomModelOptions = {},
 ): LoomDiagnostic[] {
+  return inLanguageOf(loom, () => validateLoomModelIn(loom, options));
+}
+
+function validateLoomModelIn(
+  loom: EnrichedLoomModel,
+  options: ValidateLoomModelOptions = {},
+): LoomDiagnostic[] {
   const diags: LoomDiagnostic[] = [];
   // Workspace-scope uniqueness checks — only meaningful once a
   // project may span multiple `.ddd` files (Stage A multi-file).
   // Harmless for single-file projects: every collection is small
   // and the checks short-circuit when there are no duplicates.
   validateWorkspaceUniqueness(loom, diags);
+  // …and the model root's type names across kinds (value object / enum /
+  // payload), wherever each file declares them.
+  validateRootTypeNames(loom, diags);
+  validateContextRootNames(loom, diags);
   // Several tenancies: what may not cross from one to another.  Until nothing
   // does, a tenancy's view is not a complete system, and the checks below that
   // read one would report what the crossing causes.
@@ -326,6 +342,7 @@ export function validateLoomModel(
   validateTestClock(loom, diags);
   validateTestDelivery(loom, diags);
   validateTestThrowShapes(loom, diags);
+  validateE2ECallShapes(loom, diags);
   for (const sys of loom.systems) {
     validateSystem(sys, diags);
     validateUnservedApis(sys, diags);
@@ -336,11 +353,6 @@ export function validateLoomModel(
     // read it — the loader would otherwise be the first to find its defects.
     validateCustomDesignPacks(sys, options.designPacks, diags);
     validateThemeTokens(sys, diags);
-    // Page gates and bodies name permissions too, and `validatePermissionRefs`
-    // walks only CONTEXT bodies — so an unresolvable `permissions.<name>` in a
-    // `ui` lowered to the sentinel and rendered as a literal no principal can
-    // hold, silently forbidding the page.  Same code, same sentinel, ui walk.
-    for (const ui of sys.uis) validateUiPermissionRefs(ui, diags);
     validateComposeUniqueness(sys, diags);
     validateGatewayParts(sys, diags);
     perTenancy(sys, diags, validateDuplicateTables);
@@ -379,7 +391,6 @@ export function validateLoomModel(
     // UI ↔ backend wiring: a frontend is generated against the ONE backend in
     // `targets:`, so a ui whose api handles fan out across several is refused
     // rather than emitted half-wired.
-    validateUiBackendBindings(sys, diags);
     // …and a page reading an aggregate the `targets:` backend does not serve
     // (typically a `scaffold(subdomains: …)` selecting an unserved subdomain)
     // is refused here rather than failing on a generated page.
@@ -395,6 +406,7 @@ export function validateLoomModel(
     perTenancy(sys, diags, validateBrokerEventMasks);
     perTenancy(sys, diags, validateAnonymousRoutes);
     perTenancy(sys, diags, validateDisclosures);
+    perTenancy(sys, diags, validateAnonymousPrincipalReads);
     validateLiveViewHoisting(sys, diags);
     validateFrontendPropTypes(sys, diags);
     validateFlutterActionBodies(sys, diags);
@@ -415,7 +427,7 @@ export function validateLoomModel(
     validateFlutterPrimitiveSupport(sys, diags);
     validateRelayTargetNotSubscribed(sys, diags);
     validatePagedQueryHandlerShape(sys, diags);
-    validateUnpagedHistoryReads(sys, diags);
+    validateUnpagedListReads(sys, diags);
     validateAbstractProjectionSources(sys, diags);
     validateBaseReads(sys, diags);
     perTenancy(sys, diags, validateColumnlessProjectionSources);
@@ -495,6 +507,7 @@ export function validateLoomModel(
   }
   // Per-context checks apply uniformly whether the context is
   // bundled in a system's modules or sits at the top level.
+  validateEventKeys(loom, diags);
   const contexts = [...allContexts(loom)];
   for (const c of contexts) {
     validateQueryableWheres(c, diags);
@@ -506,6 +519,8 @@ export function validateLoomModel(
     validateRetrievals(c, diags);
     validateRawSeedColumns(c, diags);
     validateSeedFieldNames(c, diags);
+    validateSeedRequiredFields(c, diags);
+    validateRemoteCallArgs(c, diags);
     validatePagedParamNames(c, diags);
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);
@@ -581,13 +596,13 @@ export function validateLoomModel(
     validateCurrentUserScope(c, diags);
     validateFieldDefaults(c, diags);
     validateContainmentCycles(c, diags);
-    validatePermissionRefs(c, diags);
     validateResourceOpPlacement(c, [...allContexts(loom)], diags);
     validatePortContext(c, diags);
     validateLifecycleBodyDropped(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateNamedLifecycleDropped(c, diags);
     validateUnmappedErrorStatuses(c, diags);
     validateReservedStructuralErrorNames(c, diags);
+    validateCapabilitiesOnEventSourced(c, diags);
     validateSavePreconditions(c, loom, diags);
     validateAppendOnlyWrites(c, diags);
     validateObservers(c, loom, systemOfContext.get(c), diags);
@@ -611,6 +626,11 @@ export function validateLoomModel(
     validateExposures(c, systemOfContext.get(c), diags);
     validateSensitiveFlow(c, diags);
   }
+  validatePermissionRefs(
+    contexts,
+    loom.systems.flatMap((s) => s.uis),
+    diags,
+  );
   validateExprIntegrity(loom, diags);
   validateMemberResolution(loom, diags);
   // `Agg.create(…)` CALL SITES against the factory the emitters actually

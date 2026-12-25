@@ -26,7 +26,7 @@ import { nodeFile } from "../_helpers/node-layout.js";
 const FIXTURE = `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       published enum Level { Low, High }
       published enum Tier { Basic, Gold }
       published valueObject Band { tier: Tier  since: datetime }
@@ -61,7 +61,7 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
     }

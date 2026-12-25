@@ -54,7 +54,7 @@ system S {
       workflow closeOrder {
         orderRef: Order id
         ${trigger} {
-          send FinishOrderCommand { id: ${trigger.startsWith("create(orderRef") ? "orderRef" : "e.order"} }
+          send FinishOrder { id: ${trigger.startsWith("create(orderRef") ? "orderRef" : "e.order"} }
         }
       }
     }
@@ -76,7 +76,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     expect(hit).toHaveLength(1);
     expect(hit[0]!.severity).toBe("warning");
     expect(hit[0]!.message).toContain("closeOrder.create(e: Shipped)");
-    expect(hit[0]!.message).toContain("the command 'FinishOrderCommand'");
+    expect(hit[0]!.message).toContain("the command 'FinishOrder'");
     expect(hit[0]!.message).toContain(`currentUser.isSystem || ${CLAIMS_GATE}`);
   });
 
@@ -109,7 +109,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     expect(ast).toEqual([]);
     const hit = ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable");
     expect(hit).toHaveLength(1);
-    expect(hit[0]!.message).toContain("the command 'FinishOrderCommand'");
+    expect(hit[0]!.message).toContain("the command 'FinishOrder'");
     expect(hit[0]!.message).toContain(`\`requires currentUser.isSystem || ${CLAIMS_GATE}\``);
     const admitted = await diags(src(`currentUser.isSystem || ${CLAIMS_GATE}`));
     expect(admitted.ast).toEqual([]);
@@ -198,14 +198,14 @@ system Sweeper {
           ${
             read === "scoped" || read === "anyTenant"
               ? `let js = Job.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
-          for j in js { ${read === "anyTenant" ? "with currentTenant = j.tenantId { send CloseJobCommand { id: j.id } }" : "send CloseJobCommand { id: j.id }"} }`
+          for j in js { ${read === "anyTenant" ? "with currentTenant = j.tenantId { send CloseJob { id: j.id } }" : "send CloseJob { id: j.id }"} }`
               : `let j = Job.find(ByCode("x"))${read === "findAnyTenant" ? " ignoring tenantOwned" : ""}
-          if let k = j { ${read === "findAnyTenant" ? "with currentTenant = k.tenantId { send CloseJobCommand { id: k.id } }" : "send CloseJobCommand { id: k.id }"} }`
+          if let k = j { ${read === "findAnyTenant" ? "with currentTenant = k.tenantId { send CloseJob { id: k.id } }" : "send CloseJob { id: k.id }"} }`
           }
         }
       }
     }
-    context Accounts {
+    context Accounts has handlers {
       aggregate Organization has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
@@ -235,11 +235,11 @@ describe("loom.timer-tenant-read (ruling D1)", () => {
       .replace(
         `create(t: SweepTick) by t.sweep {
           let js = Job.all(ByCode("x"))
-          for j in js { send CloseJobCommand { id: j.id } }
+          for j in js { send CloseJob { id: j.id } }
         }`,
         `create(t: SweepTick) by t.sweep {
           let j = Job.get(t.job)
-          send CloseJobCommand { id: j.id }
+          send CloseJob { id: j.id }
         }`,
       )
       .replace(
@@ -277,5 +277,80 @@ describe("loom.timer-tenant-read (ruling D1)", () => {
     );
     const { ir } = await diags(src);
     expect(ir.filter((d) => d.code === "loom.timer-tenant-read")).toEqual([]);
+  });
+});
+
+/** Every way a timer reactor's body reaches a repository. */
+describe("loom.timer-tenant-read reads every read form", () => {
+  const withBody = (body: string, members = "") =>
+    timer("scoped")
+      .replace(
+        `let js = Job.all(ByCode("x"))
+          for j in js { send CloseJob { id: j.id } }`,
+        body,
+      )
+      .replace("workflow sweepRun {", `${members}\n      workflow sweepRun {`);
+  const hits = async (src: string) => {
+    const { ast, ir } = await diags(src);
+    expect(ast).toEqual([]);
+    expect(ir.filter((d) => d.severity === "error" && d.code !== "loom.timer-tenant-read")).toEqual(
+      [],
+    );
+    return ir.filter((d) => d.code === "loom.timer-tenant-read").map((d) => d.message);
+  };
+  const service = (widen: string) =>
+    `domainService Counting { operation open(): int { let js = Job.all(ByCode("x"))${widen}  return js.count } }`;
+
+  it.each([
+    ["an `if let` criterion source", `if let j = Job.find(ByCode("x")) { let c = j.code }`],
+    ["a read nested in `if`", `if t.at > now() { let js = Job.all(ByCode("x")) }`],
+  ])("refuses %s", async (_name, body) => {
+    expect(await hits(withBody(body))).toHaveLength(1);
+  });
+
+  it("accepts an `if let` source widened with `ignoring tenantOwned`", async () => {
+    const body = `if let j = Job.find(ByCode("x")) ignoring tenantOwned {
+            with currentTenant = j.tenantId { send CloseJob { id: j.id } }
+          }`;
+    expect(await hits(withBody(body))).toEqual([]);
+  });
+
+  it("judges an `if let` over a bound local by the read that bound it", async () => {
+    const body = `let x = Job.find(ByCode("x")) ignoring tenantOwned
+          if let j = x {
+            with currentTenant = j.tenantId { send CloseJob { id: j.id } }
+          }`;
+    expect(await hits(withBody(body))).toEqual([]);
+  });
+
+  it("refuses a read a called domain service makes, and accepts it widened", async () => {
+    const found = await hits(withBody("let n = Counting.open()", service("")));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("Counting.open → Jobs.all(…)");
+    const widened = service(" ignoring tenantOwned");
+    expect(await hits(withBody("let n = Counting.open()", widened))).toEqual([]);
+  });
+
+  it("accepts a read inside `with currentTenant`", async () => {
+    const body = `let all = Job.all(ByCode("x")) ignoring tenantOwned
+          for o in all {
+            with currentTenant = o.tenantId {
+              let js = Job.all(ByCode("y"))
+              for j in js { send CloseJob { id: j.id } }
+            }
+          }`;
+    expect(await hits(withBody(body))).toEqual([]);
+  });
+
+  it("holds a shared-event reaction to the same read list", async () => {
+    // No timer: the event itself carries no tenant, so the reaction has no tenant.
+    const src = withBody(`if let j = Job.find(ByCode("x")) { let c = j.code }`).replace(
+      `  timerSource nightly { for: SweepTick, cron: "0 3 * * *" }\n`,
+      "",
+    );
+    const { ir } = await diags(src);
+    expect(
+      ir.filter((d) => d.code === "loom.tenantless-tenant-work").map((d) => d.message),
+    ).toEqual([expect.stringContaining("reads 'Job' outside a tenant scope")]);
   });
 });

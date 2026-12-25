@@ -131,8 +131,8 @@ system Acme {
             workflow placeOrder {
               create(customerId: string, productId: Products.Product id, quantity: int) {
                 precondition quantityMustBePositive: quantity > 0
-                  let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
-                  send AddLineOrderCommand { id: order, productId: productId, qty: quantity }
+                  let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
+                  send AddLineOrder { id: order, productId: productId, qty: quantity }
               }
             }
         }
@@ -221,9 +221,9 @@ system Acme {
     // - `api X has routes(of: M)` declares a contract derived from a module.
     // - `storage X { type: T }` declares a typed storage instance
     //   reusable across deployables.
-    // - `ui WebApp { api X: Y }` declares the UI's api dependencies.
     // - Deployables compose: backends `serves:` contracts + bind
-    //   modules to storages; frontends bind UI params to backends.
+    //   modules to storages; frontends bind each api a ui names to
+    //   its backend.
     //
     // The legacy `scaffold modules: Catalog, Sales, CustomerMgmt`
     // below in `ui WebApp` keeps emitting via the archetype path —
@@ -259,15 +259,9 @@ system Acme {
     // declarations inside this block.  See examples/sales-ui.ddd for
     // the rich form.
     //
-    // The `api X: Y` parameters declare the UI's api dependencies.
-    // Scaffold-synthesised pages (List/Detail/Form archetypes) emit
-    // through the legacy path and don't reference these params yet;
-    // future explicit `page` declarations on the same UI can use
-    // them directly (e.g. `body: Sales.Customer.all.data`).
+    // A page calls an api by its name (`CustomerMgmtApi.listCustomers()`);
+    // the scaffold names the ones its pages call.
     ui WebApp has scaffold(subdomains: [Catalog, Sales, CustomerMgmt], api: [CatalogApi, SalesApi, CustomerMgmtApi]) {
-        api Catalog:      CatalogApi
-        api Sales:        SalesApi
-        api CustomerMgmt: CustomerMgmtApi
     }
 
     // React + React Query + Zod + Mantine frontend.  References the
@@ -278,7 +272,7 @@ system Acme {
         platform: web
         design: mantine
         targets: api
-        ui: WebApp { Catalog: api, Sales: api, CustomerMgmt: api }
+        ui: WebApp { CatalogApi: api, SalesApi: api, CustomerMgmtApi: api }
         port: 3001
     }
 

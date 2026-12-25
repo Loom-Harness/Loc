@@ -37,7 +37,7 @@ import type {
   TypeIR,
 } from "../../types/loom-ir.js";
 import { loweredUniqueKey } from "../../types/lowered.js";
-import { indexColumnObstacle } from "../../util/index-column.js";
+import { manualIndexObstacle } from "../../util/index-column.js";
 import { resolveDataSourceForAggregate } from "../../util/resolve-datasource.js";
 import { hasTenantOwned } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -144,7 +144,7 @@ export function validateIndexSuggestions(sys: EnrichedSystemIR, diags: LoomDiagn
           if (isBooleanField(f.type)) continue;
           if (covered.has(snake(f.name))) continue;
           // Never suggest an `index:` entry the validator would refuse.
-          if (indexColumnObstacle(agg, agg.name, f, voNames)) continue;
+          if (manualIndexObstacle(agg, agg.name, f, voNames, ctx.aggregates)) continue;
           diags.push({
             severity: "warning",
             code: "loom.index-suggestion",

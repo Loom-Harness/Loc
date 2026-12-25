@@ -17,9 +17,11 @@
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../../src/api/index.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 
-const sys = (alphaRoute: string, betaRoute: string) => `
+const sys = (alphaRoute: string, betaRoute: string) =>
+  bindUiApis(`
 system RouteFloor {
   subdomain Work { context Ops has handlers {
     aggregate Job is optimisticallyConcurrent, has crud { name: string }
@@ -34,7 +36,7 @@ system RouteFloor {
   }
   deployable api { platform: node, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 8080 }
   deployable web { platform: web design: shadcnSvelte, targets: api, ui: Console, port: 3001 }
-}`;
+}`);
 
 const WHY =
   "the SvelteKit emitter's internal floor IS the subject — `loom.ui-page-route-collision` " +

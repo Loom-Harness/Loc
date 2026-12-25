@@ -13,7 +13,7 @@ Everything below was generated from one scratch system (`system Shop` — one `O
 ```ddd
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent { reference: string, total: money }
     }
   }
@@ -42,7 +42,7 @@ A `subdomain` is a **logical grouping** with no code of its own — it clusters 
 
 ```ddd
 subdomain Sales {
-  context Orders {
+  context Orders has handlers {
     enum Status { Pending, Shipped }
     aggregate Order is optimisticallyConcurrent {
       reference: string
@@ -59,7 +59,7 @@ No generated tab on its own — the domain inside a context is the subject of [A
 
 ### Foreign names
 
-Inside a context, a declaration of **another** context is written with its context: `Context.Name`. That holds in a type (`box: Directory.Addr`), an `X id` (`customer: Customers.Customer id`), a projection's `from` and `join`, and an event subscription (`on(e: Orders.OrderPlaced)`); `send Billing.ChargeAccount { … }` already spells its context. A bare name names a declaration of the enclosing context, a root-level declaration (the shared kernel, visible everywhere), or a built-in library declaration. A bare name that resolves to another context's declaration is refused (`loom.foreign-name-unqualified`). At system level, outside every context (a `ui`'s types, migration steps, `covers` / `entitles`), a bare name stays legal and an ambiguous one is refused as before.
+Inside a context, a declaration of **another** context is written with its context: `Context.Name`. That holds in a type (`box: Directory.Addr`), an `X id` (`customer: Customers.Customer id`), a projection's `from` and `join`, and an event subscription (`on(e: Orders.OrderPlaced)`); `send Billing.ChargeAccount { … }` already spells its context. A bare name names a declaration of the enclosing context, a root-level declaration (the shared kernel, visible everywhere), or a built-in library declaration. The enclosing context's declaration comes first, whatever its kind: a local `event Thing` is what `Thing` means there even where a sibling context declares a `valueObject Thing` (an `X id` is the exception: it takes a local aggregate or entity part, and otherwise refuses the foreign one with the qualified spelling to write). A bare name that resolves to another context's declaration is refused (`loom.foreign-name-unqualified`). A foreign type keeps its bare name in what the context generates, so a context cannot use `Directory.Addr` beside an `Addr` of its own, or beside another context's `Addr`, nor `Customers.Customer id` beside an aggregate `Customer` of its own (`loom.foreign-name-clash`): rename one. A subscription is matched by the event's bare name, so the same code refuses an `on(e: …)` reactor or fold, or an event-triggered `create(e: …)`, whose foreign event shares its name with an event the context declares or with a subscribed event of a third context, and a `ui` that listens to two events of one name. A deployable matches events the same way across everything it hosts, so it also refuses a hosted listener whose event shares its name with an event another hosted context declares or listens to. At system level, outside every context (a `ui`'s types, migration steps, `covers` / `entitles`), a bare name stays legal and an ambiguous one is refused as before.
 
 ```ddd
 subdomain Sales {
@@ -67,7 +67,7 @@ subdomain Sales {
     aggregate Customer is optimisticallyConcurrent, has crud { name: string }
     published event CustomerJoined { customer: Customer id }
   }
-  context Orders {
+  context Orders has handlers {
     aggregate Order is optimisticallyConcurrent, has crud { customer: Customers.Customer id  total: int }
     projection OrdersWithName {
       total: int
@@ -100,7 +100,7 @@ A declaration inside a context is internal to it. Another context may use only t
 
 ```ddd
 subdomain Sales {
-  context Orders {
+  context Orders has handlers {
     published enum Priority { Low, High }
     enum Stage { Draft, Placed }                       // internal
     published event OrderPlaced { order: Order id  priority: Priority }
@@ -167,7 +167,7 @@ deployable apiNode {
 deployable webReact {
   platform: web
   targets: apiNode
-  ui: Web { Sales: apiNode }
+  ui: Web { OrdersApi: apiNode }
   design: mantine
   port: 3000
 }
@@ -493,14 +493,14 @@ ui Admin has scaffold(subdomains: [Sales]) {
 deployable webVue {
   platform: web
   targets: apiNode
-  ui: Admin { Sales: apiNode }
+  ui: Admin { OrdersApi: apiNode }
   design: vuetify
 }
 
 deployable webReact {
   platform: web
   targets: apiNode          // inherit apiNode's module set + proxy its /api
-  ui: Web { Sales: apiNode } // bind the ui's `api Sales:` param to a backend
+  ui: Web { OrdersApi: apiNode } // the backend that serves the api the pages call
   design: mantine
   port: 3000
 }
@@ -508,19 +508,19 @@ deployable webReact {
 deployable webFeliz {
   platform: feliz design: "corporate"       // F#/Fable/Elmish — no design pack menu, daisyUI theme
   targets: apiNode
-  ui: Web { Sales: apiNode }
+  ui: Web { OrdersApi: apiNode }
   port: 3006
 }
 
 deployable webFlutter {
   platform: flutter         // Dart/Riverpod — web bundle in compose, apk/ipa via Makefile
   targets: apiNode
-  ui: Web { Sales: apiNode }
+  ui: Web { OrdersApi: apiNode }
   port: 3007
 }
 ```
 
-`targets:` is **module inheritance** — a frontend has no domain code of its own, so the enrichment pass copies the target backend's `moduleNames` onto it (`src/ir/enrich/enrichments.ts` → `enrichDeployables`). The `ui: Web { … }` compose-binding maps each api parameter declared in the `ui` block (`api Sales: OrdersApi`) to the backend deployable that supplies it. Two frontend families build outside the shared Vite static pipeline: **Feliz** (`dotnet fable` → JS → `vite build`) and **Flutter** (`flutter build web`, plus native `make apk` / `make ipa` from the same Dart source, which compose does not serve).
+`targets:` is **module inheritance** — a frontend has no domain code of its own, so the enrichment pass copies the target backend's `moduleNames` onto it (`src/ir/enrich/enrichments.ts` → `enrichDeployables`). `ui: Web { OrdersApi: apiNode }` binds each api the ui names to the backend that serves it, which is the `targets:` deployable. Two frontend families build outside the shared Vite static pipeline: **Feliz** (`dotnet fable` → JS → `vite build`) and **Flutter** (`flutter build web`, plus native `make apk` / `make ipa` from the same Dart source, which compose does not serve).
 
 ### Which host can serve which framework
 
@@ -800,7 +800,7 @@ system Shop {
     context Accounts {
       aggregate Org is optimisticallyConcurrent { name: string }               // the registry
     }
-    context Orders has multitenancy {
+    context Orders has multitenancy, handlers {
       aggregate Order is optimisticallyConcurrent { reference: string }        // tenant data
     }
     context Catalog {

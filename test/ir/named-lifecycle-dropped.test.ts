@@ -28,7 +28,7 @@ system P {
   roles { admin }
   user { role: string }
   subdomain D {
-    context Orders {
+    context Orders has handlers {
       event Opened { order: Order id  owner: string }
 ${agg}
     }

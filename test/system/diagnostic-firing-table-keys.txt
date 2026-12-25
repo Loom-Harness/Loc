@@ -13,7 +13,6 @@ loom.api-call-principal-unsupported
 loom.api-call-unknown-operation
 loom.api-call-unmatched
 loom.api-call-unrouted-probe
-loom.api-call-unserved
 loom.api-from-removed
 loom.api-no-surface
 loom.api-status-command-code
@@ -116,7 +115,6 @@ loom.duplicate-api
 loom.duplicate-derived
 loom.duplicate-entity-part
 loom.duplicate-let
-loom.duplicate-repository
 loom.duplicate-resource
 loom.duplicate-storage
 loom.duplicate-theme-block
@@ -214,6 +212,7 @@ loom.heex-handler-name-collision
 loom.heex-stateful-component-reused
 loom.history-not-audited
 loom.history-read-placement
+loom.hosted-context-without-records
 loom.hosted-type-name-collision
 loom.i18n-duplicate
 loom.i18n-source-invalid
@@ -390,6 +389,8 @@ loom.removed-retrieval-where-colon
 loom.removed-string-permission
 loom.removed-string-role
 loom.removed-tenancy-by
+loom.removed-ui-api-param
+loom.removed-timer-clause
 loom.removed-ui-channel
 loom.removed-union-bar
 loom.removed-valueobject
@@ -498,6 +499,7 @@ loom.store-lifetime-target-unsupported
 loom.string-dollar-placeholder
 loom.sub-primitive-misplaced
 loom.table-filter-server-paged
+loom.table-paged-read
 loom.target-unsupported
 loom.targets-misplaced
 loom.tenancy-block-duplicate
@@ -559,15 +561,14 @@ loom.transport-type-position
 loom.ui-aggregate-unserved
 loom.ui-api-aggregate-unknown
 loom.ui-api-operation-unknown
-loom.ui-api-param-duplicate
-loom.ui-api-unknown
 loom.ui-assign-not-state
 loom.ui-binding-duplicate
 loom.ui-binding-missing
 loom.ui-binding-source-not-serving
-loom.ui-binding-unknown-param
+loom.ui-binding-source-not-target
 loom.ui-binding-unknown-source
 loom.ui-binding-unmountable-platform
+loom.ui-binding-unused
 loom.ui-body-feature-unsupported
 loom.ui-body-statement-kind
 loom.ui-duplicate-area
@@ -580,7 +581,6 @@ loom.ui-instance-view-of
 loom.ui-listener-internal-event
 loom.ui-listener-row-ruled-field
 loom.ui-listener-uncarried
-loom.ui-multi-backend-unsupported
 loom.ui-page-duplicate
 loom.ui-page-path-collision
 loom.ui-page-route-collision

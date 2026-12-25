@@ -9,13 +9,12 @@ system Docs {
   resource filesState { for: Files, kind: state,       use: pg }
   resource fileBlobs  { for: Files, kind: objectStore, use: disk }
   ui App {
-    api Docs: DocsApi
     page Detail { route: "/docs/:id"
-      body: QueryView { of: Docs.Doc.byId(id), single: true,
+      body: QueryView { of: DocsApi.Doc.byId(id), single: true,
         data: d => Stack { FileLink(d.blob) } } }
   }
   deployable api { platform: node contexts: [Files] dataSources: [filesState, fileBlobs] serves: DocsApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: App { Docs: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: App { DocsApi: api } port: 3006 }
 }
 
 language Domain {

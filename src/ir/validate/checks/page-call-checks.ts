@@ -1,15 +1,13 @@
 // A page's call on an api operation (`SalesApi.shipOrder(carrier: c)`).
 //
-// Three refusals, each read off the `pageCallsOf` plan fact:
+// Two refusals, each read off the `pageCallsOf` plan fact:
 //   - the api routes no operation of that name;
 //   - an argument that is positional, names no parameter, or leaves a
-//     required parameter out;
-//   - the api is not one the page's backend serves (the reach check): a page
-//     calls only the operations the apis served by the deployable it is
-//     generated against route.
+//     required parameter out.
+// That the page's backend serves the api is checked on the deployable's
+// binding (`loom.ui-binding-*`), which every api a ui names must have.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { descriptorFor } from "../../../platform/metadata.js";
 import {
   formArmForeignReads,
   formResultSitesOf,
@@ -21,10 +19,9 @@ import {
   pageLinksOf,
   routeReadRefusal,
 } from "../../plan/page-calls.js";
-import type { DeclaredSystemIR, ExprIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR, ExprIR, TypeIR } from "../../types/loom-ir.js";
 import { listReadCallName } from "../../util/api-surface.js";
 import { pageRouteOperationsOf } from "../../util/route-operations.js";
-import { apisServedBy } from "../../util/routed-handler.js";
 import { walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -57,6 +54,66 @@ function wrongIdArgument(
   };
   if (line(got.targetName).has(expected) || line(expected).has(got.targetName)) return undefined;
   return { expected, got: got.targetName };
+}
+
+type ArgKind = "text" | "number" | "bool" | "list" | "record";
+
+/** What the client passes for a value of type `t`: an id, an enum value and a
+ *  date are text.  Undefined where any value may stand (`json`), and for `money`,
+ *  which a number promotes to. */
+function argKind(t: TypeIR | undefined): ArgKind | undefined {
+  switch (t?.kind) {
+    case "optional":
+      return argKind(t.inner);
+    case "id":
+    case "enum":
+      return "text";
+    case "array":
+      return "list";
+    case "entity":
+    case "valueobject":
+      return "record";
+    case "primitive":
+      if (t.name === "bool") return "bool";
+      if (t.name === "int" || t.name === "long" || t.name === "decimal") return "number";
+      return ["string", "guid", "date", "datetime"].includes(t.name) ? "text" : undefined;
+    default:
+      return undefined;
+  }
+}
+
+function typeText(t: TypeIR): string {
+  switch (t.kind) {
+    case "optional":
+      return `${typeText(t.inner)}?`;
+    case "array":
+      return `${typeText(t.element)}[]`;
+    case "id":
+      return `${t.targetName} id`;
+    default:
+      return "name" in t ? String(t.name) : t.kind;
+  }
+}
+
+/** A read or a literal of another kind than the parameter takes: a number
+ *  passed as an id, a list passed as one value. */
+function wrongKindArgument(
+  arg: ExprIR,
+  expected: TypeIR | undefined,
+): { expected: string; got: string } | undefined {
+  const written = argType(arg);
+  const want = argKind(expected);
+  const got = argKind(written);
+  if (!expected || !written || !want || !got || want === got) return undefined;
+  return { expected: typeText(expected), got: typeText(written) };
+}
+
+function argType(arg: ExprIR): TypeIR | undefined {
+  if (arg.kind === "ref") return arg.type;
+  if (arg.kind === "member") return arg.memberType;
+  if (arg.kind !== "literal") return undefined;
+  if (arg.lit === "null" || arg.lit === "now") return undefined;
+  return { kind: "primitive", name: arg.lit };
 }
 
 export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
@@ -237,6 +294,24 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
           });
         } else {
           given.add(n);
+          const wrong = wrongKindArgument(
+            c.resolved!.args[i]!,
+            spec.find((p) => p.name === n)?.type,
+          );
+          if (wrong)
+            once({
+              severity: "error",
+              code: "loom.api-call-argument",
+              message: diagMessage("loom.api-call-argument#wrong-type", {
+                site: c.site,
+                api: c.api,
+                operation: c.operation,
+                arg: n,
+                expected: n === "id" && op.aggregate ? `${op.aggregate} id` : wrong.expected,
+                got: wrong.got,
+              }),
+              source: `${ui.name}/${c.site}`,
+            });
           const other = wrongIdArgument(c.resolved!.args[i]!, op, n, sys);
           if (other) {
             once({
@@ -325,34 +400,6 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
         message: diagMessage("loom.api-call-argument#href", { site: l.site }),
         source: `${ui.name}/${l.site}`,
       });
-    }
-    // Reach: the apis the ui's backend serves.
-    const reachable = calls.filter((c) => c.resolved);
-    if (reachable.length === 0) continue;
-    for (const d of sys.deployables) {
-      const selfHosted = !descriptorFor(d.platform).isFrontend;
-      const mounts = [d.uiName, ...(d.hostedUiNames ?? [])].includes(ui.name);
-      if (!mounts) continue;
-      const backend = selfHosted ? d : sys.deployables.find((t) => t.name === d.targetName);
-      if (!backend) continue;
-      const served = new Set(apisServedBy(backend, sys.apis).map((a) => a.name));
-      for (const c of reachable) {
-        if (served.has(c.api)) continue;
-        once({
-          severity: "error",
-          code: "loom.api-call-unserved",
-          message: diagMessage("loom.api-call-unserved", {
-            site: c.site,
-            api: c.api,
-            operation: c.operation,
-            ui: ui.name,
-            deployable: d.name,
-            backend: backend.name,
-            served: [...served].sort().join(", ") || "(none)",
-          }),
-          source: `${d.name}/${ui.name}`,
-        });
-      }
     }
   }
 }

@@ -110,7 +110,10 @@ export function registryContextName(
  *  the contexts it hosts.
  *
  *   - `gate` — the switch gate: something in the system reads the operating
- *     scope, so the `x-tenant-context` header is consulted.
+ *     scope, so the `x-tenant-context` header is consulted.  Where no
+ *     deployable names a claim, a deployable without a source of its own takes
+ *     no request in a tenant (it only listens): its callers have no home tenant,
+ *     so the gate refuses every tenant they name.
  *   - `registry` — the registry aggregate when this deployable hosts it.  A
  *     requested tenant is admitted only when the caller can read that registry row
  *     through the registry's read scope, which needs the registry's table; a
@@ -130,7 +133,7 @@ export function tenantContextPlan(
   source?: TenantSourceIR,
 ): TenantContextPlan {
   const named = sys.tenancy && source && source.kind !== "claim" ? source : undefined;
-  const gate = named !== undefined || (!!sys.tenancy?.claimField && systemReadsTenantContext(sys));
+  const gate = named !== undefined || (sys.tenancy !== undefined && systemReadsTenantContext(sys));
   if (!gate) return { gate: false };
   const regCtx = registryContextName(sys);
   const registry =

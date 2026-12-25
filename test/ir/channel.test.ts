@@ -197,12 +197,12 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
     const src = `
       system Acme {
         subdomain Sales {
-          context Orders {
+          context Orders has handlers {
             aggregate Order is optimisticallyConcurrent { customerId: string }
             published event OrderPlaced { order: Order id, at: datetime }
             channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
           }
-          context Shipping {
+          context Shipping has handlers {
             aggregate Shipment is optimisticallyConcurrent {
               orderRef: Orders.Order id
               status: string

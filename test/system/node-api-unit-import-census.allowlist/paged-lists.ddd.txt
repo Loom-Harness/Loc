@@ -1,0 +1,5 @@
+paged-lists.ddd d/sales-api/order.routes.ts repository selling/order.repository
+paged-lists.ddd d/sales-api/routes.ts host-schema host/schema
+paged-lists.ddd d/sales-api/routes.ts repository selling/order.repository
+paged-lists.ddd d/sales-api/routes.ts repository selling/shop.repository
+paged-lists.ddd d/sales-api/shop.routes.ts repository selling/shop.repository

@@ -27,7 +27,7 @@ const UNIT_MISUSE = `
 const E2E_OK = `
   system S {
     subdomain D {
-      context C {
+      context C has handlers {
         aggregate Entry is optimisticallyConcurrent, has crud {
           at: datetime
         }

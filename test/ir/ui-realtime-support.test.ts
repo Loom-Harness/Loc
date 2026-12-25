@@ -27,6 +27,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js";
 
@@ -52,7 +53,7 @@ async function realtimeWarnings(source: string): Promise<string[]> {
 function sys(frontend: string, backendPlatform: string): string {
   const selfHosted = frontend === "feliz" || frontend === "flutter";
   const backendDataSources = backendPlatform === "elixir" ? "" : " dataSources: [st]";
-  return `
+  return bindUiApis(`
 system RtGate {
   subdomain Shipping {
     context Fulfillment has handlers {
@@ -66,14 +67,13 @@ system RtGate {
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
     ${selfHosted ? "" : `framework: ${frontend}`}
-    api Fulfillment: FulfillmentApi
     on Fulfillment.OrderPlaced(e) { toast("order placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
   deployable backend { platform: ${platformSource(backendPlatform)} contexts: [Fulfillment] serves: FulfillmentApi${backendDataSources} port: 3000 }
-  deployable webApp { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)} targets: backend ui: WebApp { Fulfillment: backend } port: 3001 }
+  deployable webApp { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)} targets: backend ui: WebApp port: 3001 }
 }
-`;
+`);
 }
 
 describe("ui realtime honesty gate (`loom.ui-realtime-unsupported`)", () => {

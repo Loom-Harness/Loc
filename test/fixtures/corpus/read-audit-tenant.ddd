@@ -31,6 +31,10 @@ system ReadAuditTenant {
         orderId: Order id
         create(p: Packed) by p.order { }
       }
+      queryHandler ShipmentPage(): ShipmentInstance paged {
+        let r = Shipment.instances()
+        return r
+      }
 
       query OrderOf { order: Order id }
       queryHandler OrderOfHandler(q: OrderOf): Order {
@@ -75,6 +79,7 @@ system ReadAuditTenant {
     route POST "/orders/peek-into" send Sales.PeekInto
     route GET "/orders/anywhere/{title}" -> Sales.OrderAnywhere
     route GET "/trail/{row}" -> Sales.Trail
+    route GET "/shipment-page" -> Sales.ShipmentPage
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
@@ -128,6 +133,8 @@ system ReadAuditTenant {
     expect(api.sales.trail(o.id).total).toBe(0)
     expect(api.shipment.instance(o).orderId).toBe(o.id)
     expect(api.sales.trail(o.id).total).toBe(1)
+    expect(api.sales.shipmentPage().items.first().orderId).toBe(o.id)
+    expect(api.sales.trail(o.id).total).toBe(2)
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
     expect(api.sales.trail(o.id).total).toBe(0)
   }

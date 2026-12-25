@@ -75,15 +75,21 @@
       "method": "GET",
       "path": "/api/projections/placements",
       "status": 200,
-      "body": [
-        {
-          "customer": "c-9",
-          "offers": 2,
-          "order": "<uuid>",
-          "placed": 1,
-          "speed": "Express"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "customer": "c-9",
+            "offers": 2,
+            "order": "<uuid>",
+            "placed": 1,
+            "speed": "Express"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
