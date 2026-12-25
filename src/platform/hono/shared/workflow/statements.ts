@@ -14,7 +14,6 @@ import {
 } from "../../../../generator/_workflow/stmt-target.js";
 import { historyReaderRef } from "../../../../generator/typescript/emit/history-query.js";
 import { RECORD_OVERRIDE } from "../../../../generator/typescript/emit/history-store.js";
-import { readOnlyRow } from "../../../../generator/typescript/gates-builder.js";
 import {
   authModule,
   historyStoreModule,
@@ -22,6 +21,7 @@ import {
 } from "../../../../generator/typescript/layout.js";
 import { readHeld } from "../../../../generator/typescript/read-record.js";
 import { renderTsExpr } from "../../../../generator/typescript/render-expr.js";
+import { renderBodyType } from "../../../../generator/typescript/render-module-expr.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow, tsRuleParams } from "../../../../generator/typescript/wire-policy-ts.js";
 import { type BranchAnswer, branchAnswer } from "../../../../ir/plan/branch-answer.js";
@@ -127,12 +127,7 @@ export function carriedLetLines(
 ): { head: string[]; tail: string[] } {
   // A record has no declared TypeScript type, so it is spelled by its fields; one
   // name two branches type differently has no type in common.
-  const tsType = (t: TypeIR | undefined): string => {
-    if (!t) return "any";
-    // A branch may carry a loaded row or a created one.
-    const agg = t.kind === "entity" && ctx.aggregates.find((a) => a.name === t.name);
-    return agg ? readOnlyRow(agg, ctx) : structuralResultTs(t, ctx.payloads);
-  };
+  const tsType = (t: TypeIR | undefined): string => (t ? structuralResultTs(t, ctx) : "any");
   return {
     head: answer.carried.map(
       ({ name, type }) => `${indent}let ${carriedVar(name)}!: ${tsType(type)};`,
@@ -344,7 +339,7 @@ export function honoWorkflowStmtTarget(
     gatesAhead: (statements, indent) =>
       statements.flatMap((st) => gatesAtLoad(gates.beforeLoad(st), false, indent)),
     indentUnit: "  ",
-    ...(sends ? honoSendLeaf(sends, renderArg) : {}),
+    ...(sends ? honoSendLeaf(sends, renderArg, (t) => renderBodyType(t, ctx)) : {}),
     // A workflow body changes no row; a handler's saves are its announcer's.
     saveBefore: () => [],
     precondition: (st, indent) => {

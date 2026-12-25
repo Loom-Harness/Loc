@@ -1,8 +1,8 @@
 // The members a node carries that only `src/ir/` may read.
 //
 // `FieldIR`, `WireField`, `AggregateIR`, `UniqueKeyIR`,
-// `OperationIR`, `EventIR`, `EnumIR`, `ValueObjectIR`, `PayloadIR` and
-// `DataSourceIR` are the types everything outside
+// `OperationIR`, `EventIR`, `EnumIR`, `ValueObjectIR`, `PayloadIR`,
+// `DataSourceIR` and `DeclaredSystemIR` are the types everything outside
 // `src/ir/` holds.  They do not name the members declared here, so a generator
 // that reads one does not compile: what it needs is the answer of a function
 // in `src/ir/`.  The object is the same one; the doors here are the only way
@@ -18,6 +18,7 @@ import type { EnumIR, EventIR, PayloadIR, ValueObjectIR } from "./context.js";
 import type { DataSourceIR } from "./deployment.js";
 import type { ExprIR } from "./expr.js";
 import type { FieldIR, OperationIR, UniqueKeyIR, WireField } from "./members.js";
+import type { DeclaredSystemIR, RoleDeclIR } from "./system.js";
 
 /** A `mask unless <expr>` read-mask predicate (authorization.md §5) — a
  *  `currentUser`-only bool (+ constants, never the row, like a `requires`
@@ -113,3 +114,13 @@ export interface LoweredDataSourceIR extends DataSourceIR {
 }
 
 export const loweredDataSource = (d: DataSourceIR): LoweredDataSourceIR => d;
+
+/** A system as lowering builds it. */
+export interface LoweredSystemIR extends DeclaredSystemIR {
+  /** The system's role catalogue (`roles { … }`): the roles a principal's
+   *  `role` claim may hold.  Absent when the system declares none.  Which
+   *  permissions apply is `src/ir/plan/effective-permissions.ts`'s answer. */
+  roles?: RoleDeclIR[];
+}
+
+export const loweredSystem = (s: DeclaredSystemIR): LoweredSystemIR => s;

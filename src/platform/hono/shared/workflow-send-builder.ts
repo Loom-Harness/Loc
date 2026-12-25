@@ -2,7 +2,7 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { type TsDeclaration, tsLocal, tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
-import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
+import { renderBodyType } from "../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { EFFECT_KEY_SEPARATOR } from "../../../ir/plan/effect-key.js";
 import { sendEffectStep, sendsIn } from "../../../ir/plan/workflow-sends.js";
@@ -11,7 +11,6 @@ import type {
   BoundedContextIR,
   ExprIR,
   FieldIR,
-  PayloadIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
@@ -70,20 +69,21 @@ export function resultRevival(
 }
 
 /** `t` as a TypeScript type in which a `payload` / `error` record is its own
- *  fields, inline: the dispatch answers the record as a plain tagged object. */
-export function structuralResultTs(t: TypeIR, records: readonly PayloadIR[]): string {
+ *  fields, inline (the dispatch answers the record as a plain tagged object), and an
+ *  aggregate the read-only row. */
+export function structuralResultTs(t: TypeIR, ctx: BoundedContextIR): string {
   const own = (v: TypeIR): string | undefined => {
     if (v.kind !== "entity") return undefined;
-    const rec = records.find((r) => r.name === v.name && !r.variants);
+    const rec = ctx.payloads.find((r) => r.name === v.name && !r.variants);
     return rec
-      ? `{ ${rec.fields.map((f) => `${f.name}: ${structuralResultTs(f.type, records)}`).join("; ")} }`
+      ? `{ ${rec.fields.map((f) => `${f.name}: ${structuralResultTs(f.type, ctx)}`).join("; ")} }`
       : undefined;
   };
   switch (t.kind) {
     case "optional":
-      return `${structuralResultTs(t.inner, records)} | null`;
+      return `${structuralResultTs(t.inner, ctx)} | null`;
     case "array":
-      return `(${structuralResultTs(t.element, records)})[]`;
+      return `(${structuralResultTs(t.element, ctx)})[]`;
     case "union":
       return `(${t.variants
         .map((v) => {
@@ -92,8 +92,8 @@ export function structuralResultTs(t: TypeIR, records: readonly PayloadIR[]): st
           const inline = own(v);
           if (inline) return `({ type: ${tag} } & ${inline})`;
           return isScalarVariant(v)
-            ? `{ type: ${tag}; value: ${renderModuleType(v)} }`
-            : `({ type: ${tag} } & ${renderModuleType(v)})`;
+            ? `{ type: ${tag}; value: ${renderBodyType(v, ctx)} }`
+            : `({ type: ${tag} } & ${renderBodyType(v, ctx)})`;
         })
         .join(" | ")})`;
     case "primitive":
@@ -105,7 +105,7 @@ export function structuralResultTs(t: TypeIR, records: readonly PayloadIR[]): st
     case "none":
     case "slot":
     case "action":
-      return own(t) ?? renderModuleType(t);
+      return own(t) ?? renderBodyType(t, ctx);
     default: {
       const unreachable: never = t;
       return unreachable;
@@ -188,6 +188,8 @@ function sendOnDatabaseLines(): string[] {
 export function honoSendLeaf(
   cx: SendRendering,
   renderArg: (e: ExprIR) => string,
+  /** The type the body binds an answer by, where the record states none. */
+  typeOf: (t: TypeIR) => string,
 ): Required<Pick<WorkflowStmtTarget, "send">> {
   /** The record literal a send builds: its given fields, the declared
    *  default of an omitted one, `null` for an omitted optional one. */
@@ -204,7 +206,7 @@ export function honoSendLeaf(
 
   /** What a `let r = send …` binds: the answer of `run` in domain form. */
   const inDomain = (type: TypeIR, sent: SentRecord, run: string): string =>
-    `${sent.revive ? `(${sent.revive})` : ""}(${run}) as unknown as ${sent.resultTs ?? renderModuleType(type)}`;
+    `${sent.revive ? `(${sent.revive})` : ""}(${run}) as unknown as ${sent.resultTs ?? typeOf(type)}`;
 
   const bound = (
     result: { name: string; type: TypeIR },

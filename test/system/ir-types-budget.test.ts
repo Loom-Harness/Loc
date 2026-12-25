@@ -106,8 +106,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // An event's `capabilities` is absent when it carries none, and the
   // `declaredPublished` mark on an event, enum, value object and record when
   // the declaration is internal to its context.  A resource binding's
-  // `keyPrefix` and `ttl` are absent when not declared.
-  "lowered.ts": 5,
+  // `keyPrefix` and `ttl` are absent when not declared.  A system's `roles`
+  // is absent when it declares no catalogue.
+  "lowered.ts": 6,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -142,7 +143,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // connection (absent = derived by the orchestrator), the system's
   // `adapters` (absent when it declares none) and an adapter's `use:` storage
   // (absent when it reaches no `restApi`).
-  "system.ts": 31,
+  "system.ts": 30,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.  A promise's `sweepNotRun` is absent wherever the
