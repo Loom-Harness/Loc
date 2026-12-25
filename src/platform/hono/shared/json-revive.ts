@@ -3,7 +3,10 @@
 
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import {
+  domainTypeRef,
+  renderModuleType,
+} from "../../../generator/typescript/render-module-expr.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
 import type { BoundedContextIR, TypeIR } from "../../../ir/types/loom-ir.js";
 
@@ -52,7 +55,7 @@ export function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedCont
       if (t.name === "datetime") return `new Date(${json} as string)`;
       if (t.name === "money")
         return numericEncode(TS_NUMERIC, "money", "repo-read", `(${json} as string)`);
-      return `${json} as ${renderTsType(t)}`;
+      return `${json} as ${renderModuleType(t)}`;
     case "optional":
       return `(${json} == null ? null : ${reviveTs(t.inner, json, contexts)})`;
     case "array": {
@@ -62,13 +65,13 @@ export function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedCont
     }
     case "valueobject": {
       const vo = contexts.flatMap((c) => c.valueObjects).find((v) => v.name === t.name);
-      if (!vo) return `${json} as ${renderTsType(t)}`;
+      if (!vo) return `${json} as ${renderModuleType(t)}`;
       const o = `(${json} as Record<string, unknown>)`;
-      return `new ${t.name}(${vo.fields.map((f) => reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, `${o}[${JSON.stringify(f.name)}]`, contexts)).join(", ")})`;
+      return `new ${domainTypeRef(t.name)}(${vo.fields.map((f) => reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, `${o}[${JSON.stringify(f.name)}]`, contexts)).join(", ")})`;
     }
     case "entity": {
       const rec = contexts.flatMap((c) => c.payloads).find((p) => p.name === t.name);
-      if (!rec || rec.variants) return `${json} as ${renderTsType(t)}`;
+      if (!rec || rec.variants) return `${json} as ${renderModuleType(t)}`;
       // A response masks: a required field of it is `null` for some callers.
       const masks = rec.kind === "response";
       return reviveRecordTs(
@@ -100,7 +103,7 @@ export function reviveTs(t: TypeIR, json: string, contexts: readonly BoundedCont
     case "none":
     case "slot":
     case "action":
-      return `${json} as ${renderTsType(t)}`;
+      return `${json} as ${renderModuleType(t)}`;
     default: {
       const unreachable: never = t;
       return unreachable;

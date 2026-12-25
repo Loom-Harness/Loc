@@ -4,6 +4,7 @@
 import { type BodyScope, entityNameOf, type Label, labelOf, NOBODY } from "../enrich/mask-flow.js";
 import { conjoinPredicates } from "../enrich/mask-members.js";
 import type { BoundedContextIR, DerivedIR, ExprIR, FieldIR, FunctionIR } from "../types/loom-ir.js";
+import { fieldMask } from "../util/mask-of.js";
 
 /** A record whose fields a body can read or write. */
 interface Holder {
@@ -28,7 +29,7 @@ export interface MaskScope extends BodyScope {
 type Hides = (f: FieldIR) => ExprIR | undefined;
 
 /** What hides a declared field, whichever record declares it. */
-const hiddenByDeclaration: Hides = (f) => (f.access === "secret" ? NOBODY : f.maskUnless);
+const hiddenByDeclaration: Hides = (f) => (f.access === "secret" ? NOBODY : fieldMask(f));
 
 /** The scope of `ctx`'s bodies.  `forOthers` asks for a value somebody else
  *  reads later: an event's masks count there, where the stream the present

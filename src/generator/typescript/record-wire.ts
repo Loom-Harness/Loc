@@ -58,6 +58,8 @@ export interface AnswerEnv {
   readonly owned: (kind: OwnedKind, name: string, expr: string) => string;
   /** Serialize one entry of an audit trail. */
   readonly auditEntry: (expr: string) => string;
+  /** The serializer's argument for a record whose reads are recorded, else "". */
+  readonly servedArg?: (record: string) => string;
 }
 
 /** `quoteWire`: the serializer of the record or value object `name`. */
@@ -78,7 +80,7 @@ const FILE_WIRE = "fileRefWire";
  *  scalar.  `expr` is evaluated more than once, so it is a name, not a call. */
 export function answerWire(t: TypeIR, expr: string, env: AnswerEnv): string {
   const declared = (name: string): string =>
-    `${ref(tsNamed(env.module, recordWireName(name)))}(${expr})`;
+    `${ref(tsNamed(env.module, recordWireName(name)))}(${expr}${env.servedArg?.(name) ?? ""})`;
   switch (t.kind) {
     case "primitive":
       switch (t.name) {
@@ -267,6 +269,9 @@ function collect(t: TypeIR, ctx: BoundedContextIR, into: Declared): void {
 export function renderRecordWires(
   answers: readonly TypeIR[],
   ctx: BoundedContextIR,
+  /** How the serializer of a record names the row it answers, where its reads are
+   *  recorded. */
+  servedOf: (record: string) => ServedLines | undefined = () => undefined,
 ): string | null {
   const declared: Declared = { records: new Map(), json: false, file: false };
   for (const t of answers) collect(t, ctx, declared);
@@ -279,7 +284,7 @@ export function renderRecordWires(
             wireType({ kind: "valueobject", name }, ctx),
             wireProjectionValue("r", { kind: "valueobject", name }, ctx, false),
           )
-        : recordWireFunction(recordWireName(name), fields, ctx),
+        : recordWireFunction(recordWireName(name), fields, ctx, undefined, servedOf(name)),
     );
   if (declared.file) {
     const file: TypeIR = { kind: "primitive", name: "File" };
@@ -295,8 +300,20 @@ export function renderRecordWires(
   return fns.length === 0 ? null : lines(...fns.flatMap((f, i) => (i === 0 ? [f] : ["", f])), "");
 }
 
-function wireFunction(name: string, type: string, body: string): string {
-  return `export function ${name}(r: ${type}) {\n  return ${kit("wire")}(${body});\n}`;
+/** What a serializer of recorded reads takes beside its row, and the statements that
+ *  name the row `r` (`read-record.ts`). */
+export interface ServedLines {
+  readonly param: string;
+  readonly lines: readonly string[];
+}
+
+function wireFunction(name: string, type: string, body: string, served?: ServedLines): string {
+  return [
+    `export function ${name}(r: ${type}${served?.param ?? ""}) {`,
+    ...(served?.lines ?? []),
+    `  return ${kit("wire")}(${body});`,
+    "}",
+  ].join("\n");
 }
 
 /** One field of a value in its domain form. */
@@ -309,11 +326,13 @@ export function recordWireFunction(
   ctx: BoundedContextIR,
   /** The value's type, where it has a declared one. */
   type = `{ ${recordMembers(fields, ctx).join("; ")} }`,
+  served?: ServedLines,
 ): string {
   return wireFunction(
     name,
     type,
     `{ ${fields.map((f) => `${f.name}: ${memberWire(f, ctx)}`).join(", ")} }`,
+    served,
   );
 }
 

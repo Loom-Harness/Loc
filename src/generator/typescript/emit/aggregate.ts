@@ -783,7 +783,7 @@ function renderEntity(
         unprinted,
         op: op.name,
         eventSourced: e.eventSourced,
-        domainFloorCodes: true,
+        domainFloorCodes: ctx,
         owner: e,
       });
       if (checkBody.length > 0) ops.push(checkBody);
@@ -847,7 +847,7 @@ function renderEntity(
       unprinted,
       op: op.name,
       eventSourced: e.eventSourced,
-      domainFloorCodes: true,
+      domainFloorCodes: ctx,
       owner: e,
       ...(crossOrg.size > 0 ? { crossOrg } : {}),
       ...(op.returnType && e.invariants.length > 0
@@ -921,7 +921,7 @@ function renderEntity(
     // THROUGH the throw — the domain floor then answers the same
     // `errors[]` entry the wire rung carries for the rule.
     const code = domainFloorCode(inv.message);
-    const params = code ? tsRuleParams(inv, renderTsExpr, e) : undefined;
+    const params = code ? tsRuleParams(inv, renderTsExpr, e, ctx) : undefined;
     const exprSrc = code
       ? `${text}, "invariant", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer(inv))}${params ? `, ${params}` : ""}`
       : `${text}, "invariant"`;
@@ -1244,7 +1244,7 @@ function renderEntity(
                   unprinted,
                   op: "create",
                   eventSourced: false,
-                  domainFloorCodes: true,
+                  domainFloorCodes: ctx,
                   owner: e,
                 }),
                 "  }",

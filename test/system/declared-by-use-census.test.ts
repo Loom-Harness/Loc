@@ -19,9 +19,12 @@ const ROOT = path.resolve(__dirname, "../..");
 
 const DECLARED_BY_USE = [
   "src/generator/typescript/emit/value-objects.ts",
+  "src/platform/hono/shared/explicit-handlers-builder.ts",
+  "src/platform/hono/shared/explicit-handlers/extern-files.ts",
   "src/platform/hono/shared/projection-builder.ts",
   "src/platform/hono/shared/projection-query-routes-builder.ts",
   "src/platform/hono/shared/routes-builder.ts",
+  "src/platform/hono/shared/workflow-builder.ts",
   "src/platform/mock/aggregate-routes.ts",
 ];
 

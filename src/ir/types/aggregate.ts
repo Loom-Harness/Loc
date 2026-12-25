@@ -123,11 +123,6 @@ export interface AggregateIR extends Sourced {
    * Composes additively — N stamping declarations yield N rule sets
    * concatenated per event. */
   contextStamps: ContextStampIR[];
-  /** Save-time preconditions (`precondition onUpdate|onDelete <expr> [else
-   * <Error>]`), hand-written on the aggregate, spliced from a capability, or
-   * propagated from the enclosing context — inherited first, then own.  Read
-   * through `src/ir/plan/save-preconditions.ts`, never directly by a target. */
-  savePreconditions: SavePreconditionIR[];
   /** `observe` members: bodies run after the write of their join points, in
    *  the save's transaction.  Read through `src/ir/plan/observers.ts`. */
   observers?: ObserverIR[];

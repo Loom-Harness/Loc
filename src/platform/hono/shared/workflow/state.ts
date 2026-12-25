@@ -4,6 +4,7 @@ import { numericEncode } from "../../../../generator/_numeric/target.js";
 import { tsTodayCalendarDate } from "../../../../generator/typescript/codec-spelling.js";
 import { storedValueObject } from "../../../../generator/typescript/emit/value-objects.js";
 import { TS_NUMERIC } from "../../../../generator/typescript/numeric-codec.js";
+import { domainTypeRef } from "../../../../generator/typescript/render-module-expr.js";
 import { T as TS, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { requiredStateFields, stateZero } from "../../../../ir/plan/index.js";
 import { workflowInstanceRowScope } from "../../../../ir/plan/route-scope.js";
@@ -16,7 +17,8 @@ import { RUN_SCOPE } from "./shared.js";
 export const reactionWhy = (wf: WorkflowIR, trigger: "on" | "create", event: string): string =>
   `${event} ${trigger === "create" ? "starts" : "continues"} ${wf.name}`;
 
-/** The tenant `user` works in. */
+/** The tenant `user` works in: whose instances the store hands it, and whose trail
+ *  the entry of an answered one belongs in. */
 export function tenantOfUser(
   wf: WorkflowIR,
   user: string,
@@ -40,13 +42,13 @@ export function runScopeLines(
   const tenant = tenantOfUser(wf, "__user", tenantMember);
   if (typeof by === "object")
     return [
-      `${indent}const __user = systemPrincipal();`,
+      `${indent}const __user = ${TS.systemPrincipal}();`,
       `${indent}const ${RUN_SCOPE} = ${TS.reactionScope}(__user, ${tenant}, ${JSON.stringify(by.reaction)});`,
     ];
   const user =
     by === "request"
       ? `${TS.requireCurrentUser}()`
-      : `(${TS.requestContext}()?.currentUser as ${TT.User} | undefined) ?? systemPrincipal()`;
+      : `(${TS.requestContext}()?.currentUser as ${TT.User} | undefined) ?? ${TS.systemPrincipal}()`;
   return [
     `${indent}const __user = ${user};`,
     `${indent}const ${RUN_SCOPE} = ${TS.principalScope}(__user, ${tenant});`,
@@ -120,7 +122,7 @@ function defaultLiteralFor(t: TypeIR, ctx: BoundedContextIR): string {
       const args = (vo?.fields ?? []).map((f) =>
         f.optional || f.type.kind === "optional" ? "null" : defaultLiteralFor(f.type, ctx),
       );
-      return storedValueObject(vo, z.name, args.join(", "));
+      return storedValueObject(vo, domainTypeRef(z.name), args.join(", "));
     }
     default:
       // A `File` is an object, so its zero is a reference that names no upload.

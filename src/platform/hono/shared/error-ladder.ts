@@ -143,7 +143,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   lines.push(...databaseUnavailableArmLines());
   lines.push(`    const traceId = c.get("requestId") ?? "";`);
   lines.push(
-    `    const problem = (status: ${union}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...${T.problemParams}(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `    const problem = (status: ${union}, title: string, detail: string, code: string, params?: Parameters<typeof ${T.problemParams}>[2]) => ${T.answerProblem}(c, status, { title, detail, code, ...${T.problemParams}(code, c.req.path, params) }, { "x-request-id": traceId });`,
   );
   lines.push(`    if (err instanceof ${T.ForbiddenError}) {`);
   lines.push(
@@ -268,7 +268,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   lines.push(`    if (err instanceof ${T.HTTPException}) {`);
   lines.push(`      ${renderHonoLogCall("clientError", "error: err.message, status: err.status")}`);
   lines.push(
-    `      return c.body(${T.frameworkProblemBody}(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `      return ${T.answerProblem}(c, err.status, ${T.frameworkProblemFields}(err.status, err.message), { "x-request-id": traceId });`,
   );
   lines.push(`    }`);
   lines.push(

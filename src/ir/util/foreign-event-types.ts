@@ -35,6 +35,7 @@ import type {
   TypeIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
+import { loweredProjection } from "../types/lowered.js";
 import { collectReachableTypes, orderValueObjectsByDependency } from "./reachable-types.js";
 
 /** Resolve foreign event NAMES to their declarations, system-wide — the first
@@ -133,7 +134,7 @@ export function foreignValueTypeSeeds(
       ret(w.returnType);
     }
     for (const p of c.projections) {
-      params(p.params);
+      params(loweredProjection(p).params);
       params(p.stateFields);
     }
     for (const h of [...(c.commandHandlers ?? []), ...(c.queryHandlers ?? [])]) {

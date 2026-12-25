@@ -157,6 +157,7 @@ import {
   workflowStateTableName,
 } from "../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../util/row-version.js";
+import { callerCopyRenames } from "./caller-copy-renames.js";
 import { systemForSchema } from "./deployable-view.js";
 import {
   enumJsonPlaces,
@@ -4153,6 +4154,11 @@ function buildMigrationsIn(
         });
       }
     }
+    const callerCopies =
+      host && factsFor(host.platform)?.frozen === false
+        ? callerCopyRenames(baseline, next)
+        : { steps: [], settled: [] };
+    newData.push(...callerCopies.steps);
     const toExec = (d: { sql: string }): MigrationStep => ({ op: "sqlExec", sql: d.sql });
     judgeBlocksAgainstBaseline(
       m,
@@ -4280,6 +4286,7 @@ function buildMigrationsIn(
         ...(baseline?.appliedDataMigrations ?? []),
         ...newData.map((d) => d.key),
         ...enumKeys,
+        ...callerCopies.settled,
       ]),
     ];
     // Stored events: the log's rows are never rewritten, so a shape under

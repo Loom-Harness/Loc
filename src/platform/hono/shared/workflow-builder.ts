@@ -1,34 +1,30 @@
-import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
-import { renderHonoLogCall, renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
-import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
+import { ref } from "../../../generator/_imports/symbol.js";
 import {
-  discriminatedUnionZod,
-  opUnionResponses,
-  type UnionMemberField,
-  unionMemberObjects,
-} from "../../../generator/_payload/union-wire.js";
+  declareLocals,
+  type TsDeclaration,
+  tsDeclSlot,
+  tsImportSlot,
+  tsNamed,
+} from "../../../generator/_imports/ts.js";
+import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
+import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
 import { PG_FOREIGN_KEY_VIOLATION } from "../../../generator/_persistence/pg-sqlstate.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
-import { MIKRO_OUTBOX_ROW_CLASS } from "../../../generator/typescript/emit/mikroorm.js";
 import { indexRowTooLargeArm } from "../../../generator/typescript/index-row-arm.js";
 import {
-  aggregateModule,
   authModule,
   barrel,
+  NODE_FILES,
   NODE_MODULES,
   obsModule,
-  repositoryModule,
-  resourceModule,
 } from "../../../generator/typescript/layout.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
-import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
 import { DELIVERY_ENVELOPE, type DeliveryRow } from "../../../ir/plan/delivery.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
-import { apiCallSteps } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import {
   bodyIsolation,
@@ -36,7 +32,6 @@ import {
   continuations,
   isContinuation,
   reactionBoundary,
-  resourceCalls,
   starterSharesEvent,
   subscriptionHandler,
   subscriptionOrdinal,
@@ -54,7 +49,6 @@ import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import { workflowRequestParams } from "../../../ir/plan/workflow-request.js";
 import { startAnswer, type WorkflowStart } from "../../../ir/plan/workflow-start.js";
 import type {
-  BoundedContextIR,
   EnrichedBoundedContextIR,
   EventSubscriptionIR,
   IsolationLevel,
@@ -67,12 +61,7 @@ import {
 } from "../../../ir/util/aggregate-flags.js";
 import { durableEventTypes } from "../../../ir/util/channels.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
-import {
-  collectReachableTypes,
-  enumPool,
-  orderValueObjectsByDependency,
-  valueObjectPool,
-} from "../../../ir/util/reachable-types.js";
+import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,
@@ -82,51 +71,38 @@ import {
   workflowRunPath,
 } from "../../../ir/util/workflow-command-route.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
-import { blankTsLiterals } from "../../../util/ts-scan.js";
+import { dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { commandNameIn } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
 import { rateLimitArmLines } from "./error-ladder.js";
+import { plainNameImports } from "./explicit-handlers/dispatch-files.js";
+import { failureSchemas } from "./explicit-handlers/responses.js";
 import { instanceAnswer, servedInstanceReads } from "./instance-answer.js";
-import { recordSchemaDecl } from "./record-body.js";
+import { recordSchema } from "./record-body.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
-import {
-  emitWireSchema,
-  RESPONSE_UUID,
-  zodFor,
-  zodForResponse,
-  zodForResponseInner,
-} from "./routes-builder.js";
-import { voSchemaFields } from "./wire-schema-decls.js";
+import { emitWireSchema, zodFor } from "./routes-builder.js";
+import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
 import {
   emitInstanceReaders,
   emitInstanceResponseSchemas,
   emitInstanceRoutes,
 } from "./workflow/instances.js";
-import {
-  emitOutboxMachinery,
-  relayRevivedEnums,
-  relayRevivedValueObjects,
-} from "./workflow/outbox.js";
+import { emitOutboxMachinery } from "./workflow/outbox.js";
 import {
   emitEventSourcedHandlerFn,
   emitHandlerFn,
   type StartedInstance,
 } from "./workflow/reactors.js";
 import {
+  payloadSchemaName,
   requestPayloads,
   requestUnions,
-  workflowSchemaSeeds,
   zodForWorkflowParam,
 } from "./workflow/request.js";
-import {
-  createBodyStmts,
-  emitWorkflowFnHelpers,
-  emitWorkflowRoute,
-  startTakesRecord,
-} from "./workflow/route.js";
-import { handlerName, wfDbType, workflowBodyStmts } from "./workflow/shared.js";
-import { type SentRecord, sendOnDatabaseLines } from "./workflow-send-builder.js";
+import { emitWorkflowFnHelpers, emitWorkflowRoute, startTakesRecord } from "./workflow/route.js";
+import { handlerName, settlingUnit, storeLog, wfDbType } from "./workflow/shared.js";
+import { type SentRecord, sendOnDatabaseDecl } from "./workflow-send-builder.js";
 
 export { type CountedEntry, countedEntryLines, countLines, takeLine } from "./workflow/counted.js";
 export { entryResultLines, savedRow, taggedRecord } from "./workflow/exits.js";
@@ -158,7 +134,7 @@ export type { SentRecord } from "./workflow-send-builder.js";
 // Hono workflow emission.
 //
 // Per context with at least one workflow, emits `http/workflows.ts`:
-//   - one `app.openapi(createRoute({...}), async (c) => { ... })`
+//   - one `serve(app, createRoute({...}), async (c) => { ... })`
 //     per workflow, mounted at POST `/<snake_workflow>` (the /workflows
 //     prefix is added by `http/index.ts:createApp` via `app.route`).
 //   - the handler:
@@ -175,7 +151,7 @@ export type { SentRecord } from "./workflow-send-builder.js";
 //         events dispatch after the callback returns successfully (so
 //         rollbacks discard them)
 //
-// Repositories are constructed inline (`new XRepository(db, events)`)
+// Repositories are constructed inline (`openRepository`)
 // rather than passed in — keeps the route function self-contained
 // and matches how aggregate-routes wire their own repos.
 // ---------------------------------------------------------------------------
@@ -184,9 +160,6 @@ export function buildWorkflowsFile(
   ctx: EnrichedBoundedContextIR,
   /** Where the deployable keeps its system tables. */
   tables: SystemTables,
-  /** resourceName → sourceType, so resource-op verb helpers can be
-   *  imported from `../resources/<sourceType>`. */
-  resourceSourceTypes: Map<string, string> = new Map(),
   /** Source-map (workflow-body statement regions) — allocated by
    *  the caller (`src/platform/hono/shared/emit.ts`) ONLY when a recorder is
    *  present, so a no-`--sourcemap` run pays no per-statement bookkeeping
@@ -239,93 +212,35 @@ export function buildWorkflowsFile(
   /** Workflows whose completion notice a ui listens to (\`workflowNotices\`):
    *  each handler that saves an instance announces its key. */
   noticed: ReadonlySet<string> = new Set(),
+  /** A delivery may leave a write that survives its rollback
+   *  (`platform/settled-writes.ts`): each one runs as a unit of work. */
+  settles = false,
   /** The member of the principal naming the tenant it works in; absent without
    *  a tenancy. */
   tenantMember?: string,
 ): string {
   if (ctx.workflows.length === 0)
     return buildProducerOutboxFile(ctx, tables, usingMikro, carriesOrigin, delivery, durable);
-  // Build the body first; imports are derived from what the body actually
-  // references (keeps the generated import line free of dead names per the
-  // generated-code Biome gate). Aggregate / repository / VO / enum imports
-  // are all conditional on appearing in the body text.
-  // Import candidates are gathered from the facade body PLUS the reactor /
-  // event-create handler bodies (which this file now also emits).  The final
-  // import list is still the intersection with the emitted text below, so a
-  // candidate that isn't actually referenced is dropped — keeping a
-  // subscription-free project byte-identical.
-  const usedVOs = [
-    ...new Set([
-      ...valueObjectPool(ctx).map((v) => v.name),
-      ...relayRevivedValueObjects(durable, [ctx]),
-    ]),
-  ];
-  const usedEnums = enumPool(ctx).map((e) => e.name);
-  const valueObjectImport = [...usedVOs, ...usedEnums];
-
   const body: string[] = [];
 
-  // Wire-schema declarations for every VO / enum a workflow param
-  // references.  Without these, `zodFor(p.type)` below emits a bare
-  // `MoneySchema` reference that's not in scope — esbuild bundles
-  // the file anyway (it doesn't fail on undefined identifiers) but
-  // module evaluation throws `ReferenceError: MoneySchema is not
-  // defined` at runtime Boot.  Each per-aggregate routes file emits
-  // its own copies independently; the bundle ends up with renamed
-  // duplicates (`MoneySchema`, `MoneySchema2`) which is fine —
-  // they're scoped per emitted file.
-  const workflowVOs = collectUsedValueObjects(ctx);
-  const workflowEnumsUsed = collectUsedEnums(ctx);
-  for (const e of workflowEnumsUsed) {
-    const values = e.values.map((v) => `"${v}"`).join(", ");
-    body.push(`const ${e.name}Schema = z.enum([${values}]).openapi("${e.name}");`);
-  }
-  for (const vo of workflowVOs) {
-    body.push(
-      ...emitWireSchema(
-        `const ${vo.name}Schema`,
-        `${vo.name}`,
-        voSchemaFields(vo),
-        vo.invariants,
-        new Set(voSchemaFields(vo).map((f) => f.name)),
-        // Exact decimal refines: this file's decimal.js import is body-scanned.
-        "exact",
-      ),
-    );
-  }
-  // Wire schemas for every declared record PAYLOAD a workflow param names —
-  // the `create(c: FileClaim)` explicit-command form (`docs/workflow.md`,
-  // `docs/payloads.md` §1).  A payload lowers to an `entity` TypeIR, whose
-  // request-side zod arm is `z.unknown()`; without a real schema here the
-  // request body carried NO contract and every downstream `c.<field>` read was
-  // `TS18046: 'c' is of type 'unknown'` (#2864 D7/T2).  The component is named
-  // `<Payload>Response` because that is the spelling .NET / java / python /
-  // elixir already reference from their own request DTOs (their shared
-  // wire-type mappers render an `entity` as `<Name>Response`), so all five
-  // backends publish ONE component name for this shape.
-  const workflowPayloads = requestPayloads(ctx);
-  for (const pl of workflowPayloads) {
-    body.push(
-      ...emitWireSchema(
-        `const ${pl.name}Response`,
-        `${pl.name}Response`,
+  // The request schema of every declared record a workflow parameter names.  A
+  // record lowers to an `entity` type, whose request-side zod is `z.unknown()`;
+  // the component is named `<Payload>Response`, the spelling every backend
+  // publishes this shape under.  Each schema below is written iff a schema of
+  // the file names it.
+  const schemas: TsDeclaration[] = [
+    ...requestPayloads(ctx).map((pl) => ({
+      name: payloadSchemaName(pl.name),
+      lines: emitWireSchema(
+        `const ${payloadSchemaName(pl.name)}`,
+        payloadSchemaName(pl.name),
         pl.fields.map((f) => ({ name: f.name, base: zodFor(f.type), optional: f.optional })),
         [],
         new Set(pl.fields.map((f) => f.name)),
       ),
-    );
-  }
-  const workflowUnions = requestUnions(ctx);
-  for (const u of workflowUnions) body.push(recordSchemaDecl(u, ctx));
-  if (
-    workflowVOs.length +
-      workflowEnumsUsed.length +
-      workflowPayloads.length +
-      workflowUnions.length >
-    0
-  ) {
-    body.push("");
-  }
+    })),
+    ...requestUnions(ctx).map((u) => recordSchema(u, ctx)),
+  ];
 
   // Per-workflow request schema — only for workflows with an HTTP command
   // surface.  An event-triggered-only workflow is invoked by the dispatcher,
@@ -359,31 +274,13 @@ export function buildWorkflowsFile(
   // The OpenAPI split of each expected-failure create result (`T or E`): the
   // 200 body is the success arms, and each error arm publishes its problem
   // body — the components an operation route's union declares.
-  {
-    const seen = new Set<string>();
-    const fieldZod = (f: UnionMemberField): string =>
-      f.isId ? RESPONSE_UUID : zodForResponse(f.type, f.optional);
-    for (const { wf } of starting) {
-      const r = commandCreateResult(wf);
-      if (r?.type.kind !== "union" || !commandCreateEntryResult(wf)) continue;
-      const split = opUnionResponses(r.type.variants, ctx);
-      if (!seen.has(split.successName)) {
-        seen.add(split.successName);
-        const members = unionMemberObjects(split.success, fieldZod, zodForResponseInner);
-        body.push(
-          `const ${split.successName} = ${discriminatedUnionZod(members)}.openapi("${split.successName}");`,
-        );
-      }
-      for (const arm of split.errors) {
-        if (seen.has(arm.problemName)) continue;
-        seen.add(arm.problemName);
-        const fields = arm.fields.map((f) => `${f.name}: ${fieldZod(f)}`).join(", ");
-        body.push(
-          `const ${arm.problemName} = ${T.ProblemDetails}.extend({ ${fields} }).openapi("${arm.problemName}");`,
-        );
-      }
-    }
+  const results = new Map<string, TsDeclaration>();
+  for (const { wf } of starting) {
+    const r = commandCreateResult(wf);
+    if (r?.type.kind !== "union" || !commandCreateEntryResult(wf)) continue;
+    for (const d of failureSchemas(r.type.variants, ctx)) results.set(d.name, d);
   }
+  body.push(tsDeclSlot([...results.values()]));
   // RFC 7807 ProblemDetails (with §3.2 `errors[]` extension for validation
   // failures) lives in `http/problem-details.ts` — imported at the top of
   // this file.  Same Zod schema instance referenced in every router so
@@ -451,7 +348,7 @@ export function buildWorkflowsFile(
         durable,
         dispatch: {
           fn: sent.fn,
-          recordTs: `{ ${sent.fields.map((f) => `${f.name}: ${renderTsType(f.type)}`).join("; ")} }`,
+          recordTs: `{ ${sent.fields.map((f) => `${f.name}: ${renderModuleType(f.type)}`).join("; ")} }`,
           ...(startTakesRecord(start) ? { whole: start.create.params[0]!.name } : {}),
           usesUser: sent.usesUser,
           answer: startAnswer(start),
@@ -470,7 +367,7 @@ export function buildWorkflowsFile(
   body.push(`): ${T.OpenAPIHono} {`);
   // `newApp()` from `./problem-details` pre-wires the validation hook
   // that maps Zod parse failures to 422 ProblemDetails with `errors[]`.
-  body.push(`  const app = newApp();`);
+  body.push(`  const app = ${T.newApp}();`);
   body.push("");
 
   for (const { wf, beside } of starting) {
@@ -589,7 +486,7 @@ export function buildWorkflowsFile(
   const wfProblemUnion = [...wfStatuses].sort((a, b) => a - b).join(" | ");
   // RFC 7807 responder — application/problem+json + x-request-id header.
   body.push(
-    `    const problem = (status: ${wfProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `    const problem = (status: ${wfProblemUnion}, title: string, detail: string, code: string, params?: Parameters<typeof ${T.problemParams}>[2]) => ${T.answerProblem}(c, status, { title, detail, code, ...${T.problemParams}(code, c.req.path, params) }, { "x-request-id": traceId });`,
   );
   body.push(
     // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;
@@ -655,7 +552,7 @@ export function buildWorkflowsFile(
     // faults it detects itself (a malformed JSON body is the common one, at
     // 400).  Without this arm it falls past every domain check into the
     // generic 500 below, reporting a CLIENT fault as a server fault.
-    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return c.body(frameworkProblemBody(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": traceId }); }`,
+    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return ${T.answerProblem}(c, err.status, ${T.frameworkProblemFields}(err.status, err.message), { "x-request-id": traceId }); }`,
   );
   // The unhandled tail — the same catalog event, at the same level, as the
   // aggregate router's (`internal_error`), so both routers' 500s land in one
@@ -694,6 +591,7 @@ export function buildWorkflowsFile(
         durable,
         databaseOf,
         noticed,
+        settles,
         tenantMember,
       ),
     );
@@ -721,216 +619,45 @@ export function buildWorkflowsFile(
       ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx], sys),
     );
   }
-  // A body that sends to another database runs each such send through
-  // `sendOnDatabase`.
-  if (body.some((l) => /(?<!\.)\bsendOnDatabase\(/.test(l)))
-    body.push("", ...sendOnDatabaseLines(tables), "");
-  // Now derive imports from what the body actually references.
-  const rawBodyStr = body.join("\n");
-  // Strip string contents before scanning so symbols mentioned only in
-  // string literals (e.g. .openapi("Name")) don't count as references.
-  const stripLiterals = (src: string): string => blankTsLiterals(src);
-  const bodyStr = stripLiterals(rawBodyStr);
-  const hasRef = (name: string): boolean => new RegExp(`\\b${name}\\b`).test(bodyStr);
-  // The names a model type can also take are referenced through their symbols
-  // (`ts-symbols.ts`): an import scan reads them off the spelled text.
-  const symbolStr = stripLiterals(spellMarkers(rawBodyStr));
-  const hasSymbolRef = (name: string): boolean => new RegExp(`\\b${name}\\b`).test(symbolStr);
-  const errorClasses = [
-    "DomainError",
-    "AggregateNotFoundError",
-    "DisallowedError",
-    "ForbiddenError",
-    "ExternHandlerError",
-    "ConcurrencyError",
-    "SavePreconditionError",
-    "ReferencedInUseError",
-  ].filter(hasSymbolRef);
-  const usesEvents = /\bEvents\.\w/.test(bodyStr);
-  const usesSchema = /\bschema\.\w/.test(bodyStr) || hasSymbolRef("NodePgDatabase");
-  const usesDb = hasSymbolRef("NodePgDatabase");
-  const usesDispatcher = hasSymbolRef("DomainEventDispatcher");
-  // Candidate aggregate / repository imports: EVERY aggregate in the
-  // (possibly multi-context) merged deployable, filtered to what the body
-  // actually references.  `aggsTouched` only captures factory-let /
-  // repo-let statements, so a retrieval-driven repo from another hosted
-  // context (`new StockItemRepository(...)` for a `runItemsToRecount`
-  // spec) was never imported — `tsc` then fails with "Cannot find name
-  // 'StockItemRepository'".  Scanning the full aggregate set keeps the
-  // import line correct across context boundaries; the body-text filter
-  // still drops anything not referenced so the file stays dead-import-free.
-  const allAggNames = ctx.aggregates.map((a) => a.name);
-  const aggsReferenced = allAggNames.filter((n) =>
-    new RegExp(`\\bnew\\s+${n}\\(|\\b${n}\\.\\w|\\binstanceof\\s+${n}\\b`).test(bodyStr),
-  );
-  const reposReferenced = allAggNames.filter((n) =>
-    new RegExp(`\\bnew\\s+${n}Repository\\(`).test(bodyStr),
-  );
-  const voEnumReferenced = valueObjectImport.filter(hasRef);
-
-  const imports: string[] = [];
-  imports.push("// Auto-generated.  Do not edit by hand.");
-  // `OpenAPIHono` (the router return type) and `newApp` (the validation-hooked
-  // factory) are always referenced; `createRoute` / `z` / `ProblemDetails` only
-  // when the router actually emits HTTP routes (an event-sourced-only context
-  // emits none).  Conditional on body reference so a routed context stays
-  // byte-identical while an ES-only one drops the now-unused names.
-  const honoNamed = [
-    "OpenAPIHono",
-    /(?<!\.)\bcreateRoute\(/.test(bodyStr) ? "createRoute" : null,
-    /(?<!\.)\bz\./.test(bodyStr) ? "z" : null,
-  ].filter((n): n is string => n !== null);
-  imports.push(`import { ${honoNamed.join(", ")} } from "@hono/zod-openapi";`);
-  const problemNamed = [
-    /\bframeworkProblemBody\b/.test(bodyStr) ? "frameworkProblemBody" : null,
-    /(?<!\.)\bProblemDetails\b/.test(symbolStr) ? "ProblemDetails" : null,
-    refsTsSymbol(rawBodyStr, "UuidString") ? "UuidString" : null,
-    "newApp",
-    /\bproblemParams\(/.test(symbolStr) ? "problemParams" : null,
-    /\brequireJsonContentType\(/.test(bodyStr) ? "requireJsonContentType" : null,
-    /\bdomainFloorProblem\(/.test(symbolStr) ? "domainFloorProblem" : null,
-  ].filter((n): n is string => n !== null);
-  imports.push(`import { ${problemNamed.join(", ")} } from "${NODE_MODULES.problemDetails}";`);
-  if (hasSymbolRef("HTTPException"))
-    imports.push(`import { HTTPException } from "hono/http-exception";`);
-  // A `money` field inside a workflow param's VO / payload wire schema renders
-  // as the shared `moneySchema` (the string-encoded decimal every backend
-  // publishes).  It lives in `lib/schemas` and every per-aggregate routes file
-  // imports it; this file never did, so the schema referenced a free name.
-  // Body-scan-gated like every other import here, so a workflow file without a
-  // money-carrying param stays byte-identical.
-  if (/(?<!\.)\bmoneySchema\b/.test(bodyStr))
-    imports.push(`import { moneySchema } from "${NODE_MODULES.libSchemas}";`);
-  imports.push(tsImportSlot(barrel("ids")));
-  if (errorClasses.length > 0) {
-    imports.push(`import { ${errorClasses.join(", ")} } from "${NODE_MODULES.errors}";`);
-  }
-  if (usesDispatcher)
-    imports.push(
-      /(?<!\.)\bdeferredDispatcher\(/.test(bodyStr)
-        ? `import { deferredDispatcher, type DomainEventDispatcher } from "${barrel("events")}";`
-        : `import type { DomainEventDispatcher } from "${barrel("events")}";`,
-    );
-  if (usesEvents) imports.push(`import type * as Events from "${barrel("events")}";`);
-  imports.push(tsImportSlot(NODE_MODULES.realtime));
-  // An event-sourced workflow's folded state may carry a money field, whose
-  // typed default (`new Decimal(0)`) and arithmetic need decimal.js.
-  if (refsTsSymbol(bodyStr, "Decimal")) imports.push(`import Decimal from "decimal.js";`);
-  if (usesDb) imports.push(`import type { NodePgDatabase } from "drizzle-orm/node-postgres";`);
-  // The outbox drain's row lock under MikroORM.
-  const mikroNames = [/(?<!\.)\bLockMode\./.test(bodyStr) ? "LockMode" : ""].filter(
-    (n) => n !== "",
-  );
-  if (mikroNames.length > 0)
-    imports.push(`import { ${mikroNames.join(", ")} } from "@mikro-orm/postgresql";`);
-  // The mikro outbox tier's capture + drain read/write the `_outbox` Row
-  // entity; same body-scan gate.
-  const outboxRowReferenced = new RegExp(`\\b${MIKRO_OUTBOX_ROW_CLASS}\\b`).test(bodyStr)
-    ? [MIKRO_OUTBOX_ROW_CLASS]
-    : [];
-  if (outboxRowReferenced.length > 0)
-    imports.push(`import { ${outboxRowReferenced.join(", ")} } from "${barrel("entities")}";`);
-  // The outbox's reads and writes filter by its columns.
-  const drizzleOps = ["and", "asc", "eq", "isNull", "lt"].filter((op) =>
-    new RegExp(`(?<!\\.)\\b${op}\\(`).test(bodyStr),
-  );
-  // The inbox claim is a raw `sql` template; the delivery relay's pick is `sql.raw`.
-  if (/(?<!\.)\bsql(`|\.raw\()/.test(bodyStr)) drizzleOps.push("sql");
-  if (drizzleOps.length > 0)
-    imports.push(`import { ${drizzleOps.join(", ")} } from "drizzle-orm";`);
-  // The outbox relay logs event_dead_lettered on the module-scope logger.
-  if (/\bbaseLogger\./.test(bodyStr))
-    imports.push(`import { baseLogger } from "${obsModule("log")}";`);
-  // The reactor drop+log path reads the request-bound logger.
-  if (/(?<!\.)\brequestLog\(/.test(bodyStr))
-    imports.push(`import { requestLog } from "${obsModule("als")}";`);
-  // A reactor that reads the principal binds the system principal (ruling D1).
-  const authImports = [
-    /(?<!\.)\bcurrentEventOrigin\(/.test(bodyStr) ? "currentEventOrigin" : null,
-    /\bEventOrigin\b/.test(bodyStr) ? "type EventOrigin" : null,
-    /(?<!\.)\brunAsEventOrigin\(/.test(bodyStr) ? "runAsEventOrigin" : null,
-    /(?<!\.)\bsystemPrincipal\(/.test(bodyStr) ? "systemPrincipal" : null,
-  ].filter((x): x is string => x !== null);
-  if (authImports.length > 0)
-    imports.push(`import { ${authImports.join(", ")} } from "${authModule("middleware")}";`);
-  // Effect keys, outbox message ids and event ids are fresh UUIDs.
-  if (/(?<!\.)\brandomUUID\(/.test(bodyStr))
-    imports.push(`import { randomUUID } from "node:crypto";`);
-  // `schema` is used as a runtime value (`db.select().from(schema.x)`) only by
-  // the outbox's statements; otherwise it's `typeof schema` (a type).
-  // `import * as schema` still satisfies `typeof schema`, so the value form is
-  // a superset — but stick to `import type` when there are no value uses to
-  // keep subscription-free files byte-identical.
-  if (usesSchema) {
-    const schemaAsValue = /(?:db|tx)\.(?:select|insert|update)\(/.test(bodyStr);
-    imports.push(
-      schemaAsValue
-        ? `import * as schema from "${barrel("schema")}";`
-        : `import type * as schema from "${barrel("schema")}";`,
-    );
-  }
-  for (const aggName of aggsReferenced) {
-    imports.push(`import { ${aggName} } from "${aggregateModule(aggName)}";`);
-  }
-  for (const aggName of reposReferenced) {
-    imports.push(`import { ${aggName}Repository } from "${repositoryModule(aggName)}";`);
-  }
-  if (voEnumReferenced.length > 0) {
-    imports.push(`import { ${voEnumReferenced.join(", ")} } from "${barrel("value-objects")}";`);
-  }
-  // Domain-service namespaces a workflow body calls (`Registration.…`,
-  // `Pricing.…`) — imported from the generated `domain/services.ts`.  Filtered
-  // to those actually referenced in the body text (a pure-service call already
-  // rendered as `Service.op(…)` will match; a reading-service call renders
-  // `(await Service.op(handle, …))` which also matches).
-  const servicesReferenced = ctx.domainServices
-    .map((s) => s.name)
-    .filter((n) => new RegExp(`\\b${n}\\.\\w`).test(bodyStr));
-  if (servicesReferenced.length > 0) {
-    imports.push(
-      `import { ${servicesReferenced.sort().join(", ")} } from "${barrel("services")}";`,
-    );
-  }
-  // Resource-op verb helpers: `<resource>$<verb>` exported by
-  // the client module at `../resources/<sourceType>`.  Group the
-  // imports by sourceType module; one named import per (resource, verb)
-  // pair the body uses.
-  const helperByModule = new Map<string, Set<string>>();
-  for (const wf of ctx.workflows) {
-    for (const op of resourceCalls(workflowBodyStmts(wf)).resourceOps) {
-      const sourceType = resourceSourceTypes.get(op.resourceName);
-      if (!sourceType) continue;
-      const mod = resourceModule(sourceType);
-      const set = helperByModule.get(mod) ?? new Set<string>();
-      set.add(`${op.resourceName}$${op.verb}`);
-      helperByModule.set(mod, set);
-    }
-  }
-  for (const [mod, helpers] of helperByModule) {
-    imports.push(`import { ${[...helpers].sort().join(", ")} } from "${mod}";`);
-  }
-  // Typed in-system api helpers: `<resource>$<operationId>` from the single
-  // generated client module.
-  const apiHelpers = new Set<string>();
-  for (const wf of ctx.workflows) {
-    for (const op of resourceCalls(workflowBodyStmts(wf)).remoteApiOps) {
-      apiHelpers.add(`${op.resourceName}$${op.operationId}`);
-    }
-  }
-  // A create body that calls another deployable keys its calls
-  // (`src/ir/plan/effect-key.ts`).
-  if (
-    ctx.workflows.some((wf) => apiCallSteps(createBodyStmts(wf)).length > 0) ||
-    body.some((l) => l.includes("beginEffectKeys("))
-  )
-    apiHelpers.add("beginEffectKeys");
-  if (apiHelpers.size > 0) {
-    imports.push(
-      `import { ${[...apiHelpers].sort().join(", ")} } from "${resourceModule("api-clients")}";`,
-    );
-  }
-  return [...imports, "", ...body].join("\n") + "\n";
+  // Every name another module declares is a reference: the finalizer writes each
+  // slot's import from the ones that survive.  The statement renderer still
+  // spells some names as text (`plainNameImports`).
+  const lines = [
+    "// Auto-generated.  Do not edit by hand.",
+    `import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`,
+    tsImportSlot(NODE_MODULES.problemDetails),
+    tsImportSlot("hono/http-exception"),
+    tsImportSlot(NODE_MODULES.libSchemas),
+    tsImportSlot(barrel("ids")),
+    tsImportSlot(NODE_MODULES.errors),
+    tsImportSlot(barrel("events")),
+    tsImportSlot(NODE_MODULES.realtime),
+    ...WORKFLOW_RUNTIME_SLOTS,
+    ...plainNameImports(body, [ctx]),
+    "",
+    tsDeclSlot(enumSchemaDecls(enumPool(ctx))),
+    tsDeclSlot(valueObjectSchemaDecls(valueObjectPool(ctx), { decimal: "exact" })),
+    tsDeclSlot(schemas, [""]),
+    ...body,
+    tsDeclSlot([sendOnDatabaseDecl()], [""]),
+  ];
+  return dropUnusedModuleDecls(declareLocals(`${lines.join("\n")}\n`, NODE_FILES.workflows));
 }
+
+/** Where the runtime imports of a workflows file stand: its rows, its log, its
+ *  frames and its keys. */
+const WORKFLOW_RUNTIME_SLOTS = [
+  "decimal.js",
+  "drizzle-orm/node-postgres",
+  "@mikro-orm/postgresql",
+  barrel("entities"),
+  "drizzle-orm",
+  obsModule("log"),
+  obsModule("als"),
+  authModule("middleware"),
+  "node:crypto",
+  barrel("schema"),
+].map((m) => tsImportSlot(m));
 
 /** Emit the in-process subscription handlers + the `createInProcessDispatcher`
  *  factory for a context that has channel-routed subscriptions. */
@@ -954,6 +681,7 @@ function emitSubscriptionHandlers(
   /** The database a workflow's reactors run on, on a deployable with several. */
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
   noticed: ReadonlySet<string> = new Set(),
+  settles = false,
   tenantMember?: string,
 ): string[] {
   const subs = ctx.eventSubscriptions;
@@ -995,7 +723,6 @@ function emitSubscriptionHandlers(
       ...(wf.eventSourced
         ? emitEventSourcedHandlerFn(
             fn,
-            tables,
             wf,
             sub.trigger,
             sub.event,
@@ -1018,7 +745,6 @@ function emitSubscriptionHandlers(
           )
         : emitHandlerFn(
             fn,
-            tables,
             wf,
             sub.trigger,
             sub.event,
@@ -1062,12 +788,22 @@ function emitSubscriptionHandlers(
       carriesOrigin ? (event) => usingMikro || !durable.has(event) : () => false,
       commands,
       carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set(),
+      settles,
     ),
   );
   if (durable.size > 0) {
     out.push("");
     out.push(
-      ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx], sys),
+      ...emitOutboxMachinery(
+        tables,
+        durable,
+        usingMikro,
+        carriesOrigin,
+        delivery,
+        [ctx],
+        sys,
+        settles,
+      ),
     );
   }
   return out;
@@ -1093,46 +829,15 @@ function buildProducerOutboxFile(
   durable: ReadonlySet<string> = durableEventTypes(ctx),
 ): string {
   if (durable.size === 0) return "";
-  const out: string[] = [
+  return `${[
     "// Auto-generated.  Do not edit by hand.",
-    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
-    `import type * as Events from "${barrel("events")}";`,
-    ...(usingMikro
-      ? [
-          // The relay claims its batch with LockMode (the shared claim policy).
-          `import { LockMode } from "@mikro-orm/postgresql";`,
-          `import { randomUUID } from "node:crypto";`,
-          `import { ${MIKRO_OUTBOX_ROW_CLASS} } from "${barrel("entities")}";`,
-        ]
-      : [
-          `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
-          `import { eq, lt, sql } from "drizzle-orm";`,
-          `import { randomUUID } from "node:crypto";`,
-          `import * as schema from "${barrel("schema")}";`,
-        ]),
-    ...(carriesOrigin
-      ? [
-          `import { currentEventOrigin, type EventOrigin, runAsEventOrigin } from "${authModule("middleware")}";`,
-        ]
-      : []),
-    `import { baseLogger } from "${obsModule("log")}";`,
+    tsImportSlot(barrel("events")),
+    ...WORKFLOW_RUNTIME_SLOTS,
     "",
-  ];
-  out.push(...emitDispatcherFactory(new Map(), usingMikro));
-  out.push("");
-  out.push(...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx]));
-  const revived = [
-    ...relayRevivedValueObjects(durable, [ctx]),
-    ...relayRevivedEnums(durable, [ctx]).map((n) => `type ${n}`),
-  ];
-  if (revived.length > 0) {
-    out.splice(
-      out.indexOf(""),
-      0,
-      `import { ${revived.join(", ")} } from "${barrel("value-objects")}";`,
-    );
-  }
-  return `${out.join("\n")}\n`;
+    ...emitDispatcherFactory(new Map(), usingMikro),
+    "",
+    ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx]),
+  ].join("\n")}\n`;
 }
 
 function emitDispatcherFactory(
@@ -1157,7 +862,9 @@ function emitDispatcherFactory(
    *  own whose principal is the system principal with no tenant
    *  (docs/tenancy.md → "Tenant-less bodies"), whichever tenant raised it. */
   orgless: ReadonlySet<string> = new Set(),
+  settles = false,
 ): string[] {
+  const [settle, settled] = settlingUnit(settles);
   const out: string[] = [];
   // Reactor failure isolation (H-28, workflow.md § "Reactor failures").  The
   // request path dispatches AFTER the command committed, so a reactor throw
@@ -1185,7 +892,7 @@ function emitDispatcherFactory(
     out.push(`async function runReactor(`);
     out.push(`  opts: InProcessDispatchOptions,`);
     out.push(`  handler: string,`);
-    out.push(`  event: Events.DomainEvent,`);
+    out.push(`  event: ${TT.Events}.DomainEvent,`);
     out.push(`  run: () => Promise<void>,`);
     out.push(`): Promise<void> {`);
     out.push(`  if (!opts.isolateReactorFailures) return run();`);
@@ -1193,10 +900,10 @@ function emitDispatcherFactory(
     out.push(`    await run();`);
     out.push(`  } catch (err) {`);
     out.push(
-      `    const eventId = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID();`,
+      `    const eventId = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? ${T.randomUUID}();`,
     );
     out.push(
-      `    ${renderHonoStoreLogCall("reactorFailed", "handler, event_type: event.type, event_id: eventId, error: err instanceof Error ? err.message : String(err)")}`,
+      `    ${storeLog("reactorFailed", "handler, event_type: event.type, event_id: eventId, error: err instanceof Error ? err.message : String(err)")}`,
     );
     out.push(`  }`);
     out.push(`}`);
@@ -1207,7 +914,7 @@ function emitDispatcherFactory(
   out.push(`  ${hasHandlers ? "opts" : "_opts"}: InProcessDispatchOptions = {},`);
   out.push(`): ${TT.DomainEventDispatcher} {`);
   out.push(`  const dispatcher: ${TT.DomainEventDispatcher} = {`);
-  out.push(`    async dispatch(event: Events.DomainEvent): Promise<void> {`);
+  out.push(`    async dispatch(event: ${TT.Events}.DomainEvent): Promise<void> {`);
   out.push(`      switch (event.type) {`);
   for (const [event, fns] of byEvent) {
     out.push(`        case "${event}": {`);
@@ -1223,11 +930,11 @@ function emitDispatcherFactory(
           ? `${fn}(db, raised, event)`
           : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${fn}(db, raised, event))`;
       const frame = orgless.has(event)
-        ? `runAsEventOrigin(${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(currentEventOrigin()), () => ${call})`
+        ? `${T.runAsEventOrigin}(${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(${T.currentEventOrigin}()), () => ${call})`
         : systemFrame(event)
-          ? `runAsEventOrigin(currentEventOrigin(), () => ${call})`
+          ? `${T.runAsEventOrigin}(${T.currentEventOrigin}(), () => ${call})`
           : call;
-      const run = `await runReactor(opts, "${fn}", event, () => ${frame});`;
+      const run = `await runReactor(opts, "${fn}", event, () => ${settle}${frame}${settled});`;
       if (!destinations) {
         out.push(`          ${run}`);
         continue;
@@ -1250,16 +957,4 @@ function emitDispatcherFactory(
   out.push(`  return dispatcher;`);
   out.push(`}`);
   return out;
-}
-
-function collectUsedValueObjects(ctx: BoundedContextIR) {
-  const pool = valueObjectPool(ctx);
-  const { valueObjects } = collectReachableTypes(workflowSchemaSeeds(ctx), pool);
-  // Dependency order — see `collectUsedValueObjects` in routes-builder.ts.
-  return orderValueObjectsByDependency(pool.filter((v) => valueObjects.has(v.name)));
-}
-
-function collectUsedEnums(ctx: BoundedContextIR) {
-  const { enums } = collectReachableTypes(workflowSchemaSeeds(ctx), valueObjectPool(ctx));
-  return enumPool(ctx).filter((e) => enums.has(e.name));
 }

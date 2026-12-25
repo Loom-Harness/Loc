@@ -1687,6 +1687,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
 
   "src/generator/typescript/layout.ts#nodeModuleResolver": {
     invariant:
+      "A body reaches a resource's verbs through a declared `resource`, whose `use:` links to a declared storage (an unknown one is a linking error), and the caller's table holds every declared resource. (src/generator/typescript/layout.ts)",
+  },
+  "src/generator/typescript/layout.ts#nodeModuleResolver$2": {
+    invariant:
       "Every `~@<kind>` an emitter spells comes from the layout module's own constructors (`barrel`, `aggregateModule`, …), whose kinds the resolver lists. (src/generator/typescript/layout.ts)",
   },
   "src/generator/typescript/layout.ts#owner": {
@@ -1704,6 +1708,18 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/typescript/layout.ts#pathForCategory$2": {
     invariant:
       "Every node emit site tags a `HonoArtifactCategory`; only a threaded style adapter returning another category reaches this, and it names the artifact rather than writing to an undefined path. (src/generator/typescript/layout.ts HonoArtifactCategory)",
+  },
+  "src/generator/typescript/raw-writers.ts#assertNoRawWriter": {
+    invariant:
+      "How a generated module answers is the emitter's choice, never the model's: `raw-writer-refusal.test.ts` holds that a model's own `json` or `redirect` is not read as one, and every corpus project is written through the rule.",
+  },
+  "src/generator/typescript/read-record.ts#servedGatheredLines": {
+    invariant:
+      "`gatheredRecord` (src/ir/plan/disclosures.ts) lists every row source of the projection, and a query-time projection always reads one `from`.",
+  },
+  "src/generator/typescript/read-record.ts#spell": {
+    invariant:
+      "The members of a disclosed field are the paths `carriedByEntity` (src/ir/plan/disclosures.ts) walked through this aggregate's own `contains`, so every step names a contained part.",
   },
   "src/generator/typescript/record-wire.ts#collect": {
     invariant:

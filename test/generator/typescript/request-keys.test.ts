@@ -73,7 +73,8 @@ const store = {
     if (c) c.lockedUntil = Date.now() + IDEMPOTENCY_CLAIM_MS;
   },
   async find(_scope: string, key: string) {
-    return claims.get(key);
+    const c = claims.get(key);
+    return c && { request_hash: c.request_hash, answer: c.status === null ? undefined : c };
   },
   async release(_scope: string, key: string, token: string) {
     if (owned(key, token)) claims.delete(key);
@@ -129,7 +130,12 @@ async function load(): Promise<Middleware> {
       declaresCount: () => false,
     },
     "../platform/effect-keys": run("d/platform/effect-keys.ts", { "node:crypto": crypto }),
-    "../platform/problem-details": { frameworkProblemBody: (s: number, d: string) => `${s} ${d}` },
+    "../platform/problem-details": { frameworkProblemFields: () => ({}) },
+    "../platform/wire": {
+      answerProblem: (_c: unknown, status: number) => new Response(null, { status }),
+      answerReplay: (stored: { status: number; body: string }) =>
+        new Response(stored.body, { status: stored.status }),
+    },
     "../platform/idempotency.store": { openRequestKeys: () => store },
     "../platform/store": { systemScope: () => ({}) },
   });

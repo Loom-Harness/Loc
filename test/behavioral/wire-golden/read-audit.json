@@ -1,0 +1,1986 @@
+{
+  "case": "read-audit",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/patients",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/visits",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/visits/{id}",
+      "status": 200,
+      "body": {
+        "findings": [],
+        "id": "<volatile:key>",
+        "notes": "fever",
+        "patient": "<uuid>",
+        "relative": null,
+        "ward": "west"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "GetVisitById",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "notes"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          },
+          {
+            "action": "GetVisitById",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "id",
+              "patient",
+              "relative",
+              "notes",
+              "ward",
+              "findings"
+            ],
+            "id": "<volatile:key>",
+            "kind": "read",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/trail/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/audit_entries",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/visits/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/visits/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/visits/{id}",
+      "status": 200,
+      "body": {
+        "findings": [],
+        "id": "<volatile:key>",
+        "notes": null,
+        "patient": "<uuid>",
+        "relative": null,
+        "ward": "west"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "GetVisitById",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "notes"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          },
+          {
+            "action": "GetVisitById",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "id",
+              "patient",
+              "relative",
+              "notes",
+              "ward",
+              "findings"
+            ],
+            "id": "<volatile:key>",
+            "kind": "read",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          },
+          {
+            "action": "GetVisitById",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "clerk"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "id",
+              "patient",
+              "relative",
+              "ward",
+              "findings"
+            ],
+            "id": "<volatile:key>",
+            "kind": "read",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/patients",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/visits",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/visits/{id}",
+      "status": 200,
+      "body": {
+        "findings": [],
+        "id": "<volatile:key>",
+        "notes": null,
+        "patient": "<uuid>",
+        "relative": null,
+        "ward": "west"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "GetVisitById",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "notes"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          },
+          {
+            "action": "GetVisitById",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "id",
+              "patient",
+              "relative",
+              "notes",
+              "ward",
+              "findings"
+            ],
+            "id": "<volatile:key>",
+            "kind": "read",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/patients",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/referrals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/referrals/{id}",
+      "status": 200,
+      "body": {
+        "contact": {
+          "person": "<uuid>",
+          "phone": "555"
+        },
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "GetReferralById",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "phone"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Referral"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/patients",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/visits",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/visits",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/visits",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "findings": [],
+            "id": "<volatile:key>",
+            "notes": "fever",
+            "patient": "<uuid>",
+            "relative": null,
+            "ward": "west"
+          },
+          {
+            "findings": [],
+            "id": "<volatile:key>",
+            "notes": null,
+            "patient": "<uuid>",
+            "relative": null,
+            "ward": "west"
+          },
+          {
+            "findings": [],
+            "id": "<volatile:key>",
+            "notes": "a",
+            "patient": "<uuid>",
+            "relative": null,
+            "ward": "west"
+          },
+          {
+            "findings": [],
+            "id": "<volatile:key>",
+            "notes": "b",
+            "patient": "<uuid>",
+            "relative": null,
+            "ward": "east"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "ListVisits",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "notes"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          },
+          {
+            "action": "ListVisits",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "id",
+              "patient",
+              "relative",
+              "notes",
+              "ward",
+              "findings"
+            ],
+            "id": "<volatile:key>",
+            "kind": "read",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "ListVisits",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "notes"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          },
+          {
+            "action": "ListVisits",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "id",
+              "patient",
+              "relative",
+              "notes",
+              "ward",
+              "findings"
+            ],
+            "id": "<volatile:key>",
+            "kind": "read",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/patients",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/patients",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/visits",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/cards/count",
+      "status": 200,
+      "body": 5
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/projections/visit_totals",
+      "status": 200,
+      "body": {
+        "visits": 5
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/cards",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "patientName": "Ada",
+            "relativeName": null,
+            "ward": "west"
+          },
+          {
+            "patientName": "Eve",
+            "relativeName": null,
+            "ward": "west"
+          },
+          {
+            "patientName": "Ada",
+            "relativeName": null,
+            "ward": "west"
+          },
+          {
+            "patientName": "Ada",
+            "relativeName": null,
+            "ward": "east"
+          },
+          {
+            "patientName": "Ada",
+            "relativeName": "Bob",
+            "ward": "west"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "Cards",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "name"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "VisitCard"
+          },
+          {
+            "action": "Cards",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "name"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "VisitCard"
+          },
+          {
+            "action": "Cards",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "ward"
+            ],
+            "id": "<volatile:key>",
+            "kind": "read",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "Cards",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "name"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Patient"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "Cards",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "name"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Patient"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/projections/visit_city",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "city": "Bern"
+          },
+          {
+            "city": "Bonn"
+          },
+          {
+            "city": "Bern"
+          },
+          {
+            "city": "Bern"
+          },
+          {
+            "city": "Bern"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "Cards",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "name"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Patient"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/projections/visit_home",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "home": {
+              "city": "Bern",
+              "street": "Elm 1"
+            }
+          },
+          {
+            "home": {
+              "city": "Bonn",
+              "street": "Oak 2"
+            }
+          },
+          {
+            "home": {
+              "city": "Bern",
+              "street": "Elm 1"
+            }
+          },
+          {
+            "home": {
+              "city": "Bern",
+              "street": "Elm 1"
+            }
+          },
+          {
+            "home": {
+              "city": "Bern",
+              "street": "Elm 1"
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "Cards",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "name"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Patient"
+          },
+          {
+            "action": "ListVisitHome",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "street"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Patient"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/patients",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/visits",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/visits/{id}/admit",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/projections/admissions/{id}",
+      "status": 200,
+      "body": {
+        "patient": "<uuid>",
+        "reason": "fall",
+        "visit": "<uuid>"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/workflows/stay/instances/{id}",
+      "status": 200,
+      "body": {
+        "days": 1,
+        "visit": "<uuid>"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/patients",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "home": {
+              "city": "Bern",
+              "street": "Elm 1"
+            },
+            "id": "<volatile:key>",
+            "name": "Ada"
+          },
+          {
+            "home": {
+              "city": "Bonn",
+              "street": "Oak 2"
+            },
+            "id": "<volatile:key>",
+            "name": "Eve"
+          },
+          {
+            "home": {
+              "city": "Bern",
+              "street": "Elm 1"
+            },
+            "id": "<volatile:key>",
+            "name": "Ada"
+          },
+          {
+            "home": {
+              "city": "Bern",
+              "street": "Elm 1"
+            },
+            "id": "<volatile:key>",
+            "name": "Ada"
+          },
+          {
+            "home": {
+              "city": "Bern",
+              "street": "Elm 1"
+            },
+            "id": "<volatile:key>",
+            "name": "Ada"
+          },
+          {
+            "home": {
+              "city": "Bern",
+              "street": "Elm 2"
+            },
+            "id": "<volatile:key>",
+            "name": "Bob"
+          },
+          {
+            "home": {
+              "city": "Bern",
+              "street": "Elm 1"
+            },
+            "id": "<volatile:key>",
+            "name": "Ada"
+          },
+          {
+            "home": {
+              "city": "-",
+              "street": "-"
+            },
+            "id": "<volatile:key>",
+            "name": "greeted"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 8,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "GetAdmissions",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "reason"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Admissions"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/visits/{id}/was-admitted",
+      "status": 200,
+      "body": true
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/admission-page",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "patient": "<uuid>",
+            "reason": "fall",
+            "visit": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "GetAdmissions",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "reason"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Admissions"
+          },
+          {
+            "action": "AdmissionPage",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "reason"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Admissions"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "GetAdmissions",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "reason"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Admissions"
+          },
+          {
+            "action": "AdmissionPage",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "reason"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Admissions"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 49,
+      "method": "POST",
+      "path": "/api/patients",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/patients",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "POST",
+      "path": "/api/visits",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "POST",
+      "path": "/api/visits/{id}/find",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/visits/{id}/ward-findings",
+      "status": 200,
+      "body": [
+        {
+          "about": "<uuid>",
+          "id": "<volatile:key>",
+          "text": "rash"
+        }
+      ]
+    },
+    {
+      "seq": 54,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "Findings",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "text"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          },
+          {
+            "action": "Findings",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "id",
+              "about",
+              "text"
+            ],
+            "id": "<volatile:key>",
+            "kind": "read",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 55,
+      "method": "GET",
+      "path": "/api/visits/{id}/history",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "<uuid>",
+                "before": null,
+                "field": "patient"
+              },
+              {
+                "after": "a",
+                "before": null,
+                "field": "notes"
+              },
+              {
+                "after": "west",
+                "before": null,
+                "field": "ward"
+              },
+              {
+                "after": [],
+                "before": null,
+                "field": "findings"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          },
+          {
+            "action": "find",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": [
+                  {
+                    "about": "<uuid>",
+                    "id": "<volatile:key>",
+                    "text": "rash"
+                  }
+                ],
+                "before": [],
+                "field": "findings"
+              }
+            ],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 56,
+      "method": "GET",
+      "path": "/api/trail/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "Findings",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "text"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          },
+          {
+            "action": "Findings",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "medic"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "id",
+              "about",
+              "text"
+            ],
+            "id": "<volatile:key>",
+            "kind": "read",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          },
+          {
+            "action": "GetVisitHistory",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "notes"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          },
+          {
+            "action": "GetVisitHistory",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "text"
+            ],
+            "id": "<volatile:key>",
+            "kind": "disclosure",
+            "operatingTenant": null,
+            "subjectId": "<volatile:key>",
+            "subjectType": "Patient",
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          },
+          {
+            "action": "GetVisitHistory",
+            "actor": {
+              "causedBy": null,
+              "homeTenant": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": null,
+              "role": "auditor"
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": [
+              "patient",
+              "notes",
+              "ward",
+              "findings"
+            ],
+            "id": "<volatile:key>",
+            "kind": "read",
+            "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Visit"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 57,
+      "method": "POST",
+      "path": "/api/boxes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 58,
+      "method": "GET",
+      "path": "/api/boxes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "label": "one"
+      }
+    },
+    {
+      "seq": 59,
+      "method": "GET",
+      "path": "/api/openings",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "what": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 60,
+      "method": "GET",
+      "path": "/api/boxes/{id}",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/boxes/{id}",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 61,
+      "method": "GET",
+      "path": "/api/openings",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "what": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 62,
+      "method": "PATCH",
+      "path": "/api/patients",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/patients",
+        "instance": "/api/patients",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 63,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 64,
+      "method": "POST",
+      "path": "/api/patients",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/patients",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 65,
+      "method": "GET",
+      "path": "/api/projections/admissions/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Admissions {id} not found",
+        "instance": "/api/projections/admissions/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 66,
+      "method": "GET",
+      "path": "/api/workflows/stay/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Stay {id} not found",
+        "instance": "/api/workflows/stay/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 67,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin"
+      }
+    },
+    {
+      "seq": 68,
+      "method": "POST",
+      "path": "/api/visits/{id}/admit",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "reason is required",
+            "pointer": "/reason"
+          }
+        ],
+        "instance": "/api/visits/{id}/admit",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

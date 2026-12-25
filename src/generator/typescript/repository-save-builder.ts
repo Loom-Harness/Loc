@@ -40,7 +40,9 @@ import { observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { inviteGuardLines } from "./invite-guard.js";
+import { saveOpening } from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
+import { inWork, raiseLine } from "./open-repository.js";
 import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { associationsOf } from "./repository-associations-builder.js";
@@ -50,7 +52,7 @@ import {
   repoTableName,
 } from "./repository-find-predicate.js";
 import { savePreconditionGuardedWrite } from "./repository-guarded-write.js";
-import { crossOrgSaveCheck, dispatchSavedEvent, inRowTenant } from "./row-tenant.js";
+import { crossOrgSaveCheck, rowTenantOf } from "./row-tenant.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -60,9 +62,12 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "./saved-version.js";
-import { T, TT } from "./ts-symbols.js";
+import { DB, T } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
+
+/** Who the rows of a save are stamped with. */
+export const STAMP = `${T.stampedBy}(this.work.caller)`;
 
 /** The rows each value-object collection of `owner` (the aggregate root or an
  *  entity part) writes to its child table: per collection, the list local, the
@@ -295,8 +300,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       ...savePreconditionGuardedWrite(agg, {
         tableName,
         indent: "      ",
-        insertValues: audited ? stampInsertCall(agg, "rootRow") : "rootRow",
-        updateSet: audited ? stampUpdateCall(agg, "rootRow") : "rootRow",
+        insertValues: audited ? stampInsertCall(agg, "rootRow", STAMP) : "rootRow",
+        updateSet: audited ? stampUpdateCall(agg, "rootRow", STAMP) : "rootRow",
         kindPred,
       }),
       ...containBlocks,
@@ -314,8 +319,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       ...baseEntries,
       { fieldName: ROW_VERSION_FIELD, expr: "expected + 1" },
     ]);
-    const insertValues = audited ? stampInsertCall(agg, insertRow) : insertRow;
-    const updateSet = audited ? stampUpdateCall(agg, updateRow) : updateRow;
+    const insertValues = audited ? stampInsertCall(agg, insertRow, STAMP) : insertRow;
+    const updateSet = audited ? stampUpdateCall(agg, updateRow, STAMP) : updateRow;
     return [
       `      const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
       `      const existingRow = await tx.select({ id: schema.${tableName}.id }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
@@ -333,8 +338,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     ];
   }
 
-  const insertValues = audited ? stampInsertCall(agg, "rootRow") : "rootRow";
-  const updateSet = audited ? stampUpdateCall(agg, "rootRow") : "rootRow";
+  const insertValues = audited ? stampInsertCall(agg, "rootRow", STAMP) : "rootRow";
+  const updateSet = audited ? stampUpdateCall(agg, "rootRow", STAMP) : "rootRow";
   const byId = `eq(schema.${tableName}.id, aggregate.id)`;
   const updatedRow = kindPred ? `and(${byId}, ${kindPred})` : byId;
   return [
@@ -383,33 +388,33 @@ export function saveMethod(
   // and still get a guarded write (the tx body falls back to
   // `aggregate.version`).  A non-versioned aggregate's signature is
   // byte-identical to before.
-  const saveSig =
-    rowVersionGuarded(agg) || hasSavePreconditions(agg)
-      ? `  async save(aggregate: ${agg.name}${hasSavePreconditions(agg) ? expectedParam(agg) : ", expectedVersion?: number"}): Promise<void> {`
-      : `  async save(aggregate: ${agg.name}): Promise<void> {`;
-  // Transactional outbox (docs/channels.md):
-  // the pending events are drained BEFORE the write transaction opens so the
-  // dispatcher can record the DURABLE ones on the very `tx` handle the
-  // aggregate rows are written with — the outbox row then commits (or rolls
-  // back) atomically with the state change, closing the crash window between
-  // "aggregate saved" and "event owed".  `recordDurable` hands back the events
-  // that still need in-process delivery after commit; a dispatcher without the
-  // hook (no durable channel wired) returns every event, so the ephemeral
-  // at-most-once path is unchanged.
-  const drainLines = [
-    `    const pendingEvents = aggregate.pullEvents();`,
-    `    let dispatchAfterCommit = pendingEvents;`,
-  ];
-  const recordLine = [
-    ...(crossOrg ? [crossOrgSaveCheck("      ", "tx")] : []),
-    `      dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)")}) ?? pendingEvents;`,
-  ];
+  const saveSig = saveOpening(
+    agg,
+    ctx,
+    hasSavePreconditions(agg)
+      ? expectedParam(agg)
+      : rowVersionGuarded(agg)
+        ? ", expectedVersion?: number"
+        : "",
+  );
+  // Transactional outbox (docs/channels.md): the pending events are drained before
+  // the transaction opens and raised at its end, on its `work`.  The durable ones are
+  // recorded with the row, so they commit or roll back together; the others go out
+  // once the outermost transaction has committed.
+  const drainLines = [`    const pendingEvents = aggregate.pullEvents();`];
+  const raise = `      ${raiseLine(agg, rowTenantOf(agg), "pendingEvents", "aggregate.id as string")}`;
   const versioned = rowVersionGuarded(agg);
   // `observe` (src/ir/plan/observers.ts): the row as stored before the write
   // is loaded first (null for a new row), the observers run after the write
   // and before the outbox record, and what they emit joins the pending events.
   const observe = saveObserveLines(agg);
-  body.push(...observe.inTx);
+  const then = [
+    ...observe.inTx,
+    ...(crossOrg
+      ? [`      await work.run(async (tx) => {`, crossOrgSaveCheck("        ", "tx"), `      });`]
+      : []),
+    raise,
+  ];
   return lines(
     saveSig,
     ...attach,
@@ -421,60 +426,40 @@ export function saveMethod(
       ? [
           `    ${renderHonoStoreLogCall("txBegin", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
           `    try {`,
-          `      await this.db.transaction(async (tx) => {`,
-          ...body.map((l) => `  ${l}`),
-          ...recordLine.map((l) => `  ${l}`),
-          `      });`,
+          ...inWork(DB, "      ", "", deeper(body, 4), deeper(then, 2)),
           `      ${renderHonoStoreLogCall("txCommit", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
           `    } catch (txErr) {`,
           `      ${renderHonoStoreLogCall("txRollback", `aggregate: "${agg.name}", id: aggregate.id as string, error: txErr instanceof Error ? txErr.message : String(txErr)`)}`,
           `      throw txErr;`,
           `    }`,
         ]
-      : [`    await this.db.transaction(async (tx) => {`, ...body, ...recordLine, `    });`],
+      : inWork(DB, "    ", "", deeper(body, 2), then),
     versioned && applySavedVersion("    "),
     rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
-    "",
-    `    for (const event of dispatchAfterCommit) {`,
-    // Read the event's OWN `type` discriminator.  This was
-    // `(event as object).constructor.name`, on the stated premise that it
-    // "is the emitted DomainEvent subclass name".  It is not: `events.ts`
-    // emits every event as an INTERFACE carrying a literal `type`
-    // (`interface CrateReady { readonly type: "CrateReady"; … }`) and the
-    // aggregates raise plain object literals — so `constructor.name` was
-    // `"Object"` for EVERY event on EVERY node repository.  The dispatcher
-    // switched correctly on `event.type` the whole time; only the log line
-    // beside it lied.  No compile tier can catch this: the wrong value is
-    // still a string.  It surfaced the first time a workflow subscriber was
-    // driven at runtime.
-    //
-    // The cast survives for the corner case the old comment did get right:
-    // an aggregate declaring no events makes `pullEvents()` return
-    // `never[]`, so the loop variable is `never`.  Field name is
-    // `event_type` (not `event`) so it doesn't collide with the envelope's
-    // `event` key.
-    `      ${renderHonoStoreLogCall("eventDispatched", `event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string`)}`,
-    `      await ${dispatchSavedEvent(agg, crossOrg)};`,
-    `    }`,
     `  }`,
   );
 }
 
-/** The transaction a single-row `save()` (document, embedded) writes in: the
- *  row and the outbox record of its events commit or roll back together, and
- *  `dispatchAfterCommit` holds what is still owed in process afterwards. */
+/** `body` with each line `by` spaces further in; a line of the list may hold several. */
+const deeper = (body: readonly (string | false | null | undefined)[], by: number): string[] =>
+  body
+    .filter((l): l is string => typeof l === "string")
+    .flatMap((l) => l.split("\n"))
+    .map((l) => (l.trim() === "" ? "" : " ".repeat(by) + l));
+
+/** The transaction a single-row `save()` (document, embedded) writes in: the row and
+ *  its events are stored together, and the events that are not durable go out once it
+ *  has committed. */
 export function saveTransaction(
   agg: EnrichedAggregateIR,
   inTx: readonly (string | false | null | undefined)[],
 ): (string | false | null | undefined)[] {
   return [
     `    const pendingEvents = aggregate.pullEvents();`,
-    `    let dispatchAfterCommit = pendingEvents;`,
-    `    await this.db.transaction(async (tx) => {`,
-    ...inTx,
-    `      dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)")}) ?? pendingEvents;`,
-    `    });`,
+    ...inWork(DB, "    ", "", deeper(inTx, 2), [
+      `      ${raiseLine(agg, rowTenantOf(agg), "pendingEvents", "aggregate.id as string")}`,
+    ]),
   ];
 }
 
@@ -485,7 +470,7 @@ function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: s
   const onCreate = observesAt(agg, "create");
   const onUpdate = observesAt(agg, "update");
   if (!onCreate && !onUpdate) return { before: [], inTx: [] };
-  const principal = `${T.requestContext}()?.currentUser as ${TT.User}`;
+  const principal = `${T.userOf}(this.work.caller)`;
   const create = observerStep(
     agg,
     "create",
@@ -541,6 +526,13 @@ function rootEntries(
     ...provColumnEntries(agg.fields, varExpr),
   ];
 }
+
+/** The row an INSERT of `varExpr` writes. */
+export const insertedRow = (
+  agg: EnrichedAggregateIR,
+  varExpr: string,
+  ctx: BoundedContextIR,
+): string => rootProjection(agg, varExpr, ctx);
 
 function rootProjection(agg: EnrichedAggregateIR, varExpr: string, ctx: BoundedContextIR): string {
   return projectionObject(varExpr, rootEntries(agg, varExpr, ctx));
@@ -705,17 +697,20 @@ function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
     const head = `${i === 0 ? "    if" : " else if"} (effect === ${JSON.stringify(op.name)}) {`;
     const stmt =
       op.effect.kind === "delete"
-        ? `      await this.db.delete(${runtime}).where(where);`
-        : `      await this.db.update(${runtime}).set({ ${Object.entries(op.effect.set)
+        ? `      await tx.delete(${runtime}).where(where);`
+        : `      await tx.update(${runtime}).set({ ${Object.entries(op.effect.set)
             .map(([col, v]) => `${camelizeSnake(col)}: ${v === null ? "null" : String(v)}`)
             .join(", ")} }).where(where);`;
     return [head, stmt, "    }"].join("\n");
   });
   return lines(
-    `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    saveOpening(agg, ctx),
     `    const effect = aggregate.pullRuntimeEffect();`,
     `    const where = ${where};`,
-    arms.join(""),
+    `    await this.work.run(async (handle) => {`,
+    `      const tx = ${T.sqlOf}<${DB}>(handle);`,
+    arms.join("").replace(/^/gm, "  "),
+    `    });`,
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `  }`,
   );

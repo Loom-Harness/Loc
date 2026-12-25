@@ -104,7 +104,7 @@ beforeAll(async () => {
   const emit = (file: string, text: string) => project.write(file, finalize(text, file));
   emit("host/track.wire.ts", renderInstanceWire(workflow("Track"), ctx)!);
   emit("host/ledger.wire.ts", renderInstanceWire(workflow("Ledger"), ctx)!);
-  emit("sales/order.history.wire.ts", renderHistoryWire(ctx.payloads, aggregate("Order")));
+  emit("sales/order.history.wire.ts", renderHistoryWire(ctx, aggregate("Order")));
   emit(
     "sales/account.events.wire.ts",
     renderEventStreamWire(

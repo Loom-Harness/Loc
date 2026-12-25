@@ -104,6 +104,7 @@ import {
 } from "../../src/ir/types/loom-ir.js";
 import { aggregateSegment } from "../../src/ir/util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-lifecycle.js";
+import { fieldMask } from "../../src/ir/util/mask-of.js";
 import { lifecycleGates, operationGates } from "../../src/ir/util/op-gates.js";
 import { isAlwaysDenyGate } from "../../src/ir/util/read-gates.js";
 import { platformFor } from "../../src/platform/registry.js";
@@ -258,7 +259,7 @@ function aggregateSeamGates(agg: AggregateIR | undefined, routeClass: string): G
   // A read mask redacts a field of the RETURNED projection, so it is a gate on
   // read surfaces only.  `create` answers `{ id }` and `destroy` answers 204,
   // so neither carries the masked shape.
-  if (isRead && (agg.fields ?? []).some((f) => f.maskUnless)) out.push("mask");
+  if (isRead && (agg.fields ?? []).some(fieldMask)) out.push("mask");
   return out;
 }
 

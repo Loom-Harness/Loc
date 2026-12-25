@@ -1,13 +1,18 @@
 // What a route declares and answers: the response schemas of a handler's result,
 // the reply table and the success answer.
 
+import { ref } from "../../../../generator/_imports/symbol.js";
+import { type TsDeclaration, tsLocal, tsNamed } from "../../../../generator/_imports/ts.js";
 import {
+  discriminatedUnionZod,
+  opUnionResponses,
   type UnionMember,
   type UnionMemberField,
+  unionMemberObjects,
   unionMembers,
 } from "../../../../generator/_payload/union-wire.js";
 import { nullishZod } from "../../../../generator/typescript/codec-spelling.js";
-import { authModule } from "../../../../generator/typescript/layout.js";
+import { authModule, routesModule } from "../../../../generator/typescript/layout.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { eventStreamUnionAggregate } from "../../../../ir/plan/event-stream.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
@@ -26,8 +31,14 @@ import {
   wireTitle,
 } from "../../../../ir/util/wire-policy.js";
 import { EVENT_STREAM_META_FIELDS } from "../../../../util/event-stream.js";
+import { UndeclaredNameError } from "../../../../util/undeclared-name.js";
 import { MASK_USER } from "../handler-answer.js";
-import { zodForResponse } from "../routes-builder.js";
+import {
+  type EntitySchemaName,
+  RESPONSE_UUID,
+  zodForResponse,
+  zodForResponseInner,
+} from "../routes-builder.js";
 import { pathParamZod } from "./request.js";
 import type { Handler } from "./shared.js";
 
@@ -167,57 +178,54 @@ export function declaredAnswer(
 export function returnEntity(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
-): { agg: string; isCollection: boolean; respName: string } | undefined {
+): { agg: string; entity: string; isCollection: boolean } | undefined {
   const norm = normalizeHandlerReturn(h.returnType, ctx);
   // An expected-failure union projects arm by arm (`entryHandlerBody`).
   if (!norm || norm.kind === "union") return undefined;
   const info = wireTypeInfo(norm, "response");
   if (info.refKind !== "entity") return undefined;
-  const owning =
-    ctx.aggregates.find((a) => a.name === info.base) ??
-    ctx.aggregates.find((a) => a.parts.some((p) => p.name === info.base));
+  const owning = ownerOf(info.base, ctx);
   return owning
-    ? { agg: owning.name, isCollection: info.isCollection, respName: `${info.base}Response` }
+    ? { agg: owning.name, entity: info.base, isCollection: info.isCollection }
     : undefined;
 }
 
-/** The part or aggregate entities a response-side type names, each with the
- *  aggregate that owns it: the `<Entity>Response` schemas `zodForResponseInner`
- *  spells for it (through nullables, collections and provenance carriers). */
-export function responseEntityOwners(
-  t: TypeIR,
-  ctx: EnrichedBoundedContextIR,
-): Array<{ agg: string; respName: string }> {
+/** The aggregate that declares `entity`, itself or as one of its parts. */
+const ownerOf = (entity: string, ctx: EnrichedBoundedContextIR) =>
+  ctx.aggregates.find((a) => a.name === entity) ??
+  ctx.aggregates.find((a) => a.parts.some((p) => p.name === entity));
+
+/** `<Entity>Response`, from the aggregate routes file that declares it. */
+export const entityResponseRef =
+  (ctx: EnrichedBoundedContextIR): EntitySchemaName =>
+  (entity) => {
+    const owner = ownerOf(entity, ctx);
+    if (!owner) throw new UndeclaredNameError("routes.ts", `${entity}Response`, entity);
+    return ref(tsNamed(routesModule(owner.name), `${entity}Response`));
+  };
+
+/** The aggregate that owns the entity a response-side type carries, through
+ *  nullables, collections and provenance carriers. */
+function carriedOwner(t: TypeIR, ctx: EnrichedBoundedContextIR): { name: string } | undefined {
   const info = wireTypeInfo(t, "response");
-  if (info.isNullable) return responseEntityOwners(peelNullable(t), ctx);
-  if (info.isCollection) return responseEntityOwners(peelCollection(t), ctx);
-  if (info.refKind === "provenanced") return responseEntityOwners(info.carried!, ctx);
-  if (info.refKind !== "entity") return [];
-  const owning =
-    ctx.aggregates.find((a) => a.name === info.base) ??
-    ctx.aggregates.find((a) => a.parts.some((p) => p.name === info.base));
-  return owning ? [{ agg: owning.name, respName: `${info.base}Response` }] : [];
+  if (info.isNullable) return carriedOwner(peelNullable(t), ctx);
+  if (info.isCollection) return carriedOwner(peelCollection(t), ctx);
+  if (info.refKind === "provenanced") return carriedOwner(info.carried!, ctx);
+  return info.refKind === "entity" ? ownerOf(info.base, ctx) : undefined;
 }
 
-/** The `<Agg> paged` return of a paged handler whose carrier is an aggregate or
- *  part entity, whose items are the entity's `<Entity>Response`.  A history
- *  page names the audit module's schema instead. */
-export function entityPagedReturn(
-  h: Handler,
-  ctx: EnrichedBoundedContextIR,
-): { arg: TypeIR; name: string } | undefined {
-  const paged = h.returnType ? pagedReturn(h.returnType) : null;
-  return paged && responseEntityOwners(paged.arg, ctx).length > 0 ? paged : undefined;
-}
+/** The declaration of a `<Carrier>Paged` response schema over one item's. */
+const pagedSchemaDecl = (name: string, item: string): string =>
+  `const ${name} = z.object({ items: z.array(${item}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${name}");`;
 
 /** The page an event-stream read answers: `<Aggregate>EventPaged` over the
  *  stream's tagged union, whose every arm also carries the log row's members
  *  (`EVENT_STREAM_META_FIELDS`), as the reference document declares them. */
-export function eventStreamPagedReturn(
+function eventStreamPage(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
-): { name: string; itemName: string; members: UnionMember[] } | undefined {
-  const paged = h.returnType ? pagedReturn(h.returnType) : null;
+): { schema: string; declares: TsDeclaration } | undefined {
+  const paged = h.returnType && !h.extern ? pagedReturn(h.returnType) : null;
   if (paged?.arg.kind !== "entity" || !eventStreamReadStmt(h)) return undefined;
   const union = paged.arg.name;
   const variants = ctx.payloads.find((p) => p.name === union)?.variants;
@@ -237,12 +245,87 @@ export function eventStreamPagedReturn(
       fields: [...(m.shape === "record" ? m.fields : []), ...meta],
     }),
   );
-  return { name: paged.name, itemName: `${union}Response`, members };
+  const entity = entityResponseRef(ctx);
+  const arms = unionMemberObjects(
+    members,
+    (f) => zodForResponse(f.type, f.optional, entity),
+    (t) => zodForResponseInner(t, entity),
+  );
+  const item = `${union}Response`;
+  return {
+    schema: ref(tsLocal(paged.name)),
+    declares: {
+      name: paged.name,
+      lines: [
+        `const ${item} = ${discriminatedUnionZod(arms)}.openapi("${item}");`,
+        pagedSchemaDecl(paged.name, item),
+      ],
+    },
+  };
 }
 
-/** The declaration of a `<Carrier>Paged` response schema over one item's. */
-export function pagedSchemaDecl(name: string, item: string): string {
-  return `const ${name} = z.object({ items: z.array(${item}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${name}");`;
+/** The `<Carrier>Paged` schema of a paged handler whose carrier is an aggregate
+ *  or part entity: a reference to it, and its declaration where the api file
+ *  has to write it.  The aggregate routes file exports it when a derived paged
+ *  find answers the same carrier.  An event stream's page is over the stream's
+ *  tagged union, and a history page names the audit module's. */
+export function pagedSchema(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+): { schema: string; declares?: TsDeclaration } | undefined {
+  const stream = eventStreamPage(h, ctx);
+  if (stream) return stream;
+  const paged = h.returnType ? pagedReturn(h.returnType) : null;
+  const owner = paged ? carriedOwner(paged.arg, ctx) : undefined;
+  if (!paged || !owner) return undefined;
+  const exported = ctx.repositories.some(
+    (r) =>
+      r.aggregateName === owner.name &&
+      r.finds.some((f) => !f.synthesized && pagedReturn(f.returnType)?.name === paged.name),
+  );
+  if (exported) return { schema: ref(tsNamed(routesModule(owner.name), paged.name)) };
+  const items = zodForResponse(paged.arg, false, entityResponseRef(ctx));
+  return {
+    schema: ref(tsLocal(paged.name)),
+    declares: {
+      name: paged.name,
+      lines: [pagedSchemaDecl(paged.name, items)],
+    },
+  };
+}
+
+/** The `{ id }` a create of `aggregate` answers. */
+export const createdIdSchema = (aggregate: string): TsDeclaration => ({
+  name: `Create${aggregate}Response`,
+  lines: [
+    `const Create${aggregate}Response = z.object({ id: ${RESPONSE_UUID} }).openapi("Create${aggregate}Response");`,
+  ],
+});
+
+/** The schemas of an expected-failure result (`T or E`): its success arms, and
+ *  each error arm's problem body. */
+export function failureSchemas(variants: TypeIR[], ctx: EnrichedBoundedContextIR): TsDeclaration[] {
+  const split = opUnionResponses(variants, ctx);
+  const entity = entityResponseRef(ctx);
+  const fieldZod = (f: UnionMemberField): string =>
+    f.isId ? RESPONSE_UUID : zodForResponse(f.type, f.optional, entity);
+  const members = unionMemberObjects(split.success, fieldZod, (t) =>
+    zodForResponseInner(t, entity),
+  );
+  return [
+    {
+      name: split.successName,
+      lines: [
+        `const ${split.successName} = ${discriminatedUnionZod(members)}.openapi("${split.successName}");`,
+      ],
+    },
+    ...split.errors.map((arm) => ({
+      name: arm.problemName,
+      lines: [
+        `const ${arm.problemName} = ${T.ProblemDetails}.extend({ ${arm.fields.map((f) => `${f.name}: ${fieldZod(f)}`).join(", ")} }).openapi("${arm.problemName}");`,
+      ],
+    })),
+  ];
 }
 
 /** The declared non-2xx `responses:` lines of a routed route — the shared
@@ -263,22 +346,36 @@ export function routedProblemResponseLines(
   });
 }
 
-/** The `replyWith` spec of a reply plan, as a literal. */
-export function replySpecLiteral(
+/** The kit's reply writer of a plan (`platform/reply.ts`), and what it is told, as a
+ *  literal.  `redirect`: the origins a Location may name, on a redirect. */
+export interface ReplyWriter {
+  readonly fn: "answerReply" | "answerReplyBody" | "answerReplyRedirect";
+  readonly spec: string;
+}
+
+export function replyWriter(
   plan: RouteReplyPlan,
   redirect: readonly string[] | undefined,
-): string {
-  const parts: string[] = [];
-  if (plan.rawBody)
-    parts.push(
-      `raw: { field: ${JSON.stringify(plan.rawBody.field)}, mediaType: ${JSON.stringify(plan.rawBody.mediaType)}, bytes: ${plan.rawBody.bytes} }`,
-    );
-  parts.push(
+): ReplyWriter {
+  const laid = [
     `headers: [${plan.headers.map((hd) => `[${JSON.stringify(hd.field)}, ${JSON.stringify(hd.header.toLowerCase())}]`).join(", ")}]`,
-  );
-  if (plan.attachment) parts.push(`attachment: ${JSON.stringify(plan.attachment)}`);
-  if (redirect) parts.push(`redirect: { origins: ${JSON.stringify(redirect)} }`);
-  return `{ ${parts.join(", ")} }`;
+    ...(plan.attachment ? [`attachment: ${JSON.stringify(plan.attachment)}`] : []),
+  ];
+  const spec = (own: readonly string[]): string => `{ ${[...own, ...laid].join(", ")} }`;
+  if (redirect)
+    return { fn: "answerReplyRedirect", spec: spec([`origins: ${JSON.stringify(redirect)}`]) };
+  if (plan.rawBody) {
+    const { field, mediaType, bytes } = plan.rawBody;
+    return {
+      fn: "answerReplyBody",
+      spec: spec([
+        `field: ${JSON.stringify(field)}`,
+        `mediaType: ${JSON.stringify(mediaType)}`,
+        `bytes: ${bytes}`,
+      ]),
+    };
+  }
+  return { fn: "answerReply", spec: spec([]) };
 }
 
 /** The success response a reply plan declares: the raw body's media type, or
@@ -300,7 +397,7 @@ export function replyResponseZod(
     );
   else if (plan.jsonFields.length > 0)
     parts.push(
-      `content: { "application/json": { schema: z.object({ ${plan.jsonFields.map((f) => `${f.name}: ${zodForResponse(f.type, !!f.optional || f.type.kind === "optional")}`).join(", ")} }) } }`,
+      `content: { "application/json": { schema: z.object({ ${plan.jsonFields.map((f) => `${f.name}: ${zodForResponse(f.type, !!f.optional || f.type.kind === "optional", entityResponseRef(ctx))}`).join(", ")} }) } }`,
     );
   return `{ ${parts.join(", ")} }`;
 }

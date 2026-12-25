@@ -11,7 +11,7 @@ export function indexRowTooLargeArm(named: string): string[] {
   return [
     `    if (err && typeof err === "object" && ((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "54000") {`,
     `      ${renderHonoLogCall("domainError", `${named}message: (err as Error).message, status: ${status}`)}`,
-    `      return c.body(${T.frameworkProblemBody}(${status}, ${JSON.stringify(detail)}, c.req.path), ${status}, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `      return ${T.answerProblem}(c, ${status}, ${T.frameworkProblemFields}(${status}, ${JSON.stringify(detail)}), { "x-request-id": traceId });`,
     "    }",
   ];
 }

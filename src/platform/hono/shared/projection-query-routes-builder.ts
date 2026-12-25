@@ -33,6 +33,7 @@ import {
   mikroFilterSymbols,
 } from "../../../generator/typescript/emit/mikroorm.js";
 import {
+  CONCRETE,
   hiddenKey,
   type PortSourceRead,
   readPortRef,
@@ -53,6 +54,19 @@ import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { synthProjectionFinds } from "../../../generator/typescript/projection-finds.js";
+import {
+  answerHeld,
+  concreteName,
+  type GatheredAccess,
+  heldRead,
+  recordedAnswer,
+  recordsRow,
+  recordsState,
+  servedArg,
+  servedGatheredLines,
+  servedRowArg,
+  servedSourceRowLines,
+} from "../../../generator/typescript/read-record.js";
 import { absent, present } from "../../../generator/typescript/record-wire.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import {
@@ -80,6 +94,11 @@ import {
   servesDerivedRoute,
 } from "../../../ir/plan/derived-surface.js";
 import {
+  type GatheredRecord,
+  gatheredRecord,
+  recordMembers,
+} from "../../../ir/plan/disclosures.js";
+import {
   type GatheredSource,
   joinedMembers,
   maskCovers,
@@ -93,6 +112,8 @@ import { readCall } from "../../../ir/plan/read-signature.js";
 import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
 import { absenceProbe } from "../../../ir/plan/value-object-columns.js";
 import type {
+  AggregateIR,
+  BoundedContextIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   ExprIR,
@@ -107,6 +128,7 @@ import {
 } from "../../../ir/types/loom-ir.js";
 import { projectionSourceTable } from "../../../ir/util/inheritance.js";
 import { chainedJoinAlias, nullableSelectFields } from "../../../ir/util/join-read.js";
+import { declarerIn, mergedFrom } from "../../../ir/util/merge-contexts.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
 import {
   type AggregateSelect,
@@ -347,6 +369,7 @@ export function buildQueryProjectionsFile(
   ]);
   const usesEvents = projections.some(
     (p) =>
+      recordsGathered(p, recordingOf(p, ctx)) ||
       (p.query?.auxiliaries.length ?? 0) > 0 ||
       (!!p.query?.source && !isRawTableSource(p.query.sourceKind) && !fromPortOf(readsOf(p))),
   );
@@ -502,7 +525,7 @@ export function buildQueryProjectionsFile(
     .sort((a, b) => a - b)
     .join(" | ");
   lines.push(
-    `    const problem = (status: ${projProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...${T.problemParams}(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `    const problem = (status: ${projProblemUnion}, title: string, detail: string, code: string, params?: Parameters<typeof ${T.problemParams}>[2]) => ${T.answerProblem}(c, status, { title, detail, code, ...${T.problemParams}(code, c.req.path, params) }, { "x-request-id": traceId });`,
   );
   lines.push(
     // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;
@@ -524,7 +547,7 @@ export function buildQueryProjectionsFile(
     // faults it detects itself (a malformed JSON body is the common one, at
     // 400).  Without this arm it falls past every domain check into the
     // generic 500 below, reporting a CLIENT fault as a server fault.
-    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return c.body(${T.frameworkProblemBody}(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": traceId }); }`,
+    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return ${T.answerProblem}(c, err.status, ${T.frameworkProblemFields}(err.status, err.message), { "x-request-id": traceId }); }`,
   );
   lines.push(`    console.error(err instanceof Error ? err.stack : String(err));`);
   lines.push(
@@ -556,6 +579,41 @@ interface ProjectionParts {
   readonly reader: string[];
   /** Its row's serializer; null when the source aggregate's own serves. */
   readonly wire: string[] | null;
+}
+
+/** The context declaring a query-time projection, and what one row of it leaves
+ *  in the trail. */
+interface ProjectionRecord {
+  readonly home: BoundedContextIR;
+  readonly record: GatheredRecord | undefined;
+}
+
+function recordingOf(p: ProjectionIR, ctx: EnrichedBoundedContextIR): ProjectionRecord {
+  const home = declarerIn(ctx, "projections", p);
+  return { home, record: gatheredRecord(p, home, mergedFrom(ctx)) };
+}
+
+/** Whether the reader of the query-time projection `p` hands its rows over held
+ *  (`HeldRows`). */
+export const holdsProjectionRows = (p: ProjectionIR, ctx: EnrichedBoundedContextIR): boolean =>
+  recordsGathered(p, recordingOf(p, ctx));
+
+/** Whether what `p`'s reader answers names rows to record, its source's own
+ *  included where `p` selects nothing. */
+function recordsGathered(p: ProjectionIR, { home, record }: ProjectionRecord): boolean {
+  if (record) return true;
+  const source = shorthandSource(p, home);
+  return (
+    !!source &&
+    (recordsRow(source, home) || recordsState({ kind: "projection", name: p.name }, home))
+  );
+}
+
+/** The aggregate whose own rows `p` answers, when it selects nothing. */
+function shorthandSource(p: ProjectionIR, home: BoundedContextIR): AggregateIR | undefined {
+  const { selects, source, sourceKind } = p.query ?? {};
+  if (selects?.length || sourceKind === "workflow" || sourceKind === "projection") return undefined;
+  return home.aggregates.find((a) => a.name === source);
 }
 
 /** What a row's serializer is handed: the name the row's expressions read it by,
@@ -593,6 +651,7 @@ function emitQueryProjectionRoute(
   /** Render the reader of one page instead of the whole list. */
   paged = false,
 ): ProjectionParts {
+  const recording = recordingOf(p, ctx);
   const T = N.type(p.name);
   const source = p.query!.source!;
   const aggSlug = routeSegmentFor(source);
@@ -602,7 +661,7 @@ function emitQueryProjectionRoute(
   const colOf: ColumnOf = (arg) => aggregateArgColumn(arg, projectionSourceAggregate(p, ctx), ctx);
   const usesUser = queryProjectionUsesCurrentUser(p);
   const out: string[] = [];
-  out.push(`app.openapi(`);
+  out.push(`${TS.serve}(app,`);
   out.push(`  createRoute({`);
   out.push(`    method: "get",`);
   out.push(`    path: "/${snake(p.name)}",`);
@@ -685,6 +744,8 @@ function emitQueryProjectionRoute(
     fields: readonly RowField[],
     /** Whether the caller sees each masked member the row reads. */
     joinBinds: readonly string[] = [],
+    /** The statements naming the row to the answer it goes into. */
+    served: readonly string[] = [],
     locals: readonly string[] = [],
   ) => {
     // A field computed from a masked member of the source, decided once: a mask
@@ -719,6 +780,7 @@ function emitQueryProjectionRoute(
       ...(binds.length > 0 || selects.some((sel) => exprUsesCurrentUser(sel.expr))
         ? [{ name: "currentUser", type: TT.User, value: "currentUser" }]
         : []),
+      ...(served.length > 0 ? [servedRowArg()] : []),
     ];
     const name = `${N.stem(p.name)}Wire`;
     wire = [
@@ -726,6 +788,7 @@ function emitQueryProjectionRoute(
       ...scope.map((a) => `  ${a.name}: ${a.type},`),
       `) {`,
       ...[...binds, ...locals].map((b) => `  ${b}`),
+      ...served,
       `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({`,
       ...fields.map(([name, value]) => {
         const sees = hidden.get(name);
@@ -736,28 +799,36 @@ function emitQueryProjectionRoute(
     ];
     return `${ref(tsNamed(NODE_MODULES.queryProjectionWires, name))}(${scope.map((a) => a.value).join(", ")})`;
   };
+  /** The statements naming one row of the projection, and each it is made of. */
+  const gatheredLines = (at: (alias: string | undefined) => GatheredAccess): string[] =>
+    recording.record ? servedGatheredLines(p.name, recording.home, recording.record, at) : [];
+  const records = recordsGathered(p, recording);
+  /** `rows`, serialized; held with the rows it names where they are recorded. */
+  const kept = (rows: string): string => (records ? heldRead(rows) : rows);
   /** Each source row through `call`.  `binds` are the row's lookups, when one
    *  depends on another and they cannot stand in the call. */
   const eachRow = (call: string, binds: readonly string[] = []): void => {
     if (paged) {
       const row =
         binds.length > 0 ? `(r) => { ${binds.join(" ")} return ${call}; }` : `(r) => ${call}`;
-      body.push(`    const projected = ${wirePageCall("rows", row)};`);
+      body.push(`    const projected = ${kept(wirePageCall("rows", row))};`);
       return;
     }
     if (binds.length > 0) {
-      body.push(
-        `    const projected = ${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(`,
+      const rows = [
+        `${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(`,
         `      rows.map((r) => {`,
         ...binds.map((b) => `        ${b}`),
         `        return ${call};`,
         `      }),`,
-        `    );`,
-      );
+        `    )`,
+      ].join("\n");
+      // A line each: the reader's own indent is taken off line by line.
+      body.push(...`    const projected = ${kept(rows)};`.split("\n"));
       return;
     }
     body.push(
-      `    const projected = ${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(rows.map((r) => ${call}));`,
+      `    const projected = ${kept(`${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(rows.map((r) => ${call}))`)};`,
     );
   };
   /** The rows only the whole read can answer, cut to the page. */
@@ -826,9 +897,9 @@ function emitQueryProjectionRoute(
       ...(params.length > 0 ? ["args"] : []),
       routeUsesUser ? "currentUser" : "undefined",
     ];
-    out.push(
-      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(__c, await ${queryProjectionReaderName(p)}(${callArgs.join(", ")}), 200);`,
-    );
+    const read = `await ${queryProjectionReaderName(p)}(${callArgs.join(", ")})`;
+    const body200 = records ? recordedAnswer(answerHeld(`(${read})`), p.name, "request") : read;
+    out.push(`    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(__c, ${body200}, 200);`);
     out.push(`  },`);
     out.push(`);`);
     return { route: out, reader, wire };
@@ -1026,6 +1097,7 @@ function emitQueryProjectionRoute(
         return [sel.field, storedWire(column, t, optional, nullable, ctx, unset)];
       }),
       [],
+      gatheredLines(() => ({ row: "r", sees: () => undefined })),
       values ? [`const ${STORED_VALUES} = ${values};`] : [],
     );
   };
@@ -1207,13 +1279,19 @@ function emitQueryProjectionRoute(
       }
       // The port answers only the members its readers use, a withheld one
       // already emptied there.
-      const members = joinedMembers(p, join.alias).map((m) =>
-        JSON.stringify(m.call ? m.name : N.prop(m.name)),
-      );
+      const recorded = recording.record?.sources.find((s) => s.alias === join.alias);
+      const members = [
+        ...new Set([
+          ...joinedMembers(p, join.alias).map((m) => (m.call ? m.name : N.prop(m.name))),
+          ...(recorded ? recordMembers(recorded).map((m) => N.prop(m)) : []),
+        ]),
+      ].map((m) => JSON.stringify(m));
+      const concrete = recorded && port.aggregate.isAbstract ? ` & { ${CONCRETE}: string }` : "";
+      const picked = `Pick<${classType(aux.aggName)}, ${members.join(" | ") || "never"}>`;
       joinArgs.push(
         {
           name: bindVar,
-          type: `Pick<${classType(aux.aggName)}, ${members.join(" | ") || "never"}> | undefined`,
+          type: concrete ? `(${picked}${concrete}) | undefined` : `${picked} | undefined`,
           value: bindVar,
         },
         ...seenArgs,
@@ -1279,6 +1357,32 @@ function emitQueryProjectionRoute(
       seen,
     });
   }
+  const rowAt = (alias: string | undefined): GatheredAccess => {
+    const join = alias === undefined ? undefined : aliasMap.get(alias);
+    if (!join) return { row: "r", sees: () => undefined };
+    const port = joinPorts.has(alias!) ? { concrete: `${join.bindVar}.${CONCRETE}` } : {};
+    return { row: join.bindVar, sees: (m) => join.seen?.get(m), ...port };
+  };
+  const answered = shorthandSource(p, recording.home);
+  const served = (p.wireShape ?? []).map((f) => f.name);
+  /** A row that is its source's own, named as the projection's. */
+  const ownRow = (row: string): string[] =>
+    answered && recordsState({ kind: "projection", name: p.name }, recording.home)
+      ? servedSourceRowLines(JSON.stringify(p.name), recording.home, answered, row, served)
+      : [];
+  /** The same row, of an abstract base, named as the concrete it is. */
+  const sourceRow = (row: string): string[] =>
+    answered && recordsRow(answered, recording.home)
+      ? servedSourceRowLines(
+          concreteName(answered, recording.home, row),
+          recording.home,
+          answered,
+          row,
+          served,
+        )
+      : [];
+  const sourceWire = (row: string): string =>
+    `${aggregateWireRef(source)}(${row}${answered && recordsRow(answered, recording.home) ? servedArg : ""})`;
   if ((p.query!.selects?.length ?? 0) === 0) {
     // SHORTHAND (no `select`): the row IS the source aggregate's response, so
     // the aggregate's own serializer writes it.  An abstract base has none for
@@ -1295,10 +1399,21 @@ function emitQueryProjectionRoute(
                 : wireProjectionValue(at, present(f.type), ctx, false);
             return [f.name, absent(f) ? `${at} == null ? null : ${value}` : value];
           }),
+          [],
+          [...ownRow("r"), ...sourceRow("r")],
         ),
       );
+    } else if (ownRow("r").length > 0) {
+      const name = `${N.stem(p.name)}Wire`;
+      wire = [
+        `export function ${name}(r: ${classType(source)}, ${servedRowArg().name}: ${servedRowArg().type}) {`,
+        ...ownRow("r"),
+        `  return ${sourceWire("r")};`,
+        "}",
+      ];
+      eachRow(`${ref(tsNamed(NODE_MODULES.queryProjectionWires, name))}(r${servedArg})`);
     } else {
-      eachRow(`${aggregateWireRef(source)}(r)`);
+      eachRow(sourceWire("r"));
     }
   } else {
     const fields = (p.query!.selects ?? []).map((s): RowField => {
@@ -1346,12 +1461,12 @@ function emitQueryProjectionRoute(
           body.push(`    const ${flag} = ${sees};`);
       }
       eachRow(
-        rowWire([row, ...joinArgs], fields, seenBinds),
+        rowWire([row, ...joinArgs], fields, seenBinds, gatheredLines(rowAt)),
         [...lookups].map(([name, value]) => `const ${name} = ${value};`),
       );
     } else {
       const inline = joinArgs.map((a) => ({ ...a, value: lookups.get(a.value) ?? a.value }));
-      eachRow(rowWire([row, ...inline], fields, seenBinds));
+      eachRow(rowWire([row, ...inline], fields, seenBinds, gatheredLines(rowAt)));
     }
   }
   return finish();
