@@ -564,8 +564,7 @@ export class ForbiddenError extends Error {
   constructor(message: string) { super(message); this.name = "ForbiddenError"; this.detail = ${forbiddenDetailInit}; }
 }
 /** State-gate failure — raised when an operation's 'when' predicate
- *  evaluates false
- *  against the loaded aggregate.  The per-route catch maps this to
+ *  evaluates false against the loaded aggregate.  The per-route catch maps this to
  *  HTTP 409 (Conflict — the request is well-formed and authorized,
  *  but the aggregate's current state disallows it). */
 export class DisallowedError extends Error {
