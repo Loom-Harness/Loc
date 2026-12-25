@@ -63,20 +63,26 @@ function scopeEnd(code: string, from: number): number {
   return i;
 }
 
+/** A raw writer, and where it stands in the blanked code. */
+export interface RawWriter {
+  readonly text: string;
+  readonly at: number;
+}
+
 /** The first raw writer in `code` (literals blanked), or undefined.  `__c` is the
  *  name every route builder gives the context; no model name can take it. */
-function rawWriter(code: string): string | undefined {
+export function rawWriter(code: string): RawWriter | undefined {
   const plain =
     /\bnew Response\(|\bResponse\.(?:json|redirect|error)\(|\b\w+\.openapi\(\s*createRoute\b/.exec(
       code,
     ) ?? new RegExp(`\\b__c\\.(?:${WRITERS})\\((?!\\s*\\))`).exec(code);
-  if (plain) return plain[0];
+  if (plain) return { text: plain[0], at: plain.index };
   for (const { at, writers } of BINDERS)
     for (const m of code.matchAll(at)) {
       const from = m.index + m[0].length;
       const scope = code.slice(from, scopeEnd(code, from));
       const hit = new RegExp(`(?<![.\\w])${m[1]}\\.(?:${writers})\\(`).exec(scope);
-      if (hit) return hit[0];
+      if (hit) return { text: hit[0], at: from + hit.index };
     }
   return undefined;
 }
@@ -92,6 +98,6 @@ export function assertNoRawWriter(path: string, text: string): void {
   const hit = rawWriter(blankTsLiterals(text.replace(PING, "ping()")));
   if (hit === undefined) return;
   throw new Error(
-    `internal: ${path} writes a response with '${hit.replace(/\s+/g, " ")}': it answers through 'platform/wire.ts' or 'platform/reply.ts', and registers its routes with 'serve()'`,
+    `internal: ${path} writes a response with '${hit.text.replace(/\s+/g, " ")}': it answers through 'platform/wire.ts' or 'platform/reply.ts', and registers its routes with 'serve()'`,
   );
 }
