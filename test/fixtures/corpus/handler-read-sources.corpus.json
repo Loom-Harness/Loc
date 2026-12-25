@@ -45,5 +45,11 @@
       }
     ],
     "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 2,
+      "why": "a `null` compared against: lowering types the literal `string`, the pass `never?`"
+    }
   }
 }

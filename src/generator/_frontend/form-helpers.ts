@@ -341,7 +341,7 @@ export function initialValueTs(
         // the reference frontend starts `undefined`: a value object's and a
         // workflow request's File schema refuse `null`, and the submit is
         // held while nothing is uploaded (`formBlankBlocks`).
-        return blankFiles && t.kind !== "optional" ? "undefined" : "null";
+        return blankFiles && t === inner ? "undefined" : "null";
       default:
         return `""`;
     }
