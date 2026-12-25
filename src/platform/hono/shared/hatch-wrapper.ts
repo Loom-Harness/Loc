@@ -60,6 +60,16 @@ export const hatchCtxName = (h: Handler): string => `${h.name}Ctx`;
 export const hatchRequestName = (h: Handler): string => `${h.name}Request`;
 export const hatchResultName = (h: Handler): string => `${h.name}Result`;
 
+/** The serialized `__result`, and the lines ahead of it. */
+export interface HatchAnswer {
+  readonly pre: readonly string[];
+  readonly value: string;
+  /** The one answer serialized before the commit: a recorded one, so that its entries
+   *  commit or roll back with the command.  What stands ahead of the transaction, and
+   *  its last statements. */
+  readonly inTx?: { readonly before: readonly string[]; readonly last: readonly string[] };
+}
+
 export interface HatchWrapperEnv {
   readonly handler: Handler;
   /** The user's impl function (`placeOrderImpl`). */
@@ -73,12 +83,10 @@ export interface HatchWrapperEnv {
   /** The declared result, absent on a handler that returns nothing: the contract
    *  type the body's value has, and the serialized `__result` with the lines
    *  ahead of it. */
-  readonly result?: {
+  readonly result?: HatchAnswer & {
     readonly type: string;
     /** The declared type as the model writes it, where the body must return a value. */
     readonly promised?: string;
-    readonly pre: readonly string[];
-    readonly value: string;
   };
   /** The route's exit for a serialized value, or for no result. */
   readonly exit: (value: string | undefined) => readonly string[];
@@ -140,6 +148,9 @@ export function renderHatchWrapper(
         const failing = declaredErrors.length > 0;
         // `!`: assigned in a callback TypeScript's flow analysis cannot see into.
         if (env.result) out.push(`    let __result!: ${env.result.type};`);
+        if (env.result?.inTx) out.push(...env.result.inTx.before);
+        const recorded = (pad: string): string[] =>
+          (env.result?.inTx?.last ?? []).map((l) => `${pad}${l}`);
         if (inTx && failing) {
           // A declared error keeps nothing: the transaction is abandoned with
           // a sentinel the wrapper catches, so the body's writes roll back.
@@ -151,6 +162,7 @@ export function renderHatchWrapper(
               body: [
                 ...callLines(hatch, env, "        "),
                 `        if (${errorTest(declaredErrors)}) throw __rollback;`,
+                ...recorded("        "),
                 ...raised("        "),
               ],
               level,
@@ -160,7 +172,11 @@ export function renderHatchWrapper(
           out.push(`      if (err !== __rollback) throw err;`);
           out.push(`    }`);
         } else if (inTx) {
-          const body = [...callLines(hatch, env, "      "), ...raised("      ")];
+          const body = [
+            ...callLines(hatch, env, "      "),
+            ...recorded("      "),
+            ...raised("      "),
+          ];
           out.push(...inTransaction({ pad: "    ", body, level }));
         } else {
           out.push(...callLines(hatch, env, "    "));

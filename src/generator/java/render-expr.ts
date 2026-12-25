@@ -7,13 +7,7 @@ import { walkExprDeep } from "../../ir/util/walk.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { formatTokens, patternFromRenderedLiteral } from "../../util/format-pattern.js";
 import { intrinsicKey } from "../../util/intrinsics.js";
-import {
-  escapeJavaIdent,
-  lowerFirst,
-  plural,
-  upperFirst,
-  workflowFnCamel,
-} from "../../util/naming.js";
+import { escapeJavaIdent, lowerFirst, upperFirst, workflowFnCamel } from "../../util/naming.js";
 import { checkedBinaryKind, checkedUnaryKind, type IntegralKind } from "../_expr/checked-int.js";
 import { javaCodePointLength, javaCodePointSubstring } from "../_expr/code-point.js";
 import {
@@ -71,6 +65,10 @@ export interface JavaRenderContext {
    *  .currentOrNull()`), so the fail-closed predicate reads that narrowed local
    *  rather than the bean-injected `currentUser` a static mapper can't see. */
   currentUserExpr?: string;
+  /** The repository method a criterion or retrieval read runs
+   *  (`queryMethodName` over the body's context).  Set wherever a body may
+   *  read a repository. */
+  queryMethod?: (retrieval: string) => string;
   /** Text an operation-PARAMETER ref renders as, overriding the default bare
    *  parameter name.  A hoisted `requires` gate (op-gates.ts) is evaluated by
    *  the CALLER; at a workflow's inline op-call the operation's parameters are
@@ -158,12 +156,12 @@ export interface JavaRenderContext {
 }
 
 /** The injected repository field a Java `@Service` references for an aggregate
- *  (domain-services.md rev. 4): `lowerFirst(plural(<Aggregate>)) + "Repository"`
+ *  (domain-services.md rev. 4): `lowerFirst(<Aggregate>) + "Repository"`
  *  — the SAME field name the workflow `@Service` and dispatcher already use
- *  (`Account` → `accountsRepository`), so a `reading` service's `repo-read` arm
+ *  (`Account` → `accountRepository`), so a `reading` service's `repo-read` arm
  *  and the orchestrating workflow agree on the handle without sharing state. */
 export function javaRepoField(aggName: string): string {
-  return `${lowerFirst(plural(aggName))}Repository`;
+  return `${lowerFirst(aggName)}Repository`;
 }
 
 const DEFAULT: JavaRenderContext = { thisName: "this" };
@@ -862,19 +860,24 @@ function renderCall(args: string[], e: CallExpr, ctx: JavaRenderContext): string
     case "repo-read": {
       // A read-only repository query in a `reading` domain-service body
       // (domain-services.md rev. 4).  Renders an INSTANCE call against
-      // the bean's injected repository field — `accountsRepository.byHolder(holder)`
+      // the bean's injected repository field — `accountRepository.byHolder(holder)`
       // — mirroring how the workflow `@Service` reads repos (`getById`/named
       // finds).  `method` is the resolved repository method (the declared find,
       // or `getById`/`findAll`/`run…` for the criterion / retrieval shapes), so
       // no AST re-recognition is needed here.  A criterion / retrieval read
-      // (`find`/`findAll`/`run`) renders against the synthesized `run<Retrieval>`
-      // method (the same one the workflow `repo-run` uses), so the criterion
+      // (`find`/`findAll`/`run`) renders against the synthesized
+      // retrieval's method (the same one the workflow `repo-run` uses), so the criterion
       // actually filters the query instead of dropping to the whole-table
       // `findAll`.  A single-result `find` takes the first row.
       const read = e.repoRead!;
       const field = javaRepoField(read.aggregate);
       if (read.retrievalName) {
-        const call = `${field}.run${upperFirst(read.retrievalName)}(${argList})`;
+        if (!ctx.queryMethod) {
+          throw new Error(
+            `repository read '${read.retrievalName}' rendered outside a reading body`,
+          );
+        }
+        const call = `${field}.${ctx.queryMethod(read.retrievalName)}(${argList})`;
         return read.op === "select-one" ? `${call}.stream().findFirst().orElse(null)` : call;
       }
       // `findById` answers `Optional<T>`; the read yields the row or null.
@@ -916,7 +919,7 @@ function renderNew(
   const byName = new Map(fields.map((f) => [f.name, f.value]));
   const ordered = part.fields.map((f) => byName.get(f.name) ?? "null");
   // A part with its own containments takes them as trailing factory args
-  // (`Shipment._create(parent, carrier, labels)`); an omitted containment
+  // (`Shipment._of(parent, carrier, labels)`); an omitted containment
   // passes an empty list / null so the collection stays empty.
   const containArgs = (part.contains ?? []).map(
     (c) => byName.get(c.name) ?? (c.collection ? "java.util.List.of()" : "null"),
@@ -928,7 +931,7 @@ function renderNew(
   // A root-level part keeps the ambient parent (byte-identical).
   const isSingle = ctx.agg?.contains?.some((c) => !c.collection && c.partName === e.partName);
   const parentArg = e.nested ? "null" : isSingle ? ctx.thisName : `${ctx.thisName}.id`;
-  return `${javaProjectRef(e.partName)}._create(${[parentArg, ...ordered, ...containArgs].join(", ")})`;
+  return `${javaProjectRef(e.partName)}._of(${[parentArg, ...ordered, ...containArgs].join(", ")})`;
 }
 
 function renderBinary(l: string, r: string, e: BinaryExpr): string {

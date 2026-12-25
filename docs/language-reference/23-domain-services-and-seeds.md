@@ -2,7 +2,7 @@
 
 Two smaller context-level declarations that sit *beside* the aggregates rather than inside them. A `domainService` is a stateless, named container of `operation`s for a cross-aggregate computation or decision that belongs to the domain layer but to no single aggregate — pure by default, with an opt-in *reading* tier (read-only repository queries). It changes nothing: a command handler calls the aggregates' operations. A `seed` is declarative first-boot data: typed records that lower through each aggregate's canonical `create` (so invariants hold), plus a `raw` opt-out for table-level inserts the domain model does not own. Reach for the first when a calculation spans aggregates and has no `this`; reach for the second when the app must boot with rows instead of empty lists.
 
-> **Grammar:** `DomainService`, `DomainServiceOperation`, `Seed`, `SeedRow` · **Validators:** `loom.domain-service-no-emit`, `loom.domain-service-no-mutation`, `loom.domain-service-changes-aggregate`, `loom.domain-service-no-repo-write`, `loom.domain-service-no-workflow-start`, `loom.domain-service-no-principal`, `loom.domain-service-cross-context-read`, `loom.domain-service-read-unsupported`, `loom.domain-service-infra-call-from-aggregate`, `loom.domain-service-single-aggregate`, `loom.resource-op-outside-workflow` (`src/ir/validate/checks/domain-service-checks.ts`); `loom.seed-foreign-aggregate`, `loom.seed-duplicate-field`, `loom.seed-id-needs-raw`, `loom.seed-raw-column-invalid`, `loom.seed-dataset-name-collision`, `loom.seed-raw-document-shape`, `loom.seed-raw-eventsourced`, `loom.seed-eventsourced-no-create`, `loom.seed-abstract-aggregate`, `loom.seed-tenant-owned-needs-raw` ([`src/language/validators/seed.ts`](../../src/language/validators/seed.ts)), plus `loom.seed-raw-column-invalid` / `loom.seed-raw-non-literal-column` again at IR level (`src/ir/validate/checks/`) · **Docs:** [`../domain-services.md`](../domain-services.md) · [`../old/proposals/database-seeding.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/database-seeding.md)
+> **Grammar:** `DomainService`, `DomainServiceOperation`, `Seed`, `SeedRow` · **Validators:** `loom.domain-service-no-emit`, `loom.domain-service-no-mutation`, `loom.domain-service-changes-aggregate`, `loom.domain-service-no-repo-write`, `loom.domain-service-no-workflow-start`, `loom.domain-service-no-principal`, `loom.domain-service-cross-context-read`, `loom.domain-service-read-unsupported`, `loom.domain-service-infra-call-from-aggregate`, `loom.domain-service-single-aggregate`, `loom.resource-op-outside-workflow` (`src/ir/validate/checks/domain-service-checks.ts`); `loom.seed-foreign-aggregate`, `loom.seed-duplicate-field`, `loom.seed-id-needs-raw`, `loom.seed-raw-column-invalid`, `loom.seed-dataset-name-collision`, `loom.seed-raw-document-shape`, `loom.seed-raw-eventsourced`, `loom.seed-eventsourced-no-create`, `loom.seed-abstract-aggregate`, `loom.seed-tenant-owned-needs-raw` ([`src/language/validators/seed.ts`](../../src/language/validators/seed.ts)), plus `loom.seed-raw-column-invalid` / `loom.seed-raw-non-literal-column` / `loom.seed-gate-unsatisfiable` again at IR level (`src/ir/validate/checks/`) · **Docs:** [`../domain-services.md`](../domain-services.md) · [`../old/proposals/database-seeding.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/database-seeding.md)
 
 Every tab below is from one five-deployable generation (node / dotnet / python / java / elixir) of the corpus fixtures `test/fixtures/corpus/domain-services.ddd` and `test/fixtures/corpus/seeding.ddd`.
 
@@ -72,7 +72,7 @@ public sealed class Registration
 
     public async Task<bool> IsHolderFreeAsync(string holder, CancellationToken cancellationToken = default)
     {
-        return ((await _accounts.RunFindAllByAccountsByHolderAsync(holder, cancellationToken: cancellationToken)) switch { [var __first, ..] => __first, _ => null }) == null;
+        return ((await _accounts.FindByHolderAsync(holder, cancellationToken: cancellationToken)) switch { [var first, ..] => first, _ => null }) == null;
     }
 }
 ```
@@ -81,12 +81,12 @@ public sealed class Registration
 // <context>/domain/Registration.java — reading: a @Service bean, read-only transaction
 @Service
 public class Registration {
-    private final AccountRepository accountsRepository;
-    public Registration(AccountRepository accountsRepository) { this.accountsRepository = accountsRepository; }
+    private final AccountRepository accountRepository;
+    public Registration(AccountRepository accountRepository) { this.accountRepository = accountRepository; }
 
     @Transactional(readOnly = true)
     public boolean isHolderFree(String holder) {
-        return accountsRepository.findByHolder(holder).stream().findFirst().orElse(null) == null;
+        return accountRepository.findByHolder(holder).stream().findFirst().orElse(null) == null;
     }
 }
 ```
@@ -97,7 +97,7 @@ public class Registration {
 from app.<context>.domain import AccountRepositoryPort
 
 async def is_holder_free(accounts: AccountRepositoryPort, holder: str) -> bool:
-    return ((lambda __r: __r[0] if __r else None)(await accounts.run_find_all_by_accounts_by_holder(holder))) is None
+    return ((lambda rows: rows[0] if rows else None)(await accounts.find_accounts_by_holder(holder))) is None
 ```
 ```python
 # app/<context>/domain.py — pure: bare module functions, no class, no self
@@ -119,7 +119,7 @@ end
 @doc "Reading-tier domain service `Registration.isHolderFree` (ambient Repo — domain-services.md rev. 4)."
 @spec is_holder_free(String.t()) :: boolean()
 def is_holder_free(holder) do
-  is_nil((case run_find_all_by_accounts_by_holder_account(holder) do
+  is_nil((case find_accounts_by_holder(holder) do
     {:ok, [value | _]} -> value
     _ -> nil
   end))
@@ -191,7 +191,7 @@ seed default {
 seed demo { Widget { name: "Gamma", size: 3, tier: Pro } }
 ```
 
-Each backend emits a runner that creates the marker table, reads `SEED_DATA`, and per dataset checks `enabled? && !alreadySeeded` before saving rows through the repository and marking the dataset applied. Field values render through the shared expression path, so enum refs (`Tier.Free`), value objects, `money("…")` and `now()` all render correctly.
+Each backend emits a runner that creates the marker table, reads `SEED_DATA`, and per dataset checks `enabled? && !alreadySeeded` before saving rows through the repository and marking the dataset applied. Field values render through the shared expression path, so enum refs (`Tier.Free`), value objects, `money("…")` and `now()` all render correctly. On node a seed runs as the system principal ([`../auth.md`](../auth.md#the-system-principal--currentuserissystem)), so a `requires` gate on the `create` admits it only through `currentUser.isSystem`; in an app without a sign-in it runs as nobody. A row that is refused stops the start, and the error names the dataset and the row. A dataset is one transaction on node, its marker included, so a start that failed leaves none of its rows and the next one seeds it whole.
 
 ::: tabs backend
 == node
@@ -199,11 +199,13 @@ Each backend emits a runner that creates the marker table, reads `SEED_DATA`, an
 // host/seed.ts
 async function seedDefault(db: Db, requested: Set<string>): Promise<void> {
   if (!datasetEnabled("default", requested)) return;
-  if (await alreadySeeded(db, "default")) return;
-  const widgetRepo = new WidgetRepository(db, NoopDomainEventDispatcher);
-  await widgetRepo.save(Widget.create({ name: "Alpha", size: 1, tier: Tier.Free }));
-  await widgetRepo.save(Widget.create({ name: "Beta", size: 2, tier: Tier.Pro }));
-  await markSeeded(db, "default");
+  if (await alreadySeeded(db, "Catalog/default")) return;
+  await withWork(db, reactionTo(null, "seed Catalog/default"), unheard, async (work) => {
+    const widgetRepo = new WidgetRepository(work);
+    await atRow("Catalog/default", 1, "Widget", async () => widgetRepo.insert(await newWidget(work, { name: "Alpha", size: 1, tier: Tier.Free })));
+    await atRow("Catalog/default", 2, "Widget", async () => widgetRepo.insert(await newWidget(work, { name: "Beta", size: 2, tier: Tier.Pro })));
+  });
+  await markSeeded(db, "Catalog/default");
 }
 ```
 == dotnet
@@ -225,10 +227,10 @@ private static async Task SeedDefault(
 private void seedDefault(Set<String> requested) {
     if (!datasetEnabled("default", requested)) return;
     if (alreadySeeded("default")) return;
-    widgetsRepository.save(Widget.create("Alpha", 1, Tier.Free));
-    widgetsRepository.save(Widget.create("Beta", 2, Tier.Pro));
+    widgetRepository.save(Widget.create("Alpha", 1, Tier.Free));
+    widgetRepository.save(Widget.create("Beta", 2, Tier.Pro));
     markSeeded("default");
-    CatalogLog.event("seed_applied", "info", "dataset", "default");
+    StructuredLog.event("seed_applied", "info", "dataset", "default");
 }
 ```
 == python
@@ -313,6 +315,7 @@ Six crossings parsed clean and then produced a *different* wrong artefact on eac
 | `raw` row on an aggregate `persistedAs: eventLog` | `loom.seed-raw-eventsourced` | Its truth is the append-only `<agg>_events` stream (stream_id, version, type, data, occurred_at), which has no per-field columns either. Use the **domain** path — see below, this is the one crossing that changed from a hard refusal to a supported path (**M-T6.52**). |
 | Domain-path row on an aggregate `persistedAs: eventLog` with **no** `create` action | `loom.seed-eventsourced-no-create` | Zero `create` actions is a legitimate event-sourced shape (constructed only out-of-band), but then there is no creation event for a seed row to append. Add a canonical `create(...)`, or drop the row. |
 | A field the aggregate does not declare (`Thing { nme: "a" }`) | `loom.seed-unknown-field` | Every seeder reads a row by the aggregate's own field names, so any other name is dropped. A row may name a field, a containment, an event-sourced `create`'s parameter, and on the `raw` path `id`. |
+| Domain-path row whose `create` gate can never admit the system principal (`requires currentUser.role == admin`) | `loom.seed-gate-unsatisfiable` | A seed has no request user, so the app would refuse its own row at first boot. Admit it in the gate (`requires currentUser.isSystem \|\| …`), or write the row with `seed … raw`. |
 | Row on an `abstract` inheritance base | `loom.seed-abstract-aggregate` | A base has no create factory and no repository, so every backend drops the row (elixir again keeping the marker). Seed a concrete subtype. |
 | Domain-path row on a `tenantOwned` aggregate | `loom.seed-tenant-owned-needs-raw` | The capability keeps `tenantId` `internal` and stamps it **from the principal**; a first-boot seeder has none, so the row lands with an empty/NULL tenant against a `NOT NULL` column and the capability's own read filter (`tenant_id = NULL`) can never match it. Use the `raw` path and spell the tenant column: |
 

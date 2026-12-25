@@ -82,23 +82,23 @@ export function renderJavaCacheHit(
   accessor: string,
   responseType: string,
 ): string[] {
-  const user = "__user";
+  const user = "__caller";
   const inputs = read.scope.map((s) => `(Object) ${scopeValue(s, user)}`).join(", ");
   return [
     ...(cacheScopeReadsPrincipal(read) ? [`        var ${user} = ${accessor}.user();`] : []),
     read.scope.length === 0
-      ? `        var __scope = "[]";`
-      : `        var __scope = ${mapper}.writeValueAsString(java.util.Arrays.asList(${inputs}));`,
-    `        var __hit = ${javaByIdCacheRef(read)}.read(String.valueOf(${idExpr}), __scope);`,
+      ? `        var __cacheScope = "[]";`
+      : `        var __cacheScope = ${mapper}.writeValueAsString(java.util.Arrays.asList(${inputs}));`,
+    `        var __cached = ${javaByIdCacheRef(read)}.read(String.valueOf(${idExpr}), __cacheScope);`,
     // Answered as the route's declared response type, so the route keeps its
     // typed OpenAPI contract; a body that does not decode is a miss.
-    `        var __hitBody = __hit == null ? null : ${BY_ID_CACHES_CLASS}.decode(__hit, ${mapper}, ${responseType}.class);`,
-    `        if (__hitBody != null) {`,
-    `            var __res = ResponseEntity.ok().header("${CACHE_STATUS_HEADER}", "hit");`,
-    `            if (__hit.${CACHE_ENTRY.etag}() != null) {`,
-    `                __res.header("${CACHE_ETAG_HEADER}", __hit.${CACHE_ENTRY.etag}());`,
+    `        var __body = __cached == null ? null : ${BY_ID_CACHES_CLASS}.decode(__cached, ${mapper}, ${responseType}.class);`,
+    `        if (__body != null) {`,
+    `            var __response = ResponseEntity.ok().header("${CACHE_STATUS_HEADER}", "hit");`,
+    `            if (__cached.${CACHE_ENTRY.etag}() != null) {`,
+    `                __response.header("${CACHE_ETAG_HEADER}", __cached.${CACHE_ENTRY.etag}());`,
     `            }`,
-    `            return __res.body(__hitBody);`,
+    `            return __response.body(__body);`,
     `        }`,
   ];
 }
@@ -111,9 +111,9 @@ export function renderJavaCacheStore(
   mapper: string,
 ): string[] {
   return [
-    `        var __out = ${outExpr};`,
-    `        ${javaByIdCacheRef(read)}.write(String.valueOf(${idExpr}), __scope, ${mapper}.writeValueAsString(__out), null);`,
-    `        return ResponseEntity.ok().header("${CACHE_STATUS_HEADER}", "miss").body(__out);`,
+    `        var __result = ${outExpr};`,
+    `        ${javaByIdCacheRef(read)}.write(String.valueOf(${idExpr}), __cacheScope, ${mapper}.writeValueAsString(__result), null);`,
+    `        return ResponseEntity.ok().header("${CACHE_STATUS_HEADER}", "miss").body(__result);`,
   ];
 }
 
@@ -387,7 +387,7 @@ export function renderJavaByIdCaches(
     `        }`,
     ``,
     `        private void unavailable(String op, RuntimeException e) {`,
-    `            CatalogLog.event(${javaLogEvent("cacheUnavailable")}, "aggregate", aggregate, "op", op, "error", String.valueOf(e));`,
+    `            StructuredLog.event(${javaLogEvent("cacheUnavailable")}, "aggregate", aggregate, "op", op, "error", String.valueOf(e));`,
     `        }`,
     `    }`,
     ``,

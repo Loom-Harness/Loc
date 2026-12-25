@@ -15,6 +15,13 @@ import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { PAGE_PARAMS, wirePageCall } from "../../../generator/typescript/list-page.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
+import {
+  recordedAnswer,
+  recordsState,
+  servedArg,
+  servedParam,
+  servedStateLines,
+} from "../../../generator/typescript/read-record.js";
 import type { TsRenderContext } from "../../../generator/typescript/render-expr.js";
 import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
 import { hydrateValueObjectColumns } from "../../../generator/typescript/repository-find-hydrate.js";
@@ -48,6 +55,7 @@ import type {
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isMaterializedProjection } from "../../../ir/types/loom-ir.js";
+import { declarerIn } from "../../../ir/util/merge-contexts.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import {
@@ -575,10 +583,15 @@ function gateLines(p: ProjectionIR, pad: string): string[] {
 
 /** What a handler body reads a folded projection through (`P.all()` /
  *  `P.get(k)`), and the row's wire object. */
-function emitProjectionReaders(p: ProjectionIR, paged: boolean): string[] {
+function emitProjectionReaders(
+  p: ProjectionIR,
+  paged: boolean,
+  ctx: EnrichedBoundedContextIR,
+): string[] {
   const rowType = storedProjectionRow(p);
   const store = openProjectionStore(p, "work");
   const masked = projectionRowMasks(p).length > 0;
+  const recorded = recordsProjection(p, ctx);
   return [
     `export function ${projectionRowsReaderName(p)}(work: ${STORE_WORK}): Promise<${rowType}[]> {`,
     `  return ${store}.all();`,
@@ -586,9 +599,9 @@ function emitProjectionReaders(p: ProjectionIR, paged: boolean): string[] {
     "",
     ...(paged
       ? [
-          `export async function ${projectionPageReaderName(p)}(work: ${STORE_WORK}, ${PAGE_PARAMS}) {`,
+          `export async function ${projectionPageReaderName(p)}(work: ${STORE_WORK}, ${PAGE_PARAMS}${recorded ? servedParam() : ""}) {`,
           `  const { rows, total } = await ${store}.page(page, pageSize);`,
-          `  return ${wirePageCall("rows", masked ? `(row) => ${projectionWireName(p)}(row, work)` : projectionWireName(p))};`,
+          `  return ${wirePageCall("rows", masked || recorded ? `(row) => ${projectionWireName(p)}(row${masked ? ", work" : ""}${recorded ? servedArg : ""})` : projectionWireName(p))};`,
           "}",
           "",
         ]
@@ -599,38 +612,83 @@ function emitProjectionReaders(p: ProjectionIR, paged: boolean): string[] {
     "",
     // The one place a row leaves by: the read routes and every handler answer
     // through it, as the caller.
-    `export function ${projectionWireName(p)}(row: ${rowType}${masked ? `, work: ${STORE_WORK}` : ""}) {`,
-    `  return ${ref(tsNamed(NODE_MODULES.projectionWires, rowSerializerName(p)))}(row${masked ? `, ${TS.userOf}(work.caller)` : ""});`,
-    "}",
-    "",
+    ...exitOf(projectionWireName(p), rowSerializerName(p), recorded),
+    // What a body that only reads a row reads it through.
+    ...(recorded ? exitOf(projectionShownName(p), rowShownName(p), false) : []),
   ];
+
+  function exitOf(name: string, serializer: string, recorded: boolean): string[] {
+    return [
+      `export function ${name}(row: ${rowType}${masked ? `, work: ${STORE_WORK}` : ""}${recorded ? servedParam() : ""}) {`,
+      `  return ${ref(tsNamed(NODE_MODULES.projectionWires, serializer))}(row${masked ? `, ${TS.userOf}(work.caller)` : ""}${recorded ? servedArg : ""});`,
+      "}",
+      "",
+    ];
+  }
 }
+
+/** Whether the rows of the folded projection `p` are recorded when they are
+ *  answered. */
+export const recordsProjection = (
+  p: { readonly name: string },
+  ctx: EnrichedBoundedContextIR,
+): boolean => recordsState({ kind: "projection", name: p.name }, declarerIn(ctx, "projections", p));
 
 /** `orderBoardRowWire`. */
 const rowSerializerName = (p: { name: string }): string => `${N.stem(p.name)}RowWire`;
 
+/** The same row, for a body that reads it and answers nothing of it. */
+const rowShownName = (p: { name: string }): string => `${N.stem(p.name)}RowShown`;
+
 /** The serializer of one stored row: the declared fields and no column beside
- *  them.  A masked one is null unless the caller satisfies its predicate. */
+ *  them.  A masked one is null unless the caller satisfies its predicate.  A
+ *  recorded row's names it to the answer it goes into. */
 function rowSerializer(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[] {
   const masks = new Map(projectionRowMasks(p).map((m) => [m.name, m.pred] as const));
-  const fields = (p.wireShape ?? []).map((f) => {
+  const passes = (field: string): string | undefined => {
+    const mask = masks.get(field);
+    return mask && renderTsExpr(mask, { thisName: "this", principalExpr: "currentUser" });
+  };
+  const shape = p.wireShape ?? [];
+  const fields = shape.map((f) => {
     if (f.source === "id") return `${f.name}: r.${f.name}`;
     // Every column is nullable: a row folded before the field was added holds
     // NULL in it, and the response declares each field so.
     const value = storedWire(f.name, f.type, true, false, ctx);
-    const mask = masks.get(f.name);
-    if (!mask) return `${f.name}: ${value}`;
-    const sees = renderTsExpr(mask, { thisName: "this", principalExpr: "currentUser" });
-    return `${f.name}: ${sees} ? ${value} : null`;
+    const sees = passes(f.name);
+    return sees === undefined ? `${f.name}: ${value}` : `${f.name}: ${sees} ? ${value} : null`;
   });
-  return [
-    `export function ${rowSerializerName(p)}(`,
+  const recorded = recordsProjection(p, ctx);
+  const head = (name: string, served: readonly string[]): string[] => [
+    `export function ${name}(`,
     `  r: ${storedProjectionRow(p)},`,
     ...(masks.size > 0 ? [`  currentUser: ${TT.User},`] : []),
+    ...served,
     ") {",
+  ];
+  const shown = [
+    ...head(recorded ? rowShownName(p) : rowSerializerName(p), []),
     `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({`,
     ...fields.map((f) => `    ${f},`),
     "  });",
+    "}",
+  ];
+  if (!recorded) return shown;
+  const key = p.correlationField;
+  const tenant = foldTenancyFor(p)?.metadata[0]?.field;
+  return [
+    ...shown,
+    "",
+    ...head(rowSerializerName(p), [`  ${servedParam().slice(2)},`]),
+    ...servedStateLines({ kind: "projection", name: p.name }, declarerIn(ctx, "projections", p), {
+      row: "r",
+      key: key!,
+      tenant: tenant && `r.${tenant}`,
+      fields: shape.map((f) => f.name),
+      passes,
+      nullable: (f) => f !== key,
+    }),
+    `  return ${rowShownName(p)}(r${masks.size > 0 ? ", currentUser" : ""});`,
     "}",
   ];
 }
@@ -650,16 +708,42 @@ export function projectionRowReaderName(p: { name: string }): string {
   return `read${N.type(p.name)}Row`;
 }
 
+type Row = Pick<ProjectionIR, "name" | "stateFields">;
+
+/** What becomes of a row's wire object: an answer, one the read is recorded for, or a
+ *  value the body computes on. */
+export type RowAs = "answered" | "recorded" | "shown";
+
+const rowWireCall = (p: Row, serializer: string, row: string, as: RowAs): string =>
+  `${serializer}(${row}${projectionRowMasks(p).length > 0 ? `, ${WORK}` : ""}${as === "recorded" ? servedArg : ""})`;
+
 /** A row of `p` as its wire object, for the caller of the body's `work`. */
-export const projectionRowWire = (
-  p: Pick<ProjectionIR, "name" | "stateFields">,
-  row: string,
-): string =>
-  `${ref(tsNamed(NODE_MODULES.projections, projectionWireName(p)))}(${row}${projectionRowMasks(p).length > 0 ? `, ${WORK}` : ""})`;
+export const projectionRowWire = (p: Row, row: string, as: RowAs): string =>
+  rowWireCall(
+    p,
+    ref(
+      tsNamed(
+        NODE_MODULES.projections,
+        as === "shown" ? projectionShownName(p) : projectionWireName(p),
+      ),
+    ),
+    row,
+    as,
+  );
+
+/** The same, in the module that declares the serializer. */
+const rowWire = (p: Row, row: string, as: RowAs): string =>
+  rowWireCall(p, projectionWireName(p), row, as);
 
 /** `<p>Wire` — a row as the projection's wire object. */
 function projectionWireName(p: { name: string }): string {
   return `${N.stem(p.name)}Wire`;
+}
+
+/** `<p>Shown` — the same object, for a body that answers nothing of the row.
+ *  Only a recorded projection has one. */
+function projectionShownName(p: { name: string }): string {
+  return `${N.stem(p.name)}Shown`;
 }
 
 /** The read routes — GET /<snake> (list) + /<snake>/{key} (by correlation id).
@@ -677,7 +761,7 @@ function emitProjectionRoutes(
   const answer = ref(tsNamed(NODE_MODULES.wire, "answer"));
   const anyGate = projections.some((p) => ladderPredicates(projectionLadder(p)).length > 0);
   const out = [
-    ...projections.flatMap((p) => emitProjectionReaders(p, paged.has(p.name))),
+    ...projections.flatMap((p) => emitProjectionReaders(p, paged.has(p.name), ctx)),
     `export function projectionsRoutes(): ${TS.OpenAPIHono} {`,
     `  const app = new ${TS.OpenAPIHono}();`,
     "",
@@ -687,6 +771,8 @@ function emitProjectionRoutes(
     const slug = snake(p.name);
     const statuses = projectionRouteStatuses(p, ctx);
     const gated = statuses.list.length > 0;
+    const recorded = recordsProjection(p, ctx);
+    const as = recorded ? "recorded" : "answered";
     const problemLine = (status: number): string =>
       `        ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
     // A read is mounted only where the deployable serves it
@@ -720,8 +806,12 @@ function emitProjectionRoutes(
     out.push(`      const ${WORK} = ${TS.requestWork}(__c);`);
     out.push(...gateLines(p, "      "));
     out.push(`      const rows = await ${projectionRowsReaderName(p)}(${WORK});`);
+    const rows =
+      recorded || projectionRowMasks(p).length > 0
+        ? `rows.map((row) => ${rowWire(p, "row", as)})`
+        : `rows.map(${projectionWireName(p)})`;
     out.push(
-      `      return ${answer}(__c, ${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(rows.map(${projectionRowMasks(p).length > 0 ? `(row) => ${projectionWireName(p)}(row, ${WORK})` : projectionWireName(p)})), 200);`,
+      `      return ${answer}(__c, ${recordedAnswer(`${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(${rows})`, p.name, WORK)}, 200);`,
     );
     out.push(`    },`);
     out.push(`  );`);
@@ -753,7 +843,7 @@ function emitProjectionRoutes(
     // by-id read.
     out.push(`      if (!row) ${tsNotFoundThrow(T, "key")}`);
     out.push(
-      `      return ${answer}(__c, ${projectionWireName(p)}(row${projectionRowMasks(p).length > 0 ? `, ${WORK}` : ""}), 200);`,
+      `      return ${answer}(__c, ${recordedAnswer(rowWire(p, "row", as), p.name, WORK)}, 200);`,
     );
     out.push(`    },`);
     out.push(`  );`);

@@ -20,7 +20,7 @@ import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { aggregateIsAudited, stampImportLine } from "./emit/audit-stamp.js";
 import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
-import { markedWrites, storedRowType } from "./marked-rows.js";
+import { insertAllMember, markedWrites, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, raiseLine, workMember } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
@@ -46,7 +46,7 @@ import {
 } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { implementedPorts, repoPortImportSlot } from "./repository-port-builder.js";
-import { saveMethod } from "./repository-save-builder.js";
+import { rootProjection, saveMethod } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { rowTenantOf } from "./row-tenant.js";
 import { DB, T, TT, TX } from "./ts-symbols.js";
@@ -201,7 +201,7 @@ export function buildRepositoryFile(
   // Response-boundary read masking (`mask unless`): a sibling serializer that
   // redacts masked fields per the caller.  Only for aggregates that declare a
   // mask — a mask-free aggregate emits no `toWireMasked` and stays byte-identical.
-  const toWireMaskedM = aggregateWireMasked(agg) ? toWireMaskedMethod(agg, ctx.payloads) : "";
+  const toWireMaskedM = aggregateWireMasked(agg) ? toWireMaskedMethod(agg, ctx) : "";
 
   // Render the class body first so the file's imports + `type Tx` can be
   // narrowed to what's actually referenced — keeps the generated header
@@ -222,9 +222,15 @@ export function buildRepositoryFile(
     "",
     saveM,
     "",
-    ...writeAppendedMethodLines(agg),
+    ...writeAppendedMethodLines(agg, ctx),
     ...(deleteM ? [deleteM, ""] : []),
     markedWrites(agg, ctx),
+    ...insertAllMember(
+      agg,
+      ctx,
+      `this.work.run((handle) => ${T.sqlOf}<${DB}>(handle).insert(schema.${repoTableName(agg, ctx)}).values(ROWS))`,
+      rootProjection(agg, "entry", ctx),
+    ),
     "",
     ...findMs.flatMap((m) => [m, ""]),
     ...viewFindMs.flatMap((m) => [m, ""]),
@@ -395,13 +401,15 @@ function deleteObserve(agg: EnrichedAggregateIR): DeleteObserve | undefined {
         ? [
             `        const appended = ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal).slice(0, -1)};`,
             `        const pendingEvents = persisted.pullEvents();`,
-            `        await this._writeAppended(appended, pendingEvents, work);`,
           ]
         : [
             `        ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal)}`,
             `        const pendingEvents = persisted.pullEvents();`,
           ]),
       `        ${raiseLine(agg, rowTenantOf(agg, PERSISTED_NAME), "pendingEvents", "id as string")}`,
+      ...(observerAppendTargets(agg, "delete").length > 0
+        ? [`        await this._writeAppended(appended, work);`]
+        : []),
       `      }`,
     ],
   };

@@ -188,9 +188,8 @@ describe("no generated OpenAPI document mints one component name twice (F-026, t
         operation schedule(at: string) { this.scheduled := true }
       }
       workflow scheduleWorkOrder {
-        create(note: string) { send CreateWorkOrderCommand { title: note, scheduled: false } }
+        create(note: string) { send CreateWorkOrder { title: note, scheduled: false } }
       }
-      response WorkOrderResponse { title: string, scheduled: bool, rowVersion: int }
     }
   }
   api WorkApi has routes(of: Ops)

@@ -46,7 +46,7 @@ system S {
         }
       }
       criterion OrgWithId(i: Org id) of Org = this.id == i
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.isSystem || currentUser.tenantId == "root" }
       seed default { Org { name: "Root" } }
     }
   }
@@ -88,8 +88,8 @@ describe("create body that reads currentUser (node)", () => {
   it("seeds the aggregate as the system principal", async () => {
     const files = await generateSystemFiles(SRC);
     const seed = file(files, "host/seed.ts");
-    expect(seed).toMatch(/Org\.create\(\{[^}]*\}, systemPrincipalFor\(null\)\)/);
-    expect(seed).toMatch(/import \{[^}]*systemPrincipalFor[^}]*\} from "[^"]*auth\/middleware";/);
+    expect(seed).toMatch(/orgRepo\.insert\(await newOrg\(work, \{[^}]*\}\)\)/);
+    expect(seed).toContain('reactionTo(null, "seed C/default")');
   });
 
   it("leaves a create that does not read the principal unchanged", async () => {

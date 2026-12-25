@@ -470,9 +470,9 @@ aggregate.close();
 ```python
 # app/<api>/<segment>.py
 if not (current_user.role == "agent" or "support.ticketsClose" in current_user.permissions
-        or "support.ticketsAdmin" in current_user.permissions and found.priority < 10):
+        or "support.ticketsAdmin" in current_user.permissions and ticket.priority < 10):
     raise ForbiddenError("Forbidden: IsAgent() || CanClose(priority)")
-found.close()
+ticket.close()
 ```
 == elixir
 ```elixir
@@ -589,7 +589,7 @@ builder.HasQueryFilter("Filter2", x => false);
 == python
 ```python
 # app/host/read_scope.py
-out.append(with_loader_criteria(TicketRow, (TicketRow.tenant_id == user.tenant_id), include_aliases=True))
+criteria.append(with_loader_criteria(TicketRow, (TicketRow.tenant_id == user.tenant_id), include_aliases=True))
 ```
 ::: end
 
@@ -682,7 +682,7 @@ policy { allow share on Category when currentUser.role == manager }
 or(eq(schema.categories.tenantId, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenantId, schema.categories.tenantId)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, requireCurrentUser().id), eq(schema.categoryShares.tenantId, requireCurrentUser().operatingTenant)))), /* CategoryShare's own read scope */)})`)
 // <api>/categoryShare.routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");
-if (!(((await new CategoryRepository(db, events).findWritableByIdAndTenantId(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == organizationContext.org");
+if (!(((await new CategoryRepository(work).findWritableByIdAndTenantId(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == organizationContext.org");
 ```
 ::: end
 
@@ -1001,12 +1001,12 @@ return c.json(result.map((r) => repo.toWireMasked(r, viewer)), 200);
 == python
 ```python
 # app/<context>/repository.py — reads the ambient principal, no caller-passed arg
-def to_wire_masked(self, root: Ticket) -> dict[str, object]:
-    d = self.to_wire(root)
-    _mask_user = current_user()
-    if not (_mask_user is not None and ("support.salaryUnmask" in _mask_user.permissions)):
-        d["salary"] = None
-    return d
+def to_wire_masked(self, ticket: Ticket) -> dict[str, object]:
+    wire = self.to_wire(ticket)
+    viewer = current_user()
+    if not (viewer is not None and ("support.salaryUnmask" in viewer.permissions)):
+        wire["salary"] = None
+    return wire
 ```
 == elixir
 ```elixir
@@ -1032,7 +1032,7 @@ criterion TicketsMine of Ticket = assignee == currentUser.id
 ```ts
 // <context>/ticket.repository.ts — currentUser is a method param, parametrised into the bind
 async mine(currentUser: User): Promise<Ticket[]> {
-  const rootRows = await this.db.select().from(schema.tickets)
+  const ticketRows = await this.db.select().from(schema.tickets)
     .where(eq(schema.tickets.assignee, currentUser.id));
   // …
 }
@@ -1089,10 +1089,10 @@ workflow closeOrder {
 == node
 ```ts
 // host/workflows.ts — the reaction binds the principal its sends run as
-export async function closeOrderStartShipped(db, events, e: Events.Shipped): Promise<void> {
-  const currentUser = systemPrincipal();          // auth/middleware.ts
+export async function closeOrderStartShipped(work: Work<StoreCaller>, e: Events.Shipped): Promise<void> {
+  const currentUser = work.caller.user;           // the system: `reacting` opened the work
   // …
-  await dispatchFinishOrderCommand(db, events, { id: e.order }, currentUser);
+  await dispatchFinishOrder(work, { id: e.order });
 }
 // ord/dispatch.ts — the handler evaluates the gate
 if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("d.close")))
@@ -1108,7 +1108,7 @@ if (!(currentUser.IsSystem || (currentUser.Permissions).Contains("d.close"))) th
 ```
 == java
 ```java
-// <context>/application/OrdDispatcher.java — @EventListener, on the publishing thread
+// <context>/application/OrdEventListener.java — @EventListener, on the publishing thread
 var currentUser = User.systemPrincipal(CurrentUserAccessor.currentOrNull());
 // <context>/application/OrderService.java
 if (!(currentUser.isSystem() || currentUser.permissions().contains("d.close"))) throw new ForbiddenException("…");

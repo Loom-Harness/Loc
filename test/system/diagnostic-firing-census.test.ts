@@ -3295,6 +3295,17 @@ system Beta {
       apply(e: Opened) { owner := e.owner }
     }
    `),
+  "loom.observe-gate-unsatisfiable": `
+system ObserveGate {
+  roles { admin }
+  user { id: guid  role: string }
+  subdomain D {
+    context Ord has handlers {
+      aggregate Line is appendOnly { note: string  create(note: string) requires currentUser.role == admin { } }
+      aggregate Order has crud { title: string  observe onUpdate { Line.create(note: title) } }
+    }
+  }
+}`,
   "loom.observe-persisted-on-create": repoOnly(`    event Bumped is tenantOwned { by: int }
     aggregate Order has crud {
       qty: int
@@ -4904,6 +4915,17 @@ system S {
       apply(e: Opened) { owner := e.owner }
     }
     seed default { Account { owner: "seeded-alice" } }`),
+  "loom.seed-gate-unsatisfiable": `
+system SeedGate {
+  roles { admin }
+  user { id: guid  role: string }
+  subdomain D {
+    context Ord has handlers {
+      aggregate Rule { name: string  create(name: string) requires currentUser.role == admin { name := name } }
+      seed default { Rule { name: "a" } }
+    }
+  }
+}`,
   "loom.seed-raw-document-shape": layoutSystem(
     `aggregate Article has crud { title: string }
     seed wired raw { Article { id: "11111111-1111-1111-1111-111111111111", title: "Anchor" } }`,
@@ -7112,7 +7134,7 @@ const UNREACHABLE_PINS: Record<string, string> = {
     "the grammar admits: the six `walkBody` targets declare `renderFilteredRows` + " +
     "`renderFilterInput`, and phoenixLiveView's `renderTable` override renders the equivalent " +
     '(the bound `<.input type="search">` plus ' +
-    "`LoomTable.filter_rows/2`).  The gate's SIBLING, `loom.table-filter-server-paged`, is the " +
+    "`DataTable.filter_rows/2`).  The gate's SIBLING, `loom.table-filter-server-paged`, is the " +
     "one that still bites and is driven by a fixture.  Checked by `LATENT_GATES`.",
   "loom.flutter-primitive-unsupported":
     "`FLUTTER_UNRENDERED_PRIMITIVES` is the EMPTY set — every page primitive has a Flutter " +

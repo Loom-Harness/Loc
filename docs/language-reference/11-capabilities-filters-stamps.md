@@ -47,7 +47,7 @@ Drizzle has no global query filter, so the repository builder AND-s the predicat
 // <context>/order.repository.ts
 import { requireCurrentUser } from "../../auth/middleware";
 
-const rootRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, requireCurrentUser().tenantId)));          // findById
+const orderRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, requireCurrentUser().tenantId)));          // findById
 const countRows = await this.db.select({ value: count() }).from(schema.orders).where(eq(schema.orders.tenantId, requireCurrentUser().tenantId));            // all()
 ```
 == dotnet
@@ -166,7 +166,7 @@ def _stamp_on_create(self) -> None:
     self._touched_at = datetime.now(UTC)
 def _stamp_on_update(self) -> None:
     self._touched_at = datetime.now(UTC)
-# app/<api>/<segment>.py:  created._stamp_on_create()  …  found._stamp_on_update()
+# app/<api>/<segment>.py:  ticket._stamp_on_create()  …  ticket._stamp_on_update()
 ```
 == elixir
 `Ecto.Changeset.put_change` in the repository's `insert` / `update` (insert applies the `onCreate` stamps, update the `onUpdate` stamps); a principal stamp reads the threaded `current_user`:
@@ -202,8 +202,8 @@ export function stampInsertTicket<T extends Record<string, unknown>>(row: T, agg
 ```elixir
 # elixir — lib/api/ticketing/ticket_repository.ex: the changeset with its changes applied
 |> then(fn cs ->
-  record = Ecto.Changeset.apply_changes(cs)
-  Ecto.Changeset.put_change(cs, :due_at, Loom.Datetime.normalize(DateTime.add(DateTime.utc_now(), ((Api.Ticketing.sla_hours(record)) * 3600000), :millisecond)))
+  ticket = Ecto.Changeset.apply_changes(cs)
+  Ecto.Changeset.put_change(cs, :due_at, Api.Datetime.normalize(DateTime.add(DateTime.utc_now(), ((Api.Ticketing.sla_hours(ticket)) * 3600000), :millisecond)))
 end)
 ```
 
@@ -291,26 +291,26 @@ aggregate Order is optimisticallyConcurrent, has crud {
 }
 ```
 
-On node the observer method returns the rows and the repository writes them in the save's transaction:
+The row is created by the [system principal](../auth.md#the-system-principal--currentuserissystem), not by the user whose write it follows: `currentUser.isSystem` is true in `X`'s `create` and its `requires` gate, and `causedBy` names the user. So a gate has to admit it, `requires currentUser.isSystem || …`; one that never does is refused (`loom.observe-gate-unsatisfiable`), and one that refuses for the row's own values fails the command with 403. The stamps of the row name the user whose save caused it. So `createdBy` on an observed row can name someone the gate would refuse if they created the row themselves: it says whose change led to the row, not that they were allowed to write one.
+
+On node the observer method returns what to create, and the repository creates and inserts it in the save's transaction:
 
 ```ts
 // order.ts
-_observeOnUpdate(persisted: Order): Ledger[] {
-  const appended: Ledger[] = [];
+_observeOnUpdate(persisted: Order): { into: "Ledger"; input: CreateInput<typeof Ledger> }[] {
+  const appended: { into: "Ledger"; input: CreateInput<typeof Ledger> }[] = [];
   if (this._qty !== persisted.qty) {
-    appended.push(Ledger.create({ note: this._title, qty: this._qty }));
+    appended.push({ into: "Ledger", input: { note: this._title, qty: this._qty } });
   }
   return appended;
 }
 
-// order.repository.ts, inside `save`'s `db.transaction(async (tx) => …)`
-if (persisted !== null) await this._writeAppended(aggregate._observeOnUpdate(persisted), pendingEvents, tx);
+// order.repository.ts, inside `save`'s `work.transaction(async (work) => …)`
+if (persisted !== null) await this._writeAppended(order._observeOnUpdate(persisted), work);
 
-private async _writeAppended(rows: readonly Ledger[], pendingEvents: ReturnType<Order["pullEvents"]>, tx: Tx): Promise<void> {
-  for (const row of rows) {
-    pendingEvents.push(...row.pullEvents());
-    if (row instanceof Ledger) await new LedgerRepository(tx, this.events).save(row);
-  }
+private async _writeAppended(rows: readonly { into: "Ledger"; input: CreateInput<typeof Ledger> }[], work: Work<StoreCaller>): Promise<void> {
+  const system = work.as(systemFor(work.caller, "observer of Order"));
+  for (const { input } of rows) await new LedgerRepository(work).insert(await newLedger(system, input));
 }
 ```
 
@@ -363,7 +363,7 @@ Validation:
 
 Two join points stand at the response instead of the save. `onRead` fires for each row an answer serves; `onDisclose` for the `sensitive(…)` fields of that row whose mask let them through, once per data subject. Both run after every filter, gate, row rule and mask, so they see only what leaves.
 
-**No target renders them yet.** A model that uses one is refused, so no read is served unrecorded: `loom.observe-read-unsupported` on node, `loom.target-frozen-unsupported` on every other backend.
+Node renders them. The other backends refuse one (`loom.target-frozen-unsupported`), and so does a node deployable on `persistence: mikroorm` (`loom.observe-persistence-unsupported`), so no read is served unrecorded.
 
 ```ddd
 context Wards is disclosureAudited has handlers {
@@ -392,6 +392,39 @@ observe onDisclose {
 }
 ```
 
+The row's serializer names what it serves, and `recordingReads` writes it before the answer goes out. An exit that forgets the wrapper has no `served` to pass, so the generated project does not compile:
+
+```ts
+// a/routes.ts — GET /visits
+return answer(c, await recordingReads({ db, events }, "ListVisits", async (served) =>
+  wirePage(result, (item) => visitWire(item, viewer, served))), 200);
+
+// wards/visit.wire.ts
+export function visitWire(visit: Visit, currentUser: User | null, served: ServedRows) {
+  const answered = wire(visitShown(visit, currentUser));
+  served.add(recordWardsReads, {
+    shape: "Visit",
+    id: visit.id as string,
+    fields: ["id", "patient", "doctor", ...(currentUser !== null && (currentUser.role === "medic") ? ["notes"] : [])],
+    disclosed: [
+      ...(currentUser !== null && (currentUser.role === "medic") ? [disclosed("notes", ["phi"], ["Patient", visit.patient as string])] : []),
+    ],
+  });
+  return answered;
+}
+```
+
+**When.** All the entries of one answer are one `INSERT`, committed before the response: there is no answer without its entry. A command that answers a row writes the entry in its own transaction, whoever wrote its body: a hand-written (`extern`) command and a workflow's `create` too. When an observer fails the read answers 500, whatever the observer raised, and a command rolls back. A repeated request (`idempotency-key`) gets the stored answer and no second entry.
+
+- `onRead` fires for every served row, tagged fields or not.
+- `onDisclose` fires only for a field that **passed its mask**. An empty value counts: that there is nothing is a fact about the person. A masked field is in neither entry's `fields`.
+- A row the answer holds twice is recorded once. A body that only computes on a row it loaded answers none, so it records none.
+- A row's history shows values as recorded, so each value it shows of a tagged field is disclosed, about whomever each version of the row names.
+
+**Who.** `currentUser.copy` is the person who asked, also where a block runs as a service principal for them (`with currentUser = Janitor`). A read with nobody behind it (a reaction, a fold, the relay) records nothing. Under a tenancy an entry belongs to the tenant of the row it is about.
+
+**Cache.** An aggregate whose reads are recorded is not cached (`loom.cache-read-uncached`, a warning); its neighbours in the context are.
+
 **Body.** There is no host row, so the body reads `served` in place of `this`:
 
 | Member | Is |
@@ -413,7 +446,24 @@ Validation, besides the body rules above:
 - a tag list stands after `onDisclose` alone → `loom.observe-tags-misplaced`, and names declared tags → `loom.sensitive-tag-unknown`;
 - the body reads no `this`, field or `persisted`, and no subject outside `onDisclose` → `loom.observe-read-body`;
 - `of <field>` names an `X id` field of the same row → `loom.disclosure-subject-field`;
-- it leaves in a row that can be named, so neither in a grouped projection nor as a value of its own in a handler's answer, `exposed(…)` or not → `loom.disclosure-unnamed`.
+- it leaves in a row that can be named, so neither in a grouped projection nor as a value of its own in a handler's answer, `exposed(…)` or not, nor in a contained part answered without its aggregate when the part cannot name the row, its tenant or the person → `loom.disclosure-unnamed`;
+- a read of a dead letter is not recorded, so a context that records disclosures does not open its dead letters (`read DeadLetter`) while one can show a `sensitive(…)` event field → `loom.disclosure-dead-letter-unsupported`.
+
+A part answered by itself, refused: `text` is about the visit's patient, and a `Finding` alone does not hold that reference.
+
+```ddd
+aggregate Visit is readAudited has crud {
+  patient: Patient id
+  entity Finding { text: string sensitive(phi) of patient mask unless currentUser.role == medic }
+  contains findings: Finding[]
+}
+queryHandler Findings(visit: Visit id): FindingResponse[] {   // loom.disclosure-unnamed
+  let v = Visit.get(visit)
+  return v.findings
+}
+```
+
+Answer the `Visit`, or put the reference on the part (`about: Patient id`, `sensitive(phi) of about`). Every served row of a recorded aggregate is recorded. A part inside another part cannot name its aggregate, so on such an aggregate it is refused by itself whether or not it holds a `sensitive(…)` field: the read would go unrecorded. So is a row of a query-time projection that a hand-written handler builds, which does not say which source row it shows, and a part read `ignoring tenantOwned`, which cannot name the tenant whose trail the entry belongs in. Answer the aggregate.
 
 ## `appendOnly` — rows written once
 
@@ -553,7 +603,7 @@ The `softDeletable` `filter !this.isDeleted` is **non-principal**, so no auth is
 == node
 ```ts
 // <context>/item.repository.ts — !isDeleted AND-ed into every read
-const rootRows = await this.db.select().from(schema.items).where(not(eq(schema.items.isDeleted, true)));
+const itemRows = await this.db.select().from(schema.items).where(not(eq(schema.items.isDeleted, true)));
 ```
 == dotnet
 ```csharp
@@ -617,7 +667,7 @@ case Item e:
 # app/<context>/domain.py
 def _stamp_on_create(self, current_user: User) -> None: …
 def _stamp_on_update(self, current_user: User) -> None: …
-# app/<api>/<segment>.py:  created._stamp_on_create(current_user)  /  found._stamp_on_update(current_user)
+# app/<api>/<segment>.py:  ticket._stamp_on_create(current_user)  /  ticket._stamp_on_update(current_user)
 ```
 == elixir
 ```elixir

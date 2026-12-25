@@ -91,6 +91,7 @@ import { type CountedEntry, countedEntryLines } from "./counted.js";
 import {
   entryErrorTest,
   entryResultLines,
+  serializedInTransaction,
   serializedResult,
   taggedEntryValue,
   workflowResultTs,
@@ -439,6 +440,15 @@ function routeResult(r: RouteFacts, ind: string): string[] {
   return [`${ind}workflowResult = ${value};`];
 }
 
+/** The answer serialized in the start's own transaction, where its reads are recorded:
+ *  their entries commit or roll back with it.  Undefined where nothing is recorded, or
+ *  the body writes nothing. */
+function answerInWrite({ wf, ctx, result, er, home, writePoint }: RouteFacts) {
+  return result && writePoint.steps.some((st) => st.kind === "commit")
+    ? serializedInTransaction(result.type, wf.name, er, ctx, home ?? ctx.name)
+    : undefined;
+}
+
 /** The body's statements and its one write, in the plan's order.  The
  *  transaction callback closes at the commit; only the spelling of each step is
  *  Hono's. */
@@ -449,6 +459,7 @@ function routeWrites(r: RouteFacts): string[] {
   const [committed, answered] = splitPostBody(outer, "entry-error-answer");
   const inTx = writePoint.transaction === "held";
   const commits = steps.some((st) => st.kind === "commit");
+  const recordedInTx = answerInWrite(r);
   // The body's own indent, and the write point's.
   const bodyInd = inTx ? "      " : "    ";
   const ind = commits ? "      " : "    ";
@@ -476,7 +487,7 @@ function routeWrites(r: RouteFacts): string[] {
     provenanceFlush: () => [],
     // `raise` records the durable ones in the transaction it is called in.
     durableCapture: () => [],
-    result: () => routeResult(r, ind),
+    result: () => [...routeResult(r, ind), ...(recordedInTx?.inTx ?? []).map((l) => `${ind}${l}`)],
     commit: (st) => [
       ...raises(ind),
       closeTransaction("    ", r.level),
@@ -488,7 +499,7 @@ function routeWrites(r: RouteFacts): string[] {
     entryErrorAnswer: () => (er && !dispatch ? refusalAnswers(er, ctx, "workflowResult") : []),
     emitDispatch: () => (commits || er ? [] : raises("    ")),
   };
-  const head: string[] = [];
+  const head: string[] = (recordedInTx?.before ?? []).map((l) => `    ${l}`);
   // The `try` spans the body, so a `fail` before the transaction opens leaves
   // through the same catch.
   if (er) head.push(`    try {`);
@@ -593,9 +604,12 @@ function routeAnswer(r: RouteFacts): string[] {
     // A failed start wrote no instance.
     out.push(er ? `    if (!(${entryErrorTest(er)})) ${announce.trim()}` : announce);
   }
-  const answer = result
-    ? serializedResult(result.type, ctx, r.home ?? ctx.name)
-    : { pre: [], value: "" };
+  const recordedInTx = answerInWrite(r);
+  const answer = recordedInTx
+    ? { pre: [], value: recordedInTx.value }
+    : result
+      ? serializedResult(result.type, wf.name, ctx, r.home ?? ctx.name)
+      : { pre: [], value: "" };
   if (dispatch) {
     // What the start answers (`startAnswer`): the create's result, else the
     // started instance's id, else nothing.

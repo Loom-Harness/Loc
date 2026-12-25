@@ -18,12 +18,22 @@ import {
 } from "../../../generator/typescript/aggregate-wire-names.js";
 import { contextModules, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import {
+  namesServedRows,
+  recordedAnswer,
+  recordsPart,
+  recordsRow,
+  servedArg,
+  servedParam,
+  servedStateLines,
+} from "../../../generator/typescript/read-record.js";
+import {
   type AnswerEnv,
   answerArm,
   answerWire,
   memberWire,
   recordMembers,
   renderRecordWires,
+  type ServedLines,
 } from "../../../generator/typescript/record-wire.js";
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { TT } from "../../../generator/typescript/ts-symbols.js";
@@ -35,6 +45,7 @@ import type {
   BoundedContextIR,
   CommandHandlerIR,
   EnrichedBoundedContextIR,
+  ExprIR,
   ProjectionIR,
   QueryHandlerIR,
   TypeIR,
@@ -46,6 +57,7 @@ import {
   type EntryResultLeaf,
   entryErrorTags,
 } from "../../../ir/util/entry-result.js";
+import { declarerIn } from "../../../ir/util/merge-contexts.js";
 import { collectReachableTypes } from "../../../ir/util/reachable-types.js";
 import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { isWriteOnly } from "../../../ir/util/wire-access.js";
@@ -53,8 +65,15 @@ import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
 import { commandCreateResult, commandStarts } from "../../../ir/util/workflow-command-route.js";
 import { lines } from "../../../util/code-builder.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
-import { instanceAnswer, instanceRecord, servedInstanceReads } from "./instance-answer.js";
-import { projectionRowWire } from "./projection-builder.js";
+import { WORK } from "./body-frame.js";
+import {
+  instanceAnswer,
+  instanceRecord,
+  instanceRecordOf,
+  servedInstance,
+  servedInstanceReads,
+} from "./instance-answer.js";
+import { projectionRowWire, recordsProjection } from "./projection-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
@@ -80,21 +99,26 @@ function answerEnv(
       if (kind === "aggregate") {
         const agg = ctx.aggregates.find((a) => a.name === name);
         const masked = agg !== undefined && aggregateWireMasked(agg);
-        return `${aggregateWireRef(name)}(${expr}${masked ? `, ${MASK_USER}` : ""})`;
+        const recorded = agg !== undefined && recordsRow(agg, declarerIn(ctx, "aggregates", agg));
+        return `${aggregateWireRef(name)}(${expr}${masked ? `, ${MASK_USER}` : ""}${recorded ? servedArg : ""})`;
       }
       if (kind === "part") {
         const home = partHome(name, ctx);
         if (home)
-          return `${partWireRef(home.agg.name, name)}(${expr}${home.masked ? `, ${MASK_USER}` : ""})`;
+          return `${partWireRef(home.agg.name, name)}(${expr}${home.masked ? `, ${MASK_USER}` : ""}${home.recorded ? servedArg : ""})`;
       }
       if (kind === "projection") {
         const p = (ctx.projections ?? []).find((x) => x.name === name);
         if (p && body === "written")
-          return `${ref(tsNamed(contextModules(home).recordWires, writtenRowName(p)))}(${expr}${projectionRowMasks(p).length > 0 ? `, ${MASK_USER}` : ""})`;
+          return `${ref(tsNamed(contextModules(home).recordWires, writtenRowName(p)))}(${expr}${projectionRowMasks(p).length > 0 ? `, ${MASK_USER}` : ""}${servedWrittenRow(p, ctx) ? servedArg : ""})`;
         // A query-time projection's reader answers serialized rows.
         return p && isQueryTimeProjection(p)
           ? expr
-          : projectionRowWire(p ?? { name, stateFields: [] }, expr);
+          : projectionRowWire(
+              p ?? { name, stateFields: [] },
+              expr,
+              recordsProjection({ name }, ctx) ? "recorded" : "answered",
+            );
       }
       const wf = kind === "workflow" && ctx.workflows.find((w) => w.name === name);
       if (wf) return instanceAnswer(expr, wf, ctx, home);
@@ -102,14 +126,29 @@ function answerEnv(
     },
     // The history reader's entries are serialized (`history-query.ts`).
     auditEntry: (expr) => expr,
+    // Whether, not how: the tenant the lines name is the serializer's own business.
+    servedArg: (record) => (servedRecord(record, ctx) ? servedArg : ""),
   };
 }
 
-/** The aggregate that contains the part `name`, and whether the part is masked. */
+/** How the serializer of the record `name` names the instance it answers, where it is a
+ *  workflow's and its reads are recorded. */
+function servedRecord(name: string, ctx: EnrichedBoundedContextIR): ServedLines | undefined {
+  const of = instanceRecordOf(name, ctx);
+  return of && servedInstance(of.wf, ctx, of.fields);
+}
+
+/** The aggregate that contains the part `name`, and whether the part is masked
+ *  and recorded. */
 function partHome(name: string, ctx: EnrichedBoundedContextIR) {
   for (const agg of ctx.aggregates) {
     const part = agg.parts.find((p) => p.name === name);
-    if (part) return { agg, masked: partMaskPlan(agg, part, ctx) !== undefined };
+    if (part)
+      return {
+        agg,
+        masked: partMaskPlan(agg, part, ctx) !== undefined,
+        recorded: recordsPart(part, agg, declarerIn(ctx, "aggregates", agg)),
+      };
   }
   return undefined;
 }
@@ -150,11 +189,68 @@ export function answered(
   t: TypeIR,
   value: string,
   ctx: EnrichedBoundedContextIR,
+  /** The handler the answer is read by. */
+  read: string,
   /** The context that declares the body, where `ctx` pools several. */
   home = ctx.name,
   body: BodyKind = "modelled",
 ): { pre: string[]; value: string } {
-  return inPlace(value, (at) => answerWire(t, at, answerEnv(ctx, home, body)));
+  const { pre, value: wire } = serialized(t, value, ctx, home, body);
+  return { pre, value: recordedAnswer(wire, read, WORK) };
+}
+
+/** One row of a page, serialized.  It names what is recorded of it, and the route
+ *  that answers the page records them. */
+export const answeredRow = (t: TypeIR, row: string, ctx: EnrichedBoundedContextIR): string =>
+  serialized(t, row, ctx, ctx.name, "modelled").value;
+
+const serialized = (
+  t: TypeIR,
+  value: string,
+  ctx: EnrichedBoundedContextIR,
+  home: string,
+  body: BodyKind,
+): { pre: string[]; value: string } =>
+  inPlace(value, (at) => answerWire(t, at, answerEnv(ctx, home, body)));
+
+const HELD = "__held";
+
+/** The answer of a command whose body leaves its result in the local `result`, for a
+ *  body that runs in a transaction.
+ *
+ *  Where the answer is recorded, its entries belong to that transaction: it is
+ *  serialized there, by `inTx`, the last statement before the commit, into a local
+ *  `before` declares.  Undefined where nothing is recorded: the caller then
+ *  serializes after the commit. */
+export function answeredInTransaction(
+  t: TypeIR,
+  result: string,
+  ctx: EnrichedBoundedContextIR,
+  name: string,
+  /** The errors `result` may hold, refused before the answer. */
+  errors: readonly string[],
+  home = ctx.name,
+  body: BodyKind = "modelled",
+): { readonly before: string[]; readonly inTx: string[]; readonly value: string } | undefined {
+  // Not `result` itself: a parameter of its name could not be typed by it.
+  const plain = serialized(t, HELD, ctx, home, body).value;
+  if (!namesServedRows(plain)) return undefined;
+  const type =
+    errors.length === 0
+      ? `typeof ${result}`
+      : `Exclude<typeof ${result}, { type: ${errors.map((e) => JSON.stringify(e)).join(" | ")} }>`;
+  return {
+    before: [
+      `const __serialize = (${HELD}: ${type}${servedParam()}) => ${plain};`,
+      `let __response!: ReturnType<typeof __serialize>;`,
+    ],
+    inTx: [
+      // A callback does not keep that the errors are refused; a constant does.
+      `const ${HELD} = ${result};`,
+      `__response = ${recordedAnswer(`__serialize(${HELD}${servedArg})`, name, WORK)};`,
+    ],
+    value: "__response",
+  };
 }
 
 /** One page of aggregate rows. */
@@ -162,8 +258,11 @@ export function answeredPage(
   aggregate: string,
   page: string,
   ctx: EnrichedBoundedContextIR,
+  /** The handler the answer is read by. */
+  read: string,
 ): string {
-  return `${kit("wirePage")}(${page}, (__e) => ${answerEnv(ctx).owned("aggregate", aggregate, "__e")})`;
+  const rows = `${kit("wirePage")}(${page}, (__e) => ${answerEnv(ctx).owned("aggregate", aggregate, "__e")})`;
+  return recordedAnswer(rows, read, WORK);
 }
 
 /** Whether a handler that answers `t` redacts it for its caller. */
@@ -306,7 +405,9 @@ export function answeredArm(
   const variants = h.returnType?.kind === "union" ? h.returnType.variants : [];
   const variant = variants.find((v) => variantTag(v) === leaf.arm.tag);
   if (!variant) throw new Error(`internal: '${h.name}' declares no variant '${leaf.arm.tag}'`);
-  return inPlace(value, (at) => answerArm(variant, at, answerEnv(ctx)));
+  // An expected-failure body answers inside its own transaction.
+  const { pre, value: wire } = inPlace(value, (at) => answerArm(variant, at, answerEnv(ctx)));
+  return { pre, value: recordedAnswer(wire, h.name, WORK) };
 }
 
 /** The route's answer to a refusal: each error at its mapped status, its fields
@@ -355,11 +456,43 @@ export function contextRecordWires(ctx: EnrichedBoundedContextIR): string | null
     h.extern && h.returnType ? answerNames(h.returnType, ctx) : [],
   );
   const parts = [
-    renderRecordWires([...handlerAnswers(ctx), ...workflowAnswers(ctx)], ctx),
+    renderRecordWires([...handlerAnswers(ctx), ...workflowAnswers(ctx)], ctx, (name) =>
+      servedRecord(name, ctx),
+    ),
     ...ctx.projections.filter((p) => written.includes(p.name)).map((p) => writtenRowWire(p, ctx)),
   ].filter((x) => x !== null);
   return parts.length > 0 ? parts.join("\n") : null;
 }
+
+/** How the serializer of a projection row a hand-written body built names it.  Only a
+ *  folded row has a key; a query-time one is refused where its reads are recorded
+ *  (`loom.disclosure-unnamed#written`). */
+function servedWrittenRow(p: ProjectionIR, ctx: EnrichedBoundedContextIR): ServedLines | undefined {
+  if (!p.correlationField || isQueryTimeProjection(p) || !recordsProjection(p, ctx))
+    return undefined;
+  const masks = new Map(projectionRowMasks(p).map((m) => [m.name, m.pred] as const));
+  return {
+    param: servedParam(),
+    lines: servedStateLines(
+      { kind: "projection", name: p.name },
+      declarerIn(ctx, "projections", p),
+      {
+        row: "r",
+        key: p.correlationField,
+        fields: (p.wireShape ?? []).map((f) => f.name),
+        passes: (f) => {
+          const mask = masks.get(f);
+          return mask && writtenMaskPasses(mask);
+        },
+        nullable: () => true,
+        inDomain: true,
+      },
+    ),
+  };
+}
+
+const writtenMaskPasses = (mask: ExprIR): string =>
+  `currentUser !== null && (${renderModuleExpr(mask, { thisName: "this", principalExpr: "currentUser" })})`;
 
 /** The serializer of a projection row a hand-written body built: its values are in
  *  domain form, and a masked one is null unless the caller satisfies its
@@ -370,12 +503,12 @@ function writtenRowWire(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string 
   const entries = fields.map((f) => {
     const value = memberWire(f, ctx);
     const mask = masks.get(f.name);
-    return mask
-      ? `${f.name}: currentUser !== null && (${renderModuleExpr(mask, { thisName: "this", principalExpr: "currentUser" })}) ? ${value} : null`
-      : `${f.name}: ${value}`;
+    return mask ? `${f.name}: ${writtenMaskPasses(mask)} ? ${value} : null` : `${f.name}: ${value}`;
   });
+  const served = servedWrittenRow(p, ctx);
   return lines(
-    `export function ${writtenRowName(p)}(r: { ${recordMembers(fields, ctx).join("; ")} }${masks.size > 0 ? `, currentUser: ${TT.User} | null` : ""}) {`,
+    `export function ${writtenRowName(p)}(r: { ${recordMembers(fields, ctx).join("; ")} }${masks.size > 0 ? `, currentUser: ${TT.User} | null` : ""}${served?.param ?? ""}) {`,
+    ...(served?.lines ?? []),
     `  return ${kit("wire")}({ ${entries.join(", ")} });`,
     "}",
     "",

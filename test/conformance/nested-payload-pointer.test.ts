@@ -38,9 +38,9 @@ describe("RS-33 — a refusal inside a workflow command payload points through i
     const java = all(await generateSystemFiles(source("java")), ".java");
     expect(java).toContain('var c = toFileClaim(request.c(), "/c");');
     expect(java).toContain(
-      "private static FileClaim toFileClaim(FileClaimResponse request, String at) {",
+      "private static FileClaim toFileClaim(FileClaimResponse request, String pointer) {",
     );
-    expect(java).toContain('WireFormatException.money(request.amount(), at + "/amount")');
+    expect(java).toContain('WireFormatException.money(request.amount(), pointer + "/amount")');
   });
 
   it("java: the payload wire record validates its required members (a missing amount is not a parse failure)", async () => {
@@ -52,7 +52,7 @@ describe("RS-33 — a refusal inside a workflow command payload points through i
 
   it("elixir: the payload's money is checked against node's grammar before the body, refused at the param's path", async () => {
     const ex = all(await generateSystemFiles(source("elixir")), ".ex");
-    expect(ex).toContain("case __payload_money([{:c, :amount, c.amount}]) do");
+    expect(ex).toContain("case payload_money([{:c, :amount, c.amount}]) do");
     expect(ex).toContain(
       'Ecto.Changeset.add_error(param, "Invalid decimal: " <> Jason.encode!(value), field_path: [field], msg_code: "field.money-grammar", rule_params: %{value: value})',
     );

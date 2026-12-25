@@ -321,6 +321,15 @@ like any other claim test. A gate that should admit a reactor says so —
 reactor reaching a gate that reads `currentUser` and that no data lets the
 system principal pass is warned at compile time (`loom.reactor-gate-unsatisfiable`).
 `isSystem` / `causedBy` are reserved claim names (`loom.user-reserved-field`).
+A first-boot [`seed`](language-reference/23-domain-services-and-seeds.md) row that
+goes through a `create` runs as the same principal, with no tenant and no
+`causedBy`; one whose gate can never admit it does not compile
+(`loom.seed-gate-unsatisfiable`).
+A row an
+[observer](language-reference/11-capabilities-filters-stamps.md#observe--a-post-write-observer)
+appends is created by the same principal, with the user whose write it follows as
+`causedBy`; the row's stamps name that user. A gate that can never admit it does not
+compile (`loom.observe-gate-unsatisfiable`).
 The request principal's wire shape (`/auth/me`) is unchanged. Per-backend
 emission: [`language-reference/17-auth.md` § Reactors](language-reference/17-auth.md#reactors--the-system-principal-currentuserissystem).
 
@@ -1292,7 +1301,7 @@ event's own fields.
 workflow touchLedgers {
   create() {
     let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
-    for l in rows { send TouchLedgerCommand { id: l.id } }  // under `deny write on Ledger` → 404, nothing changes
+    for l in rows { send TouchLedger { id: l.id } }  // under `deny write on Ledger` → 404, nothing changes
   }
 }
 ```
@@ -1301,7 +1310,7 @@ workflow touchLedgers {
 // loads its row through `getById` (the write-scope load) before the mutation
 await work.transaction(async (work) => {
   for (const l of rows) {
-    await dispatchTouchLedgerCommand(work, { id: l.id });
+    await dispatchTouchLedger(work, { id: l.id });
   }
 });
 ```
@@ -1405,9 +1414,9 @@ snapshots keep the unmasked `from`.
 ```java
 // generated (Spring) — audit keeps `from`; reads use `fromMasked`
 public static PersonResponse fromMasked(Person value) {
-    User __maskUser = CurrentUserAccessor.currentOrNull();
+    User viewer = CurrentUserAccessor.currentOrNull();
     return new PersonResponse(value.id().value(), value.name(),
-        (__maskUser != null && (__maskUser.permissions().contains("hr.salaryUnmask"))) ? value.salary() : null);
+        (viewer != null && (viewer.permissions().contains("hr.salaryUnmask"))) ? value.salary() : null);
 }
 ```
 
@@ -1418,11 +1427,11 @@ mapper.
 ```csharp
 // generated (.NET) — the read handler's projection, two masked fields
 return found is null ? null : new PersonResponse(found.Id.Value, found.Name,
-    (RequestContext.Current?.CurrentUser is { } __maskUser0 && ((__maskUser0.Permissions).Contains("hr.salaryUnmask"))) ? (decimal?)(found.Salary) : null,
-    (RequestContext.Current?.CurrentUser is { } __maskUser1 && ((__maskUser1.Permissions).Contains("hr.salaryUnmask"))) ? (string?)(found.NationalId) : null);
+    (RequestContext.Current?.CurrentUser is { } viewer && ((viewer.Permissions).Contains("hr.salaryUnmask"))) ? (decimal?)(found.Salary) : null,
+    (RequestContext.Current?.CurrentUser is { } viewer2 && ((viewer2.Permissions).Contains("hr.salaryUnmask"))) ? (string?)(found.NationalId) : null);
 ```
 
-The pattern variable is **numbered** (`__maskUser0`, `__maskUser1`, …) rather
+The pattern variable is **numbered** from the second one on (`viewer`, `viewer2`, …) rather
 than fixed. `x is { } n` declares `n` in the enclosing BLOCK, not in the
 conditional expression that tests it, so a second wrap in the same C# scope
 would redeclare the same local — `CS0128`. Two masked fields on one aggregate

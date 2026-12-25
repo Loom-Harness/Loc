@@ -199,7 +199,7 @@ export function renderAuditWriter(ns: string): string {
       "        _db = db;",
       "    }",
       "",
-      "    // Add only — no SaveChanges.  The command handler's _repo.SaveAsync runs",
+      "    // Add only — no SaveChanges.  The repository's SaveAsync runs",
       "    // SaveChangesAsync on the same scoped AppDbContext, flushing this row in",
       "    // the aggregate's transaction.",
       "    public void Stage(AuditRecord record) => _db.AuditRecords.Add(record);",

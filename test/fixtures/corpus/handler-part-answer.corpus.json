@@ -29,9 +29,11 @@
       },
       "python": {
         "issue": "#8474",
-        "expect": "error",
-        "match": "name 'Line' is not defined",
-        "reason": "frozen target: a part answered by itself keeps the app from starting"
+        "expect": "fail",
+        "tests": {
+          "a part answered by itself is encoded, and masked for the caller": "first-line → 500"
+        },
+        "reason": "frozen target: a part answered by itself names a type its module does not import: the read fails on Python 3.14, and an older Python does not start the app"
       },
       "elixir": {
         "issue": "#8474",

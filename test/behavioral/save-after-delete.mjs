@@ -46,7 +46,7 @@ const SHAPES = {
 };
 
 /** How each database is opened: two handles, `replicas`, as source of the bundle. */
-const OPENED = {
+export const OPENED = {
   pglite: (dir) => ({
     imports: `
 ${MIGRATOR_IMPORT}

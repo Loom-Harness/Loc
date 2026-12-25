@@ -297,6 +297,7 @@ loom.nullable-receiver
 loom.observe-body-effect
 loom.observe-body-statement
 loom.observe-event-log
+loom.observe-gate-unsatisfiable
 loom.observe-persisted-on-create
 loom.observe-persistence-unsupported
 loom.op-form-needs-route-id
@@ -466,6 +467,7 @@ loom.scaffold-name-taken
 loom.seed-abstract-aggregate
 loom.seed-dataset-name-collision
 loom.seed-eventsourced-no-create
+loom.seed-gate-unsatisfiable
 loom.seed-raw-document-shape
 loom.seed-raw-eventsourced
 loom.seed-tenant-owned-needs-raw

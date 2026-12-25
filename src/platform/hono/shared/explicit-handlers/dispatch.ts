@@ -268,7 +268,7 @@ export function entryHandlerBody(
   const answer = branchAnswer(h.statements, h.returnValue);
   const carried = carriedLetLines(answer, ctx, "      ");
   inTx.push(...carried.head);
-  const { target } = rowReads(
+  const reads = rowReads(
     announcer.wrap(
       answersReferencedDelete(
         honoWorkflowStmtTarget(
@@ -292,20 +292,23 @@ export function entryHandlerBody(
     h,
     ctx,
   );
-  const body = renderWorkflowStmtChunks(h.statements, target, "      ", h.savesAtExit).flatMap(
-    (chunk, i) => {
-      if (i < counted.gates) return [];
-      if (i !== cc?.loadIndex || acts.checksVersionInAct) return chunk;
-      return [...chunk, ...versionLines("      ")];
-    },
-  );
+  const body = renderWorkflowStmtChunks(
+    h.statements,
+    reads.target,
+    "      ",
+    h.savesAtExit,
+  ).flatMap((chunk, i) => {
+    if (i < counted.gates) return [];
+    if (i !== cc?.loadIndex || acts.checksVersionInAct) return chunk;
+    return [...chunk, ...versionLines("      ")];
+  });
   inTx.push(...announcer.queues("      "), ...body);
   inTx.push(...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit), "      "));
   inTx.push(...carried.tail);
   inTx.push(
     ...entryResultLines(
       er,
-      (e) => renderExprWithParams(e, paramExprs, "this", readScope),
+      (e) => reads.answered(e, (x) => renderExprWithParams(x, paramExprs, "this", readScope)),
       "      ",
       (leaf, rendered, pad) => {
         if (leaf.arm.kind === "error") {

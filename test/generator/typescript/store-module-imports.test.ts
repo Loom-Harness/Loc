@@ -105,6 +105,7 @@ describe("the shrinking list of modules on the bridge", async () => {
   const apps = await Promise.all(
     [
       "audit-history-guarded",
+      "read-audit",
       "tenant-with",
       "cross-tenant-write",
       "file-download",
@@ -124,7 +125,7 @@ describe("the shrinking list of modules on the bridge", async () => {
   );
 
   it("is this long, and only gets shorter", () => {
-    expect(ON_THE_BRIDGE).toHaveLength(6);
+    expect(ON_THE_BRIDGE).toHaveLength(5);
   });
 
   it.each(

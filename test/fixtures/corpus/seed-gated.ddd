@@ -1,0 +1,119 @@
+// Whom a create gate judges (docs/auth.md → "The system principal";
+// D-REACTOR-SYSTEM-PRINCIPAL): everybody.  A user is judged as signed in.  A reaction
+// and the first-boot `seed` run as the system principal, which passes only a gate that
+// says `isSystem`.
+//
+//   create of     a user without the role   a reaction   the seed
+//   Rule          403                       refused      refused at compile time
+//   Badge         403                       admitted     admitted
+//
+// `Contact` has a create whose body reads `currentUser`: a seeded one is made by the
+// system principal.  The deployable platform is substituted per leg.
+system SeedGated {
+  roles { agent clerk }
+  user { id: string  role: string  email: string? }
+
+  subdomain Core {
+    context Desk has handlers {
+      aggregate Rule is optimisticallyConcurrent {
+        name: string
+        create(name: string) requires currentUser.role == agent {
+          name := name
+        }
+      }
+      aggregate Badge is optimisticallyConcurrent {
+        name: string
+        create(name: string) requires currentUser.isSystem || currentUser.role == agent {
+          name := name
+        }
+      }
+      aggregate Contact is optimisticallyConcurrent {
+        email: string
+        create(email: string) {
+          precondition currentUser.isSystem || email == currentUser.email
+          email := email
+        }
+      }
+      aggregate Card is optimisticallyConcurrent {
+        title: string
+        create(title: string) { title := title }
+        operation file() { emit CardFiled { card: id, title: title } }
+      }
+      event CardFiled { card: Card id  title: string }
+
+      // The gate of `Rule` does not say `isSystem`: this one writes nothing.
+      workflow ruleFromCard {
+        card: Card id
+        create(e: CardFiled) by e.card { send CreateRule { name: e.title } }
+      }
+      workflow badgeFromCard {
+        card: Card id
+        create(e: CardFiled) by e.card { send CreateBadge { name: e.title } }
+      }
+
+      seed default {
+        Badge { name: "seeded" }
+        Contact { email: "root@acme.test" }
+      }
+    }
+  }
+  api DeskApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource deskState { for: Desk, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    dataSources: [deskState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a seed is made by the system principal, whom both creates admit" against d {
+    as { id: "bob", role: "clerk", email: "bob@acme.test" }
+    let badges = api.badges.all()
+    expect(badges.total).toBe(1)
+    expect(badges.items.first().name).toBe("seeded")
+    let contacts = api.contacts.all()
+    expect(contacts.total).toBe(1)
+    expect(contacts.items.first().email).toBe("root@acme.test")
+  }
+
+  test e2e "a user is judged by the same gate" against d {
+    as { id: "bob", role: "clerk", email: "bob@acme.test" }
+    expect(api.rules.create({ name: "mine" })).toThrow(403)
+    expect(api.badges.create({ name: "mine" })).toThrow(403)
+    expect(api.contacts.create({ email: "eve@acme.test" })).toThrow(422)
+    let own = api.contacts.create({ email: "bob@acme.test" })
+    expect(api.contacts.getById(own).email).toBe("bob@acme.test")
+    expect(api.rules.all().total).toBe(0)
+    expect(api.badges.all().total).toBe(1)
+
+    as { id: "alice", role: "agent", email: "alice@acme.test" }
+    let r = api.rules.create({ name: "hers" })
+    expect(api.rules.getById(r).name).toBe("hers")
+  }
+
+  test e2e "a reaction is judged too, and passes only a gate that says isSystem" against d {
+    as { id: "alice", role: "agent", email: "alice@acme.test" }
+    let c = api.cards.create({ title: "from a card" })
+    api.cards.file(c)
+    expect(api.rules.all().items.where(r => r.name == "from a card").count).toBe(0)
+    expect(api.ruleFromCard.instances().count()).toBe(0)
+    let made = api.badges.all().items.where(b => b.name == "from a card")
+    expect(made.count).toBe(1)
+    expect(api.badges.getById(made.first().id).name).toBe("from a card")
+    expect(api.badgeFromCard.instances().count()).toBe(1)
+    api.badgeFromCard.instance(c)
+    expect(api.ruleFromCard.instance(c)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Rule { plural: Rules }
+  term Badge { plural: Badges }
+  term Contact { plural: Contacts }
+  term Card { plural: Cards }
+  term ruleFromCard { plural: rulesFromCards }
+  term badgeFromCard { plural: badgesFromCards }
+}

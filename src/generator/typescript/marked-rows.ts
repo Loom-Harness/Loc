@@ -16,8 +16,10 @@ import {
   hasSavePreconditions,
   savePreconditionTokenField,
 } from "../../ir/util/save-preconditions.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { refType, tsNamed } from "../_imports/ts.js";
+import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { gateNames } from "./gates-builder.js";
 import { aggregateGatesModule } from "./layout.js";
 import { deletesByRowVersion } from "./repository-guarded-write.js";
@@ -82,4 +84,34 @@ export function markedWrites(agg: EnrichedAggregateIR, ctx: BoundedContextIR): s
     `    await this.delete(row.id${version});`,
     `  }`,
   ].join("\n");
+}
+
+/** `insertAll` of the audit store, for the entries the app itself writes (an observer's,
+ *  the record of an override): one INSERT, each entry for the tenant whose row it is
+ *  about.  `write` is the store call, over `ROWS`, and `row` one row of it, over `entry`.
+ *  Empty for every other aggregate. */
+export function insertAllMember(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  write: string,
+  row: string,
+): string[] {
+  if (agg.name !== AUDIT_ENTRY_AGGREGATE) return [];
+  const tenanted = agg.fields.some((f) => f.name === "tenantId");
+  const fresh = rowType(agg, ctx, "fresh");
+  const entry = (r: string): string => `(${r} as unknown as ${agg.name})`;
+  return [
+    "",
+    `  /** @internal Entries the app itself writes, in one INSERT.  An entry is written once, so`,
+    `   *  none is looked up${tenanted ? "; its tenant is the one whose row it is about" : ""}. */`,
+    `  async insertAll(rows: readonly { row: ${fresh}${tenanted ? "; tenant: string" : ""} }[]): Promise<void> {`,
+    "    if (rows.length === 0) return;",
+    `    const entries = rows.map(({ row${tenanted ? ", tenant" : ""} }) => ${entry("row")}${tenanted ? "._heldBy(tenant)" : ""});`,
+    `    await ${write.replace("ROWS", `entries.map((entry) => (${row}))`)};`,
+    "    for (const entry of entries) {",
+    `      ${T.storedRow}(entry);`,
+    `      ${renderHonoStoreLogCall("repositorySave", `aggregate: ${JSON.stringify(agg.name)}, id: entry.id as string`, T.requestLog)}`,
+    "    }",
+    "  }",
+  ];
 }

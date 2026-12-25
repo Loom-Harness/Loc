@@ -42,7 +42,7 @@ The contract mounts under `/api/<aggregate-plural>`; CRUD routes are derived fro
 == node
 ```ts
 // host/app.ts — the api's aggregates each mount a sub-router under /api
-app.route("/api/orders", orderRoutes(new OrderRepository(db, events)));
+app.route("/api/orders", orderRoutes());
 app.route("/api/realtime", realtimeRoutes());   // present only when a channel is declared
 
 // <api>/order.routes.ts — derived CRUD, one createRoute() per operation
@@ -79,19 +79,19 @@ Routes emit only on a deployable that **`serves:` that api**; the derived `/api/
 ::: tabs backend
 == node
 ```ts
-// http/ordersApi-routes.ts — mounted at app.route("/api", ordersApiRoutes(db, events))
+// http/ordersApi-routes.ts — mounted at app.route("/api", ordersApiRoutes())
 createRoute({
   method: "post", path: "/orders/place", tags: ["OrdersApi"], operationId: "ordersPlaceOrder",
   request: { body: { content: { "application/json": { schema: z.object({ code: z.string() }) } } } },
   // …
 });
-async (httpCtx) => {
-  const body = httpCtx.req.valid("json");
+async (c) => {
+  const body = c.req.valid("json");
   const cmd = { code: body.code };
-  const orders = new OrderRepository(db, events);
+  const orders = new OrderRepository(work);
   const order = Order.create({ code: cmd.code, status: "Draft" });
   await orders.save(order);
-  return httpCtx.json(order.id as unknown, 200);
+  return c.json(order.id as unknown, 200);
 }
 // the extern handler dispatches to a user-owned module
 const result = await getQuoteImpl(sku);
@@ -244,8 +244,8 @@ Each named field must be on the record and bound once; a mismatch is `loom.route
 // <api>/routes.ts
 request: { headers: z.object({ "stripe-signature": z.string() }), body: { content: { "application/octet-stream": { schema: z.string().openapi({ format: "binary" }) } }, required: true } },
 // …
-const headers = httpCtx.req.valid("header");
-const rawBody = await readRawBody(httpCtx, 64);
+const headers = c.req.valid("header");
+const rawBody = await readRawBody(c, 64);
 const cmd = { payload: rawBody, signature: headers["stripe-signature"] };
 
 // route GET "/lookup/{c}" send Shop.Lookup { code: path "c", lang: query "hl" }
@@ -254,7 +254,7 @@ const q = { code: params.c, lang: queryParams.hl };
 
 // route POST "/upload" send Crm.Upload { cv: part "cv", caption: form "caption" }
 request: { body: { content: { "multipart/form-data": { schema: z.object({ cv: z.custom<File>((v) => v instanceof File).openapi({ type: "string", format: "binary" }), caption: z.string() }) } }, required: true } },
-const form = httpCtx.req.valid("form");
+const form = c.req.valid("form");
 const cmd = { cv: await readPart(form.cv, 16), caption: form.caption };
 ```
 ::: end
@@ -289,8 +289,8 @@ The handler must return a declared `response` or `payload` record; a mismatch is
 // <api>/routes.ts
 responses: { 200: { description: "OK", headers: z.object({ "Content-Disposition": z.string() }), content: { "text/csv": { schema: z.string() } } } },
 // …
-const result = await dispatchExportOrders(db, events, q);
-return replyWith(httpCtx, result as unknown as Record<string, unknown>, 200, { raw: { field: "content", mediaType: "text/csv", bytes: false }, headers: [], attachment: "name" }) as never;
+const result = await dispatchExportOrders(work, q);
+return replyWith(c, result as unknown as Record<string, unknown>, 200, { raw: { field: "content", mediaType: "text/csv", bytes: false }, headers: [], attachment: "name" }) as never;
 ```
 ::: end
 
@@ -319,7 +319,7 @@ A Location is allowed when it is a same-origin path (`/landing/abc`, never `//ho
 // <api>/routes.ts
 responses: { 302: { description: "Found", headers: z.object({ "Location": z.string() }) } },
 // …
-return replyWith(httpCtx, result as unknown as Record<string, unknown>, 302, { headers: [["url", "location"]], redirect: { origins: ["https://shop.example"] } }) as never;
+return replyWith(c, result as unknown as Record<string, unknown>, 302, { headers: [["url", "location"]], redirect: { origins: ["https://shop.example"] } }) as never;
 ```
 ::: end
 
@@ -329,9 +329,9 @@ A handler that is the one catcher of its record is reached through one generated
 
 | backend | entry for `ShipOrder` | route call |
 |---|---|---|
-| node | `dispatchShipOrder(db, events, record, currentUser?)` in `<api>/routes.ts` | `await dispatchShipOrder(db, events, cmd)` |
+| node | `dispatchShipOrder(work, record)` in `<api>/routes.ts` | `await dispatchShipOrder(work, cmd)` |
 | .NET | the Mediator request `ShipOrderHandlerCommand`, fields in record order | `await _mediator.Send(new ShipOrderHandlerCommand(new OrderId(id), body.Carrier))` |
-| java | `OrderingDispatch.shipOrder(ShipOrder record)` on a `@Service` bean, with `record ShipOrder(OrderId id, String carrier)` | `orderingDispatch.shipOrder(new ShipOrder(new OrderId(id), body.carrier()))` |
+| java | `OrderingMessageRouter.dispatch(ShipOrder command)` on a `@Service` bean, with `record ShipOrder(OrderId id, String carrier)` | `orderingMessageRouter.dispatch(new ShipOrder(new OrderId(id), body.carrier()))` |
 | python | `dispatch_ship_order(session, record, current_user=None)` with `@dataclass(frozen=True) class ShipOrder` in the handler module | `await dispatch_ship_order(session, ShipOrder(id=OrderId(id), carrier=body.carrier))` |
 | elixir | `D.Ordering.Dispatch.ship_order(record, current_user \\ nil)`, the record as its string-keyed wire map | `respond(conn, D.Ordering.Dispatch.ship_order(params))` |
 

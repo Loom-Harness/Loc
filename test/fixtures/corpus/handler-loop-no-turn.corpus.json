@@ -1,0 +1,8 @@
+{
+  "title": "an operation on an outer row in a loop that takes no turn stores nothing, so the row keeps its version",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends store the outer row after the loop whether or not it took a turn."
+}

@@ -79,8 +79,8 @@ carrier argument projects through when it names an aggregate.
 ### Request records — the request contract
 
 What a route accepts is a declared `command` / `query` record too:
-`Create<Agg>Command` for each `create`, `<Op><Agg>Command` for each public
-operation, `Get<Agg>ByIdQuery` for the by-id read (spliced by `handlers`
+`Create<Agg>` for each `create`, `<Op><Agg>` for each public
+operation, `Get<Agg>ById` for the by-id read (spliced by `handlers`
 beside the response record, or written by hand). The reference OpenAPI document
 (`contracts/<deployable>.openapi.json`) carries every one as a request schema, with
 a `<Workflow>Command` entry for each command-started workflow built from its
@@ -98,13 +98,13 @@ aggregate Order has crud {
 publishes
 
 ```json
-"CreateOrderCommand": {
+"CreateOrder": {
   "type": "object",
   "properties": { "label": { "type": "string" }, "qty": { "type": "integer" }, "note": { "type": "string" } },
   "required": ["label", "qty"],
   "additionalProperties": false
 },
-"RelabelOrderCommand": {
+"RelabelOrder": {
   "type": "object",
   "properties": { "to": { "type": "string" }, "reason": { "type": "string" } },
   "required": ["to"],
@@ -193,7 +193,7 @@ qualifiers the emitters write in full:
 |---|---|---|
 | node / Hono | `root.amount.toFixed(4, Decimal.ROUND_HALF_EVEN)` | `root.taxRate` (already a JS `number`) |
 | .NET | `global::System.Math.Round(found.Amount, 4, global::System.MidpointRounding.ToEven).ToString("F4", CultureInfo.InvariantCulture)` | `double.Parse(found.TaxRate.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)` |
-| Phoenix | `__money_round(record.amount)` → `Decimal.round(dec, 4, :half_even)` | `__decimal_num(record.tax_rate)` → `Decimal.to_float(dec)` |
+| Phoenix | `round_money(record.amount)` → `Decimal.round(dec, 4, :half_even)` | `decimal_to_number(record.tax_rate)` → `Decimal.to_float(dec)` |
 | Python | `money_str(root.amount)` → `format(amount.quantize(Decimal("1e-4"), rounding="ROUND_HALF_EVEN"), "f")` | `root.tax_rate` (already a `float`) |
 | Java | `value.amount().setScale(4, RoundingMode.HALF_EVEN).toPlainString()` | `value.taxRate().doubleValue()` |
 
@@ -565,8 +565,8 @@ workflow Settle {
   create(orderId: Order id, code: string) {
     let q = Pricing.quote(code)
     match q {
-      Receipt rc => { send TouchOrderCommand { id: orderId } }
-      Rejected e => { send TouchOrderCommand { id: orderId } }
+      Receipt rc => { send TouchOrder { id: orderId } }
+      Rejected e => { send TouchOrder { id: orderId } }
     }
   }
 }
@@ -578,12 +578,12 @@ const q = Pricing.quote(code);
 switch (q.type) {
   case "Receipt": {
     const rc = q;
-    await dispatchTouchOrderCommand(work, { id: orderId });
+    await dispatchTouchOrder(work, { id: orderId });
     break;
   }
   case "Rejected": {
     const e = q;
-    await dispatchTouchOrderCommand(work, { id: orderId });
+    await dispatchTouchOrder(work, { id: orderId });
     break;
   }
 }

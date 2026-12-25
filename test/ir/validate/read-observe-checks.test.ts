@@ -32,13 +32,15 @@ interface Parts {
   members?: string;
   context?: string;
   platform?: string;
+  tenancy?: boolean;
 }
 
 const model = (p: Parts = {}): string => `
 system Clinic {
   roles { medic, auditor }
-  user { id: string  role: string }
+  user { id: string  role: string ${p.tenancy ? " tenantId: string" : ""} }
   subdomain Care {
+    ${p.tenancy ? "tenancy using Org  context Dir has handlers { aggregate Org { name: string } }" : ""}
     sensitivity { pii, phi }
     context Wards ${p.ctx ?? ""} has handlers {
       policy { read AuditEntry requires currentUser.role == auditor }
@@ -56,7 +58,8 @@ system Clinic {
   api A has routes(of: Care)
   storage pg { type: postgres }
   resource st { for: Wards, kind: state, use: pg }
-  deployable d { platform: ${platformSource(p.platform ?? "node")}  contexts: [Wards]  dataSources: [st]  serves: A  port: 4000  auth: required }
+  ${p.tenancy ? "resource ds { for: Dir, kind: state, use: pg }" : ""}
+  deployable d { platform: ${platformSource(p.platform ?? "node")}  contexts: [Wards${p.tenancy ? ", Dir" : ""}]  dataSources: [st${p.tenancy ? ", ds" : ""}]  serves: A  port: 4000  auth: required ${p.tenancy ? " tenant: user.tenantId" : ""} }
 }
 language Domain { term Patient { plural: Patients } term Doctor { plural: Doctors } term Visit { plural: Visits } }`;
 
@@ -73,8 +76,6 @@ async function errors(p: Parts): Promise<{ code: string; message: string }[]> {
 }
 const codes = async (p: Parts): Promise<string[]> => (await errors(p)).map((e) => e.code);
 
-const UNRENDERED = "loom.observe-read-unsupported";
-
 async function wards(p: Parts): Promise<BoundedContextIR> {
   const { model: ast, errors: bad } = await parseString(model(p));
   expect(bad).toEqual([]);
@@ -82,13 +83,13 @@ async function wards(p: Parts): Promise<BoundedContextIR> {
 }
 
 describe("read observers", () => {
-  it("a sound model meets only the refusal of the backend that would not run it", async () => {
-    expect(await codes({ visit: "is readAudited" })).toEqual([UNRENDERED]);
-    expect(await codes({ ctx: "is disclosureAudited" })).toEqual([UNRENDERED]);
-    expect(await codes({ members: `observe onRead when served.id != "x" { ${RECORD} }` })).toEqual([
-      UNRENDERED,
-    ]);
-    expect(await codes({ members: `observe onDisclose(phi) { ${RECORD} }` })).toEqual([UNRENDERED]);
+  it("a sound model is accepted", async () => {
+    expect(await codes({ visit: "is readAudited" })).toEqual([]);
+    expect(await codes({ ctx: "is disclosureAudited" })).toEqual([]);
+    expect(await codes({ members: `observe onRead when served.id != "x" { ${RECORD} }` })).toEqual(
+      [],
+    );
+    expect(await codes({ members: `observe onDisclose(phi) { ${RECORD} }` })).toEqual([]);
     expect(await codes({})).toEqual([]);
   });
 
@@ -116,12 +117,9 @@ describe("read observers", () => {
     const reading = (expr: string, on = "onRead") =>
       codes({ members: `observe ${on} when ${expr} { ${RECORD} }` });
     for (const e of [`this.notes == "x"`, `notes == "x"`, `persisted.notes == "x"`])
-      expect(
-        (await reading(e)).filter((c) => c !== UNRENDERED),
-        e,
-      ).not.toEqual([]);
+      expect(await reading(e), e).not.toEqual([]);
     expect(await reading(`served.subjectId == "x"`)).toContain("loom.observe-read-body");
-    expect(await reading(`served.subjectId == "x"`, "onDisclose")).toEqual([UNRENDERED]);
+    expect(await reading(`served.subjectId == "x"`, "onDisclose")).toEqual([]);
   });
 
   it("a body appends only where any observer may", async () => {
@@ -153,6 +151,103 @@ describe("a disclosure no record can name", () => {
       expect(found.map((e) => e.message.split(" answers ")[0])).toEqual(["Projection P"]);
       expect(await codes({ context })).not.toContain(UNNAMED);
     }
+  });
+
+  it("a part answered by itself, when it does not hold whom or what it is about", async () => {
+    const alone = async (part: string, returns = "NoteLine", visit = ctx) =>
+      (
+        await errors({
+          ctx: visit,
+          members: `entity NoteLine { ${part} }  contains lines: NoteLine[]`,
+          context: `queryHandler Lines(v: Visit id): ${returns}Response[] {
+            let o = Visit.get(v)
+            return ${returns === "NoteLine" ? "o.lines" : "o.lines.first().bits"}
+          }`,
+        })
+      )
+        .filter((e) => e.code === UNNAMED)
+        .map((e) => e.message);
+    const ofVisit = `text: string sensitive(phi) of patient ${MASK}`;
+    const [message] = await alone(ofVisit);
+    expect(message).toMatch(/Answer the Visit, or put the reference its `of` names on NoteLine/);
+    // The part holds the reference, or is about the row it belongs to.
+    expect(await alone(`about: Patient id  text: string sensitive(phi) of about ${MASK}`)).toEqual(
+      [],
+    );
+    expect(await alone(`text: string sensitive(phi) of this ${MASK}`)).toEqual([]);
+    // Nobody records the reads.
+    expect(await alone(ofVisit, "NoteLine", "")).toEqual([]);
+    // A part inside a part cannot name the visit.
+    const nested = "contains bits: Bit[] }  entity Bit { mark: string";
+    expect((await alone(nested, "Bit", "is readAudited"))[0]).toMatch(/the Visit it is inside/);
+  });
+
+  it("a part answered by itself, off a row read across tenants", async () => {
+    const TENANT = /does not say which tenant it belongs to/;
+    const lines = (visit: string, returns: string, body: string) => `
+      aggregate Job is tenantOwned, ${visit} {
+        code: string
+        entity Step { text: string }
+        contains steps: Step[]
+      }
+      criterion Coded(wanted: string) of Job = code == wanted
+      queryHandler StepsOf(wanted: string): ${returns} { ${body} }`;
+    const refused = async (visit: string, returns: string, body: string) =>
+      (await errors({ tenancy: true, context: lines(visit, returns, body) })).filter(
+        (e) => e.code === UNNAMED && TENANT.test(e.message),
+      ).length;
+    const read = (ignoring: string, answer: string) => `
+      let found = Job.find(Coded(wanted)) ${ignoring}
+      if let j = found { return ${answer} } else { notFound }`;
+    const across = "ignoring tenantOwned";
+    expect(await refused("readAudited", "StepResponse[]", read(across, "j.steps"))).toBe(1);
+    expect(await refused("readAudited", "StepResponse[]", read("ignoring *", "j.steps"))).toBe(1);
+    // The aggregate says whose it is; the caller's own tenant's part is his own;
+    // nobody records the reads.
+    expect(await refused("readAudited", "Job", read(across, "j"))).toBe(0);
+    expect(await refused("readAudited", "StepResponse[]", read("", "j.steps"))).toBe(0);
+    expect(await refused("timestamped", "StepResponse[]", read(across, "j.steps"))).toBe(0);
+  });
+
+  it("a hand-written row of a query-time projection, which has no key", async () => {
+    const answered = async (ctx: string, projection: string) =>
+      (
+        await errors({
+          ctx,
+          context: `${projection}
+            queryHandler Written(ward: string): P[] extern;`,
+        })
+      )
+        .filter((e) => e.code === UNNAMED)
+        .map((e) => e.message.split(",")[0]);
+    const gathered =
+      "projection P { doctor: string?  from Visit as v join Doctor as d on v.doctor select doctor = d.name }";
+    const folded =
+      "event Came { visit: Visit id }  projection P keyed by visit { visit: Visit id  n: int  on(e: Came) { n := 1 } }";
+    expect(await answered("is readAudited", gathered)).toEqual([
+      "Written is hand-written and answers a row of P",
+    ]);
+    expect(await answered("is readAudited", folded)).toEqual([]);
+    expect(await answered("", gathered)).toEqual([]);
+  });
+
+  it("a dead letter that shows a tagged field of its event", async () => {
+    const CODE = "loom.disclosure-dead-letter-unsupported";
+    const parked = (
+      text: string,
+      gate = "read DeadLetter requires currentUser.role == auditor",
+    ) => `
+      event Rung { visit: Visit id, text: string ${text} }
+      channel Bells { carries: Rung  delivery: queue  retention: work }
+      workflow Bell { visitId: Visit id  create(e: Rung) by e.visit { } }
+      ${gate ? `policy { ${gate} }` : ""}
+      queryHandler Stuck(): DeadLetter paged { let r = DeadLetter.all()  return r }`;
+    const tagged = `sensitive(phi) of this ${MASK}`;
+    const on = { ctx: "is disclosureAudited" };
+    expect(await codes({ ...on, context: parked(tagged) })).toEqual([CODE]);
+    expect(await codes({ ...on, context: parked("") })).toEqual([]);
+    expect(await codes({ context: parked(tagged) })).toEqual([]);
+    expect(await codes({ ...on, context: parked(tagged, "") })).not.toContain(CODE);
   });
 
   it("a copy in a handler's answer, exposed or behind the mask's own gate", async () => {

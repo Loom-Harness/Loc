@@ -19,7 +19,7 @@ import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
 import { nestedKey } from "../../util/naming.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
-import { absent, present, recordWireFunction, wireType } from "./record-wire.js";
+import { absent, present, recordWireFunction, type ServedLines, wireType } from "./record-wire.js";
 import { wireProjectionValue } from "./repository-wire-builder.js";
 
 /** `fulfilmentInstanceWire`. */
@@ -34,9 +34,10 @@ export function renderInstanceWire(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
   state?: string,
+  served?: ServedLines,
 ): string | null {
   const shape = wf.instanceWireShape;
-  return shape ? recordWireFunction(instanceWireName(wf), shape, ctx, state) : null;
+  return shape ? recordWireFunction(instanceWireName(wf), shape, ctx, state, served) : null;
 }
 
 type FieldType = Pick<FieldIR, "name" | "type" | "optional" | "access">;

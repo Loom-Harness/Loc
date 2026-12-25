@@ -6,7 +6,7 @@
 // an `on(e)` subscription — has no request principal.  It runs as the SYSTEM
 // principal: `currentUser.isSystem` is true, every claim is absent, and the
 // tenant is the triggering event's.  A gate admits it only through `isSystem`
-// (`systemAdmits`), so two things become statically knowable, and both are
+// (`systemAdmits`), so three things become statically knowable, and all are
 // reported here:
 //
 //   1. `loom.reactor-gate-unsatisfiable` (warning) — a reactor reaches a
@@ -26,20 +26,32 @@
 //      read must say it is deliberately cross-tenant (`ignoring tenantOwned`
 //      on the read), or sit inside a `with currentTenant = …`
 //      block.
+//
+//   3. `loom.seed-gate-unsatisfiable` (error) — a first-boot `seed` row runs as
+//      the same principal and goes through a `create` whose gate can never admit
+//      it, so the app could not start.  A `raw` row bypasses the `create`.
+//
+//   4. `loom.observe-gate-unsatisfiable` (error) — a row an observer appends is
+//      created by the same principal, so a gate that can never admit it would
+//      refuse every write, or every read, the observer follows.
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { membershipEraseWorkflow } from "../../../util/principal.js";
-import { bodyGatePlan, callGates } from "../../plan/gate-ladder.js";
+import { bodyGatePlan, callGates, createLadder, ladderGates } from "../../plan/gate-ladder.js";
+import { observerAppendTargets } from "../../plan/observers.js";
+import { declaredReadObservers, readObserverAppendTargets } from "../../plan/read-observers.js";
 import { sentBody } from "../../plan/route-handler.js";
 import { workflowBodyReads } from "../../plan/tenant-scope.js";
 import {
+  type AggregateIR,
   type BoundedContextIR,
   type ExprIR,
   exprUsesCurrentUser,
   type SystemIR,
   type WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { operationGates, type RequiresStmtIR } from "../../util/op-gates.js";
 import { systemRefuses } from "../../util/row-scope.js";
 import { reactorBodies } from "../../util/system-principal.js";
@@ -51,6 +63,14 @@ import type { LoomDiagnostic } from "./diagnostic.js";
  *  no data admits a caller whose claims are absent (`systemRefuses`). */
 function gateExcludesSystem(e: ExprIR): boolean {
   return exprUsesCurrentUser(e) && systemRefuses(e);
+}
+
+/** The gate of `agg`'s `create` that never admits the system principal, if any.  An
+ *  event-sourced aggregate's `create` is its first. */
+function createRefusingSystem(agg: AggregateIR): RequiresStmtIR | undefined {
+  const create =
+    canonicalCreate(agg) ?? (agg.persistedAs === "eventLog" ? agg.creates?.[0] : undefined);
+  return ladderGates(createLadder(create), "requires").find((g) => gateExcludesSystem(g.expr));
 }
 
 /** Visit every statement of a reactor body, at any depth. */
@@ -99,6 +119,67 @@ function sentGates(record: string, ctx: BoundedContextIR): RequiresStmtIR[] {
     gates.push(...callGates(s, ctx, "request"));
   });
   return gates;
+}
+
+export function validateSeedGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const seen = new Set<string>();
+  for (const seed of ctx.seeds ?? []) {
+    if (seed.path === "raw") continue;
+    for (const { aggregate } of seed.rows) {
+      const key = `${seed.dataset}/${aggregate}`;
+      const agg = ctx.aggregates.find((a) => a.name === aggregate);
+      if (!agg || seen.has(key)) continue;
+      seen.add(key);
+      const refused = createRefusingSystem(agg);
+      if (!refused) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.seed-gate-unsatisfiable",
+        message: diagMessage("loom.seed-gate-unsatisfiable", {
+          dataset: seed.dataset,
+          aggregate,
+          gate: refused.source,
+        }),
+        source: `${ctx.name}/seed ${seed.dataset}`,
+        origin: ctx.origin,
+      });
+    }
+  }
+}
+
+export function validateObserverGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const observing = [
+    ...ctx.aggregates.map((agg) => ({
+      where: agg.name,
+      origin: agg.origin,
+      targets: observerAppendTargets(agg),
+    })),
+    ...declaredReadObservers(ctx).map(({ observer, aggregate }) => ({
+      where: aggregate?.name ?? ctx.name,
+      origin: observer.origin ?? aggregate?.origin ?? ctx.origin,
+      targets: readObserverAppendTargets(observer),
+    })),
+  ];
+  const seen = new Set<string>();
+  for (const { where, origin, targets } of observing) {
+    for (const name of targets) {
+      const target = ctx.aggregates.find((a) => a.name === name);
+      const refused = target && createRefusingSystem(target);
+      if (!refused || seen.has(`${where}/${name}`)) continue;
+      seen.add(`${where}/${name}`);
+      diags.push({
+        severity: "error",
+        code: "loom.observe-gate-unsatisfiable",
+        message: diagMessage("loom.observe-gate-unsatisfiable", {
+          aggregate: where,
+          target: name,
+          gate: refused.source,
+        }),
+        source: `${ctx.name}/${where}`,
+        origin,
+      });
+    }
+  }
 }
 
 /** `membership` is the system's membership aggregate, by name. */

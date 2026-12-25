@@ -116,8 +116,8 @@ export interface WalkResult {
   formBindings: FormBinding[];
   /** Query bindings discovered inside the page body — one per
    *  `QueryView(of: …)` call.  The LiveView emitter consumes these
-   *  in `handle_params/3` to load `@data` (single/detail) or
-   *  `@items` (list) via the aggregate's context module function.
+   *  in `handle_params/3` to load the row (single/detail) or
+   *  the rows (list) via the aggregate's context module function.
    *  Empty when the page has no QueryView. */
   queryBindings: QueryBinding[];
   /** Action bindings discovered inside the body — one per
@@ -138,12 +138,12 @@ export interface WalkResult {
    *  component emitter declares `slot :inner_block` for it. */
   usesSlot: boolean;
   /** True when the body renders a `Chart { … }` — the deployable then emits the
-   *  shared `LoomChart` function component the call site invokes (the HEEx
+   *  shared `Chart` function component the call site invokes (the HEEx
    *  leg).  False ⇒ no component file. */
   usesChart: boolean;
   /** True when the body renders a CLIENT-side `Table` control (a filter, a
    *  sort or a page window over rows the server did not page) — the deployable
-   *  then emits the shared `LoomTable` helper module those call sites invoke.
+   *  then emits the shared `DataTable` helper module those call sites invoke.
    *  False ⇒ no module file (byte-identical to before the client leg). */
   usesTableHelpers: boolean;
   /** Aggregate names (PascalCase) referenced by `X id` form fields in
@@ -246,10 +246,10 @@ export interface FormBinding {
 }
 
 export interface QueryBinding {
-  /** "single" → detail page (loads one record into `@data`);
-   *  "list" → list page (loads the collection into `@items`). */
+  /** "single" → detail page (loads one record);
+   *  "list" → list page (loads the collection). */
   kind: "single" | "list";
-  /** LiveView assign the page's `cond` reads ("data" / "items"). */
+  /** LiveView assign the page's `cond` reads (`queryAssignName`). */
   assign: string;
   /** Aggregate PascalCase name resolved from the `of:` query call,
    *  used to build the `<Ctx>.get_<agg>!` / `list_<agg>s` call.  For
@@ -317,7 +317,7 @@ export interface QueryBinding {
  *  sort/page change re-runs `list_<agg>s/4` with different arguments and lets
  *  the already-whitelisted `ORDER BY` + `LIMIT`/`OFFSET` do the work.  For a
  *  non-paged read the bound rows are the whole list, so the clause only writes
- *  the assign and the template's `LoomTable` calls re-derive the window — the
+ *  the assign and the template's `DataTable` calls re-derive the window — the
  *  same thing the JSX targets do in the browser.  Absent (no Table, or a Table
  *  with no control args) ⇒ no clauses, byte-identical output. */
 export interface TableControlBinding {
@@ -332,7 +332,7 @@ export interface TableControlBinding {
   /** True for a `serverPaged:` Table — the control clauses must RE-RUN the
    *  list read, because the new page/sort are arguments to `list_<agg>s/4`.
    *  False for a client-side one: the rows are already the whole list and the
-   *  template's `LoomTable` calls re-derive the window from the assigns, so a
+   *  template's `DataTable` calls re-derive the window from the assigns, so a
    *  refetch would answer the identical rows (`list_<agg>s/0`) — which is
    *  exactly the dead control surface F2-MT640-SORT-DEAD named. */
   server: boolean;
@@ -471,13 +471,13 @@ export interface WalkContext {
    *  Set/array accumulators above). */
   slotUsed: { value: boolean };
   /** Shared box flag set when a `Chart { … }` renders — boxed for the same
-   *  reason as `slotUsed`.  Drives the per-deployable `LoomChart` component
+   *  reason as `slotUsed`.  Drives the per-deployable `Chart` component
    *  emission (the chart's SVG geometry is Elixir arithmetic, not markup). */
   chartUsed: { value: boolean };
   /** Shared box flag set when a CLIENT-side `Table` control renders — a
    *  filter, a sort or a page window over rows the server did not page
    *  (`heex-table.ts` `renderTable`).  Boxed for the same reason as
-   *  `chartUsed`, and drives the per-deployable `LoomTable` helper module:
+   *  `chartUsed`, and drives the per-deployable `DataTable` helper module:
    *  the three transforms are Elixir list arithmetic, not markup, and they
    *  are called from BOTH the page LiveViews and the shared components
    *  module, so they cannot be page-local `defp`s. */

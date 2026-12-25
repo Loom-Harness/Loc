@@ -685,7 +685,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(reader).toMatch(/ICustomerRepository/);
     expect(reader).toMatch(/ISupplierRepository/);
     expect(reader).toMatch(
-      /result\.AddRange\(\(await _customerRepo\.All\(cancellationToken\)\)\.Select\(/,
+      /result\.AddRange\(\(await _customers\.AllAsync\(cancellationToken\)\)\.Select\(/,
     );
     expect(reader).not.toMatch(/SaveAsync/);
     // EF excludes the base from the model so each concrete maps standalone.

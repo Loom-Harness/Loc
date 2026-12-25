@@ -166,7 +166,7 @@ class Money:
 == elixir
 ```elixir
 # lib/api_elixir/orders/order.ex — a VO is its leaf columns plus a virtual field
-field :total, Loom.ValueObject, fields: [...], virtual: true
+field :total, App.ValueObject, fields: [...], virtual: true
 field :total_amount, :decimal
 field :total_currency, Ecto.Enum, values: [:USD, :EUR]
 
@@ -498,7 +498,7 @@ class CreateOrderRequest(BaseModel):
 # lib/api_elixir/orders/order.ex — default on the Ecto field …
 field :note, :string, default: "pending"
 # lib/api_elixir/orders/order_changeset.ex — … and on the create changeset
-|> __default(:note, "pending")
+|> put_default(:note, "pending")
 ```
 ::: end
 
@@ -840,7 +840,7 @@ if (context.Exception is Npgsql.PostgresException { SqlState: "23505" }
     || (context.Exception is Microsoft.EntityFrameworkCore.DbUpdateException due
         && due.InnerException is Npgsql.PostgresException { SqlState: "23505" }))
 {
-    context.Result = Problem(context, 409, "Conflict", "A resource with these values already exists.", trace_id);
+    context.Result = Problem(context, 409, "Conflict", "A resource with these values already exists.", traceId);
     context.ExceptionHandled = true;
     return;
 }
@@ -968,14 +968,14 @@ app.openapi(
     request: { body: { content: { "application/json": { schema: z.object({ orderId: z.string().uuid() }) } } } },
     responses: { 200: { /* OrderResponse */ }, 400: { /* … */ }, 404: { /* … */ }, 415: { /* … */ } },
   }),
-  async (httpCtx) => {
-    const body = httpCtx.req.valid("json");
+  async (c) => {
+    const body = c.req.valid("json");
     const cmd = { orderId: Ids.OrderId(body.orderId) };
-    const orders = new OrderRepository(db, events);
+    const orders = new OrderRepository(work);
     const o = await orders.getById(cmd.orderId);
     o.close();
     await orders.save(o);
-    return httpCtx.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
+    return c.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
   },
 );
 ```

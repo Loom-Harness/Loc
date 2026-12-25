@@ -30,6 +30,7 @@ import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { barrel, contextModules, NODE_MODULES, repositoryModule } from "../layout.js";
 import { openOnWork, STORE_WORK } from "../open-repository.js";
+import { concreteName } from "../read-record.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
 import { drizzleOp, drizzleScopeCallSymbol, repoTableName } from "../repository-find-predicate.js";
 import { T, TT } from "../ts-symbols.js";
@@ -68,6 +69,9 @@ export function rowsMethod(aggregate: string): string {
 export function hiddenKey(m: { name: string; call?: boolean }): string {
   return m.call ? `${m.name}()` : m.name;
 }
+
+/** The member naming the concrete a row of an abstract base is. */
+export const CONCRETE = "__concrete";
 
 /** The query of a projection of another context whose `from` aggregates this
  *  context's rows: the statement the projection reader would run itself on one
@@ -118,7 +122,7 @@ export function renderReadPort(
     `/** What a context of another database reads of ${ctx.name}. */`,
     `export const ${readPortName(ctx.name)} = {`,
     ...port.admits.flatMap((a) => admitsLines(a, e)),
-    ...port.rows.flatMap((a) => rowsLines(a)),
+    ...port.rows.flatMap((a) => rowsLines(a, ctx)),
     ...queries.flatMap((s) => sourceLines(s, e)),
     "};",
   );
@@ -225,7 +229,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
   ];
 }
 
-function rowsLines(a: ReadPortRows<EnrichedAggregateIR>): string[] {
+function rowsLines(a: ReadPortRows<EnrichedAggregateIR>, ctx: EnrichedBoundedContextIR): string[] {
   const agg = a.aggregate;
   const gate = a.gate ? asCaller(a.gate) : undefined;
   const masks = a.masks.map((m) => ({ key: hiddenKey(m), sees: asCaller(m.seenWhen) }));
@@ -239,6 +243,10 @@ function rowsLines(a: ReadPortRows<EnrichedAggregateIR>): string[] {
     const masked = a.masks.some((k) => maskCovers(k, m));
     return `${name}: ${masked ? `hidden.has(${JSON.stringify(hiddenKey(m))}) ? withheld : ${value}` : value}`;
   };
+  const members = [
+    ...a.members.map(entry),
+    ...(a.concretes ? [`${CONCRETE}: ${concreteName(agg, ctx, "r")}`] : []),
+  ];
   return [
     `  /** The ${agg.name} rows of \`ids\` the caller may read, by id, with the members the`,
     masks.length > 0
@@ -249,7 +257,7 @@ function rowsLines(a: ReadPortRows<EnrichedAggregateIR>): string[] {
     `    const found = ${gate ? `${gate} ? ${found} : []` : found};`,
     ...(masks.length > 0 ? ["    const hidden = new Set<string>();"] : []),
     ...masks.map((m) => `    if (!(${m.sees})) hidden.add(${JSON.stringify(m.key)});`),
-    `    const rows = new ${jsGlobal("Map")}(found.map((r) => [r.id as string, { ${a.members.map(entry).join(", ")} }]));`,
+    `    const rows = new ${jsGlobal("Map")}(found.map((r) => [r.id as string, { ${members.join(", ")} }]));`,
     masks.length > 0
       ? "    return { rows, hidden: hidden as ReadonlySet<string> };"
       : "    return { rows };",
