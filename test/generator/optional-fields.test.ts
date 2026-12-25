@@ -19,10 +19,12 @@
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { livePages } from "../_helpers/live-pages.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
 const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: string) =>
-  bindUiApis(`
+  livePages(
+    bindUiApis(`
   system OptFields {
     subdomain Core {
       context Tracking has handlers {
@@ -65,7 +67,8 @@ const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: strin
       design: ${design}
     }
   }
-`);
+`),
+  );
 
 describe.each([
   "angularMaterial",

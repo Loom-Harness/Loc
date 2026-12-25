@@ -17,6 +17,7 @@
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { livePages } from "../_helpers/live-pages.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -28,7 +29,8 @@ const frameworkClause = (target: string): string =>
   WEB_FRAMEWORKS.has(target) ? `framework: ${target}` : "";
 
 const MODEL = (target: string, design: string | undefined): string =>
-  bindUiApis(`
+  livePages(
+    bindUiApis(`
 system Library {
   subdomain Core {
     context Projects has handlers {
@@ -49,7 +51,8 @@ system Library {
   deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: CoreApi }
   deployable web { platform: ${platformOf(target)}, targets: api, ui: WebApp, port: 3001${design ? `, design: ${design}` : designClauseFor(platformOf(target))} }
 }
-`);
+`),
+  );
 
 interface Case {
   name: string;
