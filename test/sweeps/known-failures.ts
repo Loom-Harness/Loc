@@ -36,7 +36,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["return/{workflow,startedWorkflow}.aggregateOrError"],
   },
 
-
   // ── Node: an author's name an emitter's own local takes ─────────────────
   {
     issue: "#7733",
