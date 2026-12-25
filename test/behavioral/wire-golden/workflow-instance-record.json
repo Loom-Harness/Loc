@@ -36,12 +36,18 @@
       "method": "GET",
       "path": "/api/shipments",
       "status": 200,
-      "body": [
-        {
-          "crates": 2,
-          "order": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "crates": 2,
+            "order": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 4,

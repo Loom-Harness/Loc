@@ -1,6 +1,6 @@
 // A context that writes its own `<W>Instance` record answers an instance as that
 // record lists it.  State the record leaves out reaches no caller: not from a
-// handler that returns the instance or a list of them, and not from a `create` that
+// handler that returns the instance or a page of them, and not from a `create` that
 // answers its own workflow.  A handler's body still reads all of it.
 system WorkflowInstanceRecord {
   subdomain Shipping {
@@ -18,11 +18,12 @@ system WorkflowInstanceRecord {
         }
       }
       response ShipInstance { order: Order id  crates: int }
+      response OrderResponse { code: string }
 
       command Place { code: string }
       commandHandler PlaceOrder(p: Place): Order id { let o = Order.create(code: p.code)  return o.id }
       queryHandler Shipment(order: Order id): ShipInstance { let s = Ship.instance(order)  return s }
-      queryHandler Shipments(): ShipInstance[] { let all = Ship.instances()  return all }
+      queryHandler Shipments(): ShipInstance paged { let all = Ship.instances()  return all }
       queryHandler Remark(order: Order id): string { let s = Ship.instance(order)  return s.remark }
     }
   }
@@ -48,7 +49,7 @@ system WorkflowInstanceRecord {
     let started = api.dispatch.ship(order, 2, "fragile")
     expect(started.crates).toBe(2)
     expect(api.dispatch.shipment(order).crates).toBe(2)
-    expect(api.dispatch.shipments().first().crates).toBe(2)
+    expect(api.dispatch.shipments().items.first().crates).toBe(2)
     expect(api.dispatch.remark(order)).toBe("fragile")
   }
 }
