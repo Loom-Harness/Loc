@@ -1,5 +1,7 @@
 # D-SEED-PATH — seed rows go through the domain `create`
 
+**Reference:** [ch 23 § `seed` — declarative first-boot data](../language-reference/23-domain-services-and-seeds.md#seed--declarative-first-boot-data)
+
 **Status:** PINNED.
 
 **Problem.** `database-seeding.md` must pick how a declarative seed row

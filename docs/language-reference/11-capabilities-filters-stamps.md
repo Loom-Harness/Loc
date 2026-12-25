@@ -547,7 +547,23 @@ An `is` item naming no declared capability is `loom.unknown-capability`; a `has`
 | `filter <expr>` / `stamp <event> {…}` / `precondition <event> <expr>` at **context** scope | every aggregate in the context |
 | `is <Cap>` at **context** scope | the capability is applied to every aggregate in the context |
 
-Inheritance does **not** propagate: an abstract base's capability contributes its columns to the subtypes, but the stamp / filter / tenancy stance stay on the aggregate that declared them ([chapter 8](08-inheritance-and-polymorphism.md#abstract-aggregate--the-base)).
+A capability on an abstract base applies to every aggregate that `extends` it, transitively: its fields, filters, stamps and tags (`tenantOwned` included), so `ignoring <Cap>` works on a subtype too ([chapter 8](08-inheritance-and-polymorphism.md#abstract-aggregate--the-base)).
+
+```ddd
+capability tagged { tag: string = "x"  filter this.tag != "hidden" }
+
+context Orders {
+  abstract aggregate Vehicle is tagged { plate: string }
+  aggregate Car extends Vehicle has crud { doors: int }
+}
+```
+
+```ts
+// node — <context>/read-scopes.ts: Car's reads carry the base's filter
+drops(use, "tagged") ? undefined : ne(schema.vehicle.tag, "hidden"),
+```
+
+Some capability and inheritance pairs are refused until a behavioural test proves them, `softDeletable` among them (`loom.target-unsupported`).
 
 ## `Self id` — self-reference inside a capability
 
@@ -697,7 +713,7 @@ public restore(): void {
 
 ## Relationship to macros
 
-A `capability` subsumes the field/filter/stamp surface; **operations and structure stay macros** — `softDelete` (the `softDelete()`/`restore()` ops), `softDelete` on a context (context-wide application), `crud` (canonical `create(...)` / `destroy {}` plus an `update(...)`, built from the host's writable fields; `crud(updateOnly: true)` leaves deletion to `softDelete`), and the `scaffold*` family. `crud` builds its parameters from the host's fields minus three sets: fields another macro contributed (origin-tagged), fields a `stamp` assigns (`createdAt`, `touchedAt`), and fields whose access modifier keeps them off the payload (`managed`, `token`, `internal`; `update` also drops `immutable`) — so the `timestamped` / `attributed` columns, `softDeletable`'s `isDeleted`, `tenantOwned`'s `internal tenantId` and the default `version` token are all out. A plain field a user capability contributes is **in**: `tenantScoped`'s `tenantId: string` above lands in `create(input: { subject; total; tenantId; … })`. The aggregate-header `audited` modifier (an `audit_records` trail plus `GET /<aggs>/{id}/history`; under `denyByDefault` the history read inherits the list gate — `loom.audit-history-ungated`) is a sibling facility, not a capability — see [chapter 20](20-observability-provenance.md). See [`../scaffold-macros.md`](../scaffold-macros.md).
+A `capability` subsumes the field/filter/stamp surface; **operations and structure stay macros** — `softDelete` (the `softDelete()`/`restore()` ops), `softDelete` on a context (context-wide application), `crud` (canonical `create(...)` / `destroy {}` plus an `update(...)`, built from the host's writable fields; `crud(updateOnly: true)` leaves deletion to `softDelete`), and the `scaffold*` family. `crud` builds its parameters from the host's fields minus three sets: fields another macro contributed (origin-tagged), fields a `stamp` assigns (`createdAt`, `touchedAt`), and fields whose access modifier keeps them off the payload (`managed`, `token`, `internal`; `update` also drops `immutable`) — so the `timestamped` / `attributed` columns, `softDeletable`'s `isDeleted`, `tenantOwned`'s `internal tenantId` and the default `version` token are all out. A plain field a user capability contributes is **in**: `tenantScoped`'s `tenantId: string` above lands in `create(input: { subject; total; tenantId; … })`. Audit is the capability [`changeAudited`](#changeaudited--every-row-change-recorded); there is no `audited` modifier on an aggregate, `operation`, `create` or `destroy`. See [`../scaffold-macros.md`](../scaffold-macros.md).
 
 ## Validation rules
 

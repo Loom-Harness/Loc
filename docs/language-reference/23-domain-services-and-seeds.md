@@ -302,17 +302,17 @@ Repo.query!("INSERT INTO \"catalog\".\"gadgets\" (\"id\", \"widget_id\", \"label
 ```
 ::: end
 
-> The imperative (workflow-shaped) seed body and per-row natural-key upsert are later slices. Honest gap.
+> A seed block holds rows only: there is no imperative (workflow-shaped) seed body and no per-row natural-key upsert.
 
 ### What a seed row may not be
 
-Six crossings parsed clean and then produced a *different* wrong artefact on each backend (`F2-SEED-*`, [targets-completeness-2026-08-30](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/targets-completeness-2026-08-30.md), closed by #2700). Each is now one AST-tier rule all five backends inherit, raised before any emitter runs.
+Each of these is one AST-tier rule every backend inherits, raised before any emitter runs.
 
 | Crossing | Code | Why, and what to write instead |
 |---|---|---|
 | Two datasets in one context whose names collide once cased into a seeder function (`default` + `Default`, `demoSet` + `demo_set`) | `loom.seed-dataset-name-collision` | Each backend derives the function name by casing (`snake` on elixir/python, PascalCase on node/java/.NET) with no uniquifier, so the two datasets emitted one duplicated function — a compile error on three backends, a silently-dropped dataset on the other two. Rename one, or merge them into a single block (same-named blocks already merge). |
 | `raw` row on a `shape: document` aggregate | `loom.seed-raw-document-shape` | The table is `(id, data, version)` — there are no per-field columns for the INSERT to target, so first boot answers `42703`, and on elixir the supervision-tree seeder takes the application down with it. Use the **domain** path, which writes a document aggregate correctly everywhere. |
-| `raw` row on an aggregate `persistedAs: eventLog` | `loom.seed-raw-eventsourced` | Its truth is the append-only `<agg>_events` stream (stream_id, version, type, data, occurred_at), which has no per-field columns either. Use the **domain** path — see below, this is the one crossing that changed from a hard refusal to a supported path (**M-T6.52**). |
+| `raw` row on an aggregate `persistedAs: eventLog` | `loom.seed-raw-eventsourced` | Its truth is the append-only `<context>_events` stream (stream_type, stream_id, version, type, data, occurred_at), which has no per-field columns either. Use the **domain** path — see below. |
 | Domain-path row on an aggregate `persistedAs: eventLog` with **no** `create` action | `loom.seed-eventsourced-no-create` | Zero `create` actions is a legitimate event-sourced shape (constructed only out-of-band), but then there is no creation event for a seed row to append. Add a canonical `create(...)`, or drop the row. |
 | A field the aggregate does not declare (`Thing { nme: "a" }`) | `loom.seed-unknown-field` | Every seeder reads a row by the aggregate's own field names, so any other name is dropped. A row may name a field, a containment, an event-sourced `create`'s parameter, and on the `raw` path `id`. |
 | Domain-path row whose `create` gate can never admit the system principal (`requires currentUser.role == admin`) | `loom.seed-gate-unsatisfiable` | A seed has no request user, so the app would refuse its own row at first boot. Admit it in the gate (`requires currentUser.isSystem \|\| …`), or write the row with `seed … raw`. |

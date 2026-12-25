@@ -71,7 +71,7 @@ describe("workflow emit inside a branch (D4)", () => {
       ["ElseEmit", "Missed"],
       ["LoopEmit", "Looped"],
     ] as const) {
-      const route = slice(wf, `workflow: "${name}" });`, "app.openapi(");
+      const route = slice(wf, `workflow: "${name}" });`, "serve(app,");
       const decl = route.indexOf("const workflowEvents: Events.DomainEvent[] = [];");
       const push = route.indexOf(`workflowEvents.push({ type: "${event}"`);
       const drain = route.indexOf("for (const ev of workflowEvents) await events.dispatch(ev);");
@@ -83,7 +83,7 @@ describe("workflow emit inside a branch (D4)", () => {
 
   it("node: a transactional workflow dispatches its branch event only after commit", async () => {
     const wf = (await build("node")).get("api/host/workflows.ts")!;
-    const route = slice(wf, `workflow: "ThenEmit" });`, "app.openapi(");
+    const route = slice(wf, `workflow: "ThenEmit" });`, "serve(app,");
     const push = route.indexOf('workflowEvents.push({ type: "Hit"');
     // The `db.transaction(...)` callback closes (the commit) after the push.
     const commit = route.indexOf("\n      });\n", push);

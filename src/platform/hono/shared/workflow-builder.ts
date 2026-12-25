@@ -133,7 +133,7 @@ export type { SentRecord } from "./workflow-send-builder.js";
 // Hono workflow emission.
 //
 // Per context with at least one workflow, emits `http/workflows.ts`:
-//   - one `app.openapi(createRoute({...}), async (c) => { ... })`
+//   - one `serve(app, createRoute({...}), async (c) => { ... })`
 //     per workflow, mounted at POST `/<snake_workflow>` (the /workflows
 //     prefix is added by `http/index.ts:createApp` via `app.route`).
 //   - the handler:

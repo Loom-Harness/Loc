@@ -608,7 +608,7 @@ export function buildBaseRoutesFile(
     "",
     ...(mounts("find")
       ? [
-          `  app.openapi(`,
+          `  ${T.serve}(app,`,
           `    createRoute({`,
           `      method: "get",`,
           `      path: "/",`,
@@ -694,7 +694,7 @@ function byIdRouteLines(
   read: string,
 ): string[] {
   return [
-    `  app.openapi(`,
+    `  ${T.serve}(app,`,
     `    createRoute({`,
     `      method: "get",`,
     `      path: "/{id}",`,

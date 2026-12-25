@@ -717,7 +717,7 @@ create/update/destroy, while the update still writes every field.
 
 `immutable` is a *wire* constraint (read ✓ / create ✓ / update ✗), so the
 generic update loses the field while `approve()` keeps assigning it; see
-[`language.md`](language.md#field-access-modifiers) → "Field access modifiers".
+[Domain modeling § Access modifiers](language-reference/03-domain-modeling.md#access-modifiers).
 Loom flags the shape for you: a field that a gated operation assigns AND
 `crud`'s update mass-assigns raises the warning `loom.update-gate-suggestion`
 (counted among `ddd parse`'s warnings; never an error). "Gated" is any of three

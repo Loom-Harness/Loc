@@ -1,5 +1,7 @@
 # D-STORES — on node, only a store names a table or queries the database
 
+**Reference:** none — which generated node modules may query the database; a model says nothing different
+
 **Status:** PINNED (node).
 
 **Decision.** In a generated node app the tables and the queryable database

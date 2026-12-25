@@ -72,7 +72,7 @@ async function routes(): Promise<string> {
 function handlerBody(src: string, operationId: string): string {
   const start = src.indexOf(`operationId: "${operationId}"`);
   expect(start, `route ${operationId} not found`).toBeGreaterThanOrEqual(0);
-  const next = src.indexOf("app.openapi(", start + 1);
+  const next = src.indexOf("serve(app,", start + 1);
   return src.slice(start, next === -1 ? undefined : next);
 }
 
