@@ -70,36 +70,36 @@ system EsWorkflowBody {
   }
 
   test e2e "an event-sourced workflow handler loads, mutates and emits in one transaction" against d {
-    let o = api.orders.create({ status: "Draft", total: 7 })
-    api.orders.place(o)
-    let billedOrder = api.orders.getById(o)
+    let o = BillingApi.createOrder(status: "Draft", total: 7)
+    BillingApi.placeOrder(id: o.id)
+    let billedOrder = BillingApi.getOrderById(id: o.id)
     expect(billedOrder.status).toBe("Billed")
-    let saga = api.billing.instance(o)
+    let saga = BillingApi.getBillingInstance(id: o.id)
     expect(saga.billed).toBe(7)
     expect(saga.noted).toBe(false)
 
-    let withNote = api.orders.create({ status: "Draft", total: 3, note: "gift" })
-    api.orders.place(withNote)
-    let notedSaga = api.billing.instance(withNote)
+    let withNote = BillingApi.createOrder(status: "Draft", total: 3, note: "gift")
+    BillingApi.placeOrder(id: withNote.id)
+    let notedSaga = BillingApi.getBillingInstance(id: withNote.id)
     expect(notedSaga.billed).toBe(3)
     expect(notedSaga.noted).toBe(true)
-    expect(api.billing.instances().count()).toBe(2)
+    expect(BillingApi.listBillingInstances().items.count()).toBe(2)
 
     // Refused after `markBilled`: the order stays Placed, no event is appended.
-    let big = api.orders.create({ status: "Draft", total: 500 })
-    api.orders.place(big)
-    let placed = api.orders.getById(big)
+    let big = BillingApi.createOrder(status: "Draft", total: 500)
+    BillingApi.placeOrder(id: big.id)
+    let placed = BillingApi.getOrderById(id: big.id)
     expect(placed.status).toBe("Placed")
-    expect(api.billing.instance(big)).toThrow(404)
+    expect(BillingApi.getBillingInstance(id: big.id)).toThrow(404)
 
     // The remaining CRUD routes.
-    let spare = api.orders.create({ status: "Closed", total: 1 })
-    api.orders.update(spare, { status: "Closed", total: 2 })
-    api.orders.markBilled(spare)
-    let all = api.orders.all()
+    let spare = BillingApi.createOrder(status: "Closed", total: 1)
+    BillingApi.updateOrder(id: spare.id, status: "Closed", total: 2)
+    BillingApi.markBilledOrder(id: spare.id)
+    let all = BillingApi.listOrders()
     expect(all.total).toBe(4)
-    api.orders.destroy(spare)
-    expect(api.orders.getById(spare)).toThrow(404)
+    BillingApi.destroyOrder(id: spare.id)
+    expect(BillingApi.getOrderById(id: spare.id)).toThrow(404)
   }
 }
 

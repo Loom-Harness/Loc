@@ -4,12 +4,6 @@
   "backends": [
     "node"
   ],
-  "apiCaller": {
-    "//": "The workflow routes the fixture runs; same not-lifted workflow-route class.",
-    "unattributed": [
-      "api.adjust.run (no such aggregate)"
-    ]
-  },
   "behavioural": {
     "xfail": {
       "dotnet": {

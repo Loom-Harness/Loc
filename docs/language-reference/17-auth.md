@@ -792,9 +792,9 @@ subdomain People {
 
 test e2e "an invite binds on the first verified request" against api {
   as { id: "admin", tenantId: "acme" }
-  let h = api.members.create({ email: "Hana@X.test", role: "clerk" })
+  let h = PeopleApi.createMember(email: "Hana@X.test", role: "clerk")
   as { id: "hana", tenantId: "acme", email: "hana@x.test", emailVerified: true }
-  expect(api.people.myMemberships().first().role).toBe("clerk")
+  expect(PeopleApi.myMemberships().first().role).toBe("clerk")
 }
 ```
 
@@ -969,7 +969,7 @@ if (!(Objects.equals(currentUser.role(), "clerk"))) throw new ForbiddenException
 | The gate is not `bool` | `loom.requires-not-bool` |
 | A rule starts with a word other than `allow` / `deny` / `read` | `loom.policy-unknown-rule` |
 
-`read` is not a keyword: it heads a rule only inside `policy { }` and stays an ordinary identifier elsewhere (a permission, an operation, `let read = api.orders.getById(o)`). There is no `find … requires` clause (see [`../auth.md`](../auth.md#read-gates-live-in-the-policy-block)).
+`read` is not a keyword: it heads a rule only inside `policy { }` and stays an ordinary identifier elsewhere (a permission, an operation, `let read = SalesApi.getOrderById(id: o.id)`). There is no `find … requires` clause (see [`../auth.md`](../auth.md#read-gates-live-in-the-policy-block)).
 
 ## `mask unless` — field read redaction
 

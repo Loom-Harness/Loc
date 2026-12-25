@@ -171,11 +171,11 @@ system Acme {
   }
 
   test e2e "create and confirm an order" against api {
-    let prod = api.products.create({ sku: "W-1", price: { amount: money("5.0"), currency: "USD" } })
-    let ord  = api.orders.create({ customerId: "c-1", status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
-    api.orders.addLine(ord, { productId: prod.id, qty: 3, price: { amount: money("5.0"), currency: "USD" } })
-    api.orders.confirm(ord)
-    let read = api.orders.getById(ord)
+    let prod = CatalogApi.createProduct(sku: "W-1", price: { amount: money("5.0"), currency: "USD" })
+    let ord  = SalesApi.createOrder(customerId: "c-1", status: "Draft", placedAt: "2024-01-01T00:00:00Z")
+    SalesApi.addLineOrder(id: ord.id, productId: prod.id, qty: 3, price: { amount: money("5.0"), currency: "USD" })
+    SalesApi.confirmOrder(id: ord.id)
+    let read = SalesApi.getOrderById(id: ord.id)
     expect(read.status).toBe("Confirmed")
     expect(read.lines.length).toBe(1)
   }

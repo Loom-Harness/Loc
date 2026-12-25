@@ -83,14 +83,12 @@ system NestedValueObject {
   // the columns the migration created — python's defect was invisible to every
   // type checker and fatal to every request.
   test e2e "a nested value object round-trips through the flattened leaf columns" against d {
-    let p = api.persons.create({
-      name: "ada",
-      home: { line1: "1 Main St", geo: { lat: 51.5, lng: -0.12 } }
-    })
+    let p = DirectoryApi.createPerson(name: "ada",
+      home: { line1: "1 Main St", geo: { lat: 51.5, lng: -0.12 } })
 
     // The write reached the database at all — on python the insert named a
     // column that does not exist, so this line was the one that died.
-    let read = api.persons.getById(p)
+    let read = DirectoryApi.getPersonById(id: p.id)
     expect(read.name).toBe("ada")
     expect(read.home.line1).toBe("1 Main St")
     // The NESTED value object survives the round trip as a nested object, not
@@ -100,23 +98,21 @@ system NestedValueObject {
 
     // The BULK loader hydrates through a different code path than `getById`, so
     // a nested VO dropped only in bulk shows here and nowhere above.
-    let listed = api.persons.all()
+    let listed = DirectoryApi.listPersons()
     expect(listed.items.length).toBe(1)
     expect(listed.items.first().home.geo.lat).toBe(51.5)
 
     // An UPDATE rewrites every leaf of the group — a write path that bound the
     // intermediate VO would fail here even if the insert somehow survived.
-    api.persons.update(p, {
-      name: "ada",
-      home: { line1: "2 Side Rd", geo: { lat: 48.85, lng: 2.35 } }
-    })
-    let moved = api.persons.getById(p)
+    DirectoryApi.updatePerson(id: p.id, name: "ada",
+      home: { line1: "2 Side Rd", geo: { lat: 48.85, lng: 2.35 } })
+    let moved = DirectoryApi.getPersonById(id: p.id)
     expect(moved.home.line1).toBe("2 Side Rd")
     expect(moved.home.geo.lat).toBe(48.85)
     expect(moved.home.geo.lng).toBe(2.35)
 
-    api.persons.destroy(p)
-    let empty = api.persons.all()
+    DirectoryApi.destroyPerson(id: p.id)
+    let empty = DirectoryApi.listPersons()
     expect(empty.items.length).toBe(0)
   }
 

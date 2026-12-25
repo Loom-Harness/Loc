@@ -23,29 +23,41 @@
       "method": "GET",
       "path": "/api/projections/recent_ratings",
       "status": 200,
-      "body": [
-        {
-          "fee": "2.5000",
-          "product": "<uuid>",
-          "rated": "<timestamp>",
-          "score": 4.5,
-          "verdict": null
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "fee": "2.5000",
+            "product": "<uuid>",
+            "rated": "<timestamp>",
+            "score": 4.5,
+            "verdict": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 3,
       "method": "GET",
       "path": "/api/projections/open_reviews",
       "status": 200,
-      "body": [
-        {
-          "opened": "<timestamp>",
-          "product": "<uuid>",
-          "rounds": 1,
-          "verdict": null
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "opened": "<timestamp>",
+            "product": "<uuid>",
+            "rounds": 1,
+            "verdict": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 4,
@@ -59,29 +71,41 @@
       "method": "GET",
       "path": "/api/projections/recent_ratings",
       "status": 200,
-      "body": [
-        {
-          "fee": "2.5000",
-          "product": "<uuid>",
-          "rated": "<timestamp>",
-          "score": 4.5,
-          "verdict": "Good"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "fee": "2.5000",
+            "product": "<uuid>",
+            "rated": "<timestamp>",
+            "score": 4.5,
+            "verdict": "Good"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 6,
       "method": "GET",
       "path": "/api/projections/open_reviews",
       "status": 200,
-      "body": [
-        {
-          "opened": "<timestamp>",
-          "product": "<uuid>",
-          "rounds": 1,
-          "verdict": "Good"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "opened": "<timestamp>",
+            "product": "<uuid>",
+            "rounds": 1,
+            "verdict": "Good"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
@@ -213,15 +237,21 @@
       "method": "GET",
       "path": "/api/projections/recent_ratings",
       "status": 200,
-      "body": [
-        {
-          "fee": "2.5000",
-          "product": "<uuid>",
-          "rated": "<timestamp>",
-          "score": 4.5,
-          "verdict": "Good"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "fee": "2.5000",
+            "product": "<uuid>",
+            "rated": "<timestamp>",
+            "score": 4.5,
+            "verdict": "Good"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 17,

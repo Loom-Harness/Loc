@@ -8,7 +8,7 @@ A `TypeRef` is one `BaseType` head atom, followed by zero or more postfix carrie
 
 ## Every value has a type
 
-Every expression a target generates has a type the model fixes: a declared field, parameter or result, a literal, or a rule the language derives from those (`a.total * 2`, `api.orders.getById(o).code`). An expression with no such type refuses the model with `loom.unresolved-type`, naming the expression and why; no target ever receives a guessed type.
+Every expression a target generates has a type the model fixes: a declared field, parameter or result, a literal, or a rule the language derives from those (`a.total * 2`, `SalesApi.getOrderById(id: o.id).code`). An expression with no such type refuses the model with `loom.unresolved-type`, naming the expression and why; no target ever receives a guessed type.
 
 ```ddd
 ui Web {

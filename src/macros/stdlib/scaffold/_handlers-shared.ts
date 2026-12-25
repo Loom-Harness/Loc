@@ -674,11 +674,6 @@ export function queryProjectionReadTargets(ctx: BoundedContext): readonly {
   for (const projection of (ctx.members ?? []).filter(isProjection)) {
     const shape = astProjectionReadShape(projection);
     if (shape === undefined) continue;
-    // A per-row `select` has no scaffolded handler: the derived route serves
-    // it, with the 403 its gate declares.
-    if (shape === "many" && projection.groupBys.length === 0 && projection.selects.length > 0) {
-      continue;
-    }
     const params = projection.params ?? [];
     if (!params.every((p) => p.type && isQueryStringParam(p.type, enums))) continue;
     out.push({

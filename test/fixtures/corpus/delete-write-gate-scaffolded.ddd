@@ -38,24 +38,24 @@ system DeleteWriteGateScaffolded {
     // May write, may not read: the by-id read's 403 answers every write of a
     // row the caller may not read, the update and the delete alike.
     as { id: "mia", role: "manager" }
-    let kept = api.orders.create({ code: "O-1" })
-    let gone = api.orders.create({ code: "O-2" })
-    expect(api.orders.getById(kept)).toThrow(403)
-    expect(api.orders.updateOrder({ id: kept.id, code: "O-1b" })).toThrow(403)
-    expect(api.orders.destroy(gone)).toThrow(403)
+    let kept = SalesApi.createOrder(code: "O-1")
+    let gone = SalesApi.createOrder(code: "O-2")
+    expect(SalesApi.getOrderById(id: kept.id)).toThrow(403)
+    expect(SalesApi.updateOrder(id: kept.id, code: "O-1b")).toThrow(403)
+    expect(SalesApi.destroyOrder(id: gone.id)).toThrow(403)
 
     // May read, may not write: refused by the write gate, and the row stays.
     as { id: "ann", role: "auditor" }
-    expect(api.orders.destroy(kept)).toThrow(403)
-    expect(api.orders.getById(kept).code).toBe("O-1")
-    expect(api.orders.getById(gone).code).toBe("O-2")
-    expect(api.orders.all().total).toBe(2)
+    expect(SalesApi.destroyOrder(id: kept.id)).toThrow(403)
+    expect(SalesApi.getOrderById(id: kept.id).code).toBe("O-1")
+    expect(SalesApi.getOrderById(id: gone.id).code).toBe("O-2")
+    expect(SalesApi.listOrders().total).toBe(2)
 
     // May do both: the delete goes through.
     as { id: "eve", role: "agent" }
-    api.orders.destroy(gone)
-    expect(api.orders.getById(gone)).toThrow(404)
-    expect(api.orders.all().total).toBe(1)
+    SalesApi.destroyOrder(id: gone.id)
+    expect(SalesApi.getOrderById(id: gone.id)).toThrow(404)
+    expect(SalesApi.listOrders().total).toBe(1)
   }
 }
 

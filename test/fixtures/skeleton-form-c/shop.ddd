@@ -22,8 +22,8 @@ system Shop {
   resource st { for: Desk, kind: state, use: pg }
   deployable d { platform: node  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required }
   test e2e "an agent writes off" against d as { role: "agent" } {
-    let t = api.invoices.create({ title: "a", amountDue: 5 })
-    api.invoices.writeOff(t)
+    let t = A.createInvoice(title: "a", amountDue: 5)
+    A.writeOffInvoice(id: t.id)
   }
 }
 

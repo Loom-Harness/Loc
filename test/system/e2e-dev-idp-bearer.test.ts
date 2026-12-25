@@ -39,8 +39,8 @@ const SYS = (authBlock: string, extra = "") => `
       auth: required
     }
     test e2e "creates an order" against d {
-      let o = api.orders.create({ code: "A1" })
-      let read = api.orders.getById(o)
+      let o = OrdersApi.createOrder(code: "A1")
+      let read = OrdersApi.getOrderById(id: o.id)
       expect(read.code).toBe("A1")
     }
     ${extra}

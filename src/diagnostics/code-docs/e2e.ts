@@ -7,20 +7,14 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.e2e-principal-ui": "18-testing.md#running-as-a-principal",
   "loom.e2e-unsupported-statement":
     "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-frozen-history-list": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
-  "loom.e2e-unrouted-verb": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-call-options": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-routed-handler-arity":
+  "loom.e2e-old-call": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
+  "loom.e2e-api-unserved": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
+  "loom.e2e-unknown-operation":
     "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-unknown-body-key": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
+  "loom.e2e-call-argument": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
+  "loom.e2e-unrouted-verb": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
   "loom.e2e-call-arity": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
   "loom.e2e-impossible-status": "18-testing.md#tothrow--the-throw-assertion",
-  "loom.e2e-unknown-query-key":
-    "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-projection-read-arity":
-    "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-missing-required-field":
-    "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
   "loom.e2e-body-type-mismatch":
     "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
   "loom.e2e-unknown-response-field":

@@ -90,7 +90,6 @@ export const UNDOCUMENTED_CODES: readonly string[] = [
   "loom.duration-arity",
   "loom.e2e-unaddressable-call",
   "loom.e2e-unknown-aggregate",
-  "loom.e2e-unknown-method",
   "loom.e2e-unknown-workflow",
   "loom.e2e-unresolved-call",
   "loom.e2e-unresolved-ref",

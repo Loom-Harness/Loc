@@ -44,25 +44,25 @@ system FoldRow {
 
   test e2e "a folded projection's reads answer the declared row, masked for the caller" against d {
     as { id: "a", role: "agent" }
-    let e = api.employees.create({ name: "Ada", tier: "Gold", home: { street: "Main", since: "2026-01-01T10:00:00Z", fee: money("2.50"), rate: 0.5 } })
-    api.employees.place(e)
-    let b = api.board.byKey(e)
+    let e = StaffApi.createEmployee(name: "Ada", tier: Gold, home: { street: "Main", since: "2026-01-01T10:00:00Z", fee: money("2.50"), rate: 0.5 })
+    StaffApi.placeEmployee(id: e.id)
+    let b = StaffApi.getBoard(key: e.id)
     expect(b.pay).toBe("9.0000")
     expect(b.rate).toBe(1.5)
     expect(b.home.since).toBe("2026-01-01T10:00:00Z")
     expect(b.home.rate).toBe(0.5)
     expect(b.n).toBe(1)
     as { id: "b", role: "clerk" }
-    expect(api.board.byKey(e).pay).toBeNull()
-    expect(api.board.list().first().pay).toBeNull()
-    expect(api.board.list().first().tier).toBe("Gold")
-    expect(api.board.byKey("00000000-0000-4000-8000-000000000000")).toThrow(404)
-    api.employees.update(e, { name: "Ada L.", tier: "Silver", home: { street: "Side", since: "2026-02-01T10:00:00Z", fee: money("3.00"), rate: 0.25 } })
-    expect(api.employees.getById(e).name).toBe("Ada L.")
-    expect(api.employees.all().total).toBe(1)
-    api.employees.destroy(e)
-    expect(api.employees.getById(e)).toThrow(404)
-    expect(api.board.list().count()).toBe(1)
+    expect(StaffApi.getBoard(key: e.id).pay).toBeNull()
+    expect(StaffApi.listBoard().items.first().pay).toBeNull()
+    expect(StaffApi.listBoard().items.first().tier).toBe(Gold)
+    expect(StaffApi.getBoard(key: "00000000-0000-4000-8000-000000000000")).toThrow(404)
+    StaffApi.updateEmployee(id: e.id, name: "Ada L.", tier: Silver, home: { street: "Side", since: "2026-02-01T10:00:00Z", fee: money("3.00"), rate: 0.25 })
+    expect(StaffApi.getEmployeeById(id: e.id).name).toBe("Ada L.")
+    expect(StaffApi.listEmployees().total).toBe(1)
+    StaffApi.destroyEmployee(id: e.id)
+    expect(StaffApi.getEmployeeById(id: e.id)).toThrow(404)
+    expect(StaffApi.listBoard().items.count()).toBe(1)
   }
 }
 

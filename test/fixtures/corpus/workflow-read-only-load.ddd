@@ -46,27 +46,27 @@ system WorkflowReadOnlyLoad {
   }
 
   test e2e "a body that only reads a row needs no write access to it" against d {
-    let b = api.badges.create({ name: "Dana" })
-    expect(api.badges.getById(b).name).toBe("Dana")
-    api.copyName.run({ badge: b.id })
-    expect(api.seats.all().items.first().name).toBe("Dana")
-    expect(api.desks.readName(b.id)).toBe("Dana")
+    let b = DesksApi.createBadge(name: "Dana")
+    expect(DesksApi.getBadgeById(id: b.id).name).toBe("Dana")
+    DesksApi.startCopyName(badge: b.id)
+    expect(DesksApi.listSeats().items.first().name).toBe("Dana")
+    expect(DesksApi.readName(badge: b.id)).toBe("Dana")
 
     // The sent command's own load refuses the change, and the seat goes with it.
-    expect(api.relabel.run({ badge: b.id, to: "Kim" })).toThrow(404)
-    expect(api.badges.rename(b, { to: "Kim" })).toThrow(404)
-    expect(api.seats.all().total).toBe(1)
-    expect(api.badges.getById(b).name).toBe("Dana")
-    expect(api.badges.update(b, { name: "Kim" })).toThrow(404)
-    expect(api.badges.destroy(b)).toThrow(404)
-    expect(api.badges.all().total).toBe(1)
+    expect(DesksApi.startRelabel(badge: b.id, to: "Kim")).toThrow(404)
+    expect(DesksApi.renameBadge(id: b.id, to: "Kim")).toThrow(404)
+    expect(DesksApi.listSeats().total).toBe(1)
+    expect(DesksApi.getBadgeById(id: b.id).name).toBe("Dana")
+    expect(DesksApi.updateBadge(id: b.id, name: "Kim")).toThrow(404)
+    expect(DesksApi.destroyBadge(id: b.id)).toThrow(404)
+    expect(DesksApi.listBadges().total).toBe(1)
 
     // A seat carries no such policy.
-    let s = api.seats.create({ name: "Bo" })
-    api.seats.update(s, { name: "Cy" })
-    expect(api.seats.getById(s).name).toBe("Cy")
-    api.seats.destroy(s)
-    expect(api.seats.all().total).toBe(1)
+    let s = DesksApi.createSeat(name: "Bo")
+    DesksApi.updateSeat(id: s.id, name: "Cy")
+    expect(DesksApi.getSeatById(id: s.id).name).toBe("Cy")
+    DesksApi.destroySeat(id: s.id)
+    expect(DesksApi.listSeats().total).toBe(1)
   }
 }
 
