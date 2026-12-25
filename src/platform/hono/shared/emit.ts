@@ -1736,7 +1736,7 @@ export function generateTypeScriptForContexts(
       fields: payload?.fields ?? [],
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
-      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx.payloads) } : {}),
+      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx) } : {}),
       ...resultRevival(returnType, contexts),
     });
   };
@@ -1791,7 +1791,7 @@ export function generateTypeScriptForContexts(
       ...databaseOfRecord(start.context),
       ...(answer.kind === "result"
         ? {
-            resultTs: structuralResultTs(answer.type, ctx.payloads),
+            resultTs: structuralResultTs(answer.type, ctx),
             ...resultRevival(answer.type, contexts),
           }
         : answer.kind === "instance-id"
