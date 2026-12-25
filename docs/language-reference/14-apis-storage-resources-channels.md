@@ -213,7 +213,7 @@ An optional **binding block** after the record takes named fields from elsewhere
 
 ```ddd
 command StripeEvent { payload: bytes(max: 64)  signature: string }
-commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature requires true extern;
+commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature extern requires true;
 
 api BillingApi has routes(of: Billing) {
   httpStatus InvalidSignature -> 401

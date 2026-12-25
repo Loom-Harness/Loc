@@ -22,8 +22,8 @@ system ExternHandlerImplSys {
       }
       // The impl saves an order for any caller, so a 403 that leaves the table
       // unchanged shows the gate ran before it.
-      commandHandler PlaceOrder(customerId: string): Order id requires customerId != "blocked" extern;
-      queryHandler   GetQuote(sku: string): string requires sku != "SKU-FORBIDDEN" extern;
+      commandHandler PlaceOrder(customerId: string): Order id extern requires customerId != "blocked";
+      queryHandler   GetQuote(sku: string): string extern requires sku != "SKU-FORBIDDEN";
       // An expected failure: the impl saves an order, then answers the
       // declared error for `sku: "none"`; the error keeps nothing.
       error OutOfStock { sku: string }

@@ -484,7 +484,7 @@ It crosses only a route's request door, so it stands only as a field of a `comma
 
 ```ddd
 command Attach { blob: bytes(max: 8) }
-commandHandler MeasureAttachment(cmd: Attach): int requires true extern;
+commandHandler MeasureAttachment(cmd: Attach): int extern requires true;
 // api: route POST "/attachments" send Billing.Attach
 ```
 

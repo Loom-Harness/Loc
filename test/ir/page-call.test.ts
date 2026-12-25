@@ -514,7 +514,7 @@ describe("a link to a route that binds wire names", () => {
       aggregate Order has crud { customerId: string }
       response OrdersCsv { content: string  name: string }
       query ExportOrders { code: string  since: string  trace: string? }
-      queryHandler ExportOrders(q: ExportOrders): OrdersCsv requires true extern;
+      queryHandler ExportOrders(q: ExportOrders): OrdersCsv extern requires true;
     }
   }
   api SalesApi has routes(of: Sales) {
@@ -577,14 +577,14 @@ describe("a page reads an explicit route", () => {
       response Target { url: string }
       query ExportOrders { code: string }
       query Go { code: string }
-      queryHandler ExportOrders(q: ExportOrders): OrdersCsv requires true extern;
+      queryHandler ExportOrders(q: ExportOrders): OrdersCsv extern requires true;
       queryHandler Go(q: Go): Target { return Target { url: "/landing/" + q.code } }
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
       queryHandler ListByCustomer(customerId: string): Order[] {
         let r = Order.all(OrdersByCustomer(customerId))
         return r
       }
-      commandHandler Touch(customerId: string): Order[] requires true extern;
+      commandHandler Touch(customerId: string): Order[] extern requires true;
     }
   }
   api SalesApi has routes(of: Sales) {

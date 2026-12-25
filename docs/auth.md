@@ -731,7 +731,7 @@ The gate rides the **declaration header** — the write-side twin of the policy
 `read X requires` gate — on an `operation`, `create`, `destroy`,
 `commandHandler`, `queryHandler` and workflow `create`.  One clause per gate, in
 the order they run (`requires a requires b`); an `extern` handler writes them
-before `extern` (`commandHandler H(cmd: C) requires g extern;`):
+after `extern` (`commandHandler H(cmd: C) extern requires g;`):
 
 ```ddd
 // header form — reads as part of the signature
