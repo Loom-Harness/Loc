@@ -57,7 +57,7 @@ describe("no tool name in generated output (fast sample)", () => {
     // REACH FLOOR — 2 examples + the starter on 5 backends × the design packs.
     expectReach("generated sample trees", sources.length, 50);
     const unlisted: string[] = [];
-    const leaks: string[] = [];
+    const leaks = new Map<string, string>();
     let backends = 0;
     let apps = 0;
     for (const { label, source } of sources) {
@@ -65,7 +65,8 @@ describe("no tool name in generated output (fast sample)", () => {
       const reference = referenceFolders(files);
       backends += reference.backends.length;
       apps += reference.apps.length;
-      leaks.push(...leaksInTree(files, source).map((l) => leakReport(l, label)));
+      for (const l of leaksInTree(files, source))
+        if (!leaks.has(l.line)) leaks.set(l.line, leakReport(l, label));
       for (const [name, hit] of toolNamesInTree(files, source)) {
         if (!allowlistRowOf(name, TOOL_NAME_ALLOWLIST)) {
           unlisted.push(`  ${name}  (${label})\n      ${hit.samples[0]}`);
@@ -78,7 +79,7 @@ describe("no tool name in generated output (fast sample)", () => {
     ).toBe("");
     expectReach("Hono backends in the sample", backends, 1);
     expectReach("shadcn React apps in the sample", apps, 1);
-    expect(leaks.join("\n"), COMMENT_LEAK_MESSAGE).toBe("");
+    expect([...leaks.values()].join("\n"), COMMENT_LEAK_MESSAGE).toBe("");
   }, 300_000);
 
   it("every allowlist row is well-formed and unique", () => {

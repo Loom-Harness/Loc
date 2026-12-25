@@ -61,7 +61,7 @@ describe("no tool name in generated output (whole corpus)", () => {
     let generated = 0;
     let backends = 0;
     let apps = 0;
-    const leaks: string[] = [];
+    const leaks = new Map<string, string>();
     const all = cases();
     const results = await mapInWorkers<Case, CaseNames>(
       new URL("../_helpers/tool-name-case.ts", import.meta.url),
@@ -73,7 +73,8 @@ describe("no tool name in generated output (whole corpus)", () => {
       generated++;
       backends += hits.backends;
       apps += hits.apps;
-      leaks.push(...hits.leaks.map((l) => leakReport(l, all[i]!.label)));
+      for (const l of hits.leaks)
+        if (!leaks.has(l.line)) leaks.set(l.line, leakReport(l, all[i]!.label));
       for (const [name, hit] of hits.names) {
         const seen = names.get(name);
         names.set(name, {
@@ -116,6 +117,6 @@ describe("no tool name in generated output (whole corpus)", () => {
           "landed; delete the rows in the same change (the list only shrinks).",
       )
       .toEqual([]);
-    expect([...new Set(leaks)].join("\n"), COMMENT_LEAK_MESSAGE).toBe("");
+    expect([...leaks.values()].join("\n"), COMMENT_LEAK_MESSAGE).toBe("");
   }, 1_800_000);
 });
