@@ -1,6 +1,6 @@
 # D-GATED-WRITES — on node, a row changes only through a generated function that checks the gate
 
-**Reference:** [ch 17 § `requires` — the authorization gate (HTTP 403)](../language-reference/17-auth.md#requires--the-authorization-gate-http-403)
+**Reference:** [ch 17 § `requires`](../language-reference/17-auth.md#requires--the-authorization-gate-http-403), [ch 11 § `observe`](../language-reference/11-capabilities-filters-stamps.md#observe--a-post-write-observer)
 
 **Status:** PINNED (owner ruling, 2026-12-23).
 
@@ -29,6 +29,14 @@ change a row:
 - A statement between a load and its act (`precondition x.addr != null`) stays in the
   body, where it proves the act's arguments. The act's gates then also run right
   after the load, so 403 still comes before that statement's 422.
+- A row an observer appends, and the record of an override, are created as the system
+  principal, caused by the caller of the write (`systemFor`). Only the create is
+  the system's: the row is inserted on the `work` of the save it follows, so its
+  stamps name that save's user.
+- The tenant of an `AuditEntry` is not part of its create input, so no body can name
+  one. Its repository sets it (`insertAll`).
+- A generated context test acts through the same functions, judged for the user it
+  names with `as { … }`. A test is no way around a gate.
 - "Operation invoked" is logged and counted inside the function, after the
   gates: a refused act was not invoked.
 - A body holds its repository as `Handed<Aggregate>Repository`
@@ -79,4 +87,4 @@ and changes the row.
   would need a proof.
 - *The gate inside `save`.* `save` cannot know which operations ran.
 
-**Enforced by:** `test/generator/typescript/gates-builder.test.ts`, `test/kit/node-row.test.ts`, `test/system/gate-undo-census.test.ts`
+**Enforced by:** `test/generator/typescript/gates-builder.test.ts`, `test/fixtures/corpus/observe-gated.ddd`, `scripts/context-integration-e2e.sh`, `test/kit/node-row.test.ts`, `test/system/gate-undo-census.test.ts`

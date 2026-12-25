@@ -321,6 +321,15 @@ like any other claim test. A gate that should admit a reactor says so —
 reactor reaching a gate that reads `currentUser` and that no data lets the
 system principal pass is warned at compile time (`loom.reactor-gate-unsatisfiable`).
 `isSystem` / `causedBy` are reserved claim names (`loom.user-reserved-field`).
+A first-boot [`seed`](language-reference/23-domain-services-and-seeds.md) row that
+goes through a `create` runs as the same principal, with no tenant and no
+`causedBy`; one whose gate can never admit it does not compile
+(`loom.seed-gate-unsatisfiable`).
+A row an
+[observer](language-reference/11-capabilities-filters-stamps.md#observe--a-post-write-observer)
+appends is created by the same principal, with the user whose write it follows as
+`causedBy`; the row's stamps name that user. A gate that can never admit it does not
+compile (`loom.observe-gate-unsatisfiable`).
 The request principal's wire shape (`/auth/me`) is unchanged. Per-backend
 emission: [`language-reference/17-auth.md` § Reactors](language-reference/17-auth.md#reactors--the-system-principal-currentuserissystem).
 
