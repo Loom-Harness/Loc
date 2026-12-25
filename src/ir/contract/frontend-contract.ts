@@ -80,6 +80,7 @@ import {
   workflowResultSegment,
   workflowRunPath,
 } from "../util/workflow-command-route.js";
+import { commandCreateKeyParam } from "../util/workflow-own-state.js";
 import { drop, keep, list, type Rule, record, union } from "./allowlist.js";
 import { componentRule, exprRule, messageRule, typeRule, uiRule } from "./ui-spec.js";
 
@@ -181,6 +182,9 @@ export interface ContractWorkflow {
   /** The route segment of the aggregate a successful start created, when the
    *  start route answers with its id. */
   resultSegment?: string;
+  /** The body param that keys the started instance, on a startable workflow with
+   *  an instance surface. */
+  instanceKey?: string;
   /** The start route's path below the api base, on a start served by a named
    *  `create` (`/workflows/<wf>/<name>`); absent when it is `/workflows/<wf>`. */
   runPath?: string;
@@ -423,6 +427,7 @@ const workflowRule = record<ContractWorkflow>("ContractWorkflow", {
   context: keep,
   params: list(paramRule),
   resultSegment: keep,
+  instanceKey: keep,
   runPath: keep,
   requestBase: keep,
   instance: list(
@@ -672,6 +677,8 @@ function buildFrontendContractIn(
       const command = emitsCommandRoute(wf);
       const resultSegment = command ? workflowResultSegment(wf) : undefined;
       const runPath = command ? workflowRunPath(wf) : undefined;
+      const instanceKey =
+        command && wf.instanceWireShape ? commandCreateKeyParam(wf)?.name : undefined;
       const instanceReads = instanceReadsOf(ctx, wf.name);
       workflows.push(
         as(
@@ -688,6 +695,7 @@ function buildFrontendContractIn(
                 }
               : {}),
             ...(resultSegment !== undefined ? { resultSegment } : {}),
+            ...(instanceKey !== undefined ? { instanceKey } : {}),
             ...(runPath !== undefined && runPath !== `/workflows/${snake(wf.name)}`
               ? { runPath }
               : {}),

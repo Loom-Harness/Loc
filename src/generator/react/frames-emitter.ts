@@ -17,10 +17,10 @@ import { snake, upperFirst } from "../../util/naming.js";
 import {
   externFramePropsAlias,
   externFramePropsPath,
-  externFrameUserFile,
   externFrameUserSpecifier,
   externFrameWrapperFromPages,
   externFrameWrapperPath,
+  externTsxUserFile,
 } from "../_frontend/extern-shim.js";
 import { frameKeyPrefix, subframeKeyPrefix } from "../_frontend/frame-key.js";
 import type { LoadedPack } from "../_packs/loader.js";
@@ -183,7 +183,7 @@ export function emitExternFrames(
   for (const frame of externs) {
     out.set(externFrameWrapperPath(externWrapperName(frame)), renderFrameWrapper(frame, opts));
     out.set(
-      externFrameUserFile(frame.externPath!),
+      externTsxUserFile(frame.externPath!),
       hatchStub(renderFrameStub(frame.externPath!), externFrameOwner(ui, frame)),
     );
   }

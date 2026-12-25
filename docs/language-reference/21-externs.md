@@ -266,7 +266,9 @@ The impl file's path is deterministic and stable, so a rename never orphans your
 
 `component X(params) extern from "<path>"` declares the typed param contract for a page region but **no** `body:` — rendering is handed to a hand-written module at the path (relative to `src/`). The generator emits `<Name>.props.ts` (the props interface the user types their component against) and a shim that re-exports the user module, and imports the shim at every call site.
 
-Both generated files live in the machine-owned `_extern/` directory under the framework's component directory (`src/components/_extern/`, or `src/lib/components/_extern/` on SvelteKit), and are overwritten on every generate. The user's module is never written, so it may live anywhere under `src/` outside `_extern/` — including `./components/<Name>`, the framework's own component directory. A hand-written component in `src/components/` types itself against `./_extern/<Name>.props`.
+Both generated files live in the machine-owned `_extern/` directory under the framework's component directory (`src/components/_extern/`, or `src/lib/components/_extern/` on SvelteKit), and are overwritten on every generate. `ddd generate` never writes the user's module, so it may live anywhere under `src/` outside `_extern/` — including `./components/<Name>`, the framework's own component directory. A hand-written component in `src/components/` types itself against `./_extern/<Name>.props`.
+
+On React with the `shadcn` pack the module is a scaffolded stub: `ddd scaffold` writes it once, as a visible placeholder that lists the component's props, and `ddd generate system` refuses while the file is missing. The file is `src/<path>.tsx`, or `src/<path>` when the path names an extension.
 
 ```ddd
 ui Console {
