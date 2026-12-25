@@ -100,8 +100,8 @@ system SeedValues {
   // ones, which is how the list assertions below can be about the seeder rather
   // than about whatever the test just wrote.
   test e2e "the first-boot seeder's rows read back, and the opt-in datasets stay out" against d {
-    let p = api.parts.create({ name: "Delta", size: 9, tier: "Free" })
-    let read = api.parts.getById(p)
+    let p = CatalogApi.createPart(name: "Delta", size: 9, tier: Free)
+    let read = CatalogApi.getPartById(id: p.id)
     expect(read.name).toBe("Delta")
 
     // THE READ THIS FIXTURE EXISTS FOR.  `sort`/`dir` are explicit because the
@@ -110,15 +110,15 @@ system SeedValues {
     // `size`/`tier` are the int and enum columns the seeder writes through the
     // domain `create` path, and until this read nothing anywhere had read a
     // seeded row back on any backend.
-    let all = api.parts.all({ sort: "name", dir: "asc" })
+    let all = CatalogApi.listParts(sortKey: "name", sortDir: "asc")
     expect(all.total).toBe(3)
     expect(all.items.length).toBe(3)
     let alpha = all.items.where(x => x.name == "Alpha").first()
     expect(alpha.size).toBe(1)
-    expect(alpha.tier).toBe("Free")
+    expect(alpha.tier).toBe(Free)
     let beta = all.items.where(x => x.name == "Beta").first()
     expect(beta.size).toBe(2)
-    expect(beta.tier).toBe("Pro")
+    expect(beta.tier).toBe(Pro)
     // The dataset GATE: `demo` and `wired raw` are opt-in (SEED_DATA), so their
     // rows must NOT be here.  A seeder that ran every dataset looks identical to
     // one that ran the right one until something counts.
@@ -128,21 +128,21 @@ system SeedValues {
     // The enum column through the REQUEST path, over a row that shares its table
     // with seeded rows — the seeder wrote `tier` at first boot, this writes it
     // again, and declared casing (`"Pro"`) has to survive both.
-    api.parts.update(p, { name: "Delta-2", size: 10, tier: "Pro" })
-    let updated = api.parts.getById(p)
-    expect(updated.tier).toBe("Pro")
+    CatalogApi.updatePart(id: p.id, name: "Delta-2", size: 10, tier: Pro)
+    let updated = CatalogApi.getPartById(id: p.id)
+    expect(updated.tier).toBe(Pro)
     expect(updated.size).toBe(10)
 
     // …and the seeded rows survive a delete of the created one: a destroy that
     // took the whole table with it would satisfy every assertion above.
-    api.parts.destroy(p)
-    expect(api.parts.getById(p)).toThrow(404)
-    let afterDelete = api.parts.all({ sort: "name", dir: "asc" })
+    CatalogApi.destroyPart(id: p.id)
+    expect(CatalogApi.getPartById(id: p.id)).toThrow(404)
+    let afterDelete = CatalogApi.listParts(sortKey: "name", sortDir: "asc")
     expect(afterDelete.total).toBe(2)
     expect(afterDelete.items.first().name).toBe("Alpha")
 
     // ── the seeded literals reached the row as typed values ─────────────────
-    let meetups = api.meetups.all()
+    let meetups = CatalogApi.listMeetups()
     expect(meetups.total).toBe(1)
     let kickoff = meetups.items.first()
     expect(kickoff.title).toBe("Kickoff")
@@ -154,27 +154,27 @@ system SeedValues {
 
     // The same shapes through the api, so the aggregate's routes are driven
     // beside the seeded row.
-    let talk = api.meetups.create({ title: "Talk", startsAt: "2024-02-01T10:00:00Z", venue: { line1: "2 Side St", city: "Shelbyville" } })
-    let talkRead = api.meetups.getById(talk)
+    let talk = CatalogApi.createMeetup(title: "Talk", startsAt: "2024-02-01T10:00:00Z", venue: { line1: "2 Side St", city: "Shelbyville" })
+    let talkRead = CatalogApi.getMeetupById(id: talk.id)
     expect(talkRead.endsAt).toBe(null)
     expect(talkRead.venue.city).toBe("Shelbyville")
-    api.meetups.update(talk, { title: "Talk 2", startsAt: "2024-02-01T10:00:00Z", venue: { line1: "2 Side St", line2: "Unit 4", city: "Shelbyville" } })
-    expect(api.meetups.getById(talk).venue.line2).toBe("Unit 4")
-    api.meetups.destroy(talk)
-    expect(api.meetups.getById(talk)).toThrow(404)
+    CatalogApi.updateMeetup(id: talk.id, title: "Talk 2", startsAt: "2024-02-01T10:00:00Z", venue: { line1: "2 Side St", line2: "Unit 4", city: "Shelbyville" })
+    expect(CatalogApi.getMeetupById(id: talk.id).venue.line2).toBe("Unit 4")
+    CatalogApi.destroyMeetup(id: talk.id)
+    expect(CatalogApi.getMeetupById(id: talk.id)).toThrow(404)
 
     // ── a raw seed row on an embedded root starts its counter at 1 ──────────
-    let top = api.racks.getById("44444444-4444-4444-8444-444444444444")
+    let top = CatalogApi.getRackById(id: "44444444-4444-4444-8444-444444444444")
     expect(top.label).toBe("Top")
     expect(top.rowVersion).toBe(1)
-    let made = api.racks.create({ label: "Side" })
-    api.racks.update(made, { label: "Side 2" })
-    expect(api.racks.getById(made).label).toBe("Side 2")
-    api.racks.destroy(made)
-    expect(api.racks.getById(made)).toThrow(404)
+    let made = CatalogApi.createRack(label: "Side")
+    CatalogApi.updateRack(id: made.id, label: "Side 2")
+    expect(CatalogApi.getRackById(id: made.id).label).toBe("Side 2")
+    CatalogApi.destroyRack(id: made.id)
+    expect(CatalogApi.getRackById(id: made.id)).toThrow(404)
     // The root list is an unordered bare array on `shape: embedded`, so it is
     // read once only the seeded row is left: a single-row body has no order.
-    expect(api.racks.all().length).toBe(1)
+    expect(CatalogApi.listRacks().length).toBe(1)
   }
 }
 

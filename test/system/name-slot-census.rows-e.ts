@@ -253,7 +253,7 @@ export const ROWS_E: Record<string, SlotRow> = {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
-  test e2e "t" against d { wait 1d  let n = api.notes.create({ text: "a" }) }
+  test e2e "t" against d { wait 1d  let n = A.createNote(text: "a") }
 }
 language D { term Note { plural: Notes } }`,
       "wait",

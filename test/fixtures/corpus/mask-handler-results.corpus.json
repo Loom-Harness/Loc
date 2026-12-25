@@ -5,11 +5,6 @@
     "node"
   ],
   "note": "Node only: the hand-written bodies are under hatches/mask-handler-results/node/, and a `T or E` result of a hand-written handler is refused on every frozen backend (`loom.target-frozen-unsupported`).",
-  "apiCaller": {
-    "unattributed": [
-      "api.lookup.run (no such aggregate)"
-    ]
-  },
   "authzGate": {
     "//": "A read mask redacts inside a 200; the fixture's own `test e2e` reads each surface as both roles.",
     "getById GET /api/employees/{id}": "maskIsNotAStatus",

@@ -53,28 +53,28 @@ system OrglessGate {
 
   test e2e "a gate on shared data reads permissions, not the role in a tenant" against d {
     as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["ops.manage"] }
-    let basic = api.plans.create({ code: "basic" })
+    let basic = CoreApi.createPlan(code: "basic")
 
     // An admin in their own tenant, without the permission: refused.
     as { id: "bob", tenantId: "globex", role: "admin", permissions: [] }
-    expect(api.plans.create({ code: "pro" })).toThrow(403)
-    expect(api.plans.update(basic, { code: "hijack" })).toThrow(403)
-    expect(api.plans.destroy(basic)).toThrow(403)
-    expect(api.plans.getById(basic).code).toBe("basic")
+    expect(CoreApi.createPlan(code: "pro")).toThrow(403)
+    expect(CoreApi.updatePlan(id: basic.id, code: "hijack")).toThrow(403)
+    expect(CoreApi.destroyPlan(id: basic.id)).toThrow(403)
+    expect(CoreApi.getPlanById(id: basic.id).code).toBe("basic")
 
     // A holder of `manage` in another tenant: admitted.
     as { id: "carol", tenantId: "globex", role: "clerk", permissions: ["ops.manage"] }
-    api.plans.update(basic, { code: "basic-2" })
-    expect(api.plans.all().total).toBe(1)
-    api.plans.retire(basic)
-    expect(api.retirements.instances().count()).toBe(1)
-    api.retirements.instance(basic)
+    CoreApi.updatePlan(id: basic.id, code: "basic-2")
+    expect(CoreApi.listPlans().total).toBe(1)
+    CoreApi.retirePlan(id: basic.id)
+    expect(CoreApi.listRetirementsInstances().items.count()).toBe(1)
+    CoreApi.getRetirementsInstance(id: basic.id)
     as { id: "bob", tenantId: "globex", role: "admin", permissions: [] }
-    expect(api.retirements.instances()).toThrow(403)
-    expect(api.plans.retire(basic)).toThrow(403)
+    expect(CoreApi.listRetirementsInstances()).toThrow(403)
+    expect(CoreApi.retirePlan(id: basic.id)).toThrow(403)
     as { id: "carol", tenantId: "globex", role: "clerk", permissions: ["ops.manage"] }
-    api.plans.destroy(basic)
-    expect(api.plans.getById(basic)).toThrow(404)
+    CoreApi.destroyPlan(id: basic.id)
+    expect(CoreApi.getPlanById(id: basic.id)).toThrow(404)
   }
 }
 
