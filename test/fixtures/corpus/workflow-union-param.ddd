@@ -27,17 +27,17 @@ system WorkflowUnionParam {
   }
 
   test e2e "a union parameter is decoded by its tag and a malformed one refused" against d {
-    let item = api.items.create({ qty: 5 })
-    api.adjust.run({ item: item.id, change: { type: "Add", n: 3 } })
-    expect(api.items.getById(item).qty).toBe(6)
-    api.adjust.run({ item: item.id, change: { type: "Drop", m: 2 } })
-    expect(api.items.getById(item).qty).toBe(7)
-    expect(api.adjust.run({ item: item.id, change: { type: "Other", n: 1 } })).toThrow(422)
-    expect(api.adjust.run({ item: item.id, change: { type: "Add" } })).toThrow(422)
-    expect(api.adjust.run({ item: item.id, change: "Add" })).toThrow(422)
-    expect(api.items.getById(item).qty).toBe(7)
-    api.items.add(item, { n: 1 })
-    expect(api.items.all().items.length).toBe(1)
+    let item = ShopApi.createItem(qty: 5)
+    ShopApi.startAdjust(item: item.id, change: { type: "Add", n: 3 })
+    expect(ShopApi.getItemById(id: item.id).qty).toBe(6)
+    ShopApi.startAdjust(item: item.id, change: { type: "Drop", m: 2 })
+    expect(ShopApi.getItemById(id: item.id).qty).toBe(7)
+    expect(ShopApi.startAdjust(item: item.id, change: { type: "Other", n: 1 })).toThrow(422)
+    expect(ShopApi.startAdjust(item: item.id, change: { type: "Add" })).toThrow(422)
+    expect(ShopApi.startAdjust(item: item.id, change: "Add")).toThrow(422)
+    expect(ShopApi.getItemById(id: item.id).qty).toBe(7)
+    ShopApi.addItem(id: item.id, n: 1)
+    expect(ShopApi.listItems().items.length).toBe(1)
   }
 }
 

@@ -20,9 +20,8 @@ const BASE = readFileSync("test/fixtures/corpus/projection-params.ddd", "utf8")
   .replace("context Runs {", "context Runs has handlers {")
   .replace("api RunsApi has routes(of: Matching)", "api RunsApi has routes(of: Matching)");
 
-// `Qualifying` as the fixture declares it names fields and a non-aggregate
-// `select`: the route answers rows while a body read of it is one row, so no
-// handler is scaffolded for it.  The shorthand form answers rows on both.
+// `Qualifying` without its `select` lines, and as the fixture declares it, with
+// one: both answer rows.
 const SHORTHAND = BASE.replace(
   /projection Qualifying\(([^)]*)\) \{[^}]*\}/,
   "projection Qualifying($1) { from MatchResult as m where m.score >= minScore && m.qualifies == q && m.matchedOn >= since }",
@@ -75,10 +74,10 @@ describe("handlers over a parameterised query-time projection", () => {
     expect(q).toMatch(/note: string\?/);
   });
 
-  it("scaffolds no read for a projection whose route and body read disagree on its shape", async () => {
-    const { handlers } = await declared(BASE);
-    expect(handlers).not.toContain("GetQualifying");
-    expect(handlers).not.toContain("ListQualifying");
+  it("reads one with a per-row select as rows", async () => {
+    const { handlers, codes } = await declared(BASE);
+    expect(handlers).toContain("ListQualifying");
+    expect(codes).toEqual([]);
   });
 
   it("scaffolds no read for an array parameter", async () => {

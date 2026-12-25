@@ -56,30 +56,6 @@ system ContainedPartRebuild {
     serves: CartsApi
     port: 4000
   }
-
-  test e2e "a nested child removed by rebuilding its parent is gone, its siblings stay" against d {
-    let c = api.carts.create({ name: "c" })
-    api.carts.addLine(c, { sku: "B", qty: 2 })
-    // No read of the two-note line: two notes inserted by ONE command have no
-    // order every backend agrees on (the Dapper adapter read them back as b, a),
-    // so only the one-note result is observed.
-    api.carts.dropNote(c, { sku: "B", text: "a" })
-    let after = api.carts.getById(c)
-    expect(after.lines.length).toBe(1)
-    expect(after.lines.first().notes.length).toBe(1)
-    expect(after.lines.first().notes.first().text).toBe("b")
-
-    // The rest of the derived surface: the canonical update leaves the rebuilt
-    // line in place, and the DELETE takes its line and note rows with it.
-    api.carts.update(c, { name: "c2" })
-    let updated = api.carts.getById(c)
-    expect(updated.lines.length).toBe(1)
-    let listed = api.carts.all()
-    expect(listed.items.length).toBe(1)
-    api.carts.destroy(c)
-    let none = api.carts.all()
-    expect(none.items.length).toBe(0)
-  }
 }
 language Domain {
   term Cart { plural: Carts }

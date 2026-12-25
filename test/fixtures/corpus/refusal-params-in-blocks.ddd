@@ -1,0 +1,116 @@
+// The `params` of a refusal are answered to the caller of the request, so a
+// `mask unless` is judged for him also where the rule broke in a `with` block
+// (docs/auth.md → `mask unless`).
+//
+//   - `with currentUser = Payroll` runs as a principal who may read `cost`: a
+//     clerk's answer leaves the value out, an hr caller's carries it.
+//   - `with currentTenant = …` keeps the caller, under the role they hold there.
+//   - One block inside the other, either way round, shows the clerk no more.
+//
+// What differs is in the response bodies, so the wire golden holds it.
+system RefusalParamsInBlocks {
+  roles { hr clerk }
+  user { id: string  tenantId: string  role: string }
+  user Payroll { role: hr }
+
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
+        name: string
+      }
+      policy { write Org requires currentUser.role == hr }
+    }
+    context Shop has handlers, multitenancy {
+      aggregate Product is optimisticallyConcurrent has crud {
+        name: string
+        price: int
+        cost: int mask unless currentUser.role == hr
+        operation reprice(to: int) {
+          precondition dearer: to > cost
+          price := to
+        }
+      }
+      command RepriceAsPayroll { product: Product id, to: int }
+      command RepriceThere { product: Product id, org: string, to: int }
+      command RepriceThereAsPayroll { product: Product id, org: string, to: int }
+      command RepriceAsPayrollThere { product: Product id, org: string, to: int }
+      commandHandler AsPayroll(cmd: RepriceAsPayroll): int {
+        with currentUser = Payroll {
+          let p = Product.get(cmd.product)
+          p.reprice(cmd.to)
+        }
+        return 1
+      }
+      commandHandler There(cmd: RepriceThere): int {
+        with currentTenant = cmd.org {
+          let p = Product.get(cmd.product)
+          p.reprice(cmd.to)
+        }
+        return 1
+      }
+      commandHandler ThereAsPayroll(cmd: RepriceThereAsPayroll): int {
+        with currentTenant = cmd.org {
+          with currentUser = Payroll {
+            let p = Product.get(cmd.product)
+            p.reprice(cmd.to)
+          }
+        }
+        return 1
+      }
+      commandHandler AsPayrollThere(cmd: RepriceAsPayrollThere): int {
+        with currentUser = Payroll {
+          with currentTenant = cmd.org {
+            let p = Product.get(cmd.product)
+            p.reprice(cmd.to)
+          }
+        }
+        return 1
+      }
+    }
+  }
+
+  api ShopApi has routes(of: Core) {
+    route POST "/products/reprice-as-payroll" send Shop.RepriceAsPayroll
+    route POST "/products/reprice-there" send Shop.RepriceThere
+    route POST "/products/reprice-there-as-payroll" send Shop.RepriceThereAsPayroll
+    route POST "/products/reprice-as-payroll-there" send Shop.RepriceAsPayrollThere
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource shopState { for: Shop, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Shop]
+    dataSources: [directoryState, shopState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a rule broken in a with block answers what the caller of the request may see" against d {
+    as { id: "hanna", tenantId: "acme", role: "hr" }
+    let p = ShopApi.createProduct(name: "Lamp", price: 900, cost: 412)
+    expect(ShopApi.asPayroll(product: p.id, to: 1)).toThrow(422)
+    expect(ShopApi.there(product: p.id, org: "acme", to: 1)).toThrow(422)
+    expect(ShopApi.thereAsPayroll(product: p.id, org: "acme", to: 1)).toThrow(422)
+    expect(ShopApi.asPayrollThere(product: p.id, org: "acme", to: 1)).toThrow(422)
+
+    as { id: "cleo", tenantId: "acme", role: "clerk" }
+    expect(ShopApi.getProductById(id: p.id).cost).toBe(null)
+    expect(ShopApi.asPayroll(product: p.id, to: 1)).toThrow(422)
+    expect(ShopApi.there(product: p.id, org: "acme", to: 1)).toThrow(422)
+    expect(ShopApi.thereAsPayroll(product: p.id, org: "acme", to: 1)).toThrow(422)
+    expect(ShopApi.asPayrollThere(product: p.id, org: "acme", to: 1)).toThrow(422)
+
+    // The block still does its work.
+    expect(ShopApi.asPayroll(product: p.id, to: 950)).toBe(1)
+    expect(ShopApi.getProductById(id: p.id).price).toBe(950)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Product { plural: Products }
+}

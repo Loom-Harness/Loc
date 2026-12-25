@@ -54,9 +54,9 @@ system FoldInitialValuesSys {
   }
 
   test e2e "a fresh folded row starts every unwritten column at its seed" against d {
-    let p = api.articles.create({ path: "/home" })
-    api.articles.view(p)
-    let stats = api.articleStats.byKey(p.id)
+    let p = ReadingApi.createArticle(path: "/home")
+    ReadingApi.viewArticle(id: p.id)
+    let stats = ReadingApi.getArticleStats(key: p.id)
     expect(stats.views).toBe(1)
     expect(stats.bonus).toBe(6)
     expect(stats.flagged).toBe(false)
@@ -64,14 +64,14 @@ system FoldInitialValuesSys {
     expect(stats.tags.length).toBe(0)
     expect(stats.note).toBeNull()
     expect(stats.lastSeen).toBeNull()
-    expect(api.articleStats.list().count()).toBe(1)
+    expect(ReadingApi.listArticleStats().items.count()).toBe(1)
 
     // The derived surface, so each derived route has a runtime caller.
-    expect(api.articles.getById(p).path).toBe("/home")
-    api.articles.update(p, { path: "/start" })
-    expect(api.articles.all().items.length).toBe(1)
-    api.articles.destroy(p)
-    expect(api.articles.getById(p)).toThrow(404)
+    expect(ReadingApi.getArticleById(id: p.id).path).toBe("/home")
+    ReadingApi.updateArticle(id: p.id, path: "/start")
+    expect(ReadingApi.listArticles().items.length).toBe(1)
+    ReadingApi.destroyArticle(id: p.id)
+    expect(ReadingApi.getArticleById(id: p.id)).toThrow(404)
   }
 }
 

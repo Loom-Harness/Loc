@@ -53,15 +53,15 @@ system SeveralDatabases {
   }
 
   test e2e "each context keeps its rows in its own database" against shop {
-    let o = api.orders.create({ ref: "o1", amt: 5 })
-    expect(api.orders.getById(o).ref).toBe("o1")
-    api.orders.update(o, { amt: 6 })
-    expect(api.orders.all({ sort: "ref", dir: "asc" }).items.length).toBe(1)
-    let b = api.bills.create({ ref: "b1", amt: 2 })
-    expect(api.bills.getById(b).amt).toBe(2)
-    api.bills.update(b, { amt: 3 })
-    api.bills.destroy(b)
-    api.orders.destroy(o)
+    let o = ShopApi.createOrder(ref: "o1", amt: 5)
+    expect(ShopApi.getOrderById(id: o.id).ref).toBe("o1")
+    ShopApi.updateOrder(id: o.id, amt: 6)
+    expect(ShopApi.listOrders(sortKey: "ref", sortDir: "asc").items.length).toBe(1)
+    let b = ShopApi.createBill(ref: "b1", amt: 2)
+    expect(ShopApi.getBillById(id: b.id).amt).toBe(2)
+    ShopApi.updateBill(id: b.id, amt: 3)
+    ShopApi.destroyBill(id: b.id)
+    ShopApi.destroyOrder(id: o.id)
   }
 
   test e2e "a gate that queries reads its own context's database" against shop {
@@ -79,9 +79,9 @@ system SeveralDatabases {
   }
 
   test e2e "an event raised in one database reaches a reactor of the other" against shop {
-    let o = api.orders.create({ ref: "o2", amt: 7 })
-    api.orders.place(o)
-    let bills = api.bills.all({ sort: "ref", dir: "asc" })
+    let o = ShopApi.createOrder(ref: "o2", amt: 7)
+    ShopApi.placeOrder(id: o.id)
+    let bills = ShopApi.listBills(sortKey: "ref", sortDir: "asc")
     expect(bills.items.length).toBe(1)
   }
 }

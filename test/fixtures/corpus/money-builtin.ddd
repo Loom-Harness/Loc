@@ -54,24 +54,24 @@ system MoneyBuiltin {
   }
 
   test e2e "a Money round-trips with its code on the wire" against d {
-    let p = api.products.create({ name: "Ada", price: { amount: money("12.5"), currency: "EUR" } })
-    let read = api.products.getById(p)
+    let p = ShopApi.createProduct(name: "Ada", price: { amount: money("12.5"), currency: EUR })
+    let read = ShopApi.getProductById(id: p.id)
     expect(read.price.amount).toBe("12.5000")
-    expect(read.price.currency).toBe("EUR")
-    expect(read.list).toBe("USD")
+    expect(read.price.currency).toBe(EUR)
+    expect(read.list).toBe(USD)
     expect(read.inEuro).toBe(true)
     expect(read.discount).toBe(null)
 
-    api.products.reprice(p, { to: { amount: money("7"), currency: "JPY" } })
-    let repriced = api.products.getById(p)
-    expect(repriced.price.currency).toBe("JPY")
+    ShopApi.repriceProduct(id: p.id, to: { amount: money("7"), currency: JPY })
+    let repriced = ShopApi.getProductById(id: p.id)
+    expect(repriced.price.currency).toBe(JPY)
     expect(repriced.inEuro).toBe(false)
 
-    api.products.relist(p, { c: "JPY" })
-    let relisted = api.products.getById(p)
+    ShopApi.relistProduct(id: p.id, c: JPY)
+    let relisted = ShopApi.getProductById(id: p.id)
     expect(relisted.listed).toBe(true)
 
-    let all = api.products.all()
+    let all = ShopApi.listProducts()
     expect(all.items.length).toBe(1)
   }
 }

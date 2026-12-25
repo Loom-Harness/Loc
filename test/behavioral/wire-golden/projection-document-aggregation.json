@@ -16,7 +16,13 @@
       "method": "GET",
       "path": "/api/projections/article_titles",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 2,
@@ -59,20 +65,26 @@
       "method": "GET",
       "path": "/api/projections/article_titles",
       "status": 200,
-      "body": [
-        {
-          "heading": "First",
-          "seen": 3
-        },
-        {
-          "heading": "Second",
-          "seen": 7
-        },
-        {
-          "heading": "Third",
-          "seen": 11
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "heading": "First",
+            "seen": 3
+          },
+          {
+            "heading": "Second",
+            "seen": 7
+          },
+          {
+            "heading": "Third",
+            "seen": 11
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
@@ -95,20 +107,26 @@
       "method": "GET",
       "path": "/api/projections/article_titles",
       "status": 200,
-      "body": [
-        {
-          "heading": "First Revised",
-          "seen": 4
-        },
-        {
-          "heading": "Second",
-          "seen": 7
-        },
-        {
-          "heading": "Third",
-          "seen": 11
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "heading": "First Revised",
+            "seen": 4
+          },
+          {
+            "heading": "Second",
+            "seen": 7
+          },
+          {
+            "heading": "Third",
+            "seen": 11
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,
@@ -169,16 +187,22 @@
       "method": "GET",
       "path": "/api/projections/article_titles",
       "status": 200,
-      "body": [
-        {
-          "heading": "Second",
-          "seen": 7
-        },
-        {
-          "heading": "Third",
-          "seen": 11
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "heading": "Second",
+            "seen": 7
+          },
+          {
+            "heading": "Third",
+            "seen": 11
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 15,

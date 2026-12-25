@@ -66,23 +66,23 @@ system FoldOperatingTenant {
   test e2e "a fold's row is written and read in the tenant the caller works in" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
     // The other tenant the caller may switch to, found by name.
-    expect(api.directory.searchOrgs({ q: "glo" }).total).toBe(1)
+    expect(PeopleApi.searchOrgs(q: "glo").total).toBe(1)
 
-    let basic = api.plans.create({ code: "basic" })
-    api.plans.view(basic)
-    api.plans.view(basic)
-    expect(api.planViews.byKey(basic.id).times).toBe(2)
+    let basic = PeopleApi.createPlan(code: "basic")
+    PeopleApi.viewPlan(id: basic.id)
+    PeopleApi.viewPlan(id: basic.id)
+    expect(PeopleApi.getPlanViews(key: basic.id).times).toBe(2)
 
     in { tenant: globex }
-    expect(api.planViews.list().length).toBe(0)
-    expect(api.planViews.byKey(basic.id)).toThrow(404)
-    api.plans.view(basic)
-    expect(api.planViews.byKey(basic.id).times).toBe(1)
-    expect(api.planViews.list().length).toBe(1)
+    expect(PeopleApi.listPlanViews().items.length).toBe(0)
+    expect(PeopleApi.getPlanViews(key: basic.id)).toThrow(404)
+    PeopleApi.viewPlan(id: basic.id)
+    expect(PeopleApi.getPlanViews(key: basic.id).times).toBe(1)
+    expect(PeopleApi.listPlanViews().items.length).toBe(1)
 
     in { tenant: acme }
-    expect(api.planViews.byKey(basic.id).times).toBe(2)
-    expect(api.planViews.list().length).toBe(1)
+    expect(PeopleApi.getPlanViews(key: basic.id).times).toBe(2)
+    expect(PeopleApi.listPlanViews().items.length).toBe(1)
   }
 }
 

@@ -72,40 +72,40 @@ system WorkflowTxContinuation {
   }
 
   test e2e "a transactional create rolls back as a whole; its on handler commits on its own" against d {
-    let a = api.accounts.create({ owner: "ann", balance: 100 })
-    let b = api.accounts.create({ owner: "bob", balance: 5 })
+    let a = BankApi.createAccount(owner: "ann", balance: 100)
+    let b = BankApi.createAccount(owner: "bob", balance: 5)
 
     // The error path rolls the whole command back.
-    expect(api.hold.run({ account: b.id, amt: 50 })).toThrow(409)
-    expect(api.hold.instance(b.id)).toThrow(404)
-    expect(api.accounts.getById(b).balance).toBe(5)
-    expect(api.notes.all().items.length).toBe(0)
+    expect(BankApi.startHold(account: b.id, amt: 50)).toThrow(409)
+    expect(BankApi.getHoldInstance(id: b.id)).toThrow(404)
+    expect(BankApi.getAccountById(id: b.id).balance).toBe(5)
+    expect(BankApi.listNotes().items.length).toBe(0)
 
     // The success path commits the instance and the withdrawal.
-    let held = api.hold.run({ account: a.id, amt: 20 })
+    let held = BankApi.startHold(account: a.id, amt: 20)
     expect(held.amount).toBe(20)
-    expect(api.accounts.getById(a).balance).toBe(80)
-    expect(api.hold.instances().count()).toBe(1)
+    expect(BankApi.getAccountById(id: a.id).balance).toBe(80)
+    expect(BankApi.listHoldInstances().items.count()).toBe(1)
 
     // The on handler commits on its own.
-    api.release.run({ account: a.id })
-    expect(api.hold.instance(a.id).amount).toBe(0)
-    let notes = api.notes.all()
+    BankApi.startRelease(account: a.id)
+    expect(BankApi.getHoldInstance(id: a.id).amount).toBe(0)
+    let notes = BankApi.listNotes()
     expect(notes.items.length).toBe(1)
     expect(notes.items.first().text).toBe("released")
 
     // The remaining generated routes.
-    expect(api.accounts.withdraw(b, { amt: 500 })).toThrow(409)
-    api.accounts.update(a, { owner: "bea", balance: 80 })
-    expect(api.accounts.getById(a).owner).toBe("bea")
-    expect(api.accounts.all().items.length).toBe(2)
-    let note = api.notes.create({ text: "manual" })
-    expect(api.notes.getById(note).text).toBe("manual")
-    api.notes.update(note, { text: "edited" })
-    api.notes.destroy(note)
-    api.accounts.destroy(b)
-    api.accounts.destroy(a)
-    expect(api.accounts.getById(a)).toThrow(404)
+    expect(BankApi.withdrawAccount(id: b.id, amt: 500)).toThrow(409)
+    BankApi.updateAccount(id: a.id, owner: "bea", balance: 80)
+    expect(BankApi.getAccountById(id: a.id).owner).toBe("bea")
+    expect(BankApi.listAccounts().items.length).toBe(2)
+    let note = BankApi.createNote(text: "manual")
+    expect(BankApi.getNoteById(id: note.id).text).toBe("manual")
+    BankApi.updateNote(id: note.id, text: "edited")
+    BankApi.destroyNote(id: note.id)
+    BankApi.destroyAccount(id: b.id)
+    BankApi.destroyAccount(id: a.id)
+    expect(BankApi.getAccountById(id: a.id)).toThrow(404)
   }
 }
 

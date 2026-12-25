@@ -56,30 +56,30 @@ system HiddenDeadLetter {
 
   test e2e "a dead letter shows its event without the hidden fields" against d {
     as { id: "o", role: "operator" }
-    let note = api.notes.create({ text: "hall" })
+    let note = HallsApi.createNote(text: "hall")
     fail send Answer
-    api.notes.ring(note, { tone: "t-hidden" })
+    HallsApi.ringNote(id: note.id, tone: "t-hidden")
     expect(settle).toPark()
-    expect(api.halls.stuck().items.first().type).toBe("Rung")
+    expect(HallsApi.stuck().items.first().type).toBe("Rung")
 
     // The row's own reads and writes are untouched by the parked reaction.
-    expect(api.bell.instances().count()).toBe(0)
-    expect(api.bell.instance(note)).toThrow(404)
-    expect(api.notes.getById(note).heard).toBe(0)
+    expect(HallsApi.listBellInstances().items.count()).toBe(0)
+    expect(HallsApi.getBellInstance(id: note.id)).toThrow(404)
+    expect(HallsApi.getNoteById(id: note.id).heard).toBe(0)
   }
 
   test e2e "a redriven dead letter reaches its reaction with both fields" against d {
     as { id: "o", role: "operator" }
-    api.halls.redrive(api.halls.stuck().items.first().id)
+    HallsApi.redrive(id: HallsApi.stuck().items.first().id)
     settle
-    expect(api.halls.stuck().total).toBe(0)
-    let note = api.notes.all().items.first()
+    expect(HallsApi.stuck().total).toBe(0)
+    let note = HallsApi.listNotes().items.first()
     // The reaction compared the secret and passed on the internal volume.
     expect(note.heard).toBe(3)
-    api.notes.hear(note.id, { volume: 1 })
-    api.notes.update(note.id, { text: "stairs" })
-    expect(api.notes.getById(note.id).text).toBe("stairs")
-    api.notes.destroy(note.id)
+    HallsApi.hearNote(id: note.id, volume: 1)
+    HallsApi.updateNote(id: note.id, text: "stairs")
+    expect(HallsApi.getNoteById(id: note.id).text).toBe("stairs")
+    HallsApi.destroyNote(id: note.id)
   }
 }
 

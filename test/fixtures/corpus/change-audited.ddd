@@ -94,10 +94,10 @@ system ChangeAuditedSys {
 
   test e2e "every row a command writes records one change entry" against d {
     as { id: "ann", permissions: ["ops.manage"] }
-    let o = api.orders.create({ title: "first", qty: 1 })
-    let created = api.orders.trail().items
+    let o = ShopApi.createOrder(title: "first", qty: 1)
+    let created = ShopApi.trail().items
     expect(created.count).toBe(1)
-    expect(created.first().kind).toBe("change")
+    expect(created.first().kind).toBe(change)
     expect(created.first().targetType).toBe("Order")
     expect(created.first().targetId).toBe(o.id)
     expect(created.first().action).toBe("create")
@@ -105,60 +105,60 @@ system ChangeAuditedSys {
     expect(created.first().after).not.toBeNull()
     expect(created.first().actor).not.toBeNull()
 
-    api.orders.update(o, { title: "renamed", qty: 3 })
-    let updated = api.orders.trail().items.where(e => e.action == "update")
+    ShopApi.updateOrder(id: o.id, title: "renamed", qty: 3)
+    let updated = ShopApi.trail().items.where(e => e.action == "update")
     expect(updated.count).toBe(1)
     expect(updated.first().before).not.toBeNull()
     expect(updated.first().after).not.toBeNull()
 
     // One handler call writes two rows: two entries, one command id.
-    api.orders.openPair("pair")
-    let pair = api.orders.trail().items.where(e => e.action == "OpenPair")
+    ShopApi.openPair(title: "pair")
+    let pair = ShopApi.trail().items.where(e => e.action == "OpenPair")
     expect(pair.count).toBe(2)
     expect(pair.map(e => e.commandId).distinct.count).toBe(1)
 
     // A workflow started through its route.
-    api.restock.run({ title: "restocked" })
-    expect(api.orders.trail().items.where(e => e.action == "Restock").count).toBe(1)
+    ShopApi.startRestock(title: "restocked")
+    expect(ShopApi.trail().items.where(e => e.action == "Restock").count).toBe(1)
 
     // The operation's event starts a reactor: its write is a command of its own.
-    api.orders.bump(o)
-    let entries = api.orders.trail().items
+    ShopApi.bumpOrder(id: o.id)
+    let entries = ShopApi.trail().items
     expect(entries.where(e => e.action == "bump").count).toBe(1)
     expect(entries.where(e => e.action == "Echo.Bumped").count).toBe(1)
 
     // The criterion `of AuditEntry` reads the entries that are not changes.
-    let disclosed = api.orders.disclosures({ row: o.id }).items
+    let disclosed = ShopApi.disclosures(row: o.id).items
     expect(disclosed.count).toBe(1)
-    expect(disclosed.first().kind).toBe("disclosure")
+    expect(disclosed.first().kind).toBe(disclosure)
     expect(disclosed.first().targetId).toBe(o.id)
 
     // `disclosuresHandler` writes the same read for one aggregate: a handler and a route.
-    let scaffolded = api.orders.listOrderDisclosures({ row: o.id }).items
+    let scaffolded = ShopApi.listOrderDisclosures(row: o.id).items
     expect(scaffolded.count).toBe(1)
     expect(scaffolded.first().action).toBe("disclosed")
 
     // A read writes nothing, so it records nothing.
-    expect(api.orders.all().total).toBe(5)
-    expect(api.orders.trail().total).toBe(8)
+    expect(ShopApi.listOrders().total).toBe(5)
+    expect(ShopApi.trail().total).toBe(8)
 
-    api.orders.destroy(o)
-    let removed = api.orders.trail().items.where(e => e.action == "destroy")
+    ShopApi.destroyOrder(id: o.id)
+    let removed = ShopApi.trail().items.where(e => e.action == "destroy")
     expect(removed.count).toBe(1)
     expect(removed.first().before).not.toBeNull()
     expect(removed.first().after).toBeNull()
-    expect(api.orders.trail().total).toBe(9)
-    expect(api.orders.getById(o)).toThrow(404)
+    expect(ShopApi.trail().total).toBe(9)
+    expect(ShopApi.getOrderById(id: o.id)).toThrow(404)
   }
 
   test e2e "the row's history is its change entries" against d {
     as { id: "ann", permissions: ["ops.manage"] }
-    let o = api.orders.create({ title: "first", qty: 1 })
-    api.orders.update(o, { title: "renamed", qty: 3 })
-    api.orders.bump(o)
+    let o = ShopApi.createOrder(title: "first", qty: 1)
+    ShopApi.updateOrder(id: o.id, title: "renamed", qty: 3)
+    ShopApi.bumpOrder(id: o.id)
     // The row's history is its own change entries, oldest first, each folded
     // into the fields that moved: the update moved both fields, the bump one.
-    let trail = api.orders.history(o)
+    let trail = ShopApi.getOrderHistory(id: o.id)
     expect(trail.total).toBe(3)
     expect(trail.items.first().action).toBe("create")
     let renamed = trail.items.skip(1).first()
@@ -174,9 +174,9 @@ system ChangeAuditedSys {
 
   test e2e "a caller without the manage permission reads neither the trail nor a row's history" against d {
     as { id: "bob", permissions: [] }
-    expect(api.orders.trail()).toThrow(403)
-    let o = api.orders.create({ title: "bob's", qty: 1 })
-    expect(api.orders.history(o)).toThrow(403)
+    expect(ShopApi.trail()).toThrow(403)
+    let o = ShopApi.createOrder(title: "bob's", qty: 1)
+    expect(ShopApi.getOrderHistory(id: o.id)).toThrow(403)
   }
 }
 

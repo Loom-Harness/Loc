@@ -4,6 +4,7 @@ d: concurrency on GET /api/organizations/{id} :: no create operation for Organiz
 d: concurrency on GET /api/units/{id} :: no create operation for Unit, so the gate cannot seed one
 d: concurrency on POST /api/leases/{id}/update :: no create operation for Unit, so the gate cannot seed one
 d: leak-scan on GET /api/projections/lease_units :: no create operation for Unit, so the gate cannot seed one
+d: leak-scan on GET /api/projections/lease_units :: no create operation for Unit, so the gate cannot seed one
 d: merge-patch on POST /api/leases/{id}/update :: no create operation for Unit, so the gate cannot seed one
 d: reference on POST /api/leases :: no create operation for Unit, so the gate cannot seed one
 d: reference on POST /api/leases/{id}/update :: no create operation for Unit, so the gate cannot seed one

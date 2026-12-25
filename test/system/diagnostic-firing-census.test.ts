@@ -489,7 +489,7 @@ ${
   opts.e2eTest
     ? `
   test e2e "wire" against d {
-    let wo = api.workOrders.create({ reference: "WO-1", status: Draft })
+    let wo = WorkApi.createWorkOrder(reference: "WO-1", status: Draft)
 ${opts.e2eTest}
   }`
     : ""
@@ -1102,8 +1102,8 @@ system S {
   resource cState { for: C, kind: state, use: primary }
   deployable api { platform: node, contexts: [C], dataSources: [cState], serves: A, port: 3000 }
   test e2e "read" against api {
-    let t = api.things.create({ label: "x" })
-    expect(api.things.getById(t)).toBeCached()
+    let t = A.createThing(label: "x")
+    expect(A.getThingById(id: t.id)).toBeCached()
   }
 }
 `,
@@ -1860,48 +1860,17 @@ system S {
   subdomain D { context C has handlers {
     aggregate Widget has crud { code: string  qty: int }
   } }
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4103, serves: none
-}
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4103, serves: A }
   test e2e "t" against d {
-    let w = api.widgets.create({ code: "W-1", qty: "not-a-number" })
+    let w = A.createWidget(code: "W-1", qty: "not-a-number")
   }
 }`),
 
-  // An e2e operation call's optional THIRD argument in a shape the renderer
-  // does not read: a test that means to send a stale `If-Match` would send
-  // none.  `{ version: 1 }` is the natural misspelling of `{ ifMatch: 1 }`.
-  "loom.e2e-call-options": withPlurals(`
-system S {
-  subdomain D { context C has handlers {
-    aggregate Note is versioned has crud { text: string }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100, serves: none
-}
-  test e2e "t" against d {
-    let n = api.notes.create({ text: "a" })
-    api.notes.update(n, { text: "b" }, { version: 1 })
-  }
-}`),
-
-  "loom.e2e-missing-required-field": withPlurals(`
-system S {
-  subdomain D { context C has handlers {
-    aggregate Widget has crud { code: string  qty: int }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4102, serves: none
-}
-  test e2e "t" against d {
-    let w = api.widgets.create({ code: "W-1" })
-  }
-}`),
   "loom.e2e-principal-claim-not-carried": principalSys({
-    e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001" } { let n = api.notes.create({ text: "a" }) }`,
+    e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001" } { let n = A.createNote(text: "a") }`,
   }),
   "loom.e2e-principal-ui": principalSys({
     extra: `  ui WebApp {
@@ -1911,48 +1880,6 @@ system S {
   test e2e "e" against web as { role: "agent" } { expect(1).toBe(1) }`,
   }),
 
-  "loom.e2e-projection-read-arity": `
-system S {
-  subdomain D { context C has handlers {
-    event Placed is tenantOwned { orderId: Widget id  qty: int }
-    aggregate Widget has crud { code: string }
-    projection Board keyed by orderId {
-      orderId: Widget id
-      total: int
-      on(e: Placed) { total := total + e.qty }
-    }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104, serves: none
-}
-  test e2e "t" against d {
-    let w = api.widgets.create({ code: "W-1" })
-    let bs = api.board.list(w)
-  }
-}`,
-
-  // An explicit `route … -> <Ctx>.<Handler>` binding called with the WRONG
-  // ARGUMENT COUNT.  `Sum` declares two params and the body passes one — and
-  // because a routed handler's arguments bind POSITIONALLY, the miscount does
-  // not merely drop the last one: it shifts every later argument into the
-  // wrong slot and renders a literal `undefined` into a URL segment.
-  "loom.e2e-routed-handler-arity": `
-system S {
-  subdomain D { context Sales has handlers {
-    aggregate Order has crud { code: string }
-    queryHandler Sum(a: int, b: int): int { return a + b }
-  } }
-  api A has routes(of: D) { route GET "/sum/{a}/{b}" -> Sales.Sum }
-  storage pg { type: postgres }
-  resource st { for: Sales, kind: state, use: pg }
-  deployable d {
-    platform: node, contexts: [Sales], dataSources: [st], serves: A, port: 4104
-  }
-  test e2e "t" against d {
-    expect(api.sales.sum(2)).toBe(5)
-  }
-}`,
   //
   // Each fixture is minimal and ISOLATING — it raises its own code and no
   // sibling from the packet, so a future regression names one gate.  All four
@@ -1961,7 +1888,7 @@ system S {
   // precondition leaves the invariant to throw in its place.  That substitution
   // is what `toThrow()` could not see and what the kind form exists to name.
   "loom.e2e-throw-kind-invalid": throwKindProbe({
-    e2eTest: `    expect(api.workOrders.complete(wo, { })).toThrow(precondition)`,
+    e2eTest: `    expect(WorkApi.completeWorkOrder(id: wo.id)).toThrow(precondition)`,
   }),
   // Third tier, third reason (cf. `loom.e2e-ui-throw-invalid` just above): a ui
   // body asserts against RENDERED TEXT, which is always a string \u2014 so neither
@@ -2017,49 +1944,19 @@ system S {
   }
 }`,
 
-  "loom.e2e-unaddressable-call": `
+  "loom.e2e-unaddressable-call": withPlurals(`
 system S {
   subdomain D { context C has handlers {
-    aggregate Order has crud { code: string }
+    aggregate Order has crud { code: string  operation close() { } }
   } }
-  api A has routes(of: D) { }
+  api A has routes(of: D)
+  ui W has scaffold(subdomains: [D], api: [A]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
-  test e2e "t" against d {
-    let summed = api.sum({ a: 1, b: 2 })
-    expect(summed).toBe(3)
-  }
-}`,
-
-  // The PAYLOAD half of the same file (F4).  Each body drives a verb that DOES
-  // route — `Widget with crud` — so the only defect left is the one under
-  // test, and the diagnostic cannot be the routing one wearing a new code.
-  "loom.e2e-unknown-body-key": withPlurals(`
-system S {
-  subdomain D { context C has handlers {
-    aggregate Widget has crud { code: string }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4101, serves: none
-}
-  test e2e "t" against d {
-    let w = api.widgets.create({ kode: "W-1" })
-  }
-}`),
-
-  "loom.e2e-unknown-query-key": withPlurals(`
-system S {
-  subdomain D { context C has handlers {
-    aggregate Widget has crud { code: string }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104, serves: none
-}
-  test e2e "t" against d {
-    let ws = api.widgets.all({ pgae: 2 })
+  deployable w { platform: web, design: shadcn, targets: d, ui: W { A: d }, port: 4001 }
+  test e2e "t" against w {
+    ui.close()
   }
 }`),
 
@@ -2068,38 +1965,31 @@ system S {
   subdomain D { context C has handlers {
     aggregate Widget has crud { code: string }
   } }
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104, serves: none
-}
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104, serves: A }
   test e2e "t" against d {
-    let w = api.widgets.create({ code: "W-1" })
-    let g = api.widgets.getById(w)
+    let w = A.createWidget(code: "W-1")
+    let g = A.getWidgetById(id: w.id)
     expect(g.nonesuch).toBe("x")
   }
 }`),
 
-  // The one-level `api.<name>(…)` call shape in a `test e2e` body.  Every call
-  // the harness can address is TWO-level (`api.<slug>.<method>(…)`), so this
-  // resolves to nothing — and before the refusal it was rendered against a bare
-  // `api` identifier the emitted file never binds.  `sum` on purpose: it
-  // collides with the collection intrinsic, which is the arm that MIS-COMPILED
-  // (to a `.reduce(…)` fold) rather than merely failing at run time.
-  // An e2e body calling a verb whose ROUTE this same compilation does not emit:
-  // `Product` declares no `create` (no `crud`), so no backend mounts
-  // `POST /api/products` — and the emitted suite would POST there anyway.
+  // `Order` declares no `create`, so it has no New page to drive.
   "loom.e2e-unrouted-verb": withPlurals(`
 system S {
   subdomain D { context C has handlers {
-    aggregate Product { sku: string }
+    aggregate Order { code: string  operation close() { } }
   } }
+  api A has routes(of: D)
+  ui W has scaffold(subdomains: [D], api: [A]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100, serves: none
-}
-  test e2e "t" against d {
-    let p = api.products.create({ sku: "W-1" })
-    expect(p.sku).toBe("W-1")
+  deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable w { platform: web, design: shadcn, targets: d, ui: W { A: d }, port: 4001 }
+  test e2e "t" against w {
+    let o = ui.orders.create()
   }
 }`),
 
@@ -5765,7 +5655,7 @@ system S {
   }
 }`,
   "loom.test-duration-verb": principalSys({
-    e2e: `  test e2e "e" against d { wait 1d  let n = api.notes.create({ text: "a" }) }`,
+    e2e: `  test e2e "e" against d { wait 1d  let n = A.createNote(text: "a") }`,
   }),
   "loom.test-principal-claim-type": principalSys({
     ctxTest: `    test "t" as { level: "3" } { let n = Note.create(text: "a") }`,
@@ -5965,7 +5855,7 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   test e2e "status must be an int literal" against api {
-    expect(api.things.create({ name: "x" })).toThrow("404")
+    expect(Api.createThing(name: "x")).toThrow("404")
   }
 }`,
   // A response record typed onto a stored aggregate field.
