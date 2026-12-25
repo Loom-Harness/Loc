@@ -221,7 +221,10 @@ const TS_SYM = {
   ResultOf: tsNamed(NODE_MODULES.row, "ResultOf"),
   gatedAsync: tsNamed(NODE_MODULES.gate, "gatedAsync"),
   own: tsNamed(NODE_MODULES.work, "own"),
-  assertSettled: tsNamed(NODE_MODULES.gate, "assertSettled"),
+  assertPassed: tsNamed(NODE_MODULES.gate, "assertPassed"),
+  stored: tsNamed(NODE_MODULES.gate, "stored"),
+  pass: tsNamed(NODE_MODULES.gate, "pass"),
+  change: tsNamed(NODE_MODULES.gate, "change"),
 } as const;
 
 type Name = keyof typeof TS_SYM;

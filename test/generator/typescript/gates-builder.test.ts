@@ -264,7 +264,7 @@ async function run(body: string, sealed = false): Promise<unknown> {
   };
   const { main } = load(
     "desk/x.ts",
-    `import { assertSettled } from "../platform/gate";
+    `import { assertPassed } from "../platform/gate";
 import { anonymousScope, principalScope, reactionScope } from "../platform/store";
 import { withWork } from "../platform/work";
 import * as ledgers from "./ledger.gates";
@@ -314,7 +314,7 @@ describe("the generated functions", () => {
   it("keep a changed row from being saved while a second act was not awaited", async () => {
     expect(
       await run(`const once = await orders.shipOrder(as("agent"), await order(), "DHL");
-return [await told(() => { orders.archiveOrder(system, once); assertSettled(once); })];`),
+return [await told(() => { orders.archiveOrder(system, once); assertPassed(once, "changed"); })];`),
     ).toEqual(["archiveOrder was not awaited before the row was saved"]);
   });
 
@@ -388,9 +388,9 @@ return [
   it("keep a row from being saved while a queried gate is still open", async () => {
     expect(
       await run(
-        `const early = await told(() => { notes.relabelNote(as("agent"), note, "x"); assertSettled(note); });
+        `const early = await told(() => { notes.relabelNote(as("agent"), note, "x"); assertPassed(note, "changed"); });
 await new Promise((done) => setTimeout(done, 5));
-return [early, await told(() => assertSettled(note))];`,
+return [early, await told(() => assertPassed(note, "new"))];`,
         true,
       ),
     ).toEqual(["relabelNote was not awaited before the row was saved", "ran"]);

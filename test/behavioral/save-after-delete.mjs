@@ -93,6 +93,7 @@ const entrySource = (dir, database) => {
 ${imports}
 import { createApp } from ${J(join(dir, "host/app.ts"))};
 import { ambientWork } from ${J(join(dir, "platform/ambient-work.ts"))};
+import { pass } from ${J(join(dir, "platform/gate.ts"))};
 ${Object.keys(SHAPES)
   .map((n) => `import { ${n} } from ${J(join(dir, `bank/${stem(n)}.ts`))};\nimport { ${n}Repository } from ${J(join(dir, `bank/${stem(n)}.repository.ts`))};`)
   .join("\n")}
@@ -106,7 +107,7 @@ export async function run() {
     for (const [name, [Row, Repository, versioned]] of Object.entries(shapes)) {
       const [here, there] = replicas.map((db) => new Repository(ambientWork(db, events)));
       const refused = async (row) => {
-        const error = await here.save(row).then(() => "saved", (e) => e.constructor.name + ": " + e.message);
+        const error = await here.save(pass(row, "changed")).then(() => "saved", (e) => e.constructor.name + ": " + e.message);
         return { error, back: (await there.findById(row.id)) !== null };
       };
       // The words of a load that finds nothing, or of a stale write.
@@ -115,28 +116,28 @@ export async function run() {
       const fresh = () => Row.create({ name: "a", others: [] });
 
       const first = fresh();
-      await here.insert(first);
+      await here.insert(pass(first, "new"));
       const loaded = await here.findById(first.id);
       loaded.touch();
-      await there.remove(first);
+      await there.remove(pass(first, "removed"));
       const inTurn = await refused(loaded);
       checks.push({ name: "in turn: " + name, ok: ok(first, inTurn), detail: inTurn });
 
       const again = fresh();
-      await here.insert(again);
-      await there.remove(again);
+      await here.insert(pass(again, "new"));
+      await there.remove(pass(again, "removed"));
       again.touch();
       const newRow = await refused(again);
       checks.push({ name: "new row: " + name, ok: ok(again, newRow), detail: newRow });
 
       // A row nobody deleted still saves, twice.
       const kept = fresh();
-      await here.insert(kept);
+      await here.insert(pass(kept, "new"));
       kept.touch();
-      await here.save(kept);
+      await here.save(pass(kept, "changed"));
       const stored = await there.findById(kept.id);
       stored.touch();
-      await there.save(stored);
+      await there.save(pass(stored, "changed"));
       checks.push({ name: "kept: " + name, ok: (await here.findById(kept.id)) !== null });
     }
     if (${database !== "pglite"}) {

@@ -183,9 +183,9 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a store module (`*.store.ts`, `*.repository.ts`) opens the database handle",
   },
   {
-    // Marks a row as busy until its act settles; `save` refuses it until then.
+    // Records what a row has passed; a store takes it by that record.
     from: kit("gate"),
-    names: ["gatedAsync"],
+    names: ["gatedAsync", "pass", "change"],
     only: ["gates"],
     why: "only a gates module (`*.gates.ts`) acts on an aggregate's row",
   },

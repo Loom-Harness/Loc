@@ -14,6 +14,7 @@ import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import {
   hasSavePreconditions,
+  refusesAlways,
   savePreconditionTokenField,
 } from "../../ir/util/save-preconditions.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
@@ -50,8 +51,9 @@ export const markLoaded = (agg: EnrichedAggregateIR, ctx: BoundedContextIR, expr
   `${expr} as unknown as ${storedRowType(agg, ctx)}`;
 
 /** `save`, and the head of the private write it shares with `insert`: `aggregate` is
- *  the instance the body writes, and `isNew` whether the row is not stored yet.  An act
- *  still running on the row is refused before anything is read. */
+ *  the instance the body writes, and `isNew` whether the row is not stored yet.  A row
+ *  no gated function made what the method takes is refused before anything is read;
+ *  where every update is refused, the write itself refuses it by its declared error. */
 export function saveOpening(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
@@ -63,13 +65,14 @@ export function saveOpening(
   const passed = params.match(/^, (\w+)/)?.[1];
   return [
     `  async save(row: ${rowType(agg, ctx, "changed")}${params}): Promise<void> {`,
-    `    ${T.assertSettled}(row);`,
+    ...(refusesAlways(agg, "update") ? [] : [`    ${T.assertPassed}(row, "changed");`]),
     `    await this.#write(row as unknown as ${agg.name}${asksNew ? ", false" : ""}${passed ? `, ${passed}` : ""});`,
     `  }`,
     "",
     `  async insert(row: ${rowType(agg, ctx, "fresh")}): Promise<${storedRowType(agg, ctx)}> {`,
-    `    ${T.assertSettled}(row);`,
+    `    ${T.assertPassed}(row, "new");`,
     `    await this.#write(row as unknown as ${agg.name}${asksNew ? ", true" : ""});`,
+    `    ${T.stored}(row);`,
     `    return ${markLoaded(agg, ctx, "row")};`,
     `  }`,
     "",
@@ -91,6 +94,7 @@ export function removeMethod(agg: EnrichedAggregateIR, ctx: BoundedContextIR): s
       : ["", ""];
   return [
     `  async remove(row: ${rowType(agg, ctx, "removed")}${param}): Promise<void> {`,
+    ...(refusesAlways(agg, "delete") ? [] : [`    ${T.assertPassed}(row, "removed");`]),
     `    await this.#delete(row.id${version});`,
     `  }`,
   ].join("\n");

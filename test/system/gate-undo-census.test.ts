@@ -367,8 +367,8 @@ const ROWS: readonly Row[] = [
       gates("function reopenOrder", /\n *if \(!\(.*lead.*/, ""),
       gates(
         "function reopenOrder",
-        "writable(order).reopen();",
-        'writable(order).reopen();\n    if (!(work.caller.user.role === "lead" && order.open === false)) throw new ForbiddenError("Forbidden: currentUser.role == \\"lead\\" && open == false");',
+        'change(order, "reopenOrder", () => writable(order).reopen());',
+        'change(order, "reopenOrder", () => writable(order).reopen());\n    if (!(work.caller.user.role === "lead" && order.open === false)) throw new ForbiddenError("Forbidden: currentUser.role == \\"lead\\" && open == false");',
       ),
     ],
     refusedBy: ["census"],

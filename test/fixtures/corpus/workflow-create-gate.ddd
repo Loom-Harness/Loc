@@ -214,6 +214,7 @@ system WorkflowCreateGate {
     let b = DeskApi.createBudget(amount: 10, labels: [])
     as { id: "carl", tenantId: "umbrella", role: "clerk" }
     expect(DeskApi.assignSponsorHandler(id: b.id)).toThrow(403)
+    expect(DeskApi.keepBudget(id: b.id, extras: ["x"])).toThrow(403)
     as { id: "hanna", tenantId: "umbrella", role: "hr" }
     expect(DeskApi.assignSponsorHandler(id: b.id)).toThrow(422)
     DeskApi.updateBudget(id: b.id, sponsor: "ann")

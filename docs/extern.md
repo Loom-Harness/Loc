@@ -521,6 +521,8 @@ export async function shipByHandImpl(request: ShipByHandRequest, ctx: ShipByHand
 A caller the gate refuses gets 403, and the transaction rolls back. A loaded row has no
 operations and no field you can assign (`order.ship("DHL")` and `order.code = "x"` do
 not compile), and a repository takes back only what a gated function returned.
+The repository checks that when the body runs, too, so a cast or an `any` fails with a 500
+and stores nothing. The same goes for a row whose operation threw partway: load it again.
 
 A `queryHandler` reads: its repositories have their reads alone, and its `ctx` has no
 `work`, so it can neither act on a row nor store one. A body that writes does not compile

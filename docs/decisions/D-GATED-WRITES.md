@@ -21,6 +21,11 @@ change a row:
 - `insert` only inserts and `save` only updates. A `save` that finds its row gone, because
   another request removed it, answers 404 (409 for a row with a version) and brings
   nothing back.
+- The gates module also records at run time what each row has passed (`kit/node/platform/gate.ts`),
+  and `insert`, `save` and `remove` refuse a row without that record. An alias, an `any` or
+  an array of a wider type compiles, and gets nothing stored.
+- A row whose operation failed partway is not stored any more, since some of its fields may
+  be assigned already: load it again. A refusal by the gate leaves the row as it was.
 - The repository class itself takes and answers these types, so nothing gets a row
   another way by naming the class. The class instance stays inside the store and the gates
   module.

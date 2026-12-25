@@ -3,7 +3,7 @@
 // stated with `@ts-expect-error`: `npm run test:typecheck` fails when one of
 // those lines starts to compile.
 import { describe, expect, it } from "vitest";
-import { assertSettled, gatedAsync } from "~/platform/gate";
+import { assertPassed, change, gatedAsync, pass, stored } from "~/platform/gate";
 import type { Acted, Actor, Changed, Loaded, New, ReadOnlyRow, Removed } from "~/platform/row";
 import { anonymousScope, principalScope, reactionScope } from "~/platform/store";
 
@@ -142,11 +142,11 @@ describe("an act whose gate queries", () => {
   it("keeps its row from being saved until it settles", async () => {
     const row = {};
     const act = gatedAsync(row, "relabelNote", async () => 7);
-    expect(() => assertSettled(row)).toThrow(
+    expect(() => assertPassed(row, "changed")).toThrow(
       "relabelNote was not awaited before the row was saved",
     );
     expect(await act).toBe(7);
-    expect(() => assertSettled(row)).not.toThrow();
+    expect(() => assertPassed(row, "changed")).not.toThrow();
   });
 
   it("hands a refusal to the caller that awaits, and crashes nobody that does not", async () => {
@@ -159,17 +159,53 @@ describe("an act whose gate queries", () => {
     process.on("unhandledRejection", note);
     const row = {};
     void gatedAsync(row, "b", refuse);
-    expect(() => assertSettled(row)).toThrow("b was not awaited");
+    expect(() => assertPassed(row, "changed")).toThrow("b was not awaited");
     await settle();
     process.off("unhandledRejection", note);
     expect(unhandled).toEqual([]);
-    expect(() => assertSettled(row)).not.toThrow();
+    expect(() => assertPassed(row, "changed")).toThrow("as it was loaded");
   });
 
   it("holds back its own row only", async () => {
+    const row = {};
+    await gatedAsync(row, "b", async () => undefined);
     const act = gatedAsync({}, "a", async () => undefined);
-    expect(() => assertSettled({})).not.toThrow();
+    expect(() => assertPassed(row, "changed")).not.toThrow();
     await act;
+  });
+
+  it("takes a row by what a gate made it, whatever its type says", async () => {
+    const row = {};
+    for (const as of ["new", "changed", "removed"] as const)
+      expect(() => assertPassed(row, as), as).toThrow("as it was loaded");
+    pass(row, "new");
+    await gatedAsync(row, "relabelNote", async () => undefined);
+    expect(() => assertPassed(row, "new")).not.toThrow();
+    expect(() => assertPassed(row, "changed")).toThrow("this one is new");
+    stored(row);
+    expect(() => assertPassed(row, "changed")).toThrow("as it was loaded");
+    await gatedAsync(row, "relabelNote", async () => undefined);
+    expect(() => assertPassed(row, "changed")).not.toThrow();
+    expect(() => assertPassed(row, "removed")).toThrow("this one is changed");
+  });
+
+  it("keeps a row whose gate refused, and refuses one whose operation failed partway", async () => {
+    const row = { status: "open" };
+    await gatedAsync(row, "relabelNote", async () => undefined);
+    const refused = gatedAsync(row, "shipNote", async () => {
+      throw new Error("Forbidden");
+    });
+    await expect(refused).rejects.toThrow("Forbidden");
+    expect(() => assertPassed(row, "changed")).not.toThrow();
+    const half = gatedAsync(row, "bumpNote", async () =>
+      change(row, "bumpNote", () => {
+        row.status = "bumped";
+        throw new Error("Precondition failed");
+      }),
+    );
+    await expect(half).rejects.toThrow("Precondition failed");
+    await gatedAsync(row, "relabelNote", async () => undefined);
+    expect(() => assertPassed(row, "changed")).toThrow("bumpNote failed partway");
   });
 
   it("counts every act still running on a row", async () => {
@@ -177,9 +213,9 @@ describe("an act whose gate queries", () => {
     let finish = () => {};
     const slow = gatedAsync(row, "slow", () => new Promise<void>((done) => (finish = done)));
     await gatedAsync(row, "quick", async () => undefined);
-    expect(() => assertSettled(row)).toThrow("slow was not awaited");
+    expect(() => assertPassed(row, "changed")).toThrow("slow was not awaited");
     finish();
     await slow;
-    expect(() => assertSettled(row)).not.toThrow();
+    expect(() => assertPassed(row, "changed")).not.toThrow();
   });
 });
