@@ -104,6 +104,7 @@ const TS_SYM = {
   TenantScope: tsNamed(NODE_MODULES.store, "TenantScope"),
   tenantScope: tsNamed(NODE_MODULES.store, "tenantScope"),
   admitFiles: tsNamed(NODE_MODULES.filesStore, "admitFiles"),
+  admitEventFiles: tsNamed(NODE_MODULES.fileEvents, "admitEventFiles"),
   openTimers: tsNamed(NODE_MODULES.timerStore, "openTimers"),
   startTimerScheduler: tsNamed(NODE_MODULES.scheduler, "startTimerScheduler"),
   channelPublishTee: tsNamed(NODE_MODULES.channels, "channelPublishTee"),

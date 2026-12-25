@@ -63,6 +63,7 @@ export const NODE_FILES = {
   closedOrgDelivery: "host/closed-orgs.ts",
   seed: "host/seed.ts",
   filesStore: "host/files.store.ts",
+  fileEvents: "host/files.events.ts",
   seedCli: "host/seed-cli.ts",
   hostIds: "host/ids.ts",
   hostValueObjects: "host/value-objects.ts",

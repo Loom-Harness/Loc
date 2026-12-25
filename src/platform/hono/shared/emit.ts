@@ -339,6 +339,7 @@ import {
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
 import { renderFileAddress } from "./file-address.js";
+import { buildFileEvents } from "./file-events-builder.js";
 import { buildFilesStore } from "./files-store-builder.js";
 import { answeredParts, answersInstance, contextRecordWires } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
@@ -2035,6 +2036,8 @@ export function generateTypeScriptForContexts(
       out.set(NODE_FILES.uploadCleanup, renderUploadCleanup(fileUpload));
     }
   }
+  const fileEvents = buildFileEvents(contexts, fileUpload !== undefined);
+  if (fileEvents) writeStore(NODE_FILES.fileEvents, fileEvents);
   // The by-id read cache (`src/ir/plan/cache.ts`): one module per deployable,
   // imported by `host/app.ts` so its eviction wraps every repository.
   const cachedReads = system

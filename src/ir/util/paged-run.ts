@@ -18,11 +18,14 @@
 import { pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
 import {
   type BoundedContextIR,
+  type CommandHandlerIR,
   type ExprIR,
   exprUsesCurrentUser,
+  type ParamIR,
   type QueryHandlerIR,
   type WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { requestRecordFor } from "./handler-contracts.js";
 import { sortableFields } from "./sortable-fields.js";
 
 type RepoRun = Extract<WorkflowStmtIR, { kind: "repo-run" }>;
@@ -274,3 +277,27 @@ export function pagedListIsSingleTable(agg: {
     !agg.isAbstract
   );
 }
+
+/** The paging controls the request of a hand-written (`extern`) handler
+ *  answering `T paged` carries beside its own fields: the body builds the page
+ *  itself, so it is handed what the caller asked for.  The route parses them off
+ *  the query string and defaults each one.  A name the handler or its request
+ *  record declares is the author's own and is not added again.  Empty for any
+ *  other handler. */
+export function writtenPageControls(
+  h: CommandHandlerIR | QueryHandlerIR,
+  ctx: BoundedContextIR,
+): readonly ParamIR[] {
+  if (!h.extern || !h.returnType || !pagedReturn(h.returnType)) return [];
+  const declared = new Set(
+    h.params.flatMap((p) => (requestRecordFor(p.type, ctx)?.fields ?? [p]).map((f) => f.name)),
+  );
+  return PAGE_CONTROLS.filter((c) => !declared.has(c.name));
+}
+
+const PAGE_CONTROLS: readonly ParamIR[] = [
+  { name: "page", type: { kind: "primitive", name: "int" } },
+  { name: "pageSize", type: { kind: "primitive", name: "int" } },
+  { name: "sort", type: { kind: "primitive", name: "string" } },
+  { name: "dir", type: { kind: "primitive", name: "string" } },
+];
