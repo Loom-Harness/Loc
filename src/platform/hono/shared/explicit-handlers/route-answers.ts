@@ -257,7 +257,7 @@ export function answerBody(at: {
   const record = onlyParam?.kind === "record" ? h.params[0]!.type : undefined;
   if (onlyParam?.kind === "record" && record?.kind === "entity" && dispatchesRecord) {
     const entry = value === undefined ? body : [...body, `    return ${value};`];
-    const dispatch = dispatchFunction(ctx.name, record.name, onlyParam, entry, usingMikro);
+    const dispatch = dispatchFunction(h, ctx, record.name, onlyParam, entry, usingMikro);
     const userArg = dispatch.usesUser
       ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
       : "";

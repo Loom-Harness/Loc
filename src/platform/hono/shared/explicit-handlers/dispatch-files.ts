@@ -9,12 +9,10 @@ import {
   contextFiles,
   dispatchModule,
   repositoryModule,
-  resourceModule,
 } from "../../../../generator/typescript/layout.js";
 import { DB, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
-import { type ResourceCalls, resourceCalls } from "../../../../ir/plan/index.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import type { EnrichedBoundedContextIR, QueryHandlerIR } from "../../../../ir/types/loom-ir.js";
 import { enumPool, valueObjectPool } from "../../../../ir/util/reachable-types.js";
@@ -76,7 +74,6 @@ function contextDispatchBlocks(
 export function buildContextDispatchFile(
   ctx: EnrichedBoundedContextIR,
   contexts: readonly EnrichedBoundedContextIR[],
-  resourceSourceTypes: Map<string, string>,
   usingMikro: boolean,
   hatchHost: HatchHost | undefined = undefined,
   /** The context's database, on a deployable with several (`ownHandle`). */
@@ -96,12 +93,7 @@ export function buildContextDispatchFile(
     tsImportSlot(barrel("ids")),
     tsImportSlot(barrel("events")),
     tsImportSlot(barrel("schema")),
-    ...plainNameImports(
-      body,
-      contexts,
-      blocks.map(({ handler: h }) => resourceCalls(h.statements, [h.returnValue])),
-      resourceSourceTypes,
-    ),
+    ...plainNameImports(body, contexts),
   ];
   return {
     path: contextFiles(ctx.name).dispatch,
@@ -172,14 +164,12 @@ export function buildContextBusFile(
   return { path: contextFiles(ctx.name).bus, content: `${out.join("\n")}\n` };
 }
 
-/** The imports of the names handler bodies still spell as text: the statement
- *  and expression renderers they share with the workflows write an aggregate,
- *  a value object, a domain service and a resource client bare. */
+/** The imports of the names a body still spells as text: the statement renderer
+ *  (`workflow/statements.ts`) writes an aggregate, a repository and an event of
+ *  a gate or a create bare. */
 export function plainNameImports(
   body: readonly string[],
   contexts: readonly EnrichedBoundedContextIR[],
-  calls: readonly ResourceCalls[],
-  resourceSourceTypes: ReadonlyMap<string, string>,
 ): string[] {
   const bodyStr = blankTsLiterals(body.join("\n"));
   const names = (of: (c: EnrichedBoundedContextIR) => readonly { name: string }[]): string[] => [
@@ -190,18 +180,6 @@ export function plainNameImports(
   const line = (used: readonly string[], module: string): string[] =>
     used.length === 0 ? [] : [`import { ${used.join(", ")} } from "${module}";`];
   const aggregates = names((c) => c.aggregates);
-  const helpers = new Map<string, Set<string>>();
-  const helper = (module: string, name: string): void => {
-    helpers.set(module, (helpers.get(module) ?? new Set<string>()).add(name));
-  };
-  for (const c of calls) {
-    for (const op of c.resourceOps) {
-      const sourceType = resourceSourceTypes.get(op.resourceName);
-      if (sourceType) helper(resourceModule(sourceType), `${op.resourceName}$${op.verb}`);
-    }
-    for (const op of c.remoteApiOps)
-      helper(resourceModule("api-clients"), `${op.resourceName}$${op.operationId}`);
-  }
   return [
     ...(/\bEvents\./.test(bodyStr) ? [`import type * as Events from "${barrel("events")}";`] : []),
     ...matching(aggregates, (n) => `\\bnew\\s+${n}\\(|\\b${n}\\.\\w`).flatMap((n) =>
@@ -224,8 +202,5 @@ export function plainNameImports(
       ).sort(),
       barrel("services"),
     ),
-    ...[...helpers]
-      .sort(([a], [b]) => (a < b ? -1 : 1))
-      .flatMap(([module, used]) => line([...used].sort(), module)),
   ];
 }

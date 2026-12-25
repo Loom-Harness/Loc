@@ -353,6 +353,11 @@ export const contextLayoutAdapter = {
 //   `~@aggregate/<Name>`, `~@repository/<Name>`
 //       the class / repository module of an aggregate or entity part, in
 //       the context declaring it.
+//   `~@resource/<name>`
+//       the module holding a resource's client helpers (`<name>$<verb>`).  The
+//       helpers of every resource kept in one type of storage share a module,
+//       `platform/resources/<storage type>`; `storageOf` answers the type.  A
+//       name no resource has stops generation: no import is written for it.
 //   `~@history-store/<Context>`, `~@dispatch/<Context>`, `~@bus/<Context>`
 //       a context's history store, command dispatch and bus.
 // ---------------------------------------------------------------------------
@@ -401,6 +406,8 @@ export const routesModule = (name: string): string => `~@routes/${name}`;
 /** The virtual module of `context`'s extern handler implementation `slug`. */
 export const handlerImplModule = (context: string, slug: string): string =>
   `~@handler-impl/${context}/${slug}`;
+/** The virtual module of resource `name`'s client helpers. */
+export const resourceClientModule = (name: string): string => `~@resource/${name}`;
 /** The virtual module of `context`'s history store. */
 export const historyStoreModule = (context: string): string => `~@history-store/${context}`;
 /** The virtual module of `context`'s command dispatch. */
@@ -434,6 +441,8 @@ export function nodeModuleResolver(
   }[],
   /** The api unit serving a context's derived routes. */
   routesApi: (context: string) => string = () => IMPLICIT_API,
+  /** The storage type a resource is kept in, which names its client module. */
+  storageOf: (resource: string) => string | undefined = () => undefined,
 ): (module: string, fromFile: string | undefined) => string {
   const ownerOf = new Map<string, string>();
   const folders = new Map<string, string>();
@@ -456,6 +465,11 @@ export function nodeModuleResolver(
     switch (kind) {
       case "routes": {
         return apiModules(routesApi(owner(name!))).aggregateRoutes(name!);
+      }
+      case "resource": {
+        const type = storageOf(name!);
+        if (type === undefined) throw new Error(`context layout: resource '${name}' has no client`);
+        return resourceModule(type);
       }
       case "handler-impl": {
         const [ctx, slug] = name!.split("/");

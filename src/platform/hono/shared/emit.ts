@@ -1251,9 +1251,21 @@ export function generateTypeScriptForContexts(
     subdomains: system.sys.subdomains,
     apis: system.sys.apis,
   });
+  // The storage type each resource is kept in: the client module its helpers
+  // are imported from.
+  const storeType = new Map(system.sys.storages.map((s) => [s.name, s.type] as const));
+  const resourceSourceTypes = new Map<string, string>();
+  for (const r of system.sys.dataSources) {
+    const st = storeType.get(r.storageName);
+    if (st) resourceSourceTypes.set(r.name, st);
+  }
   const out = new TsOutputMap(
     "hono/shared/emit",
-    nodeModuleResolver(contexts, (c) => routesApiOf(layout, c)),
+    nodeModuleResolver(
+      contexts,
+      (c) => routesApiOf(layout, c),
+      (r) => resourceSourceTypes.get(r),
+    ),
   );
   const authRequired = !!(system.deployable.auth?.required && system.sys.user);
   // A hand-written handler's plan reads the host to decide whether the caller
@@ -1614,20 +1626,6 @@ export function generateTypeScriptForContexts(
       ]),
     );
   }
-  // resourceName → sourceType, so a body that issues a resource-op can import
-  // its `<resource>$<verb>` helper from the right client module.
-  // Hoisted out of the workflow block: the EXPLICIT-HANDLER leg needs the same
-  // map.  A `commandHandler` / `queryHandler` body is one of the two sites the
-  // IR gate (`loom.resource-op-outside-workflow`) declares LEGAL for a
-  // resource-op, but `buildExplicitRoutesFile` derived no resource import, so
-  // the router emitted a bare `salesFiles$put(...)` → TS2304 in the generated
-  // project.  One map, both call sites, so they cannot drift.
-  const resourceSourceTypes = new Map<string, string>();
-  const storeType = new Map(system.sys.storages.map((s) => [s.name, s.type] as const));
-  for (const r of system.sys.dataSources) {
-    const st = storeType.get(r.storageName);
-    if (st) resourceSourceTypes.set(r.name, st);
-  }
   // The typed command bus: one dispatch module and one bus per hosted context
   // whose request records have a handler.  Built ahead of the workflows file,
   // whose `send` dispatches through these entries.
@@ -1671,7 +1669,6 @@ export function generateTypeScriptForContexts(
       dispatch: buildContextDispatchFile(
         ctx,
         contexts,
-        resourceSourceTypes,
         usingMikro,
         hatchHost,
         databaseOfContext(ctx.name),
@@ -1746,7 +1743,6 @@ export function generateTypeScriptForContexts(
     const workflowsContent = buildWorkflowsFile(
       merged,
       systemTables,
-      resourceSourceTypes,
       workflowOpFragments,
       resolveStreamContext,
       usingMikro,
@@ -1899,7 +1895,6 @@ export function generateTypeScriptForContexts(
       api,
       api.routes,
       contexts,
-      resourceSourceTypes,
       usingMikro,
       hatchHost,
       { sys: system.sys, deployable: system.deployable },

@@ -1659,6 +1659,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
 
   "src/generator/typescript/layout.ts#nodeModuleResolver": {
     invariant:
+      "A body reaches a resource's verbs through a declared `resource`, whose `use:` links to a declared storage (an unknown one is a linking error), and the caller's table holds every declared resource. (src/generator/typescript/layout.ts)",
+  },
+  "src/generator/typescript/layout.ts#nodeModuleResolver$2": {
+    invariant:
       "Every `~@<kind>` an emitter spells comes from the layout module's own constructors (`barrel`, `aggregateModule`, …), whose kinds the resolver lists. (src/generator/typescript/layout.ts)",
   },
   "src/generator/typescript/layout.ts#owner": {

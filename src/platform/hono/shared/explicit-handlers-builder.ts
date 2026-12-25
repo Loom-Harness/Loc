@@ -57,7 +57,6 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { HatchHost } from "../../../ir/plan/handler-hatch.js";
-import { type ResourceCalls, resourceCalls } from "../../../ir/plan/index.js";
 import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
 import { resolveRoute } from "../../../ir/plan/route-handler.js";
@@ -104,11 +103,6 @@ export function buildExplicitRoutesFile(
   api: Pick<ApiIR, "name" | "routeStatuses">,
   routes: readonly RouteIR[],
   contexts: readonly EnrichedBoundedContextIR[],
-  /** resourceName → sourceType, so a handler body's resource-ops can import
-   *  their `<resource>$<verb>` helpers from `../resources/<sourceType>` — the
-   *  same map (and the same derivation) the workflow leg gets.  Defaulted so a
-   *  caller with no system context stays byte-identical. */
-  resourceSourceTypes: Map<string, string> = new Map(),
   /** `persistence: mikroorm` — the router's `db` is an `EntityManager`, whose
    *  transaction seam is `transactional`, not drizzle's `transaction`. */
   usingMikro = false,
@@ -132,13 +126,11 @@ export function buildExplicitRoutesFile(
   const offer = (...decls: readonly TsDeclaration[]): void => {
     for (const d of decls) if (!offered.has(d.name)) offered.set(d.name, d);
   };
-  const calls: ResourceCalls[] = [];
   for (const r of routes) {
     const resolved = resolveRoute(r, byName);
     if (!resolved) continue;
     const ctx = resolved.context;
     const h = resolved.routed.handler;
-    calls.push(resourceCalls(h.statements, [h.returnValue]));
     // Whole transport records a body carries.
     for (const p of h.params) {
       const fields: readonly { type: TypeIR }[] = requestRecordFor(p.type, ctx)?.fields ?? [p];
@@ -242,7 +234,7 @@ export function buildExplicitRoutesFile(
     tsImportSlot("drizzle-orm/node-postgres"),
     tsImportSlot(barrel("schema")),
     ...contexts.map((c) => tsImportSlot(dispatchModule(c.name))),
-    ...plainNameImports(body, contexts, calls, resourceSourceTypes),
+    ...plainNameImports(body, contexts),
     "",
     tsDeclSlot(enumSchemaDecls(contexts.flatMap((c) => c.enums))),
     tsDeclSlot(valueObjectSchemaDecls(contexts.flatMap((c) => c.valueObjects))),
