@@ -1,0 +1,371 @@
+// Read audit: every row an answer serves leaves a `read` entry, and every tagged
+// value the caller's mask let through a `disclosure` entry naming whose it is.
+//
+//   - a value the mask hides is neither served nor disclosed; one that is empty
+//     is both, since that there is nothing is a fact about the person;
+//   - a list records each of its rows; a row of a joined aggregate is recorded
+//     as that aggregate's, beside the projection's own;
+//   - a handler that only computes on a row it loaded answers no row, so it
+//     records none, and neither does a reaction, which nobody asked for;
+//   - `VisitCard` reads two patients, so its two disclosures name two people;
+//   - the fields each entry lists are the wire golden's claim;
+//   - a read whose observer fails answers 500 and serves nothing.
+system ReadAuditSys {
+  roles { medic clerk auditor }
+  user { id: string  role: string }
+  subdomain Care {
+    sensitivity { pii, phi }
+    context Wards is disclosureAudited has handlers {
+      policy { read AuditEntry requires currentUser.role == auditor }
+
+      event Admitted { visit: Visit id  patient: Patient id  reason: string }
+
+      valueObject Address {
+        street: string sensitive(pii) of this
+        city: string
+      }
+
+      // The value says whose number it is, wherever it is held.
+      valueObject Contact {
+        phone: string sensitive(pii) of person
+        person: Patient id
+      }
+
+      aggregate Referral {
+        contact: Contact mask unless currentUser.role == medic
+        create(contact: Contact) { contact := contact }
+      }
+
+      aggregate Patient {
+        name: string sensitive(pii) of this mask unless currentUser.role == medic
+        home: Address mask unless currentUser.role == medic
+        create(name: string, home: Address) {
+          name := name
+          home := home
+        }
+      }
+
+      aggregate Visit is readAudited, changeAudited {
+        patient: Patient id
+        relative: Patient id?
+        notes: string? sensitive(phi) of patient mask unless currentUser.role == medic
+        ward: string
+        entity Finding {
+          about: Patient id
+          text: string sensitive(phi) of about mask unless currentUser.role == medic
+        }
+        contains findings: Finding[]
+        create(patient: Patient id, relative: Patient id?, notes: string?, ward: string) {
+          patient := patient
+          relative := relative
+          notes := notes
+          ward := ward
+        }
+        operation find(about: Patient id, text: string) {
+          findings += Finding { about: about, text: text }
+        }
+        operation admit(reason: string) {
+          emit Admitted { visit: id, patient: patient, reason: reason }
+        }
+      }
+
+      projection Admissions keyed by visit {
+        visit: Visit id
+        patient: Patient id?
+        reason: string sensitive(phi) of patient mask unless currentUser.role == medic
+        on(e: Admitted) { patient := e.patient  reason := e.reason }
+      }
+
+      projection VisitCard {
+        ward: string
+        patientName: string?
+        relativeName: string?
+        from Visit as v
+        join Patient as p on v.patient
+        join Patient as q on v.relative
+        select ward = v.ward, patientName = p.name, relativeName = q.name
+      }
+
+      projection VisitCity {
+        city: string?
+        from Visit as v
+        join Patient as p on v.patient
+        select city = p.home.city
+      }
+
+      projection VisitHome {
+        home: Address?
+        from Visit as v
+        join Patient as p on v.patient
+        select home = p.home
+      }
+
+      workflow Stay {
+        visit: Visit id
+        days: int
+        create(e: Admitted) by e.visit { days := 1 }
+      }
+
+      // A reaction reads a visit through a query: nobody asked, so nothing is recorded.
+      workflow Greeter {
+        on(e: Admitted) {
+          send VisitOf { visit: e.visit }
+          send CreatePatient { name: "greeted", home: Address { street: "-", city: "-" } }
+        }
+      }
+
+      query VisitOf { visit: Visit id }
+      queryHandler VisitOfHandler(q: VisitOf): Visit {
+        let v = Visit.get(q.visit)
+        return v
+      }
+
+      queryHandler Findings(visit: Visit id): FindingResponse[] {
+        let v = Visit.get(visit)
+        return v.findings
+      }
+
+      projection VisitTotals { visits: int  from Visit as v  select visits = count() }
+      queryHandler CardCount(): int {
+        let totals = VisitTotals.get()
+        return totals.visits
+      }
+
+      // A body that reads a row and answers nothing of it.
+      queryHandler WasAdmitted(visit: Visit id): bool {
+        let a = Admissions.get(visit)
+        return a.visit == visit
+      }
+
+      queryHandler Cards(): VisitCard paged {
+        let cards = VisitCard.all()
+        return cards
+      }
+
+      queryHandler AdmissionPage(): Admissions paged {
+        let rows = Admissions.all()
+        return rows
+      }
+
+      criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
+      queryHandler Trail(row: string): AuditEntryResponse paged {
+        let r = AuditEntries.all(ReadsOf(row))
+        return r
+      }
+    }
+
+    // An observer of its own, whose store takes a box once: the second read fails.
+    context Vault has handlers {
+      aggregate Opened is appendOnly {
+        what: string
+        unique (what)
+        create(what: string) { }
+      }
+      aggregate Box {
+        label: string
+        create(label: string) { label := label }
+        observe onRead { Opened.create(what: served.id) }
+      }
+    }
+  }
+  api CareApi has routes(of: Care) {
+    route GET "/visits/{visit}/ward-findings" -> Wards.Findings
+    route GET "/cards/count" -> Wards.CardCount
+    route GET "/cards" -> Wards.Cards
+    route GET "/admission-page" -> Wards.AdmissionPage
+    route GET "/visits/{visit}/was-admitted" -> Wards.WasAdmitted
+    route GET "/trail/{row}" -> Wards.Trail
+  }
+  storage pg { type: postgres }
+  resource wardsState { for: Wards, kind: state, use: pg }
+  resource vaultState { for: Vault, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Wards, Vault]
+    dataSources: [wardsState, vaultState]
+    serves: CareApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a read names its row, and a disclosure the person" against d {
+    as { id: "mia", role: "medic" }
+    let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
+    let v = CareApi.createVisit(patient: ada.id, relative: null, notes: "fever", ward: "west")
+    expect(CareApi.getVisitById(id: v.id).notes).toBe("fever")
+
+    as { id: "ann", role: "auditor" }
+    let trail = CareApi.trail(row: v.id).items
+    expect(trail.count).toBe(2)
+    let entry = trail.where(e => e.kind == read).first()
+    expect(entry.targetType).toBe("Visit")
+    expect(entry.action).toBe("GetVisitById")
+    expect(entry.subjectId).toBeNull()
+    expect(entry.actor).not.toBeNull()
+    let shown = trail.where(e => e.kind == disclosure).first()
+    expect(shown.subjectType).toBe("Patient")
+    expect(shown.subjectId).toBe(ada.id)
+    expect(shown.commandId).toBe(entry.commandId)
+
+    // Only an auditor reads the trail, by whichever route.
+    as { id: "cleo", role: "clerk" }
+    expect(CareApi.trail(row: v.id)).toThrow(403)
+    expect(CareApi.listAuditEntries()).toThrow(403)
+    expect(CareApi.getVisitHistory(id: v.id)).toThrow(403)
+
+    // The mask hides the notes from a clerk: the read is recorded, and nothing is disclosed.
+    as { id: "cleo", role: "clerk" }
+    expect(CareApi.getVisitById(id: v.id).notes).toBeNull()
+    as { id: "ann", role: "auditor" }
+    let after = CareApi.trail(row: v.id).items
+    expect(after.where(e => e.kind == disclosure).count).toBe(1)
+    expect(after.where(e => e.kind == read).count).toBe(2)
+  }
+
+  test e2e "an empty value is disclosed like any other" against d {
+    as { id: "mia", role: "medic" }
+    let eve = CareApi.createPatient(name: "Eve", home: { street: "Oak 2", city: "Bonn" })
+    let v = CareApi.createVisit(patient: eve.id, relative: null, notes: null, ward: "west")
+    expect(CareApi.getVisitById(id: v.id).notes).toBeNull()
+    as { id: "ann", role: "auditor" }
+    let shown = CareApi.trail(row: v.id).items.where(e => e.kind == disclosure)
+    expect(shown.count).toBe(1)
+    expect(shown.first().subjectId).toBe(eve.id)
+  }
+
+  test e2e "a value object names the person its value is about" against d {
+    as { id: "mia", role: "medic" }
+    let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
+    let r = CareApi.createReferral(contact: { phone: "555", person: ada.id })
+    expect(CareApi.getReferralById(id: r.id).contact.phone).toBe("555")
+    as { id: "ann", role: "auditor" }
+    let shown = CareApi.trail(row: r.id).items
+    expect(shown.count).toBe(1)
+    expect(shown.first().subjectId).toBe(ada.id)
+  }
+
+  test e2e "a list records each row it serves" against d {
+    as { id: "mia", role: "medic" }
+    let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
+    let one = CareApi.createVisit(patient: ada.id, relative: null, notes: "a", ward: "west")
+    let two = CareApi.createVisit(patient: ada.id, relative: null, notes: "b", ward: "east")
+    expect(CareApi.listVisits().total).toBeGreaterThanOrEqual(2)
+    as { id: "ann", role: "auditor" }
+    let first = CareApi.trail(row: one.id).items.where(e => e.kind == read)
+    let second = CareApi.trail(row: two.id).items.where(e => e.kind == read)
+    expect(first.count).toBe(1)
+    expect(second.count).toBe(1)
+    expect(first.first().commandId).toBe(second.first().commandId)
+  }
+
+  test e2e "a projection records its own row and each row it joins" against d {
+    as { id: "mia", role: "medic" }
+    let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
+    let bob = CareApi.createPatient(name: "Bob", home: { street: "Elm 2", city: "Bern" })
+    let v = CareApi.createVisit(patient: ada.id, relative: bob.id, notes: "a", ward: "west")
+    // Counting the cards answers none of them.
+    expect(CareApi.cardCount()).toBeGreaterThanOrEqual(1)
+    expect(CareApi.getVisitTotals().visits).toBeGreaterThanOrEqual(1)
+    as { id: "ann", role: "auditor" }
+    expect(CareApi.trail(row: v.id).total).toBe(0)
+
+    as { id: "mia", role: "medic" }
+    expect(CareApi.cards().items.where(c => c.patientName == "Ada").count).toBeGreaterThanOrEqual(1)
+    as { id: "ann", role: "auditor" }
+    let card = CareApi.trail(row: v.id).items.where(e => e.targetType == "VisitCard")
+    expect(card.count).toBe(2)
+    expect(card.map(e => e.subjectId).distinct.count).toBe(2)
+    let ofAda = CareApi.trail(row: ada.id).items
+    expect(ofAda.count).toBe(1)
+    expect(ofAda.first().targetType).toBe("Patient")
+    expect(ofAda.first().action).toBe("Cards")
+    expect(CareApi.trail(row: bob.id).total).toBe(1)
+
+    // The street is tagged and the city is not: reading one leaves the other out.
+    as { id: "mia", role: "medic" }
+    expect(CareApi.listVisitCity().items.count).toBeGreaterThanOrEqual(1)
+    as { id: "ann", role: "auditor" }
+    expect(CareApi.trail(row: ada.id).total).toBe(1)
+    as { id: "mia", role: "medic" }
+    expect(CareApi.listVisitHome().items.count).toBeGreaterThanOrEqual(1)
+    as { id: "ann", role: "auditor" }
+    let street = CareApi.trail(row: ada.id).items.where(e => e.action != "Cards")
+    expect(street.count).toBe(1)
+  }
+
+  test e2e "a folded row, an instance and a reaction" against d {
+    as { id: "mia", role: "medic" }
+    let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
+    let v = CareApi.createVisit(patient: ada.id, relative: null, notes: "a", ward: "west")
+    CareApi.admitVisit(id: v.id, reason: "fall")
+    // The reaction read the visit: nobody asked for it.
+    as { id: "ann", role: "auditor" }
+    expect(CareApi.trail(row: v.id).total).toBe(0)
+
+    as { id: "mia", role: "medic" }
+    expect(CareApi.getAdmissions(key: v.id).reason).toBe("fall")
+    expect(CareApi.getStayInstance(id: v.id).days).toBe(1)
+    expect(CareApi.listPatients().items.where(p => p.name == "greeted").count).toBeGreaterThanOrEqual(1)
+    as { id: "ann", role: "auditor" }
+    let trail = CareApi.trail(row: v.id).items
+    expect(trail.count).toBe(1)
+    expect(trail.first().targetType).toBe("Admissions")
+    expect(trail.first().subjectId).toBe(ada.id)
+
+    // A page of the rows records each one it serves; a body that only reads one, none.
+    as { id: "mia", role: "medic" }
+    expect(CareApi.wasAdmitted(visit: v.id)).toBe(true)
+    expect(CareApi.admissionPage().total).toBeGreaterThanOrEqual(1)
+    as { id: "ann", role: "auditor" }
+    expect(CareApi.trail(row: v.id).total).toBe(2)
+    let paged = CareApi.trail(row: v.id).items.where(e => e.action == "AdmissionPage")
+    expect(paged.count).toBe(1)
+    expect(paged.first().subjectId).toBe(ada.id)
+  }
+
+  test e2e "a part answered by itself, and the row's history" against d {
+    as { id: "mia", role: "medic" }
+    let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
+    let bob = CareApi.createPatient(name: "Bob", home: { street: "Elm 2", city: "Bern" })
+    let v = CareApi.createVisit(patient: ada.id, relative: null, notes: "a", ward: "west")
+    CareApi.findVisit(id: v.id, about: bob.id, text: "rash")
+    expect(CareApi.findings(visit: v.id).first().text).toBe("rash")
+    as { id: "ann", role: "auditor" }
+    let part = CareApi.trail(row: v.id).items
+    expect(part.count).toBe(2)
+    expect(part.where(e => e.kind == disclosure).first().subjectId).toBe(bob.id)
+
+    // The history shows the values as recorded, to whoever may read the trail.
+    expect(CareApi.getVisitHistory(id: v.id).items.count).toBe(2)
+    let seen = CareApi.trail(row: v.id).items.where(e => e.kind == disclosure && e.action == "GetVisitHistory")
+    expect(seen.count).toBe(2)
+    expect(seen.map(e => e.subjectId).distinct.count).toBe(2)
+  }
+
+  test e2e "a read that cannot be recorded is not answered" against d {
+    as { id: "mia", role: "medic" }
+    let box = CareApi.createBox(label: "one")
+    expect(CareApi.getBoxById(id: box.id).label).toBe("one")
+    expect(CareApi.listOpenings().total).toBe(1)
+    // A unique key refuses the second entry: that is no conflict of the caller's.
+    expect(CareApi.getBoxById(id: box.id)).toThrow(500)
+    expect(CareApi.listOpenings().total).toBe(1)
+  }
+}
+
+language Domain {
+  term Patient { plural: Patients }
+  term Referral { plural: Referrals }
+  term Contact { plural: Contacts }
+  term Visit { plural: Visits }
+  term Finding { plural: Findings }
+  term Address { plural: Addresses }
+  term Admissions { plural: AdmissionsRows }
+  term VisitCard { plural: VisitCards }
+  term VisitCity { plural: VisitCities }
+  term VisitHome { plural: VisitHomes }
+  term Stay { plural: Stays }
+  term Greeter { plural: Greeters }
+  term Opened { plural: Openings }
+  term Box { plural: Boxes }
+}

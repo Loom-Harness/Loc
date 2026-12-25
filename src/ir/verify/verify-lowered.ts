@@ -50,6 +50,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { aggregateArg, allContexts } from "../types/loom-ir.js";
+import { loweredAggregate, loweredProjection, loweredProjectionOn } from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 import type { DeclaredSystemIR } from "../types/system.js";
 import { uiContextsByPrecedence } from "../util/ui-contexts.js";
@@ -761,7 +762,7 @@ function verifyAggregate(agg: AggregateIR, index: ContextIndex, out: LoweringVio
     agg.fields.map((f) => f.default),
     out,
   );
-  for (const p of agg.savePreconditions)
+  for (const p of loweredAggregate(agg).savePreconditions)
     verifyBody(
       { ...base(`precondition on${p.event}`, [], p.origin), persisted: true },
       [],
@@ -1280,12 +1281,12 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
         where: `${where}.on ${h.event}`,
         index,
         self,
-        params: names([...p.params, { name: h.param }]),
+        params: names([...loweredProjection(p).params, { name: h.param }]),
         functions: new Set(),
         operations: new Set(),
         origin: p.origin,
       },
-      h.statements,
+      loweredProjectionOn(h).statements,
       [h.correlation],
       out,
     );
@@ -1300,7 +1301,7 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
       where: `${where}.query`,
       index,
       self: sourceSelf,
-      params: names(p.params),
+      params: names(loweredProjection(p).params),
       // A call through the `from` alias (`p.initials()`) is a self-call on the
       // source row, so it names one of the source aggregate's functions.
       functions: sourceFunctions(q, index),
@@ -1317,7 +1318,7 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
       ...(q.selects ?? []).map((s) => (s.aggregate ? aggregateArg(s.aggregate) : s.expr)),
       ...(q.groupBy ?? []),
       ...q.joins.map((j) => j.idRef),
-      ...paramDefaults(p.params),
+      ...paramDefaults(loweredProjection(p).params),
     ],
     out,
     [...(q.sourceAlias ? [q.sourceAlias] : []), ...q.joins.map((j) => j.alias)],

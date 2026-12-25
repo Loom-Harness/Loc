@@ -78,11 +78,11 @@ describe("document whole-table read ordering — every backend", () => {
     const files = await generateSystemFiles(withPlurals(sourceFor("node")));
     const repo = fileEndingWith(files, "c/thing.repository.ts");
     expect(repo).toContain(
-      "const rows = await this.db.select().from(schema.things).orderBy(schema.things.id);",
+      "this.#query((conn) => conn.select().from(schema.things).orderBy(schema.things.id));",
     );
     // No whole-table read left without the ordering.  A FILTERED read
     // (`.where(...)`) addresses rows rather than a position and is exempt.
-    expect(repo).not.toMatch(/\.from\(schema\.things\);/);
+    expect(repo).not.toMatch(/\.from\(schema\.things\)\);/);
   });
 
   it("node/mikroorm orders the whole-table read by id", async () => {
@@ -128,14 +128,14 @@ describe("document query-projection source read ordering", () => {
     [
       "node",
       "c/thing.repository.ts",
-      "async thingTitles(): Promise<Thing[]> {",
+      "async thingTitles(): Promise<StoredThing[]> {",
       "host/query-projections.ts",
       "await repo.thingTitles();",
     ],
     [
       "node { persistence: mikroorm }",
       "c/thing.repository.ts",
-      "async thingTitles(): Promise<Thing[]> {",
+      "async thingTitles(): Promise<StoredThing[]> {",
       "host/query-projections.ts",
       "await repo.thingTitles();",
     ],

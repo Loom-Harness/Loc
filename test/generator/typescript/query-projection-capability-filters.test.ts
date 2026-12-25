@@ -133,24 +133,24 @@ describe("node/Hono query-projection aggregations apply the source capability fi
     // Each conjunct is guarded by ITS capability: naming `softDeletable` cannot drop the tenant one.
     const scope = scopeFn(await files("node"), "orderScope");
     expect(scope).toContain(
-      'drops(use, "tenantOwned") ? undefined : eq(schema.orders.tenantId, requireCurrentUser().operatingTenant)',
+      'drops(use, "tenantOwned") ? undefined : eq(schema.orders.tenantId, whose(use).operatingTenant)',
     );
     expect(scope).toContain(
       'drops(use, "softDeletable") ? undefined : not(eq(schema.orders.isDeleted, true))',
     );
   });
 
-  it("binds the principal through the same ambient accessor the repository uses", async () => {
+  it("binds the principal through the same helper the repository uses", async () => {
     const f = await files("node");
     const r = await routes("node");
     // The principal predicate renders once, inside the helper both read sites call.
     expect(scopeFn(f, "orderScope")).toContain(
-      "eq(schema.orders.tenantId, requireCurrentUser().operatingTenant)",
+      "eq(schema.orders.tenantId, whose(use).operatingTenant)",
     );
     // The aggregation and the repository read in the SAME run call the same helper —
     // a divergence here is the leak.
     const repo = [...f.keys()].find((k) => k.endsWith("/order.repository.ts"));
-    expect(f.get(repo!)!).toContain(DRIZZLE_CAPS);
+    expect(f.get(repo!)!).toContain("orderScope({ by: this.work.caller })");
     expect(r).toContain('import { orderScope } from "./read-scopes";');
     expect(r).not.toContain("requireCurrentUser");
   });

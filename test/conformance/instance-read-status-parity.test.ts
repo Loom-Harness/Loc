@@ -91,7 +91,7 @@ const DECLARED: Record<Platform, (files: Map<string, string>) => number[]> = {
     const src = pick(files, /\/ops-api\/routes\.ts$/);
     const at = src.indexOf('path: "/workflows/tracker/instances/{id}"');
     expect(at, "hono instance-by-id route").toBeGreaterThan(-1);
-    const block = src.slice(at, src.indexOf("app.openapi(", at + 1));
+    const block = src.slice(at, src.indexOf("serve(app,", at + 1));
     return [...block.matchAll(/^\s+(\d{3}): \{ description:/gm)]
       .map((m) => Number(m[1]))
       .filter((s) => s !== 200);

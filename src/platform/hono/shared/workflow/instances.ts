@@ -11,7 +11,8 @@ import {
 } from "../../../../generator/_symbols/plan.js";
 import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { PAGE_PARAMS, pageEnvelope } from "../../../../generator/typescript/list-page.js";
-import { renderTsExpr } from "../../../../generator/typescript/render-expr.js";
+import { recordedAnswer } from "../../../../generator/typescript/read-record.js";
+import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T as TS } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
 import { instanceLadder, ladderPredicates } from "../../../../ir/plan/gate-ladder.js";
@@ -138,7 +139,7 @@ export function emitInstanceRoutes(
       );
     }
     gl.push(
-      `${pad}if (!(${renderTsExpr(gate)})) throw new ${TS.ForbiddenError}(${JSON.stringify(
+      `${pad}if (!(${renderModuleExpr(gate)})) throw new ${TS.ForbiddenError}(${JSON.stringify(
         `Forbidden: workflow ${wf.name} instances`,
       )});`,
     );
@@ -148,10 +149,12 @@ export function emitInstanceRoutes(
     `      ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
   const slug = snake(wf.name);
   const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
+  const answers = (value: string): string[] =>
+    answerLines(recordedAnswer(value, wf.name, "request"), 200);
   const all: string[] = [];
   let out: string[] = [];
   // List.
-  out.push(`app.openapi(`);
+  out.push(`${TS.serve}(app,`);
   out.push(`  createRoute({`);
   out.push(`    method: "get",`);
   out.push(`    path: "/${slug}/instances",`);
@@ -167,13 +170,13 @@ export function emitInstanceRoutes(
   out.push(`  async (__c) => {`);
   out.push(...gateLines("    "));
   out.push(`    const rows = await ${instancesReaderName(wf)}(db);`);
-  out.push(...answerLines(`${kit("wireList")}(rows.map((__e) => ${wire("__e")}))`, 200));
+  out.push(...answers(`${kit("wireList")}(rows.map((__e) => ${wire("__e")}))`));
   out.push(`  },`);
   out.push(`);`);
   if (routes.list) all.push(...out);
   out = [];
   // By correlation id.
-  out.push(`app.openapi(`);
+  out.push(`${TS.serve}(app,`);
   out.push(`  createRoute({`);
   out.push(`    method: "get",`);
   out.push(`    path: "/${slug}/instances/{id}",`);
@@ -198,7 +201,7 @@ export function emitInstanceRoutes(
   // RS-27: an instance read is addressed by id, so its 404 carries the same
   // sentence the aggregate getById route does.
   out.push(`    if (!row) ${tsNotFoundThrow(T, "id")}`);
-  out.push(...answerLines(wire("row"), 200));
+  out.push(...answers(wire("row")));
   out.push(`  },`);
   out.push(`);`);
   if (routes.byId) all.push(...out);

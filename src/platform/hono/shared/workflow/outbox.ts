@@ -4,7 +4,7 @@ import { OUTBOX_RELAY } from "../../../../generator/_channels/delivery-policy.js
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
 import { MIKRO_OUTBOX_ROW_CLASS } from "../../../../generator/typescript/emit/mikroorm.js";
-import { authModule } from "../../../../generator/typescript/layout.js";
+import { authModule, barrel } from "../../../../generator/typescript/layout.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { systemHasCrossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import {
@@ -21,17 +21,15 @@ import { orglessEventNames } from "../../../../ir/plan/event-org.js";
 import { bodyIsolation } from "../../../../ir/plan/index.js";
 import type { SystemTables } from "../../../../ir/plan/system-tables.js";
 import type { BoundedContextIR, ExprIR, SystemIR } from "../../../../ir/types/loom-ir.js";
-import { enumPool } from "../../../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../../../ir/util/walk.js";
 import {
   OUTBOX_PURGE_INTERVAL_SECONDS,
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
 } from "../../../../util/channels.js";
-import { blankTsLiterals } from "../../../../util/ts-scan.js";
 import { pgIsolationLevel } from "../command-entry.js";
 import { reviveTs } from "../json-revive.js";
-import { OUTBOX, renderExprWithParams } from "./shared.js";
+import { OUTBOX, renderExprWithParams, settlingUnit } from "./shared.js";
 
 /** `json` (an event a reaction run saved) as the event `event`: its fields
  *  revived by type, its `type` tag kept. */
@@ -42,36 +40,7 @@ function reviveEventTs(event: string, json: string, contexts: readonly BoundedCo
     (f) =>
       `${f.name}: ${reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, `${o}[${JSON.stringify(f.name)}]`, contexts)}`,
   );
-  return `({ ...${o}${fields.map((f) => `, ${f}`).join("")} } as Events.${event})`;
-}
-
-/** The value objects the relay's reviver constructs for `durable`'s events:
- *  the names its revived fields spell as `new <Name>(`. */
-export function relayRevivedValueObjects(
-  durable: ReadonlySet<string>,
-  contexts: readonly BoundedContextIR[],
-): string[] {
-  const text = [...durable].map((t) => reviveEventTs(t, "payload", contexts)).join("\n");
-  return contexts
-    .flatMap((c) => c.valueObjects)
-    .map((v) => v.name)
-    .filter((n, i, all) => all.indexOf(n) === i && text.includes(`new ${n}(`))
-    .sort();
-}
-
-/** The enums the relay's reviver casts `durable`'s event fields to: the names
- *  its revived fields spell as a type. */
-export function relayRevivedEnums(
-  durable: ReadonlySet<string>,
-  contexts: readonly BoundedContextIR[],
-): string[] {
-  // Without its string literals: a field may share an enum's name.
-  const text = blankTsLiterals(
-    [...durable].map((t) => reviveEventTs(t, "payload", contexts)).join("\n"),
-  );
-  return [...new Set(contexts.flatMap((c) => enumPool(c)).map((e) => e.name))]
-    .filter((n) => new RegExp(`(?<![.\\w])${n}\\b(?!:)`).test(text))
-    .sort();
+  return `({ ...${o}${fields.map((f) => `, ${f}`).join("")} } as ${TT.Events}.${event})`;
 }
 
 /** The relay's knobs, defaulting to the shared relay policy. */
@@ -124,8 +93,7 @@ function emitOutboxRetention(): string[] {
 
 /** The relay's per-tick failure log: a DB error anywhere in a drain pass is
  *  logged and retried next interval, never an unhandled rejection. */
-const OUTBOX_RELAY_ERROR_LOG =
-  'baseLogger.warn({ event: "outbox_relay_error", error: err instanceof Error ? err.message : String(err) });';
+const OUTBOX_RELAY_ERROR_LOG = `${T.baseLogger}.warn({ event: "outbox_relay_error", error: err instanceof Error ? err.message : String(err) });`;
 
 /** The drain pass's retention step: at most once per purge interval, delete
  *  the dispatched rows older than the retention window (`del` is the store's
@@ -166,6 +134,7 @@ export function emitOutboxMachinery(
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
   contexts: readonly BoundedContextIR[] = [],
   sys?: SystemIR,
+  settles = false,
 ): string[] {
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).  An event raised across
@@ -173,7 +142,7 @@ export function emitOutboxMachinery(
   const crossOrg = carriesOrigin && sys !== undefined && systemHasCrossOrgEmits(sys);
   const raised = crossOrg
     ? `${ref(tsNamed(authModule("middleware"), "raisedOrigin"))}(event)`
-    : "currentEventOrigin()";
+    : `${T.currentEventOrigin}()`;
   // A tenant-less event carries no tenant: its relayed reaction runs tenant-less.
   const orgless = carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set<string>();
   const shared = [...durable].filter((t) => orgless.has(t)).sort();
@@ -190,14 +159,14 @@ export function emitOutboxMachinery(
     carriesOrigin
       ? [
           `${indent}const { ${DELIVERY_ENVELOPE.originKey}: origin, ...payload } = row.payload as Record<string, unknown> & {`,
-          `${indent}  ${DELIVERY_ENVELOPE.originKey}?: EventOrigin | null;`,
+          `${indent}  ${DELIVERY_ENVELOPE.originKey}?: ${TT.EventOrigin} | null;`,
           `${indent}};`,
-          `${indent}await runAsEventOrigin(origin, () =>`,
-          `${indent}  inner.dispatch({ ...reviveRelayed(row.type, payload), ${DELIVERY_ENVELOPE.eventIdKey}: row.id } as unknown as Events.DomainEvent),`,
+          `${indent}await ${T.runAsEventOrigin}(origin, () =>`,
+          `${indent}  inner.dispatch({ ...reviveRelayed(row.type, payload), ${DELIVERY_ENVELOPE.eventIdKey}: row.id } as unknown as ${TT.Events}.DomainEvent),`,
           `${indent});`,
         ]
       : [
-          `${indent}await inner.dispatch({ ...reviveRelayed(row.type, row.payload as Record<string, unknown>), ${DELIVERY_ENVELOPE.eventIdKey}: row.id } as unknown as Events.DomainEvent);`,
+          `${indent}await inner.dispatch({ ...reviveRelayed(row.type, row.payload as Record<string, unknown>), ${DELIVERY_ENVELOPE.eventIdKey}: row.id } as unknown as ${TT.Events}.DomainEvent);`,
         ];
   const types = [...durable].sort().map((t) => JSON.stringify(t));
   const out: string[] = [];
@@ -225,20 +194,20 @@ export function emitOutboxMachinery(
   out.push(...emitOutboxRetention());
   out.push(``);
   if (usingMikro) {
-    out.push(...emitMikroOutboxMachinery(captured, redeliver));
+    out.push(...emitMikroOutboxMachinery(captured, redeliver, settles));
     return out;
   }
   out.push(...emitDeliveryTable(delivery, carriesOrigin, originOf));
   out.push(``);
   out.push(`export function createOutboxDispatcher(`);
-  out.push(`  db: ${TT.NodePgDatabase}<typeof schema>,`);
+  out.push(`  db: ${TT.NodePgDatabase}<typeof ${TT.schema}>,`);
   out.push(`  inner: ${TT.DomainEventDispatcher},`);
   out.push(`): ${TT.DomainEventDispatcher} {`);
   out.push(`  return {`);
-  out.push(`    async dispatch(event: Events.DomainEvent): Promise<void> {`);
+  out.push(`    async dispatch(event: ${TT.Events}.DomainEvent): Promise<void> {`);
   out.push(`      if (DURABLE_EVENT_TYPES.has(event.type)) {`);
   out.push(`        const rows = deliveryRowsOf(event);`);
-  out.push(`        if (rows.length > 0) await db.insert(schema.${OUTBOX}).values(rows);`);
+  out.push(`        if (rows.length > 0) await db.insert(${T.schema}.${OUTBOX}).values(rows);`);
   out.push(`        return; // the relay delivers`);
   out.push(`      }`);
   out.push(`      await inner.dispatch(event);`);
@@ -248,21 +217,23 @@ export function emitOutboxMachinery(
   // commit with the aggregate rows and roll back with them.  The `dispatch`
   // arm above is the non-transactional fallback.
   out.push(
-    `    async recordDurable(events: readonly Events.DomainEvent[], tx: unknown): Promise<Events.DomainEvent[]> {`,
+    `    async recordDurable(events: readonly ${TT.Events}.DomainEvent[], tx: unknown): Promise<${TT.Events}.DomainEvent[]> {`,
   );
   out.push(
     `      const rows = events.filter((e) => DURABLE_EVENT_TYPES.has(e.type)).flatMap((e) => deliveryRowsOf(e));`,
   );
   out.push(`      if (rows.length > 0) {`);
-  out.push(`        const txDb = tx as ${TT.NodePgDatabase}<typeof schema>;`);
-  out.push(`        await txDb.insert(schema.${OUTBOX}).values(rows);`);
+  out.push(`        const txDb = tx as ${TT.NodePgDatabase}<typeof ${TT.schema}>;`);
+  out.push(`        await txDb.insert(${T.schema}.${OUTBOX}).values(rows);`);
   out.push(`      }`);
   out.push(`      return events.filter((e) => !DURABLE_EVENT_TYPES.has(e.type));`);
   out.push(`    },`);
   out.push(`  };`);
   out.push(`}`);
   out.push(``);
-  out.push(...emitDeliveryRelay(tables, carriesOrigin, relayIsolations(delivery, contexts, sys)));
+  out.push(
+    ...emitDeliveryRelay(tables, carriesOrigin, relayIsolations(delivery, contexts, sys), settles),
+  );
   return out;
 }
 
@@ -275,13 +246,13 @@ function emitDeliveryTable(
   delivery: ReadonlyMap<string, readonly DeliveryRow[]>,
   carriesOrigin: boolean,
   /** The expression reading a captured event's origin. */
-  originOf = "currentEventOrigin()",
+  originOf = `${T.currentEventOrigin}()`,
 ): string[] {
   const out: string[] = [];
   out.push(`type DeliveryTarget = {`);
   out.push(`  kind: "listener" | "channel";`);
   out.push(`  destination: string;`);
-  out.push(`  key?: (event: Events.DomainEvent) => unknown;`);
+  out.push(`  key?: (event: ${TT.Events}.DomainEvent) => unknown;`);
   out.push(`};`);
   out.push(``);
   out.push(`/** The rows each durable event writes, one per listener or channel. */`);
@@ -307,8 +278,8 @@ function emitDeliveryTable(
   }
   out.push(`};`);
   out.push(``);
-  out.push(`function deliveryRowsOf(event: Events.DomainEvent) {`);
-  out.push(`  const messageId = randomUUID();`);
+  out.push(`function deliveryRowsOf(event: ${TT.Events}.DomainEvent) {`);
+  out.push(`  const messageId = ${T.randomUUID}();`);
   if (carriesOrigin) {
     out.push(`  const origin = ${originOf};`);
     out.push(`  const payload = { ...event, ${DELIVERY_ENVELOPE.originKey}: origin };`);
@@ -340,7 +311,7 @@ function renderDeliveryKey(key: ListenerOrderKey, event: string): string {
   const body =
     key.kind === "field" ? `${param}.${key.field}` : renderExprWithParams(key.expr, new Map());
   const bound = key.kind === "expr" ? exprParamNames(key.expr) : [param];
-  return `(__e) => { ${bound.map((b) => `const ${b} = __e as Events.${event};`).join(" ")} return ${body}; }`;
+  return `(__e) => { ${bound.map((b) => `const ${b} = __e as ${TT.Events}.${event};`).join(" ")} return ${body}; }`;
 }
 
 /** The parameter names an order-key expression reads (the listener's event
@@ -394,6 +365,7 @@ function emitDeliveryRelay(
   tables: SystemTables,
   carriesOrigin: boolean,
   isolations: ReadonlyMap<string, string>,
+  settles: boolean,
 ): string[] {
   const out: string[] = [];
   out.push(`type OutboxClaim = {`);
@@ -422,9 +394,9 @@ function emitDeliveryRelay(
   }
   out.push(``);
   out.push(`export function startOutboxRelay(`);
-  out.push(`  db: ${TT.NodePgDatabase}<typeof schema>,`);
+  out.push(`  db: ${TT.NodePgDatabase}<typeof ${TT.schema}>,`);
   out.push(
-    `  chain: ${TT.DomainEventDispatcher} | ((handle: ${TT.NodePgDatabase}<typeof schema>) => ${TT.DomainEventDispatcher}),`,
+    `  chain: ${TT.DomainEventDispatcher} | ((handle: ${TT.NodePgDatabase}<typeof ${TT.schema}>) => ${TT.DomainEventDispatcher}),`,
   );
   out.push(`  opts: { intervalMs?: number; maxAttempts?: number; batchSize?: number } = {},`);
   out.push(`): () => void {`);
@@ -433,7 +405,7 @@ function emitDeliveryRelay(
   out.push(`  let lastPurge = Date.now();`);
   out.push(`  let draining = false;`);
   out.push(`  const chainOver = typeof chain === "function" ? chain : () => chain;`);
-  out.push(`  type Handle = ${TT.NodePgDatabase}<typeof schema>;`);
+  out.push(`  type Handle = ${TT.NodePgDatabase}<typeof ${TT.schema}>;`);
   out.push(
     `  /** Delivers one claimed row inside the given transaction and settles it; resolves to the`,
   );
@@ -450,21 +422,21 @@ function emitDeliveryRelay(
     out.push(
       `        const { ${DELIVERY_ENVELOPE.originKey}: origin, ...payload } = row.payload as Record<string, unknown> & {`,
     );
-    out.push(`          ${DELIVERY_ENVELOPE.originKey}?: EventOrigin | null;`);
+    out.push(`          ${DELIVERY_ENVELOPE.originKey}?: ${TT.EventOrigin} | null;`);
     out.push(`        };`);
-    out.push(`        await runAsEventOrigin(origin, () =>`);
+    out.push(`        await ${T.runAsEventOrigin}(origin, () =>`);
     out.push(
-      `          chainOver(sp as unknown as Handle).dispatch({ ...reviveRelayed(row.type, payload), ${fields} } as unknown as Events.DomainEvent),`,
+      `          chainOver(sp as unknown as Handle).dispatch({ ...reviveRelayed(row.type, payload), ${fields} } as unknown as ${TT.Events}.DomainEvent),`,
     );
     out.push(`        );`);
   } else {
     out.push(
-      `        await chainOver(sp as unknown as Handle).dispatch({ ...reviveRelayed(row.type, row.payload as Record<string, unknown>), ${fields} } as unknown as Events.DomainEvent);`,
+      `        await chainOver(sp as unknown as Handle).dispatch({ ...reviveRelayed(row.type, row.payload as Record<string, unknown>), ${fields} } as unknown as ${TT.Events}.DomainEvent);`,
     );
   }
   out.push(`      });`);
   out.push(
-    `      await tx.update(schema.${OUTBOX}).set({ dispatchedAt: new Date() }).where(eq(schema.${OUTBOX}.id, row.id));`,
+    `      await tx.update(${T.schema}.${OUTBOX}).set({ dispatchedAt: new Date() }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
   );
   out.push(`    } catch (err) {`);
   out.push(`      if (err instanceof Error && err.name === "BrokerUnavailableError") return err;`);
@@ -473,11 +445,11 @@ function emitDeliveryRelay(
   out.push(`      const retryDelayMs = ${T.backoffMs}(intervalMs, attempts);`);
   out.push(`      const error = err instanceof Error ? err.message : String(err);`);
   out.push(
-    `      await tx.update(schema.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + retryDelayMs), lastError: error }).where(eq(schema.${OUTBOX}.id, row.id));`,
+    `      await tx.update(${T.schema}.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + retryDelayMs), lastError: error }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
   );
   out.push(`      if (dead) {`);
   out.push(
-    `        baseLogger.warn({ event: "event_dead_lettered", id: row.id, type: row.type, destination: row.destination, attempts, error });`,
+    `        ${T.baseLogger}.warn({ event: "event_dead_lettered", id: row.id, type: row.type, destination: row.destination, attempts, error });`,
   );
   out.push(`      }`);
   out.push(`    }`);
@@ -489,10 +461,10 @@ function emitDeliveryRelay(
   out.push(`    try {`);
   out.push(
     ...outboxPurgeStep(
-      `db.delete(schema.${OUTBOX}).where(lt(schema.${OUTBOX}.dispatchedAt, cutoff))`,
+      `db.delete(${T.schema}.${OUTBOX}).where(${T.lt}(${T.schema}.${OUTBOX}.dispatchedAt, cutoff))`,
     ),
   );
-  out.push(`      await db.execute(sql.raw(PARK_UNDESTINED));`);
+  out.push(`      await db.execute(${T.sql}.raw(PARK_UNDESTINED));`);
   out.push(`      for (let taken = 0; taken < batchSize; taken++) {`);
   out.push(`        let halted: unknown;`);
   out.push(`        let more = true;`);
@@ -500,8 +472,10 @@ function emitDeliveryRelay(
     out.push(
       `        let pinnedRow: { id: string; level: (typeof DESTINATION_ISOLATION)[string] } | undefined;`,
     );
-  out.push(`        await db.transaction(async (tx) => {`);
-  out.push(`          const picked = await tx.execute(sql.raw(PICK_DELIVERY));`);
+  // A write that survives a rollback waits for the whole delivery.
+  const [settle, settled] = settlingUnit(settles);
+  out.push(`        await ${settle}db.transaction(async (tx) => {`);
+  out.push(`          const picked = await tx.execute(${T.sql}.raw(PICK_DELIVERY));`);
   out.push(`          const row = picked.rows[0] as OutboxClaim | undefined;`);
   out.push(`          if (row === undefined) {`);
   out.push(`            more = false;`);
@@ -515,19 +489,19 @@ function emitDeliveryRelay(
     out.push(`          }`);
   }
   out.push(`          halted = await deliver(tx as unknown as Handle, row);`);
-  out.push(`        });`);
+  out.push(`        })${settled};`);
   if (pinned.length > 0) {
     out.push(`        if (pinnedRow) {`);
     out.push(`          const { id, level } = pinnedRow;`);
-    out.push(`          await db.transaction(async (tx) => {`);
+    out.push(`          await ${settle}db.transaction(async (tx) => {`);
     out.push(
-      `            const claimed = await tx.execute(sql.join([sql.raw(CLAIM_HEAD), sql.param(id), sql.raw(CLAIM_TAIL)], sql.raw("")));`,
+      `            const claimed = await tx.execute(${T.sql}.join([${T.sql}.raw(CLAIM_HEAD), ${T.sql}.param(id), ${T.sql}.raw(CLAIM_TAIL)], ${T.sql}.raw("")));`,
     );
     out.push(`            const row = claimed.rows[0] as OutboxClaim | undefined;`);
     out.push(
       `            if (row !== undefined) halted = await deliver(tx as unknown as Handle, row);`,
     );
-    out.push(`          }, { isolationLevel: level });`);
+    out.push(`          }, { isolationLevel: level })${settled};`);
     out.push(`        }`);
   }
   out.push(`        if (halted) throw halted;`);
@@ -539,7 +513,7 @@ function emitDeliveryRelay(
   out.push(
     ...tail,
     `  const untrackParked = ${T.trackParkedDeliveries}(async () => {`,
-    `    const parked = await db.execute(sql.raw(${JSON.stringify(parkedCountSql(tables))}));`,
+    `    const parked = await db.execute(${T.sql}.raw(${JSON.stringify(parkedCountSql(tables))}));`,
     `    return parked.rows as unknown as { listener: string; count: number }[];`,
     `  });`,
     `  const stop = ${T.startRelayLoop}(drain, intervalMs);`,
@@ -568,18 +542,20 @@ function emitDeliveryRelay(
 function emitMikroOutboxMachinery(
   captured: string,
   redeliver: (indent: string) => string[],
+  settles: boolean,
 ): string[] {
-  const ROW = MIKRO_OUTBOX_ROW_CLASS;
+  const ROW = ref(tsNamed(barrel("entities"), MIKRO_OUTBOX_ROW_CLASS));
+  const [settle, settled] = settlingUnit(settles);
   return [
     `export function createOutboxDispatcher(`,
     `  db: ${TT.EntityManager},`,
     `  inner: ${TT.DomainEventDispatcher},`,
     `): ${TT.DomainEventDispatcher} {`,
     `  return {`,
-    `    async dispatch(event: Events.DomainEvent): Promise<void> {`,
+    `    async dispatch(event: ${TT.Events}.DomainEvent): Promise<void> {`,
     `      if (DURABLE_EVENT_TYPES.has(event.type)) {`,
     `        await db.fork({ keepTransactionContext: true }).insert(${ROW}, {`,
-    `          id: randomUUID(),`,
+    `          id: ${T.randomUUID}(),`,
     `          occurredAt: new Date(),`,
     `          type: event.type,`,
     `          payload: ${captured},`,
@@ -600,12 +576,12 @@ function emitMikroOutboxMachinery(
     // has always written the row on the save transaction's own handle.  `tx` is
     // the forked EntityManager `em.transactional(...)` hands its callback, so
     // the insert lands in the same transaction as the aggregate rows.
-    `    async recordDurable(events: readonly Events.DomainEvent[], tx: unknown): Promise<Events.DomainEvent[]> {`,
+    `    async recordDurable(events: readonly ${TT.Events}.DomainEvent[], tx: unknown): Promise<${TT.Events}.DomainEvent[]> {`,
     `      const durable = events.filter((e) => DURABLE_EVENT_TYPES.has(e.type));`,
     `      const txEm = tx as ${TT.EntityManager};`,
     `      for (const event of durable) {`,
     `        await txEm.insert(${ROW}, {`,
-    `          id: randomUUID(),`,
+    `          id: ${T.randomUUID}(),`,
     `          occurredAt: new Date(),`,
     `          type: event.type,`,
     `          payload: ${captured},`,
@@ -637,11 +613,11 @@ function emitMikroOutboxMachinery(
     // The pass claims its batch (FOR UPDATE SKIP LOCKED) inside one
     // transaction, exactly like the drizzle relay above.
     `      let halted: unknown;`,
-    `      await em.transactional(async (tx) => {`,
+    `      await ${settle}em.transactional(async (tx) => {`,
     `        const rows = await tx.find(`,
     `          ${ROW},`,
     `          { dispatchedAt: null, deadAt: null },`,
-    `          { orderBy: { occurredAt: "asc" }, limit: batchSize, lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE },`,
+    `          { orderBy: { occurredAt: "asc" }, limit: batchSize, lockMode: ${T.LockMode}.PESSIMISTIC_PARTIAL_WRITE },`,
     `        );`,
     `        for (const row of rows) {`,
     `          try {`,
@@ -657,11 +633,11 @@ function emitMikroOutboxMachinery(
     `            const error = err instanceof Error ? err.message : String(err);`,
     `            await tx.nativeUpdate(${ROW}, { id: row.id }, { attempts, deadAt: dead ? new Date() : null, lastError: error });`,
     `            if (dead) {`,
-    `              baseLogger.warn({ event: "event_dead_lettered", id: row.id, type: row.type, attempts, error });`,
+    `              ${T.baseLogger}.warn({ event: "event_dead_lettered", id: row.id, type: row.type, attempts, error });`,
     `            }`,
     `          }`,
     `        }`,
-    `      });`,
+    `      })${settled};`,
     `      if (halted) throw halted;`,
     ...relayPassTail(),
     `}`,

@@ -363,7 +363,7 @@ For `operation confirm() when status == Status.Draft`:
 
 ```ts
 // <api>/order.routes.ts — auto-emitted alongside the confirm route
-app.openapi(
+serve(app,
   createRoute({
     method: "get",
     path: "/{id}/can_confirm",
@@ -376,9 +376,10 @@ app.openapi(
     },
   }),
   async (c) => {
-    const { id } = c.req.valid("param");
-    const aggregate = await repo.getById(Ids.OrderId(id));
-    return c.json({ allowed: aggregate.status === Status.Draft }, 200);
+    const params = c.req.valid("param");
+    const query = { id: Ids.OrderId(params.id) };
+    const result = await dispatchCanConfirmOrderQuery(db, events, query); // { allowed: <the predicate> }
+    return answer(c, result, 200);
   },
 );
 ```

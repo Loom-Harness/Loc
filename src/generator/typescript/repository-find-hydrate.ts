@@ -26,6 +26,7 @@ import { nestedKey } from "../../util/naming.js";
 import { numericEncode } from "../_numeric/target.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 import { storedValueObject } from "./emit/value-objects.js";
+import { markLoaded } from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
 import { renderTsType } from "./render-expr.js";
@@ -58,7 +59,7 @@ export function hydrateRootExpr(
   for (const c of agg.contains) {
     fields.push(`${c.name}`);
   }
-  return `${T.storedRow}(${agg.name}._rehydrate({ ${fields.join(", ")} }))`;
+  return markLoaded(agg, ctx, `${T.storedRow}(${agg.name}._rehydrate({ ${fields.join(", ")} }))`);
 }
 
 /** Construct one value object from a child-collection row.  Each VO field
@@ -103,7 +104,7 @@ export function hydrateConcreteFromSharedRow(
   for (const c of agg.contains) {
     fields.push(`${c.name}: ${c.collection ? "[]" : "null"}`);
   }
-  return `${T.storedRow}(${agg.name}._rehydrate({ ${fields.join(", ")} }))`;
+  return markLoaded(agg, ctx, `${T.storedRow}(${agg.name}._rehydrate({ ${fields.join(", ")} }))`);
 }
 
 function provHydrateEntries(fields: FieldIR[], rowVar: string): string[] {
@@ -379,5 +380,5 @@ export function hydrateRootForFindAllExpr(
       fields.push(`${c.name}: ${c.name}ByParent.get(${rowVar}.id) ?? null`);
     }
   }
-  return `${T.storedRow}(${agg.name}._rehydrate({ ${fields.join(", ")} }))`;
+  return markLoaded(agg, ctx, `${T.storedRow}(${agg.name}._rehydrate({ ${fields.join(", ")} }))`);
 }

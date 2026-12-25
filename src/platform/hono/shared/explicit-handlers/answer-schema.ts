@@ -21,18 +21,18 @@ import {
 } from "../../../../ir/types/loom-ir.js";
 import { normalizeHandlerReturn } from "../../../../ir/util/handler-contracts.js";
 import { zodForResponse } from "../routes-builder.js";
+import { entityResponseRef } from "./responses.js";
 
 type EntityType = Extract<TypeIR, { kind: "entity" }>;
 
-/** The zod of a route's 200 for a result of type `t`.  An aggregate's or part's
- *  `<Entity>Response` is named plainly: the api file imports it. */
+/** The zod of a route's 200 for a result of type `t`. */
 export function answerZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   switch (t.kind) {
     case "primitive":
     case "id":
     case "enum":
     case "valueobject":
-      return zodForResponse(t, false);
+      return zodForResponse(t, false, entityResponseRef(ctx));
     case "optional":
       return absentZod(t.inner, ctx);
     case "array":
@@ -42,7 +42,7 @@ export function answerZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
         case "paged":
           return `z.object({ items: z.array(${answerZod(t.arg, ctx)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() })`;
         case "provenanced":
-          return zodForResponse(t, false);
+          return zodForResponse(t, false, entityResponseRef(ctx));
         default: {
           const unreachable: never = t.ctor;
           return unreachable;
@@ -104,7 +104,7 @@ function rowZod(t: EntityType, ctx: EnrichedBoundedContextIR): string {
   switch (t.declKind) {
     case "aggregate":
     case "part":
-      return `${t.name}Response`;
+      return entityResponseRef(ctx)(t.name);
     case "workflow":
       return ref(tsNamed(NODE_MODULES.workflows, SCHEMA_NAMES.instanceResponse(t.name)));
     case "projection": {
@@ -116,47 +116,5 @@ function rowZod(t: EntityType, ctx: EnrichedBoundedContextIR): string {
     }
     default:
       throw new Error(`internal: a route cannot answer ${t.declKind} '${t.name}'`);
-  }
-}
-
-/** The aggregates and parts whose `<Entity>Response` `answerZod(t)` names, each
- *  with the aggregate that declares it. */
-export function answeredEntities(
-  t: TypeIR,
-  ctx: EnrichedBoundedContextIR,
-): { entity: string; agg: string }[] {
-  switch (t.kind) {
-    case "optional":
-      return answeredEntities(t.inner, ctx);
-    case "array":
-      return answeredEntities(t.element, ctx);
-    case "genericInstance":
-      return answeredEntities(t.arg, ctx);
-    case "union":
-      return t.variants.flatMap((v) => answeredEntities(v, ctx));
-    case "entity": {
-      const own = normalizeHandlerReturn(t, ctx);
-      const name = own?.kind === "entity" ? own.name : t.name;
-      const agg = ctx.aggregates.find(
-        (a) => a.name === name || a.parts.some((p) => p.name === name),
-      );
-      if (agg) return [{ entity: name, agg: agg.name }];
-      const record = ctx.payloads.find((p) => p.name === name);
-      return [...(record?.fields.map((f) => f.type) ?? []), ...(record?.variants ?? [])].flatMap(
-        (f) => answeredEntities(f, ctx),
-      );
-    }
-    case "primitive":
-    case "id":
-    case "enum":
-    case "valueobject":
-    case "none":
-    case "slot":
-    case "action":
-      return [];
-    default: {
-      const unreachable: never = t;
-      return unreachable;
-    }
   }
 }

@@ -5,7 +5,7 @@ import { refType, tsNamed } from "../../../../generator/_imports/ts.js";
 import { tsRepoHandle } from "../../../../generator/_symbols/plan.js";
 import { aggregateModule } from "../../../../generator/typescript/layout.js";
 import { recordMembers } from "../../../../generator/typescript/record-wire.js";
-import { renderTsType } from "../../../../generator/typescript/render-expr.js";
+import { renderModuleType } from "../../../../generator/typescript/render-module-expr.js";
 import { T, T as TS } from "../../../../generator/typescript/ts-symbols.js";
 import { isWorkflowSelfType } from "../../../../ir/plan/index.js";
 import { isScalarVariant, variantTag } from "../../../../ir/stdlib/unions.js";
@@ -23,7 +23,13 @@ import {
   entryErrorTags,
 } from "../../../../ir/util/entry-result.js";
 import { repositoryName } from "../../../../util/naming.js";
-import { answered, answersMasked, MASK_USER, refusalType } from "../handler-answer.js";
+import {
+  answered,
+  answeredInTransaction,
+  answersMasked,
+  MASK_USER,
+  refusalType,
+} from "../handler-answer.js";
 import { workflowStateType } from "../workflow-store-builder.js";
 
 /** The TS test that the answered `workflowResult` is an `error` variant. */
@@ -81,7 +87,7 @@ export function workflowResultTs(
   ctx: BoundedContextIR,
 ): string {
   const self = workflowStateType(wf);
-  if (!er) return isWorkflowSelfType(wf, t) ? self : renderTsType(t);
+  if (!er) return isWorkflowSelfType(wf, t) ? self : renderModuleType(t);
   const variants = t.kind === "union" ? t.variants : [];
   const successes = er.arms.flatMap((arm) => {
     const type = `type: ${JSON.stringify(arm.tag)}`;
@@ -99,7 +105,7 @@ export function workflowResultTs(
             ? self
             : arm.kind === "aggregate"
               ? refType(tsNamed(aggregateModule(arm.name), arm.name))
-              : renderTsType(v);
+              : renderModuleType(v);
         return [`{ ${type}; value: ${value} }`];
       }
       default:
@@ -114,6 +120,7 @@ export function workflowResultTs(
  *  the lines it needs ahead of it. */
 export function serializedResult(
   t: TypeIR,
+  name: string,
   ctx: EnrichedBoundedContextIR,
   /** The context that declares the workflow. */
   home: string,
@@ -121,8 +128,30 @@ export function serializedResult(
   const masked = answersMasked(t, ctx);
   return {
     pre: masked ? [`    const ${MASK_USER} = ${TS.requireCurrentUser}();`] : [],
-    value: answered(t, "workflowResult", ctx, home).value,
+    value: answered(t, "workflowResult", ctx, { name, on: "request" }, home).value,
   };
+}
+
+/** The same, serialized in the start's transaction where the answer is recorded, or
+ *  undefined where it is not. */
+export function serializedInTransaction(
+  t: TypeIR,
+  name: string,
+  er: EntryResult | undefined,
+  ctx: EnrichedBoundedContextIR,
+  home: string,
+): ReturnType<typeof answeredInTransaction> {
+  const own = answeredInTransaction(
+    t,
+    "workflowResult",
+    ctx,
+    name,
+    er ? entryErrorTags(er) : [],
+    home,
+  );
+  if (!own) return undefined;
+  const mask = answersMasked(t, ctx) ? [`const ${MASK_USER} = ${TS.requireCurrentUser}();`] : [];
+  return { ...own, before: [...mask, ...own.before] };
 }
 
 /** Answer an expected-failure result's leaves, each through `answer`, which

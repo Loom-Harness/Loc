@@ -105,14 +105,21 @@ function conditionedBy(chain: ts.Node, holds: (e: ts.CallExpression) => boolean)
   return false;
 }
 
+/** Called with nothing it should drop: no argument, or only whose rows. */
+const dropsNothing = (args: readonly ts.Expression[]): boolean =>
+  args.every(
+    (a) =>
+      ts.isObjectLiteralExpression(a) &&
+      a.properties.every((p) => ts.isPropertyAssignment(p) && p.name.getText() === "by"),
+  );
+
 /** The table's own row scope, as a repository reads it: a function of
- *  `read-scopes.ts` that compares the tenant of this very table, called with
- *  nothing it should drop. */
+ *  `read-scopes.ts` that compares the tenant of this very table. */
 const behindReadScope = (q: Query, calls: NodeCalls): boolean =>
   conditionedBy(
     chainOf(q.at),
     (e) =>
-      e.arguments.length === 0 &&
+      dropsNothing(e.arguments) &&
       calls
         .declarationsOf(e.expression)
         .some(

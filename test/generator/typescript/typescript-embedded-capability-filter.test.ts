@@ -135,26 +135,28 @@ describe("node embedded principal (tenancy) capability filter (DEBT-02 Slice A)"
     expect(await principalRepo()).not.toContain("requireCurrentUser");
   });
 
-  it("the principal predicate renders against the ambient accessor, inside the helper", async () => {
+  it("the principal predicate renders against the caller the read names, inside the helper", async () => {
     const files = await generateSystemFiles(withPlurals(PRINCIPAL_SOURCE));
     expect(scopeFn(files, "orderScope")).toContain(
-      "eq(schema.orders.tenantId, requireCurrentUser().tenantId)",
+      "eq(schema.orders.tenantId, whose(use).tenantId)",
     );
   });
 
   it("weaves the scope into the synthesized findAll", async () => {
-    expect(await principalRepo()).toContain("where(orderScope())");
+    expect(await principalRepo()).toContain("where(orderScope({ by: this.work.caller }))");
   });
 
   it("ANDs the scope into findById so a guessed cross-tenant id can't leak", async () => {
-    expect(await principalRepo()).toContain("where(and(eq(schema.orders.id, id), orderScope()))");
+    expect(await principalRepo()).toContain(
+      "where(and(eq(schema.orders.id, id), orderScope({ by: this.work.caller })))",
+    );
   });
 
   // An embedded criterion read (`find<C>`) is the relational SQL
   // query, so the scope ANDs into the criterion's predicate.
   it("ANDs the scope into a criterion read's own predicate", async () => {
     expect(await principalRepo()).toMatch(
-      /async findByCode\(code: string[\s\S]*?where\(and\(ordersByCodeCriterion\(code\), orderScope\(\)\)\)/,
+      /async findByCode\(code: string[\s\S]*?where\(and\(ordersByCodeCriterion\(code\), orderScope\(\{ by: this\.work\.caller \}\)\)\)/,
     );
   });
 });
