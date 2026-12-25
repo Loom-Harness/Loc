@@ -19,10 +19,10 @@ import {
   plural,
   snake,
 } from "../../util/naming.js";
-import { listCallName } from "../../util/openapi-ids.js";
+import { camelId, listCallName, opHandler } from "../../util/openapi-ids.js";
 import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
-import { builtinDecl, builtinEnumsDeclaring } from "../builtin-libraries.js";
+import { builtinDecl, builtinEnumsDeclaring, builtinsUsedIn } from "../builtin-libraries.js";
 import { headerCalls } from "../decl-header.js";
 import type {
   Aggregate,
@@ -76,6 +76,7 @@ import {
   isRolesBlock,
   isSubdomain,
   isSystem,
+  isTestE2E,
   isUserBlock,
   isValueObject,
   isWorkflow,
@@ -153,6 +154,7 @@ export class DeclIndex {
    *  wins.  (`Money { … }` in one file builds the value object another file
    *  declares; without it a name that is also a walker primitive types `slot`.) */
   private readonly composedIndex: DeclIndex | undefined;
+  private builtinEnums: readonly EnumDecl[] | undefined;
 
   /** `composed` — the other documents of the project's import closure.  Their
    *  `user { }` block folds into the project's single system wherever it is
@@ -295,22 +297,14 @@ export class DeclIndex {
     return this.composedIndex ? [...own, ...this.composedIndex.findAll(kind, name)] : own;
   }
 
-  /** What a `test e2e` `api.<slug>` may name, by the spellings the generated
-   *  client accepts (`e2e-render.ts`): an aggregate as `lowerFirst(name)`,
-   *  its route segment or `lowerFirst(plural(name))`; a projection or a
-   *  workflow as `lowerFirst(name)` or `snake(name)`.  The caller applies the
-   *  client's precedence. */
-  e2eHandle(slug: string): {
-    aggregate?: Aggregate;
-    projection?: Projection;
-    workflow?: Workflow;
-  } {
+  /** What a `test e2e` `ui.<handle>` may name, by the spellings the generated
+   *  page objects accept (`ui-e2e-render.ts`): an aggregate as
+   *  `lowerFirst(name)`, its route segment or `lowerFirst(plural(name))`; a
+   *  workflow as `lowerFirst(name)` or `snake(name)`. */
+  e2eHandle(slug: string): { aggregate?: Aggregate; workflow?: Workflow } {
     if (!this.e2eHandles) {
-      const m = new Map<
-        string,
-        { aggregate?: Aggregate; projection?: Projection; workflow?: Workflow }
-      >();
-      const put = (keys: string[], k: "aggregate" | "projection" | "workflow", n: never) => {
+      const m = new Map<string, { aggregate?: Aggregate; workflow?: Workflow }>();
+      const put = (keys: string[], k: "aggregate" | "workflow", n: never) => {
         for (const key of keys) {
           const e = m.get(key) ?? {};
           if (!e[k]) e[k] = n;
@@ -326,8 +320,6 @@ export class DeclIndex {
       for (const list of this.byName.values()) {
         for (const n of list) {
           if (isAggregate(n)) put(spellings(n.name), "aggregate", n as never);
-          else if (isProjection(n))
-            put([lowerFirst(n.name), snake(n.name)], "projection", n as never);
           else if (isWorkflow(n)) put([lowerFirst(n.name), snake(n.name)], "workflow", n as never);
         }
       }
@@ -343,38 +335,40 @@ export class DeclIndex {
     return inLanguageOf(this.dictionary, () => listCallName(aggregate));
   }
 
-  private e2eHandles:
-    | Map<string, { aggregate?: Aggregate; projection?: Projection; workflow?: Workflow }>
-    | undefined;
+  private e2eHandles: Map<string, { aggregate?: Aggregate; workflow?: Workflow }> | undefined;
 
-  /** The handler a `test e2e` `api.<contextSlug>.<handlerSlug>` names: one a
-   *  `route … -> <Ctx>.<Handler>` binds (a handler with no route has no HTTP
-   *  surface), each name spelled as declared, `lowerFirst` or `snake`. */
-  routedHandler(
-    contextSlug: string,
-    handlerSlug: string,
-  ): CommandHandler | QueryHandler | WorkflowCreateDecl | undefined {
-    const spells = (name: string, slug: string) =>
-      name === slug || lowerFirst(name) === slug || snake(name) === slug;
-    for (const api of this.apis) {
-      for (const route of api.routes) {
-        // A macro-spliced route (`getRoute`) carries a never-linked
-        // `{ $refText }` reference: resolve it by name.
-        const ctxRef = routeContextRef(route);
-        const ctx = ctxRef?.ref ?? this.contexts.find((c) => c.name === ctxRef?.$refText);
-        if (!ctx || !spells(ctx.name, contextSlug)) continue;
-        const handlerName = routeHandlerName(route, ctx);
-        const h = ctx.members.find(
-          (m): m is CommandHandler | QueryHandler =>
-            (isCommandHandler(m) || isQueryHandler(m)) && m.name === handlerName,
-        );
-        if (h && spells(h.name, handlerSlug)) return h;
-        // A route that starts a workflow answers as that workflow's create.
-        const start = routeStartCreate(route, ctx);
-        if (start && spells(start.workflow.name, handlerSlug)) return start.create;
+  /** The declaration answering the operation `operation` of `api`: the
+   *  `commandHandler` / `queryHandler` a route reaches, or the workflow
+   *  `create` it starts (`own`: on the workflow's own command route, which is
+   *  named by the start record).  The first route of a name is the operation. */
+  routedOperation(
+    api: Api,
+    operation: string,
+  ):
+    | { decl: CommandHandler | QueryHandler; own: false }
+    | { decl: WorkflowCreateDecl; own: boolean }
+    | undefined {
+    const named = (name: string) => camelId(opHandler(name)) === operation;
+    for (const route of api.routes) {
+      // A macro-spliced route (`getRoute`) carries a never-linked
+      // `{ $refText }` reference: resolve it by name.
+      const ctxRef = routeContextRef(route);
+      const ctx = ctxRef?.ref ?? this.contexts.find((c) => c.name === ctxRef?.$refText);
+      if (!ctx) continue;
+      const handlerName = routeHandlerName(route, ctx);
+      const h = ctx.members.find(
+        (m): m is CommandHandler | QueryHandler =>
+          (isCommandHandler(m) || isQueryHandler(m)) && m.name === handlerName,
+      );
+      if (h) {
+        if (named(h.name)) return { decl: h, own: false };
+        continue;
       }
+      const start = routeStartCreate(route, ctx);
+      if (start && named(start.own ? route.sends!.record : start.workflow.name))
+        return { decl: start.create, own: start.own };
     }
-    return this.composedIndex?.routedHandler(contextSlug, handlerSlug);
+    return undefined;
   }
 
   /** The enums of the project declaring a value named `name`, nearest level
@@ -385,6 +379,8 @@ export class DeclIndex {
     const builtins = builtinEnumsDeclaring(name, from).filter(isEnumDecl);
     const declared = [this, this.composedIndex].flatMap((i) => i?.enumValueOwners.get(name) ?? []);
     const owners = [...declared, ...builtins];
+    if (owners.length === 0 && from && AstUtils.getContainerOfType(from, isTestE2E))
+      return this.usedBuiltinEnums().filter((e) => e.values.some((v) => v.name === name));
     if (owners.length <= 1 || !from) return owners;
     const ctx = AstUtils.getContainerOfType(from, isBoundedContext);
     const local = owners.filter(
@@ -394,6 +390,13 @@ export class DeclIndex {
     if (local.length > 0) return local;
     const ambient = owners.filter((e) => !AstUtils.getContainerOfType(e, isBoundedContext));
     return ambient.length > 0 ? ambient : owners;
+  }
+
+  /** The built-in enums the model's contexts use.  A `test e2e` body stands in
+   *  no context and calls several, so it reads them all. */
+  private usedBuiltinEnums(): readonly EnumDecl[] {
+    this.builtinEnums ??= builtinsUsedIn(this.contexts).filter(isEnumDecl);
+    return this.builtinEnums;
   }
 
   /** The principal's claim block for `from`'s compilation unit (first wins;

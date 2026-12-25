@@ -22,6 +22,7 @@ import {
   uiFrameworkNames,
 } from "../../../platform/target-facts.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
+import { instanceRecordName } from "../../../util/instance-record.js";
 import { upperFirst } from "../../../util/naming.js";
 import {
   FRAME_PRIMITIVES,
@@ -1008,6 +1009,24 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         .filter((name) => carried.has(name))
         .map((name) => ({ what: `'${ctx.name}.${name}'`, source: `${ctx.name}/${name}` }));
     },
+  },
+  "record:keylessInstance@workflow": {
+    label: "a workflow's `<W>Instance` record that leaves out the workflow's key",
+    backend: (ctx) =>
+      ctx.workflows.flatMap((wf) => {
+        const record = ctx.payloads.find(
+          (p) => p.kind === "response" && p.name === instanceRecordName(wf.name),
+        );
+        if (!record || !wf.correlationField) return [];
+        if (record.fields.some((f) => f.name === wf.correlationField)) return [];
+        return [
+          {
+            what: `response '${ctx.name}.${record.name}'`,
+            source: `${ctx.name}/${record.name}`,
+            origin: record.fields[0]?.origin,
+          },
+        ];
+      }),
   },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",

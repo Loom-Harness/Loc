@@ -24,6 +24,9 @@ export const segments = [
 export const messages = {
   "loom.matcher-type-mismatch": (p: Record<"actual" | "type" | "matcher", unknown>) =>
     `'expect(${p.actual}).${p.matcher}(…)' cannot hold: '${p.actual}' is '${p.type}', which the matcher's argument or ordering does not fit (an enum case is written by name).`,
+  "loom.matcher-type-mismatch#enum-text": (p: Record<string, unknown>) =>
+    `'expect(${p.actual}).${p.matcher}("${p.value}")' compares '${p.type}' with a string. ` +
+    `Write the enum value by name: '${p.matcher}(${p.value})'.`,
   "loom.matcher-type-mismatch#argument": (p: Record<string, unknown>) =>
     `'expect${p.actual}.${p.matcher}(…)' compares '${p.type}' with '${p.argType}', which can never be equal or ordered.`,
   "loom.locator-matcher-receiver": (p: { matcher: unknown; actual: unknown }) =>
@@ -58,7 +61,7 @@ export const messages = {
   "loom.matcher-e2e-only#cached":
     "'toBeCached' reads a by-id read's cache status, an HTTP response header, and is only valid in a 'test e2e' block against a backend.",
   "loom.cached-subject-invalid#shape": (p: { actual: unknown }) =>
-    `'toBeCached()' asks whether a by-id read was answered from the cache, so 'expect(...)' must be given one: \`expect(api.<aggregates>.getById(<id>)).toBeCached()\`.  Got ${p.actual}.`,
+    `'toBeCached()' asks whether a by-id read was answered from the cache, so 'expect(...)' must be given one: \`expect(SalesApi.getOrderById(id: o.id)).toBeCached()\`.  Got ${p.actual}.`,
   "loom.cached-subject-invalid#ui": (p: { deployable: unknown }) =>
     `'toBeCached()' reads a backend route's cache status, and this test runs against '${p.deployable}', which renders a ui.  Point the test at the backend deployable.`,
   "loom.cached-subject-invalid#uncached": (p: { aggregate: unknown; deployable: unknown }) =>
@@ -144,7 +147,7 @@ export const messages = {
     "path throws, so this 'toThrow' could only fail: 'toThrow' asserts a thrown rejection (an " +
     "invariant, a precondition, a 'when' gate, a 'requires').  Assert the answered arm with " +
     "`expect(<call>).toBe(<ErrorArm>)`, which checks which arm came back; over the wire, a " +
-    "'test e2e' block asserts it at its mapped status: `expect(api.<aggregates>.<op>(…)).toThrow(<status>)`.",
+    "'test e2e' block asserts it at its mapped status: `expect(<Api>.<operation>(…)).toThrow(<status>)`.",
   "loom.test-throw-unsupported": (p: {
     test: unknown;
     aggregate: unknown;

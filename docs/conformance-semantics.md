@@ -1860,9 +1860,9 @@ the conforming backends, and the fix that established it.
   append lost the `(stream_id, version)` race.
 - **Trigger.** `concurrency-conflict.ddd`: read a note, update it with
   `If-Match` set to the version read, then update again with that same — now
-  stale — version. The e2e call spells it `api.notes.update(n, body, { ifMatch:
-  read.version })`; the third argument sends `If-Match: "<v>"`, and any other
-  shape is refused (`loom.e2e-call-options`) rather than dropped.
+  stale — version. The e2e call spells it `NotesApi.updateNote(id: n.id, …,
+  ifMatch: read.version)`, which sends `If-Match: "<v>"`; on an operation whose
+  route reads no such header it is refused (`loom.e2e-call-argument`).
 - **The ruling (M-T6.91).** Node's sentence is canonical, the same call RS-27
   made for the 404-by-id: it names *what* conflicted. When ruled, node raised
   `ConcurrencyError(aggregate, id)` while .NET (EF and Dapper), java, python and

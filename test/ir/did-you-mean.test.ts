@@ -74,7 +74,7 @@ async function messageOf(code: string, s: Slots): Promise<string> {
   return hits[0]!.message;
 }
 
-const ORDER = `let o = api.orders.create({ title: "t", total: 1, priority: "Low", addr: { city: "x" } })`;
+const ORDER = `let o = A.createOrder(title: "t", total: 1, priority: "Low", addr: { city: "x" })`;
 
 describe("IR unknown-name diagnostics suggest the nearest real name", () => {
   it("loom.retrieval-sort-unknown-field — the newcomer repro", async () => {
@@ -186,39 +186,39 @@ describe("IR unknown-name diagnostics suggest the nearest real name", () => {
     expect(m).toContain("has no operation 'bmp'. Did you mean 'bump'?");
   });
 
-  it("loom.e2e-unknown-body-key (create)", async () => {
-    const m = await messageOf("loom.e2e-unknown-body-key", {
-      test: `api.orders.create({ titel: "t", total: 1, priority: "Low", addr: { city: "x" } })`,
+  it("loom.e2e-call-argument (create)", async () => {
+    const m = await messageOf("loom.e2e-call-argument", {
+      test: `A.createOrder(titel: "t", total: 1, priority: "Low", addr: { city: "x" })`,
     });
-    expect(m).toContain("not a create field of 'Order'. Did you mean 'title'?");
+    expect(m).toContain("does not take. Did you mean 'title'?");
   });
 
-  it("loom.e2e-unknown-body-key (operation)", async () => {
-    const m = await messageOf("loom.e2e-unknown-body-key", {
+  it("loom.e2e-call-argument (operation)", async () => {
+    const m = await messageOf("loom.e2e-call-argument", {
       agg: `operation rename(newTitle: string) { title := newTitle }`,
-      test: `${ORDER}  api.orders.rename(o, { newTitel: "u" })`,
+      test: `${ORDER}  A.renameOrder(id: o.id, newTitel: "u")`,
     });
-    expect(m).toContain("not a parameter of 'rename'. Did you mean 'newTitle'?");
+    expect(m).toContain("does not take. Did you mean 'newTitle'?");
   });
 
-  it("loom.e2e-unknown-body-key (workflow run)", async () => {
-    const m = await messageOf("loom.e2e-unknown-body-key", {
-      test: `api.fulfillment.run({ ordrId: "11111111-1111-4111-8111-111111111111" })`,
+  it("loom.e2e-call-argument (workflow start)", async () => {
+    const m = await messageOf("loom.e2e-call-argument", {
+      test: `A.startFulfillment(ordrId: "11111111-1111-4111-8111-111111111111")`,
     });
-    expect(m).toContain("not a parameter of workflow 'Fulfillment'. Did you mean 'orderId'?");
+    expect(m).toContain("does not take. Did you mean 'orderId'?");
   });
 
   it("loom.e2e-unknown-response-field (aggregate read)", async () => {
     const m = await messageOf("loom.e2e-unknown-response-field", {
-      test: `${ORDER}  let g = api.orders.getById(o)  expect(g.titel).toBe("t")`,
+      test: `${ORDER}  let g = A.getOrderById(id: o.id)  expect(g.titel).toBe("t")`,
     });
     expect(m).toContain("does not carry. Did you mean 'title'?");
   });
 
   it("loom.e2e-unknown-response-field (workflow instance)", async () => {
     const m = await messageOf("loom.e2e-unknown-response-field", {
-      test: `${ORDER}  api.fulfillment.run({ orderId: o.id })
-             let one = api.fulfillment.instance(o)  expect(one.statsu).toBe("x")`,
+      test: `${ORDER}  A.startFulfillment(orderId: o.id)
+             let one = A.getFulfillmentInstance(id: o.id)  expect(one.statsu).toBe("x")`,
     });
     expect(m).toContain("does not carry. Did you mean 'status'?");
   });

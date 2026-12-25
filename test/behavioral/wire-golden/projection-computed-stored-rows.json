@@ -23,29 +23,41 @@
       "method": "GET",
       "path": "/api/projections/quotes",
       "status": 200,
-      "body": [
-        {
-          "charged": "7.2500",
-          "code": "HVY",
-          "dear": false,
-          "half": 3,
-          "parcel": "<uuid>",
-          "twice": "5.0000"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "charged": "7.2500",
+            "code": "HVY",
+            "dear": false,
+            "half": 3,
+            "parcel": "<uuid>",
+            "twice": "5.0000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 3,
       "method": "GET",
       "path": "/api/projections/bills",
       "status": 200,
-      "body": [
-        {
-          "code": "HVY",
-          "parcel": "<uuid>",
-          "twice": "5.0000"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "HVY",
+            "parcel": "<uuid>",
+            "twice": "5.0000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 4,

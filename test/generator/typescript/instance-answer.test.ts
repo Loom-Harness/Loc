@@ -1,5 +1,5 @@
 // A workflow's instance has one serializer: its `<W>Instance` record's, or its own where
-// no record says the same.  Which module declares it has no wire effect, so no booted
+// the context declares no record.  Which module declares it has no wire effect, so no booted
 // tier sees a second copy.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
@@ -45,6 +45,7 @@ describe("a workflow's own routes answer its instance", () => {
       "",
       "has routes(of: M)",
       "api/c/record-wires.ts",
+      ["door", "since"],
     ],
     [
       "no record",
@@ -52,21 +53,23 @@ describe("a workflow's own routes answer its instance", () => {
       DOOR,
       '{ route POST "/watches" send C.StartWatch }',
       "api/host/workflows.wire.ts",
+      ["door", "since"],
     ],
     [
       "a record names less",
       "",
       `${DOOR}  response WatchInstance { door: Door id }`,
       '{ route POST "/watches" send C.StartWatch }',
-      "api/host/workflows.wire.ts",
+      "api/c/record-wires.ts",
+      ["door"],
     ],
-  ])("%s", async (_, context, body, api, module) => {
+  ])("%s", async (_, context, body, api, module, fields) => {
     const files = await generateSystemFiles(model(context, body, api));
     const [[path, text] = ["", ""], ...others] = declared(files);
     expect(others).toEqual([]);
     expect(path).toBe(module);
-    expect(text).toContain("since:");
-    expect(text).not.toContain("code");
+    for (const field of ["door", "since", "code"])
+      expect(text.includes(`${field}:`), field).toBe(fields.includes(field));
     expect(files.get(WORKFLOWS)).toContain("watchInstanceWire(");
     expect(errorsIn(files, [WORKFLOWS, module]).filter((e) => /Wire/.test(e))).toEqual([]);
   });

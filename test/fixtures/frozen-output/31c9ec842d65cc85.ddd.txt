@@ -70,17 +70,6 @@ system ExplicitDispatcherSys {
     serves: SalesApi
     port: 4000
   }
-
-  test e2e "a fold runs on the dispatcher boot builds" against d {
-    let o = api.orders.create({ customerId: "c-1", status: "Draft" })
-    api.orders.place(o)
-    expect(api.orderBoard.byKey(o.id).note).toBe("placed")
-    expect(api.orders.getById(o).status).toBe("Placed")
-    expect(api.orders.all().items.length).toBe(1)
-    api.orders.update(o, { customerId: "c-2", status: "Placed" })
-    api.orders.destroy(o)
-    expect(api.orders.getById(o)).toThrow(404)
-  }
 }
 language Domain {
   term Order { plural: Orders }
