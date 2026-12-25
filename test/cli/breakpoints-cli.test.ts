@@ -5,6 +5,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LineIndex } from "../../src/trace/index.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -12,7 +13,7 @@ const cli = path.join(repoRoot, "bin", "cli.js");
 
 // Same fixture shape as test/cli/trace-cli.test.ts — `confirm`'s body carries
 // a `let` + an assignment, real op-body content to resolve breakpoints into.
-const DDL = `
+const DDL = asRoot(`
   system Shop {
     subdomain Sales {
       context Orders has handlers {
@@ -33,7 +34,7 @@ const DDL = `
       serves: none
 }
   }
-`;
+`);
 
 let tmp: string;
 let ddd: string;

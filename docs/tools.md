@@ -312,7 +312,7 @@ What is Loom in the Markdown; everything else is documentation:
 
 Every Loom token keeps the line and column it has in the Markdown, so a diagnostic at `shop.ddd:43:17` points at `shop.loom.md:43:17`. A heading that starts with a code span but names no block keyword is reported as a warning, not dropped silently. Constructs without a `{ … }` body (`criterion`, `function`, a union `payload`) go in a block tagged `loom`.
 
-Tools that write source (`ddd scaffold`, `ddd patch`, the `unfold` code action) edit the generated `.ddd`, and the next conversion overwrites it: make those changes in the Markdown. `md2ddd` refuses to overwrite a `.ddd` it did not write. The fixtures under `test/fixtures/md2ddd/` are worked examples.
+Tools that write source (`ddd scaffold`, `ddd patch`, the `unfold` code action) edit the generated `.ddd`, and the next conversion overwrites it: make those changes in the Markdown. `md2ddd` refuses to overwrite a `.ddd` it did not write. The converted entry opens with the [`version` line](language-reference/01-lexical-structure.md#language-version) of the toolchain, written over the Markdown's first line, so that line must be prose or front matter. The fixtures under `test/fixtures/md2ddd/` are worked examples.
 
 ### Moving storage layout onto the binding: `scripts/codemod-binding-layout.mjs`
 

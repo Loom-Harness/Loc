@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { runEvolution } from "../../web/src/build/evolution.js";
 import type { EvolutionOk, EvolutionTree } from "../../web/src/build/protocol.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // The evolution-diff core (`web/src/build/evolution.ts`) — the playground's
 // migration + wire-contract delta between a pinned baseline and the live edit,
@@ -36,7 +37,7 @@ const MF_WORK = `subdomain Work {
     aggregate Task is optimisticallyConcurrent, has crud { title: string status: Status derived isDone: bool = status == Done }
   }
 }`;
-const MF_MAIN = `import "./work.ddd"
+const MF_MAIN = asRoot(`import "./work.ddd"
 system TaskTracker {
   ui Board has scaffold(subdomains: [Work]) {}
   storage primary { type: postgres }
@@ -45,7 +46,7 @@ system TaskTracker {
   deployable api { platform: node contexts: [Work] dataSources: [workState] port: 3000   serves: WorkApi
 }
   deployable board { platform: web design: mantine targets: api ui: Board port: 3001 }
-}`;
+}`);
 const multiFileTree = (): EvolutionTree => ({
   entryPath: "/workspace/main.ddd",
   files: [
@@ -148,7 +149,7 @@ describe("runEvolution", () => {
   it("a source with no system block reports the no-op warning, still ok", async () => {
     const r = await runEvolution({
       baseline: null,
-      current: tree("context C { aggregate A { x: int } }"),
+      current: tree(asRoot("context C { aggregate A { x: int } }")),
     });
     expect(r.ok).toBe(true);
     const ok = r as EvolutionOk;

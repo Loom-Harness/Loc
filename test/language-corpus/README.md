@@ -19,7 +19,9 @@ The corpus that decides whether a language change is breaking. The gate is
   model only when it has nothing to run.
 - **`v<N>/`** is the snapshot of version `N`, taken at its cut: `models/` (each
   root and its imports, at their repository paths), `references/<root>.json`
-  (each system's reference OpenAPI documents and chain-head schemas) and
+  (each system's reference OpenAPI documents and chain-head schemas),
+  `seams/<root>.json` (for a root with hand-written files, the signatures they
+  are compiled against on node) and
   `manifest.json` (the roots, and the digest of every file). A snapshot never
   changes; the gate pins each manifest's digest.
 

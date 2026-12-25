@@ -2,7 +2,9 @@
 //
 // A breaking change is a model that validated under version N and either stops
 // validating, or whose reference contract `ddd diff` classes
-// `breaking-for-clients` or whose schema it classes `breaking-for-data`.  The
+// `breaking-for-clients` or whose schema it classes `breaking-for-data`, or
+// whose hand-written files on node (an extern body, an adapter, a fake) are
+// asked for another signature.  The
 // corpus that judges it is the shipped models plus the surface fixture set
 // (`test/_helpers/language-corpus.ts`), snapshotted at each cut into
 // `test/language-corpus/v<N>/` with its reference artefacts.
@@ -51,6 +53,7 @@ import {
   surfaceGaps,
   takeSnapshot,
 } from "../_helpers/language-corpus.js";
+import { brokenSeams, type SeamSignatures, seamSignatures } from "../_helpers/seam-signatures.js";
 
 /** The sha256 of each committed snapshot's `manifest.json`.  A cut adds its
  *  entry; nothing edits one. */
@@ -70,7 +73,14 @@ async function judge(dir: string, root: string): Promise<string[]> {
   const refs = JSON.parse(
     fs.readFileSync(path.join(dir, "references", `${root}.json`), "utf8"),
   ) as ModelReferences;
-  return breakingChanges(loaded.loom, refs);
+  const seamsFile = path.join(dir, "seams", `${root}.json`);
+  const seams = fs.existsSync(seamsFile)
+    ? brokenSeams(
+        seamSignatures(loaded.loom),
+        JSON.parse(fs.readFileSync(seamsFile, "utf8")) as SeamSignatures,
+      )
+    : [];
+  return [...breakingChanges(loaded.loom, refs), ...seams];
 }
 
 describe.skipIf(!CUT)("language corpus: the cut", () => {

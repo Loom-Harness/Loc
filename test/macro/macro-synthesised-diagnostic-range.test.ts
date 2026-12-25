@@ -21,7 +21,7 @@ import type { MacroDefinition } from "../../src/macros/api/define.js";
 import { assignStmt, field, operation, primType, stringLit } from "../../src/macros/api/index.js";
 import { _unregisterMacroForTests, registerMacro } from "../../src/macros/registry.js";
 import { loadStdlibMacros } from "../../src/macros/stdlib/index.js";
-import { validate } from "../_helpers/versioned.js";
+import { asRoot, validate } from "../_helpers/versioned.js";
 
 // The registry is process-global and stdlib-first: boot the stdlib before
 // registering, and take the test macro out again when the file ends.
@@ -99,7 +99,7 @@ describe("diagnostics on macro-synthesised code", () => {
         ].join("\n"),
       );
       const ddd = path.join(dir, "single.ddd");
-      fs.writeFileSync(ddd, SOURCE);
+      fs.writeFileSync(ddd, asRoot(SOURCE));
       const r = spawnSync("node", [launcher, "parse", ddd], { encoding: "utf8" });
       const output = `${r.stdout}${r.stderr}`;
       expect(r.status, output).toBe(1);

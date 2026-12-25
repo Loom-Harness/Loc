@@ -30,6 +30,7 @@ import type { EnrichedLoomModel, ExprIR, TypeIR } from "../../src/ir/types/loom-
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const FIXTURE = `system Mini {
   subdomain M {
@@ -73,7 +74,7 @@ const FIXTURE = `system Mini {
 async function loadFixture(): Promise<EnrichedLoomModel> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-validate-integrity-"));
   const file = path.join(dir, "mini.ddd");
-  fs.writeFileSync(file, FIXTURE);
+  fs.writeFileSync(file, asRoot(FIXTURE));
   const services = createDddServices(NodeFileSystem);
   const doc = await services.shared.workspace.LangiumDocuments.getOrCreateDocument(URI.file(file));
   await services.shared.workspace.DocumentBuilder.build([doc], { validation: true });

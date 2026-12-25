@@ -233,7 +233,7 @@ No generated tab: soft-keyword admission is a parse-time concern; the resulting 
 
 ## Language version
 
-`version N` names the language version a model is written for. It is the first statement of the root file (a file no other file imports), before every import; comments may precede it. A toolchain compiles exactly one language version, its own semver major: toolchain `0.x.y` compiles `version 0`, toolchain `1.x.y` compiles `version 1`. `ddd new` writes the line. `version` is a soft keyword: `x.version` and a `version: int` field still parse.
+`version N` names the language version a model is written for. It is the first statement of the root file (a file no other file imports), before every import; comments may precede it. A toolchain compiles exactly one language version, its own semver major: toolchain `0.x.y` compiles `version 0`, toolchain `1.x.y` compiles `version 1`. `ddd new` writes the line, and a generated node backend reports the number on `GET /info`. `version` is a soft keyword: `x.version` and a `version: int` field still parse.
 
 ```ddd
 // main.ddd
@@ -257,7 +257,9 @@ main.ddd:1:1 error: main.ddd is written for language version 1; this toolchain c
 | `loom.version-misplaced` | The line comes after an import or a declaration. |
 | `loom.version-repeated` | A file states its version twice. |
 | `loom.version-not-root` | The line stands in a file another file imports. |
-| `loom.version-missing` | A root file has no line. |
+| `loom.version-missing` | A root file has no line. A file written to be imported reports it until another file imports it. |
+
+The editor's quick fix, and the `fixHint` of `ddd parse --json`, adds a missing line, moves a misplaced one, keeps one of several and removes it from an imported file.
 
 ## `import` & multi-file source
 

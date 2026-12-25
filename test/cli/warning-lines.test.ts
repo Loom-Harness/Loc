@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { WARNING_GROUP_AFTER, warningLines } from "../../src/cli/warning-lines.js";
 import type { LoomDiagnostic } from "../../src/ir/validate/validate.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const warn = (code: string, source: string): LoomDiagnostic => ({
   severity: "warning",
@@ -82,7 +83,7 @@ ${aggs
 describe("`ddd parse` groups repeated warnings", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-warngroup-"));
   const file = path.join(dir, "help.ddd");
-  fs.writeFileSync(file, SOURCE);
+  fs.writeFileSync(file, asRoot(SOURCE));
   const run = (...flags: string[]) => {
     const r = spawnSync("node", [cli, "parse", ...flags, file], { encoding: "utf8" });
     return `${r.stdout ?? ""}${r.stderr ?? ""}`;

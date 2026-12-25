@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { applyPatches, diff, snapshot } from "../../src/api/index.js";
-import { generate, validate } from "../_helpers/versioned.js";
+import { asRoot, generate, validate } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // The transport-neutral toolkit API (src/api/) — the one core every surface
@@ -13,12 +13,12 @@ import { generate, validate } from "../_helpers/versioned.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-const CLEAN = `context Sales has handlers {
+const CLEAN = asRoot(`context Sales has handlers {
   aggregate Order {
     total: int
   }
 }
-`;
+`);
 
 const BARE = `context Sales has handlers {
   aggregate Order { customer: Customer }
@@ -66,7 +66,7 @@ describe("toolkit: generate", () => {
 // A minimal two-deployable system with a SQL backend, in two versions: `SYS_V2`
 // adds an optional `note` column to `SYS_V1` — an additive, non-destructive
 // change (the reverse direction drops it, which is destructive).
-const SYS_V1 = `system Shop {
+const SYS_V1 = asRoot(`system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   api SellingApi has routes(of: Selling)
@@ -81,7 +81,7 @@ const SYS_V1 = `system Shop {
     }
   }
 }
-`;
+`);
 
 const SYS_V2 = SYS_V1.replace(
   "        total: int\n",
@@ -112,7 +112,8 @@ describe("toolkit: diff (evolution)", () => {
   });
 
   it("flags EVERY module the destructive gate refuses, not only the first", async () => {
-    const twoModules = (extra: string) => `system Shop {
+    const twoModules = (extra: string) =>
+      asRoot(`system Shop {
   storage primary { type: postgres }
   subdomain Selling {
     context Sales has handlers {
@@ -129,7 +130,7 @@ describe("toolkit: diff (evolution)", () => {
   deployable sales { platform: node, contexts: [Sales], dataSources: [salesState], port: 3000, serves: none }
   deployable stock { platform: node, contexts: [Stock], dataSources: [stockState], port: 3001, serves: none }
 }
-`;
+`);
     const r = await diff(twoModules(""), twoModules("note: string?"));
     expect(r.ok).toBe(true);
     expect(r.migrations.map((m) => [m.module, m.class]).sort()).toEqual([
