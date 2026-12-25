@@ -151,3 +151,32 @@ describe("the projects of one program", () => {
     expect(sizes(same, 9)).toEqual(["abc"]);
   });
 });
+
+describe("a checker the next sweep reuses", () => {
+  it("judges the next sweep's files on their own", () => {
+    const c = checker();
+    const shared = "export type T = number;\n";
+    const user = (value: string) =>
+      `import type { T } from "./t";\nimport ts from "typescript";\nexport const x: T = ${value};\nexport const v: string = ts.version;\n`;
+    expect(c.check([project("p", { "src/a.ts": user("1"), "src/t.ts": shared })])).toEqual([]);
+    c.reset();
+    const next = c.check([
+      project("p", { "src/a.ts": user('"no"'), "src/t.ts": shared }),
+      project("q", { "src/a.ts": 'import x from "no-such-package";\nexport { x };\n' }),
+    ]);
+    expect(next.map((e) => `${e.id} ${e.file} TS${e.code}`)).toEqual([
+      "p src/a.ts TS2322",
+      "q src/a.ts TS2307",
+    ]);
+  });
+
+  it("is reused only where its install has every package, in the version asked for", () => {
+    const asks = (dependencies: Record<string, string>) =>
+      project("p", { "package.json": JSON.stringify({ dependencies }) });
+    const c = checker();
+    c.installed = { a: "1", b: "2" };
+    expect(c.covers([asks({ a: "1" }), asks({ b: "2" })])).toBe(true);
+    expect(c.covers([asks({ a: "1", c: "1" })])).toBe(false);
+    expect(c.covers([asks({ a: "2" })])).toBe(false);
+  });
+});
