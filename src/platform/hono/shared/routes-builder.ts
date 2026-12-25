@@ -1,6 +1,5 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsDeclSlot, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
-import { numericEncode } from "../../../generator/_numeric/target.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
 import {
   PROVENANCED_REQUEST_ERROR,
@@ -10,7 +9,6 @@ import {
   discriminatedUnionZod,
   opUnionResponses,
   type UnionMemberField,
-  type UnionMoneyKey,
   unionMemberObjects,
   unionMembers,
 } from "../../../generator/_payload/union-wire.js";
@@ -19,7 +17,6 @@ import {
   FILE_REF_ZOD,
   isNullishZod,
   nullishZod,
-  tsInstantWire,
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
 import { historyReaderRef } from "../../../generator/typescript/emit/history-query.js";
@@ -30,7 +27,6 @@ import {
   obsModule,
   repositoryModule,
 } from "../../../generator/typescript/layout.js";
-import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
   domainTypeRef,
@@ -1347,26 +1343,4 @@ function unionWireToDomain(expr: string, variants: TypeIR[], ctx: BoundedContext
   const last = arms.pop()!;
   const chain = arms.map((a) => `u.type === ${a.tag} ? ${a.object} : `).join("");
   return `((u: any) => ${chain}${last.object})(${expr})`;
-}
-
-/** One `key: <encoded>` entry of a union variant's wire re-encode: a money
- *  leaf through the money codec, an instant leaf through the canonical instant
- *  spelling, a value object rebuilt as its own fields with those positions
- *  encoded in turn. */
-export function tsMoneyEntry(k: UnionMoneyKey, recv: string): string {
-  const access = `${recv}.${k.key}`;
-  const wire =
-    k.kind === "vo"
-      ? `{ ...${k.redacts ? `(${access} as unknown as { toJSON(): object }).toJSON()` : access}, ${k.fields.flatMap((f) => (f.money && tsNeedsEncode(f.money) ? [tsMoneyEntry(f.money, access)] : [])).join(", ")} }`
-      : k.kind === "instant"
-        ? tsInstantWire(access)
-        : numericEncode(TS_NUMERIC, "money", "dto-map", access);
-  return `${k.key}: ${k.optional ? `${access} == null ? null : ${wire}` : wire}`;
-}
-
-/** True when `k` is, or holds, a money or instant position — a value whose
- *  JS serialization is not its wire spelling. */
-export function tsNeedsEncode(k: UnionMoneyKey): boolean {
-  if (k.kind === "money" || k.kind === "instant") return true;
-  return k.fields.some((f) => f.money !== undefined && tsNeedsEncode(f.money));
 }

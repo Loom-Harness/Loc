@@ -54,6 +54,7 @@ import type {
   SystemIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import { isTphConcrete } from "../util/inheritance.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { hasTenantOwned } from "../util/tenant-stance.js";
 import { declaringContext, sharesStorage } from "./gathered-read.js";
@@ -63,7 +64,8 @@ export type RefScope =
   /** The target is `tenantOwned`: it resolves only among the rows of the
    *  writing row's tenant. */
   | "row-tenant"
-  /** No tenant constraint: the foreign key admits every existing row. */
+  /** No tenant constraint: the foreign key admits every existing row
+   *  (narrowed to the subtype by `subtypeReferences`). */
   | "global"
   /** The target has no table beside the row, so no write-time check is
    *  possible. */
@@ -171,6 +173,22 @@ export function admittedReferences(
   hosted: readonly AggregateIR[],
 ): ScopedReference[] {
   return scopedReferences(agg, hosted).filter((r) => r.scope === "row-tenant");
+}
+
+/** The references of `agg` the foreign key alone would admit too widely: a
+ *  global reference to a subtype whose table its siblings share.  The save
+ *  asks that the row is of the named subtype. */
+export function subtypeReferences(
+  agg: AggregateIR,
+  hosted: readonly AggregateIR[],
+): ScopedReference[] {
+  const pool = [...hosted];
+  return scopedReferences(agg, hosted).filter((r) => {
+    const target = pool.find((a) => a.name === r.target);
+    return (
+      r.scope === "global" && !r.unchecked && target !== undefined && isTphConcrete(target, pool)
+    );
+  });
 }
 
 function referenceShape(

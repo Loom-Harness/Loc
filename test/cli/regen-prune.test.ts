@@ -137,8 +137,13 @@ describe("generate system — files the model no longer produces", () => {
     fs.writeFileSync(path.join(out, pinned), "mine\n");
     //  (b) a dot-entry and a build tool's directory inside a generated folder.
     fs.writeFileSync(path.join(out, "api", ".env"), "SECRET=1\n");
-    fs.mkdirSync(path.join(out, "webApp", "node_modules", "x"), { recursive: true });
-    fs.writeFileSync(path.join(out, "webApp", "node_modules", "x", "index.js"), "\n");
+    fs.mkdirSync(path.join(out, "web_app", "node_modules", "x"), { recursive: true });
+    fs.writeFileSync(path.join(out, "web_app", "node_modules", "x", "index.js"), "\n");
+    //  (d) a CA certificate dropped into a deployable's `certs/` for its build.
+    fs.mkdirSync(path.join(out, "api", "certs"), { recursive: true });
+    fs.writeFileSync(path.join(out, "api", "certs", "proxy.crt"), "CA\n");
+    //  (e) the lock file installing a generated project writes.
+    fs.writeFileSync(path.join(out, "web_app", "package-lock.json"), "{}\n");
     //  (c) a file at the output root (the team's own README, a licence).
     fs.writeFileSync(path.join(out, "LICENSE"), "ours\n");
 
@@ -179,8 +184,10 @@ describe("generate system — files the model no longer produces", () => {
     // Nothing else was touched.
     expect(fs.readFileSync(path.join(out, pinned), "utf8")).toBe("mine\n");
     expect(fs.existsSync(path.join(out, "api", ".env"))).toBe(true);
-    expect(fs.existsSync(path.join(out, "webApp", "node_modules", "x", "index.js"))).toBe(true);
+    expect(fs.existsSync(path.join(out, "web_app", "node_modules", "x", "index.js"))).toBe(true);
     expect(fs.readFileSync(path.join(out, "LICENSE"), "utf8")).toBe("ours\n");
+    expect(fs.existsSync(path.join(out, "api", "certs", "proxy.crt"))).toBe(true);
+    expect(fs.existsSync(path.join(out, "web_app", "package-lock.json"))).toBe(true);
     // A clean tree reports nothing.
     const clean = runCli(["generate", "system", dddPath, "-o", out]);
     expect(clean.stdout).not.toMatch(/not produced by the model/);

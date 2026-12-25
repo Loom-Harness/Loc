@@ -143,7 +143,7 @@ describe("MikroORM broker channels", () => {
     // `db` here is the EntityManager (mikro connection) index.ts hands to
     // bootApp, and the tee wraps the in-process dispatcher built on it.
     expect(index).toContain("const db = orm.em;");
-    expect(index).toContain("await bootApp(db);");
+    expect(index).toContain("await underBootLock(() => bootApp(db));");
     expect(boot).toContain(
       "const app = createApp(db, channelPublishTee(channelTransports, requestEvents));",
     );

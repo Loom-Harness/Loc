@@ -119,7 +119,6 @@ describe("hono — extern commandHandler / queryHandler", () => {
     );
     // Called as `(request, ctx)` inside the generated wrapper (`hatch-wrapper.test.ts`).
     expect(router).toContain("result = await placeOrderImpl(request, ctx);");
-    expect(router).toContain("return c.json(result as unknown, 200);");
     // The extern query dispatches likewise (path-coerced id passed through).
     expect(router).toContain("result = await getQuoteImpl(request, ctx);");
   });

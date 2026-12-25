@@ -34,8 +34,18 @@ const WRITE_PATH_EMITTERS = [
   "src/platform/hono/shared/routes-builder.ts",
   "src/platform/hono/shared/emit.ts",
   "src/platform/hono/shared/workflow-builder.ts",
+  "src/platform/hono/shared/workflow/reactors.ts",
+  "src/platform/hono/shared/workflow/route.ts",
+  "src/platform/hono/shared/workflow/state.ts",
+  "src/platform/hono/shared/workflow/statements.ts",
   "src/platform/hono/shared/workflow-eventsourced-builder.ts",
   "src/platform/hono/shared/explicit-handlers-builder.ts",
+  "src/platform/hono/shared/explicit-handlers/dispatch.ts",
+  "src/platform/hono/shared/explicit-handlers/route.ts",
+  "src/platform/hono/shared/explicit-handlers/route-answers.ts",
+  "src/platform/hono/shared/explicit-handlers/route-body.ts",
+  "src/platform/hono/shared/explicit-handlers/route-hatch.ts",
+  "src/platform/hono/shared/explicit-handlers/route-registration.ts",
   "src/generator/typescript/repository-builder.ts",
   "src/generator/typescript/repository-save-builder.ts",
   "src/generator/typescript/repository-document-builder.ts",
@@ -67,7 +77,7 @@ describe("node checksVersion census — source", () => {
         .filter((l) => l.text.includes('req.header("if-match")')),
     );
     expect(sites.map((s) => s.rel)).toEqual([
-      "src/platform/hono/shared/explicit-handlers-builder.ts",
+      "src/platform/hono/shared/explicit-handlers/route-body.ts",
     ]);
     // Fact-driven: the read is taken only where the concurrency plan says the
     // handler reads the header.
