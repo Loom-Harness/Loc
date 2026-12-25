@@ -1,5 +1,7 @@
 # D-PROJECTION-PARAMS — a query-time projection's declared parameters are its only filter, checked like operation inputs
 
+**Reference:** [ch 10 § Parameters — the only filter input](../language-reference/10-repositories-and-queries.md#parameters--the-only-filter-input)
+
 **Status:** PINNED (owner ruling 15 on the projection semantics plan, 2026-11-13).
 
 **Question.** A parameterised query-time projection (`projection X(p: T) { from … where … }`)

@@ -1,5 +1,7 @@
 # D-DECIMAL-EXACT-MOMENT — decimal exactness ships as ONE PR with every wire golden re-captured
 
+**Reference:** [ch 05 § Arithmetic & widening](../language-reference/05-expressions.md#arithmetic--widening)
+
 **Status:** applied — the proposed default took effect 2026-09-13 (merged to `main` 2026-09-11 in #2863; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0). The
 *semantic* ruling was already given by the owner on 2026-09-07 (`decimal`
 arithmetic is EXACT) and is **not** re-opened here; what this entry rules is the

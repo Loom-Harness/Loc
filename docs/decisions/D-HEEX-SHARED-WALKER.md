@@ -1,5 +1,7 @@
 # D-HEEX-SHARED-WALKER — Phoenix LiveView renders on the shared walker core; there is no second page walker
 
+**Reference:** none — internal frontend generator architecture
+
 **Status:** PINNED, 2026-11-11. Supersedes the June 2026 architecture review's
 §5 call to keep the HEEx page walker separate
 ([history](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/architecture-review-2026-06.md)).
