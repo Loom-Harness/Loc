@@ -183,7 +183,7 @@ describe("ddd trace over a generated system's debug/sourcemap.json", () => {
 
     expect(annotated).toContain("[macro scaffold]");
     // The macro call site resolves to a real .ddd line too (the `ui
-    // SalesUi with scaffold(...)` declaration), not just a bare marker.
+    // SalesUi has pages(…)` declaration), not just a bare marker.
     const callLine = new LineIndex(SOURCE).lineOf(
       region.origin.kind === "macro" ? region.origin.call.span[0] : -1,
     );

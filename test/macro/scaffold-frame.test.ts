@@ -1,4 +1,4 @@
-// The `frame:` that `scaffold(…)` / `pages(of: …)` write around their pages
+// The `frame:` that `pages(of: …)` writes around their pages
 // (`src/macros/stdlib/scaffold/_frame.ts`).
 //
 // What this proves: which regions, links and controls the macro writes for a

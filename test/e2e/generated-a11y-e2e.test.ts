@@ -12,6 +12,7 @@ import { type PackFormat, packFormatForBuiltin } from "../../src/util/builtin-fo
 import { withPlurals } from "../_helpers/plurals.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
+import { reactBuildPacks, reactPackId } from "./react-build-cases.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 
 // ---------------------------------------------------------------------------
@@ -65,14 +66,16 @@ type A11yFormat = PackFormat | "feliz";
 // pack name the format map doesn't know (a custom pack path), so an unexpected
 // value still exercises the (default) React path rather than crashing.
 const FORMAT: A11yFormat = IS_FELIZ ? "feliz" : (packFormatForBuiltin(PACK) ?? "tsx");
+const FROZEN_REACT_PACK = reactBuildPacks.some(
+  (p) => reactPackId(p) === PACK && PACK_FAMILY_FACTS[p.family].frozen,
+);
 // React on the live pack drives an example; every frozen pack drives the shared
 // static system below, since a frozen pack renders no api call.
 // LOOM_A11Y_EXAMPLE names an example for any React pack.
 const EXAMPLE: string | undefined =
   FORMAT !== "tsx"
     ? undefined
-    : (process.env.LOOM_A11Y_EXAMPLE ??
-      (PACK_FAMILY_FACTS[PACK.split("@")[0]!]?.frozen ? undefined : "examples/showcase.ddd"));
+    : (process.env.LOOM_A11Y_EXAMPLE ?? (FROZEN_REACT_PACK ? undefined : "examples/showcase.ddd"));
 
 // axe impact tiers we gate on.  "minor"/"moderate" are surfaced in the log but
 // don't fail the build yet (the proposal targets the AA-blocking floor first).
@@ -91,8 +94,8 @@ const FRAMEWORK_BY_FORMAT: Record<Exclude<A11yFormat, "heex">, string> = {
 const platformFor = (format: Exclude<A11yFormat, "heex">): string =>
   format === "feliz" ? "feliz" : "web";
 
-/** Shared system for the frozen packs — two aggregates, each with a list
- *  and a new page in its own `area`, and a home page, all over page state: these
+/** Shared system for the frozen packs — two aggregates, each with a list, a new
+ *  and a detail page in its own `area`, and a home page, all over page state: these
  *  frameworks render no api call.  The ui's `framework:` and the deployable's
  *  `platform:` are filled per framework; `injectDesign` adds the pack.
  *
@@ -154,6 +157,10 @@ function staticSystem(profile: FrameworkProfile): string {
               Button { "Next step", onClick: advance }
             }
           }
+          page Detail {
+            route: "/orders/:id"
+            body: Stack { Heading { "Order", level: 1 }, Text { id } }
+          }
         }
         area Customers {
           page List {
@@ -171,6 +178,10 @@ function staticSystem(profile: FrameworkProfile): string {
               Group { Stat { "Customers", 2 }, Stat { "Companies", 1 } },
               Button { "Back", to: "/customers" }
             }
+          }
+          page Detail {
+            route: "/customers/:id"
+            body: Stack { Heading { "Customer", level: 1 }, Text { id } }
           }
         }
       }

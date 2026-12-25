@@ -42,7 +42,7 @@ export const reactBuildExamples: readonly ReactBuildExample[] = [
   // full primitive surface compiling under each pack.
   //
   // `extraReactDirs` type-checks the SECOND web deployable too: `admin_web`
-  // is a `has scaffold(...)` UI over the `Accounts` subdomain, whose `Squad`
+  // is a `has pages(…)` UI over the `Accounts` subdomain, whose `Squad`
   // is `softDeletable` (an `internal` field).  A scaffold that rendered that
   // off-wire field emits TSX the client DTO can't satisfy — a bug that shipped
   // undetected precisely because the gate only ever compiled the FIRST

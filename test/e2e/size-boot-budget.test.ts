@@ -5,7 +5,7 @@
 //
 //   bundle:<framework>/<pack> — gzip bytes of the built frontend's js + css
 //     (the generated project `npm install`ed and `npm run build`), over one
-//     fixed scaffold fixture;
+//     fixed set of static pages, which every pack renders;
 //   boot:<backend>           — ms from `docker compose up -d` (images already
 //     built, so this is the process + migrations + first DB round-trip, not the
 //     image build) to the first 200 on the backend's `/ready`.
@@ -29,7 +29,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { SIZE_BOOT_CELLS, type SizeBootCell } from "../budget/size-boot-cells.js";
 import { type BudgetFile, budgetFailures, evaluateBudget } from "../budget/size-boot-ratchet.js";
@@ -65,22 +64,100 @@ const DOMAIN = `
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }`;
 
-const frontendSystem = (framework: string, pack: string): string =>
-  bindUiApis(`
+const frontendSystem = (framework: string, pack: string): string => `
 system Budget {${DOMAIN}
-  ui Web has pages(of: [SalesApi]), home {
+  ui Web {
     framework: ${framework}
+    page Home {
+      route: "/"
+      body: Stack {
+        Heading { "Welcome", level: 1 },
+        Anchor { "Customers", to: "/customers" },
+        Anchor { "Orders", to: "/orders" }
+      }
+    }
+    area Customers {
+      page List {
+        route: "/customers"
+        state { names: string[]  pageNum: int = 1 }
+        action load() { names := ["one", "two", "three"] }
+        body: Stack {
+          Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Customers" } },
+          Toolbar {
+            Heading { "Customers", level: 1 },
+            Button { "Load", onClick: load },
+            Button { "New customer", to: "/customers/new" }
+          },
+          Paper {
+            Table {
+              Column { "Name", n => n },
+              rows: names, keyExpr: "idx",
+              page: pageNum, pageSize: 2, testid: "customers-list"
+            }
+          },
+          Empty { "Nothing else here." }
+        }
+      }
+      page New {
+        route: "/customers/new"
+        state { name: string = ""  about: string = ""  secret: string = "" }
+        body: Card { "New customer", Field { "Name", bind: name }, MultilineField { "About", bind: about }, PasswordField { "Secret", bind: secret } }
+      }
+      page Detail {
+        route: "/customers/:id"
+        body: Stack {
+          Heading { "Customer", level: 1 },
+          Paper { KeyValueRow { "Id", Text { id } }, KeyValueRow { "Placed", DateDisplay { "2026-01-01" } } },
+          Alert { "This customer is a sample." }
+        }
+      }
+    }
+    area Orders {
+      page List {
+        route: "/orders"
+        state { names: string[]  pageNum: int = 1 }
+        action load() { names := ["one", "two", "three"] }
+        body: Stack {
+          Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Orders" } },
+          Toolbar {
+            Heading { "Orders", level: 1 },
+            Button { "Load", onClick: load },
+            Button { "New order", to: "/orders/new" }
+          },
+          Paper {
+            Table {
+              Column { "Name", n => n },
+              rows: names, keyExpr: "idx",
+              page: pageNum, pageSize: 2, testid: "orders-list"
+            }
+          },
+          Empty { "Nothing else here." }
+        }
+      }
+      page New {
+        route: "/orders/new"
+        state { quantity: int = 0  rush: bool = false  status: string = "open" }
+        body: Card { "New order", NumberField { "Quantity", bind: quantity }, Toggle { "Rush", bind: rush }, SelectField { "Status", bind: status, options: ["open", "closed"] } }
+      }
+      page Detail {
+        route: "/orders/:id"
+        body: Stack {
+          Heading { "Order", level: 1 },
+          Paper { KeyValueRow { "Id", Text { id } }, KeyValueRow { "Placed", DateDisplay { "2026-01-01" } } },
+          Alert { "This order is a sample." }
+        }
+      }
+    }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }
   deployable web { platform: web design: "${pack}" targets: api ui: Web port: 3001 }
-}`);
+}`;
 
 const BOOT_PORT = 8080;
-const backendSystem = (platform: string): string =>
-  bindUiApis(`
+const backendSystem = (platform: string): string => `
 system Budget {${DOMAIN}
   deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [st] serves: SalesApi port: ${BOOT_PORT} }
-}`);
+}`;
 
 // --- cells -------------------------------------------------------------------
 

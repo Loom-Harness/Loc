@@ -11,7 +11,7 @@
 // wrote, or collided with a same-named page in another area.
 //
 // No `.ddd` in the repo hand-authored an `area { … }` block (every area came
-// from `has scaffold(..., api: [SalesApi])`, which only emits flat single-level ones), so the
+// from `has pages(of: [SalesApi])`, which only emits flat single-level ones), so the
 // whole family shipped uncovered.  These are the regression pins; the compile
 // half lives in the per-PR frontend build gates, which now see a nested area
 // through `web/src/examples/dashboard-system.ddd`.

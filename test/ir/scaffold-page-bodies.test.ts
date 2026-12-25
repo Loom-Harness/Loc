@@ -2,7 +2,7 @@
 //
 // Every scaffold page — list / detail / form AND the Home / WorkflowsIndex /
 // ViewsIndex dashboards — carries its full body tree directly from the
-// `has scaffold(..., api: [SalesApi])` macro (`_body-builders.ts`); there is no IR-phase
+// `has pages(of: [SalesApi])` macro (`_body-builders.ts`); there is no IR-phase
 // expander or sentinel left.  This file pins that macro-scaffolded pages lower
 // to full Stack / QueryView / Form trees with NO leftover `scaffold*`/`Home()`
 // call.
