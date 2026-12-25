@@ -8,24 +8,44 @@
 // `save` takes only what an act returned, so the compiler sees a forgotten
 // `await` on the first act on a row; `save` itself sees one on a later act.
 //
-// The types tell the rows apart where nobody writes around them.  An alias, an `any`
-// or an array of the wider type does, and compiles, so the acts are recorded here as
-// well, and a store takes a row by its record.
+// The types tell the rows apart where nobody writes around them.  A value out of JSON, an
+// untyped library or somebody else's alias does, and compiles.  So one record per row says
+// what the gated functions made of it, and a store takes a row by that record.  It answers
+// whether a gated function handed the row out, never whether the database holds it: a
+// store only updates in `save` and only inserts in `insert`.
 
 /** What a store may do with a row: `insert`, `save` or `remove` it. */
 export type Passed = "new" | "changed" | "removed";
 
-const passed = new WeakMap<object, Passed>();
+interface RowRecord {
+  /** The acts still running on the row, oldest first. */
+  readonly acts: string[];
+  /** Undefined on a row as it was loaded. */
+  passed?: Passed | undefined;
+  /** The act that failed partway through changing the row. */
+  partway?: string;
+}
 
-/** The act that failed partway through changing a row. */
-const partway = new WeakMap<object, string>();
+const records = new WeakMap<object, RowRecord>();
 
-/** The acts still running on a row, oldest first. */
-const running = new WeakMap<object, string[]>();
+const recordOf = (row: object): RowRecord => {
+  let record = records.get(row);
+  if (record === undefined) records.set(row, (record = { acts: [] }));
+  return record;
+};
+
+/** A store was handed a row no gated function made ready for it.  The code that wrote
+ *  around them is wrong, not the request, so this is answered as a 500. */
+export class UngatedRow extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UngatedRow";
+  }
+}
 
 /** Records that a row's gate has passed.  Only a gates module may import it. */
 export function pass<Row extends object>(row: Row, as: Passed): Row {
-  passed.set(row, as);
+  recordOf(row).passed = as;
   return row;
 }
 
@@ -37,12 +57,12 @@ export function gatedAsync<Result>(
   act: string,
   run: () => Promise<Result>,
 ): Promise<Result> {
-  const acts = running.get(row) ?? [];
-  running.set(row, acts);
+  const record = recordOf(row);
+  const { acts } = record;
   acts.push(act);
   const result = run()
     .then((answer) => {
-      if (passed.get(row) !== "new") passed.set(row, "changed");
+      if (record.passed !== "new") record.passed = "changed";
       return answer;
     })
     .finally(() => acts.splice(acts.indexOf(act), 1));
@@ -58,7 +78,7 @@ export function change<Result>(row: object, act: string, operation: () => Result
   try {
     return operation();
   } catch (err) {
-    partway.set(row, act);
+    recordOf(row).partway = act;
     throw err;
   }
 }
@@ -66,19 +86,20 @@ export function change<Result>(row: object, act: string, operation: () => Result
 /** Refuses a row a store may not take: an act is still running on it, one failed
  *  partway, or none made it what `as` says. */
 export function assertPassed(row: object, as: Passed): void {
-  const act = running.get(row)?.[0];
-  if (act !== undefined) throw new Error(`${act} was not awaited before the row was saved`);
-  const failed = partway.get(row);
-  if (failed !== undefined)
-    throw new Error(`${failed} failed partway through this row: load it again to change it`);
-  const is = passed.get(row);
-  if (is !== as)
-    throw new Error(
-      `a store takes a ${as} row, and this one is ${is ?? "as it was loaded"}: only the functions of its gates module change a row`,
+  const record = records.get(row);
+  const act = record?.acts[0];
+  if (act !== undefined) throw new UngatedRow(`${act} was not awaited before the row was saved`);
+  if (record?.partway !== undefined)
+    throw new UngatedRow(
+      `${record.partway} failed partway through this row: load it again to change it`,
+    );
+  if (record?.passed !== as)
+    throw new UngatedRow(
+      `a store takes a ${as} row, and this one is ${record?.passed ?? "as it was loaded"}: only the functions of its gates module change a row`,
     );
 }
 
 /** The new row is stored: the next act on it makes it a changed one. */
 export function stored(row: object): void {
-  passed.delete(row);
+  recordOf(row).passed = undefined;
 }
