@@ -221,7 +221,7 @@ export function renderStdlibMarkdown(): string {
     "",
     `\`Currency\` declares the ${ISO_4217_CODES.length} active ISO 4217 alphabetic codes.  The`,
     "operators over `Money` and the currency check are in",
-    "[`language.md`](language.md#money-and-currency--an-amount-with-its-currency).",
+    "[`language.md`](language-reference/05-expressions.md#money-and-currency--operators).",
     "",
   );
 
