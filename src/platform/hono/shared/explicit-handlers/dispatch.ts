@@ -22,7 +22,10 @@ import {
   savesOwedAtExit,
 } from "../../../../ir/plan/index.js";
 import { entryLimits, gatesTakenAhead } from "../../../../ir/plan/rate-limit.js";
-import type { RouteConcurrency } from "../../../../ir/plan/route-concurrency.js";
+import {
+  handlerConcurrency,
+  type RouteConcurrency,
+} from "../../../../ir/plan/route-concurrency.js";
 import type {
   EnrichedBoundedContextIR,
   QueryHandlerIR,
@@ -115,9 +118,14 @@ export function countedEntry(
   });
 }
 
+/** Whether a handler's dispatch counts its calls, and so asks whether it is
+ *  the entry of its request. */
+const isCounted = (h: Handler, ctx: EnrichedBoundedContextIR): boolean =>
+  entryLimits(h, ctx).length > 0;
+
 /** The argument by which a route tells a counted dispatch it is the entry. */
 export function entryArg(h: Handler, ctx: EnrichedBoundedContextIR): string {
-  return entryLimits(h, ctx).length > 0 ? ", true" : "";
+  return isCounted(h, ctx) ? ", true" : "";
 }
 
 const dispatchName = (record: string): string => `dispatch${record}`;
@@ -151,7 +159,8 @@ export interface DispatchBlock {
  *  route binds the record and answers the result; a later caller (the
  *  command bus, a workflow `send`) calls the same function. */
 export function dispatchFunction(
-  context: string,
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
   record: string,
   param: { name: string; fields: { field: string; type: TypeIR; patched?: boolean }[] },
   routeBody: readonly string[],
@@ -166,8 +175,8 @@ export function dispatchFunction(
     `${readsLocalName(text, "events") ? "events" : "_events"}: ${TT.DomainEventDispatcher}`,
     `${DOMAIN_NAMES.ts.binding(param.name)}: ${record}`,
     ...(usesUser ? [`__currentUser?: import("${authModule("user-types")}").User`] : []),
-    ...(readsLocalName(text, "__entry") ? ["__entry = false"] : []),
-    ...(readsLocalName(text, "__cc") ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
+    ...(isCounted(h, ctx) ? ["__entry = false"] : []),
+    ...(handlerConcurrency(ctx, h) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
   ];
   // The caller passes the request's user, absent on an anonymous call.  The
   // body reads it as the route that owned it did: bound as the user type (a
@@ -179,7 +188,7 @@ export function dispatchFunction(
     );
   }
   return {
-    context,
+    context: ctx.name,
     record,
     fn: dispatchName(record),
     usesUser,

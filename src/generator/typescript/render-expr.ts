@@ -134,6 +134,9 @@ export interface TsRenderContext {
    *  module whose imports are derived spells it as a symbol (`domainTypeRef`);
    *  unset, the bare name the file imports by hand. */
   typeName?: (type: string) => string;
+  /** Text a resource client's helper renders as, `resource` absent for a typed
+   *  call of another deployable's api (one client module holds them all). */
+  clientHelper?: (helper: string, resource: string | undefined) => string;
 }
 
 const typeName = (ctx: TsRenderContext, type: string): string => ctx.typeName?.(type) ?? type;
@@ -602,7 +605,8 @@ function renderCall(
       // the response parsed at the boundary.  Awaited inline so it composes in
       // any expression position, exactly like `resource-op`.
       const op = e.remoteApiOp!;
-      return `(await ${op.resourceName}$${op.operationId}(${argList}))`;
+      const helper = `${op.resourceName}$${op.operationId}`;
+      return `(await ${ctx.clientHelper?.(helper, undefined) ?? helper}(${argList}))`;
     }
     case "resource-op": {
       // A verb call on an ambient resource handle.  The
@@ -610,7 +614,8 @@ function renderCall(
       // helper that owns the SDK mapping; the call site is uniform and
       // awaited inline so it composes in any expression position.
       const op = e.resourceOp!;
-      return `(await ${op.resourceName}$${op.verb}(${argList}))`;
+      const helper = `${op.resourceName}$${op.verb}`;
+      return `(await ${ctx.clientHelper?.(helper, op.resourceName) ?? helper}(${argList}))`;
     }
     case "domain-service": {
       // `Pricing.quote(cart, customer)` — generated TS service namespace.  A

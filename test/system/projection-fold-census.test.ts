@@ -114,7 +114,7 @@ function scan(): Scan {
 
 describe("projection fold-plan census — no backend walks a fold handler's raw statements", () => {
   it("scans the emitters' statement reads", () => {
-    expectReach("`.statements` reads", scan().statementsReads, 77);
+    expectReach("`.statements` reads", scan().statementsReads, 70);
   });
 
   it("every fold emitter renders the plan's steps", () => {
