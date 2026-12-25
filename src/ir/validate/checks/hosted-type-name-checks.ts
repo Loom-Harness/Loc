@@ -7,7 +7,7 @@
 // namespace: `Domain/Enums/Status.cs`, `domain/order.ts`, `app/<context>/domain.py`,
 // a single `value-objects.ts` / `events.py` module.  Two hosted contexts that
 // each declare an `aggregate Order`, a `valueObject Money`, an `enum Status`,
-// an `event Done`, a `workflow place`, a handler or a payload therefore write the same output path (java / .NET refuse
+// an `event Done`, a `workflow place`, a domain service, a handler or a payload therefore write the same output path (java / .NET refuse
 // with an emission-clobber crash) or the same module-level symbol (node /
 // python / elixir silently keep one declaration and drop the other's fields).
 // The names are legal within their own context, so no per-context check sees
@@ -25,6 +25,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { builtinDescriptor, runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { plural } from "../../../util/naming.js";
+import { PARSE_SERVICE } from "../../../util/parse-methods.js";
 import type { BoundedContextIR, DeclaredSystemIR, PayloadIR } from "../../types/loom-ir.js";
 import { macroNameOf, type OriginRef } from "../../types/origin.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -37,6 +38,7 @@ type TypeKind =
   | "event"
   | "workflow"
   | "handler"
+  | "domain service"
   | "payload";
 
 /** A type a context sees: its kind, its name, the aggregate whose diagnostic
@@ -61,6 +63,10 @@ function declaredTypes(ctx: BoundedContextIR): DeclaredType[] {
   for (const e of ctx.enums) if (!e.systemLevel && !e.builtin) out.push(["enum", e.name]);
   for (const e of ctx.events) out.push(["event", e.name, sharingHost(e, ctx)]);
   for (const w of ctx.workflows) out.push(["workflow", w.name]);
+  // The built-in parse service is reported on its own
+  // (`validateHostedSharedRecords`).
+  for (const s of ctx.domainServices)
+    if (s.name !== PARSE_SERVICE) out.push(["domain service", s.name]);
   for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])])
     out.push(["handler", h.name, handlerAggregate(h.name, ctx)]);
   // An event is reachable as a same-named payload (already reported as the
