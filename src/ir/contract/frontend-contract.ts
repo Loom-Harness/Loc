@@ -50,7 +50,7 @@ import type {
   ValueObjectIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection } from "../types/loom-ir.js";
-import type { LoweredEventIR, LoweredFieldIR } from "../types/lowered.js";
+import type { LoweredEventIR, LoweredFieldIR, LoweredPayloadIR } from "../types/lowered.js";
 import {
   type ApiOperationIR,
   type ApiOperationParamIR,
@@ -485,7 +485,7 @@ const responseRule = record<ContractResponse>("ContractResponse", {
   ),
 });
 
-const payloadRule = record<PayloadIR>("PayloadIR", {
+const payloadRule = record<LoweredPayloadIR>("PayloadIR", {
   name: keep,
   kind: keep,
   fields: list(fieldIR),

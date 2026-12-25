@@ -1,7 +1,7 @@
 // The members a node carries that only `src/ir/` may read.
 //
 // `FieldIR`, `WireField`, `AggregateIR`, `UniqueKeyIR`,
-// `OperationIR` and `EventIR` are the types everything outside
+// `OperationIR`, `EventIR`, `EnumIR`, `ValueObjectIR` and `PayloadIR` are the types everything outside
 // `src/ir/` holds.  They do not name the members declared here, so a generator
 // that reads one does not compile: what it needs is the answer of a function
 // in `src/ir/`.  The object is the same one; the doors here are the only way
@@ -13,7 +13,7 @@
 // naming the full type is enough to read it.
 
 import type { AggregateIR, SavePreconditionIR } from "./aggregate.js";
-import type { EventIR } from "./context.js";
+import type { EnumIR, EventIR, PayloadIR, ValueObjectIR } from "./context.js";
 import type { ExprIR } from "./expr.js";
 import type { FieldIR, OperationIR, UniqueKeyIR, WireField } from "./members.js";
 
@@ -73,8 +73,24 @@ export interface LoweredOperationIR extends OperationIR {
  *  full type and enrichment spreads it. */
 export const loweredOperation = (op: OperationIR): LoweredOperationIR => op as LoweredOperationIR;
 
+interface Published {
+  /** `published` on the declaration: other contexts may use it.  Absent on
+   *  a declaration internal to its context.  Read through
+   *  `src/ir/plan/published-part.ts`. */
+  declaredPublished?: true;
+}
+
+export interface LoweredEnumIR extends EnumIR, Published {}
+export interface LoweredValueObjectIR extends ValueObjectIR, Published {}
+export interface LoweredPayloadIR extends PayloadIR, Published {}
+
+/** Any declaration `published` can open, read with its flag. */
+export const loweredPublishable = (
+  d: EnumIR | EventIR | PayloadIR | ValueObjectIR,
+): (EnumIR | EventIR | PayloadIR | ValueObjectIR) & Published => d;
+
 /** An event as lowering builds it. */
-export interface LoweredEventIR extends EventIR {
+export interface LoweredEventIR extends EventIR, Published {
   /** The capabilities the event carries: its own `is <Cap>` items and every
    *  capability applied to its context (`has multitenancy` applies
    *  `tenantOwned`).  Under `tenancy by`, `tenantOwned` gives the event a tenant
