@@ -60,7 +60,6 @@ import type {
   PortIR,
   PortOperationIR,
   ProjectionFillIntentIR,
-  ProjectionIR,
   ProjectionOnIR,
   ProjectionQueryIR,
   QueryHandlerIR,
@@ -91,6 +90,18 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { aggregateArg } from "../types/loom-ir.js";
+import {
+  type LoweredAggregateIR,
+  type LoweredFieldIR,
+  type LoweredProjectionIR,
+  type LoweredProjectionOnIR,
+  type LoweredWireField,
+  loweredAggregate,
+  loweredField,
+  loweredProjection,
+  loweredProjectionOn,
+  loweredWireField,
+} from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 
 // ---------------------------------------------------------------------------
@@ -223,13 +234,17 @@ type Reaches<T, Seen> = [T] extends [Seen]
     ? false
     : T extends BodyLeaf
       ? true
-      : T extends readonly (infer E)[]
-        ? Reaches<E, Seen>
-        : T extends object
-          ? true extends { [K in keyof T]-?: Reaches<NonNullable<T[K]>, Seen | T> }[keyof T]
-            ? true
-            : false
-          : false;
+      : // A wire row's mask is off the type its holders name
+        // (`types/lowered.ts`), and a holder of rows still leads to it.
+        T extends WireField
+        ? Reaches<NonNullable<LoweredWireField["maskUnless"]>, Seen>
+        : T extends readonly (infer E)[]
+          ? Reaches<E, Seen>
+          : T extends object
+            ? true extends { [K in keyof T]-?: Reaches<NonNullable<T[K]>, Seen | T> }[keyof T]
+              ? true
+              : false
+            : false;
 
 /** The properties of `T` that hold or lead to a body. */
 export type BodyKeys<T> = {
@@ -301,15 +316,15 @@ const PARAM: Slots<ParamIR> = {
 const params = (ps: readonly ParamIR[] | undefined, at: Ctx, e: Emit): void =>
   each(PARAM, ps, at, byName, e);
 
-const FIELD: Slots<FieldIR> = {
+const FIELD: Slots<LoweredFieldIR> = {
   default: (f, at, e) => exprBody(e, at, "field-default", f, "FieldIR.default", f.default),
   maskUnless: (f, at, e) => exprBody(e, at, "field-mask", f, "FieldIR.maskUnless", f.maskUnless),
 };
 
 const fields = (fs: readonly FieldIR[] | undefined, at: Ctx, e: Emit): void =>
-  each(FIELD, fs, at, byName, e);
+  each(FIELD, fs?.map(loweredField), at, byName, e);
 
-const WIRE_FIELD: Slots<WireField> = {
+const WIRE_FIELD: Slots<LoweredWireField> = {
   maskUnless: (w, at, e) => exprBody(e, at, "field-mask", w, "WireField.maskUnless", w.maskUnless),
 };
 
@@ -410,7 +425,7 @@ const pointedDerived = (a: AggregateIR, d: DerivedIR | undefined, at: Ctx, e: Em
   exprBody(e, where, "derived", d, "DerivedIR.expr", d.expr, a.derived.includes(d));
 };
 
-const AGGREGATE: Slots<AggregateIR> = {
+const AGGREGATE: Slots<LoweredAggregateIR> = {
   fields: (a, at, e) => fields(a.fields, at, e),
   derived: (a, at, e) => deriveds(a.derived, at, e),
   displayDerived: (a, at, e) => pointedDerived(a, a.displayDerived, at, e),
@@ -526,7 +541,8 @@ const WORKFLOW: Slots<WorkflowIR> = {
       true,
     ),
   stateFields: (w, at, e) => fields(w.stateFields, at, e),
-  instanceWireShape: (w, at, e) => each(WIRE_FIELD, w.instanceWireShape, at, byName, e),
+  instanceWireShape: (w, at, e) =>
+    each(WIRE_FIELD, w.instanceWireShape?.map(loweredWireField), at, byName, e),
   instanceReadGate: (w, at, e) =>
     exprBody(e, at, "workflow-read-gate", w, "WorkflowIR.instanceReadGate", w.instanceReadGate),
   functions: (w, at, e) => functions(w.functions, at, e),
@@ -569,7 +585,7 @@ const PROJECTION_QUERY: Slots<ProjectionQueryIR> = {
   },
 };
 
-const PROJECTION_ON: Slots<ProjectionOnIR> = {
+const PROJECTION_ON: Slots<LoweredProjectionOnIR> = {
   correlation: (h, at, e) =>
     exprBody(e, at, "correlation", h, "ProjectionOnIR.correlation", h.correlation),
   statements: (h, at, e) =>
@@ -579,14 +595,15 @@ const PROJECTION_ON: Slots<ProjectionOnIR> = {
     }),
 };
 
-const PROJECTION: Slots<ProjectionIR> = {
+const PROJECTION: Slots<LoweredProjectionIR> = {
   params: (p, at, e) => params(p.params, at, e),
   stateFields: (p, at, e) => fields(p.stateFields, at, e),
-  wireShape: (p, at, e) => each(WIRE_FIELD, p.wireShape, at, byName, e),
+  wireShape: (p, at, e) => each(WIRE_FIELD, p.wireShape?.map(loweredWireField), at, byName, e),
   query: (p, at, e) => {
     if (p.query) visit(PROJECTION_QUERY, p.query, at, e);
   },
-  handlers: (p, at, e) => each(PROJECTION_ON, p.handlers, at, (h) => `on(${h.event})`, e),
+  handlers: (p, at, e) =>
+    each(PROJECTION_ON, p.handlers.map(loweredProjectionOn), at, (h) => `on(${h.event})`, e),
 };
 
 const CRITERION: Slots<CriterionIR> = {
@@ -662,7 +679,12 @@ const policy = (p: { aggregate: string }): string => `policy/${p.aggregate}`;
 const CONTEXT: Slots<BoundedContextIR> = {
   aggregates: (c, at, e) => {
     for (const a of c.aggregates) {
-      visit(AGGREGATE, a, { ...at, aggregate: a, source: `${at.source}/${a.name}` }, e);
+      visit(
+        AGGREGATE,
+        loweredAggregate(a),
+        { ...at, aggregate: a, source: `${at.source}/${a.name}` },
+        e,
+      );
     }
   },
   valueObjects: (c, at, e) => each(VALUE_OBJECT, c.valueObjects, at, byName, e),
@@ -674,7 +696,7 @@ const CONTEXT: Slots<BoundedContextIR> = {
       visit(WORKFLOW, w, { ...at, workflow: w, source: `${at.source}/${w.name}` }, e);
     }
   },
-  projections: (c, at, e) => each(PROJECTION, c.projections, at, byName, e),
+  projections: (c, at, e) => each(PROJECTION, c.projections.map(loweredProjection), at, byName, e),
   criteria: (c, at, e) => each(CRITERION, c.criteria, at, byName, e),
   retrievals: (c, at, e) => each(RETRIEVAL, c.retrievals, at, byName, e),
   domainServices: (c, at, e) => each(DOMAIN_SERVICE, c.domainServices, at, byName, e),

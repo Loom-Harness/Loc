@@ -1,0 +1,53 @@
+{
+  "title": "`observe onRead | onDisclose` record what each answer serves: the row, the fields and whose data they are, before the answer goes out",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends refuse a read observer with `loom.target-frozen-unsupported`.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "A read is recorded through the drizzle repositories; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "a read observer renders on drizzle only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
+  },
+  "apiCaller": {
+    "//": "The reads and writes this fixture does not call are other fixtures' subject.",
+    "uncalled": {
+      "route:GET /api/boxes": "autoFindAll",
+      "route:GET /api/openings/{id}": "getById",
+      "route:GET /api/patients/{id}": "getById",
+      "route:GET /api/projections/admissions": "autoFindAll",
+      "route:GET /api/projections/visit_card": "autoFindAll",
+      "route:GET /api/referrals": "autoFindAll",
+      "route:GET /api/workflows/stay/instances": "autoFindAll",
+      "route:POST /api/openings": "create"
+    }
+  },
+  "authzGate": {
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler GET /api/trail/{row}": "trailGate",
+    "explicitHandler GET /api/visits/{id}/history": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "find GET /api/patients": "maskIsNotAStatus",
+    "find GET /api/referrals": "maskIsNotAStatus",
+    "find GET /api/visits": "maskIsNotAStatus",
+    "getById GET /api/audit_entries/{id}": "trailGate",
+    "getById GET /api/patients/{id}": "maskIsNotAStatus",
+    "getById GET /api/referrals/{id}": "maskIsNotAStatus",
+    "getById GET /api/visits/{id}": "maskIsNotAStatus",
+    "history GET /api/visits/{id}/history": "trailGate"
+  }
+}

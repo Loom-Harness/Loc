@@ -16,10 +16,13 @@ import { REPO_ROOT } from "../_helpers/ddd-corpus.js";
 
 const DIRECT = /\bRUNTIME_(?:HEADERS|TABLES)\.idempotencyKey\b/;
 
-/** The files that may read the shared spellings directly. */
+/** The files that may read the shared spellings directly.  The attack sweep is a
+ *  client of the app it judges and may not reach the plan (`sweep.test.ts`): it
+ *  names its own requests, and decides nothing for a backend. */
 const ALLOWED: ReadonlySet<string> = new Set([
   "src/ir/plan/effect-key.ts",
   "src/ir/plan/system-tables.ts",
+  "src/conformance/sweep.ts",
 ]);
 
 function sourceFiles(dir: string): string[] {

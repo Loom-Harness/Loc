@@ -1,0 +1,6 @@
+{
+  "kind": "byte-identical",
+  "why": "save-precondition helpers take the whole AggregateIR: parameter types only, the emitted JavaScript differs in nothing",
+  "reviewUntil": "2027-01-23",
+  "hash": "e2f8be6681509fb41fc92abfae28f883c2a18a3663699922ead16318df39032f"
+}

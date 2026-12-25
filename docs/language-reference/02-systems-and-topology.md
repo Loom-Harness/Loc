@@ -913,8 +913,8 @@ aggregate Account is tenantOwned, optimisticallyConcurrent has crud {     // fil
 
 ```ts
 // node — auth/middleware.ts (generated)
-const operatingTenant = await tenantContextFor(homeOrg, requestedTenantContext);   // registry read under the home principal
-if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeOrg);
+const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext);   // registry read under the home principal
+if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);
 const user: User = { ...homeUser, operatingTenant };
 
 // db/audit-stamp.ts (generated)

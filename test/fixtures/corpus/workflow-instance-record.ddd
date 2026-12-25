@@ -1,0 +1,77 @@
+// A context that writes its own `<W>Instance` record answers an instance as that
+// record lists it.  State the record leaves out reaches no caller: not from a
+// handler that returns the instance or a page of them, and not from a `create` that
+// answers its own workflow.  A handler's body still reads all of it.  `Weigh`'s record
+// leaves out the key itself: the instance is still found by it, and not answered with it.
+system WorkflowInstanceRecord {
+  subdomain Shipping {
+    context Dispatch {
+      aggregate Order { code: string  create(code: string) { code := code } }
+      workflow Ship {
+        order: Order id
+        crates: int
+        remark: string
+        create(order: Order id, crates: int, remark: string): Ship {
+          order := order
+          crates := crates
+          remark := remark
+          return this
+        }
+      }
+      workflow Weigh {
+        order: Order id
+        grams: int
+        create(order: Order id, grams: int): Weigh {
+          order := order
+          grams := grams
+          return this
+        }
+      }
+      response WeighInstance { grams: int }
+      response ShipInstance { order: Order id  crates: int }
+      response OrderResponse { code: string }
+
+      command CreateOrder { code: string }
+      commandHandler PlaceOrder(p: CreateOrder): Order id { let o = Order.create(code: p.code)  return o.id }
+      queryHandler Shipment(order: Order id): ShipInstance { let s = Ship.instance(order)  return s }
+      queryHandler Shipments(): ShipInstance paged { let all = Ship.instances()  return all }
+      queryHandler Weight(order: Order id): WeighInstance { let w = Weigh.instance(order)  return w }
+      queryHandler Weights(): WeighInstance paged { let all = Weigh.instances()  return all }
+      queryHandler Remark(order: Order id): string { let s = Ship.instance(order)  return s.remark }
+    }
+  }
+  api ShippingApi {
+    route POST "/orders" -> Dispatch.PlaceOrder
+    route POST "/shipments" send Dispatch.StartShip
+    route GET "/shipments" -> Dispatch.Shipments
+    route GET "/shipments/{order}" -> Dispatch.Shipment
+    route GET "/shipments/{order}/remark" -> Dispatch.Remark
+    route POST "/weights" send Dispatch.StartWeigh
+    route GET "/weights" -> Dispatch.Weights
+    route GET "/weights/{order}" -> Dispatch.Weight
+  }
+  storage primary { type: postgres }
+  resource dispatchState { for: Dispatch, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Dispatch]
+    dataSources: [dispatchState]
+    serves: ShippingApi
+    port: 4000
+  }
+
+  test e2e "an instance is answered as its record lists it" against d {
+    let order = ShippingApi.placeOrder(code: "A-1")
+    let started = ShippingApi.ship(order: order.id, crates: 2, remark: "fragile")
+    expect(started.crates).toBe(2)
+    expect(ShippingApi.shipment(order: order.id).crates).toBe(2)
+    expect(ShippingApi.shipments().items.first().crates).toBe(2)
+    expect(ShippingApi.remark(order: order.id)).toBe("fragile")
+    let weighed = ShippingApi.weigh(order: order.id, grams: 750)
+    expect(weighed.grams).toBe(750)
+    expect(ShippingApi.weight(order: order.id).grams).toBe(750)
+    expect(ShippingApi.weights().items.first().grams).toBe(750)
+  }
+}
+
+language Domain { term Order { plural: Orders }  term Ship { plural: Ships }  term Weigh { plural: Weighs } }

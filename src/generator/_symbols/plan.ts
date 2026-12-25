@@ -316,20 +316,20 @@ const REPOSITORY_MEMBERS: ReadonlySet<string> = new Set([
   "_writeAppended",
   "all",
   "constructor",
-  "db",
   "delete",
-  "em",
-  "events",
   "findAll",
   "findById",
   "findManyByIds",
   "findPage",
   "getById",
   "hydrate",
+  "insert",
   "readEventStream",
+  "remove",
   "save",
   "toWire",
   "toWireMasked",
+  "work",
 ]);
 
 /** The repository method that runs query-time projection `projection`. */

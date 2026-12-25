@@ -77,7 +77,7 @@ const SEAMS: Record<(typeof PLATFORMS)[number], { why: string; shape: RegExp; fi
       shape: /if \(err instanceof HTTPException\)/,
       file: /\.routes\.ts$/,
     },
-    { why: "shared framework envelope", shape: /export function frameworkProblemBody\(/ },
+    { why: "shared framework envelope", shape: /export function frameworkProblemFields\(/ },
   ],
   dotnet: [
     // Routing refuses 404/405/415 before any controller, so the

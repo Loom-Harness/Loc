@@ -13,6 +13,7 @@ import type {
   OperationIR,
 } from "../../../ir/types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
+import { commandAudited } from "../../../ir/util/command-audited.js";
 import { disallowedDetail } from "../../../ir/util/denial-detail.js";
 import { isMergePatchUpdate, mergePatchFields } from "../../../ir/util/merge-patch.js";
 import {
@@ -538,7 +539,7 @@ export function emitOperationCommandAndHandler(
     // An entity return (`return this`) answers its `<Agg>Response`, which
     // lives in the aggregate's `Responses` namespace.
     const responseUsing =
-      op.returnType?.kind === "entity" && !op.audited
+      op.returnType?.kind === "entity" && !commandAudited(op)
         ? `${ns}.${ROLE_ROOT.Application}.${plural(agg.name)}.Responses`
         : undefined;
     out.set(
@@ -601,7 +602,7 @@ export function emitOperationCommandAndHandler(
     // the same AppDbContext) so `_repo.SaveAsync` commits it in the SAME
     // transaction as the state change.  The actor (principal), correlation id,
     // and scope id are stamped from the ambient RequestContext (M3 consumer).
-    const audited = op.audited;
+    const audited = commandAudited(op);
     // The before/after snapshots are TWO projections rendered into ONE handler
     // body, so they must not reuse the same `is { } __maskUser…` pattern
     // variable — that is CS0128 on any aggregate carrying a `mask unless`

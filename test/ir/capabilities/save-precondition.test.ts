@@ -14,6 +14,7 @@ import {
   savePreconditionTokenField,
 } from "../../../src/ir/plan/index.js";
 import type { EnrichedAggregateIR, ExprIR } from "../../../src/ir/types/loom-ir.js";
+import { loweredAggregate } from "../../../src/ir/types/lowered.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { isCapability, type Model } from "../../../src/language/generated/ast.js";
 import { printStructural } from "../../../src/language/print/index.js";
@@ -69,7 +70,9 @@ async function load(opts: Parameters<typeof model>[0] = {}) {
   const parsed = await parseString(model(opts));
   const loom = enrichLoomModel(lowerModel(parsed.model));
   const ctx = loom.systems[0]!.subdomains[0]!.contexts[0]!;
-  const agg = ctx.aggregates.find((a) => a.name === "Order") as EnrichedAggregateIR;
+  const agg = loweredAggregate(
+    ctx.aggregates.find((a) => a.name === "Order") as EnrichedAggregateIR,
+  );
   const ir = validateLoomModel(loom);
   return { parsed, agg, ir, codes: ir.map((d) => d.code) };
 }
