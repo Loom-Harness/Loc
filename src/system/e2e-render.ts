@@ -849,6 +849,7 @@ export const E2E_COLLECTION_RENDERERS: Record<string, E2ECollectionRenderer> = {
 interface SentValue {
   readonly name: string;
   readonly expr: string;
+  readonly list?: boolean;
 }
 
 /** The request a call sends, each argument where its operation reads it. */
@@ -878,7 +879,8 @@ function requestOf(
       return [];
     }
     if (!param) throw new Error(`e2e: '${spelled}' takes no argument '${name ?? i + 1}'`);
-    return [{ name: param.wire, expr, source: param.source }];
+    const kind = param.type.kind === "optional" ? param.type.inner.kind : param.type.kind;
+    return [{ name: param.wire, expr, source: param.source, list: kind === "array" }];
   });
   const sent = (source: E2eParam["source"]): SentValue[] =>
     values.filter((v) => v.source === source);
@@ -896,7 +898,7 @@ function requestOf(
   return {
     op,
     url,
-    target: query.length > 0 ? `__qs(${url}, ${objectOf(query)})` : url,
+    target: query.length > 0 ? withQuery(url, query) : url,
     sent,
     ...(ifMatch !== undefined ? { ifMatch } : {}),
   };
@@ -906,6 +908,10 @@ const objectOf = (values: readonly SentValue[]): string =>
   values.length === 0
     ? "{}"
     : `{ ${values.map((v) => `${/^[A-Za-z_$][\w$]*$/.test(v.name) ? v.name : JSON.stringify(v.name)}: ${v.expr}`).join(", ")} }`;
+
+/** The URL with its query string.  A list rides one key per element. */
+const withQuery = (url: string, query: readonly SentValue[]): string =>
+  `${query.some((v) => v.list) ? "__qsList" : "__qs"}(${url}, ${objectOf(query)})`;
 
 /** Emit the request a call sends. */
 function renderApiCall(call: E2eCall, ctx: RenderCtx): string {
@@ -959,7 +965,12 @@ function renderApiCall(call: E2eCall, ctx: RenderCtx): string {
   }
   if (op.method === "GET") {
     const query = sent("query");
-    const read = query.length > 0 ? `__getQuery(${url}, ${objectOf(query)})` : `__get(${url})`;
+    const read =
+      query.length === 0
+        ? `__get(${url})`
+        : query.some((v) => v.list)
+          ? `__get(${withQuery(url, query)})`
+          : `__getQuery(${url}, ${objectOf(query)})`;
     return op.rowsOnly ? `await __asPage(${read})` : `await ${read}`;
   }
   if (op.method === "POST" && (op.sendsRecord || body.length > 0 || ifMatch !== undefined)) {
@@ -1299,6 +1310,19 @@ function __qs(url: string, params: Record<string, unknown>): string {
   const search = new URLSearchParams();
   for (const [k, v] of Object.entries(params ?? {})) {
     if (v != null) search.set(k, String(v));
+  }
+  return search.toString().length > 0 ? \`\${url}?\${search}\` : url;
+}`,
+  },
+  {
+    name: "__qsList",
+    src: `// Append query params to a URL, a list as one key per element.
+function __qsList(url: string, params: Record<string, unknown>): string {
+  const search = new URLSearchParams();
+  for (const [k, v] of Object.entries(params ?? {})) {
+    for (const x of Array.isArray(v) ? v : [v]) {
+      if (x != null) search.append(k, String(x));
+    }
   }
   return search.toString().length > 0 ? \`\${url}?\${search}\` : url;
 }`,

@@ -180,6 +180,8 @@ system PagedLists {
     expect(SalesApi.listCheapOrders().items.count()).toBe(3)
     expect(SalesApi.listOrderBoard().total).toBe(4)
     expect(SalesApi.listOrderBoard().items.first().code).toBe("a")
+    expect(SalesApi.listPicked(codes: ["z"]).items.first().picked).toBe("z")
+    expect(SalesApi.listPicked(codes: ["y", "z"]).items.first().picked).toBe("y")
   }
 }
 
