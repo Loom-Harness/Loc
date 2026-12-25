@@ -161,7 +161,29 @@ function readDecls(): Map<string, Decl> {
       } else decls.set(st.name.text, { props, refs, bases: [] });
     }
   }
+  foldLowered(decls);
   return decls;
+}
+
+/** `Lowered<Node> extends <Node>, …` (`types/lowered.ts`) is not a second
+ *  node: it names the members of `<Node>` that only `src/ir/` may read, on the
+ *  same object.  Each is a site of `<Node>`, so it is counted there, and what
+ *  holds the node still leads to it. */
+function foldLowered(decls: Map<string, Decl>): void {
+  const folded = new Set<string>();
+  for (const [name, d] of decls) {
+    if (!name.startsWith("Lowered")) continue;
+    const [narrow, ...added] = d.bases;
+    const node = narrow === undefined ? undefined : decls.get(narrow);
+    if (!node) throw new Error(`${name} extends no declared node`);
+    for (const part of [d, ...added.map((a) => decls.get(a))]) {
+      for (const [k, v] of part?.props ?? []) node.props.set(k, v);
+      for (const r of part?.refs ?? []) if (r !== narrow) node.refs.add(r);
+    }
+    folded.add(name);
+    for (const a of added) folded.add(a);
+  }
+  for (const name of folded) decls.delete(name);
 }
 
 /** Names whose reachability makes a field an expression site. `StmtIR` /

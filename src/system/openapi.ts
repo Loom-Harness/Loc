@@ -101,6 +101,7 @@ import {
 } from "../ir/util/foreign-event-types.js";
 import { routedAbsenceAnswers404 } from "../ir/util/handler-contracts.js";
 import { joinReadFieldNames } from "../ir/util/join-read.js";
+import { wireMaskable } from "../ir/util/mask-of.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
 import { pagedRowRead, pagedRunSortColumns, pagedRunSortDefault } from "../ir/util/paged-run.js";
@@ -1196,7 +1197,7 @@ function entityResponses(ctx: EnrichedBoundedContextIR, doc: Document): void {
     const properties: Record<string, Schema> = {};
     const required: string[] = [];
     for (const r of rows) {
-      const masked = r.maskUnless !== undefined;
+      const masked = wireMaskable(r);
       const s = schemaFor(r.type, "response", doc.used);
       // An optional contained part is a row the record marks optional rather
       // than an optional type: the server answers `null` for an unset one.
