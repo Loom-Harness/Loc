@@ -156,7 +156,7 @@ class Work<out Caller> extends Handed<Caller> {
     const nested = outer.level !== undefined;
     if (nested && level !== undefined && level !== outer.level)
       throw new Error(`a transaction at ${level} cannot open inside one at ${outer.level ?? "the default level"}`);
-        const inner = unit(outer.database, undefined, nested ? outer.level : (level ?? null), outer.beside);
+    const inner = unit(outer.database, undefined, nested ? outer.level : (level ?? null), outer.beside);
     const running = this.run((db) => {
       outer.busy = true;
       return begin(db, nested ? undefined : level, async (tx) => {
