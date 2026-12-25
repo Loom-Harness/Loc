@@ -1,0 +1,6 @@
+list-plus-item.ddd d/a/card.routes.ts repository c/card.repository
+list-plus-item.ddd d/a/friend.routes.ts repository c/friend.repository
+list-plus-item.ddd d/a/routes.ts host-repository-ports host/repository-ports
+list-plus-item.ddd d/a/routes.ts host-schema host/schema
+list-plus-item.ddd d/a/routes.ts repository c/card.repository
+list-plus-item.ddd d/a/routes.ts repository c/friend.repository

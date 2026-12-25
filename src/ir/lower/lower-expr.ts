@@ -88,7 +88,7 @@ import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/ind
 import { typingFor } from "../../language/typing/shared.js";
 import { AUDIT_FIELD_CHANGE_TYPE } from "../../util/audit-names.js";
 import { CURRENCY, MONEY } from "../../util/builtin-type-names.js";
-import { collectionOp, isCollectionOp } from "../../util/collection-ops.js";
+import { collectionOp, isCollectionOp, LIST_PLUS_ITEM } from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { isIntrinsicMatcher, isThrowKind } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor } from "../../util/intrinsics.js";
@@ -356,11 +356,23 @@ function lowerBinaryChain(chain: BinaryChain, env: Env): ExprIR {
     // the FIELD's enum instead of whichever enum declared `Draft` first
     // (F-022).  Both directions, so `Draft == status` reads the same.
     const leftRetargeted = retargetEnumValue(acc, rhsType);
-    rhsIR = retargetEnumValue(rhsIR, accType);
+    rhsIR = retargetEnumValue(rhsIR, accType.kind === "array" ? accType.element : accType);
     acc = leftRetargeted;
     accType = enumTypeOfRef(acc) ?? accType;
     rhsType = enumTypeOfRef(rhsIR) ?? rhsType;
     const resultType = fold ? irType(fold.result) : rhsType;
+    if (op === "+" && accType.kind === "array") {
+      acc = {
+        kind: "method-call",
+        receiver: acc,
+        member: LIST_PLUS_ITEM,
+        args: [rhsIR],
+        receiverType: accType,
+        isCollectionOp: true,
+        resultType,
+      };
+      continue;
+    }
     acc = {
       kind: "binary",
       op,

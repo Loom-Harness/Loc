@@ -1,0 +1,13 @@
+{
+  "title": "`list + item` is a new list with one more item, and the way an operation adds to a list inside a value object, whose invariant runs on the new value",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

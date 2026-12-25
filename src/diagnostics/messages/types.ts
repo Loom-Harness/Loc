@@ -348,6 +348,10 @@ export const messages = {
     "The left of '??' is a literal, which is never absent, so the right is never used. Write the literal alone.",
   "loom.operator-operand-mismatch#coalesce": (p: { left: unknown; right: unknown }) =>
     `The two sides of '??' have no common type: '${p.left}' and '${p.right}'.`,
+  "loom.operator-operand-mismatch#list": (p: { op: unknown; left: unknown; right: unknown }) =>
+    `Operator '${p.op}' does not take '${p.left}' and '${p.right}'. The one operator on a list is \`list + item\`: the list on the left, one item of its element type on the right.`,
+  "loom.operator-operand-mismatch#list-minus": (p: { left: unknown; right: unknown }) =>
+    `Operator '-' does not take '${p.left}' and '${p.right}'. To leave an item out of a list, write \`list.where(x => x != item)\`.`,
   "loom.operator-operand-mismatch#unary": (p: {
     op: unknown;
     actual: unknown;

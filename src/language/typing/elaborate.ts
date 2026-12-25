@@ -208,6 +208,7 @@ import { AUDIT_ENTRY, AUDIT_FIELD_CHANGE, provenanceLineage } from "./e2e-wire.j
 import { primitiveFieldType } from "./primitive-fields.js";
 import { astProjectionReadShape } from "./projection-shape.js";
 import { qualifiedOutOfScopePolicyCall } from "./qualified-policy.js";
+import { isAssignable } from "./relations.js";
 import { isPrim, PAGED_META, type RecordShape, Ty, wireOf } from "./ty.js";
 
 /** True when `lit` is the value of a `banner:` entry of a `Frame { … }`. */
@@ -1239,6 +1240,13 @@ export class Elaborator {
       if (lAnchor && canPromoteLiteral(rhsNode, lAnchor)) {
         rt = Ty.prim(lAnchor);
         this.elaborated.set(rhsNode, rt);
+      }
+      const item = op === "+" && lt.kind === "array" ? promotionAnchor(lt.element, op) : undefined;
+      if (item && canPromoteLiteral(rhsNode, item)) {
+        rt = Ty.prim(item);
+        this.elaborated.set(rhsNode, rt);
+      } else if (op === "+" && lt.kind === "array") {
+        rt = this.retargetEnum(rhsNode, rt, lt.element);
       }
       if (rAnchor && leftNode && canPromoteLiteral(leftNode, rAnchor)) {
         lt = Ty.prim(rAnchor);
@@ -2918,6 +2926,10 @@ function sameType(a: Ty, b: Ty): boolean {
 export function arithmetic(a: Ty, b: Ty, op: string): Ty {
   if (a.kind === "unknown") return a;
   if (b.kind === "unknown") return b;
+  // `list + item` is the list with one more item.  Decided before anything else, so an
+  // item is never read as an operand of its own (`string[] + string` is no text).
+  if (op === "+" && a.kind === "array")
+    return isAssignable(b, a.element) ? a : Ty.unknown("ill-typed-operands");
   const mop = moneyOp(moneyOperand(a), op, moneyOperand(b));
   if (mop === "ill-typed") return Ty.unknown("ill-typed-operands");
   if (mop) return mop.result === "money" ? (a.kind === "valueobject" ? a : b) : Ty.prim(mop.result);

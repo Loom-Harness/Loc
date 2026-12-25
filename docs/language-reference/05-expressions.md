@@ -734,6 +734,30 @@ def has_tag(self) -> bool: return "vip" in self._notes
 
 `.first` / `.firstOrNull` are spelled per backend: a checked `xs[0]` that throws on empty / `(xs[0] ?? null)` (TS), `.First()` / `.FirstOrDefault()` (.NET), `xs.get(0)` / `xs.stream().findFirst().orElse(null)` (Java), `xs[0]` / `(xs[0] if xs else None)` (Python), `hd(xs)` / `List.first(xs)` (Elixir). Money-typed lambdas ride the money rules above (Java `compareTo`, TS `.gt`, Elixir `Decimal.compare`), so a `.sum` over money seeds `new Decimal(0)` / `BigDecimal.ZERO` / `Decimal(0)` rather than `0`.
 
+### Adding an item — `list + item`
+
+`list + item` is a new list with the item at its end. The list on the left stays as it was. It is the one operator on a list: the list stands on the left, one item of its element type on the right. A numeric literal takes the element type (`amounts + 5` on a `money[]`), and nothing is turned into text, so `texts + "a" + "b"` adds two items.
+
+It is how an operation adds to a list inside a value object, which is replaced and never changed ([Assignment](06-behavior-and-statements.md#assignment-----)):
+
+```ddd
+valueObject Labels { name: string  tags: string[]  invariant tags.count <= 3 }
+aggregate Card has crud {
+  labels: Labels
+  operation tag(t: string) {
+    labels := Labels { name: labels.name, tags: labels.tags + t }   // the fourth tag answers 422
+  }
+}
+```
+
+```ts
+this._labels = new Labels(this._labels.name, [...this._labels.tags, t]);
+```
+
+`list + list`, `item + list` and `list - item` are refused (`loom.operator-operand-mismatch`). An item is left out with `tags.where(x => x != t)`. An `X id[]` is a set, so a member it already holds is not added twice. A list that may be absent (`T[]?`) needs a null check first.
+
+It renders on node and React; a frozen target refuses it (`loom.target-frozen-unsupported`).
+
 ### `.contains` — membership over a reference collection
 
 `.contains(x)` is its own divergence axis, because inside a **query filter** (a criterion body, a find's `where`) over a `X id[]` reference collection it is *not* an in-memory scan — it lowers to a join-table query against the auto-derived association.
