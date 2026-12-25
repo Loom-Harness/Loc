@@ -711,7 +711,7 @@ export function buildWorkflowsFile(
   // A body that sends to another database runs each such send through
   // `sendOnDatabase`.
   if (body.some((l) => /(?<!\.)\bsendOnDatabase\(/.test(l)))
-    body.push("", ...sendOnDatabaseLines(tables), "");
+    body.push("", ...sendOnDatabaseLines(), "");
   // Now derive imports from what the body actually references.
   const rawBodyStr = body.join("\n");
   // Strip string contents before scanning so symbols mentioned only in
@@ -982,7 +982,6 @@ function emitSubscriptionHandlers(
       ...(wf.eventSourced
         ? emitEventSourcedHandlerFn(
             fn,
-            tables,
             wf,
             sub.trigger,
             sub.event,
@@ -1005,7 +1004,6 @@ function emitSubscriptionHandlers(
           )
         : emitHandlerFn(
             fn,
-            tables,
             wf,
             sub.trigger,
             sub.event,

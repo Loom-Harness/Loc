@@ -5,7 +5,6 @@ import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-targe
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { EFFECT_KEY_SEPARATOR } from "../../../ir/plan/effect-key.js";
-import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { sendEffectStep, sendsIn } from "../../../ir/plan/workflow-sends.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import type {
@@ -161,29 +160,17 @@ export function sendKeyLines(
     : [];
 }
 
-/** `sendOnDatabase`: one send to another database of the deployable, as one
- *  transaction there.  It first claims its effect key in the database's
- *  `sendResult` table: a key already there answers the stored result and runs
- *  nothing; otherwise the handler runs on the transaction and its result is
- *  stored under the key before it commits.  The handler's events go out once
- *  it has committed. */
-export function sendOnDatabaseLines(tables: SystemTables): string[] {
-  const t = tables.ref("sendResult");
+/** `sendOnDatabase`: one send to another database of the deployable, run once
+ *  under its effect key (`sendOnce`, `send-result-store-builder.ts`).  The
+ *  handler's events go out once its transaction there has committed; a key that
+ *  answers a stored result raises none. */
+export function sendOnDatabaseLines(): string[] {
   return [
     `/** Run one send on database \`database\` under its effect key \`key\`, or answer the`,
     ` *  result a run under the same key stored. */`,
     `async function sendOnDatabase<T>(database: ${TT.DatabaseName}, key: string, events: DomainEventDispatcher, send: (tx: NodePgDatabase<typeof schema>, events: DomainEventDispatcher) => Promise<T>): Promise<T> {`,
     `  const deferred = deferredDispatcher(events);`,
-    `  const done = await ${T.databaseHandle}(database).transaction(async (tx) => {`,
-    `    const claimed = await tx.execute(${T.sql}\`insert into ${t} (key) values (\${key}) on conflict do nothing returning key\`);`,
-    `    if (claimed.rows.length === 0) {`,
-    `      const stored = await tx.execute(${T.sql}\`select result from ${t} where key = \${key}\`);`,
-    `      return { ran: false, result: (stored.rows[0]?.result ?? undefined) as T };`,
-    `    }`,
-    `    const result = await send(tx as unknown as NodePgDatabase<typeof schema>, deferred);`,
-    `    await tx.execute(${T.sql}\`update ${t} set result = \${JSON.stringify(result ?? null)}::jsonb where key = \${key}\`);`,
-    `    return { ran: true, result };`,
-    `  });`,
+    `  const done = await ${T.sendOnce}(${T.databaseHandle}(database), key, (tx) => send(tx as unknown as NodePgDatabase<typeof schema>, deferred));`,
     `  if (done.ran) await deferred.flush();`,
     `  return done.result;`,
     `}`,
