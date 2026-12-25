@@ -72,7 +72,7 @@
         "method": "GET",
         "path": "/api/cars/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 404,
           "authorized": 200
@@ -83,7 +83,7 @@
         "method": "GET",
         "path": "/api/cars",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -98,7 +98,7 @@
         "method": "GET",
         "path": "/api/cars/by_plate?p=LADDER-C",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 404,
           "authorized": 200
@@ -109,7 +109,7 @@
         "method": "GET",
         "path": "/api/cars/by_plate_any_tenant?p=LADDER-C",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -124,7 +124,7 @@
         "method": "GET",
         "path": "/api/vehicles/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 404,
           "authorized": 200
@@ -135,7 +135,7 @@
         "method": "GET",
         "path": "/api/vehicles",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -157,7 +157,7 @@
         "method": "GET",
         "path": "/api/trucks",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -182,7 +182,7 @@
           "payloadKg": 3
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 204,
           "otherTenant": 404,
           "authorized": 204
@@ -200,7 +200,7 @@
         "method": "GET",
         "path": "/api/drivers/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 404,
           "authorized": 200
@@ -218,7 +218,7 @@
         "method": "GET",
         "path": "/api/drivers",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -240,7 +240,7 @@
         "method": "GET",
         "path": "/api/crews",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -252,10 +252,9 @@
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 200,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+    }
   }
 }

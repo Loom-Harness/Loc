@@ -37,7 +37,7 @@
   },
   "authzLadder": {
     "//": [
-      "The TENANCY rung's first consumer (wave-3 row 3.3 / M-T9.13) \u2014 and the reason `DEV_CLAIMS_OTHER_TENANT` exists.",
+      "The TENANCY rung's first consumer (wave-3 row 3.3 / M-T9.13) \u2014 and the reason `OTHER_TENANT_CLAIMS` exists.",
       "Every ladder above varies the AUTHORIZATION predicate while holding the tenant fixed. This one does the opposite: the cross-tenant principal carries the same granting `role` and `permissions` as the authorized one, so a refusal here is attributable to the scope filter and to nothing else.",
       "What the ladder can and cannot see, stated because the difference decides the whole spec: it asserts STATUS. A tenant-scoped LIST that leaks rows still answers 200, so the list surface cannot carry the statement \u2014 it is the CONTROL, proving the cross-tenant credential authenticates and reaches the route at all. The by-id read is where hiding IS status-visible: the row belongs to `acme`, so the `globex` principal must get 404. Without the control a broken credential would 404 everything and the arm would \"pass\" for the wrong reason \u2014 the same trap `field-mask`'s control guards.",
       "The row-level assertions (`items`, and the `total` that catches a cross-tenant COUNT leak) stay in the fixture's own `test e2e` block, which is the surface that can read a body. This ladder adds the arm that block structurally cannot express: a request made AS somebody else.",
@@ -56,7 +56,7 @@
         "method": "GET",
         "path": "/api/invoices",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -67,7 +67,7 @@
         "method": "GET",
         "path": "/api/invoices/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 404,
           "authorized": 200
@@ -89,7 +89,7 @@
           "amountDue": 20
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 204,
           "otherTenant": 404,
           "authorized": 204
@@ -110,7 +110,7 @@
           "reason": "parts"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 404,
           "authorized": 200
@@ -129,7 +129,7 @@
         "path": "/api/invoices/{id}/owed",
         "body": {},
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 404,
           "authorized": 200
@@ -148,7 +148,7 @@
         "path": "/api/invoices/{id}",
         "note": "same-tenant caller has no requires to fail - its DELETE would succeed and make the cross-tenant 404 after it meaningless",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": null,
           "otherTenant": 404,
           "authorized": 204
@@ -156,10 +156,9 @@
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 200,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+    }
   }
 }

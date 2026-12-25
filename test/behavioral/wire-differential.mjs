@@ -243,8 +243,8 @@ export function makeWireGate(backend, workDir, { owns = () => true, sharded = fa
      *
      * A `skip` is NOT such a failure and must not disable the gate.  It used to:
      * the predicate was `status !== "pass"`, and #2515's authz ladder reports
-     * `skip` for an arm the case's auth flavour cannot express (a dev-stub
-     * system has no anonymous caller).  From that day every `auth-simple` run on
+     * `skip` for an arm the case cannot express (a rung with no
+     * principal for it).  From that day every `auth-simple` run on
      * every backend printed "the tier did not pass" and compared NOTHING — the
      * whole golden, not just the ladder — while reading like a deliberate skip.
      * A silently-off gate is worse than an absent one, so the predicate names
@@ -416,17 +416,17 @@ const __record = (dispatch) => {
         __urls.push(req.url);
         __bodies.push(req.body);
         __ifMatched.push(Object.keys(req.headers ?? {}).some((k) => /^if-match$/i.test(k)));
-        // A request made under a test's \`as { … }\` principal carries other
-        // dev claims than the runner's own; the ladder and the probes keep
-        // authenticating as the runner's principal, so its claims stand in.
+        // A request made under a test's \`as { … }\` principal carries another
+        // token than the runner's own; the ladder and the probes keep
+        // authenticating as the runner's principal, so its token stands in.
         // A test's \`in { tenant, reason }\` switch is the test's own, not a
         // credential: the ladder and the probes operate in the home tenant.
         for (const [k, v] of Object.entries(req.headers ?? {})) {
           if (/^content-(type|length)$/i.test(k)) continue;
           if (/^x-(tenant-context|access-reason)$/i.test(k)) continue;
           __authHeaders[k] =
-            /^x-dev-claims$/i.test(k) && typeof DEV_CLAIMS === "string"
-              ? Buffer.from(DEV_CLAIMS).toString("base64")
+            /^authorization$/i.test(k) && typeof RUNNER_BEARER === "string"
+              ? \`Bearer \${RUNNER_BEARER}\`
               : v;
         }
         __wire.push(__toWireEntry(__wire.length, req.method, req.url, r.status, r.body ?? ""));
@@ -456,10 +456,8 @@ const __record = (dispatch) => {
 // mismatch that isn't one.
 // \`opts.auth\` — whether this case's deployable declares \`auth: required\` at
 // all.  Passed in by the runner (which knows) rather than sniffed from the
-// recorded headers (which cannot tell): the emitted suite forwards
-// \`x-dev-claims\` on EVERY case, inert where nothing reads it, so a header
-// test would probe \`/api/auth/me\` on the ~35 auth-less cases too and freeze a
-// 404 that \`/__loom_no_such_path\` already pins in every one of their goldens.
+// recorded requests: an auth-less case has no \`/api/auth/me\`, and its 404 is
+// the one \`/__loom_no_such_path\` already pins in every golden.
 //
 // The security-header verdict is settled here, after the last probe, whichever
 // way the probes end: every response recorded so far has been checked.
@@ -541,33 +539,17 @@ const __frameworkProbesRun = async (dispatch, opts = {}) => {
   // ArgumentError and answered 500 for an id its type could not parse, which
   // is a real defect but not this probe's subject.
   //
-  // Only on an \`auth: required\` deployable — but on EITHER flavour now, not
-  // only OIDC (#2548).  What the anonymous probe records differs by flavour,
-  // and both answers are wire contracts worth freezing:
-  //
-  //   oidc  -> 401 + the RFC 7807 body above
-  //   stub  -> 200 + the dev stub's BUILT-IN principal
-  //
-  // The stub arm was excluded while it was undecided what that 200 should say:
-  // a dev-stub \`auth {}\` system (no \`oidc\` block) fabricates a principal for
-  // ANY caller, and the answer diverged — phoenix's identity was a fixed
-  // \`%{"id","role","permissions"}\` claim map read by declared field name, so it
-  // filled a field NAMED \`role\` and nulled every other one the other four
-  // backends filled from the declared \`user { … }\` shape.  That is now decided
-  // (the stub serialises the declared shape, one type-shaped value per declared
-  // field) and this probe is what holds it: the identity is exactly what a
-  // frontend's \`auth: ui\` guard reads, and nothing else in the tier ever
-  // requests it.
-  //
-  // Deliberately WITHOUT the tier's credentials, on both arms: the header would
-  // hand the stub an override (\`DEV_CLAIMS\`) and record that instead of the
-  // built-in identity, which is the half that had nothing pinning it.
+  // Only on an \`auth: required\` deployable.  Asked twice, because each answer
+  // is a contract of its own: with no caller, 401; signed in as the runner's
+  // principal, 200 with one value per declared \`user { … }\` field, which is
+  // what a frontend's \`auth: ui\` guard reads and nothing else here requests.
   //
   // A no-auth system is still skipped for free and loses nothing: its
   // \`/api/auth/me\` 404 is the same framework miss \`/__loom_no_such_path\`
   // already pins.
   if (opts.auth) {
     await dispatch({ method: "GET", url: origin + "/api/auth/me", headers: {} });
+    await dispatch({ method: "GET", url: origin + "/api/auth/me", headers: { authorization: \`Bearer \${RUNNER_BEARER}\` } });
   }
   // ── the absent-FILE probe (M-T6.39) ───────────────────────────────────────
   // \`GET /files/{key}\` is a root-mounted read like the two above, and it had the
@@ -890,9 +872,7 @@ const __absentReadProbes = async (dispatch) => {
 // a base URL and it never introspects a router.
 //
 // Credentials are supplied by the runner (\`creds\`), not derived here, because
-// what "unauthorized" means is auth-flavour-shaped: dev-stub → an
-// \`x-dev-claims\` header carrying DEV_CLAIMS_UNAUTHORIZED; OIDC → a second
-// mock-issuer token.  \`authorized\` is whatever the tier itself just used, read
+// each is a token of the tier's issuer (principals.mjs).  \`authorized\` is whatever the tier itself just used, read
 // off the recorder — so it cannot drift from the credential the suite passed.
 // It is SNAPSHOTTED at entry below: the recorder folds every dispatched request's
 // headers into the shared \`__authHeaders\`, so without the copy the unauthorized
@@ -900,9 +880,7 @@ const __absentReadProbes = async (dispatch) => {
 // and turn its 2xx into a 403.
 //
 // An arm whose expected status is \`null\` is SKIPPED and reported as skipped, not
-// silently passed: under the dev stub there is no anonymous caller to express
-// (the emitted verifier accepts every request and falls back to its built-in
-// identity), so that rung is unavailable rather than green.
+// silently passed: the rung is unavailable on this surface, not green.
 // The refusal envelope a 401 / 403 must carry (M-T9.25).  Returns the list of
 // violations — empty when the response is a conforming problem document.
 // Header names arrive lower-cased (every runner builds the map with
@@ -944,8 +922,8 @@ const __authzLadder = async (spec, creds, dispatch) => {
   const authorized = { ...creds.authorized };
   const unauthorized = creds.unauthorized;
   // The CROSS-TENANT principal (row 3.3): granting claims, different tenant.
-  // May be null (OIDC has no tenancy claim to vary) — the arm then reports as
-  // skipped rather than passing, same rule as the anonymous rung.
+  // Null for a model with the issuer's own personas, which name no tenant — the
+  // arm then reports as skipped rather than passing.
   const otherTenant = creds.otherTenant ?? null;
   const json = (h) => ({ ...h, "content-type": "application/json" });
   const out = [];

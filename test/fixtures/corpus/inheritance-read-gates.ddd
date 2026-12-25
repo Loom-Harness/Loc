@@ -14,7 +14,7 @@
 //     sibling, is caught by one of the two hierarchies.
 //   * MASK — a concrete's `mask unless` field is redacted per row, through
 //     that concrete's own masked serializer.  The `test e2e` principal
-//     (`role: "agent"`, cases.mjs `DEV_CLAIMS`) passes every gate and is not an
+//     (`role: "agent"`, principals.mjs `RUNNER_CLAIMS`) passes every gate and is not an
 //     auditor, so the wire golden records `vin` / `licence` as null on the base
 //     read exactly as on the concrete's own read.
 //

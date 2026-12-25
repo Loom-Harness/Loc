@@ -41,7 +41,7 @@
           "code": "probe"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 201
         }
@@ -54,7 +54,7 @@
           "code": "edited"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 204
         }
@@ -64,7 +64,7 @@
         "method": "POST",
         "path": "/api/plans/{id}/retire",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 204
         }
@@ -74,7 +74,7 @@
         "method": "GET",
         "path": "/api/workflows/retirements/instances",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -84,7 +84,7 @@
         "method": "GET",
         "path": "/api/workflows/retirements/instances/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -94,17 +94,16 @@
         "method": "DELETE",
         "path": "/api/plans/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 204
         }
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 200,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   }
 }

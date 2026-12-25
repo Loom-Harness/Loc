@@ -39,7 +39,7 @@
         "method": "GET",
         "path": "/api/vehicles/00000000-0000-4000-8000-0000000000ad",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 404
         }
@@ -106,7 +106,7 @@
           "vin": "V-2"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
@@ -127,7 +127,7 @@
           "payloadKg": 2
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 204,
           "authorized": 204
         }
@@ -147,17 +147,16 @@
           "licence": "L-2"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 403,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   }
 }

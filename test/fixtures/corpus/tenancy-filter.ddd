@@ -32,7 +32,7 @@ system Tenancy {
   }
 
   // The behavioural harness authenticates as the canonical principal
-  // (`tenantId: "acme"`; see cases.mjs DEV_CLAIMS).  The `filter this.tenantId ==
+  // (`tenantId: "acme"`; see principals.mjs `RUNNER_CLAIMS`).  The `filter this.tenantId ==
   // currentUser.tenantId` capability filter is AND-ed into every read, so a read
   // must see ONLY this principal's tenant.  Seed one in-tenant row ("acme") and
   // one out-of-tenant row ("other"), then read across both via `byMinBalance` —

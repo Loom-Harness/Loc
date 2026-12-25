@@ -32,14 +32,14 @@
       "status": 200,
       "body": {
         "createdAt": "<timestamp>",
-        "createdBy": "admin",
+        "createdBy": "<uuid>",
         "grade": 1,
         "id": "<volatile:key>",
         "name": "Ada L",
         "rowVersion": 3,
         "salary": 1050,
         "updatedAt": "<timestamp>",
-        "updatedBy": "admin"
+        "updatedBy": "<uuid>"
       }
     },
     {
@@ -51,14 +51,14 @@
         "items": [
           {
             "createdAt": "<timestamp>",
-            "createdBy": "admin",
+            "createdBy": "<uuid>",
             "grade": 1,
             "id": "<volatile:key>",
             "name": "Ada L",
             "rowVersion": 3,
             "salary": 1050,
             "updatedAt": "<timestamp>",
-            "updatedBy": "admin"
+            "updatedBy": "<uuid>"
           }
         ],
         "page": 1,
@@ -122,14 +122,14 @@
       "status": 200,
       "body": {
         "createdAt": "<timestamp>",
-        "createdBy": "admin",
+        "createdBy": "<uuid>",
         "grade": 2,
         "id": "<volatile:key>",
         "name": "Ada L",
         "rowVersion": 4,
         "salary": 1050,
         "updatedAt": "<timestamp>",
-        "updatedBy": "admin"
+        "updatedBy": "<uuid>"
       }
     },
     {
@@ -146,14 +146,14 @@
       "status": 200,
       "body": {
         "createdAt": "<timestamp>",
-        "createdBy": "admin",
+        "createdBy": "<uuid>",
         "grade": 3,
         "id": "<volatile:key>",
         "name": "Ada L",
         "rowVersion": 5,
         "salary": 1050,
         "updatedAt": "<timestamp>",
-        "updatedBy": "admin"
+        "updatedBy": "<uuid>"
       }
     },
     {
@@ -170,14 +170,14 @@
       "status": 200,
       "body": {
         "createdAt": "<timestamp>",
-        "createdBy": "admin",
+        "createdBy": "<uuid>",
         "grade": 4,
         "id": "<volatile:key>",
         "name": "Ada L",
         "rowVersion": 6,
         "salary": 1050,
         "updatedAt": "<timestamp>",
-        "updatedBy": "admin"
+        "updatedBy": "<uuid>"
       }
     },
     {
@@ -440,28 +440,27 @@
       "seq": 26,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "permissions": [],
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 27,
-      "method": "POST",
-      "path": "/api/employees/{id}/promote",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Employee {id} not found",
-        "instance": "/api/employees/{id}/promote",
-        "params": {
-          "type": "Staff.Employee"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage"
+        ],
+        "role": "agent"
       }
     },
     {
@@ -501,6 +500,23 @@
     {
       "seq": 30,
       "method": "POST",
+      "path": "/api/employees/{id}/promote",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Employee {id} not found",
+        "instance": "/api/employees/{id}/promote",
+        "params": {
+          "type": "Staff.Employee"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
       "path": "/api/employees/{id}/rename",
       "status": 422,
       "body": {
@@ -520,7 +536,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 32,
       "method": "POST",
       "path": "/api/employees",
       "status": 201,
@@ -529,14 +545,28 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 33,
       "method": "POST",
       "path": "/api/employees/{id}/raise",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 33,
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/employees/{id}/history",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/employees/{id}/history",
+        "instance": "/api/employees/{id}/history",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
       "method": "GET",
       "path": "/api/employees/{id}/history",
       "status": 403,
@@ -550,7 +580,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 36,
       "method": "GET",
       "path": "/api/employees/{id}/history",
       "status": 200,
@@ -624,7 +654,21 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/employees/{id}/raise",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/employees/{id}/raise",
+        "instance": "/api/employees/{id}/raise",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
       "method": "POST",
       "path": "/api/employees/{id}/raise",
       "status": 403,
@@ -638,14 +682,28 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 39,
       "method": "POST",
       "path": "/api/employees/{id}/raise",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 37,
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/employees/{id}/promote",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/employees/{id}/promote",
+        "instance": "/api/employees/{id}/promote",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
       "method": "POST",
       "path": "/api/employees/{id}/promote",
       "status": 403,
@@ -659,14 +717,28 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 42,
       "method": "POST",
       "path": "/api/employees/{id}/promote",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 39,
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/payslips",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/payslips",
+        "instance": "/api/payslips",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
       "method": "GET",
       "path": "/api/payslips",
       "status": 403,
@@ -680,7 +752,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 45,
       "method": "GET",
       "path": "/api/payslips",
       "status": 200,
@@ -706,7 +778,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 46,
       "method": "POST",
       "path": "/api/payslips",
       "status": 201,
@@ -715,7 +787,21 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/payslips/{id}/history",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/payslips/{id}/history",
+        "instance": "/api/payslips/{id}/history",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
       "method": "GET",
       "path": "/api/payslips/{id}/history",
       "status": 403,
@@ -729,7 +815,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 49,
       "method": "GET",
       "path": "/api/payslips/{id}/history",
       "status": 200,
@@ -773,7 +859,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 50,
       "method": "POST",
       "path": "/api/payslips",
       "status": 201,
@@ -782,7 +868,21 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 51,
+      "method": "GET",
+      "path": "/api/payslips/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/payslips/{id}",
+        "instance": "/api/payslips/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 52,
       "method": "GET",
       "path": "/api/payslips/{id}",
       "status": 403,
@@ -796,7 +896,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 53,
       "method": "GET",
       "path": "/api/payslips/{id}",
       "status": 200,
@@ -808,7 +908,21 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 54,
+      "method": "GET",
+      "path": "/api/payslips/{id}/history",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/payslips/{id}/history",
+        "instance": "/api/payslips/{id}/history",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 55,
       "method": "GET",
       "path": "/api/payslips/{id}/history",
       "status": 403,
@@ -822,7 +936,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 56,
       "method": "GET",
       "path": "/api/payslips/{id}/history",
       "status": 404,
@@ -839,7 +953,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 57,
       "method": "POST",
       "path": "/api/desks",
       "status": 201,
@@ -848,7 +962,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 58,
       "method": "GET",
       "path": "/api/desks/{id}/history",
       "status": 404,
@@ -862,7 +976,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 59,
       "method": "GET",
       "path": "/api/desks/{id}/history",
       "status": 404,

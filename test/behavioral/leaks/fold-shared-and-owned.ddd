@@ -3,6 +3,7 @@
 // folds a tenant's event, so its rows are read by that tenant only.
 system LeakFoldShared {
   user { id: guid  tenantId: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org

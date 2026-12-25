@@ -60,7 +60,7 @@ system TenantLinksSharing {
   }
 
   test e2e "a tenant share needs a partner, and counts only while the tenants are partners" against d {
-    as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "manager" }
+    as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "manager", permissions: [] }
     let d = api.docs.create({ title: "Q3" })
     // A manager holds no `manage`: no partner row is written or deleted.
     expect(api.partners.create({ other: "a0000000-0000-4000-8000-000000000003" })).toThrow(403)
@@ -70,21 +70,21 @@ system TenantLinksSharing {
     expect(api.doc_shares.create({ doc: d.id, granteeKind: "Org", tenant: "a0000000-0000-4000-8000-000000000003", user: null, write: false })).toThrow(403)
     // Globex is (seeded): the share opens the row to globex.
     api.doc_shares.create({ doc: d.id, granteeKind: "Org", tenant: "a0000000-0000-4000-8000-000000000002", user: null, write: false })
-    as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
+    as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk", permissions: [] }
     expect(api.docs.getById(d).title).toBe("Q3")
 
     // Unlinked: the share no longer counts, and stays on record.
     as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
     api.directory.unlinkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })
-    as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
+    as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk", permissions: [] }
     expect(api.docs.getById(d)).toThrow(404)
-    as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "manager" }
+    as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "manager", permissions: [] }
     expect(api.doc_shares.all().total).toBe(1)
 
     // Linked again: the same share counts again.
     as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
     api.directory.linkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000002", b: "a0000000-0000-4000-8000-000000000001" })
-    as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
+    as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk", permissions: [] }
     expect(api.docs.getById(d).title).toBe("Q3")
   }
 }

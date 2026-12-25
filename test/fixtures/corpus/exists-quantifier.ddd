@@ -16,7 +16,7 @@
 // correlation (`s.category == this.category`) reads every product once any
 // share exists.  The block at the bottom drives both.
 //
-// The dev-stub principal's id is the zero guid on all five backends, so a share
+// The default test principal has a fixed id on every backend, so a share
 // granted to it is the caller's own.
 system Sharing {
   user { id: guid  role: string }
@@ -93,7 +93,7 @@ system Sharing {
   }
 
   test e2e "a share opens its category's products, and revoking it closes them" against d {
-    let me = "00000000-0000-0000-0000-000000000000"
+    let me = "00000000-0000-0000-0000-000000000001"
     let other = "7b0c1c7e-0000-4000-8000-000000000001"
     let tools = api.categories.create({ name: "Tools" })
     let toys = api.categories.create({ name: "Toys" })
@@ -149,7 +149,7 @@ system Sharing {
     expect(api.category_shares.all().total).toBe(0)
   }
   test e2e "exists in a create gate, an operation gate, an operation when and a destroy gate" against d {
-    let me = "00000000-0000-0000-0000-000000000000"
+    let me = "00000000-0000-0000-0000-000000000001"
     let other = "7b0c1c7e-0000-4000-8000-000000000001"
     let books = api.categories.create({ name: "Books" })
 

@@ -180,15 +180,15 @@
       "status": 200,
       "body": [
         {
-          "reader": "admin",
+          "reader": "name",
           "title": "Boiler"
         },
         {
-          "reader": "admin",
+          "reader": "name",
           "title": "Pump"
         },
         {
-          "reader": "admin",
+          "reader": "name",
           "title": "Boiler"
         }
       ]
@@ -239,10 +239,24 @@
       "seq": 13,
       "method": "GET",
       "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "name": "admin"
+        "name": "name"
       }
     }
   ]

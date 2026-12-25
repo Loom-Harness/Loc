@@ -38,7 +38,7 @@
         "method": "GET",
         "path": "/api/catalog/manager/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }
@@ -51,7 +51,7 @@
           "cost": 2
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
         }

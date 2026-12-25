@@ -23,6 +23,8 @@
 // `run.mjs` and `run-mikroorm.mjs` run it after the corpus, so both node
 // behavioural legs gate it.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
+import { bearer } from "../support/bearer.mjs";
 import { build } from "esbuild";
 import { execFileSync, spawn } from "node:child_process";
 import pg from "pg";
@@ -45,7 +47,7 @@ const bo = { id: "bo", tenantId: "acme", role: "hr", cleared: true };
 const gus = { id: "gus", tenantId: "globex", role: "hr", cleared: true };
 
 /** The header naming `user` to the development sign-in. */
-const claims = (user) => ({ "x-dev-claims": Buffer.from(JSON.stringify(user)).toString("base64") });
+const claims = (user) => ({ authorization: bearer(user) });
 
 /** What an upload and its download answer, whatever holds the objects. */
 async function answerChecks({ call, check }) {
@@ -290,7 +292,7 @@ import { bootApp } from ${J(join(dir, "host/boot.ts"))};
 export async function boot() {
   const db = new PGlite();
   ${applyMigrationsStmt(dir, "db")}
-  const { app, stop } = await bootApp(drizzle(db, { schema }), { verifier: "dev-stub", infra: "in-process" });
+  const { app, stop } = await bootApp(drizzle(db, { schema }), { infra: "in-process" });
   return { db, app, stop };
 }
 `;
@@ -389,7 +391,7 @@ export async function runFileAccessChecksOnMikroorm({ databaseUrl, port }) {
       cwd: dir,
       stdio: "pipe",
       detached: true,
-      env: { ...process.env, DATABASE_URL: databaseUrl, PORT: String(port), DEV_AUTH: "1", FILES_DIR: join(genDir, "uploads") },
+      env: { ...process.env, DATABASE_URL: databaseUrl, PORT: String(port), FILES_DIR: join(genDir, "uploads") },
     });
     let log = "";
     server.stdout.on("data", (d) => { log += d; });
@@ -412,6 +414,7 @@ export async function runFileAccessChecksOnMikroorm({ databaseUrl, port }) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = process.argv.includes("--mikroorm")
     ? await runFileAccessChecksOnMikroorm({
         databaseUrl: process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/app",

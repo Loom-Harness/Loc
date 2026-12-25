@@ -291,28 +291,27 @@
       "seq": 22,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "permissions": [],
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 23,
-      "method": "POST",
-      "path": "/api/cards/{id}/file",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Card {id} not found",
-        "instance": "/api/cards/{id}/file",
-        "params": {
-          "type": "Desk.Card"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage"
+        ],
+        "tenantId": "<volatile:key>"
       }
     },
     {
@@ -334,6 +333,23 @@
     },
     {
       "seq": 25,
+      "method": "POST",
+      "path": "/api/cards/{id}/file",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Card {id} not found",
+        "instance": "/api/cards/{id}/file",
+        "params": {
+          "type": "Desk.Card"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
       "method": "POST",
       "path": "/api/cards/{id}/file",
       "status": 404,

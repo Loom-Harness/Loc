@@ -506,27 +506,24 @@
       "seq": 41,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 42,
-      "method": "POST",
-      "path": "/api/orders/{id}/soft_delete",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/soft_delete",
-        "params": {
-          "type": "Orders.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "tenantId": "<volatile:key>"
       }
     },
     {
@@ -566,6 +563,23 @@
     {
       "seq": 45,
       "method": "POST",
+      "path": "/api/orders/{id}/soft_delete",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/soft_delete",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 404,
       "body": {
@@ -581,15 +595,6 @@
       }
     },
     {
-      "seq": 46,
-      "method": "POST",
-      "path": "/api/orders",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
       "seq": 47,
       "method": "POST",
       "path": "/api/orders",
@@ -600,31 +605,24 @@
     },
     {
       "seq": 48,
-      "method": "GET",
-      "path": "/api/orders/{id}",
-      "status": 200,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
       "body": {
-        "code": "LADDER-O1",
-        "deletedAt": null,
-        "id": "<volatile:key>",
-        "rowVersion": 1,
-        "total": "1.0000"
+        "id": "<volatile:key>"
       }
     },
     {
       "seq": 49,
       "method": "GET",
       "path": "/api/orders/{id}",
-      "status": 404,
+      "status": 401,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/orders/{id}",
         "instance": "/api/orders/{id}",
-        "params": {
-          "type": "Orders.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
@@ -643,6 +641,36 @@
     },
     {
       "seq": 51,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "code": "LADDER-O1",
+        "deletedAt": null,
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "total": "1.0000"
+      }
+    },
+    {
+      "seq": 53,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -651,7 +679,21 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 54,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/orders",
+        "instance": "/api/orders",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 55,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -707,7 +749,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 56,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -720,7 +762,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 57,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -776,7 +818,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 58,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -785,7 +827,21 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 59,
+      "method": "GET",
+      "path": "/api/orders/scoped?c=LADDER-O3",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/orders/scoped",
+        "instance": "/api/orders/scoped",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 60,
       "method": "GET",
       "path": "/api/orders/scoped?c=LADDER-O3",
       "status": 200,
@@ -798,7 +854,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 61,
       "method": "GET",
       "path": "/api/orders/scoped?c=LADDER-O3",
       "status": 404,
@@ -815,60 +871,12 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 62,
       "method": "GET",
       "path": "/api/orders/scoped?c=LADDER-O3",
       "status": 200,
       "body": {
         "code": "LADDER-O3",
-        "deletedAt": null,
-        "id": "<volatile:key>",
-        "rowVersion": 1,
-        "total": "1.0000"
-      }
-    },
-    {
-      "seq": 59,
-      "method": "POST",
-      "path": "/api/orders",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 60,
-      "method": "GET",
-      "path": "/api/orders/any_tenant?c=LADDER-O4",
-      "status": 200,
-      "body": {
-        "code": "LADDER-O4",
-        "deletedAt": null,
-        "id": "<volatile:key>",
-        "rowVersion": 1,
-        "total": "1.0000"
-      }
-    },
-    {
-      "seq": 61,
-      "method": "GET",
-      "path": "/api/orders/any_tenant?c=LADDER-O4",
-      "status": 200,
-      "body": {
-        "code": "LADDER-O4",
-        "deletedAt": null,
-        "id": "<volatile:key>",
-        "rowVersion": 1,
-        "total": "1.0000"
-      }
-    },
-    {
-      "seq": 62,
-      "method": "GET",
-      "path": "/api/orders/any_tenant?c=LADDER-O4",
-      "status": 200,
-      "body": {
-        "code": "LADDER-O4",
         "deletedAt": null,
         "id": "<volatile:key>",
         "rowVersion": 1,
@@ -887,23 +895,24 @@
     {
       "seq": 64,
       "method": "GET",
-      "path": "/api/orders/unfiltered?c=LADDER-O5",
-      "status": 200,
+      "path": "/api/orders/any_tenant?c=LADDER-O4",
+      "status": 401,
       "body": {
-        "code": "LADDER-O5",
-        "deletedAt": null,
-        "id": "<volatile:key>",
-        "rowVersion": 1,
-        "total": "1.0000"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/orders/any_tenant",
+        "instance": "/api/orders/any_tenant",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 65,
       "method": "GET",
-      "path": "/api/orders/unfiltered?c=LADDER-O5",
+      "path": "/api/orders/any_tenant?c=LADDER-O4",
       "status": 200,
       "body": {
-        "code": "LADDER-O5",
+        "code": "LADDER-O4",
         "deletedAt": null,
         "id": "<volatile:key>",
         "rowVersion": 1,
@@ -913,6 +922,55 @@
     {
       "seq": 66,
       "method": "GET",
+      "path": "/api/orders/any_tenant?c=LADDER-O4",
+      "status": 200,
+      "body": {
+        "code": "LADDER-O4",
+        "deletedAt": null,
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "total": "1.0000"
+      }
+    },
+    {
+      "seq": 67,
+      "method": "GET",
+      "path": "/api/orders/any_tenant?c=LADDER-O4",
+      "status": 200,
+      "body": {
+        "code": "LADDER-O4",
+        "deletedAt": null,
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "total": "1.0000"
+      }
+    },
+    {
+      "seq": 68,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 69,
+      "method": "GET",
+      "path": "/api/orders/unfiltered?c=LADDER-O5",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/orders/unfiltered",
+        "instance": "/api/orders/unfiltered",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 70,
+      "method": "GET",
       "path": "/api/orders/unfiltered?c=LADDER-O5",
       "status": 200,
       "body": {
@@ -924,7 +982,33 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 71,
+      "method": "GET",
+      "path": "/api/orders/unfiltered?c=LADDER-O5",
+      "status": 200,
+      "body": {
+        "code": "LADDER-O5",
+        "deletedAt": null,
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "total": "1.0000"
+      }
+    },
+    {
+      "seq": 72,
+      "method": "GET",
+      "path": "/api/orders/unfiltered?c=LADDER-O5",
+      "status": 200,
+      "body": {
+        "code": "LADDER-O5",
+        "deletedAt": null,
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "total": "1.0000"
+      }
+    },
+    {
+      "seq": 73,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -933,7 +1017,21 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 74,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/notes/{id}",
+        "instance": "/api/notes/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 75,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -945,7 +1043,7 @@
       }
     },
     {
-      "seq": 69,
+      "seq": 76,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -962,7 +1060,7 @@
       }
     },
     {
-      "seq": 70,
+      "seq": 77,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -974,7 +1072,7 @@
       }
     },
     {
-      "seq": 71,
+      "seq": 78,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -983,7 +1081,21 @@
       }
     },
     {
-      "seq": 72,
+      "seq": 79,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/notes",
+        "instance": "/api/notes",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 80,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -1003,14 +1115,14 @@
       ]
     },
     {
-      "seq": 73,
+      "seq": 81,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
       "body": []
     },
     {
-      "seq": 74,
+      "seq": 82,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,

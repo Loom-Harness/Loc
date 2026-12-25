@@ -17,7 +17,9 @@ import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { platformSource } from "../fixtures/corpus/backends.js";
+import { bearer, startTestIssuer } from "../support/bearer.mjs";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
 
@@ -111,8 +113,7 @@ async function waitFor(probe: () => Promise<boolean>, ms: number, label: string)
 const ready = (port: number) => async (): Promise<boolean> =>
   (await fetch(`http://localhost:${port}/ready`)).ok;
 
-const claimsOf = (tenantId: string): string =>
-  Buffer.from(JSON.stringify({ id: `user-${tenantId}`, tenantId })).toString("base64");
+const claimsOf = (tenantId: string): string => bearer({ id: `user-${tenantId}`, tenantId });
 
 describe.skipIf(!ENABLED)(
   "broker-consumed reactor stamps its tenantOwned create (channels-e2e)",
@@ -132,7 +133,6 @@ describe.skipIf(!ENABLED)(
           DATABASE_URL: pgUrl(db),
           CHANNEL_LIFECYCLE_BUS_URL: amqpUrl,
           PORT: String(port),
-          DEV_AUTH: "1",
         },
         stdio: ["ignore", "pipe", "pipe"],
       });
@@ -145,7 +145,8 @@ describe.skipIf(!ENABLED)(
 
     beforeAll(async () => {
       dir = mkdtempSync(join(tmpdir(), "loom-channels-e2e-tn-"));
-      writeFileSync(join(dir, "sys.ddd"), FIXTURE);
+      writeFileSync(join(dir, "sys.ddd"), withAuthBlock(FIXTURE));
+      await startTestIssuer();
       sh(`node ${join(process.cwd(), "bin/cli.js")} generate system sys.ddd -o out`, dir);
       sh(
         `docker run -d --rm --name ${PG_NAME} -e POSTGRES_PASSWORD=postgres -p ${PG_PORT}:5432 postgres:18-alpine`,
@@ -211,7 +212,7 @@ describe.skipIf(!ENABLED)(
     const call = (port: number, tenant: string, method: string, path: string, body?: unknown) =>
       fetch(`http://localhost:${port}${path}`, {
         method,
-        headers: { "content-type": "application/json", "x-dev-claims": claimsOf(tenant) },
+        headers: { "content-type": "application/json", authorization: claimsOf(tenant) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
 

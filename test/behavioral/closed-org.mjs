@@ -23,6 +23,7 @@
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -38,6 +39,7 @@ const J = JSON.stringify;
 function entrySource(deplDir) {
   return `
 ${MIGRATOR_IMPORT}
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
@@ -50,7 +52,7 @@ const A1 = "a0000000-0000-4000-8000-000000000001";
 const A2 = "a0000000-0000-4000-8000-000000000002";
 const B1 = "b0000000-0000-4000-8000-000000000001";
 const claims = (id, tenantId, staff = false) =>
-  Buffer.from(JSON.stringify({ id, tenantId, email: id + "@x.test", staff })).toString("base64");
+  bearer({ id, tenantId, email: id + "@x.test", staff });
 
 export async function run() {
   const pglite = new PGlite();
@@ -66,13 +68,13 @@ export async function run() {
   try {
     const db = drizzle(pglite, { schema });
     ${applyMigrationsStmt(deplDir)}
-    booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
+    booted = await bootApp(db, { infra: "in-process" });
     const send = async (who, method, path, body, headers = {}) => {
       const abort = new AbortController();
       const r = await booted.app.fetch(new Request("http://x" + path, {
         method,
         signal: abort.signal,
-        headers: { "content-type": "application/json", "x-dev-claims": who, ...headers },
+        headers: { "content-type": "application/json", authorization: who, ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
       }));
       if ((r.headers.get("content-type") ?? "").startsWith("text/event-stream")) {
@@ -185,6 +187,7 @@ export async function runClosedOrgChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runClosedOrgChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

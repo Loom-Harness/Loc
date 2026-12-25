@@ -81,7 +81,7 @@
         "method": "GET",
         "path": "/api/orders/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 404,
           "authorized": 200
@@ -99,7 +99,7 @@
         "method": "GET",
         "path": "/api/orders",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -121,7 +121,7 @@
         "method": "GET",
         "path": "/api/orders/scoped?c=LADDER-O3",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 404,
           "authorized": 200
@@ -139,7 +139,7 @@
         "method": "GET",
         "path": "/api/orders/any_tenant?c=LADDER-O4",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -161,7 +161,7 @@
         "method": "GET",
         "path": "/api/orders/unfiltered?c=LADDER-O5",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -182,7 +182,7 @@
         "method": "GET",
         "path": "/api/notes/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 404,
           "authorized": 200
@@ -199,7 +199,7 @@
         "method": "GET",
         "path": "/api/notes",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 200,
           "authorized": 200
@@ -211,10 +211,9 @@
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 200,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+    }
   }
 }

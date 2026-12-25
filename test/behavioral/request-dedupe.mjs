@@ -12,6 +12,7 @@
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -27,11 +28,12 @@ const J = JSON.stringify;
 function entrySource(dir) {
   return `
 ${MIGRATOR_IMPORT}
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(dir, "host/schema.ts"))};
 import { createApp } from ${J(join(dir, "host/app.ts"))};
-import { registerDevStubVerifier } from ${J(join(dir, "platform/auth/dev-stub.ts"))};
+import { registerOidcVerifier } from ${J(join(dir, "platform/auth/oidc.ts"))};
 
 export async function run() {
   const db = new PGlite();
@@ -39,14 +41,14 @@ export async function run() {
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
   try {
     ${applyMigrationsStmt(dir, "db")}
-    registerDevStubVerifier(true);
+    registerOidcVerifier();
     const app = createApp(drizzle(db, { schema }));
     const send = async (path, body, { key, user = "u1" } = {}) => {
       const res = await app.fetch(new Request("http://x" + path, {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-dev-claims": Buffer.from(JSON.stringify({ id: user, role: "admin" })).toString("base64"),
+          authorization: bearer({ id: user, role: "admin" }),
           ...(key ? { "idempotency-key": key } : {}),
         },
         body: JSON.stringify(body),
@@ -115,6 +117,7 @@ export async function runRequestDedupeChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runRequestDedupeChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;
