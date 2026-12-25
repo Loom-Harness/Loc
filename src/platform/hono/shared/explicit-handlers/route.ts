@@ -98,9 +98,16 @@ function emitPagedRunHandler(
   const slots = bindings.flatMap((b) => b.slots);
   const pathParams = slots.filter((s) => s.source === "path");
   const queryParams = slots.filter((s) => s.source !== "path");
-  // The request-wire local is a temporary, spelled `query` unless a parameter or
-  // the repository's variable has that name.
-  const wireVar = "__query";
+  // The read's own `let` is not emitted, so only the parameters are the author's.
+  const handleOf = repoHandles([], h.params);
+  const pagedRepo = (stream ?? run)?.repoName;
+  // The request-wire local is a temporary only where a parameter or the
+  // repository's variable is itself called `query`.
+  const wireVar =
+    h.params.some((p) => p.name === "query") ||
+    (pagedRepo !== undefined && handleOf(pagedRepo) === "query")
+      ? "__query"
+      : "query";
   const out: string[] = [];
   out.push(`app.openapi(`);
   out.push(`  createRoute({`);
@@ -171,8 +178,6 @@ function emitPagedRunHandler(
     }
     paramExprs.set(b.param.name, local);
   }
-  // The read's own `let` is not emitted, so only the parameters are the author's.
-  const handleOf = repoHandles([], h.params);
   // The handler's `requires` gates (`pagedHandler(requires:)` splices one) —
   // a 403 before the read, rendered through the shared workflow stmt target.
   const gates = pagedRunGates(h);

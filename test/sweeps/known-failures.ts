@@ -70,14 +70,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["currentUser/workflowReturn"],
   },
 
-  // ── Node: an author's name an emitter's own local takes ─────────────────
-  {
-    issue: "#8507",
-    what: "a field's backing slot meets a slot the class keeps for itself",
-    error: /c\/\w+\.ts:\d+ TS2(?:300|322|717) /,
-    cells: ["name/field.events"],
-  },
-
   // ── Node: a type name the modules it lands in already hold ──────────────
   {
     issue: "#8065",
