@@ -46,7 +46,7 @@ import {
 import { constantPageTitle, pageRoute } from "../../../language/page-link.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
 import { apisInScope } from "../../../language/ui-apis.js";
-import { uiHosts, uiReadsThroughApis } from "../../../language/ui-hosts.js";
+import { uiHosts } from "../../../language/ui-hosts.js";
 import { humanize, plural, snake } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { MEMBERSHIP_FEED_HANDLER } from "../../../util/principal.js";
@@ -79,19 +79,18 @@ interface SitePage {
 
 /** The `frame:` of `ui` over its own members and the ones being added (`added`),
  *  with the `SessionMenu` component it places; nothing where the ui has a frame
- *  of its own or no frame renders. */
+ *  of its own. */
 export function defaultFrame(
   ui: Ui,
   added: readonly UiMember[],
   opts: { apis: readonly Api[]; facts?: MacroFacts },
 ): UiMember[] {
-  if (!uiReadsThroughApis(ui)) return [];
   if (ui.members.some((m) => isFrameClause(m) && !originOf(m))) return [];
   dropMenuMeta(added);
   const own = [...ui.members, ...added];
   // `has home` runs after the pages it links, so its pages are not there yet.
   const home = headerCalls(ui.header).some((c) => c.name === "home");
-  const pages = sitePages([own, home ? homePages(ui, own, opts.facts) : []]);
+  const pages = sitePages([own, home ? homePages(own, opts.facts) : []]);
   const signsOut = uiHosts(ui).every((d) => d.auth === "ui");
   const sections = navSections(ui, pages);
   const end = [

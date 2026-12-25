@@ -73,6 +73,7 @@ import {
 } from "../language/generated/ast.js";
 import { projectLanguage } from "../language/language-terms.js";
 import { originOf } from "../language/macro-origin.js";
+import { REPLACED_PAGE_MACROS } from "../language/scaffold-api.js";
 import {
   boundAggregate,
   type DeclaredTenancy,
@@ -934,6 +935,9 @@ function expandOneCall(
       });
       return;
     }
+    // `loom.removed-scaffold` (`validators/removed-scaffold.ts`) names the line
+    // to write for the whole header.
+    if (hostKind === "ui" && REPLACED_PAGE_MACROS.has(name)) return;
     const replacement = RETIRED_MACRO_NAMES[name];
     if (replacement) {
       recordDiagnostic(doc, {
@@ -1899,26 +1903,13 @@ export function collectUnresolvedMacroRefs(
   _macroDepsByDoc.set(AstUtils.getDocument(model), { unresolved, providers });
 }
 
-/** `servedByLiveTargets` over the declared deployables: the ones that list
- *  `context`, and every ui they mount or that targets one of them. */
+/** `servedByLiveTargets` over the declared deployables that list `context`. */
 function servedLive(inv: Inventory, context: string): boolean {
-  const all = [...inv.deployables.values()];
-  const hosts = all.filter((d) => d.contextRefs.some((r) => r.$refText === context));
-  const uiNames = (d: Deployable): string[] =>
-    [d.uiCompose?.ref, d.uiSugar?.ref, ...d.hosts].flatMap((r) => (r ? [r.$refText] : []));
-  const readers = all.filter(
-    (d) => hosts.includes(d) || hosts.some((h) => h.name === d.targets?.$refText),
+  return servedByLiveTargets(
+    [...inv.deployables.values()]
+      .filter((d) => d.contextRefs.some((r) => r.$refText === context))
+      .map((d) => d.platform ?? ""),
   );
-  return servedByLiveTargets({
-    backends: hosts.map((d) => d.platform ?? ""),
-    uis: readers.flatMap((d) =>
-      uiNames(d).map((ui) => ({
-        platform: d.platform ?? "",
-        framework: inv.uiFrameworks.get(ui),
-        design: d.design,
-      })),
-    ),
-  });
 }
 
 /** The workspace facts a macro on `host` reads (`ExpandContext.facts`). */

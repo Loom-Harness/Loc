@@ -50,7 +50,6 @@ import { wholeTableAggregates } from "../../util/projection-aggregate.js";
 import { isQueryStringType } from "../../util/query-string-type.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { mountedUis } from "./ui-framework-checks.js";
 
 /** Why a body read does not fit the projection it names, or undefined when it
  *  does.  A folded projection is read by `all()` / `get(key)`; a query-time one
@@ -161,7 +160,7 @@ function unpagedLists(h: QueryHandlerIR, ctx: BoundedContextIR): Refusal[] {
  *  `loom.projection-read-unpaged`: a queryHandler that answers a whole audit
  *  trail, every instance of a workflow or every row of a projection, in a context
  *  live targets alone serve.  Each grows without bound, so it is read a page at a
- *  time; a frozen backend or ui keeps the list it was
+ *  time; a frozen backend keeps the list it was
  *  frozen with (`servedByLiveTargets`, which the `handlers` macro asks too). */
 export function validateUnpagedListReads(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
@@ -171,20 +170,7 @@ export function validateUnpagedListReads(sys: DeclaredSystemIR, diags: LoomDiagn
     if (lists.length === 0) continue;
     const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx.name));
     const backends = hosts.filter((d) => backendPlatformNames().includes(d.platform));
-    const readers = sys.deployables.filter(
-      (d) => backends.includes(d) || backends.some((b) => b.name === d.targetName),
-    );
-    const live = servedByLiveTargets({
-      backends: backends.map((d) => d.platform),
-      uis: readers.flatMap((d) =>
-        mountedUis(sys, d).map(({ ui }) => ({
-          platform: d.platform,
-          framework: ui.framework,
-          design: d.design,
-        })),
-      ),
-    });
-    if (!live) continue;
+    if (!servedByLiveTargets(backends.map((d) => d.platform))) continue;
     for (const { h, found } of lists)
       diags.push({
         severity: "error",

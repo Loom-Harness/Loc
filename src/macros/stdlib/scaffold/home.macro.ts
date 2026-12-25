@@ -24,7 +24,7 @@ export default defineMacro({
   params: {},
   expand({ target, facts }) {
     const ui = target as Ui;
-    const pages = homePages(ui, ui.members, facts);
+    const pages = homePages(ui.members, facts);
     // A ui with a frame shows the frame's links, not the generated sidebar's.
     if (ui.members.some(isFrameClause)) dropMenuMeta(pages);
     return pages;

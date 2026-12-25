@@ -1,8 +1,6 @@
-// Whether a ui host renders a page's calls on an api (`SalesApi.listOrders(…)`,
-// `SalesApi.getOrderById(id: id)`): the host's backend platform, ui framework
-// and design pack are all live, which today is React on the shadcn pack.  The
-// scaffold macros and the page-read check ask this one question, so a ui the
-// scaffold writes api reads for is a ui whose aggregate-shaped reads are refused.
+// Which hosts are live: a ui host that renders a page's calls on an api
+// (`SalesApi.listOrders(…)`), and the backends whose reads answer the live
+// shapes.
 
 import { parseBuiltinDesignRef } from "../util/builtin-formats.js";
 import { frameworkFacts, PACK_FAMILY_FACTS, TARGET_FACTS } from "./target-facts.js";
@@ -26,16 +24,14 @@ export function hostReadsThroughApis(host: UiHost): boolean {
   return family !== undefined && PACK_FAMILY_FACTS[family]?.frozen === false;
 }
 
-/** Whether a context's reads answer the live shapes: no frozen backend hosts it
- *  and no frozen ui reads it.  A frozen one keeps the response it was frozen
- *  with, and the reads of a context have one shape for everybody.  A context
- *  nothing hosts yet has no frozen reader. */
-export function servedByLiveTargets(hosts: {
-  readonly backends: readonly string[];
-  readonly uis: readonly UiHost[];
-}): boolean {
-  const frozen = (platform: string): boolean =>
-    (TARGET_FACTS as Readonly<Record<string, { readonly frozen: boolean }>>)[platform]?.frozen !==
-    false;
-  return !hosts.backends.some(frozen) && hosts.uis.every(hostReadsThroughApis);
+/** Whether a context's reads answer the live shapes: no frozen backend among
+ *  `backends`, the platforms that host it.  A frozen one keeps the response it was
+ *  frozen with, and the reads of a context have one shape for everybody.  A
+ *  context nothing hosts yet has no frozen reader. */
+export function servedByLiveTargets(backends: readonly string[]): boolean {
+  return backends.every(
+    (platform) =>
+      (TARGET_FACTS as Readonly<Record<string, { readonly frozen: boolean }>>)[platform]?.frozen ===
+      false,
+  );
 }

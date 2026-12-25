@@ -44,8 +44,8 @@ export function apisRouting(root: AstNode, ctx: BoundedContext): Api[] {
     .toArray();
 }
 
-/** The macros `pages(of: [...])` and `home` replace on a ui whose pages call apis. */
-const REPLACED_PAGE_MACROS: ReadonlySet<string> = new Set([
+/** The macros `pages(of: [...])` and `home` replace. */
+export const REPLACED_PAGE_MACROS: ReadonlySet<string> = new Set([
   "scaffold",
   "scaffoldSubdomain",
   "scaffoldContext",

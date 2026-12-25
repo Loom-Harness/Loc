@@ -10,7 +10,7 @@ import {
 } from "../../../language/generated/ast.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
 import { plural, upperFirst } from "../../../util/naming.js";
-import type { Aggregate, MacroFacts, Ui, Workflow } from "../../api/index.js";
+import type { Aggregate, MacroFacts, Workflow } from "../../api/index.js";
 import { aggregatesIn, workflowsIn } from "../../api/index.js";
 import { declaresRootPage, homePage, workflowsIndexPage } from "./_pages.js";
 
@@ -18,11 +18,7 @@ import { declaresRootPage, homePage, workflowsIndexPage } from "./_pages.js";
  *  unless one of them routes at `/`, and the workflows index when one of them
  *  starts a workflow.  The `home` macro splices them; the scaffolded frame links
  *  them, since it is written before the macro runs. */
-export function homePages(
-  ui: Ui,
-  members: readonly UiMember[],
-  facts: MacroFacts | undefined,
-): Page[] {
+export function homePages(members: readonly UiMember[], facts: MacroFacts | undefined): Page[] {
   const apis = facts?.apis ?? [];
   const listed = new Map<Aggregate, string>();
   for (const { aggregate, api } of listedAggregates(members, apis))
@@ -34,14 +30,7 @@ export function homePages(
 
   const out: Page[] = [];
   if (!declaresRootPage(members)) {
-    out.push(
-      homePage(
-        { aggregates: listed.size, workflows: runnable.length },
-        [...listed.keys()],
-        ui,
-        (agg) => listed.get(agg),
-      ),
-    );
+    out.push(homePage({ aggregates: listed.size, workflows: runnable.length }, listed));
   }
   if (runnable.length > 0) out.push(workflowsIndexPage(runnable));
   return out;
