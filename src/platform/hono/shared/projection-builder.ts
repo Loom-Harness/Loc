@@ -323,6 +323,14 @@ function foldContext(p: ProjectionIR, decls?: EnrichedBoundedContextIR): TsRende
       if (t && decls && isFlattenedValueObject(t, decls))
         return hydrateValueObjectColumns(name, t, "state", decls);
       const prim = unwrapOptional(t);
+      if (
+        prim?.kind === "array" &&
+        prim.element.kind === "primitive" &&
+        (prim.element.name === "money" || prim.element.name === "decimal")
+      ) {
+        const element = numericEncode(TS_NUMERIC, prim.element.name, "repo-read", "__v");
+        return `(state.${name} ?? []).map((__v) => ${element})`;
+      }
       if (prim?.kind !== "primitive" || (prim.name !== "money" && prim.name !== "decimal"))
         return undefined;
       const column = `state.${name}`;
@@ -417,7 +425,17 @@ function voLeafValues(
  *  projection carrying a money column.  Every other type stores as-is and
  *  renders byte-identically. */
 function toColumn(t: TypeIR | undefined, value: string): string {
-  const p = unwrapOptional(t);
+  // An absent optional stays absent; a list converts element by element.
+  if (value === "null") return value;
+  if (t?.kind === "optional") {
+    const stored = toColumn(t.inner, value);
+    return stored === value ? value : `${value} == null ? null : ${stored}`;
+  }
+  if (t?.kind === "array") {
+    const element = toColumn(t.element, "__v");
+    return element === "__v" ? value : `(${value}).map((__v) => ${element})`;
+  }
+  const p = t;
   if (p?.kind !== "primitive") return value;
   if (p.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-write", `(${value})`);
   if (p.name === "decimal") return `String(${value})`;

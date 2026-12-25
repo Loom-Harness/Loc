@@ -27,18 +27,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     error: /repository\.ts:\d+ TS2339 Property 'f' does not exist on type 'PgTable/,
     cells: ["type/criterionParam.{id,vo,voMoney,voNest}.list"],
   },
-  {
-    issue: "#7864",
-    what: "a `money[]` or `decimal[]` state column takes strings and is given numbers",
-    error: /TS2322 Type '(?:Decimal|number)\[\]' is not assignable to type 'string\[\]'/,
-    cells: ["type/foldedProjection.{money,decimal}.list"],
-  },
-  {
-    issue: "#7864",
-    what: "an optional money fold dereferences null",
-    error: /host\/projections\.ts:\d+ TS2531 /,
-    cells: ["type/foldedProjection.money.opt"],
-  },
 
   // ── Node: what an entry answers or receives ─────────────────────────────
   {

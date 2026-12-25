@@ -318,8 +318,17 @@ export function recordWireFunction(
 }
 
 /** The members of a record's type, its values in their domain form. */
-export function recordMembers(fields: readonly Member[], ctx: BoundedContextIR): string[] {
-  return fields.map((f) => memberType(f, ctx));
+export function recordMembers(
+  fields: readonly Member[],
+  ctx: BoundedContextIR,
+  /** Every key is present on the value: an absent member holds `null`, so it
+   *  is typed without `?` and a `null` test narrows it. */
+  everyKey = false,
+): string[] {
+  return fields.map((f) => {
+    const member = memberType(f, ctx);
+    return everyKey ? member.replace(`${f.name}?:`, `${f.name}:`) : member;
+  });
 }
 
 function memberType(f: Member, ctx: BoundedContextIR): string {
