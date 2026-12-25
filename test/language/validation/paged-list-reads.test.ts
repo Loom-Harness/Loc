@@ -1,7 +1,7 @@
 // A queryHandler answers a workflow's instances or a projection's rows as a page
 // where live targets alone serve the context; a frozen target reads the list.
 // What the booted `paged-lists` fixture cannot show is here: the refusals, the
-// list a frozen context keeps, and a second page read by a generated test.
+// list a frozen context keeps, and how a generated test reads each.
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../../src/api/index.js";
@@ -28,8 +28,8 @@ system S {
   resource st { for: Ordering, kind: state, use: pg }
   deployable d { platform: ${platform} contexts: [Ordering] dataSources: [st] serves: A port: 4000 }
   test e2e "lists" against d {
-    expect(api.ship.instances().length).toBe(0)
-    expect(api.cheap.list().length).toBe(0)
+    expect(A.listShipInstances().items.length).toBe(0)
+    expect(A.listCheap().items.length).toBe(0)
   }
 }
 language Domain { term Order { plural: Orders } }`;
@@ -73,6 +73,29 @@ describe("a list read returned by a handler", () => {
     expect(await errors(src.replace("platform: node", "platform: python"))).not.toContain(code);
   });
 
+  // A `keyed by` query-time projection is rows read with `all()`: the scaffold
+  // writes its handler and route, and it has no read by key.
+  it("reads a keyed query-time projection by `all()` and not by key", async () => {
+    const open =
+      "projection Open keyed by order { order: Order id  from Order as o  select order = o.id }";
+    expect(
+      await errors(
+        SRC(`${open}
+      queryHandler Rows(): Open paged { let r = Open.all()  return r }`),
+      ),
+    ).toEqual([]);
+    expect(
+      await errors(
+        SRC(`${open}
+      queryHandler One(id: Order id): Open { let r = Open.get(id)  return r }`),
+      ),
+    ).toEqual(["loom.projection-read-shape"]);
+    const routed = [...(await generateSystemFiles(SRC(open)))].find(([path]) =>
+      path.endsWith("a/routes.ts"),
+    )![1];
+    expect(routed).toContain('operationId: "listOpen"');
+  });
+
   it("admits one row, and a count the database computes", async () => {
     expect(
       await errors(
@@ -113,22 +136,28 @@ describe("what `has handlers` writes", () => {
 });
 
 describe("a generated test's list read", () => {
-  it("reads the rows of every page", async () => {
-    const files = await generateSystemFiles(SRC());
-    const suite = [...files].find(([p]) => p.endsWith(".e2e.test.ts"))![1];
-    expect(suite).toContain("await getRows(`${base}/api/workflows/ship/instances`)");
-    const helper = /async function getRows[\s\S]*?\n}\n/
-      .exec(suite)![0]
-      .replace(/: [\w<>]+(?=[,)]| \{)/g, "");
-    const pages = [[1, 2], [3]];
-    const asked: string[] = [];
-    const get = async (url: string) => {
-      asked.push(url);
-      const page = Number(/page=(\d+)/.exec(url)?.[1] ?? 1);
-      return { items: pages[page - 1], totalPages: 2 };
-    };
-    const read = new Function("get", `${helper}; return getRows;`)(get);
-    expect(await read("/rows?max=1")).toEqual([1, 2, 3]);
-    expect(asked).toEqual(["/rows?max=1", "/rows?max=1&page=2"]);
+  const suite = async (platform: string): Promise<string> =>
+    [...(await generateSystemFiles(SRC("", platform)))].find(([p]) =>
+      p.endsWith(".e2e.test.ts"),
+    )![1];
+
+  it("reads the page a live backend answers, with no helper", async () => {
+    const text = await suite("node");
+    expect(text).toContain("await get(`${base}/api/workflows/ship/instances`)");
+    expect(text).not.toContain("asPage");
+  });
+
+  // The frozen legs boot this; here is what they cannot show, that the page is
+  // made of every row.
+  it("reads a frozen backend's whole list as one page", async () => {
+    const text = await suite("python");
+    expect(text).toContain("await asPage(get(`${base}/api/workflows/ship/instances`))");
+    const helper = /async function asPage[\s\S]*?\n}\n/
+      .exec(text)![0]
+      .replace(/: Promise<\w+>+/g, "");
+    const asPage = new Function(`${helper}; return asPage;`)();
+    const page = { items: [1, 2], page: 1, pageSize: 2, total: 2, totalPages: 1 };
+    expect(await asPage(Promise.resolve([1, 2]))).toEqual(page);
+    expect(await asPage(Promise.resolve(page))).toEqual(page);
   });
 });

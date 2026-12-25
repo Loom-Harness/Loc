@@ -159,5 +159,10 @@
       "authorized": 200
     },
     "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/crews/{id}": "unwritten"
+    }
   }
 }

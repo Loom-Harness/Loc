@@ -77,62 +77,62 @@ system ProjectionTphSource {
   }
 
   test e2e "a TPH concrete's projection counts only its own rows" against d {
-    let empty = api.autoClaimVolume.list()
+    let empty = ClaimsApi.getAutoClaimVolume()
     expect(empty.claims).toBe(0)
 
-    let a1 = api.autoClaims.create({ reference: "A-1", vehicleVin: "VIN1" })
-    let a2 = api.autoClaims.create({ reference: "A-2", vehicleVin: "VIN2" })
+    let a1 = ClaimsApi.createAutoClaim(reference: "A-1", vehicleVin: "VIN1")
+    let a2 = ClaimsApi.createAutoClaim(reference: "A-2", vehicleVin: "VIN2")
     // A SIBLING concrete's row in the same shared table: a read that forgot the
     // `kind` conjunct answers 3 below instead of 2.
-    let p1 = api.propertyClaims.create({ reference: "P-1", addressLine: "1 Main St" })
+    let p1 = ClaimsApi.createPropertyClaim(reference: "P-1", addressLine: "1 Main St")
 
-    let volume = api.autoClaimVolume.list()
+    let volume = ClaimsApi.getAutoClaimVolume()
     expect(volume.claims).toBe(2)
     // One status group (every claim defaults to `Intake`), carrying only the
     // two auto claims.
-    let groups = api.autoClaimsByStatus.list()
-    expect(groups.count()).toBe(1)
-    expect(groups.first().claims).toBe(2)
+    let groups = ClaimsApi.listAutoClaimsByStatus()
+    expect(groups.items.count()).toBe(1)
+    expect(groups.items.first().claims).toBe(2)
 
     // The repository reads over the same shared table agree with the
     // projection: each concrete lists and reads back only its own rows.
-    expect(api.autoClaims.all().total).toBe(2)
-    expect(api.propertyClaims.all().total).toBe(1)
+    expect(ClaimsApi.listAutoClaims().total).toBe(2)
+    expect(ClaimsApi.listPropertyClaims().total).toBe(1)
     // The base reads span both kinds of the one table.
-    expect(api.claims.all().total).toBe(3)
-    expect(api.claims.getById(p1).reference).toBe("P-1")
-    api.autoClaims.update(a1, { vehicleVin: "VIN9" })
-    expect(api.autoClaims.getById(a1).vehicleVin).toBe("VIN9")
-    api.propertyClaims.update(p1, { addressLine: "2 Main St" })
-    expect(api.propertyClaims.getById(p1).addressLine).toBe("2 Main St")
+    expect(ClaimsApi.listClaims().total).toBe(3)
+    expect(ClaimsApi.getClaimById(id: p1.id).reference).toBe("P-1")
+    ClaimsApi.updateAutoClaim(id: a1.id, vehicleVin: "VIN9")
+    expect(ClaimsApi.getAutoClaimById(id: a1.id).vehicleVin).toBe("VIN9")
+    ClaimsApi.updatePropertyClaim(id: p1.id, addressLine: "2 Main St")
+    expect(ClaimsApi.getPropertyClaimById(id: p1.id).addressLine).toBe("2 Main St")
 
     // Deleting the SIBLING must not move the concrete's count; deleting one of
     // its own must.
-    api.propertyClaims.destroy(p1)
-    expect(api.autoClaimVolume.list().claims).toBe(2)
-    api.autoClaims.destroy(a2)
-    expect(api.autoClaimVolume.list().claims).toBe(1)
+    ClaimsApi.destroyPropertyClaim(id: p1.id)
+    expect(ClaimsApi.getAutoClaimVolume().claims).toBe(2)
+    ClaimsApi.destroyAutoClaim(id: a2.id)
+    expect(ClaimsApi.getAutoClaimVolume().claims).toBe(1)
   }
 
   test e2e "a value-object leaf sums as a number" against d {
-    let empty = api.billTotals.list()
+    let empty = ClaimsApi.getBillTotals()
     expect(empty.bills).toBe(0)
 
-    let b1 = api.bills.create({ amount: { amount: money("10.50"), currency: "EUR" } })
-    let b2 = api.bills.create({ amount: { amount: money("4.25"), currency: "EUR" } })
-    let totals = api.billTotals.list()
+    let b1 = ClaimsApi.createBill(amount: { amount: money("10.50"), currency: EUR })
+    let b2 = ClaimsApi.createBill(amount: { amount: money("4.25"), currency: EUR })
+    let totals = ClaimsApi.getBillTotals()
     expect(totals.bills).toBe(2)
     expect(totals.total).toBe("14.7500")
 
     // The sum follows a rewrite of the jsonb leaf and a delete.
-    api.bills.update(b1, { amount: { amount: money("20.00"), currency: "EUR" } })
-    expect(api.bills.getById(b1).amount.currency).toBe("EUR")
-    expect(api.billTotals.list().total).toBe("24.2500")
-    let listed = api.bills.all()
+    ClaimsApi.updateBill(id: b1.id, amount: { amount: money("20.00"), currency: EUR })
+    expect(ClaimsApi.getBillById(id: b1.id).amount.currency).toBe(EUR)
+    expect(ClaimsApi.getBillTotals().total).toBe("24.2500")
+    let listed = ClaimsApi.listBills()
     expect(listed.items.length).toBe(2)
     expect(listed.total).toBe(2)
-    api.bills.destroy(b2)
-    expect(api.billTotals.list().total).toBe("20.0000")
+    ClaimsApi.destroyBill(id: b2.id)
+    expect(ClaimsApi.getBillTotals().total).toBe("20.0000")
   }
 }
 

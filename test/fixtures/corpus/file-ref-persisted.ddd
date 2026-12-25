@@ -34,16 +34,16 @@ system FileRefs {
   }
 
   test e2e "an absent File reads back as null, also through a projection" against d {
-    let a = api.attachments.create({ title: "spec" })
-    let read = api.attachments.getById(a)
+    let a = DocsApi.createAttachment(title: "spec")
+    let read = DocsApi.getAttachmentById(id: a.id)
     expect(read.doc).toBe(null)
     expect(read.scan).toBe(null)
-    expect(api.attachmentFiles.list().first().title).toBe("spec")
-    expect(api.attachmentFiles.list().first().doc).toBe(null)
+    expect(DocsApi.listAttachmentFiles().items.first().title).toBe("spec")
+    expect(DocsApi.listAttachmentFiles().items.first().doc).toBe(null)
 
-    api.attachments.update(a, { title: "spec-v2" })
-    expect(api.attachments.all().items.first().title).toBe("spec-v2")
-    expect(api.attachmentFiles.list().first().doc).toBe(null)
+    DocsApi.updateAttachment(id: a.id, title: "spec-v2")
+    expect(DocsApi.listAttachments().items.first().title).toBe("spec-v2")
+    expect(DocsApi.listAttachmentFiles().items.first().doc).toBe(null)
   }
 }
 

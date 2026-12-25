@@ -35,27 +35,27 @@ system ProvenanceResultOp {
   }
 
   test e2e "a union-answering operation keeps the lineage of what it wrote" against d {
-    let i = api.invoices.create({ reference: "I1", total: 100 })
-    let done = api.invoices.settle(i, { fee: 5 })
+    let i = LedgerApi.createInvoice(reference: "I1", total: 100)
+    let done = LedgerApi.settleInvoice(id: i.id, fee: 5)
     expect(done.type).toBe("Invoice")
     expect(done.total.value).toBe(105)
 
-    let stored = api.invoices.getById(i)
+    let stored = LedgerApi.getInvoiceById(id: i.id)
     expect(stored.total.value).toBe(105)
     expect(stored.total.lineage.target.field).toBe("total")
     expect(stored.total.lineage.inputs.length).toBe(2)
 
     // The other arm saves nothing.
-    expect(api.invoices.settle(i, { fee: 7 })).toThrow(409)
-    expect(api.invoices.getById(i).total.value).toBe(105)
+    expect(LedgerApi.settleInvoice(id: i.id, fee: 7)).toThrow(409)
+    expect(LedgerApi.getInvoiceById(id: i.id).total.value).toBe(105)
 
-    api.invoices.update(i, { reference: "I2", total: 40 })
-    let updated = api.invoices.getById(i)
+    LedgerApi.updateInvoice(id: i.id, reference: "I2", total: 40)
+    let updated = LedgerApi.getInvoiceById(id: i.id)
     expect(updated.total.value).toBe(40)
-    let all = api.invoices.all()
+    let all = LedgerApi.listInvoices()
     expect(all.total).toBe(1)
-    api.invoices.destroy(i)
-    expect(api.invoices.getById(i)).toThrow(404)
+    LedgerApi.destroyInvoice(id: i.id)
+    expect(LedgerApi.getInvoiceById(id: i.id)).toThrow(404)
   }
 }
 

@@ -26,16 +26,16 @@ system DocumentUpdateStamp {
   }
 
   test e2e "an update of a document aggregate runs its onUpdate stamp" against d {
-    let p = api.pages.create({ title: "a" })
-    expect(api.pages.getById(p).edits).toBe(0)
-    expect(api.pages.getById(p).origin).toBe("creator")
-    api.pages.update(p, { title: "b" })
-    expect(api.pages.getById(p).edits).toBe(1)
-    api.pages.update(p, { title: "c" })
-    expect(api.pages.getById(p).edits).toBe(2)
-    expect(api.pages.getById(p).origin).toBe("creator")
-    expect(api.pages.all().length).toBe(1)
-    api.pages.destroy(p)
+    let p = A.createPage(title: "a")
+    expect(A.getPageById(id: p.id).edits).toBe(0)
+    expect(A.getPageById(id: p.id).origin).toBe("creator")
+    A.updatePage(id: p.id, title: "b")
+    expect(A.getPageById(id: p.id).edits).toBe(1)
+    A.updatePage(id: p.id, title: "c")
+    expect(A.getPageById(id: p.id).edits).toBe(2)
+    expect(A.getPageById(id: p.id).origin).toBe("creator")
+    expect(A.listPages().length).toBe(1)
+    A.destroyPage(id: p.id)
   }
 }
 

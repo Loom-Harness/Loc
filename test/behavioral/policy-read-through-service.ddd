@@ -76,21 +76,21 @@ system PolicyReadThroughService {
 
   test e2e "a caller refused the read is refused through a domain service too" against d {
     as { id: "ada", role: "agent" }
-    let a = api.accounts.create({ holder: "alice" })
+    let a = LedgerApi.createAccount(holder: "alice")
     // The agent reads through every route.
-    expect(api.ledger.holderFree("alice")).toBe(false)
-    expect(api.ledger.holderFreeViaLet("alice")).toBe(false)
+    expect(LedgerApi.holderFree(id: "alice")).toBe(false)
+    expect(LedgerApi.holderFreeViaLet(id: "alice")).toBe(false)
 
     as { id: "cleo", role: "clerk" }
     // The aggregate's own route refuses the clerk …
-    expect(api.accounts.all()).toThrow(403)
-    expect(api.accounts.getById(a)).toThrow(403)
+    expect(LedgerApi.listAccounts()).toThrow(403)
+    expect(LedgerApi.getAccountById(id: a.id)).toThrow(403)
     // … and so does every route that reads the rows through a service.
-    expect(api.ledger.holderFree("alice")).toThrow(403)
-    expect(api.ledger.holderFreeViaLet("alice")).toThrow(403)
-    expect(api.openNote.run({ holder: "bob" })).toThrow(403)
+    expect(LedgerApi.holderFree(id: "alice")).toThrow(403)
+    expect(LedgerApi.holderFreeViaLet(id: "alice")).toThrow(403)
+    expect(LedgerApi.startOpenNote(holder: "bob")).toThrow(403)
     // The control: a service over an aggregate the clerk may read serves.
-    expect(api.ledger.textFree("hello")).toBe(true)
+    expect(LedgerApi.textFree(t: "hello")).toBe(true)
   }
 }
 
