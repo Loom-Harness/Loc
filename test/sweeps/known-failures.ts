@@ -81,7 +81,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
       "name/{workflowLet,workflowParam}.tx",
       "name/reactorLet.state",
       "name/commandHandlerLet.tx",
-      "name/handlerParam.{deferredDispatcher,params,requireJsonContentType,tx}",
+      "name/handlerParam.{params,tx}",
       "name/queryHandlerLet.params",
       "name/pagedHandlerParam.{hRepository,result}",
     ],
@@ -121,10 +121,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#8065",
     what: "an author's type named like one the workflows module also holds",
     error: /^(?:host\/app|host\/boot|host\/workflows)\.ts:\d+ TS\d+ /,
-    cells: [
-      "landing/event.NoopDomainEventDispatcher",
-      "landing/workflow.{DELIVERY_TARGETS,DURABLE_EVENT_TYPES,EventOrigin,FRAME_DESTINATION,InProcessDispatchOptions,PARK_UNDESTINED,PICK_DELIVERY,ReferencedInUseError}",
-    ],
+    cells: ["landing/event.NoopDomainEventDispatcher"],
   },
 
   // ── React on shadcn ─────────────────────────────────────────────────────
