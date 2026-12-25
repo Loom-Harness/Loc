@@ -1282,7 +1282,7 @@ function __replied(response: Response, text: string, spec: __ReplySpec, url: str
 }`,
   },
   {
-    // A frozen backend's plain list, as the page the operation declares.
+    // A list a frozen target reads whole, as the page a live one answers.
     name: "__asPage",
     src: `async function __asPage(read: Promise<__WireBody>): Promise<__WireBody> {
   const rows = await read;

@@ -166,15 +166,11 @@ describe("workflow instance read — against `instanceWireShape`", () => {
     expect(codes).toEqual(["loom.e2e-unknown-response-field"]);
   });
 
-  it("`instances()` is NOT judged — its binding is an ARRAY, so `.length` is the point", async () => {
-    // The list read answers a JSON array; a member on its binding is an array
-    // member, not an instance field.  Judging it against the row shape would
-    // reject the one read such a binding exists for — the same reason `all` is
-    // absent from the aggregate set (its paged envelope).
+  it("reads the instance list as its page", async () => {
     const { codes } = await diagsFor(
       sys(`${SEED}
       let running = OrdersApi.listFulfillmentInstances()
-      expect(running.length).toBe(1)`),
+      expect(running.items.length).toBe(1)`),
     );
     expect(codes).toEqual([]);
   });

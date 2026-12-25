@@ -200,6 +200,7 @@ import {
   type PayloadDecl,
   type SendRhs,
 } from "../generated/ast.js";
+import { originOf } from "../macro-origin.js";
 import { resolvePageLink } from "../page-link.js";
 import { sendAnswer } from "../send-result.js";
 import { stdFunction } from "../stdlib.js";
@@ -1526,12 +1527,23 @@ export class Elaborator {
     const op = this.index.routedOperation(api, operation);
     if (op) {
       if (!op.decl.returnType) return Ty.never;
-      const t = this.resolveType(op.decl.returnType, scope);
+      const t = this.pageOfWholeList(op.decl, this.resolveType(op.decl.returnType, scope));
       return t.kind === "id" && !op.own && isAggregate(t.target)
         ? Ty.record({ of: "created", ref: t.target })
         : this.e2eResult(this.responseRow(t));
     }
     return undefined;
+  }
+
+  /** Where a frozen target serves or shows the context, `has handlers` answers
+   *  an instance, projection or history read as the whole list; the test client
+   *  hands it over as the page a live target answers (`rowsOnly`,
+   *  `ir/plan/e2e-calls.ts`).  An aggregate's own list stays what it is. */
+  private pageOfWholeList(decl: AstNode, t: Ty): Ty {
+    if (t.kind !== "array" || originOf(decl)?.macroName !== "handlers") return t;
+    const row = this.responseRow(t.element);
+    const ofAggregate = row.kind === "record" && row.shape.of === "aggregate";
+    return ofAggregate ? t : { kind: "generic", ctor: "paged", arg: t.element };
   }
 
   /** `<Agg>Response` as the aggregate it reads: the record leaves the row's

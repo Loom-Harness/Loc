@@ -187,23 +187,13 @@ describe("the rest of the e2e api client's surface", () => {
     expect(await typeOfText(src, `A.startCheckout(o: "x")`)).toBe("never");
   });
 
-  it("history answers audit entries; a change names its field", async () => {
-    const src = audited(`let h = A.getCustomerHistory(id: "x")  let a = h.first().at
-      let n = h.first().changes.where(c => c.field == "name").count()`);
-    expect(await typeOfText(src, `A.getCustomerHistory(id: "x")`)).toBe("[rec:AuditEntry]");
-    expect(await typeOfText(src, "h.first().at")).toBe("p:string");
-    expect(await typeOfText(src, `c.field == "name"`)).toBe("p:bool");
-  });
-
-  it("history a handler answers is a page of audit entries", async () => {
-    const src = audited(
-      `let h = A.getCustomerHistory(id: "x")  let a = h.items.first().at  let n = h.total`,
-    ).replace(
-      "aggregate Customer is optimisticallyConcurrent, has crud, audited {",
-      "aggregate Customer is changeAudited, has crud {",
-    );
+  it("history answers a page of audit entries; a change names its field", async () => {
+    const src = audited(`let h = A.getCustomerHistory(id: "x")  let a = h.items.first().at  let t = h.total
+      let n = h.items.first().changes.where(c => c.field == "name").count()`);
+    expect(await typeOfText(src, `A.getCustomerHistory(id: "x")`)).toBe("paged<rec:AuditEntry>");
     expect(await typeOfText(src, "h.items.first().at")).toBe("p:string");
     expect(await typeOfText(src, "h.total")).toBe("p:int");
+    expect(await typeOfText(src, `c.field == "name"`)).toBe("p:bool");
   });
 
   it("a provenanced field reads as its carrier, its lineage as the lineage record", async () => {
@@ -214,15 +204,15 @@ describe("the rest of the e2e api client's surface", () => {
     expect(await typeOfText(src, "o.tally.lineage.inputs.first().path")).toBe("p:string");
   });
 
-  it("a per-row projection lists its rows; a whole-table aggregation is one row", async () => {
+  it("a per-row projection answers a page of its rows; a whole-table aggregation is one row", async () => {
     const src = sys(
-      `let rows = A.listCodes()  let n = rows.count()  let t = A.getTotals().orders`,
+      `let rows = A.listCodes()  let n = rows.items.count()  let t = A.getTotals().orders`,
     ).replace(
       "projection Totals",
       "projection Codes { code: string  from Order as o  select code = o.code }\n      projection Totals",
     );
-    expect(await typeOfText(src, "A.listCodes()")).toBe("[rec:Codes]");
-    expect(await typeOfText(src, "rows.count()")).toBe("p:int");
+    expect(await typeOfText(src, "A.listCodes()")).toBe("paged<rec:Codes>");
+    expect(await typeOfText(src, "rows.items.count()")).toBe("p:int");
     expect(await typeOfText(src, "A.getTotals().orders")).toBe("p:int");
   });
 });

@@ -102,7 +102,7 @@ describe("e2e workflow calls — the three operations", () => {
   it("the list read GETs the instances", async () => {
     const e2e = await e2eOf(
       sys(`let xs = OrdersApi.listFulfillmentInstances()
-      expect(xs.length).toBe(0)`),
+      expect(xs.items.length).toBe(0)`),
     );
     expect(e2e).toContain("await get(`${base}/api/workflows/fulfillment/instances`)");
   });
@@ -161,7 +161,7 @@ describe("e2e workflow calls — refusals", () => {
     const { codes } = await diagsFor(
       sys(
         `let xs = OrdersApi.listFulfillmentInstances()
-        expect(xs.length).toBe(0)`,
+        expect(xs.items.length).toBe(0)`,
         { workflows: EVENT_TRIGGERED },
       ),
     );
@@ -172,7 +172,7 @@ describe("e2e workflow calls — refusals", () => {
     const { codes } = await diagsFor(
       sys(
         `let xs = OrdersApi.listFulfillmentInstances()
-        expect(xs.length).toBe(0)`,
+        expect(xs.items.length).toBe(0)`,
         { workflows: CORRELATION_LESS },
       ),
     );

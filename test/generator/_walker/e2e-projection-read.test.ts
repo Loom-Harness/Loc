@@ -43,7 +43,7 @@ const SYS = `
       let one = OrdersApi.getOrderBoard(key: ord.id)
       expect(one.status).toBe(Placed)
       let all = OrdersApi.listOrderBoard()
-      expect(all.length).toBeGreaterThanOrEqual(1)
+      expect(all.items.length).toBeGreaterThanOrEqual(1)
     }
   }
 `;

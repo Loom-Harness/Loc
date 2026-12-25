@@ -521,7 +521,7 @@ describe("e2e reads — a projection's by-key row", () => {
   it("NON-VACUITY: the key and every state field read clean; a list read is not judged", async () => {
     expect(
       await readCodes(
-        `let b = SalesApi.getBoard(key: w.id)  expect(b.total).toBe(0)  expect(b.orderId).toBe(w.id)  let bs = SalesApi.listBoard()  expect(bs.length).toBe(1)`,
+        `let b = SalesApi.getBoard(key: w.id)  expect(b.total).toBe(0)  expect(b.orderId).toBe(w.id)  let bs = SalesApi.listBoard()  expect(bs.items.length).toBe(1)`,
       ),
     ).toEqual([]);
   });

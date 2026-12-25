@@ -7,7 +7,6 @@
 // renderer both read this list, so a call that validates is a call that sends
 // the request the route parses.
 
-import { factsFor } from "../../platform/metadata.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { PAGING_CONTROLS } from "../../util/paging-controls.js";
 import { isRequiredCreateInput } from "../enrich/wire-projection.js";
@@ -23,6 +22,7 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
+import { macroNameOf } from "../types/origin.js";
 import { pagesInReadOrder } from "../util/paged-run.js";
 import { resolvedRouteOperations, workflowStartRoutes } from "../util/route-operations.js";
 import {
@@ -123,10 +123,10 @@ export interface E2eOperation {
   readonly sendsRecord: boolean;
   /** What it answers when it succeeds. */
   readonly answer: E2eAnswer;
-  /** The answer is declared a page, and the deployable sends its rows as a
-   *  plain list: a frozen backend serves a workflow's instances, a
-   *  projection's rows and a row's history from the derived read, which has no
-   *  page.  The test client makes the page, so a test reads one everywhere. */
+  /** The answer is a page here and a plain list on the wire: where a frozen
+   *  target serves or shows the context, `has handlers` reads a workflow's
+   *  instances, a projection's rows and a row's history whole.  The test client
+   *  makes the page, so a test reads one on every target. */
   readonly rowsOnly: boolean;
 }
 
@@ -166,25 +166,24 @@ const pagingParams = (h: CommandHandlerIR | QueryHandlerIR): E2eParam[] =>
 /** The operations `d` answers, over the apis it serves: per api its routes in
  *  written order, then its workflow starts. */
 export function e2eOperations(
-  d: Pick<DeployableIR, "serves" | "platform">,
+  d: Pick<DeployableIR, "serves">,
   apis: readonly ApiIR[],
   contexts: readonly BoundedContextIR[],
 ): E2eOperation[] {
   return apisServedBy(d as DeployableIR, apis).flatMap((api) => {
     const out: E2eOperation[] = [];
-    const frozen = factsFor(d.platform)?.frozen === true;
     const add = (op: E2eOperation): void => {
       if (!out.some((o) => o.id === op.id)) out.push(op);
     };
     for (const r of resolvedRouteOperations(api.routes, contexts)) {
       const { handler } = r.routed;
-      const rowsOnly = frozen && routedPagedRun(handler) && pagesInReadOrder(handler);
+      const rowsOnly = readsWholeList(handler);
       add({
         api: api.name,
         id: r.operation.id,
         method: r.operation.method,
         path: r.operation.path,
-        params: routedParams(r.route, handler, r.context, rowsOnly),
+        params: routedParams(r.route, handler, r.context),
         context: r.context,
         routed: { route: r.route, handler },
         ...(r.routed.kind === "command" && r.routed.start
@@ -194,7 +193,7 @@ export function e2eOperations(
         readsIfMatch: routeConcurrency(r.route, r.context, handler)?.readsIfMatch ?? false,
         answer: {
           ...routeSuccess(api, r.route, handler),
-          ...(handler.returnType ? { type: handler.returnType } : {}),
+          ...(handler.returnType ? { type: testedType(handler.returnType, rowsOnly) } : {}),
         },
         rowsOnly,
       });
@@ -224,6 +223,18 @@ export function e2eOperations(
   });
 }
 
+/** Whether `h` is a scaffolded read that answers the whole list where a live
+ *  target's answers a page (`E2eOperation.rowsOnly`).  A list an author's own
+ *  handler declares is read as declared. */
+function readsWholeList(h: CommandHandlerIR | QueryHandlerIR): boolean {
+  return (
+    macroNameOf(h.origin) === "handlers" && h.returnType?.kind === "array" && pagesInReadOrder(h)
+  );
+}
+
+const testedType = (t: TypeIR, rowsOnly: boolean): TypeIR =>
+  rowsOnly && t.kind === "array" ? { kind: "genericInstance", ctor: "paged", arg: t.element } : t;
+
 /** A workflow's own command route answers its create's bare result, or 204. */
 function commandAnswer(wf: WorkflowIR): E2eAnswer {
   const result = commandCreateResult(wf);
@@ -234,7 +245,6 @@ function routedParams(
   route: RouteIR,
   handler: CommandHandlerIR | QueryHandlerIR,
   ctx: BoundedContextIR,
-  rowsOnly: boolean,
 ): E2eParam[] {
   // A merge patch may leave any of its fields out.
   const patched = handlerPatchedTypes(ctx, handler);
@@ -252,5 +262,5 @@ function routedParams(
       }),
     ),
   );
-  return routedPagedRun(handler) && !rowsOnly ? [...out, ...pagingParams(handler)] : out;
+  return routedPagedRun(handler) ? [...out, ...pagingParams(handler)] : out;
 }
