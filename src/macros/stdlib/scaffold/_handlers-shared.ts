@@ -659,7 +659,7 @@ function isKeyedQueryTime(p: Projection): boolean {
 }
 
 /** Every query-time projection of the context a body can read, with
- *  parameters of a kind the query string carries as one scalar (`isQueryStringParam`).  A projection answering rows is read with
+ *  parameters of a kind the query string carries (`isQueryStringParam`).  A projection answering rows is read with
  *  `P.all()` by `List<P>`, one answering a single aggregate row with `P.get()`
  *  by `Get<P>`; a parameterised one takes its parameters from a
  *  `<Handler>Query` record.  Both are routed at the derived path
@@ -709,11 +709,12 @@ const QUERY_STRING_PRIMITIVES = [
   "guid",
 ];
 
-/** A parameter type the query string carries as one scalar: a primitive of
- *  `QUERY_STRING_PRIMITIVES`, an `X id`, or an enum of the context, optionally
- *  `T?`.  An array or value-object parameter has no query-string spelling. */
+/** A parameter type the query string carries: a primitive of
+ *  `QUERY_STRING_PRIMITIVES`, an `X id`, or an enum of the context, or a list of
+ *  one of those, optionally `T?`.  A value-object parameter has no query-string
+ *  spelling.  The AST twin of `isQueryStringType`. */
 function isQueryStringParam(t: TypeRef, enums: ReadonlySet<string>): boolean {
-  if (t.array || (t.alternatives ?? []).length > 0 || (t.ctors ?? []).length > 0) return false;
+  if ((t.alternatives ?? []).length > 0 || (t.ctors ?? []).length > 0) return false;
   if (t.base.$type === "IdType") return true;
   if (t.base.$type === "NamedType") {
     const target = (t.base as { target?: { $refText: string } }).target;

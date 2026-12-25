@@ -52,8 +52,6 @@ import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { mountedUis } from "./ui-framework-checks.js";
 
-/** The primitives a query string carries as one scalar — the set the derived
- *  projection route checks. */
 /** Why a body read does not fit the projection it names, or undefined when it
  *  does.  A folded projection is read by `all()` / `get(key)`; a query-time one
  *  by `all()` when it answers rows and `get()` when it answers one aggregate
@@ -80,7 +78,7 @@ function projectionReadMisfit(
       : `it declares ${declared} parameter${declared === 1 ? "" : "s"}, so read it as \`${p.name}(…).${s.single ? "get" : "all"}()\``;
   const unread = p.params?.find((q) => !isQueryStringType(q.type));
   if (unread)
-    return `its parameter '${unread.name}' is not a scalar a query string carries (a primitive, an id or an enum, optionally nullable), which a body read passes as it is`;
+    return `its parameter '${unread.name}' is not one a query string carries (a primitive, an id, an enum or a list of those, optionally nullable), which a body read passes as it is`;
   // A body read answers what the projection's route does: one object only for
   // a whole-table aggregation, rows otherwise (a per-row `select` included).
   const shape = wholeTableAggregates(p) ? "one" : "many";

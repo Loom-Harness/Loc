@@ -89,6 +89,15 @@ system PagedLists {
         select order = o.id, code = o.code
       }
 
+      // A list parameter rides the query string, one key per element.
+      projection Picked(codes: string[]) requires currentUser.role == agent {
+        order: Order id
+        code: string
+        picked: string?
+        from Order as o
+        select order = o.id, code = o.code, picked = codes.first
+      }
+
       policy { read Order requires currentUser.role == agent }
 
       queryHandler ShippedWorth(): int { let t = ShippingTotals.get()  return t.worth + t.parcels }

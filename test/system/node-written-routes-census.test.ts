@@ -2,8 +2,8 @@
 // deployable's wire contract is a `route` of an api it serves (`routes(of:)`
 // writes them; `unfold` shows them).  A frozen backend still derives.
 //
-// The one read with no written form is a query-time projection with a parameter
-// a query string does not carry as one scalar (`isUnwritableProjectionRead`);
+// The one read with no written form is a query-time projection with a
+// value-object parameter (`isUnwritableProjectionRead`);
 // no model below declares one (issue #8611).
 
 import { readdirSync } from "node:fs";
