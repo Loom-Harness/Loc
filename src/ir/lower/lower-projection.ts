@@ -51,6 +51,7 @@ import type {
   StmtIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import type { LoweredProjectionOnIR } from "../types/lowered.js";
 import { joinRefPath, mapVarForPath } from "./id-follow.js";
 import { resolveBypass } from "./lower-capabilities.js";
 import { criterionRefOf, lowerExpr, passType } from "./lower-expr.js";
@@ -331,12 +332,13 @@ function lowerProjectionOn(o: ProjectionOn, projEnv: Env): ProjectionOnIR {
     statements.push(result.stmt);
     bodyEnv = result.envAfter;
   }
-  return {
+  const built: LoweredProjectionOnIR = {
     event: eventName,
     param: o.param,
     ...(correlation ? { correlation } : {}),
     statements,
   };
+  return built;
 }
 
 // `ProjectionMember = ProjectionOn | Property`; the generated `isProjectionOn`
