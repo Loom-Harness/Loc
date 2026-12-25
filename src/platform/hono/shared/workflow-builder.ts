@@ -15,7 +15,6 @@ import {
   aggregateModule,
   authModule,
   barrel,
-  historyStoreModule,
   NODE_MODULES,
   obsModule,
   repositoryModule,

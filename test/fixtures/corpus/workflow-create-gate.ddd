@@ -1,8 +1,9 @@
 // A workflow a request starts authorizes each create against that caller
 // (docs/auth.md → "Gate order"), as `POST /api/<aggs>` and a command handler
 // do: the create's own `requires`, and the aggregate's `policy { write X }`.
-// A refused start stores nothing.  The deployable platform is substituted per
-// leg.
+// A refused start stores nothing.  A reaction sends as the system principal, so
+// the same gate refuses it unless it admits `currentUser.isSystem`
+// (D-REACTOR-SYSTEM-PRINCIPAL).  The deployable platform is substituted per leg.
 system WorkflowCreateGate {
   roles { hr clerk }
   user { id: string  tenantId: string  role: string }
@@ -28,6 +29,35 @@ system WorkflowCreateGate {
       }
       policy {
         write Badge requires currentUser.role == hr
+      }
+      aggregate Receipt is optimisticallyConcurrent {
+        title: string
+        create(title: string) requires currentUser.isSystem || currentUser.role == hr {
+          title := title
+        }
+      }
+      aggregate Request is optimisticallyConcurrent {
+        title: string
+        create(title: string) { title := title }
+        operation submit() { emit RequestSubmitted { request: id, title: title } }
+      }
+      event RequestSubmitted is tenantOwned { request: Request id  title: string }
+      channel DeskEvents {
+        carries: RequestSubmitted
+        delivery: broadcast
+        retention: ephemeral
+      }
+      workflow GrantOnSubmit {
+        request: Request id
+        create(e: RequestSubmitted) by e.request {
+          send CreateGrantCommand { title: e.title }
+        }
+      }
+      workflow ReceiptOnSubmit {
+        request: Request id
+        create(e: RequestSubmitted) by e.request {
+          send CreateReceiptCommand { title: e.title }
+        }
       }
       workflow Granting {
         create(title: string) { send CreateGrantCommand { title: title } }
@@ -79,6 +109,15 @@ system WorkflowCreateGate {
     expect(api.grants.getById(g).title).toBe("direct")
     expect(api.badges.getById(b).title).toBe("direct")
   }
+
+  test e2e "a reaction's create is judged as the system principal, not as who raised the event" against d {
+    as { id: "hanna", tenantId: "globex", role: "hr" }
+    let r = api.requests.create({ title: "asked" })
+    api.requests.submit(r)
+    // `hr` passes this gate, the reaction to what `hr` did does not.
+    expect(api.grants.all().total).toBe(0)
+    expect(api.receipts.all().total).toBe(1)
+  }
 }
 
 language Domain {
@@ -88,4 +127,8 @@ language Domain {
   term Granting { plural: Grantings }
   term Badging { plural: Badgings }
   term Both { plural: Boths }
+  term Receipt { plural: Receipts }
+  term Request { plural: Requests }
+  term GrantOnSubmit { plural: GrantOnSubmits }
+  term ReceiptOnSubmit { plural: ReceiptOnSubmits }
 }

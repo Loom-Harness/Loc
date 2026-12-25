@@ -5,7 +5,6 @@ import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
 import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
-import { openRepository } from "../../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../../generator/typescript/own-handle.js";
 import { renderTsType } from "../../../../generator/typescript/render-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
@@ -31,6 +30,7 @@ import { type EntryResult, entryErrorTags } from "../../../../ir/util/entry-resu
 import { workflowEmits } from "../../../../ir/util/walk.js";
 import { repositoryName } from "../../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
+import { bodyActs } from "../body-acts.js";
 import { answeredArm, answersMasked, REFUSED, refusalType } from "../handler-answer.js";
 import { handlerAnnouncer } from "../handler-history.js";
 import { rowReads } from "../handler-reads.js";
@@ -237,22 +237,35 @@ export function entryHandlerBody(
   out.push(`    const __deferred = deferredDispatcher(events);`);
   if (hasEmit) out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
   out.push(`    const handlerResult = await ${txWrapperCall(usingMikro)}`);
-  for (const r of all) {
-    out.push(
-      `      const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, "tx", "__deferred")};`,
-    );
-  }
   const readScope = readScopeOf(ctx, handleOf);
   const scope = handlerScope(
     h,
     (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
   );
-  const announcer = handlerAnnouncer(ctx, h.statements, h.savesAtExit, {
+  const versionLines = (pad: string): string[] =>
+    cc
+      ? concurrencyLines(cc, {
+          loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
+          id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
+          viaDispatch: mode === "dispatch" || sendsETag,
+          sendsETag: false,
+          pad,
+        })
+      : [];
+  const acts = bodyActs({
+    ctx,
+    statements: h.statements,
+    saves: h.savesAtExit,
+    params: h.params,
     handle: "tx",
+    events: "__deferred",
     handleOf,
+    ...(cc ? { versionCheck: { loadIndex: cc.loadIndex, lines: versionLines } } : {}),
   });
+  out.push(...acts.open(all, "      "));
+  const announcer = handlerAnnouncer(ctx, h.statements, { handle: "tx", handleOf, acts });
   const answer = branchAnswer(h.statements, h.returnValue);
-  const carried = carriedLetLines(answer, ctx.payloads, "      ");
+  const carried = carriedLetLines(answer, ctx, "      ");
   out.push(...carried.head);
   const { target } = rowReads(
     announcer.wrap(
@@ -271,6 +284,8 @@ export function entryHandlerBody(
           handleOf,
           REFUSED,
           answer,
+          undefined,
+          acts,
         ),
       ),
     ),
@@ -280,17 +295,8 @@ export function entryHandlerBody(
   const body = renderWorkflowStmtChunks(h.statements, target, "      ", h.savesAtExit).flatMap(
     (chunk, i) => {
       if (i < counted.gates) return [];
-      if (!cc || i !== cc.loadIndex) return chunk;
-      return [
-        ...chunk,
-        ...concurrencyLines(cc, {
-          loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
-          id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
-          viaDispatch: mode === "dispatch" || sendsETag,
-          sendsETag: false,
-          pad: "      ",
-        }),
-      ];
+      if (i !== cc?.loadIndex || acts.checksVersionInAct) return chunk;
+      return [...chunk, ...versionLines("      ")];
     },
   );
   out.push(...announcer.queues("      "), ...body);

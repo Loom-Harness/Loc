@@ -3,7 +3,8 @@
 //
 //   async getById(id): Promise<StoredOrder>       every load
 //   async save(row: Order | ChangedOrder)         what an act returned
-//   async insert(row: NewOrder)                   what the create returned
+//   async insert(row: NewOrder)                   what the create returned; the row
+//                                                 it answers is the stored one
 //   async remove(row: RemovedOrder)               what the destroy returned
 //
 // A `StoredOrder` is the class instance and the read-only row at once, so a body
@@ -51,8 +52,9 @@ export function saveOpening(agg: EnrichedAggregateIR, ctx: BoundedContextIR, par
  *  is removed at the version the caller names, else at the row's own. */
 export function markedWrites(agg: EnrichedAggregateIR, ctx: BoundedContextIR): string {
   const insert = [
-    `  async insert(row: ${rowType(agg, ctx, "fresh")}): Promise<void> {`,
+    `  async insert(row: ${rowType(agg, ctx, "fresh")}): Promise<${storedRowType(agg, ctx)}> {`,
     `    await this.save(row as unknown as ${agg.name});`,
+    `    return ${markLoaded(agg, ctx, "row as unknown")};`,
     `  }`,
   ];
   if (!canonicalDestroy(agg)) return insert.join("\n");
