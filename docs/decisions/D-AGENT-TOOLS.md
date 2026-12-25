@@ -44,6 +44,8 @@ plus `loom_migration_status` `{source,migrations?}` and `loom_migration_record`
 data, the record RETURNING the new chain files.  Applying a migration to a
 database has a side effect, so it is a host tool, never a catalog one: the
 playground's chat adds `loom_migration_apply` over its runtime database.
+Running the model's tests starts a process, so `loom_run_tests` is a host tool
+too: the MCP server adds it over the CLI's in-process run (`ddd test`).
 Folded from the superseded `language-services-and-agent-tools` proposal; the
 navigational verbs gate on fixing the LSP providers' real bugs (operation
 rename) first. `loom_read_model` / `loom_list_primitives` / `loom_snapshot` /

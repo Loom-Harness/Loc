@@ -21,3 +21,4 @@ export {
   withHostTools,
 } from "./agent-loop.js";
 export { callTool, TOOLS, TOOLS_BY_NAME, type ToolDef } from "./catalog.js";
+export { runTestsTool } from "./run-tests.js";
