@@ -191,6 +191,12 @@ export function hostContexts(contexts: readonly EnrichedBoundedContextIR[]): voi
   hosted = new Map(contexts.map((c) => [c.name, c] as const));
 }
 
+/** The other hosted contexts whose query-time projections may read an aggregate
+ *  of context `home`. */
+export function hostedContextsBeside(home: string): readonly EnrichedBoundedContextIR[] {
+  return [...hosted.values()].filter((c) => c.name !== home);
+}
+
 /** The quantified aggregate of an `exists` in `ctx`, with the context that
  *  declares it: `ctx` itself, else a hosted context. */
 function quantified(

@@ -38,6 +38,7 @@ import {
   readPortRef,
   rowsMethod,
   sourceMethod,
+  sourcePageMethod,
 } from "../../../generator/typescript/emit/read-port.js";
 import { storedWire } from "../../../generator/typescript/instance-wire.js";
 import {
@@ -441,8 +442,7 @@ export function buildQueryProjectionsFile(
       usingMikro,
       usesEvents ? "events" : "_events",
       databaseOf(p),
-      // The whole read already gave the port its query.
-      [],
+      portSources,
       true,
     );
     lines.push(...page.reader, "");
@@ -659,7 +659,8 @@ function emitQueryProjectionRoute(
       body.push(...setup);
       return query;
     }
-    portSources.push({ projection: p.name, params, setup, query });
+    // A page is cut from the whole read, which already gave the port its query.
+    if (!paged) portSources.push({ projection: p.name, params, setup, query });
     const args = params.map((q) => wireToDomainExpr(q.name, q.type, ctx)).join(", ");
     return `${readPortRef(fromPort.context)}.${sourceMethod(p.name)}(${args})`;
   };
@@ -1054,9 +1055,15 @@ function emitQueryProjectionRoute(
     );
     return finish();
   }
-  readerUsesEvents = true;
-  readerUsesDb = true;
-  body.push(`    const repo = ${openRepository(repositoryRef(source), "db", "events")};`);
+  // A source in another database is read by its context's port; what is joined
+  // to it, unless that is too, is read here.
+  if (!fromPort || p.query!.joins.some((j) => !joinPorts.has(j.alias))) {
+    readerUsesEvents = true;
+    readerUsesDb = true;
+  }
+  const openSource = (events: string): string =>
+    `    const repo = ${openRepository(repositoryRef(source), "db", events)};`;
+  if (!fromPort) body.push(openSource("events"));
   // An abstract base merges its concretes' reads, so its page is cut from them.
   const merged = projectionSourceAggregate(p, ctx)?.isAbstract === true;
   const findName = paged && !merged ? tsProjectionPageFind(p.name) : tsProjectionFind(p.name);
@@ -1065,19 +1072,48 @@ function emitQueryProjectionRoute(
   // The reader binds `currentUser` when the call takes it or a join gate or
   // `select` names it.
   const read = readCall(find, {
-    declared: (param) => wireToDomainExpr(param.name, param.type, ctx),
+    // The port's method takes the parameters as domain values already.
+    declared: (param) => (fromPort ? param.name : wireToDomainExpr(param.name, param.type, ctx)),
     page:
       paged && !merged
         ? (control) => ({ page: "page", pageSize: "pageSize", sort: '"id"', dir: '"asc"' })[control]
         : null,
     principal: () => "currentUser",
     evaluated: [
+      fromPort ? undefined : fromGate,
       ...(p.query!.selects ?? []).map((sel) => sel.expr),
       ...p.query!.joins.flatMap((j) => [j.idRef, joinContracts.get(j.alias)?.gate]),
     ],
   });
-  readerUsesUser = read.bindsPrincipal;
-  const call = `repo.${find.name}(${read.args.join(", ")})`;
+  const pageRead = paged && !merged;
+  // The producer's read gate on another context's source: a refused caller reads
+  // none of its rows.
+  const gated = (query: string): string =>
+    fromGate
+      ? `(${renderModuleExpr(fromGate)} ? ${query} : ${pageRead ? "{ items: [], total: 0 }" : "[]"})`
+      : query;
+  let call = gated(`repo.${find.name}(${read.args.join(", ")})`);
+  if (fromPort) {
+    const method = pageRead ? sourcePageMethod(p.name) : sourceMethod(p.name);
+    const window = pageRead ? PAGE_WINDOW : [];
+    if (pageRead || !paged)
+      portSources.push({
+        projection: p.name,
+        method,
+        params: [...params, ...window],
+        setup: [openSource(TS.NoopDomainEventDispatcher)],
+        query: call,
+      });
+    const args = [
+      ...params.map((q) => wireToDomainExpr(q.name, q.type, ctx)),
+      ...window.map((w) => w.name),
+    ];
+    call = `${readPortRef(fromPort.context)}.${method}(${args.join(", ")})`;
+    readerUsesUser = [
+      ...(p.query!.selects ?? []).map((sel) => sel.expr),
+      ...p.query!.joins.flatMap((j) => [j.idRef, joinContracts.get(j.alias)?.gate]),
+    ].some((e) => exprUsesCurrentUser(e));
+  } else readerUsesUser = read.bindsPrincipal;
   if (!paged) body.push(`    const rows = await ${call};`);
   else if (merged) cutToPage(call);
   else body.push(`    const { items: rows, total } = await ${call};`);
@@ -1285,6 +1321,13 @@ function emitQueryProjectionRoute(
   }
   return finish();
 }
+
+/** What the port's paged read of a source takes after the projection's own
+ *  parameters. */
+const PAGE_WINDOW: readonly { name: string; type: TypeIR }[] = ["page", "pageSize"].map((name) => ({
+  name,
+  type: { kind: "primitive", name: "int" },
+}));
 
 /** An aggregate's class, in a type position. */
 const classType = (agg: string): string => refType(tsNamed(aggregateModule(agg), agg));

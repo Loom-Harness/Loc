@@ -16,6 +16,7 @@
 // `VaultCount` reads `Vault` as its `from` source: a refused caller counts
 // none of its rows.  `DossierPages` groups `Dossier` rows by title with a
 // parameter in its `where`, so only visible rows of the caller's tenant count.
+// `VaultCode` and `DossierTitle` read the same two sources row by row.
 // Another tenant's row never joins: a save naming it in a checked reference is
 // refused (`foreign-id-check`), and one stored through an `unchecked` reference
 // (`referrer`) joins as absent.
@@ -128,10 +129,30 @@ system SiblingReadPolicy {
         from Customers.Vault as v
         select n = count()
       }
+
+      projection VaultCode {
+        code: string
+        from Customers.Vault as v
+        select code = v.code
+      }
+
+      projection DossierTitle(min: int) {
+        title: string
+        pages: int
+        from Customers.Dossier as d
+        where d.pages >= min
+        select title = d.title, pages = d.pages
+      }
+      queryHandler LongDossiers(min: int): DossierTitle paged {
+        let r = DossierTitle(min).all()
+        return r
+      }
     }
   }
 
-  api SalesApi has routes(of: Sales)
+  api SalesApi has routes(of: Sales) {
+    route GET "/reports/long_dossiers" -> Orders.LongDossiers
+  }
 
   storage pg { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: pg }
@@ -192,10 +213,18 @@ system SiblingReadPolicy {
     expect(api.dossierPages.list(2).where(r => r.title == "open").first().pages).toBe(3)
     expect(api.dossierPages.list(1).count()).toBe(2)
 
+    // The same rows one by one, the whole list and a page of it.
+    expect(api.vaultCode.list().first().code).toBe("V-1")
+    expect(api.dossierTitle.list(1).count()).toBe(3)
+    expect(api.dossierTitle.list(7).first().title).toBe("closing")
+    expect(api.orders.longDossiers(2).total).toBe(2)
+
     // The row rule: once sealed, a dossier is out of every read, the join and
     // the group included.
     api.dossiers.seal(closing)
     expect(api.dossierPages.list(1).count()).toBe(1)
+    expect(api.dossierTitle.list(7).count()).toBe(0)
+    expect(api.orders.longDossiers(1).total).toBe(2)
     api.dossiers.seal(open)
     expect(api.dossiers.getById(open)).toThrow(404)
     expect(api.dossiers.all({ sort: "title", dir: "asc" }).total).toBe(1)
@@ -220,6 +249,7 @@ system SiblingReadPolicy {
     expect(lamp2.greeting).toBe("Dear Ada")
     expect(lamp2.vaultCode).toBe(null)
     expect(api.vaultCount.list().n).toBe(0)
+    expect(api.vaultCode.list().count()).toBe(0)
   }
 }
 
@@ -230,6 +260,8 @@ language Domain {
   term Order { plural: Orders }
   term OrderCard { plural: OrderCards }
   term VaultCount { plural: VaultCounts }
+  term VaultCode { plural: VaultCodes }
+  term DossierTitle { plural: DossierTitles }
   term Dossier { plural: Dossiers }
   term Referral { plural: Referrals }
 }

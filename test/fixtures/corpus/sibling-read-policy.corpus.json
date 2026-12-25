@@ -12,8 +12,10 @@
       "route:GET /api/orgs": "autoFindAll"
     },
     "unattributed": [
+      "api.dossierTitle.list (no such aggregate)",
       "api.orderCard.list (no such aggregate)",
-      "api.referral.list (no such aggregate)"
+      "api.referral.list (no such aggregate)",
+      "api.vaultCode.list (no such aggregate)"
     ]
   },
   "authzGate": {
