@@ -183,7 +183,7 @@ system SimpleAuth {
     expect(SupportApi.getVaultById(id: v.id).label).toBe("box 2")
     // Outside the read scope: 404 before the mask gate.
     let gone = SupportApi.createVault(label: "gone", secret: "s3")
-    SupportApi.softDelete(id: gone.id)
+    SupportApi.softDeleteVault(id: gone.id)
     expect(SupportApi.updateVault(id: gone.id, secret: "s4")).toThrow(404)
     expect(SupportApi.restoreVault(id: gone.id)).toThrow(404)
     expect(SupportApi.listVaults().items.length).toBe(1)

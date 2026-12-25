@@ -127,7 +127,7 @@ system DatetimeWire {
 
     // The join target goes ABSENT: `softDelete` hides the annex from its own
     // repository, so slot B's joined `venueOpenedAt` has no row to read.
-    BookingApi.softDelete(id: annex.id)
+    BookingApi.softDeleteVenue(id: annex.id)
     let board = BookingApi.listSlotBoard()
     expect(board.items.count()).toBe(2)
     let rowA = board.items.where(r => r.label == "A").first()

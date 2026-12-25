@@ -178,7 +178,7 @@ system AuditHistorySystem {
     expect(memo.text).toBe("note")
     let memos = OrderingApi.listMemos()
     expect(memos.total).toBe(1)
-    OrderingApi.softDelete(id: m.id)
+    OrderingApi.softDeleteMemo(id: m.id)
     expect(OrderingApi.getMemoById(id: m.id)).toThrow(404)
     // `restore` resolves the row through the same filtered read (RS-27), so it
     // is refused alike.
@@ -245,7 +245,7 @@ system AuditHistorySystem {
     expect(OrderingApi.memoChangeCount(memoId: m.id)).toBe(1)
     expect(memoTrail.items.first().action).toBe("create")
     expect(memoTrail.items.first().changes.first().field).toBe("text")
-    OrderingApi.softDelete(id: m.id)
+    OrderingApi.softDeleteMemo(id: m.id)
     expect(OrderingApi.getMemoHistory(id: m.id)).toThrow(404)
     // The handler-side read resolves the row through the same filtered read.
     expect(OrderingApi.memoChangeCount(memoId: m.id)).toThrow(404)

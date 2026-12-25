@@ -44,4 +44,11 @@ describe("the base name of an operation's handler", () => {
     );
     expect(names).toContain("CreateOrderCart");
   });
+
+  // Models put a capability on several aggregates, so its short name would not
+  // last.
+  it("keeps the aggregate for an operation a macro writes", async () => {
+    const names = await handlerNames("aggregate Order is softDeletable has softDelete { n: int }");
+    expect(names).toContain("SoftDeleteOrder");
+  });
 });

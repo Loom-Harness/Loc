@@ -7,7 +7,7 @@
 // `GetItemById` query handler (`let o = Items.get(query.id)  return o`), whose
 // answer is the by-id read's wire answer, so its route reads and fills the
 // same cache entry the derived route does (`cachedHandlerRead`).  Every write
-// handler (`CreateItem`, `UpdateItem`, `RenameItem`, `SoftDelete`,
+// handler (`CreateItem`, `UpdateItem`, `RenameItem`, `SoftDeleteItem`,
 // `RestoreItem`) saves through the repository, which evicts the written id.
 //
 //   * `Item`  — `tenantOwned` + `softDeletable` + a `mask unless` field: the
@@ -92,7 +92,7 @@ system CacheByIdScaffolded {
     expect(CatalogApi.getItemById(id: lamp.id).name).toBe("Reading lamp")
     // …and a soft delete: nobody reads the row after it, cached or not.
     expect(CatalogApi.listItems().total).toBe(1)
-    CatalogApi.softDelete(id: lamp.id)
+    CatalogApi.softDeleteItem(id: lamp.id)
     expect(CatalogApi.getItemById(id: lamp.id)).toThrow(404)
     expect(CatalogApi.listItems().total).toBe(0)
     // The by-id load of a deleted row answers 404 for its restore too.

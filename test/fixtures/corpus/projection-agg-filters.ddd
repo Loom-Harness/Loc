@@ -194,7 +194,7 @@ system ProjectionAggFilters {
     // `softDeletable` turns this into an UPDATE, so the row stays in the table
     // and only the capability predicate hides it.  That is what makes the next
     // four assertions a test of the emitted WHERE clause rather than of DELETE.
-    OrdersApi.softDelete(id: b.id)
+    OrdersApi.softDeleteOrder(id: b.id)
 
     // The filtered reads move; the `ignoring` read does not.
     let volumeAfter = OrdersApi.getOrderVolume()

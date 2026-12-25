@@ -127,7 +127,7 @@ system MacroShop {
 
     // SOFT DELETE.  The row stays in the table; every read must stop seeing it,
     // including the count beside the page.
-    CatalogApi.softDelete(id: it.id)
+    CatalogApi.softDeleteItem(id: it.id)
     expect(CatalogApi.getItemById(id: it.id)).toThrow(404)
     let hidden = CatalogApi.listItems()
     expect(hidden.items.length).toBe(0)
