@@ -1,5 +1,7 @@
 # D-MASK-FLOW — a mask follows the value, and `exposed(…)` is the only way out
 
+**Reference:** [ch 17 § `mask unless`](../language-reference/17-auth.md#mask-unless--field-read-redaction), [ch 03 § What `internal` and `secret` promise](../language-reference/03-domain-modeling.md#what-internal-and-secret-promise)
+
 **Status:** PINNED (owner ruling on `exposed(…)`, 2026-12-22).
 
 **Decision.** A field declared `mask unless <predicate>` protects its value, not

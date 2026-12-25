@@ -1,5 +1,7 @@
 # D-FORM-BINDS-ACTION — a form's fields are its bound action's params: no field-walking fallback, no per-form overrides
 
+**Reference:** [ch 16 § The form family — `CreateForm`, `OperationForm`, `WorkflowForm`, `DestroyForm`](../language-reference/16-ui-walker-primitives.md#the-form-family--createform-operationform-workflowform-destroyform)
+
 **Status:** design ruling behind the shipped form family (`CreateForm` /
 `OperationForm` / `DestroyForm` / `WorkflowForm`; behaviour in
 [`language-reference/16-ui-walker-primitives.md`](../language-reference/16-ui-walker-primitives.md)).

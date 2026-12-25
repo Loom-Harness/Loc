@@ -1,5 +1,7 @@
 # D-TIME-AS-EVENT — time enters as an infrastructure-emitted event (`timerSource`), not as a workflow trigger; the temporal surface is complete
 
+**Reference:** [ch 13 § `timerSource` — time as an event source](../language-reference/13-workflows.md#timersource--time-as-an-event-source)
+
 **Status:** owner ruling, 2026-09-02.
 
 **Decision.** `timerSource { for: <Event>, cron: | every: }` is the temporal

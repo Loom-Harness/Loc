@@ -4,7 +4,7 @@ In-language tests live beside the domain they exercise. A `test "…" { }` block
 
 > **Grammar:** `TestBlock` (`test … [for <Subject>] [verifies TC] [as { … }] { }`), `TestSubject` (`Aggregate | ValueObject | DomainService | BoundedContext`), `TestE2E` (`test e2e … against … [verifies TC] [as { … }]`), `TestPrincipal` (`as { claim: value, … }` — a head clause or a body line), `TestStatement`, `ExpectStmt` · **Matchers:** [`src/util/intrinsic-matchers.ts`](../../src/util/intrinsic-matchers.ts) · **Validators:** `loom.test-needs-target`, `loom.test-redundant-for`, `loom.context-test-unsupported`, `loom.test-principal-{placement,value,duplicate-claim}` ([`src/language/validators/test-placement.ts`](../../src/language/validators/test-placement.ts)); `loom.test-principal-{no-user,unknown-claim,claim-type}`, `loom.e2e-principal-{claim-not-carried,oidc,ui}` ([`src/ir/validate/checks/test-principal-checks.ts`](../../src/ir/validate/checks/test-principal-checks.ts)); `loom.aggregate-test-context`, `loom.integration-find-must-bind`, `loom.e2e-unsupported-statement`, `loom.e2e-unresolved-ref`, `loom.e2e-unresolved-call` ([`src/ir/validate/checks/test-checks.ts`](../../src/ir/validate/checks/test-checks.ts)); `loom.e2e-old-call`, `loom.e2e-api-unserved`, `loom.e2e-unknown-operation`, `loom.e2e-call-argument`, `loom.e2e-body-type-mismatch`, `loom.e2e-unknown-response-field` ([`src/ir/validate/checks/e2e-call-checks.ts`](../../src/ir/validate/checks/e2e-call-checks.ts)); `loom.e2e-unknown-{aggregate,workflow}`, `loom.e2e-unrouted-verb` ([`src/ir/validate/checks/e2e-ui-call-checks.ts`](../../src/ir/validate/checks/e2e-ui-call-checks.ts)); `expect`/matcher arity ([`src/language/validators/match.ts`](../../src/language/validators/match.ts)) · **Docs:** [`../testing.md`](../testing.md), [`../traceability.md`](../traceability.md), [`../conformance.md`](../conformance.md), [`../old/proposals/test-placement.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/test-placement.md)
 
-> **Output sourcing.** Every fragment below is generated from one scratch `SalesSystem` (`node bin/cli.js generate system tests.ddd -o out`, 2026-09-03): a `Sales` context with a `Money` value object, `Product` / `Order` aggregates, a `Pricing` domain service, one hoisted and one context-level `test`, and two `test e2e` blocks — one `against api` (node), one `against webApp` (react); a second `dotnet` deployable supplies the xUnit tabs.
+> **Output sourcing.** Every fragment below is generated from one scratch `SalesSystem` (`node bin/cli.js generate system tests.ddd -o out`): a `Sales` context with a `Money` value object, `Product` / `Order` aggregates, a `Pricing` domain service, one hoisted and one context-level `test`, and two `test e2e` blocks — one `against api` (node), one `against webApp` (react); a second `dotnet` deployable supplies the xUnit tabs.
 
 ## `test "…"` — an in-process unit test
 
@@ -47,16 +47,16 @@ domainService Pricing {
 }
 ```
 
-The block lowers to one runnable spec per subject, emitted next to the domain class on **all five backends** (`domain/order.test.ts` on node, `Tests/<App>.Tests/Orders/OrderTests.cs` on .NET, `src/test/java/…/OrderTests.java` on Java, `tests/test_order.py` on Python, `test/<ctx>/order_test.exs` on Elixir). Enum literals resolve to the generated enum, id strings to the branded constructors, and `.count` becomes the backend-native length.
+The block lowers to one runnable spec per subject, emitted next to the domain class on **all five backends** (`<ctx>/order.test.ts` on node; `Tests/<App>.Tests/Orders/OrderTests.cs` on .NET, with value objects under `ValueObjects/` and domain services under `Services/`; `src/test/java/…/<ctx>/domain/OrderTests.java` on Java; `tests/<ctx>/test_order.py` on Python; `test/<ctx>/order_test.exs` on Elixir). Enum literals resolve to the generated enum, id strings to the branded constructors, and `.count` becomes the backend-native length.
 
 ::: tabs backend
 == node
 ```ts
-// api/domain/order.test.ts
+// api/sales/order.test.ts
 import { describe, it, expect } from "vitest";
 import { Order } from "./order";
 import { OrderStatus } from "./value-objects";
-import { DisallowedError, DomainError, ForbiddenError } from "./errors";
+import { DisallowedError, DomainError, ForbiddenError } from "../kernel/errors";
 
 // A bare toThrow(): passes only on a domain rejection; any other error is rethrown.
 function expectDomainRejection(call: () => unknown): void { /* … */ }
@@ -73,7 +73,7 @@ describe("Order", () => {
 });
 ```
 ```ts
-// api/domain/pricing.test.ts — the domain-service subject
+// api/sales/pricing.test.ts — the domain-service subject
 describe("Pricing", () => {
   it("lineTotal multiplies", () => {
     expect(Pricing.lineTotal(new Money(2.50, "USD"), 4)).toBe(10.00);
@@ -137,7 +137,7 @@ subdomain Selling {
 ```
 
 ```ts
-// node — domain/order.test.ts
+// node — <ctx>/order.test.ts
 function requireGate(allowed: boolean, message: string): void {
   if (!allowed) throw new ForbiddenError(message);
 }
@@ -200,19 +200,19 @@ The persistence vocabulary is the aggregate-rooted `<Agg>.get(id)` / `find(id)` 
 ```ts
 // api/test/sales.integration.test.ts
 beforeAll(async () => {
-  const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/postgres" });
-  const db = drizzle(pool, { schema });
-  await migrate(db, { migrationsFolder: "./db/migrations" });
-  repos = { order: new OrderRepository(db, NoopDomainEventDispatcher) };
+  pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/api" });
+  await migrate(drizzle(pool, { schema }), { migrationsFolder: "./migrations" });
 });
+// isolated(…) runs one test inside a transaction that is rolled back at its end
 
 describe("Sales (integration)", () => {
-  it("a saved order can be read back", async () => {
-    const o = Order.create({ customerId: "c-3", status: OrderStatus.Draft });
-    await repos.order.save(o);
-    const read = (await repos.order.findById(o.id))!;
-    expect(read.customerId).toBe("c-3");
-  });
+  it("a saved order can be read back", () =>
+    isolated(async () => {
+      const o = Order.create({ customerId: "c-3", status: OrderStatus.Draft });
+      await repos.order.save(o);
+      const read = (await repos.order.findById(o.id))!;
+      expect(read.customerId).toBe("c-3");
+    }));
 });
 ```
 
@@ -378,6 +378,8 @@ test e2e "create, add a line to, and confirm an order" against api {
 ```
 
 With `api SalesApi has routes(of: Sales)`, `createOrder` is `POST /api/orders`, `getOrderById` is `GET /api/orders/{id}`, `addLineOrder` is `POST /api/orders/{id}/add_line`, and `destroyOrder` is `DELETE /api/orders/{id}` (asserted as 204 + empty body).
+
+**Status assertions.** `expect(<call>).toThrow()` passes on any non-2xx answer; `toThrow(<status>)` pins the status. A broken `precondition`, `invariant` or `check` answers **422** (400 is for a malformed body) and a missing aggregate **404**, on every backend.
 
 **Optimistic concurrency — `ifMatch: v`.** A write of one row of an `optimisticallyConcurrent` aggregate takes one more named argument, `ifMatch`, which sends the `If-Match` precondition header, so a stale write is drivable from an e2e body:
 
@@ -614,6 +616,8 @@ test("place and confirm an order through the UI", async ({ page }) => {
 });
 ```
 
+The spec is written to `<frontend-deployable>/e2e/<SystemName>.ui.spec.ts`, next to its Playwright config; run it with `npx playwright test` from that `e2e/` directory.
+
 Assert against a **`getById`-bound** read, as above. A locator assertion taken straight off a `ui` `create` result (`let o = ui.orders.create({…})` … `expect(o.reference).toHaveText("…")`) lowers to that same read inlined — `(await new OrderDetailPage(page, o.id).goto()).field("reference")` — because the submitted form returns only `{ id }`: the row is re-opened, never read off the create result. (The `api` side has no such rewrite — see the response-read check above.)
 
 `ui.workflows.<name>(…)` resolves through the generated workflow page object. The page objects (`web_app/e2e/pages/<agg>.ts`) are emitted from the same UI shape under [`src/generator/_frontend/`](../../src/generator/_frontend/) and shared across the frontends.
@@ -651,10 +655,9 @@ Each `on: "locator"` matcher is **web-first**: against a UI it asserts on the li
 
 ### Absence — `toBeNull()` / `toBeAbsent()`
 
-Loom has **one** absence value. The wire has **two spellings of it**, and the
-five backends have genuinely disagreed about which they send — which is why
-`test/fixtures/corpus/absent-optional.ddd` exists. The pair lets a test pin the
-spelling deliberately:
+Loom has **one** absence value. The wire has **two spellings of it**: an empty
+`int?` can be sent as `"estimate": null` or by omitting the key. The pair lets a
+test pin the spelling deliberately:
 
 ```ddd
 expect(read.estimate).toBeNull()      // present, explicitly null
@@ -672,7 +675,7 @@ expect("estimate" in read).toBe(false);
 What stops that from being backend-roulette is not the author's care but the
 **conformance gate**: every behavioural leg diffs its recording against the
 committed wire golden with `diffBodies`, which unions both key sets and raises
-a `key-set` divergence. The enforced contract today is **explicit null on all
+a `key-set` divergence. The enforced contract is **explicit null on all
 five backends** — [RS-35](../conformance-semantics.md) — so `toBeNull()`
 asserts the gated reality, and `toBeAbsent()` has **no passing subject on any
 backend**. It is deliberately *not* special-cased into passing: a matcher that
@@ -758,7 +761,50 @@ refusal each backend would invent its own answer.
 
 ### `toThrow()` — the throw assertion
 
-`expect(<call>).toThrow()` asserts the call rejects. In a unit `test` it must be a **domain** rejection: a precondition, an invariant (aggregate, part or value object) or a `when` state gate. A `ReferenceError` / `NameError` out of broken code fails the test rather than passing it. node lowers to a file-local `expectDomainRejection(…)`, python to `pytest.raises((DisallowedError, DomainError, ForbiddenError))`, and Java / .NET / elixir accept the whole domain-rejection family — a precondition, an invariant, a `when` gate or a `requires` (Java / .NET catch the throw, then assert it is a `DomainException` / `DisallowedException` / `ForbiddenException`; elixir asserts its `GuardError`, whose pure op core checks the `when` gate first) ([language.md § What a bare `toThrow()` accepts](../language.md#what-a-bare-tothrow-accepts)). The lowering recognises the matcher and rewrites the `expect` into an `expect-throws` IR node, so every backend renders it as its idiomatic throw assertion. The bare form is valid in both unit and **api** e2e bodies; the single-argument form `toThrow(<status>)` **pins an HTTP status** and is only legal in a `test e2e` body (*"'toThrow(<status>)' pins an HTTP status and is only valid in a 'test e2e' block; use a bare 'toThrow()' in an in-process test."*) — the argument is an integer literal (`toThrow(404)`).
+`expect(<call>).toThrow()` asserts the call rejects. The lowering rewrites the `expect` into an `expect-throws` IR node, so every backend renders its own throw assertion. The bare form is valid in unit, context-integration and **api** e2e bodies. `toThrow(<status>)` pins an HTTP status, takes an integer literal and is legal only in a `test e2e` body.
+
+#### What a bare `toThrow()` accepts
+
+In a unit or context-integration `test`, the call must be **refused by the domain**: a `precondition`, an aggregate, part or value-object `invariant`, an operation's `when` state gate, or a `requires`. A `ReferenceError`, `TypeError` or `NameError` out of broken code is a defect, not a rejection, so the test fails on it.
+
+```ddd
+test "a fresh order cannot be confirmed empty" {
+  let o = Order.create(customerId: "c-1", status: Draft)
+  expect(o.confirm()).toThrow()
+}
+```
+
+::: tabs backend
+== node
+```ts
+// a file-local helper: any other error is rethrown, so it fails the test
+function expectDomainRejection(call: () => unknown, kind?: "precondition" | "invariant"): void { /* … */ }
+expectDomainRejection(() => { o.confirm(); });
+```
+== dotnet
+```csharp
+var exception = Assert.ThrowsAny<Exception>(() => { o.Confirm(); });
+Assert.True(exception is DisallowedException or DomainException or ForbiddenException,
+    $"expected the domain to reject this call, but it threw: {exception}");
+```
+== java
+```java
+RuntimeException thrown = assertThrows(RuntimeException.class, () -> o.confirm());
+assertTrue(thrown instanceof DisallowedException || thrown instanceof DomainException || thrown instanceof ForbiddenException,
+    "expected the domain to reject this call, but it threw: " + thrown);
+```
+== python
+```python
+with pytest.raises((DisallowedError, DomainError, ForbiddenError)):
+    o.confirm()
+```
+== elixir
+```elixir
+assert_raise D.Kernel.GuardError, fn -> D.Sales.Order.confirm(o, %{}) end
+```
+::: end
+
+A value-object construction can only be refused by its invariant, so there python asserts `DomainError`, Java `DomainException` and .NET `ValueObjectInvariantException` (which .NET also adds to the family above when the context has value objects). On elixir a refused `create` or value-object construction is an `{:error, _}` result, asserted with `assert {:error, _} = …`.
 
 ```ddd
 // unit test — wrap the mutating call
@@ -779,7 +825,7 @@ test "a returned declared error is asserted by its arm" {
 ```
 
 ```ts
-// node — domain/order.test.ts
+// node — <ctx>/order.test.ts
 expect(o.checkOpen().type).toBe("Closed");
 expect(p.checkOpen().type).not.toBe("Closed");
 ```
@@ -811,7 +857,7 @@ expect(read.status).toHaveText("Draft")
 
 #### `toThrow(precondition)` / `toThrow(invariant)` — which rule rejected
 
-A bare `toThrow()` asserts only that *something* threw, and the domain floor has more than one rung. The 2026-09-13 testability audit found out the hard way: it deleted a `precondition` from a generated aggregate as a mutation probe and **the test stayed green**, because a guarded collection `invariant` threw in its place. A test named *"a fresh work order cannot be completed"* went on claiming something it no longer proved (F11).
+A bare `toThrow()` accepts any domain rejection, and the domain has more than one rung. A test that means "a fresh work order cannot be **completed**" keeps passing when the rule it names is deleted and another rule rejects in its place. Name the rung to catch that.
 
 The single-argument **kind** form pins the rung. It is legal only in a unit `test`. The rung is **structural** on every backend — the domain error carries it as a field (`DomainError.kind` on node / python, `DomainException.getKind()` on java, `DomainException.Kind` on .NET, `GuardError.kind` on elixir), never inferred from the message text — so a named rule is asserted exactly like an unnamed one, and the HTTP answer is unchanged (the 422 problem's `detail` is the rule's text).
 
@@ -828,7 +874,7 @@ test "a fresh work order cannot be completed" {
 
 | Code | When | Why |
 |---|---|---|
-| `loom.e2e-throw-kind-invalid` | in a `test e2e` body | Over HTTP both rungs answer **422**, and their only discriminator is the RFC 7807 `detail` sentence — which the rule's name-keyed text (a `locales/en` override) replaces. One matcher meaning two strengths of claim is the defect [#2959](https://github.com/Loom-Harness/Loc/pull/2959) fixed on the ui side. The e2e body keeps `toThrow(<status>)`. |
+| `loom.e2e-throw-kind-invalid` | in a `test e2e` body | Over HTTP both rungs answer **422**, and their only discriminator is the RFC 7807 `detail` sentence — which the rule's name-keyed text (a `locales/en` override) replaces. The e2e body keeps `toThrow(<status>)`. |
 | `loom.throw-kind-integration-unsupported` | in a context-integration `test` | That rung renders through each backend's separate `integration-tests.ts`, which carries no rung — the argument would be dropped and the test would quietly assert only that something threw. |
 
 ::: tabs backend
@@ -850,8 +896,8 @@ assertEquals(DomainException.Kind.PRECONDITION, thrown.getKind(), thrown.getMess
 ```
 == dotnet
 ```csharp
-var __thrown1 = Assert.Throws<DomainException>(() => { wo.Complete(); });
-Assert.Equal(DomainErrorKind.Precondition, __thrown1.Kind);
+var exception = Assert.Throws<DomainException>(() => { wo.Complete(); });
+Assert.Equal(DomainErrorKind.Precondition, exception.Kind);
 ```
 == elixir
 ```elixir

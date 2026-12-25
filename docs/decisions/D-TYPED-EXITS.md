@@ -1,5 +1,7 @@
 # D-TYPED-EXITS — on node, one pure serializer per aggregate turns a domain object into what is answered
 
+**Reference:** none — the layout of the generated node serializers; what a response carries does not change
+
 **Status:** PINNED (node).
 
 **Decision.** In a generated node app each aggregate has one serializer module,
