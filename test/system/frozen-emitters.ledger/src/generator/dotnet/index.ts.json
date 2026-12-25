@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
-  "reviewUntil": "2027-01-23",
-  "hash": "eb6f8c357c21ea39ce121f93b14cf9501daa7cd82ff127ced2a81ca329c94231"
+  "why": "Projection parameters are read through projectionQueryParams, the plan's list, because params left the ProjectionIR type.",
+  "reviewUntil": "2027-01-24",
+  "hash": "01cd99a0c0fc2e44b5126dc1c424f53d4e05c19249742786a1280785fa3b6598"
 }

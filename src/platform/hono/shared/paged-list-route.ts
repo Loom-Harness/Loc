@@ -9,6 +9,7 @@ import { tsNamed } from "../../../generator/_imports/ts.js";
 import { SCHEMA_NAMES } from "../../../generator/_symbols/plan.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { answerHeld, servedArg } from "../../../generator/typescript/read-record.js";
+import { projectionQueryParams } from "../../../ir/plan/projection-params.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import {
   type EnrichedBoundedContextIR,
@@ -65,7 +66,9 @@ export function pagedListCall(
   if (!p) throw new Error(`internal: page of unknown projection '${read.projectionName}'`);
   if (!isQueryTimeProjection(p))
     return `await ${ref(tsNamed(NODE_MODULES.projections, projectionPageReaderName(p)))}(db, ${page}${recordsProjection(p, ctx) ? servedArg : ""})`;
-  const args = (read.args ?? []).map((a, i) => `${p.params[i]!.name}: ${render(a)}`);
+  const args = (read.args ?? []).map(
+    (a, i) => `${projectionQueryParams(p, ctx)[i]!.name}: ${render(a)}`,
+  );
   const call = `await ${ref(tsNamed(NODE_MODULES.queryProjections, queryProjectionPageReaderName(p)))}(${[
     "db",
     "events",
