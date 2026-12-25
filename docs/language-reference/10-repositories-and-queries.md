@@ -827,7 +827,7 @@ Naming a capability the aggregate does not implement is `loom.filter-bypass-unkn
 
 ## `projection` — the read model
 
-A `projection` is a named read model served at `GET /projections/<snake_name>` (and `/{key}` for a keyed one). It comes in two flavours, decided by which clauses the body carries — never both (`loom.projection-query-and-fold-invalid`):
+A `projection` is a named read model served at `GET /projections/<snake_name>` (and `/{key}` for a folded one; a `keyed by` query-time projection answers its rows only, read in a handler with `P.all()`). It comes in two flavours, decided by which clauses the body carries — never both (`loom.projection-query-and-fold-invalid`):
 
 | Flavour | Body | Storage | Serves |
 |---|---|---|---|

@@ -652,7 +652,13 @@ export function projectionReadTargets(
   return out;
 }
 
-/** Every query-time projection of the context a body can read: unkeyed, with
+/** A `keyed by` query-time projection (a source, no fold): rows, read with
+ *  `P.all()`. */
+function isKeyedQueryTime(p: Projection): boolean {
+  return p.key !== undefined && p.source !== undefined && !p.members.some(isProjectionOn);
+}
+
+/** Every query-time projection of the context a body can read, with
  *  parameters of a kind the query string carries as one scalar (`isQueryStringParam`).  A projection answering rows is read with
  *  `P.all()` by `List<P>`, one answering a single aggregate row with `P.get()`
  *  by `Get<P>`; a parameterised one takes its parameters from a
@@ -672,7 +678,7 @@ export function queryProjectionReadTargets(ctx: BoundedContext): readonly {
   }[] = [];
   const enums = new Set((ctx.members ?? []).filter(isEnumDecl).map((e) => e.name));
   for (const projection of (ctx.members ?? []).filter(isProjection)) {
-    const shape = astProjectionReadShape(projection);
+    const shape = isKeyedQueryTime(projection) ? "many" : astProjectionReadShape(projection);
     if (shape === undefined) continue;
     const params = projection.params ?? [];
     if (!params.every((p) => p.type && isQueryStringParam(p.type, enums))) continue;
@@ -799,36 +805,47 @@ export function instanceRoutePath(workflow: string): string {
   return `/workflows/${snake(workflow)}/instances`;
 }
 
-/** Every workflow of the context whose primary `create` (unnamed, not an
- *  event's `by` start) a route can start, with the record it catches: the
- *  implicit `Start<W>` of a positional create, or the declared `command`
- *  record of `create(cmd: StartX)`.  The scaffold routes it at
- *  `POST /workflows/<w>`. */
+/** Every `create` a route can start (not an event's `by` start), with the
+ *  record it catches: the implicit record of a positional create, or the
+ *  declared `command` record of `create(cmd: StartX)`.  The scaffold routes the
+ *  workflow's own at `POST /workflows/<w>` and each further named one at
+ *  `POST /workflows/<w>/<name>`. */
 export function workflowStartTargets(ctx: BoundedContext): readonly {
   readonly workflow: Workflow;
   readonly record: string;
   readonly createName: string | undefined;
+  /** The workflow's own start, the one its page submits. */
+  readonly primary: boolean;
 }[] {
-  const out: { workflow: Workflow; record: string; createName: string | undefined }[] = [];
+  const out: {
+    workflow: Workflow;
+    record: string;
+    createName: string | undefined;
+    primary: boolean;
+  }[] = [];
   for (const workflow of (ctx.members ?? []).filter(isWorkflow)) {
     const creates = workflow.members.filter(isWorkflowCreateDecl);
     // The create the command route serves: the unnamed command create, else the
     // first create when it is a named command create.
-    const create =
+    const primary =
       creates.find((c) => !c.name && !c.correlation) ??
       (creates[0]?.name && !creates[0].correlation ? creates[0] : undefined);
-    if (!create) continue;
-    const sole = create.params.length === 1 ? create.params[0]!.type : undefined;
-    const named = sole?.base.$type === "NamedType" ? sole.base.target.$refText : undefined;
-    const declared =
-      named !== undefined && namesCommand(ctx, named) && !sole?.array && !sole?.optional
-        ? named
-        : undefined;
-    out.push({
-      workflow,
-      record: declared ?? workflowStartRecordName(workflow.name, create.name),
-      createName: create.name || undefined,
-    });
+    // Each further named command create has its own route beside it.
+    const beside = creates.filter((c) => c !== primary && c.name && !c.correlation);
+    for (const create of [...(primary ? [primary] : []), ...beside]) {
+      const sole = create.params.length === 1 ? create.params[0]!.type : undefined;
+      const named = sole?.base.$type === "NamedType" ? sole.base.target.$refText : undefined;
+      const declared =
+        named !== undefined && namesCommand(ctx, named) && !sole?.array && !sole?.optional
+          ? named
+          : undefined;
+      out.push({
+        workflow,
+        record: declared ?? workflowStartRecordName(workflow.name, create.name),
+        createName: create.name || undefined,
+        primary: create === primary,
+      });
+    }
   }
   return out;
 }
