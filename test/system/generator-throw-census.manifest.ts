@@ -1789,6 +1789,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/platform/hono/shared/paged-list-route.ts#pagedListCall": {
     invariant:
+      "Lowering makes an `instance-let` only for a workflow the handler's context declares, and the paged-shape gate runs over the same context.",
+  },
+  "src/platform/hono/shared/paged-list-route.ts#pagedListCall$2": {
+    invariant:
       "Lowering makes a `projection-let` only for a projection the handler's context declares, and the paged-shape gate runs over the same context.",
   },
   "src/platform/hono/shared/projection-query-routes-builder.ts#buildQueryProjectionsFile": {
