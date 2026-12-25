@@ -20,7 +20,6 @@
 // empty field that passed its mask tells the reader there is nothing.
 
 import { auditRowTenant } from "../../ir/plan/audit-snapshot.js";
-import { isChangeAudited } from "../../ir/plan/change-audit.js";
 import {
   concretes,
   type DataSubject,
@@ -81,10 +80,6 @@ const kitType = (name: string): string => refType(tsNamed(NODE_MODULES.recording
 
 /** The serializer's parameter, and what an exit binds for it. */
 const SERVED = "__served";
-
-/** Whether the history route of `agg` records what it shows. */
-export const recordsHistory = (agg: AggregateIR, ctx: BoundedContextIR): boolean =>
-  isChangeAudited(agg) && recordsRow(agg, ctx);
 
 /** Whether the serializer of `part`, answered by itself, takes the rows its
  *  answer holds. */
@@ -606,7 +601,13 @@ const READER = "reader";
 /** `<context>/read-recorder.ts`: what the read observers of `ctx` write for the
  *  rows of one answer, or null when it has none.  `auth`: the deployable signs
  *  callers in, so a read can have no person behind it. */
-export function renderReadRecorder(ctx: EnrichedBoundedContextIR, auth: boolean): string | null {
+export function renderReadRecorder(
+  ctx: EnrichedBoundedContextIR,
+  auth: boolean,
+  /** The context's database, on a deployable with several: a read of another
+   *  database can serve this context's rows, and their entries belong here. */
+  database?: string,
+): string | null {
   if (!hasReadObservers(ctx)) return null;
   const reach = readObserverReach(ctx);
   const observers = reach.map((r) => r.observer);
@@ -644,7 +645,7 @@ export function renderReadRecorder(ctx: EnrichedBoundedContextIR, auth: boolean)
           `    if (${READER} === undefined) return;`,
         ]
       : []),
-    `    const work = at as ${STORE_WORK};`,
+    `    const work = (at as ${STORE_WORK})${database === undefined ? "" : `.on(${JSON.stringify(database)})`};`,
     ...(usesUser ? [`    const currentUser = ${T.userOf}(work.caller);`] : []),
     ...(rowType ? [`    const ${OBSERVER_APPENDED}: ${rowType}[] = [];`] : []),
     ...(raises

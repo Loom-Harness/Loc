@@ -51,7 +51,7 @@ import {
 } from "../../_symbols/plan.js";
 import { readOnlyRow } from "../gates-builder.js";
 import { aggregateModule, barrel, NODE_MODULES } from "../layout.js";
-import { renderTsType, type TsRenderContext } from "../render-expr.js";
+import { renderTsType, rowsOf, type TsRenderContext } from "../render-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
 import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
 import { refsTsSymbol } from "../ts-symbols.js";
@@ -139,6 +139,7 @@ function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
     freeCallPorts: (op) => handles(svc.name, op),
     readRepoArgs: handles,
     queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
+    readOnlyRows: rowsOf(ctx),
   };
   return lines(
     ...svc.operations.map((op) => renderOperation(svc, op, fnName(op), ctx, scope)),

@@ -2284,7 +2284,7 @@ export function generateTypeScriptForContexts(
     // No-op (byte-identical) for a context with none.
     emitExternHandlerImpls(ctx, out, hatchHost);
     // What the context's read observers write for a served row.
-    const recorder = renderReadRecorder(ctx, authRequired);
+    const recorder = renderReadRecorder(ctx, authRequired, databaseOfContext(ctx.name));
     if (recorder) out.set(contextFiles(ctx.name).readRecorder, recorder);
     // The serializers of the records the context's handlers answer.
     const recordWires = contextRecordWires(ctx);

@@ -30,7 +30,7 @@ import {
 import {
   answerHeld,
   recordedAnswer,
-  recordsHistory,
+  recordsRow,
 } from "../../../generator/typescript/read-record.js";
 import {
   domainTypeRef,
@@ -569,12 +569,9 @@ export function buildRoutesFile(
     servesDerivedRoute(ctx, "get", `${API_BASE_PATH}/${routeSegmentFor(agg.name)}/{id}/history`)
   ) {
     lines.push(
-      ...emitHistoryRoute(
-        agg,
-        historyFind,
-        ctx.structuralErrorStatuses,
-        recordsHistory(agg, ctx),
-      ).map((l) => `  ${l}`),
+      ...emitHistoryRoute(agg, historyFind, ctx.structuralErrorStatuses, recordsRow(agg, ctx)).map(
+        (l) => `  ${l}`,
+      ),
     );
     lines.push("");
   }

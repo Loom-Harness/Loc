@@ -333,6 +333,16 @@ describe("a write apart", () => {
     });
   });
 
+  it("is refused once the work has ended, like every other call", async () => {
+    const log: string[] = [];
+    let kept!: Work<unknown>;
+    await withWork(fake(log), ann, quiet, async (work) => {
+      kept = work;
+    });
+    await expect(record(kept)).rejects.toThrow(/after the work it was opened for ended/);
+    expect(log).toEqual([]);
+  });
+
   it("takes a system caller only", () => {
     // @ts-expect-error a user's rows are never written past their transaction
     const refused = (work: Work<unknown>) => work.apart(ann, async () => {});
@@ -367,6 +377,30 @@ describe("several databases", () => {
       "ledger 1:commit",
       "deliver Billed",
       "shop 1:rollback",
+    ]);
+  });
+
+  it("lead back to the transaction that is open", async () => {
+    const log: string[] = [];
+    await withWork(two(log), ann, delivery(log), (work) =>
+      work.on("shop").transaction(async (work) => {
+        await work.on("ledger").transaction(async (work) => {
+          await sql(work.on("shop"), "order");
+          await work.on("shop").transaction((work) => sql(work, "line"));
+          await work.on("shop").raise([event("Ordered")]);
+        });
+      }),
+    );
+    expect(log).toEqual([
+      "shop 1:begin",
+      "ledger 1:begin",
+      "shop 1:order",
+      "shop 2:begin",
+      "shop 2:line",
+      "shop 2:commit",
+      "ledger 1:commit",
+      "shop 1:commit",
+      "deliver Ordered",
     ]);
   });
 

@@ -58,7 +58,7 @@ describe("read audit on node", () => {
         if (!/\b(visit|patient)Wire\(/.test(line)) continue;
         calls++;
         expect(line, path).toMatch(
-          /recordingReads\(ambientWork\(db, events\), "\w+", async \(served\) => /,
+          /recordingReads\((?:work|requestWork\(c\)), "\w+", async \(served\) => /,
         );
       }
     }
