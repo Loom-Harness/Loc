@@ -6,12 +6,6 @@
     "java"
   ],
   "note": "the twin of the derived destroy route's foreign-key arm, spelled with `handlers` + `routes(of:)`; java's integrity advice already answers it, the other frozen backends do not",
-  "apiCaller": {
-    "//": "The workflow run is a route class the census does not lift yet.",
-    "unattributed": [
-      "api.clearing.run (no such aggregate)"
-    ]
-  },
   "behavioural": {
     "xfail": {
       "dotnet": {

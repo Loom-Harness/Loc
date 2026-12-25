@@ -51,22 +51,22 @@ system MaskRuleParams {
 
   test e2e "a broken rule answers no value the caller's mask hides" against d {
     as { id: "hanna", tenantId: "acme", role: "hr" }
-    let p = api.products.create({ name: "Lamp", price: 900, cost: 412 })
+    let p = ShopApi.createProduct(name: "Lamp", price: 900, cost: 412)
 
     as { id: "sam", tenantId: "acme", role: "staff" }
-    expect(api.products.update(p, { price: 1 })).toThrow(422)
-    expect(api.products.reprice(p, { to: 1 })).toThrow(422)
-    expect(api.products.discount(p, { by: 800 })).toThrow(422)
-    expect(api.products.getById(p).price).toBe(900)
-    expect(api.products.all().items.first().cost).toBe(null)
+    expect(ShopApi.updateProduct(id: p.id, price: 1)).toThrow(422)
+    expect(ShopApi.repriceProduct(id: p.id, to: 1)).toThrow(422)
+    expect(ShopApi.discountProduct(id: p.id, by: 800)).toThrow(422)
+    expect(ShopApi.getProductById(id: p.id).price).toBe(900)
+    expect(ShopApi.listProducts().items.first().cost).toBe(null)
 
     as { id: "hanna", tenantId: "acme", role: "hr" }
-    expect(api.products.update(p, { price: 1 })).toThrow(422)
-    expect(api.products.reprice(p, { to: 1 })).toThrow(422)
-    expect(api.products.discount(p, { by: 800 })).toThrow(422)
-    expect(api.products.getById(p).price).toBe(900)
-    api.products.destroy(p)
-    expect(api.products.getById(p)).toThrow(404)
+    expect(ShopApi.updateProduct(id: p.id, price: 1)).toThrow(422)
+    expect(ShopApi.repriceProduct(id: p.id, to: 1)).toThrow(422)
+    expect(ShopApi.discountProduct(id: p.id, by: 800)).toThrow(422)
+    expect(ShopApi.getProductById(id: p.id).price).toBe(900)
+    ShopApi.destroyProduct(id: p.id)
+    expect(ShopApi.getProductById(id: p.id)).toThrow(404)
   }
 }
 

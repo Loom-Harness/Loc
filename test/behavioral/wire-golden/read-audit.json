@@ -940,23 +940,29 @@
       "method": "GET",
       "path": "/api/projections/visit_city",
       "status": 200,
-      "body": [
-        {
-          "city": "Bern"
-        },
-        {
-          "city": "Bonn"
-        },
-        {
-          "city": "Bern"
-        },
-        {
-          "city": "Bern"
-        },
-        {
-          "city": "Bern"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "city": "Bern"
+          },
+          {
+            "city": "Bonn"
+          },
+          {
+            "city": "Bern"
+          },
+          {
+            "city": "Bern"
+          },
+          {
+            "city": "Bern"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
     },
     {
       "seq": 34,
@@ -1004,38 +1010,44 @@
       "method": "GET",
       "path": "/api/projections/visit_home",
       "status": 200,
-      "body": [
-        {
-          "home": {
-            "city": "Bern",
-            "street": "Elm 1"
+      "body": {
+        "items": [
+          {
+            "home": {
+              "city": "Bern",
+              "street": "Elm 1"
+            }
+          },
+          {
+            "home": {
+              "city": "Bonn",
+              "street": "Oak 2"
+            }
+          },
+          {
+            "home": {
+              "city": "Bern",
+              "street": "Elm 1"
+            }
+          },
+          {
+            "home": {
+              "city": "Bern",
+              "street": "Elm 1"
+            }
+          },
+          {
+            "home": {
+              "city": "Bern",
+              "street": "Elm 1"
+            }
           }
-        },
-        {
-          "home": {
-            "city": "Bonn",
-            "street": "Oak 2"
-          }
-        },
-        {
-          "home": {
-            "city": "Bern",
-            "street": "Elm 1"
-          }
-        },
-        {
-          "home": {
-            "city": "Bern",
-            "street": "Elm 1"
-          }
-        },
-        {
-          "home": {
-            "city": "Bern",
-            "street": "Elm 1"
-          }
-        }
-      ]
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
     },
     {
       "seq": 36,
@@ -1072,7 +1084,7 @@
             "targetType": "Patient"
           },
           {
-            "action": "VisitHome",
+            "action": "ListVisitHome",
             "actor": {
               "causedBy": null,
               "homeTenant": null,

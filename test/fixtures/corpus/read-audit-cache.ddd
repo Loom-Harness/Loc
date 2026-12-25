@@ -36,16 +36,16 @@ system ReadAuditCache {
 
   test e2e "a recorded read is never answered from the cache" against d {
     as { id: "cleo", role: "clerk" }
-    let c = api.contracts.create({ title: "Lease" })
-    expect(api.contracts.getById(c).title).toBe("Lease")
-    expect(api.contracts.getById(c).title).toBe("Lease")
+    let c = ShopApi.createContract(title: "Lease")
+    expect(ShopApi.getContractById(id: c.id).title).toBe("Lease")
+    expect(ShopApi.getContractById(id: c.id).title).toBe("Lease")
     as { id: "ann", role: "auditor" }
-    expect(api.sales.trail(c.id).total).toBe(2)
+    expect(ShopApi.trail(row: c.id).total).toBe(2)
 
     as { id: "cleo", role: "clerk" }
-    let p = api.products.create({ title: "Desk" })
-    expect(api.products.getById(p)).not.toBeCached()
-    expect(api.products.getById(p)).toBeCached()
+    let p = ShopApi.createProduct(title: "Desk")
+    expect(ShopApi.getProductById(id: p.id)).not.toBeCached()
+    expect(ShopApi.getProductById(id: p.id)).toBeCached()
   }
 }
 

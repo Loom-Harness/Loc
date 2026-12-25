@@ -49,31 +49,31 @@ system StatelessReactor {
 
   test e2e "an event runs the field-less workflow's handler once, with no instance" against d {
     // No shipment exists until an order is placed.
-    expect(api.shipments.all().total).toBe(0)
-    let a = api.orders.create({ ref: "A", status: "Draft" })
-    api.orders.place(a)
-    expect(api.shipments.all().total).toBe(1)
-    let b = api.orders.create({ ref: "B", status: "Draft" })
-    api.orders.place(b)
+    expect(SalesApi.listShipments().total).toBe(0)
+    let a = SalesApi.createOrder(ref: "A", status: "Draft")
+    SalesApi.placeOrder(id: a.id)
+    expect(SalesApi.listShipments().total).toBe(1)
+    let b = SalesApi.createOrder(ref: "B", status: "Draft")
+    SalesApi.placeOrder(id: b.id)
     // One handler run per event: two placements, two shipments.
-    let shipments = api.shipments.all()
+    let shipments = SalesApi.listShipments()
     expect(shipments.total).toBe(2)
 
     // The remaining CRUD routes, on rows no reactor touches.
-    let manual = api.shipments.create({ orderRef: "M", status: "Manual" })
-    let read = api.shipments.getById(manual)
+    let manual = SalesApi.createShipment(orderRef: "M", status: "Manual")
+    let read = SalesApi.getShipmentById(id: manual.id)
     expect(read.orderRef).toBe("M")
-    api.shipments.update(manual, { orderRef: "M", status: "Edited" })
-    expect(api.shipments.getById(manual).status).toBe("Edited")
-    api.shipments.destroy(manual)
-    expect(api.shipments.getById(manual)).toThrow(404)
-    expect(api.orders.all().total).toBe(2)
-    let spare = api.orders.create({ ref: "S", status: "Draft" })
-    api.orders.update(spare, { ref: "S", status: "Held" })
-    expect(api.orders.getById(spare).status).toBe("Held")
-    api.orders.destroy(spare)
-    expect(api.orders.getById(spare)).toThrow(404)
-    expect(api.orders.getById(a).status).toBe("Placed")
+    SalesApi.updateShipment(id: manual.id, orderRef: "M", status: "Edited")
+    expect(SalesApi.getShipmentById(id: manual.id).status).toBe("Edited")
+    SalesApi.destroyShipment(id: manual.id)
+    expect(SalesApi.getShipmentById(id: manual.id)).toThrow(404)
+    expect(SalesApi.listOrders().total).toBe(2)
+    let spare = SalesApi.createOrder(ref: "S", status: "Draft")
+    SalesApi.updateOrder(id: spare.id, ref: "S", status: "Held")
+    expect(SalesApi.getOrderById(id: spare.id).status).toBe("Held")
+    SalesApi.destroyOrder(id: spare.id)
+    expect(SalesApi.getOrderById(id: spare.id)).toThrow(404)
+    expect(SalesApi.getOrderById(id: a.id).status).toBe("Placed")
   }
 }
 

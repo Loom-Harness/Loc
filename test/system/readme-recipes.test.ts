@@ -51,8 +51,8 @@ function model(platform: Backend): string {
     }
     ${ui ? "deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }" : ""}
     test e2e "an entry round-trips" against api {
-      let e = api.entries.create({ memo: "m", amount: 1 })
-      let g = api.entries.getById(e.id)
+      let e = CoreApi.createEntry(memo: "m", amount: 1)
+      let g = CoreApi.getEntryById(id: e.id)
       expect(g.memo).toBe("m")
     }
   }

@@ -65,37 +65,37 @@ system WorkflowValueObjectState {
   }
 
   test e2e "value objects in workflow state are stored, reloaded and answered whole" against d {
-    let p = api.persons.create({ handle: "dana" })
-    api.hire.run({ who: p.id, contact: { name: "Dana", phone: "555", tier: "Gold" },
-      terms: { pay: "4.5", range: { low: 1.5, high: 2.25 }, stretch: null } })
-    let hire = api.hire.instances().first()
+    let p = HiringApi.createPerson(handle: "dana")
+    HiringApi.startHire(who: p.id, contact: { name: "Dana", phone: "555", tier: Gold },
+      terms: { pay: "4.5", range: { low: 1.5, high: 2.25 }, stretch: null })
+    let hire = HiringApi.listHireInstances().items.first()
     expect(hire.main.name).toBe("Dana")
-    expect(hire.main.tier).toBe("Gold")
+    expect(hire.main.tier).toBe(Gold)
     expect(hire.offer.pay).toBe("4.5000")
     expect(hire.offer.range.high).toBe(2.25)
     expect(hire.offer.stretch).toBe(null)
     expect(hire.rate).toBe(2.25)
 
-    api.persons.call(p, { contact: { name: "Ann", phone: null, tier: "Basic" } })
-    api.persons.call(p, { contact: { name: "Bo", phone: "1", tier: "Gold" } })
-    let track = api.track.instance(p)
+    HiringApi.callPerson(id: p.id, contact: { name: "Ann", phone: null, tier: Basic })
+    HiringApi.callPerson(id: p.id, contact: { name: "Bo", phone: "1", tier: Gold })
+    let track = HiringApi.getTrackInstance(id: p.id)
     expect(track.first.name).toBe("Ann")
     expect(track.first.phone).toBe(null)
     expect(track.last.name).toBe("Bo")
     expect(track.calls).toBe(2)
 
-    api.persons.leave(p)
-    let left = api.track.instance(p)
+    HiringApi.leavePerson(id: p.id)
+    let left = HiringApi.getTrackInstance(id: p.id)
     expect(left.first).toBe(null)
     expect(left.last.name).toBe("Bo")
     expect(left.calls).toBe(102)
-    expect(api.track.instances().count()).toBe(1)
-    expect(api.hire.instance(p).main.name).toBe("Dana")
+    expect(HiringApi.listTrackInstances().items.count()).toBe(1)
+    expect(HiringApi.getHireInstance(id: p.id).main.name).toBe("Dana")
 
-    api.persons.update(p, { handle: "ann" })
-    expect(api.persons.getById(p).handle).toBe("ann")
-    api.persons.destroy(p)
-    expect(api.persons.all().total).toBe(0)
+    HiringApi.updatePerson(id: p.id, handle: "ann")
+    expect(HiringApi.getPersonById(id: p.id).handle).toBe("ann")
+    HiringApi.destroyPerson(id: p.id)
+    expect(HiringApi.listPersons().total).toBe(0)
   }
 }
 

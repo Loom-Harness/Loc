@@ -37,7 +37,11 @@ import { accessRecord, switchLeavesHomeTenant } from "../ir/plan/access-record.j
 import { contractComponents } from "../ir/plan/contract-components.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
-import { mountedSurfaceView, servesDerivedRoute } from "../ir/plan/derived-surface.js";
+import {
+  isUnwritableProjectionRead,
+  mountedSurfaceView,
+  servesDerivedRoute,
+} from "../ir/plan/derived-surface.js";
 import { tenantContextDeclared } from "../ir/plan/entry-rules.js";
 import { anonymousRoutes, entrySurface, requiresSignIn } from "../ir/plan/entry-surface.js";
 import { sharedContexts } from "../ir/plan/event-org.js";
@@ -309,7 +313,9 @@ function entitySchema(t: TypeIR, dir: Direction, used: Used): Schema {
     used.entities.add(e.name);
     return ref(`${e.name}Response`);
   }
-  if (e.declKind === "workflow" || e.declKind === "projection") {
+  // A create that returns its own workflow answers the instance it started.
+  if (e.declKind === "workflow") return ref(SCHEMA_NAMES.instanceResponse(e.name));
+  if (e.declKind === "projection") {
     used.entities.add(e.name);
     return ref(listsQueryRows(e.name, used) ? `${e.name}Row` : `${e.name}Response`);
   }
@@ -1063,7 +1069,8 @@ function projectionRoutes(ctx: EnrichedBoundedContextIR, doc: Document): void {
         publish(doc, SCHEMA_NAMES.row(p.name), row);
         publish(doc, SCHEMA_NAMES.response(T), { type: "array", items: ref(`${T}Row`) });
       }
-      if (!servesDerivedRoute(ctx, "get", `${base}/${snake(p.name)}`)) continue;
+      const path = `${base}/${snake(p.name)}`;
+      if (!servesDerivedRoute(ctx, "get", path, isUnwritableProjectionRead(p))) continue;
       const params = projectionQueryParams(p, ctx).map((q) => ({
         name: q.name,
         in: "query",

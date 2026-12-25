@@ -27,17 +27,17 @@ system ServerDefaultsScaffolded {
 
   test e2e "a scaffolded create fills its server-sourced defaults per request" against d {
     // Both defaulted fields omitted: the door fills them.
-    let t = api.tickets.create({ title: "T-1" })
-    expect(api.tickets.getById(t).title).toBe("T-1")
-    expect(api.tickets.getById(t).owner).toBe("agent")
-    expect(api.tickets.getById(t).openedAt).not.toBeNull()
+    let t = DeskApi.createTicket(title: "T-1")
+    expect(DeskApi.getTicketById(id: t.id).title).toBe("T-1")
+    expect(DeskApi.getTicketById(id: t.id).owner).toBe("agent")
+    expect(DeskApi.getTicketById(id: t.id).openedAt).not.toBeNull()
 
     // A sent value wins over the default.
-    let sent = api.tickets.create({ title: "T-2", owner: "triage" })
-    expect(api.tickets.getById(sent).owner).toBe("triage")
-    expect(api.tickets.getById(sent).openedAt).not.toBeNull()
+    let sent = DeskApi.createTicket(title: "T-2", owner: "triage")
+    expect(DeskApi.getTicketById(id: sent.id).owner).toBe("triage")
+    expect(DeskApi.getTicketById(id: sent.id).openedAt).not.toBeNull()
 
-    expect(api.tickets.all().total).toBe(2)
+    expect(DeskApi.listTickets().total).toBe(2)
   }
 
   api DeskApi has routes(of: Desk)

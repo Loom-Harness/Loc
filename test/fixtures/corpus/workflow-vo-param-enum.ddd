@@ -35,23 +35,23 @@ system VoParamEnum {
   }
 
   test e2e "a workflow value-object param reads as the value object" against d {
-    let c = api.quoteMotor.run({ vehicle: { usage: "Commercial", value: 100 } })
-    let commercial = api.quotes.getById(c)
+    let c = PoliciesApi.startQuoteMotor(vehicle: { usage: Commercial, value: 100 })
+    let commercial = PoliciesApi.getQuoteById(id: c)
     expect(commercial.label).toBe("commercial")
     expect(commercial.premium).toBe(200)
 
-    let p = api.quoteMotor.run({ vehicle: { usage: "Private", value: 100 } })
-    let personal = api.quotes.getById(p)
+    let p = PoliciesApi.startQuoteMotor(vehicle: { usage: Private, value: 100 })
+    let personal = PoliciesApi.getQuoteById(id: p)
     expect(personal.label).toBe("private")
     expect(personal.premium).toBe(100)
 
     // The remaining CRUD routes.
-    let manual = api.quotes.create({ premium: 1, label: "manual" })
-    api.quotes.update(manual, { premium: 2, label: "edited" })
-    let all = api.quotes.all()
+    let manual = PoliciesApi.createQuote(premium: 1, label: "manual")
+    PoliciesApi.updateQuote(id: manual.id, premium: 2, label: "edited")
+    let all = PoliciesApi.listQuotes()
     expect(all.total).toBe(3)
-    api.quotes.destroy(manual)
-    expect(api.quotes.getById(manual)).toThrow(404)
+    PoliciesApi.destroyQuote(id: manual.id)
+    expect(PoliciesApi.getQuoteById(id: manual.id)).toThrow(404)
   }
 }
 

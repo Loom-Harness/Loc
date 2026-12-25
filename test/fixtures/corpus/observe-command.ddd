@@ -74,58 +74,58 @@ system ObserveCommandSys {
 
   test e2e "an observer reads the command its write runs in and the caller's copy" against d {
     as { id: "ann", role: "clerk" }
-    let o = api.orders.create({ title: "first", qty: 1 })
-    let created = api.trails.all().items.first()
+    let o = ShopApi.createOrder(title: "first", qty: 1)
+    let created = ShopApi.listTrails().items.first()
     expect(created.action).toBe("create")
     expect(created.isPublic).toBe(true)
     // The actor is the copy of the caller (its body is pinned by the golden).
     expect(created.actor).not.toBeNull()
 
     as { id: "bob", role: "clerk" }
-    api.orders.update(o, { title: "renamed", qty: 3 })
-    let updated = api.trails.all({ sort: "title", dir: "desc" }).items.first()
+    ShopApi.updateOrder(id: o.id, title: "renamed", qty: 3)
+    let updated = ShopApi.listTrails(sortKey: "title", sortDir: "desc").items.first()
     expect(updated.title).toBe("renamed")
     expect(updated.action).toBe("update")
     expect(updated.actor).not.toBeNull()
 
     // One handler call writes two rows: both carry its name and one id.
-    api.orders.openPair("pair")
-    let rows = api.trails.all().items
+    ShopApi.openPair(title: "pair")
+    let rows = ShopApi.listTrails().items
     let pair = rows.where(t => t.title == "pair")
     expect(pair.count).toBe(2)
     expect(pair.first().action).toBe("OpenPair")
     expect(pair.map(t => t.cmd).distinct.count).toBe(1)
     // Every other command has an id of its own.
     expect(rows.map(t => t.cmd).distinct.count).toBe(3)
-    expect(api.trails.all().total).toBe(4)
+    expect(ShopApi.listTrails().total).toBe(4)
 
     // A workflow started through its route.
-    api.restock.run({ title: "restocked" })
-    let restocked = api.trails.all().items.where(t => t.title == "restocked")
+    ShopApi.startRestock(title: "restocked")
+    let restocked = ShopApi.listTrails().items.where(t => t.title == "restocked")
     expect(restocked.first().action).toBe("Restock")
 
     // The operation's event starts a reactor: its write is a command of its own.
-    api.orders.bump(o)
-    let bumped = api.trails.all().items
+    ShopApi.bumpOrder(id: o.id)
+    let bumped = ShopApi.listTrails().items
     expect(bumped.where(t => t.action == "bump").count).toBe(1)
     let echo = bumped.where(t => t.title == "echo")
     expect(echo.count).toBe(1)
     expect(echo.first().action).toBe("Echo.Bumped")
     expect(echo.first().cmd).not.toBe(bumped.where(t => t.action == "bump").first().cmd)
 
-    api.orders.destroy(o)
-    let all = api.trails.all().items
+    ShopApi.destroyOrder(id: o.id)
+    let all = ShopApi.listTrails().items
     expect(all.count).toBe(8)
     expect(all.where(t => t.action == "destroy").count).toBe(1)
     expect(all.map(t => t.cmd).distinct.count).toBe(7)
     expect(all.all(t => t.isPublic)).toBe(true)
-    expect(api.orders.getById(o)).toThrow(404)
-    expect(api.orders.all().total).toBe(4)
+    expect(ShopApi.getOrderById(id: o.id)).toThrow(404)
+    expect(ShopApi.listOrders().total).toBe(4)
 
     // A trail row of its own, written through its create: no observer runs.
-    let own = api.trails.create({ title: "own", action: "manual", cmd: "none", isPublic: false })
-    expect(api.trails.getById(own).action).toBe("manual")
-    expect(api.trails.all().total).toBe(9)
+    let own = ShopApi.createTrail(title: "own", action: "manual", cmd: "none", isPublic: false)
+    expect(ShopApi.getTrailById(id: own.id).action).toBe("manual")
+    expect(ShopApi.listTrails().total).toBe(9)
   }
 }
 

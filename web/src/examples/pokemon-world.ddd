@@ -270,59 +270,43 @@ system PokemonWorld {
     // ──────────────────────────────────────────────────────────────
 
     test e2e "catch a pokemon and add it to the party" against api {
-        let pk = api.pokemons.create({
-            species: "Charmander", nickname: "Sparky", element: "Fire",
-            level: 5, experience: 0, maxHp: 39, currentHp: 39, attack: 12
-        })
-        let t = api.trainers.create({
-            name: "Ash", hometown: "Pallet Town", rank: "Novice",
-            coins: 1000, badges: 0
-        })
-        api.trainers.catchPokemon(t, { pokemon: pk.id })
-        api.trainers.addToParty(t, { pokemon: pk.id })
-        let read = api.trainers.getById(t)
+        let pk = RosterApi.createPokemon(species: "Charmander", nickname: "Sparky", element: Fire,
+            level: 5, experience: 0, maxHp: 39, currentHp: 39, attack: 12)
+        let t = RosterApi.createTrainer(name: "Ash", hometown: "Pallet Town", rank: Novice,
+            coins: 1000, badges: 0)
+        RosterApi.catchPokemonTrainer(id: t.id, pokemon: pk.id)
+        RosterApi.addToPartyTrainer(id: t.id, pokemon: pk.id)
+        let read = RosterApi.getTrainerById(id: t.id)
         expect(read.party.length).toBe(1)
         expect(read.caught.length).toBe(1)
     }
 
     test e2e "a pokemon gains experience and levels up" against api {
-        let pk = api.pokemons.create({
-            species: "Pikachu", nickname: "Volt", element: "Electric",
-            level: 5, experience: 0, maxHp: 35, currentHp: 35, attack: 15
-        })
-        api.pokemons.gainExperience(pk, { amount: 600 })
-        api.pokemons.levelUp(pk)
-        let read = api.pokemons.getById(pk)
+        let pk = RosterApi.createPokemon(species: "Pikachu", nickname: "Volt", element: Electric,
+            level: 5, experience: 0, maxHp: 35, currentHp: 35, attack: 15)
+        RosterApi.gainExperiencePokemon(id: pk.id, amount: 600)
+        RosterApi.levelUpPokemon(id: pk.id)
+        let read = RosterApi.getPokemonById(id: pk.id)
         expect(read.level).toBe(6)
         expect(read.experience).toBe(0)
     }
 
     test e2e "run a battle through to a winner" against api {
-        let p1 = api.pokemons.create({
-            species: "Bulbasaur", nickname: "Bulby", element: "Grass",
-            level: 10, experience: 0, maxHp: 60, currentHp: 60, attack: 20
-        })
-        let p2 = api.pokemons.create({
-            species: "Squirtle", nickname: "Squirt", element: "Water",
-            level: 10, experience: 0, maxHp: 60, currentHp: 60, attack: 18
-        })
-        let t1 = api.trainers.create({
-            name: "Red", hometown: "Pallet Town", rank: "Ace",
-            coins: 500, badges: 1
-        })
-        let t2 = api.trainers.create({
-            name: "Blue", hometown: "Pallet Town", rank: "Ace",
-            coins: 500, badges: 2
-        })
-        let b = api.battles.create({
-            challenger: t1.id, opponent: t2.id,
+        let p1 = RosterApi.createPokemon(species: "Bulbasaur", nickname: "Bulby", element: Grass,
+            level: 10, experience: 0, maxHp: 60, currentHp: 60, attack: 20)
+        let p2 = RosterApi.createPokemon(species: "Squirtle", nickname: "Squirt", element: Water,
+            level: 10, experience: 0, maxHp: 60, currentHp: 60, attack: 18)
+        let t1 = RosterApi.createTrainer(name: "Red", hometown: "Pallet Town", rank: Ace,
+            coins: 500, badges: 1)
+        let t2 = RosterApi.createTrainer(name: "Blue", hometown: "Pallet Town", rank: Ace,
+            coins: 500, badges: 2)
+        let b = CombatApi.createBattle(challenger: t1.id, opponent: t2.id,
             challengerPokemon: p1.id, opponentPokemon: p2.id,
-            status: "Ongoing"
-        })
-        api.battles.recordRound(b, { attacker: p1.id, damage: 25 })
-        api.battles.declareChallengerWinner(b)
-        let read = api.battles.getById(b)
-        expect(read.status).toBe("ChallengerWon")
+            status: Ongoing)
+        CombatApi.recordRoundBattle(id: b.id, attacker: p1.id, damage: 25)
+        CombatApi.declareChallengerWinnerBattle(id: b.id)
+        let read = CombatApi.getBattleById(id: b.id)
+        expect(read.status).toBe(ChallengerWon)
         expect(read.rounds.length).toBe(1)
     }
 }
