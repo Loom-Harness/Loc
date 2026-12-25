@@ -1,0 +1,55 @@
+// A by-id cache binds a whole context, and a stored answer runs no serializer.
+// So an aggregate whose reads are recorded is not cached: each read goes to the
+// database and leaves its entry, while its unobserved neighbour in the same
+// context is still answered from the cache.
+system ReadAuditCache {
+  roles { clerk auditor }
+  user { id: string  role: string }
+  subdomain Shop {
+    context Sales has handlers {
+      policy { read AuditEntry requires currentUser.role == auditor }
+      aggregate Contract is readAudited { title: string  create(title: string) { title := title } }
+      aggregate Product { title: string  create(title: string) { title := title } }
+
+      criterion ReadsOf(row: string) of AuditEntry = targetId == row && kind != change
+      queryHandler Trail(row: string): AuditEntryResponse paged {
+        let r = AuditEntries.all(ReadsOf(row))
+        return r
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route GET "/trail/{row}" -> Sales.Trail
+  }
+  storage primary { type: postgres }
+  storage hot { type: inMemory }
+  resource state { for: Sales, kind: state, use: primary }
+  resource cached { for: Sales, kind: cache, use: hot, ttl: 5m }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [state, cached]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a recorded read is never answered from the cache" against d {
+    as { id: "cleo", role: "clerk" }
+    let c = api.contracts.create({ title: "Lease" })
+    expect(api.contracts.getById(c).title).toBe("Lease")
+    expect(api.contracts.getById(c).title).toBe("Lease")
+    as { id: "ann", role: "auditor" }
+    expect(api.sales.trail(c.id).total).toBe(2)
+
+    as { id: "cleo", role: "clerk" }
+    let p = api.products.create({ title: "Desk" })
+    expect(api.products.getById(p)).not.toBeCached()
+    expect(api.products.getById(p)).toBeCached()
+  }
+}
+
+language Domain {
+  term Contract { plural: Contracts }
+  term Product { plural: Products }
+}

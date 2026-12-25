@@ -54,6 +54,9 @@ describe("runtime kit census", () => {
       // The request transaction ships with a project that keeps request keys or
       // declares a route's level; its verbatim-copy check is below.
       if (f === "platform/request-transaction.ts") continue;
+      // The recorded reads ship with a model that observes a read; its
+      // verbatim-copy check is in test/generator/typescript/read-record.test.ts.
+      if (f === "platform/recording-reads.ts") continue;
       // The writes that survive a rollback ship with a deployable that records its
       // entries into another tenant; the verbatim-copy check is below.
       if (f === "platform/settled-writes.ts") continue;

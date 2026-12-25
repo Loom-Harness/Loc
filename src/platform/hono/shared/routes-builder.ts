@@ -30,6 +30,11 @@ import {
 import { repositorySymbol } from "../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
+  answerHeld,
+  recordedAnswer,
+  recordsRow,
+} from "../../../generator/typescript/read-record.js";
+import {
   domainTypeRef,
   renderModuleExpr,
 } from "../../../generator/typescript/render-module-expr.js";
@@ -159,6 +164,8 @@ function emitHistoryRoute(
    *  `forbidden` / `not-found` rungs here: the runtime answer comes from the
    *  router's shared arms, which resolve the same map. */
   statuses: Record<string, number> | undefined,
+  /** The aggregate's reads are recorded. */
+  recorded: boolean,
 ): string[] {
   const out: string[] = [];
   const findGate = ladderPredicates(findLadder(find))[0];
@@ -202,7 +209,10 @@ function emitHistoryRoute(
   // RS-27, same site class as the getById route above: history is a by-id read,
   // so its 404 carries the same sentence.
   out.push(`    if (!__entries) ${tsNotFoundThrow(agg.name, "id")}`);
-  out.push(`    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, __entries, 200);`);
+  const entries = recorded
+    ? recordedAnswer(answerHeld("__entries"), `${agg.name}.history`, "request")
+    : "__entries";
+  out.push(`    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${entries}, 200);`);
   out.push(`  },`);
   out.push(`);`);
   return out;
@@ -609,7 +619,9 @@ export function buildRoutesFile(
     servesDerivedRoute(ctx, "get", `${API_BASE_PATH}/${routeSegmentFor(agg.name)}/{id}/history`)
   ) {
     lines.push(
-      ...emitHistoryRoute(agg, historyFind, ctx.structuralErrorStatuses).map((l) => `  ${l}`),
+      ...emitHistoryRoute(agg, historyFind, ctx.structuralErrorStatuses, recordsRow(agg, ctx)).map(
+        (l) => `  ${l}`,
+      ),
     );
     lines.push("");
   }

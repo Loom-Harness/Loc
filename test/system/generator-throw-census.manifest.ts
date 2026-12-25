@@ -1705,6 +1705,14 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "How a generated module answers is the emitter's choice, never the model's: `raw-writer-refusal.test.ts` holds that a model's own `json` or `redirect` is not read as one, and every corpus project is written through the rule.",
   },
+  "src/generator/typescript/read-record.ts#servedGatheredLines": {
+    invariant:
+      "`gatheredRecord` (src/ir/plan/disclosures.ts) lists every row source of the projection, and a query-time projection always reads one `from`.",
+  },
+  "src/generator/typescript/read-record.ts#spell": {
+    invariant:
+      "The members of a disclosed field are the paths `carriedByEntity` (src/ir/plan/disclosures.ts) walked through this aggregate's own `contains`, so every step names a contained part.",
+  },
   "src/generator/typescript/record-wire.ts#collect": {
     invariant:
       "The answered types come from the context's own handlers, and lowering resolves a payload-family type to a record of that ctx's `payloads`; no .ddd input reaches the throw.",

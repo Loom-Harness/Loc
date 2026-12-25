@@ -512,6 +512,13 @@ function rootEntries(
   ];
 }
 
+/** The row an INSERT of `varExpr` writes. */
+export const insertedRow = (
+  agg: EnrichedAggregateIR,
+  varExpr: string,
+  ctx: BoundedContextIR,
+): string => rootProjection(agg, varExpr, ctx);
+
 function rootProjection(agg: EnrichedAggregateIR, varExpr: string, ctx: BoundedContextIR): string {
   return projectionObject(varExpr, rootEntries(agg, varExpr, ctx));
 }

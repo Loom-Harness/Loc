@@ -20,7 +20,7 @@ import { tsImportSlot } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { stampImportLine, stampInsertCall } from "./emit/audit-stamp.js";
-import { drizzleEventStreamMethod, eventStreamMasked } from "./event-stream-read.js";
+import { drizzleEventStreamMethod, eventStreamMasked, recordsEvents } from "./event-stream-read.js";
 import { eventLogRunMethods } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { markedWrites, markLoaded, saveOpening, storedRowType } from "./marked-rows.js";
@@ -302,14 +302,16 @@ export function buildEventSourcedRepositoryFile(
     "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
-    ...(readsStream ? [...drizzleEventStreamMethod(agg.name, table, streamMasked), ""] : []),
+    ...(readsStream
+      ? [...drizzleEventStreamMethod(agg.name, table, streamMasked, recordsEvents(agg, ctx)), ""]
+      : []),
     toWireMethod(agg, ctx),
     "",
     // `mask unless` response redaction — the routes call
     // `repo.toWireMasked(row, __maskUser)` for every masked aggregate,
     // event-sourced ones included: the mask applies to the FOLDED state's wire
     // projection, not to the stream (pairwise F2).
-    ...(aggregateWireMasked(agg) ? [toWireMaskedMethod(agg, ctx.payloads), ""] : []),
+    ...(aggregateWireMasked(agg) ? [toWireMaskedMethod(agg, ctx), ""] : []),
     `}`,
     "",
     // Stream (de)serialisers — module-level switch over the event types

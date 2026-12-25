@@ -111,8 +111,30 @@ test `actor` only for absence (`actor == null`); comparing it is refused
 
 `is readAudited` and `is disclosureAudited` record who read a row and whose
 sensitive values were shown, in the same store (kinds `read` and `disclosure`).
-The language accepts and checks them; no backend renders them yet, so a model
-that uses one is refused (`loom.observe-read-unsupported`). See
+The entries are written before the answer goes out, in one statement, and a read
+whose entries cannot be written answers 500. A `persistence: mikroorm`
+deployable renders neither and refuses both
+(`loom.observe-persistence-unsupported`).
+
+An entry belongs to the tenant whose row was read, also when the reader stood in
+another one (`ignoring tenantOwned`). That tenant's auditor sees that the read
+happened, when, which row and fields it served, and the id of the tenant the
+reader worked in (`operatingTenant`); not who read it: `actor` is an opaque id.
+The reader's own tenant gets no entry. A workflow's instance is read only in the
+tenant that started it, so its entry is in that trail. An instance no tenant
+started is recorded in the trail of the tenant the reader works in, where that
+tenant's callers whom the `read AuditEntry` line admits see it.
+
+A read of a dead letter is not recorded. A context that records disclosures and
+opens its dead letters is refused while one can show a `sensitive(…)` field of
+its event (`loom.disclosure-dead-letter-unsupported`); under `is readAudited`
+reading one leaves no `read` entry, as with every built-in store.
+
+A list pays for each row it serves. Measured on one machine with a local
+PostgreSQL 16, a 50-row page with one tagged field per row went from a median of
+1.6 ms to 7.8 ms (500 sequential requests, three runs): 50 `read` and 50
+`disclosure` entries in one `INSERT`. The trail grows by as many rows on every
+request, so weigh `is readAudited` on an aggregate whose list is polled. See
 [the read join points](language-reference/11-capabilities-filters-stamps.md#observe-onread--ondisclose--what-an-answer-serves).
 
 ### Frozen backends

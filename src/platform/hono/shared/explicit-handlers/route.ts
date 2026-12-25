@@ -11,9 +11,18 @@ import {
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
 import { HISTORY_PAGE_SCHEMA } from "../../../../generator/typescript/emit/audit-history.js";
 import { historyPageReaderRef } from "../../../../generator/typescript/emit/history-query.js";
-import { EVENT_STREAM_METHOD } from "../../../../generator/typescript/event-stream-read.js";
+import {
+  EVENT_STREAM_METHOD,
+  recordsEvents,
+} from "../../../../generator/typescript/event-stream-read.js";
 import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { openRepository, repositoryRef } from "../../../../generator/typescript/open-repository.js";
+import {
+  answerHeld,
+  recordedAnswer,
+  recordsRow,
+  servedArg,
+} from "../../../../generator/typescript/read-record.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
 import { requiresSignIn } from "../../../../ir/plan/entry-surface.js";
@@ -234,7 +243,10 @@ function emitPagedRunHandler(
     out.push(
       `    const result = await ${historyPageReaderRef(agg)}(db, ${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
       `    if (!result) ${tsNotFoundThrow(agg.name, id)}`,
-      ...answerLines("result", 200),
+      ...answerLines(
+        recordsRow(agg, ctx) ? recordedAnswer(answerHeld("result"), h.name, "request") : "result",
+        200,
+      ),
       `  },`,
       `);`,
     );
@@ -244,7 +256,12 @@ function emitPagedRunHandler(
     const call = pagedListCall(list, h.returnType, ctx, wireVar, (e) =>
       renderExprWithParams(e, paramExprs, "this"),
     );
-    out.push(`    const result = ${call};`, ...answerLines("result", 200), `  },`, `);`);
+    out.push(
+      `    const result = ${recordedAnswer(call, h.name, "request")};`,
+      ...answerLines("result", 200),
+      `  },`,
+      `);`,
+    );
     return out;
   }
   if (stream) {
@@ -255,9 +272,10 @@ function emitPagedRunHandler(
     out.push(
       `    const ${repoVar} = ${openRepository(repositoryRef(stream.aggName), "db", "events")};`,
     );
-    out.push(
-      `    const result = await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
-    );
+    const streamed = ctx.aggregates.find((a) => a.name === stream.aggName);
+    const served = streamed && recordsEvents(streamed, ctx) ? servedArg : "";
+    const page = `await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize${served})`;
+    out.push(`    const result = ${recordedAnswer(page, h.name, "request")};`);
     out.push(`    if (!result) ${tsNotFoundThrow(stream.aggName, id)}`);
     out.push(...answerLines("result", 200));
     out.push(`  },`);
@@ -272,7 +290,9 @@ function emitPagedRunHandler(
   );
   const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggregateWireMasked(a));
   out.push(...maskBind(runMasked, "route"));
-  out.push(...answerLines(answeredPage(run.aggName, "result", ctx), 200));
+  out.push(
+    ...answerLines(answeredPage(run.aggName, "result", ctx, { name: h.name, on: "request" }), 200),
+  );
   out.push(`  },`);
   out.push(`);`);
   return out;

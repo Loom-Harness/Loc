@@ -32,6 +32,12 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // The observer's command frame (`platform/obs/command.ts`) binds no model
     // name either.
     "Command",
+    // The recorded reads (`platform/recording-reads.ts`, `<context>/read-recorder.ts`)
+    // bind no model name; a module that uses one beside a domain type of the
+    // same name imports it under an alias.
+    "HeldRows",
+    "ReadRecorder",
+    "Wire",
     "MiddlewareHandler",
     "RequestLogger",
     "SERVICE_NAME",

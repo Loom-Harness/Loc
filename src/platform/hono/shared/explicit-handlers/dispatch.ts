@@ -269,7 +269,7 @@ export function entryHandlerBody(
   const answer = branchAnswer(h.statements, h.returnValue);
   const carried = carriedLetLines(answer, ctx.payloads, "      ");
   out.push(...carried.head);
-  const { target } = rowReads(
+  const reads = rowReads(
     announcer.wrap(
       answersReferencedDelete(
         honoWorkflowStmtTarget(
@@ -292,29 +292,32 @@ export function entryHandlerBody(
     h,
     ctx,
   );
-  const body = renderWorkflowStmtChunks(h.statements, target, "      ", h.savesAtExit).flatMap(
-    (chunk, i) => {
-      if (i < counted.gates) return [];
-      if (!cc || i !== cc.loadIndex) return chunk;
-      return [
-        ...chunk,
-        ...concurrencyLines(cc, {
-          loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
-          id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
-          viaDispatch: mode === "dispatch" || sendsETag,
-          sendsETag: false,
-          pad: "      ",
-        }),
-      ];
-    },
-  );
+  const body = renderWorkflowStmtChunks(
+    h.statements,
+    reads.target,
+    "      ",
+    h.savesAtExit,
+  ).flatMap((chunk, i) => {
+    if (i < counted.gates) return [];
+    if (!cc || i !== cc.loadIndex) return chunk;
+    return [
+      ...chunk,
+      ...concurrencyLines(cc, {
+        loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
+        id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
+        viaDispatch: mode === "dispatch" || sendsETag,
+        sendsETag: false,
+        pad: "      ",
+      }),
+    ];
+  });
   out.push(...announcer.queues("      "), ...body);
   out.push(...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit), "      "));
   out.push(...carried.tail);
   out.push(
     ...entryResultLines(
       er,
-      (e) => renderExprWithParams(e, paramExprs, "this", readScope),
+      (e) => reads.answered(e, (x) => renderExprWithParams(x, paramExprs, "this", readScope)),
       "      ",
       (leaf, rendered, pad) => {
         if (leaf.arm.kind === "error") {

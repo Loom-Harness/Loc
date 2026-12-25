@@ -398,7 +398,7 @@ export function buildEmbeddedRepositoryFile(
     // `mask unless` response redaction — the routes call
     // `repo.toWireMasked(row, __maskUser)` for every masked aggregate whatever
     // its saving shape (pairwise F2).
-    ...(aggregateWireMasked(agg) ? [toWireMaskedMethod(agg, ctx.payloads), ""] : []),
+    ...(aggregateWireMasked(agg) ? [toWireMaskedMethod(agg, ctx), ""] : []),
     `}`,
     "",
     // Containment (de)serialisers — parts only; the root uses columns.

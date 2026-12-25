@@ -10,12 +10,14 @@ import {
   answerEmptyLine,
   answered,
   answeredId,
+  answeredInTransaction,
   answersMasked,
   refusalAnswers,
 } from "../handler-answer.js";
 import { mayBeNothing } from "../hatch-result.js";
 import {
   failureArms,
+  type HatchAnswer,
   hatchCtxName,
   hatchDeclaredErrors,
   hatchRequestName,
@@ -59,17 +61,22 @@ export function hatchBody(at: {
     refType(tsNamed(contextModules(ctx.name).handlerContract(handlerKebab(h.name)), name));
   const wireOf = (value: string): string =>
     success.body === "id-object" ? answeredId(value) : value;
+  const inTx = hatch.steps.some((s) => s.kind === "unit-of-work" && s.transaction.holdsTransaction);
   /** The serialized `__result`, and the lines ahead of it. */
-  const writtenAnswer = (t: TypeIR): { pre: string[]; value: string } => {
+  const writtenAnswer = (t: TypeIR): HatchAnswer => {
     if (success.body === "id-object") return { pre: [], value: "__result" };
-    const wire = answered(t, "__result", ctx, ctx.name, "written");
-    return {
-      pre: [
-        ...maskBind(answersMasked(t, ctx, "written"), dispatched ? "dispatch" : "route"),
-        ...wire.pre.map((l) => `    ${l}`),
-      ],
-      value: wire.value,
-    };
+    const mask = maskBind(answersMasked(t, ctx, "written"), dispatched ? "dispatch" : "route");
+    const own = inTx
+      ? answeredInTransaction(t, "__result", ctx, h.name, declaredErrors, ctx.name, "written")
+      : undefined;
+    if (own)
+      return {
+        pre: [],
+        value: own.value,
+        inTx: { before: [...mask, ...own.before.map((l) => `    ${l}`)], last: own.inTx },
+      };
+    const wire = answered(t, "__result", ctx, { name: h.name, on: "request" }, ctx.name, "written");
+    return { pre: [...mask, ...wire.pre.map((l) => `    ${l}`)], value: wire.value };
   };
   const wrapper = renderHatchWrapper(hatch, ctx, {
     implFn: externImplRef(ctx.name, h.name),
