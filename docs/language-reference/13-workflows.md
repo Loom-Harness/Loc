@@ -1362,9 +1362,9 @@ These can still deadlock:
 - one transaction over several sent commands;
 - rows of an aggregate with a `unique` key, which keep the body's order because one row may take the value another gives up.
 
-When Postgres refuses a transaction, because of a deadlock or because it could not be serialized, the request answers 409 with the code `problem.concurrent-write`. Nothing of it is stored and node does not repeat it: the client may send it again as it is. If the body may already have sent a mail, changed a stored file, queued a job, called another service or run `extern` code, the `detail` says so.
+When Postgres refuses a transaction, because of a deadlock or because it could not be serialized, the request answers 409 with the code `problem.concurrent-write`. Nothing of it is stored and node does not repeat it: the client may send it again as it is. If the body may already have sent a mail, changed a stored file, queued a job, called another service or run `extern` code, the `detail` says so. An api call to another deployable that answers this 409 is not tried again: it fails the calling body.
 
-<!-- gate: `test/behavioral/save-order.mjs`, `test/ir/plan/save-order.test.ts` -->
+<!-- gate: `test/behavioral/save-order.mjs`, `test/behavioral/api-call-steps.mjs`, `test/ir/plan/save-order.test.ts` -->
 
 ## Resource consumption
 

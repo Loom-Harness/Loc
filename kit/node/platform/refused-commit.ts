@@ -51,6 +51,7 @@ export function refusedCommit(err: unknown, c: Context): Response | undefined {
   });
 }
 
-/** Whether `refusedCommit` answered this request.  A request key does not keep that
- *  answer: the same request has to run when it is sent again. */
+/** Whether `refusedCommit` answered this request.  This 409 is not stored under the
+ *  request's key, as every other one is: nothing was stored, so the same request has to
+ *  run when it is sent again. */
 export const wasRefused = (c: Context): boolean => c.get(REFUSED) === true;
