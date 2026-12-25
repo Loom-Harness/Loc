@@ -30,7 +30,7 @@ export const segments = [
 export const messages = {
   "loom.page-unlinked": (p: { page: unknown; route: unknown }) =>
     `Page '${p.page}' (${p.route}) is unlinked: no menu entry or link points to it. ` +
-    "It still builds; link it from the frame's `nav:` (`NavLink { Page() }`), a page, or reach it by URL on purpose.",
+    'It still builds; link it from the frame\'s `nav:` (`NavLink { Page() }`, for a page without parameters) or from a page (`Anchor { "Open", to: Page(…) }`), or reach it by URL on purpose.',
   // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts — `Dropdown`'s shape
   // ----------------------------------------------------------------------
@@ -146,7 +146,7 @@ export const messages = {
   "loom.model-text-implicit-ambiguous": (p: { type: unknown; ctxName: unknown; owners: unknown }) =>
     `Context '${p.ctxName}' uses '${p.type}' without declaring it, and ${p.owners} each declare one, ` +
     "so the label of its form fields, options and buttons has no single owner. " +
-    "Declare the type in this context, or move it to the system level to share one.",
+    "Declare the type in this context, or move it to the top level of the file, outside the 'system' block, to share one.",
   "loom.model-text-plural-member": (p: { path: unknown }) =>
     `'plural(${p.path})' has no plural form: only an aggregate, entity part, value object or workflow has one. ` +
     "Use `label(…)` for a field, operation, enum value or error.",
@@ -436,11 +436,7 @@ export const messages = {
     `which drives the dialog itself, or drop the \`OperationForm\` and put plain markup in the ` +
     `controlled modal.`,
   "loom.page-primitive-extra-children#modal-op-form": (_p: { where: unknown }) =>
-    `a \`Modal\` with an \`OperationForm\` child renders the TRIGGER button and the ` +
-    `operation's generated field set — nothing else.  The other positional children have no ` +
-    `slot in any design pack and are silently DROPPED.  Use the state-controlled shape ` +
-    `(\`Modal { …children, open: <stateBool> }\`), which IS a children container, or move the ` +
-    `extra markup out of the modal.`,
+    `a \`Modal\` with an \`OperationForm\` child renders the TRIGGER button and the operation's generated field set — nothing else.  The other positional children have no slot in any design pack and are silently DROPPED.  Move the extra markup out of the modal.`,
   "loom.page-primitive-unknown-arg": (p: {
     where: unknown;
     name: unknown;
@@ -511,13 +507,13 @@ export const messages = {
     `\`${p.name}\`.  (\`of:\` names the aggregate TYPE, never a record instance or a lambda ` +
     `binding — the record comes from the page's \`:id\` route param.)`,
   "loom.datagrid-selection-not-state": (p: { where: unknown; where2: unknown; label: unknown }) =>
-    `DataGrid 'selection:' must name a \`String[]\` field declared in this ` +
+    `DataGrid 'selection:' must name a \`string[]\` field declared in this ` +
     `${p.where2}'s \`state { }\` block, but ${p.label} ` +
-    `isn't one. Declare \`state { selectedIds: String[] }\` and bind \`selection: selectedIds\`.`,
+    `isn't one. Declare \`state { selectedIds: string[] }\` and bind \`selection: selectedIds\`.`,
   "loom.datagrid-selection-not-array": (p: { where: unknown; name: unknown; t: unknown }) =>
-    `DataGrid 'selection: ${p.name}' needs a \`String[]\` state field — ` +
+    `DataGrid 'selection: ${p.name}' needs a \`string[]\` state field — ` +
     `the grid reports the selected rows' ids — but '${p.name}' is declared ` +
-    `\`${p.t}\`. Change it to \`${p.name}: String[]\`.`,
+    `\`${p.t}\`. Change it to \`${p.name}: string[]\`.`,
   "loom.chart-kind-invalid": (p: { where: unknown; kind: unknown }) =>
     `Chart 'kind:' must be the string literal "line" or "bar"` +
     `${p.kind}. v1 ships exactly those two kinds; ` +
@@ -571,7 +567,7 @@ export const messages = {
   }) =>
     `\`${p.name} { ${p.handlerSlot}: ${p.actionName} }\` supplies no payload ` +
     `(two-way \`into:\` binding), but action '${p.actionName}' declares ${p.arity} parameter(s) ` +
-    `(${p.params}) — make it nullary.`,
+    `(${p.params}) — remove \`into:\`, which no form takes; the action then receives the form's payload as its one parameter.`,
   "loom.action-payload-mismatch#action-referenced-by-declares": (p: {
     where: unknown;
     name: unknown;

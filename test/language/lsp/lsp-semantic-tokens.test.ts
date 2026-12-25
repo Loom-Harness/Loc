@@ -17,7 +17,7 @@ describe("SemanticTokenProvider", () => {
     const tokens = await highlight(`
       context Sales {
         enum <|Status|> { <|Open|>, Closed }
-        valueobject <|Cost|> {
+        valueObject <|Cost|> {
           <|amount|>: decimal
         }
         aggregate <|Order|> {
@@ -36,7 +36,7 @@ describe("SemanticTokenProvider", () => {
     expectSemanticToken(tokens, { rangeIndex: 7, tokenType: SemanticTokenTypes.property }); // this.total member
   });
 
-  it("colours type refs, callables, parameters, events, repositories and member calls", async () => {
+  it("colours type refs, callables, parameters, events and member calls", async () => {
     const tokens = await highlight(`
       context Sales {
         aggregate Customer { name: string }
@@ -47,7 +47,6 @@ describe("SemanticTokenProvider", () => {
           operation <|charge|>() {}
         }
         event <|Charged|> { at: int }
-        repository <|OrderRepo|> for Order {}
       }`);
 
     expectSemanticToken(tokens, { rangeIndex: 0, tokenType: SemanticTokenTypes.type }); // Customer (X id target)
@@ -58,6 +57,5 @@ describe("SemanticTokenProvider", () => {
     expectSemanticToken(tokens, { rangeIndex: 5, tokenType: SemanticTokenTypes.method }); // this.tax member (function → method)
     expectSemanticToken(tokens, { rangeIndex: 6, tokenType: SemanticTokenTypes.method }); // operation charge
     expectSemanticToken(tokens, { rangeIndex: 7, tokenType: SemanticTokenTypes.event }); // Charged
-    expectSemanticToken(tokens, { rangeIndex: 8, tokenType: SemanticTokenTypes.type }); // OrderRepo (repository)
   });
 });

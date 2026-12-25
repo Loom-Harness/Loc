@@ -108,6 +108,14 @@ describe("getHandler — the expanded source", () => {
     );
   });
 
+  it("requires the key, also where the field is optional", async () => {
+    const src = MACRO("node").replace("sku: string", "sku: string?");
+    expect((await parseString(src)).errors).toEqual([]);
+    expect(printStructural((await parsed(src)).ctx)).toMatch(
+      /query GetItemBySkuQuery \{\s*sku: string\s*\}/,
+    );
+  });
+
   it("mounts each read where a find of the same name had its route", async () => {
     const printed = printStructural((await parsed(MACRO("node"))).api);
     expect(printed).toContain('route GET "/orders/by_code" send Sales.GetOrderByCodeQuery');

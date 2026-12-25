@@ -54,18 +54,47 @@ let declaredPlurals: ReadonlyMap<string, string> = new Map(
 
 /** A name's dictionary key: casing and word breaks do not distinguish terms,
  *  so `URLAlias`, `urlAlias` and `url_alias` read one declaration. */
-function termKey(name: string): string {
+export function termKey(name: string): string {
   return name.replace(/_/g, "").toLowerCase();
 }
 
 /** Installs the plurals a model's `language` dictionary declares (term name →
- *  plural, spelled as written).  Called before any macro or emitter runs; the
- *  registry is process-wide because `plural` has hundreds of call sites with
- *  no model in hand. */
+ *  plural, spelled as written).  The registry is process-wide because `plural`
+ *  has hundreds of call sites with no model in hand, so a derivation over one
+ *  model runs inside {@link inLanguageOf}. */
 export function setDeclaredPlurals(terms: ReadonlyMap<string, string>): void {
   declaredPlurals = new Map(
     [...BUILTIN_PLURALS, ...terms].map(([term, value]) => [termKey(term), value] as const),
   );
+}
+
+/** Whatever carries a model's `language` dictionary: a lowered model, an
+ *  enriched system. */
+export interface NamedInLanguage {
+  readonly language: readonly { readonly name: string; readonly plural?: string }[];
+}
+
+/** The plurals `owner`'s dictionary declares, as the registry takes them. */
+export function pluralsOf(owner: NamedInLanguage): ReadonlyMap<string, string> {
+  return new Map(owner.language.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : [])));
+}
+
+/** Runs `derive` with the dictionary of the model it derives from, and puts the
+ *  previous one back.  A process holds several models (an editor's projects, a
+ *  diff's two sides), so every entry point that names things from a model it is
+ *  handed goes through here.  `derive` is synchronous: across an `await`
+ *  another model's scope could open inside this one. */
+export function inLanguageOf<T>(owner: NamedInLanguage, derive: () => T): T {
+  const previous = declaredPlurals;
+  setDeclaredPlurals(pluralsOf(owner));
+  try {
+    const result = derive();
+    if (result instanceof Promise)
+      throw new Error("inLanguageOf: the derivation is asynchronous; scope its synchronous parts");
+    return result;
+  } finally {
+    declaredPlurals = previous;
+  }
 }
 
 /** The plural a name is exposed under: the declared one, else the name as

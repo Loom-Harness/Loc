@@ -26,7 +26,6 @@ import type {
   FunctionIR,
   StmtIR,
   TypeIR,
-  UiIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
@@ -44,7 +43,6 @@ import {
   walkExprDeep,
   walkStmtExprsDeep as walkExprsInStmt,
   walkStmtsDeep,
-  walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -1170,143 +1168,6 @@ export function validateCurrentUserScope(ctx: BoundedContextIR, diags: LoomDiagn
 }
 
 // ---------------------------------------------------------------------------
-// Permissions validation.
-//
-// Two passes:
-//
-//   1. Per-module: each `permissions { }` block declares typed
-//      identifiers; names must be unique within the module.
-//
-//   2. Per-context: every expression in operation / workflow /
-//      derived / invariant / find / function / test bodies is walked
-//      for the `__unknown_permission__:<name>` sentinel produced by
-//      lowering when `permissions.X` references an undeclared name
-//      (or is referenced from a context whose module has no
-//      permissions catalogue).  The sentinel keeps lowering's output
-//      well-typed; this validator translates it into a friendly
-//      diagnostic.
-// ---------------------------------------------------------------------------
-
-const UNKNOWN_PERMISSION_SENTINEL = "__unknown_permission__:";
-
-export function validatePermissionRefs(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  // Checks exactly ONE node (no recursion of its own) — the leaf `flag`
-  // below deep-walks a root expr with this; the workflow scan further down
-  // already deep-walks via `walkWorkflowStmtExprsDeep`, so it calls this
-  // directly per visited node instead (avoids re-walking, and re-flagging,
-  // the same sentinel literal from every ancestor node `flag` would visit).
-  const flagOne = (location: string, e: ExprIR): void => {
-    if (
-      e.kind === "literal" &&
-      e.lit === "string" &&
-      e.value.startsWith(UNKNOWN_PERMISSION_SENTINEL)
-    ) {
-      const name = e.value.slice(UNKNOWN_PERMISSION_SENTINEL.length);
-      diags.push({
-        severity: "error",
-        code: "loom.unknown-permission",
-        message: diagMessage("loom.unknown-permission", { name }),
-        source: `${ctx.name}/${location}`,
-        origin: ctx.origin,
-      });
-    }
-  };
-  const flag = (location: string, expr: ExprIR | undefined): void => {
-    if (!expr) return;
-    walkExpr(expr, (e) => flagOne(location, e));
-  };
-  for (const agg of ctx.aggregates) {
-    for (const inv of agg.invariants) {
-      flag(`${agg.name}.invariant`, inv.expr);
-      flag(`${agg.name}.invariant`, inv.guard);
-    }
-    for (const d of agg.derived) flag(`${agg.name}.derived[${d.name}]`, d.expr);
-    for (const fn of agg.functions) flagFunctionBody(`${agg.name}.function[${fn.name}]`, fn, flag);
-    for (const op of agg.operations) {
-      for (const s of op.statements) {
-        flagStmt(`${agg.name}.operation[${op.name}]`, s, flag);
-      }
-    }
-    for (const t of agg.tests) {
-      for (const s of t.statements) {
-        flagStmt(`${agg.name}.test[${t.name}]`, s, flag);
-      }
-    }
-    for (const part of agg.parts) {
-      for (const inv of part.invariants) {
-        flag(`${part.name}.invariant`, inv.expr);
-        flag(`${part.name}.invariant`, inv.guard);
-      }
-      for (const d of part.derived) flag(`${part.name}.derived[${d.name}]`, d.expr);
-      for (const fn of part.functions)
-        flagFunctionBody(`${part.name}.function[${fn.name}]`, fn, flag);
-    }
-  }
-  for (const vo of ctx.valueObjects) {
-    for (const inv of vo.invariants) {
-      flag(`${vo.name}.invariant`, inv.expr);
-      flag(`${vo.name}.invariant`, inv.guard);
-    }
-    for (const d of vo.derived) flag(`${vo.name}.derived[${d.name}]`, d.expr);
-    for (const fn of vo.functions) flagFunctionBody(`${vo.name}.function[${fn.name}]`, fn, flag);
-  }
-  for (const repo of ctx.repositories) {
-    for (const f of repo.finds) {
-      flag(`repository[${repo.name}].find[${f.name}]`, f.filter);
-    }
-  }
-  for (const wf of ctx.workflows) {
-    // Rides `walkWorkflowStmtExprsDeep` (M-T6.50 class, wave-2 packet 2.3):
-    // the switch this replaced had no arm for `assign` / `domain-service-
-    // call` / `resource-call`, and never descended into `for-each` / `if-
-    // let` bodies at all — an unknown-permission reference nested in any of
-    // those silently skipped `loom.unknown-permission`.
-    for (const body of wf.creates.length > 0 ? wf.creates : [wf]) {
-      for (const s of body.statements) {
-        walkWorkflowStmtExprsDeep(s, (e) => flagOne(`workflow[${wf.name}]`, e));
-      }
-    }
-  }
-}
-
-/** Flag every expression nested inside a regular operation / test
- *  statement.  Mirrors the StmtIR union; new statement kinds need a
- *  branch here (TS exhaustiveness check guards against drift). */
-function flagStmt(
-  prefix: string,
-  s: import("../../types/loom-ir.js").TestStmtIR,
-  flag: (location: string, expr: ExprIR | undefined) => void,
-): void {
-  switch (s.kind) {
-    case "precondition":
-    case "requires":
-      flag(prefix, s.expr);
-      break;
-    case "let":
-      flag(prefix, s.expr);
-      break;
-    case "assign":
-    case "add":
-    case "remove":
-      flag(prefix, s.value);
-      break;
-    case "emit":
-      for (const f of s.fields) flag(prefix, f.value);
-      break;
-    case "call":
-      for (const a of s.args) flag(prefix, a);
-      break;
-    case "expression":
-      flag(prefix, s.expr);
-      break;
-    case "expect":
-    case "expect-throws":
-      flag(prefix, s.expr);
-      break;
-  }
-}
-
-// ---------------------------------------------------------------------------
 // What a state-based canonical `create` / `destroy` BODY renders, and the
 // honest gap for the rest.
 //
@@ -1764,46 +1625,6 @@ export function validateNamedLifecycleDropped(
       }
     }
   }
-}
-
-/** The `permissions.<name>` sentinel check, for a UI's page gates and bodies.
- *
- *  `validatePermissionRefs` walks CONTEXT bodies; a `ui` is a system member, so
- *  nothing looked at a page.  That mattered once `lowerUi` started receiving a
- *  catalogue (F-011): a name the catalogue cannot resolve — misspelled, or a
- *  bare name TWO subdomains declare with different runtime strings — still
- *  lowers to the `__unknown_permission__:` sentinel, which renders as a literal
- *  no principal can ever hold.  The page is then permanently forbidden, with no
- *  diagnostic anywhere: a silent authorization outcome, which is strictly worse
- *  than the crash this replaced.  Same code, same message, same sentinel — only
- *  the walk is new. */
-export function validateUiPermissionRefs(ui: UiIR, diags: LoomDiagnostic[]): void {
-  const flagOne = (location: string, e: ExprIR): void => {
-    if (
-      e.kind === "literal" &&
-      e.lit === "string" &&
-      e.value.startsWith(UNKNOWN_PERMISSION_SENTINEL)
-    ) {
-      diags.push({
-        severity: "error",
-        code: "loom.unknown-permission",
-        message: diagMessage("loom.unknown-permission#ui", {
-          name: e.value.slice(UNKNOWN_PERMISSION_SENTINEL.length),
-        }),
-        source: `${ui.name}/${location}`,
-      });
-    }
-  };
-  const flag = (location: string, expr: ExprIR | undefined): void => {
-    if (!expr) return;
-    walkExpr(expr, (e) => flagOne(location, e));
-  };
-  for (const page of ui.pages) {
-    flag(`page[${page.name}].requires`, page.requires);
-    flag(`page[${page.name}]`, page.body);
-    flag(`page[${page.name}].title`, page.title);
-  }
-  for (const c of ui.components) flag(`component[${c.name}]`, c.body);
 }
 
 /** A containment graph must be a TREE — no part may contain itself, directly or

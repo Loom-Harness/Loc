@@ -323,8 +323,13 @@ async function renameEdits(
  *  overlaps — the shared core of `applyPatches` (offset splice) and
  *  `resolvePatchEdits` (LSP ranges). */
 async function resolve(source: string, patches: ModelPatch[]): Promise<Resolved> {
-  return withSharedDocument(source, ({ services, doc }) =>
-    resolveIn(services, doc, source, patches),
+  // A rename reads the cross-reference index, which holds only a registered,
+  // fully built document.
+  const rename = patches.some((p) => p.op === "rename");
+  return withSharedDocument(
+    source,
+    ({ services, doc }) => resolveIn(services, doc, source, patches),
+    rename ? { register: true, validation: true } : {},
   );
 }
 

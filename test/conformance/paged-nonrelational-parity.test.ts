@@ -12,7 +12,7 @@ import { generateCorpusCase } from "../fixtures/corpus/harness.js";
 // envelope.  The document and event-log repository IMPLEMENTATIONS, which
 // rehydrate the whole set and filter it in app, had no paged branch on .NET and
 // python and kept emitting the unpaged method: a route built for one contract
-// calling a repository built for the other (CS0535 + CS0029; a 5-argument call
+// calling a other (CS0535 + CS0029; a 5-argument call
 // into a 1-argument `async def`, then `.items` on a bare aggregate).  Nothing
 // diagnosed it — all five backends reported OK.
 //

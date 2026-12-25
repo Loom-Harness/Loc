@@ -187,7 +187,8 @@ async function runMigrateStatus(
 /** `ddd migrate remove` — delete the newest entry of any chain (always the
  *  head of its own chain), so that chain's previous entry is its baseline
  *  again.  Newest overall rather than per chain: it is the one a mistaken
- *  `migrate add` just wrote, and it takes no chain name to pick. */
+ *  `migrate add` just wrote, and it takes no chain name to pick.  It reads the
+ *  chain and not the model, so it still undoes while the model has errors. */
 async function runMigrateRemove(file: string): Promise<boolean> {
   return migrationCommand(file, async () => {
     const chain = readMigrationChain(file);

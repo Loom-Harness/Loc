@@ -20,6 +20,7 @@
 // so none is spelled here.
 
 import { AstUtils } from "langium";
+import { projectNodes } from "../../../language/composed-roots.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Aggregate,
@@ -64,6 +65,7 @@ import {
   originOf,
   stringLit,
 } from "../../api/index.js";
+import { homePages } from "./_home.js";
 import { contextHeading, menuSection, uiHosts, uiReadsThroughApis } from "./_pages.js";
 
 const SESSION_MENU = "SessionMenu";
@@ -85,7 +87,10 @@ export function defaultFrame(
   if (!uiReadsThroughApis(ui)) return [];
   if (ui.members.some((m) => isFrameClause(m) && !originOf(m))) return [];
   dropMenuMeta(added);
-  const pages = sitePages([ui.members, added]);
+  const own = [...ui.members, ...added];
+  // `has home` runs after the pages it links, so its pages are not there yet.
+  const home = headerCalls(ui.header).some((c) => c.name === "home");
+  const pages = sitePages([own, home ? homePages(ui, own, opts.facts) : []]);
   const signsOut = uiHosts(ui).every((d) => d.auth === "ui");
   const sections = navSections(ui, pages);
   const end = [
@@ -145,7 +150,7 @@ function sessionMenu(): UiMember {
 
 /** The system's name, linking to the landing page when the ui has one. */
 function brand(ui: Ui, pages: readonly SitePage[]): Expression {
-  const system = AstUtils.getContainerOfType(ui, isSystem);
+  const system = projectNodes(ui).find(isSystem);
   const name = stringLit(humanize(system?.name ?? ui.name));
   const landing = pages.find((p) => pageRoute(p.page) === "/" && opens(p));
   return landing

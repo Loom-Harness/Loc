@@ -7,7 +7,7 @@ import type { Projection, ProjectionSelect } from "../generated/ast.js";
 import { isCallSuffix, isNameRef, isPostfixChain, isProjectionOn } from "../generated/ast.js";
 
 /** Does this `select` aggregate the whole source (`count`, `sum(a.x)`, …)? */
-function isAggregateSelect(s: ProjectionSelect): boolean {
+export function isAggregateSelect(s: ProjectionSelect): boolean {
   const e = s.expr;
   if (isNameRef(e)) return e.name === "count";
   if (!isPostfixChain(e) || !isNameRef(e.head) || e.suffixes.length !== 1) return false;

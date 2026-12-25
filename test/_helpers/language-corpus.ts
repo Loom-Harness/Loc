@@ -46,6 +46,32 @@ export const CORPUS_SOURCES: readonly string[] = [
   "test/language-corpus/surface",
 ];
 
+/** Fixtures the behavioural suites boot, held by the corpus as they are: a word
+ *  with run-time behaviour is frozen in a model whose `test e2e` proves what it
+ *  does, not in a copy that only parses.  Each is one file; `__PLATFORM__`
+ *  reads as `node`.  A fixture joins the list for a word nothing else reaches. */
+export const BOOTED_FIXTURES: readonly string[] = [
+  "test/behavioral/frame-ui.ddd", // a component's `action` parameter, a page's `requires`
+  "test/fixtures/corpus/create-body-stamps.ddd", // `stamp onCreate`, `unchecked`
+  "test/fixtures/corpus/exists-read-gate.ddd", // `exists … as … where`
+  "test/fixtures/corpus/handler-aggregate-ops.ddd", // `route DELETE`
+  "test/fixtures/corpus/paged-history.ddd", // `AuditEntry` as a type
+  "test/fixtures/corpus/projection-abstract-base.ddd", // `join`, `group by`, `ignoring`
+  "test/fixtures/corpus/route-redirect.ddd", // `reply { url: header … }`, `origins:`
+  "test/fixtures/corpus/route-reply.ddd", // `raw body`, `attachment`
+  "test/fixtures/corpus/route-sources.ddd", // `query` / `path` / `form` / `part` bindings, `bytes`
+  "test/behavioral/surface-words.ddd", // PUT, PATCH, `urlStyle: literal`, `token`, `Self id`
+  "test/fixtures/corpus/tenant-source.ddd", // `tenant: header`, `in { tenant }`, `membership using`
+  "test/fixtures/corpus/tenant-source-path.ddd", // `tenant: path`
+  "test/fixtures/corpus/test-assertions.ddd", // `toThrow(invariant)`
+  "test/fixtures/corpus/timer-each-tenant.ddd", // `every:`
+];
+
+/** The text of the model at `file`, a fixture's platform placeholder filled. */
+function sourceOf(file: string): string {
+  return fs.readFileSync(file, "utf8").replaceAll("__PLATFORM__", "node");
+}
+
 /** Constructs outside `version 1`: a model that uses one is left out of the
  *  corpus, and their rules and keywords are not owed by the census. */
 export const OUT_OF_V1_TYPES: ReadonlySet<string> = new Set([
@@ -61,6 +87,7 @@ export const OUT_OF_V1_KEYWORDS: ReadonlySet<string> = new Set([
   "gathers",
   "apps",
   "app",
+  "at", // a gathered app's base path
 ]);
 
 /** Grammar arms whose every use is refused: a valid model cannot reach them,
@@ -71,7 +98,10 @@ export const REFUSED_RULES: Readonly<Record<string, string>> = {
 };
 export const REFUSED_KEYWORDS: Readonly<Record<string, string>> = {
   connection: "storage `connection:` is reserved and not emitted (`loom.reserved-not-emitted`)",
-  valueobject: "the lowercase spelling parses only to be refused in favour of `valueObject`",
+  service: "a `connection:` source (`loom.reserved-not-emitted`)",
+  instance: "storage `instance:` is reserved and not emitted (`loom.reserved-not-emitted`)",
+  loads: "a retrieval's `loads:` is refused (`loom.retrieval-loads-unsupported`)",
+  readonly: "a resource's `readonly:` is refused on every backend (`loom.target-unsupported`)",
 };
 
 // ---------------------------------------------------------------------------
@@ -92,7 +122,7 @@ function dddFilesUnder(dir: string): string[] {
 const IMPORT_LINE = /^\s*import\s+"([^"]+)"/gm;
 
 /** The model roots under `root`'s corpus sources: every `.ddd` that no other
- *  file of the set imports, as a `/`-separated path relative to `root`. */
+ *  file of the set imports, and the booted fixtures, as a `/`-separated path relative to `root`. */
 export function corpusRoots(root: string, sources: readonly string[] = CORPUS_SOURCES): string[] {
   const files = sources.flatMap((s) => dddFilesUnder(path.join(root, s)));
   const imported = new Set<string>();
@@ -104,6 +134,7 @@ export function corpusRoots(root: string, sources: readonly string[] = CORPUS_SO
   return files
     .filter((f) => !imported.has(f))
     .map((f) => path.relative(root, f).split(path.sep).join("/"))
+    .concat(BOOTED_FIXTURES.filter((f) => fs.existsSync(path.join(root, f))))
     .sort();
 }
 
@@ -151,19 +182,24 @@ export async function loadModel(entry: string): Promise<LoadedModel> {
   }
 }
 
-/** `entry` itself when its `version` line names the toolchain's version (or
- *  it has none); otherwise a scratch copy of its directory with the line
- *  rewritten. */
+/** `entry` itself when it reads as written; otherwise (its `version` line names
+ *  another version, or it holds a fixture's platform placeholder) a scratch
+ *  copy that does. */
 function withCurrentVersion(entry: string): { entry: string; cleanup(): void } {
-  const text = fs.readFileSync(entry, "utf8");
+  const written = fs.readFileSync(entry, "utf8");
+  const text = sourceOf(entry);
   const scanned = scanLanguageVersion(text);
-  if (!scanned || scanned.version === LANGUAGE_VERSION) return { entry, cleanup: () => {} };
+  const otherVersion = scanned !== undefined && scanned.version !== LANGUAGE_VERSION;
+  if (!otherVersion && text === written) return { entry, cleanup: () => {} };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-corpus-"));
-  fs.cpSync(path.dirname(entry), dir, { recursive: true });
+  // A fixture is one file; a versioned model may import its neighbours.
+  if (text === written) fs.cpSync(path.dirname(entry), dir, { recursive: true });
   const copy = path.join(dir, path.basename(entry));
   fs.writeFileSync(
     copy,
-    `${text.slice(0, scanned.offset)}version ${LANGUAGE_VERSION}${text.slice(scanned.offset + scanned.length)}`,
+    otherVersion && scanned
+      ? `${text.slice(0, scanned.offset)}version ${LANGUAGE_VERSION}${text.slice(scanned.offset + scanned.length)}`
+      : text,
   );
   return { entry: copy, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }
@@ -276,11 +312,13 @@ export async function takeSnapshot(): Promise<{
     }
     for (const model of loaded.models) {
       addReach(reach, model);
-      const src = model.$document?.uri.fsPath;
+      const src = BOOTED_FIXTURES.includes(rel)
+        ? path.join(REPO_ROOT, rel)
+        : model.$document?.uri.fsPath;
       if (!src) continue;
       const to = path.join(dir, "models", path.relative(REPO_ROOT, src));
       fs.mkdirSync(path.dirname(to), { recursive: true });
-      fs.copyFileSync(src, to);
+      fs.writeFileSync(to, sourceOf(src));
     }
     const refPath = path.join(dir, "references", `${rel}.json`);
     fs.mkdirSync(path.dirname(refPath), { recursive: true });
@@ -326,8 +364,10 @@ export function addReach(reach: SurfaceReach, model: Model): void {
   reach.rules.add("Model");
   for (const node of CstUtils.streamCst(root)) {
     const source = node.grammarSource;
-    if (GrammarAST.isRuleCall(source)) {
-      const rule = source.rule.ref;
+    // A cross-reference (`[Aggregate:QualifiedName]`) is written by its terminal rule.
+    const call = GrammarAST.isCrossReference(source) ? source.terminal : source;
+    if (GrammarAST.isRuleCall(call)) {
+      const rule = call.rule.ref;
       if (GrammarAST.isParserRule(rule)) reach.rules.add(rule.name);
     } else if (GrammarAST.isKeyword(source) && !isNameRole(source)) {
       reach.keywords.add(source.value);

@@ -46,7 +46,6 @@ import {
 import {
   type ApiOperationIR,
   apiStatusContext,
-  deriveAggregateOperations,
   derivedRouteTag,
   isAllFind,
   relativeOpPath,
@@ -60,6 +59,7 @@ import {
 import { commandAudited } from "../../ir/util/command-audited.js";
 import { partsChildrenFirst } from "../../ir/util/containment-parent.js";
 import { disallowedDetail } from "../../ir/util/denial-detail.js";
+import { deriveAggregateOperations } from "../../ir/util/derived-operations.js";
 import { wireMaskable } from "../../ir/util/mask-of.js";
 import { isMergePatchUpdate, mergePatchFields } from "../../ir/util/merge-patch.js";
 import {

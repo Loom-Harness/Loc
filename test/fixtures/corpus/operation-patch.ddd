@@ -89,9 +89,9 @@ system OperationPatch {
     expect(api.tracking.amendCard({ card: c.id, title: null })).toThrow(422)
   }
 
-  test e2e "a plain assigning update requires every field" against d {
+  test e2e "a plain assigning update clears no required field" against d {
     let p = api.plains.create({ a: "a", b: "b" })
-    expect(api.plains.update(p, { a: "x" })).toThrow(422)
+    expect(api.plains.update(p, { a: "x", b: null })).toThrow(422)
     expect(api.plains.getById(p).a).toBe("a")
     expect(api.tracking.listPlains().total).toBe(1)
   }

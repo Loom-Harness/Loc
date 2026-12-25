@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { diagCodes } from "../_helpers/diagnostics.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { parseString } from "../_helpers/parse.js";
 
 const source = (arg: string) => `
 context C {
@@ -23,8 +24,15 @@ async function errors(arg: string): Promise<string[]> {
 }
 
 describe("a handler read through a reference", () => {
-  it.each(["Nonsense", "Order()"])("refuses `all(%s)`", async (arg) => {
-    expect(await errors(arg)).toEqual(["loom.workflow-run-unknown-retrieval"]);
+  it("refuses a name nothing declares", async () => {
+    expect(await errors("Nonsense")).toEqual(["loom.workflow-run-unknown-retrieval"]);
+  });
+
+  it("refuses an aggregate called like a criterion", async () => {
+    const { diagnostics } = await parseString(source("Order()"));
+    expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.code)).toEqual([
+      "loom.unknown-name",
+    ]);
   });
 
   it("admits a criterion", async () => {

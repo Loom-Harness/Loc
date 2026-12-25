@@ -19,7 +19,7 @@ system Shop {
     tenancy using Org
     context Orgs has handlers {
       aggregate Org has crud { name: string }
-      policy { write Org requires true }
+      policy { write Org requires currentUser.isSystem == false }
     }
     context Sales has multitenancy, handlers {
       aggregate Quote is tenantOwned {
@@ -138,8 +138,8 @@ describe("what the model may do with it", () => {
 const shared = (opts: { gated?: boolean; toast?: string } = {}) =>
   model({ rule: false })
     .replace(
-      "      policy { write Org requires true }\n    }",
-      `      policy { write Org requires true }
+      "      policy { write Org requires currentUser.isSystem == false }\n    }",
+      `      policy { write Org requires currentUser.isSystem == false }
     }
     context Catalog has handlers {
       aggregate Product {

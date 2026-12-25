@@ -15,7 +15,7 @@
 //     reads LValue and is a generic AST-formatting concern.
 //   * Page / api walking helpers used by `ui.ts`.
 
-import type { AstNode } from "langium";
+import { type AstNode, AstUtils } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { aggregateServesHistory } from "../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
@@ -27,12 +27,17 @@ import {
   type Invariant,
   isBoundedContext,
   isContainment,
+  isCreate,
   isCriterion,
   isDecLit,
   isDerivedProp,
+  isDestroy,
   isIntLit,
   isNamedType,
+  isNameRef,
+  isOperation,
   isProperty,
+  isQueryHandler,
   isRetrieval,
   isUnaryExpr,
   type LValue,
@@ -253,52 +258,66 @@ export function findAggregateInModule(mod: Subdomain, name: string): Aggregate |
   return undefined;
 }
 
-/** Standard CRUD operation names that the api auto-derives for
- *  every aggregate, plus the aggregate's repository finds.
- *  Repositories live at the BoundedContext level (peer to
- *  aggregates), declared as `repository <Name> for <Aggregate>`,
- *  so we walk the aggregate's container context to find ones
- *  pointing at this aggregate.
+/** The reads a page may name on an aggregate's api handle: the two derived
+ *  reads, the entity-history read where the aggregate serves it, and the paged
+ *  reads a `queryHandler` over a criterion / retrieval of this aggregate runs.
  *
- *  DERIVED reads count too.  This list runs at phase ④, over the AST, but the
- *  api surface it describes is finalised at phase ⑥ — so a read the enrichment
- *  synthesizes is real even though no `find` declares it.  The entity-history
- *  read (`history(id)` on an `audited` aggregate) is the case that bit: the
- *  scaffolded Detail page calls it through the bare aggregate path, which does
- *  not come through here, so the HAND-WRITTEN spelling of the very same call
- *  (`api.Product.history(id)`) was the only one rejected.  `audited` is an AST
- *  flag, so membership is derived from it here rather than by deferring the
- *  check to a later phase. */
-export function listValidApiOperations(agg: Aggregate): string[] {
-  const ops = new Set<string>(["all", "byId", "create", "update", "delete"]);
-  if (aggregateServesHistory(agg)) ops.add(AUDIT_HISTORY_FIND);
-  // The paged reads a `queryHandler` over a criterion / retrieval of this
-  // aggregate runs (`findAllBy<Criterion>` / `page<Retrieval>` — the names the
-  // enrichment synthesizes, `ir/util/paged-run.ts`).  Whether a handler really
-  // runs one is the IR gate's question (`loom.ui-read-unresolved`); here the
-  // spelling is only recognised, so the api-handle-qualified read
-  // (`Support.Ticket.findAllByOpen(…)`) is not refused where the bare one works.
+ *  DERIVED reads count.  This list runs at phase ④, over the AST, but the api
+ *  surface it describes is finalised at phase ⑥, so a read the enrichment
+ *  synthesizes is real even though nothing declares it.  `audited` is an AST
+ *  flag, so history membership is derived from it here. */
+export function listReadableApiOperations(agg: Aggregate): string[] {
+  const ops = ["all", "byId"];
+  if (aggregateServesHistory(agg)) ops.push(AUDIT_HISTORY_FIND);
   const ctx = agg.$container;
   if (isBoundedContext(ctx)) {
-    for (const m of ctx.members ?? []) {
-      if (!isCriterion(m) && !isRetrieval(m)) continue;
-      const base = m.target?.base;
-      if (!base || !isNamedType(base) || base.target.$refText !== agg.name) continue;
-      ops.add(isCriterion(m) ? `findAllBy${m.name}` : `page${m.name}`);
+    const handlers = (ctx.members ?? []).filter(isQueryHandler);
+    for (const [name, spelling] of pagedReadSpellings(agg)) {
+      const run = handlers.some((h) =>
+        [...AstUtils.streamAllContents(h)].some((n) => isNameRef(n) && n.name === name),
+      );
+      if (run) ops.push(spelling);
     }
   }
-  // Public `operation`s declared on the aggregate are exposed as api routes
-  // (each gets a `use<Op><Agg>` frontend hook) — so a UI body may call them
-  // off the api handle (`Sales.Order.placeOrder()`), including as the awaited
-  // subject of a variant-`match` (async-actions-and-effects.md Stage 2).
-  for (const m of agg.members ?? []) {
-    if (m.$type === "Operation" && !m.private) ops.add(m.name);
-  }
-  return [...ops].sort();
+  return ops.sort();
 }
 
-export function isValidApiOperation(agg: Aggregate, op: string): boolean {
-  return listValidApiOperations(agg).includes(op);
+/** `[criterion or retrieval name, the read name the enrichment synthesizes for
+ *  a paged handler that runs it]` for every one over `agg`
+ *  (`findAllBy<Criterion>` / `page<Retrieval>`, `ir/util/paged-run.ts`). */
+function pagedReadSpellings(agg: Aggregate): [string, string][] {
+  const ctx = agg.$container;
+  if (!isBoundedContext(ctx)) return [];
+  const out: [string, string][] = [];
+  for (const m of ctx.members ?? []) {
+    if (!isCriterion(m) && !isRetrieval(m)) continue;
+    const base = m.target?.base;
+    if (!base || !isNamedType(base) || base.target.$refText !== agg.name) continue;
+    out.push([m.name, isCriterion(m) ? `findAllBy${m.name}` : `page${m.name}`]);
+  }
+  return out;
+}
+
+/** The operations an aggregate's api handle serves, as a refusal lists them: its
+ *  reads, plus the writes the api actually exposes for it.  `create` and
+ *  `delete` exist only where the aggregate declares the lifecycle member (by
+ *  hand or through `has crud`; an event-sourced aggregate is created by any of
+ *  its creates), and `update` is an ordinary public operation. */
+export function listValidApiOperations(agg: Aggregate): string[] {
+  const ops = new Set<string>(listReadableApiOperations(agg));
+  // Which paged read a handler runs is the IR gate's question
+  // (`loom.ui-read-unresolved`); here the spelling is only recognised.
+  for (const [, spelling] of pagedReadSpellings(agg)) ops.add(spelling);
+  const eventSourced = agg.persistedAs === "eventLog";
+  for (const m of agg.members ?? []) {
+    if (isCreate(m) && (eventSourced || !m.name)) ops.add("create");
+    else if (isDestroy(m) && !m.name) ops.add("delete");
+    // Public `operation`s are api routes (each gets a `use<Op><Agg>` hook), so a
+    // UI body may call them off the handle, including as the awaited subject
+    // of a variant-`match`.
+    else if (isOperation(m) && !m.private) ops.add(m.name);
+  }
+  return [...ops].sort();
 }
 
 /** Map of PageProp $type names back to the source-side property
@@ -316,8 +335,6 @@ export function pagePropDisplayName(typeName: string): string {
       return "body";
     case "PageMenuMeta":
       return "menu";
-    case "LayoutProp":
-      return "layout";
     case "DescriptionProp":
       return "description";
     case "OgImageProp":

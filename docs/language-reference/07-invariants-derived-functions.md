@@ -858,7 +858,7 @@ The statement form belongs to the bodies that run effects — an operation, a wo
 
 ### Top-level functions and the prelude
 
-A `function` declared at file root or inside `system { }` is visible workspace-wide and **inlines** its expression body at every call site during lowering — so it must be expression-form (`loom.function-toplevel-block`) and must not recurse, directly or through a mutual cycle (`loom.function-recursive`; recursion is fine for member functions, which emit as real methods). The call site trusts the declared return type, so a body of another type is `Function 'f' returns '…' but is declared to return '…'`.
+A `function` declared at file root or inside `system { }` is visible workspace-wide and **inlines** its expression body at every call site during lowering — so it must be expression-form (`loom.function-toplevel-block`) and must not recurse, directly or through a mutual cycle (`loom.function-recursive`; recursion is fine for member functions, which emit as real methods). A name is declared once in the whole project (`loom.duplicate-toplevel-function`). The call site trusts the declared return type, so a body of another type is `Function 'f' returns '…' but is declared to return '…'`.
 
 ```ddd
 system Ch07 {

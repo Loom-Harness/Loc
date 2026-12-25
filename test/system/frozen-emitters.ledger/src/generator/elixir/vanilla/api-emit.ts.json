@@ -1,6 +1,6 @@
 {
   "kind": "byte-identical",
-  "why": "audited is read through commandAudited: the member left OperationIR, each read is a one-for-one swap",
+  "why": "audited is read through commandAudited and a mask through ir/util/mask-of; the derived operation list moves to ir/util/derived-operations.ts; same values read, output unchanged (frozen-output lock)",
   "reviewUntil": "2027-01-24",
-  "hash": "5f535993a32ce5ba4fc408c478ec662d8c3ce4655635d2604995bf2893713655"
+  "hash": "7d6e7343c72ce3f145548ec430f6a6ad81b57b187fde6e1bf41bf399bb484c45"
 }

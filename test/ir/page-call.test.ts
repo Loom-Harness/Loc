@@ -379,7 +379,7 @@ language Domain { term Order { plural: Orders } }
 
   it("refuses a route no call names", async () => {
     expect(
-      await problems("Text { SalesApi.listOrdersByCustomer(customerId: 1, nope: 2) }"),
+      await problems("Text { SalesApi.listOrdersByCustomer(customerId: 1, nope: 2).count }"),
     ).toContain("loom.api-call-argument");
   });
 
@@ -449,18 +449,21 @@ language Domain { term Order { plural: Orders } }
   });
 
   it("refuses the wrong number of arguments", async () => {
-    expect(await problems('Button { "Ship", onClick: ship("a", "b") }')).toEqual([
-      "loom.action-payload-mismatch",
-    ]);
+    const { errors } = await parseString(page('Button { "Ship", onClick: ship("a", "b") }'));
+    expect(errors).toEqual([expect.stringContaining("Action 'ship' expects 1 argument, got 2")]);
   });
 
   it("treats a store's action like the page's own", async () => {
     expect(await problems('Button { "Hold", onClick: Desk.hold("o-1") }')).toEqual([]);
     expect(await problems('Button { "Clear", onClick: Desk.clear }')).toEqual([]);
-    for (const call of ["Desk.nope", 'Desk.nope("a")', "Desk.last"]) {
-      expect(await problems(`Button { "Hold", onClick: ${call} }`), call).toEqual([
-        "loom.unresolved-action-ref",
-      ]);
+    // What the store declares, but not as an action.
+    expect(await problems('Button { "Hold", onClick: Desk.last }')).toEqual([
+      "loom.unresolved-action-ref",
+    ]);
+    // What it does not declare is no member of it.
+    for (const call of ["Desk.nope", 'Desk.nope("a")']) {
+      const { errors } = await parseString(page(`Button { "Hold", onClick: ${call} }`));
+      expect(errors, call).toEqual([expect.stringContaining("'nope' is not a member of 'Desk'")]);
     }
   });
 

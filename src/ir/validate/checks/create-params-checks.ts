@@ -87,6 +87,19 @@ export function validateDeclaredCreateParams(ctx: BoundedContextIR, diags: LoomD
       if (!field && inputOnly.has(p.name)) continue;
       if (!field) {
         const owned = agg.fields.find((f) => f.name === p.name);
+        if (agg.contains.some((c) => c.name === p.name)) {
+          diags.push({
+            severity: "error",
+            code: "loom.create-param-not-a-field",
+            message: diagMessage("loom.create-param-not-a-field#containment", {
+              agg: agg.name,
+              param: p.name,
+            }),
+            source,
+            origin: create.origin,
+          });
+          continue;
+        }
         diags.push({
           severity: "error",
           code: "loom.create-param-not-a-field",

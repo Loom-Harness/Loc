@@ -9,6 +9,7 @@
 // document's AST and the services freely, but must NOT re-enter
 // `withSharedDocument` (it would wait on itself).
 import { EmptyFileSystem, type LangiumDocument, URI } from "langium";
+import { diagMessage } from "../diagnostics/messages.js";
 import { createDddServices } from "./ddd-module.js";
 import type { Model } from "./generated/ast.js";
 
@@ -42,6 +43,28 @@ export function withSharedDocument<T>(
   return run;
 }
 
+/** A source on its own has no directory to resolve an `import` against, so a
+ *  verdict over it would be a verdict on part of the project: it is refused. */
+function reportUnreadImports(doc: LangiumDocument<Model>): void {
+  const imports = doc.parseResult.value?.imports ?? [];
+  const range = imports[0]?.$cstNode?.range;
+  // A misplaced import already refuses the source; it is fixed first.
+  const misplaced = doc.diagnostics?.some((d) => d.code === "loom.import-misplaced");
+  if (!range || misplaced) return;
+  const paths = imports.map((i) => `\`import "${i.path}"\``).join(", ");
+  doc.diagnostics = [
+    ...(doc.diagnostics ?? []),
+    {
+      severity: 1,
+      range,
+      message: diagMessage("loom.import-unread", { paths }),
+      code: "loom.import-unread",
+      source: "loom",
+      data: { code: "loom.import-unread" },
+    },
+  ];
+}
+
 async function runOnShared<T>(
   source: string,
   fn: (ctx: { services: SharedDddServices; doc: LangiumDocument<Model> }) => Promise<T> | T,
@@ -58,6 +81,7 @@ async function runOnShared<T>(
   try {
     if (opts.register) ws.LangiumDocuments.addDocument(doc);
     await ws.DocumentBuilder.build([doc], opts.validation ? { validation: true } : undefined);
+    if (opts.validation) reportUnreadImports(doc);
     return await fn({ services, doc });
   } finally {
     ws.IndexManager.remove(uri);

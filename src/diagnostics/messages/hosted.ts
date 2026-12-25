@@ -41,9 +41,7 @@ export const messages = {
     seenBy: unknown;
     deployable: unknown;
   }) =>
-    `contexts '${p.first}' and '${p.ctxName}' each get the built-in '${p.name}' aggregate (given to ` +
-    `${p.seenBy}), and deployable '${p.deployable}' hosts both: its generated project cannot hold two. Use it in ` +
-    `only one of them, or host the contexts on separate deployables.`,
+    `contexts '${p.first}' and '${p.ctxName}' each get the built-in '${p.name}' aggregate (given to ${p.seenBy}), and deployable '${p.deployable}' hosts both: its generated project cannot hold two. Host the contexts on separate deployables, or keep in only one of them what brings it in.`,
   "loom.hosted-type-name-collision#parse-library": (p: {
     ctxName: unknown;
     first: unknown;

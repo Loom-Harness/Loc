@@ -54,10 +54,10 @@ import {
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import {
   aggregateIsAudited,
-  documentUpdateStamps,
   stampDocumentUpdateData,
   stampImportLine,
   stampInsertCall,
+  stampsOnUpdate,
 } from "./audit-stamp.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
@@ -240,7 +240,7 @@ export function renderMikroDocumentRepository(
   // Property SHORTHAND when unaudited (`data`, not `data: data`) so an
   // aggregate with no lifecycle stamps emits byte-identically to before.
   const docData = docAudited ? `data: ${stampInsertCall(agg, "data", workStamp())}` : "data";
-  const updateData = documentUpdateStamps(agg)
+  const updateData = stampsOnUpdate(agg)
     ? `data: ${stampDocumentUpdateData(agg, "data", workStamp())}`
     : "data";
   const saveLines = versioned
@@ -386,7 +386,7 @@ export function renderMikroDocumentRepository(
       voImportLine,
       `import * as Ids from "${barrel("ids")}";`,
       tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-      docAudited && stampImportLine(agg, { update: documentUpdateStamps(agg) }),
+      docAudited && stampImportLine(agg, { update: stampsOnUpdate(agg) }),
       `import { requestLog } from "${obsModule("als")}";`,
       "",
       body,

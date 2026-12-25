@@ -38,6 +38,7 @@ import { createDddServices } from "../../src/language/ddd-module.js";
 import { reflection } from "../../src/language/generated/ast.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, trackedDddFiles } from "../_helpers/ddd-corpus.js";
+import { SYNTHETIC_NODES } from "../_helpers/synthetic-nodes.js";
 
 const parser = createDddServices(EmptyFileSystem).Ddd.parser.LangiumParser;
 
@@ -76,7 +77,7 @@ function concreteAstTypes(): string[] {
     .getAllTypes()
     .filter((t) => {
       const subs = reflection.getAllSubTypes(t);
-      return subs.length === 1 && subs[0] === t;
+      return subs.length === 1 && subs[0] === t && !SYNTHETIC_NODES.has(t);
     })
     .sort();
 }
@@ -99,10 +100,6 @@ function censusByFile(): Map<string, Map<string, number>> {
 // §82 shape. Entries leave by gaining a fixture, not by being deleted.
 // ---------------------------------------------------------------------------
 const UNAUTHORED_CLAUSES: Record<string, string> = {
-  // The removed `as tenant o { … }` spelling parses only to be refused.
-  AsTenantStmt: "`as tenant o { … }` is a removed spelling, refused by `loom.removed-as-tenant`",
-  // The removed ui `channel` parameter parses only to be refused.
-  UiChannelParam: "`channel N: Ctx.Ch` in a ui is removed, refused by `loom.removed-ui-channel`",
   // `Area` LEFT this register, the way an entry is supposed to: it gained a
   // fixture, not a deletion. `web/src/examples/dashboard-system.ddd` now
   // hand-authors `area Ops { page Dashboard … area Billing { page Invoices … } }`
@@ -122,27 +119,8 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   // one string (`crud(updateOnly: true)`, `getHandler(of: X, key: "k")`), so
   // the int arm of `MacroArgValue` has never been parsed from a fixture.
   MacroArgInt: "no fixture passes an INT macro argument (`has m(n: 2)`)",
-  TenancyDecl: "the removed `tenancy by` line: it parses only to raise `loom.removed-tenancy-by`",
-  ImplementsDecl:
-    "the removed `implements <Cap>` member still parses so it can be refused (`loom.removed-implements`); no corpus fixture writes one",
-  Repository:
-    "the removed `repository` declaration still parses so it can be refused (`loom.removed-repository`); no corpus fixture writes one",
   // A storage `connection:` clause parses but no backend reads it, so every
   // authored form is refused (`loom.reserved-not-emitted`, an error).
-  // The removed `layout` and `menu { }` spellings still parse so the validator can
-  // refuse them (`loom.removed-layout`, `loom.removed-menu`); no fixture may author
-  // them, and the one that proves the refusal does not count as authoring.
-  Layout: "the removed `layout <Name> { … }` declaration, refused by loom.removed-layout",
-  LayoutMainSlot: "slot of the removed `layout` declaration",
-  LayoutNamedSlot: "slot of the removed `layout` declaration",
-  LayoutProp: "the removed page property `layout:`, refused by loom.removed-layout",
-  MenuBlock: "the removed ui-level `menu { }` block, refused by loom.removed-menu",
-  MenuLink: "link of the removed `menu { }` block",
-  MenuLinkProp: "property of a link of the removed `menu { }` block",
-  MenuMetaEntry: "entry of the page menu metadata the scaffold macros synthesise; never written",
-  MenuSection: "section of the removed `menu { }` block",
-  PageMenuMeta:
-    "page menu metadata only the scaffold macros synthesise; written, it is refused by loom.removed-menu",
   EnvConnectionSource: "storage `connection: env(…)` is reserved and not emitted",
   LiteralConnectionSource: "storage `connection: literal(…)` is reserved and not emitted",
   SecretConnectionSource: "storage `connection: secret(…)` is reserved and not emitted",

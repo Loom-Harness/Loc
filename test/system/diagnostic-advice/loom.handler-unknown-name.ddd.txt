@@ -1,0 +1,13 @@
+// advice: let x = <Aggregate>.get(…)
+system S {
+ subdomain Sub { context C has handlers {
+ error Closed { why: string }
+ aggregate Thing has crud {
+ n: int
+ code: string
+ unique (code)
+ operation rename(s: string) { code := s }
+ 
+ }
+ commandHandler R(tid: Thing id) { let o = Thing.get(tid)  o.rename("y") }
+ } } }

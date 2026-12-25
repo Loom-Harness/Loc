@@ -1,13 +1,12 @@
 // Pure walker that derives the relational structure of a BoundedContext: the
-// repository→aggregate / aggregate→event / workflow→…
+// aggregate→event / workflow→…
 // relationships that turn a context's children-list into a tree.
 //
 // The aggregate-level walker (`aggregate-edges.ts`) is the source of truth for
 // per-aggregate behaviour — we lift `rel.emits` from each aggregate into a
 // context-level "aggregate → event" edge here, so the two layers stay
-// consistent. Direct ref fields (`Repository.aggregate`) come
-// straight off the AST; workflows walk their statement bodies for top-level
-// receiver names (aggregates + repositories) and emits.
+// consistent. Workflows walk their statement bodies for the aggregates they
+// name (`Order.get(id)`) and the events they emit.
 
 import type { AstNode } from "langium";
 import type {
@@ -18,7 +17,6 @@ import type {
   Expression,
   LetStmt,
   PreconditionStmt,
-  Repository,
   RequiresStmt,
   Statement,
   Workflow,
@@ -32,7 +30,7 @@ import { computeAggregateRelations } from "./aggregate-edges";
 
 /** A2-S5f: a workflow body is members-only; its sequential statements live
  *  inside `create` / `on` / `apply` member bodies.  Flatten them so
- *  edge collection sees every aggregate / repository / event touch. */
+ *  edge collection sees every aggregate / event touch. */
 function workflowStatements(wf: Workflow): Statement[] {
   const out: Statement[] = [];
   for (const m of wf.members) {
@@ -44,18 +42,12 @@ function workflowStatements(wf: Workflow): Statement[] {
 }
 
 export interface ContextRelations {
-  /** repository name → aggregate name */
-  repoFor: Map<string, string>;
   /** aggregate name → set of event names emitted by its operations */
   emits: Map<string, Set<string>>;
-  /** workflow name → set of aggregate names the body calls into via
-   *  `<Aggregate>.<op>(...)` at top level (a static reference, not via a
-   *  let-bound variable) */
+  /** workflow name → set of aggregate names the body addresses by name
+   *  (`Order.get(...)` in any expression: a statement, a let RHS, a gate, call
+   *  arguments, …; not via a let-bound variable) */
   workflowUses: Map<string, Set<string>>;
-  /** workflow name → set of repository names the body addresses by name
-   *  (`Repo.find(...)` in *any* expression — assignment value, let RHS,
-   *  precondition/requires expr, call arguments, etc.) */
-  workflowUsesRepo: Map<string, Set<string>>;
   /** workflow name → set of event names the body emits */
   workflowEmits: Map<string, Set<string>>;
 }
@@ -71,7 +63,7 @@ const addEdge = (m: Map<string, Set<string>>, src: string, name: string): void =
 
 /** Walk every descendant of `root` (including itself), invoking `cb`. Plain
  *  recursive object walk — used to find MemberAccess nodes whose receiver
- *  bottoms out at a NameRef of a known repository. */
+ *  bottoms out at a NameRef of a known aggregate. */
 function walkAst(root: AstNode | undefined, cb: (n: AstNode) => void): void {
   if (!root) return;
   cb(root);
@@ -90,7 +82,7 @@ function walkAst(root: AstNode | undefined, cb: (n: AstNode) => void): void {
 
 /** Walk an expression for any `NameRef` whose `name` is one of `targets`,
  *  used as the head of a `PostfixChain` (post grammar-flatten the receiver
- *  chain is flat). Catches `Repo.find(x)`, `where Repo.byId(x)`, `Repo.x.y`, …. */
+ *  chain is flat). Catches `Order.find(x)`, `Order.all().count`, …. */
 function collectReceiverNames(expr: Expression | undefined, targets: Set<string>, into: Set<string>): void {
   walkAst(expr, (n) => {
     if (n.$type !== "PostfixChain") return;
@@ -133,21 +125,17 @@ function* statementExprs(s: Statement): Iterable<Expression | undefined> {
 
 /** Collect a workflow's outgoing edges:
  *
- *   - `usesAgg`  — top-level direct call `Account.deposit(x)` where the LValue
- *                  head matches a known aggregate.
- *   - `usesRepo` — any `Repo.<op>(...)` reference anywhere in the body's
- *                  expressions (let RHS, assign value, requires/precondition,
- *                  call args, emit field values).
- *   - `emits`    — `emit Event { ... }`.
+ *   - `usesAgg` — an `<Aggregate>.<op>(...)` call, as a statement or anywhere
+ *                 in the body's expressions (let RHS, assign value,
+ *                 requires/precondition, call args, emit field values).
+ *   - `emits`   — `emit Event { ... }`.
  */
 function collectWorkflow(
   wf: Workflow,
   rel: ContextRelations,
   knownAggregates: Set<string>,
-  knownRepositories: Set<string>,
 ): void {
   const usesAgg = new Set<string>();
-  const usesRepo = new Set<string>();
   const emitsSet = new Set<string>();
   for (const s of workflowStatements(wf)) {
     if (s.$type === "AssignOrCallStmt") {
@@ -159,43 +147,32 @@ function collectWorkflow(
       if (!a.op && a.target.tail.length > 0) {
         const head = a.target.head;
         if (knownAggregates.has(head)) usesAgg.add(head);
-        else if (knownRepositories.has(head)) usesRepo.add(head);
       }
     } else if (s.$type === "EmitStmt") {
       const ev = (s as EmitStmt).event?.$refText;
       if (ev) emitsSet.add(ev);
     }
-    // Repository receivers can also appear deep inside any expression on
-    // any statement form — `let src = Accounts.getById(x)` is the
-    // canonical case. Walk every dangling expression.
-    for (const expr of statementExprs(s)) collectReceiverNames(expr, knownRepositories, usesRepo);
+    // An aggregate can also be named deep inside any expression on any
+    // statement form — `let src = Account.get(x)` is the canonical case. Walk every dangling expression.
+    for (const expr of statementExprs(s)) collectReceiverNames(expr, knownAggregates, usesAgg);
   }
   if (usesAgg.size > 0) rel.workflowUses.set(wf.name, usesAgg);
-  if (usesRepo.size > 0) rel.workflowUsesRepo.set(wf.name, usesRepo);
   if (emitsSet.size > 0) rel.workflowEmits.set(wf.name, emitsSet);
 }
 
 export function computeContextRelations(ctx: BoundedContext): ContextRelations {
   const rel: ContextRelations = {
-    repoFor: new Map(),
     emits: new Map(),
     workflowUses: new Map(),
-    workflowUsesRepo: new Map(),
     workflowEmits: new Map(),
   };
   const aggregateNames = new Set<string>();
-  const repositoryNames = new Set<string>();
   for (const m of ctx.members) {
     if (m.$type === "Aggregate") aggregateNames.add((m as Aggregate).name);
-    else if (m.$type === "Repository") repositoryNames.add((m as Repository).name);
   }
 
   for (const m of ctx.members) {
-    if (m.$type === "Repository") {
-      const r = m as Repository;
-      const a = r.aggregate?.$refText;
-      if (a) rel.repoFor.set(r.name, a);
-    } else if (m.$type === "Aggregate") {
+    if (m.$type === "Aggregate") {
       const a = m as Aggregate;
       const sub = computeAggregateRelations(a);
       // Flatten all per-operation emit sets into the aggregate's outgoing set.
@@ -203,7 +180,7 @@ export function computeContextRelations(ctx: BoundedContext): ContextRelations {
       for (const set of sub.emits.values()) for (const ev of set) allEmits.add(ev);
       if (allEmits.size > 0) rel.emits.set(a.name, allEmits);
     } else if (m.$type === "Workflow") {
-      collectWorkflow(m as Workflow, rel, aggregateNames, repositoryNames);
+      collectWorkflow(m as Workflow, rel, aggregateNames);
     }
   }
   return rel;

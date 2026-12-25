@@ -24,6 +24,7 @@ import {
   sendIsTenantFree,
   type TenantlessBody,
   tenantlessBodies,
+  workflowBodyReads,
 } from "../../plan/tenant-scope.js";
 import type { BoundedContextIR, StmtIR, SystemIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { fieldMask } from "../../util/mask-of.js";
@@ -117,17 +118,9 @@ function checkTenantlessBody(
           }),
         );
         return;
+      // Reads are judged below, from the body's read list.
       case "repo-let":
       case "repo-run":
-        if (body.reason === "cross-tenant-event" && tenantOwned(s.aggName) && !readIgnoresTenant(s))
-          work(
-            diagMessage("loom.tenantless-tenant-work#read", {
-              reactor: body.label,
-              event: body.event,
-              what: s.aggName,
-            }),
-          );
-        return;
       case "precondition":
       case "requires":
       case "expr-let":
@@ -154,12 +147,17 @@ function checkTenantlessBody(
       }
     }
   });
-}
-
-/** Does a read opt out of the tenant filter? */
-function readIgnoresTenant(s: Extract<WorkflowStmtIR, { kind: "repo-let" | "repo-run" }>): boolean {
-  const stance = s.kind === "repo-run" ? s : (s.key ?? s.bypassRead);
-  return !!stance?.bypassAll || (stance?.bypassCaps ?? []).includes(TENANT_OWNED_CAPABILITY);
+  if (body.reason !== "cross-tenant-event") return;
+  for (const read of workflowBodyReads(body.statements, ctx)) {
+    if (read.scoped || read.ignoresTenant || !tenantOwned(read.aggName)) continue;
+    work(
+      diagMessage("loom.tenantless-tenant-work#read", {
+        reactor: body.label,
+        event: body.event,
+        what: read.aggName,
+      }),
+    );
+  }
 }
 
 /** A `crossTenant` event is raised only in platform places: its timer (which

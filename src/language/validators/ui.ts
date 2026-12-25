@@ -27,6 +27,7 @@ import type {
 import {
   isActionDecl,
   isAggregate,
+  isBuilderEntry,
   isChannel,
   isComponent,
   isMemberSuffix,
@@ -36,15 +37,12 @@ import {
   isProjectionOn,
   isProperty,
   isWorkflow,
+  type PostfixChain,
 } from "../generated/ast.js";
 import { isWalkerPrimitive } from "../walker-stdlib.js";
-import {
-  findAggregateInModule,
-  isValidApiOperation,
-  listValidApiOperations,
-  pagePropDisplayName,
-} from "./_shared.js";
+import { findAggregateInModule, pagePropDisplayName } from "./_shared.js";
 import { modelContents } from "./model-contents.js";
+import { reportUnknownApiOperation, servesApiOperation } from "./ui-aggregate-calls.js";
 
 /** `component` declarations — enforce the `extern` ↔ `body`
  *  exclusivity that the grammar admits but cannot constrain:
@@ -604,6 +602,12 @@ export function checkPage(p: Page, ui: Ui, accept: ValidationAcceptor): void {
   checkDuplicateActions(p.props.filter(isActionDecl), `page '${p.name}'`, accept);
 }
 
+/** Whether this chain is the `of:` slot of a primitive (`QueryView { of: … }`). */
+function isReadSlot(chain: PostfixChain): boolean {
+  const slot = chain.$container;
+  return isBuilderEntry(slot) && slot.name === "of";
+}
+
 /** Validate `<paramName>.<aggregate>.<op>` body
  *  ref chains in a page.  Each chain must:
  *    - root at a declared UiApiParam in the page's UI
@@ -659,17 +663,10 @@ export function checkApiBodyRefs(p: Page, ui: Ui, accept: ValidationAcceptor): v
       continue;
     }
 
-    if (!isValidApiOperation(aggregate, op)) {
-      const allowed = listValidApiOperations(aggregate);
-      accept(
-        "error",
-        diagMessage("loom.ui-api-operation-unknown", {
-          op,
-          aggName: aggregateName,
-          allowed: allowed.join(", "),
-        }),
-        { node: opSuffix, property: "member", code: "loom.ui-api-operation-unknown" },
-      );
+    if (!servesApiOperation(aggregate, op)) {
+      // The `of:` slot of a read primitive takes a read and nothing else, so
+      // the list offered there names reads only.
+      reportUnknownApiOperation(aggregate, op, opSuffix, accept, isReadSlot(node));
     }
   }
 }
