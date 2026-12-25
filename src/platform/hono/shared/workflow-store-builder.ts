@@ -28,21 +28,20 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES, tsTableConst } from "../../../generator/_symbols/plan.js";
-import {
-  eventRowClassOf,
-  mikroWorkflowRowClass,
-} from "../../../generator/typescript/emit/mikroorm.js";
+import { mikroWorkflowRowClass } from "../../../generator/typescript/emit/mikroorm.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { memoryPageLines, storePageLines } from "../../../generator/typescript/list-page.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import {
+  domainTypeRef,
+  renderModuleType,
+} from "../../../generator/typescript/render-module-expr.js";
 import {
   hydrateFieldExpr,
   storedUnlikeDomain,
 } from "../../../generator/typescript/repository-find-hydrate.js";
 import { projectFieldEntries } from "../../../generator/typescript/repository-save-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
-import { hasStateRow } from "../../../ir/plan/index.js";
 import {
   INSTANCE_NO_TENANT,
   INSTANCE_UNKNOWN_TENANT,
@@ -56,9 +55,7 @@ import type {
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
-import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
-import { blankTsLiterals } from "../../../util/ts-scan.js";
 import {
   emitWorkflowFoldHelpers,
   emitWorkflowStreamSerializers,
@@ -104,7 +101,15 @@ export function buildWorkflowStoreFile(
   const kept = ctx.workflows.filter((wf) => !!wf.correlationField);
   if (kept.length === 0) return undefined;
   const streams = kept.some((wf) => wf.eventSourced);
-  const body = [
+  return lines(
+    "// Auto-generated.  Do not edit by hand.",
+    tsImportSlot(barrel("ids")),
+    tsImportSlot(barrel("events")),
+    tsImportSlot(barrel("value-objects")),
+    tsImportSlot(barrel("entities")),
+    tsImportSlot("drizzle-orm"),
+    tsImportSlot(barrel("schema")),
+    "",
     ...(kept.some((wf) => workflowInstanceRowScope(wf)) ? [...tenantLines(), ""] : []),
     ...holdLines(args.usingMikro),
     "",
@@ -113,53 +118,7 @@ export function buildWorkflowStoreFile(
       ...(wf.eventSourced ? streamStore(wf, ctx, args) : rowStore(wf, ctx, args)),
       "",
     ]),
-  ];
-  return lines(
-    "// Auto-generated.  Do not edit by hand.",
-    ...handImports(body.join("\n"), ctx, args),
-    "",
-    ...body,
   );
-}
-
-/** The imports of the names the fold helpers spell bare. */
-function handImports(
-  body: string,
-  ctx: EnrichedBoundedContextIR,
-  { usingMikro, streamContextOf }: WorkflowStoreArgs,
-): string[] {
-  const code = blankTsLiterals(body);
-  // A model type may share the name of one the store declares (`TabStored`).
-  const names = (all: readonly string[]): string[] =>
-    [...new Set(all)].filter(
-      (n) =>
-        new RegExp(`(?<![.\\w])${n}\\b`).test(code) &&
-        !new RegExp(`^export type ${n} =`, "m").test(code),
-    );
-  const from = (module: string, found: readonly string[]): string[] =>
-    found.length > 0 ? [`import { ${found.join(", ")} } from "${module}";`] : [];
-  return [
-    tsImportSlot(barrel("ids")),
-    ...(/\bEvents\.\w/.test(code) ? [`import type * as Events from "${barrel("events")}";`] : []),
-    ...from(
-      barrel("value-objects"),
-      names([...valueObjectPool(ctx), ...enumPool(ctx)].map((d) => d.name)),
-    ),
-    ...(usingMikro
-      ? from(barrel("entities"), [
-          ...names(ctx.workflows.filter(hasStateRow).map(mikroWorkflowRowClass)),
-          ...names(
-            ctx.workflows.map((w) => eventRowClassOf(streamContextOf?.(w.name) ?? ctx.name)),
-          ),
-        ])
-      : [
-          ...from(
-            "drizzle-orm",
-            ["and", "eq"].filter((n) => new RegExp(`(?<![.\\w])${n}\\(`).test(code)),
-          ),
-          `import * as schema from "${barrel("schema")}";`,
-        ]),
-  ];
 }
 
 /** Who a body runs for: a signed-in caller, or the system user of an event's tenant.
@@ -197,7 +156,7 @@ const holdLine = (wf: WorkflowIR, scoped: boolean): string =>
   `      await holdInstance(conn, ${JSON.stringify(wf.name)}, ${scoped ? "tenant, " : ""}key);`;
 
 const realHandle = (usingMikro: boolean): string =>
-  usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
+  usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${T.schema}>`;
 
 /** The handle the opened store runs on.  An `EntityManager` answers a row it has
  *  loaded before from memory, and the server shares one: on a fork of its own a
@@ -309,7 +268,7 @@ function streamStore(
     "    },",
     ...(asksUnscoped ? [...PREDATES, `      return ${h.hasUnscoped}(conn, key);`, "    },"] : []),
     "    /** Append those of `events` this workflow folds. */",
-    "    async append(key: string, events: Events.DomainEvent[]): Promise<void> {",
+    `    async append(key: string, events: ${TT.Events}.DomainEvent[]): Promise<void> {`,
     `      await ${h.append}(conn, key, events.filter((e) => ${h.foldedSet}.has(e.type))${scope ? ", tenant" : ""});`,
     "    },",
     "  };",
@@ -331,8 +290,8 @@ export function codecStateFields(wf: WorkflowIR, ctx: BoundedContextIR): FieldIR
 /** The type of a converted field in a body: absent is `null`, as in an aggregate. */
 const inBodyType = (f: FieldIR): string =>
   f.type.kind === "optional"
-    ? `${renderTsType(f.type.inner)} | null`
-    : `${renderTsType(f.type)}${f.optional ? " | null" : ""}`;
+    ? `${renderModuleType(f.type.inner)} | null`
+    : `${renderModuleType(f.type)}${f.optional ? " | null" : ""}`;
 
 function rowStore(
   wf: WorkflowIR,
@@ -341,8 +300,8 @@ function rowStore(
 ): string[] {
   const { usingMikro } = args;
   const state = stateTypeName(wf);
-  const table = `schema.${tsTableConst(wf.name)}`;
-  const rowClass = mikroWorkflowRowClass(wf);
+  const table = `${T.schema}.${tsTableConst(wf.name)}`;
+  const rowClass = ref(tsNamed(barrel("entities"), mikroWorkflowRowClass(wf)));
   const corr = wf.correlationField as string;
   const scope = workflowInstanceRowScope(wf);
   const tenant = scope?.field;
@@ -382,7 +341,9 @@ function rowStore(
     ? `await conn.find(${rowClass}, {${scope ? ` ${tenant}: { $in: tenants } ` : ""}})`
     : `await conn.select().from(${table})${scope ? `.where(${T.inArray}(${table}.${tenant}, tenants))` : ""}`;
   // What every read answers for a `row` it found: the state a body computes with.
-  const fromRow = codec.map((f) => `${f.name}: ${hydrateFieldExpr(f, "row", ctx)}`).join(", ");
+  const fromRow = codec
+    .map((f) => `${f.name}: ${hydrateFieldExpr(f, "row", ctx, false, domainTypeRef)}`)
+    .join(", ");
   const inState = fromRow === "" ? kept : `{ ...${scope ? "own" : "row"}, ${fromRow} }`;
   const instances = !wf.instanceWireShape
     ? []

@@ -459,7 +459,7 @@ export function eventToDataFn(events: EventIR[], ctx: EnrichedBoundedContextIR):
     return [`    case ${JSON.stringify(e.name)}:`, `      return { ${entries.join(", ")} };`];
   });
   return lines(
-    `function eventToData(ev: Events.DomainEvent): Record<string, unknown> {`,
+    `function eventToData(ev: ${TT.Events}.DomainEvent): Record<string, unknown> {`,
     `  switch (ev.type) {`,
     ...arms,
     `    default:`,
@@ -469,15 +469,20 @@ export function eventToDataFn(events: EventIR[], ctx: EnrichedBoundedContextIR):
   );
 }
 
-export function rowToEventFn(events: EventIR[], ctx: EnrichedBoundedContextIR): string {
+export function rowToEventFn(
+  events: EventIR[],
+  ctx: EnrichedBoundedContextIR,
+  /** How a value object's class, or an enum, is written where the read lands. */
+  typeName: (name: string) => string = (name) => name,
+): string {
   const arms = events.flatMap((e) => {
     const entries = [
       `type: ${JSON.stringify(e.name)}`,
       ...e.fields.map((f) => {
-        const read = deserializeField(f.type, `d.${f.name}`, ctx);
+        const read = deserializeField(f.type, `d.${f.name}`, ctx, typeName);
         // A payload logged before the field existed reads its default.
         return f.default
-          ? `${f.name}: d.${f.name} === undefined ? ${renderTsExpr(f.default, { thisName: "this" })} : ${read}`
+          ? `${f.name}: d.${f.name} === undefined ? ${renderTsExpr(f.default, { thisName: "this", typeName })} : ${read}`
           : `${f.name}: ${read}`;
       }),
     ];
@@ -485,12 +490,12 @@ export function rowToEventFn(events: EventIR[], ctx: EnrichedBoundedContextIR): 
     return [
       `    case ${JSON.stringify(e.name)}: {`,
       `      const d = data as { ${dType} };`,
-      `      return { ${entries.join(", ")} } as Events.${e.name};`,
+      `      return { ${entries.join(", ")} } as ${TT.Events}.${e.name};`,
       `    }`,
     ];
   });
   return lines(
-    `function rowToEvent(row: { type: string; data: unknown }): Events.DomainEvent {`,
+    `function rowToEvent(row: { type: string; data: unknown }): ${TT.Events}.DomainEvent {`,
     `  const data = row.data;`,
     `  switch (row.type) {`,
     ...arms,

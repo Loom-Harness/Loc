@@ -1,7 +1,6 @@
 import { audienceDeclared, audienceUnsetReason } from "../../../generator/_auth/audience.js";
 import { bootRequiredAuthEnv } from "../../../generator/_auth/boot-required.js";
 import { claimShapes, UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
-import { claimEnumNames, claimsReferenceIds } from "../../../generator/_auth/claim-types.js";
 import {
   DEV_AUTH_ENV,
   DEV_CLAIMS_HEADER,
@@ -10,7 +9,7 @@ import {
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
 import { ref } from "../../../generator/_imports/symbol.js";
-import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
@@ -21,7 +20,7 @@ import {
   NODE_MODULES,
   obsModule,
 } from "../../../generator/typescript/layout.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
@@ -419,7 +418,9 @@ function hasClaimShape(value: unknown, kind: ClaimKind, optional: boolean): bool
  *  JWT-decoding implementation, or declare an \`auth { oidc { … } }\` block to
  *  get the generated OIDC verifier instead.`;
   return `// Auto-generated.
-${idsImport(user).join("\n")}import type { UserClaims } from "${authModule("user-types")}";
+${tsImportSlot(barrel("ids"))}
+${tsImportSlot(barrel("value-objects"))}
+import type { UserClaims } from "${authModule("user-types")}";
 import { registerUserVerifier } from "${authModule("verifier")}";
 ${carriedTable}
 /** Register the DEV-STUB verifier.  \`enabled\` (\`bootApp\` passes it from
@@ -511,24 +512,6 @@ function envOverridableExpr(envVar: string, v: AuthValueIR | undefined): string 
   return `process.env.${envVar} ?? ${authValueExpr(v)}`;
 }
 
-/** The `Ids` namespace import an auth module needs when the claim shape names
- *  a strong id (`customerId: Customer id?` renders as `Ids.CustomerId`).  The
- *  id classes live in `domain/ids.ts`, the auth modules in `auth/`, so without
- *  this the generated project fails `tsc` with
- *  `TS2503: Cannot find namespace 'Ids'` (D6/P2).  Empty when no claim is
- *  id-typed, so the common shape keeps its current byte-for-byte output. */
-function idsImport(user: UserIR): string[] {
-  return claimsReferenceIds(user.fields) ? [`import * as Ids from "${barrel("ids")}";`, ""] : [];
-}
-
-/** The enum types a claim shape names live in `domain/value-objects.ts`;
- *  `auth/user-types.ts` only spells them as types. */
-function enumsImport(user: UserIR): string[] {
-  const names = claimEnumNames(user.fields);
-  if (names.length === 0) return [];
-  return [`import type { ${names.join(", ")} } from "${barrel("value-objects")}";`, ""];
-}
-
 function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: boolean): string {
   const tenantContext = plan.gate;
   // User shape lives in its own module so any per-aggregate file (or
@@ -537,8 +520,10 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
   const fields = user.fields.map((f) => {
     // FieldIR.optional is already encoded via the type when the source
     // wrote `T?`.  For simplicity we surface the raw declared type and
-    // let renderTsType handle `optional` / `array`.
-    const t = f.optional ? renderTsType({ kind: "optional", inner: f.type }) : renderTsType(f.type);
+    // let renderModuleType handle `optional` / `array`.
+    const t = f.optional
+      ? renderModuleType({ kind: "optional", inner: f.type })
+      : renderModuleType(f.type);
     return `  ${f.name}: ${t};`;
   });
   // `UserClaims` is the raw token→field projection the verifier returns; the
@@ -593,8 +578,8 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
       "// derives the request principal `User` from it.  Downstream route",
       "// handlers / workflow handlers reference `User` via the magic",
       "// `currentUser` identifier.",
-      ...idsImport(user),
-      ...enumsImport(user),
+      tsImportSlot(barrel("ids")),
+      tsImportSlot(barrel("value-objects")),
       "export interface UserClaims {",
       ...fields,
       "}",
@@ -1693,7 +1678,9 @@ function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): str
   const shapes = claimShapes(user.fields, auth);
   const formatted = shapes.some((s) => s.format !== null);
   const toUserLines = shapes.map(({ field: f, path, optional, list, format }) => {
-    const t = f.optional ? renderTsType({ kind: "optional", inner: f.type }) : renderTsType(f.type);
+    const t = f.optional
+      ? renderModuleType({ kind: "optional", inner: f.type })
+      : renderModuleType(f.type);
     const raw = `claim(payload, ${JSON.stringify(path)})`;
     if (format !== null && list) {
       const read = `claimList(${raw}, ${JSON.stringify(format)})`;
@@ -1742,7 +1729,9 @@ function claimList(value: unknown, format: ClaimFormat): string[] {
 import { createRemoteJWKSet, errors, type JWTPayload, type JWTVerifyGetKey, jwtVerify } from "jose";${
     testClock ? `\nimport { realNow } from "${NODE_MODULES.testClock}";` : ""
   }
-${idsImport(user).join("\n")}import { requestLog } from "${obsModule("als")}";
+${tsImportSlot(barrel("ids"))}
+${tsImportSlot(barrel("value-objects"))}
+import { requestLog } from "${obsModule("als")}";
 import { baseLogger } from "${obsModule("log")}";
 import type { UserClaims } from "${authModule("user-types")}";
 import { registerUserVerifier } from "${authModule("verifier")}";
@@ -2381,7 +2370,7 @@ function stubValueForType(t: TypeIR): string {
     // `TS2322: Type 'string' is not assignable to type 'CustomerId'` — it must
     // go through the emitted factory.
     case "id":
-      return devStubIdExpr(t, "ts");
+      return `${T.Ids}.${devStubIdExpr(t, "ts")}`;
     case "array":
       return "[]";
     default:
