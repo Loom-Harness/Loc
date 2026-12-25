@@ -882,7 +882,7 @@ workflow sweepRun {
   sweep: Sweep id
   create(t: SweepTick) by t.sweep {
     let js = Job.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
-    for j in js { with currentTenant = j.tenantId { send CloseJobCommand { id: j.id } } }
+    for j in js { with currentTenant = j.tenantId { send CloseJob { id: j.id } } }
   }
 }
 ```
@@ -1342,7 +1342,7 @@ commandHandler PingHandler(cmd: Ping): int {
   return 1
 }
 workflow Notify {
-  on(e: Pinged) { send CreateNoticeCommand { text: e.text } }   // runs in `cmd.to`
+  on(e: Pinged) { send CreateNotice { text: e.text } }   // runs in `cmd.to`
 }
 ```
 
@@ -1699,7 +1699,7 @@ workflow remind {
   create(e: PlanRepriced) by e.plan {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
-      with currentTenant = o.tenantId { send CreateReminderCommand { invoice: o.number, note: "repriced" } }
+      with currentTenant = o.tenantId { send CreateReminder { invoice: o.number, note: "repriced" } }
     }
   }
 }
@@ -1710,7 +1710,7 @@ Inside `with currentTenant = o.tenantId { â€¦ }` the body runs in `o`'s tenant â
 ```ts
 await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
   void currentUser;
-  await dispatchCreateReminderCommand(db, events, { invoice: o.number, note: "repriced" });
+  await dispatchCreateReminder(db, events, { invoice: o.number, note: "repriced" });
 });
 ```
 
