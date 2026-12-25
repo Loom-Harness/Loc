@@ -61,16 +61,16 @@ system WorkflowInstanceRecord {
   }
 
   test e2e "an instance is answered as its record lists it" against d {
-    let order = api.dispatch.placeOrder({ code: "A-1" })
-    let started = api.dispatch.ship(order, 2, "fragile")
+    let order = ShippingApi.placeOrder(code: "A-1")
+    let started = ShippingApi.ship(order: order.id, crates: 2, remark: "fragile")
     expect(started.crates).toBe(2)
-    expect(api.dispatch.shipment(order).crates).toBe(2)
-    expect(api.dispatch.shipments().items.first().crates).toBe(2)
-    expect(api.dispatch.remark(order)).toBe("fragile")
-    let weighed = api.dispatch.weigh(order, 750)
+    expect(ShippingApi.shipment(order: order.id).crates).toBe(2)
+    expect(ShippingApi.shipments().items.first().crates).toBe(2)
+    expect(ShippingApi.remark(order: order.id)).toBe("fragile")
+    let weighed = ShippingApi.weigh(order: order.id, grams: 750)
     expect(weighed.grams).toBe(750)
-    expect(api.dispatch.weight(order).grams).toBe(750)
-    expect(api.dispatch.weights().items.first().grams).toBe(750)
+    expect(ShippingApi.weight(order: order.id).grams).toBe(750)
+    expect(ShippingApi.weights().items.first().grams).toBe(750)
   }
 }
 

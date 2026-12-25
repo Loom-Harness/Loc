@@ -91,22 +91,22 @@ system RefusalParamsInBlocks {
 
   test e2e "a rule broken in a with block answers what the caller of the request may see" against d {
     as { id: "hanna", tenantId: "acme", role: "hr" }
-    let p = api.products.create({ name: "Lamp", price: 900, cost: 412 })
-    expect(api.shop.asPayroll({ product: p, to: 1 })).toThrow(422)
-    expect(api.shop.there({ product: p, org: "acme", to: 1 })).toThrow(422)
-    expect(api.shop.thereAsPayroll({ product: p, org: "acme", to: 1 })).toThrow(422)
-    expect(api.shop.asPayrollThere({ product: p, org: "acme", to: 1 })).toThrow(422)
+    let p = ShopApi.createProduct(name: "Lamp", price: 900, cost: 412)
+    expect(ShopApi.asPayroll(product: p.id, to: 1)).toThrow(422)
+    expect(ShopApi.there(product: p.id, org: "acme", to: 1)).toThrow(422)
+    expect(ShopApi.thereAsPayroll(product: p.id, org: "acme", to: 1)).toThrow(422)
+    expect(ShopApi.asPayrollThere(product: p.id, org: "acme", to: 1)).toThrow(422)
 
     as { id: "cleo", tenantId: "acme", role: "clerk" }
-    expect(api.products.getById(p).cost).toBe(null)
-    expect(api.shop.asPayroll({ product: p, to: 1 })).toThrow(422)
-    expect(api.shop.there({ product: p, org: "acme", to: 1 })).toThrow(422)
-    expect(api.shop.thereAsPayroll({ product: p, org: "acme", to: 1 })).toThrow(422)
-    expect(api.shop.asPayrollThere({ product: p, org: "acme", to: 1 })).toThrow(422)
+    expect(ShopApi.getProductById(id: p.id).cost).toBe(null)
+    expect(ShopApi.asPayroll(product: p.id, to: 1)).toThrow(422)
+    expect(ShopApi.there(product: p.id, org: "acme", to: 1)).toThrow(422)
+    expect(ShopApi.thereAsPayroll(product: p.id, org: "acme", to: 1)).toThrow(422)
+    expect(ShopApi.asPayrollThere(product: p.id, org: "acme", to: 1)).toThrow(422)
 
     // The block still does its work.
-    expect(api.shop.asPayroll({ product: p, to: 950 })).toBe(1)
-    expect(api.products.getById(p).price).toBe(950)
+    expect(ShopApi.asPayroll(product: p.id, to: 950)).toBe(1)
+    expect(ShopApi.getProductById(id: p.id).price).toBe(950)
   }
 }
 
