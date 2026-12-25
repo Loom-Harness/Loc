@@ -54,18 +54,17 @@ function storeName(resource: string): string {
   return `${lowerFirst(resource)}Store`;
 }
 
-/** One fingerprint input as TypeScript. */
-function scopeValue(input: CacheScopeInput): string {
-  return input.kind === "principal"
-    ? `${T.requireCurrentUser}()`
-    : `${T.requireCurrentUser}().${input.claim}`;
+/** One fingerprint input as TypeScript, of the caller of `work`. */
+function scopeValue(input: CacheScopeInput, work: string): string {
+  const user = `${T.userOf}(${work}.caller)`;
+  return input.kind === "principal" ? user : `${user}.${input.claim}`;
 }
 
 /** The caller's scope fingerprint: the JSON array of the plan's inputs. */
-function scopeFingerprintTs(read: CachedByIdRead): string {
+function scopeFingerprintTs(read: CachedByIdRead, work: string): string {
   return read.scope.length === 0
     ? `"[]"`
-    : `JSON.stringify([${read.scope.map(scopeValue).join(", ")}])`;
+    : `JSON.stringify([${read.scope.map((input) => scopeValue(input, work)).join(", ")}])`;
 }
 
 /** The lines that open a cached `GET /{id}` handler: a hit answers here.
@@ -82,13 +81,15 @@ export function renderCacheHit(
   idExpr: string,
   responseType: string,
   indent: string,
+  /** The variable that holds the request's `work`. */
+  work: string,
   http = "c",
   /** The exit that answers the stored wire. */
   exit = (wire: string): string => `${http}.json(${wire}, 200)`,
 ): string[] {
   const cache = cacheRef(read);
   return [
-    `${indent}const __scope = ${scopeFingerprintTs(read)};`,
+    `${indent}const __scope = ${scopeFingerprintTs(read, work)};`,
     `${indent}const __hit = await ${cache}.read(${idExpr}, __scope);`,
     `${indent}if (__hit) {`,
     `${indent}  if (__hit.${CACHE_ENTRY.etag} !== null) ${http}.header("${CACHE_ETAG_HEADER}", __hit.${CACHE_ENTRY.etag});`,

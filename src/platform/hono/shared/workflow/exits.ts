@@ -22,6 +22,7 @@ import {
   entryErrorTags,
 } from "../../../../ir/util/entry-result.js";
 import { repositoryName } from "../../../../util/naming.js";
+import { WORK } from "../body-frame.js";
 import { answered, answersMasked, MASK_USER, refusalType } from "../handler-answer.js";
 import { workflowStateType } from "../workflow-store-builder.js";
 
@@ -118,7 +119,7 @@ export function serializedResult(
 ): { pre: string[]; value: string } {
   const masked = answersMasked(t, ctx);
   return {
-    pre: masked ? [`    const ${MASK_USER} = ${TS.requireCurrentUser}();`] : [],
+    pre: masked ? [`    const ${MASK_USER} = ${WORK}.caller.user ?? null;`] : [],
     value: answered(t, "workflowResult", ctx, home).value,
   };
 }

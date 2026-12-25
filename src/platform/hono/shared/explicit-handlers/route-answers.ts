@@ -242,6 +242,7 @@ export function answerBody(at: {
           cachedId,
           cachedType,
           "    ",
+          WORK,
           "__c",
           (wire) => `${ref(tsNamed(NODE_MODULES.wire, "answer"))}(__c, ${wire}, 200)`,
         )
