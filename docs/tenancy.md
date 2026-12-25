@@ -29,13 +29,13 @@ system Billder {
 
   subdomain Billing {
     tenancy using Organization                  // the registry
-    context Catalog {                              // shared data: no marker
+    context Catalog has handlers {                              // shared data: no marker
       aggregate Plan is optimisticallyConcurrent { code: string  monthlyPrice: decimal }
     }
-    context Invoicing has multitenancy {           // tenant data
+    context Invoicing has multitenancy, handlers {           // tenant data
       aggregate Invoice is optimisticallyConcurrent { number: string  amountDue: decimal }
     }
-    context Accounts {
+    context Accounts has handlers {
       // The registry — named by `tenancy using`, no tenancy marker.  `has crud` is not
       // decoration: the signup bootstrap two sections down turns on `POST
       // /tenants` existing, and an aggregate with no `create` emits a

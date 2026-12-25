@@ -2,7 +2,7 @@
 system S {
   user { id: string  role: string  permissions: string[] }
   subdomain Shop {
-    context Shop {
+    context Shop has handlers {
       aggregate Order is optimisticallyConcurrent {
         sku: string
         qty: int

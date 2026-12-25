@@ -69,7 +69,10 @@ function dropParams(block) {
 /** `alias.` at the root of a chain, spelled `api.`. */
 function respell(text, alias, api, tail) {
   if (alias === api) return text;
-  return text.replace(new RegExp(`(?<![\\w.$"'/])(?<!\\b(?:on|aggregate)\\s+)${alias}(?=\\.${tail})`, "g"), api);
+  return text.replace(
+    new RegExp(`(?<![\\w.$"'/])(?<!\\b(?:on|aggregate)\\s+)${alias}(?=\\.${tail})`, "g"),
+    api,
+  );
 }
 
 /** The api parameters gone and their uses respelled.  `fragments`: the text may

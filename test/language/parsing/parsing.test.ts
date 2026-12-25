@@ -245,7 +245,7 @@ describe("parsing & validation of examples", () => {
         }
 
         subdomain Sales {
-          context Orders {
+          context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string

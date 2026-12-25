@@ -150,7 +150,7 @@ export const ROWS_C: Record<string, SlotRow> = {
     fixture: slotFx(
       `
 system S {
-  subdomain M { context C {
+  subdomain M { context C has handlers {
     aggregate P is optimisticallyConcurrent { name: string }
     response Out { a: string }
     query Q { a: string }

@@ -25,7 +25,7 @@ import {
 // AST refuses instead of rewriting the wrong line.
 
 const SOURCE = `system Shop {
-  context Sales {
+  context Sales has handlers {
     aggregate Order is optimisticallyConcurrent {
       total: Money
     }

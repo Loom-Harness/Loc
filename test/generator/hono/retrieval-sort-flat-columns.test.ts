@@ -8,7 +8,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system S {
-  subdomain B { context Billing {
+  subdomain B { context Billing has handlers {
     valueObject Addr { city: string  zip: string }
     aggregate Invoice is optimisticallyConcurrent, has crud { total: Money  addr: Addr }
     criterion Any() of Invoice = true

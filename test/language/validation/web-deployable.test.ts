@@ -41,7 +41,7 @@ describe("validator: web deployable", () => {
     const { errors } = await parseString(`
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
           }
         }

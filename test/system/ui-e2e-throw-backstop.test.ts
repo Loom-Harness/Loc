@@ -78,7 +78,7 @@ describe("ui e2e renderer — a dropped toThrow status is a loud failure, not a 
       withPlurals(`
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string

@@ -32,7 +32,7 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const SYS = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: money

@@ -8,7 +8,7 @@ import { parseRaw as parse } from "../../_helpers/index.js";
 // silently dropped by the `has(...)` guard in `addEdge`.
 describe("v1 buildSystemGraph — context nodes", () => {
   const SRC = `system Sales {
-  context Orders {
+  context Orders has handlers {
     aggregate Order is optimisticallyConcurrent {
       status: string
     }
@@ -38,7 +38,7 @@ describe("v1 buildSystemGraph — context nodes", () => {
 
   it("still wires the other edges alongside the new context node", () => {
     const D = `system Sales {
-  context Orders {
+  context Orders has handlers {
     aggregate Order is optimisticallyConcurrent {
       status: string
     }

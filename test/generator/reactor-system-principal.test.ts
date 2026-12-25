@@ -93,7 +93,7 @@ describe("reactor binds the system principal (ruling D1)", () => {
 system S {
   user { id: string  permissions: string[]  customerId: Customer id }
   subdomain D {
-    context Shop {
+    context Shop has handlers {
       aggregate Customer is optimisticallyConcurrent, has crud { name: string }
     }
   }

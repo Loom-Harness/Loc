@@ -379,7 +379,7 @@ describe("e2e payload — a CREATE result is the { id } envelope", () => {
   it("refuses it on an `extends` subtype too — the envelope does not depend on the fields", async () => {
     const src = `
       system S {
-        subdomain D { context C {
+        subdomain D { context C has handlers {
           abstract aggregate Party is optimisticallyConcurrent { name: string }
           aggregate Customer extends Party is optimisticallyConcurrent, has crud { creditLimit: int }
         } }

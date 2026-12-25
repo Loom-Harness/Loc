@@ -76,7 +76,7 @@ describe("agent-tool catalog", () => {
 
   it("loom_read_model's wire is the exposed record; members keep what the wire hides", async () => {
     const source = `system S {
-  subdomain M { context Sales { aggregate Order is optimisticallyConcurrent { total: int  note: string internal } } }
+  subdomain M { context Sales has handlers { aggregate Order is optimisticallyConcurrent { total: int  note: string internal } } }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable api { platform: node contexts: [Sales] dataSources: [st] port: 8080   serves: none
@@ -155,7 +155,7 @@ describe("agent-tool catalog", () => {
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none
 }
-  subdomain Selling { context Sales {
+  subdomain Selling { context Sales has handlers {
     aggregate Order is optimisticallyConcurrent, has crud { reference: string }
   } }
 }
@@ -180,7 +180,7 @@ describe("agent-tool catalog", () => {
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none
 }
-  subdomain Selling { context Sales {
+  subdomain Selling { context Sales has handlers {
     aggregate Order is optimisticallyConcurrent, has crud { reference: string }
   } }
 }
@@ -198,7 +198,7 @@ describe("agent-tool catalog", () => {
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none
 }
-  subdomain Selling { context Sales {
+  subdomain Selling { context Sales has handlers {
     aggregate Order is optimisticallyConcurrent, has crud { reference: string }
   } }
 }

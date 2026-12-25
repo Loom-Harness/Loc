@@ -157,6 +157,8 @@ const SRC = `system Shop {
           let g = 5
         }
       }
+      response TenantResponse { title: string, trackedAt: string, rowVersion: int }
+      response OrderResponse { sku: string, status: string, secretNote: string, trackedAt: string, rowVersion: int }
     }
   }
   deployable api { platform: node, contexts: [Sales], port: 3000, tenant: user.orgId, serves: none

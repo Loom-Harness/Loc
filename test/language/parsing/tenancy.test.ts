@@ -24,7 +24,7 @@ describe("tenancy using — the subdomain block and the deployable claim", () =>
         user { id: guid  tenantId: string }
         subdomain Billing {
           tenancy using Organization
-          context Accounts {
+          context Accounts has handlers {
             aggregate Organization is optimisticallyConcurrent { name: string }
           }
         }
@@ -49,7 +49,7 @@ describe("tenancy using — the subdomain block and the deployable claim", () =>
     const { model, errors } = await parseString(`
       system D {
         user { id: guid  orgId: string }
-        subdomain M { tenancy using Org context C {
+        subdomain M { tenancy using Org context C has handlers {
           aggregate Org is optimisticallyConcurrent { name: string }
         }}
         deployable api { platform: node contexts: [C] port: 3000 auth: required tenant: user.orgId serves: none }

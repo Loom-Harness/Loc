@@ -177,7 +177,7 @@ describe("python: a keyword-named repository read by a handler", () => {
       withPlurals(`
       system KwRepo {
         subdomain S {
-          context C {
+          context C has handlers {
             aggregate A is optimisticallyConcurrent, has crud { n: int }
             criterion ByN(n: int) of A = this.n == n
             queryHandler ListByN(n: int): A[] {
@@ -528,7 +528,7 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
       withPlurals(`
       system Plain {
         subdomain S {
-          context C {
+          context C has handlers {
             aggregate Note is optimisticallyConcurrent, has crud {
               title: string
               operation retitle(next: string) {

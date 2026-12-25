@@ -113,7 +113,7 @@ language Domain { term Appt { plural: Appts } }
 
   it("an enum inside a flattened value object is covered too", async () => {
     const sql = await initialSql(`system M {
-      subdomain S { context C {
+      subdomain S { context C has handlers {
         enum Country { nl, be }
         valueObject Address { line1: string  country: Country }
         aggregate Appt is optimisticallyConcurrent { label: string  shipTo: Address  derived display: string = label }

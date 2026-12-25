@@ -181,7 +181,7 @@ system SalesSystem {
 }
 
 // The existing source, unchanged:
-context Sales {
+context Sales has handlers {
   aggregate Order is optimisticallyConcurrent {
     total: int
   }

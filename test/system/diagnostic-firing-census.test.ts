@@ -994,7 +994,7 @@ system S {
   "loom.auth-ui-missing": `
 system P {
   user { id: string }
-  subdomain D { context Orders { aggregate Order { total: int } } }
+  subdomain D { context Orders has handlers { aggregate Order { total: int } } }
   ui W { }
   deployable api { platform: node contexts: [Orders] auth: required port: 3000 serves: none }
   deployable web { platform: web design: mantine targets: api ui: W port: 3001 }
@@ -3110,8 +3110,8 @@ system S {
 
   "loom.migration-move-across-databases": `
 system S {
-  subdomain D1 { context A { aggregate Keep has crud { name: string } } }
-  subdomain D2 { context B { aggregate Note has crud { name: string } } }
+  subdomain D1 { context A has handlers { aggregate Keep has crud { name: string } } }
+  subdomain D2 { context B has handlers { aggregate Note has crud { name: string } } }
   deployable one { platform: node, contexts: [A], port: 3000, serves: none
 }
   deployable two { platform: node, contexts: [B], port: 3001, serves: none
@@ -3121,8 +3121,8 @@ migration "m" { A.Note -> B.Note }`,
   "loom.migration-move-across-deployable-databases": `
 system S {
   subdomain D {
-    context A { aggregate Keep has crud { name: string } }
-    context B { aggregate Note has crud { name: string } }
+    context A has handlers { aggregate Keep has crud { name: string } }
+    context B has handlers { aggregate Note has crud { name: string } }
   }
   storage pg { type: postgres }
   storage pg2 { type: postgres }

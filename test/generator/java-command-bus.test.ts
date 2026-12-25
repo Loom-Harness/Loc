@@ -27,6 +27,8 @@ const SOURCE = `system Shop {
         let o = Order.get(q.id)
         return q.prefix + o.carrier
       }
+      response OrderResponse { code: string, carrier: string, rowVersion: int }
+      command CreateOrder { code: string, carrier: string = "" }
     }
   }
   storage pg { type: postgres }

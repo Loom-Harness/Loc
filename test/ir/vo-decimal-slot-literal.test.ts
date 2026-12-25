@@ -29,7 +29,7 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = `
 system P {
   subdomain D {
-    context Sales {
+    context Sales has handlers {
       valueObject Cost {
         amount: decimal
         currency: string

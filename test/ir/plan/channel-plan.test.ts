@@ -16,7 +16,7 @@ import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 const SOURCE = `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation place() {
@@ -65,6 +65,7 @@ system Acme {
           send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
+      response ShipmentResponse { orderRef: Orders.Order id, status: string, rowVersion: int }
     }
   }
   storage primary { type: postgres }

@@ -26,7 +26,7 @@ const MODEL = `
   requirement R-001 { type: UserStory  title: "complete" }
   requirement R-002 { type: UserStory  title: "lifecycle" }
   system FieldOps {
-    subdomain Core { context Ops {
+    subdomain Core { context Ops has handlers {
       aggregate WorkOrder { operation complete() {}  test "complete works" verifies TC-001 { expect(1 + 1).toBe(2) } }
     } }
     deployable api { platform: node  contexts: [Ops]  serves: none }
@@ -128,7 +128,7 @@ describe("a declared test with no `verifies` is not an unknown test", () => {
     const two = await build(`
       requirement R-001 { type: UserStory  title: "a" }
       system P {
-        subdomain Core { context Core { aggregate W { operation touch() {} } } }
+        subdomain Core { context Core has handlers { aggregate W { operation touch() {} } } }
         deployable honoApi   { platform: node    contexts: [Core]  serves: none }
         deployable dotnetApi { platform: dotnet  contexts: [Core]  serves: none }
         test e2e "creates" against honoApi verifies TC-001 { expect(1 + 1).toBe(2) }
@@ -193,7 +193,7 @@ describe("why a declared test has no result", () => {
     const twoUnits = await build(`
       requirement R-001 { type: UserStory  title: "a" }
       system S {
-        subdomain M { context C { aggregate A {
+        subdomain M { context C has handlers { aggregate A {
           operation go() {}
           test "one" verifies TC-001 { expect(1 + 1).toBe(2) }
           test "two" verifies TC-001 { expect(1 + 1).toBe(2) }
@@ -295,7 +295,7 @@ describe("--from-playwright adapter", () => {
     const ui = await build(`
       requirement R-001 { type: UserStory  title: "A widget can be created in the UI" }
       system VerifyProbe {
-        subdomain Core { context Core { aggregate Widget { operation touch() {} } } }
+        subdomain Core { context Core has handlers { aggregate Widget { operation touch() {} } } }
         ui WebApp has scaffold(subdomains: [Core]) {}
         deployable api    { platform: node   contexts: [Core]  serves: none }
         deployable webApp { platform: web design: mantine  targets: api  ui: WebApp }

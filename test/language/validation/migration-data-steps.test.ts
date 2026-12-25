@@ -12,7 +12,7 @@ import { parseString } from "../../_helpers/parse.js";
 const SYS = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       enum OrderStatus { Pending, Confirmed }
       valueObject Cost { amount: decimal  currency: string }
       aggregate Order is optimisticallyConcurrent {

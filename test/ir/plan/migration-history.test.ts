@@ -20,13 +20,13 @@ import { systemsOf, theSystem } from "../../_helpers/system-view.js";
 const SRC = `
 system S {
   subdomain Core {
-    context Sales {
+    context Sales has handlers {
       aggregate Order is changeAudited, optimisticallyConcurrent, has crud { ref: string  operation confirm() { } }
     }
-    context Billing {
+    context Billing has handlers {
       aggregate Invoice is optimisticallyConcurrent, has crud { total: int provenanced }
     }
-    context Plain {
+    context Plain has handlers {
       aggregate Note is optimisticallyConcurrent, has crud { text: string }
     }
   }

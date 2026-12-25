@@ -141,7 +141,7 @@ describe("loom.if-stmt-page-body-unsupported", () => {
   // `targets:`), so it is spelled out rather than folded into the loop above.
   it("errors on a phoenixLiveView page action too", async () => {
     const src = `system S {
-  subdomain M { context C {
+  subdomain M { context C has handlers {
     aggregate Task is optimisticallyConcurrent { title: string }
   } }
   storage primary { type: postgres }
@@ -179,7 +179,7 @@ describe("loom.if-stmt-page-body-unsupported", () => {
 
   it("reaches an `if` inside a store action too", async () => {
     const src = `system S {
-  subdomain M { context C {
+  subdomain M { context C has handlers {
     aggregate Task is optimisticallyConcurrent { title: string }
   } }
   storage primary { type: postgres }

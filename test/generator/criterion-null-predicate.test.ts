@@ -67,7 +67,7 @@ describe("F-039 — a null test in a criterion", () => {
       withPlurals(`
       system Ord {
         subdomain S {
-          context C {
+          context C has handlers {
             aggregate Step is optimisticallyConcurrent, has crud {
               label: string
               derived display: string = label

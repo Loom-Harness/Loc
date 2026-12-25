@@ -12,7 +12,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const BUTTON_SOURCE = `
   system Smoke {
     subdomain Sales {
-      context Orders {
+      context Orders has handlers {
         aggregate Order is optimisticallyConcurrent, has crud { total: int }
       }
     }

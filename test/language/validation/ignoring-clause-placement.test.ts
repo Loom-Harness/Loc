@@ -54,7 +54,7 @@ const withProjection = (clauses: string) => `
 const LEGAL_READS = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-    subdomain D { context C {
+    subdomain D { context C has handlers {
       criterion BigOrders() of Order = this.total > 0
       aggregate Order is softDeletable, optimisticallyConcurrent { total: int }
       criterion OrdersRecent of Order = this.total > 0

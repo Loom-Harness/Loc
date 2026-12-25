@@ -42,7 +42,7 @@ describe("named `action` declarations", () => {
   it("parses an `action name(p: T) { … }` member on a page (params + body)", async () => {
     const { model, errors } = await parse(`
       system Demo {
-        subdomain S { context C { aggregate Customer is optimisticallyConcurrent { name: string } } }
+        subdomain S { context C has handlers { aggregate Customer is optimisticallyConcurrent { name: string } } }
         ui Web {
           page NewCustomer {
             route: "/new"
@@ -100,7 +100,7 @@ describe("named `action` declarations", () => {
     const { errors } = await parse(`
       system Demo {
         subdomain S {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent {
               name: string
               action: string

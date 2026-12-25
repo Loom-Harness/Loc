@@ -92,7 +92,7 @@ describe("typescript generator — retrieval", () => {
 const LOADS_SRC = `
   system Sys {
     subdomain D {
-      context Sales {
+      context Sales has handlers {
         aggregate Order is optimisticallyConcurrent {
           status: string
           contains lines: Line[]

@@ -16,7 +16,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
   system Sys {
     subdomain Sales {
-      context Sales {
+      context Sales has handlers {
         enum OrderStatus { Draft, Confirmed, Cancelled }
         aggregate Order is optimisticallyConcurrent, has crud {
           reference: string

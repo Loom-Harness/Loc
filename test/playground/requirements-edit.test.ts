@@ -29,7 +29,7 @@ requirement AC-001 parent US-001 {
 
 system Shop {
   subdomain Identity {
-    context Auth {
+    context Auth has handlers {
       aggregate LoginSession {
         operation start() {}
       }

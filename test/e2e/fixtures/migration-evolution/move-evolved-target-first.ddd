@@ -17,6 +17,10 @@ system MoveEvo {
         operation charge(amount: int) { emit Charged { ledgerId: id, amount: amount } }
         apply(e: Charged) { balance := balance + e.amount }
       }
+      response NoteResponse { text: string, rowVersion: int, lines: LineResponse[] }
+      response LineResponse { sku: string }
+      response LedgerResponse { balance: int }
+      command CreateNote { text: string }
     }
   }
   subdomain Notes {

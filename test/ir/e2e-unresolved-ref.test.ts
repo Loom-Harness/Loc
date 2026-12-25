@@ -129,7 +129,7 @@ describe("validator — e2e unresolved ref", () => {
     const src = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }

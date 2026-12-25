@@ -236,7 +236,7 @@ describe("F10 — no ComputedScopes warning on an unresolved reference", () => {
     fs.writeFileSync(
       file,
       `system S {
-         subdomain Sub { context C {
+         subdomain Sub { context C has handlers {
            aggregate Task is optimisticallyConcurrent, has crud { title: str }
          } }
          ui WebApp has scaffold(subdomains: [Sub]) { }

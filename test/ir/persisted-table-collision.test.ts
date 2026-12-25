@@ -164,7 +164,7 @@ const INFRA = new Set([
  *  event log (eventLog aggregate + eventSourced workflow), TPH and TPC. */
 const EVERY_KIND = `
 system K {
-  subdomain S { context Ctx {
+  subdomain S { context Ctx has handlers {
     valueObject Cost { amount: int }
     aggregate Tag is optimisticallyConcurrent, has crud { name: string }
     aggregate Order is optimisticallyConcurrent, has crud {

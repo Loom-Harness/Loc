@@ -68,7 +68,7 @@ function summaryLines(stream: string): string[] {
 const IR_WARNED = `
 system WarnSystem {
   subdomain D {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
@@ -91,7 +91,7 @@ system WarnSystem {
 const IR_BROKEN = `
 system Shop {
   subdomain D {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
@@ -165,7 +165,7 @@ describe("ddd parse — one summary, counting every phase", () => {
       write(`
 system Both {
   subdomain D {
-    context Orders {
+    context Orders has handlers {
       enum OrderStatus { Open Closed }
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string

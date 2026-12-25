@@ -126,14 +126,14 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
         user { id: guid  orgId: string  tenantId: string }
         subdomain Billing {
           tenancy using Organization
-          context Invoicing {
+          context Invoicing has handlers {
             aggregate Invoice is tenantOwned, optimisticallyConcurrent {
               number: string
               legacyTenant: string
               filter this.legacyTenant == currentUser.tenantId
             }
           }
-          context Accounts {
+          context Accounts has handlers {
             aggregate Organization is optimisticallyConcurrent { name: string }
           }
         }

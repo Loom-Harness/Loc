@@ -1744,7 +1744,7 @@ language Domain { term Order { plural: Orders } }
       system S {
         subdomain Customers { context C { aggregate Customer is optimisticallyConcurrent { name: string  derived display: string = name } } }
         subdomain Sales {
-          context T {
+          context T has handlers {
             aggregate Order is optimisticallyConcurrent {
               customerId: Customer id
             }

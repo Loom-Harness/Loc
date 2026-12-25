@@ -142,7 +142,7 @@ describe("print-structural round-trip — payload / channel / inheritance / axes
   it("deployable realization-axes block: platform { persistence }", () => {
     expectRoundTrips(`system S {
   subdomain D {
-    context C {
+    context C has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
       }

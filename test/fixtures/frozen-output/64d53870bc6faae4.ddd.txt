@@ -43,6 +43,9 @@ system Desk {
           send CreateTicket3 { subject: "x", requester: c, watcher: currentUser.customerId != null ? currentUser.customerId : null }
         }
       }
+      response CustomerResponse { name: string, rowVersion: int }
+      response TicketResponse { subject: string, requester: Customer id, watcher: Customer id?, qty: int, rowVersion: int }
+      command CreateCustomer { name: string }
     }
   }
   storage primary { type: postgres }

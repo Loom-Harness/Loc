@@ -42,7 +42,7 @@ const prim = (name: PrimitiveName): TypeSpec => ({
 // clause, and a named invariant.
 const SRC = `system Shop {
 
-  context Sales {
+  context Sales has handlers {
 
     // ── Order — the sales root ──────────────────────────────
     aggregate Order is optimisticallyConcurrent {

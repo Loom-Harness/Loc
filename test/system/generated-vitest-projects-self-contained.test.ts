@@ -38,7 +38,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 const SYS = `
   system Shop {
     subdomain Sales {
-      context Orders {
+      context Orders has handlers {
         aggregate Order is optimisticallyConcurrent, has crud {
           code: string
           qty: int

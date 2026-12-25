@@ -16,7 +16,7 @@ import { theSystem } from "../_helpers/system-view.js";
 const SRC = `
 system Sys {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent {
         name: string
         invariant name.length > 0

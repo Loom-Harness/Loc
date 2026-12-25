@@ -49,7 +49,7 @@ function write(name: string, source: string): string {
 const IR_BROKEN = `
 system Shop {
   subdomain D {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
@@ -122,7 +122,7 @@ describe("ddd parse — IR-level validation", () => {
 const IR_WARNED = `
 system WarnSystem {
   subdomain D {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }

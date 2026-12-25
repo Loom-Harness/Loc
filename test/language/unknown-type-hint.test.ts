@@ -39,7 +39,7 @@ describe("unknown-type hint candidates are declared types, not every named node"
   it("does not suggest a scaffold-synthesised page state variable ('data')", async () => {
     const { errors } = await parseString(`
       system S {
-        context C {
+        context C has handlers {
           aggregate A is optimisticallyConcurrent, has crud { occurredOn: moment  name: string }
         }
         ui U has scaffold(contexts: [C]) { }

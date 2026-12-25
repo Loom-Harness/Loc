@@ -12,7 +12,7 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const SOURCE = `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order has crud { status: string }
       published event OrderPlaced { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }

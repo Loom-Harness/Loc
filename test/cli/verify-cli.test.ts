@@ -14,7 +14,7 @@ const DDL = `
   requirement US-001 { type: UserStory  title: "Login" }
   requirement AC-001 parent US-001 { type: AcceptanceCriteria  title: "valid creds" }
   system Shop {
-    subdomain M { context C {
+    subdomain M { context C has handlers {
       aggregate A { operation go() {}  test "go works" verifies TC-001 { expect(1 + 1).toBe(2) } }
     } }
     storage pg { type: postgres }
@@ -255,7 +255,7 @@ describe("ddd verify — missing evidence fails the gate", () => {
       `
       requirement R-001 { type: UserStory  title: "A widget can be created" }
       system VerifyProbe {
-        subdomain Core { context Core {
+        subdomain Core { context Core has handlers {
           aggregate Widget { operation touch() {} }
         } }
         storage pg { type: postgres }
@@ -446,7 +446,7 @@ describe("ddd verify — several runner reports (N6)", () => {
     requirement R-001 { type: UserStory  title: "complete" }
     requirement R-002 { type: UserStory  title: "lifecycle" }
     system FieldOps {
-      subdomain Core { context Ops {
+      subdomain Core { context Ops has handlers {
         aggregate WorkOrder {
           operation complete() {}
           test "complete works" verifies TC-001 { expect(1 + 1).toBe(2) }

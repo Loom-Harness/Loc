@@ -29,7 +29,7 @@ valueObject Cost {
 
 system Sys {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order {
         total: Cost
         cur: CurrencyCode
@@ -37,7 +37,7 @@ system Sys {
     }
   }
   subdomain Billing {
-    context Invoices {
+    context Invoices has handlers {
       aggregate Invoice {
         total: Cost
         cur: CurrencyCode

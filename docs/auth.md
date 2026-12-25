@@ -247,7 +247,7 @@ system Acme {
       ordersRead
     }
 
-    context Orders {
+    context Orders has handlers {
       enum OrderStatus { Draft, Confirmed, Cancelled }
 
       aggregate Customer is optimisticallyConcurrent { name: string }
