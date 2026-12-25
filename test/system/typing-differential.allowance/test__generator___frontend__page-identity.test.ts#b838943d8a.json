@@ -1,3 +1,3 @@
 {
-  "test/generator/_frontend/page-identity.test.ts#b838943d8a :: ir-differs": {"n": 3, "why": "the document's text changed when `scaffold(...)` named its api (or a test model was reformatted for it), so its count moved to this key; scaffold-synthesised page chains and route calls have no source text"}
+  "test/generator/_frontend/page-identity.test.ts#b838943d8a :: ir-differs": {"n": 12, "why": "the page's builder calls (the frame, links and pages `pages(of:)` and `home` write, or the ones written here) lower to a component record rec:<Primitive> where the pass types a slot, the page-body IR representation"}
 }

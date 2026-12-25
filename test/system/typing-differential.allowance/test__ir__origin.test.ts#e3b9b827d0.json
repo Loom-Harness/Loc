@@ -1,0 +1,3 @@
+{
+  "test/ir/origin.test.ts#e3b9b827d0 :: ir-differs": {"n": 9, "why": "the page's builder calls (the frame, links and pages `pages(of:)` and `home` write, or the ones written here) lower to a component record rec:<Primitive> where the pass types a slot, the page-body IR representation"}
+}

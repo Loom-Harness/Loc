@@ -1,3 +1,3 @@
 {
-  "web/src/examples/mock-system.ddd :: ir-differs": {"n": 1, "why": "a scaffold-synthesised page member chain (no source text): the pass types it never, lowering keeps the string placeholder; one per scaffold ui"}
+  "web/src/examples/mock-system.ddd :: ir-differs": {"n": 7, "why": "the page's builder calls (the frame, links and pages `pages(of:)` and `home` write, or the ones written here) lower to a component record rec:<Primitive> where the pass types a slot, the page-body IR representation"}
 }

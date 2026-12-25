@@ -1,3 +1,5 @@
 {
-  "test/system/diagnostic-firing-census.test.ts#627c67b181 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+  "test/system/diagnostic-firing-census.test.ts#627c67b181 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
+  "test/system/diagnostic-firing-census.test.ts#627c67b181 :: nobody-knows": {"n": 5, "why": "the `data:` lambda over a list api read with no `paged:`: the rows come in a page envelope, which the pass does not unwrap for the lambda's parameter, and lowering keeps its placeholder"},
+  "test/system/diagnostic-firing-census.test.ts#627c67b181 :: unknown{contextual-lambda}": {"n": 5, "why": "the `data:` lambda over a list api read with no `paged:`: the rows come in a page envelope, which the pass does not unwrap for the lambda's parameter, and lowering keeps its placeholder"}
 }

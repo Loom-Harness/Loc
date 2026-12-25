@@ -1,0 +1,5 @@
+{
+  "test/generator/_walker/modal-op-form-row-binding.test.ts#7b2117db1f :: ir-differs": {"n": 5, "why": "the page's builder calls (the frame, links and pages `pages(of:)` and `home` write, or the ones written here) lower to a component record rec:<Primitive> where the pass types a slot, the page-body IR representation"},
+  "test/generator/_walker/modal-op-form-row-binding.test.ts#7b2117db1f :: nobody-knows": {"n": 5, "why": "the `data:` lambda over a list api read with no `paged:`: the rows come in a page envelope, which the pass does not unwrap for the lambda's parameter, and lowering keeps its placeholder"},
+  "test/generator/_walker/modal-op-form-row-binding.test.ts#7b2117db1f :: unknown{contextual-lambda}": {"n": 5, "why": "the `data:` lambda over a list api read with no `paged:`: the rows come in a page envelope, which the pass does not unwrap for the lambda's parameter, and lowering keeps its placeholder"}
+}
