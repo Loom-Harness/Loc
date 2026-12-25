@@ -193,7 +193,7 @@ system Helpdesk {
       // One read gate per aggregate: `mine` is agent-gated like every other Ticket
       // read. A customer's own-ticket view needs its own exposure (a queryHandler
       // with `requires currentUser.customerId != null` over a criterion).
-      policy { read Ticket requires currentUser.role == agent }
+      policy { read Ticket requires currentUser.isSystem || currentUser.role == agent }
     }
   }
 

@@ -9,6 +9,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
 import { snake } from "../../../util/naming.js";
 import { browserBackplaneEvents } from "../../plan/channel-bindings.js";
+import { isPublishedDecl } from "../../plan/published-part.js";
 import type {
   BoundedContextIR,
   DeclaredSystemIR,
@@ -47,7 +48,16 @@ export function validateComposeUniqueness(sys: DeclaredSystemIR, diags: LoomDiag
     if (list) list.push(owner);
     else ownersByPort.set(port, [owner]);
   };
-  for (const d of sys.deployables) addOwner(d.port, `deployable '${d.name}'`);
+  for (const d of sys.deployables) {
+    addOwner(d.port, `deployable '${d.name}'`);
+    if (d.port < 1 || d.port > 65535)
+      diags.push({
+        severity: "error",
+        code: "loom.deployable-port-range",
+        message: diagMessage("loom.deployable-port-range", { deployable: d.name, port: d.port }),
+        source: `${sys.name}/${d.name}`,
+      });
+  }
   // The bundled Keycloak never collides: the emitter (`keycloakHostPort` in
   // src/system/index.ts) publishes it on the first free port >= 8081,
   // stepping past any port a deployable claims.
@@ -168,6 +178,29 @@ export function validateChannelWiring(sys: DeclaredSystemIR, diags: LoomDiagnost
     for (const e of c.events) declaredIn.set(e.name, [...(declaredIn.get(e.name) ?? []), name]);
   const carriersOf = (event: string): string[] =>
     [...channelOwner].filter(([, o]) => o.carries.includes(event)).map(([name]) => name);
+
+  // An event no deployable reads off its bound channel is read outside the
+  // system, so it is part of what the context publishes.
+  const readHere = new Set(
+    sys.deployables.flatMap((d) => [...consumedEventsOf(d), ...relayedEvents(sys, d)]),
+  );
+  for (const [chName, csNames] of activeBindings) {
+    const owner = channelOwner.get(chName);
+    for (const name of owner?.carries ?? []) {
+      const event = ctxByName.get(owner!.ctxName)?.events.find((e) => e.name === name);
+      if (!event || isPublishedDecl(event) || readHere.has(name)) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.channel-internal-event",
+        message: diagMessage("loom.channel-internal-event", {
+          event: name,
+          chName,
+          csName: csNames[0],
+        }),
+        source: `${owner!.ctxName}/${chName}`,
+      });
+    }
+  }
 
   for (const dep of sys.deployables) {
     const consumed = consumedEventsOf(dep);

@@ -17,6 +17,8 @@ import {
 import { seededOrgId, tenantSourceOf } from "../ir/plan/tenant-source.js";
 import { advancesTime } from "../ir/plan/test-clock.js";
 import { failedRecords, failsSends, settlesDelivery } from "../ir/plan/test-delivery.js";
+import { servesSeatMember } from "../ir/plan/test-members.js";
+import { e2ePrincipalsOfTest, memberRoleOf, tokenPrincipal } from "../ir/plan/test-principal.js";
 import type {
   BoundedContextIR,
   DeclaredSystemIR,
@@ -24,6 +26,7 @@ import type {
   ExprIR,
   Platform,
   SubdomainIR,
+  SystemIR,
   TestE2EIR,
   TestPrincipalIR,
   TestStmtIR,
@@ -35,12 +38,17 @@ import { walkExprDeep } from "../ir/util/walk.js";
 import { platformFor } from "../platform/registry.js";
 import { intrinsicKey } from "../util/intrinsics.js";
 import { escapeTsIdent } from "../util/naming.js";
-import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "../util/principal.js";
+import {
+  ACCESS_REASON_HEADER,
+  CURRENT_TENANT_HEADER,
+  INVITE_EMAIL_CLAIM,
+} from "../util/principal.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
 import { DURATION_UNIT_MS } from "../util/temporal.js";
 import {
   TEST_CLOCK_PATH,
   TEST_FAIL_SEND_PATH,
+  TEST_MEMBER_PATH,
   TEST_RESET_ENV,
   TEST_RESET_HEADER,
   TEST_RESET_PATH,
@@ -84,6 +92,8 @@ interface RenderCtx {
   /** Some block of the suite declares an `as { … }` principal, so every
    *  block sets the `__principal` slot (its own, or null). */
   principals?: boolean;
+  /** The system as the block's backend sees it: its one tenancy. */
+  view: SystemIR;
   /** Some block of the suite has an `in { tenant }` line, so every block resets
    *  the `__orgHeaders` slot. */
   tenantContexts?: boolean;
@@ -145,6 +155,10 @@ export function renderE2EFile(
   const tenantContexts = apiTests.some((t) => t.statements.some((s) => s.kind === "org-context"));
   const moves = apiTests.some((t) => advancesTime(t.statements));
   const delivers = apiTests.some((t) => actsOnDelivery(t.statements));
+  // The backends that keep the memberships some `as { role: … }` clause names.
+  const seated = sys.deployables
+    .filter((d) => carriesTestHooks(d) && servesSeatMember(deployableView(sys, d), d.contextNames))
+    .map((d) => serviceSlug(d.name));
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { describe, it, expect } from "vitest";`);
@@ -198,6 +212,7 @@ export function renderE2EFile(
     for (const d of compatible) {
       const ctx: RenderCtx = {
         sys,
+        view: deployableView(sys, d),
         deployable: d,
         operations: operationsOf(d),
         locals: new Set(),
@@ -229,7 +244,9 @@ export function renderE2EFile(
   }
   // Under sign-in, a principal some dev-realm user carries signs in as them.
   const signIns =
-    principals && sys.auth && devIdp?.users ? principalSignIns(apiTests, devIdp.users) : undefined;
+    principals && sys.auth && devIdp?.users
+      ? principalSignIns(sys, apiTests, devIdp.users)
+      : undefined;
   if (devIdp) {
     lines.push(
       signIns ? renderDevIdpBearerWithSignIns(devIdp, signIns) : renderDevIdpBearer(devIdp),
@@ -270,12 +287,16 @@ export function renderE2EFile(
     lines.push(tenantContexts ? throughOrgFetch(src) : src);
     lines.push("");
   }
-  if (moves || delivers) {
+  if (moves || delivers || seated.length > 0) {
     const hooked = sys.deployables.filter(carriesTestHooks).map((d) => serviceSlug(d.name));
     lines.push(hookHelper(hooked));
     lines.push("");
     if (moves) {
       lines.push(clockHelpers());
+      lines.push("");
+    }
+    if (seated.length > 0) {
+      lines.push(memberHelper(seated));
       lines.push("");
     }
     if (delivers) {
@@ -346,11 +367,12 @@ function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer =
   // dev-stub identity, sent as the `x-dev-claims` header of every request
   // below (null ⇒ the env principal).  Set before the reset so a body line's
   // switch never leaks into the next block.
-  if (ctx.principals) out.push(`  __principal = ${renderPrincipalClaims(t.principal)};`);
+  if (ctx.principals) out.push(`  __principal = ${renderPrincipalClaims(t.principal, ctx)};`);
   if (ctx.tenantContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
   out.push(`  await __resetState(base);`);
   if (ctx.moves) out.push(`  await __resetClocks();`);
   if (ctx.delivers) out.push(`  await __resetDelivery();`);
+  out.push(...seatMember(t.principal, ctx).map((l) => `  ${l}`));
   for (const s of t.statements) {
     const rendered = renderE2EStmt(s, ctx);
     if (rendered) out.push(...rendered.split("\n").map((l) => `  ${l}`));
@@ -494,7 +516,8 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
     // A body `as { … }` line: the requests after it carry these claims.
     // A new principal starts in its home tenant: the operating context resets.
     const reset = ctx.tenantContexts ? `\n__orgHeaders = {};\n__orgPath = "";` : "";
-    return `__principal = ${renderPrincipalClaims(s.principal)};${reset}`;
+    const seat = seatMember(s.principal, ctx).map((l) => `\n${l}`);
+    return `__principal = ${renderPrincipalClaims(s.principal, ctx)};${reset}${seat.join("")}`;
   }
   // A test statement we can't lower must fail generation loudly: silently
   // emitting a comment would drop the assertion and ship a green-but-empty
@@ -1312,10 +1335,28 @@ const BEARER_FROM_ENV = "const token = process.env.E2E_BEARER_TOKEN;";
 
 /** A principal's claims as the JSON object the dev-stub header carries —
  *  keyed by declared `user` field name — or `null` for no clause. */
-function renderPrincipalClaims(p: TestPrincipalIR | undefined): string {
+function renderPrincipalClaims(p: TestPrincipalIR | undefined, ctx: RenderCtx): string {
   if (!p) return "null";
   // A claim name is a `user` field name — always a bare identifier.
-  return `{ ${p.claims.map((c) => `${c.name}: ${JSON.stringify(c.value)}`).join(", ")} }`;
+  return `{ ${tokenPrincipal(ctx.view, p)
+    .claims.map((c) => `${c.name}: ${JSON.stringify(c.value)}`)
+    .join(", ")} }`;
+}
+
+/** The line that gives an `as { role: … }` principal its membership, where roles
+ *  are memberships. */
+function seatMember(p: TestPrincipalIR | undefined, ctx: RenderCtx): string[] {
+  const role = p && memberRoleOf(ctx.view, p);
+  if (!role) return [];
+  const claim = (name: string): string =>
+    JSON.stringify(p.claims.find((c) => c.name === name)?.value ?? null);
+  const member = [
+    `user: ${claim("id")}`,
+    `tenant: ${claim(ctx.view.tenancy!.claimField)}`,
+    `role: ${JSON.stringify(role.value)}`,
+    `email: ${claim(INVITE_EMAIL_CLAIM)}`,
+  ];
+  return [`await __seatMember({ ${member.join(", ")} });`];
 }
 
 const DEV_CLAIMS_FROM_ENV = "const claims = process.env.E2E_DEV_CLAIMS;";
@@ -1343,10 +1384,10 @@ function __orgFetch(url: string, init?: RequestInit): Promise<Response> {
 function hookHelper(deployables: readonly string[]): string {
   return `const __HOOKED = [${deployables.map((d) => `"${d}"`).join(", ")}];
 
-async function __hook(path: string, what: string, body: unknown): Promise<unknown[]> {
+async function __hook(path: string, what: string, body: unknown, on = __HOOKED): Promise<unknown[]> {
   const token = process.env.${TEST_RESET_TOKEN_ENV} ?? "";
   const answers: unknown[] = [];
-  for (const name of __HOOKED) {
+  for (const name of on) {
     const url = \`\${ENDPOINTS[name]}\${path}\`;
     if (token === "" || !__isLoopbackBase(url)) {
       throw new Error(
@@ -1362,6 +1403,16 @@ async function __hook(path: string, what: string, body: unknown): Promise<unknow
     answers.push(await response.json());
   }
   return answers;
+}`;
+}
+
+/** The suite's half of an `as { role: … }` principal. */
+function memberHelper(seated: readonly string[]): string {
+  return `// Roles are memberships: \`as { role: … }\` gives the person an active one.
+type __Member = { user: string; tenant: string; role: string; email: string | null };
+
+async function __seatMember(member: __Member): Promise<void> {
+  await __hook(${JSON.stringify(TEST_MEMBER_PATH)}, "\`as { role: … }\`", member, [${seated.map((d) => `"${d}"`).join(", ")}]);
 }`;
 }
 
@@ -1472,12 +1523,17 @@ interface PrincipalSignIns {
 /** Each `as { … }` principal of the suite with the first dev-realm user whose
  *  token carries all the claims it names.  `demo` comes first in the realm, so
  *  a principal it satisfies signs in as it. */
-function principalSignIns(tests: readonly TestE2EIR[], available: DevIdpUser[]): PrincipalSignIns {
+function principalSignIns(
+  sys: DeclaredSystemIR,
+  tests: readonly TestE2EIR[],
+  available: DevIdpUser[],
+): PrincipalSignIns {
   const users: Record<string, DevIdpUser> = {};
-  const principals = tests.flatMap((t) => [
-    ...(t.principal ? [t.principal] : []),
-    ...t.statements.flatMap((s) => (s.kind === "principal" ? [s.principal] : [])),
-  ]);
+  const principals = tests.flatMap((t) => {
+    const target = sys.deployables.find((d) => d.name === t.deployableName);
+    const declared = e2ePrincipalsOfTest(t);
+    return target ? declared.map((p) => tokenPrincipal(deployableView(sys, target), p)) : declared;
+  });
   for (const principal of principals) {
     const claims = Object.fromEntries(principal.claims.map((c) => [c.name, c.value]));
     const match = available.find((u) =>

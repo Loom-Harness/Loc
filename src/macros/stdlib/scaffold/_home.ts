@@ -43,7 +43,7 @@ export function homePages(
       ),
     );
   }
-  if (runnable.length > 0) out.push(workflowsIndexPage(runnable));
+  if (runnable.length > 0) out.push(workflowsIndexPage(runnable, ui));
   return out;
 }
 
