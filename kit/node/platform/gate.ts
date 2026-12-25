@@ -36,9 +36,10 @@ const recordOf = (row: object): RowRecord => {
 
 /** A store was handed a row no gated function made ready for it.  The code that wrote
  *  around them is wrong, not the request, so this is answered as a 500. */
-export class UngatedRow extends Error {
+class UngatedRow extends Error {
   constructor(message: string) {
-    super(message);
+    // The log line of a 500 holds the message alone.
+    super(`${message} (UngatedRow)`);
     this.name = "UngatedRow";
   }
 }
@@ -83,19 +84,19 @@ export function change<Result>(row: object, act: string, operation: () => Result
   }
 }
 
-/** Refuses a row a store may not take: an act is still running on it, one failed
+/** Refuses a row of `aggregate` a store may not take: an act is still running on it, one failed
  *  partway, or none made it what `as` says. */
-export function assertPassed(row: object, as: Passed): void {
+export function assertPassed(row: object, as: Passed, aggregate: string): void {
   const record = records.get(row);
   const act = record?.acts[0];
   if (act !== undefined) throw new UngatedRow(`${act} was not awaited before the row was saved`);
   if (record?.partway !== undefined)
     throw new UngatedRow(
-      `${record.partway} failed partway through this row: load it again to change it`,
+      `${record.partway} failed partway through this ${aggregate}: load it again to change it`,
     );
   if (record?.passed !== as)
     throw new UngatedRow(
-      `a store takes a ${as} row, and this one is ${record?.passed ?? "as it was loaded"}: only the functions of its gates module change a row`,
+      `a store takes a ${as} ${aggregate}, and this one is ${record?.passed ?? "as it was loaded"}: only the functions of its gates module change a row`,
     );
 }
 

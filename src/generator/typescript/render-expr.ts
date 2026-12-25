@@ -138,8 +138,9 @@ export interface TsRenderContext {
    *  call of another deployable's api (one client module holds them all). */
   clientHelper?: (helper: string, resource: string | undefined) => string;
   /** The aggregates whose rows the code holds read-only (`ReadOnlyRow`).  A list of
-   *  such a row is copied where it is read as a value: whoever takes it is typed for a
-   *  list of its own, and would otherwise share the row's. */
+   *  such a row, as one of a value object or a part anywhere, is copied where it is read
+   *  as a value: whoever takes it is typed for a list of its own, and would otherwise
+   *  share the row's. */
   readOnlyRows?: ReadonlySet<string>;
   /** `thisName` is such a row. */
   readOnlyThis?: boolean;
@@ -150,31 +151,64 @@ export const rowsOf = (ctx: {
   readonly aggregates: readonly { readonly name: string }[];
 }): ReadonlySet<string> => new Set(ctx.aggregates.map((a) => a.name));
 
-/** The list `e` reads off the caller, or off a row held read-only: one that is there, or
- *  one that may be absent. */
+const listKind = (type: TypeIR | undefined): "list" | "optional" | undefined =>
+  type?.kind === "array"
+    ? "list"
+    : type?.kind === "optional" && type.inner.kind === "array"
+      ? "optional"
+      : undefined;
+/** `&&` on the list itself, so `tsc` still narrows it where the model has asked whether
+ *  it is there. */
+const copyOf = (text: string, kind: "list" | "optional"): string =>
+  kind === "list" ? `[...${text}]` : `(${text} && [...${text}])`;
+
+/** The value of a field of `type` taken from `text`, which somebody else may hold: a
+ *  list is copied, so neither can change the other's. */
+export function ownList(text: string, type: TypeIR): string {
+  const kind = listKind(type);
+  return kind === undefined ? text : copyOf(text, kind);
+}
+
+/** `ownList` for the rendered expression `e`, unless its value is a new list already. */
+export function ownListOf(text: string, e: ExprIR, type: TypeIR): string {
+  const fresh =
+    e.kind === "list" ||
+    e.kind === "literal" ||
+    (e.kind === "method-call" && e.isCollectionOp) ||
+    heldList(e, DEFAULT) !== undefined;
+  return fresh ? text : ownList(text, type);
+}
+
+/** The type of a list only its owner may change: a value object's or a part's. */
+export const readOnlyListType = (rendered: string, type: TypeIR): string =>
+  listKind(type) === undefined ? rendered : `readonly ${rendered}`;
+
+/** The list `e` reads off something it may not change (the caller, a value object, a part, a
+ *  row held read-only): one that is there, or one that may be absent. */
 function heldList(e: ExprIR, ctx: TsRenderContext): "list" | "optional" | undefined {
   let type: TypeIR | undefined;
   if (e.kind === "member") {
+    const { receiverType } = e;
     const from = unparen(e.receiver);
     const held =
       (from.kind === "ref" && from.refKind === "current-user") ||
-      (e.receiverType.kind === "entity" && ctx.readOnlyRows?.has(e.receiverType.name));
+      receiverType.kind === "valueobject" ||
+      (receiverType.kind === "entity" &&
+        (receiverType.declKind === "part" || ctx.readOnlyRows?.has(receiverType.name)));
     if (!held) return undefined;
     type = e.memberType;
   } else if (e.kind === "ref") {
-    if (!ctx.readOnlyThis || (e.refKind !== "this-prop" && e.refKind !== "this-derived"))
-      return undefined;
+    const held =
+      e.refKind === "this-vo-prop" ||
+      (ctx.readOnlyThis && (e.refKind === "this-prop" || e.refKind === "this-derived"));
+    if (!held) return undefined;
     type = e.type;
   }
-  if (type?.kind === "array") return "list";
-  return type?.kind === "optional" && type.inner.kind === "array" ? "optional" : undefined;
+  return listKind(type);
 }
-/** `&&` on the list itself, so `tsc` still narrows it where the model has asked whether
- *  it is there. */
 function copied(text: string, e: ExprIR, ctx: TsRenderContext): string {
   const held = heldList(e, ctx);
-  if (held === undefined) return text;
-  return held === "list" ? `[...${text}]` : `(${text} && [...${text}])`;
+  return held === undefined ? text : copyOf(text, held);
 }
 /** An operand nothing keeps: the receiver of a read or a collection operation, a side of
  *  a comparison. */

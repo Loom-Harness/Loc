@@ -21,7 +21,7 @@ import {
   NODE_MODULES,
   obsModule,
 } from "../../../generator/typescript/layout.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { readOnlyListType, renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
@@ -543,12 +543,9 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
   });
   // The same, as a body holds them (`principalScope` freezes the user).
   const kept = user.fields.map((f) => {
-    const type =
-      f.optional && f.type.kind !== "optional"
-        ? ({ kind: "optional", inner: f.type } as const)
-        : f.type;
-    const list = type.kind === "array" || (type.kind === "optional" && type.inner.kind === "array");
-    return `  readonly ${f.name}: ${list ? "readonly " : ""}${renderTsType(type)};`;
+    const type: TypeIR =
+      f.optional && f.type.kind !== "optional" ? { kind: "optional", inner: f.type } : f.type;
+    return `  readonly ${f.name}: ${readOnlyListType(renderTsType(type), type)};`;
   });
   // `UserClaims` is the raw token→field projection the verifier returns; the
   // request principal `User` extends it with the derived, per-request

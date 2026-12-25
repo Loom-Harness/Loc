@@ -65,12 +65,14 @@ export function saveOpening(
   const passed = params.match(/^, (\w+)/)?.[1];
   return [
     `  async save(row: ${rowType(agg, ctx, "changed")}${params}): Promise<void> {`,
-    ...(refusesAlways(agg, "update") ? [] : [`    ${T.assertPassed}(row, "changed");`]),
+    ...(refusesAlways(agg, "update")
+      ? []
+      : [`    ${T.assertPassed}(row, "changed", ${JSON.stringify(agg.name)});`]),
     `    await this.#write(row as unknown as ${agg.name}${asksNew ? ", false" : ""}${passed ? `, ${passed}` : ""});`,
     `  }`,
     "",
     `  async insert(row: ${rowType(agg, ctx, "fresh")}): Promise<${storedRowType(agg, ctx)}> {`,
-    `    ${T.assertPassed}(row, "new");`,
+    `    ${T.assertPassed}(row, "new", ${JSON.stringify(agg.name)});`,
     `    await this.#write(row as unknown as ${agg.name}${asksNew ? ", true" : ""});`,
     `    ${T.stored}(row);`,
     `    return ${markLoaded(agg, ctx, "row")};`,
@@ -94,7 +96,7 @@ export function removeMethod(agg: EnrichedAggregateIR, ctx: BoundedContextIR): s
       : ["", ""];
   return [
     `  async remove(row: ${rowType(agg, ctx, "removed")}${param}): Promise<void> {`,
-    ...(refusesAlways(agg, "delete") ? [] : [`    ${T.assertPassed}(row, "removed");`]),
+    `    ${T.assertPassed}(row, "removed", ${JSON.stringify(agg.name)});`,
     `    await this.#delete(row.id${version});`,
     `  }`,
   ].join("\n");

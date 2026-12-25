@@ -45,6 +45,7 @@ import { TS_NUMERIC } from "./numeric-codec.js";
 import { inWork, raiseLine } from "./open-repository.js";
 import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
+import { ownList } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
   drizzleKindPredicate,
@@ -84,7 +85,7 @@ export function valueCollectionRows(
   return valueCollectionsFor(owner).map((vc) => {
     const vo = findValueObjectInScope(ctx, vc.voName);
     const voEntries = (vo?.fields ?? []).flatMap((vf) =>
-      projectValueEntries(vf.name, vf.type, `e.${N.prop(vf.name)}`, ctx, vf.optional),
+      projectValueEntries(vf.name, vf.type, `e.${N.prop(vf.name)}`, ctx, vf.optional, true),
     );
     const rowFields = [
       `parentId: ${ownerIdExpr} as string`,
@@ -539,7 +540,7 @@ function entityProjection(
     // the part row (see `valueCollectionSyncLines`).
     ...part.fields
       .filter((f) => !isValueCollectionType(f.type))
-      .flatMap((f) => projectFieldEntries(f, varExpr, ctx)),
+      .flatMap((f) => projectFieldEntries(f, varExpr, ctx, true)),
     ...provColumnEntries(part.fields, varExpr),
   ]);
 }
@@ -560,8 +561,11 @@ export function projectFieldEntries(
   f: FieldIR,
   varExpr: string,
   ctx: BoundedContextIR,
+  /** `varExpr` is a part, whose lists are read-only (`readOnlyListType`). */
+  ofPart = false,
 ): { fieldName: string; expr: string }[] {
-  return projectValueEntries(f.name, f.type, `${varExpr}.${N.prop(f.name)}`, ctx, f.optional);
+  const value = `${varExpr}.${N.prop(f.name)}`;
+  return projectValueEntries(f.name, f.type, value, ctx, f.optional, ofPart);
 }
 
 function projectValueEntries(
@@ -570,9 +574,12 @@ function projectValueEntries(
   valueExpr: string,
   ctx: BoundedContextIR,
   optional: boolean,
+  /** The value belongs to a value object or a part.  The driver's types ask for a list
+   *  that may be changed, so a read-only one is copied. */
+  readOnly: boolean,
 ): { fieldName: string; expr: string }[] {
   if (t.kind === "optional") {
-    return projectValueEntries(fieldName, t.inner, valueExpr, ctx, true);
+    return projectValueEntries(fieldName, t.inner, valueExpr, ctx, true, readOnly);
   }
   if (t.kind === "primitive") {
     if (t.name === "decimal") {
@@ -611,7 +618,10 @@ function projectValueEntries(
     const el = t.element;
     const money = el.kind === "primitive" && el.name === "money";
     const dec = el.kind === "primitive" && el.name === "decimal";
-    if (!money && !dec) return [{ fieldName, expr: valueExpr }];
+    if (!money && !dec) {
+      const list: TypeIR = optional ? { kind: "optional", inner: t } : t;
+      return [{ fieldName, expr: readOnly ? ownList(valueExpr, list) : valueExpr }];
+    }
     const mapped = `${valueExpr}.map((__v) => ${money ? numericEncode(TS_NUMERIC, "money", "repo-write", "__v") : "String(__v)"})`;
     return [{ fieldName, expr: optional ? `${valueExpr} === null ? null : ${mapped}` : mapped }];
   }
@@ -644,6 +654,7 @@ function projectValueEntries(
           `${valueExpr}!.${N.prop(vf.name)}`,
           ctx,
           false,
+          true,
         ).map((e) => ({ fieldName: e.fieldName, expr: `(${guard} ? null : ${e.expr})` })),
       );
     }
@@ -654,6 +665,7 @@ function projectValueEntries(
         `${valueExpr}.${N.prop(vf.name)}`,
         ctx,
         false,
+        true,
       ),
     );
   }

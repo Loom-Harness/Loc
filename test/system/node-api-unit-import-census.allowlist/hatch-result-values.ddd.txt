@@ -10,5 +10,6 @@ hatch-result-values.ddd d/money-api/routes.ts handler-impl ledger/quote-or-handl
 hatch-result-values.ddd d/money-api/routes.ts handler-impl ledger/quote-page-handler-impl
 hatch-result-values.ddd d/money-api/routes.ts handler-impl ledger/quoted-handler-impl
 hatch-result-values.ddd d/money-api/routes.ts handler-impl ledger/quotes-handler-impl
+hatch-result-values.ddd d/money-api/routes.ts handler-impl ledger/slips-handler-impl
 hatch-result-values.ddd d/money-api/routes.ts host-schema host/schema
 hatch-result-values.ddd d/money-api/routes.ts repository ledger/account.repository
