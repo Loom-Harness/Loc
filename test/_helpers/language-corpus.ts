@@ -51,6 +51,7 @@ export const CORPUS_SOURCES: readonly string[] = [
  *  does, not in a copy that only parses.  Each is one file; `__PLATFORM__`
  *  reads as `node`.  A fixture joins the list for a word nothing else reaches. */
 export const BOOTED_FIXTURES: readonly string[] = [
+  "test/behavioral/browser-backplane.ddd", // `use x = Api.op(…)`
   "test/behavioral/frame-ui.ddd", // a component's `action` parameter, a page's `requires`
   "test/fixtures/corpus/create-body-stamps.ddd", // `stamp onCreate`, `unchecked`
   "test/fixtures/corpus/exists-read-gate.ddd", // `exists … as … where`
