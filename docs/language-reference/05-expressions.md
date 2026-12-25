@@ -322,6 +322,8 @@ def is_big(self) -> bool:
 
 The leaf differences here: TS rewrites `==`→`===`, Python/Elixir spell `&&`→`and`, and non-money `==`/`>=` stay as native operators on every backend.
 
+Two lists compare with `==` / `!=` element by element, in order: the lengths match and each element equals the one at the same position.
+
 ## Ternary & `match`
 
 `cond ? a : b` is the inline conditional. The condition must be `bool` (`loom.ternary-condition`) and the branches must **join** — one assignable to the other, both numeric, an optional and its inner, or a `null` literal against an optional (`loom.ternary-branches`: `qty > 0 ? "a" : 1` has no join). A null test in the condition **narrows** the tested value in the branch it proves safe ([Null narrowing](#null-narrowing)).
@@ -840,6 +842,8 @@ def due(self) -> datetime:
 ```
 ::: end
 
+A duration becomes an `int` with `toDays()`, `toHours()` or `toMinutes()`, each cutting toward zero: `hours(-90).toDays()` is `-3`.
+
 ## String interpolation
 
 A backtick template `` `Order {qty} x {note}` `` (`TemplateString`) interleaves literal segments with `{expr}` holes. It lowers to plain concatenation of the segments and the `string()`-converted holes, so no backend sees a new node. A hole must be a string or an implicitly stringifiable value — the same set as [concatenation](#string-concatenation); a bare `datetime` hole is `loom.interp-hole-type`. A literal brace is `\{` / `\}`, a literal backtick `` \` ``, and `\n` / `\t` / `\\` behave as in a string. A hole holds a full expression, including a nested template, but not a literal `{ … }` block (an object, `match` or construction): put that in a `derived` and interpolate it. A template is concatenation, so it cannot appear in a query predicate.
@@ -1031,7 +1035,7 @@ It is the operation's gate expression itself, with `this` rebound to `o` and the
 return c.json(((q.carrier !== o.code) && (!o.shipped)) as unknown, 200);
 ```
 
-Because the arguments are passed, a gate that reads a parameter is decided too. The arguments are a leading prefix of the operation's parameters: a trailing parameter no gate reads may be left out, so `can o.ship("DHL")` is enough when only `c` is read. Leaving out a parameter a gate reads is `loom.can-args`, naming it. There are no gaps and no named arguments, so when a gate reads a later parameter the earlier ones are passed too, even if no gate reads them. The receiver must be a bound aggregate (`loom.can-receiver`) and the operation must be one it declares (`loom.can-operation`). `can` is a soft keyword: it starts a permission query only when a name, a `.` and an operation call follow.
+Because the arguments are passed, a gate that reads a parameter is decided too. The arguments are any subset of the operation's parameters, by name (`can o.ship(c: "DHL")`) or in order: one no gate reads may be given or left out. Leaving out a parameter a gate reads is `loom.can-args`, naming it. In a page, `can SalesApi.shipOrder(id: o.id)` names the api's write and passes its arguments by name. The receiver must be a bound aggregate (`loom.can-receiver`) and the operation must be one it declares (`loom.can-operation`). `can` is a soft keyword: it starts a permission query only when a name, a `.` and an operation call follow.
 
 ## `await`
 

@@ -32,8 +32,9 @@
 // (`test/system/principal-copy-census.test.ts`).
 
 import { principalIdField } from "../../util/principal.js";
-import type { SystemIR, TypeIR } from "../types/loom-ir.js";
+import type { ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
 import { principalIdType } from "../util/row-scope.js";
+import { walkExprDeep } from "../util/walk.js";
 
 /** The fields of the copy, in wire order. */
 export const PRINCIPAL_COPY_FIELDS = [
@@ -118,6 +119,23 @@ export function principalCopy(
     causedBy: { request: { kind: "absent" }, system: { kind: "member", member: "causedBy" } },
   };
   return PRINCIPAL_COPY_FIELDS.map((field) => ({ field, ...entries[field] }));
+}
+
+/** A claim `e` reads off the caller that a delivery run as the cause does not know:
+ *  one the copy leaves out. */
+export function claimOutsideCopy(
+  e: ExprIR,
+  sys: Pick<SystemIR, "user" | "tenancy">,
+): string | undefined {
+  const kept = new Set<string>(["isSystem", "operatingTenant", "causedBy"]);
+  for (const { request } of principalCopy(sys) ?? [])
+    if ("member" in request) kept.add(request.member);
+  let found: string | undefined;
+  walkExprDeep(e, (n) => {
+    if (n.kind === "member" && n.receiver.kind === "ref" && n.receiver.refKind === "current-user")
+      if (!kept.has(n.member)) found ??= n.member;
+  });
+  return found;
 }
 
 const homeOf = (s: CopySource): CopySource => (s.kind === "member" ? { ...s, kind: "home" } : s);

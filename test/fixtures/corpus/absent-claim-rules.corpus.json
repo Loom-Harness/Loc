@@ -36,6 +36,7 @@
           "a rule's `when` admits no caller without the claim": "expected 1 to be 0",
           "a rule on the row shows nothing to a caller without the claim": "expected 1 to be 0",
           "nor does one that runs in memory": "expected 1 to be 0",
+          "a bool claim stands by itself in a rule": "expected 0 to be 1",
           "a create and a delete refuse a caller without the claim": "expected the call to reject, but it resolved",
           "a gate on a query and on a workflow refuse a caller without the claim": "expected the call to reject, but it resolved",
           "a mask hides the field from a caller without the claim": "expected 500 to be null",
@@ -69,6 +70,7 @@
           "a rule's `when` admits no caller without the claim": "expected 1 to be 0",
           "a rule on the row shows nothing to a caller without the claim": "expected 1 to be 0",
           "nor does one that runs in memory": "expected 1 to be 0",
+          "a bool claim stands by itself in a rule": "expected 0 to be 1",
           "a create and a delete refuse a caller without the claim": "expected the call to reject, but it resolved",
           "a gate on a query and on a workflow refuse a caller without the claim": "expected the call to reject, but it resolved",
           "a mask hides the field from a caller without the claim": "expected 500 to be null",
@@ -115,7 +117,13 @@
       "route:POST /api/orders/{id}/update": "crudishUpdate",
       "route:POST /api/reports/{id}/update": "crudishUpdate",
       "route:POST /api/trips/{id}/update": "crudishUpdate",
-      "route:POST /api/visits/{id}/update": "crudishUpdate"
+      "route:POST /api/visits/{id}/update": "crudishUpdate",
+      "route:DELETE /api/clues/{id}": "destroy",
+      "route:DELETE /api/hints/{id}": "destroy",
+      "route:GET /api/clues/{id}": "getById",
+      "route:GET /api/hints/{id}": "getById",
+      "route:POST /api/clues/{id}/update": "crudishUpdate",
+      "route:POST /api/hints/{id}/update": "crudishUpdate"
     }
   },
   "authzGate": {
@@ -178,7 +186,25 @@
     "operation POST /api/orders/{id}/update": "sharedTenancyIdentity",
     "operation POST /api/reports/{id}/update": "sharedTenancyIdentity",
     "operation POST /api/trips/{id}/update": "sharedTenancyIdentity",
-    "operation POST /api/visits/{id}/update": "sharedTenancyIdentity"
+    "operation POST /api/visits/{id}/update": "sharedTenancyIdentity",
+    "create POST /api/clues": "sharedTenancyIdentity",
+    "create POST /api/hints": "sharedTenancyIdentity",
+    "destroy DELETE /api/clues/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/hints/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/clues/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/hints/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/clues": "sharedTenancyIdentity",
+    "explicitHandler GET /api/clues/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/hints": "sharedTenancyIdentity",
+    "explicitHandler GET /api/hints/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/clues/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/hints/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/clues": "sharedTenancyIdentity",
+    "find GET /api/hints": "sharedTenancyIdentity",
+    "getById GET /api/clues/{id}": "sharedTenancyIdentity",
+    "getById GET /api/hints/{id}": "sharedTenancyIdentity",
+    "operation POST /api/clues/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/hints/{id}/update": "sharedTenancyIdentity"
   },
   "authzLadder": {
     "//": "Neither harness principal carries `desk`, and neither role is in the catalogue, so every gate on them refuses both.  The admitted side is the fixture's own `test e2e`.",

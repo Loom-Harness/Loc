@@ -387,6 +387,8 @@ Coverage says a requirement *has* a test; **verification** says that test *passe
 ddd verify <file.ddd> --results <results.json> [--out <dir>] [--require-all] [--min <pct>] [--json]
 ```
 
+`--from-conform <gate.json>` adds a `ddd conform --json` report: a failing probe marks `FAILING` the requirements it covers, and a passing probe never makes a requirement `VERIFIED` — only its tests do ([`../verify.md`](../verify.md#promises)).
+
 `results.json` is your runner's report normalised to `{ "version": 1, "results": [{ "name", "status": "pass"|"fail"|"skip", "suite" }] }` (vitest `--reporter=json`, `dotnet test` trx, Playwright JSON). The join is by `(suite, name)`: each executable test's name is the DSL string emitted verbatim as `it("…")` / `[Fact(DisplayName="…")]` / `test("…")`, and its `suite` is the aggregate name (unit) or `"<System> e2e"` (e2e). A `suite`-less result is attributed only when its bare `name` is unambiguous; of several runs of one test the most pessimistic wins (`fail > skip > pass`). Each test case rolls up to a status and each requirement to a verdict:
 
 | Verdict | Meaning |

@@ -319,7 +319,9 @@ through `currentUser.isSystem`: every claim the gate reads is absent, so
 like any other claim test. A gate that should admit a reactor says so —
 `requires currentUser.isSystem || currentUser.permissions.contains(…)` — and a
 reactor reaching a gate that reads `currentUser` and that no data lets the
-system principal pass is warned at compile time (`loom.reactor-gate-unsatisfiable`).
+system principal pass is warned at compile time (`loom.reactor-gate-unsatisfiable`,
+an error on a command the reactor sends). Under `with currentUser = cause` a gate
+reading a claim the stored caller lacks is warned (`loom.reactor-cause-claim`).
 `isSystem` / `causedBy` are reserved claim names (`loom.user-reserved-field`).
 A first-boot [`seed`](language-reference/23-domain-services-and-seeds.md) row that
 goes through a `create` runs as the same principal, with no tenant and no

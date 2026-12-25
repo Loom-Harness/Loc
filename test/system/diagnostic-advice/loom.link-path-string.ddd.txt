@@ -1,0 +1,15 @@
+// advice: Name the page: `to: <link>`
+version 0
+system S {
+  subdomain D { context C has handlers { aggregate Order has crud { code: string } } }
+  api A has routes(of: D)
+  ui Web {
+    page Home { route: "/" body: Anchor { "Desk", to: Desk() } }
+    page Desk { route: "/desk" body: Text { "desk" } }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable w { platform: web targets: d ui: Web design: shadcn port: 3000 }
+}
+language Domain { term Order { plural: Orders } }

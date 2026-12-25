@@ -218,11 +218,10 @@ describe("the scaffolded frame", () => {
     expect(text).toContain('"Mine"');
   });
 
-  it("links by route a page no typed link can name, unless it is gated", async () => {
-    const card = (gate: string) =>
-      frameOf({ body: `page Card { route: "/card" title: "Card" ${gate} body: Text { "x" } }` });
-    expect(await card("")).toContain('Anchor { "Card", to: "/card", testid: "nav-card" }');
-    expect(await card('requires currentUser.id == "a"')).not.toContain("nav-card");
+  it("leaves out a page no typed link can name", async () => {
+    // `Card()` is the primitive, so no link opens the page.
+    const body = `page Card { route: "/card" title: "Card" body: Text { "x" } }`;
+    expect(await frameOf({ body })).not.toContain("/card");
   });
 
   it("writes one frame that links both when two calls scaffold one ui", async () => {

@@ -106,6 +106,9 @@ export const messages = {
   // Reserved derived names are aggregate-only — a value object participates in
   // neither `string(x)` lowering nor host-language `ToString()`/`Inspect`
   // emission, so `derived display` on one has nowhere to go.
+  "loom.reserved-context-name": (p: { name: unknown; unit: unknown }) =>
+    `context '${p.name}' takes the name of the generated project's own \`${p.unit}/\` folder.  ` +
+    `Each context is one folder beside it: give the context another name.`,
   "loom.reserved-derived-on-vo": (p: { name: unknown }) =>
     `Reserved 'derived ${p.name}' is only allowed on aggregates, not value objects.`,
 

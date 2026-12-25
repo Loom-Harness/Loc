@@ -20,7 +20,13 @@
 //      `loom.tenant-membership-erase-gate`: the job would leave the person's
 //      rows in place, and nobody would hear of it.
 //
-//   2. `loom.timer-tenant-read` (error) — a reactor on a TIMER tick reads a
+//      A gate of a sent command is an error: the send can never succeed.
+//
+//   2. `loom.reactor-cause-claim` (warning) — a command sent under
+//      `with currentUser = cause` has a gate that reads a claim the stored copy
+//      of the caller leaves out, so it refuses on every delivery.
+//
+//   3. `loom.timer-tenant-read` (error) — a reactor on a TIMER tick reads a
 //      `tenantOwned` aggregate without opting out of the tenant filter.  A
 //      tick has no tenant, so the read's tenant filter matches nothing; the
 //      read must say it is deliberately cross-tenant (`ignoring tenantOwned`
@@ -40,6 +46,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { membershipEraseWorkflow } from "../../../util/principal.js";
 import { bodyGatePlan, callGates, createLadder, ladderGates } from "../../plan/gate-ladder.js";
 import { observerAppendTargets } from "../../plan/observers.js";
+import { claimOutsideCopy } from "../../plan/principal-copy.js";
 import { declaredReadObservers, readObserverAppendTargets } from "../../plan/read-observers.js";
 import { sentBody } from "../../plan/route-handler.js";
 import { workflowBodyReads } from "../../plan/tenant-scope.js";
@@ -79,11 +86,15 @@ function eachStmt(statements: readonly WorkflowStmtIR[], visit: (s: WorkflowStmt
 }
 
 /** The statements that run inside a `with currentUser = …` block: their caller
- *  is that user, not the system principal. */
-function sentAsUser(statements: readonly WorkflowStmtIR[]): ReadonlySet<WorkflowStmtIR> {
+ *  is that user, not the system principal.  `only` keeps one kind of user. */
+function sentAsUser(
+  statements: readonly WorkflowStmtIR[],
+  only?: "cause",
+): ReadonlySet<WorkflowStmtIR> {
   const inside = new Set<WorkflowStmtIR>();
   eachStmt(statements, (s) => {
-    if (s.kind === "with-user") eachStmt(s.body, (b) => inside.add(b));
+    if (s.kind === "with-user" && (only === undefined || s.principal.kind === only))
+      eachStmt(s.body, (b) => inside.add(b));
   });
   return inside;
 }
@@ -186,12 +197,13 @@ export function validateObserverGates(ctx: BoundedContextIR, diags: LoomDiagnost
 export function validateReactorGates(
   ctx: BoundedContextIR,
   diags: LoomDiagnostic[],
+  sys: SystemIR | undefined,
   membership?: string,
 ): void {
   for (const wf of ctx.workflows ?? []) {
     for (const body of reactorBodies(wf)) {
       const reported = new Set<string>();
-      const report = (where: string, source: string): void => {
+      const report = (where: string, source: string, sent = false): void => {
         if (reported.has(where)) return;
         reported.add(where);
         if (membership && wf.name === membershipEraseWorkflow(membership)) {
@@ -209,7 +221,7 @@ export function validateReactorGates(
           return;
         }
         diags.push({
-          severity: "warning",
+          severity: sent ? "error" : "warning",
           code: "loom.reactor-gate-unsatisfiable",
           message: diagMessage("loom.reactor-gate-unsatisfiable", {
             reactor: body.label,
@@ -221,6 +233,7 @@ export function validateReactorGates(
         });
       };
       const asUser = sentAsUser(body.statements);
+      const asCause = sentAsUser(body.statements, "cause");
       eachStmt(body.statements, (s) => {
         if (s.kind === "requires") {
           if (gateExcludesSystem(s.expr)) report(`its own \`requires\``, s.source);
@@ -235,7 +248,25 @@ export function validateReactorGates(
         if (s.kind === "send") {
           if (!asUser.has(s) && s.context === ctx.name) {
             for (const gate of sentGates(s.record, ctx)) {
-              if (gateExcludesSystem(gate.expr)) report(`the command '${s.record}'`, gate.source);
+              if (gateExcludesSystem(gate.expr))
+                report(`the command '${s.record}'`, gate.source, true);
+            }
+          }
+          if (asCause.has(s) && s.context === ctx.name) {
+            for (const gate of sentGates(s.record, ctx)) {
+              const claim = sys && claimOutsideCopy(gate.expr, sys);
+              if (claim === undefined || reported.has(claim)) continue;
+              reported.add(claim);
+              diags.push({
+                severity: "warning",
+                code: "loom.reactor-cause-claim",
+                message: diagMessage("loom.reactor-cause-claim", {
+                  record: s.record,
+                  gate: gate.source,
+                  claim,
+                }),
+                source: `${ctx.name}/${wf.name}`,
+              });
             }
           }
           return;
