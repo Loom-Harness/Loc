@@ -115,16 +115,23 @@ describe("an outside effect in a returned value is the body's own", () => {
       `commandHandler Run(c: string): Orders.Order id { return ${made} }`,
       "effect-in-transaction",
     ],
-    [
-      "a transactional create",
-      `workflow Keep transactional { create(c: string): Orders.Order id { return ${made} } }`,
-      "effect-in-transaction",
-    ],
   ])("%s", async (_, member, rule) => {
     const all = (await validate(calling(member))).diagnostics;
     expect(all.filter((d) => d.severity === "error" && d.code !== `loom.${rule}`)).toEqual([]);
     expect(all.filter((d) => d.code === `loom.${rule}`)).toHaveLength(1);
   });
+});
+
+it("a transactional create that answers with one is told so, and refused where it stands", async () => {
+  const all = (
+    await validate(
+      calling(
+        `workflow Keep transactional { create(c: string): Orders.Order id { return ${made} } }`,
+      ),
+    )
+  ).diagnostics.map((d) => d.code);
+  expect(all).toContain("loom.effect-in-transaction");
+  expect(all).toContain("loom.resource-op-outside-workflow");
 });
 
 describe("a `with` block is checked in a query handler too", () => {

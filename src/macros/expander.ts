@@ -337,12 +337,12 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       else if (node.$type === "RoleDecl") inv.Role.set(named.name, node);
       else if (node.$type === "Api") inv.Api.set(named.name, node);
       else if (isCapability(node)) inv.Capability.set(named.name, node);
-      if (isUi(node)) inv.uiFrameworks.set(named.name, node.framework);
     }
   };
   // What a project states about itself (who it serves, its tenancy, its user).
   const scanFacts = (root: Model): void => {
     for (const node of AstUtils.streamAllContents(root)) {
+      if (isUi(node)) inv.uiFrameworks.set(node.name, node.framework);
       if (isDeployable(node)) {
         inv.deployables.set(node.name, node);
         for (const ref of node.contextRefs) inv.servedContexts.add(ref.$refText);
