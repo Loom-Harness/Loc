@@ -8,25 +8,6 @@
 import type { KnownFailure } from "./register.js";
 
 export const KNOWN_FAILURES: readonly KnownFailure[] = [
-  // ── Node: a type in a position ──────────────────────────────────────────
-  {
-    issue: "#7864",
-    what: "a list in a GET request is read off one query string value",
-    error: /routes\.ts:\d+ TS2339 Property 'map' does not exist on type 'string'/,
-    cells: ["type/{queryField,criterionParam}.*.list"],
-  },
-  {
-    issue: "#7864",
-    what: "a value object in a GET request is read off one query string value",
-    error: /routes\.ts:\d+ TS2339 Property '\w+' does not exist on type 'string'/,
-    cells: ["type/queryField.{vo,voMoney,voNest}.{plain,opt}"],
-  },
-  {
-    issue: "#7864",
-    what: "a criterion compares a list the aggregate's own table does not hold",
-    error: /repository\.ts:\d+ TS2339 Property 'f' does not exist on type 'PgTable/,
-    cells: ["type/criterionParam.{id,vo,voMoney,voNest}.list"],
-  },
 
   // ── Node: what an entry answers or receives ─────────────────────────────
   {

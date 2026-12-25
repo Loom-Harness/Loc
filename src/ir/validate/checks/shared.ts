@@ -518,6 +518,24 @@ function wholeValueObjectColumn(field: string, type: TypeIR): string | null {
   );
 }
 
+/** A WHOLE `<VO>[]` or `<Agg> id[]` field read as a query operand
+ *  (`this.tags == t`) — refused, or null for any other type.  Such a list is
+ *  stored in a child or join table, so the aggregate's own table has no column
+ *  to compare.  A reference list is queried by membership
+ *  (`this.refs.contains(x)`). */
+function wholeStoredApartList(field: string, type: TypeIR): string | null {
+  const inner = type.kind === "optional" ? type.inner : type;
+  if (inner.kind !== "array") return null;
+  const element = inner.element.kind;
+  if (element !== "valueobject" && element !== "id") return null;
+  const rewrite =
+    element === "id" ? `; test membership instead ('this.${field}.contains(<id>)')` : "";
+  return (
+    `whole list 'this.${field}' — its elements are stored in their own table, not in a column ` +
+    `of the aggregate's${rewrite}`
+  );
+}
+
 /** A WHOLE value object nested inside a value-object field
  *  (`this.meta.inner == i`) — refused, or null for any other leaf type.  The
  *  query surface reaches exactly one level below a value-object field
@@ -596,8 +614,9 @@ export function firstNonQueryableNode(e: ExprIR): string | null {
       // would let an internal-error throw replace a clean diagnostic
       // if it ever became reachable.)
       if (e.refKind === "this-prop" && e.type) {
-        const vo = wholeValueObjectColumn(e.name, e.type);
-        if (vo) return vo;
+        const whole =
+          wholeValueObjectColumn(e.name, e.type) ?? wholeStoredApartList(e.name, e.type);
+        if (whole) return whole;
       }
       if (
         e.refKind === "param" ||
@@ -664,7 +683,11 @@ export function firstNonQueryableNode(e: ExprIR): string | null {
       //                                renderer threads a `currentUser`
       //                                parameter so the access becomes
       //                                a plain JS / C# value reference.
-      if (e.receiver.kind === "this") return wholeValueObjectColumn(e.member, e.memberType);
+      if (e.receiver.kind === "this")
+        return (
+          wholeValueObjectColumn(e.member, e.memberType) ??
+          wholeStoredApartList(e.member, e.memberType)
+        );
       if (
         e.receiver.kind === "member" &&
         e.receiver.receiver.kind === "this" &&

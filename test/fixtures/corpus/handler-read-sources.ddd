@@ -66,6 +66,10 @@ system HandlerReadSources {
         return Parts { split: r.split, shares: r.shares, history: r.history, bonus: r.bonus,
                        marked: r.mark == null ? money("0") : r.mark.amount }
       }
+      // A GET request's list is one repeated key, a single value a list of one.
+      query Tags { words: string[], sizes: int[] }
+      queryHandler TagsHandler(q: Tags): int { return q.words.count * 100 + q.sizes.sum(n => n) }
+      queryHandler AmountsHandler(amounts: money[], ids: Product id[]): int { return amounts.count * 10 + ids.count }
       query TotalOf { product: Product id }
       queryHandler TotalOfHandler(q: TotalOf): money { let r = Takings.get(q.product)  return r.total }
       query TotalAgain { product: Product id }
@@ -80,6 +84,8 @@ system HandlerReadSources {
     route GET "/catalog/tag/{product}" -> Catalog.TagOfHandler
     route GET "/catalog/takings/{product}" -> Catalog.TakingsOfHandler
     route GET "/catalog/parts/{product}" -> Catalog.PartsOfHandler
+    route GET "/catalog/tags" -> Catalog.TagsHandler
+    route GET "/catalog/amounts" -> Catalog.AmountsHandler
     route GET "/catalog/total/{product}" -> Catalog.TotalOfHandler
     route GET "/catalog/total-again/{product}" -> Catalog.TotalAgainHandler
     route GET "/catalog/due/{product}" -> Catalog.DueOfHandler
@@ -139,6 +145,14 @@ system HandlerReadSources {
     expect(board.tip).toBe(null)
     expect(board.bonus).toBe(null)
     expect(board.mark.amount).toBe("4.5000")
+  }
+
+  test e2e "a list in a GET request arrives as a list, however long" against d {
+    as { id: "m", role: "manager" }
+    expect(ShopApi.tagsHandler(words: ["a", "b"], sizes: [3, 4])).toBe(207)
+    expect(ShopApi.tagsHandler(words: ["a"], sizes: [5])).toBe(105)
+    let p = ShopApi.createProduct(name: "Jar", price: { amount: "1", since: "2026-01-02T03:04:05Z" }, cost: "1")
+    expect(ShopApi.amountsHandler(amounts: ["1.5", "2"], ids: [p.id])).toBe(21)
   }
 
   test e2e "the reads a handler answers from show the same values" against d {

@@ -42,7 +42,7 @@ import { bodyZod } from "../record-body.js";
 import { serverDefaultCoalesce, wireToDomainExpr } from "../routes-builder.js";
 import { sendsNeedUser } from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
-import { IDENT, type Materialised, pathParamZod, wireKey } from "./request.js";
+import { IDENT, type Materialised, pathParamZod, queryParamZod, wireKey } from "./request.js";
 import { type RouteAnswers, routeResponses } from "./route-answers.js";
 import { CURRENT_USER_BIND, type Handler, handlerEntryKey } from "./shared.js";
 
@@ -233,7 +233,7 @@ export function routeRegistration(at: {
   }
   if (querySlots.length > 0) {
     reqParts.push(
-      `query: z.object({ ${querySlots.map((s) => `${wireKey(s.wire)}: ${pathParamZod(slotType(s), ctx)}`).join(", ")} })`,
+      `query: z.object({ ${querySlots.map((s) => `${wireKey(s.wire)}: ${queryParamZod(slotType(s), ctx)}`).join(", ")} })`,
     );
   }
   if (headerSlots.length > 0) {
