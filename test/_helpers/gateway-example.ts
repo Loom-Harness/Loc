@@ -14,7 +14,7 @@ export function gatewayExample(): string {
   // Each gathered ui lists the gateway's apps on a page of its own.
   const system = ["Backoffice", "Ops"].reduce(
     (text, ui) => {
-      const at = text.indexOf("{", text.indexOf(`ui ${ui} `)) + 1;
+      const at = text.indexOf("\n  }", text.indexOf(`ui ${ui} `));
       return `${text.slice(0, at)}
     page Launcher { route: "/apps" title: "Apps" body: Stack { Apps {} } }${text.slice(at)}`;
     },
