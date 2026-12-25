@@ -1,0 +1,55 @@
+// The absent-claim rule where a row rule runs over an event log
+// (`absent-claim-rules.ddd` holds the other places): the rule's `when` is
+// decided in memory, and a caller without the claim reads no stream.
+//
+// The deployable platform is substituted per leg.
+system AbsentClaimStream {
+  user { id: string  tenantId: string  desk: string? }
+
+  subdomain Shop {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+    }
+    context Sales has handlers, multitenancy {
+      event Logged { entry: Entry id  desk: string }
+      aggregate Entry persistedAs: eventLog {
+        desk: string
+        create(desk: string) { emit Logged { entry: id, desk: desk } }
+        apply(e: Logged) { desk := e.desk }
+      }
+      policy {
+        allow local on Entry when currentUser.desk != "north"
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource salesLog { for: Sales, kind: eventLog, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, salesLog]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a rule over an event log shows nothing to a caller without the claim" against d {
+    as { id: "sue", tenantId: "acme", desk: "south" }
+    let e = api.entries.create({ desk: "east" })
+    expect(api.entries.all().length).toBe(1)
+    as { id: "nia", tenantId: "acme", desk: "north" }
+    expect(api.entries.all().length).toBe(0)
+    as { id: "una", tenantId: "acme" }
+    expect(api.entries.all().length).toBe(0)
+    expect(api.entries.getById(e)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Entry { plural: Entries }
+}
