@@ -488,6 +488,10 @@ and size from the upload, or from the row that already holds it, and ignores
 what the client sends for them. An answer derives the address from the key, so a
 row stored with another address still answers the right one.
 
+A `File` an operation puts only into an event is checked in the same way, by the
+save that sends the event. The event may also name a file its row holds or held
+until this save. An event a workflow or a handler emits itself isn't checked.
+
 Every refused download is the same 404 as an unknown key. The server mints the
 key as `<tenant digest>~<uploader digest>~<uuid>`, so whoever can read a row
 sees two digests and no id. A key of another shape (one stored by an older

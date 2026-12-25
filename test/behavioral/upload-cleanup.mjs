@@ -9,6 +9,7 @@
 //   unread    a database that cannot be read stops the look: nothing is deleted
 //   refusal   an upload older than a day is a field error that says to upload it
 //             again; an older one with no record, or one a row holds, is taken
+//   event     a file only an event carries is checked as one a field holds
 //   start     the server itself looks when it starts
 //
 //   node upload-cleanup.mjs [drizzle|mikroorm]   (from test/behavioral, after `npm ci`)
@@ -114,7 +115,8 @@ async function runOn(persistence) {
     }
     const [first, second, holder] = clients;
 
-    const claims = { "x-dev-claims": Buffer.from(J({ id: "ann" })).toString("base64") };
+    const claimsOf = (id) => ({ "x-dev-claims": Buffer.from(J({ id })).toString("base64") });
+    const claims = claimsOf("ann");
     const send = async (method, path, body) => {
       const res = await fetch(base + path, { method, headers: { ...claims, "content-type": "application/json" }, body: J(body) });
       const text = await res.text();
@@ -126,10 +128,10 @@ async function runOn(persistence) {
       return res.body;
     };
     const create = async (path, body) => (await must("POST", path, body)).id;
-    const upload = async () => {
+    const upload = async (by = "ann") => {
       const form = new FormData();
       form.set("file", new Blob(["bytes"], { type: "text/plain" }), "a.txt");
-      const res = await fetch(`${base}/api/files`, { method: "POST", headers: claims, body: form });
+      const res = await fetch(`${base}/api/files`, { method: "POST", headers: claimsOf(by), body: form });
       if (res.status !== 201) throw new Error(`upload → ${res.status} ${await res.text()}`);
       return await res.json();
     };
@@ -307,6 +309,22 @@ async function runOn(persistence) {
     await age(kept, 40);
     const update = await send("POST", `/api/docs/${keeper}/update`, { title: "renamed", body: kept });
     check("refusal: a row keeps the file it holds", update.status === 204, update);
+    const sent = await send("POST", `/api/things/${await thing()}/show`, { file: old });
+    check("refusal: in an event too", refused(sent, "/file"), sent);
+
+    // --- event ------------------------------------------------------------------
+    // `Thing` keeps no file, so only its event names the one its caller sent.
+    const honest = await upload();
+    const shower = await thing();
+    await must("POST", `/api/things/${shower}/show`, { file: { ...honest, contentType: "image/png", size: 1 } });
+    await until("the board takes the file", () => rowNaming(first, "work.boards", honest));
+    const [board] = (await first.query("select file from work.boards where thing = $1", [shower])).rows;
+    check("event: the type and size are the upload's, not the caller's", board.file.contentType === honest.contentType && board.file.size === 5, board);
+    const bobs = await upload("bob");
+    const taken = await send("POST", `/api/things/${await thing()}/show`, { file: bobs });
+    check("event: another user's upload is refused",
+      taken.status === 422 && !(await rowNaming(first, "work.boards", bobs)), taken);
+
     // Waiting for its row in a workflow, for longer than a day.
     const waiting = await upload();
     await must("POST", `/api/things/${await thing()}/track`, { file: waiting });

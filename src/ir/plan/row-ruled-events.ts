@@ -34,7 +34,7 @@ function readIsRowRuled(ctx: BoundedContextIR, agg: AggregateIR): boolean {
 }
 
 /** The events `agg`'s callables raise. */
-function raisedBy(agg: AggregateIR): Set<string> {
+export function raisedBy(agg: AggregateIR): Set<string> {
   const out = new Set<string>();
   const bodies = [
     ...agg.operations.map((o) => o.statements),

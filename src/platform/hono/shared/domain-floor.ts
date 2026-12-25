@@ -9,9 +9,13 @@ import {
   hasDomainFloorAnswer,
   hasDomainFloorMessages,
 } from "../../../generator/_i18n/domain-floor.js";
-import { type FileHolderContext, holdsFiles } from "../../../ir/util/file-field.js";
+import { eventsCarryFiles } from "../../../ir/plan/file-columns.js";
+import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
+import { holdsFiles } from "../../../ir/util/file-field.js";
 import { createBodyStatements } from "../../../ir/util/op-gates.js";
 import { walkStmtsDeep } from "../../../ir/util/walk.js";
+
+type NodeFloorHost = DomainFloorHost & Pick<EnrichedBoundedContextIR, "events" | "valueObjects">;
 
 function createBodiesNameARule(ctx: DomainFloorHost): boolean {
   let found = false;
@@ -26,18 +30,18 @@ function createBodiesNameARule(ctx: DomainFloorHost): boolean {
 }
 
 /** A save that takes an upload too late names the field (`host/files.store.ts`). */
-function refusesOldUploads(ctx: FileHolderContext): boolean {
-  return ctx.aggregates.some((a) => holdsFiles(a, ctx));
+function refusesOldUploads(ctx: NodeFloorHost): boolean {
+  return ctx.aggregates.some((a) => holdsFiles(a, ctx)) || eventsCarryFiles(ctx);
 }
 
 /** `hasDomainFloorMessages` plus the create bodies and the files: gates the coded
  *  `DomainError` constructor. */
-export function nodeHasDomainFloorMessages(ctx: DomainFloorHost & FileHolderContext): boolean {
+export function nodeHasDomainFloorMessages(ctx: NodeFloorHost): boolean {
   return hasDomainFloorMessages(ctx) || createBodiesNameARule(ctx) || refusesOldUploads(ctx);
 }
 
 /** `hasDomainFloorAnswer` plus the same two: gates the routes' errors[]
  *  arm. */
-export function nodeHasDomainFloorAnswer(ctx: DomainFloorHost & FileHolderContext): boolean {
+export function nodeHasDomainFloorAnswer(ctx: NodeFloorHost): boolean {
   return hasDomainFloorAnswer(ctx) || createBodiesNameARule(ctx) || refusesOldUploads(ctx);
 }
