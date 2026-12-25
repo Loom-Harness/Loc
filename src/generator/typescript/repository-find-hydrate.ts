@@ -280,7 +280,8 @@ const COLUMN_READ: PositionTable<"columnRead", ColumnRead, string, ((v: string) 
       money: () => (v) => numericEncode(TS_NUMERIC, "money", "repo-read", v),
       // `jsonb().array()`: each item is `unknown`, as the plain column is.
       File: (t) => (v) => `${v} as ${renderTsType(t)}`,
-      id: sameElement,
+      // A list column of ids is `text().array()`: its items are plain strings.
+      id: (t) => (v) => `${T.Ids}.${t.targetName}Id(${v})`,
       enum: sameElement,
       valueobject: sameElement,
     },

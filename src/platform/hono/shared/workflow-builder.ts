@@ -775,7 +775,7 @@ export function buildWorkflowsFile(
   const problemNamed = [
     /\bframeworkProblemBody\b/.test(bodyStr) ? "frameworkProblemBody" : null,
     /(?<!\.)\bProblemDetails\b/.test(symbolStr) ? "ProblemDetails" : null,
-    /\bUuidString\b/.test(symbolStr) ? "UuidString" : null,
+    refsTsSymbol(rawBodyStr, "UuidString") ? "UuidString" : null,
     "newApp",
     /\bproblemParams\(/.test(symbolStr) ? "problemParams" : null,
     /\brequireJsonContentType\(/.test(bodyStr) ? "requireJsonContentType" : null,
