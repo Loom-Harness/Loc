@@ -56,6 +56,7 @@ function delivery(log: string[], over: Partial<Delivery> = {}): Delivery {
     unwritten: ({ why }, error) => {
       log.push(`unwritten ${why}: ${(error as Error).message}`);
     },
+    late: (error) => void log.push(`late: ${error.message}`),
     ...over,
   };
 }
@@ -195,21 +196,56 @@ it("a transaction on MikroORM leaves the app's own manager empty", async () => {
   expect(root.forks).toEqual([{ keepTransactionContext: true }, { keepTransactionContext: true }]);
 });
 
+const LATE = "a store was used after the work it was opened for ended";
+
 describe("a store kept past its work", () => {
   it("writes for nobody", async () => {
     const log: string[] = [];
     let kept: Work<unknown> | undefined;
-    await withWork(fake(log), ann, quiet, (work) =>
+    await withWork(fake(log), ann, delivery(log), (work) =>
       work.transaction(async (work) => {
         kept = work;
       }),
     );
     await withWork(fake(log), bob, quiet, async () => {
-      await expect(sql(kept!, "acme's row")).rejects.toThrow(
-        /after the work it was opened for ended/,
-      );
+      void sql(kept!, "acme's row");
+      await tick();
     });
-    expect(log).toEqual(["1:begin", "1:commit"]);
+    expect(log).toEqual(["1:begin", "1:commit", `late: ${LATE}`]);
+  });
+
+  it("is an error while the entry still runs", async () => {
+    await withWork(fake([]), ann, quiet, async (work) => {
+      let kept: Work<unknown> | undefined;
+      await work.transaction(async (work) => {
+        kept = work;
+      });
+      await expect(sql(kept!, "late")).rejects.toThrow(LATE);
+    });
+  });
+
+  it("is told once, and never settles: an unhandled rejection would end the process", async () => {
+    const log: string[] = [];
+    let kept!: Work<unknown>;
+    await withWork(fake(log), ann, delivery(log), async (work) => {
+      kept = work;
+    });
+    const unhandled: unknown[] = [];
+    const heard = (error: unknown) => void unhandled.push(error);
+    process.on("unhandledRejection", heard);
+    // As a hand-written handler's timer calls a store: nobody awaits.
+    const settled: string[] = [];
+    const forgotten = async (text: string) => {
+      await sql(kept, text).finally(() => settled.push(text));
+    };
+    void forgotten("a");
+    void forgotten("b");
+    void kept.transaction(async (work) => sql(work, "c"));
+    void kept.raise([event("Late")]);
+    void kept.apart(systemScope("audit"), async (work) => sql(work, "d"));
+    await new Promise((r) => setTimeout(r, 20));
+    process.off("unhandledRejection", heard);
+    expect([log, settled, unhandled]).toEqual([[`late: ${LATE}`], [], []]);
   });
 });
 
@@ -333,16 +369,6 @@ describe("a write apart", () => {
     });
   });
 
-  it("is refused once the work has ended, like every other call", async () => {
-    const log: string[] = [];
-    let kept!: Work<unknown>;
-    await withWork(fake(log), ann, quiet, async (work) => {
-      kept = work;
-    });
-    await expect(record(kept)).rejects.toThrow(/after the work it was opened for ended/);
-    expect(log).toEqual([]);
-  });
-
   it("takes a system caller only", () => {
     // @ts-expect-error a user's rows are never written past their transaction
     const refused = (work: Work<unknown>) => work.apart(ann, async () => {});
@@ -401,6 +427,26 @@ describe("several databases", () => {
       "ledger 1:commit",
       "shop 1:commit",
       "deliver Ordered",
+    ]);
+  });
+
+  it("take no call from outside the open transaction, whichever they are on", async () => {
+    const log: string[] = [];
+    await withWork(two(log), ann, quiet, async (outer) => {
+      const bills = outer.on("ledger");
+      await outer.on("shop").transaction(async (work) => {
+        await expect(sql(bills, "bill")).rejects.toThrow(/use the `work` it hands its body/);
+        await sql(work.on("ledger"), "bill");
+        const orders = work;
+        await work.on("ledger").transaction(async () => {
+          await expect(sql(orders, "order")).rejects.toThrow(/use the `work` it hands its body/);
+        });
+      });
+      await sql(bills, "after");
+    });
+    expect(log.filter((l) => /bill|order|after/.test(l))).toEqual([
+      "ledger 0:bill",
+      "ledger 0:after",
     ]);
   });
 

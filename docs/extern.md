@@ -581,14 +581,15 @@ const order = await ctx.repositories.orders.getById(request.id);
 await ctx.repositories.orders.save(await shipOrder(ctx.work, order, request.carrier));
 ```
 
-The unit of work lasts as long as the body. Two mistakes end in a 500 and store
-nothing, and the log names them:
+The unit of work lasts as long as the body. Two mistakes store nothing, and the log
+names them:
 
 - a save, or any other store call, without its `await`: the transaction waits for
-  the call, then rolls back with `a store call was not awaited, so its transaction
-  was rolled back`;
-- a store used after the body has returned, in a timer for example: `a store was used
-  after the work it was opened for ended`.
+  the call, then rolls back, and the request answers 500 with `a store call was not
+  awaited, so its transaction was rolled back` in the log;
+- a store used after the request has answered, in a timer for example: the call never
+  returns, so what stands after its `await` does not run. The log says `a store was
+  used after the work it was opened for ended`, with the stack that called the store.
 
 Use it when the *whole* handler is an outbound call (a payment gateway, a quote
 service, an external search) rather than a DSL-expressible load→mutate→save. For

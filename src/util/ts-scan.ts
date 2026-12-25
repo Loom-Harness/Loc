@@ -12,6 +12,15 @@ const REGEX_PRECEDERS = new Set(["(", ",", "=", ":", "[", "!", "&", "|", "?", "{
  *  literal reduced to its delimiters (`""`, `''`, ``` `` ```, `//`), line
  *  structure kept. */
 export function blankTsLiterals(src: string): string {
+  return withoutComments(src, false);
+}
+
+/** `src` with every comment removed and its literals as they stand. */
+export function dropTsComments(src: string): string {
+  return withoutComments(src, true);
+}
+
+function withoutComments(src: string, literals: boolean): string {
   let out = "";
   let i = 0;
   const n = src.length;
@@ -36,7 +45,7 @@ export function blankTsLiterals(src: string): string {
         out += c;
         i++;
       } else {
-        out += c + c;
+        out += literals ? src.slice(i, close + 1) : c + c;
         i = close + 1;
       }
       prev = c;
@@ -48,8 +57,11 @@ export function blankTsLiterals(src: string): string {
         out += c;
         i++;
       } else {
-        for (let k = i; k <= close; k++) if (src[k] === "\n") out += "\n";
-        out += "``";
+        if (literals) out += src.slice(i, close + 1);
+        else {
+          for (let k = i; k <= close; k++) if (src[k] === "\n") out += "\n";
+          out += "``";
+        }
         i = close + 1;
       }
       prev = c;
@@ -58,7 +70,7 @@ export function blankTsLiterals(src: string): string {
     if (c === "/" && (prev === "" || REGEX_PRECEDERS.has(prev))) {
       const close = regexEnd(src, i);
       if (close >= 0) {
-        out += "//";
+        out += literals ? src.slice(i, close + 1) : "//";
         i = close + 1;
         prev = "/";
         continue;

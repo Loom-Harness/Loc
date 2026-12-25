@@ -45,7 +45,7 @@ import { registerDatabase } from ${J(join(dir, "platform/databases.ts"))};
 import { withWork } from ${J(join(dir, "platform/work.ts"))};
 import * as Sends from ${J(join(dir, "platform/send-once.ts"))};
 
-const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {} };
+const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {}, late: () => {} };
 const sendOnce = (db, key, send) => withWork(db, null, quiet, (work) => Sends.sendOnce(work, key, send));
 
 export async function run() {

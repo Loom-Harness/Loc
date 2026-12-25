@@ -11,11 +11,16 @@
 // its body a new `work` over the transaction, `with currentTenant = …` a new one
 // for another caller.  Both are named `work`, so the outer one is out of reach.
 //
-// A `work` ends with the function it was handed to.  A store used after that
-// throws instead of writing on a connection some other request now holds, for the
+// A `work` ends with the function it was handed to.  A store used after that is
+// refused instead of writing on a connection some other request now holds, for the
 // caller it was opened with.  This is the one guarantee here that is not a type:
 // a type cannot see a forgotten `await` or a callback that runs later.  Nothing
 // switches the check off.
+//
+// While the entry still runs, the refusal is an error, and the entry answers it.
+// Once the entry has answered, nobody waits for the call: an error would be an
+// unhandled rejection, which ends the process and every other request in it.  So a
+// late call is logged and never settles.
 import type {
   Db,
   SystemScope,
@@ -42,6 +47,9 @@ export interface Delivery {
   /** A write apart (`Work.apart`) threw, and an earlier error is already the
    *  answer, so this reports the record that is missing. */
   unwritten(caller: SystemScope, error: unknown): void;
+  /** A store was used after its entry had answered.  The stack of `error` names the
+   *  store; told once per entry. */
+  late(error: Error): void;
 }
 
 /** The connection of each database, by name.  An app with one passes it alone. */
@@ -49,6 +57,8 @@ export type Connections = Db | ((name: string) => Db | undefined);
 
 /** What the stores opened within one entry, or one transaction, share. */
 interface Unit {
+  /** The entry it belongs to. */
+  readonly entry: Entry;
   /** The database it is on; undefined in an app with one, and in an entry with
    *  several until a store or a body says which (`on`). */
   readonly database: string | undefined;
@@ -60,12 +70,18 @@ interface Unit {
   readonly beside: Unit | undefined;
   readonly others: Map<string, Unit>;
   ended: boolean;
-  /** A transaction opened from here is running, so this handle is not the one to use. */
-  busy: boolean;
   readonly calls: Set<Promise<unknown>>;
   readonly raised: Raised[];
   /** Writes apart, held until the outermost transaction has settled. */
   readonly apart: Apart[];
+}
+
+interface Entry {
+  answered: boolean;
+  /** The innermost open transaction: only what stands in it takes a call. */
+  open: Unit | undefined;
+  /** `Delivery.late` was told. */
+  told: boolean;
 }
 
 interface Apart {
@@ -73,19 +89,22 @@ interface Apart {
   readonly write: () => Promise<void>;
 }
 
+const newEntry = (): Entry => ({ answered: false, open: undefined, told: false });
+
 const unit = (
+  entry: Entry,
   database: string | undefined,
   db: Db | undefined,
   level?: string | null,
   beside?: Unit,
 ): Unit => ({
+  entry,
   database,
   db,
   level,
   beside,
   others: new Map(),
   ended: false,
-  busy: false,
   calls: new Set(),
   raised: [],
   apart: [],
@@ -110,18 +129,16 @@ function* standing(within: Unit): Generator<Unit> {
   for (let u: Unit | undefined = within; u; u = u.beside) yield u;
 }
 
-const over = (within: Unit): Error | undefined =>
-  [...standing(within)].some((u) => u.ended)
-    ? new Error("a store was used after the work it was opened for ended")
-    : undefined;
-
 class Work<out Caller> extends Handed<Caller> {
   readonly #connections: Connections;
+  /** Where its body stands: `#unit`, or a unit beside it that asked for its database. */
+  readonly #at: Unit;
   readonly #unit: Unit;
   readonly #delivery: Delivery;
 
-  constructor(connections: Connections, caller: Caller, delivery: Delivery, within: Unit) {
+  constructor(connections: Connections, caller: Caller, delivery: Delivery, within: Unit, at = within) {
     super(caller);
+    this.#at = at;
     this.#connections = connections;
     this.#delivery = delivery;
     this.#unit = within;
@@ -131,13 +148,11 @@ class Work<out Caller> extends Handed<Caller> {
    *  to everyone else. */
   run<T>(body: (db: Db) => Promise<T>): Promise<T> {
     const within = this.#unit;
-    const ended = over(within);
-    if (ended) return Promise.reject(ended);
-    if (within.busy)
-      return Promise.reject(new Error("a transaction is open: use the `work` it hands its body, not the outer one"));
+    const refused = this.#refusal();
+    if (refused) return this.#refuse(refused);
     if (within.db === undefined)
       return Promise.reject(new Error("this app has several databases: say which database with `work.on(…)`"));
-    const units = [...standing(within)];
+    const units = new Set([within, ...standing(this.#at)]);
     const call: Promise<T> = body(within.db).finally(() => units.forEach((u) => u.calls.delete(call)));
     for (const u of units) u.calls.add(call);
     return call;
@@ -166,9 +181,12 @@ class Work<out Caller> extends Handed<Caller> {
     const level = typeof at !== "object" ? at : nested ? undefined : at.unlessOpen;
     if (nested && level !== undefined && level !== outer.level)
       throw new Error(`a transaction at ${level} cannot open inside one at ${outer.level ?? "the default level"}`);
-        const inner = unit(outer.database, undefined, nested ? outer.level : (level ?? null), outer.beside);
+        const beside = this.#at === outer ? outer.beside : this.#at;
+    const inner = unit(outer.entry, outer.database, undefined, nested ? outer.level : (level ?? null), beside);
     const running = this.run((db) => {
-      outer.busy = true;
+      const { entry } = outer;
+      const around = entry.open;
+      entry.open = inner;
       return begin(db, nested ? undefined : level, async (tx) => {
         inner.db = tx;
         let answer: T;
@@ -183,7 +201,7 @@ class Work<out Caller> extends Handed<Caller> {
           throw new Error("a store call was not awaited, so its transaction was rolled back");
         return answer;
       }).finally(() => {
-        outer.busy = false;
+        entry.open = around;
       });
     });
     let value: T;
@@ -204,6 +222,26 @@ class Work<out Caller> extends Handed<Caller> {
     await this.#deliver(inner.raised);
     if (lost !== undefined) throw lost.error;
     return value;
+  }
+
+  /** Why it takes no call any more, or not now. */
+  #refusal(): Error | undefined {
+    const units = [this.#unit, ...standing(this.#at)];
+    if (units.some((u) => u.ended))
+      return new Error("a store was used after the work it was opened for ended");
+    const { open } = this.#unit.entry;
+    if (open !== undefined && !units.includes(open))
+      return new Error("a transaction is open: use the `work` it hands its body, not the outer one");
+    return undefined;
+  }
+
+  /** Refuse a call: with an error while somebody waits for it, else in the log. */
+  #refuse(error: Error): Promise<never> {
+    const { entry } = this.#unit;
+    if (!entry.answered) return Promise.reject(error);
+    if (!entry.told) this.#delivery.late(error);
+    entry.told = true;
+    return new Promise(() => {});
   }
 
   /** Raise events: the durable ones are written now, in the open transaction. */
@@ -243,7 +281,7 @@ class Work<out Caller> extends Handed<Caller> {
   /** The same work for another caller.  Making a caller is what is restricted:
    *  only the entry modules and the auth module may import the makers. */
   as<Other>(caller: Other): Work<Other> {
-    return new Work(this.#connections, caller, this.#delivery, this.#unit);
+    return new Work(this.#connections, caller, this.#delivery, this.#unit, this.#at);
   }
 
   /** The same work on database `name`: a store, and a body of a context, says
@@ -257,14 +295,14 @@ class Work<out Caller> extends Handed<Caller> {
    *  Only code generated for an app with several databases calls it: an app with one
    *  has no names for them, and every name throws. */
   on(name: string): Work<Caller> {
-    const within = this.#unit;
-    if (within.database === name) return this;
-    for (const u of standing(within))
-      if (u.database === name) return new Work(this.#connections, this.caller, this.#delivery, u);
+    if (this.#unit.database === name) return this;
+    const at = this.#at;
+    for (const u of standing(at))
+      if (u.database === name) return new Work(this.#connections, this.caller, this.#delivery, u, at);
     const db = typeof this.#connections === "function" ? this.#connections(name) : undefined;
     if (db === undefined) throw new Error(`no database '${name}'`);
-    let there = within.others.get(name);
-    if (there === undefined) within.others.set(name, (there = unit(name, db, undefined, within)));
+    let there = at.others.get(name);
+    if (there === undefined) at.others.set(name, (there = unit(at.entry, name, db, undefined, at)));
     return new Work(this.#connections, this.caller, this.#delivery, there);
   }
 
@@ -292,15 +330,15 @@ class Work<out Caller> extends Handed<Caller> {
         ? this.#connections(database ?? "")
         : this.#connections;
     const write = async (): Promise<void> => {
-      const own = unit(database, db);
+      const own = unit(newEntry(), database, db);
       try {
         await body(new Work(this.#connections, caller, this.#delivery, own));
       } finally {
         own.ended = true;
       }
     };
-    const ended = over(within);
-    if (ended) throw ended;
+    const refused = this.#refusal();
+    if (refused) return this.#refuse(refused);
     if (within.level === undefined) return write();
     within.apart.push({ caller, write });
   }
@@ -322,11 +360,13 @@ export async function withWork<Caller, T>(
   delivery: Delivery,
   body: (work: Work<Caller>) => Promise<T>,
 ): Promise<T> {
-  const within = unit(undefined, typeof connections === "function" ? undefined : connections);
+  const entry = newEntry();
+  const within = unit(entry, undefined, typeof connections === "function" ? undefined : connections);
   try {
     return await body(new Work(connections, caller, delivery, within));
   } finally {
     within.ended = true;
+    entry.answered = true;
   }
 }
 
@@ -395,9 +435,9 @@ class Unbounded<out Caller> extends Work<Caller> {
     several?: Several,
   ) {
     const connections = several?.connection ?? at.db;
-    super(connections, undefined as Caller, delivery, unit(at.name, at.db));
+    super(connections, undefined as Caller, delivery, unit(newEntry(), at.name, at.db));
     this.#caller = caller;
-    this.#open = (caller) => new Work(connections, caller, delivery, unit(at.name, at.db));
+    this.#open = (caller) => new Work(connections, caller, delivery, unit(newEntry(), at.name, at.db));
     this.#on = (name) => {
       if (name === at.name) return this;
       if (several === undefined) return this.#open(caller()).on(name);

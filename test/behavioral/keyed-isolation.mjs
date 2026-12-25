@@ -8,6 +8,8 @@
 //   refused      one of the two is refused and answers 500, its key unused
 //   retried      the same key then runs again and applies once
 //   replayed     the winner's key replays without running
+//   alone, sent  a level a handler has from its data source holds when it commits by
+//                itself; sent from a block it runs at the block's   → `unlessOpen`
 //
 // and under a key, on the same deployables:
 //
@@ -149,6 +151,19 @@ const checkIsolation = (databaseUrl, persistence) =>
     check("replayed: the winner's key answers the first answer and runs nothing", replayed.status === 200 && replayed.body === won.body && (await balance()) === 2, { replayed, won });
     const levels = (await query(url, "select distinct level from ledger.seen")).map((r) => r.level);
     check("level: every keyed write ran serializable", levels.length === 1 && levels[0] === "serializable", { levels });
+
+    // `Credit` names no level: its data source's `repeatableRead` is for a handler that
+    // commits alone.  Sent from a block, it joins the block's transaction.
+    const levelOf = async (send) => {
+      await query(url, "truncate ledger.seen");
+      const answer = await send();
+      const seen = (await query(url, "select distinct level from ledger.seen")).map((r) => r.level);
+      return { status: answer.status, seen, body: answer.body };
+    };
+    const alone = await levelOf(() => post(`/credit/${id}`, { n: 1 }));
+    check("alone: a handler runs at its data source's level", alone.status === 200 && alone.seen.join() === "repeatable read", alone);
+    const sent = await levelOf(() => post("/workflows/pair", { acct: id, first: 1, second: 1 }));
+    check("sent: the same handler joins the block's transaction at its level", sent.status < 300 && sent.seen.join() === "read committed", sent);
   });
 
 // A gate that reads the database (`exists`), on a route that declares a level.
