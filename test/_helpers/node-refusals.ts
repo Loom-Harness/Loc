@@ -200,13 +200,14 @@ function baseReads(ctx: BoundedContextIR): Owing[] {
     });
 }
 
-/** An operation's event for another tenant is checked by its row's own save. */
+/** An operation's event for another tenant is checked by its row's own store, in the one
+ *  write `save` and `insert` share. */
 function raises(sys: SystemIR, ctx: BoundedContextIR): Owing[] {
   return ctx.aggregates
     .filter((agg) => aggregateCrossOrgEmits(sys, agg).size > 0)
     .map((agg) => ({
       name: `${ctx.name}.${agg.name}.save`,
-      emittedAs: (b) => b.owner === `${agg.name}Repository` && b.label === "save",
+      emittedAs: (b) => b.owner === `${agg.name}Repository` && b.label === "#write",
       owes: [
         {
           what: "raises an event for a tenant unasked",

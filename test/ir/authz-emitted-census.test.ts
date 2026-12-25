@@ -1256,7 +1256,9 @@ describe("reach — every body the plan gives a refusal is found, and a renamed 
             const renamed = new Map(got.files);
             for (const [path, text] of got.files) {
               let out = text;
-              for (const l of labels) out = out.replace(new RegExp(`\\b${l}\\b`, "g"), "movedAway");
+              // `#write` has no word boundary before it.
+              for (const l of labels)
+                out = out.replace(new RegExp(`(?<![\\w#])${l}\\b`, "g"), "movedAway");
               renamed.set(path, out);
             }
             const found = nodeCallFindings(renamed, got.gates, got.emitted);

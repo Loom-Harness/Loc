@@ -4,5 +4,11 @@
   "backends": [
     "node"
   ],
-  "note": "node assigned the list itself, so `notes := labels.tags  notes += \"x\"` stored the element in both.  The only fixture that stores a list of scalars inside a value object and inside a part"
+  "note": "node assigned the list itself, so `notes := labels.tags  notes += \"x\"` stored the element in both.  The only fixture that stores a list of scalars inside a value object and inside a part",
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "a bare `null` literal: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  }
 }
