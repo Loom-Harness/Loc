@@ -59,7 +59,7 @@ describe("read audit on node", () => {
       for (const line of text.split("\n")) {
         if (!/\b(visit|patient)Wire\(/.test(line)) continue;
         calls++;
-        expect(line, path).toMatch(/recordingReads\(\{ db, events \}, "\w+", async \(served\) => /);
+        expect(line, path).toMatch(/recordingReads\((?:work|requestWork\(c\)), "\w+", async \(served\) => /);
       }
     }
     // By id and as a page, for each of the two aggregates.
@@ -79,7 +79,7 @@ describe("read audit on node", () => {
 
   it("audit entries alone go out as one INSERT, with no transaction around it", () => {
     const recorder = files.get(RECORDER)!;
-    expect(recorder).toContain("(ambientWork(db, events)).appendAll(appended)");
+    expect(recorder).toContain("await new AuditEntryRepository(work).appendAll(appended);");
     expect(recorder).not.toContain("transaction");
   });
 
@@ -88,7 +88,7 @@ describe("read audit on node", () => {
     const recorder = (await generateSystemFiles(model("", "is readAudited", emits))).get(RECORDER)!;
     expect(recorder).toContain('raised.push({ type: "Seen", shape: served.shape })');
     expect(recorder).toMatch(
-      /transaction\(async \(tx\)[\s\S]*appendAll[\s\S]*recordDurable\?\.\(raised, tx\)/,
+      /work\.transaction\(async \(work\)[\s\S]*appendAll[\s\S]*work\.raise\(raisedBy\(work\.caller, raised\)\)/,
     );
   });
 });
