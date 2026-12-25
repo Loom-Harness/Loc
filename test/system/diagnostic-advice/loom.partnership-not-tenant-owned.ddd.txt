@@ -1,0 +1,13 @@
+// advice: `is tenantOwned`
+system S {
+  user { id: string  tenantId: string  permissions: string[] }
+  subdomain M {
+    permissions { manage }
+    tenancy using Org { partnership using Partner(manage: manage) }
+    context C {
+      aggregate Org { name: string }
+      aggregate Partner is tenantOwned { note: string? }
+      policy { write Org requires currentUser.permissions.contains(permissions.manage) }
+    }
+  }
+}

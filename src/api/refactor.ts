@@ -12,18 +12,22 @@
 // ---------------------------------------------------------------------------
 
 import { type AstNode, AstUtils } from "langium";
+import { TextDocument } from "vscode-languageserver-textdocument";
 import type { TextEdit } from "vscode-languageserver-types";
 import type {
   EditError,
+  EditResult,
   NavTextEdit,
   QuickfixResult,
   RenameResult,
   UnfoldMacroResult,
 } from "../diagnostics/contract.js";
 import { isMacroCall, type MacroCall } from "../language/generated/ast.js";
+import { RenameRefused } from "../language/lsp/rename-check.js";
 import { unfoldMacro as unfoldMacroCall } from "../language/lsp/unfold-macro.js";
 import { resolvePatchEdits } from "../language/model-patch.js";
 import { validate } from "./index.js";
+import { renameRefusal } from "./rename-check.js";
 import { isNavError, nameCst, resolveSymbol, withParsed } from "./symbol-resolver.js";
 
 /** Map an LSP / patch text edit (already `{ range, newText }`-shaped) onto the
@@ -46,20 +50,33 @@ export async function rename(
   symbol: string,
   newName: string,
 ): Promise<RenameResult> {
-  return withParsed(source, async ({ services, doc, model }) => {
-    if (!model) return { error: "not-found", candidates: [] };
+  type Outcome = EditError | (EditResult & { renamed: string; oldName: string });
+  const outcome = await withParsed(source, async ({ services, doc, model }): Promise<Outcome> => {
+    if (!model) return { error: "not-found", candidates: [] } satisfies EditError;
     const resolved = resolveSymbol(model, symbol);
     if (isNavError(resolved)) return resolved;
     const cst = nameCst(services, resolved.node);
-    if (!cst) return { error: "not-found", candidates: [] };
-    const edit = await services.lsp.RenameProvider!.rename(doc, {
-      textDocument: { uri: doc.textDocument.uri },
-      position: cst.range.start,
-      newName,
-    });
-    const changes = edit?.changes?.[doc.textDocument.uri] ?? [];
-    return { edits: (changes as TextEdit[]).map(toNavEdit) };
+    if (!cst) return { error: "not-found", candidates: [] } satisfies EditError;
+    try {
+      const edit = await services.lsp.RenameProvider!.rename(doc, {
+        textDocument: { uri: doc.textDocument.uri },
+        position: cst.range.start,
+        newName,
+      });
+      const changes = (edit?.changes?.[doc.textDocument.uri] ?? []) as TextEdit[];
+      return {
+        edits: changes.map(toNavEdit),
+        renamed: TextDocument.applyEdits(doc.textDocument, changes),
+        oldName: cst.text,
+      };
+    } catch (err) {
+      if (!(err instanceof RenameRefused)) throw err;
+      return { error: "refused", message: err.message } satisfies EditError;
+    }
   });
+  if (!("renamed" in outcome)) return outcome;
+  const refusal = await renameRefusal(source, outcome.renamed, outcome.oldName, newName);
+  return refusal ? { error: "refused", message: refusal } : { edits: outcome.edits };
 }
 
 /** Produce the quick-fix edits for a diagnostic `code` — the `fixHint` patch

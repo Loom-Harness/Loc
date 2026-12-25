@@ -106,7 +106,7 @@ export function ifMatchStaleCheckCs(
     ? `new ConcurrencyConflictException(${JSON.stringify(aggName)}, ${loaded}.Id.Value)`
     : `new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException(${csSentence("version-conflict", `${aggName} {${loaded}.Id.Value}`)})`;
   return (
-    `        if (${IF_MATCH_EXPECTED_VERSION_CS} is int __ifMatch && __ifMatch != ${loaded}.${ROW_VERSION_PASCAL})\n` +
+    `        if (${IF_MATCH_EXPECTED_VERSION_CS} is int __expectedVersion && __expectedVersion != ${loaded}.${ROW_VERSION_PASCAL})\n` +
     `            throw ${stale};\n`
   );
 }

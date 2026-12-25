@@ -16,14 +16,15 @@
 // first click) and never emitted the state field at all.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
 
-const SYSTEM = (uiBody: string): string => `
+const SYSTEM = (uiBody: string): string =>
+  bindUiApis(`
     system Demo {
       subdomain S { context C has handlers { aggregate Customer { name: string } } }
       api CApi has routes(of: S)
       ui Web {
-        api C: CApi
         ${uiBody}
       }
       storage primary { type: postgres }
@@ -34,11 +35,11 @@ const SYSTEM = (uiBody: string): string => `
         contexts: [C]
         dataSources: [cState]
         serves: CApi
-        ui: Web { C: phoenixApp }
+        ui: Web
         port: 4000
       }
     }
-  `;
+  `);
 
 async function build(uiBody: string): Promise<Map<string, string>> {
   return generateSystemFiles(SYSTEM(uiBody));

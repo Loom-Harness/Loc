@@ -1,5 +1,7 @@
 # D-FLUTTER-COMPONENT-BINDINGS — a Flutter component reaches the `ref`-backed page bindings, but never the route `id`
 
+**Reference:** [ch 15 § `component`](../language-reference/15-ui-pages-structure.md#component--reusable-region-tree)
+
 **Status:** applied — the proposed default took effect 2026-09-16 (merged to `main` 2026-09-14 in #2933; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 
 **Question.** `loom.user-component-deferred-target` refuses **nine** Flutter
@@ -25,7 +27,7 @@ crashes codegen:
 | body renders `DestroyForm` | `DeleteOrderForm(id: id)` |
 | body renders `OperationForm` | `RenameOrderForm(id: id)` |
 | body reads a `currentUser` claim | `Text('${currentUser.email}')` |
-| `state {}` **and** a read | a `StatefulWidget` whose `build` names `orderAll`, the provider local only a `ConsumerWidget` hoists |
+| `state {}` **and** a read | a `StatefulWidget` whose `build` names `orders`, the provider local only a `ConsumerWidget` hoists |
 | an action's `match await` | **no Dart at all** — `renderNotifierStmt` throws its internal floor: "the Flutter Riverpod Notifier emitter cannot render an action statement of kind 'variant-match'" |
 
 So every deferral is honest: emitting instead of deferring produces `Undefined

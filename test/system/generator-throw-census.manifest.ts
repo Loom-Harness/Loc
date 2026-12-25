@@ -837,6 +837,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Every ExprIR kind outside literal/ref/member/paren/binary is refused by name in the toast-subset gate.",
   },
 
+  "src/generator/elixir/render-expr.ts#readContextOf": {
+    invariant:
+      "A `repo-read` call is lowered only for a domain-service body (`matchRepoRead` runs only where the lowering environment carries the service's repositories), and renderOperation, the one renderer of those bodies, sets `boundedContext`. (src/ir/lower/lower-domain-service.ts, src/generator/elixir/domain-service-emit.ts#renderOperation)",
+  },
   "src/generator/elixir/render-expr.ts#renderCall": {
     guardedBy: [
       "loom.resource-verb-invalid",
@@ -1336,6 +1340,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The Java orchestrator writes every unit before it finalizes the project and never after; a later write is an orchestration bug no .ddd input moves. (src/generator/java/java-output.ts:55)",
   },
+  "src/generator/java/java-output.ts#spellingOf": {
+    invariant:
+      "An emitter defect, not an input: the source map asks only for units the same emission finalized.",
+  },
   "src/generator/java/layout.ts#ctxOf": {
     invariant:
       "Every per-declaration category is placed by our own emitter with the declaring aggregate's name, or while a hosted context is being emitted; no user input controls either. (src/generator/java/index.ts emitProjectFromContexts)",
@@ -1359,6 +1367,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "loom.resource-verb-invalid",
     ],
     note: "loom.projection-fold-impure now looks inside the VALUES of the pure fold kinds, so a resource op in a fold assignment is refused. Every other resource-op sits on a site RESOURCE_OP_SITES (src/ir/validate/checks/resource-op-positions.ts) declares legal — each proven to render with resourceClasses on all five backends (the dispatcher's event-starter / reactor bodies included) by test/system/resource-op-positions.test.ts — or is refused there (fail-closed); a raw verb on an in-system-bound api resource is loom.resource-verb-invalid#api-bound.",
+  },
+  "src/generator/java/render-expr.ts#renderCall$2": {
+    invariant:
+      "Lowering sets a call's `repoRead` only inside a domain-service operation, and that emitter always passes `queryMethod`. (src/generator/java/emit/domain-service.ts)",
   },
   "src/generator/java/render-expr.ts#renderMoneyBinary": {
     guardedBy: ["loom.operator-non-bool-operands"],
@@ -1460,6 +1472,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The orchestrator seals every merged module before writing; a leftover part is an emitter-side ordering bug, not reachable from valid IR.",
   },
+  "src/generator/python/py-output.ts#spellingOf": {
+    invariant:
+      "The generator asks only for a module it has just set: the fragment recorder runs after the seal over the modules it placed, and the dispatch and workflow recorders sit inside the branch that sets their file. (src/generator/python/index.ts)",
+  },
   "src/generator/python/query-projections-builder.ts#keyCol": {
     guardedBy: [
       "loom.projection-groupby-key-not-columnar",
@@ -1472,6 +1488,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "The only transform is startOfDay → 'datetime.startOfDay', which SQLALCHEMY_INTRINSIC_SQL defines. (src/ir/util/projection-aggregate.ts:126-137; src/generator/python/find-predicate.ts:121)",
   },
 
+  "src/generator/python/render-expr.ts#renderCall": {
+    invariant:
+      "A `repo-read` call is lowered only for a domain-service body (`matchRepoRead` runs only where the lowering environment carries the service's repositories), and the one renderer of those bodies sets `queryMethod`. (src/ir/lower/lower-domain-service.ts, src/generator/python/emit/domain-service.ts)",
+  },
   "src/generator/python/workflow-eventsourced-emit.ts#corrIdClass": {
     invariant:
       "esWorkflowFoldBlock is only emitted when wf.correlationField is set, and that field is always the unique id-typed state field (unlike Java, verified with g5-es-wf-nocorr-python.ddd which generates cleanly). (src/generator/python/dispatch-builder.ts:271-275; src/ir/lower/lower-workflow.ts:151-152)",
@@ -1744,15 +1764,15 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists, and that list holds every served route's `routedStart`, so a route reaching a start always finds its entry.",
   },
-  "src/platform/hono/shared/explicit-handlers-builder.ts#contextDispatchBlocks": {
+  "src/platform/hono/shared/explicit-handlers/dispatch-files.ts#contextDispatchBlocks": {
     invariant:
       "`dispatchedHandlers` keeps exactly the handlers `emitRouteHandler` splices a dispatch entry out of (a non-extern, non-paged, non-expected-failure catcher of its record), so the entry is always emitted; a handler without one would be a bus entry the bus cannot call, which this check turns into a build failure instead of a silent gap.",
   },
-  "src/platform/hono/shared/explicit-handlers-builder.ts#emitPagedRunHandler": {
+  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler": {
     invariant:
       "The aggregate is the one the handler's own `X.history(id)` statement names, which lowering resolved in this context; no .ddd input reaches it.",
   },
-  "src/platform/hono/shared/explicit-handlers-builder.ts#emitPagedRunHandler$2": {
+  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler$2": {
     invariant:
       "The paged route is emitted only for a handler `routedPagedRun` names, which is either a row read — an event stream or an audit trail (rendered above the throw) — or a paged run; no .ddd input reaches it.",
   },
@@ -1762,6 +1782,14 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/handler-answer.ts#owned": {
     invariant:
       "a handler's result names an aggregate, a part of one or a projection; a workflow's rows go out through `answersRaw`",
+  },
+  "src/platform/hono/shared/paged-list-route.ts#pagedListCall": {
+    invariant:
+      "Lowering makes an `instance-let` only for a workflow the handler's context declares, and the paged-shape gate runs over the same context.",
+  },
+  "src/platform/hono/shared/paged-list-route.ts#pagedListCall$2": {
+    invariant:
+      "Lowering makes a `projection-let` only for a projection the handler's context declares, and the paged-shape gate runs over the same context.",
   },
   "src/platform/hono/shared/projection-query-routes-builder.ts#buildQueryProjectionsFile": {
     invariant:
@@ -1789,6 +1817,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/projection-query-routes-builder.ts#mikroGroupKeySql": {
     invariant:
       "GroupKeyTransform is the single literal 'startOfDay', and MIKRO_GROUP_KEY_TRANSFORM_SQL is a Record keyed by that type with a startOfDay entry, so the lookup cannot miss. (src/ir/util/projection-aggregate.ts:111,126; src/platform/hono/shared/projection-query-routes-builder.ts:984-989)",
+  },
+  "src/platform/hono/shared/projection-query-routes-builder.ts#rawTableKey": {
+    invariant:
+      "Called only for a `from` over a workflow's instances or a folded projection's rows, and a source without a correlation field keeps no table to read (`loom.projection-workflow-source-not-observable`).",
   },
   "src/platform/hono/shared/projection-query-routes-builder.ts#zodForRow": {
     guardedBy: ["loom.projection-select-duration"],
@@ -1832,18 +1864,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists before it passes that same list here, so each start has its entry.",
   },
-  "src/platform/hono/shared/workflow-builder.ts#historyLet": {
-    invariant:
-      "A `history-let` names a repository of the same context, and lowering takes its aggregate from that repository, so the aggregate is in `ctx.aggregates`.",
-  },
-  "src/platform/hono/shared/workflow-builder.ts#tenantOfUser": {
-    invariant:
-      "Instances carry a tenant only under a `tenancy using`, and there `tenantSourceOf` answers a source for every deployable: a claim, which names the member, or a header or path, which turns the tenant-switch gate on and with it the operating tenant.",
-  },
-  "src/platform/hono/shared/workflow-builder.ts#workflowResultTsType": {
-    guardedBy: ["loom.workflow-return-type-unsupported"],
-    note: "Reached only through commandCreateResult, whose type phase ④ admits only as an `X id` or a string/int/long/bool primitive (isSupportedWorkflowResult, src/language/validators/structural.ts).",
-  },
 
   "src/platform/hono/shared/workflow-eventsourced-builder.ts#renderApplierStmt": {
     guardedBy: [
@@ -1858,6 +1878,18 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/workflow-send-builder.ts#send": {
     guardedBy: ["loom.workflow-send-handler"],
     note: "A send record's one catcher has a dispatch entry: a commandHandler or non-paged queryHandler in its context's dispatch module, a workflow create in the start entries `reachedWorkflowStarts` registers for every send; a paged handler is loom.workflow-send-handler (ruling 583).",
+  },
+  "src/platform/hono/shared/workflow/state.ts#tenantOfUser": {
+    invariant:
+      "Instances carry a tenant only under a `tenancy using`, and there `tenantSourceOf` answers a source for every deployable: a claim, which names the member, or a header or path, which turns the tenant-switch gate on and with it the operating tenant.",
+  },
+  "src/platform/hono/shared/workflow/statements.ts#historyLet": {
+    invariant:
+      "A `history-let` names a repository of the same context, and lowering takes its aggregate from that repository, so the aggregate is in `ctx.aggregates`.",
+  },
+  "src/platform/hono/shared/workflow/statements.ts#instanceLet": {
+    invariant:
+      "An `instance-let` names a workflow of the body's own context: lowering builds it from the resolved `W.instance(…)` / `W.instances()`, whose receiver is one.",
   },
   "src/platform/metadata.ts#descriptorFor": {
     guardedBy: ["loom.platform-unknown"],

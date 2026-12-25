@@ -6,11 +6,13 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-const sys = (framework: string, state: string) => `
+const sys = (framework: string, state: string) =>
+  bindUiApis(`
 enum Theme { light, dark }
 system Prefs {
   subdomain S {
@@ -35,13 +37,13 @@ ${state}
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: web${designClauseFor(framework)} targets: api ui: App port: 3007 }
-}`;
+}`);
 
 const CONSTANTS = `
         mode: Theme = Theme.dark
         retries: int = true ? 3 : 1
         code: string = string(42)
-        budget: money = 10.00 + 5.00
+        budget: money = money("10.00") + money("5.00")
         label: string = "ready"`;
 
 async function storeSource(framework: string): Promise<string> {

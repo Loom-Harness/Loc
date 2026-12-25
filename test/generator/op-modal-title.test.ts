@@ -19,9 +19,11 @@
 
 import { describe, expect, it } from "vitest";
 import { forReferencePair } from "../_helpers/api-reads.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
-const SYSTEM = (framework: string, pack: string, title: string): string => `
+const SYSTEM = (framework: string, pack: string, title: string): string =>
+  bindUiApis(`
   system Shop {
     api ShopApi has routes(of: Catalog)
     subdomain Catalog {
@@ -36,7 +38,6 @@ const SYSTEM = (framework: string, pack: string, title: string): string => `
     resource s { for: Cat, kind: state, use: db }
     ui WebApp {
       framework: ${framework}
-      api Shop: ShopApi
       page Detail(id: string) {
         route: "/p/:id"
         body: Modal {
@@ -48,10 +49,10 @@ const SYSTEM = (framework: string, pack: string, title: string): string => `
     }
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web {
-      platform: web design: "${pack}" targets: api ui: WebApp { Shop: api } port: 3005
+      platform: web design: "${pack}" targets: api ui: WebApp port: 3005
     }
   }
-`;
+`);
 
 /** Everything emitted for the ui, joined — the op-modal module lives beside the
  *  page on React/Svelte and inside the component on Angular. */

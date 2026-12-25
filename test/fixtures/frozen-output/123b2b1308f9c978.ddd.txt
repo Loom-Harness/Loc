@@ -13,27 +13,27 @@ system Fixture {
         }
         workflow ser transactional(serializable) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow rr transactional(repeatableRead) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow ru transactional(readUncommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow rc transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow plain transactional {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
       }

@@ -27,7 +27,7 @@ HttpMethod: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 HandlerRef: context=[BoundedContext:ID] '.' handler=ID
 ```
 
-An `api` is a contract over a *subdomain*: `has routes(of: Sales)` prints the routes for the operation/query/create/destroy declarations inside that subdomain's aggregates, and `has handlers` on each context prints the handlers and contract records they dispatch to. The block is optional; the bare `api OrdersApi has routes(of: Sales)` form is a whole-subdomain api. A backend deployable exposes a contract with `serves: OrdersApi`. An api needs a surface: a `with` macro (`has routes(of: Sales)`) or explicit `route` lines. An api with neither is refused with **`loom.api-no-surface`**. The older `api X from <Subdomain>` form is refused with **`loom.api-from-removed`**.
+An `api` is a contract over a *subdomain*: `has routes(of: Sales)` prints the routes for the operation/query/create/destroy declarations inside that subdomain's aggregates, and `has handlers` on each context prints the handlers and contract records they dispatch to. The block is optional; the bare `api OrdersApi has routes(of: Sales)` form is a whole-subdomain api. A backend deployable exposes a contract with `serves: OrdersApi`. An api needs a surface: a `has` macro (`has routes(of: Sales)`) or explicit `route` lines. An api with neither is refused with **`loom.api-no-surface`**. The older `api X from <Subdomain>` form is refused with **`loom.api-from-removed`**.
 
 ```ddd
 api OrdersApi has routes(of: Sales) {
@@ -85,13 +85,13 @@ createRoute({
   request: { body: { content: { "application/json": { schema: z.object({ code: z.string() }) } } } },
   // …
 });
-async (httpCtx) => {
-  const body = httpCtx.req.valid("json");
+async (c) => {
+  const body = c.req.valid("json");
   const cmd = { code: body.code };
   const orders = new OrderRepository(db, events);
   const order = Order.create({ code: cmd.code, status: "Draft" });
   await orders.save(order);
-  return httpCtx.json(order.id as unknown, 200);
+  return c.json(order.id as unknown, 200);
 }
 // the extern handler dispatches to a user-owned module
 const result = await getQuoteImpl(sku);
@@ -199,7 +199,7 @@ api BankApi has routes(of: Bank) { route POST "/tabs" send Ledger.OpenTab }
 // a/routes.ts
 const cmd = { acct: Ids.AccountId(body.acct), n: body.n };
 const result = await dispatchOpenTab(db, events, cmd);
-return httpCtx.json(result as unknown, 200);
+return c.json(result as unknown, 200);
 
 // host/workflows.ts — the create's body, on the caller's handle
 export async function dispatchOpenTab(db: NodePgDatabase<typeof schema>, events: DomainEventDispatcher, record: { acct: Ids.AccountId; n: number }): Promise<unknown> {
@@ -244,8 +244,8 @@ Each named field must be on the record and bound once; a mismatch is `loom.route
 // <api>/routes.ts
 request: { headers: z.object({ "stripe-signature": z.string() }), body: { content: { "application/octet-stream": { schema: z.string().openapi({ format: "binary" }) } }, required: true } },
 // …
-const headers = httpCtx.req.valid("header");
-const rawBody = await readRawBody(httpCtx, 64);
+const headers = c.req.valid("header");
+const rawBody = await readRawBody(c, 64);
 const cmd = { payload: rawBody, signature: headers["stripe-signature"] };
 
 // route GET "/lookup/{c}" send Shop.Lookup { code: path "c", lang: query "hl" }
@@ -254,7 +254,7 @@ const q = { code: params.c, lang: queryParams.hl };
 
 // route POST "/upload" send Crm.Upload { cv: part "cv", caption: form "caption" }
 request: { body: { content: { "multipart/form-data": { schema: z.object({ cv: z.custom<File>((v) => v instanceof File).openapi({ type: "string", format: "binary" }), caption: z.string() }) } }, required: true } },
-const form = httpCtx.req.valid("form");
+const form = c.req.valid("form");
 const cmd = { cv: await readPart(form.cv, 16), caption: form.caption };
 ```
 ::: end
@@ -290,7 +290,7 @@ The handler must return a declared `response` or `payload` record; a mismatch is
 responses: { 200: { description: "OK", headers: z.object({ "Content-Disposition": z.string() }), content: { "text/csv": { schema: z.string() } } } },
 // …
 const result = await dispatchExportOrders(db, events, q);
-return replyWith(httpCtx, result as unknown as Record<string, unknown>, 200, { raw: { field: "content", mediaType: "text/csv", bytes: false }, headers: [], attachment: "name" }) as never;
+return replyWith(c, result as unknown as Record<string, unknown>, 200, { raw: { field: "content", mediaType: "text/csv", bytes: false }, headers: [], attachment: "name" }) as never;
 ```
 ::: end
 
@@ -319,7 +319,7 @@ A Location is allowed when it is a same-origin path (`/landing/abc`, never `//ho
 // <api>/routes.ts
 responses: { 302: { description: "Found", headers: z.object({ "Location": z.string() }) } },
 // …
-return replyWith(httpCtx, result as unknown as Record<string, unknown>, 302, { headers: [["url", "location"]], redirect: { origins: ["https://shop.example"] } }) as never;
+return replyWith(c, result as unknown as Record<string, unknown>, 302, { headers: [["url", "location"]], redirect: { origins: ["https://shop.example"] } }) as never;
 ```
 ::: end
 
@@ -331,7 +331,7 @@ A handler that is the one catcher of its record is reached through one generated
 |---|---|---|
 | node | `dispatchShipOrder(db, events, record, currentUser?)` in `<api>/routes.ts` | `await dispatchShipOrder(db, events, cmd)` |
 | .NET | the Mediator request `ShipOrderHandlerCommand`, fields in record order | `await _mediator.Send(new ShipOrderHandlerCommand(new OrderId(id), body.Carrier))` |
-| java | `OrderingDispatch.shipOrder(ShipOrder record)` on a `@Service` bean, with `record ShipOrder(OrderId id, String carrier)` | `orderingDispatch.shipOrder(new ShipOrder(new OrderId(id), body.carrier()))` |
+| java | `OrderingMessageRouter.dispatch(ShipOrder command)` on a `@Service` bean, with `record ShipOrder(OrderId id, String carrier)` | `orderingMessageRouter.dispatch(new ShipOrder(new OrderId(id), body.carrier()))` |
 | python | `dispatch_ship_order(session, record, current_user=None)` with `@dataclass(frozen=True) class ShipOrder` in the handler module | `await dispatch_ship_order(session, ShipOrder(id=OrderId(id), carrier=body.carrier))` |
 | elixir | `D.Ordering.Dispatch.ship_order(record, current_user \\ nil)`, the record as its string-keyed wire map | `respond(conn, D.Ordering.Dispatch.ship_order(params))` |
 
@@ -366,7 +366,7 @@ The served document names an operation by the handler its route reaches, so two 
 
 ```ddd
 api OrdersApi has routes(of: Sales) {
-  route POST "/settle/{id}" send Sales.SettleOrderCommand   // loom.route-operation-duplicate
+  route POST "/settle/{id}" send Sales.SettleOrder   // loom.route-operation-duplicate
 }
 ```
 
@@ -386,6 +386,35 @@ On `platform: node`, every command a deployable with a database serves is dedupe
 A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept at least 24 hours. A running request renews its hold on the key; if its process dies, a retry takes the key over after 30 seconds. A request at `repeatable read` or `serializable` does not renew: one that runs longer than 30 seconds can lose the key to a retry; it is then rolled back, so the change is made once.
 
 On `platform: node` a keyed request and its stored answer commit together: the request runs in one transaction that also writes the answer, so a process that dies leaves both, or neither, and a retry runs once. The transaction runs at the isolation level the handler or workflow declares, and the events the request raised in process go out after the commit. A commit refused at `serializable` or `repeatable read` answers 500 and releases the key, so a retry with the same key runs again. On a deployable that keeps state in several databases, this covers the writes to the database that holds the keys. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
+
+### Request refusals
+
+A request with defects at two stages answers the earlier one. The body is `application/problem+json` with a stable `code`; an api's `httpStatus` mapping retargets the statuses that come from a stdlib error.
+
+| Stage | Refusal | Status | `title` | `errors[]` |
+| --- | --- | --- | --- | --- |
+| transport | no such route / wrong verb | 404 / 405 | reason phrase | — |
+| transport | not `application/json` | 415 | Unsupported Media Type | — |
+| transport | malformed JSON, malformed `If-Match` | 400 | Bad Request | — |
+| schema | a field of the wrong type, out of range, missing, or breaking a request-only rule | 422 | Validation failed | one per field |
+| authorize | no credentials / `requires` | 401 / 403 | Unauthorized / Forbidden | — |
+| load | row absent or outside the read scope | 404 | Not Found | — |
+| state gate | `when` | 409 | Disallowed | — |
+| domain | `precondition`, `invariant`, value object | 422 | Unprocessable Entity | the named rule |
+| persist | stale version, unique key | 409 | Conflict | — |
+| persist | dangling `X id` | 422 | Unprocessable Entity | — |
+
+A missing required field reads `"<field> is required"`, and a malformed `X id` inside well-formed JSON is a 422 at its pointer with `Expected UUID.`. A numeric field accepts only a JSON number and a `money` field only a string.
+
+```ddd
+operation resize(n: int) { precondition n > 0 }
+```
+
+```text
+POST /api/orders/{id}/resize  {"n": "2"}
+{ "title": "Validation failed", "status": 422, "detail": "One or more fields are invalid.",
+  "errors": [{ "pointer": "/n", … }] }
+```
 
 ## `storage`
 
@@ -577,6 +606,8 @@ CREATE INDEX "orders_code_idx" ON "orders"."orders" ("code");
 CREATE INDEX "orders_status_code_idx" ON "orders"."orders" ("status", "code");
 ```
 
+An entry goes on the table that holds the field. A subtype of a `sharedTable` hierarchy is indexed on the shared table, and a field of an `ownTable` abstract base on each concrete subtype's table. An entry no table column can carry is `loom.resource-index-no-column`: a field of an aggregate stored as an event stream or a JSON document, of a part folded into an `embedded` root, or a value object or collection that a relational table spreads over several columns or a child table.
+
 ### `use: <Api>` — the typed in-system client
 
 Bind an `api` instead of a `storage` on a `kind: api` resource and the caller gets a **typed** client for a sibling deployable — named operations, derived request/response types, and a compose address derived from the servers' service slug + port (no `baseUrl` is authored). Binding an api on any other kind is `loom.resource-api-target-kind`; the api must be served by exactly one backend deployable (`loom.resource-api-unserved` / `loom.resource-api-ambiguous-server`), and a deployable may not wire a resource pointing at an api it serves itself (`loom.resource-api-self-call` — call the context in-process). Every backend emits the typed client; the untyped `get` / `post` verbs over a `storage restApi` binding are the escape hatch for an api Loom does not own.
@@ -651,7 +682,7 @@ ChannelRetention: ephemeral | log | work
 A `channel` (declared *inside a context*) is the **publisher contract**: which events it `carries:`, the `delivery:` semantics (`broadcast` fan-out vs `queue` competing-consumers), the `retention:` profile (`ephemeral` / `log` / `work`; required, with no default — `loom.channel-retention-missing` — because it decides whether the carried events' listeners are durable: an event carried only by `ephemeral` channels has at-most-once listeners, server-side ones included, and `work` / `log` keep them durable), and an optional partition `key:` (which must be a field of *every* carried event — `loom.channel-key-missing-field`). A `channelSource` (system-level) is its **physical binding** — the messaging twin of `resource`, mapping the channel `for:` to a `storage` that realises it.
 
 ```ddd
-context Orders {
+context Orders has handlers {
   event OrderPlaced { orderId: string, total: money }
   event OrderShipped { orderId: string }
   channel Lifecycle {
@@ -676,6 +707,12 @@ channelSource lifecycleBus { for: Lifecycle, use: bus }
 | `broadcast` / `log` | kafka | kafka |
 | `queue` / `ephemeral` | redis, rabbitmq | rabbitmq |
 | `queue` / `work` | rabbitmq, kafka | rabbitmq, kafka |
+
+On kafka, a consumer group that is new starts at the **earliest** offset on a work queue (`delivery: queue` or `retention: work`), so nothing published before its first join is lost, and at the **latest** offset on a `retention: log` channel. A group with committed offsets resumes from them.
+
+```ts
+// node — the kafkajs subscription takes `fromBeginning: true` for the work-queue binding
+```
 
 Three codes gate a binding, in order: a storage that is no transport at all is `loom.channelsource-transport-invalid`; a transport that can't realise the profile is `loom.channelsource-incompatible`; a combination the matrix allows but **no shipped driver realises** (e.g. `queue`/`ephemeral` on redis) is `loom.channelsource-not-yet-shipped` — without that gate the generator would silently fall back to in-process dispatch and quietly break the delivery guarantee.
 
@@ -752,4 +789,4 @@ channels:
       wiredBy: ["ordersSvc", "shipSvc"]
 ```
 
-A UI subscribes to a context's broadcast channel with a `channel <Handle>: <Context>.<Channel>` parameter on its `ui` block (`UiChannelParam`); the frontend then refetches through its authorised reads when an event arrives. See [`../resources.md`](../resources.md) for the broader infra model.
+A UI listens to a context's published event with an `on <Context>.<Event>(e) { … }` handler (`UiNotification`); its reads refetch when the event arrives. The older `channel <Handle>: …` parameter is refused with `loom.removed-ui-channel`. See [`../resources.md`](../resources.md) for the broader infra model.

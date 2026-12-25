@@ -1,5 +1,7 @@
 # D-ENV-SWAP — per-environment storage swap mechanism
 
+**Reference:** [ch 14 § `resource`](../language-reference/14-apis-storage-resources-channels.md#resource)
+
 **Status:** DECIDED (owner ruling 2026-10-21) — option ①, no new grammar; option ② is declined.
 
 **Context.** Storage proposal §2.1 invariant 5: *"Storage is

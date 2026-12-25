@@ -34,6 +34,7 @@ system Banking {
           send CreateAccount { holder: source, balance: dest }
         }
       }
+      response AccountResponse { holder: string, balance: Cost, rowVersion: int }
     }
   }
   storage primary { type: postgres }

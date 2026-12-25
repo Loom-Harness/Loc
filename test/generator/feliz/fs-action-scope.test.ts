@@ -17,13 +17,15 @@
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import {
   buildLoomModel,
   generateSystemFiles,
   generateSystemFilesUnchecked,
 } from "../../_helpers/index.js";
 
-const sys = (tagCalls: string) => `
+const sys = (tagCalls: string) =>
+  bindUiApis(`
 system Shop {
   subdomain Sales { context Orders has handlers {
     error Rejected { reason: string }
@@ -36,7 +38,6 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {
-    api Shop: ShopApi
     store Cart {
       state { count: int = 0 }
       action base(done: int) { let val = done + 1  count := val }
@@ -65,7 +66,7 @@ system Shop {
       route: "/o/:id"
       state { message: string = "" }
       action go() {
-        match await Shop.Order.confirm() {
+        match await ShopApi.Order.confirm() {
           Order begin => { message := begin.code }
           Rejected member => { message := member.reason }
         }
@@ -74,8 +75,8 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: App { Shop: api } port: 3005 }
-}`;
+  deployable web { platform: feliz design: corporate targets: api ui: App port: 3005 }
+}`);
 
 const appFs = async (src: string) => (await generateSystemFiles(src)).get("web/src/App.fs")!;
 const AGREE = `Tag(start: 7, label: "t"), Tag(7, "u")`;

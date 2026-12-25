@@ -13,7 +13,6 @@
     api CatalogApi has routes(of: Sales)
     ui WebApp {
       framework: angular
-      api Sales: CatalogApi
       page ProductNew {
         route: "/"
         body: CreateForm { of: Product, testid: "products-new" }
@@ -31,7 +30,7 @@
     deployable web {
       platform: web
       targets: api
-      ui: WebApp { Sales: api }
+      ui: WebApp
       port: 3005
       design: angularMaterial
     }

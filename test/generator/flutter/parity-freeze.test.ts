@@ -58,7 +58,6 @@ system Par {
   resource st { for: C, kind: state, use: db }
   ui App {
     framework: flutter
-    api Shop: A
     page Home {
       route: "/"
       body: Stack { Heading { "H", level: 1 } }
@@ -66,7 +65,7 @@ system Par {
     page NewItem { route: "/new" body: Stack { Heading { "New", level: 1 }, CreateForm { of: Item } } }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
-  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006 }
+  deployable app { platform: flutter targets: api1 ui: App port: 3006 }
 }`;
 
 /** The FROZEN set of Flutter parity gaps the GAP_EXERCISER fixture provokes,

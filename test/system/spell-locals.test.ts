@@ -2,6 +2,8 @@
 // generated apps are read whole by `reserved-local-census.test.ts`; the cases
 // here are the ones a renamer gets wrong without breaking the text.
 import { describe, expect, it } from "vitest";
+import { spellBlockLocals } from "../../src/generator/_symbols/block-locals.js";
+import { spellFileLocals } from "../../src/generator/_symbols/component-locals.js";
 import { tsBinding } from "../../src/generator/_symbols/plan.js";
 import {
   authorLocal,
@@ -114,6 +116,56 @@ describe("spelledOffset", () => {
     const at = spelling.reserved.indexOf("tail");
     expect(spelling.text.slice(spelledOffset(spelling, at))).toBe("tail;");
     expect(spelledOffset(spelling, 0)).toBe(0);
+  });
+});
+
+describe("spellFileLocals", () => {
+  it.each<[string, string, string, string]>([
+    [
+      "a script local the template reads",
+      "a.vue",
+      "<script setup>\nconst __orders__1 = q();\n</script>\n<template>{{ __orders__1.data }}</template>",
+      "<script setup>\nconst orders = q();\n</script>\n<template>{{ orders.data }}</template>",
+    ],
+    [
+      "a local whose word the script uses",
+      "a.svelte",
+      "<script>\nconst orders = 1;\nconst __orders__1 = q();\n</script>\n{__orders__1.data}",
+      "<script>\nconst orders = 1;\nconst orders2 = q();\n</script>\n{orders2.data}",
+    ],
+  ])("spells %s", (_what, file, source, spelled) => {
+    expect(spellFileLocals(file, source)).toBe(spelled);
+  });
+});
+
+describe("spellBlockLocals", () => {
+  it.each<[string, "fsharp" | "dart", string, string]>([
+    [
+      "an F# binding",
+      "fsharp",
+      "let f x =\n  let __total__0 = x + 1\n  __total__0",
+      "let f x =\n  let total = x + 1\n  total",
+    ],
+    [
+      "an F# binding whose word is a parameter",
+      "fsharp",
+      "let f total =\n  let __total__0 = total + 1\n  __total__0",
+      "let f total =\n  let total2 = total + 1\n  total2",
+    ],
+    [
+      "a Dart local read in an interpolation",
+      "dart",
+      "void f() {\n  final __total__0 = 1;\n  print('${__total__0}');\n}",
+      "void f() {\n  final total = 1;\n  print('${total}');\n}",
+    ],
+    [
+      "a Dart local that is spread",
+      "dart",
+      "List f() {\n  final __rows__0 = g();\n  return [...__rows__0.items];\n}",
+      "List f() {\n  final rows = g();\n  return [...rows.items];\n}",
+    ],
+  ])("spells %s", (_what, target, source, spelled) => {
+    expect(spellBlockLocals(source, target)).toBe(spelled);
   });
 });
 

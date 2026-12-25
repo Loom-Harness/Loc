@@ -17,7 +17,6 @@ import { opGateFor, opRequiresClientGate } from "../op-gate.js";
 import { queryShape } from "../paged-query.js";
 import { addImport, renderPrimitive } from "../render-primitive.js";
 import {
-  actionHandlerName,
   actionRefArg,
   boolNamed,
   lambdaArg,
@@ -28,16 +27,16 @@ import {
 import type { EventHandlerSource } from "../target.js";
 import type { WalkContext } from "../walker-core.js";
 import {
+  emitArgument,
   emitExpr,
   emitStmt,
   enterScope,
   extendLambdaParams,
+  handlerLocal,
   navArgValue,
   navAttrFragment,
   propagateChildFlags,
-  recordStoreUse,
   STANDARD_AGG_OPS,
-  storeActionLocalUseSite,
   styleAttr,
   testidAttr,
   tryRenderNavigateCall,
@@ -144,22 +143,10 @@ export function emitButton(
   const navigateTo = navArgValue(call, "to", ctx);
   if (onClickHandler !== undefined) {
     // Bound by the target.
-  } else if (onClickAction?.storeName) {
-    // A bare STORE action as the handler (`onClick: Cart.clear`) — record the
-    // store use (so the shell binds the store-action local) and reference that
-    // local, exactly as a store-action call from a body does.  Without this the
-    // handler was silently dropped on every frontend (the ref matched neither
-    // `actionRefArg`'s page-action path nor `to:`/lambda).
-    recordStoreUse(ctx, onClickAction.storeName, onClickAction.actionName);
-    const local = storeActionLocalUseSite(ctx, onClickAction.storeName, onClickAction.actionName);
-    onClickHandler = ctx.target.renderEventHandler
-      ? ctx.target.renderEventHandler([`${local}();`], undefined)
-      : local;
   } else if (onClickAction) {
-    ctx.usedActions?.add(onClickAction.actionName);
-    const handler = actionHandlerName(onClickAction.actionName, ctx.target);
+    const handler = handlerLocal(onClickAction, ctx);
     // `onClick: ship(row.id)` hands the action the arguments the control stands beside.
-    const supplied = onClickAction.callArgs?.map((a) => emitExpr(a, ctx)).join(", ");
+    const supplied = onClickAction.callArgs?.map((a) => emitArgument(a, ctx)).join(", ");
     onClickHandler = ctx.target.renderEventHandler
       ? ctx.target.renderEventHandler([`${handler}(${supplied ?? ""});`], undefined)
       : supplied !== undefined
@@ -982,14 +969,30 @@ function componentAttr(
     // against the caller's scope, not the component's.  Any walker
     // flags raised inside (usesNavigate, usesRouterLink, …) propagate
     // through `ctx` directly since we walk against the same context.
-    const jsx = walk(expr, ctx, depth + 1);
+    const jsx = asBranchExpr(walk(expr, ctx, depth + 1), ctx);
     return `${name}={${jsx}}`;
   }
   // Dynamic non-slot value — the target owns the cross-framework
   // dynamic-attr form (`name={expr}` JSX vs `:name="expr"` v-bind).
   // `renderAttrBinding` returns the attr with a leading separator
   // space; the open-tag assembly adds its own, so trim it here.
-  return ctx.target.renderAttrBinding(name, emitExpr(expr, ctx)).trimStart();
+  return ctx.target
+    .renderAttrBinding(name, emitArgument(asPropValue(expr, paramType), ctx))
+    .trimStart();
+}
+
+/** A numeric literal given to a `money` prop is an amount, as it is in a
+ *  `money` field: `Price { due: 5 }`. */
+function asPropValue(expr: ExprIR, type: TypeIR | undefined): ExprIR {
+  const declared = type?.kind === "optional" ? type.inner : type;
+  if (declared?.kind !== "primitive" || declared.name !== "money") return expr;
+  if (expr.kind === "literal" && (expr.lit === "int" || expr.lit === "decimal"))
+    return { ...expr, lit: "money" };
+  if (expr.kind !== "unary" || expr.op !== "-" || expr.operand.kind !== "literal") return expr;
+  const { lit, value } = expr.operand;
+  return lit === "int" || lit === "decimal"
+    ? { ...expr.operand, lit: "money", value: `-${value}` }
+    : expr;
 }
 
 /** Render a lambda passed to an `action`-typed component param as a TS

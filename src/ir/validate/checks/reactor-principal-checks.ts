@@ -15,19 +15,24 @@
 //      that reads `currentUser` and that no data lets the system principal
 //      pass, so the reactor 403s at runtime on every event.  The fix is a
 //      disjunct:
-//      `requires currentUser.isSystem || …`.
+//      `requires currentUser.isSystem || …`.  On the membership entry's
+//      erase-everywhere workflow it is the error
+//      `loom.tenant-membership-erase-gate`: the job would leave the person's
+//      rows in place, and nobody would hear of it.
 //
 //   2. `loom.timer-tenant-read` (error) — a reactor on a TIMER tick reads a
 //      `tenantOwned` aggregate without opting out of the tenant filter.  A
 //      tick has no tenant, so the read's tenant filter matches nothing; the
 //      read must say it is deliberately cross-tenant (`ignoring tenantOwned`
-//      on the inline `Repo.run` / natural-key read).
+//      on the read), or sit inside a `with currentTenant = …`
+//      block.
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { repoOpVerb } from "../../../util/repository-contract.js";
+import { membershipEraseWorkflow } from "../../../util/principal.js";
 import { bodyGatePlan, callGates } from "../../plan/gate-ladder.js";
 import { sentBody } from "../../plan/route-handler.js";
+import { workflowBodyReads } from "../../plan/tenant-scope.js";
 import {
   type BoundedContextIR,
   type ExprIR,
@@ -38,7 +43,7 @@ import {
 import { operationGates, type RequiresStmtIR } from "../../util/op-gates.js";
 import { systemRefuses } from "../../util/row-scope.js";
 import { reactorBodies } from "../../util/system-principal.js";
-import { hasTenantOwned, TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
+import { hasTenantOwned } from "../../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -96,13 +101,32 @@ function sentGates(record: string, ctx: BoundedContextIR): RequiresStmtIR[] {
   return gates;
 }
 
-export function validateReactorGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+/** `membership` is the system's membership aggregate, by name. */
+export function validateReactorGates(
+  ctx: BoundedContextIR,
+  diags: LoomDiagnostic[],
+  membership?: string,
+): void {
   for (const wf of ctx.workflows ?? []) {
     for (const body of reactorBodies(wf)) {
       const reported = new Set<string>();
       const report = (where: string, source: string): void => {
         if (reported.has(where)) return;
         reported.add(where);
+        if (membership && wf.name === membershipEraseWorkflow(membership)) {
+          diags.push({
+            severity: "error",
+            code: "loom.tenant-membership-erase-gate",
+            message: diagMessage("loom.tenant-membership-erase-gate", {
+              workflow: wf.name,
+              member: membership,
+              where,
+              gate: source,
+            }),
+            source: `${ctx.name}/${wf.name}`,
+          });
+          return;
+        }
         diags.push({
           severity: "warning",
           code: "loom.reactor-gate-unsatisfiable",
@@ -147,14 +171,6 @@ export function validateReactorGates(ctx: BoundedContextIR, diags: LoomDiagnosti
   }
 }
 
-/** Does a workflow read opt out of the tenant filter?  An inline
- *  `Repo.all(…)`, a natural-key read and a widened `find` carry their `ignoring` stance on
- *  the statement; `get(id)` and the auto-reads cannot widen. */
-function readIgnoresTenant(s: Extract<WorkflowStmtIR, { kind: "repo-let" | "repo-run" }>): boolean {
-  const stance = s.kind === "repo-run" ? s : (s.key ?? s.bypassRead);
-  return !!stance?.bypassAll || (stance?.bypassCaps ?? []).includes(TENANT_OWNED_CAPABILITY);
-}
-
 export function validateTimerTenantReads(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const timers = sys.timerSources ?? [];
   if (timers.length === 0 || !sys.tenancy) return;
@@ -168,10 +184,10 @@ export function validateTimerTenantReads(sys: SystemIR, diags: LoomDiagnostic[])
         for (const body of reactorBodies(wf)) {
           const timer = ticks.get(body.event);
           if (!timer) continue;
-          eachStmt(body.statements, (s) => {
-            if (s.kind !== "repo-let" && s.kind !== "repo-run") return;
-            const agg = ctx.aggregates.find((a) => a.name === s.aggName);
-            if (!agg || !hasTenantOwned(agg) || readIgnoresTenant(s)) return;
+          for (const read of workflowBodyReads(body.statements, ctx)) {
+            if (read.scoped || read.ignoresTenant) continue;
+            const agg = ctx.aggregates.find((a) => a.name === read.aggName);
+            if (!agg || !hasTenantOwned(agg)) continue;
             diags.push({
               severity: "error",
               code: "loom.timer-tenant-read",
@@ -179,11 +195,11 @@ export function validateTimerTenantReads(sys: SystemIR, diags: LoomDiagnostic[])
                 reactor: body.label,
                 timer,
                 agg: agg.name,
-                read: `${s.repoName}.${s.kind === "repo-run" ? `all(${s.retrievalName})` : `${repoOpVerb(s.op)}(…)`}`,
+                read: read.label,
               }),
               source: `${ctx.name}/${wf.name}`,
             });
-          });
+          }
         }
       }
     }

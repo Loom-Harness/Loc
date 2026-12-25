@@ -46,7 +46,7 @@ system Roster {
         create(needle: string) {
           let matched = Trainer.all(ByName(needle), page: { offset: 0, limit: 100 })
           for t in matched {
-            send VerifyTrainerCommand { id: t.id }
+            send VerifyTrainer { id: t.id }
           }
         }
       }

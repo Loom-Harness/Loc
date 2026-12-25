@@ -1,5 +1,7 @@
 # D-NO-TOOL-NAME — generated output carries no tool name
 
+**Reference:** none — naming rule for generated artefacts; nothing a model says or means
+
 **Status:** PINNED — the rule, the reserved table namespace, the owner's rulings on root namespaces, CSS and the clean break, and the old→new mapping below (signed by the owner). A row marked *default* is the default the owner signed; the train that renames it may revise it. Each rename train repeats the exact old and new names it lands in its PR.
 
 **Problem.** A generated project is code a team owns. The compiler's name in its tables, types, headers, environment variables, helpers, file names and comments marks it as tool output, leaks into wire contracts between deployables and into persisted data, and takes names a user's model can collide with.

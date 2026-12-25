@@ -6,7 +6,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type { ActionIR, AggregateIR, ExprIR, StmtIR, UiIR } from "../../types/loom-ir.js";
+import type { ActionIR, AggregateIR, ExprIR, StmtIR, StoreIR, UiIR } from "../../types/loom-ir.js";
 import { SIGN_OUT_EFFECT } from "../../util/sign-out-effect.js";
 import { walkExprChildren, walkStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -53,6 +53,8 @@ export interface BodyCheckCtx {
    *  used by the payload-conformance check to look up the referenced action's
    *  declared arity / param type (named-actions-and-stores.md, Proposal A). */
   actionsByName: ReadonlyMap<string, ActionIR>;
+  /** The ui's stores, by name: `Cart.add` in a handler slot names one's action. */
+  storesByName: ReadonlyMap<string, StoreIR>;
   /** UI extern-function names (`function f(…) extern from "…"`) in scope — a
    *  bare call to one is a legitimate `private-operation`-shaped call in an
    *  action body, not an unresolved action reference. */
@@ -411,6 +413,17 @@ function checkActionParams(
   }
 }
 
+/** The declaration a handler slot's reference names: the page's own action, or
+ *  a store's. */
+function actionOfRef(
+  ref: Extract<ExprIR, { kind: "action-ref" }>,
+  ctx: BodyCheckCtx,
+): ActionIR | undefined {
+  return ref.storeName === undefined
+    ? ctx.actionsByName.get(ref.actionName)
+    : ctx.storesByName.get(ref.storeName)?.actions.find((a) => a.name === ref.actionName);
+}
+
 /** Named-action payload conformance (named-actions-and-stores.md, Proposal A
  *  Stage 1).  A bare action reference in a handler slot must match (arity)
  *  what the call-site primitive supplies:
@@ -479,22 +492,35 @@ function checkActionPayload(
   if (FORM_PRIMITIVES.has(call.name)) {
     const onSubmit = namedArg(call, "onSubmit");
     if (onSubmit?.kind === "action-ref") {
-      const action = ctx.actionsByName.get(onSubmit.actionName);
+      const action = actionOfRef(onSubmit, ctx);
       if (action) flag("onSubmit", action, namedArg(call, "into") === undefined);
     }
   }
   // `onClick: ship(row.id)` hands the action its arguments where a button stands; every other
-  // handler slot takes the action by name and receives its payload from the primitive.
-  for (const slot of ACTION_HANDLER_SLOTS) {
-    const arg = namedArg(call, slot);
-    if (arg?.kind !== "action-ref" || arg.callArgs === undefined) continue;
-    const action = ctx.actionsByName.get(arg.actionName);
-    const reason =
-      call.name !== "Button" || slot !== "onClick"
-        ? `\`${arg.actionName}(…)\` is called with arguments only as a \`Button\`'s \`onClick:\``
-        : action && action.params.length !== arg.callArgs.length
-          ? `action '${arg.actionName}' takes ${action.params.length} argument(s), the call gives ${arg.callArgs.length}`
-          : undefined;
+  // slot takes the action by name and receives its payload from the primitive or component.
+  call.args.forEach((arg, i) => {
+    if (arg.kind !== "action-ref") return;
+    const action = actionOfRef(arg, ctx);
+    const name = arg.storeName ? `${arg.storeName}.${arg.actionName}` : arg.actionName;
+    const button = call.name === "Button" && call.argNames?.[i] === "onClick";
+    if (arg.storeName && !action) {
+      diags.push({
+        severity: "error",
+        code: "loom.unresolved-action-ref",
+        message: diagMessage("loom.unresolved-action-ref#store", {
+          store: arg.storeName,
+          action: arg.actionName,
+        }),
+        source: ctx.where,
+      });
+      return;
+    }
+    if (!arg.callArgs) return;
+    const reason = !button
+      ? `\`${name}(…)\` is called with arguments only as a \`Button\`'s \`onClick:\``
+      : action && action.params.length !== arg.callArgs.length
+        ? `action '${name}' takes ${action.params.length} argument(s), the call gives ${arg.callArgs.length}`
+        : undefined;
     if (reason) {
       diags.push({
         severity: "error",
@@ -503,13 +529,13 @@ function checkActionPayload(
         source: ctx.where,
       });
     }
-  }
+  });
   // Table — `onRowClick:` supplies the clicked row.  Over-arity is the only
   // hard error (a nullary handler may legitimately ignore the row).
   if (call.name === "Table") {
     const onRowClick = namedArg(call, "onRowClick");
     if (onRowClick?.kind === "action-ref") {
-      const action = ctx.actionsByName.get(onRowClick.actionName);
+      const action = actionOfRef(onRowClick, ctx);
       if (action && action.params.length > 1) flag("onRowClick", action, true);
     }
   }
@@ -535,6 +561,17 @@ function checkHandlerSlotRefs(
 ): void {
   for (const slot of ACTION_HANDLER_SLOTS) {
     const arg = namedArg(call, slot);
+    if (arg?.kind === "ref" && arg.refKind === "store-field" && arg.storeName) {
+      diags.push({
+        severity: "error",
+        code: "loom.unresolved-action-ref",
+        message: diagMessage("loom.unresolved-action-ref#store", {
+          store: arg.storeName,
+          action: arg.name,
+        }),
+        source: ctx.where,
+      });
+    }
     if (arg?.kind !== "ref" || arg.refKind !== "unknown") continue;
     if (
       ctx.actionsByName.has(arg.name) ||

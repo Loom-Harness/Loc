@@ -6,7 +6,11 @@
 
 export const anchors: Readonly<Record<string, string>> = {
   "loom.import-not-found": "01-lexical-structure.md#import--multi-file-source",
+  "loom.import-unread": "01-lexical-structure.md#import--multi-file-source",
   "loom.import-misplaced": "01-lexical-structure.md#import--multi-file-source",
+  "loom.duplicate-context-type": "01-lexical-structure.md#import--multi-file-source",
+  "loom.duplicate-toplevel-function":
+    "07-invariants-derived-functions.md#top-level-functions-and-the-prelude",
   "loom.block-key-missing": "01-lexical-structure.md#separators",
   "loom.block-key-duplicate": "01-lexical-structure.md#separators",
   "loom.block-comma-mixed": "01-lexical-structure.md#separators",
@@ -32,21 +36,21 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- src/ir/validate/checks/backend-syntax-checks.ts --------------------
   "loom.unknown-method": "05-expressions.md#member-access--calls",
+  "loom.duplicate-declaration": "03-domain-modeling.md#aggregate",
+  "loom.duplicate-operation":
+    "23-domain-services-and-seeds.md#domainservice--a-stateless-calculator",
   "loom.unknown-name": "05-expressions.md#member-access--calls",
   "loom.unknown-user-claim": "05-expressions.md#member-access--calls",
   "loom.unknown-primitive-member": "05-expressions.md#member-access--calls",
 
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
-  "loom.foreign-name-unqualified": "02-systems-and-topology.md#foreign-names",
   "loom.published-carries-internal": "02-systems-and-topology.md#published-declarations",
   "loom.published-root-level": "02-systems-and-topology.md#published-declarations",
-  "loom.foreign-internal-declaration": "02-systems-and-topology.md#published-declarations",
   "loom.unresolved-call": "06-behavior-and-statements.md#operation--a-mutating-method",
   "loom.unresolved-member": "05-expressions.md#member-access--calls",
   "loom.unresolved-lvalue-head": "06-behavior-and-statements.md#assignment-----",
   "loom.duplicate-let": "06-behavior-and-statements.md#let--emit",
   "loom.unresolved-type": "04-type-system.md#every-value-has-a-type",
-  "loom.duplicate-repository": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
 
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
   "loom.duplicate-permission": "17-auth.md#permissions--a-typed-catalogue-with-implies",

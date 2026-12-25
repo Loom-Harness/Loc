@@ -8,7 +8,7 @@ import { parseString } from "../_helpers/index.js";
 
 const system = (clauses: { resource?: string; deployable?: string; channel?: string }) => `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C has handlers {
     aggregate Thing has crud { name: string }
     event Placed { at: datetime }
     ${clauses.channel ? `channel Feed { carries: Placed, ${clauses.channel} }` : ""}

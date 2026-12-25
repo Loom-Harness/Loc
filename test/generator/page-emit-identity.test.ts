@@ -18,12 +18,14 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 
 /** Two custom pages sharing ONE name across two sibling areas — legal `.ddd`
  *  (page uniqueness is per scope, `checkPageScope`), and the shape that broke
  *  Angular, Feliz, Phoenix, Flutter and the Playwright page objects. */
-const DUPLICATE_NAME_ACROSS_AREAS = (extraDeployables: string, framework = "") => `
+const DUPLICATE_NAME_ACROSS_AREAS = (extraDeployables: string, framework = "") =>
+  bindUiApis(`
   system AreaProbe {
     subdomain Sales {
       context Orders has handlers {
@@ -35,7 +37,6 @@ const DUPLICATE_NAME_ACROSS_AREAS = (extraDeployables: string, framework = "") =
     resource ordersState { for: Orders, kind: state, use: pg }
     ui WebApp {
       ${framework}
-      api Sales: SalesApi
       area Ops {
         page Dashboard {
           route: "/ops/dashboard"
@@ -52,19 +53,19 @@ const DUPLICATE_NAME_ACROSS_AREAS = (extraDeployables: string, framework = "") =
     deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
     ${extraDeployables}
   }
-`;
+`);
 
-const REACT = `deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }`;
-const ANGULAR = `deployable ng { platform: web design: angularMaterial, targets: api, ui: WebApp { Sales: api }, port: 3002 }`;
-const SVELTE = `deployable sv { platform: web design: shadcnSvelte, targets: api, ui: WebApp { Sales: api }, port: 3004 }`;
-const FLUTTER_WEB = `deployable fl { platform: flutter, targets: api, ui: WebApp { Sales: api }, port: 3005 }`;
+const REACT = `deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }`;
+const ANGULAR = `deployable ng { platform: web design: angularMaterial, targets: api, ui: WebApp { SalesApi: api }, port: 3002 }`;
+const SVELTE = `deployable sv { platform: web design: shadcnSvelte, targets: api, ui: WebApp { SalesApi: api }, port: 3004 }`;
+const FLUTTER_WEB = `deployable fl { platform: flutter, targets: api, ui: WebApp { SalesApi: api }, port: 3005 }`;
 
 // ---------------------------------------------------------------------------
 // D1 — React's router import must follow `emitPath`, not `page.name`.
 // ---------------------------------------------------------------------------
 
 describe("D1 — React router imports the module the page emitter wrote", () => {
-  const NESTED = `
+  const NESTED = bindUiApis(`
     system Nested {
       subdomain Sales {
         context Orders has handlers {
@@ -75,7 +76,6 @@ describe("D1 — React router imports the module the page emitter wrote", () => 
       storage pg { type: postgres }
       resource ordersState { for: Orders, kind: state, use: pg }
       ui WebApp {
-        api Sales: SalesApi
         area Ops {
           page Dashboard {
             route: "/dashboard"
@@ -92,7 +92,7 @@ describe("D1 — React router imports the module the page emitter wrote", () => 
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
       ${REACT}
     }
-  `;
+  `);
 
   it("imports one and two levels of area at their real paths", async () => {
     const files = await generateSystemFiles(NESTED);
@@ -140,7 +140,8 @@ describe("D2 — the App shell imports where the conventional page really landed
     // The subject is unchanged: the shell must import where the page really
     // landed (`./pages/sales/orders/audit`) rather than rebuilding a path by
     // convention from the page name alone.
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(
+      bindUiApis(`
       system Override {
         subdomain Sales {
           context Orders has handlers {
@@ -151,7 +152,6 @@ describe("D2 — the App shell imports where the conventional page really landed
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
         ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
-          api Sales: SalesApi
           area Sales {
             area Orders {
               page Audit {
@@ -164,7 +164,8 @@ describe("D2 — the App shell imports where the conventional page really landed
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
         ${REACT}
       }
-    `);
+    `),
+    );
     const app = files.get("web/src/App.tsx")!;
     expect(files.has("web/src/pages/sales/orders/audit.tsx")).toBe(true);
     // Importing `./pages/audit` — the path a name-only reconstruction builds —
@@ -241,8 +242,8 @@ describe("D7 — every custom page gets its own Playwright page object", () => {
       DUPLICATE_NAME_ACROSS_AREAS(SVELTE, "framework: svelte"),
     );
     const objects = [...files.keys()].filter((k) => k.startsWith("sv/e2e/pages/"));
-    expect(objects).toContain("sv/e2e/pages/ops_dashboard.ts");
-    expect(objects).toContain("sv/e2e/pages/finance_dashboard.ts");
+    expect(objects).toContain("sv/e2e/pages/ops-dashboard.ts");
+    expect(objects).toContain("sv/e2e/pages/finance-dashboard.ts");
     expect(objects).not.toContain("sv/e2e/pages/dashboard.ts");
   });
 });
@@ -255,7 +256,8 @@ describe("D7 — every custom page gets its own Playwright page object", () => {
 
 describe("area-less pages keep their pre-existing identifiers", () => {
   it("emits ./pages/<snake> + <Name> + e2e/pages/<snake> for a top-level page", async () => {
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(
+      bindUiApis(`
       system Flat {
         subdomain Sales {
           context Orders has handlers {
@@ -266,7 +268,6 @@ describe("area-less pages keep their pre-existing identifiers", () => {
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
         ui WebApp {
-          api Sales: SalesApi
           page Dashboard {
             route: "/dashboard"
             body: Stack { Heading { "Dash", level: 1 }, testid: "dash" }
@@ -275,7 +276,8 @@ describe("area-less pages keep their pre-existing identifiers", () => {
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
         ${REACT}
       }
-    `);
+    `),
+    );
     expect(files.has("web/src/pages/dashboard.tsx")).toBe(true);
     expect(files.has("web/e2e/pages/dashboard.ts")).toBe(true);
     expect(files.get("web/src/App.tsx")!).toContain(

@@ -5,12 +5,12 @@
 // inside a transaction or as a `dispatch<Record>` entry unchanged; the route
 // alone hands the value to `answer()`.
 //
-// Two results do not go through here: a workflow's instance rows and an event
-// stream (`answersRaw`).
+// An event stream is no handler result: its own route answers it.
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
+import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { partMaskPlan } from "../../../generator/typescript/aggregate-wire.js";
 import {
   aggregateWireRef,
@@ -23,16 +23,22 @@ import {
   answerWire,
   memberWire,
   recordMembers,
+  renderRecordWires,
 } from "../../../generator/typescript/record-wire.js";
+import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
+import { TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsErrorVariantExt } from "../../../generator/typescript/wire-policy-ts.js";
-import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { isWorkflowSelfType } from "../../../ir/plan/index.js";
+import { aggregateWireMasked, projectionRowMasks } from "../../../ir/plan/mask-points.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
 import type {
   BoundedContextIR,
   CommandHandlerIR,
   EnrichedBoundedContextIR,
+  ProjectionIR,
   QueryHandlerIR,
   TypeIR,
+  WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
 import { isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
 import {
@@ -44,7 +50,10 @@ import { collectReachableTypes } from "../../../ir/util/reachable-types.js";
 import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { isWriteOnly } from "../../../ir/util/wire-access.js";
 import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
+import { commandCreateResult, commandStarts } from "../../../ir/util/workflow-command-route.js";
+import { lines } from "../../../util/code-builder.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
+import { instanceAnswer, instanceRecord, servedInstanceReads } from "./instance-answer.js";
 import { projectionWireName } from "./projection-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
@@ -54,10 +63,19 @@ const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
 /** The local holding the principal a mask is answered to. */
 export const MASK_USER = "__maskUser";
 
-function answerEnv(ctx: EnrichedBoundedContextIR): AnswerEnv {
+/** Who wrote the body a value comes from: the model, or a person (`extern`).  A
+ *  hand-written body builds a projection's row itself, in domain values, where a
+ *  generated one read it from its store. */
+type BodyKind = "modelled" | "written";
+
+function answerEnv(
+  ctx: EnrichedBoundedContextIR,
+  home = ctx.name,
+  body: BodyKind = "modelled",
+): AnswerEnv {
   return {
     ctx,
-    module: contextModules(ctx.name).recordWires,
+    module: contextModules(home).recordWires,
     owned: (kind, name, expr) => {
       if (kind === "aggregate") {
         const agg = ctx.aggregates.find((a) => a.name === name);
@@ -71,25 +89,20 @@ function answerEnv(ctx: EnrichedBoundedContextIR): AnswerEnv {
       }
       if (kind === "projection") {
         const p = (ctx.projections ?? []).find((x) => x.name === name);
+        if (p && body === "written")
+          return `${ref(tsNamed(contextModules(home).recordWires, writtenRowName(p)))}(${expr}${projectionRowMasks(p).length > 0 ? `, ${MASK_USER}` : ""})`;
         // A query-time projection's reader answers serialized rows.
         return p && isQueryTimeProjection(p)
           ? expr
           : `${ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name })))}(${expr})`;
       }
+      const wf = kind === "workflow" && ctx.workflows.find((w) => w.name === name);
+      if (wf) return instanceAnswer(expr, wf, ctx, home);
       throw new Error(`internal: a handler cannot answer ${kind} '${name}'`);
     },
     // The history reader's entries are serialized (`history-query.ts`).
     auditEntry: (expr) => expr,
   };
-}
-
-/** Whether a handler's result leaves outside `answered`: the rows of a workflow
- *  instance read. */
-export function answersRaw(h: Handler): boolean {
-  return h.statements.some(
-    (st) =>
-      st.kind === "instance-let" && h.returnValue?.kind === "ref" && h.returnValue.name === st.name,
-  );
 }
 
 /** The aggregate that contains the part `name`, and whether the part is masked. */
@@ -137,8 +150,11 @@ export function answered(
   t: TypeIR,
   value: string,
   ctx: EnrichedBoundedContextIR,
+  /** The context that declares the body, where `ctx` pools several. */
+  home = ctx.name,
+  body: BodyKind = "modelled",
 ): { pre: string[]; value: string } {
-  return inPlace(value, (at) => answerWire(t, at, answerEnv(ctx)));
+  return inPlace(value, (at) => answerWire(t, at, answerEnv(ctx, home, body)));
 }
 
 /** One page of aggregate rows. */
@@ -151,15 +167,19 @@ export function answeredPage(
 }
 
 /** Whether a handler that answers `t` redacts it for its caller. */
-export function answersMasked(t: TypeIR | undefined, ctx: EnrichedBoundedContextIR): boolean {
-  return (
-    !!t &&
-    !!answerNames(t, ctx).some((n) =>
-      ctx.aggregates.some((a) => a.name === n)
-        ? ctx.aggregates.some((a) => a.name === n && aggregateWireMasked(a))
-        : (partHome(n, ctx)?.masked ?? false),
-    )
-  );
+export function answersMasked(
+  t: TypeIR | undefined,
+  ctx: EnrichedBoundedContextIR,
+  body: BodyKind = "modelled",
+): boolean {
+  if (!t) return false;
+  return answerNames(t, ctx).some((n) => {
+    const row = ctx.projections.find((p) => p.name === n);
+    // A generated body's rows were redacted as they were read.
+    if (row) return body === "written" && projectionRowMasks(row).length > 0;
+    const agg = ctx.aggregates.find((a) => a.name === n);
+    return agg ? aggregateWireMasked(agg) : (partHome(n, ctx)?.masked ?? false);
+  });
 }
 
 /** The entities an answer of type `t` hands out, by name. */
@@ -199,7 +219,8 @@ export function answerSchema(
 function namesSecret(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
   const seeds = answerNames(t, ctx).flatMap((name) => {
     const agg = ctx.aggregates.find((a) => a.name === name) ?? partHome(name, ctx)?.agg;
-    return agg ? [agg, ...agg.parts].flatMap((e) => responseWireFor(ctx.payloads, e)) : [];
+    if (agg) return [agg, ...agg.parts].flatMap((e) => responseWireFor(ctx.payloads, e));
+    return ctx.workflows.find((w) => w.name === name)?.instanceWireShape ?? [];
   });
   const { valueObjects } = collectReachableTypes(
     [...seeds.map((f) => f.type), ...answeredFieldTypes(t, ctx)],
@@ -319,14 +340,78 @@ export function refusalAnswers(er: EntryResult, ctx: BoundedContextIR, v: string
 
 /** The result types of `ctx`'s handlers that `answered` serializes: what the
  *  context's record serializers have to cover. */
-export function handlerAnswers(ctx: EnrichedBoundedContextIR): TypeIR[] {
+function handlerAnswers(ctx: EnrichedBoundedContextIR): TypeIR[] {
   return [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].flatMap((h) =>
-    h.extern || !h.returnValue || !h.returnType || answersRaw(h) ? [] : [h.returnType],
+    (h.extern || h.returnValue) && h.returnType ? [h.returnType] : [],
   );
 }
 
-/** The contained parts `ctx`'s handlers answer by themselves. */
+const writtenRowName = (p: { name: string }): string => `${DOMAIN_NAMES.ts.stem(p.name)}RowWire`;
+
+/** `<context>/record-wires.ts`: the serializers of the records `ctx`'s bodies
+ *  answer, and of the projection rows its hand-written ones do. */
+export function contextRecordWires(ctx: EnrichedBoundedContextIR): string | null {
+  const written = [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].flatMap((h) =>
+    h.extern && h.returnType ? answerNames(h.returnType, ctx) : [],
+  );
+  const parts = [
+    renderRecordWires([...handlerAnswers(ctx), ...workflowAnswers(ctx)], ctx),
+    ...ctx.projections.filter((p) => written.includes(p.name)).map((p) => writtenRowWire(p, ctx)),
+  ].filter((x) => x !== null);
+  return parts.length > 0 ? parts.join("\n") : null;
+}
+
+/** The serializer of a projection row a hand-written body built: its values are in
+ *  domain form, and a masked one is null unless the caller satisfies its
+ *  predicate. */
+function writtenRowWire(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string {
+  const fields = p.wireShape ?? [];
+  const masks = new Map(projectionRowMasks(p).map((m) => [m.name, m.pred] as const));
+  const entries = fields.map((f) => {
+    const value = memberWire(f, ctx);
+    const mask = masks.get(f.name);
+    return mask
+      ? `${f.name}: currentUser !== null && (${renderModuleExpr(mask, { thisName: "this", principalExpr: "currentUser" })}) ? ${value} : null`
+      : `${f.name}: ${value}`;
+  });
+  return lines(
+    `export function ${writtenRowName(p)}(r: { ${recordMembers(fields, ctx).join("; ")} }${masks.size > 0 ? `, currentUser: ${TT.User} | null` : ""}) {`,
+    `  return ${kit("wire")}({ ${entries.join(", ")} });`,
+    "}",
+    "",
+  );
+}
+
+/** What the creates of `wf` answer, its named ones included. */
+const createAnswers = (wf: WorkflowIR): TypeIR[] =>
+  commandStarts(wf).flatMap((s) => commandCreateResult(s.wf)?.type ?? []);
+
+/** What `ctx`'s workflows answer by their own routes: the results of their creates, and
+ *  the record an instance of one is answered as. */
+function workflowAnswers(ctx: EnrichedBoundedContextIR): TypeIR[] {
+  return ctx.workflows.flatMap((wf) => {
+    const record = answersInstance(wf, ctx) ? instanceRecord(wf, ctx) : undefined;
+    return [...createAnswers(wf), ...(record ? [record] : [])];
+  });
+}
+
+/** Whether a route of `wf`'s own answers an instance of it. */
+export function answersInstance(wf: WorkflowIR, ctx: BoundedContextIR): boolean {
+  const reads = servedInstanceReads(wf, ctx);
+  return reads.list || reads.byId || answersOwnInstance(wf);
+}
+
+/** Whether a create of `wf` answers the workflow itself, alone or as an arm. */
+function answersOwnInstance(wf: WorkflowIR): boolean {
+  return createAnswers(wf)
+    .flatMap((t) => (t.kind === "union" ? t.variants : [t]))
+    .some((v) => isWorkflowSelfType(wf, v));
+}
+
+/** The contained parts `ctx`'s handlers and workflows answer by themselves. */
 export function answeredParts(ctx: EnrichedBoundedContextIR): ReadonlySet<string> {
-  const names = handlerAnswers(ctx).flatMap((t) => answerNames(t, ctx));
+  const names = [...handlerAnswers(ctx), ...workflowAnswers(ctx)].flatMap((t) =>
+    answerNames(t, ctx),
+  );
   return new Set(names.filter((n) => !ctx.aggregates.some((a) => a.name === n)));
 }

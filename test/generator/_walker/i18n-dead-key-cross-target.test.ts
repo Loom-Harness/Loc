@@ -25,12 +25,12 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const UI = `
     ui Web {
-      api Ops: DemoApi
       // A DETAIL route: the by-name \`OperationForm { of:, op: }\` targets the
       // record the route \`:id\` names, and \`loom.op-form-needs-route-id\`
       // rejects it on a page that declares none.
@@ -64,28 +64,28 @@ const DOMAIN = `
 const spa = (frontend: string): string => {
   const selfHosted = frontend === "feliz" || frontend === "flutter";
   const ui = selfHosted ? UI : UI.replace("ui Web {", `ui Web {\n      framework: ${frontend}`);
-  return `
+  return bindUiApis(`
   system Demo {${DOMAIN}
     ${ui}
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable web { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)}, targets: api, ui: Web { Ops: api }, port: 3001 }
+    deployable web { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }
-`;
+`);
 };
 
-const phoenix = `
+const phoenix = bindUiApis(`
   system Demo {${DOMAIN}
     ${UI}
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable phoenixApp {
       platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
-      ui: Web { Ops: phoenixApp }, port: 4000
+      ui: Web, port: 4000
     }
   }
-`;
+`);
 
 /** All emitted app source, minus the catalogs themselves (a key "rendering"
  *  because it appears in `messages.en.json` is exactly the vacuous pass this
@@ -165,7 +165,7 @@ describe("A13c — the page title renders through the catalog key it owns", () =
   const SINK: Record<string, (call: string) => string> = {
     react: (c) => `document.title = ${c};`,
     svelte: (c) => `document.title = ${c};`,
-    vue: (c) => `__loomPageTitle = computed(() => ${c});`,
+    vue: (c) => `pageTitle = computed(() => ${c});`,
     angular: (c) => `document.title = ${c};`,
     feliz: (c) => `setDocumentTitle ${c}`,
     flutter: (c) => `title: ${c},`,
@@ -190,19 +190,18 @@ describe("a label with no catalog key stays raw", () => {
   // the plain attribute even with i18n fully ON.  This is also the invariant
   // that lets the label token be spliced UNESCAPED (`{{{labelText}}}`): with no
   // key the token IS the Handlebars-escaped raw string.
-  const defaultSidebar = `
+  const defaultSidebar = bindUiApis(`
   system Demo {${DOMAIN}
     ui Web {
-      api Ops: DemoApi
       page Home { route: "/" body: Stack { Heading { "Welcome aboard" } } }
       page DocList { route: "/docs" body: Stack { Heading { "Docs" } } }
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, ui: Web { Ops: api }, port: 3001 }
+    deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
   }
-`;
+`);
 
   it("react: i18n is on, yet the derived nav labels bind no key", async () => {
     const files = await generateSystemFiles(defaultSidebar);

@@ -195,7 +195,7 @@ describe("workflow own-state assignment — validation", () => {
     const ES_SRC = `
       system S {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent {
               status: string
               operation place() { status := "Placed"  emit OrderPlaced { order: id, at: now() } }

@@ -48,7 +48,7 @@ system Ordering {
     contexts: [Orders]
     dataSources: [orderState]
     serves: OrdersApi
-    ui: Web
+    ui: Web { OrdersApi: api }
     port: 4000
   }
 }

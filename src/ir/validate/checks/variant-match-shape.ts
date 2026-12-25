@@ -44,7 +44,10 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 /** The shape both `match` forms reduce to, so one gate serves both. */
 export interface VariantMatchShape {
   subjectType?: TypeIR;
-  arms: readonly { varType: TypeIR }[];
+  arms: readonly { varType: TypeIR; ok?: true; binding?: string }[];
+  /** The subject is a write that answers nothing (`awaitsNothing`): its success
+   *  arm is `Ok => …`, which binds nothing. */
+  answersNothing?: boolean;
   /** True when an `else` / `otherwise` branch is present — it makes any
    *  uncovered variant intentional, so the exhaustiveness warning stands down. */
   hasElse: boolean;
@@ -61,6 +64,44 @@ export function checkVariantMatchShape(
   source: string,
   diags: LoomDiagnostic[],
 ): void {
+  if (m.answersNothing) {
+    for (const [i, arm] of m.arms.entries()) {
+      if (!arm.ok) {
+        diags.push({
+          severity: "error",
+          code: "loom.match-unknown-variant",
+          message: diagMessage("loom.match-unknown-variant#no-result", {
+            varType: variantTag(arm.varType),
+          }),
+          source,
+        });
+      } else if (arm.binding !== undefined) {
+        diags.push({
+          severity: "error",
+          code: "loom.match-unknown-variant",
+          message: diagMessage("loom.match-unknown-variant#ok-binding", { binding: arm.binding }),
+          source,
+        });
+      } else if (m.arms.findIndex((a) => a.ok) !== i) {
+        diags.push({
+          severity: "error",
+          code: "loom.match-duplicate-variant",
+          message: diagMessage("loom.match-duplicate-variant", { varType: "Ok" }),
+          source,
+        });
+      }
+    }
+    return;
+  }
+  if (m.arms.some((a) => a.ok)) {
+    diags.push({
+      severity: "error",
+      code: "loom.match-unknown-variant",
+      message: diagMessage("loom.match-unknown-variant#ok-on-value", {}),
+      source,
+    });
+    return;
+  }
   // A `T?` subject matches as `T or none` (D-ABSENCE-MODEL).
   const subjectType: TypeIR | undefined =
     m.subjectType?.kind === "optional"

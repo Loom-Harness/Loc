@@ -84,6 +84,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 // names locally, so the `hasDocker()` call below was an unresolved identifier
 // (TS2304, and a ReferenceError on the docker-absent path).
 import { hasDocker, requireDocker } from "./docker-probe.js";
+import { listedRows } from "./listed-rows.js";
 
 export { hasDocker, requireDocker };
 
@@ -2443,8 +2444,11 @@ export async function runStoredEventEvolutionGate(
     });
 
     // A retype of a logged field is refused by the same chain.
-    const retyped = v2.replace("amount: int, note", "amount: long, note");
-    expect(retyped).not.toBe(v2);
+    // The balance it adds up to is folded, not stored, and widens with it.
+    const widened = v2.replace("balance: int", "balance: long");
+    expect(widened).not.toBe(v2);
+    const retyped = widened.replace("amount: int, note", "amount: long, note");
+    expect(retyped).not.toBe(widened);
     expect(() => generate(retyped, driver.platform, tree)).toThrow(/loom\.migration-stored-event/);
     return { replayed };
   } finally {
@@ -2505,7 +2509,7 @@ export async function runProjectionFillEvolutionGate(
     const read = async (): Promise<unknown> => {
       const r = await fetch(`${base}/api/projections/order_board`);
       expect(r.status, `board: ${await r.clone().text()}`).toBe(200);
-      return r.json();
+      return listedRows(await r.json());
     };
     const board = await read();
     await app?.stop();

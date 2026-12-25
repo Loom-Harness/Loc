@@ -8,7 +8,7 @@
 // below is what holds that line.
 //
 // The emission is two halves that have to agree: a `<Proj>Row` class in
-// `models.dart` and a provider in `reads.dart` that decodes into it.  Both are
+// `models.dart` and a provider in `providers.dart` that decodes into it.  Both are
 // derived from one `FlutterRead` descriptor, and these assertions are what
 // would catch them drifting apart — or, more likely, the page hoisting a
 // `ref.watch(<var>Provider)` for a provider the collector never emitted (the
@@ -44,13 +44,12 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui WebApp {
-    api Sales: SalesApi
     page Dash {
       route: "/dash"
       title: "Dashboard"
       body: Stack {
         QueryView {
-          of: Sales.SalesTotals,
+          of: SalesApi.SalesTotals,
           loading: Text { "Loading" },
           error: Text { "Failed" },
           empty: Text { "No data" },
@@ -63,7 +62,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable shopApp { platform: flutter targets: api ui: WebApp { Sales: api } port: 3000 }
+  deployable shopApp { platform: flutter targets: api ui: WebApp { SalesApi: api } port: 3000 }
 }
 `;
 
@@ -107,7 +106,7 @@ describe("flutter forks the emitter, NOT the readability rule", () => {
     // the emitter rather than be corrected into readability.
     const files = await emittedUnchecked(keyed);
     expect(file(files, "lib/models.dart")).not.toContain("class ByCodeRow");
-    expect(file(files, "lib/reads.dart")).not.toContain("byCodeReadProvider");
+    expect(file(files, "lib/providers.dart")).not.toContain("byCodeReadProvider");
     // …and the readable sibling in the same context is unaffected.
     expect(file(files, "lib/models.dart")).toContain("class SalesTotalsRow");
   });

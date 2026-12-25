@@ -41,9 +41,9 @@ system WorkflowIf {
       workflow Bump {
         create(x: Prov id) {
           let p = Prov.get(x)
-          if p.rank > 0 { send BumpProvCommand { id: x } }
+          if p.rank > 0 { send BumpProv { id: x } }
           let pNow = Prov.get(x)
-          if pNow.bumps >= 2 { send CreateNoteCommand { text: "bumped twice" } }
+          if pNow.bumps >= 2 { send CreateNote { text: "bumped twice" } }
         }
       }
 
@@ -51,11 +51,11 @@ system WorkflowIf {
         create(x: Prov id) {
           let p = Prov.get(x)
           if p.rank > 5 {
-            send CreateNoteCommand { text: "high" }
+            send CreateNote { text: "high" }
           } else if p.rank > 0 {
-            send CreateNoteCommand { text: "mid" }
+            send CreateNote { text: "mid" }
           } else {
-            send CreateNoteCommand { text: "low" }
+            send CreateNote { text: "low" }
           }
         }
       }
@@ -65,7 +65,7 @@ system WorkflowIf {
           let p = Prov.get(x)
           if p.rank > 0 {
             let q = Prov.get(y)
-            send BumpProvCommand { id: y }
+            send BumpProv { id: y }
           }
         }
       }
@@ -75,9 +75,9 @@ system WorkflowIf {
           let ps = Prov.all(Ranked(min), page: { offset: 0, limit: 10 })
           for p in ps {
             if p.rank > 2 {
-              send BumpProvCommand { id: p.id }
+              send BumpProv { id: p.id }
             } else {
-              send CreateNoteCommand { text: "skipped" }
+              send CreateNote { text: "skipped" }
             }
           }
         }
@@ -93,13 +93,13 @@ system WorkflowIf {
         pings: int
         create(e: Followed) by e.prov {
           pings := 1
-          if e.rank > 0 { send CreateNoteCommand { text: "followed" } }
+          if e.rank > 0 { send CreateNote { text: "followed" } }
         }
         on(e: Pinged) by e.prov {
           if e.rank > 0 {
             pings := pings + 1
           } else {
-            send CreateNoteCommand { text: "low ping" }
+            send CreateNote { text: "low ping" }
           }
         }
       }

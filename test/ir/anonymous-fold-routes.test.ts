@@ -9,7 +9,11 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 
 /** Projection `Board` folds `events`; `Glance` reads its rows. */
-const model = (events: string, gates = { board: "requires true", glance: "requires true" }) => `
+const model = (
+  events: string,
+  gates = { board: "requires true", glance: "requires true" },
+  extra = "",
+) => `
 system Folds {
   user { id: string  tenantId: string }
   subdomain S {
@@ -34,9 +38,10 @@ system Folds {
         from Board as b
         select plan = b.plan, n = b.n
       }
+      ${extra}
     }
   }
-  api A has routes(of: S)
+  api A has routes(of: S)${extra ? ` { route GET "/peek" -> Sales.Peek }` : ""}
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d {
@@ -81,5 +86,28 @@ describe("anonymous routes over a fold's rows", () => {
   it("are judged each by its own gate", async () => {
     expect(await refused(model(OWNED, { board: "", glance: "requires true" }))).toEqual([GLANCE]);
     expect(await refused(model(OWNED, { board: "requires true", glance: "" }))).toEqual(BOARD);
+  });
+
+  const PEEK = "GET /api/peek";
+  const signedIn = { board: "", glance: "" };
+  const peek = (read: string) =>
+    `queryHandler Peek(): int requires true { let r = ${read}  return r.count }`;
+
+  it.each([
+    "Board.all()",
+    "Glance.all()",
+  ])("a handler reading `%s` in its body is held to the same rule", async (read) => {
+    expect(await refused(model(OWNED, signedIn, peek(read)))).toEqual([PEEK]);
+    expect(await refused(model(SHARED, signedIn, peek(read)))).toEqual([]);
+  });
+
+  it("a handler reading a workflow's instances in its body is refused", async () => {
+    const track = `workflow Track {
+        plan: Plan id
+        create(e: Paid) by e.plan { plan := e.plan }
+      }`;
+    expect(
+      await refused(model(SHARED, signedIn, `${track}\n      ${peek("Track.instances()")}`)),
+    ).toEqual([PEEK]);
   });
 });

@@ -142,6 +142,7 @@ import {
   nameRepositoryInstances,
   nameRouteInstances,
 } from "../../../generator/typescript/instance-names.js";
+import { renderInstanceWire } from "../../../generator/typescript/instance-wire.js";
 import {
   apiFiles,
   apiModules,
@@ -169,7 +170,6 @@ import {
   renderReadScopesFile,
   wantsReadScope,
 } from "../../../generator/typescript/read-scopes-builder.js";
-import { renderRecordWires } from "../../../generator/typescript/record-wire.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { buildRepositoryFile } from "../../../generator/typescript/repository-builder.js";
 import { buildDocumentRepositoryFile } from "../../../generator/typescript/repository-document-builder.js";
@@ -198,6 +198,7 @@ import { declaredBytesAllowance } from "../../../ir/plan/body-limit.js";
 import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
+import { callsOtherSystems } from "../../../ir/plan/database-unavailable.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { servesFiles } from "../../../ir/plan/file-columns.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
@@ -223,6 +224,7 @@ import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-table
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
+import { recordsUploads } from "../../../ir/plan/upload-records.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -311,7 +313,7 @@ import {
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import { facadeCreate } from "../../../ir/util/workflow-own-state.js";
-import { API_BASE_PATH } from "../../../util/api-base.js";
+import { API_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
 import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
@@ -336,10 +338,12 @@ import {
   buildExplicitRoutesFile,
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
+import { renderFileAddress } from "./file-address.js";
 import { buildFilesStore } from "./files-store-builder.js";
-import { answeredParts, handlerAnswers } from "./handler-answer.js";
+import { answeredParts, answersInstance, contextRecordWires } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
+import { instanceRecord } from "./instance-answer.js";
 import { renderMembershipsStore } from "./memberships-store-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import {
@@ -359,9 +363,10 @@ import { renderCountCall, renderRateLimitStore } from "./rate-limit-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
 import { renderSendResultPurge, renderSendResultStore } from "./send-result-store-builder.js";
+import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
 import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
-import { buildWorkflowStoreFile } from "./workflow-store-builder.js";
+import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
 /** The member of the principal naming the tenant it works in: the operating
  *  tenant where a request may work in another than its token names (a header or
@@ -1837,6 +1842,15 @@ export function generateTypeScriptForContexts(
       system.sys && tenantMemberOf(system.sys, system.deployable),
     );
     out.set(NODE_FILES.workflows, workflowsContent);
+    // The instances a workflow's own routes answer, where no record says the same.
+    const wires = merged.workflows
+      .filter((wf) => answersInstance(wf, merged) && !instanceRecord(wf, merged))
+      .map((wf) => renderInstanceWire(wf, merged, workflowStateType(wf)));
+    if (wires.length > 0)
+      out.set(
+        NODE_FILES.workflowWires,
+        `// Auto-generated.  Do not edit by hand.\n${wires.join("\n\n")}\n`,
+      );
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
     if (workflowsContent.includes("export function startOutboxRelay(")) {
       out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
@@ -1991,6 +2005,7 @@ export function generateTypeScriptForContexts(
     const st = objStore ? storeType.get(objStore.storageName) : undefined;
     if (objStore && st) fileUpload = { resource: objStore.name, sourceType: st };
   }
+  const uploadCleanup = fileUpload !== undefined && recordsUploads(system.deployable, system.sys);
   if (fileUpload && system) {
     const tenantMember = tenantMemberOf(system.sys, system.deployable);
     writeStore(
@@ -2004,8 +2019,21 @@ export function generateTypeScriptForContexts(
         authRequired,
         ...(authRequired && tenantMember ? { tenantMember } : {}),
         principalHasId: authRequired && !!system.sys.user && !!actorIdField(system.sys.user),
+        ...(uploadCleanup
+          ? {
+              uploads: {
+                tables: systemTables,
+                ...(databases ? { databases: databases.map((d) => d.name) } : {}),
+                outbox: durableEvents,
+              },
+            }
+          : {}),
       }),
     );
+    if (uploadCleanup) {
+      writeStore(NODE_FILES.uploadStore, renderUploadStore(usingMikro, systemTables));
+      out.set(NODE_FILES.uploadCleanup, renderUploadCleanup(fileUpload));
+    }
   }
   // The by-id read cache (`src/ir/plan/cache.ts`): one module per deployable,
   // imported by `host/app.ts` so its eviction wraps every repository.
@@ -2286,7 +2314,7 @@ export function generateTypeScriptForContexts(
     // No-op (byte-identical) for a context with none.
     emitExternHandlerImpls(ctx, out, hatchHost);
     // The serializers of the records the context's handlers answer.
-    const recordWires = renderRecordWires(handlerAnswers(ctx), ctx);
+    const recordWires = contextRecordWires(ctx);
     if (recordWires)
       out.set(
         contextFiles(ctx.name).recordWires,
@@ -2659,13 +2687,28 @@ export function generateTypeScriptForContexts(
       membershipRoleExemptRoutes(surface, system.sys),
       tenantSourceOf(system.sys, system.deployable),
       orglessEntryRoutes(surface, system.sys),
-      linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
+      [
+        ...linkOnlyRoutes(system.sys.apis, contexts, system.sys.subdomains).map((r) => r.path),
+        // A stored file is opened as a link too, at the address `fileAddress` gives.
+        ...(servesFiles(system.deployable, contexts, system.sys) ? [`${FILES_PATH}/{key}`] : []),
+      ],
       membershipFeedRoutes(surface, system.sys),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
   // name (compose/k8s override it via OTEL_SERVICE_NAME per service).
-  emitObservabilityFiles(out, system.deployable.name, system.deployable.persistence === "mikroorm");
+  emitObservabilityFiles(
+    out,
+    system.deployable.name,
+    system.deployable.persistence === "mikroorm",
+    channelBindings.length > 0 ||
+      callsOtherSystems(contexts, {
+        resourceKinds: system.sys.dataSources
+          .filter((r) => system.deployable.dataSourceNames.includes(r.name))
+          .map((r) => r.kind),
+        apiClients: apiResourceBindings(system.deployable, system.sys).length > 0,
+      }),
+  );
   // Persist-time audit-stamp helper (node-persist-time-auditing): emitted once
   // per project when any served aggregate carries lifecycle stamps, so the
   // backend `save()` can stamp the audit columns from the ambient request
@@ -2969,6 +3012,12 @@ export function generateTypeScriptForContexts(
   // The shared schema module follows its importers the same way: money can reach
   // a wire schema through a position `contextUsesMoney` does not walk (a
   // workflow or handler parameter).
+  if (system && [...out.values()].some((c) => c.includes("fileAddress"))) {
+    const source = tenantSourceOf(system.sys, system.deployable);
+    const switches =
+      authRequired && tenantContextPlan(system.sys, system.deployable.contextNames, source).gate;
+    out.set(NODE_FILES.fileAddress, renderFileAddress(switches ? source : undefined));
+  }
   const importsMoneySchema = [...out.values()].some((c) => c.includes("import { moneySchema }"));
   const projectImportsDecimalJs =
     projectUsesMoney ||
@@ -3035,6 +3084,8 @@ export function generateTypeScriptForContexts(
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
     sendResultPurge,
+    // The deletion of uploads no row holds.
+    uploadCleanup,
     // Realtime tee: the relay's inner dispatcher rides through it so
     // relayed (durable) events reach the SSE wire too.  Persistence-neutral.
     hasRealtime: contexts.some(
@@ -3645,6 +3696,7 @@ interface ProjectEntryConfig {
   readonly inboxPurge: boolean;
   /** Some body sends to another database (`keepsSendResults`). */
   readonly sendResultPurge: boolean;
+  readonly uploadCleanup: boolean;
   readonly hasRealtime: boolean;
   readonly oidc: boolean;
   readonly hasTimers: boolean;
@@ -3700,6 +3752,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     outboxRelay,
     inboxPurge,
     sendResultPurge,
+    uploadCleanup,
     hasRealtime,
     oidc,
     hasTimers,
@@ -3997,6 +4050,7 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
     outboxRelay ? "stopOutboxRelay();" : null,
     inboxPurge ? "stopInboxPurge();" : null,
     sendResultPurge ? "stopSendResultPurge();" : null,
+    uploadCleanup ? "stopUploadCleanup();" : null,
     hasTimers ? "await stopTimers();" : null,
     hasChannelConsumers
       ? "await stopChannelConsumers();"
@@ -4053,7 +4107,8 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
     }),
   );
   const purge = purges ? `${purges}\n` : "";
-  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}return {\n  app,\n${stopBody}};\n`;
+  const cleanup = uploadCleanup ? `const stopUploadCleanup = ${T.startUploadCleanup}(db);\n` : "";
+  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}${cleanup}return {\n  app,\n${stopBody}};\n`;
   // A deployable that wires nothing option-driven (no auth, no channels, no
   // timers) never reads `opts`.
   const optsParam = /\bopts\./.test(body) ? "opts" : "_opts";
@@ -4177,7 +4232,8 @@ import pg from "pg";
 import { serve } from "@hono/node-server";
 import * as schema from "${NODE_MODULES.hostSchema}";
 import { bootApp } from "${NODE_MODULES.hostBoot}";
-${migImport}import { baseLogger } from "${obsModule("log")}";
+${migImport}import { watchDatabase } from "${obsModule("database")}";
+import { baseLogger } from "${obsModule("log")}";
 import { shutdownTracing } from "${obsModule("tracing")}";`;
   const connectionBlock = usingMikro
     ? `// Persistence connection — owned by the mikroorm PersistenceAdapter\n// (MikroORM.init → EntityManager as \`db\`).\n${mikroConnectionSetup().join("\n")}`

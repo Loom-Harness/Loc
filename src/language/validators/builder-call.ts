@@ -33,27 +33,34 @@ import type {
 import {
   isAggregate,
   isBoundedContext,
+  isBuilderCall,
   isCallSuffix,
   isComponent,
   isContainment,
   isEntityPart,
   isNameRef,
+  isObjectLit,
   isPayloadDecl,
   isPostfixChain,
   isProperty,
   isStateField,
+  isStringLit,
   isUi,
   isValueObject,
 } from "../generated/ast.js";
+import { unpagedTable } from "../paged-table.js";
 import {
   containmentType,
   envForNode,
+  isAssignable,
   resolveTypeRef,
   type Ty,
   typeOf,
   typeToString,
 } from "../type-system.js";
 import { isWalkerPrimitive } from "../walker-stdlib.js";
+import { canPromoteLiteralTo } from "./_shared.js";
+import { misfit } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 
 /** Bindable page-body inputs — they wire to a `state` field via `bind:`. */
@@ -85,6 +92,28 @@ export function checkBindableInputArgs(model: Model, accept: ValidationAcceptor)
         });
       }
     }
+  }
+}
+
+/** `loom.table-paged-read` — a `Table` over a read that answers one page, with
+ *  no pager: the rows after the first page cannot be reached.  The fix hint
+ *  writes the paged form. */
+export function checkUnpagedTables(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isBuilderCall(node)) continue;
+    const site = unpagedTable(node);
+    if (!site) continue;
+    const read = site.read.$cstNode?.text ?? "";
+    if (node.entries.some((e) => e.name === "filter"))
+      accept("error", diagMessage("loom.table-paged-read#filter", { read }), {
+        node: site.rows,
+        code: "loom.table-paged-read",
+      });
+    else
+      accept("error", diagMessage("loom.table-paged-read", { read, rows: site.data.param }), {
+        node: site.rows,
+        code: "loom.table-paged-read",
+      });
   }
 }
 
@@ -575,6 +604,33 @@ function isIdIntoGuid(value: Ty, target: Ty): boolean {
   return v.kind === "id" && t.kind === "primitive" && t.name === "guid";
 }
 
+/** A literal written in its JSON form, which the emitters coerce: an id, a date
+ *  or an enum value as text, a value object as an object literal. */
+function isJsonLiteral(e: Expression, expected: Ty): boolean {
+  const t = expected.kind === "optional" ? expected.inner : expected;
+  if (isObjectLit(e)) return t.kind === "valueobject" || t.kind === "record";
+  if (!isStringLit(e)) return false;
+  return (
+    t.kind === "id" ||
+    (t.kind === "enum" && (!t.ref || t.ref.values.some((v) => v.name === e.value))) ||
+    (t.kind === "primitive" && ["guid", "date", "datetime", "decimal", "money"].includes(t.name))
+  );
+}
+
+/** A create input takes what is assignable to it; also anything into a `json`,
+ *  an id into a `string`, its text on every backend, and a `string` into a
+ *  `guid`. */
+function fitsCreateInput(value: Ty, expected: Ty): boolean {
+  if (isAssignable(value, expected)) return true;
+  const t = expected.kind === "optional" ? expected.inner : expected;
+  if (t.kind !== "primitive") return false;
+  const v = value.kind === "optional" ? value.inner : value;
+  const isString = v.kind === "primitive" && v.name === "string";
+  return (
+    t.name === "json" || (t.name === "string" && v.kind === "id") || (t.name === "guid" && isString)
+  );
+}
+
 export function checkFactoryCreateFieldTypes(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     const fc = factoryCallOf(node);
@@ -673,11 +729,40 @@ export function checkFactoryCreateFieldTypes(model: Model, accept: ValidationAcc
         );
         continue;
       }
+      // A page's action sends the value as JSON; everywhere else the factory is
+      // called with typed values, so the wire comparison below is only the first
+      // of two.
+      const strict = (): void => {
+        if (AstUtils.getContainerOfType(node, isUi)) return;
+        const bad = misfit(
+          entry.value,
+          env,
+          (t, e) =>
+            fitsCreateInput(t, expected) ||
+            canPromoteLiteralTo(e, expected) ||
+            isJsonLiteral(e, expected),
+        );
+        if (!bad) return;
+        accept(
+          "error",
+          diagMessage("loom.create-field-type#type", {
+            name: agg.name,
+            name2: name,
+            expected: typeToString(expected),
+            actual: typeToString(bad.type),
+            branch: bad.branch,
+          }),
+          { node: entry.node, property: "value", code: "loom.create-field-type" },
+        );
+      };
       const expFam = wireFamily(expected);
       // Only compare when the field is a concrete scalar wire family; skip
       // `obj`/`skip` targets (a VO / nested / json field — an inline object
       // literal into a VO is not a cross-family error and would false-positive).
-      if (expFam !== "num" && expFam !== "bool" && expFam !== "text") continue;
+      if (expFam !== "num" && expFam !== "bool" && expFam !== "text") {
+        strict();
+        continue;
+      }
       const actual = typeOf(entry.value, env);
       if (actual.kind === "unknown") continue; // typo'd bare value — reported at its source
       // TWO ids that name DIFFERENT aggregates are never a wire coercion.
@@ -707,7 +792,10 @@ export function checkFactoryCreateFieldTypes(model: Model, accept: ValidationAcc
       // Same family (incl. every wire coercion — string→datetime, string→id) or a
       // loose/object actual → accept.  A numeric-literal promotion (`qty: 5` into
       // a `money`/`decimal` field) is same-family too, so it needs no special case.
-      if (actFam === "skip" || actFam === "obj" || actFam === expFam) continue;
+      if (actFam === "skip" || actFam === "obj" || actFam === expFam) {
+        strict();
+        continue;
+      }
       accept(
         "error",
         diagMessage("loom.create-field-type", {

@@ -173,7 +173,7 @@ describe("M-T6.39 — an absent /files object answers the service's one 404 enve
     expect(filter).toContain('contentType: "application/problem+json"');
     // The header + the catalog/metric pair the MVC arms emit, so an operator
     // sees the same correlation and the fault counters cannot under-report.
-    expect(filter).toContain('http.Response.Headers["x-request-id"] = trace_id;');
+    expect(filter).toContain('http.Response.Headers["x-request-id"] = traceId;');
     expect(filter).toContain('RecordDomainFault("not_found");');
     // `Results.Problem` is the trap this responder exists to avoid: it applies
     // ProblemDetailsDefaults (rfc9110 `type`, null `instance`).
@@ -252,8 +252,8 @@ describe("M-T6.39 — an absent /files object answers the service's one 404 enve
       port: 3150,
       producerFile: "ApiExceptionAdvice.java",
       resolved: [
-        'CatalogLog.event("not_found", "warn", "status", 410);',
-        'return respond(typed(problem(410, "Gone", e.getMessage(), "problem.not-found", request), request), 410);',
+        'StructuredLog.event("not_found", "warn", "status", 410);',
+        'return respond(withAggregateType(problem(410, "Gone", e.getMessage(), "problem.not-found", request), request), 410);',
       ],
       routeFile: "FilesController.java",
     },

@@ -37,6 +37,8 @@ import type {
   UiNotificationIR,
   UiReadModelListenerIR,
 } from "../types/loom-ir.js";
+import { lit } from "../types/loom-ir.js";
+import { isPrincipalIsSystem } from "../util/system-principal.js";
 import {
   deny,
   drop,
@@ -68,7 +70,10 @@ export const typeRule: Rule = union<TypeIR>("TypeIR", {
   action: { arg: lazy(() => typeRule) },
 });
 
-const expr: Rule = lazy(() => exprRule);
+/** A browser user is never the system principal, and the session carries no
+ *  such claim, so a gate's `currentUser.isSystem` ships as the `false` it is. */
+const expr: Rule = (value, at) =>
+  exprRule(value && isPrincipalIsSystem(value as ExprIR) ? lit("bool", "false") : value, at);
 const exprs = list(expr);
 const stmts: Rule = list(lazy(() => stmtRule));
 const named = list(
@@ -234,6 +239,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
         binding: keep,
         value: expr,
         isError: keep,
+        ok: keep,
       }),
     ),
     origin: drop,
@@ -304,6 +310,7 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
         binding: keep,
         body: stmts,
         isError: keep,
+        ok: keep,
       }),
     ),
     elseBody: stmts,

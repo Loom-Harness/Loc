@@ -30,7 +30,7 @@ const SRC = (
     user { id: guid  role: string }
     subdomain Sales {
       context Shop has handlers {
-        aggregate Order ${opts.audited ? "audited " : ""}${opts.orderWith ?? "has crud"} { code: string }
+        aggregate Order ${opts.audited ? "is changeAudited " : ""}${opts.orderWith ?? "has crud"} { code: string }
         aggregate Note has crud { text: string }
         criterion ByCode(code: string) of Order = this.code == code
         ${opts.policy === false ? "" : `policy { read Order requires ${GATE} }`}
@@ -232,13 +232,15 @@ describe("handler read gates — emitted handlers", () => {
       const hit = [...files.values()].filter(
         (c) =>
           /Forbidden: read Order requires/.test(c) &&
-          /(?:run_?find_?all_?by|\.findByCode\()/i.test(c),
+          /(?:run_?find_?all_?by|\.findByCode(?:Async)?\(|\.find_(?:order_)?by_code\()/i.test(c),
       );
       expect(hit.length, "gate rendered in a file that holds the handler's read").toBe(1);
       const text = hit[0] as string;
       const gateAt = text.search(/Forbidden: read Order requires/);
       expect(
-        text.slice(gateAt).search(/run_?find_?all_?by|\.findByCode\(/i),
+        text
+          .slice(gateAt)
+          .search(/run_?find_?all_?by|\.findByCode(?:Async)?\(|\.find_(?:order_)?by_code\(/i),
         "read after the gate",
       ).toBeGreaterThan(0);
     });

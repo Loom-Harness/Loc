@@ -29,6 +29,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -41,7 +42,8 @@ const HOST: Record<string, string> = {
   flutter: "flutter",
 };
 
-const sys = (framework: string, deployables: string) => `
+const sys = (framework: string, deployables: string) =>
+  bindUiApis(`
 system TabArg {
   subdomain S {
     context Ops has handlers {
@@ -64,7 +66,7 @@ system TabArg {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   ${deployables}
-}`;
+}`);
 
 const hostedSys = (framework: string) =>
   sys(

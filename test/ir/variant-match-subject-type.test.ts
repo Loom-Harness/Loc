@@ -18,13 +18,15 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { StmtIR } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 const CANONICAL_ARMS = `
             Order o => { message := o.code }
             Failed f => { message := f.reason }`;
 
-const source = (arms: string) => `
+const source = (arms: string) =>
+  bindUiApis(`
   error Failed { reason: string }
   error Unrelated { why: string }
   system Shop {
@@ -40,20 +42,19 @@ const source = (arms: string) => `
     storage primarySql { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primarySql }
     ui Web {
-      api Sales: SalesApi
       page OrderDetail {
         route: "/orders/:id"
         state { message: string = "" }
         action submit() {
-          match await Sales.Order.placeOrder() {${arms}
+          match await SalesApi.Order.placeOrder() {${arms}
           }
         }
         body: Stack { Button { "Place", onClick: submit } }
       }
     }
     deployable api { platform: node contexts: [Ordering] dataSources: [orderingState] serves: SalesApi port: 3000 }
-    deployable web { platform: web design: mantine targets: api ui: Web { Sales: api } port: 3001 }
-  }`;
+    deployable web { platform: web design: mantine targets: api ui: Web port: 3001 }
+  }`);
 
 async function lowered(arms: string) {
   const { model } = await parseString(source(arms), { validate: false });

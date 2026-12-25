@@ -15,7 +15,6 @@ system DropdownUiSystem {
   resource supportState { for: Support, kind: state, use: primary }
 
   ui Web {
-    api D: DeskApi
     page AccountMenu {
       route: "/menu"
       title: "Menu"
@@ -43,7 +42,7 @@ system DropdownUiSystem {
     platform: web
     design: mantine
     targets: api
-    ui: Web { D: api }
+    ui: Web
     port: 3001
   }
 }

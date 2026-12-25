@@ -18,14 +18,10 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import type { ApiOperationIR } from "../../../ir/util/api-surface.js";
-import {
-  apiStatusContext,
-  deriveAggregateOperations,
-  isAllFind,
-  relativeOpPath,
-} from "../../../ir/util/api-surface.js";
+import { apiStatusContext, isAllFind, relativeOpPath } from "../../../ir/util/api-surface.js";
 import { commandBodyOptional } from "../../../ir/util/command-body.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../../ir/util/denial-detail.js";
+import { deriveAggregateOperations } from "../../../ir/util/derived-operations.js";
 import { valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { listReadFind } from "../../../ir/util/read-gates.js";
 import {
@@ -373,7 +369,7 @@ export function renderJavaController(
           hasParams
             ? `    public ResponseEntity<?> ${op.name}${agg.name}(@PathVariable ${idJava} id, @${VALID} @RequestBody ${reqType} request${ifMatchHeaderParam(op)}) {`
             : `    public ResponseEntity<?> ${op.name}${agg.name}(@PathVariable ${idJava} id${ifMatchHeaderParam(op)}) {`,
-          `        CatalogLog.event(${javaLogEvent("operationInvoked")}, "aggregate", "${agg.name}", "op", "${op.name}", "id", id);`,
+          `        StructuredLog.event(${javaLogEvent("operationInvoked")}, "aggregate", "${agg.name}", "op", "${op.name}", "id", id);`,
           `        httpMetrics.recordDomainOperation("${agg.name}", "${op.name}");`,
           hasParams
             ? `        var result = service.${jid(op.name)}(new ${idClass}(id), request${ifMatchServiceArg(op)});`
@@ -404,7 +400,7 @@ export function renderJavaController(
           hasParams
             ? `    public ResponseEntity<${wireRet}> ${op.name}${agg.name}(@PathVariable ${idJava} id, @${VALID} @RequestBody ${reqType} request${ifMatchHeaderParam(op)}) {`
             : `    public ResponseEntity<${wireRet}> ${op.name}${agg.name}(@PathVariable ${idJava} id${ifMatchHeaderParam(op)}) {`,
-          `        CatalogLog.event(${javaLogEvent("operationInvoked")}, "aggregate", "${agg.name}", "op", "${op.name}", "id", id);`,
+          `        StructuredLog.event(${javaLogEvent("operationInvoked")}, "aggregate", "${agg.name}", "op", "${op.name}", "id", id);`,
           `        httpMetrics.recordDomainOperation("${agg.name}", "${op.name}");`,
           hasParams
             ? `        var result = service.${jid(op.name)}(new ${idClass}(id), request${ifMatchServiceArg(op)});`
@@ -422,7 +418,7 @@ export function renderJavaController(
         hasParams
           ? `    public void ${op.name}${agg.name}(@PathVariable ${idJava} id, @${VALID} @RequestBody ${reqType} request${ifMatchHeaderParam(op)}) {`
           : `    public void ${op.name}${agg.name}(@PathVariable ${idJava} id${ifMatchHeaderParam(op)}) {`,
-        `        CatalogLog.event(${javaLogEvent("operationInvoked")}, "aggregate", "${agg.name}", "op", "${op.name}", "id", id);`,
+        `        StructuredLog.event(${javaLogEvent("operationInvoked")}, "aggregate", "${agg.name}", "op", "${op.name}", "id", id);`,
         `        httpMetrics.recordDomainOperation("${agg.name}", "${op.name}");`,
         hasParams
           ? `        service.${jid(op.name)}(new ${idClass}(id), request${ifMatchServiceArg(op)});`
@@ -462,7 +458,7 @@ export function renderJavaController(
         // filter hands an empty one over as `{}`, so `request` is never null).
         `    public ResponseEntity<Create${agg.name}Response> create${agg.name}(@${VALID} @RequestBody${commandBodyOptional(createInputFields(agg)) ? "(required = false)" : ""} Create${agg.name}Request request) {`,
         `        var id = service.create${agg.name}(request);`,
-        `        CatalogLog.event(${javaLogEvent("aggregateCreated")}, "aggregate", "${agg.name}", "id", id.value());`,
+        `        StructuredLog.event(${javaLogEvent("aggregateCreated")}, "aggregate", "${agg.name}", "id", id.value());`,
         `        httpMetrics.recordDomainOperation("${agg.name}", "create");`,
         `        return ResponseEntity.created(URI.create("${ctx.routePrefix ?? ""}/${route}/" + id.value()))`,
         `            .body(new Create${agg.name}Response(id.value()));`,
@@ -584,7 +580,7 @@ export function renderJavaController(
       : null,
     projectTypesImport(ctx.basePkg),
     projectTypesImport(ctx.basePkg),
-    `import ${configPkg(ctx.basePkg)}.CatalogLog;`,
+    `import ${configPkg(ctx.basePkg)}.StructuredLog;`,
     `import ${configPkg(ctx.basePkg)}.HttpMetrics;`,
     ``,
     `@RestController`,
@@ -910,9 +906,9 @@ export function renderApiExceptionAdvice(
   // The catalog code of each rejection class, spelled as a Java literal.
   const code = (cls: WireRejectionClass): string => javaLit(wireCode(cls));
   // A class whose body carries `params.type` (`wireParams`) reads the addressed
-  // aggregate off the request path (`typed`).
+  // aggregate off the request path (`withAggregateType`).
   const typedIf = (cls: WireRejectionClass, problemExpr: string): string =>
-    wireParams(cls).includes("type") ? `typed(${problemExpr}, request)` : problemExpr;
+    wireParams(cls).includes("type") ? `withAggregateType(${problemExpr}, request)` : problemExpr;
   // Structural-conflict statuses resolved through the `httpStatus` mapper
   // (expressible-builtins.md §3 / M-T3.4a): a literal 409 by default, or the
   // api's `httpStatus <Conflict> -> <Code>` override. Baked into the emitted Java
@@ -981,7 +977,7 @@ export function renderApiExceptionAdvice(
     valueObjectInvariants && `import ${kernelPkg(basePkg)}.ValueObjectInvariantException;`,
     `import ${kernelPkg(basePkg)}.WireFormatException;`,
     `import ${kernelPkg(basePkg)}.ForbiddenException;`,
-    `import ${configPkg(basePkg)}.CatalogLog;`,
+    `import ${configPkg(basePkg)}.StructuredLog;`,
     `import ${configPkg(basePkg)}.HttpMetrics;`,
     `import ${configPkg(basePkg)}.RequestContext;`,
     ``,
@@ -1002,7 +998,7 @@ export function renderApiExceptionAdvice(
     // own key) and `params` the values a named rule's message names.
     `    @ExceptionHandler(MethodArgumentNotValidException.class)`,
     `    public ResponseEntity<ProblemDetail> onValidation(MethodArgumentNotValidException e, WebRequest request) {`,
-    `        CatalogLog.event(${javaLogEvent("domainError")}, "message", ${title("field-invalid")}, "status", ${fieldInvalid});`,
+    `        StructuredLog.event(${javaLogEvent("domainError")}, "message", ${title("field-invalid")}, "status", ${fieldInvalid});`,
     `        httpMetrics.recordDomainFault("domain_error");`,
     `        var problem = ${fieldInvalidProblem};`,
     `        problem.setProperty("errors", e.getBindingResult().getFieldErrors().stream()`,
@@ -1043,7 +1039,7 @@ export function renderApiExceptionAdvice(
     ``,
     `    @ExceptionHandler(ForbiddenException.class)`,
     `    public ResponseEntity<ProblemDetail> onForbidden(ForbiddenException e, WebRequest request) {`,
-    `        CatalogLog.event(${javaLogEvent("forbidden")}, "message", e.getMessage(), "status", ${forbiddenStatus});`,
+    `        StructuredLog.event(${javaLogEvent("forbidden")}, "message", e.getMessage(), "status", ${forbiddenStatus});`,
     `        httpMetrics.recordDomainFault("forbidden");`,
     `        return respond(problem(${forbiddenStatus}, ${title("forbidden")}, ${forbiddenDetail}, ${code("forbidden")}, request), ${forbiddenStatus});`,
     `    }`,
@@ -1058,7 +1054,7 @@ export function renderApiExceptionAdvice(
     // fault reported as a server fault.
     `    @ExceptionHandler(WireFormatException.class)`,
     `    public ResponseEntity<ProblemDetail> onWireFormat(WireFormatException e, WebRequest request) {`,
-    `        CatalogLog.event("domain_error", "warn", "message", e.getMessage(), "status", ${fieldInvalid});`,
+    `        StructuredLog.event("domain_error", "warn", "message", e.getMessage(), "status", ${fieldInvalid});`,
     `        httpMetrics.recordDomainFault("domain_error");`,
     `        var problem = ${fieldInvalidProblem};`,
     `        problem.setProperty("errors", java.util.List.of(entry(e.getPointer(), e.getMessage(), e.getCode(), e.getParams())));`,
@@ -1078,8 +1074,8 @@ export function renderApiExceptionAdvice(
     // through the same bundle the wire rung uses.
     ...(valueObjectInvariants || domainFloorCodes
       ? [
-          `    private ResponseEntity<ProblemDetail> domainFloorWithEntry(DomainException e, String ruleCode, java.util.Map<String, Object> ruleParams, String pointer, WebRequest request) {`,
-          `        CatalogLog.event(${javaLogEvent("domainError")}, "message", e.getMessage(), "status", ${domainStatus});`,
+          `    private ResponseEntity<ProblemDetail> domainRuleProblem(DomainException e, String ruleCode, java.util.Map<String, Object> ruleParams, String pointer, WebRequest request) {`,
+          `        StructuredLog.event(${javaLogEvent("domainError")}, "message", e.getMessage(), "status", ${domainStatus});`,
           `        httpMetrics.recordDomainFault("domain_error");`,
           // The body's own code is the rule's: its \`detail\` is the rule's text.
           `        var code = ruleCode == null ? ${code("domain-floor")} : ruleCode;`,
@@ -1097,7 +1093,7 @@ export function renderApiExceptionAdvice(
       ? [
           `    @ExceptionHandler(ValueObjectInvariantException.class)`,
           `    public ResponseEntity<ProblemDetail> onValueObjectInvariant(ValueObjectInvariantException e, WebRequest request) {`,
-          `        return domainFloorWithEntry(e, e.getRuleCode(), e.getRuleParams(), "", request);`,
+          `        return domainRuleProblem(e, e.getRuleCode(), e.getRuleParams(), "", request);`,
           `    }`,
           ``,
         ]
@@ -1113,10 +1109,10 @@ export function renderApiExceptionAdvice(
     // uses, so the runtime arm and its OpenAPI declaration can't drift.
     ...(domainFloorCodes
       ? [
-          `        if (e.getRuleCode() != null) return domainFloorWithEntry(e, e.getRuleCode(), e.getRuleParams(), e.getPointer() == null ? "" : e.getPointer(), request);`,
+          `        if (e.getRuleCode() != null) return domainRuleProblem(e, e.getRuleCode(), e.getRuleParams(), e.getPointer() == null ? "" : e.getPointer(), request);`,
         ]
       : []),
-    `        CatalogLog.event(${javaLogEvent("domainError")}, "message", e.getMessage(), "status", ${domainStatus});`,
+    `        StructuredLog.event(${javaLogEvent("domainError")}, "message", e.getMessage(), "status", ${domainStatus});`,
     `        httpMetrics.recordDomainFault("domain_error");`,
     `        return respond(problem(${domainStatus}, ${title("domain-floor")}, e.getMessage(), ${code("domain-floor")}, request), ${domainStatus});`,
     `    }`,
@@ -1128,21 +1124,21 @@ export function renderApiExceptionAdvice(
     `    @ExceptionHandler(ArithmeticException.class)`,
     `    public ResponseEntity<ProblemDetail> onArithmetic(ArithmeticException e, WebRequest request) {`,
     `        if (!"integer overflow".equals(e.getMessage()) && !"long overflow".equals(e.getMessage())) return onUnhandled(e, request);`,
-    `        CatalogLog.event(${javaLogEvent("domainError")}, "message", e.getMessage(), "status", ${overflowStatus});`,
+    `        StructuredLog.event(${javaLogEvent("domainError")}, "message", e.getMessage(), "status", ${overflowStatus});`,
     `        httpMetrics.recordDomainFault("domain_error");`,
     `        return respond(problem(${overflowStatus}, ${title("arithmetic-overflow")}, ${fixed("arithmetic-overflow")}, ${code("arithmetic-overflow")}, request), ${overflowStatus});`,
     `    }`,
     ``,
     `    @ExceptionHandler(DisallowedException.class)`,
     `    public ResponseEntity<ProblemDetail> onDisallowed(DisallowedException e, WebRequest request) {`,
-    `        CatalogLog.event(${javaLogEvent("disallowed")}, "message", e.getMessage(), "status", ${disallowedStatus});`,
+    `        StructuredLog.event(${javaLogEvent("disallowed")}, "message", e.getMessage(), "status", ${disallowedStatus});`,
     `        httpMetrics.recordDomainFault("disallowed");`,
     `        return respond(${typedIf("state-gate", `problem(${disallowedStatus}, ${title("state-gate")}, e.getMessage(), ${code("state-gate")}, request)`)}, ${disallowedStatus});`,
     `    }`,
     ``,
     `    @ExceptionHandler(NotImplementedException.class)`,
     `    public ResponseEntity<ProblemDetail> onNotImplemented(NotImplementedException e, WebRequest request) {`,
-    `        CatalogLog.event(${javaLogEvent("internalError")}, "error", e.getMessage(), "status", ${wireStatus("not-implemented")});`,
+    `        StructuredLog.event(${javaLogEvent("internalError")}, "error", e.getMessage(), "status", ${wireStatus("not-implemented")});`,
     `        return respond(problem(${wireStatus("not-implemented")}, ${title("not-implemented")}, ${fixed("not-implemented")}, ${code("not-implemented")}, request), ${wireStatus("not-implemented")});`,
     `    }`,
     ``,
@@ -1166,7 +1162,7 @@ export function renderApiExceptionAdvice(
       hasReferencedDelete &&
         `        if (${JSON.stringify(PG_RESTRICT_VIOLATION)}.equals(sqlState(e)) || (${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)}.equals(sqlState(e)) && isDelete(request))) {`,
       hasReferencedDelete &&
-        `            CatalogLog.event(${javaLogEvent("conflict")}, "message", ${referencedDetail}, "status", ${referencedInUseStatus});`,
+        `            StructuredLog.event(${javaLogEvent("conflict")}, "message", ${referencedDetail}, "status", ${referencedInUseStatus});`,
       hasReferencedDelete && `            httpMetrics.recordDomainFault("conflict");`,
       hasReferencedDelete &&
         `            return respond(${typedIf("referenced-in-use", `problem(${referencedInUseStatus}, ${title("referenced-in-use")}, ${referencedDetail}, ${code("referenced-in-use")}, request)`)}, ${referencedInUseStatus});`,
@@ -1177,13 +1173,13 @@ export function renderApiExceptionAdvice(
       hasDanglingRef &&
         `        if (${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)}.equals(sqlState(e))) {`,
       hasDanglingRef &&
-        `            CatalogLog.event(${javaLogEvent("domainError")}, "message", ${danglingDetail}, "status", ${domainStatus});`,
+        `            StructuredLog.event(${javaLogEvent("domainError")}, "message", ${danglingDetail}, "status", ${domainStatus});`,
       hasDanglingRef && `            httpMetrics.recordDomainFault("domain_error");`,
       hasDanglingRef &&
         `            return respond(${typedIf("dangling-reference", `problem(${domainStatus}, ${title("dangling-reference")}, ${danglingDetail}, ${code("dangling-reference")}, request)`)}, ${domainStatus});`,
       hasDanglingRef && `        }`,
       `        if (!${JSON.stringify(PG_UNIQUE_VIOLATION)}.equals(sqlState(e))) return onUnhandled(e, request);`,
-      `        CatalogLog.event(${javaLogEvent("disallowed")}, "message", ${uniqueDetail}, "status", ${uniquenessStatus});`,
+      `        StructuredLog.event(${javaLogEvent("disallowed")}, "message", ${uniqueDetail}, "status", ${uniquenessStatus});`,
       `        httpMetrics.recordDomainFault("disallowed");`,
       `        return respond(${typedIf("unique-conflict", `problem(${uniquenessStatus}, ${title("unique-conflict")}, ${uniqueDetail}, ${code("unique-conflict")}, request)`)}, ${uniquenessStatus});`,
       `    }`,
@@ -1192,7 +1188,7 @@ export function renderApiExceptionAdvice(
     readsIfMatch && [
       `    @ExceptionHandler(IfMatch.Malformed.class)`,
       `    public ResponseEntity<ProblemDetail> onMalformedIfMatch(IfMatch.Malformed e, WebRequest request) {`,
-      `        CatalogLog.event(${javaLogEvent("clientError")}, "error", e.getMessage(), "status", ${wireStatus("malformed-if-match")});`,
+      `        StructuredLog.event(${javaLogEvent("clientError")}, "error", e.getMessage(), "status", ${wireStatus("malformed-if-match")});`,
       `        return respond(problem(${wireStatus("malformed-if-match")}, ${title("malformed-if-match")}, e.getMessage(), ${code("malformed-if-match")}, request), ${wireStatus("malformed-if-match")});`,
       `    }`,
       ``,
@@ -1208,7 +1204,7 @@ export function renderApiExceptionAdvice(
       `        // names the aggregate and the row — every raise site passes`,
       `        // (<Aggregate>.class, id.value()).`,
       `        String detail = ${javaSentence("version-conflict", '(e.getPersistentClass() != null ? e.getPersistentClass().getSimpleName() : e.getPersistentClassName()) + " " + e.getIdentifier()')};`,
-      `        CatalogLog.event(${javaLogEvent("conflict")}, "message", detail, "status", ${concurrencyStatus});`,
+      `        StructuredLog.event(${javaLogEvent("conflict")}, "message", detail, "status", ${concurrencyStatus});`,
       `        httpMetrics.recordDomainFault("conflict");`,
       `        return respond(${typedIf("version-conflict", `problem(${concurrencyStatus}, ${title("version-conflict")}, detail, ${code("version-conflict")}, request)`)}, ${concurrencyStatus});`,
       `    }`,
@@ -1226,7 +1222,7 @@ export function renderApiExceptionAdvice(
       `            default -> new String[] { "${savePreconditionProblems[0]!.status}", ${javaLit(savePreconditionProblems[0]!.type)}, ${javaLit(savePreconditionProblems[0]!.title)}, ${javaLit(savePreconditionProblems[0]!.detail)}, ${javaLit(savePreconditionProblems[0]!.code)} };`,
       `        };`,
       `        int status = Integer.parseInt(d[0]);`,
-      `        CatalogLog.event(${javaLogEvent("conflict")}, "message", d[3], "status", status);`,
+      `        StructuredLog.event(${javaLogEvent("conflict")}, "message", d[3], "status", status);`,
       `        httpMetrics.recordDomainFault("conflict");`,
       `        var problem = problem(status, d[2], d[3], d[4], request);`,
       `        problem.setProperty("type", d[1]);`,
@@ -1236,7 +1232,7 @@ export function renderApiExceptionAdvice(
     ],
     `    @ExceptionHandler(AggregateNotFoundException.class)`,
     `    public ResponseEntity<ProblemDetail> onNotFound(AggregateNotFoundException e, WebRequest request) {`,
-    `        CatalogLog.event(${javaLogEvent("notFound")}, "status", ${notFoundStatus});`,
+    `        StructuredLog.event(${javaLogEvent("notFound")}, "status", ${notFoundStatus});`,
     `        httpMetrics.recordDomainFault("not_found");`,
     `        return respond(${typedIf("not-found", `problem(${notFoundStatus}, ${title("not-found")}, e.getMessage(), ${code("not-found")}, request)`)}, ${notFoundStatus});`,
     `    }`,
@@ -1271,10 +1267,10 @@ export function renderApiExceptionAdvice(
     `        boolean badUuid = false;`,
     `        java.util.List<tools.jackson.core.JacksonException.Reference> path = java.util.List.of();`,
     `        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {`,
-    `            if (t instanceof tools.jackson.databind.exc.InvalidFormatException ife`,
-    `                    && java.util.UUID.class.equals(ife.getTargetType())) badUuid = true;`,
-    `            if (t instanceof tools.jackson.core.JacksonException je && je.getPath().size() > path.size()) {`,
-    `                path = je.getPath();`,
+    `            if (t instanceof tools.jackson.databind.exc.InvalidFormatException invalid`,
+    `                    && java.util.UUID.class.equals(invalid.getTargetType())) badUuid = true;`,
+    `            if (t instanceof tools.jackson.core.JacksonException jackson && jackson.getPath().size() > path.size()) {`,
+    `                path = jackson.getPath();`,
     `            }`,
     `        }`,
     `        return badUuid && !path.isEmpty() ? pointerOfPath(path) : null;`,
@@ -1298,8 +1294,8 @@ export function renderApiExceptionAdvice(
     `        java.util.List<tools.jackson.core.JacksonException.Reference> path = java.util.List.of();`,
     `        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {`,
     `            if (t instanceof tools.jackson.core.exc.InputCoercionException) coercion = true;`,
-    `            if (t instanceof tools.jackson.core.JacksonException je && je.getPath().size() > path.size()) {`,
-    `                path = je.getPath();`,
+    `            if (t instanceof tools.jackson.core.JacksonException jackson && jackson.getPath().size() > path.size()) {`,
+    `                path = jackson.getPath();`,
     `            }`,
     `        }`,
     `        return coercion && !path.isEmpty() ? pointerOfPath(path) : null;`,
@@ -1324,7 +1320,7 @@ export function renderApiExceptionAdvice(
     ``,
     `    @ExceptionHandler(MethodArgumentTypeMismatchException.class)`,
     `    public ResponseEntity<ProblemDetail> onParamTypeMismatch(MethodArgumentTypeMismatchException e, WebRequest request) {`,
-    `        CatalogLog.event("domain_error", "warn", "message", ${title("field-invalid")}, "status", ${fieldInvalid});`,
+    `        StructuredLog.event("domain_error", "warn", "message", ${title("field-invalid")}, "status", ${fieldInvalid});`,
     `        httpMetrics.recordDomainFault("domain_error");`,
     `        var problem = ${fieldInvalidProblem};`,
     `        var required = e.getRequiredType();`,
@@ -1371,7 +1367,7 @@ export function renderApiExceptionAdvice(
     // well-formed request carrying an out-of-contract value.
     `    @ExceptionHandler(org.springframework.web.method.annotation.HandlerMethodValidationException.class)`,
     `    public ResponseEntity<ProblemDetail> onParamValidation(org.springframework.web.method.annotation.HandlerMethodValidationException e, WebRequest request) {`,
-    `        CatalogLog.event("domain_error", "warn", "message", ${title("field-invalid")}, "status", ${fieldInvalid});`,
+    `        StructuredLog.event("domain_error", "warn", "message", ${title("field-invalid")}, "status", ${fieldInvalid});`,
     `        httpMetrics.recordDomainFault("domain_error");`,
     `        var problem = ${fieldInvalidProblem};`,
     `        var entries = new java.util.ArrayList<java.util.Map<String, Object>>();`,
@@ -1416,7 +1412,7 @@ export function renderApiExceptionAdvice(
     `    public ResponseEntity<ProblemDetail> onMalformedQuery(org.apache.tomcat.util.http.InvalidParameterException e, WebRequest request) {`,
     `        var status = e.getErrorCode() >= 400 ? e.getErrorCode() : ${wireStatus("malformed-body")};`,
     `        var reason = HttpStatus.valueOf(status).getReasonPhrase();`,
-    `        CatalogLog.event(${javaLogEvent("clientError")}, "error", "Malformed query string", "status", status);`,
+    `        StructuredLog.event(${javaLogEvent("clientError")}, "error", "Malformed query string", "status", status);`,
     `        return respond(problem(status, reason, "Malformed query string", ${code("malformed-body")}, request), status);`,
     `    }`,
     ``,
@@ -1459,7 +1455,7 @@ export function renderApiExceptionAdvice(
     `                case ${wireStatus("unsupported-media-type")} -> ${fixed("unsupported-media-type")};`,
     `                default -> er.getBody().getDetail() != null ? er.getBody().getDetail() : reason;`,
     `            };`,
-    `            CatalogLog.event(${javaLogEvent("clientError")}, "error", detail, "status", status);`,
+    `            StructuredLog.event(${javaLogEvent("clientError")}, "error", detail, "status", status);`,
     // F26 — `ErrorResponse.getHeaders()` is where the framework puts the
     // SEMANTICS of a refusal: `Allow` on a 405 (RFC 9110 15.5.6 makes it a
     // MUST), `WWW-Authenticate` on a 401. Re-wrapping the body in our own
@@ -1469,7 +1465,7 @@ export function renderApiExceptionAdvice(
     // node, python and .NET have always sent them.
     `            return respond(problem(status, reason, detail, frameworkCode(status), request), status, er.getHeaders());`,
     `        }`,
-    `        CatalogLog.event(${javaLogEvent("internalError")}, "error", e.getMessage(), "status", ${wireStatus("internal")});`,
+    `        StructuredLog.event(${javaLogEvent("internalError")}, "error", e.getMessage(), "status", ${wireStatus("internal")});`,
     `        e.printStackTrace();`,
     `        var problem = problem(${wireStatus("internal")}, ${title("internal")}, ${fixed("internal")}, ${code("internal")}, request);`,
     `        problem.setProperty("params", java.util.Map.of("requestId", String.valueOf(RequestContext.correlationId())));`,
@@ -1530,9 +1526,9 @@ export function renderApiExceptionAdvice(
     `    );`,
     ``,
     `    /** \`problem\` with \`params.type\` when the request path addresses an aggregate. */`,
-    `    private static ProblemDetail typed(ProblemDetail problem, WebRequest request) {`,
-    `        if (request instanceof org.springframework.web.context.request.ServletWebRequest sw) {`,
-    `            var segments = sw.getRequest().getRequestURI().split("/");`,
+    `    private static ProblemDetail withAggregateType(ProblemDetail problem, WebRequest request) {`,
+    `        if (request instanceof org.springframework.web.context.request.ServletWebRequest servlet) {`,
+    `            var segments = servlet.getRequest().getRequestURI().split("/");`,
     `            var at = segments.length > 1 && "api".equals(segments[1]) ? 2 : 1;`,
     `            var type = segments.length > at ? AGGREGATE_TYPES.get(segments[at]) : null;`,
     `            if (type != null) params(problem, java.util.Map.<String, Object>of("type", type));`,
@@ -1637,8 +1633,8 @@ export function renderApiExceptionAdvice(
       `    /** The "<Aggregate> is still referenced" sentence of the aggregate the`,
       `     *  request path names. */`,
       `    private static String referencedDetail(WebRequest request) {`,
-      `        if (request instanceof org.springframework.web.context.request.ServletWebRequest sw) {`,
-      `            for (var seg : sw.getRequest().getRequestURI().split("/")) {`,
+      `        if (request instanceof org.springframework.web.context.request.ServletWebRequest servlet) {`,
+      `            for (var seg : servlet.getRequest().getRequestURI().split("/")) {`,
       `                var d = REFERENCED_DETAIL.get(seg);`,
       `                if (d != null) return d;`,
       `            }`,
@@ -1649,8 +1645,8 @@ export function renderApiExceptionAdvice(
       `    /** Whether the request is an HTTP DELETE — the only request a`,
       `     *  still-referenced row can refuse. */`,
       `    private static boolean isDelete(WebRequest request) {`,
-      `        return request instanceof org.springframework.web.context.request.ServletWebRequest sw`,
-      `            && "DELETE".equals(sw.getRequest().getMethod());`,
+      `        return request instanceof org.springframework.web.context.request.ServletWebRequest servlet`,
+      `            && "DELETE".equals(servlet.getRequest().getMethod());`,
       `    }`,
     ],
     // The SQLState reader is emitted only alongside the DataIntegrityViolation

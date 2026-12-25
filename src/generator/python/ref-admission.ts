@@ -17,9 +17,10 @@
 import { admittedReferences, type ScopedReference } from "../../ir/plan/ref-scope.js";
 import type { AggregateIR, BoundedContextIR } from "../../ir/types/loom-ir.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
-import { pythonIdent } from "../../util/naming.js";
+import { pythonIdent, snake } from "../../util/naming.js";
 import { pyRef } from "../_imports/python.js";
 import { PG_FOREIGN_KEY_VIOLATION } from "../_persistence/pg-sqlstate.js";
+import { instanceVar, localNamed } from "./instance-names.js";
 import { vRow } from "./layout.js";
 import { rowClassName } from "./py-columns.js";
 
@@ -65,18 +66,18 @@ export function pyRefAdmissionLines(
 ): string[] {
   const out: string[] = [];
   admittedReferences(agg, ctx.aggregates).forEach((r, i) => {
-    const values = `admit${i}`;
+    const values = localNamed(`${snake(r.target)}_ids`, i);
     const target = ctx.aggregates.find((a) => a.name === r.target)!;
     const row = schemaRow(rowClassName(tableOwnerName(target, ctx.aggregates)));
     out.push(
-      `        ${values} = ${valuesExpr(r, aggVar)}`,
+      `        ${values} = ${valuesExpr(r, agg, aggVar)}`,
       `        if ${values}:`,
-      "            found = (",
+      "            __known = (",
       "                await self._session.execute(",
       `                    ${R.select}(${row}.id).where(${row}.id.in_(list(${values})))`,
       "                )",
       "            ).scalars().all()",
-      `            if len(set(found)) != len(${values}):`,
+      `            if len(set(__known)) != len(${values}):`,
       `                raise ${REFUSE}()`,
     );
   });
@@ -85,16 +86,24 @@ export function pyRefAdmissionLines(
 
 /** The distinct reference values the row holds, as a `set` with absent ones
  *  dropped. */
-function valuesExpr(r: ScopedReference, aggVar: string): string {
-  const field = pythonIdent(r.field);
-  let owners = `[${aggVar}]`;
-  r.via.forEach((step, i) => {
-    const m = pythonIdent(step.contain);
-    owners = step.collection
-      ? `[c${i} for o${i} in ${owners} for c${i} in o${i}.${m}]`
-      : `[c${i} for o${i} in ${owners} if o${i}.${m} is not None for c${i} in [o${i}.${m}]]`;
-  });
-  return r.collection
-    ? `{v for o in ${owners} for v in (o.${field} or [])}`
-    : `{o.${field} for o in ${owners} if o.${field} is not None}`;
+function valuesExpr(r: ScopedReference, agg: AggregateIR, aggVar: string): string {
+  const clauses: string[] = [];
+  let owner: Pick<AggregateIR, "contains"> = agg;
+  let ownerVar = aggVar;
+  for (const step of r.via) {
+    const held = `${ownerVar}.${pythonIdent(step.contain)}`;
+    const part = owner.contains.find((c) => c.name === step.contain)!.partName;
+    ownerVar = instanceVar({ name: part });
+    owner = agg.parts.find((p) => p.name === part)!;
+    clauses.push(
+      step.collection
+        ? ` for ${ownerVar} in ${held}`
+        : ` for ${ownerVar} in [${held}] if ${ownerVar} is not None`,
+    );
+  }
+  const value = `${ownerVar}.${pythonIdent(r.field)}`;
+  if (r.collection) return `{__value${clauses.join("")} for __value in (${value} or [])}`;
+  return clauses.length === 0
+    ? `{__value for __value in [${value}] if __value is not None}`
+    : `{${value}${clauses.join("")} if ${value} is not None}`;
 }

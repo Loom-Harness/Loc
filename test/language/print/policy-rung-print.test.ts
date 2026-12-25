@@ -23,7 +23,6 @@ system S {
     policy {
       allow write on Org when currentUser.role == admin
       allow read on Doc as d where d.title == currentUser.tenantId
-      allow crossTenant on Doc when currentUser.role == admin
     }
     policy { write Org requires currentUser.role == admin }
   }}
@@ -37,21 +36,18 @@ function rules(model: Model) {
 }
 
 describe("registry rung printer", () => {
-  it("round-trips the rung beside the share rule and the removed word", async () => {
+  it("round-trips the rung beside the share rule", async () => {
     const { model } = await parseString(SRC, { validate: false });
     const printed = printStructural(model.members.find(isSystem)!);
     expect(printed).toContain("allow write on Org when currentUser.role == admin");
-    expect(printed).toContain("allow crossTenant on Doc when currentUser.role == admin");
     expect(parseErrorsOf(printed)).toEqual([]);
     const { model: reparsed } = await parseString(printed, { validate: false });
-    const [rung, row, removed] = rules(reparsed);
-    expect([rung?.crossTenant, rung?.verb, rung?.binding, rung?.when !== undefined]).toEqual([
-      false,
+    const [rung, row] = rules(reparsed);
+    expect([rung?.verb, rung?.binding, rung?.when !== undefined]).toEqual([
       "write",
       undefined,
       true,
     ]);
-    expect([row?.crossTenant, row?.binding, row?.verb]).toEqual([false, "d", "read"]);
-    expect([removed?.crossTenant, removed?.binding]).toEqual([true, undefined]);
+    expect([row?.binding, row?.verb]).toEqual(["d", "read"]);
   });
 });

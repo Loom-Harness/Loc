@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -27,7 +28,8 @@ const SYS = ({
   platform = "node",
   framework = "react",
   body = "",
-}: Opts = {}): string => `
+}: Opts = {}): string =>
+  bindUiApis(`
 system S {
   subdomain Sales {
     context Orders has handlers {
@@ -39,12 +41,12 @@ system S {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  ui Web has scaffold(subdomains: [Sales], api: [A]) { framework: ${framework}  api Sales: A }
+  ui Web has scaffold(subdomains: [Sales], api: [A]) { framework: ${framework}  }
   deployable d { platform: ${platform}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
-  deployable w { platform: web  design: ${framework === "react" ? "shadcn" : "shadcnVue"}  targets: d  ui: Web { Sales: d }  port: 3001 }
+  deployable w { platform: web  design: ${framework === "react" ? "shadcn" : "shadcnVue"}  targets: d  ui: Web  port: 3001 }
 }
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
 async function refusals(opts: Opts, code = "loom.mask-value-object-field"): Promise<string[]> {
   const { model } = await parseString(SYS(opts), { validate: false });

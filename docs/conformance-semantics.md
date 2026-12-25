@@ -79,7 +79,7 @@ the conforming backends, and the fix that established it.
   camelCase keys drops the field → spurious `422 validate_required`.
 - **Conforms.** node, dotnet, java, elixir. **Targets:** python: an explicit-route body model declares `customer_id`,
   so the camelCase key is refused (#4211).
-- **Provenance.** #1620 (elixir `__normalize_keys/1` in `base_changeset`),
+- **Provenance.** #1620 (elixir `normalize_keys/1` in `base_changeset`),
   #1632 (nested relational changesets), #1636 (document schemaless changeset).
   Elixir was the last to conform; the JS/EF/JPA/Pydantic layers were camelCase
   natively. Tier: **T1** (single-word fields hid this on node — needs a
@@ -152,7 +152,7 @@ the conforming backends, and the fix that established it.
 - **Observable.** `POST {}` (no `active`) reads back `{"active":true}`.
 - **Conforms.** node, dotnet, java, python, elixir. .NET binds the declared
   value as a create-record positional default (`bool Active = true`), Phoenix
-  as an Ecto schema default plus a changeset `__default(:active, true)`; both
+  as an Ecto schema default plus a changeset `put_default(:active, true)`; both
   are pinned statically by `test/conformance/create-input-default-parity.test.ts`
   and behaviourally by the `field-defaults` corpus case, whose e2e asserts
   `read.active` is `true` after a create that omits it and whose wire golden
@@ -320,7 +320,7 @@ the conforming backends, and the fix that established it.
   `Math.Round(x, 4, MidpointRounding.ToEven).ToString("F4")`, Java
   `setScale(4, RoundingMode.HALF_EVEN).toPlainString()`, Python
   `quantize(Decimal("1e-4"), ROUND_HALF_EVEN)`, Elixir
-  `Decimal.round(d, 4, :half_even)` (the `__money_round/1` wire helper). This subsumes the `seqTag` derived-money
+  `Decimal.round(d, 4, :half_even)` (the `round_money/1` wire helper). This subsumes the `seqTag` derived-money
   candidate: a money value carries scale 4 in every wire context.
 - **Conforms.** node, dotnet, java, python, elixir. (node/python/java/dotnet
   runtime round-trip verified byte-identical on a real postgres boot — stored
@@ -654,9 +654,9 @@ the conforming backends, and the fix that established it.
   int bumpVersion(@Param("id") OrderId id, @Param("expected") int expected);
   ```
   ```java
-  var __expectedVersion = aggregate.version();
-  if (jpa.bumpVersion(aggregate.id(), __expectedVersion) == 1) {
-      aggregate._applyVersion(__expectedVersion + 1);   // reflect it onto the live instance
+  var expectedVersion = aggregate.version();
+  if (jpa.bumpVersion(aggregate.id(), expectedVersion) == 1) {
+      aggregate.applyVersion(expectedVersion + 1);   // reflect it onto the live instance
   } else if (jpa.existsById(aggregate.id())) {
       throw new ObjectOptimisticLockingFailureException(Order.class, aggregate.id().value());
   }
@@ -778,12 +778,12 @@ the conforming backends, and the fix that established it.
 - **Why it hid.** Nothing in the vanilla emitter ever *chose* a string. Jason's
   `Decimal` encoder emits a JSON string, so every `%Decimal{}` that reached the
   serializer un-transformed shipped quoted. That is exactly right for money
-  (RS-12 wants the string, and `__money_round/1` leaves the value a `Decimal`)
+  (RS-12 wants the string, and `round_money/1` leaves the value a `Decimal`)
   and exactly wrong for a plain decimal. **The same accident produced the correct
   answer for one type and the wrong one for the other** — which is why reading
   the emitter, where both types look equally untouched, would never have found
   it. It was root-caused by running `Jason.encode!/1` against the real library.
-- **The fix.** A `__decimal_num/1` helper (`Decimal.to_float/1`) applied to
+- **The fix.** A `decimal_to_number/1` helper (`Decimal.to_float/1`) applied to
   plain-decimal wire entries — property, *derived*, and `decimal[]` element
   alike. `to_float` reproduces the **oracle** exactly rather than merely
   narrowing the gap: node's value is a float64 to begin with.
@@ -816,7 +816,7 @@ the conforming backends, and the fix that established it.
   ([F9](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/numeric-types-audit-2026-08-23.md), register #2644) → M-T6.46.
   Extended 2026-10-11 to the elixir **query-time projection** select (a joined
   `decimal` shipped `"2.5"`; wave C3 3d's D19), which now rides the same shared
-  `__decimal_num/1` — `corpus/datetime-wire`'s `venueFee`.
+  `decimal_to_number/1` — `corpus/datetime-wire`'s `venueFee`.
   Tier: **behavioral** (the java half is pinned statically by
   `test/generator/java/java-decimal-wire.test.ts`, since the behavioral gate is
   blind to it).
@@ -1438,14 +1438,14 @@ the conforming backends, and the fix that established it.
   traded for another, and a worse one (the row disappears from a read that
   never mentioned the join target at all).
 - **Per-backend shape.** .NET: `customerById.TryGetValue(d.CustomerId, out var
-  __j0) ? __j0.Name : default!` — one `out var` PER joined select, all in one
+  joined) ? joined.Name : default!` — one `out var` PER joined select, all in one
   lambda scope (distinct temp names, `CS0128`-safe), the wire coercion sitting
   INSIDE the guarded arm. Node: `const customer = customerById.get(r.customerId as
   string); … customer === undefined ? null : customer.name` — one binding per row
   per join alias, reused across every select reading that alias. Python: a
-  walrus-bound guard inline per select, `(__j0.name if (__j0 :=
+  walrus-bound guard inline per select, `(joined.name if (joined :=
   customer_by_id.get(str(r.customer_id))) is not None else None)`. Elixir: a
-  total `__joined/2` reader, `__joined(Map.get(customer_by_id,
+  total `joined/2` reader, `joined(Map.get(customer_by_id,
   record.customer_id), :name)`, nil-safe by construction. Java (wave-2
   residue): a null-guarded ternary re-evaluating the map `.get(...)` (Java has
   no `out var`/walrus binding inside a record-constructor argument list),
@@ -1728,12 +1728,12 @@ the conforming backends, and the fix that established it.
   truncates at ingress; python `iso()` → `isoformat(timespec="milliseconds")`
   (truncating) or no fraction below one millisecond, and `pyWireToDomain`
   truncates the parsed microseconds; elixir types every declared `datetime`
-  field as `Loom.Datetime` — an Ecto type over `:utc_datetime_usec` on a
+  field as `<App>.Datetime` — an Ecto type over `:utc_datetime_usec` on a
   `timestamptz` column that casts, loads and normalises to microsecond
   precision `{ms * 1000, 3}` (or `{0, 0}` on a whole second), which is exactly
   what `DateTime.to_iso8601/1` — and so Jason — prints as the canonical form;
-  the second-truncation seams (`__truncate_dt/1`, the stamp writers, the
-  projection fold, the grouped key) normalise through `Loom.Datetime.normalize/1`
+  the second-truncation seams (`truncate_datetime/1`, the stamp writers, the
+  projection fold, the grouped key) normalise through `<App>.Datetime.normalize/1`
   instead.
 - **Correction carried from the ruling.** "Three digits on every backend" as
   first proposed contradicts RS-4 (PINNED): a whole-second instant keeps the
@@ -1749,9 +1749,9 @@ the conforming backends, and the fix that established it.
   spells all three through `iso()`; .NET spells all three through the same wire
   instant (`CanonicalInstant`); java spells all three through
   `javaInstantWire`; elixir spells the envelope `time` and a `datetime` in
-  `data` through `Loom.Datetime.wire/1`, and its realtime frame is not yet
+  `data` through `<App>.Datetime.wire/1`, and its realtime frame is not yet
   audited (#3394). None of the envelope is goldened. Elixir's audit and provenance `at` is the same millisecond
-  `Loom.Datetime` instant (its column is a `datetime`, so `timestamptz`). A deployed
+  `<App>.Datetime` instant (its column is a `datetime`, so `timestamptz`). A deployed
   elixir database created before this rule keeps its `timestamp(0)` columns until
   an operator alters them — see [`migrations.md`](migrations.md).
 - **Conforms.** node, dotnet, java, python, elixir.
@@ -2057,7 +2057,7 @@ the conforming backends, and the fix that established it.
   backend's real renderer) plus **behavioral** (`wire-golden/intrinsics.json`).
 
 ### RS-45 · An audit entry's `actor` is the principal's declared `user` shape — by declared name, nothing else — or null
-- **Guarantee.** The `actor` an `audited` command records — and its entity
+- **Guarantee.** The `actor` a change-audited aggregate's command records — and its entity
   history (`GET /<aggregates>/{id}/history`) serves — is the request principal
   projected onto the system's declared `user { … }` fields, keyed by the
   declared names: exactly the body `/api/auth/me` answers. No undeclared claim,
@@ -2065,7 +2065,7 @@ the conforming backends, and the fix that established it.
   casing. `null` when no principal is bound, which is always the case on a
   deployable with no auth.
 - **Trigger.** `test/fixtures/corpus/field-mask.ddd` — `auth: required`,
-  `user { id, role, permissions }`, an aggregate-wide `audited` aggregate;
+  `user { id, role, permissions }`, a change-audited aggregate;
   create, the audited `promote`, the crud update, then the history read as
   the dev-stub principal, whose injected claims carry two keys the `user` block
   does not declare (`tenantId`, `orgId`). The auth-less null actor is
@@ -2184,7 +2184,7 @@ the conforming backends, and the fix that established it.
   ```
   ```python
   # python — app/<api>/<segment>.py: absence is `model_fields_set`
-  found.update((body.title if body.title is not None else found.title), (body.note if "note" in body.model_fields_set else found.note), ...)
+  memo.update((body.title if body.title is not None else memo.title), (body.note if "note" in body.model_fields_set else memo.note), ...)
   ```
 
   .NET's `Update<Agg>Request` and java's are classes whose setters record the

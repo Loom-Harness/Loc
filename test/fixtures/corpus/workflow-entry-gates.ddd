@@ -11,7 +11,7 @@
 //
 // The `test e2e` principal is the role `agent` (`id` `u1`).
 system WorkflowEntryGates {
-  roles { agent manager }
+  roles { agent manager visitor }
   user { id: string  role: string }
   auth {
     enforcement: opt
@@ -76,26 +76,26 @@ system WorkflowEntryGates {
 
       workflow PurgeLedger {
         create(id: Ledger id) {
-          send DestroyLedgerCommand { id: id }
+          send DestroyLedger { id: id }
         }
       }
 
       workflow DropDraft {
         create(id: Draft id) {
-          send DestroyDraftCommand { id: id }
+          send DestroyDraft { id: id }
         }
       }
 
       workflow PokeVault {
         create(id: Vault id) {
-          send TouchVaultCommand { id: id }
+          send TouchVault { id: id }
         }
       }
 
       workflow Sweep {
         ticketId: Ticket id
         create(e: TicketClosed) by e.ticket {
-          send DestroyTicketCommand { id: e.ticket }
+          send DestroyTicket { id: e.ticket }
         }
       }
     }

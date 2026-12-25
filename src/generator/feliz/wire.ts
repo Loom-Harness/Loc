@@ -884,7 +884,7 @@ export interface FelizOperationForm extends FormRecord {
    *  and the submit arm passes the loaded record's `version` (see
    *  `ifMatchVersionExpr`).  Optional so every other form stays byte-identical. */
   ifMatch?: boolean;
-  /** The F# expression (over the loaded record `__r`) that seeds this form from
+  /** The F# expression (over the loaded record `__record`) that seeds this form from
    *  the record its page loaded — set when some param prefills from the
    *  aggregate's same-named field.  Absent keeps the form on `empty<Form>`. */
   seed?: string;
@@ -2727,7 +2727,7 @@ function renderApiFn(r: FelizRead): (string | undefined)[] {
       "      async {",
       `        let! (status, body) = Http.get (sprintf "${r.route}?page=%d&pageSize=${PAGED_MAX_PAGE_SIZE}" page)`,
       "        if status = 200 then",
-      `          match Decode.fromString (Decode.map2 (fun __items __pages -> (__items, __pages)) (Decode.field "items" ${r.allPagesRows}) (Decode.field "totalPages" Decode.int)) body with`,
+      `          match Decode.fromString (Decode.map2 (fun __items __totalPages -> (__items, __totalPages)) (Decode.field "items" ${r.allPagesRows}) (Decode.field "totalPages" Decode.int)) body with`,
       "          | Ok (items, totalPages) ->",
       "            let acc = acc @ items",
       "            if page >= totalPages then return Ok acc else return! loop (page + 1) acc",
@@ -2798,7 +2798,7 @@ export function formToggleMsg(formType: string): string {
 /** A submit-capable form (create / operation / workflow), reduced to what the
  *  Model needs: its field name and whether it has a form RECORD.  A param-less
  *  op or workflow has none, but still submits — so it still carries a Pending
- *  flag and, having no record-owned `Server` cell, its own `ServerErrors`. */
+ *  flag and, having no record-owned `Errors` cell, its own `ServerErrors`. */
 export interface FelizSubmit {
   formField: string;
   hasRecord: boolean;
@@ -2806,10 +2806,10 @@ export interface FelizSubmit {
   hasOpen?: boolean;
 }
 
-/** The `<Form>Server: ServerErrors` Model field holding a form's last rejected
+/** The `<Form>Errors: ServerErrors` Model field holding a form's last rejected
  *  submit, decoded (`renderServerErrorsModule`). */
 export function formServerField(formField: string): string {
-  return `${formField}Server`;
+  return `${formField}Errors`;
 }
 
 /** The key a form field's server error is filed under: the dot-path of the JSON
@@ -2994,7 +2994,7 @@ function renderCreateFn(f: FelizForm): (string | undefined)[] {
     "        |> Http.send",
     "      if response.statusCode = 200 || response.statusCode = 201 then",
     `        match Decode.fromString ${f.decoderExpr} response.responseText with`,
-    "        | Ok created -> return Ok created",
+    "        | Ok id -> return Ok id",
     "        | Error e -> return Error (ServerErrors.formLevel e)",
     "      else",
     "        return Error (ServerErrors.ofResponse response.statusCode response.responseText)",
@@ -3030,7 +3030,7 @@ function renderOperationFn(f: FelizOperationForm): (string | undefined)[] {
     "        |> Http.content (BodyContent.Text body)",
     '        |> Http.header (Headers.contentType "application/json")',
     f.ifMatch
-      ? '        |> (fun req -> match ifMatch with | Some v -> req |> Http.header (Headers.create "If-Match" (sprintf "\\"%s\\"" v)) | None -> req)'
+      ? '        |> (fun __request -> match ifMatch with | Some v -> __request |> Http.header (Headers.create "If-Match" (sprintf "\\"%s\\"" v)) | None -> __request)'
       : undefined,
     "        |> Http.send",
     "      if response.statusCode = 200 || response.statusCode = 204 then",
@@ -3360,7 +3360,7 @@ export function renderValidation(forms: FormRecord[]): string {
   // `Validation` module, the touched wiring and the view seam cannot disagree
   // about which cells are message-bearing.
   const needsCpLength = withFields.some((f) =>
-    f.fields.some((fld) => (fld.rules ?? []).some((r) => r.violated.includes("cpLength "))),
+    f.fields.some((fld) => (fld.rules ?? []).some((r) => r.violated.includes("codePointLength "))),
   );
   return lines(
     "// Client-side validation — a required file or reference must be filled,",
@@ -3469,7 +3469,7 @@ function fieldErrorBody(fld: FelizFormField, rules: readonly FelizFieldRule[] = 
   const refusal = felizTextRefusal(fld.text, `form.${fld.fsName}`);
   const parsed =
     rungs.length > 0
-      ? `match ${refusal} with | Some __r -> Some __r | None -> (${chain})`
+      ? `match ${refusal} with | Some __refusal -> Some __refusal | None -> (${chain})`
       : refusal;
   return fld.blocksBlank
     ? `    if ${empty} then Some (${fsString("field.missing")}, ${fsString("Required")}, []) else ${parsed}`
@@ -3540,24 +3540,24 @@ export function renderViewModule(
     // A rung that names values (a limit's bound) ICU-formats them; the others
     // look the text up as-is, so a catalog text with a hole they cannot fill
     // still renders.
-    `    | true, Some (code, e, ps) -> Html.p [ prop.id fieldId; prop.className "text-error text-sm mt-1"; prop.text (${i18n ? "if List.isEmpty ps then I18n.t code e else I18n.tf code e ps" : "e"}) ]`,
+    `    | true, Some (code, message, parameters) -> Html.p [ prop.id fieldId; prop.className "text-error text-sm mt-1"; prop.text (${i18n ? "if List.isEmpty parameters then I18n.t code message else I18n.tf code message parameters" : "message"}) ]`,
     "    | _ -> Html.none",
   ];
   // A rejected submit's messages (`ServerErrors`): one at the field its JSON
   // pointer named, the rest above the submit.  Announced as alerts — they
   // appear after the user acted, not while they type.
   const serverError = [
-    "  let serverError (errs: ServerErrors) (path: string) (testid: string) : ReactElement =",
-    "    match Map.tryFind path errs.Fields with",
-    '    | Some m -> Html.p [ prop.custom("data-testid", testid); prop.role "alert"; prop.className "text-error text-sm mt-1"; prop.text (ServerIssue.text m) ]',
+    "  let serverError (errors: ServerErrors) (path: string) (testId: string) : ReactElement =",
+    "    match Map.tryFind path errors.Fields with",
+    '    | Some m -> Html.p [ prop.custom("data-testid", testId); prop.role "alert"; prop.className "text-error text-sm mt-1"; prop.text (ServerIssue.text m) ]',
     "    | None -> Html.none",
     "",
     // The form-level slot also takes a field message whose pointer names no
     // field the form renders (`rendered`), so no rejection goes unseen.
-    "  let serverFormError (errs: ServerErrors) (rendered: string list) (testid: string) : ReactElement =",
-    "    let stray = errs.Fields |> Map.toList |> List.tryFind (fun (k, _) -> not (List.contains k rendered)) |> Option.map snd",
-    "    match (match errs.Form with Some m -> Some m | None -> stray) with",
-    '    | Some m -> Html.p [ prop.custom("data-testid", testid); prop.role "alert"; prop.className "alert alert-error"; prop.text (ServerIssue.text m) ]',
+    "  let serverFormError (errors: ServerErrors) (rendered: string list) (testId: string) : ReactElement =",
+    "    let stray = errors.Fields |> Map.toList |> List.tryFind (fun (k, _) -> not (List.contains k rendered)) |> Option.map snd",
+    "    match (match errors.Form with Some m -> Some m | None -> stray) with",
+    '    | Some m -> Html.p [ prop.custom("data-testid", testId); prop.role "alert"; prop.className "alert alert-error"; prop.text (ServerIssue.text m) ]',
     "    | None -> Html.none",
   ];
   const idOptions = [

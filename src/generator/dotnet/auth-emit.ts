@@ -32,6 +32,7 @@ import {
 import { devStubIdExpr } from "../_auth/dev-stub-id.js";
 import { claimFromOriginString } from "../_auth/origin-claim.js";
 import { renderDotnetLogCall } from "../_obs/render-dotnet.js";
+import { reservedLocal } from "./cs-names.js";
 import { CS_NAME } from "./cs-symbols.js";
 import { ROLE_ROOT } from "./layout.js";
 import { renderCsType } from "./render-expr.js";
@@ -965,7 +966,7 @@ ${malformedException}`;
       return claimKinds.get(f.name) === "stringList"
         ? // Element-checked: a non-array, or an array holding a non-string,
           // leaves the field at its built-in value rather than half-filling it.
-          `                "${f.name}" => ${nullArm}DevClaimStringList(prop.Value) is { } __${f.name} ? user with { ${upperFirst(f.name)} = __${f.name} } : user,`
+          `                "${f.name}" => ${nullArm}DevClaimStringList(prop.Value) is { } ${reservedLocal(f.name, f.name)} ? user with { ${upperFirst(f.name)} = ${reservedLocal(f.name, f.name)} } : user,`
         : `                "${f.name}" => ${nullArm}prop.Value.ValueKind == JsonValueKind.String ? user with { ${upperFirst(f.name)} = prop.Value.GetString()! } : user,`;
     })
     .join("\n");
@@ -1281,7 +1282,7 @@ function renderUserRecord(
     /// tenancy claim is no id, so a comparison against it matches nothing.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public ${registryName}Id? OperatingTenantId =>
-        Guid.TryParse(OperatingTenant, out var __g) ? new ${registryName}Id(__g) : null;`
+        Guid.TryParse(OperatingTenant, out var __parsed) ? new ${registryName}Id(__parsed) : null;`
         : ""
     }`
       : "";

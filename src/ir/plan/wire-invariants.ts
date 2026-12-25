@@ -18,6 +18,7 @@ import type {
 } from "../types/loom-ir.js";
 import { classifyForWire } from "../util/invariant-classify.js";
 import { createRequestRecord } from "./create-request.js";
+import { membershipCreateRules } from "./membership-inputs.js";
 
 /** One rule a client validates its request against. */
 export interface WireInvariant {
@@ -38,15 +39,21 @@ export function operationWireInvariants(
 }
 
 /** The rules an aggregate's create request is validated against: its
- *  invariants that read only the declared create record's fields, or none
- *  when its context declares no create record. */
+ *  invariants, and a membership's create preconditions, that read only the
+ *  declared create record's fields, or none when its context declares no
+ *  create record. */
 export function createWireInvariants(
   payloads: readonly PayloadIR[],
   agg: AggregateIR,
 ): WireInvariant[] {
   const record = createRequestRecord(payloads, agg);
   if (!record) return [];
-  return wireRules(agg.invariants, new Set(record.fields.map((f) => f.name)));
+  const own = membershipCreateRules(agg).map((p) => ({
+    expr: p.expr,
+    source: p.source,
+    message: p.message,
+  }));
+  return wireRules([...agg.invariants, ...own], new Set(record.fields.map((f) => f.name)));
 }
 
 function wireRules(
@@ -68,4 +75,22 @@ function preconditionsOf(op: OperationIR): InvariantIR[] {
   return op.statements.flatMap((s) =>
     s.kind === "precondition" ? [{ expr: s.expr, source: s.source, message: s.message }] : [],
   );
+}
+
+const WORD_LIST = /^\^\(([A-Za-z_]\w*(?:\|[A-Za-z_]\w*)*)\)\$$/;
+
+/** The inputs a request's rules hold to one word of a fixed list, with the
+ *  words: `<field>.matches("^(a|b)$")`.  A form offers them as a choice. */
+export function wordChoices(
+  rules: readonly { readonly expr: ExprIR }[],
+): ReadonlyMap<string, readonly string[]> {
+  return new Map(rules.flatMap((r) => wordList(r.expr)));
+}
+
+function wordList(e: ExprIR): [string, string[]][] {
+  if (e.kind !== "method-call" || e.member !== "matches" || e.receiver.kind !== "ref") return [];
+  const [arg] = e.args;
+  if (arg?.kind !== "literal" || arg.lit !== "string") return [];
+  const words = WORD_LIST.exec(arg.value)?.[1];
+  return words === undefined ? [] : [[e.receiver.name, words.split("|")]];
 }

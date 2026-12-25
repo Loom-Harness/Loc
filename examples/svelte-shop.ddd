@@ -93,7 +93,6 @@ system SvelteShop {
 
     ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
         framework: svelte
-        api Sales: SalesApi
         on Orders.OrderConfirmed(e) { toast("Order " + e.order + " confirmed") }
 
         component WelcomeCard(name: string) {
@@ -138,7 +137,7 @@ system SvelteShop {
                 // must not apply collection semantics to it.  `Money { … }`
                 // wraps the decimal figure, which is a Decimal client-side.
                 QueryView {
-                    of: Sales.RevenueSnapshot,
+                    of: SalesApi.RevenueSnapshot,
                     loading: Loader { },
                     error: Alert { "Could not load revenue" },
                     empty: Text { "No confirmed orders yet" },
@@ -164,7 +163,7 @@ system SvelteShop {
         platform: web
         design: shadcnSvelte
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp { SalesApi: api }
         port: 3002
     }
 

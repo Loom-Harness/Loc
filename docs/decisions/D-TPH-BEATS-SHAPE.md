@@ -1,5 +1,7 @@
 # D-TPH-BEATS-SHAPE — a TPH concrete's `shape:` never reaches storage
 
+**Reference:** [ch 08 § `sharedTable` beats the binding's `shape:`](../language-reference/08-inheritance-and-polymorphism.md#sharedtable-beats-the-bindings-shape)
+
 **Status:** PINNED (2026-09-13, wave C2 packet 2e).
 
 **Question.** What does `aggregate Container extends Shipment shape: embedded`

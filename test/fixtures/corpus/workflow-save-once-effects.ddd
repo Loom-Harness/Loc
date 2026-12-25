@@ -60,7 +60,7 @@ system WorkflowSaveOnceEffects {
       workflow recordBump {
         counter: Counter id
         create(e: Bumped) by e.counter {
-          send CreateTallyCommand { counter: e.counter, n: e.n }
+          send CreateTally { counter: e.counter, n: e.n }
         }
       }
     }

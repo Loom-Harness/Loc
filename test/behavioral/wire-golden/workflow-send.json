@@ -498,17 +498,23 @@
       "method": "GET",
       "path": "/api/workflows/noter/instances",
       "status": 200,
-      "body": [
-        {
-          "a": "<uuid>"
-        },
-        {
-          "a": "<uuid>"
-        },
-        {
-          "a": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "a": "<uuid>"
+          },
+          {
+            "a": "<uuid>"
+          },
+          {
+            "a": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 34,

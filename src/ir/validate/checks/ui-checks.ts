@@ -93,9 +93,10 @@ const FIND_PATH_READS = frameworksWithScope("reads:derived-find-path");
 export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
   const aggByName = new Map<string, AggregateIR>();
   for (const a of allAggregates(loom)) aggByName.set(a.name, a);
+  const payloads = allContexts(loom).flatMap((c) => c.payloads);
   // The api-hook detector (`tryDetectApiHook`, patterns A–G) resolves a
   // method-call receiver rooted at a declared aggregate / workflow name, or
-  // the magic `Views` handle — even with no `api X: Y` binding.  Mirror that
+  // the magic `Views` handle — even in a ui that names no api.  Mirror that
   // acceptance so F2 only flags receivers the walker truly can't resolve.
   const aggNames = new Set<string>();
   const workflowNames = new Set<string>();
@@ -274,6 +275,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         valueObjects: new Set(allContexts(loom).flatMap((c) => c.valueObjects.map((v) => v.name))),
         functions: new Set((ui.functions ?? []).map((f) => f.name)),
       };
+      const storesByName = new Map(ui.stores.map((s) => [s.name, s]));
       for (const page of ui.pages) {
         const actionsByName = new Map(page.actions.map((a) => [a.name, a]));
         const ctx: BodyCheckCtx = {
@@ -289,6 +291,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           scope: new Set(),
           where: pageWhere(page),
           actionsByName,
+          storesByName,
         };
         checkBody(page.body, ctx, diags);
         checkBody(page.title, ctx, diags);
@@ -303,7 +306,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkInstanceEffectRouteId(page, aggNames, apiParamNames, diags);
         checkOpFormRouteId(page, diags);
         checkDestroyFormOf(page, pageWhere(page), aggByName, diags);
-        checkCreateFormOf(page, pageWhere(page), aggByName, diags);
+        checkCreateFormOf(page, pageWhere(page), aggByName, payloads, diags);
         checkFrontendCollectionOps(page, pageWhere(page), diags, recordProjections);
         // Audit D3 / D4 — two shapes that validate clean and then break the
         // generated frontend's own typecheck.
@@ -425,12 +428,13 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           scope: new Set(),
           where: `component '${comp.name}'`,
           actionsByName,
+          storesByName,
         };
         checkBody(comp.body, ctx, diags);
         for (const d of comp.derived) checkBody(d.expr, ctx, diags);
         checkActionBodies(comp.actions, ctx, diags);
         checkDestroyFormOf(comp, `component '${comp.name}'`, aggByName, diags);
-        checkCreateFormOf(comp, `component '${comp.name}'`, aggByName, diags);
+        checkCreateFormOf(comp, `component '${comp.name}'`, aggByName, payloads, diags);
         checkFrontendCollectionOps(comp, `component '${comp.name}'`, diags, recordProjections);
         checkMarkupInCollectionLambda(comp, `component '${comp.name}'`, diags);
         checkMoneyInTextSlot(comp, `component '${comp.name}'`, moneySlotCtx, diags);
@@ -533,6 +537,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
             scope: new Set(store.state.map((s) => s.name)),
             where: `store '${store.name}'`,
             actionsByName: new Map(store.actions.map((a) => [a.name, a])),
+            storesByName,
           },
           diags,
         );
@@ -567,6 +572,10 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
       }
     }
   }
+  // A component declared outside every `ui` reads its own parameters and state.
+  const noReads: MoneySlotCtx = { aggByName: new Map(), apiParamNames: new Set() };
+  for (const comp of loom.components)
+    checkMoneyInTextSlot(comp, `component '${comp.name}'`, noReads, diags);
 }
 
 /** …with ONE framework carved out.  The walker has no `exprLambda` seam: a

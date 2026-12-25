@@ -37,34 +37,34 @@ system WorkflowSaveOnceBranches {
       // The row changes before, inside either branch of, and after an `if let`.
       workflow creditBonus {
         create(a: Acct id) {
-          send DepositAcctCommand { id: a, n: 1 }
-          if let b = Bonus.find(ForAcct(a)) { send DepositAcctCommand { id: a, n: b.n } } else { send DepositAcctCommand { id: a, n: 100 } }
-          send DepositAcctCommand { id: a, n: 1 }
+          send DepositAcct { id: a, n: 1 }
+          if let b = Bonus.find(ForAcct(a)) { send DepositAcct { id: a, n: b.n } } else { send DepositAcct { id: a, n: 100 } }
+          send DepositAcct { id: a, n: 1 }
         }
       }
 
       // The row changes inside the arms of a `match` over another row's result.
       workflow settle {
         create(a: Acct id, payer: Acct id, n: int) {
-          send DepositAcctCommand { id: a, n: 1 }
-          let r = send TakeAcctCommand { id: payer, n: n }
+          send DepositAcct { id: a, n: 1 }
+          let r = send TakeAcct { id: payer, n: n }
           match r {
-            int left => { send DepositAcctCommand { id: a, n: left } }
-            Shortfall s => { send DepositAcctCommand { id: a, n: 1000 } }
+            int left => { send DepositAcct { id: a, n: left } }
+            Shortfall s => { send DepositAcct { id: a, n: 1000 } }
           }
-          send DepositAcctCommand { id: a, n: 1 }
+          send DepositAcct { id: a, n: 1 }
         }
       }
 
       // Two transfers through the service, around inline calls.
       workflow moveTwice {
         create(a: Acct id, b: Acct id, n: int) {
-          send DepositAcctCommand { id: a, n: 1 }
-          send WithdrawAcctCommand { id: a, n: n }
-          send DepositAcctCommand { id: b, n: n }
-          send WithdrawAcctCommand { id: a, n: n }
-          send DepositAcctCommand { id: b, n: n }
-          send DepositAcctCommand { id: b, n: 1 }
+          send DepositAcct { id: a, n: 1 }
+          send WithdrawAcct { id: a, n: n }
+          send DepositAcct { id: b, n: n }
+          send WithdrawAcct { id: a, n: n }
+          send DepositAcct { id: b, n: n }
+          send DepositAcct { id: b, n: 1 }
         }
       }
     }

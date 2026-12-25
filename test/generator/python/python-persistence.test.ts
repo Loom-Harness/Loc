@@ -98,7 +98,9 @@ describe("python repository emission", () => {
     );
     // Ref collection loads join rows ordered by the target FK id and brands ids.
     expect(repo).toContain(".order_by(OrderWatchersRow.customer_id)");
-    expect(repo).toContain("watchers=[CustomerId(__r.customer_id) for __r in watchers_rows],");
+    expect(repo).toContain(
+      "watchers=[CustomerId(customer_link_row.customer_id) for customer_link_row in customer_link_rows],",
+    );
   });
 
   it("list reads bulk-hydrate through _hydrate_many (no per-row N+1 child SELECT)", async () => {
@@ -117,18 +119,24 @@ describe("python repository emission", () => {
       "async def _hydrate_many(self, rows: Sequence[OrderRow]) -> list[Order]:",
     );
     expect(repo).toContain("from collections.abc import Sequence");
-    expect(repo).toContain("        root_ids = [row.id for row in rows]");
+    expect(repo).toContain("        order_ids = [row.id for row in rows]");
     // Contained parts: one bulk SELECT grouped by parent_id.
-    expect(repo).toContain("select(OrderLineRow).where(OrderLineRow.parent_id.in_(root_ids))");
-    expect(repo).toContain("lines_by_parent: dict[object, list[OrderLineRow]] = {}");
-    expect(repo).toContain("lines_by_parent.setdefault(__lines.parent_id, []).append(__lines)");
+    expect(repo).toContain("select(OrderLineRow).where(OrderLineRow.parent_id.in_(order_ids))");
+    expect(repo).toContain("order_line_rows_by_parent: dict[object, list[OrderLineRow]] = {}");
+    expect(repo).toContain(
+      "order_line_rows_by_parent.setdefault(order_line_row.parent_id, []).append(order_line_row)",
+    );
     // Ref-collection join rows: one bulk SELECT grouped by the owner FK,
     // preserving the target-FK order_by within each group.
-    expect(repo).toContain(".where(OrderWatchersRow.order_id.in_(root_ids))");
+    expect(repo).toContain(".where(OrderWatchersRow.order_id.in_(order_ids))");
     expect(repo).toContain(".order_by(OrderWatchersRow.customer_id)");
     // Each root then slices its children out of the grouped maps.
-    expect(repo).toContain("            lines_rows = lines_by_parent.get(row.id, [])");
-    expect(repo).toContain("            watchers_rows = watchers_by_parent.get(row.id, [])");
+    expect(repo).toContain(
+      "            order_line_rows = order_line_rows_by_parent.get(row.id, [])",
+    );
+    expect(repo).toContain(
+      "            customer_link_rows = customer_link_rows_by_parent.get(row.id, [])",
+    );
   });
 
   it("save upserts the root, diff-syncs parts and join tables, drains events", async () => {
@@ -137,18 +145,24 @@ describe("python repository emission", () => {
     // Versioning is default-on (M-T3.4): the upsert is the guarded form —
     // bump `version`, gate on the expected value, RETURNING id for the CAS check.
     expect(repo).toContain("insert(OrderRow)");
-    expect(repo).toContain(".values(**root)");
+    expect(repo).toContain(".values(**values)");
     expect(repo).toContain(
-      'set_={"status": root["status"], "placed_at": root["placed_at"], "unit_budget": root["unit_budget"], "row_version": OrderRow.row_version + 1},',
+      'set_={"status": values["status"], "placed_at": values["placed_at"], "unit_budget": values["unit_budget"], "row_version": OrderRow.row_version + 1},',
     );
-    expect(repo).toContain("where=OrderRow.row_version == _expected,");
+    expect(repo).toContain("where=OrderRow.row_version == expected,");
     expect(repo).toContain(".returning(OrderRow.row_version)");
-    expect(repo).toContain("lines_stale = [__id for __id in lines_existing");
-    expect(repo).toContain("delete(OrderLineRow).where(OrderLineRow.id.in_(lines_stale))");
+    expect(repo).toContain(
+      "stale_order_line_ids = [item_id for item_id in existing_order_line_ids",
+    );
+    expect(repo).toContain("delete(OrderLineRow).where(OrderLineRow.id.in_(stale_order_line_ids))");
     // Set semantics: the join row is just its (owner, target) PK — no ordinal.
-    expect(repo).toContain('pair = {"order_id": aggregate.id, "customer_id": __t}');
-    expect(repo).toContain("insert(OrderWatchersRow).values(**pair).on_conflict_do_nothing(");
-    expect(repo).toContain("for event in aggregate.pull_events():");
+    expect(repo).toContain(
+      'customer_link_values = {"order_id": order.id, "customer_id": target_id}',
+    );
+    expect(repo).toContain(
+      "insert(OrderWatchersRow).values(**customer_link_values).on_conflict_do_nothing(",
+    );
+    expect(repo).toContain("for event in order.pull_events():");
     expect(repo).toContain("await self._events.dispatch(event)");
     expect(repo).toContain("await self._session.flush()");
   });
@@ -156,21 +170,25 @@ describe("python repository emission", () => {
   it("decimal domain floats persist via a Decimal(str(…)) round-trip", async () => {
     const files = await build();
     const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
-    expect(repo).toContain('"unit_price_amount": child.unit_price.amount,');
+    expect(repo).toContain('"unit_price_amount": order_line.unit_price.amount,');
   });
 
   it("to_wire projects the canonical wire shape with nested parts + ISO datetimes", async () => {
     const files = await build();
     const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
-    expect(repo).toContain("def to_wire(self, root: Order) -> dict[str, object]:");
-    expect(repo).toContain('"id": root.id,');
-    expect(repo).toContain('"placedAt": iso(root.placed_at),');
-    expect(repo).toContain('"lines": [self._wire_order_line(__e) for __e in root.lines],');
+    expect(repo).toContain("def to_wire(self, order: Order) -> dict[str, object]:");
+    expect(repo).toContain('"id": order.id,');
+    expect(repo).toContain('"placedAt": iso(order.placed_at),');
+    expect(repo).toContain(
+      '"lines": [self._wire_order_line(order_line) for order_line in order.lines],',
+    );
     // Derived VO rides the wire as a nested object.
     expect(repo).toContain(
-      '"total": {"amount": money_str(root.total.amount), "currency": root.total.currency},',
+      '"total": {"amount": money_str(order.total.amount), "currency": order.total.currency},',
     );
-    expect(repo).toContain("def _wire_order_line(self, e: OrderLine) -> dict[str, object]:");
+    expect(repo).toContain(
+      "def _wire_order_line(self, order_line: OrderLine) -> dict[str, object]:",
+    );
   });
 
   it("to_wire stringifies money fields at the fixed wire scale (canonical decimal-string wire)", async () => {
@@ -182,7 +200,7 @@ describe("python repository emission", () => {
     // byte-consistent with the other backends' 4-dp money.
     const files = await build();
     const repo = pyFile(files, "api/app/db/repositories/order_repository.py")!;
-    expect(repo).toContain('"unitBudget": money_str(root.unit_budget),');
+    expect(repo).toContain('"unitBudget": money_str(order.unit_budget),');
     // Request side: the wire string re-parses into Decimal for the domain
     // (a money-typed query param crosses as `str` and converts at the call).
     const routes = pyFile(files, "api/app/http/order_routes.py")!;
@@ -194,7 +212,7 @@ describe("python repository emission", () => {
       "async def get_order_by_cheaper_than_route(ceiling: MoneyStr, session: SessionDep)",
     );
     expect(read).toContain(
-      "await dispatch_get_order_by_cheaper_than_query(session, GetOrderByCheaperThanQuery(ceiling=Decimal(ceiling)))",
+      "await handle_get_order_by_cheaper_than(session, GetOrderByCheaperThan(ceiling=Decimal(ceiling)))",
     );
   });
 });
@@ -234,22 +252,20 @@ describe("python nested part containment", () => {
 
   it("recursively saves + hydrates the nested level keyed by the direct parent", async () => {
     const repo = pyFile(await buildNested(), "api/app/db/repositories/order_repository.py")!;
-    // Save: labels diff-synced under each shipment (the depth-0 loop var stays
-    // `child` for byte-identity; the nested level uniquifies to __c1), FK
-    // column shipment_id.
-    expect(repo).toContain("select(LabelRow.id).where(LabelRow.parent_id == child.id)");
+    // Save: labels diff-synced under each shipment, FK column shipment_id.
+    expect(repo).toContain("select(LabelRow.id).where(LabelRow.parent_id == shipment.id)");
     // FK stamped from tree position (the enclosing shipment loop var), not the
     // nested label's own parent_id (tree-position parentId).
-    expect(repo).toContain('"shipment_id": child.id,');
+    expect(repo).toContain('"shipment_id": shipment.id,');
     // Hydrate: _hydrate_shipment is async and loads labels by the shipment id,
     // calling the (previously dead) _hydrate_label.
     expect(repo).toContain("async def _hydrate_shipment(self, row: ShipmentRow) -> Shipment:");
     expect(repo).toContain("select(LabelRow).where(LabelRow.parent_id == row.id)");
-    expect(repo).toContain("labels=[self._hydrate_label(__r) for __r in labels_rows]");
+    expect(repo).toContain("labels=[self._hydrate_label(label_row) for label_row in label_rows]");
     expect(repo).toContain("parent_id=ShipmentId(row.parent_id)");
     // Root construction awaits the now-async shipment hydrate.
     expect(repo).toContain(
-      "shipments=[await self._hydrate_shipment(__r) for __r in shipments_rows]",
+      "shipments=[await self._hydrate_shipment(shipment_row) for shipment_row in shipment_rows]",
     );
   });
 });

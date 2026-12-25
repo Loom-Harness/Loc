@@ -58,6 +58,7 @@ import {
 } from "../ir/plan/system-tables.js";
 import { tableReadsByTenant } from "../ir/plan/tenant-index.js";
 import { uniqueKeyFields } from "../ir/plan/unique-key.js";
+import { recordsUploads, UPLOAD_COLUMNS, UPLOAD_PRIMARY_KEY } from "../ir/plan/upload-records.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -101,6 +102,7 @@ import type {
 } from "../ir/types/migrations-ir.js";
 import { directParentOf } from "../ir/util/containment-parent.js";
 import { contextDatabase, databasesOf } from "../ir/util/databases.js";
+import { onStoringEntities } from "../ir/util/index-column.js";
 import {
   isDiscriminatedTphBase,
   isTpcBase,
@@ -146,6 +148,7 @@ import {
 import { builtinIndexesOf, keepsRowsInRuntimeTable } from "../util/builtin-aggregates.js";
 import { OUTBOX_PENDING_PREDICATE } from "../util/channels.js";
 import {
+  inLanguageOf,
   legacyWorkflowStateTableName,
   snake,
   undeclaredEraTableName,
@@ -267,6 +270,8 @@ export function schemaFromModule(
   /** Whether the chain's deployable counts `rateLimited` calls
    *  (`keepsRateLimits`): its chain then keeps `_rate_limit`. */
   keepsRateLimitTable = false,
+  /** Whether the deployable records its uploads (`recordsUploads`). */
+  keepsUploadTable = false,
   /** The indexes behind the lookup of a file's holders in a context's tables
    *  (`fileIndexes`), answered over the system by `buildMigrations`;
    *  schema-only callers have none. */
@@ -421,7 +426,10 @@ export function schemaFromModule(
     // on its EXPLICITLY-named entity's table (an aggregate root or a contained
     // part).  A spec whose entity isn't one of this aggregate's tables belongs
     // to a sibling aggregate — skipped here, applied on its own iteration.
-    applyManualIndexes(produced, [...manualIndexesOf(agg, ctxFor(agg)), ...builtinIndexesOf(agg)]);
+    applyManualIndexes(produced, [
+      ...onStoringEntities(manualIndexesOf(agg, ctxFor(agg)), ctxFor(agg).aggregates),
+      ...builtinIndexesOf(agg),
+    ]);
     tables.push(...produced);
   }
   // Persisted workflow-correlation state tables (workflow-and-applier.md A2-S2):
@@ -533,6 +541,9 @@ export function schemaFromModule(
     tables.push(sendResultTableShape(module.name, systemTables));
   if (withRuntime && keepsRateLimitTable)
     tables.push(rateLimitTableShape(module.name, systemTables));
+  // The uploads of a deployable with file routes
+  // (`src/ir/plan/upload-records.ts`).  Machinery: no context schema.
+  if (withRuntime && keepsUploadTable) tables.push(uploadTableShape(module.name, systemTables));
   // `every:` timer single-fire (decision D-TIMER-SINGLE-FIRE): one claim row
   // per timer, advanced once per period by whichever replica claims it first.
   // Machinery, not domain — no context schema.
@@ -771,6 +782,24 @@ function rateLimitTableShape(ownerModule: string, t: SystemTables): TableShape {
       nullable: c.nullable,
     })),
     primaryKey: [...RATE_LIMIT_PRIMARY_KEY],
+    foreignKeys: [],
+    indexes: [],
+  };
+}
+
+/** The recorded uploads: one row per stored file (`UPLOAD_COLUMNS`). */
+function uploadTableShape(ownerModule: string, t: SystemTables): TableShape {
+  return {
+    name: t.name.upload,
+    ...(t.schema === undefined ? {} : { schema: t.schema }),
+    ownerModule,
+    columns: UPLOAD_COLUMNS.map((c) => ({
+      name: c.name,
+      type: { kind: c.type } as ColumnType,
+      nullable: c.nullable,
+      ...(c.default === undefined ? {} : { default: c.default }),
+    })),
+    primaryKey: [...UPLOAD_PRIMARY_KEY],
     foreignKeys: [],
     indexes: [],
   };
@@ -3555,6 +3584,14 @@ export function buildMigrations(
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
+  return inLanguageOf(authored, () => buildMigrationsIn(authored, snapshots, options));
+}
+
+function buildMigrationsIn(
+  authored: EnrichedDeclaredSystemIR,
+  snapshots: SnapshotStore,
+  options: BuildMigrationsOptions = {},
+): MigrationDelta[] {
   const sys = systemForSchema(authored);
   const allowDestructive = options.allowDestructive ?? false;
   const out: MigrationDelta[] = [];
@@ -3652,6 +3689,10 @@ export function buildMigrations(
     const d = sys.deployables.find((x) => x.name === host);
     return d !== undefined && keepsSendResults(d, deployableView(sys, d));
   };
+  const keepsUploadHost = (host: string | undefined): boolean => {
+    const d = sys.deployables.find((x) => x.name === host);
+    return d !== undefined && recordsUploads(d, deployableView(sys, d));
+  };
   // The tables a context's references hold a foreign key to in another
   // context (`crossContextForeignKeys`), as the writing deployable sees them.
   const crossContextRefs = (ctx: EnrichedBoundedContextIR): ReadonlyMap<string, string> => {
@@ -3709,6 +3750,7 @@ export function buildMigrations(
         crossContextRefs,
         u.kind === "deployable" && keepsSendResultHost(u.host),
         u.kind === "deployable" && keepsRateLimitHost(u.host),
+        u.kind === "deployable" && keepsUploadHost(u.host),
         fileIndexesOf,
       ),
     );

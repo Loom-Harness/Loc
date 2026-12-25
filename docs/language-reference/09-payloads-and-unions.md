@@ -24,7 +24,7 @@ A `command` or `query` record names the row it acts on by a field called `id`, t
 
 ```ddd
 command InspectClaim { id: Claim id  text: string }
-workflow ClaimInspection { create(c: InspectClaim) { send AnnotateClaimCommand { id: c.id, text: c.text } } }
+workflow ClaimInspection { create(c: InspectClaim) { send AnnotateClaim { id: c.id, text: c.text } } }
 ```
 
 ```ts
@@ -35,7 +35,7 @@ const InspectClaimResponse = z.object({
 }).openapi("InspectClaimResponse");
 ```
 
-A `response <Agg>Response` (or `<Part>Response`) record is that aggregate's (or part's) **read contract**: every backend's response DTO and response serializer renders its fields, in record order, after a leading `id`. `has handlers` splices one per aggregate and part; one written by hand may leave fields out, but each field it names must be a readable member of the aggregate (a field that is not `internal`/`secret`, a containment typed `<Part>Response`, or a `derived`) with that member's type and optionality (`loom.payload-response-field`). A masked member keeps its aggregate's `mask unless` on the record; a payload field cannot declare one itself (`loom.field-mask-on-payload`).
+A `response <Agg>Response` (or `<Part>Response`) record is that aggregate's (or part's) **read contract**: every backend's response DTO and response serializer renders its fields, in record order, after a leading `id`. `has handlers` writes one per aggregate and part. A context that a deployable hosts declares one for every aggregate and part, or is refused (`loom.hosted-context-without-records`); the quick fix adds `has handlers`, which opens no route by itself. A record written by hand may leave fields out, but each field it names must be a readable member of the aggregate (a field that is not `internal`/`secret`, a containment typed `<Part>Response`, or a `derived`) with that member's type and optionality (`loom.payload-response-field`). A masked member keeps its aggregate's `mask unless` on the record; a payload field cannot declare one itself (`loom.field-mask-on-payload`).
 
 ```ddd
 aggregate Employee is optimisticallyConcurrent { name: string  salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)  notes: string internal }
@@ -53,7 +53,7 @@ export const EmployeeResponse = z.object({
 
 ### Where a record resolves as a type
 
-A payload or event is admitted as a **type** only at a *transport boundary*: a workflow `create` parameter or result, a `commandHandler` / `queryHandler` parameter or return, or a variant of an inline `or` union. Anywhere else — an aggregate field, a payload field, an `operation` parameter or return, a carrier argument (`Address paged`) — it is refused with `loom.transport-type-position`, which names the record and the position:
+A payload or event is admitted as a **type** only at a *transport boundary*: a workflow `create` parameter or result, a `commandHandler` / `queryHandler` parameter or return, or a variant of an inline `or` union. Anywhere else — an aggregate field, a payload field (other than the `<Part>Response` of a containment, above), an `operation` parameter or return, a carrier argument (`Address paged`) — it is refused with `loom.transport-type-position`, which names the record and the position:
 
 ```
 error: 'Address' is a payload, a transport record — it may be named as a type only as a workflow `create` parameter, a workflow `create` result, a commandHandler parameter, a commandHandler return, a queryHandler parameter, a queryHandler return or a union variant or `match` arm, not as an aggregate field. …
@@ -84,7 +84,7 @@ request: { body: { content: { "application/json": { schema: z.object({ code: z.s
 const cmd = { code: body.code, region: body.region };
 const o = Order.create({ code: cmd.code, region: cmd.region });
 await orders.save(o);
-return httpCtx.json(o.id as unknown, 200);
+return c.json(o.id as unknown, 200);
 ```
 == dotnet
 ```csharp
@@ -102,7 +102,7 @@ public async ValueTask<OrderId> Handle(PlaceCommand command, CancellationToken c
 // <context>/application/PlaceHandler.java
 public OrderId handle(String code, String region) {
     var o = Order.create(code, region);
-    ordersRepository.save(o);
+    orderRepository.save(o);
     return o.id();
 }
 ```
@@ -120,7 +120,7 @@ async def place(session: AsyncSession, code: str, region: str) -> OrderId:
 # lib/d/orders/handlers/place.ex
 def run(params) when is_map(params) do
   %{"code" => code, "region" => region} = params
-  with {:ok, o} <- Context.create_order(%{code: code, region: region}) do
+  with {:ok, o} <- Orders.create_order(%{code: code, region: region}) do
     {:ok, o.id}
   end
 end
@@ -235,7 +235,7 @@ operation decide(kind: string): Repaired or Rejected {
 
 ## Named union — `payload Foo = A or B`
 
-The named form declares the variant set up front with identity **by name** (nominal — unlike the structural anonymous form). Use `=` and `|` (the `PayloadDecl` `'=' variants+=TypeAtom ('|' variants+=TypeAtom)*` arm):
+The named form declares the variant set up front with identity **by name** (nominal — unlike the structural anonymous form). Use `=` and `or` (the `PayloadDecl` `'=' variants+=TypeAtom ('or' variants+=TypeAtom)*` arm):
 
 ```ddd
 payload OrderEvent = OrderPlaced or OrderCancelled
@@ -315,7 +315,7 @@ return switch (result) {
 == python
 ```python
 # app/<api>/<segment>.py
-result = found.reserve(body.sku)
+result = order.reserve(body.sku)
 if result["type"] == "OutOfStock":
     return JSONResponse(
         {**result, "type": "/errors/out-of-stock", "title": "Out Of Stock", "status": 409, "detail": "Out Of Stock", "instance": request.url.path},

@@ -44,7 +44,14 @@ import {
   platformHasUiScope,
   platformUiOwnedBy,
 } from "../../../util/target-capabilities.js";
-import type { EnrichedLoomModel, StmtIR, StoreIR } from "../../types/loom-ir.js";
+import type {
+  ComponentIR,
+  EnrichedLoomModel,
+  PageIR,
+  StmtIR,
+  StoreIR,
+} from "../../types/loom-ir.js";
+import { allHostBodies } from "../../util/bodies.js";
 import { classifyFelizAsyncEffect } from "../../util/feliz-async-effect.js";
 import { felizPersistCodec } from "../../util/feliz-persist-codec.js";
 import { type FlutterPersistTier, flutterPersistCodec } from "../../util/flutter-persist-codec.js";
@@ -95,6 +102,17 @@ function lifetimeKeyword(lifetime: StoreIR["lifetime"]): string {
  *  "No hand-rolled IR walks") is that such a walk drifts SILENTLY the moment
  *  the IR grows a nesting site: a `match await` inside a `match` arm was
  *  invisible to every gate below, so it reached the emitters ungated. */
+/** The actions of one page, component or store, each with its statements. */
+function actionsOf(
+  host: PageIR | ComponentIR | StoreIR,
+): { name: string; body: readonly StmtIR[] }[] {
+  const out: { name: string; body: readonly StmtIR[] }[] = [];
+  allHostBodies(host, (b) => {
+    if (b.kind === "action" && b.form === "stmts") out.push({ name: b.decl.name, body: b.stmts });
+  });
+  return out;
+}
+
 function forEachStmt(stmts: readonly StmtIR[], visit: (s: StmtIR) => void): void {
   for (const s of stmts) walkStmtsDeep(s, visit);
 }
@@ -166,7 +184,7 @@ export function validateStores(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
 
         // loom.store-action-view-effect — a store action may not call a
         // view-scoped effect; the calling page owns navigation (§3.2).
-        for (const action of store.actions) {
+        for (const action of actionsOf(store)) {
           forEachStmt(action.body, (s) => {
             if (
               s.kind === "call" &&
@@ -194,7 +212,7 @@ export function validateStores(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
       // `<store>.<action>` so two stores' same-named actions don't collide.
       const edges = new Map<string, Set<string>>();
       for (const store of ui.stores) {
-        for (const action of store.actions) {
+        for (const action of actionsOf(store)) {
           const from = `${store.name}.${action.name}`;
           const outs = new Set<string>();
           forEachStmt(action.body, (s) => {
@@ -265,9 +283,9 @@ export function validateStores(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
           });
         }
       };
-      for (const page of ui.pages) checkInlineWrites(page.actions, `page '${page.name}'`);
+      for (const page of ui.pages) checkInlineWrites(actionsOf(page), `page '${page.name}'`);
       for (const comp of ui.components) {
-        checkInlineWrites(comp.actions, `component '${comp.name}'`);
+        checkInlineWrites(actionsOf(comp), `component '${comp.name}'`);
       }
     }
 
@@ -309,7 +327,7 @@ export function validateStores(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
               source: where,
             });
           }
-          for (const action of store.actions) {
+          for (const action of actionsOf(store)) {
             forEachStmt(action.body, (s) => {
               if (
                 s.kind === "call" &&
@@ -475,12 +493,12 @@ export function validateStores(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
           ...ui.pages.map((p) => ({
             where: `page '${p.name}'`,
             kind: "page" as const,
-            actions: p.actions,
+            actions: actionsOf(p),
           })),
           ...ui.components.map((c) => ({
             where: `component '${c.name}'`,
             kind: "component" as const,
-            actions: c.actions,
+            actions: actionsOf(c),
           })),
         ];
         for (const host of hosts) {
@@ -562,8 +580,8 @@ export function validateStores(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
         where: string;
         actions: readonly { name: string; body: readonly StmtIR[] }[];
       }[] = [
-        ...ui.pages.map((p) => ({ where: `page '${p.name}'`, actions: p.actions })),
-        ...ui.components.map((c) => ({ where: `component '${c.name}'`, actions: c.actions })),
+        ...ui.pages.map((p) => ({ where: `page '${p.name}'`, actions: actionsOf(p) })),
+        ...ui.components.map((c) => ({ where: `component '${c.name}'`, actions: actionsOf(c) })),
       ];
       for (const host of hosts) {
         for (const action of host.actions) {
@@ -623,7 +641,7 @@ export function validateStores(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
         const ui = sys.uis.find((u) => u.name === uiName);
         if (!ui) continue;
         for (const comp of ui.components) {
-          for (const action of comp.actions) {
+          for (const action of actionsOf(comp)) {
             forEachStmt(action.body, (s) => {
               if (s.kind !== "variant-match") return;
               const where = `component '${comp.name}' action '${action.name}'`;

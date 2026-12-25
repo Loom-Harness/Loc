@@ -70,7 +70,9 @@ export function checkReadGates(model: Model, accept: ValidationAcceptor): void {
       node.verb &&
       !isShareGate &&
       node.verb !== "read" &&
-      node.verb !== "write"
+      node.verb !== "write" &&
+      // refused as a dropped word (`removed-forms.ts`)
+      node.verb !== "crossTenant"
     ) {
       accept("error", diagMessage("loom.policy-unknown-rule#verb", { word: node.verb }), {
         node,

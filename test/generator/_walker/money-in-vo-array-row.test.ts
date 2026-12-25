@@ -14,16 +14,18 @@
 
 import { describe, expect, it } from "vitest";
 import { forReferencePair } from "../../_helpers/api-reads.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const PAGE_OF: Record<string, RegExp> = {
   react: /\/src\/pages\/new-order\.tsx$/,
-  vue: /\/src\/pages\/new_order\.vue$/,
+  vue: /\/src\/pages\/new-order\.vue$/,
   svelte: /\+page\.svelte$/,
   angular: /\/src\/app\/pages\/new-order\.component\.ts$/,
 };
 
-const SYSTEM = (framework: string, design: string): string => `
+const SYSTEM = (framework: string, design: string): string =>
+  bindUiApis(`
 system S {
   subdomain D {
     context C has handlers {
@@ -39,16 +41,15 @@ system S {
   resource st { for: C, kind: state, use: pg }
   ui W {
     framework: ${framework}
-    api C: Api
     page NewOrder {
       route: "/new"
       body: Stack { CreateForm { of: Order } }
     }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-  deployable web { platform: web, targets: api, ui: W { C: api }, port: 3001, design: "${design}" }
+  deployable web { platform: web, targets: api, ui: W, port: 3001, design: "${design}" }
 }
-`;
+`);
 
 async function page(framework: string, design: string): Promise<string> {
   const files = await generateSystemFiles(forReferencePair(SYSTEM(framework, design)));

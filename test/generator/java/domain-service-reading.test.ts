@@ -5,7 +5,7 @@
 // `@Service` bean with one constructor-injected `<Aggregate>Repository` per
 // read-repo; the read methods carry `@Transactional(readOnly = true)` and the
 // `repo-read` arm renders against the injected field
-// (`accountsRepository.runFindAllByAccountsByHolder(holder)`).  The orchestrating workflow
+// (`accountRepository.runFindAllByAccountsByHolder(holder)`).  The orchestrating workflow
 // constructor-injects the service bean and calls it as an INSTANCE call
 // (`registration.isEmailAvailable(source)`).  A PURE service (no read-repos)
 // stays the static utility class — BYTE-IDENTICAL to the pre-rev.4 shell.
@@ -54,6 +54,7 @@ system Banking {
           send CreateAccount { holder: dest, balance: balance }
         }
       }
+      response AccountResponse { holder: string, balance: Cost, rowVersion: int }
     }
   }
   storage primary { type: postgres }
@@ -81,9 +82,9 @@ describe("java generator — reading-tier domainService", () => {
     expect(svc!).toContain("@Service");
     expect(svc!).toContain("public class Registration {");
     // Constructor-injected repository, one per read-repo.
-    expect(svc!).toContain("private final AccountRepository accountsRepository;");
-    expect(svc!).toContain("public Registration(AccountRepository accountsRepository) {");
-    expect(svc!).toContain("this.accountsRepository = accountsRepository;");
+    expect(svc!).toContain("private final AccountRepository accountRepository;");
+    expect(svc!).toContain("public Registration(AccountRepository accountRepository) {");
+    expect(svc!).toContain("this.accountRepository = accountRepository;");
     // The repository interface sits in the service's own package: no import.
     expect(svc!).toContain("package com.loom.api.accounts.domain;");
     expect(svc!).not.toContain("import com.loom.api.accounts.domain.AccountRepository;");

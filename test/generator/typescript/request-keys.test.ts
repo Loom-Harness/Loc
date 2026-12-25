@@ -105,25 +105,32 @@ const request = {
 
 async function load(): Promise<Middleware> {
   const files = await generateSystemFiles(SOURCE);
-  const source = [...files].find(([p]) => p.endsWith("d/host/idempotency.ts"))![1];
-  const js = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const { createHash } = await import("node:crypto");
-  const modules: Record<string, unknown> = {
-    "node:crypto": { createHash },
+  /** The emitted module at `path`, run with `modules` for its imports. */
+  const run = (path: string, modules: Record<string, unknown>): Record<string, unknown> => {
+    const source = [...files].find(([p]) => p.endsWith(path))![1];
+    const js = ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const mod = { exports: {} as Record<string, unknown> };
+    new Function("require", "module", "exports", js)((n: string) => modules[n], mod, mod.exports);
+    return mod.exports;
+  };
+  const crypto = await import("node:crypto");
+  const idempotency = run("d/host/idempotency.ts", {
+    "node:crypto": crypto,
     "hono/factory": { createMiddleware: (m: Middleware) => m },
     "hono/route": { matchedRoutes: () => [] },
     "hono/utils/handler": { findTargetHandler: () => undefined },
     "../platform/request-transaction": { declaredIsolation: () => level },
+    "../platform/effect-keys": run("d/platform/effect-keys.ts", { "node:crypto": crypto }),
     "../platform/problem-details": { frameworkProblemBody: (s: number, d: string) => `${s} ${d}` },
-    "../platform/effect-keys": { callerDigest: () => "caller" },
     "../platform/idempotency.store": { openRequestKeys: () => store },
     "../platform/store": { systemScope: () => ({}) },
-  };
-  const mod = { exports: {} as { idempotencyKeys(db: unknown, request: unknown): Middleware } };
-  new Function("require", "module", "exports", js)((n: string) => modules[n], mod, mod.exports);
-  return mod.exports.idempotencyKeys(connection, request);
+  });
+  return (idempotency.idempotencyKeys as (db: unknown, request: unknown) => Middleware)(
+    connection,
+    request,
+  );
 }
 
 /** Sends `POST /api/entries` with key `k`; `work` is what the handler does. */

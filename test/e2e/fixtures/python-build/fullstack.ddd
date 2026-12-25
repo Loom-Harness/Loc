@@ -26,7 +26,7 @@ system PyFullstack {
     contexts: [Sales]
     dataSources: [salesState]
     serves: SalesApi
-    ui: WebApp
+    ui: WebApp { SalesApi: app }
     port: 8000
   }
 }

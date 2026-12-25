@@ -14,6 +14,7 @@ import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { collectLeaves, indentNested, provTempNames, wrapProvCapture } from "../_stmt/leaves.js";
 import { type LiveStmtTarget, renderStmtChunksWith, renderStmtsWith } from "../_stmt/target.js";
+import { tsBackingSlot } from "../_symbols/plan.js";
 import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
 import { aggregateModule, authModule, obsModule } from "./layout.js";
@@ -512,7 +513,7 @@ function withTrace(
     // `noImplicitAny` refuses to type from the literal alone.
     snapshot: `${INDENT}const ${tmp}${inputs === "" ? ': ProvLineage["inputs"]' : ""} = [${inputs}];`,
     lineage: `${INDENT}const ${lin}: ProvLineage = { snapshotId: ${JSON.stringify(prov.snapshotId)}, target: ${targetLit}, inputs: ${tmp}, computedValue: ${computed} };`,
-    colocated: `${INDENT}this._${tsProvSibling(field)} = ${lin};`,
+    colocated: `${INDENT}this.${tsBackingSlot(tsProvSibling(field))} = ${lin};`,
     sink: `${INDENT}this._provTraces.push(${lin});`,
   });
 }
@@ -520,7 +521,7 @@ function withTrace(
 function renderPath(p: PathIR): string {
   if (p.segments.length === 0) return "this";
   const [head, ...tail] = p.segments;
-  return `this._${head}${tail.map((t) => `.${t}`).join("")}`;
+  return `this.${tsBackingSlot(head)}${tail.map((t) => `.${t}`).join("")}`;
 }
 
 function camelize(name: string): string {

@@ -48,10 +48,10 @@ const src = (claim: string) => `
     user { id: guid  ${claim}: string }
     subdomain Billing {
       tenancy using Organization
-      context Invoicing {
+      context Invoicing has handlers {
         aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
       }
-      context Accounts {
+      context Accounts has handlers {
         aggregate Organization is optimisticallyConcurrent { name: string }
       }
     }
@@ -101,7 +101,7 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
         system Billder {
           user { id: guid  tenantId: string }
           subdomain Billing {
-            context Invoicing {
+            context Invoicing has handlers {
               aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
             }
           }
@@ -126,14 +126,14 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
         user { id: guid  orgId: string  tenantId: string }
         subdomain Billing {
           tenancy using Organization
-          context Invoicing {
+          context Invoicing has handlers {
             aggregate Invoice is tenantOwned, optimisticallyConcurrent {
               number: string
               legacyTenant: string
               filter this.legacyTenant == currentUser.tenantId
             }
           }
-          context Accounts {
+          context Accounts has handlers {
             aggregate Organization is optimisticallyConcurrent { name: string }
           }
         }
@@ -156,7 +156,7 @@ describe("tenancy claim binding — an incomplete `tenancy` declaration", () => 
     const { parseString } = await import("../_helpers/index.js");
     const src = `system S {
   user { id: guid }
-  subdomain Core { tenancy using Invoice context C {
+  subdomain Core { tenancy using Invoice context C has handlers {
     aggregate Invoice is tenantOwned has crud { number: string }
   } }
   deployable api { platform: node contexts: [C] port: 3000 auth: required tenant: user. serves: none }

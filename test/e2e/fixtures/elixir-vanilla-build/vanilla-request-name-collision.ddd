@@ -39,7 +39,7 @@ system Dispatch {
       // Mints `ScheduleWorkOrderRequest` by the workflow rule — the collision.
       workflow scheduleWorkOrder transactional {
         create(note: string) {
-          send CreateWorkOrderCommand { title: note, scheduled: false }
+          send CreateWorkOrder { title: note, scheduled: false }
         }
       }
 
@@ -53,7 +53,7 @@ system Dispatch {
       // if they ever collapse back onto one module.
       workflow createWorkOrder transactional {
         create(label: string) {
-          send CreateWorkOrderCommand { title: label, scheduled: false }
+          send CreateWorkOrder { title: label, scheduled: false }
         }
       }
     }

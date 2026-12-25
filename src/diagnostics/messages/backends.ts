@@ -136,10 +136,7 @@ export const messages = {
     dName: unknown;
     target: unknown;
   }) =>
-    `${p.what} takes a list of \`payload\` records, which deployable '${p.dName}' can't ` +
-    `render (frontend '${p.target}'): the form has no row editor, so the list would be one ` +
-    `text input. Take the records as a single \`payload\` that wraps the list, or host this ` +
-    `page on a frontend that renders one input group per row — react, vue, svelte or angular.`,
+    `${p.what} takes a list of \`payload\` records, which deployable '${p.dName}' can't render (frontend '${p.target}'): the form has no row editor, so the list would be one text input. Host this page on a frontend that renders one input group per row — react, vue, svelte or angular.`,
   "loom.target-unsupported#match-await-standard-op": (p: {
     what: unknown;
     dName: unknown;
@@ -159,7 +156,7 @@ export const messages = {
     dName: unknown;
     target: unknown;
   }) =>
-    `${p.what}: a \`requires\` in an event-sourced \`create\` cannot be enforced on deployable '${p.dName}' (backend '${p.target}'). The create body renders into the domain \`_init\`, which has no principal in scope — \`currentUser\` is a free identifier there, so the guard does not compile rather than deny. Gate the caller instead: put the \`requires\` on the named \`operation\` (or \`workflow\`) that issues the create, where the request principal is bound. (Phoenix/\`elixir\` hoists the gate to its context function and binds a principal, so it enforces this one.)`,
+    `${p.what}: a \`requires\` in an event-sourced \`create\` cannot be enforced on deployable '${p.dName}' (backend '${p.target}'). The create body renders into the domain \`_init\`, which has no principal in scope — \`currentUser\` is a free identifier there, so the guard does not compile rather than deny. Drop it and create the aggregate in a \`commandHandler\` whose header carries the \`requires\`, where the request principal is bound. (Phoenix/\`elixir\` hoists the gate to its context function and binds a principal, so it enforces this one.)`,
   // A tenant-scoped event stream on a backend whose event store does not yet
   // carry the stream tenant: it would serve every tenant every stream.
   // A workflow `send` on a backend whose workflow emitter does not render the
@@ -193,7 +190,7 @@ export const messages = {
     dName: unknown;
     target: unknown;
   }) =>
-    `${p.what}: deployable '${p.dName}' (backend '${p.target}') applies no tenant filter to a criterion read over an event stream, so it would answer every tenant's rows. Read with a declared \`find\`, host the aggregate on a node or java deployable, keep it state-sourced (drop persistedAs: eventLog), or — only if every tenant's rows are meant — say \`ignoring tenantOwned\` on the read.`,
+    `${p.what}: deployable '${p.dName}' (backend '${p.target}') applies no tenant filter to a criterion read over an event stream, so it would answer every tenant's rows. Host the aggregate on a node or java deployable, keep it state-sourced (drop persistedAs: eventLog), or — only if every tenant's rows are meant — say \`ignoring tenantOwned\` on the read.`,
   "loom.target-unsupported#tenant-owned-event-sourced": (p: {
     what: unknown;
     dName: unknown;
@@ -228,8 +225,15 @@ export const messages = {
     what: unknown;
     dName: unknown;
     target: unknown;
+    untenanted: unknown;
   }) =>
-    `${p.what}: deployable '${p.dName}' (backend '${p.target}') cannot check at write time that the referenced row belongs to the caller's tenant, so another tenant's id would be stored as given. Persist this aggregate relationally (\`persistedAs: state\`, \`shape: relational\`) on its default persistence, reference \`crossTenant\` data, or declare the reference \`unchecked\` (\`<field>: <Target> id unchecked\`) to store the id as given.`,
+    `${p.what}: deployable '${p.dName}' (backend '${p.target}') cannot check at write time ` +
+    (p.untenanted
+      ? "that the referenced row exists, so any id would be stored as given. "
+      : "that the referenced row belongs to the caller's tenant, so another tenant's id would be stored as given. ") +
+    "Persist this aggregate relationally (`persistedAs: state`, `shape: relational`) on its default persistence, " +
+    (p.untenanted ? "" : "reference shared data (an aggregate that is not `tenantOwned`), ") +
+    "or declare the reference `unchecked` (`<field>: <Target> id unchecked`) to store the id as given.",
   "loom.target-unsupported#storage-type-unrealized": (p: {
     what: unknown;
     dName: unknown;

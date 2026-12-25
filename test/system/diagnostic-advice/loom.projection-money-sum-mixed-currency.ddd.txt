@@ -1,0 +1,8 @@
+// advice: Store the currency as a field of its own
+system S { subdomain Sub { context C has handlers {
+    aggregate Bill has crud { total: money  currency: string }
+    projection BillTotals { total: money  currency: string
+      from Bill as b
+      group by b.currency
+      select currency = b.currency, total = sum(b.total) }
+} } }

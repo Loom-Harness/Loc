@@ -74,7 +74,7 @@ const ARRAY_LIST = javaRef("java.util", "ArrayList");
 const JDBC_TEMPLATE = javaRef("org.springframework.jdbc.core", "JdbcTemplate");
 
 // ---------------------------------------------------------------------------
-// In-process saga dispatcher (Java / Spring) — `<Ctx>Dispatcher`, a
+// In-process saga dispatcher (Java / Spring) — `<Ctx>EventListener`, a
 // @Component whose @EventListener methods react to channel-carried domain
 // events.  The Java counterpart of python's `dispatch-builder` / hono's
 // `createInProcessDispatcher`: each aggregate service publishes drained
@@ -211,12 +211,12 @@ const REACTOR_METHOD_NAMES: readonly string[] = [
 ];
 const ES_REACTOR_METHOD_NAMES: readonly string[] = [
   "jdbc",
-  "__sid",
+  "__streamId",
   "__rows",
-  "__loaded",
-  "__r",
-  "__max",
-  "__v",
+  "__history",
+  "__row",
+  "__lastVersion",
+  "__version",
   "Integer",
   "String",
 ];
@@ -264,7 +264,7 @@ function projRepoField(proj: ProjectionIR): string {
  *  row for the event's key (every event allocates — a projection has no
  *  route-or-drop split), applies the fold plan's steps in order, and saves.
  *  The key is the immutable `@EmbeddedId`, seeded by `_allocate`.  The method
- *  carries no `@EventListener`: the dispatcher's `ReactorListener` runs it
+ *  carries no `@EventListener`: the dispatcher's `AfterCommitListener` runs it
  *  after the command commits, in its own transaction. */
 /** The consumer-inbox claim at the top of a handler method: the dispatcher
  *  is `@Transactional`, so the claim through its `JdbcTemplate` commits with
@@ -381,7 +381,7 @@ function renderProjectionFoldStep(
       ];
     case "remove-all":
       return [
-        `        if (state.${DOMAIN_NAMES.java.prop(step.field)}() != null) state.${DOMAIN_NAMES.java.prop(step.field)}().removeIf(__x -> java.util.Objects.equals(__x, ${expr(step.value)}));`,
+        `        if (state.${DOMAIN_NAMES.java.prop(step.field)}() != null) state.${DOMAIN_NAMES.java.prop(step.field)}().removeIf(__item -> java.util.Objects.equals(__item, ${expr(step.value)}));`,
       ];
     default: {
       const _exhaustive: never = step;
@@ -436,7 +436,7 @@ function factoryAggsIn(statements: WorkflowStmtIR[]): string[] {
 export function renderJavaDispatcher(
   ctx: EnrichedBoundedContextIR,
   dctx: DispatchCtx,
-  /** Source-map — `<Ctx>Dispatcher.java` pools every reactor /
+  /** Source-map — `<Ctx>EventListener.java` pools every reactor /
    *  event-create handler, so it never gets a whole-file region — only these
    *  fragment-only statement regions (mirrors `renderJavaWorkflows`'
    *  `opFragments` at).  Allocated by the caller ONLY when a
@@ -459,7 +459,7 @@ export function renderJavaDispatcher(
   );
   if (subs.length === 0) return null;
 
-  const className = `${ctx.name}Dispatcher`;
+  const className = `${ctx.name}EventListener`;
   const imports = new Set<string>();
   const wfByName = new Map(ctx.workflows.map((w) => [w.name, w] as const));
   const projByName = new Map(ctx.projections.map((p) => [p.name, p] as const));
@@ -505,7 +505,7 @@ export function renderJavaDispatcher(
     !!dctx.brokerEvents?.has(event) || !!dctx.localDurableEvents?.has(event);
   // Workflow reactors / event-creates that the LOCAL application event reaches
   // (not relay- or broker-delivered).  They lose their own @EventListener and
-  // are driven instead by the nested `ReactorListener` (H-28, workflow.md
+  // are driven instead by the nested `AfterCommitListener` (H-28, workflow.md
   // § "Reactor failures"): after the command's commit, each in its own
   // transaction, a failure logged `reactor_failed` rather than propagated.
   // The methods themselves still throw — the broker consumer and outbox relay
@@ -807,7 +807,7 @@ export function renderJavaDispatcher(
       projectTypesImport(dctx.basePkg),
       projectTypesImport(dctx.basePkg),
       projectTypesImport(dctx.basePkg),
-      `import ${configPkg(dctx.basePkg)}.CatalogLog;`,
+      `import ${configPkg(dctx.basePkg)}.StructuredLog;`,
       ``,
       `@Component`,
       `@Transactional`,
@@ -819,7 +819,7 @@ export function renderJavaDispatcher(
       `    }`,
       ``,
       ...methods,
-      ...renderReactorListener(
+      ...renderAfterCommitListener(
         className,
         afterCommit,
         // A reactor that reads the principal runs as the system principal of
@@ -842,7 +842,7 @@ export function renderJavaDispatcher(
  *  rolls back the reaction alone and is logged instead of reaching the
  *  already-committed command.  Static nested `@Component` — picked up by the
  *  same component scan, kept beside the methods it drives. */
-function renderReactorListener(
+function renderAfterCommitListener(
   dispatcherClass: string,
   afterCommit: readonly { method: string; event: string; level?: IsolationLevel }[],
   /** The generated `auth` package when the reactors read the principal: the
@@ -856,42 +856,42 @@ function renderReactorListener(
   const out: string[] = [
     ``,
     `    @Component`,
-    `    public static class ReactorListener {`,
+    `    public static class AfterCommitListener {`,
     `        private final ${dispatcherClass} dispatcher;`,
-    `        private final org.springframework.transaction.support.TransactionTemplate tx;`,
+    `        private final org.springframework.transaction.support.TransactionTemplate transaction;`,
     ...(pinned
       ? [
-          `        private final org.springframework.transaction.PlatformTransactionManager txManager;`,
+          `        private final org.springframework.transaction.PlatformTransactionManager transactionManager;`,
         ]
       : []),
     ``,
-    `        public ReactorListener(${dispatcherClass} dispatcher, org.springframework.transaction.PlatformTransactionManager txManager) {`,
+    `        public AfterCommitListener(${dispatcherClass} dispatcher, org.springframework.transaction.PlatformTransactionManager transactionManager) {`,
     `            this.dispatcher = dispatcher;`,
-    ...(pinned ? [`            this.txManager = txManager;`] : []),
-    `            this.tx = new org.springframework.transaction.support.TransactionTemplate(txManager);`,
-    `            this.tx.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);`,
+    ...(pinned ? [`            this.transactionManager = transactionManager;`] : []),
+    `            this.transaction = new org.springframework.transaction.support.TransactionTemplate(transactionManager);`,
+    `            this.transaction.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);`,
     `        }`,
     ``,
-    `        private void react(String handler, Object event, Runnable run) {`,
-    `            react(handler, event, tx, run);`,
+    `        private void runInNewTransaction(String handler, Object event, Runnable action) {`,
+    `            runInNewTransaction(handler, event, transaction, action);`,
     `        }`,
     ``,
     ...(pinned
       ? [
-          `        private org.springframework.transaction.support.TransactionTemplate txAt(int isolation) {`,
-          `            var at = new org.springframework.transaction.support.TransactionTemplate(txManager);`,
-          `            at.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);`,
-          `            at.setIsolationLevel(isolation);`,
-          `            return at;`,
+          `        private org.springframework.transaction.support.TransactionTemplate transactionAt(int isolation) {`,
+          `            var template = new org.springframework.transaction.support.TransactionTemplate(transactionManager);`,
+          `            template.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);`,
+          `            template.setIsolationLevel(isolation);`,
+          `            return template;`,
           `        }`,
           ``,
         ]
       : []),
-    `        private void react(String handler, Object event, org.springframework.transaction.support.TransactionTemplate tx, Runnable run) {`,
+    `        private void runInNewTransaction(String handler, Object event, org.springframework.transaction.support.TransactionTemplate transaction, Runnable action) {`,
     `            try {`,
-    `                tx.executeWithoutResult(status -> run.run());`,
-    `            } catch (RuntimeException ex) {`,
-    `                CatalogLog.event(${javaLogEvent("reactorFailed")}, "handler", handler, "event_type", event.getClass().getSimpleName(), "event_id", java.util.UUID.randomUUID().toString(), "error", String.valueOf(ex.getMessage()));`,
+    `                transaction.executeWithoutResult(status -> action.run());`,
+    `            } catch (RuntimeException failure) {`,
+    `                StructuredLog.event(${javaLogEvent("reactorFailed")}, "handler", handler, "event_type", event.getClass().getSimpleName(), "event_id", java.util.UUID.randomUUID().toString(), "error", String.valueOf(failure.getMessage()));`,
     `            }`,
     `        }`,
   ];
@@ -904,10 +904,10 @@ function renderReactorListener(
     // AFTER_COMMIT, fallbackExecution = true)`, which sees only the event).
     out.push(
       ``,
-      `        private static void afterCommit(${authPkg}.EventOrigin origin, Runnable run) {`,
+      `        private static void afterCommit(${authPkg}.EventOrigin origin, Runnable action) {`,
       `            Runnable inOrigin = () -> {`,
-      `                if (java.util.Objects.equals(origin, ${authPkg}.User.currentEventOrigin())) run.run();`,
-      `                else ${authPkg}.CurrentUserAccessor.runAsEventOrigin(origin, run);`,
+      `                if (java.util.Objects.equals(origin, ${authPkg}.User.currentEventOrigin())) action.run();`,
+      `                else ${authPkg}.CurrentUserAccessor.runAsEventOrigin(origin, action);`,
       `            };`,
       `            if (!org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {`,
       `                inOrigin.run();`,
@@ -924,22 +924,22 @@ function renderReactorListener(
     );
   }
   for (const h of afterCommit) {
-    const run = `dispatcher.${h.method}(e)`;
+    const run = `dispatcher.${h.method}(event)`;
     const react = h.level
-      ? `react("${h.method}", e, txAt(org.springframework.transaction.annotation.Isolation.${javaIsolation(h.level)}.value()), () -> ${run})`
-      : `react("${h.method}", e, () -> ${run})`;
+      ? `runInNewTransaction("${h.method}", event, transactionAt(org.springframework.transaction.annotation.Isolation.${javaIsolation(h.level)}.value()), () -> ${run})`
+      : `runInNewTransaction("${h.method}", event, () -> ${run})`;
     out.push(
       ``,
       ...(authPkg
         ? [
             `        @org.springframework.context.event.EventListener`,
-            `        public void ${h.method}(${javaEventRef(DOMAIN_NAMES.java.type(h.event))} e) {`,
+            `        public void ${h.method}(${javaEventRef(DOMAIN_NAMES.java.type(h.event))} event) {`,
             `            afterCommit(${authPkg}.User.currentEventOrigin(), () -> ${react});`,
             `        }`,
           ]
         : [
             `        @org.springframework.transaction.event.TransactionalEventListener(phase = org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT, fallbackExecution = true)`,
-            `        public void ${h.method}(${javaEventRef(DOMAIN_NAMES.java.type(h.event))} e) {`,
+            `        public void ${h.method}(${javaEventRef(DOMAIN_NAMES.java.type(h.event))} event) {`,
             `            ${react};`,
             `        }`,
           ]),
@@ -1027,7 +1027,7 @@ function renderHandler(
     body.push(`        var state = ${repo}.findById(__key).orElse(null);`);
     body.push(`        if (state == null) {`);
     body.push(
-      `            CatalogLog.event(${javaLogEvent("eventUnrouted")}, "workflow", "${wf.name}", "event_type", "${sub.event}", "key", __key);`,
+      `            StructuredLog.event(${javaLogEvent("eventUnrouted")}, "workflow", "${wf.name}", "event_type", "${sub.event}", "key", __key);`,
     );
     body.push(`            return;`);
     body.push(`        }`);
@@ -1092,7 +1092,7 @@ function renderHandler(
   }
   if (!stateless) body.push(`        ${repo}.save(state);`);
   if (hasEmit) {
-    body.push(`        for (var __e : __events) events.publishEvent(__e);`);
+    body.push(`        for (var __event : __events) events.publishEvent(__event);`);
   }
   // A reactor is a per-dispatch boundary: run it in a child execution frame
   // (fresh scope_id, parent_id ← the dispatching request's scope) so its audit /
@@ -1201,9 +1201,9 @@ function renderEsHandler(
   const usesState = bodyLines.some((l) => /\bstate\b/.test(l));
 
   const loadFold = [
-    `        var __loaded = new ${ARRAY_LIST}<DomainEvent>();`,
-    `        for (var __r : __rows) __loaded.add(${cls}._rowToEvent((String) __r.get("type"), String.valueOf(__r.get("data"))));`,
-    `        var state = ${cls}._fromEvents(__key, __loaded);`,
+    `        var __history = new ${ARRAY_LIST}<DomainEvent>();`,
+    `        for (var __row : __rows) __history.add(${cls}._toEvent((String) __row.get("type"), String.valueOf(__row.get("data"))));`,
+    `        var state = ${cls}._fromEvents(__key, __history);`,
   ];
 
   // The handler body at the 8-space base; wrapped below in a child frame so the
@@ -1212,20 +1212,20 @@ function renderEsHandler(
     ...(consumerKey !== undefined ? javaClaimLines(consumerKey) : []),
     `        var __key = ${keyExpr};`,
   ];
-  // `__sid` is needed by an `on` reactor's stream load (always), the append
+  // `__streamId` is needed by an `on` reactor's stream load (always), the append
   // (when the body emits), and the fold load (when the body reads state).
   if (sub.trigger === "on" || hasEmit || usesState) {
-    body.push(`        var __sid = String.valueOf(__key.value());`);
+    body.push(`        var __streamId = String.valueOf(__key.value());`);
   }
   if (sub.trigger === "on") {
     // A continuation needs a started saga (non-empty stream); else drop + log.
     body.push(`        var __rows = jdbc.queryForList(`);
     body.push(
-      `            "select type, data from ${table} where stream_type = ? and stream_id = ? order by version", "${streamType}", __sid);`,
+      `            "select type, data from ${table} where stream_type = ? and stream_id = ? order by version", "${streamType}", __streamId);`,
     );
     body.push(`        if (__rows.isEmpty()) {`);
     body.push(
-      `            CatalogLog.event(${javaLogEvent("eventUnrouted")}, "workflow", "${wf.name}", "event_type", "${sub.event}", "key", __key);`,
+      `            StructuredLog.event(${javaLogEvent("eventUnrouted")}, "workflow", "${wf.name}", "event_type", "${sub.event}", "key", __key);`,
     );
     body.push(`            return;`);
     body.push(`        }`);
@@ -1234,7 +1234,7 @@ function renderEsHandler(
     // A starter that reads state folds the (possibly empty) stream from zero.
     body.push(`        var __rows = jdbc.queryForList(`);
     body.push(
-      `            "select type, data from ${table} where stream_type = ? and stream_id = ? order by version", "${streamType}", __sid);`,
+      `            "select type, data from ${table} where stream_type = ? and stream_id = ? order by version", "${streamType}", __streamId);`,
     );
     body.push(...loadFold);
   }
@@ -1270,16 +1270,16 @@ function renderEsHandler(
   // events ARE the workflow's own stream — append them gap-free, then publish.
   if (hasEmit) {
     body.push(
-      `        Integer __max = jdbc.queryForObject(`,
-      `            "select max(version) from ${table} where stream_type = ? and stream_id = ?", Integer.class, "${streamType}", __sid);`,
-      `        int __v = __max == null ? 0 : __max;`,
-      `        for (var __e : __events) {`,
-      `            __v++;`,
+      `        Integer __lastVersion = jdbc.queryForObject(`,
+      `            "select max(version) from ${table} where stream_type = ? and stream_id = ?", Integer.class, "${streamType}", __streamId);`,
+      `        int __version = __lastVersion == null ? 0 : __lastVersion;`,
+      `        for (var __event : __events) {`,
+      `            __version++;`,
       `            jdbc.update(`,
       `                "insert into ${table} (stream_type, stream_id, version, type, data) values (?, ?, ?, ?, ?::${javaJsonSqlType()})",`,
-      `                "${streamType}", __sid, __v, __e.getClass().getSimpleName(), ${cls}._toData(__e));`,
+      `                "${streamType}", __streamId, __version, __event.getClass().getSimpleName(), ${cls}._toJson(__event));`,
       `        }`,
-      `        for (var __e : __events) events.publishEvent(__e);`,
+      `        for (var __event : __events) events.publishEvent(__event);`,
     );
   }
   // A reactor is a per-dispatch boundary: child execution frame (parent_id ←
@@ -1397,16 +1397,16 @@ function esMergedBranchLines(
   }
   if (hasEmit) {
     out.push(
-      `        Integer __max = jdbc.queryForObject(`,
-      `            "select max(version) from ${table} where stream_type = ? and stream_id = ?", Integer.class, "${streamType}", __sid);`,
-      `        int __v = __max == null ? 0 : __max;`,
-      `        for (var __e : __events) {`,
-      `            __v++;`,
+      `        Integer __lastVersion = jdbc.queryForObject(`,
+      `            "select max(version) from ${table} where stream_type = ? and stream_id = ?", Integer.class, "${streamType}", __streamId);`,
+      `        int __version = __lastVersion == null ? 0 : __lastVersion;`,
+      `        for (var __event : __events) {`,
+      `            __version++;`,
       `            jdbc.update(`,
       `                "insert into ${table} (stream_type, stream_id, version, type, data) values (?, ?, ?, ?, ?::${javaJsonSqlType()})",`,
-      `                "${streamType}", __sid, __v, __e.getClass().getSimpleName(), ${cls}._toData(__e));`,
+      `                "${streamType}", __streamId, __version, __event.getClass().getSimpleName(), ${cls}._toJson(__event));`,
       `        }`,
-      `        for (var __e : __events) events.publishEvent(__e);`,
+      `        for (var __event : __events) events.publishEvent(__event);`,
     );
   }
   return { lines: out, usesState };
@@ -1497,17 +1497,17 @@ function renderEsMergedHandler(
   const body: string[] = [
     ...(consumerKey !== undefined ? javaClaimLines(consumerKey) : []),
     `        var __key = ${keyExpr};`,
-    `        var __sid = String.valueOf(__key.value());`,
+    `        var __streamId = String.valueOf(__key.value());`,
     `        var __rows = jdbc.queryForList(`,
-    `            "select type, data from ${table} where stream_type = ? and stream_id = ? order by version", "${streamType}", __sid);`,
+    `            "select type, data from ${table} where stream_type = ? and stream_id = ? order by version", "${streamType}", __streamId);`,
   ];
   if (usesState) {
     // Fold once; both branches read the same folded snapshot.  An empty stream
     // folds from zero (the create branch), a non-empty one replays it (on).
     body.push(
-      `        var __loaded = new ${ARRAY_LIST}<DomainEvent>();`,
-      `        for (var __r : __rows) __loaded.add(${cls}._rowToEvent((String) __r.get("type"), String.valueOf(__r.get("data"))));`,
-      `        var state = ${cls}._fromEvents(__key, __loaded);`,
+      `        var __history = new ${ARRAY_LIST}<DomainEvent>();`,
+      `        for (var __row : __rows) __history.add(${cls}._toEvent((String) __row.get("type"), String.valueOf(__row.get("data"))));`,
+      `        var state = ${cls}._fromEvents(__key, __history);`,
     );
   }
   body.push(`        if (__rows.isEmpty()) {`);

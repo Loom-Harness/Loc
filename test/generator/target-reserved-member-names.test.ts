@@ -33,6 +33,7 @@ import {
   pythonWireIdent,
   pythonWireNeedsAlias,
 } from "../../src/util/naming.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -130,17 +131,19 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
       // Validated on the python host: a word the frozen backends refuse as a
       // field name (`from`) never reaches the python emitter.
       const report = await validate(
-        withPlurals(`system P { subdomain S { context C { aggregate A is optimisticallyConcurrent { ${k}: int } } }
+        withPlurals(
+          bindUiApis(`system P { subdomain S { context C has handlers { aggregate A is optimisticallyConcurrent { ${k}: int } } }
           storage pg { type: postgres }  resource st { for: C, kind: state, use: pg }
           deployable d { platform: python contexts: [C] dataSources: [st] serves: none port: 3000 } }`),
+        ),
       );
       if (report.diagnostics.every((d) => d.severity !== "error")) accepted.push(k);
     }
     expect(accepted.length).toBeGreaterThan(5);
-    const src = `
+    const src = bindUiApis(`
       system KwTable {
         subdomain S {
-          context C {
+          context C has handlers {
             valueObject V { ${accepted.map((k) => `${k}: int`).join("\n")} }
             aggregate A has crud {
               ${accepted.map((k) => `${k}: int`).join("\n")}
@@ -158,7 +161,7 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
         resource st { for: C, kind: state, use: pg }
         deployable d { platform: python contexts: [C] dataSources: [st] serves: none port: 3000 }
       }
-    `;
+    `);
     expect(pyCompileAll(await generateSystemFiles(withPlurals(src)))).toEqual([]);
   });
 });
@@ -174,7 +177,7 @@ describe("python: a keyword-named repository read by a handler", () => {
       withPlurals(`
       system KwRepo {
         subdomain S {
-          context C {
+          context C has handlers {
             aggregate A is optimisticallyConcurrent, has crud { n: int }
             criterion ByN(n: int) of A = this.n == n
             queryHandler ListByN(n: int): A[] {
@@ -245,7 +248,7 @@ describe("python: keyword member names (python-reserved-words)", async () => {
     expect(read("app/http/sales_api_routes.py")).toContain(
       'def_: Annotated[WireStr, Path(alias="def")]',
     );
-    expect(routes).toContain("found.class_(body.except_)");
+    expect(routes).toContain("thing.class_(body.except_)");
     // Pydantic resolves a field validator by ATTRIBUTE, not alias: naming the
     // alias (`"lambda"`) is a PydanticUserError at import — uvicorn never boots.
     expect(routes).toContain('    @field_validator("lambda_", mode="wrap")');
@@ -256,9 +259,9 @@ describe("python: keyword member names (python-reserved-words)", async () => {
 
   it("the repository reads escaped attributes and writes declared keys", () => {
     const repo = read("app/db/repositories/thing_repository.py");
-    expect(repo).toContain('"def": aggregate.def_,');
-    expect(repo).toContain('"def": root.def_,');
-    expect(repo).toContain('"span": {"yield": root.span.yield_, "label": root.span.label}');
+    expect(repo).toContain('"def": thing.def_,');
+    expect(repo).toContain('"def": thing.def_,');
+    expect(repo).toContain('"span": {"yield": thing.span.yield_, "label": thing.span.label}');
     expect(repo).toContain("def_=row.def_,");
     // `?sort=def` resolves to the escaped ORM attribute.
     expect(repo).toContain('"def": "def_"');
@@ -301,10 +304,11 @@ describe("node: keyword VO field + the private invariant helper", async () => {
 });
 
 describe("byte-identity: a model with no reserved names keeps the old helper names", async () => {
-  const plain = (p: string) => `
+  const plain = (p: string) =>
+    bindUiApis(`
     system Plain {
       subdomain S {
-        context C {
+        context C has handlers {
           aggregate Note has crud {
             title: string
             invariant title != ""
@@ -315,7 +319,7 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
       resource st { for: C, kind: state, use: pg }
       deployable d { platform: ${platformSource(p)} contexts: [C] dataSources: [st] serves: none port: 3000 }
     }
-  `;
+  `);
   it("python / .NET / node", async () => {
     const find = (m: Map<string, string>, suffix: string) =>
       [...m].find(([k]) => k.endsWith(suffix))![1];
@@ -405,7 +409,7 @@ const TS_RESERVED_SRC = `
         workflow MakeThing transactional {
           create(class: string, new: int) {
             precondition new >= 0
-            send CreateThingCommand { class: class, new: new, default: true, interface: "i", yield: 2, span: Span { yield: 3, label: "x" } }
+            send CreateThing { class: class, new: new, default: true, interface: "i", yield: 2, span: Span { yield: 3, label: "x" } }
           }
         }
       }
@@ -416,7 +420,7 @@ const TS_RESERVED_SRC = `
     storage pg { type: postgres }
     resource thingState { for: Things, kind: state, use: pg }
     deployable api { platform: node contexts: [Things] dataSources: [thingState] serves: CoreApi port: 3000 }
-    deployable web { platform: web targets: api ui: Web port: 3001 design: mantine }
+    deployable web { platform: web targets: api ui: Web { CoreApi: api } port: 3001 design: mantine }
   }
 `;
 
@@ -524,7 +528,7 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
       withPlurals(`
       system Plain {
         subdomain S {
-          context C {
+          context C has handlers {
             aggregate Note is optimisticallyConcurrent, has crud {
               title: string
               operation retitle(next: string) {

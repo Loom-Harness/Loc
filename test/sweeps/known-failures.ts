@@ -92,27 +92,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
       /(?:routes|dispatch|services)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2554|7006|7022) /,
     cells: ["lowered/plural.{Query,R,V}"],
   },
-  {
-    issue: "#8294",
-    what: "a table's constant is the context's `pgSchema` constant",
-    error:
-      /(?:c\/(?:schema|read-scopes|\w+\.repository)|host\/(?:projections(?:\.store)?|workflows))\.ts:\d+ TS(?:2339|2345|2448|2451|2454|7006|7022) /,
-    cells: [
-      "lowered/{aggregate,base,document,embedded,foldedProjection,part,plural,workflow}.CSchema",
-    ],
-  },
-  {
-    issue: "#8294",
-    what: "the same, in the workflow store",
-    error: /host\/workflows\.store\.ts:\d+ TS(?:2339|2345) .*PgSchema<"c">/s,
-    cells: ["lowered/workflow.CSchema"],
-  },
-  {
-    issue: "#8294",
-    what: "an adapter's factory is imported beside a function of its name",
-    error: /platform\/resources\/ports\.ts:\d+ TS2(?:440|554|741) /,
-    cells: ["lowered/adapter.CallPort"],
-  },
 
   // ── Node: a type name the modules it lands in already hold ──────────────
   {
@@ -132,23 +111,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
 
   // ── React on shadcn ─────────────────────────────────────────────────────
-  {
-    issue: "#7864",
-    what: "a page renders a `json` value as a node",
-    error: /TS2322 Type 'unknown' is not assignable to type 'ReactNode'/,
-    cells: [
-      "react/{aggregateField,unionPayloadField,operationParam,operationReturn}.json.*",
-      "react/{workflowParam,queryProjection,workflowState}.json.*",
-      "react/foldedProjection.json.{opt,list}",
-      "react/{partField,valueObjectField}.json.{plain,opt}",
-    ],
-  },
-  {
-    issue: "#7864",
-    what: "an optional enum's form holds an empty string its schema does not",
-    error: /src\/pages\/.* TS2(?:322 .*(?:Resolver|"")|345 .*'TFieldValues')/,
-    cells: ["react/*.enum.opt"],
-  },
   {
     issue: "#7864",
     what: "a form over a required `File` starts it at null",

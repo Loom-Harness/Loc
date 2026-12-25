@@ -128,7 +128,9 @@ const QUERY_PROJECTIONS = "d/host/query-projections.ts";
 const FOLDS = "d/host/projections.ts";
 const FOLD_STORE = "d/host/projections.store.ts";
 
-const inBody = (act: string) => `export async function dispatch${act}OrderCommand`;
+const inBody = (act: string) => `export async function dispatch${act}Order(`;
+/** Where the reader of every row and the reader of one page open the store. */
+const OPENS_SHIPMENTS = /openShipments\(db, principalScope\(.*?\)\)\)/g;
 /** An inline guard's whole line. */
 const GUARD = /\n *if \(!\(.*throw new ForbiddenError\(.*/;
 
@@ -238,19 +240,8 @@ function censusOf(app: App, files: ReadonlyMap<string, string>): string[] {
   ];
 }
 
-/** The serializer then takes the marked row too. */
 const closed = (files: ReadonlyMap<string, string>): Files =>
-  new Map(files)
-    .set(REPOSITORY, CLOSED_REPOSITORY)
-    .set(
-      WIRE,
-      files
-        .get(WIRE)!
-        .replace(
-          'import type { Order } from "./order";',
-          'import type { LoadedOrder as Order } from "./order.gates";',
-        ),
-    );
+  new Map(files).set(REPOSITORY, CLOSED_REPOSITORY);
 
 /** Who refuses `undone`, and what each says. */
 function refusers(
@@ -522,7 +513,7 @@ const ROWS: readonly Row[] = [
     edits: [
       {
         file: FOLDS,
-        from: /openShipments\(db, principalScope\(.*?\)\)\)/,
+        from: OPENS_SHIPMENTS,
         to: "openShipments(db)",
       },
     ],
@@ -534,7 +525,7 @@ const ROWS: readonly Row[] = [
     edits: [
       {
         file: FOLDS,
-        from: /openShipments\(db, principalScope\(.*?\)\)\)/,
+        from: OPENS_SHIPMENTS,
         to: "openShipments(db, null as never)",
       },
     ],
@@ -546,7 +537,7 @@ const ROWS: readonly Row[] = [
     edits: [
       {
         file: FOLDS,
-        from: /openShipments\(db, principalScope\(.*?\)\)\)/,
+        from: OPENS_SHIPMENTS,
         to: 'openShipments(db, systemScope("all"))',
       },
       { file: FOLDS, from: "  principalScope,", to: "  principalScope,\n  systemScope," },
@@ -631,7 +622,7 @@ const ROWS: readonly Row[] = [
       edits: [
         {
           file: DISPATCH,
-          after: "dispatchGetOrderByIdQuery",
+          after: "dispatchGetOrderById",
           from: "orderWire(order, viewer)",
           to: "orderSnapshot(order)",
         },
@@ -653,7 +644,7 @@ const ROWS: readonly Row[] = [
       edits: [
         {
           file: DISPATCH,
-          after: "dispatchGetOrderByIdQuery",
+          after: "dispatchGetOrderById",
           from: "orderWire(order, viewer)",
           to: "order",
         },

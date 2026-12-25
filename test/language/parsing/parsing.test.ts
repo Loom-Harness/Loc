@@ -245,7 +245,7 @@ describe("parsing & validation of examples", () => {
         }
 
         subdomain Sales {
-          context Orders {
+          context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
@@ -293,7 +293,7 @@ describe("parsing & validation of examples", () => {
           role: string
         }
         subdomain Sales {
-          context Orders {
+          context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() requires currentUser.role == manager {
@@ -322,7 +322,7 @@ describe("parsing & validation of examples", () => {
             ordersCancel,
             ordersRead
           }
-          context Orders {
+          context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
@@ -405,7 +405,7 @@ describe("page metamodel — grammar smoke tests", () => {
   it("parses a `ui` block with a `scaffold modules: …` directive", async () => {
     const { errors } = await parseSnippet(`
       system Acme {
-        subdomain Sales { context S { } }
+        subdomain Sales { context S has handlers { } }
         ui WebApp has scaffold(subdomains: [Sales]) {
         }
       }
@@ -426,7 +426,7 @@ describe("page metamodel — grammar smoke tests", () => {
   it("parses a deployable's empty-block `ui:` sugar binding", async () => {
     const { errors } = await parseSnippet(`
       system Acme {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp { }
         deployable api {
           platform: dotnet
@@ -449,7 +449,7 @@ describe("page metamodel — grammar smoke tests", () => {
     // diagnostics).
     const { parserErrors } = await parseRaw(`
       system Acme {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp { }
         deployable api {
           platform: web
@@ -466,7 +466,7 @@ describe("page metamodel — grammar smoke tests", () => {
   it("parses the replacement idiom: `framework:` on the ui decl + `ui:` sugar mount", async () => {
     const { parserErrors } = await parseRaw(`
       system Acme {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp { framework: react }
         deployable api {
           platform: web
@@ -544,56 +544,6 @@ describe("page metamodel — grammar smoke tests", () => {
     expect((comp as { name: string }).name).toBe("Hero");
   });
 
-  it("parses a `page` with a `layout:` property (preset names)", async () => {
-    // Grammar admits any ID at the layout position; the validator
-    // restricts the v1 value set.  Both presets parse without error
-    // (and the AST exposes the LayoutProp under `props`).
-    const { errors, model } = await parseSnippet(`
-      system Acme {
-        ui WebApp {
-          page Kiosk {
-            route: "/kiosk"
-            layout: none
-            body: Heading("Kiosk")
-          }
-          page Dashboard {
-            route: "/dash"
-            layout: default
-            body: Heading("Dash")
-          }
-        }
-      }
-    `);
-    expect(errors).toEqual([]);
-    const sys = model.members.find((m) => m.$type === "System")!;
-    const ui = sys.members.find((m) => m.$type === "Ui")!;
-    const pages = ui.members.filter((m) => m.$type === "Page");
-    const kiosk = pages.find((p) => p.name === "Kiosk")!;
-    const layoutProp = kiosk.props.find((p) => p.$type === "LayoutProp")!;
-    expect(layoutProp.$type).toBe("LayoutProp");
-    expect((layoutProp as { value: string }).value).toBe("none");
-    const dash = pages.find((p) => p.name === "Dashboard")!;
-    const dashLayout = dash.props.find((p) => p.$type === "LayoutProp")!;
-    expect((dashLayout as { value: string }).value).toBe("default");
-  });
-
-  it("parses a `menu` block with internal and external links", async () => {
-    const { errors } = await parseSnippet(`
-      system Acme {
-        ui WebApp {
-          page Home { route: "/", body: Heading { "hi" } }
-          menu {
-            section "Main" {
-              link Home { label: "Home" }
-              link "Docs" -> "https://example.com"
-            }
-          }
-        }
-      }
-    `);
-    expect(errors).toEqual([]);
-  });
-
   it("parses `match { … } expressions in body and derived positions", async () => {
     const { errors } = await parseSnippet(`
       system Acme {
@@ -607,7 +557,7 @@ describe("page metamodel — grammar smoke tests", () => {
           }
         }
         subdomain M {
-          context C {
+          context C has handlers {
             enum Status { Draft, Confirmed }
             aggregate Order is optimisticallyConcurrent {
               status: Status
@@ -630,7 +580,7 @@ describe("page metamodel — grammar smoke tests", () => {
     const { errors } = await parseSnippet(`
       system Acme {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent {
               total: int
               operation noop() {
@@ -669,7 +619,7 @@ describe("page metamodel — grammar smoke tests", () => {
     // so the existing e2e test surface keeps parsing.
     const { errors } = await parseSnippet(`
       system Acme {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui A { }
         deployable api {
           platform: dotnet
@@ -698,7 +648,7 @@ describe("page metamodel — grammar smoke tests", () => {
     const { errors } = await parseSnippet(`
       system Acme {
         subdomain M {
-          context C {
+          context C has handlers {
             event Tick {
               order: int,
               label: string,
@@ -721,7 +671,7 @@ describe("page metamodel — grammar smoke tests", () => {
     const { errors } = await parseSnippet(`
       system Acme {
         subdomain M {
-          context C {
+          context C has handlers {
             enum Status { Open, Closed }
             aggregate Order is optimisticallyConcurrent {
               state: Status
@@ -742,7 +692,7 @@ describe("page metamodel — grammar smoke tests", () => {
     const { errors } = await parseSnippet(`
       system Acme {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Post is optimisticallyConcurrent {
               title: string
               body: string
@@ -763,7 +713,7 @@ describe("page metamodel — grammar smoke tests", () => {
       system Acme {
         theme { primary: "#3b82f6" }
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Metric is optimisticallyConcurrent {
               primary: bool
               search: string
@@ -800,7 +750,7 @@ describe("page metamodel — grammar smoke tests", () => {
       }
       system Shop {
         subdomain Identity {
-          context Auth {
+          context Auth has handlers {
             aggregate LoginSession {
               operation start() {}
               test "successful start" verifies TC-001 { expect(1 + 1).toBe(2) }
@@ -840,7 +790,7 @@ describe("page metamodel — grammar smoke tests", () => {
       `
       requirement US-001 { type: UserStory  title: "x" }
       system S {
-        subdomain M { context C { aggregate A { operation go() {} } } }
+        subdomain M { context C has handlers { aggregate A { operation go() {} } } }
         deployable api { platform: node  contexts: [C]  serves: none }
       }
       solution SOL-001 for US-001 { entitles [ M.C.A.go, api ] }
@@ -863,7 +813,7 @@ describe("page metamodel — grammar smoke tests", () => {
       `
       requirement US-001 { type: UserStory  title: "x" }
       system Shop {
-        subdomain Identity { context Auth { aggregate LoginSession { operation start() {} } } }
+        subdomain Identity { context Auth has handlers { aggregate LoginSession { operation start() {} } } }
       }
       testCase TC-001 verifies US-001 {
         covers [ Identity.Auth.LoginSession.nonexistent ]

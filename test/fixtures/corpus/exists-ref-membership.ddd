@@ -61,7 +61,7 @@ system Favourites {
     let ann = api.profiles.create({ username: "ann", hidden: false })
     let bob = api.profiles.create({ username: "bob", hidden: false })
     let eve = api.profiles.create({ username: "eve", hidden: true })
-    let first = api.articles.create({ title: "First", favoritedBy: [ann.id] })
+    let first = api.articles.create({ title: "First", favoritedBy: [ann] })
     let second = api.articles.create({ title: "Second", favoritedBy: [bob.id, eve.id] })
 
     expect(api.blog.byName("ann").count()).toBe(1)
@@ -80,7 +80,7 @@ system Favourites {
     // The row filter: a rack whose only owner is hidden, or that has none, is
     // not readable.
     let open = api.racks.create({ label: "Open", owners: [eve.id, ann.id] })
-    let shut = api.racks.create({ label: "Shut", owners: [eve.id] })
+    let shut = api.racks.create({ label: "Shut", owners: [eve] })
     let bare = api.racks.create({ label: "Bare", owners: [] })
     expect(api.racks.all().total).toBe(1)
     expect(api.racks.getById(open).label).toBe("Open")

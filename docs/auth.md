@@ -247,7 +247,7 @@ system Acme {
       ordersRead
     }
 
-    context Orders {
+    context Orders has handlers {
       enum OrderStatus { Draft, Confirmed, Cancelled }
 
       aggregate Customer is optimisticallyConcurrent { name: string }
@@ -708,7 +708,7 @@ create/update/destroy, while the update still writes every field.
 
 `immutable` is a *wire* constraint (read ✓ / create ✓ / update ✗), so the
 generic update loses the field while `approve()` keeps assigning it; see
-[`language.md`](language.md#field-access-modifiers) → "Field access modifiers".
+[Domain modeling § Access modifiers](language-reference/03-domain-modeling.md#access-modifiers).
 Loom flags the shape for you: a field that a gated operation assigns AND
 `crud`'s update mass-assigns raises the warning `loom.update-gate-suggestion`
 (counted among `ddd parse`'s warnings; never an error). "Gated" is any of three
@@ -1031,7 +1031,7 @@ subdomain Sales {
   // permission namespace, and `sales.approve` below is its qualified name.
   permissions { approve, manage }
 
-  context Orders {
+  context Orders has handlers {
     enum OrderStatus { Draft, Approved }
 
     policy CanApprove(cap: money): bool =
@@ -1121,6 +1121,50 @@ write = the same, over the write rules
   `allow` is `loom.removed-cross-tenant`. A handler that must read every tenant's
   rows says so in code, `X.all(C) ignoring tenantOwned`, behind a permission.
   See [`tenancy.md`](tenancy.md#the-policy--block--levels-row-rules-and-deny).
+
+#### Rules without a tenant
+
+The level rules do not need a tenancy. On an aggregate with no tenant the floor
+is every row, so `local` is every row, `own` the rows the caller created, and a
+caller no `when` admits reads nothing. "Each user sees their own orders" is one
+rule:
+
+```ddd
+context Sales has handlers {                       // no `tenancy` in the system
+  aggregate Order is attributed has crud { note: string  open: bool }
+  policy {
+    allow own on Order when currentUser.role == buyer
+    allow local on Order when currentUser.role == admin
+    allow local on Order as o when currentUser.role == clerk where o.open
+    allow write own on Order when currentUser.role == buyer
+  }
+}
+```
+
+```ts
+// sales/read-scopes.ts, node
+export function orderScope(_use: ScopeUse = {}): SQL | undefined {
+  return and(
+    or((requireCurrentUser().isSystem === true ? sql`true` : sql`false`), or(or(and((requireCurrentUser().role === "buyer" ? sql`true` : sql`false`), eq(schema.orders.createdBy, requireCurrentUser().id)), (requireCurrentUser().role === "admin" ? sql`true` : sql`false`)), and((requireCurrentUser().role === "clerk" ? sql`true` : sql`false`), eq(schema.orders.open, true)))),
+  );
+}
+```
+
+- **Every read and write follows it**: the list and its total, by id (404), a
+  criterion read, a projection's count, the change history, an update and a
+  delete. No `ignoring` drops it.
+- **The system principal** (a listener, a timer) reads every row, so it can load
+  what another user wrote.
+- **A reference** to such a row resolves among the rows its writer may read, so a
+  refusal (422) does not tell a hidden row from a missing one.
+- **Live events** of the aggregate reach a browser as a name and an id, and the
+  page reads the row again as its caller.
+- **Not without a tenant**: a share (`allow on X as x where …`), whose proof needs
+  the row's tenant. Write a level with a `where` instead.
+- In a system **with** a tenancy such an aggregate is shared data: a rule on it
+  reads the token's `permissions` or the caller's id, not `currentUser.role`,
+  which is a role inside one tenant (`loom.tenancy-tenantless-gate`).
+- Node only: a frozen backend refuses the rule (`loom.target-frozen-unsupported`).
 
 A named policy function called inside a `where` (on the row, or on an `X id` it
 dereferences with `exists`) is inlined into the query predicate:
@@ -1248,7 +1292,7 @@ event's own fields.
 workflow touchLedgers {
   create() {
     let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
-    for l in rows { send TouchLedgerCommand { id: l.id } }  // under `deny write on Ledger` → 404, nothing changes
+    for l in rows { send TouchLedger { id: l.id } }  // under `deny write on Ledger` → 404, nothing changes
   }
 }
 ```
@@ -1257,7 +1301,7 @@ workflow touchLedgers {
 // loads its row through `getById` (the write-scope load) before the mutation
 await db.transaction(async (tx) => {
   for (const l of rows) {
-    await dispatchTouchLedgerCommand(tx, deferredEvents, { id: l.id });
+    await dispatchTouchLedger(tx, deferredEvents, { id: l.id });
   }
 });
 ```
@@ -1361,9 +1405,9 @@ snapshots keep the unmasked `from`.
 ```java
 // generated (Spring) — audit keeps `from`; reads use `fromMasked`
 public static PersonResponse fromMasked(Person value) {
-    User __maskUser = CurrentUserAccessor.currentOrNull();
+    User viewer = CurrentUserAccessor.currentOrNull();
     return new PersonResponse(value.id().value(), value.name(),
-        (__maskUser != null && (__maskUser.permissions().contains("hr.salaryUnmask"))) ? value.salary() : null);
+        (viewer != null && (viewer.permissions().contains("hr.salaryUnmask"))) ? value.salary() : null);
 }
 ```
 
@@ -1374,11 +1418,11 @@ mapper.
 ```csharp
 // generated (.NET) — the read handler's projection, two masked fields
 return found is null ? null : new PersonResponse(found.Id.Value, found.Name,
-    (RequestContext.Current?.CurrentUser is { } __maskUser0 && ((__maskUser0.Permissions).Contains("hr.salaryUnmask"))) ? (decimal?)(found.Salary) : null,
-    (RequestContext.Current?.CurrentUser is { } __maskUser1 && ((__maskUser1.Permissions).Contains("hr.salaryUnmask"))) ? (string?)(found.NationalId) : null);
+    (RequestContext.Current?.CurrentUser is { } viewer && ((viewer.Permissions).Contains("hr.salaryUnmask"))) ? (decimal?)(found.Salary) : null,
+    (RequestContext.Current?.CurrentUser is { } viewer2 && ((viewer2.Permissions).Contains("hr.salaryUnmask"))) ? (string?)(found.NationalId) : null);
 ```
 
-The pattern variable is **numbered** (`__maskUser0`, `__maskUser1`, …) rather
+The pattern variable is **numbered** from the second one on (`viewer`, `viewer2`, …) rather
 than fixed. `x is { } n` declares `n` in the enclosing BLOCK, not in the
 conditional expression that tests it, so a second wrap in the same C# scope
 would redeclare the same local — `CS0128`. Two masked fields on one aggregate
@@ -1960,6 +2004,44 @@ registerUserVerifier(async (req) => {
 When an aggregate operation references `currentUser`, the route
 handler reads `c.get("currentUser") as User` at the top and passes
 it as the trailing argument to the aggregate method.
+
+### A caller without an optional claim
+
+A caller may lack an optional claim, and a role outside the `roles { }`
+catalogue counts as absent too. What an authorization predicate asks of a claim
+that is not there is **unknown**, and a grant admits only on **true**: the test
+refuses the caller however it is written. Only `== null` and `!= null` ask
+whether the claim is there. This holds in every gate (`requires` on an
+operation, a create, a destroy, a handler, a workflow start or a page), in
+`policy { read X requires … }`, in a rule's `when` and `where`, in
+`mask unless`, and through a policy function, a criterion or a local that is
+given the claim.
+
+```ddd
+user { id: string  tenantId: string  desk: string? }
+// …
+operation close() requires currentUser.desk != "north" { }
+policy { allow local on Visit as v where v.desk != currentUser.desk }
+```
+
+```ts
+// node — the gate, and the filter of the read
+if (!((currentUser.desk !== null) && (currentUser.desk !== "north"))) throw new ForbiddenError(…);
+and((currentUser.desk != null ? sql`true` : sql`false`), ne(schema.visits.desk, currentUser.desk))
+```
+
+| Written | A caller without `desk` |
+|---|---|
+| `currentUser.desk != "north"`, `!(currentUser.desk == "north")`, `currentUser.desk < "z"` | refused |
+| `currentUser.desk != "north" \|\| currentUser.id == "una"` | the second test decides |
+| `currentUser.desk == null` | admitted |
+
+To admit a caller without the claim, say so:
+`currentUser.desk == null || currentUser.desk != "north"`.
+The rule is written into the predicates once, before any renderer reads them
+(`claimAwareView`, `src/ir/plan/absent-claims.ts`). The frozen backends compare
+with null instead.
+<!-- gate: `test/fixtures/corpus/absent-claim-rules.ddd`, `test/fixtures/corpus/absent-claim-stream.ddd`, `test/ir/absent-claims.test.ts` -->
 
 ### Absent claims (generated OIDC verifier)
 
@@ -2572,7 +2654,7 @@ loom.api-call-principal-unsupported S/shopSvc: 'onPoke.create(p: Poked)' on depl
 calls 'tenants', which 'netSvc' serves with 'auth: required'.  A typed call forwards the
 caller's own credential, and an event reactor (…) has none, so the call would answer 401.
 Make the call from a command workflow or handler, or drop 'auth: required' on 'netSvc'.
-A service credential for reactor callers is tracked in #4804.
+A service credential for reactor callers is not supported yet.
 ```
 
 ## Auth routes

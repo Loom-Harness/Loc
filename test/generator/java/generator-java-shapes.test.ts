@@ -60,7 +60,7 @@ describe("java generator — shape: document", () => {
     expect(impl).toContain('+ "row_version = articles.row_version + 1 "');
     expect(impl).toContain('+ "where articles.row_version = ? returning row_version",');
     expect(impl).toContain(
-      "throw new ObjectOptimisticLockingFailureException(Article.class, aggregate.id().value());",
+      "throw new ObjectOptimisticLockingFailureException(Article.class, article.id().value());",
     );
     expect(impl).toContain("return JSON.readValue(data, Article.class);");
   });
@@ -76,7 +76,7 @@ describe("java generator — shape: document", () => {
       "var all = findAll().stream().filter(x -> x.viewCount() >= min).toList();",
     );
     expect(impl).toContain(
-      'CatalogLog.event("find_executed", "debug", "aggregate", "Article", "find", "findAllByArticlesPopular", "rows", all.size());',
+      'StructuredLog.event("find_executed", "debug", "aggregate", "Article", "find", "pagePopular", "rows", all.size());',
     );
   });
 });
@@ -132,7 +132,7 @@ describe("java generator — shape: embedded", () => {
     expect(conv).toContain(
       "public class TagIdJsonListConverter implements AttributeConverter<List<TagId>, List<String>>",
     );
-    expect(conv).toContain("for (TagId __e : attribute) out.add(String.valueOf(__e.value()));");
-    expect(conv).toContain("out.add(new TagId(UUID.fromString(__v)));");
+    expect(conv).toContain("for (TagId id : attribute) out.add(String.valueOf(id.value()));");
+    expect(conv).toContain("out.add(new TagId(UUID.fromString(value)));");
   });
 });

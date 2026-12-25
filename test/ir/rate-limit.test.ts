@@ -15,7 +15,7 @@ const model = (members: string, platform = "node") => `
 system S {
   user { id: string  role: string  team: string?  tags: string[] }
   subdomain M {
-    context C {
+    context C has handlers {
       command Go { k: string }
       query Ask { k: string }
       event Went { note: Note id }
@@ -186,7 +186,7 @@ describe("a rateLimited clause no request reaches", () => {
 system S {
   user { id: string }
   subdomain M {
-    context C {
+    context C has handlers {
       command Go { k: string }
       command Do { id: Note id }
       aggregate Note { text: string  create(text: string) { text := text }  operation touch() ${LIMIT} { text := "x" } }

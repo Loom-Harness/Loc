@@ -57,7 +57,7 @@ const system = (platform: string) => `
         }
         workflow ClaimHandling {
           create(c: FileClaim) {
-            send CreateClaimCommand { cargo: c.cargo, description: c.description, amount: c.amount, note: c.note }
+            send CreateClaim { cargo: c.cargo, description: c.description, amount: c.amount, note: c.note }
           }
         }
       }
@@ -172,7 +172,7 @@ const voFieldSystem = (platform: string) => `
         command FileClaim { total: Money2 }
         workflow ClaimHandling {
           create(c: FileClaim) {
-            send CreateClaimCommand { total: c.total }
+            send CreateClaim { total: c.total }
           }
         }
       }
@@ -203,7 +203,9 @@ describe("a value object reached only through a payload param still resolves", (
   it("java: the payload wire record imports Money2Request and the mapper exists", async () => {
     const out = await voFieldFiles("java");
     expect(out).toContain(`import com.loom.d.s.application.requests.Money2Request;`);
-    expect(out).toContain(`private static Money2 toMoney2(Money2Request request, String at) {`);
-    expect(out).toContain(`return new FileClaim(toMoney2(request.total(), at + "/total"));`);
+    expect(out).toContain(
+      `private static Money2 toMoney2(Money2Request request, String pointer) {`,
+    );
+    expect(out).toContain(`return new FileClaim(toMoney2(request.total(), pointer + "/total"));`);
   });
 });

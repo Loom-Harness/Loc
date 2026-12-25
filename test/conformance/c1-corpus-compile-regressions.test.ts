@@ -44,15 +44,11 @@ function bySuffix(files: Map<string, string>, suffix: string): string {
 
 describe("dotnet (Dapper) — a paged read over a non-relational carrier implements the paged contract", () => {
   it.each([
-    [
-      "shape: document",
-      "Infrastructure/Repositories/InvoiceRepository.cs",
-      "FindAllByInvoicesInRegion",
-    ],
+    ["shape: document", "Infrastructure/Repositories/InvoiceRepository.cs", "PageInRegionAsync"],
     [
       "persistedAs: eventLog",
       "Infrastructure/Repositories/AccountRepository.cs",
-      "FindAllByAccountsByOwner",
+      "PageByOwnerAsync",
     ],
   ])("%s", async (_carrier, file, method) => {
     const files = await generateCorpusCase("paged-nonrelational", "dotnet", "dapper");
@@ -73,7 +69,7 @@ describe("java — the correlation key is never re-set through a setter the stat
   it("workflow-create-state: `escalatedOrder := order` renders no `setEscalatedOrder`", async () => {
     const files = await generateCorpusCase("workflow-create-state", "java");
     const svc = bySuffix(files, "/FulfilWorkflows.java");
-    expect(svc).toContain("var __key = order;");
+    expect(svc).toContain("var key = order;");
     expect(svc).not.toContain("setEscalatedOrder(");
     // The non-key own-state write still goes through its setter.
     expect(svc).toContain("state.setLevel(1);");
@@ -104,7 +100,7 @@ describe("python — the generated modules are ruff-clean on the two shapes that
 
   it("workflow-primitive-params: only the params the body reads are bound, and UTC is not imported", async () => {
     const files = await generateCorpusCase("workflow-primitive-params", "python");
-    const routes = bySuffix(files, "app/http/workflows_routes.py");
+    const routes = bySuffix(files, "app/http/workflow_routes.py");
     for (const read of ["holder", "qty", "flag", "tier"]) {
       expect(routes).toContain(`${read} = body.${read}`);
     }
@@ -133,6 +129,6 @@ describe("elixir — the as-loaded workflow row is bound to a name mix may read"
         expect(reads, `${k}: \`${name}\` is read after being set`).toBe(1);
       }
     }
-    expect(bySuffix(files, "workflows/escalation.ex")).toContain("state = loom_state");
+    expect(bySuffix(files, "workflows/escalation.ex")).toContain("state = loaded");
   });
 });

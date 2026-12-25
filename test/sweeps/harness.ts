@@ -8,6 +8,7 @@ import { parseString } from "../_helpers/parse.js";
 import type { Cell } from "./axes.js";
 import {
   harvestNames,
+  isMemberSlot,
   isTypeSlot,
   LANDINGS,
   LOWERED,
@@ -87,12 +88,44 @@ export function projectOf(files: ReadonlyMap<string, string>, dir: string): Map<
 
 const DIR: Readonly<Record<ProjectKind, string>> = { node: "d", react: "web" };
 
-/** Cells per TypeScript program: enough to share the libraries' types, few
+/** Cells per TypeScript program at most: enough to share the libraries' types, few
  *  enough that a program is let go before it holds the whole sweep. */
 const BATCH = 40;
 
+/** Distinct source text per program, in characters.  A program's types take
+ *  many times the memory of its text, and a model of many declarations has several
+ *  times the text of a small one, so a count alone does not bound the heap. */
+const BATCH_TEXT = 1_500_000;
+
+/** `projects` in programs of at most `count`, and of `BATCH_TEXT` unless one
+ *  project alone is larger. */
+export function programsOf(projects: readonly Project[], count: number): Project[][] {
+  const out: Project[][] = [];
+  let seen = new Set<string>();
+  let size = 0;
+  for (const p of projects) {
+    const fresh = new Set([...p.files.values()].filter((t) => !seen.has(t)));
+    const added = [...fresh].reduce((n, t) => n + t.length, 0);
+    const last = out.at(-1);
+    if (last && last.length < count && size + added <= BATCH_TEXT) {
+      last.push(p);
+      size += added;
+      for (const t of fresh) seen.add(t);
+    } else {
+      out.push([p]);
+      seen = new Set(p.files.values());
+      size = [...seen].reduce((n, t) => n + t.length, 0);
+    }
+  }
+  return out;
+}
+
 /** Names per model.  A model's cost grows faster than its size. */
 const NAMES_PER_MODEL = 12;
+
+/** Models of `NAMES_PER_MODEL` names per TypeScript program.  Eight of the
+ *  largest take a program past 2 GB, the heap a sweep's worker gets. */
+const NAME_MODELS = 4;
 
 /** Every cell's verdict, in the order given. */
 export async function sweep(
@@ -116,12 +149,40 @@ export async function sweep(
 
 /** Packages that declare ambient names.  `TypeChecker` refuses a program where
  *  only some projects import one, so those projects get a program of their own. */
-const AMBIENT_PACKAGES = ["@mikro-orm/", "@aws-sdk/client-s3", "@aws-sdk/client-ses", "vitest"];
+const AMBIENT_PACKAGES = [
+  "@mikro-orm/",
+  "@aws-sdk/client-s3",
+  "@aws-sdk/client-ses",
+  "vitest",
+  "intl-messageformat",
+];
 
 const worldOf = (p: Project): string => {
   const sources = [...p.files].flatMap(([f, text]) => (/(?<!\.config)\.ts$/.test(f) ? [text] : []));
   return AMBIENT_PACKAGES.filter((a) => sources.some((t) => t.includes(`from "${a}`))).join(" ");
 };
+
+/** The last sweep's checker.  An install and the libraries parsed from it cost
+ *  more than most programs, and a kind's sweeps ask for the same packages. */
+let kept: TypeChecker | undefined;
+
+/** Remove the install the sweeps share.  Whoever sweeps calls it at the end. */
+export function disposeChecker(): void {
+  kept?.dispose();
+  kept = undefined;
+}
+
+/** A checker whose install has every package `projects` declare. */
+function checkerFor(kind: ProjectKind, projects: readonly Project[]): TypeChecker {
+  if (kept?.kind === kind && kept.covers(projects)) {
+    kept.reset();
+    return kept;
+  }
+  disposeChecker();
+  kept = new TypeChecker(kind);
+  kept.install(projects);
+  return kept;
+}
 
 /** Project id → its type errors; a project with none is absent. */
 export function typeErrors(
@@ -139,13 +200,14 @@ export function typeErrors(
     const world = worldOf(p);
     worlds.set(world, [...(worlds.get(world) ?? []), p]);
   }
-  const checker = new TypeChecker(kind);
+  const checker = checkerFor(kind, projects);
   /** The compiler itself throws on some programs (`Debug Failure`).  That is one
-   *  project's failure, so the batch is split until it is found. */
+   *  project's failure, so the program is split until it is found. */
   const check = (some: readonly Project[]): void => {
     try {
-      for (const e of checker.check(some))
+      for (const e of checker.check(some)) {
         add(e.id, `${e.file}:${e.line} TS${e.code} ${e.message}`);
+      }
     } catch (e) {
       checker.newWorld();
       if (some.length === 1) add(some[0]!.id, `the compiler throws: ${(e as Error).message}`);
@@ -153,19 +215,12 @@ export function typeErrors(
       checker.newWorld();
     }
   };
-  try {
-    checker.install(projects);
-    for (const p of projects) {
-      for (const i of checker.undeclaredImports(p)) add(p.id, `undeclared package: ${i}`);
-    }
-    for (const world of worlds.values()) {
-      checker.newWorld();
-      for (let i = 0; i < world.length; i += batch) {
-        check(world.slice(i, i + batch));
-      }
-    }
-  } finally {
-    checker.dispose();
+  for (const p of projects) {
+    for (const i of checker.undeclaredImports(p)) add(p.id, `undeclared package: ${i}`);
+  }
+  for (const world of worlds.values()) {
+    checker.newWorld();
+    for (const program of programsOf(world, batch)) check(program);
   }
   return out;
 }
@@ -219,7 +274,7 @@ async function sweepSlots(
     for (let i = 0; i < rest.length; i += NAMES_PER_MODEL)
       joint.push(group(slot, rest.slice(i, i + NAMES_PER_MODEL)));
   }
-  const first = await sweep([...alone, ...joint.map((s) => s.cell)], "node", BATCH / 5);
+  const first = await sweep([...alone, ...joint.map((s) => s.cell)], "node", NAME_MODELS);
   const verdicts = new Map(first.map((o) => [o.id, o]));
   const out: Outcome[] = alone.map((c) => verdicts.get(c.id)!);
   const retry: Cell[] = [];
@@ -242,7 +297,7 @@ async function sweepSlots(
       for (const o of await sweep(
         shrunk.map((g) => g.cell),
         "node",
-        BATCH / 5,
+        NAME_MODELS,
       ))
         verdicts.set(o.id, o);
     groups = shrunk;
@@ -273,9 +328,12 @@ export async function sweepNames(
   return sweepSlots(
     Object.entries(NAME_SLOTS).map(([slot, { unit }]) => ({
       prefix: `name/${slot}.`,
-      names: (isTypeSlot(slot) ? harvested.types : harvested.values).filter((n) =>
-        slotTakes(slot, n),
-      ),
+      names: (isTypeSlot(slot)
+        ? harvested.types
+        : isMemberSlot(slot)
+          ? harvested.members
+          : harvested.values
+      ).filter((n) => slotTakes(slot, n)),
       model: (names) => nameModel(slot, names),
       ownUnit: (n) => unit !== undefined && n.toLowerCase().includes(`${unit}0`.toLowerCase()),
     })),

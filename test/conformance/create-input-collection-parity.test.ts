@@ -162,7 +162,7 @@ describe("a collection create-input field may be omitted (#2864 G4)", () => {
     const src = await emitted("dotnet", "Domain/Voyages/Voyage.cs");
     expect(src).toMatch(/public static Voyage Create\([^)]*List<Leg>\? legs = null/);
     // The value-object list is element-copied (`vo-collection-copy.ts`).
-    expect(src).toContain("e.Legs = legs?.Select(__vo => __vo with { }).ToList() ?? []");
+    expect(src).toContain("voyage.Legs = legs?.Select(item => item with { }).ToList() ?? []");
     expect(src).toContain("e.Tags = tags ?? []");
   });
 
@@ -174,7 +174,7 @@ describe("a collection create-input field may be omitted (#2864 G4)", () => {
     // children — so omission already means "empty" without a default.
     expect(src).toContain("cast_assoc(:legs");
     // A scalar array IS a cast field on the row, so it takes the default.
-    expect(src).toContain("__default(:tags, [])");
+    expect(src).toContain("put_default(:tags, [])");
   });
 
   // The OpenAPI required-set is where this change is VISIBLE to a client, and

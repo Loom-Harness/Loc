@@ -21,10 +21,10 @@ system LeakInlineCreate {
         write Badge requires currentUser.role == hr
       }
       workflow Granting {
-        create(title: string) { send CreateGrantCommand { title: title } }
+        create(title: string) { send CreateGrant { title: title } }
       }
       workflow Badging {
-        create(title: string) { send CreateBadgeCommand { title: title } }
+        create(title: string) { send CreateBadge { title: title } }
       }
       commandHandler GrantNow(title: string): int {
         let g = Grant.create(title: title)

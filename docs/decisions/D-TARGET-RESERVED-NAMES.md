@@ -1,5 +1,7 @@
 # D-TARGET-RESERVED-NAMES — a member named like a target keyword, or a generated helper, is escaped per backend
 
+**Reference:** [ch 01 § Names the generated code binds](../language-reference/01-lexical-structure.md#names-the-generated-code-binds)
+
 **Status:** DECIDED (owner ruling D2, 2026-09-29 eval-closure review; implemented
 by wave C2).
 

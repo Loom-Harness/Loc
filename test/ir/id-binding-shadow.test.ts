@@ -251,7 +251,7 @@ system IdShadow {
       }
       workflow closeOrder {
         create(id: WorkOrder id) {
-          send CloseWorkOrderCommand { id: id }
+          send CloseWorkOrder { id: id }
         }
       }
     }
@@ -274,7 +274,7 @@ language Domain { term WorkOrder { plural: WorkOrders } }
  *
  *  The Phoenix spelling is why this is a pattern over receivers rather than a
  *  list of literals: under the seeded defect Phoenix emits
- *  `Context.get_work_order(record.id)`, which an earlier draft of this regex —
+ *  `Work.get_work_order(record.id)`, which an earlier draft of this regex —
  *  `this._id|self._id|this.Id` — read as clean. */
 const UNBOUND_RECEIVER = /this\._id|self\._id|\b(?:this|self|record)\.(?:_?id|_?Id)\b/;
 
@@ -293,9 +293,9 @@ const UNBOUND_RECEIVER = /this\._id|self\._id|\b(?:this|self|record)\.(?:_?id|_?
 const BACKENDS: readonly { dir: string; read: RegExp }[] = [
   { dir: "hono_api/", read: /workOrders\.getById\(/ },
   { dir: "dotnet_api/", read: /_?workOrders\.GetByIdAsync\(/i },
-  { dir: "java_api/", read: /workOrdersRepository\.getById\(/ },
+  { dir: "java_api/", read: /workOrderRepository\.getById\(/ },
   { dir: "py_api/", read: /work_orders\.get_by_id\(/ },
-  { dir: "phoenix_api/", read: /Context\.get_work_order\(/ },
+  { dir: "phoenix_api/", read: /Work\.get_work_order\(/ },
 ];
 
 describe("the emitted workflow binds the `id` parameter on every backend (F-025)", () => {

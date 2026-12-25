@@ -140,7 +140,7 @@ const SITES: Record<string, Site> = {
   "node `find(C)`": {
     platform: "node",
     file: "/c/dispatch.ts",
-    anchor: "export async function dispatchGetOrderByStatusQuery(",
+    anchor: "export async function dispatchGetOrderByStatus(",
     end: "\n}",
     raises: ["if (order === null) {", 'throw new AggregateNotFoundError("not_found");'],
     forbidden: [SPACE_SPELLING],
@@ -150,7 +150,7 @@ const SITES: Record<string, Site> = {
   "dotnet `getBy`": {
     platform: "dotnet",
     file: "Infrastructure/Repositories/OrderRepository.cs",
-    anchor: "public async Task<Order> GetByCode(",
+    anchor: "public async Task<Order> GetByCodeAsync(",
     end: "public async",
     raises: ['?? throw new AggregateNotFoundException("not_found");'],
     forbidden: [SPACE_SPELLING],

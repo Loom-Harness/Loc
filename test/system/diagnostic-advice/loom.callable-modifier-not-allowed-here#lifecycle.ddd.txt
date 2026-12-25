@@ -1,0 +1,7 @@
+// advice: A lifecycle action carries a header 'requires' gate.
+system P { user { id: string  role: string }
+ subdomain S { context C has handlers {
+ 
+ aggregate Thing { code: string
+ create() requires currentUser.id == "a" { }
+ } } } }

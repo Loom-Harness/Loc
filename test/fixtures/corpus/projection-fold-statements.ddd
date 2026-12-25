@@ -94,28 +94,21 @@ system FoldStatementsSys {
           tags -= e.tag
         }
       }
-      // The read model from a handler body, through the readers its read
-      // routes call: every row, one row by key (absent → the route's 404),
-      // and the rows handed back as the projection's own wire shape.
+      // One row of the read model from a handler body, through the reader its
+      // by-key route calls (absent → the route's 404).
       queryHandler BoardEntries(accountId: Account id): int {
-        let all = AccountBoard.all()
         let one = AccountBoard.get(accountId)
-        return one.entries * 10 + all.count
+        return one.entries * 10
       }
       queryHandler BoardRow(accountId: Account id): AccountBoard {
         let one = AccountBoard.get(accountId)
         return one
-      }
-      queryHandler Boards(): AccountBoard[] {
-        let all = AccountBoard.all()
-        return all
       }
     }
   }
   api LedgerApi has routes(of: Ledger) {
     route GET "/boards/{accountId}/entries" -> Ledger.BoardEntries
     route GET "/boards/{accountId}" -> Ledger.BoardRow
-    route GET "/boards" -> Ledger.Boards
   }
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
@@ -145,11 +138,10 @@ system FoldStatementsSys {
     expect(closed.visits).toBe(2)
     expect(closed.tags.length).toBe(0)
     // The same rows read from handler bodies.
-    expect(api.ledger.boardEntries(a.id)).toBe(161)
+    expect(api.ledger.boardEntries(a.id)).toBe(160)
     let row = api.ledger.boardRow(a.id)
     expect(row.status).toBe("Closed")
     expect(row.entries).toBe(16)
-    expect(api.ledger.boards().length).toBe(1)
 
     // The derived surface, so each derived route has a runtime caller.
     expect(api.accounts.getById(a).status).toBe("Closed")

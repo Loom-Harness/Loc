@@ -73,25 +73,31 @@
       "method": "GET",
       "path": "/api/workflows/ship/instances",
       "status": 200,
-      "body": [
-        {
-          "gift": {
-            "row": 2,
-            "shelf": "b"
-          },
-          "itemId": "<volatile:key>",
-          "place": {
-            "row": 2,
-            "shelf": "b"
-          },
-          "tip": null,
-          "total": {
-            "amount": "12.5000",
-            "currency": "EUR"
-          },
-          "weight": 1.75
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "gift": {
+              "row": 2,
+              "shelf": "b"
+            },
+            "itemId": "<volatile:key>",
+            "place": {
+              "row": 2,
+              "shelf": "b"
+            },
+            "tip": null,
+            "total": {
+              "amount": "12.5000",
+              "currency": "EUR"
+            },
+            "weight": 1.75
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 6,

@@ -22,7 +22,7 @@ const model = (
 ) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       event Bumped { by: int }
       aggregate Audit { note: string }
       aggregate Ledger is appendOnly {

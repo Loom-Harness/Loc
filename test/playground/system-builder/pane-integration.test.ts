@@ -75,7 +75,6 @@ const SRC = `system Shop {
       }
     }
 
-    repository Orders for Order { }
     criterion OrdersByStatus(s: string) of Order = status == s
   }
 }`;

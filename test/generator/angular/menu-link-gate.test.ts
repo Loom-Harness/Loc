@@ -6,9 +6,11 @@
 // actually gated, so an `ng build` strict run sees no unused member.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
-const SYS = (opts: { authUi: boolean; gate: string }) => `
+const SYS = (opts: { authUi: boolean; gate: string }) =>
+  bindUiApis(`
 system Helpdesk {
   roles { manager }
   user { id: string role: string permissions: string[] }
@@ -40,7 +42,7 @@ system Helpdesk {
   }
   deployable web { platform: web design: angularMaterial targets: api ui: WebApp port: 3004${opts.authUi ? " auth: ui" : ""} }
 }
-`;
+`);
 
 function find(files: Map<string, string>, suffix: string): string {
   for (const [k, v] of files) if (k.endsWith(suffix)) return v;

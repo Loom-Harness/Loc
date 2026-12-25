@@ -1,3 +1,0 @@
-{
-  "test/system/api-binding-validation.test.ts#d8cf542601 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge"}
-}

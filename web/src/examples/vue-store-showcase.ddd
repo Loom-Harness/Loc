@@ -30,8 +30,6 @@ system VueStoreShowcase {
 
   ui WebApp {
     framework: vue
-    api Sales: SalesApi
-
     // Shared client-side state container.  In-memory (no persist:/sync:).
     store Cart {
       state {
@@ -119,7 +117,7 @@ system VueStoreShowcase {
     platform: web
     design: vuetify
     targets: api
-    ui: WebApp { Sales: api }
+    ui: WebApp
     port: 3001
   }
 }

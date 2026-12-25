@@ -12,7 +12,6 @@ system RtShop {
   }
   api SalesApi has routes(of: Sales)
   ui SalesAdmin {
-    api Sales: SalesApi
     on Sales.OrderPlaced(e) { toast("order placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
@@ -29,7 +28,7 @@ system RtShop {
   deployable web {
     platform: web
     design: mantine
-    ui: SalesAdmin { Sales: backend }
+    ui: SalesAdmin
     targets: backend
     port: 3000
   }

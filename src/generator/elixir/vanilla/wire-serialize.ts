@@ -541,7 +541,7 @@ function renderShapeSerialize(
         const each = `&${money ? "__money_round" : "__decimal_num"}/1`;
         const optional = (provenancedCarrier(wf.type) ?? wf.type).kind === "optional";
         ve = optional
-          ? `(case ${ve} do nil -> nil; loom_list -> Enum.map(loom_list, ${each}) end)`
+          ? `(case ${ve} do nil -> nil; __items -> Enum.map(__items, ${each}) end)`
           : `Enum.map(${ve}, ${each})`;
       }
       // RS-18 / M-T6.12 — a provenanced field ships its value and the lineage

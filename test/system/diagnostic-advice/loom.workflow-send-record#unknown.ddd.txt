@@ -1,0 +1,20 @@
+// advice: mark the record `published`
+system S {
+  subdomain M {
+    context Ordering has handlers {
+      aggregate Order has crud { code: string }
+      
+      workflow Place { create(qty: int) { send Billing.Charge { amount: qty } } }
+    }
+    context Billing has handlers {
+      aggregate Bill has crud { code: string }
+      published command Charge { amount: int }
+      commandHandler ChargeHandler(cmd: Charge) { }
+      
+    }
+  }
+  storage pg { type: postgres }
+  resource os { for: Ordering, kind: state, use: pg }
+  resource bs { for: Billing, kind: state, use: pg }
+  deployable api { platform: node, contexts: [Ordering, Billing], dataSources: [os, bs], port: 3000, serves: none }
+}

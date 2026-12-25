@@ -1,5 +1,7 @@
 # D-FAILURE-MODEL — Loom has no exceptions: each failure kind has one construct, and an expected failure is a value the caller must handle
 
+**Reference:** [ch 06 § `return` — the exception-less outcome](../language-reference/06-behavior-and-statements.md#return--the-exception-less-outcome), [ch 13 § Expected failures](../language-reference/13-workflows.md#expected-failures)
+
 **Status:** PINNED (owner rulings 2026-10-25 on #4134, #4146, #3951, #3916;
 parent #4120).
 
@@ -103,10 +105,10 @@ no event; the route translates the error exactly as an operation route does.
 ```ddd
 workflow Pay {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
-    let r = send WithdrawAccountCommand { id: account, amt: amt }
+    let r = send WithdrawAccount { id: account, amt: amt }
     match r {
       int left => { return Receipt { left: left } }
-      Insufficient e => { send CreateNoteCommand { text: "declined" }  fail PaymentDeclined { available: amt - e.needed } }
+      Insufficient e => { send CreateNote { text: "declined" }  fail PaymentDeclined { available: amt - e.needed } }
     }
   }
 }
@@ -118,7 +120,7 @@ workflow Pay {
 });
 } catch (err) { if (err !== rollback) throw err; }
 if (!(workflowResult.type === "PaymentDeclined")) await deferredEvents.flush();
-if (workflowResult.type === "PaymentDeclined") return httpCtx.json({ ...workflowResult, … status: 409 … }, 409, …);
+if (workflowResult.type === "PaymentDeclined") return c.json({ ...workflowResult, … status: 409 … }, 409, …);
 ```
 
 (.NET rolls back the `IUnitOfWork` transaction and leaves the event deferral

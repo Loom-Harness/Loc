@@ -81,7 +81,7 @@ system Helpdesk {
     platform: web
     design: shadcn
     targets: api
-    ui: WebApp
+    ui: WebApp { SupportApi: api }
     port: 3001
     auth: ui
   }

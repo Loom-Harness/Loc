@@ -24,7 +24,7 @@
 //      by `validators/payload.ts` (`loom.payload-name-conflict`).
 //   2. loom.duplicate-field          — property / derived / containment
 //      *field* names must be unique within an aggregate / value object /
-//      event (they all lower to one member of the wire shape).  Duplicate
+//      event / workflow / projection (they all lower to one member of the wire shape).  Duplicate
 //      entity-part *type* names and reserved `derived display`/`inspect`
 //      collisions are owned by `validators/structural.ts`; payload fields by
 //      `validators/payload.ts` (`loom.payload-duplicate-field`).
@@ -37,23 +37,19 @@
 //      Layer 3-4).  A `route -> Context.<name>` resolves the bare name against
 //      the UNION of both kinds, so a collision silently deduplicates in the
 //      resolver and a route would dispatch ambiguously.
-//   6. loom.duplicate-repository     — within a context, at most one
-//      `repository … for X` per aggregate.  A repository is body-less and its
-//      surface is the shared verb contract (D-REPOSITORY-CONTRACT), so a
-//      second one is only another name for the same store; the backends emit
-//      one repository class per aggregate and resolve operations per
-//      aggregate, so the alias would either crash an emitter or quietly share
-//      the first one's class.
 
 import type { AstNode, ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import type {
   Aggregate,
   BoundedContext,
+  DomainService,
   EnumDecl,
   EventDecl,
   Model,
   Parameter,
+  PortDecl,
+  Property,
   ValueObject,
 } from "../generated/ast.js";
 import {
@@ -62,15 +58,18 @@ import {
   isCommandHandler,
   isContainment,
   isDerivedProp,
+  isDomainService,
   isEntityPart,
   isEnumDecl,
   isEventDecl,
   isFunctionDecl,
   isOperation,
+  isPortDecl,
+  isProjection,
   isProperty,
   isQueryHandler,
-  isRepository,
   isValueObject,
+  isWorkflow,
 } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
@@ -118,6 +117,30 @@ function checkContextTypeNames(ctx: BoundedContext, accept: ValidationAcceptor):
   );
 }
 
+/** The context members a call or a clause finds by name within their kind. */
+const NAMED_KINDS: Readonly<Record<string, string>> = {
+  Channel: "channel",
+  Criterion: "criterion",
+  DomainService: "domainService",
+  PortDecl: "port",
+  Projection: "projection",
+  Retrieval: "retrieval",
+};
+
+/** Two members of one kind and name: a reference finds the first, and the
+ *  second's body is never used. */
+function checkNamedMembers(ctx: BoundedContext, accept: ValidationAcceptor): void {
+  for (const [type, kind] of Object.entries(NAMED_KINDS)) {
+    const named = ctx.members.filter((m): m is typeof m & { name: string } => m.$type === type);
+    reportDuplicates(
+      named.map((m) => ({ name: m.name, node: m })),
+      "loom.duplicate-declaration",
+      (name) => diagMessage("loom.duplicate-declaration", { ctx: ctx.name, kind, name }),
+      accept,
+    );
+  }
+}
+
 /** Application-layer handler names within a context — `commandHandler` /
  *  `queryHandler` context members share one route-target namespace
  *  (`route -> Context.<name>`), so a handler whose name an earlier handler in
@@ -139,26 +162,6 @@ function checkHandlerNames(ctx: BoundedContext, accept: ValidationAcceptor): voi
         seen.add(m.name);
       }
     }
-  }
-}
-
-/** One repository per aggregate root within a context: the first
- *  `repository … for X` owns X, every later one is refused. */
-function checkRepositoryTargets(ctx: BoundedContext, accept: ValidationAcceptor): void {
-  const owner = new Map<string, string>();
-  for (const m of ctx.members) {
-    if (!isRepository(m)) continue;
-    const agg = m.aggregate.ref?.name ?? m.aggregate.$refText;
-    const first = owner.get(agg);
-    if (first === undefined) {
-      owner.set(agg, m.name);
-      continue;
-    }
-    accept(
-      "error",
-      diagMessage("loom.duplicate-repository", { name: m.name, agg, first, ctxName: ctx.name }),
-      { node: m, property: "aggregate", code: "loom.duplicate-repository" },
-    );
   }
 }
 
@@ -217,6 +220,25 @@ function checkMemberNamespace(
   }
 }
 
+/** An entity part carries a back-reference to its owning aggregate that no
+ *  source declares: \`parentId\`, the property over its \`<parent>_id\` foreign
+ *  key.  A declared member of the name is a second property of it. */
+function checkPartParentId(
+  part: string,
+  members: readonly AstNode[],
+  accept: ValidationAcceptor,
+): void {
+  for (const m of members) {
+    if (!isProperty(m) && !isDerivedProp(m) && !isContainment(m)) continue;
+    if (m.name !== "parentId") continue;
+    accept("error", diagMessage("loom.member-name-collision#part-parent", { part }), {
+      node: m,
+      property: "name",
+      code: "loom.member-name-collision",
+    });
+  }
+}
+
 /** Field-position names on a value object — properties and derived fields
  *  (value objects cannot contain entities). */
 function checkValueObjectFieldNames(vo: ValueObject, accept: ValidationAcceptor): void {
@@ -248,6 +270,34 @@ function checkEnumValueNames(en: EnumDecl, accept: ValidationAcceptor): void {
     en.values.map((v) => ({ name: v.name, node: v })),
     "loom.duplicate-enum-value",
     (name) => `Duplicate value '${name}' in enum '${en.name}'.`,
+    accept,
+  );
+}
+
+/** The state fields of a workflow, or the columns of a projection. */
+function checkFieldNames(
+  fields: readonly Property[],
+  owner: string,
+  accept: ValidationAcceptor,
+): void {
+  reportDuplicates(
+    fields.map((f) => ({ name: f.name, node: f })),
+    "loom.duplicate-field",
+    (name) => `Duplicate field '${name}' in ${owner}.`,
+    accept,
+  );
+}
+
+/** A service's or port's operations are called by name, with no overloads. */
+function checkServiceOperationNames(
+  owner: DomainService | PortDecl,
+  accept: ValidationAcceptor,
+): void {
+  const what = isDomainService(owner) ? "domainService" : "port";
+  reportDuplicates(
+    owner.operations.map((o) => ({ name: o.name, node: o })),
+    "loom.duplicate-operation",
+    (name) => diagMessage("loom.duplicate-operation", { name, owner: `${what} '${owner.name}'` }),
     accept,
   );
 }
@@ -296,18 +346,24 @@ export function checkDuplicateNames(model: Model, accept: ValidationAcceptor): v
   for (const node of modelContents(model)) {
     if (isBoundedContext(node)) {
       checkContextTypeNames(node, accept);
+      checkNamedMembers(node, accept);
       checkHandlerNames(node, accept);
-      checkRepositoryTargets(node, accept);
     } else if (isAggregate(node)) {
       checkAggregateFieldNames(node, accept);
       checkMemberNamespace(`aggregate '${node.name}'`, node.members, accept);
     } else if (isEntityPart(node)) {
       checkMemberNamespace(`entity '${node.name}'`, node.members, accept);
+      checkPartParentId(node.name, node.members, accept);
     } else if (isValueObject(node)) {
       checkValueObjectFieldNames(node, accept);
       checkMemberNamespace(`value object '${node.name}'`, node.members, accept);
     } else if (isEventDecl(node)) checkEventFieldNames(node, accept);
     else if (isEnumDecl(node)) checkEnumValueNames(node, accept);
+    else if (isProjection(node))
+      checkFieldNames(node.members.filter(isProperty), `projection '${node.name}'`, accept);
+    else if (isWorkflow(node))
+      checkFieldNames(node.members.filter(isProperty), `workflow '${node.name}'`, accept);
+    else if (isDomainService(node) || isPortDecl(node)) checkServiceOperationNames(node, accept);
 
     if (hasParams(node)) checkParamNames(node, accept);
   }
