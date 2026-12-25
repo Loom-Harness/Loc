@@ -1176,13 +1176,16 @@ export function cloneTypeHead(t: TypeRef | TypeAtom): TypeRef {
 /** A cloned `Context.Name` type keeps the declaration its source names: the
  *  qualifier resolves where it was written, not from the clone's position.  A
  *  bare name is re-read by name from the clone, as every synthesised reference
- *  is. */
+ *  is.  The clone reads the source's reference on each access, never a copy of
+ *  its target: a rebuild unlinks the source's reference and not the clone's, so
+ *  a copy would outlive a declaration that was edited or removed. */
 export function carryTarget(clone: TypeRef, source: IdType | NamedType): TypeRef {
-  const target = source.target.$refText.includes(".") ? source.target.ref : undefined;
-  if (target)
+  if (source.target.$refText.includes("."))
     (clone.base as IdType | NamedType).target = {
       $refText: source.target.$refText,
-      ref: target,
+      get ref() {
+        return source.target.ref;
+      },
     } as never;
   return clone;
 }

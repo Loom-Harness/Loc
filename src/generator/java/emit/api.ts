@@ -18,14 +18,10 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import type { ApiOperationIR } from "../../../ir/util/api-surface.js";
-import {
-  apiStatusContext,
-  deriveAggregateOperations,
-  isAllFind,
-  relativeOpPath,
-} from "../../../ir/util/api-surface.js";
+import { apiStatusContext, isAllFind, relativeOpPath } from "../../../ir/util/api-surface.js";
 import { commandBodyOptional } from "../../../ir/util/command-body.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../../ir/util/denial-detail.js";
+import { deriveAggregateOperations } from "../../../ir/util/derived-operations.js";
 import { valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { listReadFind } from "../../../ir/util/read-gates.js";
 import {

@@ -19,7 +19,7 @@ system Ledger {
       event Deposited { account: Account id, amount: int }
       event Withdrawn { account: Account id, amount: int }
       event Tagged { account: Account id, tag: string }
-      event Charged { account: Account id, amt: int }
+      event Charged { account: Account id, amt: money }
       event Boxed { account: Account id, label: string }
 
       aggregate Account persistedAs: eventLog {
@@ -50,7 +50,7 @@ system Ledger {
           emit Tagged { account: id, tag: tag }
         }
 
-        operation charge(amt: int) {
+        operation charge(amt: money) {
           precondition amt > 0
           emit Charged { account: id, amt: amt }
         }

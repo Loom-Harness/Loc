@@ -15,7 +15,7 @@ const buildAndGenerate = generateSystemFiles;
 const SCAFFOLD = `
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer is optimisticallyConcurrent { name: string }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api SalesApi has routes(of: Sales)

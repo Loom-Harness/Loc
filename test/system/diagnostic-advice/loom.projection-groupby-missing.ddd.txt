@@ -1,0 +1,9 @@
+// advice: 'group by t.name' for 'nm = t.name'
+system S {
+  user { id: string  role: string }
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string  n: int }
+    event Ev is tenantOwned { p: Thing id }
+projection B { nm: string  c: int from Thing as t group by t.name select nm = t.name, c = count() }
+  } }
+}

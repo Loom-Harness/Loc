@@ -5,27 +5,23 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.stamp-field-missing":
+    "11-capabilities-filters-stamps.md#stamp-oncreateonupdate-----lifecycle-assignments",
   "loom.unconstructible-server-field":
     "03-domain-modeling.md#a-server-owned-field-must-have-a-value",
-  "loom.containment-cycle": "03-domain-modeling.md#entity-parts--contains",
 
   // --- src/language/validators/structural.ts (M-T9.56 drain) --------------
   "loom.member-name-collision": "03-domain-modeling.md#aggregate",
+  "loom.valueobject-recursive": "03-domain-modeling.md#valueobject",
   "loom.valueobject-contains-entity": "03-domain-modeling.md#valueobject",
-  "loom.containment-optional-collection": "03-domain-modeling.md#entity-parts--contains",
-  "loom.containment-required-unset": "03-domain-modeling.md#entity-parts--contains",
-  "loom.containment-foreign-part": "04-type-system.md#x-id--cross-aggregate-references",
 
   // --- src/language/validators/_shared.ts (M-T9.56 drain) -----------------
   "loom.aggregate-not-constructible": "03-domain-modeling.md#aggregate",
-  "loom.entity-field-modifier": "03-domain-modeling.md#entity-parts--contains",
   "loom.provenanced-part-field": "20-observability-provenance.md#provenanced-fields",
-  "loom.entity-part-param-unsupported": "03-domain-modeling.md#entity-parts--contains",
   "loom.update-gate-suggestion": "03-domain-modeling.md#access-modifiers",
   "loom.valueobject-no-required-field": "../migrations.md#how-ir-maps-to-tables",
   "loom.crud-hard-delete":
     "../scaffold-macros.md#crud-delete-under-softdeletable--loomcrud-hard-delete",
-  "loom.entity-field-optional-collection": "04-type-system.md#collections--t",
   "loom.id-target-not-identity": "04-type-system.md#x-id--cross-aggregate-references",
 
   // --- src/language/validators/types.ts (M-T9.56 drain) --------------------

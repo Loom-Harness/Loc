@@ -12,7 +12,7 @@ import type { EnrichedLoomModel, LoomModel } from "../../../src/ir/types/loom-ir
 // is what lets the playground's API view describe the generated backend's HTTP
 // surface without parsing generated source or booting anything, and keeps the
 // view correct for a .NET / Java / Phoenix / Python deployable too.
-import { deriveContextOperations } from "../../../src/ir/util/api-surface.js";
+import { deriveContextOperations } from "../../../src/ir/util/derived-operations.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 // `system/index` (multi-backend system generation) is NOT imported statically:
 // it pulls the generation registry → every backend generator (.NET / Java /

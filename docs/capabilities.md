@@ -357,6 +357,9 @@ stamp onCreate { createdAt := now()  updatedAt := now() }
 stamp onUpdate { updatedAt := now() }
 ```
 
+A context-level stamp lands on every aggregate of the context, so each of them
+declares the fields it writes (`loom.stamp-field-missing`).
+
 A non-optional `updatedAt`-style column is filled on insert only by the
 `onCreate` assignment; an `onUpdate`-only target (an edit counter, a
 `touchedAt: datetime?`) keeps its declared default or stays absent on a

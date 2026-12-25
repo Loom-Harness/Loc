@@ -577,6 +577,8 @@ CREATE INDEX "orders_code_idx" ON "orders"."orders" ("code");
 CREATE INDEX "orders_status_code_idx" ON "orders"."orders" ("status", "code");
 ```
 
+An entry goes on the table that holds the field. A subtype of a `sharedTable` hierarchy is indexed on the shared table, and a field of an `ownTable` abstract base on each concrete subtype's table. An entry no table column can carry is `loom.resource-index-no-column`: a field of an aggregate stored as an event stream or a JSON document, of a part folded into an `embedded` root, or a value object or collection that a relational table spreads over several columns or a child table.
+
 ### `use: <Api>` — the typed in-system client
 
 Bind an `api` instead of a `storage` on a `kind: api` resource and the caller gets a **typed** client for a sibling deployable — named operations, derived request/response types, and a compose address derived from the servers' service slug + port (no `baseUrl` is authored). Binding an api on any other kind is `loom.resource-api-target-kind`; the api must be served by exactly one backend deployable (`loom.resource-api-unserved` / `loom.resource-api-ambiguous-server`), and a deployable may not wire a resource pointing at an api it serves itself (`loom.resource-api-self-call` — call the context in-process). Every backend emits the typed client; the untyped `get` / `post` verbs over a `storage restApi` binding are the escape hatch for an api Loom does not own.

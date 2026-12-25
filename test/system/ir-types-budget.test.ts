@@ -75,7 +75,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `tenant` source (absent when it declares no `tenant:` clause) and its
   // `adapterNames` (absent when it binds no adapter, so a model without ports
   // lowers to the IR it always did).
-  "deployment.ts": 23,
+  "deployment.ts": 21,
 
   // `exists` carries `forWrite` (only on `for write`), `read` (only in an
   // in-app gate position; a query-position quantifier has no read) and
@@ -85,12 +85,13 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // page's api call carries `paged` only on a list read that answers one page and
   // `responseType` only on an explicit route, `answersId` only on a `create` call,
   // `tenantLink` only on a link to a link-only route in a ui with a tenant
-  // switcher, `startsWorkflow` only on a workflow's start route named as a
-  // `WorkflowForm` operand, and `absent` on an `object` only for a constructed
-  // command that leaves an optional field out.  A
+  // switcher, and `startsWorkflow` only on a workflow's start route named as a
+  // `WorkflowForm` operand; a literal carries `origin` only where it is the
+  // unknown-permission sentinel, and an `object` `absent` only
+  // where a constructed command leaves an optional field out.  A
   // variant arm carries `ok` only when it is the `Ok` arm of an operation that
   // answers nothing.
-  "expr.ts": 46,
+  "expr.ts": 47,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
@@ -103,8 +104,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `Masked.maskUnless`: absent on every field that declares no `mask unless`.
   // An event's `capabilities` is absent when it carries none, and the
   // `declaredPublished` mark on an event, enum, value object and record when
-  // the declaration is internal to its context.
-  "lowered.ts": 3,
+  // the declaration is internal to its context.  A resource binding's
+  // `keyPrefix` and `ttl` are absent when not declared.
+  "lowered.ts": 5,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's

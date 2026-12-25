@@ -74,6 +74,7 @@ import type {
   SystemIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
+import { loweredDataSource } from "../types/lowered.js";
 import { fieldMask } from "../util/mask-of.js";
 import { aggregateIsEventSourced } from "../util/resolve-datasource.js";
 import { responseWireFor } from "../util/response-wire.js";
@@ -226,7 +227,7 @@ function stanceOf(restrictions: readonly ReadRestriction[], masked: readonly str
 }
 
 function entryPrefixFor(sys: SystemIR, ds: DataSourceIR, agg: AggregateIR, stance: string): string {
-  const base = ds.keyPrefix ?? `${snake(sys.name)}:${snake(ds.contextName)}:`;
+  const base = loweredDataSource(ds).keyPrefix ?? `${snake(sys.name)}:${snake(ds.contextName)}:`;
   const sep = base.length === 0 || base.endsWith(":") ? "" : ":";
   const home = sys.subdomains.flatMap((sd) => sd.contexts).find((c) => c.name === ds.contextName);
   const shape = wireShapeOf(home?.payloads ?? [], agg);
@@ -332,7 +333,7 @@ function decide(
     resource: ds.name,
     storage: ds.storageName,
     storageType,
-    ttlSeconds: ds.ttl ?? DEFAULT_CACHE_TTL_SECONDS,
+    ttlSeconds: loweredDataSource(ds).ttl ?? DEFAULT_CACHE_TTL_SECONDS,
     entryPrefix: entryPrefixFor(sys, ds, agg, stanceOf(restrictions, masked)),
     scope: principalInputs(inputs),
     evictOn: CACHE_EVICTING_WRITES,

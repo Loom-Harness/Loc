@@ -1,0 +1,6 @@
+// advice: Delete both declarations: the aggregate is read through its own name
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
+  } }
+}

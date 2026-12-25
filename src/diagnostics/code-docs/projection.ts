@@ -22,6 +22,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.paged-list-unsupported": "10-repositories-and-queries.md#orderall--the-paged-queryhandler",
   "loom.paged-query-handler-shape":
     "10-repositories-and-queries.md#orderall--the-paged-queryhandler",
+  "loom.projection-select-type": "10-repositories-and-queries.md#query-time--from--select-",
   "loom.projection-key-assign": "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.projection-accumulate-optional":
     "10-repositories-and-queries.md#folded--keyed-by--one-event",

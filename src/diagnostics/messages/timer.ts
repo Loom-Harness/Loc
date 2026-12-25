@@ -31,7 +31,8 @@ export const messages = {
     `reactor '${p.reactor}' runs on timer '${p.timer}', which has no tenant, but reads the ` +
     `tenant-owned aggregate '${p.agg}' through \`${p.read}\`.  The read's tenant filter would match ` +
     `nothing.  Make the cross-tenant read explicit: widen the read with \`ignoring tenantOwned\` ` +
-    `(\`Repo.all(C) ignoring tenantOwned\`, \`Repo.getBy(…) ignoring tenantOwned\`).`,
+    `(\`<Aggregate>.all(C) ignoring tenantOwned\`, \`<Aggregate>.getBy(…) ignoring tenantOwned\`), or enter one ` +
+    `tenant with \`with currentTenant = … { … }\` and read inside it.`,
   "loom.timer-event-shape#not-infrastructure-only": (p: {
     name: unknown;
     event: unknown;

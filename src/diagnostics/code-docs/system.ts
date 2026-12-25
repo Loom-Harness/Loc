@@ -6,7 +6,8 @@
 
 export const anchors: Readonly<Record<string, string>> = {
   "loom.deployable-channel-unrelated": "../channels.md#listing-errors",
-  "loom.resource-index-no-column": "14-apis-storage-resources-channels.md#resource",
+  "loom.resource-api-args": "../resources.md#rules",
+  "loom.resource-index-no-column": "14-apis-storage-resources-channels.md#manual-indexes",
   "loom.api-call-unmatched": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-use-not-a-call": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-unknown-operation": "../page-metamodel.md#calling-an-api-operation",
@@ -40,20 +41,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.targets-misplaced": "02-systems-and-topology.md#frontend-platforms--targets",
   "loom.platform-unknown": "02-systems-and-topology.md#deployable",
   "loom.platform-version-unknown": "02-systems-and-topology.md#backend-platforms",
-
-  // --- the gateway platform's `gathers:` clause -----------------------------
-  "loom.gateway-gathers-misplaced": "02-systems-and-topology.md#gateway-platform--gathers",
-  "loom.gateway-gathers-missing": "02-systems-and-topology.md#gateway-platform--gathers",
-  "loom.gateway-clause-invalid": "02-systems-and-topology.md#gateway-platform--gathers",
-  "loom.gateway-path-invalid": "02-systems-and-topology.md#gateway-platform--gathers",
-  "loom.gateway-path-duplicate": "02-systems-and-topology.md#gateway-platform--gathers",
-  "loom.gateway-part-duplicate": "02-systems-and-topology.md#gateway-platform--gathers",
-  "loom.gateway-apps-misplaced": "02-systems-and-topology.md#gateway-platform--gathers",
-  "loom.gateway-app-not-gathered": "02-systems-and-topology.md#gateway-platform--gathers",
-  "loom.gateway-app-duplicate": "02-systems-and-topology.md#gateway-platform--gathers",
-  "loom.gateway-part-not-web": "02-systems-and-topology.md#gateway-platform--gathers",
-  "loom.gateway-targets-mixed": "02-systems-and-topology.md#gateway-platform--gathers",
-  "loom.gateway-part-shared": "02-systems-and-topology.md#gateway-platform--gathers",
 
   // --- src/language/validators/datasource.ts (M-T9.56 drain) --------------
   "loom.storage-type-unknown": "14-apis-storage-resources-channels.md#storage",

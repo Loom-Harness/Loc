@@ -1899,9 +1899,8 @@ system S {
 }`),
 
   // An e2e operation call's optional THIRD argument in a shape the renderer
-  // does not read — it used to be dropped silently, so a test that MEANT to
-  // send a stale `If-Match` sent none (M-T6.91).  `{ version: 1 }` is the
-  // natural misspelling of `{ ifMatch: 1 }`.
+  // does not read: a test that means to send a stale `If-Match` would send
+  // none.  `{ version: 1 }` is the natural misspelling of `{ ifMatch: 1 }`.
   "loom.e2e-call-options": withPlurals(`
 system S {
   subdomain D { context C has handlers {

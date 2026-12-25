@@ -64,7 +64,7 @@ export const messages = {
   "loom.removed-layout": () =>
     "`layout` is removed: a ui's shell is its `frame:` (`frame: Frame { banner: …, nav: …, footer: … }`, or `frame: none` for no shell), and a page takes no `layout:`.",
   "loom.removed-menu": () =>
-    "`menu { … }` is removed: a ui's navigation is its frame's `nav:` (`frame: Frame { nav: Nav { NavLink { \"Orders\", to: Orders() } } }`).",
+    "`menu { … }` is removed: a ui's navigation is its frame's `nav:` (`frame: Frame { nav: Nav { NavLink { Orders(), label: \"Orders\" } } }`).",
   "loom.removed-audited": () =>
     "`audited` is not part of the language: audit is a property of the data. Write `is changeAudited` on the aggregate or context (it records every row written, whichever operation or workflow wrote it) and drop `audited` from operations, creates and destroys.",
   "loom.removed-auditable": () =>

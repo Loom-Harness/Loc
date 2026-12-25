@@ -306,6 +306,6 @@ system S {
   },
   "ObjectFieldInit.name": {
     resolves: "loom.seed-unknown-field",
-    fixture: fx(thing(undefined, '    seed { Thing { nope: "a" } }'), "nope"),
+    fixture: fx(thing(undefined, '    seed { Thing { name: "n", nope: "a" } }'), "nope"),
   },
 };

@@ -186,7 +186,7 @@ language Domain { term Customer { plural: Customers } }
           page X {
             route: "/x"
             body: Stack {
-              Text { Sales.Customer.all.data },
+              Text { Sales.Customer.all.data.count },
               Text { Sales.Customer.all.isLoading },
               Text { Sales.Customer.all.error }
             }

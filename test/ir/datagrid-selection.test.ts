@@ -65,7 +65,7 @@ describe("DataGrid selection — state binding", () => {
     expect(hit?.severity).toBe("error");
     // Names the offending ref and the fix.
     expect(hit?.message).toContain("'pickd'");
-    expect(hit?.message).toContain("state { selectedIds: String[] }");
+    expect(hit?.message).toContain("state { selectedIds: string[] }");
     expect(hit?.source).toBe("page 'X'");
   });
 

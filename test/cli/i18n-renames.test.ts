@@ -14,16 +14,20 @@ import { withPlurals } from "../_helpers/plurals.js";
 const model = (opts: { order: string; ctx?: string; field?: string; migration?: string }) => `
   system S {
     subdomain M {
-      context Sales {
+      context Sales has handlers {
         enum Status { Open, Closed }
         ${opts.ctx === "Sales" || !opts.ctx ? `aggregate ${opts.order} has crud { ${opts.field ?? "qty"}: int }` : ""}
       }
-      context Billing {
+      context Billing has handlers {
         ${opts.ctx === "Billing" ? `aggregate ${opts.order} has crud { ${opts.field ?? "qty"}: int }` : ""}
       }
     }
+    api MApi has routes(of: M)
     ui WebApp has scaffold(subdomains: [M]) { }
-    deployable api { platform: node, contexts: [Sales, Billing], port: 3000, serves: none }
+    storage pg { type: postgres }
+    resource stSales { for: Sales, kind: state, use: pg }
+    resource stBilling { for: Billing, kind: state, use: pg }
+    deployable api { platform: node, contexts: [Sales, Billing], dataSources: [stSales, stBilling], port: 3000, serves: MApi }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
   ${opts.migration ?? ""}

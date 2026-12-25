@@ -130,7 +130,8 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
   "stmt:match-await-standard-op@action": (fw) =>
     ownedWitness(fw, {
       contextExtra: `error Rejected { reason: string }`,
-      aggBody: `operation confirm(): Customer or Rejected { name := "c" }`,
+      aggBody: `operation confirm(): Customer or Rejected { name := "c" }
+        destroy { }`,
       pageExtra: `state { message: string = "" }
       action go() {
         match await Sales.Customer.delete() {

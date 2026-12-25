@@ -33,6 +33,10 @@ const SORTED = [
    *  resolved against the api's routed operations and rendered through the
    *  operation's hooks. */
   "call:apiOperation@page",
+  /** A call to an operation of an in-system api written as a statement in a
+   *  workflow or handler body (`orders.shipOrder(id)`), its answer discarded:
+   *  the typed call lowered into a `resource-call` statement. */
+  "call:bareRemoteApi@workflow",
   /** `X.create(…)` on an event-sourced aggregate whose `create(…)` action
    *  declares parameters: the call binds to the action's parameters and runs
    *  the action (`declaredCreateParams`, `src/language/factory-call.ts`). */

@@ -70,11 +70,6 @@ export interface DataSourceIR extends Sourced {
   apiName?: string;
   schema?: string;
   tablePrefix?: string;
-  keyPrefix?: string;
-  /** Cache TTL in seconds (the source's duration literal, converted).
-   *  Validator requires storage type to be cache-capable (e.g. redis) when
-   *  this is set. */
-  ttl?: number;
   isolationLevel?: "readUncommitted" | "readCommitted" | "repeatableRead" | "serializable";
   /** Set only when the resource declares `readonly:` — absence is "not
    *  declared", which the target-capability check tells apart from a

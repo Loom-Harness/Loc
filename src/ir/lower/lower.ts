@@ -113,7 +113,7 @@ import {
   isWorkflow,
   type TestBlock,
 } from "../../language/generated/ast.js";
-import { lowerLanguage } from "../../language/language-terms.js";
+import { lowerLanguage, projectLanguage } from "../../language/language-terms.js";
 import { buildModelTextIndex } from "../../language/model-text.js";
 import { isSettleLine, isSettleMatch } from "../../language/settle-line.js";
 import { stdFunctions } from "../../language/stdlib.js";
@@ -122,6 +122,7 @@ import { menuValue } from "../../language/validators/value-menus.js";
 import { descriptorFor } from "../../platform/metadata.js";
 import { builtinAggregate } from "../../util/builtin-aggregates.js";
 import { CAPABILITIES_TAG } from "../../util/capability-tag.js";
+import { inLanguageOf } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { parseDurationMs } from "../../util/timer.js";
 import { enrichContext } from "../enrich/enrichments.js";
@@ -192,19 +193,16 @@ import type {
 import { DEFAULT_SOURCE_LOCALE, lit } from "../types/loom-ir.js";
 import type {
   LoweredAggregateIR,
+  LoweredDataSourceIR,
   LoweredEnumIR,
   LoweredEventIR,
   LoweredPayloadIR,
   LoweredValueObjectIR,
 } from "../types/lowered.js";
 import { macroNameOf } from "../types/origin.js";
-import {
-  type ApiOperationIR,
-  deriveContextOperations,
-  operationCallName,
-  routeSlot,
-} from "../util/api-surface.js";
+import { type ApiOperationIR, operationCallName, routeSlot } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
+import { deriveContextOperations } from "../util/derived-operations.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
 import { pageRouteOperationsOf, type RouteOperation } from "../util/route-operations.js";
 import { verifyLoweredModel } from "../verify/verify-lowered.js";
@@ -312,7 +310,11 @@ export function lowerModel(model: Model): RawLoomModel {
 export function lowerProject(models: ReadonlyArray<Model>): RawLoomModel {
   // Every read of an expression the typing pass left unresolved travels with
   // the model, for `validateLoomModel` to refuse it (`loom.unresolved-type`).
-  const { result, sites } = collectUnresolvedTypes(() => lowerProjectBody(models));
+  const { result, sites } = collectUnresolvedTypes(() =>
+    inLanguageOf({ language: models.flatMap((m) => projectLanguage(m).language) }, () =>
+      lowerProjectBody(models),
+    ),
+  );
   // The well-formedness verifier runs on every lowering; what it finds travels
   // with the model for `validateLoomModel` to refuse (`loom.ir-ill-formed`).
   const violations = verifyLoweredModel(result);
@@ -1001,7 +1003,7 @@ function lowerSystem(
   const dataSources = members
     // A resource of an unknown kind is already an error; it binds nothing.
     .filter((m): m is Resource => m.$type === "Resource" && menuValue(m, "kind") !== undefined)
-    .map((d): DataSourceIR => {
+    .map((d): LoweredDataSourceIR => {
       // `use:` binds a physical `storage` OR an in-system `api` (M-T4.8).
       // Discriminate here rather than writing the ref name into
       // `storageName` for both — a storage lookup keyed by an api's name
@@ -1864,6 +1866,7 @@ function lowerCriterion(c: Criterion, env: Env): CriterionIR {
     params: c.params.map((p) => ({ name: p.name, type: lowerType(p.type) })),
     targetType,
     body: lowerExpr(c.body, bodyEnv),
+    origin: originFor(c),
   };
 }
 

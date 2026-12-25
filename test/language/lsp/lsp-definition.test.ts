@@ -204,3 +204,29 @@ describe("DefinitionProvider — member access", () => {
     });
   });
 });
+
+describe("DefinitionProvider — plain-name uses", () => {
+  const model = (at: { factory?: string; service?: string; arg?: string }, mark: string) => {
+    const decl = (name: string) => (mark === name ? `<|${name}|>` : name);
+    return `
+      system S {
+        subdomain ${decl("Core")} { context C {
+          aggregate ${decl("Payout")} { note: string }
+          domainService ${decl("Pricing")} { operation quote(n: int): int { return n } }
+          workflow W { create(n: int) {
+            let r = ${at.factory ?? ""}Payout.create(note: "x")
+            let q = ${at.service ?? ""}Pricing.quote(n)
+          } }
+        } }
+        api A has routes(of: ${at.arg ?? ""}Core)
+      }`;
+  };
+
+  it.each([
+    ["a factory receiver jumps to the Aggregate", { factory: "<|>" }, "Payout"],
+    ["a domain-service receiver jumps to the service", { service: "<|>" }, "Pricing"],
+    ["a macro argument jumps to the Subdomain", { arg: "<|>" }, "Core"],
+  ])("%s", async (_, at, name) => {
+    await expectDef({ text: model(at, name), index: 0, rangeIndex: 0 });
+  });
+});

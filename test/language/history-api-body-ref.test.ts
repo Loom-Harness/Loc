@@ -134,3 +134,60 @@ describe("the derived history(id) read in the phase-④ api-body allowlist", () 
     expect(offending).toContain("history");
   });
 });
+
+/** The "Available:" list of the unknown-operation refusal, or undefined. */
+async function availableFor(source: string): Promise<string[] | undefined> {
+  const hit = (await errorsFor(source)).find((e) => /Operation '\w+' is not declared/.test(e));
+  return /Available: (.*)\./.exec(hit ?? "")?.[1]?.split(", ");
+}
+
+describe("the unknown-operation list names only what the aggregate has", () => {
+  const BARE = "Product";
+  const CRUD = "Product has crud";
+  const paged = (source: string) =>
+    source.replace(
+      "aggregate Product",
+      "criterion Named(c: string) of Product = code == c\n      queryHandler FindNamed(c: string): Product paged { let r = Product.all(Named(c))  return r }\n      aggregate Product",
+    );
+  const inAction = (source: string) =>
+    source.replace(
+      "body: Stack {",
+      "action go() { let r = Sales.Product.nope() }\n      body: Stack {",
+    );
+
+  it("lists reads only for a read, matching what `of:` accepts", async () => {
+    expect(await availableFor(SYS("Sales.Product.nope()", BARE))).toEqual(["all", "byId"]);
+    expect(await availableFor(SYS("Sales.Product.nope()", CRUD))).toEqual(["all", "byId"]);
+  });
+
+  it("names a paged read only once a queryHandler runs it", async () => {
+    expect(await availableFor(paged(SYS("Sales.Product.nope()", BARE)))).toEqual([
+      "all",
+      "byId",
+      "findAllByNamed",
+    ]);
+  });
+
+  it.each([
+    "Sales.Product.all",
+    "Sales.Product.byId(id)",
+  ])("accepts the listed `%s`", async (of) => {
+    expect((await errorsFor(SYS(of, BARE))).filter((e) => /Product/.test(e))).toEqual([]);
+  });
+
+  it("offers create / update / delete only where the aggregate has them", async () => {
+    expect(await availableFor(inAction(SYS("Sales.Product.all", BARE)))).toEqual([
+      "all",
+      "byId",
+      "rename",
+    ]);
+    expect(await availableFor(inAction(SYS("Sales.Product.all", CRUD)))).toEqual([
+      "all",
+      "byId",
+      "create",
+      "delete",
+      "rename",
+      "update",
+    ]);
+  });
+});

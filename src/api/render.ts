@@ -14,6 +14,7 @@ import type { EnrichedLoomModel } from "../ir/types/loom-ir.js";
 import { type HatchKind, hatchContracts } from "../ir/util/hatch-contract.js";
 import { generateSystemsFromLoom, type SystemEmission } from "../system/index.js";
 import type { HatchFile } from "../util/hatch.js";
+import { inLanguageOf } from "../util/naming.js";
 import { loadMigratableSource } from "./evolve.js";
 import { type ChainFile, readChain } from "./migrate.js";
 
@@ -119,6 +120,14 @@ export async function hatches(
 
 /** The hatch list of an emission, sorted by path.  Shared with the CLI. */
 export function hatchViews(
+  hatchFiles: ReadonlyMap<string, HatchFile>,
+  loom: EnrichedLoomModel,
+  existing?: readonly string[],
+): HatchView[] {
+  return inLanguageOf(loom, () => hatchViewsIn(hatchFiles, loom, existing));
+}
+
+function hatchViewsIn(
   hatchFiles: ReadonlyMap<string, HatchFile>,
   loom: EnrichedLoomModel,
   existing?: readonly string[],

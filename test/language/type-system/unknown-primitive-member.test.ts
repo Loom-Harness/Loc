@@ -149,7 +149,7 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
      `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
     expect(e.join("\n")).toMatch(/'json' is an OPAQUE blob/);
-    expect(e.join("\n")).toMatch(/valueobject/);
+    expect(e.join("\n")).toMatch(/valueObject/);
   });
 
   it("flags a member on `File` — it has a wire shape, but not a readable one", async () => {

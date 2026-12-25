@@ -107,6 +107,9 @@ function catalogedSources(): string[] {
   // (`loom.import-not-found`), attached to the importing document after the
   // build: an LSP diagnostic literal, so only the orphan check applies.
   out.push(path.join("src", "language", "project-loader.ts"));
+  // The source-only parse refuses an `import` it cannot follow
+  // (`loom.import-unread`).
+  out.push(path.join("src", "language", "shared-services.ts"));
   // The same shape, one packet later (Wave C1 packet 1d-ii): the §18 emitter
   // sentinels that turned out to be UNREACHABLE on a validated model are kept
   // as internal FLOORS — a `throw new Error(diagMessage("loom.…#…-invariant"))`

@@ -3156,7 +3156,7 @@ PostfixExpr infers Expression:
 // ---------------------------------------------------------------------------
 // The `if`-condition ladder — the SAME precedence chain as `TernaryExpr` …
 // `PrimaryExpr` above, minus the three `{`-opening primaries (`BuilderCall`,
-// `ObjectLit`, `MatchExpr`) and the ternary / `??` bands.
+// `ObjectLit`, `MatchExpr`) and the ternary band.
 //
 // WHY a parallel ladder: the statement is `if <cond> '{' …`, and
 // `BuilderCall` is `ID '{' … '}'`.  With the full `Expression` the parser
@@ -3171,10 +3171,10 @@ PostfixExpr infers Expression:
 // walker see exactly the nodes they already handle.
 //
 // A `{`-opening or ternary form is still reachable in a condition — wrap it in
-// parentheses (`if (a ?? b) { … }`), since `ParenExpr` re-enters the full
-// `Expression`.
+// parentheses (`if (a ? b : c) { … }`), since `ParenExpr` re-enters the full
+// `Expression`; `bareConditionForm` (`parse-errors.ts`) says so.
 CondExpr infers Expression:
-    CondOrExpr;
+    CondOrExpr ({infer BinaryChain.head=current} (ops+='??' rest+=CondOrExpr)+)?;
 
 CondOrExpr infers Expression:
     CondAndExpr ({infer BinaryChain.head=current} (ops+='||' rest+=CondAndExpr)+)?;
@@ -3550,13 +3550,10 @@ terminal TEMPLATE_FORMAT: /,[^`}]*/;
 terminal DURATION: /[0-9]+(ms|s|m|h|d)/;
 terminal DECIMAL: /[0-9]+\.[0-9]+/;
 terminal INT returns number: /[0-9]+/;
-// Ticket-style trace identifier (`US-001`, `AC-001`, `SOL-001`).  Must
-// end in `-<digits>` so ordinary hyphen-free identifiers fall through
-// to ID and so expression subtraction that ends in an identifier
-// (`price-discount`) is never captured.  The only residual collision
-// is `name-<digits>` written with no surrounding spaces (e.g. `x-1`);
-// Loom's house style — and every example — spaces binary operators,
-// so this stays theoretical.  Declared before ID for longest-match
-// priority on inputs like `US-001`.
+// Ticket-style trace identifier (`US-001`, `AC-001`, `SOL-001`).  The same
+// characters spell a subtraction in an expression (`qty-1`), which no pattern
+// can tell apart, so the token builder replaces this one with a matcher that
+// answers only where a `TraceId` stands (`matchTraceId`, `template-support.ts`).
+// Declared before ID for longest-match priority there.
 terminal TRACE_ID: /[A-Za-z][A-Za-z0-9]*(-[A-Za-z0-9]+)*-[0-9]+/;
 terminal ID: /[_a-zA-Z][\w_]*/;

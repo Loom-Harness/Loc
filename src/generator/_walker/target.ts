@@ -1001,6 +1001,11 @@ export interface WalkerTarget {
    *  those targets read it. */
   renderInterpolation(jsExpr: string, exprType?: TypeIR, absent?: InterpolationAbsence): string;
 
+  /** The text of a `json` value, for a target whose markup takes no arbitrary
+   *  value as a child: React types one as `ReactNode`.  An absent value has no
+   *  text.  Omitted, the value is interpolated as it is. */
+  renderJsonText?(jsExpr: string): string;
+
   /** A RICH-TEXT sentence in child position — `Text { "Read the ", Bold { "terms" },
    *  " first" }`.  The message is ONE catalog entry whose emphasis is carried as
    *  `<b>` / `<i>` / `<code>` tags, so the translated sentence can reorder its

@@ -127,7 +127,7 @@ import {
 import { descriptorFor, factsFor } from "../platform/metadata.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { EVENT_STREAM_META_FIELDS } from "../util/event-stream.js";
-import { snake, upperFirst } from "../util/naming.js";
+import { inLanguageOf, snake, upperFirst } from "../util/naming.js";
 import {
   opHandler,
   opProjection,
@@ -1466,6 +1466,10 @@ function renderOpenApi(
  *  gets one.  Each reads the deployable's contexts as declared, so the
  *  document does not depend on the platform that serves it. */
 export function renderSystemOpenApi(sys: EnrichedDeclaredSystemIR): Map<string, string> {
+  return inLanguageOf(sys, () => renderSystemOpenApiIn(sys));
+}
+
+function renderSystemOpenApiIn(sys: EnrichedDeclaredSystemIR): Map<string, string> {
   const bySlug = new Map<string, string>();
   for (const d of sys.deployables) {
     if (d.gathers !== undefined || !descriptorFor(d.platform).needsDb) continue;
