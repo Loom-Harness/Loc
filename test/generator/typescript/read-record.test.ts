@@ -79,7 +79,7 @@ describe("read audit on node", () => {
 
   it("audit entries alone go out as one INSERT, with no transaction around it", () => {
     const recorder = files.get(RECORDER)!;
-    expect(recorder).toContain("(db, events).appendAll(appended)");
+    expect(recorder).toContain("(ambientWork(db, events)).appendAll(appended)");
     expect(recorder).not.toContain("transaction");
   });
 
