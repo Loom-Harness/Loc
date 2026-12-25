@@ -516,6 +516,7 @@ loom.tenancy-source-no-tenancy
 loom.tenancy-source-unknown
 loom.tenancy-tenant-missing
 loom.tenancy-workflow-mixed-hosts
+loom.tenant-membership-erase-gate
 loom.tenant-membership-invite-ttl
 loom.tenant-membership-no-manage
 loom.tenant-membership-no-tenancy

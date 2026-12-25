@@ -43,6 +43,11 @@ system ContextCapability {
     let quiet = A.createNote(text: "c", hidden: true)
     expect(A.getNoteById(id: quiet.id)).toThrow(404)
     expect(A.listNotes().total).toBe(1)
+
+    A.destroyOrder(id: o.id)
+    expect(A.getOrderById(id: o.id)).toThrow(404)
+    A.destroyNote(id: n.id)
+    expect(A.getNoteById(id: n.id)).toThrow(404)
   }
 }
 

@@ -55,6 +55,13 @@ system PagedLists {
         worth: int = 0
         on(p: OrderPlaced) { worth := worth + p.total }
       }
+      // What a handler counts comes from the database, not from the loaded rows.
+      projection ShippingTotals requires currentUser.role == agent {
+        parcels: int
+        worth: int
+        from Shipping as s
+        select parcels = count(), worth = sum(s.worth)
+      }
       projection CheapOrders requires currentUser.role == agent { from Order as o where o.total < 100 }
       projection OrdersUnder(max: int) requires currentUser.role == agent {
         code: string
@@ -76,6 +83,7 @@ system PagedLists {
 
       policy { read Order requires currentUser.role == agent }
 
+      queryHandler ShippedWorth(): int { let t = ShippingTotals.get()  return t.worth + t.parcels }
       queryHandler Shipments(): ShippingInstance paged { let r = Shipping.instances()  return r }
       queryHandler Audits(): AuditInstance paged { let r = Audit.instances()  return r }
       queryHandler Placed(): Placements paged { let r = Placements.all()  return r }
@@ -86,6 +94,7 @@ system PagedLists {
     }
   }
   api SalesApi has routes(of: Ops) {
+    route GET "/shipped-worth" -> Selling.ShippedWorth
     route GET "/shipments" -> Selling.Shipments
     route GET "/audits" -> Selling.Audits
     route GET "/placed" -> Selling.Placed
@@ -134,6 +143,9 @@ system PagedLists {
     expect(SalesApi.listOrdersByCode().total).toBe(3)
     expect(SalesApi.listOrders().total).toBe(4)
     expect(SalesApi.listShops().total).toBe(1)
+
+    expect(SalesApi.shippedWorth()).toBe(564)
+    expect(SalesApi.getShippingTotals().parcels).toBe(4)
 
     // One row of each.
     expect(SalesApi.getOrderById(id: first.id).code).toBe("a")

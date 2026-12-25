@@ -51,9 +51,39 @@ describe("a list read returned by a handler", () => {
     });
   }
 
-  it("admits the read of a handler that answers something else", async () => {
+  it.each([
+    ["int { let r = Ship.instances()  return r.count }", "loom.instance-read-unpaged", "count()"],
+    [
+      "Cheap? { let r = Cheap.all()  return r.firstOrNull }",
+      "loom.projection-read-unpaged",
+      "load the aggregate it comes from",
+    ],
+    [
+      "int { let b = Book.all()  let o = Book.get(id)  return o.hits + b.count }",
+      "loom.projection-read-unpaged",
+      "Book.get(key)",
+    ],
+  ])("refuses a handler that computes from every row: %s", async (body, code, fix) => {
+    const src = SRC(`queryHandler Computed(id: Order id): ${body}`);
+    expect(await errors(src)).toEqual([code]);
+    const found = (await validate(src)).diagnostics.find((d) => d.code === code)!;
+    expect(found.message).toContain("to compute its answer");
+    expect(found.message).toContain(fix);
+    // A frozen target, which has no page read, computes from the list.
+    expect(await errors(src.replace("platform: node", "platform: python"))).not.toContain(code);
+  });
+
+  it("admits one row, and a count the database computes", async () => {
     expect(
-      await errors(SRC("queryHandler Count(): int { let r = Ship.instances()  return r.count }")),
+      await errors(
+        SRC(`projection Totals { ships: int  from Ship as s  select ships = count() }
+      queryHandler Sum(id: Order id): int {
+        let t = Totals.get()
+        let b = Book.get(id)
+        let s = Ship.instance(id)
+        return t.ships + b.hits + s.parcels
+      }`),
+      ),
     ).toEqual([]);
   });
 

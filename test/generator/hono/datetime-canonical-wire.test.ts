@@ -159,11 +159,11 @@ describe("node datetime wire form — raw persistence rows", () => {
         expect(wire).toContain(`at: r.at == null ? null : (r.at as Date)${TRIM}`);
         expect(wire).toContain(`seenAt: r.seenAt == null ? null : (r.seenAt as Date)${TRIM}`);
         expect(proj).toContain("return orderBoardRowWire(row);");
-        // The list read pages the rows through it, the by-key read answers
+        // The page reader maps its rows through it, the by-key read answers
         // the one row through it.
         const routes = files.get("d/a/routes.ts")!;
         const dispatch = files.get("d/c/dispatch.ts")!;
-        expect(proj).toMatch(/return wirePage\(\{ items: rows, .* \}, orderBoardWire\);/);
+        expect(proj).toContain("Math.ceil(total / pageSize) }, orderBoardWire)");
         expect(dispatch).toContain("return orderBoardWire(result);");
         // The pre-fix spelling: the row handed over verbatim.  This is the exact
         // text that shipped `.000Z`.
@@ -244,7 +244,7 @@ system N {
 }`);
     const proj = files.get("d/host/projections.ts")!;
     // Both reads go through the row's serializer.
-    expect(proj).toMatch(/return wirePage\(\{ items: rows, .* \}, labelsWire\);/);
+    expect(proj).toContain("Math.ceil(total / pageSize) }, labelsWire)");
     expect(files.get("d/c/dispatch.ts")!).toContain("return labelsWire(result);");
     expect(proj).toContain("return labelsRowWire(row);");
     const wire = files.get("d/host/projections.wire.ts")!;

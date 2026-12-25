@@ -132,6 +132,96 @@
         "label": "a grouped projection, page 3 of two rows each",
         "method": "GET",
         "path": "/api/by-code?page=3&pageSize=2"
+      },
+      {
+        "label": "the orders the scaffold lists",
+        "method": "GET",
+        "path": "/api/orders"
+      },
+      {
+        "label": "the scaffolded page of a state-stored workflow",
+        "method": "GET",
+        "path": "/api/workflows/shipping/instances"
+      },
+      {
+        "label": "the scaffolded page of an event-stored workflow",
+        "method": "GET",
+        "path": "/api/workflows/audit/instances"
+      },
+      {
+        "label": "the scaffolded page of a folded projection",
+        "method": "GET",
+        "path": "/api/projections/placements"
+      },
+      {
+        "label": "the scaffolded page of a filtered projection",
+        "method": "GET",
+        "path": "/api/projections/cheap_orders"
+      },
+      {
+        "label": "the scaffolded page of a grouped projection",
+        "method": "GET",
+        "path": "/api/projections/orders_by_code"
+      },
+      {
+        "label": "the derived read of a joined projection",
+        "method": "GET",
+        "path": "/api/projections/shop_orders"
+      },
+      {
+        "label": "the derived read of a projection with a parameter",
+        "method": "GET",
+        "path": "/api/projections/orders_under?max=25"
+      },
+      {
+        "label": "an absent order: the gate runs first",
+        "method": "GET",
+        "path": "/api/orders/00000000-0000-0000-0000-000000000000",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "an absent state-stored instance: the gate runs first",
+        "method": "GET",
+        "path": "/api/workflows/shipping/instances/00000000-0000-0000-0000-000000000000",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "an absent event-stored instance: the gate runs first",
+        "method": "GET",
+        "path": "/api/workflows/audit/instances/00000000-0000-0000-0000-000000000000",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "an absent row of a folded projection: the gate runs first",
+        "method": "GET",
+        "path": "/api/projections/placements/00000000-0000-0000-0000-000000000000",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "a count over a workflow's instances",
+        "method": "GET",
+        "path": "/api/projections/shipping_totals"
+      },
+      {
+        "label": "a handler that reads that count",
+        "method": "GET",
+        "path": "/api/shipped-worth"
       }
     ],
     "arms": {

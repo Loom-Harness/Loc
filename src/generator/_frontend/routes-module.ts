@@ -46,16 +46,17 @@ export function buildRoutesApiModule(
       r.returnType.kind === "genericInstance" && r.returnType.ctor === "paged"
         ? r.returnType.arg
         : undefined;
+    const answered = zodForResponse(paged ?? r.returnType, false);
     // A list-shaped projection's `<P>Response` is already the array, where
     // every other `<X>Response` names one row.
-    let rowSchema = zodForResponse(paged ?? r.returnType, false);
+    let answeredSchema = paged ? `z.array(${answered})` : answered;
     for (const name of options.listSchemas ?? []) {
-      rowSchema = rowSchema.replaceAll(`z.array(${name})`, name);
+      answeredSchema = answeredSchema.replaceAll(`z.array(${name})`, name);
     }
     // A paged read answers the page envelope the aggregate modules' paged finds do.
     const schema = paged
-      ? `z.object({ items: z.array(${rowSchema}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() })`
-      : rowSchema;
+      ? `z.object({ items: ${answeredSchema}, page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() })`
+      : answeredSchema;
     for (const name of schema.match(
       new RegExp(`\\b(?:[A-Z]\\w*(?:Schema|Response)|${AUDIT_ENTRY_TYPE})\\b`, "g"),
     ) ?? []) {

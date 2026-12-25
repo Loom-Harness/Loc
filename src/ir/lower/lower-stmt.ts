@@ -60,6 +60,7 @@ import {
   findDomainServiceByName,
   findFunctionInEnv,
   findOperationInEnv,
+  isOkArm,
   lowerAtom,
   lowerType,
   withLocal,
@@ -209,7 +210,8 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
       subjectType?.kind === "optional" ||
       (subject.kind === "ref" && env.locals.get(subject.name)?.absenceUnion === true);
     const arms = stmt.varArms.map((arm) => {
-      const varType = lowerAtom(arm.varType, env);
+      const ok = isOkArm(arm.varType);
+      const varType: TypeIR = ok ? { kind: "none" } : lowerAtom(arm.varType, env);
       const armEnv = !arm.binding
         ? env
         : absenceSubject
@@ -225,7 +227,8 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
         varType,
         binding: arm.binding,
         body: lowerStatements(arm.body, armEnv),
-        isError: isErrorVariantTag(unionVariantTag(varType), env),
+        isError: !ok && isErrorVariantTag(unionVariantTag(varType), env),
+        ...(ok ? { ok: true as const } : {}),
       };
     });
     return {

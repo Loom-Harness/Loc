@@ -64,10 +64,6 @@ system MaskReads {
         let found = Employee.all(Named(name))
         return all ? found : found.take(1)
       }
-      queryHandler AnyPayment(): Payments? {
-        let rows = Payments.all()
-        return rows.firstOrNull
-      }
       queryHandler OnePayment(employee: Employee id): Payments {
         let row = Payments.get(employee)
         return row
@@ -77,7 +73,6 @@ system MaskReads {
   api PeopleApi has routes(of: People) {
     route GET "/all-payments" -> Staff.AllPayments
     route GET "/some-employees" -> Staff.SomeEmployees
-    route GET "/any-payment" -> Staff.AnyPayment
     route GET "/one-payment/{employee}" -> Staff.OnePayment
   }
   storage primary { type: postgres }
@@ -115,7 +110,6 @@ system MaskReads {
     expect(mine.cost.lineage.inputs.where(i => i.path == "salary").first().value).toBe("92000.0000")
     expect(PeopleApi.getPayments(key: e.id).total).toBe(40)
     expect(PeopleApi.listPayments().items.first().total).toBe(40)
-    expect(PeopleApi.anyPayment().total).toBe(40)
     expect(PeopleApi.someEmployees(name: "Ada", all: true).first().salary).not.toBeNull()
     expect(PeopleApi.allPayments().items.first().total).toBe(40)
     expect(PeopleApi.onePayment(employee: e.id).total).toBe(40)
@@ -135,12 +129,10 @@ system MaskReads {
     expect(PeopleApi.getPayments(key: e.id).total).toBeNull()
     expect(PeopleApi.getPayments(key: e.id).count).toBe(1)
     expect(PeopleApi.listPayments().items.first().total).toBeNull()
-    expect(PeopleApi.anyPayment().total).toBeNull()
     // Whichever branch answers, the rows go out as the aggregate's response.
     expect(PeopleApi.someEmployees(name: "Ada", all: true).first().salary).toBeNull()
     expect(PeopleApi.someEmployees(name: "Ada", all: true).first().name).toBe("Ada")
     expect(PeopleApi.someEmployees(name: "Ada", all: false).first().salary).toBeNull()
-    expect(PeopleApi.anyPayment().count).toBe(1)
     expect(PeopleApi.allPayments().items.first().total).toBeNull()
     expect(PeopleApi.onePayment(employee: e.id).total).toBeNull()
 

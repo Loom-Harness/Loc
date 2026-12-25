@@ -118,7 +118,6 @@ export const messages = {
   "loom.aggregate-not-a-builder": (p: { name: unknown }) =>
     `'${p.name}' is an aggregate — construct it with '${p.name}.create(…)', not '${p.name} { … }'. ` +
     `The '{ }' builder literal is for value objects and entity parts.`,
-
   // ----------------------------------------------------------------------
   // src/language/validators/duplicates.ts
   // ----------------------------------------------------------------------
@@ -132,7 +131,8 @@ export const messages = {
     `entity part has ONE member namespace — fields, derived fields, containments, functions and operations share it — ` +
     `and the node, python and .NET classes put them all in one class body, where the second declaration ` +
     `hides or duplicates the first (TS2300 / CS0102). Rename one of them.`,
-
+  "loom.member-name-collision#part-parent": (p: { part: unknown }) =>
+    `entity part '${p.part}' already has a 'parentId' (the reference to its owner, over '<parent>_id'). Rename it.`,
   // ----------------------------------------------------------------------
   // src/language/validators/generics.ts
   // ----------------------------------------------------------------------

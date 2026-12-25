@@ -52,10 +52,10 @@ export const CORPUS_SOURCES: readonly string[] = [
  *  reads as `node`.  A fixture joins the list for a word nothing else reaches. */
 export const BOOTED_FIXTURES: readonly string[] = [
   "test/behavioral/frame-ui.ddd", // a component's `action` parameter, a page's `requires`
-  "test/fixtures/corpus/audit-history.ddd", // `AuditEntry` as a type
   "test/fixtures/corpus/create-body-stamps.ddd", // `stamp onCreate`, `unchecked`
   "test/fixtures/corpus/exists-read-gate.ddd", // `exists … as … where`
   "test/fixtures/corpus/handler-aggregate-ops.ddd", // `route DELETE`
+  "test/fixtures/corpus/paged-history.ddd", // `AuditEntry` as a type
   "test/fixtures/corpus/projection-abstract-base.ddd", // `join`, `group by`, `ignoring`
   "test/fixtures/corpus/route-redirect.ddd", // `reply { url: header … }`, `origins:`
   "test/fixtures/corpus/route-reply.ddd", // `raw body`, `attachment`

@@ -749,6 +749,9 @@ policy { read Org requires !currentUser.isSystem  read Member requires currentUs
 if (!(currentUser.isSystem === true || currentUser.permissions.includes("core.membersManage"))) throw new ForbiddenError(…);
 ```
 
+`HEraseEverywhere` runs as the system principal, and a gate holds for that principal too: it passes only through `isSystem`. A `read H` gate, or an authored `erase()`, that refuses it would leave the erased person's rows in place, so it is an error, **`loom.tenant-membership-erase-gate`**.
+<!-- gate: `test/macro/tenant-membership.test.ts` -->
+
 The two workflows' instance reads are closed because an instance is started by an event with no tenant. `HErasure`'s reads are refused until a `policy { read HErasure requires … }` line opens them; leaving it out is a warning.
 
 **Replacing the invite.** An authored unnamed `create` on H replaces the generated one, as an authored `changeRole` or `revoke` replaces the generated operation. The replacement carries its own gate, so the author writes the founder ceiling in it (and may narrow it), and the replacement's preconditions are the only checks of its arguments:

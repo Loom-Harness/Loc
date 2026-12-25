@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
@@ -41,6 +42,7 @@ system Sales {
   }
   api SalesApi has routes(of: M)
   ui SalesUi has scaffold(subdomains: [M], api: [SalesApi]) { }
+  ui SalesWeb has scaffold(subdomains: [M], api: [SalesApi]) { }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb, shape: { Order: document } }
   deployable phoenixApp {
@@ -48,26 +50,13 @@ system Sales {
     ui: SalesUi { SalesApi: phoenixApp }, port: 4000
   }
   deployable web {
-    platform: web design: mantine, targets: phoenixApp, ui: SalesUi { SalesApi: phoenixApp }, port: 3000
+    platform: web design: mantine, targets: phoenixApp, ui: SalesWeb { SalesApi: phoenixApp }, port: 3000
   }
 }
 `;
 
-/** A hand-written page with `Table { filter: q }` over a plain-array read:
- *  a client-side table, so the filter reaches the walker. */
-const FILTER_SRC = `
-system Shop {
-  subdomain M {
-    context C has handlers {
-      aggregate Product is optimisticallyConcurrent {
-        sku: string
-        name: string
-        derived display: string = sku
-      }
-    }
-  }
-  api ShopApi has routes(of: M)
-  ui ShopUi {
+/** The page below in a ui of its own: LiveView and React each need one. */
+const filterUi = (name: string): string => `  ui ${name} {
     // The of: read binds through this handle. Without it the read names
     // nothing, and loom.ui-read-unresolved refuses the model — before that
     // gate this fixture emitted undefined into the page while
@@ -86,17 +75,33 @@ system Shop {
       )
     }
   }
-  storage loomDb { type: postgres }
+`;
+
+/** A hand-written page with `Table { filter: q }` over a plain-array read:
+ *  a client-side table, so the filter reaches the walker. */
+const FILTER_SRC = bindUiApis(`
+system Shop {
+  subdomain M {
+    context C has handlers {
+      aggregate Product is optimisticallyConcurrent {
+        sku: string
+        name: string
+        derived display: string = sku
+      }
+    }
+  }
+  api ShopApi has routes(of: M)
+${filterUi("ShopUi")}${filterUi("ShopWeb")}  storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb, shape: { Product: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: ShopApi,
-    ui: ShopUi { ShopApi: phoenixApp }, port: 4000
+    ui: ShopUi, port: 4000
   }
   deployable web {
-    platform: web design: mantine, targets: phoenixApp, ui: ShopUi { ShopApi: phoenixApp }, port: 3000
+    platform: web design: mantine, targets: phoenixApp, ui: ShopWeb, port: 3000
   }
 }
-`;
+`);
 
 /** Scaffolded list over a PAGED `all` — the server leg, unchanged. */
 const SERVER_SRC = `
