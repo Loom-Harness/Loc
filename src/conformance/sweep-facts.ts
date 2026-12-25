@@ -25,6 +25,7 @@ import type {
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
 import { fieldMask } from "../ir/util/mask-of.js";
+import { declaredRoleGrants } from "../ir/util/role-names.js";
 import {
   classifyTenantStance,
   eventOrg,
@@ -289,7 +290,7 @@ export function sweepFacts(
       ? {
           membership: {
             table: tableNameFor(sys.tenancy.bindings.membership),
-            roles: Object.fromEntries((sys.roles ?? []).map((r) => [r.name, r.grants])),
+            roles: declaredRoleGrants(sys),
           },
         }
       : {}),
