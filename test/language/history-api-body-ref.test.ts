@@ -170,19 +170,19 @@ describe("the unknown-operation list names only what the aggregate has", () => {
   });
 
   it.each([
-    "Sales.Product.all",
-    "Sales.Product.byId(id)",
+    "SalesApi.Product.all",
+    "SalesApi.Product.byId(id)",
   ])("accepts the listed `%s`", async (of) => {
     expect((await errorsFor(SYS(of, BARE))).filter((e) => /Product/.test(e))).toEqual([]);
   });
 
   it("offers create / update / delete only where the aggregate has them", async () => {
-    expect(await availableFor(inAction(SYS("Sales.Product.all", BARE)))).toEqual([
+    expect(await availableFor(inAction(SYS("SalesApi.Product.all", BARE)))).toEqual([
       "all",
       "byId",
       "rename",
     ]);
-    expect(await availableFor(inAction(SYS("Sales.Product.all", CRUD)))).toEqual([
+    expect(await availableFor(inAction(SYS("SalesApi.Product.all", CRUD)))).toEqual([
       "all",
       "byId",
       "create",
