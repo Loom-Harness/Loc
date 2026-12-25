@@ -5,11 +5,10 @@
 import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/parse.js";
 
+const DECLARATIONS = ["find byCode(c: string): Order? where this.code == c", "find all(): Order[]"];
+
 describe("a `find` declaration does not parse", () => {
-  it.each([
-    "find byCode(c: string): Order? where this.code == c",
-    "find all(): Order[]",
-  ])("%s", async (decl) => {
+  it.each(DECLARATIONS)("%s", async (decl) => {
     const { errors } = await parseString(
       `context A {\n  aggregate Order {\n    code: string\n    ${decl}\n  }\n}`,
     );

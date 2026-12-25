@@ -131,11 +131,11 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // tenancy registry, the tenancy block's two bindings (a block may bind
   // neither, and a system may declare no block) and the membership entry's
   // `inviteTtl:` (absent = the default lifetime) and `founderRole:` (absent =
-  // a founded tenant invites nobody), a timer's inert clauses, and a storage's instance /
+  // a founded tenant invites nobody), and a storage's instance /
   // connection (absent = derived by the orchestrator), the system's
   // `adapters` (absent when it declares none) and an adapter's `use:` storage
   // (absent when it reaches no `restApi`).
-  "system.ts": 33,
+  "system.ts": 31,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.  A promise's `sweepNotRun` is absent wherever the

@@ -1,9 +1,10 @@
+// Gate for D-DECL-HEADER and D-TIME-AS-EVENT (docs/decisions).
+// A spelling the language dropped is refused on the keyword the author wrote,
+// with its replacement named (`loom.removed-*`).
+
 import { describe, expect, it } from "vitest";
 import type { LspDiagnostic as Diagnostic } from "../../_helpers/diagnostics.js";
 import { parseString } from "../../_helpers/parse.js";
-
-// A spelling the language dropped is refused on the keyword the author wrote,
-// with its replacement named (`loom.removed-*`).
 
 const codes = (d: Diagnostic[]): string[] => d.map((x) => String(x.code ?? "")).filter(Boolean);
 
