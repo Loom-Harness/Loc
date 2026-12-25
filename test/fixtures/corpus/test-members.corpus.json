@@ -76,5 +76,12 @@
     "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
     "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
     "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate"
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 3,
+      "why": "bare `null` literals the membership entry writes (the erase operation's `email := null` and the invite's `email == null` tests): the pass types them never?, the IR's untyped null literal carries the string placeholder",
+      "issue": "#8478"
+    }
   }
 }
