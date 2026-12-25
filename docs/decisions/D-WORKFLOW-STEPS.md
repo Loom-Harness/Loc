@@ -1,5 +1,7 @@
 # D-WORKFLOW-STEPS — a workflow sends commands, one transaction per block
 
+**Reference:** [ch 13 § `send`](../language-reference/13-workflows.md#send)
+
 **Status:** decided by the owner, 2026-11-22; steps moved to a later language version by the owner, 13 Dec 2026: "move steps to v2".
 
 **Question.** How does a workflow change aggregates in other handlers, and

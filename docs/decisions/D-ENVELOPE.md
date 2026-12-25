@@ -1,5 +1,7 @@
 # D-ENVELOPE — the wire envelope rule
 
+**Reference:** [ch 04 § `paged`](../language-reference/04-type-system.md#paged), [ch 09 § `error` & `httpStatus` — exception-less ProblemDetails](../language-reference/09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails)
+
 **Status:** PINNED. Full rules in
 [`architecture/wire-envelope.md`](../architecture/wire-envelope.md).
 

@@ -1,5 +1,7 @@
 # D-RESERVED-GENERATED-NAMES — a domain type named like a name the generated code binds is refused
 
+**Reference:** [ch 01 § Names the generated code binds](../language-reference/01-lexical-structure.md#names-the-generated-code-binds)
+
 **Status:** DECIDED (owner rulings 341, 412, 413, 435, 373).
 
 **Question.** The generated code binds framework and runtime names in the

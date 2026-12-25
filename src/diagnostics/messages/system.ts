@@ -554,4 +554,8 @@ export const messages = {
   "loom.capability-host-invalid": (p: { name: unknown; hostKind: unknown }) =>
     `Capability '${p.name}' can only be applied to an aggregate or context (got '${p.hostKind}').  ` +
     "A capability is a pure mixin over domain state, not a UI or API concern.",
+  "loom.storage-files-shared": (p: { storage: unknown; deployables: unknown }) =>
+    `Deployables ${p.deployables} keep files in the same storage '${p.storage}', so uploads ` +
+    `that are never put on a row are not cleaned up there: no deployable can see whether a row ` +
+    `of another holds a file.  Give each deployable its own \`storage\` for files.`,
 } satisfies Record<string, MessageEntry>;

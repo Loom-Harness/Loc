@@ -354,21 +354,26 @@ function phoenixRoutes(files: ReadonlyMap<string, string>): Mounted {
 /** The non-HTTP entries a generated tree starts: the boot-time workers it
  *  registers and the events its in-process dispatchers handle. */
 export interface Started {
-  readonly workers: Set<"outboxRelay" | "inboxPurge" | "timer" | "brokerConsumer">;
+  readonly workers: Set<Worker>;
   /** Every event some reactor, event-triggered start or projection fold
    *  handles. */
   readonly events: Set<string>;
 }
 
-type Worker = "outboxRelay" | "inboxPurge" | "timer" | "brokerConsumer";
+type Worker = "outboxRelay" | "inboxPurge" | "uploadCleanup" | "timer" | "brokerConsumer";
 
-/** Per backend: the file each worker is started from, and how. */
-const WORKER_MARKERS: Record<MountedBackend, { file: RegExp; workers: Record<Worker, RegExp> }> = {
+/** Per backend: the file each worker is started from, and how.  A worker a
+ *  backend has no row for is one it never starts. */
+const WORKER_MARKERS: Record<
+  MountedBackend,
+  { file: RegExp; workers: Partial<Record<Worker, RegExp>> }
+> = {
   node: {
     file: /^host\/boot\.ts$/,
     workers: {
       outboxRelay: /\bstartOutboxRelay\(/,
       inboxPurge: /\bstartInboxPurge\(/,
+      uploadCleanup: /\bstartUploadCleanup\(/,
       timer: /\bstartTimerScheduler\(/,
       brokerConsumer: /\bstartChannelConsumers\(/,
     },

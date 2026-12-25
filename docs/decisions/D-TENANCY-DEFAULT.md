@@ -1,5 +1,7 @@
 # D-TENANCY-DEFAULT — no silent default; tenant data is named, everything else is shared
 
+**Reference:** [ch 17 § Tenancy — `tenancy using <Registry>`](../language-reference/17-auth.md#tenancy--tenancy-using-registry)
+
 **Status:** PINNED.
 
 **Problem.** A fail-closed *silent* default ("unmarked ⇒ `tenantOwned`") would
