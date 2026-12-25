@@ -32,7 +32,7 @@ import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { CONTRACT_VERBS } from "../../../util/repository-contract.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { carriesFieldMask } from "../../enrich/mask-members.js";
-import { switchLeavesHomeOrg } from "../../plan/access-record.js";
+import { switchLeavesHomeTenant } from "../../plan/access-record.js";
 import { isChangeAudited } from "../../plan/change-audit.js";
 import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
@@ -219,7 +219,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     // The registry rung lets a caller switch into a foreign tenant, and every such
     // switch writes the built-in `AccessRecord`, which only a live backend serves.
     backend: (ctx, sys) => {
-      if (ctx.name !== registryContextName(sys) || !switchLeavesHomeOrg(sys)) return [];
+      if (ctx.name !== registryContextName(sys) || !switchLeavesHomeTenant(sys)) return [];
       const registry = sys.tenancy?.registryName as string;
       return [
         {

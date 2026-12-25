@@ -15,6 +15,7 @@ import {
   type WirePrimitive,
   wireTypeInfo,
 } from "../../ir/types/wire-types.js";
+import { wireMask, wireMaskable } from "../../ir/util/mask-of.js";
 import {
   collectReachableTypes,
   findValueObjectInScope,
@@ -89,11 +90,12 @@ function maskWrap(
   ctx: EnrichedBoundedContextIR,
   names: MaskNamer,
 ): string {
-  if (!wf.maskUnless) return valueExpr;
+  const seenWhen = wireMask(wf);
+  if (!seenWhen) return valueExpr;
   let t = wireType(wf.type, ctx, "response");
   if (!t.endsWith("?")) t = `${t}?`;
   const maskUser = names.next();
-  const pred = renderCsExpr(wf.maskUnless, { thisName: "this", currentUserExpr: maskUser });
+  const pred = renderCsExpr(seenWhen, { thisName: "this", currentUserExpr: maskUser });
   return `(${CS_NAME.RequestContext}.Current?.CurrentUser is { } ${maskUser} && (${pred})) ? (${t})(${valueExpr}) : null`;
 }
 
@@ -923,7 +925,7 @@ function responseRecordParams(
       let csType = wireType(wf.type, ctx, "response");
       // A `mask unless` field is redacted to null for callers who fail the
       // predicate (see `maskWrap`), so its response param must be nullable.
-      if ((wf.optional || wf.maskUnless) && !csType.endsWith("?")) csType = `${csType}?`;
+      if ((wf.optional || wireMaskable(wf)) && !csType.endsWith("?")) csType = `${csType}?`;
       parts.push(dtoParam(csType, upperFirst(wf.name)));
     }
   }

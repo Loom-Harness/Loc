@@ -153,7 +153,7 @@ export function renderPyHistoryMapper(
     // The SAME `mask unless` predicate the entity read applies via
     // `to_wire_masked`, so history can never disclose a field the entity read
     // would have hidden.
-    const pred = renderPyExpr(f.maskUnless!, { thisName: "self", currentUserExpr: "_mask_user" });
+    const pred = renderPyExpr(f.seenWhen, { thisName: "self", currentUserExpr: "_mask_user" });
     const key = JSON.stringify(f.name);
     body.push(
       `    # \`${f.name}\`: \`mask unless\` — the change entry is DROPPED, not redacted.`,

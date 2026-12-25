@@ -29,6 +29,7 @@
 // its base's), deduped by capability origin like the filters; so do observers.
 
 import type { AggregateIR, ContextStampIR, ExprIR, SavePreconditionIR } from "../types/loom-ir.js";
+import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
 
 type FilterEntry = {
   predicate: ExprIR;
@@ -106,7 +107,7 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
     const inherited = filterEntries(base);
     const baseCaps = base.capabilities ?? [];
     const baseStamps = base.contextStamps ?? [];
-    const basePreconditions = base.savePreconditions ?? [];
+    const basePreconditions = loweredAggregate(base).savePreconditions;
     const baseObservers = base.observers ?? [];
     const baseReadObservers = base.readObservers ?? [];
     if (
@@ -125,13 +126,16 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
     const filters = [...inherited, ...own];
     const caps = [...new Set([...baseCaps, ...(a.capabilities ?? [])])].sort();
     const stamps = mergeStamps(baseStamps, a.contextStamps ?? []);
-    const out: AggregateIR = {
+    const out: LoweredAggregateIR = {
       ...a,
       contextFilters: filters.map((f) => f.predicate),
       contextFilterRefs: filters.map((f) => f.ref),
       contextFilterOrigins: filters.map((f) => f.origin),
       contextStamps: stamps,
-      savePreconditions: mergeSavePreconditions(basePreconditions, a.savePreconditions ?? []),
+      savePreconditions: mergeSavePreconditions(
+        basePreconditions,
+        loweredAggregate(a).savePreconditions,
+      ),
       ...(baseObservers.length + (a.observers ?? []).length > 0
         ? { observers: mergeObservers(baseObservers, a.observers ?? []) }
         : {}),

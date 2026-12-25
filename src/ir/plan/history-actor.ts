@@ -46,6 +46,7 @@ import type {
   ExprIR,
   SystemIR,
 } from "../types/loom-ir.js";
+import { fieldMask } from "../util/mask-of.js";
 import { type AccessRecordPlan, accessRecord } from "./access-record.js";
 import { auditRowTenant } from "./audit-snapshot.js";
 import { type MembershipRolePlan, membershipRole } from "./membership-role.js";
@@ -133,7 +134,8 @@ export function historyActorsOn(
  *  `currentUser`: the membership's own mask on it.  Undefined when every reader
  *  of a history may see the names, or none is looked up. */
 export function memberNameSeenWhen(hosts: HistoryActorHosts): ExprIR | undefined {
-  return hosts.membership?.aggregate.fields.find((f) => f.name === "name")?.maskUnless;
+  const name = hosts.membership?.aggregate.fields.find((f) => f.name === "name");
+  return name && fieldMask(name);
 }
 
 /** Where the viewed tenant of `agg`'s history comes from, or `undefined` when

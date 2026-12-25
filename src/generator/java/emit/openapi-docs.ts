@@ -1,6 +1,7 @@
 import { routeStatusResolver, workflowRouteErrorStatuses } from "../../../ir/plan/index.js";
 import type { EnrichedBoundedContextIR, WireField, WorkflowIR } from "../../../ir/types/loom-ir.js";
 import { workflowEmitsCommandRoute } from "../../../ir/types/loom-ir.js";
+import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { errorStatuses, PROBLEM_JSON, PROBLEM_SCHEMA } from "../../../ir/util/openapi-errors.js";
 import { reasonPhrase } from "../../../ir/util/wire-policy.js";
 import {
@@ -135,7 +136,7 @@ export function javaRecordSchemaAnnotation(opts: {
  *  caller who fails the predicate, so it is nullable and not required. */
 export function requiredWireFields(fields: readonly WireField[]): string[] {
   return fields
-    .filter((w) => w.source === "id" || (!w.optional && w.maskUnless === undefined))
+    .filter((w) => w.source === "id" || (!w.optional && !wireMaskable(w)))
     .map((w) => w.name);
 }
 

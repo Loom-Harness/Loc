@@ -74,6 +74,7 @@ import type {
   SystemIR,
   ValueObjectIR,
 } from "../types/loom-ir.js";
+import { fieldMask } from "../util/mask-of.js";
 import { aggregateIsEventSourced } from "../util/resolve-datasource.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { walkExprDeep } from "../util/walk.js";
@@ -234,8 +235,7 @@ function entryPrefixFor(sys: SystemIR, ds: DataSourceIR, agg: AggregateIR, stanc
 
 /** Every `mask unless` predicate the aggregate's wire answer applies. */
 function maskPredicates(agg: AggregateIR, valueObjects: readonly ValueObjectIR[]): ExprIR[] {
-  const fromFields = (fs: readonly FieldIR[]) =>
-    fs.flatMap((f) => (f.maskUnless ? [f.maskUnless] : []));
+  const fromFields = (fs: readonly FieldIR[]) => fs.flatMap((f) => fieldMask(f) ?? []);
   return [
     ...fromFields(agg.fields),
     ...agg.parts.flatMap((p) => fromFields(p.fields)),
@@ -246,7 +246,7 @@ function maskPredicates(agg: AggregateIR, valueObjects: readonly ValueObjectIR[]
 /** `<owner>.<field>` of every masked field the wire answer carries. */
 function maskedFields(agg: AggregateIR, valueObjects: readonly ValueObjectIR[]): string[] {
   const of = (owner: string, fs: readonly FieldIR[]) =>
-    fs.filter((f) => f.maskUnless).map((f) => `${owner}.${f.name}`);
+    fs.filter(fieldMask).map((f) => `${owner}.${f.name}`);
   return [
     ...of(agg.name, agg.fields),
     ...agg.parts.flatMap((p) => of(p.name, p.fields)),

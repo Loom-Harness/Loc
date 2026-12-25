@@ -133,6 +133,7 @@ async function load(): Promise<Store> {
     "../work/doc.repository": { DocRepository },
     "../platform/ambient-work": { ambientWork: () => ({}) },
     "../platform/store": { sqlOf: (handle: unknown) => handle },
+    "../platform/wire": { release: (object: unknown) => object },
     "../platform/obs/als": { requestContext },
     "../platform/file-address": { fileAddress: (key: string) => `/api/files/${key}` },
     "../kernel/errors": { DomainError: class extends Error {} },

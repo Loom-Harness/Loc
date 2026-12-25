@@ -1,10 +1,17 @@
 // How generated node code opens a repository.  Every emitter writes it through here, so
 // what a repository is opened with changes in one place.
 
-import { spellMarkers } from "../_imports/symbol.js";
+import { type ImportSymbol, ref, spellMarkers } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";
-import { authModule, NODE_MODULES } from "./layout.js";
+import { authModule, NODE_MODULES, repositoryModule } from "./layout.js";
 import { T } from "./ts-symbols.js";
+
+/** The repository class of `aggregate`. */
+export const repositorySymbol = (aggregate: string): ImportSymbol =>
+  tsNamed(repositoryModule(aggregate), `${aggregate}Repository`);
+
+/** A reference to it. */
+export const repositoryRef = (aggregate: string): string => ref(repositorySymbol(aggregate));
 
 /** Open `repository` (its class, as the file spells it) in code that is handed no `work`
  *  yet: over the bridge, for whoever the ambient frame names, on `handle` and raising

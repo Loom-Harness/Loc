@@ -345,7 +345,7 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingTenant": "<uuid>",
@@ -368,7 +368,7 @@
             "action": "update",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": false,
               "operatingTenant": "<uuid>",

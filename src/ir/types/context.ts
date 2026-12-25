@@ -19,10 +19,6 @@ export interface EnumIR extends Sourced {
   /** Set on a declaration a built-in library (`builtin-libraries.ts`) lowers
    *  into each context that sees it: one declaration, not a per-context one. */
   builtin?: true;
-  /** `published` on the declaration: other contexts may use it.  Absent on
-   *  a declaration internal to its context.  Read only through
-   *  `src/ir/plan/published-part.ts`. */
-  declaredPublished?: true;
 }
 
 export interface ValueObjectIR extends Sourced {
@@ -32,10 +28,6 @@ export interface ValueObjectIR extends Sourced {
   systemLevel: boolean;
   /** Set on a built-in value object — see {@link EnumIR.builtin}. */
   builtin?: true;
-  /** `published` on the declaration: other contexts may use it.  Absent on
-   *  a declaration internal to its context.  Read only through
-   *  `src/ir/plan/published-part.ts`. */
-  declaredPublished?: true;
   derived: DerivedIR[];
   invariants: InvariantIR[];
   functions: FunctionIR[];
@@ -48,15 +40,6 @@ export interface ValueObjectIR extends Sourced {
 export interface EventIR extends Sourced {
   name: string;
   fields: FieldIR[];
-  /** The capabilities the event carries: its own `is <Cap>` items and every
-   *  capability applied to its context (`has multitenancy` applies
-   *  `tenantOwned`).  Under `tenancy by`, `tenantOwned` gives the event a tenant
-   *  (`eventOrg`). */
-  capabilities?: string[];
-  /** `published` on the declaration: other contexts may use it.  Absent on
-   *  a declaration internal to its context.  Read only through
-   *  `src/ir/plan/published-part.ts`. */
-  declaredPublished?: true;
 }
 
 /** A channel — the publisher-side contract for how a context's events are
@@ -108,10 +91,6 @@ export interface PayloadIR {
    *  emit it as a DTO and resolve a `genericInstance` reference to this
    *  payload's name.  Absent on author payloads. */
   generic?: { ctor: GenericCtorName; arg: TypeIR };
-  /** `published` on the declaration: other contexts may use it.  Absent on
-   *  a declaration internal to its context.  Read only through
-   *  `src/ir/plan/published-part.ts`. */
-  declaredPublished?: true;
 }
 
 /** A read's `ignoring` stance (named-filter-bypass.md §11), shared by every

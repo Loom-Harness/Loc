@@ -175,7 +175,7 @@ describe("a caller", async () => {
 
   it("keeps their home tenant on record wherever they work", async () => {
     // The history of the tenant they entered hides them by it.
-    const homeOf = (caller: Loaded) => m.principalCopy(caller.user).homeOrg;
+    const homeOf = (caller: Loaded) => m.principalCopy(caller.user).homeTenant;
     const there = await enter(ann(), "globex");
     expect(homeOf(there.caller)).toBe("acme");
     expect(homeOf((await enter(there, "initech")).caller)).toBe("acme");
@@ -264,12 +264,16 @@ describe("another principal", async () => {
         "cause",
       );
     expect((await of("ann")).user).toMatchObject({ id: "ann", isSystem: false });
-    const visiting = { tenant: "acme", causedBy: "sam", cause: { id: "sam", homeOrg: "support" } };
+    const visiting = {
+      tenant: "acme",
+      causedBy: "sam",
+      cause: { id: "sam", homeTenant: "support" },
+    };
     const sam = await run(
       workOf(m.reactionScope(systemPrincipalFor(visiting), "acme", "x")),
       "cause",
     );
-    expect(m.principalCopy(sam.user)).toMatchObject({ id: "sam", homeOrg: "support" });
+    expect(m.principalCopy(sam.user)).toMatchObject({ id: "sam", homeTenant: "support" });
     expect((await of(null)).user).toMatchObject({ id: null, isSystem: false });
   });
 });
@@ -330,7 +334,7 @@ describe("what a frame looks up", () => {
         return admits;
       },
     });
-    const copy = { id: "sam", homeOrg: "support", permissions: ["shop.ordersArchive"] };
+    const copy = { id: "sam", homeTenant: "support", permissions: ["shop.ordersArchive"] };
     const system = m.systemPrincipalFor({ tenant: "acme", causedBy: "sam", cause: copy });
     const asCause = () =>
       m.asPrincipal(
@@ -412,7 +416,7 @@ describe("the ambient functions and this module agree", async () => {
     tenant: "acme",
     causedBy: "sam",
     actor: null,
-    cause: { id: "sam", homeOrg: "support" },
+    cause: { id: "sam", homeTenant: "support" },
   };
   const janitor = { as: { service: "Janitor" } } as const;
   const cause = { as: "cause" } as const;
