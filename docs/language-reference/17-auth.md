@@ -1119,7 +1119,7 @@ workflow closeOrder {
 export async function closeOrderStartShipped(db, events, e: Events.Shipped): Promise<void> {
   const currentUser = systemPrincipal();          // auth/middleware.ts
   // …
-  await dispatchFinishOrderCommand(db, events, { id: e.order }, currentUser);
+  await dispatchFinishOrder(db, events, { id: e.order }, currentUser);
 }
 // ord/dispatch.ts — the handler evaluates the gate
 if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("d.close")))

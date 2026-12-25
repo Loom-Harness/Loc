@@ -138,7 +138,7 @@ async (c) => {
   const customers = new CustomerRepository(db, events);
   const customer = await customers.getById(customerId);
   await db.transaction(async (tx) => {
-    const order = (await dispatchCreateOrderCommand(tx, deferredEvents, { customerId: customerId, status: OrderStatus.Draft, placedAt: placedAt })) as unknown as Ids.OrderId;
+    const order = (await dispatchCreateOrder(tx, deferredEvents, { customerId: customerId, status: OrderStatus.Draft, placedAt: placedAt })) as unknown as Ids.OrderId;
     workflowEvents.push({ type: "OrderPlaced", order: order, at: placedAt });
   });
   await deferredEvents.flush();
@@ -177,7 +177,7 @@ async def place_order_workflow(body: PlaceOrderRequest, session: SessionDep) -> 
     customers = CustomerRepository(session, make_dispatcher(session))
     workflow_events: list[DomainEvent] = []
     await customers.get_by_id(customer_id)
-    order = await send_sales(session, CreateOrderCommand(customer_id=customer_id, status=OrderStatus.Draft, placed_at=placed_at))
+    order = await send_sales(session, CreateOrder(customer_id=customer_id, status=OrderStatus.Draft, placed_at=placed_at))
     workflow_events.append(OrderPlaced(order=order, at=placed_at))
     dispatcher = make_dispatcher(session)
     for event in workflow_events:
@@ -193,7 +193,7 @@ public void placeOrder(PlaceOrderRequest request) {
         var customerId = new CustomerId(request.customerId());
         var placedAt = Instant.parse(request.placedAt());
         var customer = customerRepository.getById(customerId);
-        OrderId order = salesBus.send(new CreateOrderCommand(customerId, OrderStatus.Draft, placedAt));
+        OrderId order = salesBus.send(new CreateOrder(customerId, OrderStatus.Draft, placedAt));
         eventPublisher.publishEvent(new OrderPlaced(order, placedAt));
         StructuredLog.event("workflow_completed", "info", "workflow", "placeOrder");
     }
@@ -207,7 +207,7 @@ def run(params, current_user) when is_map(params) do
   Logger.info("workflow_started", event: "workflow_started", workflow: "placeOrder")
   %{"customerId" => customer_id, "placedAt" => placed_at} = params
   with {:ok, _customer} <- Sales.get_customer(customer_id),
-       {:ok, order} <- ApiElixir.WorkflowSends.join(fn -> Sales.Bus.join({:create_order_command, %{"customerId" => customer_id, "status" => :Draft, "placedAt" => placed_at}}, current_user) end) do
+       {:ok, order} <- ApiElixir.WorkflowSends.join(fn -> Sales.Bus.join({:create_order, %{"customerId" => customer_id, "status" => :Draft, "placedAt" => placed_at}}, current_user) end) do
     Sales.Dispatcher.AfterCommit.dispatch(%Sales.Events.OrderPlaced{order: order, at: placed_at})
     Logger.info("workflow_completed", event: "workflow_completed", workflow: "placeOrder")
     {:ok, order}
@@ -250,7 +250,7 @@ async (c) => {
   …
   let workflowResult!: string;
   await db.transaction(async (tx) => {
-    const account = (await dispatchCreateAccountCommand(tx, deferredEvents, { owner: owner, number: number, balance: 0 })) as unknown as Ids.AccountId;
+    const account = (await dispatchCreateAccount(tx, deferredEvents, { owner: owner, number: number, balance: 0 })) as unknown as Ids.AccountId;
     workflowResult = account;
   });
   return c.json(workflowResult, 200);
@@ -281,7 +281,7 @@ return Ok(result.Value);
 @router.post("/open_account", status_code=200, operation_id="openAccountWorkflow", …)
 async def open_account_workflow(body: OpenAccountRequest, session: SessionDep) -> str:
     …
-    account = await send_banking(session, CreateAccountCommand(owner=owner, number=number, balance=0))
+    account = await send_banking(session, CreateAccount(owner=owner, number=number, balance=0))
     workflow_result = account
     return workflow_result
 ```
@@ -290,7 +290,7 @@ async def open_account_workflow(body: OpenAccountRequest, session: SessionDep) -
 // <context>/application/BankingWorkflows.java — the service returns the wire value
 public UUID openAccount(OpenAccountRequest request) {
     …
-    AccountId account = bankingBus.send(new CreateAccountCommand(owner, number, 0));
+    AccountId account = bankingBus.send(new CreateAccount(owner, number, 0));
     var workflowResult = account.value();
     return workflowResult;
 }
@@ -303,7 +303,7 @@ public UUID openAccount(@Valid @RequestBody OpenAccountRequest request) {
 == elixir
 ```elixir
 # lib/d/banking/workflows/open_account.ex — the declared result closes the `with` chain
-with {:ok, account} <- D.WorkflowSends.join(fn -> Banking.Bus.join({:create_account_command, %{"owner" => owner, "number" => number, "balance" => 0}}, current_user) end) do
+with {:ok, account} <- D.WorkflowSends.join(fn -> Banking.Bus.join({:create_account, %{"owner" => owner, "number" => number, "balance" => 0}}, current_user) end) do
   {:ok, account}
 end
 # lib/d_web/<api>/workflows_controller.ex
@@ -669,7 +669,7 @@ workflow Labeller {
 const o = (await orders.findByCode(c, { limit: 1 }))[0] ?? null;
 const text = o !== null ? o.status : "missing";
 await db.transaction(async (tx) => {
-  await dispatchCreateNoteCommand(tx, deferredEvents, { text: text });
+  await dispatchCreateNote(tx, deferredEvents, { text: text });
 });
 ```
 
@@ -691,11 +691,11 @@ const p = await provs.getById(x);
 await db.transaction(async (tx) => {
   const provs = new ProvRepository(tx, deferredEvents);
   if (p.rank > 0) {
-    await dispatchBumpProvCommand(tx, deferredEvents, { id: x });
+    await dispatchBumpProv(tx, deferredEvents, { id: x });
   }
   const after = await provs.getById(x);
   if (after.bumps >= 2) {
-    await dispatchCreateNoteCommand(tx, deferredEvents, { text: "bumped twice" });
+    await dispatchCreateNote(tx, deferredEvents, { text: "bumped twice" });
   }
 });
 ```
@@ -820,7 +820,7 @@ workflow fulfil {
 // host/workflows.ts
 function fulfilSlaDays(priority: number): number { return priority > 5 ? 1 : 5; }
 // …
-await dispatchScheduleShipmentOrderCommand(tx, deferredEvents, { id: orderId, days: fulfilSlaDays(order.priority) });
+await dispatchScheduleShipmentOrder(tx, deferredEvents, { id: orderId, days: fulfilSlaDays(order.priority) });
 ```
 == dotnet
 ```csharp
@@ -835,14 +835,14 @@ await _sender.Send(new ScheduleShipmentOrderCommand(command.OrderId, FulfilFunct
 def fulfil_sla_days(priority: int) -> int:
     return (1 if priority > 5 else 5)
 # …
-await send_c(session, ScheduleShipmentOrderCommand(id=order_id, days=fulfil_sla_days(order.priority)))
+await send_c(session, ScheduleShipmentOrder(id=order_id, days=fulfil_sla_days(order.priority)))
 ```
 == java
 ```java
 // <context>/application/CWorkflows.java
 private int fulfilSlaDays(int priority) { return priority > 5 ? 1 : 5; }
 // …
-cBus.send(new ScheduleShipmentOrderCommand(orderId, this.fulfilSlaDays(order.priority())));
+cBus.send(new ScheduleShipmentOrder(orderId, this.fulfilSlaDays(order.priority())));
 ```
 == elixir
 ```elixir
@@ -921,7 +921,7 @@ export async function fulfillmentOnPaymentReceived(
     requestLog().warn({ event: "event_unrouted", workflow: "fulfillment", event_type: "PaymentReceived", key: key });
     return;
   }
-  await dispatchMarkSettledOrderCommand(db, events, { id: state.orderId });
+  await dispatchMarkSettledOrder(db, events, { id: state.orderId });
   await saveFulfillment(db, state);
 }
 
@@ -981,14 +981,14 @@ export async function shipOnPlacementOnOrderPlaced(db, events, e: Events.OrderPl
   await deferredEvents.flush();
 }
 async function shipOnPlacementOnOrderPlacedApply(db, events, e: Events.OrderPlaced): Promise<void> {
-  await dispatchCreateShipmentCommand(db, events, { orderRef: e.ref, status: "Pending" });
+  await dispatchCreateShipment(db, events, { orderRef: e.ref, status: "Pending" });
 }
 ```
 == java
 ```java
 public void onShipOnPlacementOnOrderPlaced(OrderPlaced e) {
     try (var _ = RequestContext.openChild()) {
-        ordersBus.send(new CreateShipmentCommand(e.ref(), "Pending"));
+        ordersBus.send(new CreateShipment(e.ref(), "Pending"));
     }
 }
 ```
@@ -1270,7 +1270,7 @@ aggregate Report rateLimited(20, per: minutes(1), by: currentUser.id) has crud {
 ```
 
 ```ts
-// node, dispatchExportReportCommand
+// node, dispatchExportReport
 if (!(currentUser.role === "agent")) throw new ForbiddenError(…);
 if (__entry) await countCall(db, "Ops.Report.export", String(currentUser.id), 5, 3600000);
 const __response = await db.transaction(async (tx) => { … o.export(); … });
@@ -1305,8 +1305,8 @@ The isolation level is threaded into each backend's native transaction API, for 
 // host/workflows.ts — POST /api/workflows/transfer_credit
 await db.transaction(async (tx) => {
   if (!(amount > 0)) throw new DomainError("Business rule violated", "precondition");
-  await dispatchDeductCreditCustomerCommand(tx, deferredEvents, { id: payer, amount: amount });
-  await dispatchAddCreditCustomerCommand(tx, deferredEvents, { id: payee, amount: amount });
+  await dispatchDeductCreditCustomer(tx, deferredEvents, { id: payer, amount: amount });
+  await dispatchAddCreditCustomer(tx, deferredEvents, { id: payee, amount: amount });
 }, { isolationLevel: "serializable" });
 ```
 == dotnet
@@ -1332,8 +1332,8 @@ async def transfer_credit_workflow(body: TransferCreditRequest, session: Session
     amount = body.amount
     if not (amount > 0):
         raise DomainError("Invalid value")
-    await send_sales(session, DeductCreditCustomerCommand(id=payer, amount=amount))
-    await send_sales(session, AddCreditCustomerCommand(id=payee, amount=amount))
+    await send_sales(session, DeductCreditCustomer(id=payer, amount=amount))
+    await send_sales(session, AddCreditCustomer(id=payee, amount=amount))
     return Response(status_code=204)
 ```
 == java
@@ -1345,8 +1345,8 @@ public void transferCredit(TransferCreditRequest request) {
     var payee = new CustomerId(request.payee());
     var amount = request.amount();
     if (!(amount > 0)) throw new DomainException("Invalid value");
-    salesBus.send(new DeductCreditCustomerCommand(payer, amount));
-    salesBus.send(new AddCreditCustomerCommand(payee, amount));
+    salesBus.send(new DeductCreditCustomer(payer, amount));
+    salesBus.send(new AddCreditCustomer(payee, amount));
 }
 ```
 ::: end
