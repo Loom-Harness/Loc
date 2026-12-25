@@ -64,6 +64,9 @@ const SORTED = [
    *  the subquery and the in-app gate read that context's rows inside its read
    *  scope (`src/ir/validate/checks/exists-checks.ts`). */
   "expr:existsCrossContext@query",
+  /** `list + item`: a new list, one item longer (`LIST_PLUS_ITEM`,
+   *  `src/util/collection-ops.ts`). */
+  "expr:listPlusItem@body",
   /** `Money(m)` over a built-in `Money`: the page shows `m.amount` with the
    *  code `m.currency` (`moneyDisplayValue`, `src/ir/plan/money-ops.ts`). */
   "expr:moneyDisplay@ui",
