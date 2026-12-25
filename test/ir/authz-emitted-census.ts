@@ -496,7 +496,7 @@ function tsClassify(label: string): ReadKind | undefined {
 const NODE_PRINCIPAL = (claim: string): RegExp =>
   // `userOf(…)`: the user of the caller a repository, or a criterion's function, is given.
   new RegExp(
-    `\\b(?:requireCurrentUser\\(\\)|userOf\\((?:this\\.work\\.)?caller\\)|currentUser|__cu|user)\\??\\.${esc(claim)}\\b`,
+    `\\b(?:requireCurrentUser\\(\\)|userOf\\((?:(?:this\\.)?work\\.)?caller\\)|currentUser|__cu|user)\\??\\.${esc(claim)}\\b`,
   );
 
 const JAVA_METHOD =

@@ -45,7 +45,7 @@ describe("dashboard — the projection half", () => {
     // The whole point: one `SELECT` with `COUNT(*)`/`SUM(...)`, nothing
     // materialised.  A page-side fold over `.all` would see one PAGE.
     const routes = (await generateSystemFiles(WITH_DASHBOARD)).get(
-      "api/host/query-projections.ts",
+      "api/host/query-projections.store.ts",
     )!;
     expect(routes).toContain(
       "const [row] = await db.select({ rowCount: count(), totalSum: sum(schema.orders.total), " +
@@ -80,13 +80,15 @@ describe("dashboard — the projection half", () => {
     // would silently cover fewer rows than the `rowCount` beside it.  (`note`
     // is also non-numeric — both reasons exclude it.)
     const routes = (await generateSystemFiles(WITH_DASHBOARD)).get(
-      "api/host/query-projections.ts",
+      "api/host/query-projections.store.ts",
     )!;
     expect(routes).not.toContain("noteSum");
   });
 
   it("emits nothing without the macro", async () => {
-    expect((await generateSystemFiles(WITHOUT)).has("api/host/query-projections.ts")).toBe(false);
+    expect((await generateSystemFiles(WITHOUT)).has("api/host/query-projections.store.ts")).toBe(
+      false,
+    );
   });
 });
 
@@ -175,7 +177,7 @@ language Domain { term Order { plural: Orders } term OrderTotals { plural: Order
 }
 language Domain { term Order { plural: Orders } term OrderTotals { plural: OrderTotalses } }
 `;
-    const routes = (await generateSystemFiles(both)).get("api/host/query-projections.ts")!;
+    const routes = (await generateSystemFiles(both)).get("api/host/query-projections.store.ts")!;
     expect(routes).toContain("placed: count()");
     expect(routes).not.toContain("rowCount");
   });

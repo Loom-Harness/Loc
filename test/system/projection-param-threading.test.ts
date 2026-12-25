@@ -76,11 +76,13 @@ describe("parameterised query-time projection — the parameter is threaded", ()
     // The read BINDS `o` — this is the assertion that fails with `params: []`.
     expect(repo).toMatch(/async myThings\(\s*o: string/);
     const route = srcOf(files, (p) => p.endsWith("query-projections.ts"));
+    const reader = srcOf(files, (p) => p.endsWith("query-projections.store.ts"));
     expect(route).toContain("const MyThingsQuery = z.object({");
     expect(route).toContain("request: { query: MyThingsQuery },");
     expect(route).toContain('const args = c.req.valid("query");');
-    expect(route).toContain("const { o } = args;");
-    expect(route).toContain("repo.myThings(o)");
+    expect(route).toContain("readQueryMyThings(requestWork(c), args)");
+    expect(reader).toContain("const { o } = args;");
+    expect(reader).toContain("repo.myThings(o)");
   });
 
   it("dotnet: the query record, handler and controller each carry it", async () => {

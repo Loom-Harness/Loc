@@ -193,7 +193,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
 `,
     );
     const files = await gen(src);
-    const proj = files.get("host/query-projections.ts") ?? "";
+    const proj = files.get("host/query-projections.store.ts") ?? "";
     expect(proj, "query projections emitted").not.toEqual("");
     expect(proj, "the count reads through the polymorphic scope helper").toContain(
       "vehicleScope()",

@@ -47,7 +47,7 @@ async function projectionSource(platform: string, pathRe: RegExp): Promise<strin
 
 describe("projection over a TPH concrete reads the shared table, scoped by `kind`", () => {
   it("node/drizzle: owner table + kind conjunct on both direct-table arms", async () => {
-    const src = await projectionSource("node", /query-projections\.ts$/);
+    const src = await projectionSource("node", /query-projections\.store\.ts$/);
     expect(src).not.toMatch(/schema\.autoClaims\b/);
     expect(src).toMatch(
       /\.from\(schema\.claims\)\.where\(eq\(schema\.claims\.kind, "AutoClaim"\)\)\.groupBy\(/,
@@ -60,7 +60,10 @@ describe("projection over a TPH concrete reads the shared table, scoped by `kind
   }, 120_000);
 
   it("node/mikroorm: the concrete's own Row, scoped to its kind by the ORM", async () => {
-    const src = await projectionSource("node { persistence: mikroorm }", /query-projections\.ts$/);
+    const src = await projectionSource(
+      "node { persistence: mikroorm }",
+      /query-projections\.store\.ts$/,
+    );
     // `AutoClaimRow` is a subclass schema of the shared table's root: a
     // QueryBuilder over it carries the discriminator itself, so the read spells
     // no `{ kind }` conjunct.

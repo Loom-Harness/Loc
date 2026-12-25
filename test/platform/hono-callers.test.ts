@@ -9,6 +9,7 @@ import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
 import { TsOutputMap } from "../../src/generator/typescript/ts-output.js";
 import { systemHasCrossOrgEmits } from "../../src/ir/plan/cross-org-emit.js";
+import { servicePrincipals, usesWithUser } from "../../src/ir/plan/service-principals.js";
 import { deployableView } from "../../src/ir/util/tenancy-view.js";
 import { emitWorkFiles } from "../../src/platform/hono/shared/ambient-work.js";
 import { emitAuthFiles } from "../../src/platform/hono/shared/auth-emit.js";
@@ -40,7 +41,12 @@ async function project(fixture: string): Promise<Map<string, string>> {
   // The system as this deployable's tenancy sees it, which is what its emitter gets.
   const seen = systemForEmission(deployableView(sys, deployable), deployable);
   emitAuthFiles(seen, auth, deployable.contextNames, [], [], undefined, [], [], [], true);
-  emitWorkFiles(auth, { signIn: true, several: false, crossTenant: systemHasCrossOrgEmits(seen) });
+  emitWorkFiles(auth, {
+    signIn: true,
+    several: false,
+    crossTenant: systemHasCrossOrgEmits(seen),
+    principals: usesWithUser(seen) || servicePrincipals(seen).length > 0,
+  });
   for (const [p, text] of auth) app.set(p, text);
   return app;
 }
@@ -76,9 +82,10 @@ async function load(app: Map<string, string>): Promise<Loaded> {
   write(BRIDGE);
   const at = (path: string) => import(/* @vite-ignore */ pathToFileURL(join(dir, path)).href);
   return {
+    // First, because its two `with` blocks have the names of the caller module's.
+    ...(await at("platform/ambient-work.mjs")),
     ...(await at("platform/auth/callers.mjs")),
     ...(await at("platform/store.mjs")),
-    ...(await at("platform/ambient-work.mjs")),
     requestContext: (await at("platform/obs/als.mjs")).requestContext,
     principalCopy: (await at("platform/auth/principal-copy.mjs")).principalCopy,
     systemPrincipalFor: (await at("platform/auth/middleware.mjs")).systemPrincipalFor,

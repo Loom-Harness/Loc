@@ -78,7 +78,7 @@ const MIKROORM = "node { persistence: mikroorm }";
 
 describe("node — query-time projection over a `shape: document` source", () => {
   it("the projection route calls `repo.articleTitles()`", async () => {
-    const routes = await file(DRIZZLE, "host/query-projections.ts");
+    const routes = await file(DRIZZLE, "host/query-projections.store.ts");
     expect(routes).toContain("const rows = await repo.articleTitles();");
   });
 

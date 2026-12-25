@@ -122,7 +122,7 @@ const ROUTES = "d/desk-api/routes.ts";
 const GATES = "d/sales/order.gates.ts";
 const REPOSITORY = "d/sales/order.repository.ts";
 const WIRE = "d/sales/order.wire.ts";
-const QUERY_PROJECTIONS = "d/host/query-projections.ts";
+const QUERY_PROJECTIONS = "d/host/query-projections.store.ts";
 const FOLDS = "d/host/projections.ts";
 const FOLD_STORE = "d/host/projections.store.ts";
 
@@ -330,9 +330,12 @@ const ROWS: readonly Row[] = [
     on: "node",
     edits: [
       body("Reopen", "reopenOrder(work,", "reopenOrder(nobody,"),
-      body("Reopen", "(db: ", "(nobody: HandedWork<AnonymousScope>, db: "),
+      body(
+        "Reopen",
+        "(work: Work<StoreCaller>",
+        "(nobody: Work<AnonymousScope>, work: Work<StoreCaller>",
+      ),
       imports('import type { AnonymousScope } from "../platform/store";'),
-      imports('import type { HandedWork } from "../platform/work";'),
     ],
     refusedBy: ["tsc"],
   },
@@ -394,11 +397,11 @@ const ROWS: readonly Row[] = [
     undo: "a body reads the table itself",
     on: "node",
     edits: [
-      { file: DISPATCH, from: "import type * as schema", to: "import * as schema" },
+      imports('import * as schema from "./schema";'),
       body(
         "Ship",
         "const order = await orders.getById(cmd.id);",
-        "const order = await orders.getById(cmd.id);\n    await tx.select().from(schema.orders);",
+        "const order = await orders.getById(cmd.id);\n    await work.run((tx) => (tx as never as { select(): { from(t: unknown): Promise<void> } }).select().from(schema.orders));",
       ),
     ],
     refusedBy: ["generator", "census"],
@@ -409,8 +412,8 @@ const ROWS: readonly Row[] = [
     edits: [
       {
         file: "d/sales/bus.ts",
-        from: "import type { DomainEventDispatcher }",
-        to: 'import { orders as rows } from "./schema";\nimport type { DomainEventDispatcher }',
+        from: "import type { StoreCaller }",
+        to: 'import { orders as rows } from "./schema";\nimport type { StoreCaller }',
       },
     ],
     refusedBy: ["generator"],
@@ -420,7 +423,12 @@ const ROWS: readonly Row[] = [
     undo: "a projection reads without the row scope",
     on: "node",
     edits: [
-      { file: QUERY_PROJECTIONS, after: "readQueryOpenOrders(", from: /, orderScope\(\)/, to: "" },
+      {
+        file: QUERY_PROJECTIONS,
+        after: "readQueryOpenOrders(",
+        from: /, orderScope\(\{ by: work\.caller \}\)/,
+        to: "",
+      },
     ],
     refusedBy: ["census"],
   },
@@ -431,8 +439,8 @@ const ROWS: readonly Row[] = [
       {
         file: QUERY_PROJECTIONS,
         after: "readQueryOpenOrders(",
-        from: /, orderScope\(\)\)\);/,
-        to: "));\n  void orderScope();",
+        from: /, orderScope\(\{ by: work\.caller \}\)\)\);/,
+        to: "));\n  void orderScope({ by: work.caller });",
       },
     ],
     refusedBy: ["census"],

@@ -261,6 +261,8 @@ function entersTenant(body: Stated): boolean {
   return enters;
 }
 
+const BRIDGE = "platform/ambient-work.ts";
+
 /** Every function a body enters another tenant through refuses a closed one. */
 function openDoors(calls: NodeCalls, name: string, bodies: readonly Body[]): string[] {
   const doors = bodies.flatMap((b) =>
@@ -269,10 +271,18 @@ function openDoors(calls: NodeCalls, name: string, bodies: readonly Body[]): str
       .filter((c) =>
         c.node.arguments.some((a) => ts.isArrowFunction(a) && a.parameters.length === 1),
       )
+      // A transaction runs its body for the same caller.
+      .filter((c) => !/\.transaction$/.test(c.node.expression.getText()))
       .flatMap((c) => c.targets.flatMap((d) => calls.bodyOf(d) ?? [])),
   );
   if (doors.length === 0) return [`${name}: no function takes it into the tenant`];
+  const refuses = (d: Body): boolean => guardsOf(d, calls).some((g) => !g.vacuous);
+  // The bridge hands the block on to the function that opens the frame.
+  const through = (d: Body): readonly Body[] =>
+    d.file === BRIDGE
+      ? d.calls.flatMap((c) => c.targets.flatMap((t) => calls.bodyOf(t) ?? []))
+      : [];
   return doors
-    .filter((d) => guardsOf(d, calls).every((g) => g.vacuous))
+    .filter((d) => !refuses(d) && !through(d).some(refuses))
     .map((d) => `${d.file}#${d.label}: enters a tenant that may be closed`);
 }

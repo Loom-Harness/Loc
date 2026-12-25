@@ -705,7 +705,7 @@ function emitQueryProjectionRoute(
     }
     const callArgs = [`${TS.requestWork}(__c)`, ...(params.length > 0 ? ["args"] : [])];
     out.push(
-      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(__c, await ${queryProjectionReaderName(p)}(${callArgs.join(", ")}), 200);`,
+      `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(__c, await ${ref(tsNamed(NODE_MODULES.queryProjectionStore, queryProjectionReaderName(p)))}(${callArgs.join(", ")}), 200);`,
     );
     out.push(`  },`);
     out.push(`);`);
