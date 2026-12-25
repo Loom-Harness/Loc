@@ -44,3 +44,19 @@ describe("the path of an api route", () => {
     expect(await errors('route GET "/healthy" send C.Total')).toEqual([]);
   });
 });
+
+describe("the `httpStatus` lines of an api", () => {
+  it.each([200, 302, 399, 600, 999])("an error does not answer %i", async (code) => {
+    expect(await errors(`httpStatus Closed -> ${code}`)).toEqual([
+      `loom.api-status-error-code: api 'A' answers the error 'Closed' with ${code}. An error's status is from 400 to 599.`,
+    ]);
+  });
+
+  it("a built-in error neither, and each record has one line", async () => {
+    expect((await errors("httpStatus NotFound -> 200")).length).toBe(1);
+    expect(await errors("httpStatus Closed -> 409 httpStatus Closed -> 410")).toEqual([
+      "loom.api-status-duplicate: api 'A' has two 'httpStatus Closed' lines, and only the last applies. Remove one.",
+    ]);
+    expect(await errors("httpStatus Closed -> 409 httpStatus NotFound -> 410")).toEqual([]);
+  });
+});

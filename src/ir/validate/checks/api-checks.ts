@@ -469,8 +469,21 @@ export function validateApiHttpStatuses(loom: EnrichedLoomModel, diags: LoomDiag
           source,
         });
       }
-      for (const name of Object.keys(api.errorStatuses)) {
-        if (errorRecords.has(name) || isStdlibError(name)) continue;
+      for (const [name, code] of Object.entries(api.errorStatuses)) {
+        if (errorRecords.has(name) || isStdlibError(name)) {
+          if (code < 400 || code > 599)
+            diags.push({
+              severity: "error",
+              code: "loom.api-status-error-code",
+              message: diagMessage("loom.api-status-error-code", {
+                name: api.name,
+                record: name,
+                code,
+              }),
+              source,
+            });
+          continue;
+        }
         diags.push({
           severity: "error",
           code: "loom.api-status-unknown",

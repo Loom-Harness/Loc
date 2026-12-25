@@ -1,3 +1,5 @@
+// The lines of an api: `route` and `httpStatus`.
+//
 // The path a route is served at: it starts with `/` and writes a parameter as
 // `{id}`.  The path is appended to the api's base as it stands, so `"orders"`
 // would be served at `/apiorders`.
@@ -29,6 +31,24 @@ function checkPaths(api: Api, accept: ValidationAcceptor): void {
   }
 }
 
+/** One `httpStatus` line per record: a second replaces the first. */
+function checkStatusLines(api: Api, accept: ValidationAcceptor): void {
+  const seen = new Set<string>();
+  for (const line of api.statuses) {
+    if (seen.has(line.error))
+      accept(
+        "error",
+        diagMessage("loom.api-status-duplicate", { api: api.name, record: line.error }),
+        { node: line, property: "error", code: "loom.api-status-duplicate" },
+      );
+    seen.add(line.error);
+  }
+}
+
 export function checkApiRoutes(model: Model, accept: ValidationAcceptor): void {
-  for (const node of modelContents(model)) if (isApi(node)) checkPaths(node, accept);
+  for (const node of modelContents(model)) {
+    if (!isApi(node)) continue;
+    checkPaths(node, accept);
+    checkStatusLines(node, accept);
+  }
 }

@@ -71,6 +71,7 @@ loom.route-reply <= A raw body is a `string` (UTF-8) or `bytes` field with a `ty
 nothing to write <= The success status is fixed per result record; variance goes through error variants and caching is left to the runtime ETag.
 no syntax in api: route GET "/x" extern <= There is no hatch kind for routes or apis.
 loom.api-call-argument <= A read is refused for a route that is not a GET, one that answers a raw body or a redirect (those stay link-only), and one that binds a header.
+loom.api-status-error-code loom.api-status-duplicate <= An error record takes a status from 400 to 599, and a second line for one record is refused.
 run time <= The start answers `create`'s result: 200, or 201 where the api says so with `httpStatus`; there is no `202`, no `Location` and no run to read.
 unenforced #7864 until 2027-03-31 <= A scalar parameter of a parameterised projection becomes a field of a GET query record; an array or value-object parameter takes a POST body or is refused.
 loom.target-frozen-unsupported <= A frozen backend refuses the handler read.
