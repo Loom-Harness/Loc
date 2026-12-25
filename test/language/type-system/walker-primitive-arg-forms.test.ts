@@ -113,8 +113,9 @@ describe("loom.page-primitive-arg-form", () => {
 });
 
 it("a page of rows is left to `loom.table-paged-read`", async () => {
-  const table = (rows: string): string =>
-    `QueryView { of: A.listOrders(), data: d => Table { rows: ${rows}, Column { "Code", o => Text { o.code } } } }`;
-  expect(await codes(table("d"), " { A: d }")).toEqual(["loom.table-paged-read"]);
-  expect(await codes(table("d.items"), " { A: d }")).toEqual([]);
+  const table = (read: string, rows: string): string =>
+    `QueryView { of: ${read}, data: d => Table { rows: ${rows}, Column { "Code", o => Text { o.code } } } }`;
+  expect(await codes(table("A.listOrders()", "d"), " { A: d }")).toEqual(["loom.table-paged-read"]);
+  const page = 'A.listOrders(page: n, pageSize: 20), paged: true, error: Text { "e" }';
+  expect(await codes(table(page, "d.items"), " { A: d }")).toEqual([]);
 });
