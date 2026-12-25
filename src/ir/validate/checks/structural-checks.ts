@@ -10,6 +10,7 @@ import { forEachModelExpr } from "../../util/model-exprs.js";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { isStdlibError, STRUCTURAL_CONFLICT_ERRORS } from "../../../util/error-defaults.js";
 import { bodyTypeOf } from "../../../util/expr-body-type.js";
+import { intrinsicFor } from "../../../util/intrinsics.js";
 import { tableNameFor } from "../../../util/storage-names.js";
 import { buildCreateInput } from "../../enrich/wire-projection.js";
 import { formResultSitesOf } from "../../plan/form-result.js";
@@ -1032,7 +1033,18 @@ export function validateFunctionBlockBodies(ctx: BoundedContextIR, diags: LoomDi
             }),
           );
         }
-        if (e.kind === "method-call") {
+        // A scalar intrinsic (`s.trim()`, `d.startOfDay()`) is a pure built-in
+        // over its receiver; only a collection op or a non-catalogue method on
+        // a receiver is impure here.  The receiver and arguments are still
+        // swept by `walkExprsInStmt`, so an impure argument is still flagged.
+        if (
+          e.kind === "method-call" &&
+          !(
+            !e.isCollectionOp &&
+            e.receiverType.kind === "primitive" &&
+            intrinsicFor(e.receiverType.name, e.member) !== undefined
+          )
+        ) {
           push(diagMessage("loom.function-block-impure#method-call", { member: e.member }));
         }
       });
