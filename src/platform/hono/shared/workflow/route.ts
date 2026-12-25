@@ -307,7 +307,7 @@ function dispatchHead(r: RouteFacts, dispatch: StartDispatch): string[] {
 function routeHead(r: RouteFacts): string[] {
   const { wf, ctx, result, split } = r;
   const out: string[] = [];
-  out.push(`app.openapi(`);
+  out.push(`${T.serve}(app,`);
   out.push(`  createRoute({`);
   out.push(`    method: "post",`);
   out.push(`    path: "${workflowRunPath(wf).slice("/workflows".length)}",`);

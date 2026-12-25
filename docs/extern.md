@@ -392,7 +392,7 @@ other public operation:
 ```ddd
 workflow PlaceAndConfirm {
   create(orderId: Order id) {
-    send ConfirmOrderCommand { id: orderId }   // confirm() is extern — the aggregate runs the dance
+    send ConfirmOrder { id: orderId }   // confirm() is extern — the aggregate runs the dance
   }
 }
 ```
