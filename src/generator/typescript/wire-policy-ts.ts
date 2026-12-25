@@ -4,13 +4,14 @@
 // every node site renders the same sentence the same way.
 
 import { echoedParams } from "../../ir/plan/mask-points.js";
-import type { BoundedContextIR, ExprIR } from "../../ir/types/loom-ir.js";
+import type { BoundedContextIR, ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
 import {
   errorVariantCode,
   type WireRejectionClass,
   wireSentence,
 } from "../../ir/util/wire-policy.js";
 import { renderTsExpr } from "./render-expr.js";
+import { wireProjectionValue } from "./repository-wire-builder.js";
 import { T, TT } from "./ts-symbols.js";
 
 /** A TypeScript template literal for a sentence detail, the subject given as
@@ -33,23 +34,47 @@ export function tsNotFoundThrow(aggName: string, idExpr: string): string {
  *  reads none.  `render` spells one reference at the throw site.
  *
  *  `owner` is the entity whose members the rule reads: a refusal is an answer
- *  like any other, so a value behind a `mask unless` rides only when the caller of the request satisfies its predicate — the key is absent
- *  for everyone else, whatever the value, and when there is no caller. */
+ *  like any other, so a value behind a `mask unless` rides only when whoever the
+ *  answer goes to satisfies its predicate (`answerMayCarry`) — the caller of the
+ *  request, also where the rule broke in a `with` block that runs as another
+ *  principal.  The key is absent for everyone else, whatever the value, and when
+ *  there is no caller. */
 export function tsRuleParams(
   rule: { expr: ExprIR; guard?: ExprIR },
   render: (e: ExprIR) => string,
-  owner?: Parameters<typeof echoedParams>[1],
+  owner: Parameters<typeof echoedParams>[1],
+  ctx: BoundedContextIR,
 ): string | undefined {
   const refs = echoedParams(rule, owner);
   if (refs.length === 0) return undefined;
-  const entries = refs.map(({ name, ref, maskUnless }) => {
-    const entry = `${JSON.stringify(name)}: ${render(ref)}`;
-    if (!maskUnless) return entry;
+  const entries = refs.flatMap(({ name, ref, seenWhen }) => {
+    const value = problemValue(render(ref), ref.type, ctx);
+    if (value === undefined) return [];
+    const entry = `${JSON.stringify(name)}: ${value}`;
+    if (!seenWhen) return [entry];
     const viewer = "__viewer";
-    const holds = renderTsExpr(maskUnless, { thisName: "this", principalExpr: viewer });
-    return `...(((${viewer}: ${TT.User} | null) => ${viewer} !== null && (${holds}))((${T.requestContext}()?.currentUser ?? null) as ${TT.User} | null) ? { ${entry} } : {})`;
+    const holds = renderTsExpr(seenWhen, { thisName: "this", principalExpr: viewer });
+    return [`...(${T.answerMayCarry}((${viewer}: ${TT.User}) => ${holds}) ? { ${entry} } : {})`];
   });
-  return `{ ${entries.join(", ")} }`;
+  return entries.length === 0 ? undefined : `{ ${entries.join(", ")} }`;
+}
+
+/** `expr`, a value a rule read, as a refusal's `params` carries it: the types
+ *  whose domain form is not a plain value go through the serializer's own
+ *  encoder.  A `json` value has no type to hold it to, so it is left out. */
+function problemValue(
+  expr: string,
+  t: TypeIR | undefined,
+  ctx: BoundedContextIR,
+): string | undefined {
+  if (t === undefined) return expr;
+  const inner = t.kind === "optional" ? t.inner : t;
+  if (inner.kind === "valueobject") return wireProjectionValue(expr, t, ctx, t.kind === "optional");
+  if (inner.kind !== "primitive") return expr;
+  if (inner.name === "json") return undefined;
+  if (inner.name === "datetime" || inner.name === "money" || inner.name === "File")
+    return wireProjectionValue(expr, t, ctx, t.kind === "optional");
+  return expr;
 }
 
 /** The `code` / `params` extension members of a DECLARED error variant's

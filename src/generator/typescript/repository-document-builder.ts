@@ -4,6 +4,7 @@ import { type ReadRestriction, rowScopeWriteGuard } from "../../ir/plan/row-scop
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   AggregateIR,
+  BoundedContextIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   EntityPartIR,
@@ -39,8 +40,9 @@ import {
 import { storedValueObject } from "./emit/value-objects.js";
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
+import { markedWrites, markLoaded, saveOpening, storedRowType } from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
-import { ownHandle } from "./own-handle.js";
+import { queryMember, WORK_USER, workMember } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { renderTsExpr, renderTsType } from "./render-expr.js";
@@ -53,9 +55,8 @@ import {
 import { deletesByRowVersion, rowVersionDeleteMethod } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportSlot, repoPortRef } from "./repository-port-builder.js";
-import { saveTransaction } from "./repository-save-builder.js";
+import { STAMP, saveTransaction } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
-import { inRowTenant } from "./row-tenant.js";
 import {
   applySavedVersion,
   rowGone,
@@ -66,6 +67,9 @@ import {
 } from "./saved-version.js";
 import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
+
+/** Where `#query` goes once the class that may need it is rendered. */
+const QUERY_SLOT = "  // #query";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -104,14 +108,11 @@ export function buildDocumentRepositoryFile(
   // relational builder (repository-builder.ts).  Masking is a WIRE-PROJECTION
   // concern, independent of the saving shape.
   const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggregateWireMasked(agg);
-  // A principal-referencing (tenancy) capability filter evaluates the request
-  // actor IN-APP over the rehydrated document: each read binds
-  // `requireCurrentUser()` so the in-app predicate (`currentUser.tenantId`) can
-  // read it.  Fail-closed — the accessor throws when unauthenticated.
+  // A principal-referencing (tenancy) capability filter evaluates the user
+  // IN-APP over the rehydrated document: each read binds the user of the repository's
+  // caller for it (`currentUser.tenantId`).  Fail-closed: `userOf` throws for nobody.
   const usesPrincipalFilter = readScopeUsesPrincipal(agg, ctx);
-  const principalBind = usesPrincipalFilter
-    ? `    const currentUser = requireCurrentUser();`
-    : null;
+  const principalBind = usesPrincipalFilter ? `    const currentUser = ${WORK_USER};` : null;
   // `save` grows the optimistic-concurrency overload + a `delete` method under
   // the SAME gates the relational builder + routes-builder use, so a document
   // aggregate with a reachable `destroy` / a `versioned` capability (e.g. via
@@ -121,7 +122,9 @@ export function buildDocumentRepositoryFile(
   // Lifecycle stamps land on the doc payload at INSERT — see the save()
   // comment below for why only the insert branch stamps.
   const audited = aggregateIsAudited(agg);
-  const updateData = stampsOnUpdate(agg) ? `data: ${stampDocumentUpdateData(agg, "data")}` : "data";
+  const updateData = stampsOnUpdate(agg)
+    ? `data: ${stampDocumentUpdateData(agg, "data", STAMP)}`
+    : "data";
   const emitsDelete = !!canonicalDestroy(agg);
   // Root rehydrate call — a versioned root takes the authoritative `version`
   // COLUMN (`<rowVar>.version`), not the stale blob copy (see entityFromDocFn).
@@ -149,27 +152,25 @@ export function buildDocumentRepositoryFile(
   // find paths above.
   const capRec = documentCapabilityBody(agg, ctx, "rec");
   const capX = documentCapabilityBody(agg, ctx, "x");
-  const runMethods = documentRunMethods(agg, ctx, ({ all, rows }) => [
-    `    const ${rows} = await this.db.select().from(schema.${tableName}).orderBy(schema.${tableName}.id);`,
-    `    const ${all} = ${rows}.map((r) => ${fromDocOf("r")});`,
-  ]);
+  const runMethods = documentRunMethods(
+    agg,
+    ctx,
+    ({ all, rows }) => [
+      `    const ${rows} = await this.#query((__conn) => __conn.select().from(schema.${tableName}).orderBy(schema.${tableName}.id));`,
+      `    const ${all} = ${rows}.map((r) => ${fromDocOf("r")});`,
+    ],
+    WORK_USER,
+  );
 
-  const bodyStr = lines(
+  const classStr = lines(
     `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
-    `  private readonly db: ${DB};`,
-    `  private readonly events: ${TT.DomainEventDispatcher};`,
-    `  constructor(`,
-    `    db: ${DB},`,
-    `    events: ${TT.DomainEventDispatcher},`,
-    `  ) {`,
-    `    this.db = ${ownHandle(database)};`,
-    `    this.events = events;`,
-    `  }`,
+    ...workMember(database),
     "",
-    `  async findById(id: ${idVar}): Promise<${agg.name} | null> {`,
-    `    const rows = await this.db.select().from(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
+    QUERY_SLOT,
+    `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName}).where(eq(schema.${tableName}.id, id)));`,
     `    const row = rows[0];`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: !!row`)}`,
     `    if (!row) return null;`,
@@ -185,19 +186,19 @@ export function buildDocumentRepositoryFile(
       : [`    return ${fromDocOf("row")};`]),
     `  }`,
     "",
-    ...blobGetByIdLines(agg, idVar),
+    ...blobGetByIdLines(agg, ctx, idVar),
     "",
-    `  async findManyByIds(ids: ${idVar}[]): Promise<${agg.name}[]> {`,
+    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     ...(principalBind && capX ? [principalBind] : []),
-    `    const rows = await this.db.select().from(schema.${tableName}).where(inArray(schema.${tableName}.id, ids)).orderBy(${drizzleOrderBy(tableName)});`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName}).where(inArray(schema.${tableName}.id, ids)).orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     `  }`,
     "",
     // The unbounded list read: every row, capability-filtered like the by-id reads.
-    `  async findAll(): Promise<${agg.name}[]> {`,
+    `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     ...(principalBind && capX ? [principalBind] : []),
-    `    const rows = await this.db.select().from(schema.${tableName}).orderBy(${drizzleOrderBy(tableName)});`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName}).orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     `  }`,
     "",
@@ -205,9 +206,7 @@ export function buildDocumentRepositoryFile(
     // route's `If-Match`, falling back to the loaded version) and a 0-row
     // update is a lost race → `ConcurrencyError` (409).  Non-versioned keeps
     // the unconditional write.  Mirrors repository-save-builder.ts.
-    versioned
-      ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
-      : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    saveOpening(agg, ctx, versioned ? ", expectedVersion?: number" : ""),
     ...attach,
     `    const data = ${N.stem(agg.name)}ToDoc(aggregate);`,
     ...(versioned
@@ -235,7 +234,7 @@ export function buildDocumentRepositoryFile(
       // tenant and was invisible to every principal INCLUDING ITS CREATOR — the
       // read filter is correct, and `"" === currentUser.tenantId` is false, so a
       // 201 create was followed by a 404 on every read, update and destroy.
-      `        await tx.insert(schema.${tableName}).values({ id: aggregate.id as string, ${audited ? `data: ${stampInsertCall(agg, "data")}` : "data"}, ${ROW_VERSION_FIELD}: 1 });`,
+      `        await tx.insert(schema.${tableName}).values({ id: aggregate.id as string, ${audited ? `data: ${stampInsertCall(agg, "data", STAMP)}` : "data"}, ${ROW_VERSION_FIELD}: 1 });`,
       versioned && savedVersionOnInsert("        "),
       `      } else {`,
       ...(versioned
@@ -253,10 +252,6 @@ export function buildDocumentRepositoryFile(
     versioned && applySavedVersion("    "),
     rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
-    `    for (const event of dispatchAfterCommit) {`,
-    `      ${renderHonoStoreLogCall("eventDispatched", `event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string`)}`,
-    `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
-    `    }`,
     `  }`,
     "",
     // Hard-delete the single document row.  Contained parts / references live
@@ -267,11 +262,13 @@ export function buildDocumentRepositoryFile(
         ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
         : [
             `  async delete(id: ${idVar}): Promise<void> {`,
-            `    await this.db.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
+            `    await this.#query((__conn) => __conn.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id)));`,
             `  }`,
             "",
           ]
       : []),
+    markedWrites(agg, ctx),
+    "",
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
     toWireMethod(agg, ctx),
@@ -282,7 +279,7 @@ export function buildDocumentRepositoryFile(
     // method too (pairwise F2 — TS2339 without it).  It projects through
     // `this.toWire(...)`, which the document repository already emits, so the
     // shared builder needs nothing shape-specific.
-    ...(aggregateWireMasked(agg) ? [toWireMaskedMethod(agg, ctx.payloads), ""] : []),
+    ...(aggregateWireMasked(agg) ? [toWireMaskedMethod(agg, ctx), ""] : []),
     `}`,
     "",
     // Document (de)serialisers — module-level so they can recurse into
@@ -299,6 +296,12 @@ export function buildDocumentRepositoryFile(
       entityFromDocFn(p, false, directParentName(agg, p.name, agg.name), ctx),
       "",
     ]),
+  );
+  const bodyStr = classStr.replace(
+    `${QUERY_SLOT}\n`,
+    queryMember(DB, classStr)
+      .map((l) => `${l}\n`)
+      .join(""),
   );
 
   // Import narrowing — mirror buildRepositoryFile so the file header
@@ -335,14 +338,6 @@ export function buildDocumentRepositoryFile(
     voOrEnumImportLine,
     `import * as Ids from "${barrel("ids")}";`,
     tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
-    // A principal-referencing capability filter (tenancy) binds
-    // `requireCurrentUser()` into the in-app document predicate, the same
-    // ambient-accessor path the relational/embedded builders use.
-    // …and a principal-referencing WRITE scope binds the same accessor in the
-    // `getById` command load, so key off the emitted body too (F2-ADP-5).
-    (usesPrincipalFilter || /\brequireCurrentUser\(/.test(bodyScan)) &&
-      `import { requireCurrentUser } from "${authModule("middleware")}";`,
     audited && stampImportLine(agg, { update: stampsOnUpdate(agg) }),
     `import { requestLog } from "${obsModule("als")}";`,
     "",
@@ -365,12 +360,15 @@ export function documentRunMethods(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
   loadLines: (names: RunLocals) => readonly string[],
+  /** The user a predicate reads, as an expression. */
+  caller?: string,
 ): string[] {
   const bypasses = runBypassesByRetrieval(ctx, agg.name);
   return aggregateRetrievals(agg, ctx).map((r) =>
     inMemoryRunMethod(agg, ctx, r, {
       loadLines,
       capability: documentCapabilityBody(agg, ctx, "x", bypasses.get(r.name)),
+      ...(caller ? { caller } : {}),
     }),
   );
 }
@@ -393,7 +391,7 @@ export function aggregateRetrievals(
  *  the boolean body under `varName` (`!varName.isDeleted`), AND-ed across ALL
  *  the aggregate's filters, or null.  A principal/tenancy predicate renders its
  *  `currentUser.<claim>` access against a `currentUser` binding the caller
- *  introduces (`requireCurrentUser()` for by-id reads, the find's own
+ *  introduces (the user of the repository's caller for by-id reads, the find's own
  *  `currentUser` param when it has one).
  *
  *  An `authz-filter` SENTINEL (a policy `deny`) is desugared to ordinary IR
@@ -456,14 +454,18 @@ export function writeScopeDeniesAll(agg: EnrichedAggregateIR): boolean {
  *  `getById`, so that is where a narrowed write scope is enforced: a row the
  *  caller may READ but not WRITE reads as missing (404).  Byte-identical to the
  *  plain `findById` + not-found throw when nothing narrows. */
-export function blobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): readonly string[] {
+export function blobGetByIdLines(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  idVar: string,
+): readonly string[] {
   const notFound = tsNotFoundThrow(agg.name, "id");
   // `deny write` → the in-app form is the constant `false`, so no row is ever
   // writable: answer not-found without loading (and without emitting the
   // `if (!(false))` a constant-condition lint would flag).
   if (writeScopeDeniesAll(agg)) {
     return [
-      `  async getById(id: ${idVar}): Promise<${agg.name}> {`,
+      `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
       `    // policy { deny write on ${agg.name} } — no row is in write scope.`,
       `    ${notFound}`,
       `  }`,
@@ -472,10 +474,10 @@ export function blobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): reado
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
     pred && rowScopeWriteGuard(agg, { split: true })?.usesPrincipal
-      ? [`    const currentUser = requireCurrentUser();`]
+      ? [`    const currentUser = ${WORK_USER};`]
       : [];
   return [
-    `  async getById(id: ${idVar}): Promise<${agg.name}> {`,
+    `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
     ...bind,
     `    const found = await this.findById(id);`,
     `    if (!found) ${notFound}`,
@@ -496,8 +498,8 @@ export const PAGED_TAIL_PARAMS = [
 
 /** The wrapper type a paged find returns — identical on every saving shape,
  *  because the ROUTE contract (`<Agg>Paged`) does not vary with persistence. */
-export function pagedReturnType(aggName: string): string {
-  return `{ items: ${aggName}[]; page: number; pageSize: number; total: number; totalPages: number }`;
+export function pagedReturnType(row: string): string {
+  return `{ items: ${row}[]; page: number; pageSize: number; total: number; totalPages: number }`;
 }
 
 /** IN-MEMORY paging tail for a BLOB shape (`shape: document`, event-sourced
@@ -605,7 +607,8 @@ function documentFindMethod(
   const pred = findPredicate(agg, find, ctx);
   const isArray = find.returnType.kind === "array";
   const isOptional = find.returnType.kind === "optional";
-  const ret = isArray ? `${agg.name}[]` : isOptional ? `${agg.name} | null` : agg.name;
+  const stored = storedRowType(agg, ctx);
+  const ret = isArray ? `${stored}[]` : isOptional ? `${stored} | null` : stored;
   // Capability filter narrows `all` to the visible set BEFORE the find's own
   // predicate runs, so a find never returns a capability-hidden (soft-deleted)
   // record — UNLESS this find carries its own `ignoring` clause, in which case
@@ -632,7 +635,7 @@ function documentFindMethod(
   // otherwise bind the ambient accessor (fail-closed).
   const needsPrincipalBind = readScopeUsesPrincipal(agg, ctx) && !usesUser;
   const loadLines = [
-    ...(needsPrincipalBind ? [`    const currentUser = requireCurrentUser();`] : []),
+    ...(needsPrincipalBind ? [`    const currentUser = ${WORK_USER};`] : []),
     // ORDER BY id — a document aggregate's whole-table read is the root LIST
     // route's only source, and an unordered `select` answers in Postgres heap
     // order, which MOVES a row the moment an `update` rewrites its tuple.  The
@@ -640,7 +643,7 @@ function documentFindMethod(
     // did not, so the same fixture answered one order on java and another
     // everywhere else — caught by the wire golden, not by any assertion.  `id`
     // is the primary key, so this is an index scan, not a sort.
-    `    const rows = await this.db.select().from(schema.${tableName}).orderBy(schema.${tableName}.id);`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName}).orderBy(schema.${tableName}.id));`,
     `    const all = rows.map((r) => ${N.stem(agg.name)}FromDoc(r.data as ${docType(agg.name)}${rowVersionGuarded(agg) ? `, r.${ROW_VERSION_FIELD}` : ""}));`,
   ];
   // `find … paged` — the route is built for the paged contract, so the
@@ -654,7 +657,7 @@ function documentFindMethod(
     );
     const L = inMemoryPagedLocals(find.params);
     return lines(
-      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(agg.name)}> {`,
+      `  async ${find.name}(${pagedAll}): Promise<${pagedReturnType(storedRowType(agg, ctx))}> {`,
       ...loadLines,
       `    const ${L.matched} = ${pred ? `${allExpr}.filter(${pred})` : allExpr};`,
       ...inMemoryPagedTailLines(agg, L, find),
@@ -746,13 +749,11 @@ export function entityFromDocFn(
           : `${c.name}: ${fromDoc}FromDoc(d.${c.name})`,
     );
   }
+  const instance = `${entity.name}._rehydrate({ ${entries.join(", ")} })`;
+  const root = isRoot ? (entity as EnrichedAggregateIR) : undefined;
   return lines(
-    versionedRoot
-      ? `function ${fnName}(d: ${docType(entity.name)}, rowVersion: number): ${entity.name} {`
-      : `function ${fnName}(d: ${docType(entity.name)}): ${entity.name} {`,
-    isRoot
-      ? `  return ${T.storedRow}(${entity.name}._rehydrate({ ${entries.join(", ")} }));`
-      : `  return ${entity.name}._rehydrate({ ${entries.join(", ")} });`,
+    `function ${fnName}(d: ${docType(entity.name)}${versionedRoot ? ", rowVersion: number" : ""}): ${root ? storedRowType(root, ctx) : entity.name} {`,
+    `  return ${root ? markLoaded(root, ctx, `${T.storedRow}(${instance})`) : instance};`,
     `}`,
   );
 }

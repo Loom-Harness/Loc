@@ -13,6 +13,7 @@ import {
   workflowsDedupe,
 } from "../../ir/plan/index.js";
 import { chainHistories } from "../../ir/plan/migration-chains.js";
+import { projectionQueryParams } from "../../ir/plan/projection-params.js";
 import { rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../ir/plan/test-principal.js";
 import { unionInstanceName } from "../../ir/stdlib/unions.js";
@@ -2379,7 +2380,7 @@ function mergeViewsAsFinds(
       // The projection's OWN parameters — its inlined `where` references them,
       // so a parameterless read emitted a LINQ predicate over a free variable.
       // See `synthProjectionFinds` (typescript) for the full note.
-      params: p.params ?? [],
+      params: [...projectionQueryParams(p, ctx)],
       returnType: arrayReturn,
       ...(p.query?.filter ? { filter: p.query.filter } : {}),
       ...(p.query?.bypassAll ? { bypassAll: true } : {}),

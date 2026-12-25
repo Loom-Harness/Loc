@@ -69,7 +69,7 @@ describe("command-triggered create on a state-bearing workflow (F58)", () => {
     expect(wf).not.toContain("this.status");
     // Load-or-allocate keyed by the correlation param, then write through it.
     expect(wf).toContain(
-      "const state: FulfillmentState = (await openFulfillmentRun(db).load(orderId)) ??",
+      "const state: FulfillmentState = (await openFulfillmentRun(tx).load(orderId)) ??",
     );
     expect(wf).toContain('state.status = "Pending";');
     // The row is persisted, so a later `on` reactor can route to it.
@@ -195,7 +195,7 @@ describe("a create that ASSIGNS the correlation field from a param (F58 residue)
     const wf = await assignedFile("platform: node", "host/workflows.ts");
     expect(wf).not.toContain("this.orderId");
     expect(wf).toContain(
-      "const state: FulfilmentState = (await openFulfilmentRun(db).load(order)) ??",
+      "const state: FulfilmentState = (await openFulfilmentRun(tx).load(order)) ??",
     );
     expect(wf).toContain('state.stage = "started";');
     expect(wf).toContain("await openFulfilmentRun(tx).save(state);");

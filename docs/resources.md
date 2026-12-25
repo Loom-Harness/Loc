@@ -462,6 +462,9 @@ reason (`x-access-reason`) and a link can't send one.
 | download a key no row holds | the caller uploaded it, in the same tenant |
 | save a row naming a new key | the key is from the caller's tenant, the caller could download it now, and the object exists (else 422); an upload nothing holds is taken for one day ([below](#how-long-an-unused-upload-is-kept)) |
 
+Any other download answers 404, also where the row itself would answer 403: several
+rows can hold one key, and a 404 tells nothing about any of them.
+
 A row holds a key when one of the places it declares a `File` stores it: a
 field, a list, a value object, a contained part. A key written into a text field
 holds nothing, so it changes nobody's access. An event-sourced aggregate holds

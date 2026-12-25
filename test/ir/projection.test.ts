@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { allContexts } from "../../src/ir/types/loom-ir.js";
+import { loweredProjectionOn } from "../../src/ir/types/lowered.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -86,13 +87,13 @@ describe("projection lowering", () => {
     const placed = p.handlers.find((h) => h.event === "OrderPlaced")!;
     expect(placed.param).toBe("e");
     // Two assignment folds against the row; the key is stamped by the allocation.
-    expect(placed.statements).toHaveLength(2);
+    expect(loweredProjectionOn(placed).statements).toHaveLength(2);
   });
 
   it("resolves bare state-field assignment targets as this-props", async () => {
     const p = await lowerFirstProjection();
     const shipped = p.handlers.find((h) => h.event === "OrderShipped")!;
-    const stmt = shipped.statements[0]!;
+    const stmt = loweredProjectionOn(shipped).statements[0]!;
     // `status := Shipped` — an assignment whose target is the `status` state field.
     expect(JSON.stringify(stmt)).toContain("status");
   });

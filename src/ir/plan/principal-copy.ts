@@ -5,13 +5,13 @@
 // an outbox row each keep one value naming who acted.  It is one fixed shape
 // on every path, whatever the `user { … }` block declares:
 //
-//   { id, role, permissions, homeOrg, operatingTenant, isSystem, causedBy }
+//   { id, role, permissions, homeTenant, operatingTenant, isSystem, causedBy }
 //
 //   - id           the principal id (`principalIdField`); the system principal
 //                  has no user, so it carries the all-zero system id.
 //   - role         the `role` claim, when declared.
 //   - permissions  the `permissions` claim, when declared.
-//   - homeOrg      the tenancy claim (`tenant: user.<claim>`): the tenant the
+//   - homeTenant      the tenancy claim (`tenant: user.<claim>`): the tenant the
 //                  token belongs to.  On the system principal of a delivery
 //                  between two tenants it is the sending tenant, else null: such a
 //                  delivery carries only the system and the sending tenant.
@@ -41,7 +41,7 @@ export const PRINCIPAL_COPY_FIELDS = [
   "id",
   "role",
   "permissions",
-  "homeOrg",
+  "homeTenant",
   "operatingTenant",
   "isSystem",
   "causedBy",
@@ -110,7 +110,7 @@ export function principalCopy(
     },
     role: { request: claim("role"), system: { kind: "absent" } },
     permissions: { request: claim("permissions"), system: { kind: "absent" } },
-    homeOrg: {
+    homeTenant: {
       request: homeOf(claim(sys.tenancy?.claimField)),
       system: sys.tenancy ? { kind: "member", member: "sentFrom" } : { kind: "absent" },
     },
@@ -147,7 +147,7 @@ export function copiesOperatingTenant(copy: readonly PrincipalCopyEntry[] | unde
 
 /** Whether the copy names the caller's home tenant: a frame that works in
  *  another one then has to keep it. */
-export function copiesHomeOrg(copy: readonly PrincipalCopyEntry[] | undefined): boolean {
+export function copiesHomeTenant(copy: readonly PrincipalCopyEntry[] | undefined): boolean {
   return copy?.some((e) => e.request.kind === "home") ?? false;
 }
 
@@ -158,5 +158,12 @@ export function copiesHomeOrg(copy: readonly PrincipalCopyEntry[] | undefined): 
  *  unknown (an origin read off a channel envelope) stays behind too. */
 export const CAUSE_WORKED_IN = [
   "operatingTenant",
-  "homeOrg",
+  "homeTenant",
 ] as const satisfies readonly PrincipalCopyField[];
+
+/** Fields of the copy that had another name, oldest rename first: a recorded
+ *  database renames the key in the copies it stores
+ *  (`src/system/caller-copy-renames.ts`). */
+export const PRINCIPAL_COPY_RENAMES = [
+  { from: "homeOrg", to: "homeTenant" },
+] as const satisfies readonly { from: string; to: PrincipalCopyField }[];

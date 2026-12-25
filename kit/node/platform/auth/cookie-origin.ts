@@ -10,6 +10,7 @@ import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import { requestLog } from "~/platform/obs/als";
+import { answerProblem } from "../wire";
 
 const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);
 const LOOPBACK: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -67,18 +68,11 @@ export function cookieOriginGuard(env: Readonly<Record<string, string | undefine
       (getCookie(c, "session") !== undefined || getCookie(c, "refresh") !== undefined);
     if (!SAFE_METHODS.has(c.req.method) && byCookie && !fromOwnPage(c, named, secureTransport)) {
       requestLog().warn({ event: "forbidden", message: "cookie request from another origin", status: 403 });
-      return c.body(
-        JSON.stringify({
-          type: "about:blank",
-          title: "Forbidden",
-          status: 403,
-          detail: "this origin may not use the session cookie",
-          instance: c.req.path,
-          code: "problem.forbidden",
-        }),
-        403,
-        { "content-type": "application/problem+json" },
-      );
+      return answerProblem(c, 403, {
+        title: "Forbidden",
+        detail: "this origin may not use the session cookie",
+        code: "problem.forbidden",
+      });
     }
     await next();
   });

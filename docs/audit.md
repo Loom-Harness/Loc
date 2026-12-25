@@ -47,12 +47,50 @@ The reference backend (node) appends one built-in `AuditEntry` per written row,
 | `at` | When |
 
 A command that fails rolls back its entries with it, and a command that writes
-nothing records nothing: the trail answers **what changed**, never who tried.
+nothing records nothing: its `change` entries answer **what changed**, never who
+tried. An [`override` entry](#entries-into-another-tenant) is kept either way.
 The store is read as ordinary data (`AuditEntries.all()`), gated by
 `policy { read AuditEntry requires … }`. Under a tenancy an entry belongs to
 the tenant of the row it is about, and a tenant reads its own entries only. `persistence: mikroorm` renders no
 observer and refuses the capability
 (`loom.observe-persistence-unsupported`).
+
+### Entries into another tenant
+
+A `with currentTenant = x { … }` block in a context that uses the audit store
+writes one entry of kind `override`, each time it is entered:
+
+```ddd
+context Billing has handlers, multitenancy {
+  policy { read AuditEntry requires currentUser.role == auditor }
+  commandHandler RemindOrgHandler(cmd: RemindOrg): int {
+    with currentTenant = cmd.org { let r = Reminder.create(invoice: "x", note: cmd.note) }
+    return 1
+  }
+}
+```
+
+```ts
+await runInOrg(cmd.org, { site: "Billing:1190" }, async (currentUser) => {
+  void currentUser;
+  recordOverride();
+  const reminder = Reminder.create({ invoice: "x", note: cmd.note });
+  await reminders.save(reminder);
+}, tx);
+```
+
+- The entry belongs to the tenant entered, so that tenant's auditor reads it.
+  `targetType` and `targetId` name that tenant's registry row, `action` the
+  running command. An actor from another tenant is shown as a pseudonym, and the
+  entry does not name the tenant they came from.
+- It is kept when the command fails and its writes are rolled back: entering
+  happened either way. It is written once the outermost transaction has settled,
+  before the answer goes out (`platform/settled-writes.ts`).
+- A process that dies between the block and the end of the command loses the
+  entry. The `tenant-override` log line, written on entry, stays.
+- A command whose work is stored but whose entry cannot be written answers 500.
+  Such a request is safe to retry only with an idempotency key.
+- A context that does not use the store writes the log line alone.
 
 ### Who may read the trail
 
@@ -73,8 +111,30 @@ test `actor` only for absence (`actor == null`); comparing it is refused
 
 `is readAudited` and `is disclosureAudited` record who read a row and whose
 sensitive values were shown, in the same store (kinds `read` and `disclosure`).
-The language accepts and checks them; no backend renders them yet, so a model
-that uses one is refused (`loom.observe-read-unsupported`). See
+The entries are written before the answer goes out, in one statement, and a read
+whose entries cannot be written answers 500. A `persistence: mikroorm`
+deployable renders neither and refuses both
+(`loom.observe-persistence-unsupported`).
+
+An entry belongs to the tenant whose row was read, also when the reader stood in
+another one (`ignoring tenantOwned`). That tenant's auditor sees that the read
+happened, when, which row and fields it served, and the id of the tenant the
+reader worked in (`operatingTenant`); not who read it: `actor` is an opaque id.
+The reader's own tenant gets no entry. A workflow's instance is read only in the
+tenant that started it, so its entry is in that trail. An instance no tenant
+started is recorded in the trail of the tenant the reader works in, where that
+tenant's callers whom the `read AuditEntry` line admits see it.
+
+A read of a dead letter is not recorded. A context that records disclosures and
+opens its dead letters is refused while one can show a `sensitive(…)` field of
+its event (`loom.disclosure-dead-letter-unsupported`); under `is readAudited`
+reading one leaves no `read` entry, as with every built-in store.
+
+A list pays for each row it serves. Measured on one machine with a local
+PostgreSQL 16, a 50-row page with one tagged field per row went from a median of
+1.6 ms to 7.8 ms (500 sequential requests, three runs): 50 `read` and 50
+`disclosure` entries in one `INSERT`. The trail grows by as many rows on every
+request, so weigh `is readAudited` on an aggregate whose list is polled. See
 [the read join points](language-reference/11-capabilities-filters-stamps.md#observe-onread--ondisclose--what-an-answer-serves).
 
 ### Frozen backends

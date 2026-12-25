@@ -28,6 +28,7 @@ import type {
   FieldIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { fieldMask } from "../../util/mask-of.js";
 import { isNeverRead } from "../../util/wire-access.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -49,7 +50,7 @@ export function validateSensitiveServed(loom: EnrichedLoomModel, diags: LoomDiag
         // Never served on a read, or redacted at the response boundary for every
         // caller the mask does not admit (authorization.md 5): the tagged field
         // itself, or one that holds it.
-        if (p.readers.some((f) => isNeverRead(f) || f.maskUnless !== undefined)) continue;
+        if (p.readers.some((f) => isNeverRead(f) || fieldMask(f) !== undefined)) continue;
         diags.push(servedInClear(row, p, at));
       }
     }

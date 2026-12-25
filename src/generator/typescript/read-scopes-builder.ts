@@ -35,8 +35,8 @@
 import { polymorphicReadFor } from "../../ir/enrich/read-scope.js";
 import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
 import { lines } from "../../util/code-builder.js";
-import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
-import { authModule, barrel } from "./layout.js";
+import { drizzleImportLine } from "./drizzle-imports.js";
+import { barrel } from "./layout.js";
 import {
   aggregateHasReadScope,
   type DrizzleScopeConjunct,
@@ -44,7 +44,9 @@ import {
   drizzleScopeFnName,
   drizzleStreamScopeConjuncts,
   drizzleStreamScopeFnName,
+  SCOPE_USER,
 } from "./repository-find-predicate.js";
+import { T, TT } from "./ts-symbols.js";
 
 /** One aggregate whose repository (or base reader) calls a scope helper.
  *  `stream` marks a tenant-scoped event stream: its helper is
@@ -65,6 +67,10 @@ export function wantsReadScope(agg: EnrichedAggregateIR, ctx: EnrichedBoundedCon
   return aggregateHasReadScope(agg, ctx);
 }
 
+/** Whether a conjunct reads the site's `use`. */
+const readsUse = (term: string): boolean =>
+  term.includes("drops(use,") || term.includes(SCOPE_USER);
+
 /** `drops(use, "<cap>") ? undefined : <expr>` for a droppable conjunct, else `<expr>`. */
 function guard(c: DrizzleScopeConjunct): string {
   return c.capability !== undefined
@@ -77,7 +83,7 @@ function guard(c: DrizzleScopeConjunct): string {
 function renderStreamScopeFn(spec: ReadScopeSpec): string {
   const { agg, ctx } = spec;
   const terms = drizzleStreamScopeConjuncts(agg, ctx).map(guard);
-  const usesParam = terms.some((t) => t.includes("drops(use,"));
+  const usesParam = terms.some(readsUse);
   return lines(
     `/** The stream scope of ${agg.name}: its tenancy restrictions over the stream's tenant metadata. */`,
     `export function ${drizzleStreamScopeFnName(agg)}(${usesParam ? "use" : "_use"}: ScopeUse = {}): SQL | undefined {`,
@@ -96,7 +102,7 @@ function renderScopeFn(spec: ReadScopeSpec): string {
   const who = agg.isAbstract
     ? `the polymorphic read of ${agg.name}: its own restrictions and each subtype's, kind-guarded`
     : `a read of ${agg.name}`;
-  const usesParam = kind !== null || terms.some((t) => t.includes("drops(use,"));
+  const usesParam = kind !== null || terms.some(readsUse);
   const body = lines(
     `export function ${drizzleScopeFnName(agg)}(${usesParam ? "use" : "_use"}: ScopeUse = {}): SQL | undefined {`,
     ...(kind ? [`  if (use.write) return ${kind};`] : []),
@@ -113,11 +119,20 @@ function renderScopeFn(spec: ReadScopeSpec): string {
 export function renderReadScopesFile(specs: readonly ReadScopeSpec[]): string | null {
   if (specs.length === 0) return null;
   const fns = specs.map(renderScopeFn);
+  const asksUser = fns.some((f) => f.includes(SCOPE_USER));
   const typeDecl = lines(
     "/** How a site uses a scope helper: a read's `ignoring` clause, or a write site",
     " *  (the `kind` scope alone — a write is scoped by the type mapping, not by a read",
     " *  restriction). */",
-    `export type ScopeUse = { ignoring?: "*" | readonly string[]; write?: boolean };`,
+    asksUser
+      ? `export type ScopeUse = { ignoring?: "*" | readonly string[]; write?: boolean; by?: Parameters<typeof ${T.userOf}>[0] };`
+      : `export type ScopeUse = { ignoring?: "*" | readonly string[]; write?: boolean };`,
+  );
+  const whoseDecl = lines(
+    "/** The user a scope compares with: the caller it is given, or the ambient one for code",
+    " *  that has no `work` yet. */",
+    `const whose = (use: ScopeUse): ${TT.User} =>`,
+    `  use.by === undefined ? ${T.requireCurrentUser}() : ${T.userOf}(use.by);`,
   );
   const dropsDecl = lines(
     "/** True when the read's `ignoring` clause drops the restriction a capability contributed. */",
@@ -125,16 +140,17 @@ export function renderReadScopesFile(specs: readonly ReadScopeSpec[]): string | 
     `  use.ignoring === "*" || (use.ignoring?.includes(capability) ?? false);`,
   );
   const usesDrops = fns.some((f) => f.includes("drops(use,"));
-  const used = [typeDecl, ...(usesDrops ? [dropsDecl] : []), ...fns].join("\n\n");
-  const scan = stripStringLiterals(used);
-  const accessorImport = `import { requireCurrentUser } from "${authModule("middleware")}";`;
-  const principalImport = /\brequireCurrentUser\(/.test(scan) ? accessorImport : false;
+  const used = [
+    typeDecl,
+    ...(usesDrops ? [dropsDecl] : []),
+    ...(asksUser ? [whoseDecl] : []),
+    ...fns,
+  ].join("\n\n");
   return lines(
     "// Auto-generated.  Do not edit by hand.",
     `import type { SQL } from "drizzle-orm";`,
     drizzleImportLine(used),
     `import * as schema from "${barrel("schema")}";`,
-    principalImport,
     "",
     used,
     "",

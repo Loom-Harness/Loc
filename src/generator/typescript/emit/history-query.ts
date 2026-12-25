@@ -28,6 +28,7 @@ import {
 } from "../layout.js";
 import { openRepository } from "../open-repository.js";
 import { ownHandle } from "../own-handle.js";
+import { heldRead, recordsRow, servedArg } from "../read-record.js";
 import { T, TT } from "../ts-symbols.js";
 import { historyWireRef } from "./audit-history.js";
 import { historyStoreName } from "./history-store.js";
@@ -44,7 +45,7 @@ export const historyPageReaderRef = (agg: { name: string }): string =>
   ref(tsNamed(historyQueryModule(agg.name), `${readerName(agg)}Page`));
 
 export function renderHistoryQuery(
-  ctx: Pick<BoundedContextIR, "name" | "queryHandlers">,
+  ctx: BoundedContextIR,
   agg: EnrichedAggregateIR,
   usingMikro: boolean,
   /** The context's database, on a deployable with several. */
@@ -55,6 +56,12 @@ export function renderHistoryQuery(
   const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
   const repository = ref(tsNamed(repositoryModule(agg.name), `${agg.name}Repository`));
   const open = `${ref(tsNamed(historyStoreModule(ctx.name), historyStoreName(agg)))}(db)`;
+  // A recorded read hands its entries over held: its caller answers them or not.
+  const recorded = recordsRow(agg, ctx);
+  const entry = recorded
+    ? `(e) => ${historyWireRef(agg)}(e, row${servedArg})`
+    : `(e) => ${historyWireRef(agg)}(e)`;
+  const handed = (value: string): string => (recorded ? heldRead(value) : value);
   const row = [
     ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "given")};`]),
     `  const row = await ${openRepository(repository, "db", T.NoopDomainEventDispatcher)}.findById(${T.Ids}.${agg.name}Id(id));`,
@@ -68,7 +75,7 @@ export function renderHistoryQuery(
     `export async function ${readerName(agg)}(${db}: ${handle}, id: string) {`,
     ...row,
     `  const entries = await ${open}.trail(row);`,
-    `  return ${kit("wireList")}(entries.map((e) => ${historyWireRef(agg)}(e)));`,
+    `  return ${handed(`${kit("wireList")}(entries.map(${entry}))`)};`,
     "}",
     ...(pagesHistoryOf(ctx, agg.name)
       ? [
@@ -77,10 +84,16 @@ export function renderHistoryQuery(
           `export async function ${readerName(agg)}Page(${db}: ${handle}, id: string, page: number, pageSize: number) {`,
           ...row,
           `  const { rows: items, total } = await ${open}.trailPage(row, page, pageSize);`,
-          `  return ${kit("wirePage")}(`,
-          "    { items, page, pageSize, total, totalPages: Math.ceil(total / pageSize) },",
-          `    ${historyWireRef(agg)},`,
-          "  );",
+          ...(recorded
+            ? [
+                `  return ${handed(`${kit("wirePage")}({ items, page, pageSize, total, totalPages: Math.ceil(total / pageSize) }, ${entry})`)};`,
+              ]
+            : [
+                `  return ${kit("wirePage")}(`,
+                "    { items, page, pageSize, total, totalPages: Math.ceil(total / pageSize) },",
+                `    ${historyWireRef(agg)},`,
+                "  );",
+              ]),
           "}",
         ]
       : []),
