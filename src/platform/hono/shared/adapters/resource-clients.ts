@@ -22,6 +22,19 @@ import {
 } from "../../../../util/resource-env.js";
 import { JOIN_URL_TS } from "./join-url.js";
 
+/** A verb helper whose body runs as a call on an outside system (502 when it
+ *  fails). */
+function verb(resource: string, op: string, signature: string, body: readonly string[]): string[] {
+  return [
+    `export async function ${resource}$${op}${signature} {`,
+    `  return ${T.upstreamCall}(${JSON.stringify(resource)}, ${JSON.stringify(op)}, async () => {`,
+    ...body.map((l) => `    ${l}`),
+    `  });`,
+    `}`,
+    ``,
+  ];
+}
+
 /** Read a string `config` value from a storage by key. */
 function cfg(store: StorageIR | undefined, key: string): string | undefined {
   const entry = store?.config?.find((c) => c.key === key);
@@ -76,7 +89,7 @@ export const s3ResourceAdapter: ResourceAdapter = {
       const bucket = cfg(store, "bucket") ?? "";
       out.push(`// objectStore '${r.name}' → bucket ${JSON.stringify(bucket)}`);
       out.push(
-        `export const ${r.name}Bucket = process.env.${envVar(r.name)}_BUCKET ?? ${JSON.stringify(bucket)};`,
+        `export const ${r.name}Bucket = process.env.${envVar(r.name)}_BUCKET || ${JSON.stringify(bucket)};`,
       );
       // An S3-compatible endpoint (the dev MinIO sidecar, or the storage's
       // declared one) is addressed path-style; none set means AWS proper.
@@ -84,7 +97,7 @@ export const s3ResourceAdapter: ResourceAdapter = {
         `const ${r.name}Endpoint = process.env.${resourceEnvEndpointVar(r.name)} || ${endpoint ? JSON.stringify(endpoint) : "undefined"};`,
       );
       out.push(`export const ${r.name} = new S3Client({`);
-      out.push(`  region: process.env.${envVar(r.name)}_REGION ?? ${JSON.stringify(region)},`);
+      out.push(`  region: process.env.${envVar(r.name)}_REGION || ${JSON.stringify(region)},`);
       out.push(`  endpoint: ${r.name}Endpoint,`);
       out.push(`  forcePathStyle: ${r.name}Endpoint !== undefined,`);
       out.push(`});`);
@@ -94,86 +107,74 @@ export const s3ResourceAdapter: ResourceAdapter = {
       // so the call site stays vendor-neutral.  `body` is the `json`
       // payload (stored as a UTF-8 JSON string); `get` returns the
       // parsed json or `null` when the key is absent.
-      out.push(`export async function ${r.name}$put(key: string, body: unknown): Promise<void> {`);
-      out.push(`  await ${r.name}.send(`);
-      out.push(`    new PutObjectCommand({`);
-      out.push(`      Bucket: ${r.name}Bucket,`);
-      out.push(`      Key: key,`);
-      out.push(`      Body: JSON.stringify(body),`);
-      out.push(`      ContentType: "application/json",`);
-      out.push(`    }),`);
-      out.push(`  );`);
-      out.push(`}`);
-      out.push(``);
-      out.push(`export async function ${r.name}$get(key: string): Promise<unknown> {`);
-      out.push(`  try {`);
+      const bucketKey = `Bucket: ${r.name}Bucket, Key: key`;
       out.push(
-        `    const res = await ${r.name}.send(new GetObjectCommand({ Bucket: ${r.name}Bucket, Key: key }));`,
+        ...verb(r.name, "put", "(key: string, body: unknown): Promise<void>", [
+          `await ${r.name}.send(`,
+          `  new PutObjectCommand({`,
+          `    Bucket: ${r.name}Bucket,`,
+          `    Key: key,`,
+          `    Body: JSON.stringify(body),`,
+          `    ContentType: "application/json",`,
+          `  }),`,
+          `);`,
+        ]),
+        ...verb(r.name, "get", "(key: string): Promise<unknown>", [
+          `try {`,
+          `  const res = await ${r.name}.send(new GetObjectCommand({ ${bucketKey} }));`,
+          `  const text = await res.Body?.transformToString();`,
+          `  return text ? JSON.parse(text) : null;`,
+          `} catch (err) {`,
+          `  if ((err as { name?: string }).name === "NoSuchKey") return null;`,
+          `  throw err;`,
+          `}`,
+        ]),
+        ...verb(r.name, "list", "(prefix: string): Promise<string[]>", [
+          `const res = await ${r.name}.send(new ListObjectsV2Command({ Bucket: ${r.name}Bucket, Prefix: prefix }));`,
+          `return (res.Contents ?? []).map((o) => o.Key ?? "").filter((k) => k.length > 0);`,
+        ]),
+        ...verb(r.name, "signedUrl", "(key: string): Promise<string>", [
+          `return getSignedUrl(${r.name}, new GetObjectCommand({ ${bucketKey} }), { expiresIn: 3600 });`,
+        ]),
+        ...verb(r.name, "delete", "(key: string): Promise<void>", [
+          `await ${r.name}.send(new DeleteObjectCommand({ ${bucketKey} }));`,
+        ]),
+        // Raw-bytes verbs consumed by the File upload/download endpoints.
+        // Unlike `$put`/`$get` (which JSON-encode), these store the exact bytes
+        // with their contentType, so a downloaded object streams back
+        // byte-identical.
+        ...verb(
+          r.name,
+          "putBytes",
+          "(key: string, body: Uint8Array, contentType: string): Promise<void>",
+          [
+            `await ${r.name}.send(`,
+            `  new PutObjectCommand({`,
+            `    Bucket: ${r.name}Bucket,`,
+            `    Key: key,`,
+            `    Body: body,`,
+            `    ContentType: contentType,`,
+            `  }),`,
+            `);`,
+          ],
+        ),
+        ...verb(
+          r.name,
+          "getBytes",
+          "(key: string): Promise<{ body: Uint8Array; contentType: string; size: number } | null>",
+          [
+            `try {`,
+            `  const res = await ${r.name}.send(new GetObjectCommand({ ${bucketKey} }));`,
+            `  const bytes = await res.Body?.transformToByteArray();`,
+            `  if (!bytes) return null;`,
+            `  return { body: bytes, contentType: res.ContentType ?? "application/octet-stream", size: bytes.byteLength };`,
+            `} catch (err) {`,
+            `  if ((err as { name?: string }).name === "NoSuchKey") return null;`,
+            `  throw err;`,
+            `}`,
+          ],
+        ),
       );
-      out.push(`    const text = await res.Body?.transformToString();`);
-      out.push(`    return text ? JSON.parse(text) : null;`);
-      out.push(`  } catch (err) {`);
-      out.push(`    if ((err as { name?: string }).name === "NoSuchKey") return null;`);
-      out.push(`    throw err;`);
-      out.push(`  }`);
-      out.push(`}`);
-      out.push(``);
-      out.push(`export async function ${r.name}$list(prefix: string): Promise<string[]> {`);
-      out.push(
-        `  const res = await ${r.name}.send(new ListObjectsV2Command({ Bucket: ${r.name}Bucket, Prefix: prefix }));`,
-      );
-      out.push(
-        `  return (res.Contents ?? []).map((o) => o.Key ?? "").filter((k) => k.length > 0);`,
-      );
-      out.push(`}`);
-      out.push(``);
-      out.push(`export async function ${r.name}$signedUrl(key: string): Promise<string> {`);
-      out.push(
-        `  return getSignedUrl(${r.name}, new GetObjectCommand({ Bucket: ${r.name}Bucket, Key: key }), { expiresIn: 3600 });`,
-      );
-      out.push(`}`);
-      out.push(``);
-      out.push(`export async function ${r.name}$delete(key: string): Promise<void> {`);
-      out.push(
-        `  await ${r.name}.send(new DeleteObjectCommand({ Bucket: ${r.name}Bucket, Key: key }));`,
-      );
-      out.push(`}`);
-      out.push(``);
-      // Raw-bytes verbs consumed by the File upload/download endpoints
-      // (M-T1.2).  Unlike `$put`/`$get` (which JSON-encode), these store the
-      // exact bytes with their contentType, so a downloaded object streams
-      // back byte-identical.
-      out.push(
-        `export async function ${r.name}$putBytes(key: string, body: Uint8Array, contentType: string): Promise<void> {`,
-      );
-      out.push(`  await ${r.name}.send(`);
-      out.push(`    new PutObjectCommand({`);
-      out.push(`      Bucket: ${r.name}Bucket,`);
-      out.push(`      Key: key,`);
-      out.push(`      Body: body,`);
-      out.push(`      ContentType: contentType,`);
-      out.push(`    }),`);
-      out.push(`  );`);
-      out.push(`}`);
-      out.push(``);
-      out.push(
-        `export async function ${r.name}$getBytes(key: string): Promise<{ body: Uint8Array; contentType: string; size: number } | null> {`,
-      );
-      out.push(`  try {`);
-      out.push(
-        `    const res = await ${r.name}.send(new GetObjectCommand({ Bucket: ${r.name}Bucket, Key: key }));`,
-      );
-      out.push(`    const bytes = await res.Body?.transformToByteArray();`);
-      out.push(`    if (!bytes) return null;`);
-      out.push(
-        `    return { body: bytes, contentType: res.ContentType ?? "application/octet-stream", size: bytes.byteLength };`,
-      );
-      out.push(`  } catch (err) {`);
-      out.push(`    if ((err as { name?: string }).name === "NoSuchKey") return null;`);
-      out.push(`    throw err;`);
-      out.push(`  }`);
-      out.push(`}`);
-      out.push(``);
     }
     return out;
   },
@@ -196,7 +197,7 @@ export const localDiskResourceAdapter: ResourceAdapter = {
     for (const r of resources) {
       out.push(`// objectStore '${r.name}' — local-directory store (raw bytes + sidecar meta).`);
       out.push(
-        `export const ${r.name}Dir = process.env.${resourceEnvDirVar(r.name)} ?? path.join(process.cwd(), "data", ${JSON.stringify(r.name)});`,
+        `export const ${r.name}Dir = process.env.${resourceEnvDirVar(r.name)} || path.join(process.cwd(), "data", ${JSON.stringify(r.name)});`,
       );
       out.push(``);
       out.push(`function ${r.name}$path(key: string): string {`);
@@ -214,64 +215,58 @@ export const localDiskResourceAdapter: ResourceAdapter = {
       out.push(``);
       // Vendor-neutral JSON verbs (parity with s3's $put/$get) so workflow
       // bodies that reach the store keep working against localDisk.
-      out.push(`export async function ${r.name}$put(key: string, body: unknown): Promise<void> {`);
       out.push(
-        `  await ${r.name}$putBytes(key, Buffer.from(JSON.stringify(body)), "application/json");`,
+        ...verb(r.name, "put", "(key: string, body: unknown): Promise<void>", [
+          `await ${r.name}$putBytes(key, Buffer.from(JSON.stringify(body)), "application/json");`,
+        ]),
+        ...verb(r.name, "get", "(key: string): Promise<unknown>", [
+          `const obj = await ${r.name}$getBytes(key);`,
+          `return obj ? JSON.parse(Buffer.from(obj.body).toString("utf8")) : null;`,
+        ]),
+        ...verb(r.name, "list", "(prefix: string): Promise<string[]>", [
+          `try {`,
+          `  const names = await fs.readdir(${r.name}Dir);`,
+          `  return names.filter((n) => !n.endsWith(".meta.json")).map((n) => decodeURIComponent(n)).filter((k) => k.startsWith(prefix)).sort();`,
+          `} catch (err) {`,
+          `  if ((err as { code?: string }).code === "ENOENT") return [];`,
+          `  throw err;`,
+          `}`,
+        ]),
+        ...verb(r.name, "delete", "(key: string): Promise<void>", [
+          `await fs.rm(${r.name}$path(key), { force: true });`,
+          `await fs.rm(${r.name}$path(key) + ".meta.json", { force: true });`,
+        ]),
+        // Raw-bytes verbs — the File endpoints' storage seam.
+        ...verb(
+          r.name,
+          "putBytes",
+          "(key: string, body: Uint8Array, contentType: string): Promise<void>",
+          [
+            `await fs.mkdir(${r.name}Dir, { recursive: true });`,
+            `await fs.writeFile(${r.name}$path(key), body);`,
+            `await fs.writeFile(${r.name}$path(key) + ".meta.json", JSON.stringify({ contentType, size: body.byteLength }));`,
+          ],
+        ),
+        ...verb(
+          r.name,
+          "getBytes",
+          "(key: string): Promise<{ body: Uint8Array; contentType: string; size: number } | null>",
+          [
+            `try {`,
+            `  const body = await fs.readFile(${r.name}$path(key));`,
+            `  let contentType = "application/octet-stream";`,
+            `  try {`,
+            `    const meta = JSON.parse(await fs.readFile(${r.name}$path(key) + ".meta.json", "utf8")) as { contentType?: string };`,
+            `    if (meta.contentType) contentType = meta.contentType;`,
+            `  } catch { /* no sidecar — fall back to octet-stream */ }`,
+            `  return { body, contentType, size: body.byteLength };`,
+            `} catch (err) {`,
+            `  if ((err as { code?: string }).code === "ENOENT") return null;`,
+            `  throw err;`,
+            `}`,
+          ],
+        ),
       );
-      out.push(`}`);
-      out.push(``);
-      out.push(`export async function ${r.name}$get(key: string): Promise<unknown> {`);
-      out.push(`  const obj = await ${r.name}$getBytes(key);`);
-      out.push(`  return obj ? JSON.parse(Buffer.from(obj.body).toString("utf8")) : null;`);
-      out.push(`}`);
-      out.push(``);
-      out.push(`export async function ${r.name}$list(prefix: string): Promise<string[]> {`);
-      out.push(`  try {`);
-      out.push(`    const names = await fs.readdir(${r.name}Dir);`);
-      out.push(
-        `    return names.filter((n) => !n.endsWith(".meta.json")).map((n) => decodeURIComponent(n)).filter((k) => k.startsWith(prefix)).sort();`,
-      );
-      out.push(`  } catch (err) {`);
-      out.push(`    if ((err as { code?: string }).code === "ENOENT") return [];`);
-      out.push(`    throw err;`);
-      out.push(`  }`);
-      out.push(`}`);
-      out.push(``);
-      out.push(`export async function ${r.name}$delete(key: string): Promise<void> {`);
-      out.push(`  await fs.rm(${r.name}$path(key), { force: true });`);
-      out.push(`  await fs.rm(${r.name}$path(key) + ".meta.json", { force: true });`);
-      out.push(`}`);
-      out.push(``);
-      // Raw-bytes verbs — the File endpoints' storage seam.
-      out.push(
-        `export async function ${r.name}$putBytes(key: string, body: Uint8Array, contentType: string): Promise<void> {`,
-      );
-      out.push(`  await fs.mkdir(${r.name}Dir, { recursive: true });`);
-      out.push(`  await fs.writeFile(${r.name}$path(key), body);`);
-      out.push(
-        `  await fs.writeFile(${r.name}$path(key) + ".meta.json", JSON.stringify({ contentType, size: body.byteLength }));`,
-      );
-      out.push(`}`);
-      out.push(``);
-      out.push(
-        `export async function ${r.name}$getBytes(key: string): Promise<{ body: Uint8Array; contentType: string; size: number } | null> {`,
-      );
-      out.push(`  try {`);
-      out.push(`    const body = await fs.readFile(${r.name}$path(key));`);
-      out.push(`    let contentType = "application/octet-stream";`);
-      out.push(`    try {`);
-      out.push(
-        `      const meta = JSON.parse(await fs.readFile(${r.name}$path(key) + ".meta.json", "utf8")) as { contentType?: string };`,
-      );
-      out.push(`      if (meta.contentType) contentType = meta.contentType;`);
-      out.push(`    } catch { /* no sidecar — fall back to octet-stream */ }`);
-      out.push(`    return { body, contentType, size: body.byteLength };`);
-      out.push(`  } catch (err) {`);
-      out.push(`    if ((err as { code?: string }).code === "ENOENT") return null;`);
-      out.push(`    throw err;`);
-      out.push(`  }`);
-      out.push(`}`);
-      out.push(``);
     }
     return out;
   },
@@ -287,7 +282,7 @@ export const rabbitmqResourceAdapter: ResourceAdapter = {
     for (const r of resources) {
       out.push(`// queue '${r.name}' — channel opened lazily and cached.`);
       out.push(
-        `export const ${r.name}Url = process.env.${envVar(r.name)} ?? ${JSON.stringify(sidecarUrl(r, "rabbitmq"))};`,
+        `export const ${r.name}Url = process.env.${envVar(r.name)} || ${JSON.stringify(sidecarUrl(r, "rabbitmq"))};`,
       );
       out.push(`let ${r.name}Channel: amqp.Channel | undefined;`);
       out.push(`async function ${r.name}$channel(): Promise<amqp.Channel> {`);
@@ -299,35 +294,25 @@ export const rabbitmqResourceAdapter: ResourceAdapter = {
       out.push(`}`);
       out.push(``);
       // enqueue → default exchange, routing key = queue name (asserted).
-      out.push(`export async function ${r.name}$enqueue(message: unknown): Promise<void> {`);
-      out.push(`  const ch = await ${r.name}$channel();`);
-      out.push(`  await ch.assertQueue("${r.name}", { durable: true });`);
-      out.push(
-        `  ch.sendToQueue("${r.name}", Buffer.from(JSON.stringify(message)), { persistent: true });`,
-      );
-      out.push(`}`);
-      out.push(``);
       // stats → the queue's counters (`QueueStats`); asserting the queue
-      // answers them and touches no message.
+      // answers them and touches no message.  publish → named topic exchange.
       out.push(
-        `export async function ${r.name}$stats(): Promise<{ depth: number; consumers: number }> {`,
+        ...verb(r.name, "enqueue", "(message: unknown): Promise<void>", [
+          `const ch = await ${r.name}$channel();`,
+          `await ch.assertQueue("${r.name}", { durable: true });`,
+          `ch.sendToQueue("${r.name}", Buffer.from(JSON.stringify(message)), { persistent: true });`,
+        ]),
+        ...verb(r.name, "stats", "(): Promise<{ depth: number; consumers: number }>", [
+          `const ch = await ${r.name}$channel();`,
+          `const q = await ch.assertQueue("${r.name}", { durable: true });`,
+          `return { depth: q.messageCount, consumers: q.consumerCount };`,
+        ]),
+        ...verb(r.name, "publish", "(topic: string, message: unknown): Promise<void>", [
+          `const ch = await ${r.name}$channel();`,
+          `await ch.assertExchange("${r.name}", "topic", { durable: true });`,
+          `ch.publish("${r.name}", topic, Buffer.from(JSON.stringify(message)), { persistent: true });`,
+        ]),
       );
-      out.push(`  const ch = await ${r.name}$channel();`);
-      out.push(`  const q = await ch.assertQueue("${r.name}", { durable: true });`);
-      out.push(`  return { depth: q.messageCount, consumers: q.consumerCount };`);
-      out.push(`}`);
-      out.push(``);
-      // publish → named topic exchange.
-      out.push(
-        `export async function ${r.name}$publish(topic: string, message: unknown): Promise<void> {`,
-      );
-      out.push(`  const ch = await ${r.name}$channel();`);
-      out.push(`  await ch.assertExchange("${r.name}", "topic", { durable: true });`);
-      out.push(
-        `  ch.publish("${r.name}", topic, Buffer.from(JSON.stringify(message)), { persistent: true });`,
-      );
-      out.push(`}`);
-      out.push(``);
     }
     return out;
   },
@@ -342,31 +327,27 @@ export const restApiResourceAdapter: ResourceAdapter = {
       const baseUrl = cfg(storeOf(r, stores), "baseUrl") ?? "";
       out.push(`// api '${r.name}' — fetch-based client over the platform runtime.`);
       out.push(
-        `export const ${r.name}BaseUrl = process.env.${envVar(r.name)} ?? ${JSON.stringify(baseUrl)};`,
+        `export const ${r.name}BaseUrl = process.env.${envVar(r.name)} || ${JSON.stringify(baseUrl)};`,
       );
       out.push(``);
-      out.push(`export async function ${r.name}$get(path: string): Promise<unknown> {`);
-      out.push(`  const res = await fetch(joinUrl(${r.name}BaseUrl, path));`);
       out.push(
-        `  if (!res.ok) throw new Error(\`${r.name} GET \${path} failed: \${res.status}\`);`,
+        ...verb(r.name, "get", "(path: string): Promise<unknown>", [
+          `const res = await fetch(joinUrl(${r.name}BaseUrl, path));`,
+          // A read is absent only when the thing is not there.
+          `if (res.status === 404) return null;`,
+          `if (!res.ok) throw new Error(\`${r.name} GET \${path} failed: \${res.status}\`);`,
+          `return res.json();`,
+        ]),
+        ...verb(r.name, "post", "(path: string, body: unknown): Promise<unknown>", [
+          `const res = await fetch(joinUrl(${r.name}BaseUrl, path), {`,
+          `  method: "POST",`,
+          `  headers: { "content-type": "application/json" },`,
+          `  body: JSON.stringify(body),`,
+          `});`,
+          `if (!res.ok) throw new Error(\`${r.name} POST \${path} failed: \${res.status}\`);`,
+          `return res.json();`,
+        ]),
       );
-      out.push(`  return res.json();`);
-      out.push(`}`);
-      out.push(``);
-      out.push(
-        `export async function ${r.name}$post(path: string, body: unknown): Promise<unknown> {`,
-      );
-      out.push(`  const res = await fetch(joinUrl(${r.name}BaseUrl, path), {`);
-      out.push(`    method: "POST",`);
-      out.push(`    headers: { "content-type": "application/json" },`);
-      out.push(`    body: JSON.stringify(body),`);
-      out.push(`  });`);
-      out.push(
-        `  if (!res.ok) throw new Error(\`${r.name} POST \${path} failed: \${res.status}\`);`,
-      );
-      out.push(`  return res.json();`);
-      out.push(`}`);
-      out.push(``);
     }
     return out;
   },
@@ -376,7 +357,7 @@ export const restApiResourceAdapter: ResourceAdapter = {
  *  defaulting to the `from` config on the bound storage. */
 function mailFromLine(r: DataSourceIR, stores: readonly StorageIR[]): string {
   const from = cfg(storeOf(r, stores), "from") ?? "no-reply@example.test";
-  return `export const ${r.name}From = process.env.${envBase(r.name)}_FROM ?? ${JSON.stringify(from)};`;
+  return `export const ${r.name}From = process.env.${envBase(r.name)}_FROM || ${JSON.stringify(from)};`;
 }
 
 /** A mailer's `$send`.  A recipient the mailer refuses and a mail it cannot
@@ -405,7 +386,7 @@ export const smtpResourceAdapter: ResourceAdapter = {
       out.push(`// mailer '${r.name}' — SMTP transport (dev: Mailpit on :1025).`);
       out.push(mailFromLine(r, stores));
       out.push(
-        `export const ${r.name}Transport = nodemailer.createTransport(process.env.${envVar(r.name)} ?? ${JSON.stringify(sidecarUrl(r, "smtp"))});`,
+        `export const ${r.name}Transport = nodemailer.createTransport(process.env.${envVar(r.name)} || ${JSON.stringify(sidecarUrl(r, "smtp"))});`,
       );
       out.push(``);
       out.push(
@@ -433,7 +414,7 @@ export const sesResourceAdapter: ResourceAdapter = {
       out.push(mailFromLine(r, stores));
       out.push(
         `export const ${r.name}Client = new SESClient({`,
-        `  region: process.env.${envBase(r.name)}_REGION ?? ${JSON.stringify(region)},`,
+        `  region: process.env.${envBase(r.name)}_REGION || ${JSON.stringify(region)},`,
         `  endpoint: process.env.${RESOURCE_HOST_ENV.ses(r.name)} || undefined,`,
         `});`,
       );

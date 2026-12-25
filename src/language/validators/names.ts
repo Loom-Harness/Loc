@@ -47,13 +47,16 @@ import type { DddServices } from "../ddd-module.js";
 import {
   type BoundedContext,
   isBoundedContext,
+  isCallSuffix,
   isCapability,
   isCommandHandler,
   isContainment,
   isDerivedProp,
+  isDomainService,
   isEnumDecl,
   isIdRef,
   isLValue,
+  isMemberSuffix,
   isNameRef,
   isPayloadDecl,
   isPostfixChain,
@@ -192,6 +195,21 @@ function inHandler(node: AstNode): boolean {
     if (isCommandHandler(cur) || isQueryHandler(cur)) return true;
   return false;
 }
+
+/** The function a handler or a domain service calls (`total(1)`): no other check
+ *  of those bodies looks it up, but for the query of a service's `Order.all(Due(1))`
+ *  (`loom.repo-all-arg`). */
+const isBodyCallHead = (node: AstNode): boolean =>
+  isPostfixChain(node.$container) &&
+  node.$containerProperty === "head" &&
+  isCallSuffix(node.$container.suffixes[0]) &&
+  (inHandler(node) ||
+    (AstUtils.getContainerOfType(node, isDomainService) !== undefined && !isQueryArg(node)));
+
+const isQueryArg = (head: AstNode): boolean => {
+  const call = head.$container?.$container?.$container;
+  return isMemberSuffix(call) && call.member === "all";
+};
 
 /** The declarations a bare name may be mistaken to hold a value of. */
 const DECLARATION_WORDS: Readonly<Record<string, string>> = {
@@ -399,7 +417,9 @@ export function checkUnknownNameRefs(
     } else if (
       stmtHead
         ? inSkippedZone(node)
-        : !inCheckedZone(node) && (inSkippedZone(node) || inHandler(node) || !unboundHere(node))
+        : !inCheckedZone(node) &&
+          (inSkippedZone(node) ||
+            (!isBodyCallHead(node) && (inHandler(node) || !unboundHere(node))))
     ) {
       continue;
     }

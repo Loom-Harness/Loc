@@ -45,6 +45,7 @@ const ENTRY_SCOPES = {
   testClock: "none",
   testSettle: "none",
   testFailSend: "none",
+  testMember: "none",
   authMe: "none",
   authLogin: "none",
   authCallback: "none",

@@ -255,6 +255,7 @@ export const ENTRY_KIND_PROBES = {
   testReset: { none: "the harness contract's optional reset entry (H5), not a model rule" },
   testClock: { none: "the harness contract's optional test clock (H6), not a model rule" },
   testSettle: { none: "a test-suite hook (`settle`), not a model rule" },
+  testMember: { none: "a test-suite hook (`as { role: … }`), not a model rule" },
   testFailSend: { none: "a test-suite hook (`fail send`), not a model rule" },
   authMe: {
     none: "sign-in infrastructure outside the reference document; its 401 is the authn probes' on every api entry",

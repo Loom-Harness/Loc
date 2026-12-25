@@ -125,6 +125,12 @@ const WAIVERS: Record<string, Waiver> = {
     reviewUntil: "2027-03-31",
     issue: "#5119",
   },
+  "capability shareable": {
+    deferred:
+      "`has sharing` writes it beside a share aggregate, and it needs a `tenancy using` system in the composed source before it can be crossed",
+    reviewUntil: "2027-02-28",
+    issue: "#5119",
+  },
   "capability tenantRegistry": {
     deferred: "needs a `tenancy using` system in the composed source before it can be crossed",
     reviewUntil: "2027-02-28",

@@ -80,6 +80,16 @@ describe("policy scope composition", () => {
     expect(ops).not.toContain("||");
   });
 
+  it("reads a bool claim that stands by itself as the comparison it means", async () => {
+    const written = await doc(
+      "allow own on Doc when !currentUser.isSystem && currentUser.isSystem",
+    );
+    const spelled = await doc(
+      "allow own on Doc when !(currentUser.isSystem == true) && (currentUser.isSystem == true)",
+    );
+    expect(kinds(written.contextFilters[0])).toEqual(kinds(spelled.contextFilters[0]));
+  });
+
   it("composes the registry rung onto the registry's self-scope", async () => {
     const m = await buildLoomModel(system(`allow on Org when currentUser.role == clerk`));
     const org = m.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.find((a) => a.name === "Org")!;

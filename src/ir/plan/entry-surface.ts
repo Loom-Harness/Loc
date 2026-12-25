@@ -104,6 +104,7 @@ import {
 } from "./route-scope.js";
 import { usesTestClock } from "./test-clock.js";
 import { usesSendFaults, usesSettle } from "./test-delivery.js";
+import { servesSeatMember } from "./test-members.js";
 import { recordsUploads } from "./upload-records.js";
 import { sentHandlers } from "./workflow-route-status.js";
 
@@ -329,6 +330,15 @@ export const ENTRY_KINDS = {
     reads: "none",
   },
   testFailSend: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+    reads: "none",
+  },
+  testMember: {
     role: "infrastructure",
     via: "http",
     rows: "none",
@@ -770,6 +780,9 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   }
   if (live && usesSendFaults(sys)) {
     http("testFailSend", "post", RUNTIME_ROUTES.testFailSend, { principal: "anonymous" });
+  }
+  if (live && signIn && servesSeatMember(sys, d.contextNames)) {
+    http("testMember", "post", RUNTIME_ROUTES.testMember, { principal: "anonymous" });
   }
 
   if (signIn) {

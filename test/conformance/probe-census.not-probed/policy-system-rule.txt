@@ -1,0 +1,7 @@
+d: concurrency on GET /api/orgs/{id} :: no create operation for Org, so the gate cannot seed one
+d: concurrency on GET /api/tallies/{id} :: no caller the row rules and filters admit reaches the row to GET /api/tallies/{{row_id}}
+d: requires on GET /api/dead_letters/{id} :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/dead_letters/{id}/discard :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/dead_letters/{id}/retry :: no create operation for DeadLetter, so the gate cannot seed one
+d: tenancy-floor on GET /api/orgs :: no create operation for Org, so the gate cannot seed one
+d: tenancy-floor on GET /api/orgs/{id} :: no create operation for Org, so the gate cannot seed one

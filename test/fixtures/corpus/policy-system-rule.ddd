@@ -1,0 +1,69 @@
+// `allow … when currentUser.isSystem` (docs/target-language.md section 8: "A rule
+// may name it with `when currentUser.isSystem`"): no person reads a tally, and
+// the listener that reports it does.  What it reports is a note people read.
+//
+// The deployable platform is substituted per leg.
+system PolicySystemRule {
+  user { id: string  tenantId: string }
+
+  subdomain Shop {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent { name: string }
+    }
+    context Sales has handlers, multitenancy {
+      aggregate Note is optimisticallyConcurrent has crud { text: string }
+      aggregate Tally is optimisticallyConcurrent {
+        name: string
+        create(name: string) {
+          name := name
+          emit TallyMade { tally: id }
+        }
+        operation report() { emit TallySeen { tally: id, name: name } }
+      }
+      event TallyMade { tally: Tally id }
+      event TallySeen { tally: Tally id  name: string }
+      channel TallyNews { carries: [TallyMade, TallySeen]  retention: log }
+      workflow ReadTally {
+        tally: Tally id
+        create(e: TallyMade) by e.tally { send ReportTally { id: e.tally } }
+      }
+      workflow NoteTally {
+        tally: Tally id
+        create(e: TallySeen) by e.tally { send CreateNote { text: e.name } }
+      }
+      policy {
+        allow local on Tally when currentUser.isSystem
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "only the system reads what a rule gives to the system" against d {
+    as { id: "sue", tenantId: "acme" }
+    ShopApi.createTally(name: "Count")
+    settle
+    expect(ShopApi.listTallies().total).toBe(0)
+    expect(ShopApi.listNotes().items.first().text).toBe("Count")
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+  term Tally { plural: Tallies }
+  term ReadTally { plural: ReadTallies }
+  term NoteTally { plural: NoteTallies }
+}
