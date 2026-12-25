@@ -837,6 +837,10 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "closed three-valued rewrite over the boolean skeleton (paren / ! / && / ||); every other kind is an atom whose claim reads are found by walkExprDeep, so no child is skipped",
   },
+  "src/ir/util/row-scope.ts#known": {
+    standing:
+      "closed three-valued rewrite over the forms a condition is put together with (paren / ! / && / || / ternary / match / exists); every other kind is an atom whose claim reads are found by walkExprDeep and guarded, so an unknown kind fails closed",
+  },
   "src/ir/util/row-scope.ts#substituteSystem": {
     standing:
       "closed substitution over the boolean skeleton of an `authzTruth` result (paren / ! / && / || and the `isSystem` / presence atoms it builds); any other kind is an atom left as written, which keeps the fold undecided — fail closed",
