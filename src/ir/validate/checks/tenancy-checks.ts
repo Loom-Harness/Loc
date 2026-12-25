@@ -6,7 +6,14 @@ import { servesUnseenClosing } from "../../plan/closed-org.js";
 import { orglessTenantRefs } from "../../plan/event-org.js";
 import { admitsNobody } from "../../plan/org-admission.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
-import type { DeclaredSystemIR, ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  DeclaredSystemIR,
+  ExprIR,
+  SystemIR,
+  TypeIR,
+} from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { contextReadsTenantContext, registryContextName } from "../../util/current-tenant.js";
 import { lifecycleGates } from "../../util/op-gates.js";
@@ -760,6 +767,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
 
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
+      if (tenancy) checkPartlyOwnedHierarchies(ctx, diags);
       for (const agg of ctx.aggregates) {
         const owned = hasTenantOwned(agg);
         if (!tenancy) {
@@ -903,5 +911,35 @@ export function validateRegistryConstructible(sys: SystemIR, diags: LoomDiagnost
       });
       return;
     }
+  }
+}
+
+/** `loom.tenant-owned-partial-hierarchy`: a read of the base answers the rows of
+ *  every subtype, so some of them being tenant data and some shared would make
+ *  one list out of both. */
+function checkPartlyOwnedHierarchies(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const byName = new Map(ctx.aggregates.map((a) => [a.name, a]));
+  const isUnder = (agg: AggregateIR, base: string): boolean => {
+    for (let up = agg.extendsAggregate; up; up = byName.get(up)?.extendsAggregate)
+      if (up === base) return true;
+    return false;
+  };
+  for (const base of ctx.aggregates) {
+    if (!base.isAbstract || base.extendsAggregate) continue;
+    const concretes = ctx.aggregates.filter((a) => !a.isAbstract && isUnder(a, base.name));
+    const owned = concretes.filter(hasTenantOwned).map((a) => a.name);
+    const shared = concretes.filter((a) => !hasTenantOwned(a)).map((a) => a.name);
+    if (owned.length === 0 || shared.length === 0) continue;
+    diags.push({
+      severity: "error",
+      code: "loom.tenant-owned-partial-hierarchy",
+      message: diagMessage("loom.tenant-owned-partial-hierarchy", {
+        base: base.name,
+        owned,
+        shared,
+      }),
+      source: `${ctx.name}/${base.name}`,
+      origin: base.origin,
+    });
   }
 }
