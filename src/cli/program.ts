@@ -16,6 +16,7 @@ import { registerNewCommand } from "./commands/new.js";
 import { registerParseCommand } from "./commands/parse.js";
 import { registerPatchCommand } from "./commands/patch.js";
 import { registerSnapshotCommand } from "./commands/snapshot.js";
+import { registerTestCommand } from "./commands/test.js";
 import { registerTraceCommand } from "./commands/trace.js";
 import { registerVerifyCommand } from "./commands/verify.js";
 import { registerConformCommand } from "./conform/index.js";
@@ -32,6 +33,7 @@ export function buildProgram(): Command {
   registerRenderCommand(program);
   registerMigrateCommand(program);
   registerDiffCommand(program);
+  registerTestCommand(program);
   registerVerifyCommand(program);
   registerConformCommand(program);
   registerTraceCommand(program);

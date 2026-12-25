@@ -1,5 +1,7 @@
 # D-PHOENIX-FOUNDATION-ROUTING — Phoenix feature parity is reached by routing to `vanilla`, not by investing in Ash
 
+**Reference:** none — superseded by the removal of the Ash foundation (D-REALIZATION-AXES)
+
 > **Superseded (2026): the Ash foundation was removed.** `platform: elixir` is plain Ecto/Phoenix only; `foundation: ash` is now a validation error and `vanilla` is the default and only valid value. The Ash-vs-vanilla reasoning below is historical.
 
 **Status:** PINNED — ratified 2026-06 (backend feature-parity plan, W4).

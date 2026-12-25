@@ -12,6 +12,7 @@ import { factsFor } from "../../../platform/metadata.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lowerFirst, snake } from "../../../util/naming.js";
 import { platformBackendOwnedBy } from "../../../util/target-capabilities.js";
+import { sharedFileStorage } from "../../plan/upload-records.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -269,8 +270,25 @@ export function validateFileFieldObjectStorage(
   const dsByName = new Map<string, DataSourceIR>();
   for (const d of sys.dataSources) dsByName.set(d.name, d);
 
+  // One warning per storage, on the first deployable that keeps its uploads for
+  // sharing it.
+  const warned = new Set<string>();
   for (const dep of sys.deployables) {
     if (!platformOwnsBackend(dep.platform)) continue;
+    const shared = sharedFileStorage(dep, sys);
+    if (shared && !warned.has(shared.storage)) {
+      warned.add(shared.storage);
+      diags.push({
+        severity: "warning",
+        code: "loom.storage-files-shared",
+        message: diagMessage("loom.storage-files-shared", {
+          storage: shared.storage,
+          deployables: [dep.name, ...shared.others].map((n) => `'${n}'`).join(", "),
+        }),
+        source: `${sys.name}/${dep.name}`,
+        origin: dep.origin,
+      });
+    }
     const hasObjectStore = (dep.dataSourceNames ?? []).some(
       (n) => dsByName.get(n)?.kind === "objectStore",
     );

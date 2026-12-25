@@ -1,5 +1,7 @@
 # D-FORBIDDEN-DETAIL-DEV-ECHO — a 403 never names its gate; a malformed dev-claims header is a 400
 
+**Reference:** [ch 17 § `requires`](../language-reference/17-auth.md#requires--the-authorization-gate-http-403), [ch 17 § Dev-stub verifier](../language-reference/17-auth.md#dev-stub-verifier-x-dev-claims)
+
 **Status:** PINNED (owner rulings D4 and D6, 2026-09-29; eval-closure items #20
 and #23). **D4 amended 2026-11-03 (#4473): DSL source never appears in a
 response, under any verifier.** Node, .NET and Python have dropped the dev-stub

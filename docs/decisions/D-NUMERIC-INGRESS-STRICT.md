@@ -1,5 +1,7 @@
 # D-NUMERIC-INGRESS-STRICT — request-side numeric lenience is narrowed to match the strict majority
 
+**Reference:** none — not built (proposed only; it needs an owner ruling)
+
 **Status:** proposed — **owner-only, no default.** It is a breaking narrowing on
 a shipping wire; no client can be signed up to it by a timer.
 

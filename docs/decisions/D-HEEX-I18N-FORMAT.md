@@ -1,5 +1,7 @@
 # D-HEEX-I18N-FORMAT — Phoenix formats numbers and dates through CLDR, in the negotiated locale
 
+**Reference:** [ch 02 § `i18n`](../language-reference/02-systems-and-topology.md#i18n)
+
 **Status:** applied.
 
 **Question.** The four JS frontends, Feliz and Flutter format a number or a

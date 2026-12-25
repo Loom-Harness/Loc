@@ -58,6 +58,7 @@ import {
 } from "../ir/plan/system-tables.js";
 import { tableReadsByTenant } from "../ir/plan/tenant-index.js";
 import { uniqueKeyFields } from "../ir/plan/unique-key.js";
+import { recordsUploads, UPLOAD_COLUMNS, UPLOAD_PRIMARY_KEY } from "../ir/plan/upload-records.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -269,6 +270,8 @@ export function schemaFromModule(
   /** Whether the chain's deployable counts `rateLimited` calls
    *  (`keepsRateLimits`): its chain then keeps `_rate_limit`. */
   keepsRateLimitTable = false,
+  /** Whether the deployable records its uploads (`recordsUploads`). */
+  keepsUploadTable = false,
   /** The indexes behind the lookup of a file's holders in a context's tables
    *  (`fileIndexes`), answered over the system by `buildMigrations`;
    *  schema-only callers have none. */
@@ -538,6 +541,9 @@ export function schemaFromModule(
     tables.push(sendResultTableShape(module.name, systemTables));
   if (withRuntime && keepsRateLimitTable)
     tables.push(rateLimitTableShape(module.name, systemTables));
+  // The uploads of a deployable with file routes
+  // (`src/ir/plan/upload-records.ts`).  Machinery: no context schema.
+  if (withRuntime && keepsUploadTable) tables.push(uploadTableShape(module.name, systemTables));
   // `every:` timer single-fire (decision D-TIMER-SINGLE-FIRE): one claim row
   // per timer, advanced once per period by whichever replica claims it first.
   // Machinery, not domain — no context schema.
@@ -776,6 +782,24 @@ function rateLimitTableShape(ownerModule: string, t: SystemTables): TableShape {
       nullable: c.nullable,
     })),
     primaryKey: [...RATE_LIMIT_PRIMARY_KEY],
+    foreignKeys: [],
+    indexes: [],
+  };
+}
+
+/** The recorded uploads: one row per stored file (`UPLOAD_COLUMNS`). */
+function uploadTableShape(ownerModule: string, t: SystemTables): TableShape {
+  return {
+    name: t.name.upload,
+    ...(t.schema === undefined ? {} : { schema: t.schema }),
+    ownerModule,
+    columns: UPLOAD_COLUMNS.map((c) => ({
+      name: c.name,
+      type: { kind: c.type } as ColumnType,
+      nullable: c.nullable,
+      ...(c.default === undefined ? {} : { default: c.default }),
+    })),
+    primaryKey: [...UPLOAD_PRIMARY_KEY],
     foreignKeys: [],
     indexes: [],
   };
@@ -3665,6 +3689,10 @@ function buildMigrationsIn(
     const d = sys.deployables.find((x) => x.name === host);
     return d !== undefined && keepsSendResults(d, deployableView(sys, d));
   };
+  const keepsUploadHost = (host: string | undefined): boolean => {
+    const d = sys.deployables.find((x) => x.name === host);
+    return d !== undefined && recordsUploads(d, deployableView(sys, d));
+  };
   // The tables a context's references hold a foreign key to in another
   // context (`crossContextForeignKeys`), as the writing deployable sees them.
   const crossContextRefs = (ctx: EnrichedBoundedContextIR): ReadonlyMap<string, string> => {
@@ -3722,6 +3750,7 @@ function buildMigrationsIn(
         crossContextRefs,
         u.kind === "deployable" && keepsSendResultHost(u.host),
         u.kind === "deployable" && keepsRateLimitHost(u.host),
+        u.kind === "deployable" && keepsUploadHost(u.host),
         fileIndexesOf,
       ),
     );

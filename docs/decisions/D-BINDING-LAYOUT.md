@@ -1,5 +1,7 @@
 # D-BINDING-LAYOUT — storage layout is declared on the binding, per aggregate
 
+**Reference:** [ch 14 § Per-aggregate layout: `shape` and `inheritanceUsing`](../language-reference/14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing), [ch 08 § `inheritanceUsing: …` — the storage strategy](../language-reference/08-inheritance-and-polymorphism.md#inheritanceusing---the-storage-strategy)
+
 **Status:** PINNED.
 
 **Question.** `shape:` (relational / embedded / document) and `inheritanceUsing:`

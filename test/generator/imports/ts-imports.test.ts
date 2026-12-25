@@ -319,6 +319,32 @@ describe("shadowed JavaScript containers", () => {
     expect(out).toContain("const seen = new Set(ids);");
     expect(out).not.toContain("globalThis");
   });
+
+  it("keeps the JavaScript class `Error` where a value object takes its name", () => {
+    const body = [
+      "const kind = new Error(r.code);",
+      "class Lost extends Error {}",
+      "if (err instanceof Error) throw new Error(`lost ${id}`);",
+      `reject(new ${jsGlobal("Error")}("late"));`,
+      'const text = "throw new Error";',
+    ];
+    const out = finalizeTsModule(mod('import { Error } from "./value-objects";', "", ...body), at);
+    expect(out).toContain("const kind = new Error(r.code);");
+    expect(out).toContain("class Lost extends globalThis.Error {}");
+    expect(out).toContain("if (err instanceof globalThis.Error) throw new globalThis.Error(`lost");
+    expect(out).toContain('reject(new globalThis.Error("late"));');
+    expect(out).toContain('const text = "throw new Error";');
+    expect(finalizeTsModule(mod(...body), at)).not.toContain("globalThis");
+  });
+
+  it("moves an import aside for an async function the module declares", () => {
+    const out = finalizeTsModule(
+      mod(`use(${ref(tsNamed("~/adapters/send", "send"))});`, "export async function send() {}"),
+      at,
+    );
+    expect(out).toContain('import { send as _send } from "../adapters/send";');
+    expect(out).toContain("use(_send);");
+  });
 });
 
 // Import spelling, which no booted run can observe: each combination of
