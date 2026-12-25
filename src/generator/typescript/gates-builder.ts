@@ -243,6 +243,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const expr = gateForAnyPrincipal(g.expr);
     const pred = renderTsExpr(expr, {
       thisName: row,
+      readOnlyThis: true,
       principalExpr: "work.caller.user",
       existsWork,
       paramExpr,
@@ -355,7 +356,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       `${T.recordDomainOperation}(${JSON.stringify(A)}, ${JSON.stringify(op.name)});`,
       ...(state
         ? [
-            `if (!(${renderTsExpr(state, { thisName: row, paramExpr: local, existsWork })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
+            `if (!(${renderTsExpr(state, { thisName: row, readOnlyThis: true, paramExpr: local, existsWork })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
           ]
         : []),
       `${op.returnType ? "const result = " : ""}writable(${row}).${N.method(lowerFirst(op.name))}(${[
