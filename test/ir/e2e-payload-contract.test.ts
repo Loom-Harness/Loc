@@ -621,7 +621,7 @@ describe("e2e calls — an argument the request never carries", () => {
             aggregate Bin has crud { n: int  operation bump() { n := n + 1 } }
           } }
           api A has routes(of: D)
-          ui W has scaffold(subdomains: [D], api: [A]) { }
+          ui W has pages(of: [A]), home { }
           storage pg { type: postgres }
           resource st { for: C, kind: state, use: pg }
           deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }

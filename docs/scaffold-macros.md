@@ -29,7 +29,7 @@ context Sales has softDelete {
   aggregate Order { subject: string }
 }
 
-ui WebApp has scaffold(subdomains: [Sales]) { }
+ui WebApp has pages(of: [SalesApi]), home { }
 ```
 
 The full grammar of `with` is in [`language.md`](language.md).
@@ -39,7 +39,12 @@ under `src/macros/stdlib/`.
 
 ## `scaffold` family
 
-The scaffold family synthesises pages for one or more domain elements.
+A ui on React with `shadcn` builds its pages with [`pages(of: [Api])` and
+`home`](#pagesof-api-and-home--pages-built-from-the-apis-a-ui-calls); `scaffold(…)` and the macros below it
+are `loom.removed-scaffold` there, and the message prints the line to write. The family stays for a ui a
+frozen target renders.
+
+It synthesises pages for one or more domain elements.
 It's composable end-to-end: the top-level `scaffold` fans out to
 per-element composers, which fan out to leaf macros.
 
@@ -55,27 +60,20 @@ per-element composers, which fan out to leaf macros.
 
 ### `api:` — the api a scaffold reads through
 
-On the React/shadcn ui, `scaffold(...)` names the api its pages call, and there is no lookup of one: a
-`scaffold` without `api:` is `loom.scaffold-api-required`. `scaffoldSubdomain`, `scaffoldContext`,
-`scaffoldAggregate` and `scaffoldWorkflow` take the same argument (a list of apis; each aggregate reads through the one that routes its context), so `unfold` keeps it at every level.
-Another target takes the argument and keeps its aggregate-shaped reads.
+Every macro of the family takes `api: [...]`. A frozen ui keeps its aggregate-shaped reads whatever it
+names, so the argument only says which apis the ui is about. `node scripts/codemod-scaffold-api.mjs
+<file>…` adds it to existing headers.
+
+`node scripts/codemod-scaffold-pages.mjs` rewrites a React/shadcn model:
 
 ```ddd
-ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }
+ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }   // before
+ui Web has pages(of: [SalesApi]), home { framework: react }                      // after
 ```
-
-```ddd
-QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
-QueryView { of: SalesApi.getOrderHistory(id: id, page: historyPage, pageSize: 20), paged: true, … }  // `has handlers`, change-audited aggregate
-QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, observable workflow
-```
-
-`node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the first api of the
-system.
 
 ### The scaffolded frame
 
-On the React/shadcn ui, `scaffold(…)` and `pages(of: …)` also write the ui's `frame:`, so `unfold` ejects
+On the React/shadcn ui, `pages(of: …)` also writes the ui's `frame:`, so `unfold` ejects
 it with the pages. The menu has a section per context, headed with its name, holding its aggregates' lists and its
 workflows (the index of workflows from several contexts sits under "Workflows"), then every page you wrote
 that has a route and no parameters. The banner holds the system's name, `OrgSwitch` when the ui's apis route
@@ -83,7 +81,7 @@ the two reads of one tenancy that binds a `membership`, `LocaleSwitcher`, and un
 `SessionMenu` component that signs out.
 
 ```ddd
-ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) {
+ui Web has pages(of: [SalesApi]), home {
   page About { route: "/about" title: "About us" body: Text { "…" } }
 }
 ```
@@ -120,7 +118,8 @@ Another target keeps its generated shell.
 
 On the React/shadcn ui, `pages(of: [...])` takes apis. Every aggregate an api routes (the contexts of the
 subdomain its `has routes(of: S)` names, plus the context of each explicit route) gets its `area` with
-List, New and Detail. `home` writes the landing page at `/`: a card per list page of the ui, a row of
+List, New and Detail. A workflow gets the form that starts it, and the list and detail of its instances
+when it keeps any; an api with explicit routes gives only the ones it lists. `home` writes the landing page at `/`: a card per list page of the ui, a row of
 totals per aggregate whose context `has dashboard`, and the workflows index when the ui has a page that
 starts a workflow. It reads the pages the ui has, so it stays the same after `pages` is unfolded, and a
 ui that routes its own page at `/` keeps that page. Without `home` and without such a page, `/` shows the
@@ -164,7 +163,7 @@ OperationForm(SalesApi.shipOrder, onResult: r => match r {
 Inside the record's `QueryView`, the form acts on that record and opens on its current values, as
 `OperationForm(data.ship)` does. The trigger stays disabled until the probe answers. The pages render what
 `scaffold` renders over the same subdomain, apart from that gate. The create form, the removal actions,
-the history section and the Home tiles keep their `scaffold` spelling; workflow pages are not built. A
+the history section and the Home tiles keep their `scaffold` spelling. A
 frozen ui refuses the api calls (`loom.target-frozen-unsupported`).
 
 `scaffoldAggregate` and `scaffoldWorkflow` are the
@@ -259,7 +258,7 @@ projection OrderTotals {
 }
 ```
 
-A `ui` carrying `scaffold(...)` over the same context then grows its `Home`
+A `ui` whose `home` covers the same context then grows its `Home`
 page a row of `Stat` tiles bound to that projection — a money tile through
 `Money`, since a `money` is a decimal.js `Decimal` client-side.  A built-in
 `Money` field gets no sum of its own, because its rows may hold different
@@ -603,11 +602,11 @@ grows a hole exactly where you want custom UI.
 
 Scaffolded pages live under a per-aggregate `area <Plural>` at the
 role-scoped names `List` / `New` / `Detail`.  To override one, open the
-matching `area` next to the `has scaffold(...)` clause and write the
+matching `area` next to the `has pages(...)` clause and write the
 page there:
 
 ```ddd
-ui WebApp has scaffold(subdomains: [Core]) {
+ui WebApp has pages(of: [CoreApi]), home {
   area Tasks {
     page Detail(id: Task id) {
       route: "/tasks/:id"

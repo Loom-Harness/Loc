@@ -50,7 +50,7 @@ system InstanceViewUi {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
 
-  ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui Web has pages(of: [SalesApi]), home {
     page ShipDetail(id: Order id) {
       route: "/ships/:id"
       title: "Shipment"

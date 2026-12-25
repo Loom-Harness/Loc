@@ -28,6 +28,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.removed-audited": "../capabilities.md#built-in-capabilities",
   "loom.removed-auditable": "../capabilities.md#built-in-capabilities",
   "loom.removed-versioned": "../capabilities.md#built-in-capabilities",
+  "loom.removed-scaffold":
+    "../scaffold-macros.md#pagesof-api-and-home--pages-built-from-the-apis-a-ui-calls",
   "loom.removed-macro-name": "../scaffold-macros.md#crud",
   "loom.removed-organization-context":
     "../tenancy.md#currenttenant--the-operating-scope-and-its-switch-gate",

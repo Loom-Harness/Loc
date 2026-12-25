@@ -38,8 +38,6 @@ import {
   isBoundedContext,
   isBuilderCall,
   isDeployable,
-  isMacroArgRefList,
-  isMacroCall,
   isProperty,
   isRequiresStmt,
   isSystem,
@@ -47,7 +45,6 @@ import {
   isUi,
   isValueObject,
   isWorkflow,
-  type MacroCall,
   type Property,
   type RequiresStmt,
   type Statement,
@@ -56,7 +53,7 @@ import {
 } from "./generated/ast.js";
 import { applyPagedForm, pagedFormEdits, unpagedTable } from "./paged-table.js";
 import { addressOf, isAddressable } from "./print/outline.js";
-import { apisRouting, scaffoldedContexts } from "./scaffold-api.js";
+import { pagesReplacement, replacePageCalls } from "./scaffold-api.js";
 import { uiClauseFor } from "./ui-apis.js";
 
 /** The tightest ADDRESSABLE declaration enclosing `node` — the unit a
@@ -228,96 +225,21 @@ function headerInsertSafe(decl: Aggregate | Workflow): boolean {
   return !decl.transactional && decl.gate === undefined;
 }
 
-/** Splice `text` into the ui that holds `call` at absolute offset `at`, as a `replace` of the ui. */
-function spliceUi(
-  call: MacroCall,
-  at: number,
-  text: string,
-  summary: string,
-): JsonFixHint | undefined {
-  const ui = AstUtils.getContainerOfType(call, isUi);
-  const cst = ui?.$cstNode;
-  if (!ui || !cst) return undefined;
-  const rel = at - cst.offset;
-  if (rel < 0 || rel > cst.text.length) return undefined;
-  return replaceNode(ui, cst.text.slice(0, rel) + text + cst.text.slice(rel), summary);
-}
-
-/** `loom.scaffold-api-required`: `api: [...]` naming the api that routes each scaffolded context
- *  (a `choose` when exactly one context has several).  The compiler only suggests it. */
-function scaffoldApiRequiredFix(
+/** `loom.removed-scaffold`: the ui's header with `pages(of: [...]), home` where
+ *  its first replaced page macro stood, and the others gone.  No fix when an api
+ *  has to be declared or chosen first. */
+function removedScaffoldFix(
   _d: Diagnostic,
   _doc: LangiumDocument,
   node: AstNode,
 ): JsonFixHint | undefined {
-  const call = AstUtils.getContainerOfType(node, isMacroCall);
-  const end = call?.$cstNode?.end;
-  if (!call || end === undefined) return undefined;
-  const root = AstUtils.findRootNode(call);
-  const contexts = scaffoldedContexts(call);
-  const chosen: string[] = [];
-  let ambiguous: string[] | undefined;
-  for (const ctx of contexts) {
-    const apis = apisRouting(root, ctx).map((a) => a.name);
-    if (apis.length === 0) return undefined;
-    if (apis.length === 1) {
-      if (!chosen.includes(apis[0]!)) chosen.push(apis[0]!);
-    } else if (ambiguous === undefined) ambiguous = apis;
-    else return undefined;
-  }
-  const insertion = (names: readonly string[]): string =>
-    `${call.args.length > 0 ? ", " : ""}api: [${names.join(", ")}]`;
-  const at = end - 1;
-  if (!ambiguous) {
-    if (chosen.length === 0) return undefined;
-    return spliceUi(call, at, insertion(chosen), `Name the api: api: [${chosen.join(", ")}].`);
-  }
-  const options = ambiguous.flatMap((name) => {
-    const names = [...chosen, name];
-    const patch = spliceUi(call, at, insertion(names), `api: [${names.join(", ")}]`);
-    return patch && "patch" in patch
-      ? [{ summary: `api: [${names.join(", ")}]`, patch: patch.patch }]
-      : [];
-  });
-  return options.length > 0
-    ? { kind: "choose", summary: "Name the api that routes the scaffolded contexts.", options }
-    : undefined;
-}
-
-/** `loom.scaffold-api-unrouted`: add to `api: [...]` the api that routes the context no listed api
- *  does (a `choose` when several do). */
-function scaffoldApiUnroutedFix(
-  _d: Diagnostic,
-  _doc: LangiumDocument,
-  node: AstNode,
-): JsonFixHint | undefined {
-  const call = AstUtils.getContainerOfType(node, isMacroCall);
-  const list = call?.args.find((a) => a.name === "api")?.value;
-  const listEnd = list && isMacroArgRefList(list) ? list.$cstNode?.end : undefined;
-  if (!call || !list || !isMacroArgRefList(list) || listEnd === undefined) return undefined;
-  const root = AstUtils.findRootNode(call);
-  const listed = new Set(list.refs);
-  const candidates = new Set<string>();
-  for (const ctx of scaffoldedContexts(call)) {
-    const routing = apisRouting(root, ctx).map((a) => a.name);
-    if (routing.some((n) => listed.has(n))) continue;
-    if (routing.length === 0) return undefined;
-    for (const n of routing) candidates.add(n);
-    if (routing.length > 1) {
-      const options = routing.flatMap((name) => {
-        const patch = spliceUi(call, listEnd - 1, `, ${name}`, `Add ${name} to api.`);
-        return patch && "patch" in patch
-          ? [{ summary: `Add ${name} to api`, patch: patch.patch }]
-          : [];
-      });
-      return options.length > 0
-        ? { kind: "choose", summary: "Add an api that routes the unrouted context.", options }
-        : undefined;
-    }
-  }
-  if (candidates.size === 0) return undefined;
-  const names = [...candidates];
-  return spliceUi(call, listEnd - 1, `, ${names.join(", ")}`, `Add ${names.join(", ")} to api.`);
+  const ui = AstUtils.getContainerOfType(node, isUi);
+  const base = ui?.$cstNode;
+  if (!ui || !base) return undefined;
+  const { items, unrouted, ambiguous } = pagesReplacement(ui);
+  if (unrouted.length > 0 || ambiguous.length > 0) return undefined;
+  const text = replacePageCalls(ui, base.text, base.offset, items);
+  return text === undefined ? undefined : replaceNode(ui, text, `Write has ${items}.`);
 }
 
 type FixHintProvider = (
@@ -567,10 +489,7 @@ const PROVIDERS: Record<string, FixHintProvider> = {
   "loom.ui-binding-missing": unboundApiFix,
   "loom.web-deployable-missing-ui": missingUiFix,
 
-  // A `scaffold(...)` on the reference pair that names no api, or whose listed apis route none of
-  // an aggregate's context: `api: [...]` gains the api(s) that route the scaffolded contexts.
-  "loom.scaffold-api-required": scaffoldApiRequiredFix,
-  "loom.scaffold-api-unrouted": scaffoldApiUnroutedFix,
+  "loom.removed-scaffold": removedScaffoldFix,
 
   // A leading body `requires` run → header clauses, one per statement, in
   // order (`requires a requires b`): each clause lowers to the same leading
