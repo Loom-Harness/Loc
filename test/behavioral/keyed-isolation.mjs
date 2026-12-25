@@ -13,6 +13,12 @@
 //
 //   gate         an `exists` gate reads on the transaction    → the wrapped `db`
 //   databases    a second database's rows are still its own   → its handle
+//   pool         more requests at once than the pool has connections, each saving
+//                in the second database what it checks in the first, all answer
+//                                 → `Work.on` finds the open transaction
+//   block        the same without a key, for a workflow that creates the row and sends
+//                to the second database, whose save checks it: the row is seen, and
+//                thirty at once all answer          → the same
 //
 //   DATABASE_URL=… node keyed-isolation.mjs      (from test/behavioral)
 //
@@ -63,8 +69,8 @@ async function freshDatabase(url, name) {
 
 /** Generate `source` for `persistence`, boot its deployable on an empty
  *  database (and an empty one for each variable in `extra`) and run `body`
- *  with a client for it. */
-async function booted(databaseUrl, persistence, source, { dir, name, extra = [] }, body) {
+ *  with a client for it, signed in with `claims`. */
+async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims }, body) {
   const results = [];
   const check = (label, ok, detail) => results.push({ name: `${persistence}: ${label}`, ok: !!ok, detail });
   const genDir = mkdtempSync(join(tmpdir(), `loom-${name}-`));
@@ -80,7 +86,7 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [] 
     const deployable = join(out, dir);
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deployable, stdio: "pipe" });
     const url = await freshDatabase(databaseUrl, `${name}_${persistence}`);
-    const env = { ...process.env, DATABASE_URL: url };
+    const env = { ...process.env, DATABASE_URL: url, DEV_AUTH: "1" };
     for (const variable of extra)
       env[variable] = await freshDatabase(databaseUrl, `${name}_${persistence}_${variable.toLowerCase()}`);
     const port = await probePort();
@@ -95,7 +101,12 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [] 
     const send = async (method, path, body, key) => {
       const res = await fetch(api + path, {
         method,
-        headers: { "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) },
+        headers: {
+          "content-type": "application/json",
+          ...(claims ? { "x-dev-claims": Buffer.from(JSON.stringify(claims)).toString("base64") } : {}),
+          ...(key ? { "idempotency-key": key } : {}),
+        },
+        signal: AbortSignal.timeout(20_000),
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { status: res.status, body: await res.text() };
@@ -213,12 +224,73 @@ const checkDatabases = (databaseUrl, persistence) =>
     },
   );
 
+/** Keyed requests that each hold a connection of the first database while the save
+ *  in the second reads the first again, through the producer's read port: three
+ *  times as many at once as either adapter's pool has connections. */
+const checkPool = (databaseUrl, persistence) =>
+  booted(
+    databaseUrl,
+    persistence,
+    readFileSync(join(REPO, "test", "fixtures", "corpus", "foreign-id-two-databases.ddd"), "utf8"),
+    { dir: "d", name: "keyed_pool", extra: ["DATABASE_URL_PG"], claims: { id: "mona", tenantId: "acme", role: "manager" } },
+    async ({ env, post, check, log }) => {
+      const customer = idOf(await post("/customers", { name: "Ada" }));
+      const save = (i) =>
+        post("/orders", { item: `i${i}`, customer, regions: [] }, `pool-${i}`).then((r) => r.status, (e) => e.name);
+      const answers = await Promise.all(Array.from({ length: 30 }, (_, i) => save(i)));
+      const [{ n }] = await query(env.DATABASE_URL_PG, "select count(*)::int as n from orders.orders");
+      check("pool: thirty keyed requests at once all answer, each with its row", answers.every((s) => s === 201) && n === 30, { answers, n, log: log() });
+    },
+  );
+
+/** `foreign-id-two-databases.ddd` with a workflow that creates a customer in one database
+ *  and orders for it in the other. */
+function blockSource() {
+  let source = readFileSync(join(REPO, "test", "fixtures", "corpus", "foreign-id-two-databases.ddd"), "utf8");
+  const insert = (before, text) => {
+    if (!source.includes(before)) throw new Error(`the fixture has no '${before}'`);
+    source = source.replace(before, () => `${text}\n${before}`);
+  };
+  insert("      aggregate Vault is", `      workflow Welcome {
+        create(name: string) {
+          let c = send CreateCustomer { name: name }
+          send Orders.Place { item: name, customer: c }
+        }
+      }`);
+  insert("      aggregate Order is", `      published command Place { item: string, customer: Customers.Customer id }
+      commandHandler PlaceIt(cmd: Place) {
+        let o = Order.create(item: cmd.item, customer: cmd.customer, regions: [])
+      }`);
+  insert("  term Order {", "  term Welcome { plural: Welcomes }");
+  return source;
+}
+
+/** A block that holds a transaction of one database and sends to another, where the
+ *  save reads the first again.  MikroORM refuses the send
+ *  (`loom.datasource-several-databases-unsupported`). */
+const checkBlock = (databaseUrl) =>
+  booted(
+    databaseUrl,
+    "drizzle",
+    blockSource(),
+    { dir: "d", name: "block_pool", extra: ["DATABASE_URL_PG"], claims: { id: "mona", tenantId: "acme", role: "manager" } },
+    async ({ env, post, check, log }) => {
+      const run = (name) => post("/workflows/welcome", { name }).then((r) => r.status, (e) => e.name);
+      const one = await run("one");
+      check("block: the other database's save sees the row the block has just created", one === 204, { one, log: log() });
+      const answers = await Promise.all(Array.from({ length: 30 }, (_, i) => run(`n${i}`)));
+      const [{ n }] = await query(env.DATABASE_URL_PG, "select count(*)::int as n from orders.orders");
+      check("block: thirty at once all answer, each with its row", answers.every((s) => s === 204) && n === 31, { answers, n, log: log() });
+    },
+  );
+
 /** The checks for both adapters, against the server `databaseUrl` names. */
 export async function runKeyedIsolationChecks(databaseUrl) {
   const results = [];
   for (const persistence of ["drizzle", "mikroorm"])
-    for (const check of [checkIsolation, checkGate, checkDatabases])
+    for (const check of [checkIsolation, checkGate, checkDatabases, checkPool])
       results.push(...(await check(databaseUrl, persistence)));
+  results.push(...(await checkBlock(databaseUrl)));
   return results;
 }
 
