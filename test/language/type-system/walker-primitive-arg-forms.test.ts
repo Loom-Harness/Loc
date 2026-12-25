@@ -57,7 +57,7 @@ describe("the argument forms", () => {
   });
 });
 
-async function codes(body: string): Promise<string[]> {
+async function codes(body: string, binding = ""): Promise<string[]> {
   const { diagnostics } = await validate(`version 0
 system S {
   subdomain D { context C has handlers { aggregate Order has crud { code: string } } }
@@ -73,7 +73,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
-  deployable w { platform: web targets: d ui: Web design: shadcn port: 3000 }
+  deployable w { platform: web targets: d ui: Web${binding} design: shadcn port: 3000 }
 }
 language Domain { term Order { plural: Orders } }`);
   return diagnostics.filter((d) => d.severity === "error").map((d) => d.code ?? d.message);
@@ -110,4 +110,11 @@ describe("loom.page-primitive-arg-form", () => {
       "loom.ui-slot-type",
     ]);
   });
+});
+
+it("a page of rows is left to `loom.table-paged-read`", async () => {
+  const table = (rows: string): string =>
+    `QueryView { of: A.listOrders(), data: d => Table { rows: ${rows}, Column { "Code", o => Text { o.code } } } }`;
+  expect(await codes(table("d"), " { A: d }")).toEqual(["loom.table-paged-read"]);
+  expect(await codes(table("d.items"), " { A: d }")).toEqual([]);
 });
