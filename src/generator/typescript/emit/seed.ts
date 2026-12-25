@@ -52,7 +52,7 @@ import {
 } from "../layout.js";
 import { openOnWork } from "../open-repository.js";
 import { renderTsExpr } from "../render-expr.js";
-import { DB, refsTsSymbol, T, TT } from "../ts-symbols.js";
+import { DB, refsTsSymbol, TT } from "../ts-symbols.js";
 
 export function emitTypescriptSeeds(
   ctx: EnrichedBoundedContextIR,
