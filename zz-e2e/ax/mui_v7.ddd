@@ -1,156 +1,81 @@
-// Loom UI Storybook (components page).
-//
-// A single long page that exercises every primitive in the page-
-// metamodel stdlib.  No aggregates, no domain — just layout,
-// display, input, and action components in isolation, generated
-// straight from a `ui` block.
-//
-// Pair with `storybook-shadcn.ddd` for the pages Loom builds from an api (one
-// story per generated page).  The `storybook-<pack>.ddd` files hold this same
-// catalogue in the other React packs.
 
-system Storybook {
-
-  // Visual identity — projected by both packs to their idiom.
-  theme {
-    primary: "#0ea5e9"
-    radius: "md"
-    fontFamily: "Inter, system-ui, sans-serif"
-  }
-
-  // Empty module — the page metamodel doesn't need domain content
-  // for a components-only storybook.  An empty context keeps the
-  // grammar happy and gives the api deployable something to target.
-  subdomain Empty {
-    context Empty { }
-  }
-
-  ui ComponentCatalog {
-
-    // The whole storybook is one route serving one long page.
-    page Catalog {
-      route: "/"
-      title: "Loom UI Storybook"
-
-      // Reactive state that the input + action stories bind to.
-      state {
-        userName: string = "Ada"
-        notifications: bool = true
-        clickCount: int = 0
+    system A11yShowcase {
+      subdomain Sales {
+        context Orders has handlers {
+          aggregate Customer has crud {
+            name: string
+            email: string
+          }
+          aggregate Order has crud {
+            total: int
+          }
+        }
       }
-      action increment() { clickCount := clickCount + 1 }
-
-      body: Stack {
-        // ── Header ────────────────────────────────────────────
-        Heading { "Loom UI Storybook", level: 1 },
-        Text { "Every primitive in the page metamodel stdlib, on one page." },
-        Divider {},
-
-        // ── Layout ────────────────────────────────────────────
-        Heading { "Layout", level: 2 },
-
-        Card {"Stack — vertical stacking", Stack {
-          Text { "Item one" },
-          Text { "Item two" },
-          Text { "Item three" }
-        }},
-
-        Card {"Group — horizontal row", Group {
-          Badge { "Alpha" },
-          Badge { "Beta" },
-          Badge { "Gamma" }
-        }},
-
-        Card {"Grid — multi-column", Grid {
-          Card { "A", Text { "Cell A body" } },
-          Card { "B", Text { "Cell B body" } },
-          Card { "C", Text { "Cell C body" } }
-        }},
-
-        Card {"Tabs", Tabs {
-          Tab { "Overview",  Text { "Overview tab body" } },
-          Tab { "Details",   Text { "Details tab body" } },
-          Tab { "Settings",  Text { "Settings tab body" } }
-        }},
-
-        Card {"Toolbar", Toolbar {
-          Button { "Primary" },
-          Button { "Secondary" },
-          Button { "Tertiary" }
-        }},
-
-        Divider {},
-
-        // ── Display ───────────────────────────────────────────
-        Heading { "Display", level: 2 },
-
-        Card {"Headings ladder", Stack {
-          Heading { "h2 example", level: 2 },
-          Heading { "h3 example", level: 3 },
-          Heading { "h4 example", level: 4 }
-        }},
-
-        Card {"Text",
-          Text { "Plain body text — Lorem ipsum dolor sit amet, consectetur adipiscing elit." }
-        },
-
-        Card {"Stat — labelled metric", Group {
-          Stat { "Active users", "1,247" },
-          Stat { "Conversion",   "12.4%" },
-          Stat { "Revenue",      "$48,210" }
-        }},
-
-        Card {"Badge — coloured pill", Group {
-          Badge { "Active" },
-          Badge { "Draft" },
-          Badge { "Archived" }
-        }},
-
-        Card { "Empty state", Empty {} },
-
-        Divider {},
-
-        // ── Inputs ────────────────────────────────────────────
-        Heading { "Inputs", level: 2 },
-
-        Card {"Field — text bound to state", Stack {
-          Field { "Your name", bind: userName },
-          Text { `Hello, {userName}` }
-        }},
-
-        Card {"Toggle — bool bound to state",
-          Toggle { "Notifications enabled", bind: notifications }
-        },
-
-        Divider {},
-
-        // ── Actions ───────────────────────────────────────────
-        Heading { "Actions", level: 2 },
-
-        Card {"Button — event handler", Stack {
-          Button { "Increment", onClick: increment },
-          Text { `Clicks: {clickCount}` }
-        }}
+      ui WebApp {
+        framework: react
+        page Home {
+          route: "/"
+          body: Stack {
+            Heading { "Welcome", level: 1 },
+            Text { "Orders and customers." },
+            Anchor { "Orders", to: "/orders" },
+            Badge { "beta" },
+            Divider { }
+          }
+        }
+        area Orders {
+          page List {
+            route: "/orders"
+            state { codes: string[]  pageNum: int = 1 }
+            action load() { codes := ["A-1", "A-2", "A-3"] }
+            body: Stack {
+              Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Orders" } },
+              Toolbar { Heading { "Orders", level: 1 }, Button { "Load", onClick: load } },
+              Paper {
+                Table {
+                  Column { "Code", c => c },
+                  rows: codes, keyExpr: "idx",
+                  page: pageNum, pageSize: 2, testid: "orders-list"
+                }
+              },
+              Empty { "No drafts." }
+            }
+          }
+          page New {
+            route: "/orders/new"
+            state { step: int = 1 }
+            action advance() { step := step + 1 }
+            body: Card {
+              Heading { "New order", level: 1 },
+              Text { `Step {step}` },
+              Button { "Next step", onClick: advance }
+            }
+          }
+        }
+        area Customers {
+          page List {
+            route: "/customers"
+            body: Stack {
+              Heading { "Customers", level: 1 },
+              Text { "The directory is read only." },
+              Button { "New customer", to: "/customers/new" }
+            }
+          }
+          page New {
+            route: "/customers/new"
+            body: Stack {
+              Heading { "New customer", level: 1 },
+              Group { Stat { "Customers", 2 }, Stat { "Companies", 1 } },
+              Button { "Back", to: "/customers" }
+            }
+          }
+        }
       }
+      storage primary { type: postgres }
+      resource ordersState { for: Orders, kind: state, use: primary }
+      api SalesApi has routes(of: Sales)
+      deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
+      deployable web { platform: web design: "mui@v7", targets: api, ui: WebApp, port: 3009 }
     }
-  }
-
-  // Hono backend — empty but required so the playground's
-  // preview pipeline has something to bundle/boot.  No dataSource
-  // needed because the Empty context declares no aggregates.
-  deployable api {
-    platform: node
-    contexts: [Empty]
-    port: 3000
-    serves: none
-}
-
-  // React frontend — shadcn pack.
-  deployable webApp {
-    platform: web
-    targets: api
-    ui: ComponentCatalog
-    port: 3001
-    design: "mui@v7"
-  }
-}
+  
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }

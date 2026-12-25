@@ -31,10 +31,9 @@ import { installGeneratedProject } from "./support/npm-install.js";
 // "angular"`, the React packs → "tsx" — so the workflow matrix just lists
 // packs and the harness picks the framework, example, build, and preview for
 // each.  React on shadcn, the one pack that renders api calls, drives the rich
-// `showcase.ddd`; the other React packs drive the static component catalogue.  The
-// Vue/Svelte/Angular/Feliz paths drive a shared static system (list / new / home
-// pages — headings, inputs, tables, landmarks) so the same app is scanned on every
-// framework.
+// `showcase.ddd`.  Every other pack drives a shared static system (list / new / home
+// pages — headings, buttons, a paged table, landmarks), so the same app is scanned
+// on all of them.
 //
 // The three vite frameworks (React/Vue/Svelte) `vite build` + `vite preview`;
 // Angular `ng build`s to `dist/browser/` and serves it with a tiny SPA-fallback
@@ -66,14 +65,14 @@ type A11yFormat = PackFormat | "feliz";
 // pack name the format map doesn't know (a custom pack path), so an unexpected
 // value still exercises the (default) React path rather than crashing.
 const FORMAT: A11yFormat = IS_FELIZ ? "feliz" : (packFormatForBuiltin(PACK) ?? "tsx");
-// React drives an example: the rich showcase on the live pack, the component
-// catalogue on a frozen one, whose pages call no api.  The other frameworks drive the
-// shared static system below (LOOM_A11Y_EXAMPLE only overrides the React path).
-const EXAMPLE =
-  process.env.LOOM_A11Y_EXAMPLE ??
-  (PACK_FAMILY_FACTS[PACK.split("@")[0]!]?.frozen
-    ? "web/src/examples/storybook-components.ddd"
-    : "examples/showcase.ddd");
+// React on the live pack drives an example; every frozen pack drives the shared
+// static system below, since a frozen pack renders no api call.
+// LOOM_A11Y_EXAMPLE names an example for any React pack.
+const EXAMPLE: string | undefined =
+  FORMAT !== "tsx"
+    ? undefined
+    : (process.env.LOOM_A11Y_EXAMPLE ??
+      (PACK_FAMILY_FACTS[PACK.split("@")[0]!]?.frozen ? undefined : "examples/showcase.ddd"));
 
 // axe impact tiers we gate on.  "minor"/"moderate" are surfaced in the log but
 // don't fail the build yet (the proposal targets the AA-blocking floor first).
@@ -92,7 +91,7 @@ const FRAMEWORK_BY_FORMAT: Record<Exclude<A11yFormat, "heex">, string> = {
 const platformFor = (format: Exclude<A11yFormat, "heex">): string =>
   format === "feliz" ? "feliz" : "web";
 
-/** Shared system for the non-React frameworks — two aggregates, each with a list
+/** Shared system for the frozen packs — two aggregates, each with a list
  *  and a new page in its own `area`, and a home page, all over page state: these
  *  frameworks render no api call.  The ui's `framework:` and the deployable's
  *  `platform:` are filled per framework; `injectDesign` adds the pack.
@@ -413,18 +412,17 @@ async function startPreview(
 
 describe.skipIf(!ENABLED)("generated frontend clears axe-core (preview + axe)", () => {
   const label =
-    FORMAT === "tsx" || FORMAT === "heex" ? EXAMPLE : `static(${FRAMEWORK_BY_FORMAT[FORMAT]})`;
+    EXAMPLE ?? (FORMAT === "heex" ? "static" : `static(${FRAMEWORK_BY_FORMAT[FORMAT]})`);
   it(`${label} × ${PACK}`, { timeout: 900_000 }, async () => {
     const profile = profileFor(FORMAT);
     const work = fs.mkdtempSync(path.join(os.tmpdir(), "loom-a11y-e2e-"));
 
-    // React scans its example; the other frameworks scan the shared static
-    // system.  `injectDesign` points the frontend deployable at
-    // the matrix pack in both cases.
+    // `injectDesign` points the frontend deployable at the matrix pack in both
+    // cases.
     const rawSrc =
-      FORMAT === "tsx"
-        ? fs.readFileSync(path.join(repoRoot, EXAMPLE), "utf-8")
-        : staticSystem(profile);
+      EXAMPLE === undefined
+        ? staticSystem(profile)
+        : fs.readFileSync(path.join(repoRoot, EXAMPLE), "utf-8");
     // Feliz has no Handlebars `design:` pack to inject (its design slot is a
     // daisyUI theme); scan the system's own theme as-is.
     const src = IS_FELIZ ? rawSrc : injectDesign(rawSrc, PACK, profile.platform);
