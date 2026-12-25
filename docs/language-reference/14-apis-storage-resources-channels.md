@@ -261,6 +261,8 @@ const cmd = { cv: await readPart(form.cv, 16), caption: form.caption };
 
 The binding block renders on the reference backend only: a frozen backend refuses it (`loom.target-frozen-unsupported`).
 
+A signed webhook is written with these pieces: an `extern` `commandHandler` in a context without `has multitenancy` asks a [port](21-externs.md#port-and-adapter) `read verify(payload, signature)` whether the signature holds, and emits one event; the adapter holds the signing secret. A reaction `on(…)` then picks the tenant and does the work inside `with currentTenant = … { }`.
+
 ### `reply` — the wire form of the answer
 
 A route answers its handler's result as JSON. A `reply { … }` block after the request block lays fields of the declared result record elsewhere on the response, mirroring the request block, so the handler stays free of HTTP and returns a typed record:
@@ -371,6 +373,8 @@ api OrdersApi has routes(of: Sales) {
 ```
 
 An `api` that **no** backend deployable lists in `serves:` is dead — nothing mounts its routes or pins its contract — and raises the warning **`loom.api-unserved`** naming the api and the backends that could serve it. It stays quiet for a system with no deployables at all (a domain-only model), and for an api a `resource { kind: api, use: … }` binds, which already fails with `loom.resource-api-unserved`.
+
+On `platform: node`, `/openapi.json`, `/metrics` and `/info` answer only with the scrape token (`Authorization: Bearer $SCRAPE_TOKEN`, 401 otherwise, and always 401 when the variable is unset). `/health` and `/ready` are anonymous.
 
 ### Request dedupe (`Idempotency-Key`)
 
@@ -524,6 +528,8 @@ resource bad { for: Orders, kind: state, use: blobs }
 
 A deployable keeps state in one database per Postgres storage its `state` and `eventLog` resources bind, and each context lives in exactly one of them: the database of its `kind: state` resource, else the deployable's first. A context's own database resources bind one storage, and a second storage of any other type is refused (`loom.datasource-multiple-storages`). A transaction never spans two databases: each context's code runs on its own database's connection, and an event reaches a context of another database through that database's outbox relay. On node, each database runs the seed data of its own contexts and keeps its own seed marker, on either persistence (under `persistence: mikroorm` each database has its own MikroORM); a projection reading a sibling context of another database is two queries and a merge, through the read port generated in that sibling's folder ([`auth.md`](../auth.md)); a workflow `send` into another database is refused under `persistence: mikroorm` (`loom.datasource-several-databases-unsupported`); a frozen target refuses a second database (`loom.target-frozen-unsupported`).
 
+Moving a context between two databases of one deployable is refused (`loom.migration-context-changes-database`): add a new context in the target database, copy the rows, and drop the old one later. Each context has its own migration chain under `migrations/contexts/<Context>/`, and each deployable one for its system tables under `migrations/deployables/<deployable>/`. On `platform: node` those system tables (`__outbox`, `__inbox`, …) and the migration ledger live in a schema named after the deployable, so several deployables can share one database.
+
 ### The knobs and their guards
 
 Each optional knob is gated to the kinds / storage types where it's meaningful (all `checkDataSource`):
@@ -545,6 +551,8 @@ Each optional knob is gated to the kinds / storage types where it's meaningful (
 > **Not realized on any backend.** The `readonly` knob parses and type-checks but no emitter reads it. It is refused as `loom.target-unsupported#resource-knob-unrealized` rather than accepted as a no-op.
 >
 > `kind: cache` (with `ttl` / `keyPrefix`) is the by-id read cache — [resources.md → The by-id read cache](../resources.md#the-by-id-read-cache--kind-cache).
+
+A deployable that hosts a context on the database a cache is filled from lists the cache resource too, so that its writes evict, or it is refused (`loom.cache-writer-not-evicting`). An `inMemory` cache is listed by one deployable only (`loom.cache-in-memory-shared`); it holds a bounded number of entries and runs no timers.
 
 ### Per-aggregate layout: `shape` and `inheritanceUsing`
 
@@ -674,7 +682,7 @@ The `state` resource above drives the schema-migration owner and the connection 
 
 ```
 Channel:       'channel' name=ID '{' ('carries' ':' [EventDecl]+) ('delivery' ':' …)? ('retention' ':' …) ('key' ':' …)? '}'
-ChannelSource: 'channelSource' name=LooseName '{' ('for' ':' channel=ID) ('use' ':' [Storage])? '}'
+ChannelSource: 'channelSource' name=LooseName '{' ('for' ':' channel=[Channel]) ('use' ':' [Storage])? '}'
 ChannelDelivery:  broadcast | queue
 ChannelRetention: ephemeral | log | work
 ```
@@ -696,6 +704,8 @@ context Orders has handlers {
 storage bus { type: redis }
 channelSource lifecycleBus { for: Lifecycle, use: bus }
 ```
+
+`for:` is a reference the linker resolves to a declared channel, not a free name. Another context may read an event only when it is `published`, so a channel that another context consumes carries published events.
 
 ### Transport compatibility
 
@@ -725,6 +735,8 @@ A `channelSource` is inert until a deployable lists it: `channels: [lifecycleBus
 | `loom.channelsource-unbound` | no deployable's `channels:` lists the binding — declared but inert, events stay on in-process dispatch |
 | `loom.deployable-channel-unrelated` | a deployable lists a binding whose channel it neither produces (it doesn't host the owning context) nor consumes — the wiring routes nothing |
 | `loom.channel-consumer-unwired` | a deployable *consumes* a carried event but doesn't list the binding another deployable put on the broker — once traffic rides the broker it would silently receive nothing |
+| `loom.channel-duplicate-carrier` | two listed channels would each feed a listener of the same event (a durable channel beside a `broadcast` + `ephemeral` one is allowed: the durable one feeds the server, the other browsers) |
+| `loom.channel-producer-unlisted` | a deployable raises an event carried by a bound channel it does not list |
 | `loom.relay-target-not-subscribed` | a ui subscribes to a channel whose relay backend neither hosts the owning context nor binds the channel |
 
 ```ddd

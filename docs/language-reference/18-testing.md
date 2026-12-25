@@ -349,6 +349,8 @@ const ann = await post(`${base}/api/users`, { name: "Ann" });
 await post(`${base}/api/articles`, { title: "First", author: ann.id, favoritedBy: [ann.id] });
 ```
 
+An `in { tenant: acme, reason: "ticket 4711" }` line sets the operating context of the requests after it. `tenant` names a `let` bound above (a tenant the test founded) or a registry `seed` row by label, and is sent the way the deployable's `tenant:` source says; `reason` (optional) is the access reason. It needs a tenancy and a backend target. A later `as { … }` line resets the context, so the new principal starts in its home tenant.
+
 #### Calling a routed handler
 
 An explicit `route <METHOD> <PATH> -> <Context>.<Handler>` binding in the api block (see [Apis, storage, resources, channels](14-apis-storage-resources-channels.md)) is reached through the **same two-level shape**, with the bounded CONTEXT in the slug position and the HANDLER in the method position — the spelling the route arrow already uses:

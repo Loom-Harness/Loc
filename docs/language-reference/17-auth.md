@@ -407,6 +407,8 @@ system Acme {
 
 A bare name resolves against the catalogues by where it stands. Beside `currentUser.role` (`==`, `!=`) and inside `currentUser.roles.contains(…)` it is a role of the system's `roles { }`; inside `currentUser.permissions.contains(…)` it is a permission of the enclosing subdomain's `permissions { }` (outside a subdomain, the one subdomain that declares the name; `Sub.permissions.name` names another subdomain's). A role lowers to the string of its name, a permission to `<lowercase-subdomain>.<name>`, so the wire and every backend's output are those strings. A local binding or enum value of the same name shadows the catalogue entry.
 
+**Which permissions apply** (node; frozen targets refuse role grants). With a `membership` entry, a member of the operating tenant has their membership role and its grants, which replace the token's `permissions`; a caller admitted without a membership (registry rung) has no role and only the token's permissions. Without one, the token's `role` claim adds that role's grants to the token's permissions. `with currentTenant = x` reads the role for `x`. A role outside the catalogue grants nothing, and `GET /auth/me` reports the effective set.
+
 A bare name followed directly by an empty `{ }` body reads as a builder call (`agent { }`), so a gate that ends in a role name before an empty body is parenthesised: `requires (currentUser.role == agent) { }`.
 
 A name that no catalogue holds is `loom.role-unknown` / `loom.permission-unknown`. A string where a role or permission belongs — `currentUser.role == "clerk"`, `contains("ordersRead")` — is `loom.removed-string-role` / `loom.removed-string-permission`; the message names the bare spelling.
@@ -430,6 +432,8 @@ projection Backlog requires (currentUser.role == agent) { … }
 workflow Fulfil requires (currentUser.role == ops) { create open(...) requires currentUser.role == ops { … } }
 page Admin { requires currentUser.role == admin  … }            // client-side guard, see ch. 15
 ```
+
+`DeadLetter`, `AuditEntry` and `AccessRecord` are built-in records with fixed names. You declare nothing and write only their gates, such as `policy { read AccessRecord requires currentUser.role == admin }`; each answers 403 until a `policy` line gates it.
 
 The gate is **not domain logic and is not emitted into the aggregate**: the leading run of `requires` is hoisted out of the entity and evaluated by whatever calls it — the HTTP route, the Mediator/service handler, or the Phoenix context function. The domain method itself keeps its declared parameters and no injected principal.
 
@@ -625,6 +629,14 @@ Visibility composes per aggregate and per access as `Base ∧ ((Reach ∧ Floor)
 - `x` is the row; a predicate is compiled into the query, so it uses field comparisons, `exists <Aggregate> as s where …` and policy functions — which take the row's aggregate or an `X id` and are inlined.
 - A read rule never widens the write scope: a mutation loads its row through the read scope AND the write scope.
 
+**Absent claims.** A claim the token does not carry (or a role outside `roles { }`) is unknown in every authorization predicate. Only `== null` and `!= null` ask whether it is there; otherwise a grant, reach, gate or mask admits only on true, and a `deny` removes rows unless it is false (node; frozen targets compare with null). See [`../auth.md`](../auth.md#a-caller-without-an-optional-claim).
+
+**Writing a registry row.** `write <Registry> requires <expr>` admits a rename or delete by the caller's role in the tenant they operate in, and the registry row's own filter keeps it visible to its own tenant only. `allow write on <Registry> when …` is the registry rung above: it opens every tenant's row.
+
+```ddd
+policy { write Org requires currentUser.role == owner }
+```
+
 ```ddd
 policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
 policy SharedWithMe(p: Product): bool =
@@ -677,7 +689,7 @@ Worked example and the node output: [`../tenancy.md`](../tenancy.md#the-policy--
 - `policy XSharedWithMe(x: X)` — X has such a share **in X's own tenant**;
 - `policy XSharing` — a grantee reads the shares addressed to it, reads X where `XSharedWithMe`, and writes X where a share with `write` is addressed to it.
 
-A share row belongs to the sharer's tenant; it counts only when it sits in the shared row's own tenant, so a share another tenant writes opens nothing. A plain share stays in the row's tenant: a share naming a person of another tenant opens nothing while that person operates in their own tenant. With a `tenantMembership` aggregate H in the system, a person grantee must be an active member of the sharing tenant: XShare's `create` adds `requires exists H as m where m.user == user && m.status == HStatus.active` (403), read through the tenant floor, so it is the sharer's tenant's membership row (`granteeKind != ShareGranteeKind.User || …` under `tenants: linked`). A grant opens the row, not its fields: `mask unless` still redacts by the grantee's own principal. A `softDeletable` row's shares open nothing once it is deleted: the `!isDeleted` filter ANDs onto the whole read scope, shares included. A query-time projection over a shareable aggregate applies the source's tenancy floor, not its share rules — it under-shows a grantee's rows, never leaks one — and one served off the aggregate's host is `loom.share-host-bypass`.
+A share row belongs to the sharer's tenant; it counts only when it sits in the shared row's own tenant, so a share another tenant writes opens nothing. A plain share stays in the row's tenant: a share naming a person of another tenant opens nothing while that person operates in their own tenant. With a `tenantMembership` aggregate H in the system, a person grantee must be an active member of the sharing tenant: XShare's `create` adds `requires exists H as m where m.user == user && m.status == HStatus.active` (403), read through the tenant floor, so it is the sharer's tenant's membership row (`granteeKind != ShareGranteeKind.User || …` under `tenants: linked`). A grant opens the row, not its fields: `mask unless` still redacts by the grantee's own principal. A `softDeletable` row's shares open nothing once it is deleted: the `!isDeleted` filter ANDs onto the whole read scope, shares included. A query-time projection reads each source under that source's full row scope (floor, reach, shares and `deny`); one served off the aggregate's host is `loom.share-host-bypass`.
 
 `allow share on X [when <caller-only expr>]` decides who may create or revoke a share: XShare's `create` and `revoke` carry it as a leading `requires` (403). With no rule nobody may share. The unfold's own `requires exists X for write …` follows it (403): the row must be in the caller's operating tenant and inside X's write scope, so a colleague an `allow write own` rule keeps off the row may not share it. The share surface is XShare's own derived routes: `POST /api/<x>_shares`, `GET /api/<x>_shares` (the caller's tenant's shares and the ones addressed to it), `POST /api/<x>_shares/{id}/revoke`.
 
@@ -714,6 +726,8 @@ if (!(((await new CategoryRepository(db, events).findWritableByIdAndTenantId(Ids
 ### Membership — `tenantMembership`
 
 `membership using H(manage: M, profileReaders: P, founderRole: F, inviteTtl: D)` in the tenancy block (`tenancy using <Registry> { … }`) makes the author's aggregate H one person's membership of one tenant: the same user holds a row in each tenant they belong to, and erasing the user fans out across them. H is tenant data: it sits in a `has multitenancy` context or is `is tenantOwned` itself. The entry applies the `tenantMembership` macro to H; applying that macro by hand is an error that points to the block, because the role lookup reads the block. Its names carry H, and every member is an ordinary declaration (an authored one of the same name wins, `unfold` ejects the lot). `founderRole:` names the catalogue role a tenant's founding owner is invited with (a role of `roles { }`, never a string); `inviteTtl:` is the number of days an invite stays bindable, 14 when absent.
+
+With the entry, the registry's context also gets `published event <Registry>Founded { tenant, owner }`, and the registry's `create` takes an input-only `owner` e-mail, which the event carries (`sensitive(pii)` where the catalogue declares `pii`) and the row does not store. The founding listener below invites it.
 
 Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bound), `email` (both `sensitive(pii) of this` and `mask unless P()`, or `mask unless false` with no `profileReaders`: nobody reads them), `invitedAt: datetime? managed = now()`, `status: HStatus managed = invited`, and:
 
@@ -1143,6 +1157,8 @@ with {:ok, o} <- Api.Ord.get_order(event.order),
 ```
 ::: end
 
+**Row scope.** On node the system principal has every reach: no level or `allow` row rule narrows it, and only the tenant floor bounds it, to the event's tenant. A frame with no tenant therefore reads tenant data only under `ignoring tenantOwned` (every registry row is readable there). A `deny` still applies, and a gate still admits it only through `currentUser.isSystem`.
+
 The request principal is unchanged on the wire: `isSystem` / `causedBy` are optional slots (node), serializer-skipped at their defaults (.NET), extra record components the verifiers never set (java), defaulted dataclass fields (python), and absent map keys (elixir), and every `/auth/me` projects the declared claims only. `isSystem` and `causedBy` are therefore reserved claim names (`loom.user-reserved-field`).
 
 Two diagnostics follow from the rule:
@@ -1179,6 +1195,8 @@ await runAsPrincipal({ service: "Janitor" }, { site: "Sales:1663" }, async (curr
 });
 ```
 
+An outbox row stores a [short copy of the caller](../auth.md#the-copy-of-the-caller--principalcopy) (id, role, permissions, tenants). Under `with currentUser = cause` gates are checked against that copy, so any other claim is unknown there and refuses; a `send` whose gate reads one is warned (`loom.reactor-cause-claim`).
+
 Every entry writes one structured `principal-override` log line (principal, site, `causedBy`).
 
 | Situation | Diagnostic |
@@ -1209,6 +1227,8 @@ subdomain Support {
 ```
 
 `is tenantOwned` splices `tenantId: string internal`, an `onCreate` stamp `tenantId := currentUser.tenantId`, and the filter `this.tenantId == currentUser.tenantId` — `tenantId` is the only column tenancy adds to a row. The tenancy block writes `is tenantRegistry` on the flat registry (`unfold` shows it); it adds no field, so a registry row is visible to its own tenant only. `has multitenancy` applies `is tenantOwned` to every aggregate and event of its context; one aggregate or event of another context may be written `is tenantOwned` by hand. An aggregate without `tenantOwned` is shared data, read by every tenant, with no marker (a header takes no shared-data word: `loom.removed-cross-tenant`); a subtype inherits its abstract base's `tenantOwned`.
+
+A `softDeletable` registry closes a tenant by soft-deleting its row: every entry into it then answers 403. Purging a closed tenant's rows and purging old audit entries are generated operator jobs run in the deployable's image, not routes ([`../tenancy.md`](../tenancy.md#closing-a-tenant), node).
 
 The gates: `loom.tenancy-claim-disagreement`, `loom.tenancy-tenant-missing`, `loom.tenancy-claim-type-mismatch`, `loom.tenant-owned-claim-type`, `loom.tenant-owned-without-tenancy`, `loom.tenant-registry-authored` (`is tenantRegistry` written by hand — the `tenancy using` block writes it), `loom.tenancy-registry-duplicate`, `loom.tenancy-registry-marked` (the registry carries `tenantOwned`, e.g. from a `has multitenancy` context — move it to a context of its own), and `loom.unique-ignoring-invalid` (`unique (…) ignoring tenantOwned` on an aggregate that is not tenant-owned). A `unique (…)` on a tenant-owned aggregate is unique inside each tenant; `ignoring tenantOwned` keeps it global ([`tenancy.md`](../tenancy.md#unique-keys-are-per-tenant)). A seed row on a tenant-owned aggregate must use `seed <dataset> raw { … }`, because the domain create path stamps from a principal a first-boot seeder does not have (`loom.seed-tenant-owned-needs-raw`).
 
@@ -1249,6 +1269,8 @@ await runInOrg(cmd.tenant, { site: "Billing:1877" }, async (currentUser) => {
   await reminders.save(reminder);
 });
 ```
+
+An `emit` inside the block crosses tenants only while the two are partners (`x` holds a partner row naming the sender), else 403. From a deployable whose tenancy has no `partnership using` entry it is a compile error (`loom.cross-tenant-emit-unpartnered`). A block entered from no tenant needs no link ([`../tenancy.md`](../tenancy.md#events-between-partner-tenants)).
 
 Every entry writes one structured `tenant-override` log line (provider, value, site, `causedBy`, and whether the frame had a tenant before). A block that replaces a tenant the frame already has also warns (`loom.with-tenant-override`), unless its body is only emits that cross tenants (each passes the partner check instead); a block in a tenant-less body (a timer tick or a reaction to a shared event) enters a tenant from a frame that has none, so it is audited and not warned. `as tenant o { … }` is refused (`loom.removed-as-tenant`).
 

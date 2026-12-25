@@ -112,23 +112,23 @@ query = from(record in Api.Sales.Order, where: (record.region == ^r) and (not re
 
 ## `stamp onCreate|onUpdate { … }` — lifecycle assignments
 
-`stamp <event> { <assign>* }` runs assignments on every create (`onCreate`, insert only) or update (`onUpdate`, update only) of the host; a field that must be filled on both is assigned in both blocks (`stamp onCreate { updatedAt := now() }` and `stamp onUpdate { updatedAt := now() }`). The body is the same statement shape as an `operation` body, with `this` in scope; `now()` and `currentUser` (bare, or a claim `currentUser.tenantId`) resolve normally. The `createdAt := now()` / `touchedAt := now()` stamps from §[`capability`](#capability--a-typed-mixin) land at each backend's persistence boundary — the aggregate class stays pure:
+`stamp <event> { <assign>* }` runs assignments on every create (`onCreate`, insert only) or update (`onUpdate`, update only) of the host; a field that must be filled on both is assigned in both blocks, or in one that lists both events, `stamp onCreate, onUpdate { updatedAt := now() }`; `onUpdate` alone does not fire on insert. The body is the same statement shape as an `operation` body, with `this` in scope; `now()` and `currentUser` (bare, or a claim `currentUser.tenantId`) resolve normally. The `createdAt := now()` / `touchedAt := now()` stamps from §[`capability`](#capability--a-typed-mixin) land at each backend's persistence boundary — the aggregate class stays pure:
 
 ::: tabs backend
 == node
-Persist-time, in the Drizzle upsert: `db/audit-stamp.ts` holds one `stampInsert<Agg>` / `stampUpdate<Agg>` pair per stamping aggregate, so each save applies only its own aggregate's stamps. The insert branch stamps the create fields; the update branch overlays only the update fields (create-only columns stay immutable). A bare `currentUser` becomes the ambient `ctx.actorId`; a save outside a request scope (seed / system) is left unstamped:
+Persist-time, in the Drizzle upsert: `platform/audit-stamp.ts` holds one `stampInsert<Agg>` / `stampUpdate<Agg>` pair per stamping aggregate, so each save applies only its own aggregate's stamps. The insert branch stamps the create fields; the update branch overlays only the update fields (create-only columns stay immutable). A bare `currentUser` becomes the ambient actor id. A save with no signed-in user (seed, timer, reactor) takes the user whose request caused the work, else the all-zero system id:
 ```ts
-// db/audit-stamp.ts
+// platform/audit-stamp.ts
 export function stampInsertOrder<T extends Record<string, unknown>>(row: T): T {
   const ctx = requestContext();
-  if (!ctx) return row;
-  return { ...row, createdAt: new Date(), touchedAt: new Date(), createdBy: ctx.actorId, updatedAt: new Date(), updatedBy: ctx.actorId };
+  const actorId = ctx?.actorId ?? "00000000-0000-0000-0000-000000000000";
+  return { ...row, createdAt: new Date(), touchedAt: new Date(), createdBy: actorId, updatedAt: new Date(), updatedBy: actorId };
 }
 export function stampUpdateOrder<T extends Record<string, unknown>>(row: T): Partial<T> {
   const ctx = requestContext();
-  if (!ctx) return row;
+  const actorId = ctx?.actorId ?? "00000000-0000-0000-0000-000000000000";
   const { createdAt: _createdAt, createdBy: _createdBy, ...rest } = row;
-  return { ...rest, touchedAt: new Date(), updatedAt: new Date(), updatedBy: ctx.actorId } as unknown as Partial<T>;
+  return { ...rest, touchedAt: new Date(), updatedAt: new Date(), updatedBy: actorId } as unknown as Partial<T>;
 }
 // <context>/order.repository.ts:  tx.insert(schema.orders).values(stampInsertOrder({ … }))  /  tx.update(schema.orders).set(stampUpdateOrder({ … }))
 ```
@@ -191,7 +191,7 @@ aggregate Ticket is optimisticallyConcurrent {
 ```
 
 ```ts
-// node — db/audit-stamp.ts: the save site passes the domain instance
+// node — platform/audit-stamp.ts: the save site passes the domain instance
 export function stampInsertTicket<T extends Record<string, unknown>>(row: T, aggregate: Ticket): T {
   const ctx = requestContext();
   if (!ctx) return row;
@@ -316,7 +316,7 @@ private async _writeAppended(rows: readonly Ledger[], pendingEvents: ReturnType<
 
 ### `command` and `currentUser.copy`
 
-An observer also reads the invocation its write runs in. `command.name` is the entry invoked: the handler a route names, else `create`, `destroy`, the operation, the workflow, or `<Workflow>.<Event>` for a reactor. `command.id` is one uuid per invocation, shared by every row it writes, and `command.isPublic` is true for every entry (a request's caller, or the system principal an event runs as) and false for a write no entry makes, such as a first-boot seed. `currentUser.copy` is the copy of the caller as json ([the copy of the caller](../auth.md#the-copy-of-the-caller--principalcopy)), or null when no principal is bound. Neither name means anything outside an `observe` body: `command` is an unknown name there and `copy` is not a claim.
+An observer also reads the invocation its write runs in. `command.name` is the entry invoked: the handler a route names, else `create`, `destroy`, the operation, the workflow, or `<Workflow>.<Event>` for a reactor. `command.id` is one uuid per invocation, shared by every row it writes, and `command.isPublic` is true for every entry (a request's caller, or the system principal an event runs as) and false for a write no entry makes, such as a first-boot seed. `currentUser.copy` is the copy of the caller as json ([the copy of the caller](../auth.md#the-copy-of-the-caller--principalcopy)), or null when no principal is bound. The copy is `{ id, role, permissions, homeOrg, operatingTenant, isSystem, causedBy }`; a delivery between tenants carries only the system and the sending tenant. Neither name means anything outside an `observe` body: `command` is an unknown name there and `copy` is not a claim.
 
 ```ddd
 aggregate Trail is appendOnly, optimisticallyConcurrent {
@@ -428,6 +428,7 @@ aggregate Ledger is appendOnly, optimisticallyConcurrent {
 
 - An operation that assigns, adds to or removes from the aggregate's state, a `destroy`, and a workflow or handler `<Agg>.remove(…)` of it are compile errors → `loom.append-only-write`. `has crud` synthesises an `update` operation and a destroy, so declare `create` by hand.
 - Code Loom did not write (an `extern` operation or handler body, a form-C skeleton route) that reaches the guarded save answers `Immutable` (409) at run time, and the row stands.
+- On node with the default Drizzle persistence, migration also revokes the refused `UPDATE` / `DELETE` on the table from the runtime role (`migrations/runtime-grants.json`).
 
 ## `changeAudited` — every row change recorded
 
@@ -535,7 +536,16 @@ static create(input: { subject: string; /* … */ parent?: Ids.OrderId | null })
 
 ## `ignoring` — bypassing a filter at a read site
 
-The clause has exactly two homes: a query-time projection's `where` slot (*before* `join` / `group by` / `select`), and an inline repository read (`let xs = Agg.all(…) ignoring …`, `Agg.all(…) ignoring …`, `if let o = Agg.find(C) ignoring …`, `Agg.getBy(…) ignoring …`). `ignoring *` drops every capability filter on the aggregate; `ignoring A, B` drops exactly those capabilities'. The `let` form rides an ordinary postfix chain, so `group by o.status ignoring softDeletable` also *parses* — it would bind the clause to the grouping expression, where nothing reads it back, so any position other than the two above is `loom.ignoring-clause-placement`; naming a capability the aggregate lacks is `loom.filter-bypass-unknown-capability`, naming one that contributes no filter (`ignoring timestamped`) is `loom.filter-bypass-no-filter`. All five backends honour the bypass (EF `IgnoreQueryFilters`, a dropped Drizzle / SQLAlchemy / Ecto conjunct, a Hibernate `@FilterDef`/`@Filter` the read disables) — the per-backend output is in [chapter 10](10-repositories-and-queries.md#ignoring--capability-filter-bypass). A *principal* filter (`currentUser` in the predicate) rides the JPQL `@Query` on Java; a widened read there omits that conjunct from its query, so the bypass covers principal and non-principal filters alike.
+On a read the clause has exactly two homes: a query-time projection's `where` slot (*before* `join` / `group by` / `select`), and an inline repository read (`let xs = Agg.all(…) ignoring …`, `Agg.all(…) ignoring …`, `if let o = Agg.find(C) ignoring …`, `Agg.getBy(…) ignoring …`). `ignoring *` drops every capability filter on the aggregate; `ignoring A, B` drops exactly those capabilities'. The `let` form rides an ordinary postfix chain, so `group by o.status ignoring softDeletable` also *parses* — it would bind the clause to the grouping expression, where nothing reads it back, so any position other than the two above is `loom.ignoring-clause-placement`; naming a capability the aggregate lacks is `loom.filter-bypass-unknown-capability`, naming one that contributes no filter (`ignoring timestamped`) is `loom.filter-bypass-no-filter`. All five backends honour the bypass (EF `IgnoreQueryFilters`, a dropped Drizzle / SQLAlchemy / Ecto conjunct, a Hibernate `@FilterDef`/`@Filter` the read disables) — the per-backend output is in [chapter 10](10-repositories-and-queries.md#ignoring--capability-filter-bypass). A *principal* filter (`currentUser` in the predicate) rides the JPQL `@Query` on Java; a widened read there omits that conjunct from its query, so the bypass covers principal and non-principal filters alike.
+
+A read that drops the tenant floor draws the warning `loom.tenancy-filter-bypass`.
+
+A `create(…)` call takes the clause too, and there it skips the named capability's stamp for that row. The call then sets every field the capability stamps (`loom.ignoring-create-missing-field`). A create cannot skip `tenantOwned` (`loom.ignoring-create-tenant`), and a `send` takes no clause (`loom.ignoring-send`).
+
+```ddd
+let r = Reminder.create(note: cmd.note, createdAt: cmd.at, createdBy: cmd.by,
+                        updatedAt: cmd.at, updatedBy: cmd.by) ignoring timestamped, attributed
+```
 
 ```ddd
 criterion Big of Order = this.total > 1000
@@ -554,6 +564,8 @@ Seven capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — u
 | **`tenantOwned`** | `tenantId` (`internal string`) — the only column tenancy adds to a row | `stamp onCreate { tenantId := currentUser.<claim> }`, `filter this.tenantId == currentUser.<claim>` — the principal side is rebound to the system's tenant claim (the deployables' `tenant: user.<claim>`) in enrichment; without one it is `loom.tenant-owned-without-tenancy`, and a non-`string` claim is `loom.tenant-owned-claim-type` ([`../tenancy.md`](../tenancy.md)) |
 | **`tenantRegistry`** | none | none — marks the registry aggregate named by `tenancy using <Registry>`, a flat list of tenants; the registry is self-scoped, never `tenantOwned`; the block writes it, and an authored `is tenantRegistry` is refused (`loom.tenant-registry-authored`) |
 | **`optimisticallyConcurrent`** | `rowVersion: int token = 1` (column `row_version`) | none — the optimistic-concurrency marker, echoed by the client on update (`If-Match`; a mismatch is a 409). Opt-in: no aggregate has it unless the model applies it. Refused on `persistedAs: eventLog` (`loom.target-unsupported`). `version` is an ordinary field name (plain data, any type); a user `rowVersion: int` is accepted as the counter (it is what `unfold` ejects); a non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, is `loom.version-field-collision` |
+
+Nothing retries a lost version race or a refused serializable commit inside a request: the client gets the error and decides. The language has no lock construct; concurrency control is the row-version check.
 
 ```ddd
 context Inventory {
@@ -599,8 +611,8 @@ The `attributed` stamps thread `currentUser` — each backend through its own st
 ::: tabs backend
 == node
 ```ts
-// db/audit-stamp.ts — createdBy / updatedBy from the ambient actor id
-return { ...row, createdAt: new Date(), createdBy: ctx.actorId, updatedAt: new Date(), updatedBy: ctx.actorId };
+// platform/audit-stamp.ts — createdBy / updatedBy from the ambient actor id
+return { ...row, createdAt: new Date(), createdBy: actorId, updatedAt: new Date(), updatedBy: actorId };
 ```
 == dotnet
 ```csharp

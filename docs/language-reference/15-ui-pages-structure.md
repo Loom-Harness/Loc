@@ -110,6 +110,8 @@ A `component` is a typed function from parameters (and optional local `state` / 
 
 A call names only the component's own parameters: `OrderActions { ordr: o }` is `loom.component-unknown-arg`.
 
+A `slot?` parameter declares an optional slot: its props field is optional, and a call may leave it out.
+
 A `component` may not take the name of a walker primitive (`Alert`, `Card`, `Table`, …): the page would render the primitive and never your component (`loom.component-shadows-stdlib`). A `valueObject`, `enum` or `domainService` may.
 
 ```ddd
@@ -282,6 +284,8 @@ export default function Counter() {
 ::: end
 
 `action name(params) { stmts }` names a handler so it can be referenced by identity instead of an inline lambda — positionally distinct from the `action(T)` param type and the `Action {}` render primitive (`loom.action-out-of-position` guards the slot). `+=` / `-=` are **type-driven**: arithmetic on a scalar target, append/remove on a collection target (`tags += newTag` → `[...tags, newTag]`). Nested writes (`draft.zip := v`) rebuild immutably on React, mutate in place on Vue/Svelte.
+
+`signOut()` is a view effect like `navigate()` and `toast()`. Only a page or component `action` body may call it (`loom.action-sign-out`), and the deployable mounting the ui declares `auth: ui`.
 
 **What a ui body may hold.** A page, component or store body is checked against one vocabulary before any frontend sees it:
 
@@ -470,6 +474,10 @@ export class OrderConsoleComponent {
 }
 ```
 ::: end
+
+**Calling the api.** On React with the shadcn pack a page reads and writes through the api declaration, and naming an aggregate, workflow or projection is refused (`loom.ui-read-api-shaped`, `loom.ui-call-api-shaped`): the read above is `of: SalesApi.getOrderById(id: id)`. `use order = SalesApi.getOrderById(id: id)` names a read once, in a page or component; `can SalesApi.shipOrder(id: id)` asks the permission probe; `OperationForm { SalesApi.shipOrder, onResult: … }` submits a write, and a write on a listed row is an `action` with declared parameters. A write whose error case is dropped is `loom.unhandled-result`. See [page-metamodel.md § Calling an api operation](../page-metamodel.md#calling-an-api-operation).
+
+On the React, Vue and Svelte targets reads are cached with TanStack Query: a result goes stale after 5 s, and a failed read is retried once. A form or button submit that never reaches the server shows "Could not reach the server. Try again."
 
 **Projection reads.** A page may read a `projection` ([10. Repositories & queries](10-repositories-and-queries.md) § `projection`) only when it is an **unkeyed query-time** projection — a whole-table singleton or a `group by` list. A keyed or folded projection has no frontend client, so reading one raises `loom.ui-projection-read-unsupported#not-ui-consumable`; hosting a projection-reading ui on a frontend that generates no projection client raises `#frontend-has-no-client`.
 
@@ -749,6 +757,8 @@ a `path` source is refused (`loom.ui-tenant-switch-path-tenant`). A switcher who
 argument names the wrong route is `loom.ui-tenant-switch-source`, and two that
 disagree are `loom.ui-tenant-switch-conflict`.
 
+The live-event stream (`/realtime/events`) carries no choice from the switcher. On node the server closes a stream after 15 minutes; the browser reconnects, which checks the token and the tenant membership again.
+
 **Links.** A link sends no header, so a link to a link-only route (one that
 answers a raw body or a redirect) carries the tab's tenant as the `tenant`
 query parameter, and the node backend reads it on those routes in place of
@@ -768,7 +778,7 @@ Anchor { "Export", href: SalesApi.exportOrders(since: d) }
 
 ## `has scaffold(...)`
 
-`ui WebApp has scaffold(aggregates: [Order]) { … }` is compile-time sugar that synthesises full pages from the domain. Its four parameters are reference lists — `subdomains:`, `contexts:`, `aggregates:`, `workflows:` — and the top-level macro just fans out to `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow` (so `unfold` drills in one level at a time). An unknown or mistyped argument is a `loom.macro-arg-*` error. Per aggregate it emits three pages with **walker-stdlib bodies identical to hand-written ones** (`unfold` on a scaffolded page ejects real `.ddd`):
+`ui WebApp has scaffold(aggregates: [Order]) { … }` is compile-time sugar that synthesises full pages from the domain. Its parameters are reference lists — `subdomains:`, `contexts:`, `aggregates:`, `workflows:`, and `api:` — and the top-level macro just fans out to `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow` (so `unfold` drills in one level at a time). An unknown or mistyped argument is a `loom.macro-arg-*` error. Per aggregate it emits three pages with **walker-stdlib bodies identical to hand-written ones** (`unfold` on a scaffolded page ejects real `.ddd`):
 
 | Page | Body |
 |---|---|
@@ -844,6 +854,12 @@ template: `
   </div>`,
 ```
 ::: end
+
+`api: [SalesApi]` makes the pages read and write through those apis, which React with the shadcn pack requires. `pages(of: [SalesApi])` builds the list, detail and new pages of every aggregate the apis route, and `home` adds the landing page. A scaffolded `WorkflowForm` shows a payload-typed `create` parameter as a nested field group (`dest.street`, `dest.city`).
+
+```ddd
+ui Web has pages(of: [SalesApi]), home { framework: react }
+```
 
 Pairing the ui-side `scaffold` with a context-side `dashboard` grows the `Home` page a row of `Stat` tiles bound to that context's singleton dashboard projection (a row count plus a sum per numeric/money field, aggregated in SQL) — both halves derive the projection name from one place, so a tile can't bind a projection the other didn't emit.
 

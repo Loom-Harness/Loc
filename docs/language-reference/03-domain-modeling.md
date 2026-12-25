@@ -88,6 +88,8 @@ end
 
 **Optimistic concurrency is opt-in.** An aggregate that applies `is optimisticallyConcurrent` gets `rowVersion: int token = 1`: its table carries `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read and echoed back as `If-Match`). Without the capability the last write wins, except over a delete: a row deleted since it was loaded stays deleted, and the save answers **404** (**409** with the capability). `version` is an ordinary field name. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
 
+Every routed operation saves the row and bumps `rowVersion`, including an operation that changes no field.
+
 A `shape: document` aggregate keeps the same repository surface over a blob table:
 
 ```sql
@@ -126,6 +128,8 @@ context Orders {
 ```
 
 `total: Money` flattens into prefixed root columns; the type emits as an immutable record / embeddable.
+
+An optional value object stored as columns (`addr: Addr?`) reads back as absent when all its required columns are empty, or all its columns when it has no required field; `loom.valueobject-no-required-field` suggests making one required. On node, reading a row trusts the store: value-object and part invariants are not re-run.
 
 ::: tabs backend
 == node
@@ -452,6 +456,8 @@ Raising one (`emit OrderPlaced { … }`) and the `apply(e: OrderPlaced) { … }`
 
 On an event a log holds (one an event-sourced aggregate or workflow applies), a field may declare a constant default: `channel: string = "legacy"`. A stored payload lacking the field reads it. Changes to such an event are checked by the migration chain — [A stored event changes only compatibly](../migrations.md#a-stored-event-changes-only-compatibly--loommigration-stored-event).
 
+Events have no versions and no upcasters. For an incompatible change to a logged event, declare a new event name and keep the old one declared while the log holds it.
+
 An event header takes `is` items only (a macro there is `loom.macro-word-mismatch`). In a tenant system an event carries a tenant only when it is `tenantOwned` (`event OrderPlaced is tenantOwned { … }`, or any event of a `has multitenancy` context); every other event is shared ([`../tenancy.md`](../tenancy.md#an-events-tenant-and-shared-data)).
 
 ## Event-sourced aggregates — `persistedAs: eventLog`
@@ -610,6 +616,8 @@ context Orders {
 ```
 
 The default surfaces in the input DTO (the field becomes optional, defaulting server-side) and as the value seeded when absent.
+
+A constant default is also the column's database default, and it stays there permanently. A required field added to a table that has rows needs that default or a `migration` backfill ([Destructive changes](../migrations.md#destructive-changes--the---allow-destructive-gate)).
 
 ::: tabs backend
 == node

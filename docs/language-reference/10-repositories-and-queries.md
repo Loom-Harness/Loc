@@ -172,6 +172,19 @@ end
 
 The emitted repository methods keep their own names (`getById`, `findById`, `findAll`, `findByOwner` for a retrieval on node and `run<Retrieval>` elsewhere, `findAllBy<Criterion>`). Those are generated code, never `.ddd` spellings.
 
+#### The built-in `DeadLetter`
+
+`DeadLetter` is a built-in aggregate of a context that declares a durable channel (`retention: log` or `work`): one row per delivery the relay gave up on. It has no source in the model, so `unfold` does not apply to it. A handler reads it like any aggregate (`DeadLetter.all()`), `routes(of:)` writes its list, get, `retry` and `discard` routes, and it is refused (403) until a `policy` line gates it, whatever the system's `enforcement:`:
+
+```ddd
+policy {
+  read  DeadLetter requires currentUser.role == admin
+  write DeadLetter requires currentUser.role == admin
+}
+```
+
+See [Workflows](13-workflows.md#one-event--the-event-reactor) for what parks a delivery and what `retry` / `discard` do. A frozen backend does not render it, and refuses a model that uses it (`loom.target-frozen-unsupported`).
+
 ### `events(id)` — an event-sourced row's stream
 
 `events(id)` reads the stored events of one row of an event-sourced aggregate (`persistedAs: eventLog`), one page at a time, oldest first. It stands only as the whole body of a paged `queryHandler` — its `requires` gates, the read, returned (`loom.event-stream-read-placement` anywhere else) — and only over an event-sourced aggregate (`loom.event-stream-not-event-sourced`). No route is derived for it: the stream is reachable through the handler's own `route`, which `handlers` and `routes` print for every event-sourced aggregate ([The event-stream read](../scaffold-macros.md#the-event-stream-read)). The page window is the route's `page` / `pageSize`; the read takes no `page:` argument and no sort.
@@ -346,6 +359,15 @@ const mineCriterion = () => (requireCurrentUser().technicianId == null ? isNull(
 where: ((^(not is_nil(current_user) and is_nil(current_user.technician_id)) and is_nil(record.technician_id)) or record.technician_id == type(^(current_user && current_user.technician_id), record.technician_id))
 ```
 ::: end
+
+On an optional column the generated SQL is null-safe, so a query answers as the same expression does in memory: a row with an empty value matches `!=`.
+
+```ts
+// node — criterion Other(v: string) of Order = this.note != v, with `note: string?`
+const otherCriterion = (v: string) => or(isNull(schema.orders.note), ne(schema.orders.note, v));
+```
+
+A method call on an optional column needs a null guard (`this.note == null || …`, `this.note != null && …`), as anywhere else.
 
 ## `exists` — quantifying over another aggregate
 
@@ -922,7 +944,7 @@ Enum.map(rows, fn record -> %{orderId: record.id, ref: record.ref, customerName:
 ```
 ::: end
 
-A join target that is absent (filtered out, or gone) answers `null` for every field read from it, on every backend and for every field type ([RS-34](../conformance-semantics.md)).
+A join target that is absent (gone, or filtered out, including by the caller's read scope) leaves the row in the result and answers `null` for every field read from it, on every backend and for every field type ([RS-34](../conformance-semantics.md)).
 
 A `select` that may be absent cannot fill a required field: declare the field `T?` or give the value a fallback, `nick = e.nick ?? ""` (`loom.projection-select-optional`). A grouping key takes no fallback, so its field is declared `T?`. A field read through a `join` is published nullable either way.
 
@@ -1258,6 +1280,8 @@ end
 ::: end
 
 The projection tracks **events, not rows**: an aggregate `update` that emits nothing leaves the read model untouched, and deleting the aggregate does not delete the fold row.
+
+A folded projection added over events that are already stored states what it starts with, as a `migration` step: `OrderBoard := from Order as o select …` over the current rows, or `OrderBoard empty`. `ddd migrate add` refuses without one (`loom.migration-projection-fill`); see [`../migrations.md`](../migrations.md#a-new-folded-projection-states-its-initial-fill--loommigration-projection-fill).
 
 ### Backend gates
 

@@ -171,6 +171,8 @@ The four numeric types follow one cross-cutting contract (`docs/conformance-sema
 | `decimal` | `DECIMAL` | **number** (float64, lossy by design) | `number` / `System.Decimal` (→ `double` on the response) / `BigDecimal` (→ `double` on the response) / `float` (column `Decimal`) / `%Decimal{}` (→ `Decimal.to_float` on the response) |
 | `money` | `DECIMAL(19, 4)` | **string**, always 4 decimals (`"12.5000"`) | decimal.js `Decimal` / `decimal` / `BigDecimal` / `Decimal` / `%Decimal{}` |
 
+On node a plain `decimal` is narrowed to float64 before it is written, so the stored value equals what the wire carries.
+
 A query-time projection's **`avg` over a money column is `money`**, not
 `decimal` — the mean of exact money is money, and it ships as the same
 fixed-scale string every other money field does (M-T5.24). `avg` over an
@@ -478,6 +480,8 @@ def overdue(self) -> bool:
 
 An upload must be put on a row within 24 hours; after that the save is refused with a field error that asks for a new upload. An upload no row holds is deleted once it is 48 hours old ([the exact rules](../resources.md#how-long-an-unused-upload-is-kept)).
 
+On node, a stored file downloads only for a caller who can read a row that holds it, under that row's read rules and with the `File` field visible under its `mask unless`. An upload no row holds yet downloads only for its uploader, in the same tenant. The key is therefore not a bearer secret ([Who reads an uploaded file](../resources.md#who-reads-an-uploaded-file)).
+
 ```ddd
 aggregate Order is optimisticallyConcurrent {
   reference: string
@@ -646,6 +650,8 @@ field :customer, :binary_id
 add :customer, references(:customers, prefix: "orders", type: :uuid, on_delete: :restrict), null: false
 ```
 ::: end
+
+Deleting a row that another row still references answers 409 `ReferencedInUse`. A reference into another context gets the same `ON DELETE RESTRICT` foreign key when the writing deployable hosts both contexts on one storage and the target has a table of its own; a frozen backend keeps an id-only column there.
 
 On the wire the reference flattens to its id value (`customer: z.string()` / `Guid Customer` / `UUID customer` / `customer: str` / `format: :uuid`).
 
