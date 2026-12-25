@@ -156,7 +156,7 @@ system PagedLists {
     expect(SalesApi.getShippingInstance(id: first.id).worth).toBe(10)
     expect(SalesApi.getAuditInstance(id: first.id).seen).toBe(10)
 
-    // A test's own list reads answer the rows of every page.
+    // The rows of the lists not read above.
     expect(SalesApi.listShippingInstances().items.length).toBe(4)
     expect(SalesApi.listAuditInstances().items.first().seen).toBe(10)
     expect(SalesApi.listPlacements().items.length).toBe(4)

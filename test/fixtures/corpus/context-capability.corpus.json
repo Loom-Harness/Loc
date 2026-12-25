@@ -1,10 +1,4 @@
 {
-  "apiCaller": {
-    "uncalled": {
-      "route:DELETE /api/orders/{id}": "destroy",
-      "route:DELETE /api/notes/{id}": "destroy"
-    }
-  },
   "title": "capabilities on a context: every aggregate in it gets the fields, the stamp and the read filter",
   "doc": "capabilities",
   "backends": [
