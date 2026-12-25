@@ -22,7 +22,7 @@
 // `run-mikroorm.mjs` runs it after the corpus, so the MikroORM leg gates it.
 
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -81,10 +81,11 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [],
     const out = join(genDir, "out");
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", out], { stdio: "pipe" });
     const deployable = join(out, dir);
-    if (pool) limitPool(deployable, persistence, pool);
+    if (pool && persistence === "mikroorm") limitMikroPool(deployable, pool);
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deployable, stdio: "pipe" });
     const url = await freshDatabase(databaseUrl, `${name}_${persistence}`);
     const env = { ...process.env, DATABASE_URL: url };
+    if (pool) env.DATABASE_POOL_MAX = String(pool);
     for (const variable of extra)
       env[variable] = await freshDatabase(databaseUrl, `${name}_${persistence}_${variable.toLowerCase()}`);
     const port = await probePort();
@@ -115,19 +116,14 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [],
   return results;
 }
 
-/** Cap the generated deployable's connection pool at `max`. */
-function limitPool(deployable, persistence, max) {
-  const [file, find, put] =
-    persistence === "mikroorm"
-      ? ["mikro-orm.config.ts", "clientUrl: process.env.DATABASE_URL,", `clientUrl: process.env.DATABASE_URL,\n  pool: { min: 0, max: ${max} },`]
-      : ["index.ts", "connectionString: process.env.DATABASE_URL }", `connectionString: process.env.DATABASE_URL, max: ${max} }`];
-  const found = readdirSync(deployable, { recursive: true })
-    .map(String)
-    .filter((path) => !path.includes("node_modules") && path.endsWith(file))
-    .map((path) => join(deployable, path))
-    .filter((path) => readFileSync(path, "utf8").includes(find));
-  if (found.length !== 1) throw new Error(`expected one pool in ${file}, found ${found.length}`);
-  writeFileSync(found[0], readFileSync(found[0], "utf8").replace(find, put));
+/** Cap the MikroORM deployable's pool at `max`.  (The drizzle host reads
+ *  `DATABASE_POOL_MAX`.) */
+function limitMikroPool(deployable, max) {
+  const config = join(deployable, "mikro-orm.config.ts");
+  const find = "clientUrl: process.env.DATABASE_URL,";
+  const source = readFileSync(config, "utf8");
+  if (!source.includes(find)) throw new Error("expected the pool's clientUrl in mikro-orm.config.ts");
+  writeFileSync(config, source.replace(find, `${find}\n  pool: { min: 0, max: ${max} },`));
 }
 
 const idOf = (res) => JSON.parse(res.body).id;
