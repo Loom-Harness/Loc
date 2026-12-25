@@ -24,8 +24,6 @@ import {
   type Aggregate,
   type EntityPart,
   isAggregate,
-  isApi,
-  isArea,
   isBoundedContext,
   isChannel,
   isComponent,
