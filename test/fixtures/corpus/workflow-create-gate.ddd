@@ -3,7 +3,9 @@
 // do: the create's own `requires`, and the aggregate's `policy { write X }`.
 // A refused start stores nothing.  A reaction sends as the system principal, so
 // the same gate refuses it unless it admits `currentUser.isSystem`
-// (D-REACTOR-SYSTEM-PRINCIPAL).  The deployable platform is substituted per leg.
+// (D-REACTOR-SYSTEM-PRINCIPAL).  A handler's body refuses a caller before it
+// judges what stands between the row it loads and the operation it calls.  The
+// deployable platform is substituted per leg.
 system WorkflowCreateGate {
   roles { hr clerk }
   user { id: string  tenantId: string  role: string }
@@ -41,6 +43,21 @@ system WorkflowCreateGate {
         create(title: string) { title := title }
         operation submit() { emit RequestSubmitted { request: id, title: title } }
       }
+      aggregate Budget is optimisticallyConcurrent, has crud(requires: IsHr) {
+        amount: int
+        // Two gates that compare one claim to two literals.
+        note: string? mask unless currentUser.role == clerk
+        operation spend(by: int) requires currentUser.role == hr && amount > 0 {
+          amount := amount - by
+        }
+      }
+      policy IsHr(): bool = currentUser.role == hr
+      command SpendSome { id: Budget id  by: int }
+      commandHandler SpendSomeHandler(cmd: SpendSome) {
+        let b = Budget.get(cmd.id)
+        precondition b.amount >= cmd.by
+        b.spend(cmd.by)
+      }
       event RequestSubmitted is tenantOwned { request: Request id  title: string }
       channel DeskEvents {
         carries: RequestSubmitted
@@ -74,7 +91,9 @@ system WorkflowCreateGate {
     }
   }
 
-  api DeskApi has routes(of: Core)
+  api DeskApi has routes(of: Core) {
+    route POST "/spend-some" send Desk.SpendSome
+  }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource deskState { for: Desk, kind: state, use: primary }
@@ -118,6 +137,22 @@ system WorkflowCreateGate {
     expect(api.grants.all().total).toBe(0)
     expect(api.receipts.all().total).toBe(1)
   }
+
+  test e2e "a refused caller learns nothing of the check between the load and the operation" against d {
+    as { id: "hanna", tenantId: "initech", role: "hr" }
+    let b = api.budgets.create({ amount: 10 })
+    as { id: "carl", tenantId: "initech", role: "clerk" }
+    expect(api.desk.spendSomeHandler({ id: b.id, by: 99 })).toThrow(403)
+    expect(api.desk.spendSomeHandler({ id: b.id, by: 4 })).toThrow(403)
+    as { id: "hanna", tenantId: "initech", role: "hr" }
+    expect(api.desk.spendSomeHandler({ id: b.id, by: 99 })).toThrow(422)
+    api.desk.spendSomeHandler({ id: b.id, by: 4 })
+    expect(api.budgets.getById(b).amount).toBe(6)
+    // `hr` may not read the note, so may not write it; the rest of a patch goes through.
+    expect(api.budgets.update(b, { note: "n" })).toThrow(403)
+    api.budgets.update(b, { amount: 7 })
+    expect(api.budgets.getById(b).amount).toBe(7)
+  }
 }
 
 language Domain {
@@ -128,6 +163,7 @@ language Domain {
   term Badging { plural: Badgings }
   term Both { plural: Boths }
   term Receipt { plural: Receipts }
+  term Budget { plural: Budgets }
   term Request { plural: Requests }
   term GrantOnSubmit { plural: GrantOnSubmits }
   term ReceiptOnSubmit { plural: ReceiptOnSubmits }
