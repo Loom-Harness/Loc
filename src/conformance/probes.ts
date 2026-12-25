@@ -41,6 +41,7 @@ import {
 import type { ProbeSubject } from "../ir/plan/probe-requirements.js";
 import { PROMISE_OF_RULE_KIND, type ProbeRuleKind, type PromiseId } from "../ir/plan/promises.js";
 import type { RowScopeVia } from "../ir/plan/route-scope.js";
+import { handWrittenRowFilters } from "../ir/plan/row-scope.js";
 import { tenantSourceOf } from "../ir/plan/tenant-source.js";
 import type {
   AggregateIR,
@@ -896,12 +897,8 @@ class Generator {
    *  an aggregate with no tenant (`reachSlot`). */
   private ownFilters(aggregate: string): ExprIR[] {
     const agg = this.findAggregate(aggregate)?.agg;
-    return (agg?.contextFilters ?? []).filter(
-      (_, i) =>
-        agg!.contextFilterOrigins[i] === undefined &&
-        i !== agg!.reachSlot &&
-        rowFieldsRead(agg!.contextFilters[i]!).size + userFieldsRead(agg!.contextFilters[i]!).size >
-          0,
+    return (agg ? handWrittenRowFilters(agg) : []).filter(
+      (f) => rowFieldsRead(f).size + userFieldsRead(f).size > 0,
     );
   }
 

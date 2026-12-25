@@ -32,6 +32,7 @@
 
 import type { AggregateIR, ExprIR, SortTermIR, TypeIR } from "../types/loom-ir.js";
 import { exprUsesCurrentUser } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import {
   type AggPool,
   baseOf,
@@ -205,8 +206,8 @@ function filterRestrictions(
   const chain = lineage(agg, pool);
   const scope = policy && rowScope(agg, "read", policy.rules, policy.principalIdType);
   const composed = scope && composeRowScope(scope);
-  return (agg.contextFilters ?? []).flatMap((stored, i): ReadRestriction[] => {
-    const origin = agg.contextFilterOrigins?.[i];
+  return (loweredAggregate(agg).contextFilters ?? []).flatMap((stored, i): ReadRestriction[] => {
+    const origin = loweredAggregate(agg).contextFilterOrigins?.[i];
     const tenancy = tenancyStanceOf(origin);
     const predicate =
       tenancy && composed
@@ -214,7 +215,7 @@ function filterRestrictions(
         : i === agg.reachSlot && scope
           ? (splitRowScope(scope)?.reach ?? stored)
           : stored;
-    const host = chain.find((a) => (a.contextFilters?.length ?? 0) > i) ?? agg;
+    const host = chain.find((a) => (loweredAggregate(a).contextFilters?.length ?? 0) > i) ?? agg;
     const kind: ReadRestrictionKind = isDenyFilter(predicate)
       ? "deny"
       : tenancy
@@ -222,7 +223,7 @@ function filterRestrictions(
         : origin !== undefined
           ? "capability"
           : "filter";
-    const criterionRef = agg.contextFilterRefs?.[i];
+    const criterionRef = loweredAggregate(agg).contextFilterRefs?.[i];
     const parts = split && tenancy ? agg.rowScopeSplit?.read : undefined;
     const whole: ReadRestriction = {
       kind,
@@ -274,7 +275,7 @@ export function readScopeFor(
   ];
   const subtypeRestrictions: GuardedReadRestriction[] = isTphBase(agg, pool)
     ? tphConcretesOf(agg, pool).flatMap((concrete) => {
-        const hosted = agg.contextFilters?.length ?? 0;
+        const hosted = loweredAggregate(agg).contextFilters?.length ?? 0;
         const d = discriminatorValue(concrete, pool)!;
         return filterRestrictions(concrete, pool, opts.policy, opts.split)
           .slice(hosted)

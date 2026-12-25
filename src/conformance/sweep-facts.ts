@@ -8,6 +8,7 @@
 // exactly what the sweep looks for.  So this module may not import
 // `src/ir/plan/` (`test/conformance/sweep.test.ts` holds it to that).
 
+import { aggregatesAskedByScopes } from "../ir/plan/row-scope.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -31,7 +32,7 @@ import {
   eventOrg,
   TENANT_OWNED_TENANT_ID_FIELD,
 } from "../ir/util/tenant-stance.js";
-import { walkExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../ir/util/walk.js";
+import { walkExprChildren, walkWorkflowStmtsDeep } from "../ir/util/walk.js";
 import { ACCESS_RECORD, AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
 import { routeSegmentFor, tableNameFor } from "../util/storage-names.js";
@@ -308,17 +309,7 @@ export function sweepFacts(
  *  answers by declaration. */
 function asksOf(ctx: BoundedContextIR, contexts: readonly BoundedContextIR[]): AskedRow[] {
   const gated = new Set(contexts.flatMap((c) => c.policyReadGates.map((g) => g.aggregate)));
-  for (const c of contexts) {
-    const scopes = [
-      ...c.aggregates.flatMap((a) => a.contextFilters ?? []),
-      ...c.policyRowRules.map((r) => r.where),
-      ...[...c.policyReadLevels, ...c.policyWriteLevels].map((l) => l.where),
-    ];
-    for (const s of scopes)
-      walkExprDeep(s, (e) => {
-        if (e.kind === "exists") gated.delete(e.aggregate);
-      });
-  }
+  for (const name of aggregatesAskedByScopes(contexts)) gated.delete(name);
   const out: AskedRow[] = [];
   const ask = (about: string, e: ExprIR): void => {
     if (e.kind === "paren" && e.exposed) return;

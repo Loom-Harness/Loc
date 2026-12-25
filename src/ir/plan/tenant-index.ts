@@ -9,6 +9,7 @@
 // same index.
 
 import type { AggregateIR } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import { isTphBase, isTphConcrete, tableOwnerName } from "../util/inheritance.js";
 import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
 import { walkExprDeep } from "../util/walk.js";
@@ -16,7 +17,7 @@ import { walkExprDeep } from "../util/walk.js";
 function comparesTenantColumn(agg: AggregateIR): boolean {
   if (!agg.fields.some((f) => f.name === TENANT_OWNED_TENANT_ID_FIELD)) return false;
   let found = false;
-  for (const filter of agg.contextFilters ?? []) {
+  for (const filter of loweredAggregate(agg).contextFilters ?? []) {
     walkExprDeep(filter, (e) => {
       if (e.kind !== "binary" || e.op !== "==") return;
       found ||= [e.left, e.right].some(

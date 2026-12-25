@@ -13,12 +13,12 @@ import type {
   AggregateIR,
   BoundedContextIR,
   DeclaredSystemIR,
-  EnrichedAggregateIR,
   EntityPartIR,
   ExprIR,
   RefKind,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { loweredAggregate } from "../../types/lowered.js";
 import { TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -159,12 +159,12 @@ export function validateQueryableWheres(ctx: BoundedContextIR, diags: LoomDiagno
   // the floor and the context's policy rules, whose author-written parts are
   // judged rule by rule (`policy-scope-checks.ts`).
   for (const agg of ctx.aggregates) {
-    const filters = (agg as EnrichedAggregateIR).contextFilters ?? [];
+    const filters = loweredAggregate(agg).contextFilters ?? [];
     const rung = (ctx.policyReadLevels ?? []).some(
       (l) => l.aggregate === agg.name && l.level === "crossTenant",
     );
     for (const [i, predicate] of filters.entries()) {
-      if (agg.contextFilterOrigins?.[i] === TENANT_OWNED_CAPABILITY) continue;
+      if (loweredAggregate(agg).contextFilterOrigins?.[i] === TENANT_OWNED_CAPABILITY) continue;
       const offending = firstNonQueryablePredicate(predicate, {
         admitPrincipalTerms: true,
         admitPrincipalMembership: rung,
