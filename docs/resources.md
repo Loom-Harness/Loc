@@ -629,7 +629,7 @@ system Acme {
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)     // typed in-system call
-          send CreateShipmentCommand { orderCode: o.code, status: "Pending" }
+          send CreateShipment { orderCode: o.code, status: "Pending" }
         }
       }
     }

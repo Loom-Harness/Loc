@@ -386,7 +386,7 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
   switch (t.kind) {
     case "operation": {
       const opParams = t.op.params.filter((p) => p.type != null);
-      // `(cmd: <Op><Agg>Command)` — the record carries the `id` and the op's
+      // `(cmd: <Op><Agg>)` — the record carries the `id` and the op's
       // own params.
       const params = [recordParam(t)];
       // `let <agg> = <Repo>.get(cmd.id)`

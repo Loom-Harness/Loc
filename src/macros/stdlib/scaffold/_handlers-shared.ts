@@ -657,7 +657,7 @@ export function projectionReadTargets(
  *  parameters of a kind the query string carries as one scalar (`isQueryStringParam`).  A projection answering rows is read with
  *  `P.all()` by `List<P>`, one answering a single aggregate row with `P.get()`
  *  by `Get<P>`; a parameterised one takes its parameters from a
- *  `<Handler>Query` record.  Both are routed at the derived path
+ *  record named like the handler.  Both are routed at the derived path
  *  (`/projections/<p>`), which the derived surface yields to them. */
 export function queryProjectionReadTargets(ctx: BoundedContext): readonly {
   readonly projection: Projection;
