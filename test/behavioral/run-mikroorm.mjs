@@ -44,6 +44,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, fileProbesOf, otherTenantCredentials, resetDatabase, awaitOutboxDrained, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
 import { reportKeyedIsolation } from "./keyed-isolation.mjs";
+import { reportLateStoreCalls } from "./late-store-calls.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runFileAccessChecksOnMikroorm } from "./file-access.mjs";
@@ -595,6 +596,8 @@ const wireBad = await wire.finish();
 
 // Two keyed requests at once, on both adapters, against this leg's Postgres.
 const keyedBad = only.length === 0 ? await reportKeyedIsolation(DATABASE_URL) : 0;
+// A store kept past its request, in a booted server of each adapter.
+const lateBad = only.length === 0 ? await reportLateStoreCalls(DATABASE_URL) : 0;
 // The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
 // they need, with two roles in it.
 let jobsFailed = 0;
@@ -636,7 +639,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || worksBad || deadLettersBad || effectKeysBad || foldsBad || deletesBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0
+  failed || worksBad || deadLettersBad || effectKeysBad || foldsBad || deletesBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0
     ? 1
     : 0,
 );

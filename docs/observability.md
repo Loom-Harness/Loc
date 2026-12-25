@@ -246,7 +246,7 @@ fed by the Phoenix endpoint `:telemetry` event (Phoenix).
 | `http_requests_total` | counter | `method`, `route`, `status` | RED rate + errors |
 | `http_request_duration_seconds` | histogram | `method`, `route`, `status` | RED duration (quantiles via `histogram_quantile`) |
 | `domain_operations_total` | counter | `aggregate`, `op` | Business throughput — every domain operation invoked (constructor is `op="create"`) |
-| `domain_faults_total` | counter | `kind` | Recoverable domain faults (`domain_error`/`forbidden`/`not_found`/`conflict`/`disallowed`) — the business error rate |
+| `domain_faults_total` | counter | `kind` | Recoverable domain faults (`domain_error`/`forbidden`/`not_found`/`conflict`/`disallowed`) — the business error rate. On `platform: node` also `late_store_call`: hand-written code used a store after its request ([`extern.md`](extern.md)) |
 | `deliveries_dropped_total` | counter | `reason` | Event deliveries dropped on purpose, on `platform: node`: `org_closed`, the event's tenant is closed ([`tenancy.md`](tenancy.md#closing-a-tenant)) |
 | `outbox_parked_deliveries` | gauge | `listener` | Delivery rows parked after the retry policy (the dead letters), read from the outbox at each scrape — `platform: node` with a durable channel |
 | `process_*`, `nodejs_*` | (default) | — | CPU, resident memory, event-loop lag, GC, open handles — from `collectDefaultMetrics()` |

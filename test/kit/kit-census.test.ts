@@ -63,6 +63,9 @@ describe("runtime kit census", () => {
       // The caller of a row filter ships with a MikroORM app that has a repository;
       // the verbatim-copy check is below.
       if (f === "platform/caller-filters.ts") continue;
+      // The guard for late store calls ships with a project that opens a store on a
+      // `work`; the verbatim-copy check is below.
+      if (f === "platform/late-store-calls.ts") continue;
       // The write-only marks ship with a value object that has a `secret` field;
       // the verbatim-copy check is below.
       if (f === "platform/write-only.ts") continue;
@@ -141,6 +144,20 @@ describe("runtime kit census", () => {
       readFileSync(join(root, "platform/caller-filters.ts"), "utf8"),
     );
     expect((await shipped("")).has("d/platform/caller-filters.ts")).toBe(false);
+  });
+
+  it("the guard for late store calls ships verbatim, and only the server entry starts it", async () => {
+    const source = readFileSync(join(__dirname, "../fixtures/corpus/tenant-with.ddd"), "utf8");
+    const out = await generateSystemFiles(source.replaceAll("__PLATFORM__", "node"));
+    expect(out.get("d/platform/late-store-calls.ts")).toBe(
+      readFileSync(join(root, "platform/late-store-calls.ts"), "utf8").replaceAll(
+        "~/platform/",
+        "./",
+      ),
+    );
+    // In `createApp` it would decide about the rejections of whoever embeds the app.
+    const starts = [...out].filter(([, text]) => text.includes("surviveLateStoreCalls();"));
+    expect(starts.map(([path]) => path)).toEqual(["d/host/index.ts"]);
   });
 
   it("the settled writes ship verbatim, and only where an override is recorded", async () => {

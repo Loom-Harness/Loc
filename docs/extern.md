@@ -587,10 +587,11 @@ names them:
 - a save, or any other store call, without its `await`: the transaction waits for
   the call, then rolls back, and the request answers 500 with `a store call was not
   awaited, so its transaction was rolled back` in the log;
-- a store used after its request has answered, kept in a module variable for
-  example: `a store was used after the work it was opened for ended`. The request that
-  makes the call answers 500 and rolls back. In a timer nobody handles that error, and
-  node ends the process: catch what a timer does, and open no store from it.
+- a store used after its request has answered: `a store was used after the work it was
+  opened for ended`. A request that awaits the call, because it uses a store an earlier
+  one kept in a module variable, answers 500 and rolls back. A call nobody awaits, in a
+  timer for example, writes nothing: the server goes on, logs `late_store_call` with the
+  stack that called the store, and counts it in `domain_faults_total`.
 
 Use it when the *whole* handler is an outbound call (a payment gateway, a quote
 service, an external search) rather than a DSL-expressible load→mutate→save. For

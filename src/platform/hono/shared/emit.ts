@@ -2586,6 +2586,7 @@ export function generateTypeScriptForContexts(
   // MikroORM's row filters stand on the tables and ask the manager for the caller.
   if (usesWork && usingMikro)
     out.set(NODE_FILES.callerFilters, kitFile("node", NODE_FILES.callerFilters));
+  if (usesWork) out.set(NODE_FILES.lateStoreCalls, kitFile("node", NODE_FILES.lateStoreCalls));
   if (usesWork)
     emitWorkFiles(out, {
       signIn: authRequired,
@@ -3007,6 +3008,7 @@ export function generateTypeScriptForContexts(
   out.set("vitest.config.ts", renderVitestConfig(projectImportsDecimalJs));
   const entryConfig: ProjectEntryConfig = {
     systemTables,
+    usesWork,
     runMigrationsAtBoot: hasMigrations,
     userShape: authRequired ? system.sys.user : undefined,
     resourceImports,
@@ -3633,6 +3635,8 @@ interface ProjectEntryConfig {
   /** Some body sends to another database (`keepsSendResults`). */
   readonly sendResultPurge: boolean;
   readonly uploadCleanup: boolean;
+  /** Some store is opened on a `work`. */
+  readonly usesWork: boolean;
   readonly hasRealtime: boolean;
   readonly oidc: boolean;
   readonly hasTimers: boolean;
@@ -4103,6 +4107,9 @@ ${indentBlock(body)}}
  *  start-up wiring lives in `boot.ts`, which the playground runs too. */
 function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
   const { runMigrationsAtBoot, resourceImports, usingMikro, nativePort } = cfg;
+  const late = cfg.usesWork
+    ? `// A store that hand-written code uses after its request is logged, not fatal.\n${ref(tsNamed(NODE_MODULES.lateStoreCalls, "surviveLateStoreCalls"))}();\n\n`
+    : "";
   // Side-effect imports for the resource-client modules (objectStore /
   // queue / api) so their clients instantiate at boot.  Empty for
   // deployables with no such resources.
@@ -4203,7 +4210,7 @@ async function shutdown(signal: string): Promise<void> {
   ${usingMikro ? closeOrms : endPools}
   process.exit(0);
 }
-process.on("SIGTERM", () => void shutdown("SIGTERM"));
+${late}process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));
 `;
 }
