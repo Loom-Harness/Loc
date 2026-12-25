@@ -68,8 +68,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
       "name/reactorLet.state",
       "name/commandHandlerLet.tx",
       "name/handlerParam.{deferredDispatcher,params,requireJsonContentType,tx}",
-      "name/queryHandlerLet.params",
-      "name/pagedHandlerParam.{hRepository,result}",
+      "name/pagedHandlerParam.result",
     ],
   },
 

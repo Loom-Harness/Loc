@@ -1,10 +1,10 @@
 // The `dispatch<Record>` entry of a handler, and the body it shares with a route.
 
 import { ref } from "../../../../generator/_imports/symbol.js";
-import { tsNamed } from "../../../../generator/_imports/ts.js";
+import { refType, tsNamed, tsNamespace } from "../../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
-import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
+import { authModule, barrel, NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { openRepository } from "../../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../../generator/typescript/own-handle.js";
 import { renderTsType } from "../../../../generator/typescript/render-expr.js";
@@ -155,10 +155,14 @@ export function dispatchFunction(
   const text = body.join("\n");
   const usesUser = /\bcurrentUser\b/.test(text);
   const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${DOMAIN_NAMES.ts.field(f.field)}${f.patched ? "?" : ""}: ${renderTsType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
+  const recordName = DOMAIN_NAMES.ts.binding(param.name);
+  // A record parameter named `schema` hides the module in its own signature.
+  const schema =
+    recordName === "schema" ? refType(tsNamespace(barrel("schema"), "__schema")) : TT.schema;
   const params = [
-    `${/\bdb\b/.test(text) ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`}`,
+    `${/\bdb\b/.test(text) ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${schema}>`}`,
     `${/\bevents\b/.test(text) ? "events" : "_events"}: ${TT.DomainEventDispatcher}`,
-    `${DOMAIN_NAMES.ts.binding(param.name)}: ${record}`,
+    `${recordName}: ${record}`,
     ...(usesUser ? [`__currentUser?: import("${authModule("user-types")}").User`] : []),
     ...(/\bif \(__entry\)/.test(text) ? ["__entry = false"] : []),
     ...(/\b__cc\b/.test(text) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),

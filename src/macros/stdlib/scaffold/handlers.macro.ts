@@ -135,10 +135,8 @@ export default defineMacro({
       taken.add(name);
       error?.("loom.scaffold-name-taken", message);
     }
-    // Contract records FIRST (readable `unfold` output: the API contract, then
-    // the handlers that realise it), then the handlers.  The records are
-    // additive + inert in PR1 — no handler references them yet, so generation is
-    // byte-identical with vs without them.
+    // Contract records first, then the handlers: `unfold` prints the API
+    // contract before the code that realises it.
     const errors = errorNames(ctx);
     // A read that takes no input still takes its own record, an empty one: a
     // route sends a record, so every handler has one.
@@ -404,8 +402,7 @@ export default defineMacro({
 /** Build the `commandHandler` / `queryHandler` AST for one target.  Each
  * handler takes a SINGLE `command`/`query` record param (the contract record
  * `_contracts-shared` splices alongside it) and references its fields as
- * `cmd.<field>` / `query.<field>`; a path-param id rides as a separate handler
- * param, and an empty record is omitted.  The body shape otherwise mirrors the
+ * `cmd.<field>` / `query.<field>`, the path's id among them.  The body shape otherwise mirrors the
  * hand-written handler — the same IR the equivalent explicit source lowers to. */
 function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
   switch (t.kind) {

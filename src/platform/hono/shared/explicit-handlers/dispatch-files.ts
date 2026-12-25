@@ -26,11 +26,13 @@ import { emitRouteHandler } from "./route.js";
 import type { Handler } from "./shared.js";
 
 /** The handlers of `ctx` a record is dispatched to: the ones whose request
- *  record they are the one catcher of (a paged handler has no dispatch entry). */
+ *  record they are the one catcher of (a paged run is read in its route and has no
+ *  dispatch entry; a hand-written paged handler has one). */
 function dispatchedHandlers(ctx: EnrichedBoundedContextIR): Handler[] {
   return [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].filter(
     (h) =>
-      !(h.returnType && pagedReturn(h.returnType)) && dispatchedRecord(ctx, h.name) !== undefined,
+      (h.extern || !(h.returnType && pagedReturn(h.returnType))) &&
+      dispatchedRecord(ctx, h.name) !== undefined,
   );
 }
 
