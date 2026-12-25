@@ -21,7 +21,11 @@
 //   after    a listener runs once the row is committed, and its own error is not taken
 //            for the save's
 //   joined   opened on a transaction, it writes in it: a rollback takes the row along
-//   lost     an append that lost the race for its version says so, and stores nothing
+//   lost     of two saves of one row the later is refused, also when they run at once on
+//            two connections, and stores nothing.  Only its own write can lose that race:
+//            a unique violation from recording an event stays what it is
+//   version  a saved object has its new version once its events are out: when a dispatcher
+//            throws, the row is stored and the object is behind it
 //
 // On its own database (`repository-databases.ddd`), whatever handle it is opened with:
 //
@@ -227,7 +231,7 @@ export async function run() {
           const refused = (run) => run.then(() => null, (e) => e);
 
           const lost = raising();
-          const unrecorded = new Repository(ambientWork(store.db, { ...events, recordDurable: async () => { throw new Error("no outbox"); } }));
+          const unrecorded = new Repository(ambientWork(store.db, { ...events, recordDurable: async () => { throw Object.assign(new Error("no outbox"), { code: "23505" }); } }));
           const why = await refused(unrecorded.save(lost));
           check("whole: an event that cannot be recorded", why?.message === "no outbox" && !(await stored(lost)), { why: why?.message, stored: await stored(lost) });
 
@@ -258,6 +262,33 @@ export async function run() {
           await writer.save(first);
           const behind = await refused(writer.save(second));
           check("lost: the later of two saves", behind?.constructor.name === "ConcurrencyError" && heard.length === 1, { why: behind?.message, heard });
+
+          // The first save holds its transaction open while the second one runs.
+          const [here, there] = [await reader.findById(raced.id), await reader.findById(raced.id)];
+          here.announce();
+          there.announce();
+          let release;
+          const held = new Promise((done) => { release = done; });
+          let written;
+          const wrote = new Promise((done) => { written = done; });
+          const slow = new Repository(ambientWork(store.db, { dispatch: async () => {}, recordDurable: async (raised) => { written(); await held; return raised; } }));
+          const winner = refused(slow.save(here));
+          await Promise.race([wrote, winner]);
+          const told = [];
+          let over = false;
+          const loser = refused(new Repository(ambientWork(other.db, { dispatch: async (e) => { told.push(e.type); } })).save(there)).finally(() => { over = true; });
+          await new Promise((done) => setTimeout(done, 300));
+          const waited = !over;
+          release();
+          const [won, lostRace] = [await winner, await loser];
+          check("lost: the loser of two saves at once", waited && won === null && lostRace?.constructor.name === "ConcurrencyError" && told.length === 0, { waited, won: won?.message, lost: lostRace?.constructor.name + ": " + lostRace?.message, told });
+
+          const behindRow = await reader.findById(raced.id);
+          behindRow.announce();
+          const threw = await refused(listening.save(behindRow));
+          behindRow.announce();
+          const secondTry = await refused(new Repository(ambientWork(store.db, events)).save(behindRow));
+          check("version: behind the row when a dispatcher throws", threw?.message === "listener" && secondTry?.constructor.name === "ConcurrencyError", { threw: threw?.message, secondTry: secondTry?.message });
         });
       }
       await runAsUser(bo, async () => {
