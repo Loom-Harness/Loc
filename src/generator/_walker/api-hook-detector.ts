@@ -52,6 +52,8 @@ export interface DetectedApiCall {
    *  operations: `all`, `byId`, `create`, `update`, `delete`, plus
    *  user-declared finder / operation names. */
   operation: string;
+  /** The route's short name, when the operation goes by it. */
+  shortName?: string;
   /** Argument expressions in source order.  Empty for `.all`-style
    *  reads.  Caller renders via its own
    *  walker context so refs to params/state propagate. */
@@ -102,6 +104,14 @@ export interface ApiHookDetectorContext {
   projectionsByName?: { has(name: string): boolean };
 }
 
+/** The route's own name where it leaves the aggregate out (`addLine`,
+ *  `canAddLine`). */
+function shortName(op: { readonly operationId: string; readonly verb?: string }): {
+  shortName?: string;
+} {
+  return op.operationId === op.verb ? { shortName: op.operationId } : {};
+}
+
 /** Returns a `DetectedApiCall` when `expr` matches one of the five
  *  api-call patterns, or `null` otherwise.  Cheap to call — bails on
  *  the first non-matching shape check. */
@@ -147,6 +157,7 @@ export function tryDetectApiHook(
         args,
         kind: "aggregate",
         ...(instanceId ? { instanceId } : {}),
+        ...shortName(op),
       };
     }
     const args = op.params.flatMap((p) => {
@@ -167,7 +178,13 @@ export function tryDetectApiHook(
         args.push(argOf(n) ?? (defaults[i] as ExprIR));
       });
     }
-    return { aggregateName: op.aggregate, operation: op.verb, args, kind: "aggregate" };
+    return {
+      aggregateName: op.aggregate,
+      operation: op.verb,
+      args,
+      kind: "aggregate",
+      ...(op.kind === "gateProbe" ? shortName(op) : {}),
+    };
   }
   // Pattern A: member(member(ref:apiParam, agg), op)
   if (expr.kind === "member" && expr.receiver.kind === "member") {
