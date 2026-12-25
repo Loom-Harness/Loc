@@ -93,11 +93,11 @@ export function projectionReadMasks(
   if (sources.every((s) => s.masks.size === 0)) return { rowMasks: [] };
   const seenWhen = (
     of: readonly ExprIR[],
-    held?: (at: number, member: string) => boolean,
+    held: (at: number, member: string) => boolean,
   ): ExprIR | undefined =>
     conjoinPredicates(
       sources.flatMap((s, i) =>
-        [...labels(s.src, s.masks, of)].flatMap(([m, pred]) => (held?.(i, m) ? [] : [pred])),
+        [...labels(s.src, s.masks, of)].flatMap(([m, pred]) => (held(i, m) ? [] : [pred])),
       ),
     );
   // A field read through a join shows whether the key names a row, and which.
@@ -119,7 +119,7 @@ export function projectionReadMasks(
       }))
     : [];
   const gating = [...(q.filter ? [q.filter] : []), ...(q.groupBy ?? [])];
-  const gate = seenWhen(gating);
+  const gate = seenWhen(gating, () => false);
   // Whoever passes the gate sees the members it holds the caller to.
   const gated = sources.map((s) => labels(s.src, s.masks, gating));
   const rowMasks = reads.flatMap(({ field, of }) => {
