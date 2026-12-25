@@ -66,7 +66,10 @@ system SeveralDatabases {
 
   test e2e "a gate that queries reads its own context's database" against shop {
     let b = api.bills.create({ ref: "held", amt: 4 })
-    let h = api.holds.create({ ref: "held" })
+    let h = api.holds.create({ ref: "other" })
+    api.holds.update(h, { ref: "held" })
+    expect(api.holds.getById(h).ref).toBe("held")
+    expect(api.holds.all({ sort: "ref", dir: "asc" }).items.length).toBe(1)
     expect(api.bills.settle(b)).toThrow(403)
     expect(api.bills.getById(b).amt).toBe(4)
     api.holds.destroy(h)

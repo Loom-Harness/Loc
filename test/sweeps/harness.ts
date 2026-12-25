@@ -8,6 +8,7 @@ import { parseString } from "../_helpers/parse.js";
 import type { Cell } from "./axes.js";
 import {
   harvestNames,
+  isMemberSlot,
   isTypeSlot,
   LANDINGS,
   LOWERED,
@@ -307,9 +308,12 @@ export async function sweepNames(
   return sweepSlots(
     Object.entries(NAME_SLOTS).map(([slot, { unit }]) => ({
       prefix: `name/${slot}.`,
-      names: (isTypeSlot(slot) ? harvested.types : harvested.values).filter((n) =>
-        slotTakes(slot, n),
-      ),
+      names: (isTypeSlot(slot)
+        ? harvested.types
+        : isMemberSlot(slot)
+          ? harvested.members
+          : harvested.values
+      ).filter((n) => slotTakes(slot, n)),
       model: (names) => nameModel(slot, names),
       ownUnit: (n) => unit !== undefined && n.toLowerCase().includes(`${unit}0`.toLowerCase()),
     })),

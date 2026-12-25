@@ -15,7 +15,10 @@
 //      that reads `currentUser` and that no data lets the system principal
 //      pass, so the reactor 403s at runtime on every event.  The fix is a
 //      disjunct:
-//      `requires currentUser.isSystem || …`.
+//      `requires currentUser.isSystem || …`.  On the membership entry's
+//      erase-everywhere workflow it is the error
+//      `loom.tenant-membership-erase-gate`: the job would leave the person's
+//      rows in place, and nobody would hear of it.
 //
 //   2. `loom.timer-tenant-read` (error) — a reactor on a TIMER tick reads a
 //      `tenantOwned` aggregate without opting out of the tenant filter.  A
@@ -25,6 +28,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { membershipEraseWorkflow } from "../../../util/principal.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
 import { bodyGatePlan, callGates } from "../../plan/gate-ladder.js";
 import { sentBody } from "../../plan/route-handler.js";
@@ -96,13 +100,32 @@ function sentGates(record: string, ctx: BoundedContextIR): RequiresStmtIR[] {
   return gates;
 }
 
-export function validateReactorGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+/** `membership` is the system's membership aggregate, by name. */
+export function validateReactorGates(
+  ctx: BoundedContextIR,
+  diags: LoomDiagnostic[],
+  membership?: string,
+): void {
   for (const wf of ctx.workflows ?? []) {
     for (const body of reactorBodies(wf)) {
       const reported = new Set<string>();
       const report = (where: string, source: string): void => {
         if (reported.has(where)) return;
         reported.add(where);
+        if (membership && wf.name === membershipEraseWorkflow(membership)) {
+          diags.push({
+            severity: "error",
+            code: "loom.tenant-membership-erase-gate",
+            message: diagMessage("loom.tenant-membership-erase-gate", {
+              workflow: wf.name,
+              member: membership,
+              where,
+              gate: source,
+            }),
+            source: `${ctx.name}/${wf.name}`,
+          });
+          return;
+        }
         diags.push({
           severity: "warning",
           code: "loom.reactor-gate-unsatisfiable",

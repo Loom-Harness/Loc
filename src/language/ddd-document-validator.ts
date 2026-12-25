@@ -43,6 +43,7 @@ import {
   GrammarUtils,
   type LangiumCoreServices,
   type LangiumDocument,
+  type LinkingError,
   type ParseResult,
   UriUtils,
   type ValidationOptions,
@@ -52,6 +53,7 @@ import type { Diagnostic } from "vscode-languageserver-types";
 import { diagMessage } from "../diagnostics/messages.js";
 import { LANGUAGE_VERSION } from "../util/toolchain-version.js";
 import { channelTenantClause } from "./channel-tenant-clause.js";
+import { isVariantArm, isVariantStmtArm } from "./generated/ast.js";
 import { mismatchedLanguageVersion, type ScannedVersion } from "./language-version.js";
 import { macroCallSiteOf } from "./macro-origin.js";
 import { misplacedDeclaration } from "./misplaced-declaration.js";
@@ -63,6 +65,15 @@ import {
   sourceTextOf,
 } from "./parse-errors.js";
 import { storageConfigKey } from "./storage-config-key.js";
+
+/** The unresolved `Ok` written as a match arm's variant. */
+function isOkArmReference(error: LinkingError): boolean {
+  const { container, reference } = error.info;
+  if (reference.$refText !== "Ok") return false;
+  const atom = container.$container;
+  const arm = atom?.$container;
+  return !!arm && (isVariantArm(arm) || isVariantStmtArm(arm)) && arm.varType === atom;
+}
 
 export class DddDocumentValidator extends DefaultDocumentValidator {
   private readonly coreServices: LangiumCoreServices;
@@ -120,6 +131,18 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
       diagMessage("loom.macro-synthesised", { message, macro: site.macroName }),
       { ...info, range: nameCst.range },
     );
+  }
+
+  /** A match arm `Ok => …` names no declaration: it is the success arm of an
+   *  operation that answers nothing, so its unresolved name is not an error.
+   *  Whether the subject is such an operation is checked on the IR. */
+  protected override processLinkingErrors(
+    document: LangiumDocument,
+    diagnostics: Diagnostic[],
+    options: ValidationOptions,
+  ): void {
+    const references = document.references.filter((r) => !(r.error && isOkArmReference(r.error)));
+    super.processLinkingErrors({ ...document, references }, diagnostics, options);
   }
 
   /** One parse diagnostic per document, at the innermost position we can

@@ -412,6 +412,7 @@ export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, stri
         ctx.i18nEnabled ? pageKeyPrefix(ui, page) : undefined,
         externComponentNames,
         navGates,
+        valueObjects,
       );
       out.set(emitPath, pageContent);
       const pageConstruct = pageConstructId(ui.name, page);

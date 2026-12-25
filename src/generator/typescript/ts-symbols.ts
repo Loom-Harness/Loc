@@ -149,6 +149,7 @@ const TS_SYM = {
   recordDroppedDelivery: tsNamed(obsModule("metrics"), "recordDroppedDelivery"),
   recordDomainFault: tsNamed(obsModule("metrics"), "recordDomainFault"),
   trackParkedDeliveries: tsNamed(obsModule("metrics"), "trackParkedDeliveries"),
+  fileAddress: tsNamed(NODE_MODULES.fileAddress, "fileAddress"),
   requestContext: tsNamed(obsModule("als"), "requestContext"),
   tracer: tsNamed(obsModule("tracing"), "tracer"),
   SpanStatusCode: tsNamed("@opentelemetry/api", "SpanStatusCode"),

@@ -13,6 +13,10 @@
   "deployables": [
     "shop"
   ],
+  "authzGate": {
+    "//": "The gate asks whether a hold names the bill, so row data decides it, not the caller; the e2e body sees both answers.",
+    "operation POST /api/bills/{id}/settle": "rowDataGate"
+  },
   "apiCaller": {
     "//": "The reactor's instance reads: the fixture's subject is where the reactor writes, which the bills list reads.",
     "uncalled": {

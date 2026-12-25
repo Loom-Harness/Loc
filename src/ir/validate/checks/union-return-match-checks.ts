@@ -11,10 +11,12 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { typeKey, variantTag } from "../../stdlib/unions.js";
+
 import type { EnrichedLoomModel, ExprIR, ReturnTag, TypeIR } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { entryResult } from "../../util/entry-result.js";
+
 import { walkStmtsDeep } from "../../util/walk.js";
 import { commandCreateResult, commandStarts } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -45,6 +47,15 @@ const answers = (m: MatchExpr | undefined): boolean => !m || isExhaustive(m);
 /** Lowering gave every leaf of the answered match a declared variant. */
 const isTagged = (t: ReturnTag): boolean => (Array.isArray(t) ? t.every(isTagged) : t !== "");
 
+/** What a routed entry point answers, with the variant each of its leaves was
+ *  tagged by the lowering. */
+interface Entry {
+  readonly name: string;
+  readonly type?: TypeIR;
+  readonly value?: ExprIR;
+  readonly returnTags?: readonly ReturnTag[];
+}
+
 export function validateUnionReturnMatch(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
   for (const ctx of allContexts(loom)) {
     const report = (owner: string, type: TypeIR, m: MatchExpr, tagged: boolean): void => {
@@ -73,7 +84,12 @@ export function validateUnionReturnMatch(loom: EnrichedLoomModel, diags: LoomDia
         });
       }
     };
+    const handlerAnswers: Entry[] = [];
     eachContextBody(ctx, {}, (b) => {
+      if (b.kind === "handler-answer" && b.form === "expr" && !b.decl.extern) {
+        const { name, returnType, returnTags } = b.decl;
+        handlerAnswers.push({ name, type: returnType, value: b.expr, returnTags });
+      }
       if (b.form !== "stmts" || !("returnType" in b.decl)) return;
       const type = b.decl.returnType;
       if (type?.kind !== "union") return;
@@ -87,15 +103,8 @@ export function validateUnionReturnMatch(loom: EnrichedLoomModel, diags: LoomDia
       }
     });
     // A routed entry point answering a `T or E` result (`returnTags`).
-    const entries = [
-      ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
-        .filter((h) => !h.extern)
-        .map((h) => ({
-          name: h.name,
-          type: h.returnType,
-          value: h.returnValue,
-          returnTags: h.returnTags,
-        })),
+    const entries: Entry[] = [
+      ...handlerAnswers,
       ...ctx.workflows.flatMap(commandStarts).map(({ wf, beside }) => ({
         name: beside ? `${wf.name}.${beside}` : wf.name,
         ...commandCreateResult(wf),
