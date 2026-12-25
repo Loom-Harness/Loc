@@ -46,8 +46,8 @@ const SRC = `system S {
   }
 
   test e2e "collection ops lower to real JS" against d {
-    let a = api.orders.create({ reference: "R1", quantity: 2 })
-    let all = api.orders.all()
+    let a = A.createOrder(reference: "R1", quantity: 2)
+    let all = A.listOrders()
     expect(all.items.count).toBe(1)
     expect(all.items.first().reference).toBe("R1")
     expect(all.items.map(o => o.quantity).sum()).toBe(2)

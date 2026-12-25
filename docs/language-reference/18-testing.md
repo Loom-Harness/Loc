@@ -2,7 +2,7 @@
 
 In-language tests live beside the domain they exercise. A `test "…" { }` block on an aggregate, value object or domain service is an **executable unit test** of pure domain logic; the same block nested directly in a `context` (or hoisted anywhere with `for <Context>`) is an **in-process integration test** over the wired repositories; a `test e2e "…" against <Deployable> { }` drives a *running* deployable end-to-end. One `expect(<actual>).<matcher>(…)` assertion vocabulary serves all three, and the e2e **surface is chosen automatically from the target deployable's platform** — a backend target lowers to a vitest+fetch suite, a frontend target to a Playwright spec over generated page objects. Reach for it when you want the spec generated and traced alongside the code it covers.
 
-> **Grammar:** `TestBlock` (`test … [for <Subject>] [verifies TC] [as { … }] { }`), `TestSubject` (`Aggregate | ValueObject | DomainService | BoundedContext`), `TestE2E` (`test e2e … against … [verifies TC] [as { … }]`), `TestPrincipal` (`as { claim: value, … }` — a head clause or a body line), `TestStatement`, `ExpectStmt` · **Matchers:** [`src/util/intrinsic-matchers.ts`](../../src/util/intrinsic-matchers.ts) · **Validators:** `loom.test-needs-target`, `loom.test-redundant-for`, `loom.context-test-unsupported`, `loom.test-principal-{placement,value,duplicate-claim}` ([`src/language/validators/test-placement.ts`](../../src/language/validators/test-placement.ts)); `loom.test-principal-{no-user,unknown-claim,claim-type}`, `loom.e2e-principal-{claim-not-carried,oidc,ui}` ([`src/ir/validate/checks/test-principal-checks.ts`](../../src/ir/validate/checks/test-principal-checks.ts)); `loom.aggregate-test-context`, `loom.integration-find-must-bind`, `loom.e2e-unsupported-statement`, `loom.e2e-unresolved-ref`, `loom.e2e-unresolved-call`, `loom.e2e-unknown-{aggregate,method,workflow}` ([`src/ir/validate/checks/test-checks.ts`](../../src/ir/validate/checks/test-checks.ts)); `expect`/matcher arity ([`src/language/validators/match.ts`](../../src/language/validators/match.ts)) · **Docs:** [`../testing.md`](../testing.md), [`../traceability.md`](../traceability.md), [`../conformance.md`](../conformance.md), [`../old/proposals/test-placement.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/test-placement.md)
+> **Grammar:** `TestBlock` (`test … [for <Subject>] [verifies TC] [as { … }] { }`), `TestSubject` (`Aggregate | ValueObject | DomainService | BoundedContext`), `TestE2E` (`test e2e … against … [verifies TC] [as { … }]`), `TestPrincipal` (`as { claim: value, … }` — a head clause or a body line), `TestStatement`, `ExpectStmt` · **Matchers:** [`src/util/intrinsic-matchers.ts`](../../src/util/intrinsic-matchers.ts) · **Validators:** `loom.test-needs-target`, `loom.test-redundant-for`, `loom.context-test-unsupported`, `loom.test-principal-{placement,value,duplicate-claim}` ([`src/language/validators/test-placement.ts`](../../src/language/validators/test-placement.ts)); `loom.test-principal-{no-user,unknown-claim,claim-type}`, `loom.e2e-principal-{claim-not-carried,oidc,ui}` ([`src/ir/validate/checks/test-principal-checks.ts`](../../src/ir/validate/checks/test-principal-checks.ts)); `loom.aggregate-test-context`, `loom.integration-find-must-bind`, `loom.e2e-unsupported-statement`, `loom.e2e-unresolved-ref`, `loom.e2e-unresolved-call` ([`src/ir/validate/checks/test-checks.ts`](../../src/ir/validate/checks/test-checks.ts)); `loom.e2e-old-call`, `loom.e2e-api-unserved`, `loom.e2e-unknown-operation`, `loom.e2e-call-argument`, `loom.e2e-body-type-mismatch`, `loom.e2e-unknown-response-field` ([`src/ir/validate/checks/e2e-call-checks.ts`](../../src/ir/validate/checks/e2e-call-checks.ts)); `loom.e2e-unknown-{aggregate,workflow}`, `loom.e2e-unrouted-verb` ([`src/ir/validate/checks/e2e-ui-call-checks.ts`](../../src/ir/validate/checks/e2e-ui-call-checks.ts)); `expect`/matcher arity ([`src/language/validators/match.ts`](../../src/language/validators/match.ts)) · **Docs:** [`../testing.md`](../testing.md), [`../traceability.md`](../traceability.md), [`../conformance.md`](../conformance.md), [`../old/proposals/test-placement.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/test-placement.md)
 
 > **Output sourcing.** Every fragment below is generated from one scratch `SalesSystem` (`node bin/cli.js generate system tests.ddd -o out`): a `Sales` context with a `Money` value object, `Product` / `Order` aggregates, a `Pricing` domain service, one hoisted and one context-level `test`, and two `test e2e` blocks — one `against api` (node), one `against webApp` (react); a second `dotnet` deployable supplies the xUnit tabs.
 
@@ -311,59 +311,24 @@ A claim names a field of the system's `user { … }` block (`loom.test-principal
 
 ## `test e2e "…" against <Deployable>` — a live end-to-end test
 
-`test e2e name=STRING 'against' deployable=[Deployable] ('verifies' TraceId)? { … }` is a system-level test (declared in the `system` body, not inside an aggregate) that drives a deployment. The body talks to the deployable through a **magic dispatcher** — `api.<aggregate>.<verb>(…)` against a backend, `ui.<aggregate>.<verb>(…)` against a frontend — plus `let` and `expect`. Domain mutations and guards are rejected (`loom.e2e-unsupported-statement`); an e2e body resolves no domain names, so a bare enum value (`st: On` instead of `"On"`) is `loom.e2e-unresolved-ref` and an unknown function `loom.e2e-unresolved-call` (the conversions `money(…)`, `decimal(…)`, `string(…)`, `int(…)` are built in); an unknown aggregate / verb / workflow is caught against the deployable's hosted contexts (`loom.e2e-unknown-aggregate` — whose message names the deployable's workflows as well as its aggregates, `loom.e2e-unknown-method` — which also covers a folded projection's `byKey` / `list` and a workflow's three verbs, `loom.e2e-unknown-workflow`).
+`test e2e name=STRING 'against' deployable=[Deployable] ('verifies' TraceId)? { … }` is a system-level test (declared in the `system` body, not inside an aggregate) that drives a deployment. Against a backend the body calls the operations of the apis the deployable serves, by name — `SalesApi.createOrder(customerId: "c-9")`, the call a page makes. Against a frontend it drives the pages, `ui.<aggregate>.<verb>(…)`. Beside the calls it has `let` and `expect`. Domain mutations and guards are rejected (`loom.e2e-unsupported-statement`), and so are a name that is no `let` and no api (`loom.e2e-unresolved-ref`) and an unknown function (`loom.e2e-unresolved-call`; the conversions `money(…)`, `decimal(…)`, `string(…)`, `int(…)` are built in).
 
-A request body carries **wire** values, so each literal must be the JSON form of the field's declared type, or `loom.e2e-body-type-mismatch` refuses it: an enum member as its string (`"Placed"`), a `datetime` as an ISO-8601 string, and a `money` as its fixed-scale string, `"2.50"` or `money("2.50")`. A bare number for a `money` field is refused, because every backend's money ingress takes the string form only. A `decimal` takes a JSON number.
+#### Calling an operation
 
-The first segment after `api.` / `ui.` is the aggregate's **slug**: its plural when the [language dictionary](24-language-dictionary.md) declares one (`term Order { plural: Orders }` gives `api.orders` and `/api/orders`), and otherwise its name as written (`api.order`, `/api/order`). The examples below assume those terms.
-
-| Form | Lowers to |
-| --- | --- |
-| `api.<aggregate>.create({ … })` | `POST /api/<slug>` with the body |
-| `api.<aggregate>.getById(id)` | `GET /api/<slug>/{id}` |
-| `api.<aggregate>.all(args?)` | `GET /api/<slug>`, the bare collection root; args ride the query string (`page`, `pageSize`, `sort`, `dir`) |
-| `api.<aggregate>.update(id, body)` | `POST /api/<slug>/{id}/update` |
-| `api.<aggregate>.destroy(id)` | `DELETE /api/<slug>/{id}`, asserted to answer `204` with an empty body |
-| `api.<aggregate>.<operation>(id, body?)` | `POST /api/<slug>/{id}/<op_snake>` with the body, or `{}`; public operations only |
-| `api.<aggregate>.history(id)` | `GET /api/<slug>/{id}/history`, on an aggregate that keeps a change trail |
-| `api.<base>.getById(id)` / `.all()` | the polymorphic reads of an abstract base ([Inheritance](08-inheritance-and-polymorphism.md)); `getById` needs a `sharedTable` base |
-| `api.<projection>.byKey(key)` / `.list()` | `GET /api/projections/<proj_snake>/{key}` and `GET /api/projections/<proj_snake>`; a parameterised query-time projection takes its parameters positionally, as the query string |
-| `api.<workflow>.run({ … })` / `.instances()` / `.instance(key)` | the workflow's routes ([below](#driving-a-workflow--run--instances--instance)) |
-| `api.<context>.<handler>(args…)` | an explicit `route` ([below](#calling-a-routed-handler)) |
-
-`getBy` / `findBy` and criterion reads have no route of their own, so an e2e body reaches them through a routed `queryHandler`.
-
-`all` returns the response body as it is. It is the paged envelope `{ items, page, pageSize, total, totalPages }` for a plain relational aggregate, a `sharedTable` subtype included, so a test reads `xs.items.length`. It is a bare array, with the paging args ignored, for an event-sourced aggregate, a `shape: document` or `shape: embedded` aggregate and an `ownTable` subtype.
-
-A body speaks **wire**, not domain. A bare object literal (`{ a: 1, b: "x" }`) is the JSON request body.
-
-A `let` bound to `api.<aggregate>.create(…)` or `.getById(…)` names its row wherever an `X id` is expected: as the id argument of a call, and in a request body, alone or in a list, where the field is declared `X id`.
-
-```ddd
-let ann = api.users.create({ name: "Ann" })
-api.articles.create({ title: "First", author: ann, favoritedBy: [ann] })
-```
-
-```ts
-const ann = await post(`${base}/api/users`, { name: "Ann" });
-await post(`${base}/api/articles`, { title: "First", author: ann.id, favoritedBy: [ann.id] });
-```
-
-#### Calling a routed handler
-
-An explicit `route <METHOD> <PATH> -> <Context>.<Handler>` binding in the api block (see [Apis, storage, resources, channels](14-apis-storage-resources-channels.md)) is reached through the **same two-level shape**, with the bounded CONTEXT in the slug position and the HANDLER in the method position — the spelling the route arrow already uses:
+An operation is a route the api writes, by hand or through `has routes(of: …)`, and its name is that of the handler the route reaches (its `operationId` in the OpenAPI document):
 
 ```ddd
 api A has routes(of: D) {
-  route POST "/echo/{text}"                   -> Sales.Echo
-  route GET  "/sum/{a}/{b}"                   -> Sales.Sum
-  route GET  "/orders/{orderId}/replacements" -> Sales.CountReplacing
+  route POST "/echo/{text}" -> Sales.Echo
+  route GET  "/sum/{a}/{b}" -> Sales.Sum
 }
 
-test e2e "routed handlers answer" against d {
-  expect(api.sales.echo("hi")).toBe("hi")
-  expect(api.sales.sum(2, 3)).toBe(5)
-  expect(api.sales.countReplacing("11111111-1111-4111-8111-111111111111")).toBe(0)
+test e2e "handlers and derived routes are called alike" against d {
+  expect(A.echo(text: "hi")).toBe("hi")
+  expect(A.sum(a: 2, b: 3)).toBe(5)
+  let o = A.createOrder(code: "A-1")
+  expect(A.getOrderById(id: o.id).code).toBe("A-1")
+  expect(A.listOrders(page: 1, pageSize: 10).total).toBe(1)
 }
 ```
 
@@ -371,43 +336,57 @@ test e2e "routed handlers answer" against d {
 // e2e/HandlerTriad.e2e.test.ts
 expect(await route("POST", `${base}/api/echo/${encodeURIComponent(String("hi"))}`)).toBe("hi");
 expect(await route("GET", `${base}/api/sum/${encodeURIComponent(String(2))}/${encodeURIComponent(String(3))}`)).toBe(5);
-expect(await route("GET", `${base}/api/orders/${encodeURIComponent(String("11111111-1111-4111-8111-111111111111"))}/replacements`)).toBe(0);
+const o = await post(`${base}/api/orders`, { code: "A-1" });
+expect((await get(`${base}/api/orders/${o.id}`)).code).toBe("A-1");
+expect((await get(withQuery(`${base}/api/orders`, { page: 1, pageSize: 10 }))).total).toBe(1);
 ```
 
-Arguments are **positional, in declared param order**. A param whose name is a `{token}` in the path substitutes into the URL; every other param rides the JSON request body — the same split each backend's explicit-route emitter performs. The method comes off the route, not off the verb name.
+The rules:
 
-A wrong argument count is `loom.e2e-routed-handler-arity` (arguments bind positionally, so a miscount shifts every later one).  A param no `{token}` binds rides the query string on a `GET`/`DELETE` route — those methods carry no body — and the JSON body on the others.
+- Every argument is named. The method and the path come off the route: a parameter the path names as a `{token}` goes there, another one rides the query string on a `GET` or `DELETE` and the JSON body otherwise.
+- `loom.e2e-call-argument` refuses an argument with no name, one passed twice, one the operation does not take, and a required one left out. The request would answer 422 before the operation runs, so a `toThrow(422)` would hold without reaching the rule it is about.
+- A name that is no operation of the api is `loom.e2e-unknown-operation`, which lists what the api answers. An api the deployable does not serve is `loom.e2e-api-unserved`, and so is any api call in a block against a frontend.
+- A route the api does not write has no operation, so a call never reaches a path the backend does not mount.
+- `api.orders.create({ … })`, a call derived from the aggregate instead of the api, is `loom.e2e-old-call`; `node scripts/codemod-e2e-api-calls.mjs <file.ddd>` rewrites it.
 
-An aggregate verb always wins: a routed handler is consulted only when the slug names no aggregate, or names one that does not have the verb. So a context whose name slugs like an aggregate changes no existing call.
+A request carries **wire** values, so each literal must be the JSON form of the declared type, or `loom.e2e-body-type-mismatch` refuses it: a `datetime` as an ISO-8601 string, and a `money` as its fixed-scale string, `"2.50"` or `money("2.50")`. A bare number for a `money` field is refused, because every backend's money ingress takes the string form only. A `decimal` takes a JSON number. An enum value is written by name, as in every other body: `status: Placed` in a call, `toBe(Placed)` in an assertion. Its string is refused (`loom.e2e-body-type-mismatch`, `loom.matcher-type-mismatch`). An `X id` takes the id: a `let` bound to a create holds the answer, so the call passes `ann.id`.
 
-Resolving the verb's name is only half the check. Every verb must also resolve to a route **this same compilation emits**, or it is `loom.e2e-unrouted-verb`, whose message names the aggregate, the verb and the fix. Several routes are conditional: `POST /api/<slug>` needs a canonical `create` (hand-written or `has crud`), `DELETE /api/<slug>/{id}` an unnamed `destroy`, and `GET /api/<slug>/{id}/history` a change trail. The check reads `deriveAggregateOperations` (`src/ir/util/api-surface.ts`), the derivation every backend's route builder renders from. On the `ui` side the same code covers the page objects, which drive exactly `create` (only where the scaffolded `New` page exists), `getById` and public operations.
+```ddd
+let ann = BlogApi.createUser(name: "Ann")
+BlogApi.createArticle(title: "First", author: ann.id, favoritedBy: [ann.id])
+```
+
+```ts
+const ann = await post(`${base}/api/users`, { name: "Ann" });
+await post(`${base}/api/articles`, { title: "First", author: ann.id, favoritedBy: [ann.id] });
+```
 
 ### Against a backend — vitest + fetch
 
 ```ddd
 test e2e "create, add a line to, and confirm an order" against api {
-  let prod = api.products.create({ sku: "WIDGET-2", price: { amount: 5.00, currency: "USD" } })
-  let ord  = api.orders.create({ customerId: "c-9", status: "Draft" })
-  api.orders.addLine(ord, { productId: prod.id, qty: 3 })
-  api.orders.confirm(ord)
-  let read = api.orders.getById(ord)
-  expect(read.status).toBe("Confirmed")
+  let prod = SalesApi.createProduct(sku: "WIDGET-2", price: { amount: 5.00, currency: "USD" })
+  let ord  = SalesApi.createOrder(customerId: "c-9", status: Draft)
+  SalesApi.addLineOrder(id: ord.id, productId: prod.id, qty: 3)
+  SalesApi.confirmOrder(id: ord.id)
+  let read = SalesApi.getOrderById(id: ord.id)
+  expect(read.status).toBe(Confirmed)
   expect(read.lines.length).toBe(1)
-  api.orders.destroy(ord)
-  expect(api.orders.getById(ord)).toThrow(404)
+  SalesApi.destroyOrder(id: ord.id)
+  expect(SalesApi.getOrderById(id: ord.id)).toThrow(404)
 }
 ```
 
-`api.<agg>.create(...)` → `POST /api/<plural>`, `getById` → `GET /api/<plural>/{id}`, an operation `addLine` → `POST /api/<plural>/{id}/add_line`, `destroy` → `DELETE /api/<plural>/{id}` (asserted as 204 + empty body).
+With `api SalesApi has routes(of: Sales)`, `createOrder` is `POST /api/orders`, `getOrderById` is `GET /api/orders/{id}`, `addLineOrder` is `POST /api/orders/{id}/add_line`, and `destroyOrder` is `DELETE /api/orders/{id}` (asserted as 204 + empty body).
 
-**Status assertions.** `expect(<api-call>).toThrow()` passes on any non-2xx answer; `toThrow(<status>)` pins the status. A broken `precondition`, `invariant` or `check` answers **422** (400 is for a malformed body) and a missing aggregate **404**, on every backend.
+**Status assertions.** `expect(<call>).toThrow()` passes on any non-2xx answer; `toThrow(<status>)` pins the status. A broken `precondition`, `invariant` or `check` answers **422** (400 is for a malformed body) and a missing aggregate **404**, on every backend.
 
-**Optimistic concurrency — `{ ifMatch: v }`.** The `update` of an `optimisticallyConcurrent` aggregate takes an optional third argument that sends the `If-Match` precondition header, so a stale write is drivable from an e2e body (a named operation takes it third, after the id and body; the canonical `destroy` takes it second, after the id):
+**Optimistic concurrency — `ifMatch: v`.** A write of one row of an `optimisticallyConcurrent` aggregate takes one more named argument, `ifMatch`, which sends the `If-Match` precondition header, so a stale write is drivable from an e2e body:
 
 ```ddd
-let read = api.notes.getById(n)
-api.notes.update(n, { text: "second" }, { ifMatch: read.version })
-expect(api.notes.update(n, { text: "lost" }, { ifMatch: read.version })).toThrow(409)
+let read = NotesApi.getNoteById(id: n.id)
+NotesApi.updateNote(id: n.id, text: "second", ifMatch: read.version)
+expect(NotesApi.updateNote(id: n.id, text: "lost", ifMatch: read.version)).toThrow(409)
 ```
 
 ```ts
@@ -415,9 +394,9 @@ await postIfMatch(`${base}/api/notes/${n.id}/update`, { text: "second" }, read.v
 // …which sends  if-match: "<version>"  — the quoted entity-tag every backend parses
 ```
 
-The stale write answers 409 with the `detail` `"Note <id> was modified by another request"` on every backend ([RS-40](../conformance-semantics.md)). Any other shape — another key, a fourth argument, or `ifMatch` on an operation other than a versioned `update` (the one route all five backends read the header on) — is `loom.e2e-call-options`, rather than being dropped. A workflow call takes the same option as its second argument — `api.renameBoth.run({ … }, { ifMatch: v })` — to send a header the workflow's saves must ignore: a body is not a request about one row, so each row it loaded is checked against the version its own handle loaded. The suite reads its base URL from `E2E_<DEPLOYABLE>_BASE` (defaulting to the compose port) and forwards a principal when the target is `auth: required` — `E2E_BEARER_TOKEN` (OIDC) or `E2E_DEV_CLAIMS` (base64-JSON into `x-dev-claims`), unless the block declares its own (below).
+The stale write answers 409 with the `detail` `"Note <id> was modified by another request"` on every backend ([RS-40](../conformance-semantics.md)). On an operation whose route reads no `If-Match`, `ifMatch` is `loom.e2e-call-argument`, rather than being dropped. A workflow start takes it too — `NotesApi.startRenameBoth(…, ifMatch: v)` — to send a header the workflow's saves must ignore: a body is not a request about one row, so each row it loaded is checked against the version its own handle loaded. The suite reads its base URL from `E2E_<DEPLOYABLE>_BASE` (defaulting to the compose port) and forwards a principal when the target is `auth: required` — `E2E_BEARER_TOKEN` (OIDC) or `E2E_DEV_CLAIMS` (base64-JSON into `x-dev-claims`), unless the block declares its own (below).
 
-The call's shape is checked against the request it renders. An operation, `create` or workflow `run` body must carry every parameter or field that is not optional (`loom.e2e-missing-required-field`; no argument is the empty body). An argument the request never carries is `loom.e2e-call-arity`. A `toThrow(<status>)` no rejection can carry is `loom.e2e-impossible-status`: a status outside 400–599, or 404 for an id that is not a UUID, which is refused as malformed (422).
+A `toThrow(<status>)` no rejection can carry is `loom.e2e-impossible-status`: a status outside 400–599, or 404 for an id that is not a UUID, which is refused as malformed (422).
 
 **A block's own principal — `as { … }`.** A `test e2e` block takes the same clause as a context test, as a head clause and as a body line, so a model-level test can assert what a *second* principal is refused or shown:
 
@@ -430,11 +409,11 @@ aggregate Ticket has crud {
 }
 
 test e2e "a viewer sees the note redacted and cannot close" against d as { role: "agent", roles: ["admin"] } {
-  let t = api.tickets.create({ title: "printer", note: "pw", status: "open" })
+  let t = HelpApi.createTicket(title: "printer", note: "pw", status: "open")
   as { role: "viewer", roles: [] }
-  let r = api.tickets.getById(t)
+  let r = HelpApi.getTicketById(id: t.id)
   expect(r.note).toBeNull()                 // mask unless → redacted for the viewer
-  expect(api.tickets.close(t)).toThrow(403) // requires → refused for the viewer
+  expect(HelpApi.closeTicket(id: t.id)).toThrow(403) // requires → refused for the viewer
 }
 ```
 
@@ -482,13 +461,13 @@ describe("SalesSystem e2e", () => {
 
 > The api-e2e suite is emitted as a single vitest+fetch file regardless of backend platform (it talks HTTP, so it is target-language-neutral) — there is no per-backend xUnit/ExUnit api-e2e variant. Only the in-process `test` blocks diverge per backend.
 
-**Response reads are checked against what the route answers** (`loom.e2e-unknown-response-field`), whether the read goes through a `let` binding or straight off the call. A `getById` read is judged against the aggregate's api-read wire shape. A `create` answers `201 { id }` on all five backends, never the row, so `id` is the only field a create result carries:
+**Response reads are checked against what the route answers** (`loom.e2e-unknown-response-field`), whether the read goes through a `let` binding or straight off the call. The answer is the response the operation declares. A `create` answers `201 { id }` on all five backends, never the row, so `id` is the only field a create result carries:
 
 ```ddd
-let w = api.widgets.create({ code: "A" })
+let w = PartsApi.createWidget(code: "A")
 expect(w.code).toBe("A")           // refused: 'w.code' is undefined at run time
 expect(w.note).toBeAbsent()        // refused: green only because '{ id }' has no 'note' key
-let r = api.widgets.getById(w)     // read the row back instead
+let r = PartsApi.getWidgetById(id: w.id)   // read the row back instead
 expect(r.code).toBe("A")
 expect(r.note).toBeNull()          // an absent optional is an explicit null on the wire
 ```
@@ -506,10 +485,10 @@ expect(r.note).toBeNull();
 
 ```ddd
 test e2e "an invoice goes overdue when time passes" against api {
-  let inv = api.invoices.create({ number: "I-1", dueAt: now() + days(30) })
-  expect(api.invoices.markOverdue(inv)).toThrow(422)   // precondition dueAt < now()
+  let inv = BillingApi.createInvoice(number: "I-1", dueAt: now() + days(30))
+  expect(BillingApi.markOverdueInvoice(id: inv.id)).toThrow(422)   // precondition dueAt < now()
   advance 31d
-  api.invoices.markOverdue(inv)
+  BillingApi.markOverdueInvoice(id: inv.id)
 }
 ```
 
@@ -537,11 +516,11 @@ A reply does not wait for the listeners of the events it raised. `settle` does: 
 
 ```ddd
 test e2e "a failing send parks the reaction" against api {
-  let order = api.orders.create({ stock: stock.id, qty: 3 })
+  let order = SalesApi.createOrder(stock: stock.id, qty: 3)
   fail send TakeStock
-  api.orders.place(order)
+  SalesApi.placeOrder(id: order.id)
   expect(settle).toPark()
-  expect(api.stocks.getById(stock).reserved).toBe(0)
+  expect(SalesApi.getStockById(id: stock.id).reserved).toBe(0)
 }
 ```
 
@@ -560,24 +539,24 @@ The rules:
 - The hooks share the test reset's opt-in, token and loopback rule, as `advance` does. They are `H7-delivery` in the [harness contract](../harness-contract.md).
 - All three are written in a `test e2e` against a backend (`loom.settle-placement`); a frozen backend is `loom.target-frozen-unsupported`.
 
-### Driving a workflow — `run` / `instances` / `instance`
+### Driving a workflow
 
-A `test e2e` body reaches the **orchestration tier** through the workflow's own name in the slug position. Three verbs, onto the three routes every backend already mounts (`POST /api/workflows/<snake>`, `GET …/instances`, `GET …/instances/{key}`):
+A workflow is started and read through the routes its api writes for it: `start<Workflow>` for its unnamed `create` (a named one is called by its name), `list<Workflow>Instances` and `get<Workflow>Instance`.
 
 ```ddd
 test e2e "the command create persists a saga row and the reactor folds it" against d {
-  let ord = api.orders.create({ sku: "SKU-1", status: "Placed" })
-  api.fulfillment.run({ orderId: ord.id })
+  let ord = FulfilApi.createOrder(sku: "SKU-1", status: "Placed")
+  FulfilApi.startFulfillment(orderId: ord.id)
 
-  let running = api.fulfillment.instances()
+  let running = FulfilApi.listFulfillmentInstances()
   expect(running.length).toBe(1)
-  let started = api.fulfillment.instance(ord)
+  let started = FulfilApi.getFulfillmentInstance(id: ord.id)
   expect(started.status).toBe("Pending")
 
   // The reactor's fold, over the wire: `ship()` emits, `on(e: OrderShipped)`
   // folds, and the SAME row reads back changed.
-  api.orders.ship(ord)
-  let shipped = api.fulfillment.instance(ord)
+  FulfilApi.shipOrder(id: ord.id)
+  let shipped = FulfilApi.getFulfillmentInstance(id: ord.id)
   expect(shipped.status).toBe("Shipped")
   expect(shipped.attempts).toBe(1)
 }
@@ -593,19 +572,10 @@ const started = await get(`${base}/api/workflows/fulfillment/instances/${ord.id}
 expect(started.status).toBe("Pending");
 ```
 
-- `run(body?)` POSTs the workflow's **command** route; the single argument is the facade's `create` params by name, exactly like `api.<aggs>.create({…})`. It answers `204`, so bind it only if you want the empty body.
-- `instances()` lists the persisted correlation rows; `instance(key)` reads one by its **correlation key**. Both return the workflow's instance wire shape — the correlation field plus its state fields — which is what makes a folded saga's scalars assertable.
-- Like every other e2e accessor, a `let`-bound argument gets `.id` appended: `api.fulfillment.instance(ord)` reads `…/instances/${ord.id}`.
-- The slug is the workflow's name (`fulfillment` / `schedule_visit`); the emitted path is always `snake`. An **aggregate** slug wins a collision, so no existing call changes meaning.
-
-Both halves are route-contract checked (`loom.e2e-unrouted-verb`), because both routes are conditional: an **event-triggered** workflow is a reactor the in-process dispatcher starts and mounts no `POST`, so `.run()` on one is refused (drive the operation that emits its trigger event instead); a workflow with **no correlation field** persists no row, so `.instances()` / `.instance(key)` on one is refused. The two conditions are independent — a reactor still has readable instances, and a stateless command workflow still has a `run`.
-
-The **body and the read are checked too**, against the same inputs the backends build their DTOs from — `wf.params` for `<Wf>Request`, `instanceWireShape` for `<Wf>InstanceResponse`:
-
-- `api.<wf>.run(…)`, `.instances()` and `.instance(key)` call the workflow's default path (`/workflows/<wf>…`). Where the target's server mounts no such route — no served api covers the workflow with `has routes(of: …)` or writes that route — the call is `loom.e2e-unrouted-verb`; a route written at another path is called as `api.<context>.<handler>(…)`.
-- `api.<wf>.run({…})` — a key the facade does not declare is `loom.e2e-unknown-body-key`, and an omitted required parameter `loom.e2e-missing-required-field`. Note the asymmetry, which the two messages state: a **missing** key really does fail the schema (422), but an **extra** one does not — `<Wf>Request` is a plain object schema on every backend, so an unknown key is silently dropped and the POST still answers `204`. The body sends something the workflow never receives, and an assertion resting on it goes green having proved nothing. A parameter carrying an `= default` is still required on the wire: the default is applied in the body, after the schema has already run.
-- `let one = api.<wf>.instance(key)` — a read of a field the row does not carry is `loom.e2e-unknown-response-field`. Readable is the correlation field followed by the state fields, in declaration order. `instances()` is deliberately **not** judged: its binding is a JSON array, so a member on it (`running.length`) is an array member and not an instance field, exactly as an aggregate's `all()` is excluded for its paged envelope.
-
+- The start answers what the create declares, else `204`, so bind it only when it has a result.
+- An instance carries the correlation field, then the state fields, in declaration order; reading another field is `loom.e2e-unknown-response-field`.
+- The three routes are conditional. An **event-triggered** workflow has no start (drive the operation that emits its trigger instead), and one with **no correlation field** persists no row, so it has no instance reads. The call is then `loom.e2e-unknown-operation`, like that of any route the api does not write.
+- A create parameter with an `= default` is still required on the wire: the default is applied in the body, after the request was checked.
 
 ### Against a frontend — Playwright over page objects
 
@@ -740,7 +710,7 @@ tiers.
 
 ### Cache status — `toBeCached()`
 
-`expect(api.<aggregates>.getById(<id>)).toBeCached()` issues the by-id read
+`expect(ShopApi.getItemById(id: …)).toBeCached()` issues the by-id read
 and asserts it was answered from the [by-id read cache](../resources.md#the-by-id-read-cache--kind-cache)
 (the route's `x-cache-status: hit`); `.not.toBeCached()` asserts a `miss` — read
 from the database and stored.  The subject must be a by-id api read of an
@@ -748,11 +718,11 @@ aggregate the target deployable caches; anything else is
 `loom.cached-subject-invalid`, because the claim could never hold.
 
 ```ddd
-let lamp = api.items.create({ name: "Lamp", cost: 40 })
-expect(api.items.getById(lamp)).not.toBeCached()   // first read stores
-expect(api.items.getById(lamp)).toBeCached()       // second is a hit
-api.items.update(lamp, { name: "Desk lamp", cost: 45 })
-expect(api.items.getById(lamp)).not.toBeCached()   // the write evicted it
+let lamp = ShopApi.createItem(name: "Lamp", cost: 40)
+expect(ShopApi.getItemById(id: lamp.id)).not.toBeCached()   // first read stores
+expect(ShopApi.getItemById(id: lamp.id)).toBeCached()       // second is a hit
+ShopApi.updateItem(id: lamp.id, name: "Desk lamp", cost: 45)
+expect(ShopApi.getItemById(id: lamp.id)).not.toBeCached()   // the write evicted it
 ```
 
 ```ts
@@ -840,7 +810,7 @@ A value-object construction can only be refused by its invariant, so there pytho
 // unit test — wrap the mutating call
 expect(order.addLine("…", 0)).toThrow()
 // api e2e — the negative path, pinned to a status
-expect(api.orders.getById(ord)).toThrow(404)
+expect(SalesApi.getOrderById(id: ord.id)).toThrow(404)
 ```
 
 **A returned declared error is not a throw.** An operation that answers a declared error by returning it (`operation checkOpen(): string or Closed`) gives the caller a value on every backend. A unit test asserts which arm came back with `toBe` and the error's bare name; the arm's fields are not compared, and `toBe(Closed { … })` is `loom.union-read-undiscriminated`. A `toThrow()` over a call that can only answer that way — nothing on its path throws — is `loom.test-throw-returned-error`.
@@ -866,8 +836,8 @@ Python asserts `o.check_open()["type"] == "Closed"`, .NET `o.CheckOpen().Should(
 api A has routes(of: S) { httpStatus Closed -> 409 }
 
 test e2e "closing a closed order answers its declared error" against n {
-  let o = api.orders.create({ status: "closed" })
-  expect(api.orders.close(o)).toThrow(409)
+  let o = A.createOrder(status: "closed")
+  expect(A.closeOrder(id: o.id)).toThrow(409)
 }
 ```
 

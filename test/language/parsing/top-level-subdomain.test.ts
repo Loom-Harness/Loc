@@ -142,6 +142,7 @@ describe("top-level subdomain composition", () => {
         }
       `),
       "deploy.ddd": `
+        api SalesApi has routes(of: Sales)
         storage primary { type: postgres }
         resource salesState { for: Sales, kind: state, use: primary }
         deployable api {
@@ -149,11 +150,11 @@ describe("top-level subdomain composition", () => {
           contexts: [Sales]
           dataSources: [salesState]
           port: 3000
-        serves: none
+        serves: SalesApi
         }
         test e2e "create a customer" against api {
-          let c = api.customers.create({ name: "Buyer" })
-          let read = api.customers.getById(c)
+          let c = SalesApi.createCustomer(name: "Buyer")
+          let read = SalesApi.getCustomerById(id: c.id)
           expect(read.name).toBe("Buyer")
         }
       `,

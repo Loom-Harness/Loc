@@ -46,6 +46,8 @@ export const messages = {
     `Projection ${p.projection} answers ${p.field} in '${p.members}', in a row that sums up many, so no disclosure can name a row or a person for it. Leave the field out of the \`select\` and the \`group by\`, or read the rows themselves.`,
   "loom.disclosure-unnamed#copy": (p: { unit: unknown; field: unknown }) =>
     `${p.unit} answers ${p.field} as a value of its own, and a disclosure is recorded for a row. Answer the row that holds it, which redacts it and records it.`,
+  "loom.disclosure-unnamed#instance": (p: { record: unknown; workflow: unknown; key: unknown }) =>
+    `response '${p.record}' leaves out '${p.key}', the key of workflow ${p.workflow}, whose reads are recorded: an instance answered without its key has nothing for the read record to name. Add '${p.key}' to '${p.record}'.`,
   "loom.disclosure-unnamed#part": (p: {
     handler: unknown;
     part: unknown;

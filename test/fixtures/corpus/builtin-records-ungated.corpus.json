@@ -65,9 +65,6 @@
     "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
   },
   "apiCaller": {
-    "unattributed": [
-      "api.recount.run (no such aggregate)"
-    ],
     "uncalled": {
       "route:GET /api/workflows/archive/instances/{id}": "getById"
     }

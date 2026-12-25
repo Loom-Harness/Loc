@@ -158,24 +158,24 @@ system WorkflowCreateGate {
 
   test e2e "a workflow's create refuses the caller its aggregate refuses" against d {
     as { id: "carl", tenantId: "acme", role: "clerk" }
-    expect(api.granting.run({ title: "x" })).toThrow(403)
-    expect(api.badging.run({ title: "x" })).toThrow(403)
-    expect(api.both.run({ title: "x" })).toThrow(403)
+    expect(DeskApi.startGranting(title: "x")).toThrow(403)
+    expect(DeskApi.startBadging(title: "x")).toThrow(403)
+    expect(DeskApi.startBoth(title: "x")).toThrow(403)
     // The direct create routes refuse the same caller.
-    expect(api.grants.create({ title: "x" })).toThrow(403)
-    expect(api.badges.create({ title: "x" })).toThrow(403)
-    expect(api.grants.all().total).toBe(0)
-    expect(api.badges.all().total).toBe(0)
+    expect(DeskApi.createGrant(title: "x")).toThrow(403)
+    expect(DeskApi.createBadge(title: "x")).toThrow(403)
+    expect(DeskApi.listGrants().total).toBe(0)
+    expect(DeskApi.listBadges().total).toBe(0)
 
     as { id: "hanna", tenantId: "acme", role: "hr" }
-    api.granting.run({ title: "g" })
-    api.badging.run({ title: "b" })
-    expect(api.grants.all().total).toBe(1)
-    expect(api.badges.all().total).toBe(1)
-    let g = api.grants.create({ title: "direct" })
-    let b = api.badges.create({ title: "direct" })
-    expect(api.grants.getById(g).title).toBe("direct")
-    expect(api.badges.getById(b).title).toBe("direct")
+    DeskApi.startGranting(title: "g")
+    DeskApi.startBadging(title: "b")
+    expect(DeskApi.listGrants().total).toBe(1)
+    expect(DeskApi.listBadges().total).toBe(1)
+    let g = DeskApi.createGrant(title: "direct")
+    let b = DeskApi.createBadge(title: "direct")
+    expect(DeskApi.getGrantById(id: g.id).title).toBe("direct")
+    expect(DeskApi.getBadgeById(id: b.id).title).toBe("direct")
   }
 
   test e2e "a reaction's create is judged as the system principal, not as who raised the event" against d {
