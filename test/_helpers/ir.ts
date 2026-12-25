@@ -123,11 +123,25 @@ export function responseRows(
   throw new Error(`responseRows: no context owns '${ent.name}'`);
 }
 
+/** `source` with `has handlers` on every context whose header lacks it, which
+ *  writes the response records a hosted context has to declare. */
+function withHandlers(source: string): string {
+  return source.replace(/\bcontext\s+[A-Z]\w*([^{\n]*)\{/g, (head, clauses: string) => {
+    if (/\bhandlers\b/.test(clauses)) return head;
+    const written = clauses.trim();
+    const words = written.match(/\b(?:is|has)\b/g) ?? [];
+    const clause =
+      written === "" ? "has handlers" : words.at(-1) === "has" ? ", handlers" : ", has handlers";
+    return `${head.slice(0, -1).trimEnd()}${written === "" ? " " : ""}${clause} {`;
+  });
+}
+
 /** Host every context of `source` on one node deployable so the model carries the
- *  declared `<X>Response` records `responseRows` reads.  A source with no
+ *  declared `<X>Response` records `responseRows` reads (`withHandlers`).  A source with no
  *  `system` is wrapped by `withBackendSystem`; one with a `system` gets the
  *  storage, resources and deployable spliced in before the system's closing brace. */
 export function hostSource(source: string, layout = ""): string {
+  source = withHandlers(source);
   const open = /^\s*system\s+[A-Z]\w*[^{]*\{/m.exec(source);
   if (!open) return withBackendSystem(source, "node", { layout }).source;
   let depth = 1;

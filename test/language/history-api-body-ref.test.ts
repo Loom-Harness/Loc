@@ -157,12 +157,12 @@ describe("the unknown-operation list names only what the aggregate has", () => {
     );
 
   it("lists reads only for a read, matching what `of:` accepts", async () => {
-    expect(await availableFor(SYS("Sales.Product.nope()", BARE))).toEqual(["all", "byId"]);
-    expect(await availableFor(SYS("Sales.Product.nope()", CRUD))).toEqual(["all", "byId"]);
+    expect(await availableFor(SYS("SalesApi.Product.nope()", BARE))).toEqual(["all", "byId"]);
+    expect(await availableFor(SYS("SalesApi.Product.nope()", CRUD))).toEqual(["all", "byId"]);
   });
 
   it("names a paged read only once a queryHandler runs it", async () => {
-    expect(await availableFor(paged(SYS("Sales.Product.nope()", BARE)))).toEqual([
+    expect(await availableFor(paged(SYS("SalesApi.Product.nope()", BARE)))).toEqual([
       "all",
       "byId",
       "findAllByNamed",

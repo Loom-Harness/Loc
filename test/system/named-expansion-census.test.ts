@@ -1,3 +1,4 @@
+// Gate for D-WIRE-RECORDS (docs/decisions).
 // Census: phase ② adds to a model only what its source names.
 //
 // Every node the expander puts into a document carries the clause that asked

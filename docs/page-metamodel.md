@@ -1693,7 +1693,6 @@ UiMember:
     UiNotification | UiFunction
   | Page | Component | Store | Area | FrameClause | SubframeClause;
 
-UiApiParam:     'api' name=ID ':' apiRef=[Api:ID];
 UiNotification: 'on' context=[BoundedContext:ID] '.' event=[EventDecl:ID]
                     '(' bind=ID ')' '{' body+=AssignOrCallStmt* '}';
 UiFunction:     'function' name=ID '(' params? ')' ':' returnType=TypeRef

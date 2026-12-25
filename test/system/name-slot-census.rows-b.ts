@@ -90,7 +90,7 @@ export const ROWS_B: Record<string, SlotRow> = {
   "MacroCall.registry": {
     resolves: "loom.tenancy-join-unknown",
     fixture: fx(
-      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org is optimisticallyConcurrent { name: string } } context C has multitenancy(Missing) { aggregate T is optimisticallyConcurrent { name: string } } } }`,
+      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org is optimisticallyConcurrent { name: string } } context C has multitenancy(Missing), handlers { aggregate T is optimisticallyConcurrent { name: string } } } }`,
       "Missing",
     ),
   },

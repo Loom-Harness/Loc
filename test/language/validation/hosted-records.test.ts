@@ -1,3 +1,4 @@
+// Gate for D-WIRE-RECORDS (docs/decisions).
 // A context a deployable hosts writes down the response record of every
 // aggregate and part it holds, or takes `has handlers`
 // (`loom.hosted-context-without-records`); nothing adds them to it.
