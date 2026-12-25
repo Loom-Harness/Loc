@@ -88,6 +88,6 @@ describe("hono grouped aggregation `requires` gate", () => {
     expect(p).toContain(".groupBy(schema.orders.status)");
     expect(
       routes.indexOf('throw new ForbiddenError("Forbidden: projection AdminSalesByStatus'),
-    ).toBeLessThan(routes.indexOf("await readQueryAdminSalesByStatus("));
+    ).toBeLessThan(routes.indexOf("await readQueryAdminSalesByStatusPage("));
   });
 });
