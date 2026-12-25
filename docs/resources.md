@@ -201,10 +201,12 @@ Each resource `use:`s a `storage` whose connection settings sit under
 
 The vocabulary is registry-defined (`src/ir/resource-verbs.ts`). Rules:
 
-- **a refused mail is a 502** (node) — `mail.send` to an invalid recipient, or
-  one the mailer cannot deliver, is logged (`port_call_failed`) and answers 502
-  `problem.upstream-failed`, as a failed port call does. The route's OpenAPI
-  document lists it.
+- **a failed call is a 502** (node) — a resource verb or a call on another
+  service's api that fails, a refused mail included, is logged
+  (`port_call_failed`) and answers 502 `problem.upstream-failed`, as a failed
+  port call does. A `get` of something that is not there (a missing object, a
+  404) is not a failure: it answers absent. The route's OpenAPI document lists
+  the 502.
 - **lexically shadowable** — unlike `currentUser`, the handle is an ordinary
   outer name: a parameter or `let` of the same name shadows it inside its
   scope, and so does a field of the enclosing aggregate, entity, value object,
@@ -408,7 +410,9 @@ talks to AWS with the ambient credentials. `<RESOURCE>_URL_BUCKET` and
 Every resource client reads the host it dials from one env var, decided per
 sourceType in `src/util/resource-env.ts` (`RESOURCE_HOST_ENV`) and read alike by
 all five backends. Point it at a fake, a sidecar or a regional endpoint;
-unset or empty, the client dials the real provider.
+unset or empty, the client dials the real provider. On node an empty variable
+counts as unset for every resource setting (address, bucket, region, directory,
+sender).
 
 | sourceType | host env var | unset |
 |---|---|---|

@@ -1,0 +1,9 @@
+{
+  "title": "a failed resource call answers 502, a missing object answers absent",
+  "doc": "resources",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends answer a failed resource call 500",
+  "behavioural": {}
+}
