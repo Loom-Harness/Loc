@@ -125,10 +125,10 @@ export function startRecordName(workflow: string, createName: string | null = nu
   return `${upperFirst(createName ?? "start")}${upperFirst(workflow)}`;
 }
 
-/** The implicit `Start<W>` record of each workflow whose primary (unnamed,
- *  command-triggered) `create` takes its parameters positionally: a `command`
- *  record of those parameters, in order.  A context that declares a record
- *  of that name keeps its own, and the workflow catches none. */
+/** The implicit record of each command-triggered `create` that takes its
+ *  parameters positionally (`Start<W>`, `<Name><W>` for a named one): a
+ *  `command` record of those parameters, in order.  A context that declares a
+ *  record of that name keeps its own, and that create catches none. */
 export function implicitStartRecords(ctx: CommandBusContext): readonly {
   readonly workflow: WorkflowIR;
   readonly create: CreateIR;
@@ -136,22 +136,22 @@ export function implicitStartRecords(ctx: CommandBusContext): readonly {
 }[] {
   const out: { workflow: WorkflowIR; create: CreateIR; record: PayloadIR }[] = [];
   for (const workflow of ctx.workflows as readonly WorkflowIR[]) {
-    // The create the command route serves: the unnamed command create, else
-    // the first create when it is a named command create.
+    // Every create a command route serves: the unnamed command create (else the
+    // first create when it is a named command create), and each further named
+    // command create.
     const creates = workflow.creates as readonly CreateIR[];
-    const create =
-      creates.find((c) => c.name === null && c.triggerKind === "command") ??
-      (creates[0]?.name != null && creates[0].triggerKind === "command" ? creates[0] : undefined);
-    if (!create || soleRecordParam(create.params, "command") !== undefined) continue;
-    const name = startRecordName(workflow.name, create.name);
-    if ((ctx.payloads ?? []).some((p) => p.name === name)) continue;
-    const fields: FieldIR[] = create.params.map((p) => ({
-      name: p.name,
-      type: p.type,
-      optional: p.type.kind === "optional",
-      ...(p.default ? { default: p.default } : {}),
-    }));
-    out.push({ workflow, create, record: { name, kind: "command", fields, synthesized: true } });
+    for (const create of creates.filter((c) => c.triggerKind === "command")) {
+      if (soleRecordParam(create.params, "command") !== undefined) continue;
+      const name = startRecordName(workflow.name, create.name);
+      if ((ctx.payloads ?? []).some((p) => p.name === name)) continue;
+      const fields: FieldIR[] = create.params.map((p) => ({
+        name: p.name,
+        type: p.type,
+        optional: p.type.kind === "optional",
+        ...(p.default ? { default: p.default } : {}),
+      }));
+      out.push({ workflow, create, record: { name, kind: "command", fields, synthesized: true } });
+    }
   }
   return out;
 }
