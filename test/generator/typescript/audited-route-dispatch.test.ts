@@ -52,7 +52,7 @@ describe("audited routes defer dispatch past their own transaction", () => {
     expect(routes, "no yard/dispatch.ts emitted").toBeDefined();
     const src = routes![1];
     expect(src).toMatch(
-      /await work\.transaction\(async \(work\) => \{\n\s+const parcelRepository = new ParcelRepository\(work\);/,
+      /await work\.transaction\(async \(work\) => \{\n\s+const parcelRepository: HandedParcelRepository = new ParcelRepository\(work\);/,
     );
     expect(src).not.toMatch(/\bevents\b|ambientWork/);
   });
