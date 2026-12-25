@@ -10,5 +10,56 @@
     "python",
     "vanilla"
   ],
-  "note": "Every frozen backend refuses a projection over a masked source (`loom.target-frozen-unsupported`, `read:maskedSource@projection`)."
+  "note": "Every frozen backend refuses a projection over a masked source (`loom.target-frozen-unsupported`, `read:maskedSource@projection`).",
+  "authzGate": {
+    "//": "A read mask redacts inside a 200; the fixture's own `test e2e` reads each surface as both roles.",
+    "getById GET /api/emps/{id}": "maskIsNotAStatus",
+    "find GET /api/emps": "maskIsNotAStatus"
+  },
+  "authzLadder": {
+    "//": [
+      "Which rows a masked `where` or `group by` answers would tell the value, so the read asks for the mask's role.  Neither harness principal is `hr`, so both arms are 403."
+    ],
+    "seed": {
+      "path": "/api/emps",
+      "body": {
+        "name": "ladder",
+        "team": "core",
+        "pay": 1
+      }
+    },
+    "gated": [
+      {
+        "label": "a group by over a masked field needs the mask",
+        "method": "GET",
+        "path": "/api/projections/pay_band",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "a where over a masked field needs the mask",
+        "method": "GET",
+        "path": "/api/projections/well_paid?min=1",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "a query handler that reads such a projection needs the mask",
+        "method": "GET",
+        "path": "/api/reports/well_paid?min=1",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      }
+    ],
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
 }

@@ -22,7 +22,6 @@
 //
 // What a value was computed from is the label flow's answer (`mask-flow.ts`).
 
-import { type ProjectionReadMasks, projectionReadMasks } from "../plan/projection-mask-reads.js";
 import type {
   AggregateIR,
   CommandHandlerIR,
@@ -67,10 +66,8 @@ import {
   flowScope,
 } from "./mask-members.js";
 import { applyHandlerProjectionReadGates } from "./policy-read-gates.js";
+import { type ProjectionReadMasks, projectionReadMasks } from "./projection-read-masks.js";
 import { ignoringDrops } from "./read-scope.js";
-
-/** A folded projection with a masked column. */
-const masksState = (p: ProjectionIR): boolean => p.stateFields.some((f) => f.maskUnless);
 
 /** A read's `ignoring` stance — which capability query-filters it skips. */
 interface BypassStance {
@@ -575,10 +572,17 @@ function withWorkflowGates(workflows: WorkflowIR[], scope: ReadScope): WorkflowI
   });
 }
 
+/** Whether `p` reads a folded projection's rows, whose columns carry masks of
+ *  their own. */
+const overFold = (p: ProjectionIR): boolean => p.query?.sourceKind === "projection";
+
 /** `p` with what `masks` hides written on it: the row fields, and the gate of a
  *  `where` or a `group by` that reads a masked member. */
-function withReadMasks(p: ProjectionIR, { rowMasks, gate }: ProjectionReadMasks): ProjectionIR {
-  if (!p.query || (rowMasks.length === 0 && !gate)) return p;
+function withReadMasks(
+  p: ProjectionIR,
+  { rowMasks, joinMasks, gate }: ProjectionReadMasks,
+): ProjectionIR {
+  if (!p.query || (rowMasks.length === 0 && joinMasks.length === 0 && !gate)) return p;
   const own = p.query.requires;
   const requires =
     !gate || (own && conjoins(own, gate)) ? own : conjoinPredicates([...(own ? [own] : []), gate]);
@@ -588,6 +592,7 @@ function withReadMasks(p: ProjectionIR, { rowMasks, gate }: ProjectionReadMasks)
       ...p.query,
       ...(requires ? { requires } : {}),
       ...(rowMasks.length > 0 ? { rowMasks } : {}),
+      ...(joinMasks.length > 0 ? { joinMasks } : {}),
     },
   };
 }
@@ -599,7 +604,7 @@ export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts:
   const all = contexts.flatMap((c) => c.aggregates);
   if (
     !all.some(carriesFieldMask) &&
-    !contexts.some((c) => c.policyReadGates?.length || c.projections.some(masksState))
+    !contexts.some((c) => c.policyReadGates?.length || c.projections.some(overFold))
   )
     return contexts;
   return contexts.map((ctx) => {
