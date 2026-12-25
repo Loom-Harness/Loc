@@ -1,0 +1,526 @@
+{
+  "case": "row-lists",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/flats",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/flats/{id}/take",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/flats/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "kept": [],
+        "labels": {
+          "more": null,
+          "name": "l",
+          "tags": [
+            "a",
+            "b"
+          ]
+        },
+        "lines": [],
+        "notes": [
+          "a",
+          "b",
+          "taken"
+        ],
+        "spare": null
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/flats/{id}/keep",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/flats/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "kept": [
+          "p"
+        ],
+        "labels": {
+          "more": null,
+          "name": "l",
+          "tags": [
+            "a",
+            "b"
+          ]
+        },
+        "lines": [],
+        "notes": [
+          "p",
+          "kept"
+        ],
+        "spare": null
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/flats/{id}/line",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/flats/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "kept": [
+          "p"
+        ],
+        "labels": {
+          "more": null,
+          "name": "l",
+          "tags": [
+            "a",
+            "b"
+          ]
+        },
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "labels": {
+              "more": null,
+              "name": "l",
+              "tags": [
+                "a",
+                "b"
+              ]
+            },
+            "more": [
+              "p",
+              "kept"
+            ],
+            "sku": "s",
+            "tags": [
+              "p",
+              "kept"
+            ]
+          }
+        ],
+        "notes": [
+          "p",
+          "kept",
+          "lined"
+        ],
+        "spare": null
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/flats/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/flats",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "kept": [
+              "k"
+            ],
+            "labels": {
+              "more": [
+                "d"
+              ],
+              "name": "l",
+              "tags": [
+                "c"
+              ]
+            },
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "labels": {
+                  "more": null,
+                  "name": "l",
+                  "tags": [
+                    "a",
+                    "b"
+                  ]
+                },
+                "more": [
+                  "p",
+                  "kept"
+                ],
+                "sku": "s",
+                "tags": [
+                  "p",
+                  "kept"
+                ]
+              }
+            ],
+            "notes": [
+              "u"
+            ],
+            "spare": {
+              "more": null,
+              "name": "s",
+              "tags": [
+                "e"
+              ]
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "DELETE",
+      "path": "/api/flats/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/foldeds",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/foldeds/{id}/line",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/foldeds/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "labels": {
+              "more": [],
+              "name": "f",
+              "tags": [
+                "n"
+              ]
+            },
+            "more": [],
+            "sku": "s",
+            "tags": [
+              "n"
+            ]
+          }
+        ],
+        "notes": [
+          "n",
+          "lined"
+        ]
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/foldeds/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/foldeds",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "lines": [
+            {
+              "id": "<volatile:key>",
+              "labels": {
+                "more": [],
+                "name": "f",
+                "tags": [
+                  "n"
+                ]
+              },
+              "more": [],
+              "sku": "s",
+              "tags": [
+                "n"
+              ]
+            }
+          ],
+          "notes": [
+            "u"
+          ]
+        }
+      ]
+    },
+    {
+      "seq": 15,
+      "method": "DELETE",
+      "path": "/api/foldeds/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/wholes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/wholes/{id}/line",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/wholes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "labels": {
+          "more": [
+            "m"
+          ],
+          "name": "l",
+          "tags": [
+            "a"
+          ]
+        },
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "labels": {
+              "more": [
+                "m"
+              ],
+              "name": "l",
+              "tags": [
+                "a"
+              ]
+            },
+            "more": [],
+            "sku": "s",
+            "tags": [
+              "n"
+            ]
+          }
+        ],
+        "notes": [
+          "a",
+          "lined"
+        ]
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/wholes/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/wholes",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "labels": {
+            "more": [],
+            "name": "l",
+            "tags": [
+              "c"
+            ]
+          },
+          "lines": [
+            {
+              "id": "<volatile:key>",
+              "labels": {
+                "more": [
+                  "m"
+                ],
+                "name": "l",
+                "tags": [
+                  "a"
+                ]
+              },
+              "more": [],
+              "sku": "s",
+              "tags": [
+                "n"
+              ]
+            }
+          ],
+          "notes": [
+            "u"
+          ]
+        }
+      ]
+    },
+    {
+      "seq": 21,
+      "method": "DELETE",
+      "path": "/api/wholes/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "PATCH",
+      "path": "/api/flats",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/flats",
+        "instance": "/api/flats",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/flats",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/flats",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/flats/{id}/take",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Flat {id} not found",
+        "instance": "/api/flats/{id}/take",
+        "params": {
+          "type": "C.Flat"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/flats/{id}/take",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Flat {id} not found",
+        "instance": "/api/flats/{id}/take",
+        "params": {
+          "type": "C.Flat"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/flats/{id}/take",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Flat {id} not found",
+        "instance": "/api/flats/{id}/take",
+        "params": {
+          "type": "C.Flat"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/flats/{id}/keep",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "tags is required",
+            "pointer": "/tags"
+          }
+        ],
+        "instance": "/api/flats/{id}/keep",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}
