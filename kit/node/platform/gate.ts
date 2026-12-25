@@ -36,7 +36,7 @@ const recordOf = (row: object): RowRecord => {
 
 /** A store was handed a row no gated function made ready for it.  The code that wrote
  *  around them is wrong, not the request, so this is answered as a 500. */
-export class UngatedRow extends Error {
+class UngatedRow extends Error {
   constructor(message: string) {
     // The log line of a 500 holds the message alone.
     super(`${message} (UngatedRow)`);
