@@ -75,7 +75,6 @@ import { commandNameIn } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
 import { rateLimitArmLines } from "./error-ladder.js";
-import { plainNameImports } from "./explicit-handlers/dispatch-files.js";
 import { failureSchemas } from "./explicit-handlers/responses.js";
 import { instanceAnswer, servedInstanceReads } from "./instance-answer.js";
 import { recordSchema } from "./record-body.js";
@@ -618,8 +617,7 @@ export function buildWorkflowsFile(
     );
   }
   // Every name another module declares is a reference: the finalizer writes each
-  // slot's import from the ones that survive.  The statement renderer still
-  // spells some names as text (`plainNameImports`).
+  // slot's import from the ones that survive.
   const lines = [
     "// Auto-generated.  Do not edit by hand.",
     `import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`,
@@ -631,7 +629,8 @@ export function buildWorkflowsFile(
     tsImportSlot(barrel("events")),
     tsImportSlot(NODE_MODULES.realtime),
     ...WORKFLOW_RUNTIME_SLOTS,
-    ...plainNameImports(body, [ctx]),
+    tsImportSlot(barrel("value-objects")),
+    tsImportSlot(barrel("services")),
     "",
     tsDeclSlot(enumSchemaDecls(enumPool(ctx))),
     tsDeclSlot(valueObjectSchemaDecls(valueObjectPool(ctx), { decimal: "exact" })),

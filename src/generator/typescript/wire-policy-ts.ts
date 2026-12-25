@@ -10,7 +10,7 @@ import {
   type WireRejectionClass,
   wireSentence,
 } from "../../ir/util/wire-policy.js";
-import { renderTsExpr } from "./render-expr.js";
+import { renderModuleExpr } from "./render-module-expr.js";
 import { wireProjectionValue } from "./repository-wire-builder.js";
 import { T, TT } from "./ts-symbols.js";
 
@@ -50,7 +50,7 @@ export function tsRuleParams(
     const entry = `${JSON.stringify(name)}: ${value}`;
     if (!seenWhen) return [entry];
     const viewer = "__viewer";
-    const holds = renderTsExpr(seenWhen, { thisName: "this", principalExpr: viewer });
+    const holds = renderModuleExpr(seenWhen, { thisName: "this", principalExpr: viewer });
     return [
       `...(((${viewer}: ${TT.User} | null) => ${viewer} !== null && (${holds}))((${T.requestContext}()?.currentUser ?? null) as ${TT.User} | null) ? { ${entry} } : {})`,
     ];
