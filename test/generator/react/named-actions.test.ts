@@ -10,7 +10,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 async function reactFiles(uiBody: string): Promise<Map<string, string>> {
   return generateSystemFiles(`
     system Demo {
-      subdomain S { context C { aggregate Customer { name: string } } }
+      subdomain S { context C has handlers { aggregate Customer { name: string } } }
       ui Web { ${uiBody} }
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }

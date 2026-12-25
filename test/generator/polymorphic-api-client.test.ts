@@ -31,7 +31,7 @@ system Poly {
     }
   }
   subdomain Y {
-    context Yard {
+    context Yard has handlers {
       aggregate Slot has crud { label: string }
     }
   }

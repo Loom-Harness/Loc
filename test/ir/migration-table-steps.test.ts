@@ -57,7 +57,7 @@ const ecto = (steps: readonly MigrationStep[]) => steps.flatMap(renderEctoStep).
 const FLOW = (wf: string, proj: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       event OrderPlaced { orderId: Order id, total: int }
       aggregate Order is optimisticallyConcurrent {
         total: int
@@ -123,11 +123,11 @@ const NOTES = (noteIn: "A" | "B", name = "Note") => {
   return `
 system Shop {
   subdomain Notes {
-    context A {
+    context A has handlers {
       aggregate Keep is optimisticallyConcurrent { name: string }
      ${noteIn === "A" ? note : ""}
     }
-    context B {
+    context B has handlers {
       aggregate Other is optimisticallyConcurrent { name: string }
      ${noteIn === "B" ? note : ""}
     }
@@ -198,7 +198,7 @@ describe("table step — cross-context move (one module)", () => {
 const SPLIT = (noteIn: "Notes" | "Archive") => `
 system Shop {
   subdomain Notes {
-    context A {
+    context A has handlers {
       aggregate Keep is optimisticallyConcurrent { name: string }
      ${
        noteIn === "Notes"
@@ -212,7 +212,7 @@ system Shop {
     noteIn === "Archive"
       ? `
   subdomain Archive {
-    context B {
+    context B has handlers {
       aggregate Note is optimisticallyConcurrent { text: string  contains lines: Line[]  entity Line { sku: string } }
     }
   }`
@@ -284,11 +284,11 @@ const LEDGER = (
   return `
 system Rent {
   subdomain Leasing {
-    context Leases {
+    context Leases has handlers {
       aggregate Unit is optimisticallyConcurrent { code: string }
      ${otherIn === "Leases" ? other : ""}${ledgerIn === "Leases" ? ledger : ""}
     }
-    context Ledgers {
+    context Ledgers has handlers {
       aggregate Account is optimisticallyConcurrent { code: string }
      ${otherIn === "Ledgers" ? other : ""}${ledgerIn === "Ledgers" ? ledger : ""}
     }

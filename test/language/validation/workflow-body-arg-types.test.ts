@@ -18,7 +18,7 @@ import { parseString } from "../../_helpers/parse.js";
 const sys = (members: string) => `
 system Demo {
   subdomain S {
-    context C {
+    context C has handlers {
       valueObject Coin { amount: decimal  currency: string }
       event Placed { qty: int }
       aggregate Order has crud {

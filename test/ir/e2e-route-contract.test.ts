@@ -53,7 +53,7 @@ const sys = (orderDecl: string, body: string, opts: { extra?: string; repo?: str
   bindUiApis(`
   system S {
     subdomain D {
-      context Sales {
+      context Sales has handlers {
         aggregate ${orderDecl} {
           code: string
           qty: int

@@ -57,7 +57,7 @@ async function emit(body: string): Promise<{
 const model = (criterionBody: string, platform = "dotnet"): string => `
   system Acme {
     subdomain Registry {
-      context Fleet {
+      context Fleet has handlers {
         criterion Live of Car = ${criterionBody}
         abstract aggregate Vehicle { name: string  retired: bool }
         aggregate Car extends Vehicle { doors: int  filter Live }

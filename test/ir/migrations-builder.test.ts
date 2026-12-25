@@ -734,7 +734,7 @@ describe("buildMigrations — table/aggregate rename intent (M-T2.1)", () => {
   const SRC = (aggName: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate ${aggName} is optimisticallyConcurrent {
         total: int
         tags: Tag id[]
@@ -837,12 +837,12 @@ describe("buildMigrations — sibling reference-collection targetFk cascade (M-T
   const SRC = (aggName: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate ${aggName} is optimisticallyConcurrent { total: int }
     }
   }
   subdomain Fulfilment {
-    context Shipping {
+    context Shipping has handlers {
       aggregate Shipment is optimisticallyConcurrent { parcels: Orders.${aggName} id[] }
     }
   }
@@ -2251,7 +2251,7 @@ describe("buildMigrations — shape-coverage rename cascade (M-T2.1 c)", () => {
     const TPC = (name: string) => `
 system Fleet {
   subdomain Reg {
-    context Reg {
+    context Reg has handlers {
       abstract aggregate Vehicle is optimisticallyConcurrent { name: string }
       aggregate ${name} extends Vehicle is optimisticallyConcurrent { doors: int }
       aggregate Truck extends Vehicle is optimisticallyConcurrent { axles: int }
@@ -2276,7 +2276,7 @@ system Fleet {
     const DOC = (name: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate ${name} is optimisticallyConcurrent { customer: Customer id  total: int }
       aggregate Customer is optimisticallyConcurrent { name: string }
     }
@@ -2298,7 +2298,7 @@ system Shop {
     const EMB = (name: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate ${name} is optimisticallyConcurrent {
         customer: Customer id
         total: int
@@ -2333,7 +2333,7 @@ system Shop {
     const ES = (name: string) => `
 system Tally {
   subdomain Core {
-    context Core {
+    context Core has handlers {
       event Bumped { tally: ${name} id, by: int }
       aggregate ${name} persistedAs: eventLog {
         total: int
@@ -2388,7 +2388,7 @@ describe("buildMigrations — reshape detection (M-T2.4)", () => {
   const SHAPED = (shape: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Cart is optimisticallyConcurrent {
         customer: Customer id
         total: int
@@ -2483,7 +2483,7 @@ system Shop {
     const HIER = (layout: string) => `
 system Fleet {
   subdomain Registry {
-    context Reg {
+    context Reg has handlers {
       abstract aggregate Party is optimisticallyConcurrent { name: string }
       aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
       aggregate Sponsor extends Party is optimisticallyConcurrent { rating: int }
@@ -2525,7 +2525,7 @@ system Fleet {
   const WITH_CHILDREN = (shape: string, extra = "") => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       valueObject Line { sku: string  qty: int }
       aggregate Cart is optimisticallyConcurrent {
         owner: string
@@ -2716,7 +2716,7 @@ describe("diffSchema — decimal bounds (M-T2.14)", () => {
   const MONEY_SOURCE = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent {
         total: money
       }
@@ -2944,7 +2944,7 @@ describe("field defaults reach the add-column diff only (M-T2.16)", () => {
   const src = (aggBody: string, extra = "") => `
 system P {
   subdomain S {
-    context C {
+    context C has handlers {
       enum Tier { Free, Pro }
       aggregate A is optimisticallyConcurrent { ${aggBody} }
     }
@@ -3185,7 +3185,7 @@ ${extra}
     const withPart = (agg: string, part: string) => `
 system P {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate A is optimisticallyConcurrent {
         name: string ${agg}
         contains legs: Leg[]
@@ -3731,7 +3731,7 @@ describe("buildMigrations — the inferred rename reaches the caller (F-3)", () 
   const SRC = (field: string) => `
 system M {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate Part is optimisticallyConcurrent { sku: string  ${field}: string }
     }
   }

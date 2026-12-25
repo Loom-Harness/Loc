@@ -37,7 +37,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SRC = (platform: string) => `
 system Svc5 {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate Bill has crud { amount: money }
       domainService Calc {
         operation quote(km: int, rate: money): money {

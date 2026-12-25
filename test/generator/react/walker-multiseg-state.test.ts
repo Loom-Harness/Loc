@@ -10,7 +10,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const sys = (stateDecl: string, handler: string): string => `
   valueObject Address { city: string  zip: string }
   system S {
-    subdomain M { context C { aggregate Thing has crud { name: string } } }
+    subdomain M { context C has handlers { aggregate Thing has crud { name: string } } }
     ui WebApp {
       page Form {
         route: "/form"

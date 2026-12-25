@@ -16,6 +16,8 @@ system S {
   subdomain D {
     permissions { close }
     context Ord {
+      response OrderResponse { code: string  done: bool }
+      response BoxResponse { label: string }
       aggregate Order has crud {
         code: string
         done: bool

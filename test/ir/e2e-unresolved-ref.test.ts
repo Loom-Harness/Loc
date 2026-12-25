@@ -18,7 +18,7 @@ import { buildLoomModel } from "../_helpers/index.js";
 const SOURCE = (body: string): string => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       enum Status { Draft, Placed }
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string

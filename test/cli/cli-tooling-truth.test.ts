@@ -357,7 +357,7 @@ describe("ddd i18n — model-relative defaults", () => {
 // ---------------------------------------------------------------------------
 
 const SHARED_DDL = `
-  context Orders {
+  context Orders has handlers {
     aggregate Order {
       total: int
       operation bump() { total := total + 1 }

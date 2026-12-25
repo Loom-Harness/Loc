@@ -32,7 +32,7 @@ system R {
       enum Unused { X, Y }
       aggregate Pol has crud { name: string }
     }
-    context B {
+    context B has handlers {
       aggregate Clm has crud { kind: A.Kind  addr: A.Addr  title: string }
     }
   }

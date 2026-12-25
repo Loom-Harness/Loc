@@ -60,7 +60,7 @@ ${subdomains}
 
 const ONE_SUBDOMAIN = sys(`  subdomain S {
     permissions { read }
-    context C {
+    context C has handlers {
       aggregate Thing is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
     }
   }`);
@@ -69,7 +69,7 @@ const ONE_SUBDOMAIN = sys(`  subdomain S {
  *  from a ui, so it must NOT resolve to either one. */
 const AMBIGUOUS = sys(`  subdomain S {
     permissions { read }
-    context C {
+    context C has handlers {
       aggregate Thing is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
     }
   }

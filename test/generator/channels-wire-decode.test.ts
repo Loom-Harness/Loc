@@ -294,7 +294,7 @@ describe("F-019 — broker consumer wire decode (node)", () => {
 const MULTI = `
 system Multi {
   subdomain S {
-    context Producer {
+    context Producer has handlers {
       published event Done { job: Job id  at: datetime }
       aggregate Job has crud {
         state: string = "open"

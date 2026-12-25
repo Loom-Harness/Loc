@@ -23,7 +23,7 @@ system Acme {
   subdomain Sales {
     tenancy using Organization
     permissions { found }
-    context Orders {
+    context Orders has handlers {
       aggregate Order is tenantOwned has crud {
         status: string
         operation place() {
@@ -38,13 +38,14 @@ system Acme {
         retention: work
       }
     }
-    context Accounts {
+    context Accounts has handlers {
       aggregate Organization has crud { name: string }
       policy { write Organization requires currentUser.permissions.contains(found) }
     }
   }
   subdomain Fulfilment {
     context Shipping {
+      response ShipmentResponse { orderRef: string  status: string }
       aggregate Shipment is tenantOwned has crud {
         orderRef: string
         status: string

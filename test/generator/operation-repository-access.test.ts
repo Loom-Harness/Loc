@@ -42,7 +42,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SRC = (platform: string) => `
 system FieldOps {
   subdomain Core {
-    context Ops {
+    context Ops has handlers {
       aggregate Technician {
         name: string
       }

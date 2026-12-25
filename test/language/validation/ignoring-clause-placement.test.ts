@@ -147,7 +147,7 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
     const singleRow = (wfBody: string, svcBody = "return true") => `
       system S {
         capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-        subdomain D { context C {
+        subdomain D { context C has handlers {
           criterion Big(min: int) of Order = this.total > min
           aggregate Order is softDeletable, optimisticallyConcurrent {
             total: int

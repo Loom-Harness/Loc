@@ -15,7 +15,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 const system = (body: string) => `
 system R {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
 ${body}
   } }
   storage pg { type: postgres }
@@ -34,8 +34,8 @@ async function collisions(body: string): Promise<string[]> {
 const twoContexts = (deployables: string) => `
 system R {
   subdomain S {
-    context Alpha { aggregate Folder { title: string  contains items: Item[]  entity Item { body: string } } }
-    context Zeta { aggregate Thing { body: string } }
+    context Alpha has handlers { aggregate Folder { title: string  contains items: Item[]  entity Item { body: string } } }
+    context Zeta has handlers { aggregate Thing { body: string } }
   }
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }

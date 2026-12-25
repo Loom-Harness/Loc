@@ -25,7 +25,7 @@ const CLEAN = `context Sales {
 }
 `;
 
-const BARE = `context Sales {
+const BARE = `context Sales has handlers {
   aggregate Order { customer: Customer }
   aggregate Customer { name: string }
 }
@@ -120,7 +120,7 @@ describe("agent-tool catalog", () => {
   });
 
   it("loom_apply_patch renames a declaration and its cross-references", async () => {
-    const withRef = `context Sales {
+    const withRef = `context Sales has handlers {
   aggregate Order { customer: Customer id }
   aggregate Customer { name: string }
 }
@@ -227,7 +227,7 @@ describe("agent-tool catalog", () => {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none }
-  subdomain Selling { context Sales {
+  subdomain Selling { context Sales has handlers {
     aggregate Order has crud { ${fields} }
   } }
 }

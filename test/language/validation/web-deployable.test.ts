@@ -11,7 +11,7 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 // ---------------------------------------------------------------------------
 
 const BASE = `
-  subdomain M { context C { aggregate A is optimisticallyConcurrent { x: int } } }
+  subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
 `;
 
 const sys = (body: string): string => `

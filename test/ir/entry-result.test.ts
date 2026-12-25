@@ -19,7 +19,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (members: string, platform = "node") => `
   system Bank {
     subdomain D {
-      context Ledger {
+      context Ledger has handlers {
         error Insufficient { needed: int }
         error Declined { available: int }
         payload Receipt { left: int }

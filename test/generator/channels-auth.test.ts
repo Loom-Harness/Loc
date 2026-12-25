@@ -34,7 +34,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const fixture = (storageType: string, channel: string): string => `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order has crud {
         customerId: string
         status: string
@@ -52,6 +52,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
+      response ShipmentResponse { orderRef: string  status: string }
       aggregate Shipment has crud {
         orderRef: string
         status: string

@@ -321,7 +321,7 @@ const maskSinkWitness = (platform: string, aggBody: string, ctxExtra = ""): stri
 system S {
   roles { hr }
   user { id: string  role: string }
-  subdomain M { context C {
+  subdomain M { context C has handlers {
     aggregate P has crud {
       name: string
       ssn: string mask unless currentUser.role == hr
@@ -342,6 +342,7 @@ const ledgerWitness = (platform: string, members: string, layout = ""): string =
 system Bank {
   subdomain D {
     context Ledger {
+      response AccountResponse { balance: int }
       error Insufficient { needed: int }
       aggregate Account has crud {
         balance: int

@@ -26,7 +26,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
   system NullFilter {
     subdomain S {
-      context C {
+      context C has handlers {
         aggregate Step has crud {
           label: string
           answeredAt: datetime?

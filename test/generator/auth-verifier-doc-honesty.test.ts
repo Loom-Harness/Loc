@@ -49,7 +49,7 @@ const SRC = (audience: string) => `system S {
     enforcement: opt
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID")${audience} }
   }
-  subdomain M { context C {
+  subdomain M { context C has handlers {
     aggregate Doc has crud { title: string }
   } }
   storage primary { type: postgres }

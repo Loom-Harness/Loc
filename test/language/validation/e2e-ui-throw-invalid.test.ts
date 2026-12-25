@@ -31,7 +31,7 @@ const CODE = "loom.e2e-ui-throw-invalid";
 const system = (target: string, body: string): string => `
   system S {
     subdomain D {
-      context C {
+      context C has handlers {
         aggregate Technician is optimisticallyConcurrent, has crud {
           name: string
           skill: string
@@ -61,7 +61,7 @@ ${body}
 const fullstack = (body: string): string => `
   system S {
     subdomain D {
-      context C {
+      context C has handlers {
         aggregate Technician is optimisticallyConcurrent, has crud {
           name: string
           skill: string
@@ -162,7 +162,7 @@ describe("toThrow in a ui e2e body — rejected, never silently weakened", () =>
     const src = `
       system S {
         subdomain D {
-          context C {
+          context C has handlers {
             aggregate Technician is optimisticallyConcurrent {
               name: string
               invariant name.length > 0

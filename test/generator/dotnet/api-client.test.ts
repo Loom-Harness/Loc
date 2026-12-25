@@ -35,6 +35,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
+      response ShipmentResponse { orderCode: string  status: string  rowVersion: int }
       aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string  status: string }
       command CreateShipment { orderCode: string  status: string }
       commandHandler CreateShipment(cmd: CreateShipment): Shipment id {

@@ -212,6 +212,7 @@ loom.heex-handler-name-collision
 loom.heex-stateful-component-reused
 loom.history-not-audited
 loom.history-read-placement
+loom.hosted-context-without-records
 loom.hosted-type-name-collision
 loom.i18n-duplicate
 loom.i18n-source-invalid

@@ -9,7 +9,7 @@ import { validate } from "../../src/api/index.js";
 const SRC = (opts: { agg?: string; ret?: string; handler?: "query" | "command" } = {}) => `
 system S {
   subdomain Sales {
-    context Ordering {
+    context Ordering has handlers {
       aggregate Order ${opts.agg ?? "has crud"} { code: string }
       ${opts.handler === "command" ? "commandHandler" : "queryHandler"} ListOrders()${
         opts.handler === "command" ? "" : `: ${opts.ret ?? "Order paged"}`

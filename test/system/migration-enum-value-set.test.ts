@@ -42,7 +42,7 @@ import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { theSystem } from "../_helpers/system-view.js";
 
 const NODE = (decl: string, field: string) => `system M {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     ${decl}
     aggregate Appt { label: string  skill: ${field}  note: string?  derived display: string = label }
   } }
@@ -93,7 +93,7 @@ describe("an enum's value set reaches the schema", () => {
 
   it("a NULLABLE enum column spells the null arm", async () => {
     const sql = await initialSql(`system M {
-      subdomain S { context C {
+      subdomain S { context C has handlers {
         ${ENUM3}
         aggregate Appt { label: string  skill: Skill?  derived display: string = label }
       } }
@@ -322,7 +322,7 @@ migration "remap-dentist" { sql "UPDATE c.appts SET skill = 'gp' WHERE skill = '
 // the column's recorded `enumMembers`.
 describe("loom.migration-enum-narrowed on an unchecked column", () => {
   const ARRAY_ONLY = (decl: string) => `system M {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     ${decl}
     aggregate Appt { label: string  tags: Skill[] }
   } }
@@ -332,7 +332,7 @@ describe("loom.migration-enum-narrowed on an unchecked column", () => {
 language Domain { term Appt { plural: Appts } }
 `;
   const PROJECTION = (decl: string) => `system M {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     ${decl}
     aggregate Appt { label: string  skill: Skill }
     event Booked { appt: Appt id  skill: Skill }

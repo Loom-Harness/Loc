@@ -68,7 +68,7 @@ describe("top-level subdomain composition", () => {
       `,
       "sales.ddd": `
         subdomain Sales {
-          context Sales {
+          context Sales has handlers {
             aggregate Customer is optimisticallyConcurrent, has crud {
               name: string
               invariant name.length > 0
@@ -81,7 +81,7 @@ describe("top-level subdomain composition", () => {
       // different file — proves cross-file `currentUser` threading.
       "hr.ddd": `
         subdomain People {
-          context People {
+          context People has handlers {
             enum EmployeeStatus { Active, Terminated }
             aggregate Employee is optimisticallyConcurrent, has crud {
               name: string
@@ -132,7 +132,7 @@ describe("top-level subdomain composition", () => {
       `,
       "domain.ddd": withPlurals(`
         subdomain Sales {
-          context Sales {
+          context Sales has handlers {
             aggregate Customer is optimisticallyConcurrent, has crud {
               name: string
               invariant name.length > 0
@@ -209,7 +209,7 @@ describe("top-level subdomain composition", () => {
       `,
       "sales.ddd": `
         subdomain Sales {
-          context Sales {
+          context Sales has handlers {
             aggregate Customer is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
           }
         }

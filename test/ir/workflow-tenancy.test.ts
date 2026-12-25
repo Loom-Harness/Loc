@@ -30,8 +30,8 @@ const sys = ({ gate, tenancy = true, platform = "node", grants }: Shape) => `sys
   subdomain M {
     permissions { ops  wide implies ops }
     ${tenancy ? "tenancy using Org" : ""}
-    context D { aggregate Org has crud { name: string } }
-    context C {
+    context D has handlers { aggregate Org has crud { name: string } }
+    context C has handlers {
       aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
       event Went { p: P id }
       workflow W ${gate ? `requires ${gate} ` : ""}{

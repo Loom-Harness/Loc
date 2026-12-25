@@ -35,7 +35,7 @@ system Shop {
   }
 
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       valueObject Address {
         street: string${sep}
         city: string${sep}

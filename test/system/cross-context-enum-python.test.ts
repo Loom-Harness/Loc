@@ -21,11 +21,11 @@ import { pyFile } from "../_helpers/python-layout.js";
 const src = (deployables: string): string => `
 system R {
   subdomain S {
-    context A {
+    context A has handlers {
       published enum Kind { Fire, Theft }
       aggregate Pol has crud { name: string derived display: string = name }
     }
-    context B {
+    context B has handlers {
       aggregate Clm has crud {
         kind: A.Kind
         title: string

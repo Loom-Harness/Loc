@@ -180,6 +180,8 @@ describe("channelPlan", () => {
 system Acme {
   subdomain Sales {
     context Orders {
+      response OrderResponse { status: string }
+      response ShipmentResponse { orderRef: Order id  status: string }
       aggregate Order has crud {
         status: string
         operation place() {
@@ -254,6 +256,8 @@ system Acme {
 system Acme {
   subdomain Sales {
     context Orders {
+      response OrderResponse { status: string }
+      response ShipmentResponse { orderRef: Order id  status: string }
       aggregate Order has crud {
         status: string
         operation place() {
