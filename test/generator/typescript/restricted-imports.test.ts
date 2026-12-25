@@ -65,6 +65,19 @@ describe("the table", () => {
       line: 'import { reactionTo } from "../platform/auth/callers";',
       admits: ["host/scheduler.ts"],
     },
+    "the caller is the `work`'s": {
+      line: 'import { requestContext } from "../platform/obs/als";',
+      admits: [
+        "sales/order.ts",
+        "platform/auth/middleware.ts",
+        "platform/obs/command.ts",
+        "platform/ambient-work.ts",
+      ],
+    },
+    "a module takes its caller from its `work`": {
+      line: 'import { requireCurrentUser } from "../platform/auth/middleware";',
+      admits: ["sales/read-scopes.ts", "platform/ambient-work.ts"],
+    },
     "only a body with a `with` block": {
       line: 'import { inTenant } from "../platform/auth/callers";',
       admits: ["sales/dispatch.ts", "sales-api/routes.ts", "host/workflows.ts"],

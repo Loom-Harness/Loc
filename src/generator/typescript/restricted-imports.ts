@@ -20,8 +20,10 @@ import {
   isStoreFile,
   NODE_FILES,
   NODE_MODULES,
+  obsFile,
+  obsModule,
 } from "./layout.js";
-import { ON_THE_BRIDGE, UNCONVERTED } from "./store-imports.js";
+import { AMBIENT_READERS, ON_THE_BRIDGE, UNCONVERTED } from "./store-imports.js";
 
 /** Modules that are not stores and keep the tables for good. */
 const WIRING: ReadonlySet<string> = new Set([
@@ -94,6 +96,10 @@ const KINDS = {
   unconverted: (path) => UNCONVERTED.some((u) => u.file.test(path)),
   /** Still opens its repositories for the ambient caller. */
   onTheBridge: (path) => ON_THE_BRIDGE.some((m) => m.file.test(path)),
+  /** Still asks the ambient frame who the caller is. */
+  ambientReader: (path) => AMBIENT_READERS.some((m) => m.file.test(path)),
+  /** The log's frame: ids, the logger and the running command. */
+  obs: (path) => path.startsWith(obsFile("x").slice(0, -"x.ts".length)),
 } as const satisfies Record<string, (path: string) => boolean>;
 
 type ModuleKind = keyof typeof KINDS;
@@ -206,6 +212,19 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["inTenant", "asPrincipal"],
     only: ["onTheBridge"],
     why: "only a body with a `with` block runs for another caller",
+  },
+  {
+    // Who the caller is stands on the `work`.  The frame may name somebody else.
+    from: (module) => `~/${module}` === obsModule("als"),
+    names: ["requestContext"],
+    only: ["ambientReader", "auth", "obs", "bridge"],
+    why: "the caller is the `work`'s; the list of those that read the ambient frame only shrinks",
+  },
+  {
+    from: (module) => `~/${module}` === authModule("middleware"),
+    names: ["requireCurrentUser", "currentEventOrigin"],
+    only: ["ambientReader", "bridge"],
+    why: "a module takes its caller from its `work`; the list of those that ask the frame only shrinks",
   },
   {
     from: (module) => `~/${module}` === authModule("middleware"),

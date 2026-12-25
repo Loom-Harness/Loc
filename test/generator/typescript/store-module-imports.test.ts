@@ -7,16 +7,20 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ref } from "../../../src/generator/_imports/symbol.js";
 import { tsNamed } from "../../../src/generator/_imports/ts.js";
-import { ON_THE_BRIDGE, UNCONVERTED } from "../../../src/generator/typescript/store-imports.js";
+import {
+  AMBIENT_READERS,
+  ON_THE_BRIDGE,
+  UNCONVERTED,
+} from "../../../src/generator/typescript/store-imports.js";
 import { TsOutputMap } from "../../../src/generator/typescript/ts-output.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const write = (file: string, text: string) => () => new TsOutputMap("t").set(file, `${text}\n`);
 const refused = /only a store module/;
-const corpus = (name: string): string =>
+const corpus = (name: string, platform = "node"): string =>
   fs
     .readFileSync(path.resolve(__dirname, `../../fixtures/corpus/${name}.ddd`), "utf8")
-    .replaceAll("__PLATFORM__", "node");
+    .replaceAll("__PLATFORM__", platform);
 
 describe("the database handle", () => {
   const opened = `const x = ${ref(tsNamed("~/platform/store", "sqlOf"))};`;
@@ -142,5 +146,36 @@ describe("the shrinking list of modules on the bridge", async () => {
     expect(write("sales/dispatch.ts", line)).not.toThrow();
     for (const file of ["sales/order.repository.ts", "sales/order.hatch.ts", "host/scheduler.ts"])
       expect(write(file, line), file).toThrow(/takes the `work` of its entry/);
+  });
+});
+
+// What is left before a `with` block can stop opening the ambient frame.
+describe("the shrinking list of modules that ask the ambient frame", async () => {
+  const mikro = "node { persistence: mikroorm }";
+  const apps = await Promise.all(
+    [
+      corpus("tenant-with"),
+      corpus("tenant-closed"),
+      corpus("tenant-membership"),
+      corpus("tenant-links-sharing", mikro),
+    ].map((model) => generateSystemFiles(model)),
+  );
+  const asking = apps.flatMap((files) =>
+    [...files]
+      .filter(([, text]) =>
+        /\b(?:requestContext|requireCurrentUser|currentEventOrigin)\(\)/.test(text),
+      )
+      .map(([file]) => file.split("/").slice(1).join("/")),
+  );
+
+  it("is this long, and only gets shorter", () => {
+    expect(AMBIENT_READERS).toHaveLength(12);
+  });
+
+  it.each(AMBIENT_READERS.map((m) => [String(m.file), m] as const))("%s still asks it", (_, m) => {
+    expect(
+      asking.some((file) => m.file.test(file)),
+      `no app needs it: delete the entry for ${m.asks}`,
+    ).toBe(true);
   });
 });
