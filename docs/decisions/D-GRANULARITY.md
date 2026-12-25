@@ -1,5 +1,7 @@
 # D-GRANULARITY — storage bindings are per-context, not per-aggregate
 
+**Reference:** [ch 14 § `resource`](../language-reference/14-apis-storage-resources-channels.md#resource)
+
 **Status:** PINNED.
 
 **Problem.** Two proposals disagree:

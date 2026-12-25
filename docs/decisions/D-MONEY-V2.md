@@ -1,5 +1,7 @@
 # D-MONEY-V2 — `Money` is a built-in value object over `money`, with an ISO 4217 `Currency`
 
+**Reference:** [ch 03 § `valueObject`](../language-reference/03-domain-modeling.md#valueobject), [ch 04 § `money` — precise column, string on the wire](../language-reference/04-type-system.md#money--precise-column-string-on-the-wire)
+
 **Status:** PINNED.
 
 **Problem.** `money` is a precise amount with no currency.  Every model that

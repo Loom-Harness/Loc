@@ -1,5 +1,7 @@
 # D-GATE-LADDER — one refusal order for every request on an aggregate row, on every backend
 
+**Reference:** [ch 06 § The refusal order](../language-reference/06-behavior-and-statements.md#the-refusal-order)
+
 **Status:** owner ruling, 2026-11-13; applied to operation routes, `can_<op>`, the canonical `destroy`, the generic `update` and the polymorphic base read on all five backends.
 
 **Decision.** A request on an aggregate row is refused in one order:

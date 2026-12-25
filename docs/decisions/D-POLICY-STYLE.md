@@ -1,5 +1,7 @@
 # D-POLICY-STYLE — authorization grammar shape
 
+**Reference:** [ch 17 § `policy { … }` — the `local` floor and `deny`](../language-reference/17-auth.md#policy-----the-local-floor-and-deny)
+
 **Status:** PINNED.
 
 **Decision.** Authorization is expressed in dedicated **`policy { }`

@@ -21,7 +21,7 @@
 // (`portKitSource`) holds `UpstreamFailed`, which a mailer client raises too.
 
 import { ref } from "../../../../generator/_imports/symbol.js";
-import { tsNamed } from "../../../../generator/_imports/ts.js";
+import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
 import { renderHonoBaseLogCall } from "../../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES, tsSignatureName } from "../../../../generator/_symbols/plan.js";
 import { renderOperationReturnType } from "../../../../generator/typescript/emit/aggregate.js";
@@ -293,7 +293,7 @@ export function emitPortsRuntime(
     `    const result = await Promise.race([`,
     `      call(opts),`,
     `      new Promise<never>((_, reject) => {`,
-    "        timer = setTimeout(() => reject(new Error(`timed out after " +
+    `        timer = setTimeout(() => reject(new ${jsGlobal("Error")}(\`timed out after ` +
       PORT_CALL_TIMEOUT_MS +
       " ms`)), " +
       PORT_CALL_TIMEOUT_MS +
