@@ -65,17 +65,17 @@ system SeveralDatabases {
   }
 
   test e2e "a gate that queries reads its own context's database" against shop {
-    let b = api.bills.create({ ref: "held", amt: 4 })
-    let h = api.holds.create({ ref: "other" })
-    api.holds.update(h, { ref: "held" })
-    expect(api.holds.getById(h).ref).toBe("held")
-    expect(api.holds.all({ sort: "ref", dir: "asc" }).items.length).toBe(1)
-    expect(api.bills.settle(b)).toThrow(403)
-    expect(api.bills.getById(b).amt).toBe(4)
-    api.holds.destroy(h)
-    api.bills.settle(b)
-    expect(api.bills.getById(b).amt).toBe(0)
-    api.bills.destroy(b)
+    let b = ShopApi.createBill(ref: "held", amt: 4)
+    let h = ShopApi.createHold(ref: "other")
+    ShopApi.updateHold(id: h.id, ref: "held")
+    expect(ShopApi.getHoldById(id: h.id).ref).toBe("held")
+    expect(ShopApi.listHolds(sortKey: "ref", sortDir: "asc").items.length).toBe(1)
+    expect(ShopApi.settleBill(id: b.id)).toThrow(403)
+    expect(ShopApi.getBillById(id: b.id).amt).toBe(4)
+    ShopApi.destroyHold(id: h.id)
+    ShopApi.settleBill(id: b.id)
+    expect(ShopApi.getBillById(id: b.id).amt).toBe(0)
+    ShopApi.destroyBill(id: b.id)
   }
 
   test e2e "an event raised in one database reaches a reactor of the other" against shop {

@@ -186,49 +186,49 @@ system WorkflowCreateGate {
 
   test e2e "a reaction's create is judged as the system principal, not as who raised the event" against d {
     as { id: "hanna", tenantId: "globex", role: "hr" }
-    let r = api.requests.create({ title: "asked" })
-    api.requests.submit(r)
+    let r = DeskApi.createRequest(title: "asked")
+    DeskApi.submitRequest(id: r.id)
     // `hr` passes this gate, the reaction to what `hr` did does not.
-    expect(api.grants.all().total).toBe(0)
-    expect(api.receipts.all().total).toBe(1)
+    expect(DeskApi.listGrants().total).toBe(0)
+    expect(DeskApi.listReceipts().total).toBe(1)
   }
 
   test e2e "a refused caller learns nothing of the check between the load and the operation" against d {
     as { id: "hanna", tenantId: "initech", role: "hr" }
-    let b = api.budgets.create({ amount: 10, labels: [] })
+    let b = DeskApi.createBudget(amount: 10, labels: [])
     as { id: "carl", tenantId: "initech", role: "clerk" }
-    expect(api.desk.spendSomeHandler({ id: b.id, by: 99 })).toThrow(403)
-    expect(api.desk.spendSomeHandler({ id: b.id, by: 4 })).toThrow(403)
+    expect(DeskApi.spendSomeHandler(id: b.id, by: 99)).toThrow(403)
+    expect(DeskApi.spendSomeHandler(id: b.id, by: 4)).toThrow(403)
     as { id: "hanna", tenantId: "initech", role: "hr" }
-    expect(api.desk.spendSomeHandler({ id: b.id, by: 99 })).toThrow(422)
-    api.desk.spendSomeHandler({ id: b.id, by: 4 })
-    expect(api.budgets.getById(b).amount).toBe(6)
+    expect(DeskApi.spendSomeHandler(id: b.id, by: 99)).toThrow(422)
+    DeskApi.spendSomeHandler(id: b.id, by: 4)
+    expect(DeskApi.getBudgetById(id: b.id).amount).toBe(6)
     // `hr` may not read the note, so may not write it; the rest of a patch goes through.
-    expect(api.budgets.update(b, { note: "n" })).toThrow(403)
-    api.budgets.update(b, { amount: 7 })
-    expect(api.budgets.getById(b).amount).toBe(7)
+    expect(DeskApi.updateBudget(id: b.id, note: "n")).toThrow(403)
+    DeskApi.updateBudget(id: b.id, amount: 7)
+    expect(DeskApi.getBudgetById(id: b.id).amount).toBe(7)
   }
 
   test e2e "a refused caller learns nothing of the value a precondition proves for the operation" against d {
     as { id: "hanna", tenantId: "umbrella", role: "hr" }
-    let b = api.budgets.create({ amount: 10, labels: [] })
+    let b = DeskApi.createBudget(amount: 10, labels: [])
     as { id: "carl", tenantId: "umbrella", role: "clerk" }
-    expect(api.desk.assignSponsorHandler({ id: b.id })).toThrow(403)
+    expect(DeskApi.assignSponsorHandler(id: b.id)).toThrow(403)
     as { id: "hanna", tenantId: "umbrella", role: "hr" }
-    expect(api.desk.assignSponsorHandler({ id: b.id })).toThrow(422)
-    api.budgets.update(b, { sponsor: "ann" })
-    api.desk.assignSponsorHandler({ id: b.id })
-    expect(api.budgets.getById(b).owner).toBe("ann")
-    let other = api.budgets.create({ amount: 1, labels: ["a", "b"], extras: ["c"] })
-    let bare = api.budgets.create({ amount: 1, labels: ["a", "b"] })
-    expect(api.desk.copyLabelsHandler({ id: b.id, source: bare.id }).labels.length).toBe(2)
-    expect(api.budgets.getById(b).labels.length).toBe(2)
-    expect(api.budgets.getById(b).extras).toBe(null)
-    expect(api.desk.copyLabelsHandler({ id: b.id, source: other.id }).extras.length).toBe(1)
-    expect(api.budgets.getById(b).labels.length).toBe(1)
-    expect(api.budgets.getById(b).extras.length).toBe(1)
-    expect(api.desk.takeTwiceHandler({ id: b.id })).toBe(2)
-    expect(api.budgets.getById(b).amount).toBe(7)
+    expect(DeskApi.assignSponsorHandler(id: b.id)).toThrow(422)
+    DeskApi.updateBudget(id: b.id, sponsor: "ann")
+    DeskApi.assignSponsorHandler(id: b.id)
+    expect(DeskApi.getBudgetById(id: b.id).owner).toBe("ann")
+    let other = DeskApi.createBudget(amount: 1, labels: ["a", "b"], extras: ["c"])
+    let bare = DeskApi.createBudget(amount: 1, labels: ["a", "b"])
+    expect(DeskApi.copyLabelsHandler(id: b.id, source: bare.id).labels.length).toBe(2)
+    expect(DeskApi.getBudgetById(id: b.id).labels.length).toBe(2)
+    expect(DeskApi.getBudgetById(id: b.id).extras).toBe(null)
+    expect(DeskApi.copyLabelsHandler(id: b.id, source: other.id).extras.length).toBe(1)
+    expect(DeskApi.getBudgetById(id: b.id).labels.length).toBe(1)
+    expect(DeskApi.getBudgetById(id: b.id).extras.length).toBe(1)
+    expect(DeskApi.takeTwiceHandler(id: b.id)).toBe(2)
+    expect(DeskApi.getBudgetById(id: b.id).amount).toBe(7)
   }
 }
 
