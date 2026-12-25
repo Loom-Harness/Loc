@@ -14,12 +14,12 @@ transaction; `transactional` holds that transaction from the first read.
 
 **Decision.** (b). **The rule, stated once:** a workflow's command body writes at
 ONE write point (the plan's `workflowWritePoint`,
-`src/ir/plan/workflow-write-point.ts`).  Its state row, every aggregate change
-and the outbox rows of its durable `emit`s commit there together; nothing is
-written before it, so a failure anywhere keeps nothing of the body's own.  A
-workflow without `transactional` (`end`) stages every write it reaches — a loop
-iteration's or a branch's change, a parent created ahead of its children, a
-delete — and writes them in that order inside one transaction opened at its end.
+`src/ir/plan/workflow-write-point.ts`).  Its state row and the outbox rows of its
+durable `emit`s commit there together; nothing is written before it, so a failure
+anywhere keeps nothing of the body's own.  The body changes no aggregate itself
+(`loom.workflow-changes-aggregate`): the commands it sends do.  A workflow
+without `transactional` that sends no command into its own database (`end`)
+writes inside one transaction opened at its end.
 A workflow without it that sends a command into its own database (`from-send`)
 opens the transaction at the first such send, and the rest of the body runs in
 it.  A `transactional` workflow (`held`) holds the transaction from its first
@@ -44,7 +44,7 @@ visible choice when the reads must hold until the commit.
 delete each reach a write and then fail; nothing is kept, and the
 `transactional` twin keeps nothing either.  `test/fixtures/corpus/workflow-end-commit-state-row.ddd`:
 a failed stateful run keeps no row and no instance.  `test/behavioral/delivery-relay.mjs`
-(end-commit): the commit itself fails after the staged writes and the outbox rows
+(end-commit): the commit itself fails after the outbox rows
 ran, and nothing persists or is delivered.
 
 **Enforced by:** `test/fixtures/corpus/workflow-block-transaction.ddd`, `test/fixtures/corpus/workflow-end-commit.ddd`, `test/fixtures/corpus/workflow-end-commit-state-row.ddd`, `test/fixtures/corpus/workflow-tx-continuation.ddd`, `test/system/workflow-plan-census.test.ts`
