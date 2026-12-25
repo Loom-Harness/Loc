@@ -298,10 +298,10 @@ export function emitVanillaShellFiles(
   out.set(kernelFile(appName, "GuardError"), renderGuardErrorModule(appModule));
   // The declared-`datetime` column type — a UTC instant at MILLISECOND
   // precision (RS-38).  Every datetime field of every schema is typed as it.
-  out.set(kernelColumnTypeFile(appName, "loom_datetime"), renderLoomDatetimeModule());
+  out.set(kernelColumnTypeFile(appName, "datetime"), renderLoomDatetimeModule());
   // The single value-object column type + value-object equality — every VO
   // column is typed as it and every VO `==` calls it.
-  out.set(kernelColumnTypeFile(appName, "loom_value_object"), renderLoomValueObjectModule());
+  out.set(kernelColumnTypeFile(appName, "value_object"), renderLoomValueObjectModule());
   // The read/write seam: every emitted read composes a stored value object
   // from its leaf columns here, every write decomposes it (records-emit.ts).
   out.set(platformFile(appName, "RepoRecords"), renderRecordsModule(appModule));

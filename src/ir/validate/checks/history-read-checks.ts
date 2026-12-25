@@ -134,25 +134,35 @@ function unpagedLists(h: QueryHandlerIR, ctx: BoundedContextIR): Refusal[] {
   const out: Refusal[] = [];
   const visit = (s: WorkflowStmtIR): void => {
     if (s.kind === "instance-let" && s.read.op === "all") {
-      const p = { handler: h.name, workflow: s.workflowName, row };
       out.push({
         code: "loom.instance-read-unpaged",
         message:
           s === returned
-            ? diagMessage("loom.instance-read-unpaged", p)
-            : diagMessage("loom.instance-read-unpaged#computed", p),
+            ? diagMessage("loom.instance-read-unpaged", {
+                handler: h.name,
+                workflow: s.workflowName,
+                row,
+              })
+            : diagMessage("loom.instance-read-unpaged#computed", {
+                handler: h.name,
+                workflow: s.workflowName,
+              }),
         origin: s.origin,
       });
     }
     if (s.kind === "projection-let" && s.read.op === "all" && !s.single) {
-      const p = { handler: h.name, projection: s.projectionName, row };
       out.push({
         code: "loom.projection-read-unpaged",
         message:
           s === returned
-            ? diagMessage("loom.projection-read-unpaged", p)
+            ? diagMessage("loom.projection-read-unpaged", {
+                handler: h.name,
+                projection: s.projectionName,
+                row,
+              })
             : diagMessage("loom.projection-read-unpaged#computed", {
-                ...p,
+                handler: h.name,
+                projection: s.projectionName,
                 folded: (ctx.projections ?? []).some(
                   (x) => x.name === s.projectionName && isMaterializedProjection(x),
                 ),

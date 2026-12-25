@@ -81,7 +81,7 @@ describe("feliz invariant validation — the operation form", () => {
       ),
     );
     expect(fs).toContain(
-      'if (cpLength form.newName < 3) then Some ("field.min-length", "Must be at least 3 characters", [ ("min", box 3) ])',
+      'if (codePointLength form.newName < 3) then Some ("field.min-length", "Must be at least 3 characters", [ ("min", box 3) ])',
     );
   });
 });

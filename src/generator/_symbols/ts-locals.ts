@@ -350,9 +350,10 @@ function declaredIn(t: Token, s: Scan): Scope | undefined {
 }
 
 /** A name the build tool substitutes (`__APP_BASENAME__`) is not one. */
-const RESERVED_LOCAL = /^_{2,}[A-Za-z]\w*(?<!_)$/;
+export const RESERVED_LOCAL = /^_{2,}[A-Za-z]\w*(?<!_)$/;
 
-function wordFor(name: string): string {
+/** The word for a reserved name, before any clash is settled. */
+export function wordFor(name: string): string {
   // `__orderLine__0`: named after something the model declares, so it is the
   // word already; the counter only tells two of them apart until here.
   const declared = /^_+([A-Za-z]\w*?)__\d+(\w*)$/.exec(name);
@@ -372,6 +373,12 @@ function firstAt(tokens: readonly Token[], at: number): number {
     else high = mid;
   }
   return low;
+}
+
+/** Every name `code` binds or reads, apart from members and object keys. */
+export function namesRead(code: string): string[] {
+  const s = scan(code);
+  return s.tokens.filter((t) => ["name", "shorthand"].includes(readingOf(t, s))).map((t) => t.name);
 }
 
 /** The names of `sites` that a function binds itself around their site: an

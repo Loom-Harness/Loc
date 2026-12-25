@@ -32,7 +32,7 @@ public sealed class OrderLine
         if (!(this.Quantity > 0)) throw new DomainException("Line quantity must be positive", DomainErrorKind.Invariant, "Orders.Order.rule.lineQuantityMustBePositive", "/quantity", new System.Collections.Generic.Dictionary<string, object?> { ["quantity"] = this.Quantity });
     }
 
-    public sealed class __State
+    public sealed class State
     {
         public OrderLineId Id { get; init; } = default!;
         public OrderId ParentId { get; init; } = default!;
@@ -40,14 +40,14 @@ public sealed class OrderLine
         public int Quantity { get; init; } = default!;
     }
 
-    public static OrderLine _Create(__State s)
+    public static OrderLine Restore(State state)
     {
-        var e = new OrderLine();
-        e.Id = s.Id;
-        e.ParentId = s.ParentId;
-        e.ProductId = s.ProductId;
-        e.Quantity = s.Quantity;
-        e.AssertInvariants();
-        return e;
+        var orderLine = new OrderLine();
+        orderLine.Id = state.Id;
+        orderLine.ParentId = state.ParentId;
+        orderLine.ProductId = state.ProductId;
+        orderLine.Quantity = state.Quantity;
+        orderLine.AssertInvariants();
+        return orderLine;
     }
 }

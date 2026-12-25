@@ -43,6 +43,14 @@
         "expect": "error",
         "match": "loom\\.target-unsupported",
         "reason": "the MikroORM event store scopes no stream by tenant; `persistence: mikroorm` refuses a `tenantOwned` event-sourced aggregate at generate time"
+      },
+      "java": {
+        "issue": "#7487",
+        "expect": "fail",
+        "tests": {
+          "a bypassing retrieval reads every tenant's streams": "/api/orders/\\S+/events → 404"
+        },
+        "reason": "frozen target: no scaffolded event-stream read (a listed known difference), so the test stops at its last step; the tenant reads before it pass"
       }
     }
   },
