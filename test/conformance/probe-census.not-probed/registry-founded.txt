@@ -5,6 +5,7 @@ d: requires on GET /api/member_erasures :: a gate is outside what the generator 
 d: requires on GET /api/member_erasures/{id} :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on GET /api/orgs/search :: no member of any role satisfies not !currentUser.isSystem
 d: requires on GET /api/projections/my_org :: no member of any role satisfies not !currentUser.isSystem
+d: requires on GET /api/projections/my_org :: no member of any role satisfies not !currentUser.isSystem
 d: requires on POST /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on POST /api/members :: no member of any role satisfies not currentUser.isSystem || currentUser.permissions.contains("core.membersManage")
 d: requires on POST /api/members/{id}/change_role :: a gate is outside what the generator evaluates: currentUser.isSystem || currentUser.permissions.contains("core.membersManage") && (currentUser.isSystem || currentUser.role == "admin" || (role != "admin" && role != "admin"))

@@ -1,3 +1,0 @@
-{
-  "test/system/named-expansion-census.test.ts#3326ccbbe5 :: ir-differs": {"n": 3, "why": "a page read through an aggregate-shaped handle, as the other table fixtures"}
-}
