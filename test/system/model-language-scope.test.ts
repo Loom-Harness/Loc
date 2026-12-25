@@ -169,6 +169,8 @@ const UNSCOPED: Record<string, string> = {
   "src/api/migrate.ts migrationStatusModels": "delegates to `migrationStatus`",
   "src/api/migrate.ts recordMigrationModels": "delegates to `recordPendingMigrations`",
   "src/system/deployable-view.ts systemForSchema": "copies the system and marks audited members",
+  "src/system/deployable-view.ts viewForEmission":
+    "rewrites authorization predicates, which spell no plural",
   "src/system/i18n-catalog.ts buildMessageCatalog": "keys and texts carry names as written",
   "src/system/i18n-catalog.ts renderMessageCatalog": "keys and texts carry names as written",
   "src/system/i18n-catalog.ts buildMessageSites": "keys and texts carry names as written",
