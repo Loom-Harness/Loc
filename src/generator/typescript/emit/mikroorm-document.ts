@@ -41,7 +41,7 @@ import {
   pagedReturnType,
 } from "../repository-document-builder.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
-import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
+import { implementedPorts, repoPortImportSlot } from "../repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import {
   applySavedVersion,
@@ -267,7 +267,7 @@ export function renderMikroDocumentRepository(
       ];
 
   const body = lines(
-    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     ...mikroWorkMembers(database),
     "",
     `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,

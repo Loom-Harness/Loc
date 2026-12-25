@@ -71,7 +71,11 @@ describe("repository ports (audit S7)", () => {
 
   it("the concrete repository implements its port (compile-proven adapter)", async () => {
     const repo = get(await files(), "c/order.repository.ts");
-    expect(repo).toContain("export class OrderRepository implements OrderRepositoryPort {");
-    expect(repo).toContain('import type { OrderRepositoryPort } from "./repository-ports";');
+    expect(repo).toContain(
+      "export class OrderRepository implements OrderRepositoryPort, HandedOrderRepository {",
+    );
+    expect(repo).toMatch(
+      /import type \{\s*HandedOrderRepository,\s*OrderRepositoryPort,?\s*\} from "\.\/repository-ports";/,
+    );
   });
 });

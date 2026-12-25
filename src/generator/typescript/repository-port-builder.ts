@@ -65,6 +65,10 @@ const handedRepoName = (aggName: string): string => `Handed${aggName}Repository`
 export const handedRepoRef = (aggName: string): string =>
   refType(tsNamed(PORT_POOL_MODULE, handedRepoName(aggName)));
 
+/** What a repository class implements: the reads, and what a handler's body holds. */
+export const implementedPorts = (aggName: string): string =>
+  `${repoPortRef(aggName)}, ${handedRepoRef(aggName)}`;
+
 /** Where a module's import of the ports it references goes. */
 export const repoPortImportSlot = (): string => tsImportSlot(PORT_POOL_MODULE);
 
