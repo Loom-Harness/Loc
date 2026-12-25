@@ -539,6 +539,7 @@ ui WebApp {
 | `loom.link-arg-type` | an argument does not fit the parameter's declared type |
 | `loom.link-params-undeclared` | the page's route has placeholders but the page declares no parameters |
 | `loom.link-no-route` | the page has no `route:` |
+| `loom.link-path-string` | a `to:` written as a path of the app (`"/orders"`) in a ui on the reference pair; an in-page `#anchor` or an absolute URL is allowed |
 | `loom.link-position` | a page link written anywhere but a link target |
 
 A walker primitive, component or ui function keeps its name over a top-level page of the same name, and a store, api or channel parameter over an area of the same name.

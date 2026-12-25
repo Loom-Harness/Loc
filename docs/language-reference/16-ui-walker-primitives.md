@@ -229,7 +229,7 @@ body: Stack {
   Section { Heading { "Typography", level: 2 }, Text { "Plain text" }, id: "typography" },
   Paper { Alert { "Saved.", title: "Done", color: "green" }, padding: "md" },
   Sticky { Toolbar { Button { "Save", variant: "primary" }, label: "Actions" }, top: 0 },
-  Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Display" } },
+  Breadcrumbs { Anchor { "Home", to: Home() }, Text { "Display" } },
   Tabs {
     Tab { "Overview", Text { "Overview body" } },
     Tab { "Details", Text { "Details body" } }
@@ -383,7 +383,7 @@ Stack {
   Heading { "Typography", level: 2 },
   Text { "Plain text" }, Bold { "Bold text" }, Italic { "Italic text" }, InlineCode { "ddd generate system" },
   Badge { "Beta" },
-  Anchor { "Loom docs", to: "/docs" },
+  Anchor { "Loom docs", to: "https://loom.example/docs" },
   Empty { "Nothing here yet." },
   Skeleton { count: 3 },
   Loader { size: "sm" },
@@ -1504,7 +1504,7 @@ Feliz emits `let PageBox (props: {| title: string; children: ReactElement |}) = 
 
 ```
 Dropdown { trigger: Avatar { decorative: true }, label: "Account",
-  Anchor { "Profile", to: "/profile" }, Anchor { "Billing", to: "/billing" } }
+  Anchor { "Profile", to: Profile() }, Anchor { "Billing", to: Billing() } }
 ```
 
 `trigger:` is the markup the menu button shows; the positionals are the menu's items; `label:` is the menu's accessible name. The button carries `aria-haspopup="menu"` and `aria-expanded`; the open menu is `role="menu"`. Enter, Space or ArrowDown on the button opens the menu and moves focus into it; Escape closes it and returns focus to the button; a click outside closes it. Every design pack renders that contract with its own menu component.
