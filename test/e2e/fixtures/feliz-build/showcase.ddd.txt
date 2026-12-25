@@ -138,10 +138,12 @@ system Storefront {
       body: Stack {
         Heading { "Products", level: 1 },
         Button { "Load names", onClick: loadSamples },
-        Stack { For { each: samples, n => Card { n } } },
         Button { "Add a product", to: "/products/new" },
         Button { "See the table", to: "/products/table" },
-        Button { "Back home", to: "/" }
+        Button { "Back home", to: "/" },
+        // Last: the emitted F# of a nested `For` does not compile with a
+        // sibling after it.
+        Stack { For { each: samples, n => Card { n } } }
       }
     }
     // The sorted / paged / filtered `Table`, over rows written in the page.

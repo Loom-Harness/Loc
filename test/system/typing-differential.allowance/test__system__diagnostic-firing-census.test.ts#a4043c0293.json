@@ -1,3 +1,0 @@
-{
-  "test/system/diagnostic-firing-census.test.ts#a4043c0293 :: ir-differs": {"n": 4, "why": "re-keyed: the model gained the response records it was given out of sight before"}
-}

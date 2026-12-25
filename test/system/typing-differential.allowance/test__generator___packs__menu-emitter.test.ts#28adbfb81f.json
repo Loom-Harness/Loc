@@ -1,0 +1,3 @@
+{
+  "test/generator/_packs/menu-emitter.test.ts#28adbfb81f :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

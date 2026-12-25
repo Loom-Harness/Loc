@@ -1,0 +1,4 @@
+{
+  "test/generator/react/generator-react.test.ts#10f0dbeb44 :: nobody-knows": {"n": 1, "why": "a construct the spliced handler records reach that the pass does not type", "issue": "#8074"},
+  "test/generator/react/generator-react.test.ts#10f0dbeb44 :: unknown{no-rule}": {"n": 1, "why": "a construct the spliced handler records reach that the pass does not type", "issue": "#8074"}
+}

@@ -1,0 +1,4 @@
+{
+  "test/language/unknown-type-hint.test.ts#0b0cbbb3ff :: nobody-knows": {"n": 3, "why": "an unknown type written on purpose; `has handlers` copies the field into the context's records"},
+  "test/language/unknown-type-hint.test.ts#0b0cbbb3ff :: unknown{unresolved-type}": {"n": 3, "why": "an unknown type written on purpose; `has handlers` copies the field into the context's records"}
+}

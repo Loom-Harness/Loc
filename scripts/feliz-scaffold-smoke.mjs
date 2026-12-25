@@ -31,7 +31,7 @@ async function main() {
   // the table render, and the empty state below them.
   await page.getByRole("main").getByRole("link", { name: "Products" }).click();
   await page.getByRole("heading", { name: "Products" }).waitFor({ timeout: 10000 });
-  await page.getByRole("toolbar").getByRole("button", { name: "Add three" }).waitFor();
+  await page.getByRole("toolbar").getByRole("button", { name: "Add three" }).click();
   await page.getByTestId("products-list").getByRole("columnheader", { name: "Name" }).waitFor();
   await page.getByText("Prices are on request.").waitFor();
 

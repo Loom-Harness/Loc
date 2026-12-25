@@ -1,0 +1,3 @@
+{
+  "test/generator/_walker/e2e-render-multi-backend.test.ts#f6245454c4 :: ir-differs": {"n": 2, "why": "re-keyed: the fixture gained `has handlers` and `routes(of:)` so its frontend has routes to call; a scaffold-synthesised member chain and the spliced records lower differently from the pass"}
+}
