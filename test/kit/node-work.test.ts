@@ -266,6 +266,79 @@ describe("raised events", () => {
   });
 });
 
+describe("a listener that enters the relay's transaction", () => {
+  const thrown = (log: string[], over: Partial<Delivery> = {}) =>
+    delivery(log, {
+      failed: (_, error) => {
+        throw error;
+      },
+      ...over,
+    });
+
+  it("runs for its own caller, and what it raises goes out before the commit", async () => {
+    const log: string[] = [];
+    await withWork(fake(log), systemScope("relay"), quiet, (work) =>
+      work.transaction(async (work) => {
+        await work.enter(ann, thrown(log), async (work) => {
+          log.push(work.caller.tenant ?? "none");
+          await work.transaction(async (work) => {
+            await sql(work, "effect");
+            await work.raise([event("A")]);
+          });
+          log.push("done");
+        });
+        await sql(work, "mark");
+      }),
+    );
+    expect(log).toEqual([
+      "1:begin",
+      "acme",
+      "2:begin",
+      "2:effect",
+      "2:commit",
+      "done",
+      "deliver A",
+      "1:mark",
+      "1:commit",
+    ]);
+  });
+
+  it("fails with a delivery that throws", async () => {
+    const log: string[] = [];
+    const deliver = () => Promise.reject(new Error("no"));
+    await expect(
+      withWork(fake(log), systemScope("relay"), quiet, (work) =>
+        work.transaction((work) =>
+          work.enter(ann, thrown(log, { deliver }), async (work) => work.raise([event("A")])),
+        ),
+      ),
+    ).rejects.toThrow("no");
+    expect(log).toEqual(["1:begin", "1:rollback"]);
+  });
+
+  it("raises nothing when it failed and the failure was caught", async () => {
+    const log: string[] = [];
+    await withWork(fake(log), systemScope("relay"), delivery(log), (work) =>
+      work.transaction(async (work) => {
+        const failed = work.enter(ann, thrown(log), async (work) => {
+          await work.raise([event("A")]);
+          throw new Error("no");
+        });
+        await expect(failed).rejects.toThrow("no");
+      }),
+    );
+    expect(log).toEqual(["1:begin", "1:commit"]);
+  });
+
+  it("needs an open transaction", async () => {
+    await withWork(fake([]), systemScope("relay"), quiet, async (work) => {
+      await expect(work.enter(ann, quiet, async () => {})).rejects.toThrow(
+        "no transaction is open",
+      );
+    });
+  });
+});
+
 describe("a write apart", () => {
   const record = (work: Work<unknown>, text = "record") =>
     work.apart(systemScope("access record"), (apart) =>

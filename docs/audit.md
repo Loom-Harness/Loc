@@ -85,7 +85,7 @@ await runInOrg(cmd.org, { site: "Billing:1190" }, async (currentUser) => {
   entry does not name the tenant they came from.
 - It is kept when the command fails and its writes are rolled back: entering
   happened either way. It is written once the outermost transaction has settled,
-  before the answer goes out (`platform/settled-writes.ts`).
+  before the answer goes out (`Work.apart` in `platform/work.ts`).
 - A process that dies between the block and the end of the command loses the
   entry. The `tenant-override` log line, written on entry, stays.
 - A command whose work is stored but whose entry cannot be written answers 500.

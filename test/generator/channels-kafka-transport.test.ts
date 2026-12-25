@@ -144,9 +144,7 @@ describe("kafka log transport (M-T4.4 slice 4)", () => {
     );
     // Workflow-less durable producer still boots outbox + relay through the tee.
     const index = files.get("sales_api/host/boot.ts") ?? "";
-    expect(index).toContain(
-      "startOutboxRelay(db, (handle) => channelPublishTee(channelTransports, ",
-    );
+    expect(index).toContain("startOutboxRelay(db, (work) => channelPublishTee(channelTransports, ");
   });
 
   it("provisions the apache/kafka sidecar (never bitnami) and injects the broker URL", async () => {

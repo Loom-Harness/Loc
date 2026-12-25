@@ -90,67 +90,28 @@ describe("MikroORM transactional outbox", () => {
     expect(wf).not.toContain("lastEventId");
   });
 
-  it("captures durable events on the EntityManager, not drizzle", async () => {
-    const wf = (await emit(sys("mikroorm"))).get("api/host/workflows.ts")!;
-    expect(wf).toMatch(
-      /import \{\s*type EntityManager,\s*LockMode,?\s*\} from "@mikro-orm\/postgresql";/,
-    );
-    expect(wf).toContain('import { randomUUID } from "node:crypto";');
-    expect(wf).toMatch(/import \{[^}]*LoomOutboxRow[^}]*\} from "\.\/entities";/);
-    expect(wf).not.toContain('from "drizzle-orm"');
-    expect(wf).toContain(
-      'export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new Set(["OrderPlaced"]);',
-    );
-    expect(wf).toContain("export function createOutboxDispatcher(\n  db: EntityManager,");
-    // The capture forks KEEPING the ambient transaction context, so the row
-    // commits with the aggregate save when the route opened one.
-    expect(wf).toContain("await db.fork({ keepTransactionContext: true }).insert(LoomOutboxRow, {");
-    expect(wf).toContain("id: randomUUID(),");
-    expect(wf).toContain("dispatchedAt: null,");
-    expect(wf).toContain("attempts: 0,");
-    expect(wf).toContain("return; // the relay delivers");
-  });
-
-  it("drains undispatched rows oldest-first and threads the row id onto redelivery", async () => {
-    const wf = (await emit(sys("mikroorm"))).get("api/host/workflows.ts")!;
-    expect(wf).toContain("export function startOutboxRelay(\n  db: EntityManager,");
-    // A FRESH fork per drain — the relay outlives every request.
-    expect(wf).toContain("const em = db.fork();");
-    expect(wf).toContain("{ dispatchedAt: null, deadAt: null },");
-    expect(wf).toContain(
-      '{ orderBy: { occurredAt: "asc" }, limit: batchSize, lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE },',
-    );
-    expect(wf).toContain("__eventId: row.id");
-    expect(wf).toContain(
-      "await tx.nativeUpdate(LoomOutboxRow, { id: row.id }, { dispatchedAt: new Date() });",
-    );
-    // Failure path: bump the attempt counter, dead-letter once at the ceiling.
-    expect(wf).toContain(
-      "await tx.nativeUpdate(LoomOutboxRow, { id: row.id }, { attempts, deadAt: dead ? new Date() : null, lastError: error });",
-    );
-    expect(wf).toContain('event: "event_dead_lettered"');
-    // A poll failure is logged and retried next tick, never an unhandled
-    // rejection from the interval callback.
-    expect(wf).toMatch(
-      /\n {4}\} catch \(err\) \{\n {6}baseLogger\.warn\(\{ event: "outbox_relay_error"[^\n]*\n {6}return false;\n {4}\} finally \{\n {6}draining = false;/,
-    );
+  it("keeps drizzle out of the outbox and its store", async () => {
+    // Import hygiene: what the store does runs in `test/behavioral/workflow-stores.mjs`.
+    const files = await emit(sys("mikroorm"));
+    for (const file of ["host/outbox.ts", "platform/outbox.store.ts", "host/workflows.ts"])
+      expect(files.get(`api/${file}`)!, file).not.toContain('from "drizzle-orm');
   });
 
   it("wraps createApp's dispatcher and starts the relay at boot", async () => {
     const files = await emit(sys("mikroorm"));
     const app = files.get("api/host/app.ts")!;
     expect(app).toContain(
-      'import {\n  createInProcessDispatcher,\n  createOutboxDispatcher,\n  workflowsRoutes,\n} from "./workflows";',
+      'import {\n  createInProcessDispatcher,\n  workflowsRoutes,\n} from "./workflows";',
     );
     expect(app).toContain(
-      "createOutboxDispatcher(db, createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(db, self) }))",
+      "createOutboxDispatcher(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(self) }))",
     );
     const index = files.get("api/host/index.ts")!;
     const boot = files.get("api/host/boot.ts")!;
     expect(boot).toContain(
-      'import {\n  createInProcessDispatcher,\n  createOutboxDispatcher,\n  startOutboxRelay,\n} from "./workflows";',
+      'import {\n  createOutboxDispatcher,\n  startOutboxRelay,\n} from "./outbox";',
     );
-    expect(boot).toContain("const app = createApp(db, createOutboxDispatcher(db, requestEvents));");
+    expect(boot).toContain("const app = createApp(db, createOutboxDispatcher(requestEvents));");
     expect(boot).toContain("const stopOutboxRelay = startOutboxRelay(db, inProcessEvents);");
     expect(boot).toContain("stopOutboxRelay();");
     // …still on the mikro connection, not a pg pool.
@@ -158,18 +119,12 @@ describe("MikroORM transactional outbox", () => {
     expect(index).not.toContain('import * as schema from "./schema";');
   });
 
-  it("leaves the drizzle adapter's outbox byte-identical", async () => {
+  it("keeps MikroORM out of the drizzle adapter's outbox", async () => {
     const files = await emit(sys("drizzle"));
-    const wf = files.get("api/host/workflows.ts")!;
-    expect(wf).toContain("db: NodePgDatabase<typeof schema>,");
-    expect(wf).toContain("if (rows.length > 0) await db.insert(schema.outbox).values(rows);");
-    expect(wf).not.toContain("EntityManager");
-    expect(wf).not.toContain("LoomOutboxRow");
-    // The nullable marker column is optional in drizzle's $inferInsert, so the
-    // allocate literal omits it (the mikro Row class cannot).
-    expect(wf).toContain(
-      "const state: OrderFulfillmentState = (await run.load(key)) ?? { orderId: key, attempts: 0 };",
-    );
+    for (const file of ["host/outbox.ts", "platform/outbox.store.ts", "host/workflows.ts"]) {
+      expect(files.get(`api/${file}`)!, file).not.toContain("EntityManager");
+      expect(files.get(`api/${file}`)!, file).not.toContain("LoomOutboxRow");
+    }
   });
 
   it("no longer refuses to generate (the honest gate it replaced)", async () => {

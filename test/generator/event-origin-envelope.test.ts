@@ -132,10 +132,10 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
     });
 
     it("producer: the outbox row records the origin; the relay re-opens it before publishing", async () => {
-      const wf = get(await gen("node"), "sales_api/host/workflows.ts");
+      const wf = get(await gen("node"), "sales_api/host/outbox.ts");
       expect(wf).toContain("const origin = currentEventOrigin();");
       expect(wf).toContain("const payload = { ...event, __origin: origin };");
-      expect(wf).toContain("const { __origin: origin, ...payload } = row.payload");
+      expect(wf).toContain("const { __origin: origin, ...payload } = message.payload");
       expect(wf).toContain("await runAsEventOrigin(origin, () =>");
       expect(wf).toContain(
         'import {\n  currentEventOrigin,\n  type EventOrigin,\n  runAsEventOrigin,\n} from "../platform/auth/middleware";',
@@ -163,7 +163,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
 
     it("an auth-less deployable keeps the bare row and envelope", async () => {
       const files = await gen("node", false);
-      expect(get(files, "sales_api/host/workflows.ts")).not.toMatch(/\borigin\b\s*[=,)]/);
+      expect(get(files, "sales_api/host/outbox.ts")).not.toMatch(/\borigin\b\s*[=,)]/);
       expect(get(files, "ship_api/host/channels.ts")).not.toContain("tenantid");
       expect(get(files, "ship_api/host/channels.ts")).toContain(
         "        await dispatcher.dispatch(event);",

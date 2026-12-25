@@ -1589,7 +1589,6 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
     expect(wf).not.toContain("drizzle-orm");
     expect(wf).not.toContain("NodePgDatabase");
     expect(wf).not.toMatch(/\bschema\./);
-    expect(wf).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     // The instances' store runs on the EntityManager + Row entity.
     const store = files.get("api/host/workflows.store.ts")!;
     expect(store).not.toContain("drizzle-orm");

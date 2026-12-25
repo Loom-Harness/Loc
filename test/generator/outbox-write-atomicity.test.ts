@@ -131,17 +131,6 @@ const from = (src: string, marker: string): string => {
 // ── node / Hono (drizzle) ───────────────────────────────────────────────────
 
 describe("outbox write atomicity — node/Hono (drizzle)", () => {
-  it("the outbox dispatcher writes the row on the transaction handle it is given", async () => {
-    const files = await emit("node");
-    const wf = fileEndingWith(files, "host/workflows.ts");
-    const record = from(wf, "async recordDurable(");
-    expect(record).toContain("const txDb = tx as NodePgDatabase<typeof schema>;");
-    expect(record).toContain("await txDb.insert(schema.outbox).values(");
-    // The inline `dispatch` arm (relay re-entry, timer emits — no enclosing
-    // write tx) stays on the pool handle; that is the fallback, not the save path.
-    expect(wf).toContain("if (rows.length > 0) await db.insert(schema.outbox).values(rows);");
-  });
-
   it("a transactional workflow records its durable emits inside its own transaction", async () => {
     // Structural: only a crash between commit and a later insert tells the two
     // placements apart, which no booted tier stages.

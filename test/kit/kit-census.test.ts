@@ -57,9 +57,6 @@ describe("runtime kit census", () => {
       // The recorded reads ship with a model that observes a read; its
       // verbatim-copy check is in test/generator/typescript/read-record.test.ts.
       if (f === "platform/recording-reads.ts") continue;
-      // The writes that survive a rollback ship with a deployable that records its
-      // entries into another tenant; the verbatim-copy check is below.
-      if (f === "platform/settled-writes.ts") continue;
       // The caller of a row filter ships with a MikroORM app that has a repository;
       // the verbatim-copy check is below.
       if (f === "platform/caller-filters.ts") continue;
@@ -158,22 +155,6 @@ describe("runtime kit census", () => {
     // In `createApp` it would decide about the rejections of whoever embeds the app.
     const starts = [...out].filter(([, text]) => text.includes("surviveLateStoreCalls();"));
     expect(starts.map(([path]) => path)).toEqual(["d/host/index.ts"]);
-  });
-
-  it("the settled writes ship verbatim, and only where an override is recorded", async () => {
-    const shipped = async (fixture: string) => {
-      const source = readFileSync(join(__dirname, `../fixtures/corpus/${fixture}.ddd`), "utf8");
-      const out = await generateSystemFiles(source.replaceAll("__PLATFORM__", "node"));
-      return out.get("d/platform/settled-writes.ts");
-    };
-    // The finalizer writes the project-root imports relative to the file.
-    expect(await shipped("tenant-with")).toBe(
-      readFileSync(join(root, "platform/settled-writes.ts"), "utf8").replaceAll(
-        "~/platform/",
-        "./",
-      ),
-    );
-    expect(await shipped("change-audited")).toBeUndefined();
   });
 
   it("the write-only marks ship verbatim, and only where a schema has one", async () => {

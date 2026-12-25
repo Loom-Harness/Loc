@@ -24,7 +24,11 @@ export const AMBIENT_READERS: readonly { readonly file: RegExp; readonly asks: s
   { file: /^[^/]+\/history\.store\.ts$/, asks: "the audit entry, and the lineage's trace" },
   { file: /^host\/entities\.ts$/, asks: "the user of a MikroORM row filter read without a caller" },
   { file: /^[^/]+\/audit-stamp\.ts$/, asks: "the stamp of a write without a caller" },
-  { file: /^host\/(?:workflows|outbox)\.ts$/, asks: "the origin an event is kept and delivered with" },
+  {
+    file: /^host\/(?:workflows|outbox)\.ts$/,
+    asks: "the origin an event is kept and delivered with",
+  },
+  { file: /^host\/channels\.ts$/, asks: "the origin an envelope carries" },
   { file: /^[^/]+\/realtime\.ts$/, asks: "the room of a notice" },
   {
     file: /^platform\/delivery\.ts$/,
