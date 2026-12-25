@@ -99,8 +99,8 @@ system TenantClaimName {
   // compares the same pair.  A backend that stamped from a missing claim
   // writes NULL and the filtered read returns 0.
   test e2e "the tenant claim binds by its declared name, not by `tenantId`" against d {
-    let inv = api.invoices.create({ number: "INV-1", amountDue: 100 })
-    let mine = api.billing.listInvoicesByNumber("INV-1")
+    let inv = BillingApi.createInvoice(number: "INV-1", amountDue: 100)
+    let mine = BillingApi.listInvoicesByNumber(n: "INV-1")
     expect(mine.length).toBe(1)
 
     // The write path binds the same claim under its declared name: the
@@ -109,8 +109,8 @@ system TenantClaimName {
     // resolves through the same pair.  A backend that reached for
     // `currentUser.tenantId` on either route (the exact mix-up this fixture
     // exists to expose) 404s the row it just created.
-    api.invoices.update(inv, { number: "INV-1B", amountDue: 250 })
-    let updated = api.invoices.getById(inv)
+    BillingApi.updateInvoice(id: inv.id, number: "INV-1B", amountDue: 250)
+    let updated = BillingApi.getInvoiceById(id: inv.id)
     expect(updated.number).toBe("INV-1B")
     expect(updated.amountDue).toBe(250)
 
@@ -119,12 +119,12 @@ system TenantClaimName {
     // `currentUser.tenantId` on the collection root returns an empty page for a
     // row it can read by id, and one that reached for it on the DELETE 404s a
     // row it just updated.
-    let listed = api.invoices.all()
+    let listed = BillingApi.listInvoices()
     expect(listed.items.length).toBe(1)
     expect(listed.total).toBe(1)
-    api.invoices.destroy(inv)
-    expect(api.invoices.getById(inv)).toThrow(404)
-    let empty = api.invoices.all()
+    BillingApi.destroyInvoice(id: inv.id)
+    expect(BillingApi.getInvoiceById(id: inv.id)).toThrow(404)
+    let empty = BillingApi.listInvoices()
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
 
@@ -134,12 +134,12 @@ system TenantClaimName {
     // tenant's read resolves to its own row.  A backend that dropped the floor
     // from the synthesized key read would answer the other tenant's amount, or
     // fail on two matching rows.
-    let first = api.invoices.create({ number: "INV-K", amountDue: 5 })
-    expect(api.billing.invoiceAmount("INV-K")).toBe(5)
+    let first = BillingApi.createInvoice(number: "INV-K", amountDue: 5)
+    expect(BillingApi.invoiceAmount(n: "INV-K")).toBe(5)
     as { orgId: "globex" }
-    let second = api.invoices.create({ number: "INV-K", amountDue: 9 })
-    expect(api.billing.invoiceAmount("INV-K")).toBe(9)
-    expect(api.billing.invoiceAmount("INV-1B")).toThrow(404)
+    let second = BillingApi.createInvoice(number: "INV-K", amountDue: 9)
+    expect(BillingApi.invoiceAmount(n: "INV-K")).toBe(9)
+    expect(BillingApi.invoiceAmount(n: "INV-1B")).toThrow(404)
   }
 }
 

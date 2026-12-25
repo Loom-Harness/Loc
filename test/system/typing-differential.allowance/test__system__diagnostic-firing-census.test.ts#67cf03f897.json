@@ -1,0 +1,4 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#67cf03f897 :: nobody-knows": {"n": 2, "why": "the `shareable` capability's macro-synthesised share chains (no source text): neither the pass nor lowering knows the macro-built member chain, which lowers to the string placeholder"},
+  "test/system/diagnostic-firing-census.test.ts#67cf03f897 :: unknown{unresolved-member}": {"n": 2, "why": "the same four macro-synthesised `shareable` chains: the pass cannot resolve a member of a macro-built receiver"}
+}

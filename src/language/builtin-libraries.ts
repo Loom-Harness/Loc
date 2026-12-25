@@ -222,7 +222,7 @@ export function builtinEnumsDeclaring(name: string, from: AstNode | undefined): 
 export function builtinsUsedIn(roots: readonly AstNode[]): readonly AstNode[] {
   const used = new Set<Library>();
   for (const root of roots) {
-    for (const n of AstUtils.streamAllContents(root)) {
+    for (const n of AstUtils.streamAst(root)) {
       if (isBoundedContext(n)) for (const l of librariesSeenFrom(n)) used.add(l);
     }
   }

@@ -459,7 +459,14 @@ async function differential(): Promise<Tally> {
           : [
               {
                 key: unit.files[0]!,
-                model: (await parseString(withPlurals(unit.text!), { validate: false })).model,
+                // A tracked model declares the plurals it means to have, and its
+                // tests call the operations by the names they give.
+                model: (
+                  await parseString(
+                    unit.files[0]!.endsWith(".ddd") ? unit.text! : withPlurals(unit.text!),
+                    { validate: false },
+                  )
+                ).model,
               },
             ];
     } catch {

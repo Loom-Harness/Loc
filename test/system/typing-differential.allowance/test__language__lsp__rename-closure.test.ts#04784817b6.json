@@ -1,3 +1,0 @@
-{
-  "test/language/lsp/rename-closure.test.ts#04784817b6 :: ir-differs": {"n": 11, "why": "the frame the scaffold writes: its Frame / Nav / NavSection / NavLink / Anchor / Group builder calls lower to a component record rec:<Primitive> where the pass types a slot, the page-body IR representation"}
-}

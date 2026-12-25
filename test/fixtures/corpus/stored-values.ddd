@@ -19,14 +19,12 @@ system StoredValues {
   deployable d { platform: __PLATFORM__, contexts: [C], dataSources: [st], serves: A, port: 4000 }
 
   test e2e "lists and early datetimes read back as written" against d {
-    let rec = api.recs.create({
-      at: "0001-01-01T00:00:00.000Z",
+    let rec = A.createRec(at: "0001-01-01T00:00:00.000Z",
       tags: [" edge ", "NULL", "null", "a,b", "{x}", ""],
       amounts: [money("99999999999999.9999"), money("-0.0001")],
       ats: ["0099-06-01T12:00:00.000Z", "9999-12-31T23:59:59.999Z"],
-      flags: [true, false]
-    })
-    let r = api.recs.getById(rec)
+      flags: [true, false])
+    let r = A.getRecById(id: rec.id)
     expect(r.at).toBe("0001-01-01T00:00:00Z")
     expect(r.tags.join("|")).toBe(" edge |NULL|null|a,b|{x}|")
     expect(r.tags.count()).toBe(6)
@@ -36,13 +34,13 @@ system StoredValues {
     expect(r.flags.first()).toBe(true)
     expect(r.flags.count()).toBe(2)
 
-    api.recs.update(rec, { at: "0099-01-01T00:00:00.000Z", tags: ["NULL"], amounts: [], ats: [], flags: [] })
-    let after = api.recs.all()
+    A.updateRec(id: rec.id, at: "0099-01-01T00:00:00.000Z", tags: ["NULL"], amounts: [], ats: [], flags: [])
+    let after = A.listRecs()
     expect(after.total).toBe(1)
-    expect(api.recs.getById(rec).at).toBe("0099-01-01T00:00:00Z")
-    expect(api.recs.getById(rec).tags.first()).toBe("NULL")
-    api.recs.destroy(rec)
-    expect(api.recs.getById(rec)).toThrow(404)
+    expect(A.getRecById(id: rec.id).at).toBe("0099-01-01T00:00:00Z")
+    expect(A.getRecById(id: rec.id).tags.first()).toBe("NULL")
+    A.destroyRec(id: rec.id)
+    expect(A.getRecById(id: rec.id)).toThrow(404)
   }
 }
 

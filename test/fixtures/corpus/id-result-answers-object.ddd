@@ -32,12 +32,12 @@ system IdResultAnswersObject {
   }
 
   test e2e "an id result is the object { id } at 200 unless the api declares 201" against d {
-    let written = api.sales.registerHandler({ code: "W-1" })
-    expect(api.orders.getById(written).code).toBe("W-1")
+    let written = ShopApi.registerHandler(code: "W-1")
+    expect(ShopApi.getOrderById(id: written.id).code).toBe("W-1")
 
-    let scaffolded = api.sales.createOrder({ code: "S-1" })
-    expect(api.orders.getById(scaffolded).code).toBe("S-1")
-    expect(api.orders.all().items.length).toBe(2)
+    let scaffolded = ShopApi.createOrder(code: "S-1")
+    expect(ShopApi.getOrderById(id: scaffolded.id).code).toBe("S-1")
+    expect(ShopApi.listOrders().items.length).toBe(2)
   }
 }
 

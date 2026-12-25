@@ -52,43 +52,6 @@ system ScaffoldHandlersOrE {
     serves: ShopApi
     port: 4000
   }
-
-  test e2e "a scaffolded handler answers its operation's expected failure" against d {
-    let o = api.orders.create({ code: "A-1", paid: 0 })
-
-    // The aggregate's own error arm: 409, nothing written.
-    expect(api.sales.closeOrder({ id: o.id })).toThrow(409)
-    expect(api.orders.getById(o).code).toBe("A-1")
-
-    // A scalar success arm answers its tagged value and persists.
-    let settled = api.sales.settleOrder({ id: o.id })
-    expect(settled.type).toBe("int")
-    expect(settled.value).toBe(1)
-    expect(api.sales.settleOrder({ id: o.id }).value).toBe(2)
-    expect(api.orders.getById(o).paid).toBe(2)
-
-    // The scalar's error arm: 409, and the operation's own change rolls back.
-    expect(api.sales.settleOrder({ id: o.id })).toThrow(409)
-    expect(api.orders.getById(o).paid).toBe(2)
-
-    // The aggregate's own success arm answers its wire projection.
-    let closed = api.sales.closeOrder({ id: o.id })
-    expect(closed.type).toBe("Order")
-    expect(closed.code).toBe("closed")
-    expect(closed.paid).toBe(2)
-    expect(api.orders.getById(o).code).toBe("closed")
-
-    // The operations' own routes answer the same failure at the same status.
-    let other = api.orders.create({ code: "B-2", paid: 0 })
-    expect(api.orders.close(other, {})).toThrow(409)
-    expect(api.orders.settle(other, {}).value).toBe(1)
-    expect(api.orders.close(other, {}).code).toBe("closed")
-
-    // The remaining generated routes.
-    api.orders.update(other, { code: "B-3" })
-    expect(api.orders.getById(other).code).toBe("B-3")
-    expect(api.orders.all().items.length).toBe(2)
-  }
 }
 
 language Domain {
