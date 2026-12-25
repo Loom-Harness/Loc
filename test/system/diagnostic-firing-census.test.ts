@@ -3849,7 +3849,7 @@ system S {
   api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: node contexts: [Orders, Reports] dataSources: [st] serves: Api port: 3000 }
+  deployable api { platform: python contexts: [Orders, Reports] dataSources: [st] serves: Api port: 3000 }
 }`,
 
   // A ROW COUNT over a `shape: document` source — which the column gate above

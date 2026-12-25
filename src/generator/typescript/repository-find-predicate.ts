@@ -38,6 +38,7 @@ import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { nullComparison, orientComparison } from "../../ir/util/comparison-operands.js";
 import { idColumnVsOperatingTenant, idColumnVsTenantColumn } from "../../ir/util/current-tenant.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
+import { listMembership } from "../../ir/util/list-membership.js";
 import { isParamTerm } from "../../ir/util/param-term.js";
 import { principalMembership, principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
@@ -54,7 +55,7 @@ import { ref, spellMarkers } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
-import { columnTypeOf, filterOperand, mayBeNull } from "./filter-operand.js";
+import { columnTypeOf, filterListOperand, filterOperand, mayBeNull } from "./filter-operand.js";
 import { barrel } from "./layout.js";
 import { TS_INTRINSIC_RENDERERS } from "./render-expr.js";
 import { renderModuleExpr } from "./render-module-expr.js";
@@ -188,6 +189,12 @@ let hosted: ReadonlyMap<string, EnrichedBoundedContextIR> = new Map();
 /** Record the contexts the deployable being emitted hosts. */
 export function hostContexts(contexts: readonly EnrichedBoundedContextIR[]): void {
   hosted = new Map(contexts.map((c) => [c.name, c] as const));
+}
+
+/** The other hosted contexts whose query-time projections may read an aggregate
+ *  of context `home`. */
+export function hostedContextsBeside(home: string): readonly EnrichedBoundedContextIR[] {
+  return [...hosted.values()].filter((c) => c.name !== home);
 }
 
 /** The quantified aggregate of an `exists` in `ctx`, with the context that
@@ -474,6 +481,17 @@ export function lowerToDrizzleSymbols(
       const inner = lowerExpr(e.operand);
       if (inner === null) return null;
       return `${op("not")}(${inner})`;
+    }
+    // `ids.contains(this.<col>)` — the column is one of a bound list
+    // (`<col> in (…)`; drizzle spells an empty list `false`).
+    const listed = listMembership(e);
+    if (listed) {
+      const col = renderColumnRef(listed.value);
+      const type = columnTypeOf(listed.value);
+      const list = renderValue(listed.list);
+      if (col === null || list === null) return null;
+      const values = type ? filterListOperand(type, list) : list;
+      return `${op("inArray")}(${col}, ${values})`;
     }
     // `this.<refColl>.contains(x)` — membership over a reference
     // collection.  Lowers to a subquery over the field's join table:

@@ -65,7 +65,7 @@ import {
 } from "../util/declared-response.js";
 import { exposedContexts } from "../util/exposed-contexts.js";
 import { classifyForWire } from "../util/invariant-classify.js";
-import { joinReadFieldNames } from "../util/join-read.js";
+import { nullableSelectFields } from "../util/join-read.js";
 import { forEachUiExpr } from "../util/model-exprs.js";
 import { clientActionGates, maskedPatchParams } from "../util/op-gates.js";
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
@@ -727,7 +727,7 @@ function buildFrontendContractIn(
         );
       }
       if (!isFrontendReadableProjection(proj)) continue;
-      const joined = joinReadFieldNames(proj);
+      const joined = nullableSelectFields(proj);
       projections.push(
         as(
           projectionRule,

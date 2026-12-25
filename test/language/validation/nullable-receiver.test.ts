@@ -155,3 +155,42 @@ system Demo {
     expect(await uiCodes("Text { r.addr.city }, Text { r.note.toUpper() }")).toEqual([NULLABLE]);
   });
 });
+
+describe("a text test over an optional column in a query condition", () => {
+  const query = async (condition: string): Promise<string[]> => {
+    const { diagnostics } = await parseString(
+      `
+system Demo { subdomain S { context C {
+  aggregate R has crud { name: string  note: string?  size: int? }
+  ${condition}
+} } }`,
+      { validate: true },
+    );
+    return lspCodes(diagnostics);
+  };
+
+  it.each([
+    ["a criterion", "criterion A(q: string) of R = this.note.contains(q)"],
+    ["its negation", "criterion A(q: string) of R = !this.note.contains(q)"],
+    ["a prefix test", "criterion A(q: string) of R = note.startsWith(q)"],
+    ["a computed column", "criterion A(q: string) of R = !this.note.toLower().contains(q)"],
+    ["a retrieval", "retrieval A(q: string) of R { where !this.note.contains(q) }"],
+    [
+      "a projection",
+      "projection A(q: string) { name: string from R as o where !o.note.contains(q) select name = o.name }",
+    ],
+  ])("needs no guard in %s", async (_label, condition) => {
+    expect(await query(condition)).not.toContain(NULLABLE);
+  });
+
+  it.each([
+    [
+      "a projection's select",
+      "projection A(q: string) { hit: bool from R as o select hit = o.note.contains(q) }",
+    ],
+    ["an optional parameter", "criterion A(q: string?) of R = q.contains(this.name)"],
+    ["a test no database makes", "criterion A(q: string) of R = this.note.endsWith(q)"],
+  ])("still needs one in %s", async (_label, condition) => {
+    expect(await query(condition)).toContain(NULLABLE);
+  });
+});

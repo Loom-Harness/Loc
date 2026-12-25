@@ -113,6 +113,12 @@ export interface ProjectionQueryIR extends Bypassing, ReadGated, Filtered, Crite
    *  of its member NAME (the column is TEXT everywhere, per `mapTypeToColumn`),
    *  not by declaration position.  Absent ⇒ not grouped. */
   groupBy?: ExprIR[];
+  /** The row fields a mask hides, each with the predicate a caller must satisfy
+   *  to see it (`projectionReadMasks`, `src/ir/plan/projection-mask-reads.ts`).
+   *  Stored by enrichment because the source may be declared in another
+   *  context, which neither a backend emitting one context nor a description of
+   *  the row can see.  Absent when nothing is hidden. */
+  rowMasks?: { field: string; seenWhen: ExprIR }[];
   /** Bulk-load plan derived from the `join` clauses — the `auxiliaries` shape
    *  built for by-id follows, populated by reading the
    *  DECLARED `join`s. */

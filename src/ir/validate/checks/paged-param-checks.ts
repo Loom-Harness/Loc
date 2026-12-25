@@ -1,8 +1,11 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { snake } from "../../../util/naming.js";
 import { PAGED_QUERY_PARAMS, pagedReturn } from "../../stdlib/generics.js";
-import type { BoundedContextIR } from "../../types/loom-ir.js";
+import type { BoundedContextIR, ExprIR, QueryHandlerIR, TypeIR } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { requestRecordFor } from "../../util/handler-contracts.js";
+import { pagingControls } from "../../util/paged-run.js";
+import { walkExprDeep, walkWorkflowStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 // ---------------------------------------------------------------------------
@@ -18,6 +21,10 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // Compared in snake form, not verbatim: Python and Elixir spell the paging
 // control `page_size`, and .NET Pascal-cases the query record's properties,
 // so `page_size` and `Dir` collide just as `pageSize` and `dir` do.
+//
+// The one exception is a field of the paged queryHandler's own `query` record
+// (ruling 295): `page: int`, `pageSize: int`, `sort: string`, `dir: string`
+// declare the controls themselves, and the route parses each key once.
 //
 // Three surfaces carry a paged read's parameters: a declared `T paged` find,
 // the `findAllBy<Criterion>` find enrichment synthesizes for a paged
@@ -67,34 +74,108 @@ export function validatePagedParamNames(ctx: BoundedContextIR, diags: LoomDiagno
     }
   }
   for (const h of ctx.queryHandlers ?? []) {
-    if (!pagedReturn(h.returnType)) continue;
+    // A hand-written (`extern`) body takes its request as declared: its route
+    // adds no paging control, so no name collides.
+    if (h.extern || !pagedReturn(h.returnType)) continue;
+    const controls = pagingControls(h);
+    const report = (message: string): void => {
+      diags.push({
+        severity: "error",
+        code: "loom.paged-param-reserved",
+        message,
+        source: `${ctx.name}/${h.name}`,
+      });
+    };
     for (const p of h.params) {
       // A `query` record param rides the query string field by field, so each
       // field is a query key of its own.
       const rec = requestRecordFor(p.type, ctx);
-      for (const name of rec ? rec.fields.map((f) => f.name) : [p.name]) {
-        const key = pagedReservedKey(name);
-        if (!key) continue;
-        diags.push({
-          severity: "error",
-          code: "loom.paged-param-reserved",
-          message: rec
-            ? diagMessage("loom.paged-param-reserved#query-record", {
-                name: h.name,
-                record: rec.name,
-                field: name,
-                key,
-                reserved: PAGED_RESERVED_LIST,
-              })
-            : diagMessage("loom.paged-param-reserved#query-handler", {
-                name: h.name,
-                param: name,
-                key,
-                reserved: PAGED_RESERVED_LIST,
-              }),
-          source: `${ctx.name}/${h.name}`,
-        });
+      const name = h.name;
+      if (!rec) {
+        const key = pagedReservedKey(p.name);
+        if (key)
+          report(
+            diagMessage("loom.paged-param-reserved#query-handler", {
+              name,
+              param: p.name,
+              key,
+              reserved: PAGED_RESERVED_LIST,
+            }),
+          );
+        continue;
       }
+      const declared = new Set<string>();
+      for (const f of rec.fields) {
+        const key = pagedReservedKey(f.name);
+        if (!key) continue;
+        const field = f.name;
+        const record = rec.name;
+        if (f.name !== key)
+          report(
+            diagMessage("loom.paged-param-reserved#query-record", {
+              name,
+              record,
+              field,
+              key,
+              reserved: PAGED_RESERVED_LIST,
+            }),
+          );
+        else if (!controls.includes(key))
+          report(diagMessage("loom.paged-param-reserved#no-sort", { name, record, field }));
+        else if (f.default || !isControlType(key, f.type))
+          report(
+            diagMessage("loom.paged-param-reserved#control-type", {
+              name,
+              record,
+              field,
+              type: CONTROL_TYPE[key],
+            }),
+          );
+        declared.add(f.name);
+      }
+      const read = controlReadIn(ctx, h, p.name, declared);
+      if (read)
+        report(
+          diagMessage("loom.paged-param-reserved#control-read", {
+            name,
+            param: p.name,
+            field: read,
+          }),
+        );
     }
   }
+}
+
+/** What a paging control is declared as in a query record, optional or not. */
+const CONTROL_TYPE: Readonly<Record<string, string>> = {
+  page: "int",
+  pageSize: "int",
+  sort: "string",
+  dir: "string",
+};
+
+function isControlType(control: string, type: TypeIR): boolean {
+  const t = type.kind === "optional" ? type.inner : type;
+  return t.kind === "primitive" && t.name === CONTROL_TYPE[control];
+}
+
+/** The first of the record's `controls` the body reads: the paged read already
+ *  takes them, and the record the body sees holds the other fields only. */
+function controlReadIn(
+  ctx: BoundedContextIR,
+  h: QueryHandlerIR,
+  param: string,
+  controls: ReadonlySet<string>,
+): string | undefined {
+  let found: string | undefined;
+  const visit = (e: ExprIR): void => {
+    if (e.kind !== "member" || !controls.has(e.member)) return;
+    if (e.receiver.kind === "ref" && e.receiver.name === param) found ??= e.member;
+  };
+  eachContextBody(ctx, {}, (b) => {
+    if (b.decl !== h) return;
+    if (b.form === "workflow") for (const st of b.stmts) walkWorkflowStmtExprsDeep(st, visit);
+    else if (b.kind === "handler-answer" && b.form === "expr") walkExprDeep(b.expr, visit);
+  });
+  return found;
 }

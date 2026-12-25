@@ -6,7 +6,8 @@
 //
 //   - a read whose `where`, whose `sort:`, or a capability filter it runs under
 //     depends on the field answers it by which rows come back, and in what
-//     order (`applyMaskReadGates`);
+//     order (`applyMaskReadGates`), a query-time projection's `where` and
+//     `group by` included;
 //   - an operation that puts the caller's own value into the field changes what
 //     they may not read (`applyMaskWriteGates`).
 //
@@ -21,6 +22,7 @@
 //
 // What a value was computed from is the label flow's answer (`mask-flow.ts`).
 
+import { type ProjectionReadMasks, projectionReadMasks } from "../plan/projection-mask-reads.js";
 import type {
   AggregateIR,
   CommandHandlerIR,
@@ -32,6 +34,7 @@ import type {
   FindIR,
   OperationIR,
   PolicyReadGateIR,
+  ProjectionIR,
   QueryHandlerIR,
   RepositoryIR,
   RetrievalIR,
@@ -63,7 +66,11 @@ import {
   conjoinPredicates,
   flowScope,
 } from "./mask-members.js";
+import { applyHandlerProjectionReadGates } from "./policy-read-gates.js";
 import { ignoringDrops } from "./read-scope.js";
+
+/** A folded projection with a masked column. */
+const masksState = (p: ProjectionIR): boolean => p.stateFields.some((f) => f.maskUnless);
 
 /** A read's `ignoring` stance — which capability query-filters it skips. */
 interface BypassStance {
@@ -568,12 +575,32 @@ function withWorkflowGates(workflows: WorkflowIR[], scope: ReadScope): WorkflowI
   });
 }
 
+/** `p` with what `masks` hides written on it: the row fields, and the gate of a
+ *  `where` or a `group by` that reads a masked member. */
+function withReadMasks(p: ProjectionIR, { rowMasks, gate }: ProjectionReadMasks): ProjectionIR {
+  if (!p.query || (rowMasks.length === 0 && !gate)) return p;
+  const own = p.query.requires;
+  const requires =
+    !gate || (own && conjoins(own, gate)) ? own : conjoinPredicates([...(own ? [own] : []), gate]);
+  return {
+    ...p,
+    query: {
+      ...p.query,
+      ...(requires ? { requires } : {}),
+      ...(rowMasks.length > 0 ? { rowMasks } : {}),
+    },
+  };
+}
+
 /** Gate every read of `contexts`, one system's, that a masked field or a row of
  *  a read-gated aggregate shapes.
  *  Over all of them at once: an `exists` may read a row of another context. */
 export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts: C[]): C[] {
   const all = contexts.flatMap((c) => c.aggregates);
-  if (!all.some(carriesFieldMask) && !contexts.some((c) => c.policyReadGates?.length))
+  if (
+    !all.some(carriesFieldMask) &&
+    !contexts.some((c) => c.policyReadGates?.length || c.projections.some(masksState))
+  )
     return contexts;
   return contexts.map((ctx) => {
     const gates = readGatesOf(contexts, ctx);
@@ -581,10 +608,22 @@ export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts:
     const rows: Rows = new Map([...all, ...ctx.aggregates].map((a) => [a.name, a] as const));
     const repositories = withFindGates(ctx.repositories, rows, gates);
     const scope = readScope({ ...ctx, repositories }, rows, gates);
+    const projected = ctx.projections.map((p) => ({
+      p,
+      masks: projectionReadMasks(p, ctx, contexts),
+    }));
+    // A handler that reads a projection answers under the projection's gate.
+    const readers = applyHandlerProjectionReadGates(
+      ctx.queryHandlers,
+      projected.flatMap(({ p, masks }) =>
+        masks.gate && p.query ? [{ ...p, query: { ...p.query, requires: masks.gate } }] : [],
+      ),
+    );
     return {
       ...ctx,
       repositories,
-      queryHandlers: withHandlerGates(ctx.queryHandlers, scope, "all"),
+      projections: projected.map(({ p, masks }) => withReadMasks(p, masks)),
+      queryHandlers: withHandlerGates(readers, scope, "all"),
       commandHandlers: withHandlerGates(ctx.commandHandlers, scope, "returned"),
       workflows: withWorkflowGates(ctx.workflows, scope),
     };
