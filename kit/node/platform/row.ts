@@ -46,7 +46,7 @@ export type Removed<Row> = Row & RemovedMark;
 /** `Row` as a body reads it: without its operations and the store's own hooks,
  *  every field and list read-only. */
 export type ReadOnlyRow<Row, Operations extends keyof Row = never> = {
-  readonly [K in keyof Row as K extends Operations | "pullEvents" | `_${string}`
+  readonly [K in keyof Row as K extends Operations | "drainLineage" | "pullEvents" | `_${string}`
     ? never
     : K]: Row[K] extends readonly (infer Item)[] ? readonly Item[] : Row[K];
 };
