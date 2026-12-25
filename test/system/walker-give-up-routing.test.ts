@@ -115,7 +115,7 @@ describe("walker give-ups all route through the sentinel", () => {
     const direct = directSeamCalls().map((h) => `${h.file}:${h.line}  ${h.text}(…)`);
     expect(
       direct,
-      "a walker degradation is being emitted without the `loom:unrendered` sentinel. " +
+      "a walker degradation is being emitted without the `unrendered:` sentinel. " +
         "The cross-frontend render matrix finds silent gaps by that marker, so a give-up " +
         "that skips it is invisible there — which is exactly how the previous wording-list " +
         "version came to recognise 1 of 36. Use `giveUp(ctx.target, …)` (or `giveUpNotice`), " +

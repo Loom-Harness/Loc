@@ -294,7 +294,7 @@ describe("QueryView macro", () => {
     );
     const tsx = files.get("web/src/pages/orders-list.tsx")!;
     expect(tsx).toMatch(
-      /\{\/\* loom:unrendered \[loom\.page-primitive-arg-missing\] QueryView: missing 'of:' query expression \*\/\}/,
+      /\{\/\* unrendered: \[page-primitive-arg-missing\] QueryView: missing 'of:' query expression \*\/\}/,
     );
   });
 });

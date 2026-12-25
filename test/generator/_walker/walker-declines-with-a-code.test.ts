@@ -14,10 +14,10 @@
 // (C) is the SILENT CLASS.  It was measured on this tree before the drain and
 // it was not hypothetical: `CreateForm { }` and `DestroyForm { }` are valid
 // `.ddd` (`ddd parse` → `0 error(s), 0 warning(s)`) and generate a page whose
-// entire body is `{/* loom:unrendered CreateForm(of: …): … */}` — a blank
+// entire body is `{/* unrendered: CreateForm(of: …): … */}` — a blank
 // screen, no diagnostic, and a comment whose prose is the only explanation
 // anywhere.  Two of ~64 such sites; #2843 had just made the rest FINDABLE
-// (the `loom:unrendered` sentinel) without making any of them EXPLICABLE.
+// (the `unrendered:` sentinel) without making any of them EXPLICABLE.
 //
 // So the invariant this file pins is: a decline carries a CATALOGUED `loom.*`
 // CODE.  The scan is structural — `GIVE_UP_RE` comes from the emitter side

@@ -465,7 +465,7 @@ export const messages = {
   // declines to render a construct.  They are unusual in this catalog:
   // today they are attached at the EMISSION site (`giveUp()` in
   // `src/generator/_walker/give-up.ts` renders the code into the
-  // `loom:unrendered [<code>] …` comment) rather than raised as a
+  // `unrendered: [<code>] …` comment) rather than raised as a
   // diagnostic, because codegen has no diagnostic channel.  The wording
   // still lives here, for the one reason the catalog exists: the text a
   // user reads about a `loom.*` code must have exactly one home, whichever

@@ -116,8 +116,7 @@ describe("an event-only saga gets no frontend command call helper", () => {
 // up with `loom.page-ref-unreachable` instead of wiring a call to the
 // non-existent route (or, on Phoenix, a `run/2` the backend never emits).
 describe("WorkflowForm(runs: <event-only saga>) gives up on every frontend", () => {
-  const GIVE_UP =
-    /loom:unrendered \[loom\.page-ref-unreachable\] WorkflowForm\(runs: replicatePolicies\)/;
+  const GIVE_UP = /unrendered: \[page-ref-unreachable\] WorkflowForm\(runs: replicatePolicies\)/;
   const TARGETS = [
     { target: "react", design: "mantine" },
     { target: "vue", design: "vuetify" },

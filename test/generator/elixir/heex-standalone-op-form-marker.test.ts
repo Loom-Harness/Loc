@@ -74,7 +74,7 @@ describe("HEEx — a standalone instance OperationForm leaves a visible marker",
     ).toContain(
       // The marker carries its `loom.*` code between the sentinel and the
       // prose — a give-up says WHY, not only THAT.
-      "<%!-- loom:unrendered [loom.page-primitive-target-gap] OperationForm(<instance>.rename)",
+      "<%!-- unrendered: [page-primitive-target-gap] OperationForm(<instance>.rename)",
     );
     // The marker must say what DOES work, or it is only half a diagnostic.
     expect(src).toMatch(/OperationForm \{ of: <Agg>, op: rename \}/);

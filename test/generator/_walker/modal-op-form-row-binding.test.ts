@@ -21,7 +21,7 @@
 //   react   onClick={() => openConfirmModal(confirm)}   ← both undeclared
 //   vue     @click="openConfirmModal(confirm)"          ← same, not in setup
 //   svelte  {@render confirmOpModal(confirmForm)}       ← one occurrence total
-//   angular <!-- loom:unrendered … -->                  ← the only honest one
+//   angular <!-- unrendered: … -->                  ← the only honest one
 //
 // `openConfirmModal` is emitted by the shell ONLY from a recorded
 // OperationFormState; the op-form emitter had already declined and pushed
@@ -112,7 +112,7 @@ describe("Modal { OperationForm { <row>.<op> } } inside a For — refuses on eve
       expect(out).not.toContain("openConfirmModal");
       expect(out).not.toContain("confirmOpModal");
       // …and the page says so where the dialog would have been.
-      expect(out).toContain("loom:unrendered");
+      expect(out).toContain("unrendered:");
     });
   }
 
@@ -175,6 +175,6 @@ describe("the sibling shape that MUST keep working — a single-record data bind
     const out = allFiles(await generateSystemFiles(detailModalSystem));
     expect(out).toContain("openConfirmModal");
     expect(out).toContain("useConfirmOrder");
-    expect(out).not.toContain("loom:unrendered");
+    expect(out).not.toContain("unrendered:");
   });
 });
