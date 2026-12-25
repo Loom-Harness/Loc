@@ -70,7 +70,14 @@ describe("a chart over a grouped projection's route read", () => {
   it("does not wrap the list schema in a second array", async () => {
     const files = await generateSystemFiles(forReferencePair(SRC));
     const routes = files.get("web/src/api/routes.ts")!;
-    expect(routes).toContain("SalesByStatusResponse.parse(response)");
+    expect(routes).toContain("items: SalesByStatusResponse,");
     expect(routes).not.toContain("z.array(SalesByStatusResponse)");
+  });
+
+  it("plots the largest page the route answers", async () => {
+    const files = await generateSystemFiles(forReferencePair(SRC));
+    const page = files.get("web/src/pages/dash.tsx")!;
+    expect(page).toContain("useListSalesByStatus(null, 500)");
+    expect(page).toContain("data={ (listSalesByStatus.data?.items ?? []).map(");
   });
 });
