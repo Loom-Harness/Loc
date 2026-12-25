@@ -4,11 +4,11 @@
 
 One aggregate may `extend` another so subtypes share a field set and can be read polymorphically. An `abstract aggregate` declares the base; concrete aggregates `extends` it; the `inheritanceUsing: { … }` map on the context's `resource` binding chooses how the hierarchy maps to tables. The whole chapter hinges on one fork: **`sharedTable` (TPH) — one table plus a `kind` discriminator — vs `ownTable` (TPC) — one table per concrete subtype.** That choice changes the emitted SQL, the polymorphic reader, and whether `<Base> id` references are legal; everything below shows both.
 
-All examples are generated from one scratch `system` (`Parties` TPH + `Assets` TPC) once per backend pin; output is excerpted.
+All examples are generated from one scratch `system` (a `Parties` context with a `Party` hierarchy mapped TPH and an `Asset` hierarchy mapped TPC) once per backend pin; output is excerpted.
 
 ## `abstract aggregate` — the base
 
-`abstract aggregate <Name>` is a base that is never instantiated. It declares **no repository of its own** and gets no write surface — only the shared fields the subtypes inherit. (It is not entirely invisible at the edges: under TPH the shared table is *named for the base* and .NET/Java/Elixir map it through a base entity/schema, and Phoenix additionally mounts read-only base routes — see the polymorphic reader below.) It may not declare lifecycle behaviour (`create` / `destroy` / `operation` → `loom.abstract-aggregate-behavior`), may not `contains` a part (`loom.abstract-aggregate-contains` — the base has no reader or writer for the part's table). A `seed` row on it is rejected too (`loom.seed-abstract-aggregate`).
+`abstract aggregate <Name>` is a base that is never instantiated. It has **no write surface** — only the fields the subtypes inherit and a [polymorphic read](#find-all-base--the-polymorphic-reader). Under TPH the shared table is named for the base. It may declare fields and `derived` getters, but no lifecycle behaviour (`create` / `destroy` / `operation` → `loom.abstract-aggregate-behavior`) and no `contains` (`loom.abstract-aggregate-contains` — the base has no reader or writer for the part's table). A `repository` declaration is refused on every aggregate (`loom.removed-repository`). A `seed` row on a base is rejected (`loom.seed-abstract-aggregate`).
 
 ```ddd
 abstract aggregate Party is optimisticallyConcurrent {
@@ -19,7 +19,7 @@ abstract aggregate Party is optimisticallyConcurrent {
 }
 ```
 
-**A subtype inherits the base's FIELDS and nothing else.** The enrichment pass merges the base's declared fields (and the root's id value type) into each concrete; a `derived`, an `invariant` or a `function` written on the base is **not** lowered onto the subtype — `Customer._assertInvariants()` is empty on every backend, and `display` reaches the subtype only where the host language has a real base class (.NET / Java inherit `Party.Display` / `display()`; node and Python emit no `display` on `Customer` at all). Declare invariants and derived fields on each concrete. Capabilities are the exception: a base's `with <Cap>` applies to every subtype — its column, filter, stamp and tenancy stance — so `ignoring <baseCap>` works on a subtype read ([`../inheritance.md`](../inheritance.md#capabilities-and-inheritance--a-bases-capabilities-apply-to-every-subtype)).
+**A subtype inherits the base's FIELDS and nothing else.** The enrichment pass merges the base's declared fields (and the root's id value type) into each concrete; a `derived`, an `invariant` or a `function` written on the base is **not** lowered onto the subtype — `Customer._assertInvariants()` is empty on every backend, and `display` reaches the subtype only where the host language has a real base class (.NET / Java inherit `Party.Display` / `display()`; node and Python emit no `display` on `Customer` at all). Declare invariants and derived fields on each concrete. Capabilities are the exception: a base's `is <Cap>` applies to every subtype — its column, filter, stamp and tenancy stance — so `ignoring <baseCap>` works on a subtype read ([`../inheritance.md`](../inheritance.md#capabilities-and-inheritance--a-bases-capabilities-apply-to-every-subtype)).
 
 The base materialises as a host-language type carrying the shared fields — but no persistence of its own:
 
@@ -33,7 +33,7 @@ export type Party = Customer | Supplier;
 ```
 == dotnet
 ```csharp
-// <Context>/Domain/Parties/Party.cs (TPH) — abstract class, the concretes derive from it
+// <Context>/Domain/Party/Party.cs (TPH) — abstract class, the concretes derive from it
 // Abstract TPH base — the whole hierarchy maps to one table named
 // for this base; it owns the shared Id + a 'kind' discriminator.
 public abstract class Party
@@ -41,7 +41,7 @@ public abstract class Party
     public PartyId Id { get; internal set; } = default!;
     public string Name { get; internal set; } = default!;
     public string Email { get; internal set; } = default!;
-    public int Version { get; internal set; } = default!;
+    public int RowVersion { get; internal set; } = default!;
 
     public string Display => this.Name;
 }
@@ -50,7 +50,7 @@ public abstract class Party
 ```java
 // parties/domain/Party.java (TPH) — a JPA SINGLE_TABLE entity
 @Entity
-@Table(name = "parties", schema = "parties")
+@Table(name = "party", schema = "parties")
 @Inheritance(strategy = InheritanceType.SINGLE_TABLE)
 @DiscriminatorColumn(name = "kind")
 public abstract class Party {
@@ -68,16 +68,16 @@ Party = Customer | Supplier
 ```
 == elixir
 ```elixir
-# lib/d/parties/party.ex (TPH) — a base Ecto schema over the SHARED table,
+# lib/<app>/parties/party.ex (TPH) — a base Ecto schema over the SHARED table,
 # carrying every concrete's column; used only by the polymorphic reader.
 defmodule D.Parties.Party do
   use Ecto.Schema
   @schema_prefix "parties"
-  schema "parties" do
+  schema "party" do
     field :kind, :string
     field :name, :string
     field :email, :string
-    field :version, :integer, default: 1
+    field :row_version, :integer, default: 1
     field :credit_limit, :decimal
     field :rating, :integer
   end
@@ -85,9 +85,11 @@ end
 ```
 ::: end
 
+A capability on the base (`is <Cap>`, its filters, stamps and `tenantOwned` included) applies to every subtype — [Capabilities § Propagation](11-capabilities-filters-stamps.md#propagation--context-vs-aggregate-scope).
+
 ## `extends` — a concrete subtype
 
-`aggregate <X> extends <Base>` is a concrete subtype. `<Base>` must be an `abstract aggregate` in the **same context** (`loom.extends-non-abstract`, `loom.extends-self`; a longer loop is `loom.extends-cycle`). The subtype gets an ordinary repository, routes, and DTO; the enrichment pass merges its `wireShape` as **`id` → base fields (declaration order) → own fields → `version`**, so every backend's DTO for a subtype is the same shape. A like-named own field shadows the base field (the own declaration simply wins — no override semantics).
+`aggregate <X> extends <Base>` is a concrete subtype. `<Base>` must be an `abstract aggregate` in the **same context** (`loom.extends-non-abstract`, `loom.extends-self`; a longer loop is `loom.extends-cycle`). The subtype gets an ordinary repository, routes, and DTO; the enrichment pass merges its `wireShape` as **`id` → base fields (declaration order) → own fields → `rowVersion`** (the optimistic-concurrency token), so every backend's DTO for a subtype is the same shape. A like-named own field shadows the base field (the own declaration simply wins — no override semantics).
 
 ```ddd
 aggregate Customer extends Party is optimisticallyConcurrent, has crud {
@@ -98,23 +100,23 @@ aggregate Supplier extends Party is optimisticallyConcurrent, has crud {
 }
 ```
 
-The merged wire shape, on `Customer`, is `id, name, email, creditLimit, version`:
+The merged wire shape, on `Customer`, is `id, name, email, creditLimit, rowVersion`:
 
 ::: tabs backend
 == node
 ```ts
-// <api>/customer.routes.ts — id → base (name, email) → own (creditLimit) → version
+// api/customer.routes.ts — id → base (name, email) → own (creditLimit) → rowVersion
 export const CustomerResponse = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
   creditLimit: z.number(),
-  version: z.number().int(),
+  rowVersion: z.number().int().openapi({ format: "int32" }),
 }).openapi("CustomerResponse");
 ```
 == dotnet
 ```csharp
-// <Context>/Domain/Customers/Customer.cs — derives from the base, inherits Name/Email
+// <Context>/Domain/Customer/Customer.cs — derives from the base, inherits Name/Email
 public sealed class Customer : Party
 {
     public decimal CreditLimit { get; private set; } = default!;
@@ -131,26 +133,26 @@ public class Customer extends Party {
     public void assertInvariants() { }   // the base's invariant is NOT inherited
 }
 // customers/application/responses/CustomerResponse.java — the merged wire shape
-public record CustomerResponse(UUID id, String name, String email, double creditLimit, int version) { }
+public record CustomerResponse(UUID id, String name, String email, double creditLimit, int rowVersion) { }
 ```
 == python
 ```python
 # app/<context>/domain.py — a plain class; no base class, no inherited `display`
 class Customer:
-    def __init__(self, *, id: CustomerId, name: str, email: str, credit_limit: float, version: int, ...):
+    def __init__(self, *, id: CustomerId, name: str, email: str, credit_limit: float, row_version: int, ...):
         ...
     def _assert_invariants(self) -> None:
         pass
 ```
 == elixir
 ```elixir
-# lib/d/parties/customer.ex (TPH) — its own schema over the SAME table
-schema "parties" do
+# lib/<app>/parties/customer.ex (TPH) — its own schema over the SAME table
+schema "party" do
   field :kind, :string
   field :name, :string
   field :email, :string
   field :credit_limit, :decimal
-  field :version, :integer, default: 1
+  field :row_version, :integer, default: 1
 end
 ```
 ::: end
@@ -163,7 +165,7 @@ end
 abstract aggregate Party { … }
 abstract aggregate Asset { … }
 
-resource registryState { for: Registry, kind: state, use: pg,
+resource partiesState { for: Parties, kind: state, use: db,
   inheritanceUsing: { Party: sharedTable, Asset: ownTable } }   // Party → TPH, Asset → TPC
 ```
 
@@ -172,16 +174,16 @@ The SQL the migration emitter derives from the shared `MigrationsIR` is the clea
 ::: tabs inheritance
 == TPH
 ```sql
--- migrations/…_registry_initial.sql
+-- migrations/contexts/Parties/…_parties_initial.sql
 -- sharedTable: ONE table named for the base + a `kind` discriminator.
 -- Every concrete's columns live here; per-concrete columns are forced NULL.
 CREATE SCHEMA IF NOT EXISTS "parties";
-CREATE TABLE "parties"."parties" (
+CREATE TABLE "parties"."party" (
   "id" UUID NOT NULL,
   "kind" TEXT NOT NULL,
   "name" TEXT NOT NULL,
   "email" TEXT NOT NULL,
-  "version" INTEGER NOT NULL,
+  "row_version" INTEGER NOT NULL DEFAULT 1,
   "credit_limit" DECIMAL NULL,   -- Customer's, NULL for a Supplier row
   "rating" INTEGER NULL,         -- Supplier's, NULL for a Customer row
   PRIMARY KEY ("id")
@@ -191,19 +193,18 @@ CREATE TABLE "parties"."parties" (
 ```sql
 -- ownTable: ONE table per concrete, no base table, no discriminator.
 -- Each table carries base + own columns, all NOT NULL.
-CREATE SCHEMA IF NOT EXISTS "assets";
-CREATE TABLE "assets"."machines" (
+CREATE TABLE "parties"."machine" (
   "id" UUID NOT NULL,
   "label" TEXT NOT NULL,
   "serial" TEXT NOT NULL,
-  "version" INTEGER NOT NULL DEFAULT 1,
+  "row_version" INTEGER NOT NULL DEFAULT 1,
   PRIMARY KEY ("id")
 );
-CREATE TABLE "assets"."vehicles" (
+CREATE TABLE "parties"."vehicle" (
   "id" UUID NOT NULL,
   "label" TEXT NOT NULL,
   "plate" TEXT NOT NULL,
-  "version" INTEGER NOT NULL DEFAULT 1,
+  "row_version" INTEGER NOT NULL DEFAULT 1,
   PRIMARY KEY ("id")
 );
 ```
@@ -248,34 +249,28 @@ Phase ⑨ is the authority here — `MigrationsIR` decides what tables exist, an
 ```csharp
 // <Context>/Infrastructure/Configurations/PartyConfiguration.cs
 // EF native TPH: the base maps the shared table + discriminator; the
-// concretes are derived entities sharing it — no per-concrete config.
-public void Configure(EntityTypeBuilder<Party> builder)
-{
-    builder.ToTable("parties", "parties");
-    builder.HasKey(x => x.Id);
-    builder.Property(x => x.Name).HasColumnName("name");
-    builder.Property(x => x.Email).HasColumnName("email");
-    builder.Property(x => x.Version).HasColumnName("version").IsConcurrencyToken();
-    builder.HasDiscriminator<string>("kind")
-        .HasValue<Customer>("Customer")
-        .HasValue<Supplier>("Supplier");
-}
-// AppDbContext.cs: public DbSet<Party> Parties => Set<Party>();
+// concretes are derived entities sharing it.
+builder.ToTable("party", "parties");
+builder.HasKey(x => x.Id);
+builder.Property(x => x.Name).HasColumnName("name");
+builder.Property(x => x.Email).HasColumnName("email");
+builder.Property(x => x.RowVersion).HasColumnName("row_version").IsConcurrencyToken();
+builder.HasDiscriminator<string>("kind")
+    .HasValue<Customer>("Customer")
+    .HasValue<Supplier>("Supplier");
+// the context's DbContext: public DbSet<Party> Party => Set<Party>();
 ```
 == TPC
 ```csharp
-// Infrastructure/Persistence/AppDbContext.cs — the abstract base is
+// <Context>/Infrastructure/<Context>DbContext.cs — the abstract base is
 // excluded from the model; each concrete maps its own table standalone.
 modelBuilder.Ignore<Asset>();
 
 // <Context>/Infrastructure/Configurations/MachineConfiguration.cs
-public void Configure(EntityTypeBuilder<Machine> builder)
-{
-    builder.ToTable("machines", "assets");
-    builder.HasKey(x => x.Id);
-    builder.Property(x => x.Label).HasColumnName("label");
-    builder.Property(x => x.Serial).HasColumnName("serial");
-}
+builder.ToTable("machine", "parties");
+builder.HasKey(x => x.Id);
+builder.Property(x => x.Label).HasColumnName("label");
+builder.Property(x => x.Serial).HasColumnName("serial");
 ```
 ::: end
 
@@ -286,123 +281,92 @@ Each concrete gets its own `Ecto.Schema` either way; under TPH they point at the
 ::: tabs inheritance
 == TPH
 ```elixir
-# lib/d/parties/customer.ex — shared table, discriminator field
-schema "parties" do
+# lib/<app>/parties/customer.ex — shared table, discriminator field
+schema "party" do
   field :kind, :string
   # …
 end
-# lib/d/parties/customer_repository.ex — every read self-filters on `kind`
-from(record in D.Parties.Customer, where: record.kind == "Customer")
+# every read of Customer starts from the discriminated query
+def base_query, do: Ecto.Query.from(record in __MODULE__, where: record.kind == "Customer")
 ```
 == TPC
 ```elixir
-# lib/d/assets/machine.ex — its own table, no discriminator
-@schema_prefix "assets"
-schema "machines" do
+# lib/<app>/parties/machine.ex — its own table, no discriminator
+@schema_prefix "parties"
+schema "machine" do
   field :label, :string
   field :serial, :string
-  field :version, :integer, default: 1
+  field :row_version, :integer, default: 1
 end
 ```
 ::: end
 
 ## `find all <Base>` — the polymorphic reader
 
-The reader is routed as `GET /api/<bases>` (plus `GET /api/<bases>/{id}` under TPH). Before it loads it checks every concrete's own list-read gate and answers 403 if the caller fails any of them; each concrete's `mask unless` fields are redacted per row ([`inheritance.md`](../inheritance.md#polymorphic-reads-find-all-base) has the per-backend readers).
+Every backend serves a read-only route for the base, returning the **union of every concrete subtype**, each row tagged with its subtype under `type`. Writes go through the concrete routes.
 
-`find all <Base>` is a **name for the emitted reader, not surface syntax** — there is no `find all` production in the grammar, and there is no `repository` declaration to write (`loom.removed-repository`). The abstract base therefore owns no repository, but a polymorphic read home returning the **union of every concrete subtype** is emitted per backend as infrastructure — read-only; writes go through the per-concrete repos. Where a backend emits one, it **delegates to each concrete repository and concatenates** (so every aggregate loads its full tree and through its own capability filters); the exceptions are the backends whose ORM makes the shared TPH table natively polymorphic. Not every backend emits a reader — **Java emits none** (the base is a JPA `SINGLE_TABLE` entity or a `@MappedSuperclass`, nothing more), and **.NET emits none under TPH** (EF's `DbSet<Party>` is already polymorphic through `HasDiscriminator`).
+| Route | TPH | TPC |
+|---|---|---|
+| `GET /api/<base>` (paged: `page`, `pageSize`; ordered by id) | yes | yes |
+| `GET /api/<base>/{id}` | yes | no |
+
+`find all <Base>` is a **name for that reader, not surface syntax** — nothing declares it. Before it loads, it checks every concrete's own list-read gate and answers 403 if the caller fails any of them; each concrete's `mask unless` fields are redacted per row ([`inheritance.md`](../inheritance.md#polymorphic-reads-find-all-base) has the per-backend readers).
 
 ::: tabs backend
 == node
 ```ts
-// <context>/party.repository.ts — same shape under TPH and TPC:
-// delegate to each concrete repo, union the results
-export class PartyRepository {
-  constructor(db: Db, events: DomainEventDispatcher) {
-    this.customerRepo = new CustomerRepository(db, events);
-    this.supplierRepo = new SupplierRepository(db, events);
-  }
-  async findById(id: Ids.PartyId): Promise<Party | null> {
-    const customerRepoHit = await this.customerRepo.findById(id as unknown as Ids.CustomerId);
-    if (customerRepoHit) return customerRepoHit;
-    const supplierRepoHit = await this.supplierRepo.findById(id as unknown as Ids.SupplierId);
-    if (supplierRepoHit) return supplierRepoHit;
-    return null;
-  }
-  async findAll(): Promise<Party[]> {
-    const results = await Promise.all([this.customerRepo.all(), this.supplierRepo.all()]);
-    return results.flat();
-  }
+// api/party.routes.ts — the tagged union on the wire
+export const PartyResponse = z.discriminatedUnion("type", [CustomerResponse.extend({ type: z.literal("Customer") }), SupplierResponse.extend({ type: z.literal("Supplier") })]).openapi("PartyResponse");
+
+// <context>/party.repository.ts (TPH): one select over the shared table, each row hydrated by `kind`
+async findAll(): Promise<Party[]> {
+  const rows = await this.db.select().from(schema.party).orderBy(asc(schema.party.id));
+  return this.hydrate(rows);
 }
+// <context>/asset.repository.ts (TPC): read each concrete, merge by id
 ```
 == dotnet
 ```csharp
-// TPC only — Infrastructure/Repositories/AssetRepository.cs (findAll only, no findById)
-public async Task<IReadOnlyList<Asset>> FindAllAsync(CancellationToken cancellationToken = default)
-{
-    var result = new List<Asset>();
-    result.AddRange(await _machineRepo.All(cancellationToken));
-    result.AddRange(await _vehicleRepo.All(cancellationToken));
-    return result;
-}
-// TPH: no PartyRepository is emitted — `DbSet<Party>` reads the shared table polymorphically.
+// Api/Controllers/PartyController.cs
+[Route("api/party")]
+public sealed class PartyController : ControllerBase { /* GET, GET {id} */ }
+
+// <Context>/Infrastructure/Repositories/PartyRepository.cs (TPH) — EF reads the set polymorphically
+var items = await _db.Party.AsNoTracking().OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+// AssetRepository.cs (TPC): read each concrete repository, merge by id
 ```
 == java
 ```java
-// No polymorphic reader is emitted on Java — the ONLY artifact for the base is
-// the entity itself (parties/domain/Party.java @Inheritance(SINGLE_TABLE) under
-// TPH, assets/domain/Asset.java @MappedSuperclass under TPC).  There is no
-// PartyRepository, no PartyService and no PartiesController: read the base
-// through JPA's own polymorphic `Party` query, or read each concrete repository.
+// api/PartyController.java (TPH) — a JPQL query over the base entity
+var rows = em.createQuery("select e from Party e order by e.id", Party.class)
+    .setFirstResult((page - 1) * pageSize)
+    .setMaxResults(pageSize)
+    .getResultList();
+// api/AssetController.java (TPC): findAll() on each concrete repository, merged and sorted by id
 ```
 == python
 ```python
-# TPH — app/<context>/repository.py: reads the shared table once,
-# then dispatches each row to its concrete loader by `kind`
+# app/api/party.py
+PartyResponse = Annotated[PartyCustomerItem | PartySupplierItem, Field(discriminator="type")]
+router = APIRouter(prefix="/party", tags=["party"])
+
+# app/<context>/repository.py (TPH): one select over the shared table
 async def all(self) -> list[Party]:
-    rows = (await self._session.execute(select(PartyRow))).scalars().all()
-    return [await self._dispatch(row) for row in rows]
-
-async def _dispatch(self, row: PartyRow) -> Party:
-    if row.kind == "Customer":
-        return await CustomerRepository(self._session, self._events).get_by_id(CustomerId(row.id))
-    elif row.kind == "Supplier":
-        return await SupplierRepository(self._session, self._events).get_by_id(SupplierId(row.id))
-    raise ValueError(f"unknown Party kind: {row.kind}")
-
-# TPC — asset_repository.py: delegate + concatenate
-async def all(self) -> list[Asset]:
-    assets: list[Asset] = []
-    assets.extend(await MachineRepository(self._session, self._events).all())
-    assets.extend(await VehicleRepository(self._session, self._events).all())
-    return assets
+    rows = (await self._session.execute(select(PartyRow).order_by(PartyRow.id.asc()))).scalars().all()
+    return [await self._hydrate(row) for row in rows]
 ```
 == elixir
 ```elixir
-# TPH — lib/d/parties/party_repository.ex: one read over the base schema
-def list, do: {:ok, Repo.all(D.Parties.Party)}
-def find_by_id(id) when is_binary(id) do
-  case Repo.get(D.Parties.Party, id) do
-    nil -> {:error, :not_found}
-    record -> {:ok, record}
-  end
-end
-# lib/d/parties.ex:  defdelegate list_partys(), to: D.Parties.PartyRepository, as: :list
+# lib/<app>_web/router.ex
+get "/party", PartyController, :index
+get "/party/:id", PartyController, :show
+get "/asset", AssetController, :index
 
-# TPC — lib/d/assets/asset_repository.ex: reduce over the concrete repos
-def list do
-  Enum.reduce_while([D.Assets.MachineRepository, D.Assets.VehicleRepository], {:ok, []},
-    fn repo, {:ok, acc} ->
-      case repo.list() do
-        {:ok, rows} -> {:cont, {:ok, acc ++ rows}}
-        {:error, _} = err -> {:halt, err}
-      end
-    end)
-end
+# lib/<app>/parties/party_repository.ex (TPH): one query over the base schema,
+# each row projected onto its concrete schema by `kind`
+query = from(party in <App>.Parties.Party.base_query(), where: party.kind in ^Map.keys(@kinds))
 ```
 ::: end
-
-**Only Phoenix exposes the base over HTTP.** The Elixir backend mounts a read-only base controller (`GET /parties`, `GET /parties/:id` → `DWeb.<Api>.PartyController`, with its own `PartyResponse`/`PartyListResponse` OpenAPI schemas) and delegates it from the context module (`defdelegate list_partys(), to: D.Parties.PartyRepository, as: :list`). node, .NET, Python and Java emit **no routes and no controller** for the base — their readers are internal infrastructure only.
 
 ## `<Base> id` references — TPH only
 
@@ -413,14 +377,14 @@ aggregate Order is optimisticallyConcurrent, has crud { payer: Party id }   // P
 ```
 
 ```sql
-CREATE TABLE "parties"."orders" (
+CREATE TABLE "parties"."order" (
   "id" UUID NOT NULL,
   "payer" UUID NOT NULL,
-  "version" INTEGER NOT NULL DEFAULT 1,
+  "row_version" INTEGER NOT NULL DEFAULT 1,
   PRIMARY KEY ("id"),
-  FOREIGN KEY ("payer") REFERENCES "parties"."parties" ON DELETE RESTRICT
+  FOREIGN KEY ("payer") REFERENCES "parties"."party" ON DELETE RESTRICT
 );
-CREATE INDEX "orders_payer_idx" ON "parties"."orders" ("payer");
+CREATE INDEX "order_payer_idx" ON "parties"."order" ("payer");
 ```
 
 Under **TPC** identity stays per-concrete; there is no shared `<Base>Id` and the FK would be ambiguous across the N concrete tables — so it is rejected at IR-validate time:

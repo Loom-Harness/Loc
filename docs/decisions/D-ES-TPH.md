@@ -1,5 +1,7 @@
 # D-ES-TPH — event-sourced concrete subtype of a TPH abstract
 
+**Reference:** [ch 08 § `sharedTable` beats the binding's `shape:`](../language-reference/08-inheritance-and-polymorphism.md#sharedtable-beats-the-bindings-shape)
+
 **Status:** PINNED.
 
 **Decision.** A `persistedAs: eventLog` concrete subtype of a
