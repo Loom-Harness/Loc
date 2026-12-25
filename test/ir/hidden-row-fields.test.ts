@@ -64,14 +64,37 @@ describe("a field no read answers", () => {
     ],
     ["a record's field", "response Slip { t: string secret }", "loom.mask-row-field Work/Slip.t"],
     [
-      "a state field read off an instance",
-      `${WATCH} queryHandler Q(note: Note id): int { let w = Watch.instance(note)  return w.weight }`,
-      "loom.mask-row-field Work/Q",
+      "a `secret` state field answered off an instance",
+      `workflow Watch { noteId: Note id  heard: string secret
+        create(r: Rung) by r.note { heard := r.tone } }
+      queryHandler Q(note: Note id): string { let w = Watch.instance(note)  return w.heard }`,
+      "loom.mask-flow Work/Q",
     ],
   ])("cannot be %s", async (_, context, at) => {
     const hits = await refused(context);
     expect(hits.length).toBeGreaterThan(0);
     for (const hit of hits) expect(hit.startsWith(at)).toBe(true);
+  });
+
+  // `has handlers` declares the record itself, so the author's own stands alone here.
+  it("cannot be named by the record an instance is answered as", async () => {
+    const context = `workflow Watch { noteId: Note id  heard: string secret  loud: int internal
+        create(r: Rung) by r.note { heard := r.tone  loud := 1 } }
+      response NoteResponse { text: string }
+      response WatchInstance { noteId: Note id  heard: string  loud: int }
+      queryHandler Q(note: Note id): WatchInstance { let w = Watch.instance(note)  return w }`;
+    const { model: ast, errors } = await parseString(
+      model(context, "", "", '{ route GET "/q/{note}" -> Work.Q }')
+        .replace("Work has handlers", "Work")
+        .replace(" has crud", "")
+        .replace("has routes(of: Core) ", ""),
+    );
+    expect(errors).toEqual([]);
+    const hits = validateLoomModel(await toLoomModel(ast)).filter((d) => d.severity === "error");
+    expect(hits.map((d) => `${d.code} ${d.source}`)).toEqual([
+      "loom.mask-row-field Work/WatchInstance.heard",
+      "loom.mask-row-field Work/WatchInstance.loud",
+    ]);
   });
 
   it.each([
@@ -81,8 +104,8 @@ describe("a field no read answers", () => {
       "projection P keyed by note { note: Note id  n: int internal  on(r: Rung) { n := r.volume } }",
     ],
     [
-      "another state field, read off an instance",
-      `${WATCH} queryHandler Q(note: Note id): int { let w = Watch.instance(note)  return w.seen }`,
+      "an `internal` state field, read off an instance",
+      `${WATCH} queryHandler Q(note: Note id): int { let w = Watch.instance(note)  return w.weight }`,
     ],
   ])("may be %s", async (_, context) => {
     expect(await refused(context)).toEqual([]);

@@ -127,6 +127,6 @@ it("no new emitter reads a folded projection without naming its caller", () => {
     );
   expect(callers.sort()).toEqual([
     "platform/hono/shared/projection-builder.ts",
-    "platform/hono/shared/workflow-builder.ts",
+    "platform/hono/shared/workflow/statements.ts",
   ]);
 });
