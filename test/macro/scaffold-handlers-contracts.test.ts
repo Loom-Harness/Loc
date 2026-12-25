@@ -218,7 +218,7 @@ describe("handlers handlers CONSUME the contract records (byte-identical generat
       api SalesApi has routes(of: Sales) {
         route GET  "/orders/{id}"        send Ordering.GetOrderById
         route POST "/orders/{id}/cancel" send Ordering.CancelOrder
-        route GET  "/orders"             -> Ordering.ListOrders
+        route GET  "/orders"             send Ordering.ListOrders
       }
       storage pg { type: postgres }
       resource st { for: Ordering, kind: state, use: pg }
@@ -249,7 +249,8 @@ language Domain { term Order { plural: Orders } }
             let order = Order.get(cmd.id)
             order.cancel()
           }
-          queryHandler ListOrders(): Order paged {
+          query ListOrders { }
+          queryHandler ListOrders(q: ListOrders): Order paged {
             let r = Order.all()
             return r
           }
@@ -258,7 +259,7 @@ language Domain { term Order { plural: Orders } }
       api SalesApi {
         route GET  "/orders/{id}"        send Ordering.GetOrderById
         route POST "/orders/{id}/cancel" send Ordering.CancelOrder
-        route GET  "/orders"             -> Ordering.ListOrders
+        route GET  "/orders"             send Ordering.ListOrders
       }
       storage pg { type: postgres }
       resource st { for: Ordering, kind: state, use: pg }

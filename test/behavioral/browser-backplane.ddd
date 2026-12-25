@@ -35,7 +35,8 @@ system BrowserBackplane {
         create(o: OrderPlaced) by o.order { times := times + 1 }
         on(o: OrderPlaced) by o.order { times := times + 1 }
       }
-      queryHandler orderRows(): OrderBoard paged {
+      query OrderRows { }
+      queryHandler orderRows(q: OrderRows): OrderBoard paged {
         let rows = OrderBoard.all()
         return rows
       }
@@ -43,7 +44,7 @@ system BrowserBackplane {
     }
   }
   api OrdersApi has routes(of: Sales) {
-    route GET "/order-board" -> Orders.orderRows
+    route GET "/order-board" send Orders.OrderRows
   }
   storage pg { type: postgres }
   storage bus { type: redis }

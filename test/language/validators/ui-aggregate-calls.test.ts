@@ -107,7 +107,8 @@ system S { ui W { ${ui} } }
 ${more}`);
   const handler = `subdomain E { context X has handlers {
   aggregate Log has crud { n: int }
-  commandHandler H(n: int): int { Shade.bogus(n)  let l = Log.create(n: n)  return 1 }
+  command H { n: int }
+  commandHandler H(cmd: H): int { Shade.bogus(cmd.n)  let l = Log.create(n: cmd.n)  return 1 }
 } }`;
 
   it.each([

@@ -25,7 +25,8 @@ system RowRulesStream {
         apply(e: Amended) { text := e.text }
       }
       criterion AnyEntry of Entry = this.text != ""
-      queryHandler EntriesAnywhere(): Entry[] {
+      query EntriesAnywhere { }
+      queryHandler EntriesAnywhere(q: EntriesAnywhere): Entry[] {
         let xs = Entry.all(AnyEntry()) ignoring tenantOwned
         return xs
       }
@@ -45,7 +46,7 @@ system RowRulesStream {
     }
   }
   api ShopApi has routes(of: Shop) {
-    route GET "/entries/anywhere" -> Journal.EntriesAnywhere
+    route GET "/entries/anywhere" send Journal.EntriesAnywhere
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }

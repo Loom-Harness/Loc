@@ -91,20 +91,20 @@ const POSITIVE_CASES: Record<string, Case> = {
     }`,
   },
   "CommandHandlerIR.statements": {
-    body: `commandHandler Stash(name: string): int {
-      let matches = Order.all(OrdersByName(name))
-      salesFiles.put("k/" + name, name)
+    body: `command Stash { name: string }  commandHandler Stash(cmd: Stash): int {
+      let matches = Order.all(OrdersByName(cmd.name))
+      salesFiles.put("k/" + cmd.name, cmd.name)
       return matches.count
     }`,
-    api: `route POST "/stash/{name}" -> Sales.Stash`,
+    api: `route POST "/stash/{name}" send Sales.Stash`,
   },
   "QueryHandlerIR.statements": {
-    body: `queryHandler Peek(name: string): int {
-      let matches = Order.all(OrdersByName(name))
-      let blob = salesFiles.get("k/" + name)
+    body: `query Peek { name: string }  queryHandler Peek(q: Peek): int {
+      let matches = Order.all(OrdersByName(q.name))
+      let blob = salesFiles.get("k/" + q.name)
       return matches.count
     }`,
-    api: `route GET "/peek/{name}" -> Sales.Peek`,
+    api: `route GET "/peek/{name}" send Sales.Peek`,
   },
   // OWNED by loom.projection-fold-impure — the census repro.
   "ProjectionOnIR.statements": {
@@ -149,11 +149,11 @@ const REFUSED_CASES: Record<string, Case> = {
     }`,
   },
   "CommandHandlerIR.returnValue": {
-    body: `commandHandler Stash(name: string): json? {
-      let matches = Order.all(OrdersByName(name))
-      return salesFiles.get("k/" + name)
+    body: `command Stash { name: string }  commandHandler Stash(cmd: Stash): json? {
+      let matches = Order.all(OrdersByName(cmd.name))
+      return salesFiles.get("k/" + cmd.name)
     }`,
-    api: `route POST "/stash/{name}" -> Sales.Stash`,
+    api: `route POST "/stash/{name}" send Sales.Stash`,
   },
 };
 
@@ -338,9 +338,10 @@ system AC {
 
   it("legal: a handler's answer, which its route awaits and imports the client for", async () => {
     const [body, api] = [
-      `queryHandler Peek(o: Orders.Order id): string { return ${TYPED}.code }
-       commandHandler Take(o: Orders.Order id): string { return ${TYPED}.code }`,
-      `route GET "/peek/{o}" -> Shipping.Peek  route POST "/take/{o}" -> Shipping.Take`,
+      `query Peek { o: Orders.Order id }  queryHandler Peek(q: Peek): string { return ${TYPED}.code }
+       command Take { o: Orders.Order id }
+       commandHandler Take(cmd: Take): string { return ${TYPED}.code }`,
+      `route GET "/peek/{o}" send Shipping.Peek  route POST "/take/{o}" send Shipping.Take`,
     ];
     expect(await placement(body, api)).toEqual([]);
     const files = await generateSystemFiles(src(body, api));
@@ -361,8 +362,8 @@ system AC {
     ).toEqual([]);
     expect(
       await placement(
-        `queryHandler Peek(o: Orders.Order id): string { let x = ${TYPED}  return x.code }`,
-        `route GET "/peek/{o}" -> Shipping.Peek`,
+        `query Peek { o: Orders.Order id }  queryHandler Peek(q: Peek): string { let x = ${TYPED}  return x.code }`,
+        `route GET "/peek/{o}" send Shipping.Peek`,
       ),
     ).toEqual([]);
   });
@@ -460,9 +461,21 @@ system V {
 }`;
 
   it.each([
-    ["a command handler", "commandHandler H(c: string): int { st.bogus(c)  return 1 }", "C/H"],
-    ["a query handler", "queryHandler H(c: string): int { st.bogus(c)  return 1 }", "C/H"],
-    ["a bound call", "commandHandler H(c: string): int { let z = st.bogus(c)  return 1 }", "C/H"],
+    [
+      "a command handler",
+      "command H { c: string }  commandHandler H(cmd: H): int { st.bogus(cmd.c)  return 1 }",
+      "C/H",
+    ],
+    [
+      "a query handler",
+      "query H { c: string }  queryHandler H(q: H): int { st.bogus(q.c)  return 1 }",
+      "C/H",
+    ],
+    [
+      "a bound call",
+      "command H { c: string }  commandHandler H(cmd: H): int { let z = st.bogus(cmd.c)  return 1 }",
+      "C/H",
+    ],
     ["a workflow", "workflow W { create(c: string) { st.bogus(c) } }", "C/W"],
   ])("is refused once in %s", async (_what, body, source) => {
     const hits = validateLoomModel(await enriched(model(body))).filter(

@@ -22,8 +22,9 @@ system HandlerLoopBoundary {
       // Archives every item in the bin, in status order: the open item is
       // archived (and saved at the end of its iteration) before the locked
       // one refuses.
-      commandHandler ArchiveBin(b: Bin id) {
-        let rows = Item.all(InBin(b), sort: [status asc], page: { offset: 0, limit: 100 })
+      command ArchiveBin { b: Bin id }
+      commandHandler ArchiveBin(cmd: ArchiveBin) {
+        let rows = Item.all(InBin(cmd.b), sort: [status asc], page: { offset: 0, limit: 100 })
         for i in rows {
           i.archive()
         }
@@ -32,7 +33,7 @@ system HandlerLoopBoundary {
   }
 
   api StockApi has routes(of: Stock) {
-    route POST "/bins/{b}/archive" -> Stock.ArchiveBin
+    route POST "/bins/{b}/archive" send Stock.ArchiveBin
   }
   storage pg { type: postgres }
   resource stockState { for: Stock, kind: state, use: pg, index: [Item.bin] }

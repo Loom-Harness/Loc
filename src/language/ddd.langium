@@ -720,29 +720,22 @@ ApiStatus:
 
 // Explicit transport binding:
 //
-//   route POST "/orders" -> Ordering.PlaceOrder
-//
-// A single line binding an HTTP method + path to a named handler in a
-// bounded context.  `target` is a `HandlerRef` (`Context.Handler`); the
-// `context` segment is a real cross-ref (existing global scope for
-// `BoundedContext`), while the `handler` segment is a plain name resolved
-// by the IR validator (it spans commandHandler | queryHandler | workflow
-// handle — three kinds one Langium cross-ref can't span cleanly).  Every
-// backend mounts the routes of each api a deployable serves, under `/api`.
-//
 //   route POST "/orders/{id}/ship" send Ordering.ShipOrder
 //
-// The `send` form names the `command` / `query` record the request carries;
+// A single line binding an HTTP method + path to a request record of a bounded
+// context.  Every backend mounts the routes of each api a deployable serves,
+// under `/api`.
+//
+// `send` names the `command` / `query` record the request carries;
 // the record's one handler catches it (`handlerFor`).  Path placeholders,
 // the query string (GET) and the JSON body bind to record fields by name.
 // An optional binding block takes named fields from elsewhere in the request
 // (`{ payload: raw body, signature: header "X-Signature" }`), keeping the
 // record free of HTTP.
 Route:
-    'route' method=HttpMethod path=STRING
-    ( '->' target=HandlerRef
-    | 'send' sends=RecordRef ('{' (binds+=RouteBind (','? binds+=RouteBind)* ','?)? '}')?
-        ('reply' '{' (replies+=ReplyBind (','? replies+=ReplyBind)* ','?)? '}')? );
+    'route' method=HttpMethod path=STRING 'send' sends=RecordRef
+    ('{' (binds+=RouteBind (','? binds+=RouteBind)* ','?)? '}')?
+    ('reply' '{' (replies+=ReplyBind (','? replies+=ReplyBind)* ','?)? '}')?;
 
 RecordRef:
     context=[BoundedContext:ID] '.' record=ID;
@@ -767,9 +760,6 @@ ReplyBind:
 
 HttpMethod returns string:
     'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-
-HandlerRef:
-    context=[BoundedContext:ID] '.' handler=ID;
 
 // ---- storage declaration (system-level) ------------------------
 //

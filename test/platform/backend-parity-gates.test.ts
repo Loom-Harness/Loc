@@ -183,13 +183,14 @@ system PQH {
     context Orders has handlers {
       aggregate Order { code: string  region: string }
       criterion InRegion(rgn: string) of Order = region == rgn
-      queryHandler ListInRegion(rgn: string): Order paged {
-        let r = Order.all(InRegion(rgn))
+      query ListInRegion { rgn: string }
+      queryHandler ListInRegion(q: ListInRegion): Order paged {
+        let r = Order.all(InRegion(q.rgn))
         return r
       }
     }
   }
-  api A has routes(of: Sales) { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
+  api A has routes(of: Sales) { route GET "/orders/projections/in_region" send Orders.ListInRegion }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
@@ -493,14 +494,16 @@ system BypassShop {
         price: int
       }
       criterion Named of Product = this.name != ""
-      queryHandler GetRecent(): Product {
+      query GetRecent { }
+      queryHandler GetRecent(q: GetRecent): Product {
         if let x = Product.find(Named()) ignoring softDeletable {
           return x
         } else {
           notFound "not_found"
         }
       }
-      queryHandler GetNormal(): Product {
+      query GetNormal { }
+      queryHandler GetNormal(q: GetNormal): Product {
         if let x = Product.find(Named()) {
           return x
         } else {

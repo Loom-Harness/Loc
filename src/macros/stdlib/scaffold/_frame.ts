@@ -46,7 +46,7 @@ import {
 import { constantPageTitle, pageRoute } from "../../../language/page-link.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
 import { apisInScope } from "../../../language/ui-apis.js";
-import { humanize, plural, snake } from "../../../util/naming.js";
+import { humanize, plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { MEMBERSHIP_FEED_HANDLER } from "../../../util/principal.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -210,9 +210,7 @@ function readRoutedBy(
   const api = apis.find((a) => {
     const ctx = apiContexts(a).find(holds);
     if (!ctx) return false;
-    const written = (a.routes ?? []).some(
-      (r) => r.target?.handler === handler || r.sends?.record === handler,
-    );
+    const written = (a.routes ?? []).some((r) => r.sends?.record === upperFirst(handler));
     const subdomain = (ctx.$container as { name?: string }).name;
     return written || headerCalls(a.header).some((c) => routesOf(c) === subdomain);
   });

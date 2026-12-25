@@ -26,7 +26,8 @@ const body = (stmts: string) => `context C {
 const handler = (stmts: string) => `context C {
   aggregate A { n: int  operation bump(k: int) { n := n + k } }
   criterion AsByN(n: int) of A = this.n == n
-  commandHandler H(q: int) {
+  command H { q: int }
+  commandHandler H(cmd: H) {
     ${stmts}
   }
 }`;

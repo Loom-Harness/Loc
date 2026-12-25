@@ -86,7 +86,7 @@ system Mem {
     }
   }
   api MemApi has routes(of: Core) {
-    route GET "/audit/trail" -> People.Trail
+    route GET "/audit/trail" send People.TrailQuery
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }

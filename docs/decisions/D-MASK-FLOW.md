@@ -30,14 +30,15 @@ aggregate Contact {
   email: string mask unless currentUser.role == hr
   create(email: string) { }
 }
-queryHandler Echo(id: Contact id): string {
-  let contact = Contact.get(id)
+query Echo { id: Contact id }
+queryHandler Echo(q: Echo): string {
+  let contact = Contact.get(q.id)
   return exposed(contact.email)      // without `exposed`: loom.mask-flow
 }
 ```
 
 ```ddd
-api PeopleApi has routes(of: People) { route GET "/contacts/{id}/email" -> Hr.Echo }
+api PeopleApi has routes(of: People) { route GET "/contacts/{id}/email" send Hr.Echo }
 ```
 
 ```ts

@@ -435,8 +435,9 @@ A service principal is a named non-human actor. `user Janitor { role: janitor }`
 roles { janitor grants [ordersArchive] }
 user Janitor { role: janitor }
 // …
-commandHandler SweepAsJanitor(cmd: SweepJanitor): int {
-  with currentUser = Janitor { let o = Order.get(cmd.order)  o.archive() }
+command SweepAsJanitor { cmd: SweepJanitor }
+commandHandler SweepAsJanitor(request: SweepAsJanitor): int {
+  with currentUser = Janitor { let o = Order.get(request.cmd.order)  o.archive() }
   return 1
 }
 ```
@@ -731,7 +732,7 @@ The gate rides the **declaration header** — the write-side twin of the policy
 `read X requires` gate — on an `operation`, `create`, `destroy`,
 `commandHandler`, `queryHandler` and workflow `create`.  One clause per gate, in
 the order they run (`requires a requires b`); an `extern` handler writes them
-after `extern` (`commandHandler H(cmd: C) extern requires g;`):
+after `extern` (`command H { cmd: C }  commandHandler H(cmd: H) extern requires g;`):
 
 ```ddd
 // header form — reads as part of the signature
@@ -1556,8 +1557,9 @@ aggregate Driver is optimisticallyConcurrent, has crud {
   ssn: string mask unless currentUser.role == hr
 }
 criterion BySsn(s: string) of Driver = this.ssn == s
-queryHandler GetDriverBySsn(s: string): Driver {
-  if let d = Driver.find(BySsn(s)) { return d } else { notFound }
+query GetDriverBySsn { s: string }
+queryHandler GetDriverBySsn(q: GetDriverBySsn): Driver {
+  if let d = Driver.find(BySsn(q.s)) { return d } else { notFound }
 }
 workflow CheckSsn {
   create(s: string) { let d = Driver.find(BySsn(s)) }
@@ -1613,7 +1615,8 @@ every aggregate its `criterion` or `retrieval` asks about, as a leading
 ```ddd
 policy { read Booking requires currentUser.role == clerk }
 criterion Taken() of Desk = exists Booking as b where b.room == this.label
-queryHandler TakenDesks(): Desk[] { let t = Desk.all(Taken())  return t }   // 403 for who is no clerk
+query TakenDesks { }
+queryHandler TakenDesks(q: TakenDesks): Desk[] { let t = Desk.all(Taken())  return t }   // 403 for who is no clerk
 ```
 ```ts
 // generated (Hono) — ahead of the read

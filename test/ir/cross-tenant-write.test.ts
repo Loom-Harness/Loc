@@ -34,7 +34,8 @@ system S {
           return r ?? Nope { why: "none" }
         }
       }
-      commandHandler H(c: string): int {
+      command H { c: string }
+      commandHandler H(cmd: H): int {
         let js = ${read}
         ${body}
         return 1

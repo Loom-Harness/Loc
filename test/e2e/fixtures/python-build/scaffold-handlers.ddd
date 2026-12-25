@@ -51,7 +51,7 @@ system HandlerScaffold {
     route POST "/orders/{id}/escalate" send Ordering.EscalateOrder
     route POST "/orders/{id}/cancel" send Ordering.CancelOrder
     route DELETE "/orders/{id}" send Ordering.DestroyOrder
-    route GET "/orders" -> Ordering.ListOrders
+    route GET "/orders" send Ordering.ListOrders
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }

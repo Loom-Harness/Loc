@@ -16,9 +16,12 @@ const SRC = `system S {
   subdomain M {
     context C has handlers {
       aggregate Order is optimisticallyConcurrent { code: string }
-      commandHandler Place(code: string): Order id extern requires code != "";
-      queryHandler Quote(code: string): string extern requires true;
-      commandHandler Plain(code: string): Order id extern;
+      command Place { code: string }
+      commandHandler Place(cmd: Place): Order id extern requires cmd.code != "";
+      query Quote { code: string }
+      queryHandler Quote(q: Quote): string extern requires true;
+      command Plain { code: string }
+      commandHandler Plain(cmd: Plain): Order id extern;
     }
   }
   storage pg { type: postgres }
@@ -41,10 +44,14 @@ describe("printing an extern handler", () => {
     expect(errors).toEqual([]);
     const printed = handlers(model).map((h) => printStructural(h));
     expect(printed[0]).toBe(
-      'commandHandler Place(code: string): Order id extern requires code != "";',
+      'command Place { code: string }  commandHandler Place(cmd: Place): Order id extern requires cmd.code != "";',
     );
-    expect(printed[1]).toBe("queryHandler Quote(code: string): string extern requires true;");
-    expect(printed[2]).toBe("commandHandler Plain(code: string): Order id extern;");
+    expect(printed[1]).toBe(
+      "query Quote { code: string }  queryHandler Quote(q: Quote): string extern requires true;",
+    );
+    expect(printed[2]).toBe(
+      "command Plain { code: string }  commandHandler Plain(cmd: Plain): Order id extern;",
+    );
   });
 
   it("re-parses to the same gates", async () => {

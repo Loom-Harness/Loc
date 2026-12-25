@@ -41,14 +41,22 @@ system X {
     criterion BossOf of WorkOrder = this.technicianId == currentUser.boss
     criterion Pricey of WorkOrder = this.cost.amount > 100
     criterion InCur(c: string) of WorkOrder = this.cost.currency == c
-    queryHandler ListMine(): WorkOrder[] { let r = WorkOrder.all(Mine) return r }
-    queryHandler ListNotMine(): WorkOrder[] { let r = WorkOrder.all(NotMine) return r }
-    queryHandler ListByTech(t: Technician id?): WorkOrder[] { let r = WorkOrder.all(ByTech(t)) return r }
-    queryHandler ListAbove(p: int?): WorkOrder[] { let r = WorkOrder.all(Above(p)) return r }
-    queryHandler ListExact(t: Technician id): WorkOrder[] { let r = WorkOrder.all(Exact(t)) return r }
-    queryHandler ListBossOf(): WorkOrder[] { let r = WorkOrder.all(BossOf) return r }
-    queryHandler ListPricey(): WorkOrder[] { let r = WorkOrder.all(Pricey) return r }
-    queryHandler ListInCur(c: string): WorkOrder[] { let r = WorkOrder.all(InCur(c)) return r }
+    query ListMine { }
+    queryHandler ListMine(q: ListMine): WorkOrder[] { let r = WorkOrder.all(Mine) return r }
+    query ListNotMine { }
+    queryHandler ListNotMine(q: ListNotMine): WorkOrder[] { let r = WorkOrder.all(NotMine) return r }
+    query ListByTech { t: Technician id? }
+    queryHandler ListByTech(q: ListByTech): WorkOrder[] { let r = WorkOrder.all(ByTech(q.t)) return r }
+    query ListAbove { p: int? }
+    queryHandler ListAbove(q: ListAbove): WorkOrder[] { let r = WorkOrder.all(Above(q.p)) return r }
+    query ListExact { t: Technician id }
+    queryHandler ListExact(q: ListExact): WorkOrder[] { let r = WorkOrder.all(Exact(q.t)) return r }
+    query ListBossOf { }
+    queryHandler ListBossOf(q: ListBossOf): WorkOrder[] { let r = WorkOrder.all(BossOf) return r }
+    query ListPricey { }
+    queryHandler ListPricey(q: ListPricey): WorkOrder[] { let r = WorkOrder.all(Pricey) return r }
+    query ListInCur { c: string }
+    queryHandler ListInCur(q: ListInCur): WorkOrder[] { let r = WorkOrder.all(InCur(q.c)) return r }
     policy { read WorkOrder requires true }
   } }
   storage p { type: postgres }

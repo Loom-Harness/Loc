@@ -17,11 +17,12 @@ system ServiceCallsService {
           return match { !canJoin(handle) => "taken", handle.length < 3 => "short", else => "free" }
         }
       }
-      commandHandler CheckHandle(handle: string): string { return Signup.verdict(handle) }
+      command CheckHandle { handle: string }
+      commandHandler CheckHandle(cmd: CheckHandle): string { return Signup.verdict(cmd.handle) }
     }
   }
   api MembersApi has routes(of: People) {
-    route POST "/handles/check" -> Members.CheckHandle
+    route POST "/handles/check" send Members.CheckHandle
   }
   storage primary { type: postgres }
   resource membersState { for: Members, kind: state, use: primary }

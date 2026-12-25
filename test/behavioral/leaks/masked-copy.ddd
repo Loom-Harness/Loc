@@ -16,14 +16,15 @@ system LeakMaskedCopy {
       }
       aggregate Note is tenantOwned, optimisticallyConcurrent has crud { amount: int }
 
-      queryHandler Whole(emp: Emp id): Emp { let e = Emp.get(emp) return e }
+      query Whole { emp: Emp id }
+      queryHandler Whole(q: Whole): Emp { let e = Emp.get(q.emp) return e }
       workflow CopyPay {
         create(emp: Emp id) { let e = Emp.get(emp) send CreateNote { amount: e.pay } }
       }
     }
   }
   api WorkApi has routes(of: Core) {
-    route GET "/exits/whole/{emp}" -> Work.Whole
+    route GET "/exits/whole/{emp}" send Work.Whole
   }
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }

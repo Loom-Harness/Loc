@@ -191,10 +191,11 @@ The application-layer twin: a `commandHandler … extern` / `queryHandler … ex
 
 ```ddd
 context Orders {
-  queryHandler GetQuote(sku: string): string extern;
+  query GetQuote { sku: string }
+  queryHandler GetQuote(q: GetQuote): string extern;
 }
 api OrdersApi has routes(of: Sales) {
-  route GET "/quotes/{sku}" -> Orders.GetQuote
+  route GET "/quotes/{sku}" send Orders.GetQuote
 }
 ```
 

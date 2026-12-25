@@ -328,7 +328,7 @@ It handles `.ddd`, `.ddd.txt`, the string and template literals of `.ts` / `.js`
 ### `extern` before the gates: `scripts/codemod-extern-first.mjs`
 
 A handler writes `extern` right after its signature and the gates after it
-(`commandHandler H(c: C): R extern requires g;`). `node
+(`command H { c: C }  commandHandler H(cmd: H): R extern requires g;`). `node
 scripts/codemod-extern-first.mjs [--dry-run] <file>…` moves an `extern` written
 after the gates, in `.ddd` files, fenced blocks and template literals.
 

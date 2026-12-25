@@ -35,7 +35,8 @@ system S {
       criterion ByEmail(e: string) of Customer = email == e
       criterion OrderCode(c: string) of Order = code == c
       command C { e: string  oid: Order id  code: string }
-      commandHandler H(e: string, oid: Order id, code: string) {
+      command H { e: string  oid: Order id  code: string }
+      commandHandler H(cmd: H) {
         ${body.handler ?? "let c = Customer.find(ByEmail(e))\n        precondition c != null"}
       }
       domainService Svc {
@@ -50,7 +51,7 @@ system S {
       }
     }
   }
-  api A has routes(of: D) { route POST "/h/{e}/{oid}/{code}" -> Sales.H }
+  api A has routes(of: D) { route POST "/h/{e}/{oid}/{code}" send Sales.H }
   storage pg { type: postgres }
   resource s { for: Sales, kind: state, use: pg }
   deployable d { platform: node  contexts: [Sales]  dataSources: [s]  serves: A  port: 3000 }

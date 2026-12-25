@@ -21,14 +21,15 @@ system P {
         placed: int
         on(e: OrderPlaced) { placed := placed + 1 }
       }
-      queryHandler boardRows(): OrderBoard paged {
+      query BoardRows { }
+      queryHandler boardRows(q: BoardRows): OrderBoard paged {
         let rows = OrderBoard.all()
         return rows
       }
     }
   }
   api SalesApi has routes(of: S) {
-    route GET "/board" -> Orders.boardRows
+    route GET "/board" send Orders.BoardRows
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }

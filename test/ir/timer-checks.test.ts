@@ -125,9 +125,17 @@ describe("timerSource IR validation", () => {
       `aggregate Sweep is optimisticallyConcurrent { runId: string ${member} }`,
     );
   it.each([
-    ["a commandHandler", inContext(`commandHandler Fire(id: Sweep id) { ${EMIT} }`)],
+    [
+      "a commandHandler",
+      inContext(`command Fire { id: Sweep id }  commandHandler Fire(cmd: Fire) { ${EMIT} }`),
+    ],
     ["an observer", inAggregate(`observe onCreate { ${EMIT} }`)],
-    ["a queryHandler", inContext(`queryHandler Peek(id: Sweep id): int { ${EMIT} return 1 }`)],
+    [
+      "a queryHandler",
+      inContext(
+        `query Peek { id: Sweep id }  queryHandler Peek(q: Peek): int { ${EMIT} return 1 }`,
+      ),
+    ],
     [
       "a domainService",
       inContext(

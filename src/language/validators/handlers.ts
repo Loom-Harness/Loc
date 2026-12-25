@@ -12,6 +12,9 @@
 //       statement is refused.
 //   loom.handler-missing-body — a non-extern handler runs a DSL body, so a
 //       bodyless `;` has nothing to emit — write `{ … }`, or mark it `extern`.
+//   loom.handler-one-record — a handler takes exactly one `command` / `query`
+//       record of its own context: a route and a `send` name the record, so a
+//       handler over anything else could never be reached.
 //   loom.handler-starts-workflow — a handler body, or a workflow's `create` /
 //       `on` body, names a workflow (to start it, `Fulfillment.create(…)`).
 //       A caller starts a workflow only by emitting an event the workflow's
@@ -23,6 +26,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { upperFirst } from "../../util/naming.js";
 import {
   type CommandHandler,
   isCommandHandler,
@@ -32,8 +36,10 @@ import {
   isLetStmt,
   isLValue,
   isMemberSuffix,
+  isNamedType,
   isNameRef,
   isOnDecl,
+  isPayloadDecl,
   isPostfixChain,
   isProperty,
   isQueryHandler,
@@ -46,6 +52,7 @@ import {
   type QueryHandler,
 } from "../generated/ast.js";
 import { localDeclarations } from "../local-decl.js";
+import { isAuthorsDeclaration } from "../macro-origin.js";
 import { modelContents } from "./model-contents.js";
 
 /** True when a handler carries a braced `{ … }` body (vs. the bodyless `;`).  A
@@ -56,6 +63,22 @@ function hasBracedBody(node: CommandHandler | QueryHandler): boolean {
   if (node.body.length > 0) return true;
   const text = (node.$cstNode?.text ?? "").trimEnd();
   return text.endsWith("}");
+}
+
+/** Whether the handler's parameters are the one request record it takes.  A type
+ *  that does not resolve is the linker's to report. */
+function takesOneRecord(node: CommandHandler | QueryHandler): boolean {
+  const type = node.params.length === 1 ? node.params[0]!.type : undefined;
+  if (!type || !isNamedType(type.base)) return false;
+  if (type.array || type.optional || type.ctors.length > 0 || type.alternatives.length > 0)
+    return false;
+  const decl = type.base.target.ref;
+  if (!decl) return true;
+  return (
+    isPayloadDecl(decl) &&
+    (decl.kind === "command" || decl.kind === "query") &&
+    decl.$container === node.$container
+  );
 }
 
 /** Enforce the `extern` ↔ body pairing on every `commandHandler` /
@@ -69,6 +92,18 @@ export function checkHandlerBodies(model: Model, accept: ValidationAcceptor): vo
   for (const node of modelContents(model)) {
     if (!isCommandHandler(node) && !isQueryHandler(node)) continue;
     const kind = isCommandHandler(node) ? "commandHandler" : "queryHandler";
+    if (!takesOneRecord(node) && isAuthorsDeclaration(node))
+      accept(
+        "error",
+        diagMessage("loom.handler-one-record", {
+          kind,
+          name: node.name,
+          word: kind === "commandHandler" ? "command" : "query",
+          record: upperFirst(node.name),
+          param: kind === "commandHandler" ? "cmd" : "q",
+        }),
+        { node, property: "name", code: "loom.handler-one-record" },
+      );
     const braced = hasBracedBody(node);
     if (node.extern) {
       for (const stmt of node.body) {

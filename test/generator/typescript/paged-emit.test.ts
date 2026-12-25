@@ -16,8 +16,9 @@ const SRC = `
   context Inventory {
     aggregate Warehouse { code: string  region: string }
     criterion InRegion(region: string) of Warehouse = this.region == region
-    queryHandler ListInRegion(region: string): Warehouse paged {
-      let r = Warehouse.all(InRegion(region))
+    query ListInRegion { region: string }
+    queryHandler ListInRegion(q: ListInRegion): Warehouse paged {
+      let r = Warehouse.all(InRegion(q.region))
       return r
     }
   }

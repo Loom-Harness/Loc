@@ -13,14 +13,16 @@ context Shop {
   criterion OrdersRecent of Order = this.total > 0
   criterion OrdersNormal of Order = this.total > 0
 
-  queryHandler GetAnyOrder(): Order {
+  query GetAnyOrder { }
+  queryHandler GetAnyOrder(q: GetAnyOrder): Order {
     if let x = Order.find(OrdersRecent()) ignoring * {
       return x
     } else {
       notFound "not_found"
     }
   }
-  queryHandler GetUndeletedOrder(): Order {
+  query GetUndeletedOrder { }
+  queryHandler GetUndeletedOrder(q: GetUndeletedOrder): Order {
     if let x = Order.find(OrdersNormal()) ignoring softDeletable {
       return x
     } else {

@@ -115,19 +115,21 @@ system AuditHistorySystem {
       // The history read as a handler contribution: `Repo.history(id)` binds
       // the same trail the derived route serves, through the same reader, so
       // the count matches the route's and a hidden row answers the same 404.
-      queryHandler OrderChangeCount(orderId: Order id): int {
-        let h = Order.history(orderId)
+      query OrderChangeCount { orderId: Order id }
+      queryHandler OrderChangeCount(q: OrderChangeCount): int {
+        let h = Order.history(q.orderId)
         return h.count
       }
-      queryHandler MemoChangeCount(memoId: Memo id): int {
-        let h = Memo.history(memoId)
+      query MemoChangeCount { memoId: Memo id }
+      queryHandler MemoChangeCount(q: MemoChangeCount): int {
+        let h = Memo.history(q.memoId)
         return h.count
       }
     }
   }
   api OrderingApi has routes(of: Ordering), getRoute(of: ByReference) {
-    route GET "/orders/{orderId}/change-count" -> Ordering.OrderChangeCount
-    route GET "/memos/{memoId}/change-count" -> Ordering.MemoChangeCount
+    route GET "/orders/{orderId}/change-count" send Ordering.OrderChangeCount
+    route GET "/memos/{memoId}/change-count" send Ordering.MemoChangeCount
   }
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }

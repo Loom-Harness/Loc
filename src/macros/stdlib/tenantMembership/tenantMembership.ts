@@ -134,6 +134,7 @@ import {
   paren,
   preconditionStmt,
   primType,
+  query,
   queryHandler,
   queryProjection,
   repositoryDecl,
@@ -515,11 +516,17 @@ export default defineMacro({
         ],
         signedIn(),
       ),
-      queryHandler(n.feed, [], namedType(feedRow, { array: true }), [
-        requiresStmt(signedIn()),
-        letStmt("result", memberAccess(nameRef(feedRow), "all", { call: true, args: [] })),
-        returnStmt(nameRef("result")),
-      ]),
+      query(n.feed, []),
+      queryHandler(
+        n.feed,
+        [param("query", namedType(n.feed))],
+        namedType(feedRow, { array: true }),
+        [
+          requiresStmt(signedIn()),
+          letStmt("result", memberAccess(nameRef(feedRow), "all", { call: true, args: [] })),
+          returnStmt(nameRef("result")),
+        ],
+      ),
       command(n.eraseOne, [field("member", idRef(host.name))]),
       commandHandler(
         `${n.eraseOne}Handler`,

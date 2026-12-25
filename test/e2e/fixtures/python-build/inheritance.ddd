@@ -36,8 +36,9 @@ system PyParties {
       }
 
       criterion CustomersByEmail(email: string) of Customer = this.email == email
-      queryHandler ListCustomersByEmail(email: string): Customer[] {
-        let r = Customer.all(CustomersByEmail(email))
+      query ListCustomersByEmail { email: string }
+      queryHandler ListCustomersByEmail(q: ListCustomersByEmail): Customer[] {
+        let r = Customer.all(CustomersByEmail(q.email))
         return r
       }
     }

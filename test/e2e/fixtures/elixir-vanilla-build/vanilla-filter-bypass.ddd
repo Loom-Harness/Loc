@@ -29,14 +29,16 @@ system Catalog {
       criterion Recent of Order = this.total > 0
       criterion AllRows of Order = this.total >= 0
       criterion Normal of Order = this.total > 0
-      queryHandler GetRecent(): Order {
+      query GetRecent { }
+      queryHandler GetRecent(q: GetRecent): Order {
         if let x = Order.find(Recent()) ignoring softDeletable {
           return x
         } else {
           notFound "not_found"
         }
       }
-      queryHandler GetAnyRow(): Order {
+      query GetAnyRow { }
+      queryHandler GetAnyRow(q: GetAnyRow): Order {
         if let x = Order.find(AllRows()) ignoring * {
           return x
         } else {
@@ -54,8 +56,8 @@ system Catalog {
     }
   }
   api CatalogApi has routes(of: Core), pagedRoute(of: Normal) {
-    route GET "/orders/recent" -> Shop.GetRecent
-    route GET "/orders/any_row" -> Shop.GetAnyRow
+    route GET "/orders/recent" send Shop.GetRecent
+    route GET "/orders/any_row" send Shop.GetAnyRow
   }
   storage pg { type: postgres }
   resource orderState { for: Shop, kind: state, use: pg }

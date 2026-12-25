@@ -251,8 +251,9 @@ bare `notFound` in an `if let` else names the lookup's aggregate
 (`Ticket not found`).
 
 ```ddd
-commandHandler EscalateOpen(customer: string) {
-  if let t = Ticket.find(OpenFor(customer)) { t.escalate() } else { notFound "no open ticket" }
+command EscalateOpen { customer: string }
+commandHandler EscalateOpen(cmd: EscalateOpen) {
+  if let t = Ticket.find(OpenFor(cmd.customer)) { t.escalate() } else { notFound "no open ticket" }
 }
 ```
 
@@ -288,8 +289,9 @@ outside a workflow / handler body: an operation is called *by* a handler, and
 refuses with `precondition` / `requires` or a declared `error` variant.
 
 ```ddd
-commandHandler BumpByCode(code: string, n: int) {
-  if let hit = Order.findBy(code: code) { hit.bump(n) }
+command BumpByCode { code: string  n: int }
+commandHandler BumpByCode(cmd: BumpByCode) {
+  if let hit = Order.findBy(code: cmd.code) { hit.bump(cmd.n) }
 }
 ```
 
@@ -573,9 +575,10 @@ changes an aggregate; a workflow gets them through the handlers it sends to.
   for the generated shapes.
 
   ```ddd
-  commandHandler Pay(cmd: Pay) {
-    let a = Account.get(cmd.id)
-    let r = a.withdraw(cmd.amt)      // int or Insufficient
+  command Pay { cmd: Pay }
+  commandHandler Pay(request: Pay) {
+    let a = Account.get(request.cmd.id)
+    let r = a.withdraw(request.cmd.amt)      // int or Insufficient
     match r {
       int left => { }
       Insufficient e => { notFound }
@@ -720,6 +723,7 @@ A command handler is one transaction as well, and states its level with
 `isolation(<level>)`; without it the data source's `isolationLevel:` applies:
 
 ```ddd
+command Reserve { cmd: Reserve }
 commandHandler Reserve(cmd: Reserve): int isolation(serializable) { … }
 ```
 
@@ -1058,8 +1062,9 @@ is a context-level `commandHandler`, which every backend routes:
 workflow Settle {
   create(orderId: Order id) { … }
 }
-commandHandler close(orderId: Order id) {
-  let o = Order.get(orderId)
+command Close { orderId: Order id }
+commandHandler close(cmd: Close) {
+  let o = Order.get(cmd.orderId)
   o.close()
 }
 ```

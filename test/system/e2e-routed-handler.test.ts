@@ -22,15 +22,18 @@ const head = (extra = "") => `
         aggregate Order has crud {
           code: string
         }
-        commandHandler Echo(text: string): string { return text }
-        queryHandler Sum(a: int, b: int): int { return a + b }
-        commandHandler Note(sku: string, memo: string): string { return memo }
+        command Echo { text: string }
+        commandHandler Echo(cmd: Echo): string { return cmd.text }
+        query Sum { a: int  b: int }
+        queryHandler Sum(q: Sum): int { return q.a + q.b }
+        command Note { sku: string  memo: string }
+        commandHandler Note(cmd: Note): string { return cmd.memo }
       }
     }
     api A has routes(of: D) {
-      route POST "/echo/{text}" -> Sales.Echo
-      route GET  "/sum/{a}/{b}" -> Sales.Sum
-      route POST "/notes/{sku}" -> Sales.Note
+      route POST "/echo/{text}" send Sales.Echo
+      route GET  "/sum/{a}/{b}" send Sales.Sum
+      route POST "/notes/{sku}" send Sales.Note
     }
     storage pg { type: postgres }
     resource s { for: Sales, kind: state, use: pg }
@@ -148,14 +151,14 @@ describe("e2e routed handlers — the refusals", () => {
     }
 `)
         .replace(
-          "commandHandler Note(sku: string, memo: string): string { return memo }",
-          `commandHandler Note(sku: string, memo: string): string { return memo }
+          "command Note { sku: string  memo: string }  commandHandler Note(cmd: Note): string { return cmd.memo }",
+          `command Note { sku: string  memo: string }  commandHandler Note(cmd: Note): string { return cmd.memo }
         query FindSku { sku: string }
         queryHandler Lookup(q: FindSku): string { return q.sku }`,
         )
         .replace(
-          `route POST "/notes/{sku}" -> Sales.Note`,
-          `route POST "/notes/{sku}" -> Sales.Note
+          `route POST "/notes/{sku}" send Sales.Note`,
+          `route POST "/notes/{sku}" send Sales.Note
       route GET  "/lookup" send Sales.FindSku`,
         );
     expect(await codesOf(withRecord(`A.lookup(q: "SKU-1")`))).toEqual(["loom.e2e-call-argument"]);
@@ -171,10 +174,11 @@ describe("e2e routed handlers — the refusals", () => {
     subdomain D {
       context Sales has handlers {
         aggregate Order is optimisticallyConcurrent, has crud { code: string }
-        queryHandler Quote(sku: string): string { return sku }
+        query Quote { sku: string }
+        queryHandler Quote(q: Quote): string { return q.sku }
       }
     }
-    api A has routes(of: D) { route GET "/quote" -> Sales.Quote }
+    api A has routes(of: D) { route GET "/quote" send Sales.Quote }
     storage pg { type: postgres }
     resource s { for: Sales, kind: state, use: pg }
     deployable d {

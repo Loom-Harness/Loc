@@ -1635,8 +1635,9 @@ describe(".NET generator", () => {
                 party: Pokemon id[]
               }
               criterion TrainersHoldingInParty(pokemon: Pokemon id) of Trainer = this.party.contains(pokemon)
-              queryHandler holding(pokemon: Pokemon id): Trainer[] {
-                let r = Trainer.all(TrainersHoldingInParty(pokemon))
+              query Holding { pokemon: Pokemon id }
+              queryHandler holding(q: Holding): Trainer[] {
+                let r = Trainer.all(TrainersHoldingInParty(q.pokemon))
                 return r
               }
             }

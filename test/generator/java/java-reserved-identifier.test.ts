@@ -82,14 +82,15 @@ system RW {
         invariant do >= 0
       }
       criterion ByCase(case: string) of Ticket = this.case == case
-      queryHandler ListByCase(case: string): Ticket paged {
-        let r = Ticket.all(ByCase(case))
+      query ListByCase { case: string }
+      queryHandler ListByCase(q: ListByCase): Ticket paged {
+        let r = Ticket.all(ByCase(q.case))
         return r
       }
     }
   }
   api A has routes(of: S) {
-    route GET "/tickets/by_case" -> C.ListByCase
+    route GET "/tickets/by_case" send C.ListByCase
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

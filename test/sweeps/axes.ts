@@ -129,8 +129,8 @@ const NODE_POSITIONS: Readonly<Record<string, (t: string) => Point>> = {
     body: `valueObject V { f: ${t} } aggregate H is optimisticallyConcurrent has crud { v: V }`,
   }),
   payloadField: (t) => ({
-    body: `payload P { f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} } queryHandler Q(h: H id): P { let x = H.get(h) return P { f: x.f } }`,
-    routes: 'route GET "/q/{h}" -> C.Q',
+    body: `payload P { f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} } query Q { h: H id }  queryHandler Q(q: Q): P { let x = H.get(q.h) return P { f: x.f } }`,
+    routes: 'route GET "/q/{h}" send C.Q',
   }),
   unionPayloadField: (t) => ({
     body: `payload Ok { f: ${t} } error Bad { why: string } aggregate H is optimisticallyConcurrent { f: ${t} operation go(): Ok or Bad { return Ok { f: f } } }`,
@@ -148,8 +148,8 @@ const NODE_POSITIONS: Readonly<Record<string, (t: string) => Point>> = {
     body: `aggregate H is optimisticallyConcurrent { f: ${t} create(f: ${t}) { f := f } }`,
   }),
   domainService: (t) => ({
-    body: `aggregate H is optimisticallyConcurrent { f: ${t} operation set(v: ${t}) { f := v } } domainService S { operation run(v: ${t}): ${t} { return v } } commandHandler Go(h: H id) { let o = H.get(h) let r = S.run(o.f) o.set(r) }`,
-    routes: 'route POST "/go/{h}" -> C.Go',
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} operation set(v: ${t}) { f := v } } domainService S { operation run(v: ${t}): ${t} { return v } } command Go { h: H id }  commandHandler Go(cmd: Go) { let o = H.get(cmd.h) let r = S.run(o.f) o.set(r) }`,
+    routes: 'route POST "/go/{h}" send C.Go',
   }),
   functionAndDerived: (t) => ({
     body: `aggregate H is optimisticallyConcurrent { f: ${t} function same(v: ${t}): ${t} = v derived d: ${t} = same(f) }`,
@@ -162,19 +162,19 @@ const NODE_POSITIONS: Readonly<Record<string, (t: string) => Point>> = {
   }),
   commandField: (t) => ({
     body: `aggregate H is optimisticallyConcurrent { f: ${t} operation set(v: ${t}) { f := v } } command Do { h: H id v: ${t} } commandHandler DoH(cmd: Do) { let o = H.get(cmd.h) o.set(cmd.v) }`,
-    routes: 'route POST "/do" -> C.DoH',
+    routes: 'route POST "/do" send C.Do',
   }),
   queryField: (t) => ({
     body: `aggregate H is optimisticallyConcurrent { name: string } query Ask { v: ${t} } queryHandler AskH(q: Ask): int { return 1 }`,
-    routes: 'route GET "/ask" -> C.AskH',
+    routes: 'route GET "/ask" send C.Ask',
   }),
   handlerParam: (t) => ({
     body: `aggregate H is optimisticallyConcurrent { f: ${t} operation set(v: ${t}) { f := v } } commandHandler G(h: H id, v: ${t}) { let o = H.get(h) o.set(v) }`,
-    routes: 'route POST "/g/{h}" -> C.G',
+    routes: 'route POST "/g/{h}" send C.G',
   }),
   handlerReturn: (t) => ({
-    body: `aggregate H is optimisticallyConcurrent { f: ${t} } queryHandler R(h: H id): ${t} { let o = H.get(h) return o.f }`,
-    routes: 'route GET "/r/{h}" -> C.R',
+    body: `aggregate H is optimisticallyConcurrent { f: ${t} } query R { h: H id }  queryHandler R(q: R): ${t} { let o = H.get(q.h) return o.f }`,
+    routes: 'route GET "/r/{h}" send C.R',
   }),
   foldedProjection: (t) => ({
     body: `event E { h: H id f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} operation go() { emit E { h: id, f: f } } } projection Pj keyed by h { h: H id f: ${t} on(e: E) { f := e.f } }`,
@@ -187,7 +187,7 @@ const NODE_POSITIONS: Readonly<Record<string, (t: string) => Point>> = {
   }),
   criterionParam: (t) => ({
     body: `aggregate H is optimisticallyConcurrent { f: ${t} } criterion By(v: ${t}) of H = f == v queryHandler L(v: ${t}): H[] { let r = H.all(By(v)) return r }`,
-    routes: 'route GET "/l" -> C.L',
+    routes: 'route GET "/l" send C.AskL',
   }),
 };
 
@@ -263,16 +263,16 @@ const RETURN_BODY =
 
 const RETURN_ENTRIES: Readonly<Record<string, (type: string, value: string) => Point>> = {
   queryHandler: (type, value) => ({
-    body: `queryHandler R(h: H id): ${type} { let o = H.get(h) return ${value} }`,
-    routes: 'route GET "/r/{h}" -> C.R',
+    body: `query R { h: H id }  queryHandler R(q: R): ${type} { let o = H.get(q.h) return ${value} }`,
+    routes: 'route GET "/r/{h}" send C.R',
   }),
   commandHandler: (type, value) => ({
-    body: `commandHandler R(h: H id): ${type} { let o = H.get(h) return ${value} }`,
-    routes: 'route POST "/r/{h}" -> C.R',
+    body: `command R { h: H id }  commandHandler R(cmd: R): ${type} { let o = H.get(cmd.h) return ${value} }`,
+    routes: 'route POST "/r/{h}" send C.R',
   }),
   externHandler: (type) => ({
-    body: `queryHandler R(h: H id): ${type} extern;`,
-    routes: 'route GET "/r/{h}" -> C.R',
+    body: `query R { h: H id }  queryHandler R(q: R): ${type} extern;`,
+    routes: 'route GET "/r/{h}" send C.R',
   }),
   workflow: (type, value) => ({
     body: `workflow W transactional { create(h: H id): ${type} { let o = H.get(h) return ${value} } }`,
@@ -300,8 +300,8 @@ const READS: Readonly<Record<string, Point>> = Object.fromEntries(
   }).map(([kind, [type, read, answer]]) => [
     kind,
     {
-      body: `event E { h: H id n: int } aggregate H is changeAudited, optimisticallyConcurrent { name: string n: int operation go() { emit E { h: id, n: n } } operation tag(v: string) { name := v } } criterion Named(v: string) of H = name == v projection Overview keyed by h { h: H id n: int on(e: E) { n := e.n } } projection Rows { name: string c: int from H as x group by x.name select name = x.name, c = count() } workflow Saga { h: H id n: int create(e: E) by e.h { n := e.n } } queryHandler R(h: H id): ${type} { let r = ${read} return ${answer ?? "r"} }`,
-      routes: 'route GET "/r/{h}" -> C.R',
+      body: `event E { h: H id n: int } aggregate H is changeAudited, optimisticallyConcurrent { name: string n: int operation go() { emit E { h: id, n: n } } operation tag(v: string) { name := v } } criterion Named(v: string) of H = name == v projection Overview keyed by h { h: H id n: int on(e: E) { n := e.n } } projection Rows { name: string c: int from H as x group by x.name select name = x.name, c = count() } workflow Saga { h: H id n: int create(e: E) by e.h { n := e.n } } query R { h: H id }  queryHandler R(q: R): ${type} { let r = ${read} return ${answer ?? "r"} }`,
+      routes: 'route GET "/r/{h}" send C.R',
       cached: kind === "byIdCached",
     },
   ]),
@@ -328,7 +328,7 @@ const TWO_CONTEXTS: Readonly<Record<string, (field: string) => Point["body"]>> =
   foldedProjection: (f) =>
     `event E@ { h: @ id n: int } aggregate @ is optimisticallyConcurrent { n: int operation go() { emit E@ { h: id, n: n } } } projection Same keyed by h { h: @ id ${f} on(e: E@) { ${f.split(":")[0]} := e.n } }`,
   handler: (f) =>
-    `aggregate @ is optimisticallyConcurrent { n: int } payload P@ { ${f} } queryHandler Same(): P@ { return P@ { ${f.split(":")[0]}: 1 } }`,
+    `aggregate @ is optimisticallyConcurrent { n: int } payload P@ { ${f} } query Same { }  queryHandler Same(q: Same): P@ { return P@ { ${f.split(":")[0]}: 1 } }`,
   workflow: (f) =>
     `aggregate @ is optimisticallyConcurrent { n: int create(n: int) { n := n } } command Mk@ { n: int } commandHandler MkH@(c: Mk@) { let o = @.create(n: c.n) } workflow Same { create(${f}) { send Mk@ { n: ${f.split(":")[0]} } } }`,
   criterion: (f) =>
@@ -350,39 +350,39 @@ const CRITERIA =
 /** `currentUser` in each place that can read it. */
 const PRINCIPAL: Readonly<Record<string, Point>> = {
   pagedArgument: {
-    body: `${CRITERIA} queryHandler L(): H paged { let r = H.all(Mine(currentUser.id)) return r }`,
-    routes: 'route GET "/l" -> C.L',
+    body: `${CRITERIA} query L { }  queryHandler L(q: L): H paged { let r = H.all(Mine(currentUser.id)) return r }`,
+    routes: 'route GET "/l" send C.AskL',
   },
   pagedCriterion: {
-    body: `${CRITERIA} queryHandler L(): H paged { let r = H.all(Own) return r }`,
-    routes: 'route GET "/l" -> C.L',
+    body: `${CRITERIA} query L { }  queryHandler L(q: L): H paged { let r = H.all(Own) return r }`,
+    routes: 'route GET "/l" send C.AskL',
   },
   listArgument: {
-    body: `${CRITERIA} queryHandler L(): H[] { let r = H.all(Mine(currentUser.id)) return r }`,
-    routes: 'route GET "/l" -> C.L',
+    body: `${CRITERIA} query L { }  queryHandler L(q: L): H[] { let r = H.all(Mine(currentUser.id)) return r }`,
+    routes: 'route GET "/l" send C.AskL',
   },
   listCriterion: {
-    body: `${CRITERIA} queryHandler L(): H[] { let r = H.all(Own) return r }`,
-    routes: 'route GET "/l" -> C.L',
+    body: `${CRITERIA} query L { }  queryHandler L(q: L): H[] { let r = H.all(Own) return r }`,
+    routes: 'route GET "/l" send C.AskL',
   },
   unroutedCriterion: {
     body: `${CRITERIA} query AskL { x: int } queryHandler L(q: AskL): int { let r = H.all(Own) return r.count }`,
   },
   handlerReturn: {
-    body: "queryHandler Who(): string { return currentUser.name }",
-    routes: 'route GET "/w" -> C.Who',
+    body: "query Who { }  queryHandler Who(q: Who): string { return currentUser.name }",
+    routes: 'route GET "/w" send C.Who',
   },
   handlerTernary: {
-    body: 'queryHandler Who(): string { return currentUser.permissions.contains(permissions.manage) ? currentUser.name : "x" }',
-    routes: 'route GET "/w" -> C.Who',
+    body: 'query Who { }  queryHandler Who(q: Who): string { return currentUser.permissions.contains(permissions.manage) ? currentUser.name : "x" }',
+    routes: 'route GET "/w" send C.Who',
   },
   serviceArgument: {
-    body: "domainService S { operation f(n: string): string { return n } } queryHandler Who(): string { return S.f(currentUser.name) }",
-    routes: 'route GET "/w" -> C.Who',
+    body: "domainService S { operation f(n: string): string { return n } } query Who { }  queryHandler Who(q: Who): string { return S.f(currentUser.name) }",
+    routes: 'route GET "/w" send C.Who',
   },
   commandHandler: {
     body: "command Do { h: H id } commandHandler DoH(cmd: Do) { let x = H.get(cmd.h) x.rename(currentUser.name) }",
-    routes: 'route POST "/do" -> C.DoH',
+    routes: 'route POST "/do" send C.Do',
   },
   projectionSelect: {
     body: "projection P { n: string who: string from H as h select n = h.name, who = currentUser.name }",
@@ -528,7 +528,7 @@ export function returnCells(): Cell[] {
     id: `return/externParam.${kind}`,
     source: system({
       body: `aggregate H is optimisticallyConcurrent { name: string } payload P1 { a: int } payload P2 { b: int } payload Either = P1 or P2 event Placed { h: H id } queryHandler On(e: ${type}): string extern;`,
-      routes: 'route POST "/on" -> C.On',
+      routes: 'route POST "/on" send C.On',
     }),
   }));
   const reads = Object.entries(READS).map(([kind, p]) => ({
@@ -539,8 +539,8 @@ export function returnCells(): Cell[] {
   const noTable = {
     id: "return/noTable.queryHandler",
     source: system({
-      body: "queryHandler R(): int { return 1 }",
-      routes: 'route GET "/r" -> C.R',
+      body: "query R { }  queryHandler R(q: R): int { return 1 }",
+      routes: 'route GET "/r" send C.R',
     }),
   };
   return [...cells, ...params, ...reads, noTable];

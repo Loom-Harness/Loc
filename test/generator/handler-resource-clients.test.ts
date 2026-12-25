@@ -36,23 +36,25 @@ system HRC {
     context Sales has handlers {
       aggregate Order has crud { name: string }
       criterion OrdersByName(name: string) of Order = this.name == name
-      commandHandler ArchiveOrder(name: string): int {
-        let matches = Order.all(OrdersByName(name))
-        salesFiles.put("orders/" + name, name)
-        salesJobs.enqueue(name)
-        mail.send(name, "Order archived", "gone")
+      command ArchiveOrder { name: string }
+      commandHandler ArchiveOrder(cmd: ArchiveOrder): int {
+        let matches = Order.all(OrdersByName(cmd.name))
+        salesFiles.put("orders/" + cmd.name, cmd.name)
+        salesJobs.enqueue(cmd.name)
+        mail.send(cmd.name, "Order archived", "gone")
         return matches.count
       }
-      queryHandler PeekArchive(name: string): int {
-        let matches = Order.all(OrdersByName(name))
-        let archived = salesFiles.get("orders/" + name)
+      query PeekArchive { name: string }
+      queryHandler PeekArchive(q: PeekArchive): int {
+        let matches = Order.all(OrdersByName(q.name))
+        let archived = salesFiles.get("orders/" + q.name)
         return matches.count
       }
     }
   }
   api A has routes(of: D) {
-    route POST "/archive/{name}" -> Sales.ArchiveOrder
-    route GET  "/archive/{name}" -> Sales.PeekArchive
+    route POST "/archive/{name}" send Sales.ArchiveOrder
+    route GET  "/archive/{name}" send Sales.PeekArchive
   }
   storage pg { type: postgres }
   storage files { type: s3, config: { bucket: "app-files" } }
@@ -103,13 +105,14 @@ system Plain {
     context Sales has handlers {
       aggregate Order is optimisticallyConcurrent, has crud { name: string }
       criterion OrdersByName(name: string) of Order = this.name == name
-      queryHandler Count(name: string): int {
-        let matches = Order.all(OrdersByName(name))
+      query Count { name: string }
+      queryHandler Count(q: Count): int {
+        let matches = Order.all(OrdersByName(q.name))
         return matches.count
       }
     }
   }
-  api A has routes(of: D) { route GET "/count/{name}" -> Sales.Count }
+  api A has routes(of: D) { route GET "/count/{name}" send Sales.Count }
   storage pg { type: postgres }
   storage files { type: s3, config: { bucket: "b" } }
   resource salesState { for: Sales, kind: state, use: pg }

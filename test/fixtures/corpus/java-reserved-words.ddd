@@ -76,15 +76,16 @@ system JavaReservedWords {
       // the JPQL as a BIND parameter — two more positions where the java
       // identifier and the wire spelling have to be told apart.
       criterion TicketsByLabel(final: bool, label: string) of Ticket = this.label == label
-      queryHandler ListTicketsByLabel(final: bool, label: string): Ticket[] {
-        let r = Ticket.all(TicketsByLabel(final, label))
+      query ListTicketsByLabel { final: bool  label: string }
+      queryHandler ListTicketsByLabel(q: ListTicketsByLabel): Ticket[] {
+        let r = Ticket.all(TicketsByLabel(q.final, q.label))
         return r
       }
     }
   }
 
   api SalesApi has routes(of: Sales) {
-    route GET "/tickets/by_label/{final}/{label}" -> Orders.ListTicketsByLabel
+    route GET "/tickets/by_label/{final}/{label}" send Orders.ListTicketsByLabel
   }
   storage pg { type: postgres }
   resource ticketState { for: Orders, kind: state, use: pg, index: [Ticket.label] }

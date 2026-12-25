@@ -40,17 +40,19 @@ system S {
         operation double(n: int): int { return n + n }
       }
 
-      queryHandler HolderFree(holder: string): bool {
-        return Registration.isHolderFree(holder)
+      query HolderFree { holder: string }
+      queryHandler HolderFree(q: HolderFree): bool {
+        return Registration.isHolderFree(q.holder)
       }
-      queryHandler Doubled(n: int): int {
-        return Fees.double(n)
+      query Doubled { n: int }
+      queryHandler Doubled(q: Doubled): int {
+        return Fees.double(q.n)
       }
     }
   }
   api A has routes(of: D) {
-    route GET "/holder-free/{holder}" -> C.HolderFree
-    route GET "/doubled/{n}" -> C.Doubled
+    route GET "/holder-free/{holder}" send C.HolderFree
+    route GET "/doubled/{n}" send C.Doubled
   }
   storage pg { type: postgres }
   resource s { for: C, kind: state, use: pg }

@@ -119,9 +119,9 @@ describe("let-bound mutating call — lowering", () => {
 
   it("a command handler lowers the same way", async () => {
     const ctx = await lowered(
-      SYS(`commandHandler Pay(id: Account id, amt: int) {
-        let a = Account.get(id)
-        let r = a.withdraw(amt)
+      SYS(`command Pay { id: Account id  amt: int }  commandHandler Pay(cmd: Pay) {
+        let a = Account.get(cmd.id)
+        let r = a.withdraw(cmd.amt)
         match r { int n => { } Insufficient e => { notFound } }
       }`),
     );
@@ -136,18 +136,18 @@ describe("let-bound mutating call — validation", () => {
   it("admits a matched guarded call and a plain bound call", async () => {
     expect(
       await errorCodes(
-        SYS(`commandHandler Pay(id: Account id, amt: int) {
-          let a = Account.get(id)
-          let r = a.withdraw(amt)
+        SYS(`command Pay { id: Account id  amt: int }  commandHandler Pay(cmd: Pay) {
+          let a = Account.get(cmd.id)
+          let r = a.withdraw(cmd.amt)
           match r { int n => { } Insufficient e => { } }
         }`),
       ),
     ).toStrictEqual([]);
     expect(
       await errorCodes(
-        SYS(`commandHandler Top(id: Account id, amt: int) {
-          let a = Account.get(id)
-          let n = a.deposit(amt)
+        SYS(`command Top { id: Account id  amt: int }  commandHandler Top(cmd: Top) {
+          let a = Account.get(cmd.id)
+          let n = a.deposit(cmd.amt)
           precondition n > 0
         }`),
       ),
@@ -157,9 +157,9 @@ describe("let-bound mutating call — validation", () => {
   it("refuses a guarded result that no `match` reads", async () => {
     expect(
       await errorCodes(
-        SYS(`commandHandler Pay(id: Account id, amt: int) {
-          let a = Account.get(id)
-          let r = a.withdraw(amt)
+        SYS(`command Pay { id: Account id  amt: int }  commandHandler Pay(cmd: Pay) {
+          let a = Account.get(cmd.id)
+          let r = a.withdraw(cmd.amt)
           let s = r
           match s { int n => { } Insufficient e => { } }
         }`),
@@ -198,8 +198,8 @@ describe("let-bound mutating call — validation", () => {
   it("still refuses a mutating call nested inside a larger expression", async () => {
     expect(
       await errorCodes(
-        SYS(`commandHandler Top(id: Account id) {
-          let a = Account.get(id)
+        SYS(`command Top { id: Account id }  commandHandler Top(cmd: Top) {
+          let a = Account.get(cmd.id)
           let n = a.deposit(1) + 1
           precondition n > 0
         }`),

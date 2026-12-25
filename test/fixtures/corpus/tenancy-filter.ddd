@@ -11,14 +11,15 @@ system Tenancy {
         filter this.tenantId == currentUser.tenantId
       }
       criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
-      queryHandler ListAccountsByMinBalance(min: int): Account[] {
-        let r = Account.all(AccountsByMinBalance(min))
+      query ListAccountsByMinBalance { min: int }
+      queryHandler ListAccountsByMinBalance(q: ListAccountsByMinBalance): Account[] {
+        let r = Account.all(AccountsByMinBalance(q.min))
         return r
       }
     }
   }
   api LedgerApi has routes(of: Core) {
-    route GET "/accounts/by_min_balance/{min}" -> Ledger.ListAccountsByMinBalance
+    route GET "/accounts/by_min_balance/{min}" send Ledger.ListAccountsByMinBalance
   }
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }

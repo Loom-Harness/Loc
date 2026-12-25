@@ -211,7 +211,8 @@ const POSITIONS = `
         retrieval Bulk() of Item {
           where 500 <= this.qty
         }
-        queryHandler ListCheap(): Item[] {
+        query ListCheap { }
+        queryHandler ListCheap(q: ListCheap): Item[] {
           let r = Item.all(Cheap())
           return r
         }

@@ -337,7 +337,7 @@ order:
 | `criterion Name(params) of Aggregate = Expr` / `retrieval Name of Aggregate { where Expr sort: [field desc, other asc] }` | Reusable, SQL-inlinable predicate specifications and the named list-read shapes `Agg.all(...)` consumes.  A retrieval also has a one-line form, `retrieval Name of Aggregate = Expr`.  **The block's clauses are NOT comma-separated** — `where` / `sort:` follow one another directly (a newline between them is the readable spelling); only the items *inside* `sort: [...]` take commas.  The grammar also admits a `loads: [path, …]` clause, but declaring one is rejected today (`loom.retrieval-loads-unsupported` — a retrieval loads the whole aggregate).  See [`criterion.md`](criterion.md). |
 | `projection Name[(params)] [keyed by <field>] [requires Expr] { <fields> from <Source> [as x] [where …] [ignoring …] [join Agg as a on …] [group by …] select f = …, … }` / `projection Name keyed by k { <fields> on(e: Event) [by e.key] { … } }` | A read model: **query-time** (a `select` over an aggregate / projection / workflow source — optional `where`, `join`, `group by`, whole-table aggregation, paged reads) or **folded** (`on(e: Event)` arms folding a stream into a keyed row).  Exposed as `GET /projections/<name>` and readable from pages.  The `from` source may be declared in another context of the subdomain; the read applies that source's own scope (tenant floor, capability filters).  In a tenant system a fold over `tenantOwned` producers' events stamps, keys and scopes its rows by the event's tenant ([`tenancy.md`](tenancy.md#folded-projections--rows-carry-the-events-tenant)).  The `loom.projection-*` family gates it; see [`language-reference/10-repositories-and-queries.md`](language-reference/10-repositories-and-queries.md) and [`scaffold-macros.md`](scaffold-macros.md) (`dashboard`). |
 | `workflow Name { create(...)[: T] …, on(e: Event) …, function … }` | Context-level orchestration across aggregates, with `create` starters, `on` reactors and workflow-local state (a named command entry is a context-level `commandHandler` — there is no workflow `handle`).  A command-triggered `create(…): T { … return <expr> }` answers its `POST` with 200 + the value (an `X id` / `string` / `int` / `long` / `bool`); without `: T` it stays 204.  An `on(e: Event)` reactor only routes to an existing instance, so a workflow that declares one needs an event-triggered `create(e: Event) by <expr>` starter (`loom.reactor-without-starter`) and an id-shaped correlation state field (`loom.workflow-correlation-required`).  See [`workflow.md`](workflow.md#returning-a-result--create-t). |
-| `[extern] commandHandler Name(cmd: Cmd)[: Response] { … }` / `[extern] queryHandler Name(q: Query): Response { … }` | Application-layer handlers — a single-aggregate `handle` lifted out of a workflow (load → mutate → save → `return`), routable from an `api { … }` body.  `queryHandler` must not save (`loom.query-handler-saves`); `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`).  An `extern` handler is bodyless (`;`) or carries a gates-only body of `requires` statements — see [`extern.md`](extern.md). |
+| `[extern] commandHandler Name(cmd: Cmd)[: Response] { … }` / `[extern] query Name { q: Query }  queryHandler Name(q: Name): Response { … }` | Application-layer handlers — a single-aggregate `handle` lifted out of a workflow (load → mutate → save → `return`), routable from an `api { … }` body.  `queryHandler` must not save (`loom.query-handler-saves`); `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`).  An `extern` handler is bodyless (`;`) or carries a gates-only body of `requires` statements — see [`extern.md`](extern.md). |
 | `domainService Name { operation calc(...): T { … } }` | A stateless, pure cross-aggregate calculator.  See [`domain-services.md`](domain-services.md). |
 | `channel Name { carries: [EventA, EventB], delivery: broadcast\|queue, retention: ephemeral\|log\|work, key: field }` | Publisher-side contract for how a context's events are transported (paired with a system `channelSource`).  **`retention:` is required** (`loom.channel-retention-missing`): an event carried only by `ephemeral` channels has at-most-once listeners, server-side ones included.  **`carries:` takes a bracketed event list** (`carries: [A, B]`; a single event may be bare), like `contexts:` / `dataSources:` / `serves:` on a deployable.  See [`channels.md`](channels.md). |
 | `seed [dataset] [raw] { Aggregate { field: value, … } … }` | Declarative first-boot rows (one `Aggregate { … }` object literal per row; `raw` writes table-level inserts).  `loom.seed-*`.  See [`language-reference/23-domain-services-and-seeds.md`](language-reference/23-domain-services-and-seeds.md). |
@@ -637,11 +637,12 @@ aggregate Account persistedAs: eventLog {
   changed twice does not conflict with itself.
 
 ```
-commandHandler WithdrawTwice(cmd: WithdrawTwice) {
-  let first = Account.get(cmd.a)
-  let second = Account.get(cmd.a)
-  first.withdraw(cmd.amount)
-  second.withdraw(cmd.amount)   // stale fold → 409, neither withdrawal kept
+command WithdrawTwice { cmd: WithdrawTwice }
+commandHandler WithdrawTwice(request: WithdrawTwice) {
+  let first = Account.get(request.cmd.a)
+  let second = Account.get(request.cmd.a)
+  first.withdraw(request.cmd.amount)
+  second.withdraw(request.cmd.amount)   // stale fold → 409, neither withdrawal kept
 }
 ```
 
@@ -1073,10 +1074,11 @@ tests it:
 
 ```ddd
 user { customerId: Customer id? }
-commandHandler OpenTicket(cmd: OpenTicket) requires currentUser.customerId != null || IsAgent() {
+command OpenTicket { cmd: OpenTicket }
+commandHandler OpenTicket(request: OpenTicket) requires currentUser.customerId != null || IsAgent() {
   // requester: currentUser.customerId            ← loom.create-field-type
-  let t = Ticket.create(subject: cmd.subject,
-    requester: currentUser.customerId != null ? currentUser.customerId : cmd.onBehalfOf)
+  let t = Ticket.create(subject: request.cmd.subject,
+    requester: currentUser.customerId != null ? currentUser.customerId : request.cmd.onBehalfOf)
 }
 ```
 

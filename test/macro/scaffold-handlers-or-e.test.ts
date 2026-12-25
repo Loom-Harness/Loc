@@ -39,7 +39,9 @@ const squash = (s: string) => s.replace(/\s+/g, " ").trim();
 describe("handlers over an operation answering `T or E`", () => {
   it("declares the result and answers every variant from its own arm", async () => {
     const settle = squash(await handler(SOURCE, "SettleOrder"));
-    expect(settle).toContain("commandHandler SettleOrder(cmd: SettleOrder): int or Unsettled");
+    expect(settle).toContain(
+      "command SettleOrder { cmd: SettleOrder }  commandHandler SettleOrder(cmd: SettleOrder): int or Unsettled",
+    );
     expect(settle).toContain("let order = Orders.get(cmd.id)");
     expect(settle).toContain("let result = order.settle()");
     expect(settle).toContain(
@@ -47,7 +49,9 @@ describe("handlers over an operation answering `T or E`", () => {
     );
 
     const close = squash(await handler(SOURCE, "CloseOrder"));
-    expect(close).toContain("commandHandler CloseOrder(cmd: CloseOrder): Order or Unsettled");
+    expect(close).toContain(
+      "command CloseOrder { cmd: CloseOrder }  commandHandler CloseOrder(cmd: CloseOrder): Order or Unsettled",
+    );
     expect(close).toContain(
       "match result { Order value => { return value } Unsettled value => { fail value } }",
     );
@@ -66,7 +70,9 @@ describe("handlers over an operation answering `T or E`", () => {
 
   it("returns an operation's value result", async () => {
     const total = squash(await handler(WITH_PLAIN_OPS, "TotalOrder"));
-    expect(total).toContain("commandHandler TotalOrder(cmd: TotalOrder): int");
+    expect(total).toContain(
+      "command TotalOrder { cmd: TotalOrder }  commandHandler TotalOrder(cmd: TotalOrder): int",
+    );
     expect(total).toContain("let result = order.total()");
     expect(total).toContain("return result");
     expect(total).not.toContain("match");

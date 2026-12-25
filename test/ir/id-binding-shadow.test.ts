@@ -213,8 +213,9 @@ system FindShadow {
         done: bool
       }
       criterion WorkOrdersByTrace(id: string) of WorkOrder = this.title == id
-      queryHandler ListByTrace(t: string): WorkOrder[] {
-        let r = WorkOrder.all(WorkOrdersByTrace(t))
+      query ListByTrace { t: string }
+      queryHandler ListByTrace(q: ListByTrace): WorkOrder[] {
+        let r = WorkOrder.all(WorkOrdersByTrace(q.t))
         return r
       }
     }

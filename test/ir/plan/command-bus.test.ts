@@ -110,8 +110,9 @@ describe("handlerFor", () => {
 
   it("does not count a handler with a scalar parameter", async () => {
     const ctx = await ordering(`
-      commandHandler Scalar(orderId: Order id) {
-        let o = Order.get(orderId)
+      command Scalar { orderId: Order id }
+      commandHandler Scalar(cmd: Scalar) {
+        let o = Order.get(cmd.orderId)
         o.ship("x")
       }`);
     expect(handlersOf(ctx, "Orphan")).toEqual([]);

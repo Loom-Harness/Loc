@@ -30,8 +30,9 @@ const SOURCE = `system Shop {
         let o = Order.get(q.id)
         return q.prefix + o.carrier
       }
-      commandHandler LegacyShip(orderId: Order id) {
-        let o = Order.get(orderId)
+      command LegacyShip { orderId: Order id }
+      commandHandler LegacyShip(cmd: LegacyShip) {
+        let o = Order.get(cmd.orderId)
         o.ship("x")
       }
       response OrderResponse { code: string, carrier: string, rowVersion: int }

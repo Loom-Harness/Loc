@@ -62,7 +62,8 @@ The verbs are `get`, `find`, `getBy`, `findBy`, `all` and `remove` ([D-REPO-VERB
 Every verb reads the same in a workflow, a handler, a domain service and a context `test`: `Order.get(id)`, `Order.find(id)`, `Order.all()`. In a context `test`, `Order.all()` is the whole collection as `Order[]`; an argument there is refused (`loom.repo-all-arg`). A verb called on a name that is no aggregate of the context is `loom.repository-unknown`, which names the aggregates it can read:
 
 ```ddd
-queryHandler Owners(p: Pokemon id): Trainer[] { let x = Trainer.all(HasPoke(p))  return x }
+query Owners { p: Pokemon id }
+queryHandler Owners(q: Owners): Trainer[] { let x = Trainer.all(HasPoke(q.p))  return x }
 ```
 
 ```
@@ -71,8 +72,9 @@ error  loom.repository-unknown
 ```
 
 ```ddd
-queryHandler OrderChangeCount(orderId: Order id): int {
-  let h = Order.history(orderId)
+query OrderChangeCount { orderId: Order id }
+queryHandler OrderChangeCount(q: OrderChangeCount): int {
+  let h = Order.history(q.orderId)
   return h.count
 }
 ```
@@ -118,11 +120,12 @@ end
 A `queryHandler` returns the trail itself as `AuditEntry paged`, a page of the built-in record of one entry; its route takes `page` and `pageSize` and answers the same page as `GET /<aggs>/{id}/history`. Where a frozen target serves or shows the context, it returns the whole trail as `AuditEntry[]` instead; on the live targets alone that spelling is `loom.history-read-unpaged`. A `test e2e` reads it by its operation, `SalesApi.getOrderHistory(id: o.id)`. `AuditEntry` stands only there: in a field, a parameter, a payload or an event it is `loom.audit-entry-position`, as it is for a single `AuditEntry`, an optional or another carrier, and for a context with no audited aggregate.
 
 ```ddd
-queryHandler OrderTrail(orderId: Order id): AuditEntry paged {   // `AuditEntry[]` on a frozen backend
-  let h = Order.history(orderId)
+query OrderTrail { orderId: Order id }
+queryHandler OrderTrail(q: OrderTrail): AuditEntry paged {   // `AuditEntry[]` on a frozen backend
+  let h = Order.history(q.orderId)
   return h
 }
-api OrderingApi has routes(of: Ordering) { route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail }
+api OrderingApi has routes(of: Ordering) { route GET "/orders/{orderId}/trail" send Ordering.OrderTrail }
 ```
 
 ::: tabs backend
@@ -181,8 +184,9 @@ Each element is one arm of the built-in union `<Aggregate>Event`, whose arms are
 The read is gated like every read of the row: the aggregate's `policy { read … }` gate runs first, then the row is resolved through the entity read, so an absent or out-of-scope row answers the by-id 404 — after the gate, never before it. An event field's `mask unless` answers `null` to a caller who fails it. A masked state field is masked only in the aggregate's own reads: when an applier assigns it from an event field that carries no mask, the stream answers that event field in clear, so it is refused (`loom.mask-flow`) — give the event field the same `mask unless`, or accept it in the applier (`pin := exposed(e.pin)`). A stored event whose type the aggregate no longer folds (its applier was removed) fails the read with a 500, as the fold of that row does.
 
 ```ddd
-queryHandler AccountEvents(id: Account id): AccountEvent paged {
-  let e = Account.events(id)
+query AccountEvents { id: Account id }
+queryHandler AccountEvents(q: AccountEvents): AccountEvent paged {
+  let e = Account.events(q.id)
   return e
 }
 ```
@@ -408,8 +412,9 @@ A paged read auto-gains `page`/`pageSize`/`sort`/`dir` parameters and a `total`/
 
 ```ddd
 criterion OrdersForCustomer(c: string) of Order = this.customer == c
-queryHandler ListForCustomer(c: string): Order paged {
-  let r = Order.all(OrdersForCustomer(c))
+query ListForCustomer { c: string }
+queryHandler ListForCustomer(q: ListForCustomer): Order paged {
+  let r = Order.all(OrdersForCustomer(q.c))
   return r
 }
 ```
@@ -632,11 +637,12 @@ end
 A paged handler may also page **every row** with the bare `Agg.all()`. It pages through the aggregate's own list read, the one its derived `GET /<aggs>` runs, so it never loads the table and its page envelope is that route's. This is the only place a bare `Agg.all()` is admitted; in any other body it is still `loom.workflow-load-array-unsupported`. The aggregate must be single-table relational, because only there is the list read paged in SQL; an event-log, document, embedded, inheritance or abstract aggregate is refused (`loom.paged-list-unsupported`). `has handlers` writes this handler as `List<Aggs>` for every such aggregate, unrouted while the derived list route serves the list.
 
 ```ddd
-queryHandler ListOrders(): Order paged {
+query ListOrders { }
+queryHandler ListOrders(q: ListOrders): Order paged {
   let r = Order.all()
   return r
 }
-api SalesApi has routes(of: Sales) { route GET "/reports/orders" -> Ordering.ListOrders }
+api SalesApi has routes(of: Sales) { route GET "/reports/orders" send Ordering.ListOrders }
 ```
 
 ::: tabs backend
@@ -664,11 +670,12 @@ result = await orders.all(page, page_size, sort, dir)
 :::
 
 ```ddd
-queryHandler ListBig(min: money): Order paged {
-  let r = Order.all(HighValue(min))
+query ListBig { min: money }
+queryHandler ListBig(q: ListBig): Order paged {
+  let r = Order.all(HighValue(q.min))
   return r
 }
-api CatalogApi has routes(of: Sales) { route GET "/big" -> Catalog.ListBig }
+api CatalogApi has routes(of: Sales) { route GET "/big" send Catalog.ListBig }
 ```
 
 ::: tabs backend
@@ -764,8 +771,9 @@ async def find_big_ignoring_soft_deletable(self, offset: int | None = None, limi
 ```ddd
 criterion ProductsInRegion(region: string) of Product = this.region == region
 
-commandHandler ArchiveFirstInRegion(region: string): int {
-  if let p = Product.find(ProductsInRegion(region)) ignoring softDeletable { p.archive() }
+command ArchiveFirstInRegion { region: string }
+commandHandler ArchiveFirstInRegion(cmd: ArchiveFirstInRegion): int {
+  if let p = Product.find(ProductsInRegion(cmd.region)) ignoring softDeletable { p.archive() }
   return 0
 }
 

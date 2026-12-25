@@ -26,24 +26,31 @@ system S {
   subdomain D { context Shop has handlers {
     aggregate Item is optimisticallyConcurrent, has crud { sku: string  qty: int  unique (sku) }
     criterion Big(n: int) of Item = this.qty > n
-    queryHandler GetItemBySku(sku: string): Item { return Item.getBy(sku: sku) }
-    queryHandler GetItem(itemId: Item id): Item { return Item.get(itemId) }
-    queryHandler AllItems(): Item[] { return Item.all(Big(0)) }
-    queryHandler CountBig(n: int): int { return Item.all(Big(n)).count }
-    queryHandler SkuOf(itemId: Item id): string { return Item.get(itemId).sku }
-    commandHandler Touch(itemId: Item id) requires Item.all(Big(0)).count >= 0 {
-      precondition Item.get(itemId).qty >= 0
+    query GetItemBySku { sku: string }
+    queryHandler GetItemBySku(q: GetItemBySku): Item { return Item.getBy(sku: q.sku) }
+    query GetItem { itemId: Item id }
+    queryHandler GetItem(q: GetItem): Item { return Item.get(q.itemId) }
+    query AllItems { }
+    queryHandler AllItems(q: AllItems): Item[] { return Item.all(Big(0)) }
+    query CountBig { n: int }
+    queryHandler CountBig(q: CountBig): int { return Item.all(Big(q.n)).count }
+    query SkuOf { itemId: Item id }
+    queryHandler SkuOf(q: SkuOf): string { return Item.get(q.itemId).sku }
+    command Touch { itemId: Item id }
+    commandHandler Touch(cmd: Touch) requires Item.all(Big(0)).count >= 0 {
+      precondition Item.get(cmd.itemId).qty >= 0
     }
-    commandHandler Sweep(n: int) { for o in Item.all(Big(n)) { o.update(o.sku, 0) } }
+    command Sweep { n: int }
+    commandHandler Sweep(cmd: Sweep) { for o in Item.all(Big(cmd.n)) { o.update(o.sku, 0) } }
   }}
   api A has routes(of: D) {
-    route GET "/by_sku" -> Shop.GetItemBySku
-    route GET "/one/{itemId}" -> Shop.GetItem
-    route GET "/all" -> Shop.AllItems
-    route GET "/big" -> Shop.CountBig
-    route GET "/sku/{itemId}" -> Shop.SkuOf
-    route POST "/touch/{itemId}" -> Shop.Touch
-    route POST "/sweep" -> Shop.Sweep
+    route GET "/by_sku" send Shop.GetItemBySku
+    route GET "/one/{itemId}" send Shop.GetItem
+    route GET "/all" send Shop.AllItems
+    route GET "/big" send Shop.CountBig
+    route GET "/sku/{itemId}" send Shop.SkuOf
+    route POST "/touch/{itemId}" send Shop.Touch
+    route POST "/sweep" send Shop.Sweep
   }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }

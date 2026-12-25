@@ -121,7 +121,8 @@ system S {
       event Done { n: int }
       aggregate Order has crud { qty: int }
       workflow place { create(n: int) { precondition n > 0 } }
-      commandHandler bumpIt(orderId: Order id) { let o = Order.get(orderId) }
+      command BumpIt { orderId: Order id }
+      commandHandler bumpIt(cmd: BumpIt) { let o = Order.get(cmd.orderId) }
       payload Ping { a: int }
     }
     context Billing has handlers {
@@ -154,7 +155,7 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
     ["workflow", "workflow place { create(n: int) { precondition n > 1 } }"],
     [
       "handler",
-      "aggregate Inv has crud { z: int }\n\n commandHandler bumpIt(i: Inv id) { let o = Inv.get(i) }",
+      "aggregate Inv has crud { z: int }\n\n command BumpIt { i: Inv id }  commandHandler bumpIt(cmd: BumpIt) { let o = Inv.get(cmd.i) }",
     ],
     ["payload", "payload Ping { b: int }"],
   ] as const) {

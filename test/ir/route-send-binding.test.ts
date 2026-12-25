@@ -137,8 +137,8 @@ describe("route binding block", () => {
       sys(
         `command Close { id: P id }
     commandHandler OnClose(cmd: Close): string extern requires true;`,
-        `route POST "/close/{orderId}" -> C.OnClose
-    route POST "/close2/{id}" -> C.OnClose`,
+        `route POST "/close/{orderId}" send C.Close
+    route POST "/close2/{id}" send C.Close`,
       ).replace(
         "context C with scaffoldHandlers {",
         "context C with scaffoldHandlers {\n    aggregate P with crudish { name: string }",

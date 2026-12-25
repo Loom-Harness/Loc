@@ -13,13 +13,15 @@ system ExternHandlerSys {
         customerId: string
         status: string
       }
-      commandHandler PlaceOrder(customerId: string): Order id extern;
-      queryHandler   GetQuote(sku: string): string extern;
+      command PlaceOrder { customerId: string }
+      commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern;
+      query GetQuote { sku: string }
+      queryHandler   GetQuote(q: GetQuote): string extern;
     }
   }
   api SalesApi has routes(of: Sales) {
-    route POST "/orders"        -> Sales.PlaceOrder
-    route GET  "/quotes/{sku}"  -> Sales.GetQuote
+    route POST "/orders"        send Sales.PlaceOrder
+    route GET  "/quotes/{sku}"  send Sales.GetQuote
   }
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }

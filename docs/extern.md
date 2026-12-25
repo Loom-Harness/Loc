@@ -424,14 +424,16 @@ subdomain Sales {
 
     // The signature is the contract; the impl is yours.  The body, when
     // there is one, holds only the `requires` gates checked before it runs.
-    commandHandler PlaceOrder(code: string): Order id extern requires code != "";
-    queryHandler   GetQuote(sku: string): string extern;   // external read-projection
+    command PlaceOrder { code: string }
+    commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern requires cmd.code != "";
+    query GetQuote { sku: string }
+    queryHandler   GetQuote(q: GetQuote): string extern;   // external read-projection
   }
 }
 
 api SalesApi has routes(of: Sales) {
-  route POST "/orders"       -> Ordering.PlaceOrder
-  route GET  "/quotes/{sku}" -> Ordering.GetQuote
+  route POST "/orders"       send Ordering.PlaceOrder
+  route GET  "/quotes/{sku}" send Ordering.GetQuote
 }
 ```
 
@@ -459,7 +461,8 @@ as problem+json, exactly as a bodied handler's error arm:
 
 ```ddd
 error OutOfStock { sku: string }
-commandHandler Reserve(sku: string): Order id or OutOfStock extern;
+command Reserve { sku: string }
+commandHandler Reserve(cmd: Reserve): Order id or OutOfStock extern;
 ```
 
 ```ts

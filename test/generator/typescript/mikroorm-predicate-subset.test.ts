@@ -91,8 +91,9 @@ const PREFIX = system(`
           filter UnderRoot
         }
         criterion DocsUnder(prefix: string) of Doc = this.path.startsWith(prefix)
-        queryHandler ListDocsUnder(prefix: string): Doc[] {
-          let r = Doc.all(DocsUnder(prefix))
+        query ListDocsUnder { prefix: string }
+        queryHandler ListDocsUnder(q: ListDocsUnder): Doc[] {
+          let r = Doc.all(DocsUnder(q.prefix))
           return r
         }
 `);
@@ -142,16 +143,18 @@ const PRINCIPAL = system(`
           title: string
         }
         criterion Mine of Doc = this.owner == currentUser.tenantId
-        queryHandler ListMine(): Doc[] {
+        query ListMine { }
+        queryHandler ListMine(q: ListMine): Doc[] {
           let r = Doc.all(Mine())
           return r
         }
-        queryHandler GetMine(): Doc {
+        query GetMine { }
+        queryHandler GetMine(q: GetMine): Doc {
           if let x = Doc.find(Mine()) { return x } else { notFound "not_found" }
         }
 `).replace(
   "api A has routes(of: D)",
-  'api A has routes(of: D) {\n      route GET "/docs/mine" -> C.ListMine\n      route GET "/docs/my_one" -> C.GetMine\n    }',
+  'api A has routes(of: D) {\n      route GET "/docs/mine" send C.ListMine\n      route GET "/docs/my_one" send C.GetMine\n    }',
 );
 
 describe("a principal-referencing criterion read agrees with its caller", () => {
@@ -231,8 +234,9 @@ const MEMBERSHIP_SYSTEM = `
           tags: Tag id[]
         }
         criterion DocsTagged(t: Tag id) of Doc = this.tags.contains(t)
-        queryHandler ListDocsTagged(t: Tag id): Doc[] {
-          let r = Doc.all(DocsTagged(t))
+        query ListDocsTagged { t: Tag id }
+        queryHandler ListDocsTagged(q: ListDocsTagged): Doc[] {
+          let r = Doc.all(DocsTagged(q.t))
           return r
         }
     `;

@@ -14,12 +14,14 @@ system S {
     aggregate Item is optimisticallyConcurrent, has crud { sku: string  qty: int  cap: decimal }
     criterion CapAbove(min: decimal?) of Item = this.cap > min
     criterion QtyAbove(n: int?) of Item = this.qty > n
-    queryHandler ListCap(min: decimal?): Item[] { let r = Item.all(CapAbove(min))  return r }
-    queryHandler ListQty(n: int?): Item[] { let r = Item.all(QtyAbove(n))  return r }
+    query ListCap { min: decimal? }
+    queryHandler ListCap(q: ListCap): Item[] { let r = Item.all(CapAbove(q.min))  return r }
+    query ListQty { n: int? }
+    queryHandler ListQty(q: ListQty): Item[] { let r = Item.all(QtyAbove(q.n))  return r }
   }}
   api A has routes(of: D) {
-    route GET "/cap" -> Shop.ListCap
-    route GET "/qty" -> Shop.ListQty
+    route GET "/cap" send Shop.ListCap
+    route GET "/qty" send Shop.ListQty
   }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }

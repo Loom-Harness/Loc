@@ -11,7 +11,8 @@ const source = (arg: string) => `
 context C {
   aggregate Order has crud { code: string }
   criterion Coded of Order = code != ""
-  commandHandler Pay(token: string): string {
+  command Pay { token: string }
+  commandHandler Pay(cmd: Pay): string {
     let found = Order.all(${arg})
     for o in found { let c = o.code }
     return "x"

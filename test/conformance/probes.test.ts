@@ -332,15 +332,17 @@ describe("probes on routes whose parameter is not called `id`", async () => {
   const source = exitGateSource()
     .replace(
       api,
-      `${api}    route GET "/notes/found/{note}" -> Billing.FindNote
-    route GET "/notes/card/{note}" -> Billing.NoteCard\n`,
+      `${api}    route GET "/notes/found/{note}" send Billing.FindNote
+    route GET "/notes/card/{note}" send Billing.NoteCard\n`,
     )
     .replace(
       context,
       `${context}      payload Card { title: string }
-      queryHandler FindNote(note: Note id): Note { let n = Note.get(note) return n }
-      queryHandler NoteCard(note: Note id): Card requires currentUser.role == agent {
-        let n = Note.get(note)
+      query FindNote { note: Note id }
+      queryHandler FindNote(q: FindNote): Note { let n = Note.get(q.note) return n }
+      query NoteCard { note: Note id }
+      queryHandler NoteCard(q: NoteCard): Card requires currentUser.role == agent {
+        let n = Note.get(q.note)
         return Card { title: n.title }
       }\n`,
     );

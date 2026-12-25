@@ -21,8 +21,9 @@ system DocSys {
       criterion ArticlesPopular(min: int) of Article = this.viewCount >= min
       // PAGED: a non-relational repository serves a criterion read through the
       // synthesised paged find; an unpaged `run` has no repository method there.
-      queryHandler ListArticlesPopular(min: int): Article paged {
-        let r = Article.all(ArticlesPopular(min))
+      query ListArticlesPopular { min: int }
+      queryHandler ListArticlesPopular(q: ListArticlesPopular): Article paged {
+        let r = Article.all(ArticlesPopular(q.min))
         return r
       }
       // A capability `filter` on a document aggregate (the behavioural form
@@ -53,15 +54,16 @@ system DocSys {
         box: RuleBox
       }
       criterion DraftsByTitle(t: string) of Draft = this.title == t
-      queryHandler ListDraftsByTitle(t: string): Draft paged {
-        let r = Draft.all(DraftsByTitle(t))
+      query ListDraftsByTitle { t: string }
+      queryHandler ListDraftsByTitle(q: ListDraftsByTitle): Draft paged {
+        let r = Draft.all(DraftsByTitle(q.t))
         return r
       }
     }
   }
   api CmsApi has routes(of: Cms) {
-    route GET "/articles/popular/{min}" -> Cms.ListArticlesPopular
-    route GET "/drafts/by_title/{t}" -> Cms.ListDraftsByTitle
+    route GET "/articles/popular/{min}" send Cms.ListArticlesPopular
+    route GET "/drafts/by_title/{t}" send Cms.ListDraftsByTitle
   }
   storage primary { type: postgres }
   resource cmsState { for: Cms, kind: state, use: primary, shape: { Article: document, Draft: document, Policy: document } }

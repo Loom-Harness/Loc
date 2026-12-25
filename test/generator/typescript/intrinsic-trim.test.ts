@@ -54,16 +54,19 @@ describe("typescript generator — A3 math intrinsics end-to-end", () => {
       criterion InvoicesPricier(m: money) of Invoice = this.price.round(2) > m
       criterion InvoicesQtyNear(n: int) of Invoice = this.qty.abs() == n.abs()
       criterion InvoicesCapped(a: decimal) of Invoice = this.amount.min(a) == a
-      queryHandler ListPricier(m: money): Invoice[] {
-        let r = Invoice.all(InvoicesPricier(m))
+      query ListPricier { m: money }
+      queryHandler ListPricier(q: ListPricier): Invoice[] {
+        let r = Invoice.all(InvoicesPricier(q.m))
         return r
       }
-      queryHandler ListQtyNear(n: int): Invoice[] {
-        let r = Invoice.all(InvoicesQtyNear(n))
+      query ListQtyNear { n: int }
+      queryHandler ListQtyNear(q: ListQtyNear): Invoice[] {
+        let r = Invoice.all(InvoicesQtyNear(q.n))
         return r
       }
-      queryHandler ListCapped(a: decimal): Invoice[] {
-        let r = Invoice.all(InvoicesCapped(a))
+      query ListCapped { a: decimal }
+      queryHandler ListCapped(q: ListCapped): Invoice[] {
+        let r = Invoice.all(InvoicesCapped(q.a))
         return r
       }
     }

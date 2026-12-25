@@ -24,12 +24,13 @@ const handlerSys = (body: string) => `
 system S {
   subdomain D { context Billing has handlers {
     aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
-    commandHandler Run(email: string): int {
+    command Run { email: string }
+    commandHandler Run(cmd: Run): int {
       ${body}
       return 1
     }
   } }
-  api A has routes(of: D) { route POST "/run/{email}" -> Billing.Run }
+  api A has routes(of: D) { route POST "/run/{email}" send Billing.Run }
   storage pg { type: postgres }
   storage box { type: smtp, config: { from: "billing@rm.test" } }
   storage blobs { type: s3, config: { bucket: "b" } }
@@ -133,13 +134,13 @@ system S {
   });
 
   it("names an effect in a query handler with its own code, not a read", async () => {
-    const src = resourceSys(`queryHandler Peek(email: string): int {
-        let doc = files.get(email)
-        mail.send(email, "Hi", "Body")
+    const src = resourceSys(`query Peek { email: string }  queryHandler Peek(q: Peek): int {
+        let doc = files.get(q.email)
+        mail.send(q.email, "Hi", "Body")
         return 1
       }`).replace(
       "api A has routes(of: D)",
-      `api A has routes(of: D) { route GET "/peek/{email}" -> Billing.Peek }`,
+      `api A has routes(of: D) { route GET "/peek/{email}" send Billing.Peek }`,
     );
     const hits = await hints(src, "loom.effect-in-query");
     expect(hits.map((h) => h.message)).toEqual([

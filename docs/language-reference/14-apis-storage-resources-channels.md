@@ -63,18 +63,19 @@ context Orders {
     let order = Order.create(code: cmd.code, status: "Draft")
     return order.id
   }
-  queryHandler GetOrder(orderId: Order id): Order { let order = Order.get(orderId)  return order }
+  query GetOrder { orderId: Order id }
+  queryHandler GetOrder(q: GetOrder): Order { let order = Order.get(q.orderId)  return order }
   queryHandler GetQuote(sku: string): string extern;
 }
 
 api OrdersApi has routes(of: Sales) {
-  route POST "/orders/place"          -> Orders.PlaceOrder
-  route GET  "/orders/{orderId}/view" -> Orders.GetOrder
-  route GET  "/quotes/{sku}"          -> Orders.GetQuote     // extern → scaffolded impl file
+  route POST "/orders/place"          send Orders.PlaceOrderCommand
+  route GET  "/orders/{orderId}/view" send Orders.GetOrder
+  route GET  "/quotes/{sku}"          send Orders.string     // extern → scaffolded impl file
 }
 ```
 
-Routes emit only on a deployable that **`serves:` that api**; the derived `/api/<plural>` CRUD of a hosted context mounts only when a served api covers the context's subdomain, so a deployable that hosts a context and serves no api over it mounts none of it — nor its history (`/{id}/history`), projection (`/projections/…`) or workflow (`/workflows/…`) routes.  An explicit route on one of those paths owns the slot, and the derived route is not mounted beside it. A `{brace}` path segment binds a same-named handler parameter as a path param. On a `GET` / `DELETE` route every other parameter is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" -> C.GetOrderByCode` with a `code: string` parameter answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`getHandler`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. An explicit route is matched ahead of the derived `/api/<plural>/{id}` route on every backend.
+Routes emit only on a deployable that **`serves:` that api**; the derived `/api/<plural>` CRUD of a hosted context mounts only when a served api covers the context's subdomain, so a deployable that hosts a context and serves no api over it mounts none of it — nor its history (`/{id}/history`), projection (`/projections/…`) or workflow (`/workflows/…`) routes.  An explicit route on one of those paths owns the slot, and the derived route is not mounted beside it. A `{brace}` path segment binds a same-named handler parameter as a path param. On a `GET` / `DELETE` route every other parameter is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" send C.GetOrderByCode` with a `code: string` parameter answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`getHandler`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. An explicit route is matched ahead of the derived `/api/<plural>/{id}` route on every backend.
 
 ::: tabs backend
 == node
@@ -267,6 +268,7 @@ A route answers its handler's result as JSON. A `reply { … }` block after the 
 
 ```ddd
 response OrdersCsv { content: string  name: string }
+query ExportOrders { q: ExportOrders }
 queryHandler ExportOrders(q: ExportOrders): OrdersCsv { … }
 response Counted { total: int  note: string }
 
@@ -302,7 +304,8 @@ There is no redirect kind. A redirect is a success status the api keys by the re
 
 ```ddd
 response Target { url: string }
-queryHandler Go(q: Go): Target { return Target { url: "/landing/" + q.code } }
+query Go { q: Go }
+queryHandler Go(request: Go): Target { return Target { url: "/landing/" + request.q.code } }
 
 api LinksApi {
   httpStatus Go -> 302

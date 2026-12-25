@@ -13,14 +13,15 @@ system EmbSys {
       criterion OrdersByCustomer(name: string) of Order = this.customer == name
       // PAGED: a non-relational repository serves a criterion read through the
       // synthesised paged find; an unpaged `run` has no repository method there.
-      queryHandler ListOrdersByCustomer(name: string): Order paged {
-        let r = Order.all(OrdersByCustomer(name))
+      query ListOrdersByCustomer { name: string }
+      queryHandler ListOrdersByCustomer(q: ListOrdersByCustomer): Order paged {
+        let r = Order.all(OrdersByCustomer(q.name))
         return r
       }
     }
   }
   api ShopApi has routes(of: Shop) {
-    route GET "/orders/by_customer/{name}" -> Shop.ListOrdersByCustomer
+    route GET "/orders/by_customer/{name}" send Shop.ListOrdersByCustomer
   }
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary, shape: { Order: embedded } }

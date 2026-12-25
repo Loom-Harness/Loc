@@ -24,7 +24,8 @@ context C {
       return match { n > 9 => Big { n: n, extra: "x" }, else => Small { n: n } }
     }
   }
-  commandHandler H(id: T id, n: int): ${result} { ${body} }
+  command H { id: T id  n: int }
+  commandHandler H(cmd: H): ${result} { ${body} }
 }
 language Domain { term T { plural: Ts } }`);
   return validateLoomModel(model)

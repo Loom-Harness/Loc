@@ -713,26 +713,13 @@ export function mergeLoomModels(models: RawLoomModel[]): RawLoomModel {
  *  https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/implicit-system-composition.md.  They are folded in
  *  alongside `sys.members` so the `user` / `permissions` threading below
  *  applies to them identically to a nested declaration. */
-/** A `route`: the `->` form names its handler; the `send` form names the
- *  request record, whose one handler `routeHandler` (`src/ir/plan/
+/** A `route` names the request record, whose one handler `routeHandler` (`src/ir/plan/
  *  route-handler.ts`) answers.  Phase ⑦ refuses a sent record with no
  *  handler, several, or a workflow `create` catching it, so no emitter meets a
  *  route that reaches nothing. */
 function lowerRoute(r: Route): RouteIR {
   const origin = originFor(r);
   const macro = macroNameOf(origin) ? { origin } : {};
-  if (r.target) {
-    return {
-      ...macro,
-      method: r.method,
-      path: r.path,
-      binding: {
-        kind: "handler",
-        context: r.target.context?.$refText ?? "",
-        handler: r.target.handler,
-      },
-    };
-  }
   return {
     ...macro,
     method: r.method,
@@ -1550,7 +1537,7 @@ function boundApiContexts(api: Api, allMembers: readonly AstNode[]): BoundedCont
   visit(allMembers);
   const out: BoundedContext[] = [];
   for (const r of api.routes ?? []) {
-    const name = (r.target ?? r.sends)?.context?.$refText;
+    const name = r.sends?.context?.$refText;
     const sd = subdomains.find((x) => x.contexts.some((c) => c.name === name));
     for (const c of sd?.contexts ?? []) if (!out.includes(c)) out.push(c);
   }

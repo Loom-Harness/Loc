@@ -276,7 +276,8 @@ resource (`get`, `list`, `signedUrl`, `stats`, the `api` `get`) and answers
 
 ```ddd
 policy { read jobs requires currentUser.role == agent }
-queryHandler JobStats(): QueueStats {
+query JobStats { }
+queryHandler JobStats(q: JobStats): QueueStats {
   let s = jobs.stats()
   return s
 }

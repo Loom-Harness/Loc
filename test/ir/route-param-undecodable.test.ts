@@ -22,7 +22,7 @@ system S {
 }`;
 
 const handler = (type: string) => `queryHandler On(e: ${type}): string extern;`;
-const POST = `route POST "/on" -> C.On`;
+const POST = `route POST "/on" send C.On`;
 
 async function refusals(src: string): Promise<string[]> {
   const report = await validate(src);
@@ -78,8 +78,8 @@ describe("loom.route-param-undecodable", () => {
   });
 
   it.each([
-    ["the query string", `route GET "/on" -> C.On`, "query"],
-    ["the path", `route POST "/on/{e}" -> C.On`, "path"],
+    ["the query string", `route GET "/on" send C.On`, "query"],
+    ["the path", `route POST "/on/{e}" send C.On`, "path"],
   ])("refuses a record on %s", async (_what, route, from) => {
     const got = await refusals(sys(handler("Rename"), route));
     expect(got).toHaveLength(1);

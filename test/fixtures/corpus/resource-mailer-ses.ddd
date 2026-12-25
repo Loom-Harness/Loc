@@ -16,14 +16,15 @@ system ResourceMailerSes {
         }
       }
       // command leg
-      commandHandler Remind(email: string): int {
-        sesMail.send(email, "Reminder", "Your invoice for " + email + " is due.")
+      command Remind { email: string }
+      commandHandler Remind(cmd: Remind): int {
+        sesMail.send(cmd.email, "Reminder", "Your invoice for " + cmd.email + " is due.")
         return 1
       }
     }
   }
   api A has routes(of: D) {
-    route POST "/invoices/remind/{email}" -> Billing.Remind
+    route POST "/invoices/remind/{email}" send Billing.Remind
   }
   storage pg { type: postgres }
   storage box { type: ses, config: { from: "billing@rm.test", region: "eu-west-1" } }

@@ -83,8 +83,9 @@ system WorkflowIf {
         }
       }
 
-      commandHandler Promote(x: Prov id) {
-        let p = Prov.get(x)
+      command Promote { x: Prov id }
+      commandHandler Promote(cmd: Promote) {
+        let p = Prov.get(cmd.x)
         if p.rank < 3 { p.bump() }
       }
 
@@ -107,7 +108,7 @@ system WorkflowIf {
   }
 
   api RankApi has routes(of: D) {
-    route POST "/provs/{x}/promote" -> Ranks.Promote
+    route POST "/provs/{x}/promote" send Ranks.Promote
   }
   storage pg { type: postgres }
   resource ranksState { for: Ranks, kind: state, use: pg, index: [Prov.rank] }

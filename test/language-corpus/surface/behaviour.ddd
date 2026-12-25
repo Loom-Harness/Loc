@@ -43,8 +43,9 @@ system Library {
 
     criterion ByTitle(t: string) of Book = title == t
 
-    queryHandler FindBook(title: string): Book {
-      if let b = Book.find(ByTitle(title)) {
+    query FindBook { title: string }
+    queryHandler FindBook(q: FindBook): Book {
+      if let b = Book.find(ByTitle(q.title)) {
         return b
       } else {
         notFound "no such book"

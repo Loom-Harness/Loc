@@ -30,12 +30,13 @@ system S {
     aggregate Order is optimisticallyConcurrent, has crud { code: string }
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;
-    commandHandler Bump(n: int, note: string) extern;
+    command Bump { n: int  note: string }
+    commandHandler Bump(cmd: Bump) extern;
   } }
   api Api has routes(of: M) {
     route POST "/orders" send C.Place
     route GET "/quote" send C.Quote
-    route POST "/bump" -> C.Bump
+    route POST "/bump" send C.Bump
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -188,9 +189,10 @@ system S {
   subdomain M { context C has handlers {
     payload Row { name: string  qty: int }
     aggregate Order is optimisticallyConcurrent, has crud { code: string }
-    commandHandler Import(rows: Row[]): int extern;
+    command Import { rows: Row[] }
+    commandHandler Import(cmd: Import): int extern;
   } }
-  api Api has routes(of: M) { route POST "/import" -> C.Import }
+  api Api has routes(of: M) { route POST "/import" send C.Import }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }

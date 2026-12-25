@@ -50,13 +50,15 @@ const SRC = `
       }
     }
     criterion OrdersByName(name: string) of Order = this.name == name
-    commandHandler Archive(oid: Order id, label: string): int {
-      let o = Order.get(oid)
-      let all = Order.all(OrdersByName(label))
+    command Archive { oid: Order id  label: string }
+    commandHandler Archive(cmd: Archive): int {
+      let o = Order.get(cmd.oid)
+      let all = Order.all(OrdersByName(cmd.label))
       return all.count
     }
-    queryHandler Lookup(oid: Order id): int {
-      let o = Order.get(oid)
+    query Lookup { oid: Order id }
+    queryHandler Lookup(q: Lookup): int {
+      let o = Order.get(q.oid)
       return o.qty
     }
   }
@@ -126,8 +128,8 @@ const withMember = (where: "agg" | "cmd" | "qry", member: string) => `
         ${where === "agg" ? `let o = Order.get(oid)  if (o.${member} != null) { name := "x" }` : `name := "y"`}
       }
     }
-    ${where === "cmd" ? `commandHandler Probe(oid: Order id): bool { let o = Order.get(oid)  return o.${member} != null }` : ""}
-    ${where === "qry" ? `queryHandler Probe(oid: Order id): bool { let o = Order.get(oid)  return o.${member} != null }` : ""}
+    ${where === "cmd" ? `command Probe { oid: Order id }  commandHandler Probe(cmd: Probe): bool { let o = Order.get(cmd.oid)  return o.${member} != null }` : ""}
+    ${where === "qry" ? `query Probe { oid: Order id }  queryHandler Probe(q: Probe): bool { let o = Order.get(q.oid)  return o.${member} != null }` : ""}
   }
 `;
 
@@ -153,7 +155,8 @@ describe("handler bodies: the type gates reach them", () => {
     const src = `
       context Shop {
         aggregate Order has crud { name: string  qty: int }
-        commandHandler Probe(oid: Order id): bool { return oid.notAField != null }
+        command Probe { oid: Order id }
+        commandHandler Probe(cmd: Probe): bool { return cmd.oid.notAField != null }
       }`;
     expect((await parseString(src)).errors.join("\n")).toMatch(
       /'notAField' is not a member of 'Order'/,

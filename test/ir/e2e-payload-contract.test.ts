@@ -510,9 +510,9 @@ async function readCodes(body: string): Promise<string[]> {
 
 describe("e2e reads — a projection's by-key row", () => {
   it("refuses a field the row does not carry, bound or inline", async () => {
-    expect(await readCodes(`let b = SalesApi.getOverview(key: w.id)  expect(b.totl).toBe(0)`)).toEqual(
-      ["loom.e2e-unknown-response-field"],
-    );
+    expect(
+      await readCodes(`let b = SalesApi.getOverview(key: w.id)  expect(b.totl).toBe(0)`),
+    ).toEqual(["loom.e2e-unknown-response-field"]);
     expect(await readCodes(`expect(SalesApi.getOverview(key: w.id).totl).toBe(0)`)).toEqual([
       "loom.e2e-unknown-response-field",
     ]);
@@ -563,7 +563,9 @@ describe("e2e reads — a list read's paging arguments", () => {
 
 describe("e2e reads — a projection read's arguments", () => {
   it("refuses an argument the list does not take", async () => {
-    expect(await readCodes(`let bs = SalesApi.listOverview(w)`)).toEqual(["loom.e2e-call-argument"]);
+    expect(await readCodes(`let bs = SalesApi.listOverview(w)`)).toEqual([
+      "loom.e2e-call-argument",
+    ]);
   });
 
   it("refuses a by-key read with no key", async () => {

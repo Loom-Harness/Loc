@@ -124,16 +124,19 @@ describe("cached handler reads", () => {
   // The scaffolded twin of `cache-by-id`, plus hand-written query handlers that
   // load the same row but answer something the by-id read does not.
   const HANDLERS = `
-      queryHandler NoteOf(id: Note id): Note {
-        let o = Note.get(id)
+      query NoteOf { id: Note id }
+      queryHandler NoteOf(q: NoteOf): Note {
+        let o = Note.get(q.id)
         return o
       }
-      queryHandler GatedNote(id: Note id): Note requires currentUser.role == manager {
-        let o = Note.get(id)
+      query GatedNote { id: Note id }
+      queryHandler GatedNote(q: GatedNote): Note requires currentUser.role == manager {
+        let o = Note.get(q.id)
         return o
       }
-      queryHandler NoteBody(id: Note id): string {
-        let o = Note.get(id)
+      query NoteBody { id: Note id }
+      queryHandler NoteBody(q: NoteBody): string {
+        let o = Note.get(q.id)
         return o.body
       }`;
 

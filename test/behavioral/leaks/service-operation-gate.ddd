@@ -24,14 +24,16 @@ system LeakService {
         operation retitle(b: Badge, t: string) { b.rename(t) }
         operation repin(p: Pin, t: string) { p.rename(t) }
       }
-      commandHandler RetitleNow(badge: Badge id, title: string): int {
-        let b = Badge.get(badge)
-        Renaming.retitle(b, title)
+      command RetitleNow { badge: Badge id  title: string }
+      commandHandler RetitleNow(cmd: RetitleNow): int {
+        let b = Badge.get(cmd.badge)
+        Renaming.retitle(b, cmd.title)
         return 1
       }
-      commandHandler RepinNow(pin: Pin id, title: string): int {
-        let p = Pin.get(pin)
-        Renaming.repin(p, title)
+      command RepinNow { pin: Pin id  title: string }
+      commandHandler RepinNow(cmd: RepinNow): int {
+        let p = Pin.get(cmd.pin)
+        Renaming.repin(p, cmd.title)
         return 1
       }
       workflow Retitling {
@@ -43,8 +45,8 @@ system LeakService {
     }
   }
   api WorkApi has routes(of: Core) {
-    route POST "/retitle-now" -> Work.RetitleNow
-    route POST "/repin-now" -> Work.RepinNow
+    route POST "/retitle-now" send Work.RetitleNow
+    route POST "/repin-now" send Work.RepinNow
   }
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }

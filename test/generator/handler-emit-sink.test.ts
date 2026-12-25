@@ -21,10 +21,11 @@ system S {
   subdomain D { context Shop has handlers {
     aggregate Item is optimisticallyConcurrent, has crud { sku: string  qty: int }
     event Touched { qty: int }
-    commandHandler Touch(itemId: Item id) { let i = Item.get(itemId)  emit Touched { qty: i.qty } }
+    command Touch { itemId: Item id }
+    commandHandler Touch(cmd: Touch) { let i = Item.get(cmd.itemId)  emit Touched { qty: i.qty } }
   }}
   api A has routes(of: D) {
-    route POST "/touch/{itemId}" -> Shop.Touch
+    route POST "/touch/{itemId}" send Shop.Touch
   }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }

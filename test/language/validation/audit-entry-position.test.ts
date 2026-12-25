@@ -19,12 +19,13 @@ system S {
         code: string
         operation rename(c: string) { code := c }
       }
-      queryHandler OrderTrail(orderId: Order id): ${ret} {
+      query OrderTrail { orderId: Order id }
+      queryHandler OrderTrail(q: OrderTrail): ${ret} {
         ${audited ? body : "return []"}
       }
     }
   }
-  api A has routes(of: Sales) { route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail }
+  api A has routes(of: Sales) { route GET "/orders/{orderId}/trail" send Ordering.OrderTrail }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable d { platform: node contexts: [Ordering] dataSources: [st] serves: A port: 4000 }

@@ -47,8 +47,9 @@ system M {
         ${body}
       }
       criterion ByCustomer(customer: string) of Order = this.customer == customer
-      queryHandler OrderByCustomer(customer: string): Order {
-        if let x = Order.find(ByCustomer(customer)) { return x } else { notFound "not_found" }
+      query OrderByCustomer { customer: string }
+      queryHandler OrderByCustomer(q: OrderByCustomer): Order {
+        if let x = Order.find(ByCustomer(q.customer)) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -268,19 +269,23 @@ describe("mikroorm — widened find predicates (bare boolean / unary NOT)", () =
         archived: bool
       }
       criterion OrdersLive of Order = this.active
-      queryHandler GetOrdersLive(): Order {
+      query GetOrdersLive { }
+      queryHandler GetOrdersLive(q: GetOrdersLive): Order {
         if let x = Order.find(OrdersLive) { return x } else { notFound "not_found" }
       }
       criterion OrdersInactive of Order = !this.active
-      queryHandler GetOrdersInactive(): Order {
+      query GetOrdersInactive { }
+      queryHandler GetOrdersInactive(q: GetOrdersInactive): Order {
         if let x = Order.find(OrdersInactive) { return x } else { notFound "not_found" }
       }
       criterion OrdersLiveOrArchived of Order = this.active || this.archived
-      queryHandler GetOrdersLiveOrArchived(): Order {
+      query GetOrdersLiveOrArchived { }
+      queryHandler GetOrdersLiveOrArchived(q: GetOrdersLiveOrArchived): Order {
         if let x = Order.find(OrdersLiveOrArchived) { return x } else { notFound "not_found" }
       }
       criterion OrdersComplex of Order = this.active && !this.archived
-      queryHandler GetOrdersComplex(): Order {
+      query GetOrdersComplex { }
+      queryHandler GetOrdersComplex(q: GetOrdersComplex): Order {
         if let x = Order.find(OrdersComplex) { return x } else { notFound "not_found" }
       }
     }
@@ -327,8 +332,9 @@ describe("mikroorm — `filter` capability predicates", () => {
         filter !this.deleted
       }
       criterion OrdersByCustomer(customer: string) of Order = this.customer == customer
-      queryHandler GetOrdersByCustomer(customer: string): Order {
-        if let x = Order.find(OrdersByCustomer(customer)) { return x } else { notFound "not_found" }
+      query GetOrdersByCustomer { customer: string }
+      queryHandler GetOrdersByCustomer(q: GetOrdersByCustomer): Order {
+        if let x = Order.find(OrdersByCustomer(q.customer)) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -374,16 +380,19 @@ language Domain { term Order { plural: Orders } }
         customer: string
       }
       criterion OrdersActive(customer: string) of Order = this.customer == customer
-      queryHandler GetOrdersActive(customer: string): Order {
-        if let x = Order.find(OrdersActive(customer)) { return x } else { notFound "not_found" }
+      query GetOrdersActive { customer: string }
+      queryHandler GetOrdersActive(q: GetOrdersActive): Order {
+        if let x = Order.find(OrdersActive(q.customer)) { return x } else { notFound "not_found" }
       }
       criterion OrdersWithDeleted(customer: string) of Order = this.customer == customer
-      queryHandler GetOrdersWithDeleted(customer: string): Order {
-        if let x = Order.find(OrdersWithDeleted(customer)) ignoring softDeletable { return x } else { notFound "not_found" }
+      query GetOrdersWithDeleted { customer: string }
+      queryHandler GetOrdersWithDeleted(q: GetOrdersWithDeleted): Order {
+        if let x = Order.find(OrdersWithDeleted(q.customer)) ignoring softDeletable { return x } else { notFound "not_found" }
       }
       criterion OrdersReallyAll(customer: string) of Order = this.customer == customer
-      queryHandler GetOrdersReallyAll(customer: string): Order {
-        if let x = Order.find(OrdersReallyAll(customer)) ignoring * { return x } else { notFound "not_found" }
+      query GetOrdersReallyAll { customer: string }
+      queryHandler GetOrdersReallyAll(q: GetOrdersReallyAll): Order {
+        if let x = Order.find(OrdersReallyAll(q.customer)) ignoring * { return x } else { notFound "not_found" }
       }
     }
   }
@@ -428,8 +437,9 @@ describe("mikroorm — principal-referencing (tenancy) `filter` predicates", () 
         filter this.tenantId == currentUser.tenantId
       }
       criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
-      queryHandler GetAccountsByMinBalance(min: int): Account {
-        if let x = Account.find(AccountsByMinBalance(min)) { return x } else { notFound "not_found" }
+      query GetAccountsByMinBalance { min: int }
+      queryHandler GetAccountsByMinBalance(q: GetAccountsByMinBalance): Account {
+        if let x = Account.find(AccountsByMinBalance(q.min)) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -762,8 +772,9 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
         routingNumber: string
       }
       criterion ByNetwork(network: CardNetwork) of CreditCard = this.network == network
-      queryHandler CreditCardByNetwork(network: CardNetwork): CreditCard {
-        if let x = CreditCard.find(ByNetwork(network)) { return x } else { notFound "not_found" }
+      query CreditCardByNetwork { network: CardNetwork }
+      queryHandler CreditCardByNetwork(q: CreditCardByNetwork): CreditCard {
+        if let x = CreditCard.find(ByNetwork(q.network)) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -1071,7 +1082,7 @@ language Domain { term TagList { plural: TagLists } term TagItem { plural: TagIt
 // ---------------------------------------------------------------------------
 describe("mikroorm — shape: document (wave 3)", () => {
   const DOC_SRC = `system M {
-  api A has routes(of: S) { route GET "/articles/popular" -> O.GetArticlesPopular }
+  api A has routes(of: S) { route GET "/articles/popular" send O.GetArticlesPopular }
   subdomain S {
     context O has handlers {
       aggregate Article is optimisticallyConcurrent, has crud {
@@ -1084,8 +1095,9 @@ describe("mikroorm — shape: document (wave 3)", () => {
         }
       }
       criterion ArticlesPopular(min: int) of Article = this.viewCount >= min
-      queryHandler GetArticlesPopular(min: int): Article {
-        if let x = Article.find(ArticlesPopular(min)) { return x } else { notFound "not_found" }
+      query GetArticlesPopular { min: int }
+      queryHandler GetArticlesPopular(q: GetArticlesPopular): Article {
+        if let x = Article.find(ArticlesPopular(q.min)) { return x } else { notFound "not_found" }
       }
     }
   }

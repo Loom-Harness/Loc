@@ -111,6 +111,15 @@ export const messages = {
     `extern ${p.kind} '${p.name}': it has no body — the implementation is a scaffold-once, user-owned file the generated wrapper calls after the header's 'requires' gates pass. Move this statement into that file (a gate into the header: 'extern requires <expr>;'), or drop 'extern' to write the handler in Loom.`,
   "loom.handler-duplicate": (p: { kind: unknown; record: unknown; handlers: unknown }) =>
     `${p.kind} '${p.record}' is caught by '${p.handlers}'. A record has at most one handler; keep one and give the others their own record.`,
+  "loom.handler-one-record": (p: {
+    kind: unknown;
+    name: unknown;
+    word: unknown;
+    record: unknown;
+    param: unknown;
+  }) =>
+    `${p.kind} '${p.name}' takes one \`${p.word}\` record of its context and nothing else: a route and a 'send' name the record. ` +
+    `Declare \`${p.word} ${p.record} { … }\` with the parameters as its fields, and write \`${p.kind} ${p.name}(${p.param}: ${p.record})\`.`,
   "loom.handler-missing-body": (p: { kind: unknown; name: unknown }) =>
     `${p.kind} '${p.name}' requires a '{ … }' body. Mark it 'extern' (and end with ';') ` +
     `to hand the implementation to a scaffold-once user-owned file.`,

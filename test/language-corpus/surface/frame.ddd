@@ -23,8 +23,9 @@ system Shop {
         count: int
         create(cardId: Card id) { count := count + 1 }
       }
-      queryHandler FindCard(cardId: Card id): Card {
-        if let c = Card.find(cardId) {
+      query FindCard { cardId: Card id }
+      queryHandler FindCard(q: FindCard): Card {
+        if let c = Card.find(q.cardId) {
           return c
         } else {
           notFound "no such card"
@@ -36,7 +37,7 @@ system Shop {
   api ShopApi has routes(of: Store) {
     urlStyle: resource
     httpStatus OutOfStock -> 409
-    route GET "/cards/{cardId}" -> Shelves.FindCard
+    route GET "/cards/{cardId}" send Shelves.FindCard
   }
 
   ui WebApp {

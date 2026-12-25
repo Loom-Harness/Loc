@@ -9,7 +9,7 @@
 //     let e = Accounts.events(id)
 //     return e
 //   }
-//   route GET "/accounts/{id}/events" -> Banking.AccountEvents
+//   route GET "/accounts/{id}/events" send Banking.AccountEvents
 //
 // The read is gated like every read of the row (`policy { read Account … }`,
 // the ladder's 403 arm) and resolves the row through the entity read first, so

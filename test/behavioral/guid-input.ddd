@@ -8,15 +8,16 @@ system GuidInput {
         reviewer: guid?
       }
       criterion GrantedTo(g: guid) of Share = grantee == g
-      queryHandler SharesOf(g: guid): Share[] {
-        let found = Share.all(GrantedTo(g))
+      query SharesOf { g: guid }
+      queryHandler SharesOf(q: SharesOf): Share[] {
+        let found = Share.all(GrantedTo(q.g))
         return found
       }
     }
   }
 
   api CoreApi has routes(of: Core) {
-    route GET "/shares/of/{g}" -> Core.SharesOf
+    route GET "/shares/of/{g}" send Core.SharesOf
   }
   storage primary { type: postgres }
   resource coreState { for: Core, kind: state, use: primary }

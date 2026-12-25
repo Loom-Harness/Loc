@@ -36,8 +36,9 @@ system R {
         test "pos" { let c = Clm.create(kind: Fire, title: "abc")  expect(c.kind).toBe(Fire) }
       }
       criterion ClmsByKind(k: A.Kind) of Clm = this.kind == k
-      queryHandler ListClmsByKind(k: A.Kind): Clm[] {
-        let r = Clm.all(ClmsByKind(k))
+      query ListClmsByKind { k: A.Kind }
+      queryHandler ListClmsByKind(q: ListClmsByKind): Clm[] {
+        let r = Clm.all(ClmsByKind(q.k))
         return r
       }
       event Opened { clm: Clm id, title: string }

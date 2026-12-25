@@ -62,9 +62,10 @@ body. A bound mutating call whose result has no `error` variant is saved at the
 body's exit, exactly like the call statement.
 
 ```ddd
-commandHandler Pay(id: Account id, amt: int) {
-  let a = Account.get(id)
-  let r = a.withdraw(amt)          // withdraw(amt): int or Insufficient
+command Pay { id: Account id  amt: int }
+commandHandler Pay(cmd: Pay) {
+  let a = Account.get(cmd.id)
+  let r = a.withdraw(cmd.amt)          // withdraw(amt): int or Insufficient
   match r {
     int left => { }                // a is saved here
     Insufficient e => { notFound } // a's change is dropped

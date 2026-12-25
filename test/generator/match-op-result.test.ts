@@ -24,9 +24,10 @@ system Bank {
           return balance
         }
       }
-      commandHandler Charge(accountId: Account id, amt: int) {
-        let a = Account.get(accountId)
-        let r = a.withdraw(amt)
+      command Charge { accountId: Account id  amt: int }
+      commandHandler Charge(cmd: Charge) {
+        let a = Account.get(cmd.accountId)
+        let r = a.withdraw(cmd.amt)
         match r {
           Insufficient e => { notFound }
           else => { }
@@ -36,7 +37,7 @@ system Bank {
   }
   api A has routes(of: D) {
     httpStatus Insufficient -> 409
-    route POST "/accounts/{accountId}/charge" -> Ledger.Charge
+    route POST "/accounts/{accountId}/charge" send Ledger.Charge
   }
   storage primary { type: postgres }
   resource st { for: Ledger, kind: state, use: primary }

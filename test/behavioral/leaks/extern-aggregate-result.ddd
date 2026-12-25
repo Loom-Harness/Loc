@@ -12,11 +12,12 @@ system LeakExtern {
         name: string
         salary: int mask unless currentUser.role == hr
       }
-      queryHandler FindEmp(emp: Emp id): Emp extern requires currentUser.tenantId != "";
+      query FindEmp { emp: Emp id }
+      queryHandler FindEmp(q: FindEmp): Emp extern requires currentUser.tenantId != "";
     }
   }
   api WorkApi has routes(of: Core) {
-    route GET "/found/{emp}" -> Work.FindEmp
+    route GET "/found/{emp}" send Work.FindEmp
   }
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }

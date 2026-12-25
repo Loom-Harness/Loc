@@ -8,7 +8,7 @@ import {
 } from "../../../language/generated/ast.js";
 import { plural } from "../../../util/naming.js";
 import { MEMBERSHIP_FEED_HANDLER, MEMBERSHIP_FEED_PATH } from "../../../util/principal.js";
-import { defineMacro, handlerRef, httpStatus, route, sendRoute } from "../../api/index.js";
+import { defineMacro, httpStatus, sendRoute } from "../../api/index.js";
 import {
   canHandlerName,
   canRecordName,
@@ -46,8 +46,8 @@ import {
   workflowStartTargets,
 } from "./_handlers-shared.js";
 
-/** The handler or record a route the author wrote reaches. */
-const routedName = (r: Route): string | undefined => r.target?.handler ?? r.sends?.record;
+/** The record a route the author wrote sends. */
+const routedName = (r: Route): string | undefined => r.sends?.record;
 
 /** `GET /<registry>/search`, where `ctx` holds the registry's `Search<Registries>`
  *  query and handler (`src/macros/stdlib/registry-search.ts`). */
@@ -74,11 +74,11 @@ function registrySearchOf(
  *
  *   ↓ SalesApi gains
  *
- *   route GET  "/orders/by_status"          -> Ordering.ByStatus
- *   route GET  "/orders/{id}"               -> Ordering.GetOrderById
- *   route POST "/orders"                    -> Ordering.CreateOrder
- *   route POST "/orders/{id}/cancel"        -> Ordering.CancelOrder
- *   route GET  "/orders/{id}/can_ship"      -> Ordering.canShipOrder
+ *   route GET  "/orders/by_status"          send Ordering.ByStatus
+ *   route GET  "/orders/{id}"               send Ordering.GetOrderById
+ *   route POST "/orders"                    send Ordering.CreateOrder
+ *   route POST "/orders/{id}/cancel"        send Ordering.CancelOrder
+ *   route GET  "/orders/{id}/can_ship"      send Ordering.CanShipOrder
  *   route POST "/workflows/ship"            send Ordering.StartShip
  *
  * Host-local: the routes splice into the api's own `routes[]`.  The route's
@@ -157,62 +157,50 @@ export default defineMacro({
         out.push(sendRoute("POST", path, ctx.name, record));
       }
       // The history reads and a folded projection's reads, at the paths the
-      // derived surface serves them on.  A read with a request record is sent
-      // its record; the list read takes none and is routed to its handler.
-      const reads: { path: string; handler: string; record: boolean }[] = [
+      // derived surface serves them on.  Each is sent
+      // the record its handler takes.
+      const reads: { path: string; handler: string }[] = [
         ...[...listReadTargets(ctx), ...unpagedListTargets(ctx)].map(({ agg }) => ({
           path: collectionPath(agg.name),
           handler: listHandlerName(agg),
-          record: false,
         })),
         ...historyReadTargets(ctx).map(({ agg }) => ({
           path: historyRoutePath(agg.name),
           handler: historyHandlerName(agg.name),
-          record: true,
         })),
         ...eventStreamReadTargets(ctx).map(({ agg }) => ({
           path: eventStreamRoutePath(agg.name),
           handler: eventStreamHandlerName(agg.name),
-          record: false,
         })),
         ...projectionReadTargets(ctx).flatMap(({ projection: p }) => [
           {
             path: projectionRoutePath(p.name),
             handler: projectionListHandlerName(p.name),
-            record: false,
           },
           {
             path: `${projectionRoutePath(p.name)}/{${PROJECTION_KEY_PARAM}}`,
             handler: projectionGetHandlerName(p.name),
-            record: true,
           },
         ]),
-        ...queryProjectionReadTargets(ctx).map(({ projection: p, handler, params }) => ({
+        ...queryProjectionReadTargets(ctx).map(({ projection: p, handler }) => ({
           path: projectionRoutePath(p.name),
           handler,
-          record: params.length > 0,
         })),
         ...instanceReadTargets(ctx).flatMap(({ workflow: w }) => [
           {
             path: instanceRoutePath(w.name),
             handler: instanceListHandlerName(w.name),
-            record: false,
           },
           {
             path: `${instanceRoutePath(w.name)}/{${ID_PARAM}}`,
             handler: instanceGetHandlerName(w.name),
-            record: true,
           },
         ]),
       ];
-      for (const { path, handler, record } of reads) {
-        if (taken.has(handler) || (record && taken.has(queryRecordName(handler)))) continue;
+      for (const { path, handler } of reads) {
+        if (taken.has(handler) || taken.has(queryRecordName(handler))) continue;
         if (authored.has(routeSlotOf("GET", path))) continue;
-        out.push(
-          record
-            ? sendRoute("GET", path, ctx.name, queryRecordName(handler))
-            : route("GET", path, handlerRef(ctx.name, handler)),
-        );
+        out.push(sendRoute("GET", path, ctx.name, queryRecordName(handler)));
       }
       // The tenancy's membership feed, tenant-less: the tenant switcher's "your
       // tenants" source.  The membership macro emits its handler.
@@ -220,7 +208,7 @@ export default defineMacro({
         (m) => isAggregate(m) && facts?.memberships?.has(m.name),
       );
       if (holdsMembership && !authored.has(routeSlotOf("GET", MEMBERSHIP_FEED_PATH))) {
-        out.push(route("GET", MEMBERSHIP_FEED_PATH, handlerRef(ctx.name, MEMBERSHIP_FEED_HANDLER)));
+        out.push(sendRoute("GET", MEMBERSHIP_FEED_PATH, ctx.name, MEMBERSHIP_FEED_HANDLER));
       }
     }
     return out;

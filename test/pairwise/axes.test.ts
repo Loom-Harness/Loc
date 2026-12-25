@@ -248,7 +248,9 @@ describe("the composer actually varies with the new axes", () => {
   });
 
   it("read=plain returns the bare list, read=paged returns the carrier", () => {
-    expect(composeSource(base)).toContain("queryHandler ListThingsByLabel(l: string): Thing[] {");
+    expect(composeSource(base)).toContain(
+      "query ListThingsByLabel { l: string }  queryHandler ListThingsByLabel(q: ListThingsByLabel): Thing[] {",
+    );
     expect(composeSource({ ...base, read: "paged" })).toContain(
       "queryHandler ListThingsByLabel(l: string): Thing paged {",
     );

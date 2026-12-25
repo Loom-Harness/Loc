@@ -34,20 +34,24 @@ system Shelf {
       criterion DocsAny(l: string) of Doc = this.label != l
       retrieval Ranked(l: string) of Doc { where DocsByLabel(l) sort: [rank desc] }
       criterion EmbsByLabel(l: string) of Emb = this.label == l
-      queryHandler LabelledDocs(l: string): Doc[] {
-        let r = Doc.all(DocsByLabel(l))
+      query LabelledDocs { l: string }
+      queryHandler LabelledDocs(q: LabelledDocs): Doc[] {
+        let r = Doc.all(DocsByLabel(q.l))
         return r
       }
-      queryHandler RankedDocs(l: string): Doc[] {
-        let r = Doc.all(Ranked(l))
+      query RankedDocs { l: string }
+      queryHandler RankedDocs(q: RankedDocs): Doc[] {
+        let r = Doc.all(Ranked(q.l))
         return r
       }
-      queryHandler AllDocs(l: string): Doc[] {
-        let r = Doc.all(DocsAny(l)) ignoring hideable
+      query AllDocs { l: string }
+      queryHandler AllDocs(q: AllDocs): Doc[] {
+        let r = Doc.all(DocsAny(q.l)) ignoring hideable
         return r
       }
-      queryHandler LabelledEmbs(l: string): Emb[] {
-        let r = Emb.all(EmbsByLabel(l))
+      query LabelledEmbs { l: string }
+      queryHandler LabelledEmbs(q: LabelledEmbs): Emb[] {
+        let r = Emb.all(EmbsByLabel(q.l))
         return r
       }
     }
@@ -59,18 +63,19 @@ system Shelf {
         apply(e: Opened) { label := e.label }
       }
       criterion EntriesByLabel(l: string) of Entry = this.label == l
-      queryHandler LabelledEntries(l: string): Entry[] {
-        let r = Entry.all(EntriesByLabel(l))
+      query LabelledEntries { l: string }
+      queryHandler LabelledEntries(q: LabelledEntries): Entry[] {
+        let r = Entry.all(EntriesByLabel(q.l))
         return r
       }
     }
   }
   api ShelfApi has routes(of: S) {
-    route GET "/docs/by-label" -> Store.LabelledDocs
-    route GET "/docs/ranked" -> Store.RankedDocs
-    route GET "/docs/all" -> Store.AllDocs
-    route GET "/embs/by-label" -> Store.LabelledEmbs
-    route GET "/entries/by-label" -> Ledger.LabelledEntries
+    route GET "/docs/by-label" send Store.LabelledDocs
+    route GET "/docs/ranked" send Store.RankedDocs
+    route GET "/docs/all" send Store.AllDocs
+    route GET "/embs/by-label" send Store.LabelledEmbs
+    route GET "/entries/by-label" send Ledger.LabelledEntries
   }
   storage pg { type: postgres }
   resource st { for: Store, kind: state, use: pg, shape: { Doc: document, Emb: embedded } }

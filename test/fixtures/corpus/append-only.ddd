@@ -16,11 +16,12 @@ system AppendOnlyLedger {
         amount: int
         create(memo: string, amount: int) { }
       }
-      commandHandler Amend(entryId: Entry id, memo: string): Entry id extern;
+      command Amend { entryId: Entry id  memo: string }
+      commandHandler Amend(cmd: Amend): Entry id extern;
     }
   }
   api BooksApi has routes(of: Books) {
-    route POST "/amendments" -> Ledger.Amend
+    route POST "/amendments" send Ledger.Amend
   }
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }

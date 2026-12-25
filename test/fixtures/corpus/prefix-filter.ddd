@@ -43,14 +43,15 @@ system PrefixFilter {
       // Inline `startsWith` in predicate position, with the prefix as a
       // PARAMETER (so every backend binds it rather than inlining a literal).
       criterion DocsUnder(prefix: string) of Doc = this.path.startsWith(prefix)
-      queryHandler ListDocsUnder(prefix: string): Doc[] {
-        let r = Doc.all(DocsUnder(prefix))
+      query ListDocsUnder { prefix: string }
+      queryHandler ListDocsUnder(q: ListDocsUnder): Doc[] {
+        let r = Doc.all(DocsUnder(q.prefix))
         return r
       }
     }
   }
   api DocsApi has routes(of: Core) {
-    route GET "/docs/under/{prefix}" -> Docs.ListDocsUnder
+    route GET "/docs/under/{prefix}" send Docs.ListDocsUnder
   }
   storage primary { type: postgres }
   resource docsState { for: Docs, kind: state, use: primary, index: [Doc.path] }

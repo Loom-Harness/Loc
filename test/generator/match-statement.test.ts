@@ -45,8 +45,9 @@ system Shop {
         }
         operation touch() { code := "t" }
       }
-      commandHandler Close(orderId: Order id) {
-        let o = Order.find(orderId)
+      command Close { orderId: Order id }
+      commandHandler Close(cmd: Close) {
+        let o = Order.find(cmd.orderId)
         match o {
           Order x => { x.touch() }
           else => { notFound }
@@ -65,7 +66,7 @@ system Shop {
   }
   api A has routes(of: D) {
     httpStatus Rejected -> 409
-    route POST "/orders/{orderId}/close" -> Sales.Close
+    route POST "/orders/{orderId}/close" send Sales.Close
   }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
@@ -231,8 +232,9 @@ system Shop {
         }
         operation touch() { code := "t" }
       }
-      commandHandler Close(orderId: Order id) {
-        let o = Order.find(orderId)
+      command Close { orderId: Order id }
+      commandHandler Close(cmd: Close) {
+        let o = Order.find(cmd.orderId)
         match o {
           Order x => { x.touch() }
           else => { notFound }
@@ -255,7 +257,7 @@ system Shop {
   }
   api A has routes(of: D) {
     httpStatus Rejected -> 409
-    route POST "/orders/{orderId}/close" -> Sales.Close
+    route POST "/orders/{orderId}/close" send Sales.Close
   }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }

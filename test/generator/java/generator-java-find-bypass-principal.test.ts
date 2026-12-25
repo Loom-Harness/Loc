@@ -31,14 +31,17 @@ const SRC = corpusSourceFor("find-bypass", "java").replace(
   "      criterion NoteBody(b: string) of Note = this.body == b",
   `
       criterion NoteBody(b: string) of Note = this.body == b
-      queryHandler GetScopedNote(b: string): Note {
-        if let x = Note.find(NoteBody(b)) { return x } else { notFound "not_found" }
+      query GetScopedNote { b: string }
+      queryHandler GetScopedNote(q: GetScopedNote): Note {
+        if let x = Note.find(NoteBody(q.b)) { return x } else { notFound "not_found" }
       }
-      queryHandler GetAnyTenantNote(b: string): Note {
-        if let x = Note.find(NoteBody(b)) ignoring tenantOwned { return x } else { notFound "not_found" }
+      query GetAnyTenantNote { b: string }
+      queryHandler GetAnyTenantNote(q: GetAnyTenantNote): Note {
+        if let x = Note.find(NoteBody(q.b)) ignoring tenantOwned { return x } else { notFound "not_found" }
       }
-      queryHandler GetUnfilteredNote(b: string): Note {
-        if let x = Note.find(NoteBody(b)) ignoring * { return x } else { notFound "not_found" }
+      query GetUnfilteredNote { b: string }
+      queryHandler GetUnfilteredNote(q: GetUnfilteredNote): Note {
+        if let x = Note.find(NoteBody(q.b)) ignoring * { return x } else { notFound "not_found" }
       }`,
 );
 const ROOT = "d/src/main/java/com/loom/d/features";

@@ -45,7 +45,8 @@ async function hits(source: string): Promise<string[]> {
 }
 
 const handler = (read: string, loopBody = "t.close()") => `
-    commandHandler Sweep(): int {
+    command Sweep { }
+    commandHandler Sweep(cmd: Sweep): int {
       let ts = Ticket.all(${read})
       for t in ts { ${loopBody} }
       return 0

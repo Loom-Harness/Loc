@@ -78,7 +78,8 @@ const EXPLICIT = `
         }
         // Every row, paged through the list read, routed at
         // GET /orders.
-        queryHandler ListOrders(): Order paged {
+        query ListOrders { }
+        queryHandler ListOrders(q: ListOrders): Order paged {
           let r = Order.all()
           return r
         }
@@ -87,7 +88,7 @@ const EXPLICIT = `
     api SalesApi has routes(of: Sales) {
       route GET  "/orders/{id}"        send Ordering.GetOrderById
       route POST "/orders/{id}/cancel" send Ordering.CancelOrder
-      route GET  "/orders"             -> Ordering.ListOrders
+      route GET  "/orders"             send Ordering.ListOrders
     }
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }

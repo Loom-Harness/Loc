@@ -27,7 +27,7 @@ async function errors(src: string): Promise<{ code: string; message: string }[]>
 }
 
 const pick = (value: string, result = "string or Rejected") =>
-  `commandHandler Pick(x: bool, s: string, n: int?): ${result} { return ${value} }`;
+  `command Pick { x: bool  s: string  n: int? }  commandHandler Pick(cmd: Pick): ${result} { return ${value} }`;
 
 describe("every branch is judged against the expected type", () => {
   it.each([

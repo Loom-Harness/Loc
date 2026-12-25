@@ -42,15 +42,16 @@ system Payments {
       }
 
       criterion CreditCardsByNetwork(network: CardNetwork) of CreditCard = this.network == network
-      queryHandler ListCreditCardsByNetwork(network: CardNetwork): CreditCard[] {
-        let r = CreditCard.all(CreditCardsByNetwork(network))
+      query ListCreditCardsByNetwork { network: CardNetwork }
+      queryHandler ListCreditCardsByNetwork(q: ListCreditCardsByNetwork): CreditCard[] {
+        let r = CreditCard.all(CreditCardsByNetwork(q.network))
         return r
       }
     }
   }
 
   api WalletApi has routes(of: Wallet) {
-    route GET "/credit_cards/by_network/{network}" -> Wallet.ListCreditCardsByNetwork
+    route GET "/credit_cards/by_network/{network}" send Wallet.ListCreditCardsByNetwork
   }
 
   storage primary { type: postgres }

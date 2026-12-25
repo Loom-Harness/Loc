@@ -36,21 +36,25 @@ system Shop {
         status: string
         operation abandon() { status := "cancelled" }
       }
-      queryHandler GetOrder(orderId: Order id): Order { let o = Order.get(orderId)  return o }
-      queryHandler CountOrders(): int { return 0 }
-      commandHandler CancelOrder(orderId: Order id): Order id {
-        let o = Order.get(orderId)
+      query GetOrder { orderId: Order id }
+      queryHandler GetOrder(q: GetOrder): Order { let o = Order.get(q.orderId)  return o }
+      query CountOrders { }
+      queryHandler CountOrders(q: CountOrders): int { return 0 }
+      command CancelOrder { orderId: Order id }
+      commandHandler CancelOrder(cmd: CancelOrder): Order id {
+        let o = Order.get(cmd.orderId)
         o.abandon()
         return o.id
       }
-      commandHandler Purge(orderId: Order id) { let o = Order.get(orderId)  o.abandon() }
+      command Purge { orderId: Order id }
+      commandHandler Purge(cmd: Purge) { let o = Order.get(cmd.orderId)  o.abandon() }
     }
   }
   api SalesApi has routes(of: Sales) {
-    route GET  "/orders/{orderId}"        -> Ordering.GetOrder
-    route GET  "/orders/count"            -> Ordering.CountOrders
-    route POST "/orders/{orderId}/cancel" -> Ordering.CancelOrder
-    route POST "/orders/{orderId}/purge"  -> Ordering.Purge
+    route GET  "/orders/{orderId}"        send Ordering.GetOrder
+    route GET  "/orders/count"            send Ordering.CountOrders
+    route POST "/orders/{orderId}/cancel" send Ordering.CancelOrder
+    route POST "/orders/{orderId}/purge"  send Ordering.Purge
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
@@ -95,13 +99,15 @@ system Shop {
   subdomain Sales {
     context Ordering has handlers {
       aggregate Order is optimisticallyConcurrent { code: string }
-      commandHandler PlaceOrder(code: string): Order id extern;
-      queryHandler GetQuote(orderId: Order id): string extern;
+      command PlaceOrder { code: string }
+      commandHandler PlaceOrder(cmd: PlaceOrder): Order id extern;
+      query GetQuote { orderId: Order id }
+      queryHandler GetQuote(q: GetQuote): string extern;
     }
   }
   api SalesApi has routes(of: Sales) {
-    route POST "/orders" -> Ordering.PlaceOrder
-    route GET  "/orders/{orderId}/quote" -> Ordering.GetQuote
+    route POST "/orders" send Ordering.PlaceOrder
+    route GET  "/orders/{orderId}/quote" send Ordering.GetQuote
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }

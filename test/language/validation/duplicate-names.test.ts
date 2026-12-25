@@ -149,8 +149,10 @@ describe("validator: duplicate handler names — negatives (loom.duplicate-handl
     const { errors } = await parse(`
       system S { subdomain M { context C {
         aggregate Order is optimisticallyConcurrent { code: string }
-        commandHandler Place(code: string) { }
-        commandHandler Place(code: string) { }
+        command Place { code: string }
+        commandHandler Place(cmd: Place) { }
+        command Place { code: string }
+        commandHandler Place(cmd: Place) { }
       } } }
     `);
     expect(
@@ -163,8 +165,10 @@ describe("validator: duplicate handler names — negatives (loom.duplicate-handl
     const { errors } = await parse(`
       system S { subdomain M { context C {
         aggregate Order is optimisticallyConcurrent { code: string }
-        commandHandler Foo(code: string) { }
-        queryHandler Foo(code: string): Order { }
+        command Foo { code: string }
+        commandHandler Foo(cmd: Foo) { }
+        query Foo { code: string }
+        queryHandler Foo(q: Foo): Order { }
       } } }
     `);
     expect(
@@ -191,8 +195,10 @@ describe("validator: duplicate handler names — negatives (loom.duplicate-handl
     const { errors } = await parse(`
       system S { subdomain M { context C {
         aggregate Order is optimisticallyConcurrent { code: string }
-        commandHandler Foo(x: int, x: int) { }
-        queryHandler Bar(y: int, y: int): Order { }
+        command Foo { x: int  x: int }
+        commandHandler Foo(cmd: Foo) { }
+        query Bar { y: int  y: int }
+        queryHandler Bar(q: Bar): Order { }
       } } }
     `);
     expect(
@@ -211,8 +217,10 @@ describe("validator: duplicate names — positives", () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
         aggregate Order is optimisticallyConcurrent { code: string }
-        commandHandler Place(code: string) { }
-        queryHandler Get(code: string): Order { }
+        command Place { code: string }
+        commandHandler Place(cmd: Place) { }
+        query Get { code: string }
+        queryHandler Get(q: Get): Order { }
       } } }
     `);
     expect(

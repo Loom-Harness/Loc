@@ -30,7 +30,7 @@ system S {
 }`);
 
 const BY_ID = `route GET "/flow/{id}" send Flows.GetFlowById`;
-const LIST = `${BY_ID}  route GET "/flow" -> Flows.ListFlow`;
+const LIST = `${BY_ID}  route GET "/flow" send Flows.ListFlow`;
 
 async function refused(routes: string, body: string): Promise<string[]> {
   const report = await validate(sys(routes, body));

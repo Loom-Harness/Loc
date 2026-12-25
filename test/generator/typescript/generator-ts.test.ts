@@ -462,11 +462,13 @@ language Domain { term Cart { plural: Carts } }
         context Sales {
           aggregate Order { code: string  unique (code) }
           criterion OrdersByCode(c: string) of Order = this.code == c
-          queryHandler GetOrder(code: string): Order {
-            if let x = Order.findBy(code: code) { return x } else { notFound "not_found" }
+          query GetOrder { code: string }
+          queryHandler GetOrder(q: GetOrder): Order {
+            if let x = Order.findBy(code: q.code) { return x } else { notFound "not_found" }
           }
-          queryHandler ListByCode(c: string): Order[] {
-            let r = Order.all(OrdersByCode(c))
+          query ListByCode { c: string }
+          queryHandler ListByCode(q: ListByCode): Order[] {
+            let r = Order.all(OrdersByCode(q.c))
             return r
           }
         }
@@ -677,8 +679,8 @@ language Domain { term Order { plural: Orders } }
     // sales.ddd declares the criterion; a handler reading it emits its query.
     const withRead = readFileSync(path.join(repoRoot, "examples/sales.ddd"), "utf8").replace(
       "  criterion OrdersActiveForCustomer(",
-      `  queryHandler ListActiveForCustomer(c: Customer id): Order[] {
-    let r = Order.all(OrdersActiveForCustomer(c))
+      `  query ListActiveForCustomer { c: Customer id }  queryHandler ListActiveForCustomer(q: ListActiveForCustomer): Order[] {
+    let r = Order.all(OrdersActiveForCustomer(q.c))
     return r
   }
   criterion OrdersActiveForCustomer(`,

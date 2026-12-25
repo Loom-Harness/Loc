@@ -46,8 +46,8 @@ type Position = (typeof POSITIONS)[number];
 
 function model(pos: Position, s: string): string {
   const inContext: Partial<Record<Position, string>> = {
-    commandHandler: `commandHandler H(k: Item id) { ${s} }`,
-    queryHandler: `queryHandler Q(k: Item id): int { ${s} return 1 }`,
+    commandHandler: `command H { k: Item id }  commandHandler H(cmd: H) { ${s} }`,
+    queryHandler: `query Q { k: Item id }  queryHandler Q(q: Q): int { ${s} return 1 }`,
     workflowCreate: `workflow Flow { create(k: Item id) { ${s} } }`,
     workflowOn: `workflow Flow { owner: Item id  on(e: Happened) by e.k { let k = e.k ${s} } create(x: Item id) { owner := x } }`,
     workflowIf: `workflow Flow { create(k: Item id) { if true { ${s} } } }`,

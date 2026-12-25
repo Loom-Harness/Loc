@@ -158,8 +158,9 @@ describe("a disclosure no record can name", () => {
   it("a copy in a handler's answer, exposed or behind the mask's own gate", async () => {
     const handler = (gate: string, value: string) => `
       response Note { text: string }
-      queryHandler NoteOf(id: Visit id): Note ${gate} {
-        let v = Visits.get(id)
+      query NoteOf { id: Visit id }
+      queryHandler NoteOf(q: NoteOf): Note ${gate} {
+        let v = Visits.get(q.id)
         return Note { text: ${value} }
       }`;
     const copies: [string, string][] = [

@@ -53,7 +53,7 @@ const codes = async (context: string, members?: string) =>
 const Q = (body: string, type: string, params = "a: Acct id, p: string") =>
   `queryHandler Q(${params}): ${type} { let e = Acct.get(a)  ${body} }`;
 const READ = (read: string, type = "Acct?") =>
-  `queryHandler Q(h: string): ${type} { let r = ${read}  return r }`;
+  `query Q { h: string }  queryHandler Q(q: Q): ${type} { let r = ${read}  return r }`;
 
 /** Each exit, once in clear and once accepted. */
 const EXITS: [string, string, string, string, string][] = [
@@ -207,7 +207,8 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
       projection B keyed by a { a: Acct id  last: string ${last}  on(r: Reset) { last := r.h } } ${more}`;
     expect(await codes(board(""), emit)).toEqual(["loom.mask-flow"]);
     expect(await codes(board("secret"), emit)).toEqual([]);
-    const off = "queryHandler Q(a: Acct id): string { let b = B.get(a)  return b.last }";
+    const off =
+      "query Q { a: Acct id }  queryHandler Q(q: Q): string { let b = B.get(q.a)  return b.last }";
     expect(await codes(board("secret", off), emit)).toEqual(["loom.mask-flow"]);
     const over = "projection R { h: string  from B as b  select h = b.last }";
     expect(await codes(board("secret", over), emit)).toEqual(["loom.mask-flow"]);
@@ -236,7 +237,7 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
   it("a rule of a called operation that names its argument", async () => {
     const op = `operation use(p: string) { precondition fits: p != name }`;
     const hits = await diagnostics(
-      "commandHandler Go(a: Acct id) { let e = Acct.get(a)  e.use(e.hash) }",
+      "command Go { a: Acct id }  commandHandler Go(cmd: Go) { let e = Acct.get(cmd.a)  e.use(e.hash) }",
       op,
     );
     expect(hits.map((d) => d.message)).toEqual([

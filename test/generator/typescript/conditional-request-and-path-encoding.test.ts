@@ -121,11 +121,11 @@ describe("conditional requests — ETag out, If-Match in", () => {
       SRC(" is optimisticallyConcurrent")
         .replace(
           "      aggregate Order",
-          "      error Gone { why: string }\n      queryHandler Either(id: Order id): Order or Gone { let o = Order.get(id) return o }\n      aggregate Order",
+          "      error Gone { why: string }\n      query Either { id: Order id }  queryHandler Either(q: Either): Order or Gone { let o = Order.get(q.id) return o }\n      aggregate Order",
         )
         .replace(
           "routes(of: Core)",
-          'routes(of: Core) {\n    httpStatus Gone -> 410\n    route GET "/either/{id}" -> Orders.Either\n  }',
+          'routes(of: Core) {\n    httpStatus Gone -> 410\n    route GET "/either/{id}" send Orders.Either\n  }',
         ),
     );
     const routes = fileEndingWith(files, "-api/routes.ts");

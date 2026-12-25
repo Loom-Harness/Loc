@@ -36,12 +36,13 @@ system S {
     event Placed { code: string }
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;
-    commandHandler Bump(n: int, note: string) extern;
+    command Bump { n: int  note: string }
+    commandHandler Bump(cmd: Bump) extern;
   } }
   api Api has routes(of: M) {
     route POST "/orders" send C.Place
     route GET "/quote" send C.Quote
-    route POST "/bump" -> C.Bump
+    route POST "/bump" send C.Bump
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

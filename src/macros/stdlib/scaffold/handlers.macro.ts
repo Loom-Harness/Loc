@@ -142,28 +142,45 @@ export default defineMacro({
     // additive + inert in PR1 — no handler references them yet, so generation is
     // byte-identical with vs without them.
     const errors = errorNames(ctx);
+    // A read that takes no input still takes its own record, an empty one: a
+    // route sends a record, so every handler has one.
+    const emptyRecords: ReturnType<typeof query>[] = [];
+    const noInput = (handler: string) => {
+      emptyRecords.push(query(queryRecordName(handler), []));
+      return [param(QUERY, namedType(queryRecordName(handler)))];
+    };
     const handlers = handlerTargets(ctx).map((t) => buildHandler(t, errors));
     const lists = listReadTargets(ctx)
       .filter(({ agg }) => !taken.has(listHandlerName(agg)))
       .map(({ agg, repo }) =>
-        queryHandler(listHandlerName(agg), [], namedType(agg.name, { paged: true }), [
-          letStmt(
-            "result",
-            memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
-          ),
-          returnStmt(nameRef("result")),
-        ]),
+        queryHandler(
+          listHandlerName(agg),
+          noInput(listHandlerName(agg)),
+          namedType(agg.name, { paged: true }),
+          [
+            letStmt(
+              "result",
+              memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
+            ),
+            returnStmt(nameRef("result")),
+          ],
+        ),
       );
     const unpagedLists = unpagedListTargets(ctx)
       .filter(({ agg }) => !taken.has(listHandlerName(agg)))
       .map(({ agg, repo }) =>
-        queryHandler(listHandlerName(agg), [], namedType(`${agg.name}Response`, { array: true }), [
-          letStmt(
-            "result",
-            memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
-          ),
-          returnStmt(nameRef("result")),
-        ]),
+        queryHandler(
+          listHandlerName(agg),
+          noInput(listHandlerName(agg)),
+          namedType(`${agg.name}Response`, { array: true }),
+          [
+            letStmt(
+              "result",
+              memberAccess(nameRef(repo.name), repoOpVerb("select-many"), { call: true, args: [] }),
+            ),
+            returnStmt(nameRef("result")),
+          ],
+        ),
       );
     const canTargets = permissionQueryTargets(ctx).filter(
       ({ agg, op }) =>
@@ -218,28 +235,31 @@ export default defineMacro({
         ],
       ),
     );
-    // The event-stream read: `AccountEvents(id: Account id): AccountEvent paged`.
+    // The event-stream read: `AccountEvents(query): AccountEvent paged`.
     const streams = eventStreamReadTargets(ctx).filter(
       ({ agg }) => !taken.has(eventStreamHandlerName(agg.name)),
+    );
+    const streamRecords = streams.map(({ agg }) =>
+      query(queryRecordName(eventStreamHandlerName(agg.name)), [idField(agg.name)]),
     );
     const streamReads = streams.map(({ agg, repo }) =>
       queryHandler(
         eventStreamHandlerName(agg.name),
-        [param(ID_PARAM, idRef(agg.name))],
+        [param(QUERY, namedType(queryRecordName(eventStreamHandlerName(agg.name))))],
         namedType(eventStreamUnionName(agg.name), { paged: true }),
         [
           letStmt(
             "events",
             memberAccess(nameRef(repo.name), EVENT_STREAM_VERB, {
               call: true,
-              args: [nameRef(ID_PARAM)],
+              args: [memberAccess(nameRef(QUERY), ID_PARAM)],
             }),
           ),
           returnStmt(nameRef("events")),
         ],
       ),
     );
-    // A folded projection's reads: `ListTotals() { let result = Totals.all() }` and
+    // A folded projection's reads: `ListTotals(query) { let result = Totals.all() }` and
     // `GetTotals(query) { let result = Totals.get(query.key) }`.
     const projections = projectionReadTargets(ctx).filter(
       ({ projection: p }) =>
@@ -253,10 +273,15 @@ export default defineMacro({
       ]),
     );
     const projectionReads = projections.flatMap(({ projection: p }) => [
-      queryHandler(projectionListHandlerName(p.name), [], namedType(p.name, listOf), [
-        letStmt("result", memberAccess(nameRef(p.name), "all", { call: true, args: [] })),
-        returnStmt(nameRef("result")),
-      ]),
+      queryHandler(
+        projectionListHandlerName(p.name),
+        noInput(projectionListHandlerName(p.name)),
+        namedType(p.name, listOf),
+        [
+          letStmt("result", memberAccess(nameRef(p.name), "all", { call: true, args: [] })),
+          returnStmt(nameRef("result")),
+        ],
+      ),
       queryHandler(
         projectionGetHandlerName(p.name),
         [param(QUERY, namedType(queryRecordName(projectionGetHandlerName(p.name))))],
@@ -273,8 +298,8 @@ export default defineMacro({
         ],
       ),
     ]);
-    // A query-time projection's read: `ListCheap() { let result = Cheap.all() }`,
-    // `GetStats() { let result = Stats.get() }`, and with parameters
+    // A query-time projection's read: `ListCheap(query) { let result = Cheap.all() }`,
+    // `GetStats(query) { let result = Stats.get() }`, and with parameters
     // `ListUnder(query) { let result = Under(query.max).all() }`.
     const queryTimeReads = queryProjectionReadTargets(ctx).filter(
       ({ handler, params }) =>
@@ -301,13 +326,13 @@ export default defineMacro({
       );
       return queryHandler(
         handler,
-        params.length > 0 ? [param(QUERY, namedType(queryRecordName(handler)))] : [],
+        params.length > 0 ? [param(QUERY, namedType(queryRecordName(handler)))] : noInput(handler),
         namedType(p.name, shape === "many" ? listOf : {}),
         [letStmt("result", read), returnStmt(nameRef("result"))],
       );
     });
     // A workflow's instance reads, answered as its `<W>Instance` record:
-    // `ListShipInstances() { let result = Ship.instances() }` and
+    // `ListShipInstances(query) { let result = Ship.instances() }` and
     // `GetShipInstance(query) { let instance = Ship.instance(query.id) }`.
     const instances = instanceReadTargets(ctx).filter(
       ({ workflow: w }) =>
@@ -328,7 +353,7 @@ export default defineMacro({
     const instanceReads = instances.flatMap(({ workflow: w }) => [
       queryHandler(
         instanceListHandlerName(w.name),
-        [],
+        noInput(instanceListHandlerName(w.name)),
         namedType(instanceRecordName(w.name), listOf),
         [
           letStmt("result", memberAccess(nameRef(w.name), "instances", { call: true, args: [] })),
@@ -360,9 +385,11 @@ export default defineMacro({
       ...canRecord,
       ...canRecords,
       ...historyRecords,
+      ...streamRecords,
       ...projectionRecords,
       ...instanceRecords,
       ...queryTimeRecords,
+      ...emptyRecords,
       ...handlers,
       ...lists,
       ...unpagedLists,

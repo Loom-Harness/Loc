@@ -34,20 +34,31 @@ system Rec {
       response Count { n: int }
       event Moved { at: datetime }
       error Refused { why: string }
-      queryHandler One(): Quote extern requires true;
-      queryHandler Many(): Quote[] extern requires true;
-      queryHandler Maybe(): Count? extern requires true;
-      queryHandler Page(): Count paged extern requires true;
-      queryHandler ASpan(): Span extern requires true;
-      queryHandler Event(): Moved extern requires true;
-      queryHandler Instants(): datetime[] extern requires true;
-      queryHandler Price(): money extern requires true;
-      queryHandler Mixed(): Count or datetime or Span or Refused extern requires true;
-      queryHandler Whole(): Employee extern requires true;
-      queryHandler Declared(): EmployeeResponse extern requires true;
+      query One { }
+      queryHandler One(q: One): Quote extern requires true;
+      query Many { }
+      queryHandler Many(q: Many): Quote[] extern requires true;
+      query Maybe { }
+      queryHandler Maybe(q: Maybe): Count? extern requires true;
+      query Page { }
+      queryHandler Page(q: Page): Count paged extern requires true;
+      query ASpan { }
+      queryHandler ASpan(q: ASpan): Span extern requires true;
+      query Event { }
+      queryHandler Event(q: Event): Moved extern requires true;
+      query Instants { }
+      queryHandler Instants(q: Instants): datetime[] extern requires true;
+      query Price { }
+      queryHandler Price(q: Price): money extern requires true;
+      query Mixed { }
+      queryHandler Mixed(q: Mixed): Count or datetime or Span or Refused extern requires true;
+      query Whole { }
+      queryHandler Whole(q: Whole): Employee extern requires true;
+      query Declared { }
+      queryHandler Declared(q: Declared): EmployeeResponse extern requires true;
     }
   }
-  api StaffApi { route GET "/one" -> Staff.One }
+  api StaffApi { route GET "/one" send Staff.One }
   storage primary { type: postgres }
   resource st { for: Staff, kind: state, use: primary }
   deployable d { platform: node  contexts: [Staff]  dataSources: [st]  serves: StaffApi  port: 4000 }

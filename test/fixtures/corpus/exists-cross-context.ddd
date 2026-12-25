@@ -35,14 +35,15 @@ system ExistsCrossContext {
         }
       }
       criterion Passed of Doc = exists Pass as p where p.topic == this.title && p.open
-      queryHandler PassedDocs(): Doc[] {
+      query PassedDocs { }
+      queryHandler PassedDocs(q: PassedDocs): Doc[] {
         let r = Docs.all(Passed())
         return r
       }
     }
   }
   api CoreApi has routes(of: Core) {
-    route GET "/docs/passed" -> Docs.PassedDocs
+    route GET "/docs/passed" send Docs.PassedDocs
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }

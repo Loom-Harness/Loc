@@ -176,7 +176,7 @@ export const ROWS_A: Record<string, SlotRow> = {
   "GatheredPart.path": { free: "the URL mount path a gateway serves a web deployable under" },
   "HandlerRef.handler": {
     resolves: "loom.route-handler-unresolved",
-    fixture: fx(deployed(`  api A has routes(of: D) { route POST "/x" -> C.Ghost }`), "Ghost"),
+    fixture: fx(deployed(`  api A has routes(of: D) { route POST "/x" send C.Ghost }`), "Ghost"),
   },
   "I18nBlock.source": {
     resolves: "loom.i18n-source-invalid",

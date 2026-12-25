@@ -9,7 +9,8 @@ system S {
       aggregate Doc is tenantOwned has crud { title: string  owner: string }
       aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: string }
       aggregate Cat has crud { name: string }
-      queryHandler All(): Doc[] requires currentUser.role == admin { let xs = Doc.all(Every) ignoring tenantOwned  return xs }
+      query All { }
+      queryHandler All(q: All): Doc[] requires currentUser.role == admin { let xs = Doc.all(Every) ignoring tenantOwned  return xs }
  criterion Every of Doc = true
       policy {  }
       policy { write Org requires currentUser.role == admin }

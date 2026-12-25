@@ -1485,7 +1485,8 @@ permission:
 aggregate Org is optimisticallyConcurrent, has crud { name: string }
 
 criterion Any of Customer = this.name != ""
-queryHandler EveryOrgCustomers(): Customer[] requires currentUser.permissions.contains(support) {
+query EveryOrgCustomers { }
+queryHandler EveryOrgCustomers(q: EveryOrgCustomers): Customer[] requires currentUser.permissions.contains(support) {
   let xs = Customer.all(Any()) ignoring tenantOwned
   return xs
 }
@@ -1844,7 +1845,8 @@ policy {
   allow on Org when currentUser.role == support
   read AccessRecord requires currentUser.role == admin || currentUser.role == support
 }
-queryHandler Accesses(): AccessRecordResponse paged {
+query Accesses { }
+queryHandler Accesses(q: Accesses): AccessRecordResponse paged {
   let r = AccessRecord.all()
   return r
 }

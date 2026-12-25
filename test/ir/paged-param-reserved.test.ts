@@ -30,7 +30,7 @@ system S {
       }
     }
   }
-  api A has routes(of: Core) { route GET "/ranked" -> Shop.ListRanked }
+  api A has routes(of: Core) { route GET "/ranked" send Shop.ListRanked }
   storage pg { type: postgres }
   resource s { for: Shop, kind: state, use: pg }
   deployable d { platform: node  contexts: [Shop]  dataSources: [s]  serves: A  port: 3000 }

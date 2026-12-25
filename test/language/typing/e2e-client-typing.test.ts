@@ -49,10 +49,11 @@ const sys = (body: string) => `system S {
         order: Order id
         create(o: Order id): Order or Unsettled { order := o  return Order.get(o) }
       }
-      queryHandler ByCode(code: string): Order { let o = Order.get(code)  return o }
+      query ByCode { code: string }
+      queryHandler ByCode(q: ByCode): Order { let o = Order.get(q.code)  return o }
     }
   }
-  api A has routes(of: D) { route GET "/by-code/{code}" -> Sales.ByCode }
+  api A has routes(of: D) { route GET "/by-code/{code}" send Sales.ByCode }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: node contexts: [Sales] dataSources: [st] serves: A port: 3000 }
@@ -238,11 +239,11 @@ describe("e2e arguments through a named create and a hand-written handler", () =
     const src = sys(`let s = A.reprice(at: { city: "Oslo", zip: "1" })`)
       .replace(
         "queryHandler ByCode",
-        "queryHandler Reprice(at: Address): string { return at.city }\n      queryHandler ByCode",
+        "query Reprice { at: Address }  queryHandler Reprice(q: Reprice): string { return q.at.city }\n      queryHandler ByCode",
       )
       .replace(
-        `route GET "/by-code/{code}" -> Sales.ByCode`,
-        `route GET "/by-code/{code}" -> Sales.ByCode  route POST "/reprice" -> Sales.Reprice`,
+        `route GET "/by-code/{code}" send Sales.ByCode`,
+        `route GET "/by-code/{code}" send Sales.ByCode  route POST "/reprice" send Sales.Reprice`,
       );
     expect(await typeOfText(src, `{ city: "Oslo", zip: "1" }`)).toBe("rec:Address");
   });

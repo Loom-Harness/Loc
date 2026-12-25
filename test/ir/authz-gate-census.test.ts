@@ -951,18 +951,20 @@ system MutHandler {
       aggregate Gadget is optimisticallyConcurrent, has crud { name: string }
       criterion ByName(name: string) of Widget = this.name == name
       policy { read Widget requires currentUser.role == agent }
-      queryHandler GetWidget(name: string): Widget {
-        if let w = Widget.find(ByName(name)) { return w } else { notFound }
+      query GetWidget { name: string }
+      queryHandler GetWidget(q: GetWidget): Widget {
+        if let w = Widget.find(ByName(q.name)) { return w } else { notFound }
       }
-      queryHandler GetGadget(gadgetId: Gadget id): Gadget {
-        let g = Gadget.get(gadgetId)
+      query GetGadget { gadgetId: Gadget id }
+      queryHandler GetGadget(q: GetGadget): Gadget {
+        let g = Gadget.get(q.gadgetId)
         return g
       }
     }
   }
   api OpsApi has routes(of: Core) {
-    route GET "/widgets/by_name/{name}" -> Ops.GetWidget
-    route GET "/gadgets/one/{gadgetId}" -> Ops.GetGadget
+    route GET "/widgets/by_name/{name}" send Ops.GetWidget
+    route GET "/gadgets/one/{gadgetId}" send Ops.GetGadget
   }
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }

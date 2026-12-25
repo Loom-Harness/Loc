@@ -45,7 +45,7 @@ describe("a list read returned by a handler", () => {
   };
   for (const [body, code] of Object.entries(lists)) {
     it(`refuses ${body.split(" ")[0]} on node and admits its page`, async () => {
-      const handler = `queryHandler Rows(): ${body}`;
+      const handler = `query Rows { }  queryHandler Rows(q: Rows): ${body}`;
       expect(await errors(SRC(handler))).toEqual([code]);
       expect(await errors(SRC(handler.replace("[]", " paged")))).toEqual([]);
     });
@@ -64,7 +64,7 @@ describe("a list read returned by a handler", () => {
       "Book.get(key)",
     ],
   ])("refuses a handler that computes from every row: %s", async (body, code, fix) => {
-    const src = SRC(`queryHandler Computed(id: Order id): ${body}`);
+    const src = SRC(`query Computed { id: Order id }  queryHandler Computed(q: Computed): ${body}`);
     expect(await errors(src)).toEqual([code]);
     const found = (await validate(src)).diagnostics.find((d) => d.code === code)!;
     expect(found.message).toContain("to compute its answer");
@@ -77,10 +77,11 @@ describe("a list read returned by a handler", () => {
     expect(
       await errors(
         SRC(`projection Totals { ships: int  from Ship as s  select ships = count() }
-      queryHandler Sum(id: Order id): int {
+      query Sum { id: Order id }
+      queryHandler Sum(q: Sum): int {
         let t = Totals.get()
-        let b = Book.get(id)
-        let s = Ship.instance(id)
+        let b = Book.get(q.id)
+        let s = Ship.instance(q.id)
         return t.ships + b.hits + s.parcels
       }`),
       ),
@@ -89,7 +90,11 @@ describe("a list read returned by a handler", () => {
 
   it("checks the page's rows against the record it declares", async () => {
     expect(
-      await errors(SRC("queryHandler Rows(): Book paged { let r = Cheap.all()  return r }")),
+      await errors(
+        SRC(
+          "query Rows { }  queryHandler Rows(q: Rows): Book paged { let r = Cheap.all()  return r }",
+        ),
+      ),
     ).toEqual(["loom.return-type-mismatch"]);
   });
 });
@@ -98,9 +103,13 @@ describe("a hand-declared instance record", () => {
   it("answers the state fields it names and no others", async () => {
     const src = SRC(`response OrderResponse { code: string  total: int }
       response ShipInstance { order: Order id }
-      queryHandler Ships(): ShipInstance paged { let r = Ship.instances()  return r }`)
+      query Ships { }
+      queryHandler Ships(q: Ships): ShipInstance paged { let r = Ship.instances()  return r }`)
       .replace(" has handlers", "")
-      .replace("api A has routes(of: Sales) { }", 'api A { route GET "/ships" -> Ordering.Ships }')
+      .replace(
+        "api A has routes(of: Sales) { }",
+        'api A { route GET "/ships" send Ordering.Ships }',
+      )
       .replace(/ {2}test e2e[\s\S]*?\n {2}}\n/, "");
     expect(await errors(src)).toEqual([]);
     const files = await generateSystemFiles(src);

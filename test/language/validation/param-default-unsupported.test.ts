@@ -39,8 +39,11 @@ describe("loom.param-default-unsupported", () => {
       "a domainService operation",
       `domainService Pricing { operation quote(base: int = 3): int { return base } }`,
     ],
-    ["a commandHandler", `commandHandler touch(n: int = 3): int { return n }`],
-    ["a queryHandler", `queryHandler peek(n: int = 3): int { return n }`],
+    [
+      "a commandHandler",
+      `command Touch { n: int = 3 }  commandHandler touch(cmd: Touch): int { return cmd.n }`,
+    ],
+    ["a queryHandler", `query Peek { n: int = 3 }  queryHandler peek(q: Peek): int { return q.n }`],
     [
       "a query-time projection",
       `projection Named(n: string = "x") { name: string  from Thing as t where t.name == n  select name = t.name }`,

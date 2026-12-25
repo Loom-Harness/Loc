@@ -35,8 +35,9 @@ const FIXTURE = `
       operation rename(to: string) { label := to }
     }
     criterion Seeds of Node = this.parent == "seed"
-    commandHandler fanOut(name: string) {
-      let b = Node.create(parent: "", label: name)
+    command FanOut { name: string }
+    commandHandler fanOut(cmd: FanOut) {
+      let b = Node.create(parent: "", label: cmd.name)
       let rows = Node.all(Seeds, page: { offset: 0, limit: 100 })
       for s in rows {
         let l = Node.create(parent: string(b.id), label: s.label)
@@ -99,7 +100,8 @@ system S {
       operation take(n: int) { stock := stock - n }
       operation tryTake(n: int): int or Short { if n > stock { fail Short { left: stock } }  stock := stock - n  return stock }
     }
-    commandHandler settle(b: Bin id, n: int) {
+    command Settle { b: Bin id  n: int }
+    commandHandler settle(cmd: Settle) {
 ${lines}
     }
   } }
@@ -180,10 +182,11 @@ describe("deferredCreates", () => {
       stock: int
       operation take(n: int) { precondition n <= stock  stock := stock - n }
     }
-    commandHandler settle(b: Bin id, n: int) {
+    command Settle { b: Bin id  n: int }
+    commandHandler settle(cmd: Settle) {
       let r = Bin.create(name: "receipt", stock: 0)
-      let bin = Bin.get(b)
-      bin.take(n)
+      let bin = Bin.get(cmd.b)
+      bin.take(cmd.n)
     }
   }
   language Domain { term Bin { plural: Bins } }`;

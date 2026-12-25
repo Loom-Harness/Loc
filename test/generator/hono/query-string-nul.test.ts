@@ -16,14 +16,15 @@ system Shop {
         email: string
       }
       criterion ByEmail(email: string) of Customer = this.email == email
-      queryHandler CountByEmail(email: string): int {
-        let r = Customer.all(ByEmail(email))
+      query CountByEmail { email: string }
+      queryHandler CountByEmail(q: CountByEmail): int {
+        let r = Customer.all(ByEmail(q.email))
         return r.count()
       }
     }
   }
   api SalesApi has routes(of: Sales) {
-    route GET "/customers/count_by_email" -> Accounts.CountByEmail
+    route GET "/customers/count_by_email" send Accounts.CountByEmail
   }
   storage pg { type: postgres }
   resource st { for: Accounts, kind: state, use: pg }

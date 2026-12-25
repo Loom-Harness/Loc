@@ -61,7 +61,8 @@ const resources = {
         send CreateShipment { orderCode: o.code }
         jobs.enqueue(o.code)
         files.put(o.code, o.code) } }
-      queryHandler JobStats(): QueueStats { let st = jobs.stats()  return st }
+      query JobStats { }
+      queryHandler JobStats(q: JobStats): QueueStats { let st = jobs.stats()  return st }
       workflow React { k: Orders.Order id  create(e: Orders.Placed) by e.order { } }
     } }`,
   deploy: `

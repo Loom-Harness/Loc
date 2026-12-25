@@ -44,11 +44,12 @@ system S {
         status: string
         operation confirm() extern { precondition status == "draft" }
       }
-      queryHandler GetQuote(sku: string): string extern;
+      query GetQuote { sku: string }
+      queryHandler GetQuote(q: GetQuote): string extern;
     }
   }
   api CApi has routes(of: M) {
-    route GET "/quotes/{sku}" -> C.GetQuote
+    route GET "/quotes/{sku}" send C.GetQuote
   }
   storage pg { type: postgres }
   resource ordersState { for: C, kind: state, use: pg }

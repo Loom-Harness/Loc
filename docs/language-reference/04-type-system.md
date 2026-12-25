@@ -805,7 +805,8 @@ paged(T)    → { items: T[]; page: int; pageSize: int; total: int; totalPages: 
 ```
 
 ```ddd
-queryHandler ListOrders(region: string): Order paged { let r = Order.all(InRegion(region))  return r }
+query ListOrders { region: string }
+queryHandler ListOrders(q: ListOrders): Order paged { let r = Order.all(InRegion(q.region))  return r }
 ```
 
 > A carrier appears in a transport position — a `queryHandler` return or a payload field.  Repository reads are the contract verbs ([Repositories & queries](10-repositories-and-queries.md#reads-go-through-the-aggregate)); the implicit list read `all` is `T paged`.
@@ -880,8 +881,9 @@ return c.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
 context Sales {
   aggregate Order is optimisticallyConcurrent, has crud { ref: string }
   criterion ByRef(ref: string) of Order = this.ref == ref
-  queryHandler OrderByRef(ref: string): Order? {
-    return Order.find(ByRef(ref))
+  query OrderByRef { ref: string }
+  queryHandler OrderByRef(q: OrderByRef): Order? {
+    return Order.find(ByRef(q.ref))
   }
 }
 ```

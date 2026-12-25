@@ -17,13 +17,20 @@ system MaskHandlerResults {
       }
       error Gone { why: string }
       criterion Named(n: string) of Employee = this.name == n
-      queryHandler XOne(n: string): Employee extern;
-      queryHandler XList(n: string): Employee[] extern;
-      queryHandler XFirst(n: string): Employee? extern;
-      queryHandler XPaged(n: string): Employee paged extern;
-      queryHandler XEither(n: string): Employee or Gone extern;
-      commandHandler XTake(n: string): Employee extern;
-      queryHandler Either(id: Employee id): Employee or Gone { let e = Employee.get(id) return e }
+      query XOne { n: string }
+      queryHandler XOne(q: XOne): Employee extern;
+      query XList { n: string }
+      queryHandler XList(q: XList): Employee[] extern;
+      query XFirst { n: string }
+      queryHandler XFirst(q: XFirst): Employee? extern;
+      query XPaged { n: string }
+      queryHandler XPaged(q: XPaged): Employee paged extern;
+      query XEither { n: string }
+      queryHandler XEither(q: XEither): Employee or Gone extern;
+      command XTake { n: string }
+      commandHandler XTake(cmd: XTake): Employee extern;
+      query Either { id: Employee id }
+      queryHandler Either(q: Either): Employee or Gone { let e = Employee.get(q.id) return e }
       workflow Lookup transactional {
         create(id: Employee id): Employee or Gone { let e = Employee.get(id) return e }
       }
@@ -33,13 +40,13 @@ system MaskHandlerResults {
   // included) are served beside them.
   api PeopleApi has routes(of: People) {
     httpStatus Gone -> 410
-    route GET "/x/one/{n}" -> Staff.XOne
-    route GET "/x/list/{n}" -> Staff.XList
-    route GET "/x/first/{n}" -> Staff.XFirst
-    route GET "/x/paged/{n}" -> Staff.XPaged
-    route GET "/x/either/{n}" -> Staff.XEither
-    route POST "/x/take" -> Staff.XTake
-    route GET "/either/{id}" -> Staff.Either
+    route GET "/x/one/{n}" send Staff.XOne
+    route GET "/x/list/{n}" send Staff.XList
+    route GET "/x/first/{n}" send Staff.XFirst
+    route GET "/x/paged/{n}" send Staff.XPaged
+    route GET "/x/either/{n}" send Staff.XEither
+    route POST "/x/take" send Staff.XTake
+    route GET "/either/{id}" send Staff.Either
   }
   storage primary { type: postgres }
   resource staffState { for: Staff, kind: state, use: primary }

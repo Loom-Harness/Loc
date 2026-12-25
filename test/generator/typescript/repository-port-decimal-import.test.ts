@@ -18,8 +18,9 @@ system Shop {
         price: money
       }
       criterion ProductsByFloorPrice(whole: money) of Product = this.price.floor() == whole
-      queryHandler ListByFloorPrice(whole: money): Product[] {
-        let r = Product.all(ProductsByFloorPrice(whole))
+      query ListByFloorPrice { whole: money }
+      queryHandler ListByFloorPrice(q: ListByFloorPrice): Product[] {
+        let r = Product.all(ProductsByFloorPrice(q.whole))
         return r
       }
     }
