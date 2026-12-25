@@ -1,3 +1,0 @@
-{
-  "test/generator/react/page-object-row-open.test.ts#5fe1fef3b0 :: ir-differs": {"n": 7, "why": "the frame the scaffold writes: its Frame / Nav / NavSection / NavLink / Anchor / Group builder calls lower to a component record rec:<Primitive> where the pass types a slot, the page-body IR representation"}
-}
