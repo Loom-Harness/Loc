@@ -658,6 +658,9 @@ export interface VariantMatchSpec {
   /** Pre-rendered `else`-arm body statements (the `match … { … else => … }`
    *  fallthrough), or undefined when the source had no `else`. */
   elseBody?: readonly string[];
+  /** The operation answers nothing: the `Ok` arm's statements, run when the
+   *  write succeeds, and `elseBody` when it is refused.  No result is read. */
+  okBody?: readonly string[];
 }
 
 /** The binding a target makes for one data access a body performs, produced by
@@ -1994,6 +1997,21 @@ export interface WalkerTarget {
     right: string,
     e: Extract<ExprIR, { kind: "binary" }>,
   ): string | null;
+
+  /** A comparison with `null`, where the target types a cell that holds
+   *  nothing yet apart from one that was cleared (`undefined`, `null`): the
+   *  test has to admit both.  Return `null` to fall through to `exprBinary`. */
+  exprNullTest?(
+    left: string,
+    right: string,
+    e: Extract<ExprIR, { kind: "binary" }>,
+    ctx: WalkContext,
+  ): string | null;
+
+  /** A value handed to an action, an extern function or a component, where the
+   *  target types an empty cell apart from the value the callee declares.
+   *  Omitted → the value as rendered. */
+  renderArgument?(value: string, e: ExprIR, ctx: WalkContext): string;
 
   /** Scalar-intrinsic renderer (`src/util/intrinsics.ts` — `s.toUpper()`,
    *  `n.abs()`, `d.round(2)`, …).  Loom's intrinsic SPELLING is its own; every

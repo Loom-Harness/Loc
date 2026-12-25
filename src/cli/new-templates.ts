@@ -593,6 +593,10 @@ Each run writes the change to \`migrations/\` — **commit that directory**.
 \`generate\` renders every backend's migrations from it, and refuses to run
 while the model has a schema change that is not recorded there.
 
+The first \`migrate add\` renames the initial migration files.  The ones
+generated before it (\`…_initial.sql\` under \`api/migrations/\`, not listed in
+their folder's \`meta/_journal.json\`) are no longer run; delete them.
+
 ${opts.template === "tenant" ? TENANT_README_SECTION : STARTER_README_AUTH_SECTION}
 ## Learn more
 

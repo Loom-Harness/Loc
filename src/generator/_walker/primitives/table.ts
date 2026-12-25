@@ -20,7 +20,6 @@ import {
 } from "../i18n-emit.js";
 import { registerI18nImport, renderPrimitive } from "../render-primitive.js";
 import {
-  actionHandlerName,
   actionRefArg,
   boolNamed,
   lambdaArg,
@@ -37,6 +36,7 @@ import {
   emitExpr,
   emitStmt,
   extendLambdaParams,
+  handlerLocal,
   propagateChildFlags,
   styleAttr,
   testidAttr,
@@ -241,9 +241,8 @@ export function emitTable(
   const rowVar = "row";
   let onRowClickJs: string | undefined;
   if (onRowClickAction) {
-    ctx.usedActions?.add(onRowClickAction.actionName);
     const arg = onRowClickAction.paramType ? rowVar : "";
-    onRowClickJs = `{ ${actionHandlerName(onRowClickAction.actionName, ctx.target)}(${arg}); }`;
+    onRowClickJs = `{ ${handlerLocal(onRowClickAction, ctx)}(${arg}); }`;
   } else if (onRowClick) {
     const childCtx: WalkContext = {
       ...ctx,

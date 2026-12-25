@@ -185,7 +185,7 @@ export const messages = {
   "loom.if-let-placement": (p: { owner: unknown }) =>
     `'if let' binds the optional result of a repository read and branches on its presence; only a workflow body ('create' / 'on') or a top-level 'commandHandler' / 'queryHandler' lowers it. This one is in ${p.owner}, which has no such lowering — do the optional read in a workflow or handler and pass the resolved value in. This is a permanent placement rule, not a missing feature.`,
   "loom.for-placement": (p: { owner: unknown }) =>
-    `'for … in …' is lowered only inside a workflow body ('create' / 'on') or a top-level 'commandHandler' / 'queryHandler' — that lowering owns the per-iteration save the loop needs. This one is in ${p.owner}, where the loop would be dropped silently. Move it to a workflow or handler, where it iterates the rows of a read ('for o in <Aggregate>.all(<Criterion>(…))'); a check over a list is one expression ('lines.all(l => l.qty > 0)'). This is a GAP, not a design rule — mission M-T5.30 tracks lowering 'for' into domain bodies.`,
+    `'for … in …' is lowered only inside a workflow body ('create' / 'on') or a top-level 'commandHandler' / 'queryHandler' — that lowering owns the per-iteration save the loop needs. This one is in ${p.owner}, where the loop would be dropped silently. Move it to a workflow or handler, where it iterates the rows of a read ('for o in <Aggregate>.all(<Criterion>(…))'); a check over a list is one expression ('lines.all(l => l.qty > 0)'). This is a GAP, not a design rule: a loop in a domain body is not supported yet.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
@@ -256,6 +256,14 @@ export const messages = {
     }. A variant match discriminates an 'or'-union value by variant.`,
   "loom.match-unknown-variant": (p: { varType: unknown; variants: unknown }) =>
     `variant 'match' arm names '${p.varType}', which is not a variant of the subject union {${p.variants}}.`,
+  "loom.match-unknown-variant#no-result": (p: { varType: unknown }) =>
+    `Variant 'match' arm names '${p.varType}', but the operation returns nothing, so no value of ` +
+    `any type is answered.  Write its success arm \`Ok => …\`.`,
+  "loom.match-unknown-variant#ok-binding": (p: { binding: unknown }) =>
+    `The \`Ok\` arm binds '${p.binding}', but the operation returns nothing.  Write \`Ok => …\`.`,
+  "loom.match-unknown-variant#ok-on-value": () =>
+    "`Ok => …` is the success arm of an operation that returns nothing.  This 'match' is on a " +
+    "value: name each arm by its type.",
   "loom.match-duplicate-variant": (p: { varType: unknown }) =>
     `variant 'match' matches '${p.varType}' more than once — each variant may appear in at most one arm.`,
   "loom.match-non-exhaustive": (p: { missingTags: unknown }) =>
@@ -407,7 +415,7 @@ export const messages = {
     service: unknown;
     op: unknown;
   }) =>
-    `${p.where}: call to domain service '${p.service}.${p.op}(…)' reads a repository, which the domain layer may not do from inside an aggregate operation.  Move the call into the orchestrating workflow / command handler, which loads the aggregates and owns the commit.`,
+    `${p.where}: call to domain service '${p.service}.${p.op}(…)' reads a repository, which the domain layer may not do from inside an aggregate.  Move the call into the orchestrating workflow / command handler, which loads the aggregates and owns the commit.`,
   "loom.domain-service-cross-context-read": (p: {
     where: unknown;
     recvName: unknown;

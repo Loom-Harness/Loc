@@ -66,6 +66,20 @@ describe("loom.workflow-param-unused", () => {
     ).toEqual([]);
   });
 
+  it("does not flag a param only the tail `return` reads", async () => {
+    // The returned value is held apart from the body statements.
+    expect(
+      await unused(`
+    payload Receipt { note: string }
+    workflow file {
+      create(reference: string, note: string): Receipt {
+        send CreateClaimCommand { reference: reference, note: "n" }
+        return Receipt { note: note }
+      }
+    }`),
+    ).toEqual([]);
+  });
+
   it("finds a read that only happens inside a nested branch", async () => {
     // The #2720/#2705 shape: a scan of only the TOP-LEVEL statements misses
     // the read and reports a FALSE positive.  This is why the check rides

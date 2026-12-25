@@ -1,3 +1,4 @@
+import { wordChoices } from "../../ir/plan/wire-invariants.js";
 // What the per-aggregate api module and Playwright page objects know about an
 // aggregate.
 //
@@ -58,6 +59,8 @@ export interface FrontendOperation {
   /** The parameters its generated form renders: a masked merge-patch key is
    *  left out. */
   readonly formParams: readonly { readonly name: string; readonly type: TypeIR }[];
+  /** The params its form offers as a choice of words (`wordChoices`). */
+  readonly choices?: ReadonlyMap<string, readonly string[]>;
 }
 
 export interface FrontendAggregate {
@@ -68,6 +71,8 @@ export interface FrontendAggregate {
   readonly restCreate: boolean;
   /** The fields of its create request. */
   readonly createFields: readonly FrontendField[];
+  /** The create fields its form offers as a choice of words (`wordChoices`). */
+  readonly createChoices?: ReadonlyMap<string, readonly string[]>;
   /** Its public operations, in declaration order. */
   readonly operations: readonly FrontendOperation[];
   /** The contained collections a detail page renders as tables. */
@@ -134,6 +139,7 @@ export function frontendAggregateOfContract(
         formParams: body
           .filter((p) => !optional.has(p.name))
           .map((p) => ({ name: p.name, type: p.type })),
+        choices: wordChoices(o.invariants ?? []),
       };
     });
   const partNames = new Set(a.parts ?? []);
@@ -226,6 +232,7 @@ export function frontendAggregateOfContract(
     scope: home,
     restCreate: create !== undefined,
     createFields: (createRecord?.fields ?? []).map(field),
+    createChoices: wordChoices(create?.invariants ?? []),
     operations,
     collections,
     parts,

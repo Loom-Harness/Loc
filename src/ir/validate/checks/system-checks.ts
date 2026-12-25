@@ -73,6 +73,7 @@ export {
   validateLiveViewHoisting,
   validatePageGateExprs,
   validateUiBodyStatementKinds,
+  validateUiOneFramework,
   validateUiProjectionReadFramework,
   validateUiRealtimeSupport,
   validateUiThisUnbound,

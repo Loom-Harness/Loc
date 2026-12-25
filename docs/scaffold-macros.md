@@ -76,8 +76,9 @@ system.
 ### The scaffolded frame
 
 On the React/shadcn ui, `scaffold(…)` and `pages(of: …)` also write the ui's `frame:`, so `unfold` ejects
-it with the pages. The menu lists each aggregate's list, the workflows, then every page you wrote that
-has a route and no parameters. The banner holds the system's name, `OrgSwitch` when the ui's apis route
+it with the pages. The menu has a section per context, headed with its name, holding its aggregates' lists and its
+workflows (the index of workflows from several contexts sits under "Workflows"), then every page you wrote
+that has a route and no parameters. The banner holds the system's name, `OrgSwitch` when the ui's apis route
 the two reads of one tenancy that binds a `membership`, `LocaleSwitcher`, and under `auth: ui` a
 `SessionMenu` component that signs out.
 
@@ -95,7 +96,7 @@ component SessionMenu() {
 frame: Frame {
   banner: { start: Anchor { "Pet Shop", to: Home() }, end: Group { LocaleSwitcher {}, SessionMenu {} } },
   nav: Nav {
-    NavSection { "Aggregates", NavLink { Orders.List(), label: plural(Order), testid: "nav-orders" } },
+    NavSection { "Ordering", NavLink { Orders.List(), label: plural(Order), testid: "nav-orders" } },
     NavSection { "Pages", NavLink { About(), testid: "nav-about" } },
     testid: "nav-sidebar"
   }
@@ -105,7 +106,7 @@ frame: Frame {
 ```tsx
 // src/App.tsx
 <Frame hasBanner={ true } bannerEnd={<><LocaleSwitcher /><SessionMenu /></>} nav={<><nav data-testid="nav-sidebar" …>
-  <NavSection label={<>Aggregates</>}><NavLink to="/orders" data-testid="nav-orders">{ "Orders" }</NavLink></NavSection>
+  <NavSection label={<>Ordering</>}><NavLink to="/orders" data-testid="nav-orders">{ "Orders" }</NavLink></NavSection>
   …
 ```
 
