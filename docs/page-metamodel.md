@@ -822,7 +822,7 @@ A read can be named once as a handle and read through its parts. The handle is t
 `order.data`, `order.isLoading` and `order.error` are the read's own:
 
 ```ddd
-page OrderDetail {
+page OrderDetail(id: Order id) {
   route: "/orders/:id"
   use order = SalesApi.getOrderById(id: id)
   body: Text { order.data.status }
@@ -850,7 +850,7 @@ An `OperationForm` takes a write on an aggregate by name, with no argument list;
 arguments and targets the record the page's route `:id` names:
 
 ```ddd
-page OrderDetail {
+page OrderDetail(id: Order id) {
   route: "/orders/:id"
   body: Stack { OperationForm { SalesApi.shipOrder } }
 }

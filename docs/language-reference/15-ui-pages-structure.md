@@ -301,7 +301,7 @@ A few shapes render on some frontends only; `loom.ui-body-feature-unsupported` r
 A remote mutating command called from an action carries an invisible async boundary, so it must be **marked**: `match await <api>.<Agg>.<op>(…) { … }`, discriminating the operation's result union.
 
 ```ddd
-page OrderDetail {
+page OrderDetail(id: Order id) {
   route: "/orders/:id"
   state { message: string = "" }
   action confirm() {
@@ -419,7 +419,7 @@ The store gates:
 `QueryView { of:, loading:, error:, empty:, data:, single?: }` branches on the four async states of a repository find. A `data: o => …` lambda binds the loaded record; the `o` parameter resolves in the lambda's scope (so an aggregate-param component can consume it). A `/…/:id` route binds `id` for the read.
 
 ```ddd
-page OrderConsole {
+page OrderConsole(id: Order id) {
   route: "/console/:id"
   body: QueryView {
     of: SalesApi.Order.byId(id),
