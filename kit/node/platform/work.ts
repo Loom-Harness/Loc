@@ -223,7 +223,7 @@ class Work<out Caller> extends Handed<Caller> {
           failed: (one, error) => work.#delivery.failed(one, error),
           unwritten: (caller, error) => work.#delivery.unwritten(caller, error),
         };
-        await save(new Work(work.#connections, work.#db, work.caller, holding, work.#unit), row);
+        await save(new Work(work.#connections, work.caller, holding, work.#unit), row);
         raised.set(row, held);
       }
       for (const row of given) await work.raise(raised.get(row)!);
