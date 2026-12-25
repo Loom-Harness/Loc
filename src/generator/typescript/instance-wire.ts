@@ -1,74 +1,47 @@
-// The serializer of a workflow's instance row.
+// The serializer of a workflow's instance, and of a value read off its column.
 //
-//   export function fulfilmentInstanceWire(r: { orderRef: string; rate: string; shippedAt?: Date | null }) {
-//     return wire({ orderRef: r.orderRef, rate: Number(r.rate), shippedAt: r.shippedAt == null ? null : … });
+//   export function fulfilmentInstanceWire(r: FulfilmentState) {
+//     return wire({ orderRef: r.orderRef as string, rate: r.rate, shippedAt: … });
 //   }
 //
-// Every member is named, so a column the declared shape does not list never
-// leaves.  It takes no principal: workflow state carries no mask
-// (`loom.workflow-state-mask`).
+// Every member is named, so state the declared shape does not list never leaves.
+// It takes no principal: workflow state carries no mask
+// (`loom.workflow-state-mask`).  The store answers an instance in domain values,
+// whether it keeps a row or folds a stream.
 //
-// The two kinds of workflow hand over different values.  A state-based one reads
-// its STORED row, whose `money` and `decimal` are the numeric column's text and
-// whose value objects are their leaf columns.  An event-sourced one folds its
-// stream, so its values are in the domain form a record's are.
+// `storedWire` is for a row read straight off a table, a read model's: its
+// `money` and `decimal` are the numeric column's text and its value objects are
+// their leaf columns.
 
 import { absenceProbe } from "../../ir/plan/value-object-columns.js";
 import type { BoundedContextIR, FieldIR, TypeIR, WorkflowIR } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
 import { nestedKey } from "../../util/naming.js";
-import { ref } from "../_imports/symbol.js";
-import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
-import { NODE_MODULES } from "./layout.js";
 import { absent, present, recordWireFunction, wireType } from "./record-wire.js";
 import { wireProjectionValue } from "./repository-wire-builder.js";
 
 /** `fulfilmentInstanceWire`. */
-const instanceWireName = (wf: { name: string }): string =>
+export const instanceWireName = (wf: { name: string }): string =>
   `${DOMAIN_NAMES.ts.stem(wf.name)}InstanceWire`;
 
-/** The serializer of `wf`'s instances, or null when it keeps none.  The text
- *  holds import markers for `finalizeTsModule`. */
-export function renderInstanceWire(wf: WorkflowIR, ctx: BoundedContextIR): string | null {
+/** The serializer of `wf`'s instances, or null when it keeps none: what its instance
+ *  reads answer, and a create that returns its own workflow.  `state` is the type
+ *  the store declares for an instance.  The text holds import markers for
+ *  `finalizeTsModule`. */
+export function renderInstanceWire(
+  wf: WorkflowIR,
+  ctx: BoundedContextIR,
+  state?: string,
+): string | null {
   const shape = wf.instanceWireShape;
-  if (!shape) return null;
-  const name = instanceWireName(wf);
-  if (wf.eventSourced) return recordWireFunction(name, shape, ctx);
-  const members = shape.flatMap((f) => storedMembers(f.name, f.type, absent(f), ctx));
-  const entries = shape.map(
-    (f) => `${f.name}: ${storedWire(f.name, f.type, absent(f), false, ctx)}`,
-  );
-  return `export function ${name}(r: { ${members.join("; ")} }) {\n  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({ ${entries.join(", ")} });\n}`;
+  return shape ? recordWireFunction(instanceWireName(wf), shape, ctx, state) : null;
 }
 
 type FieldType = Pick<FieldIR, "name" | "type" | "optional" | "access">;
 const leaves = (t: TypeIR, ctx: BoundedContextIR): readonly FieldType[] | undefined =>
   t.kind === "valueobject" ? findValueObjectInScope(ctx, t.name)?.fields : undefined;
-
-/** The columns a field is read from, as members of the row's type. */
-function storedMembers(
-  prop: string,
-  type: TypeIR,
-  nullable: boolean,
-  ctx: BoundedContextIR,
-): string[] {
-  const t = present(type);
-  const inner = leaves(t, ctx);
-  if (inner)
-    return inner.flatMap((f) =>
-      storedMembers(nestedKey(prop, f.name), f.type, nullable || absent(f), ctx),
-    );
-  return [nullable ? `${prop}?: ${storedType(t, ctx)} | null` : `${prop}: ${storedType(t, ctx)}`];
-}
-
-function storedType(t: TypeIR, ctx: BoundedContextIR): string {
-  if (t.kind === "array") return `${storedType(present(t.element), ctx)}[]`;
-  // An enum column is text to MikroORM; drizzle's narrower type fits too.
-  if (t.kind === "id" || t.kind === "enum" || isNumeric(t)) return "string";
-  return wireType(t, ctx);
-}
 
 /** The wire form of the field stored under `prop`; a value object's `internal`
  *  and `secret` fields are not on it.  `optional` is the field's own

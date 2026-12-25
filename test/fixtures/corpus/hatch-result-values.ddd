@@ -1,0 +1,107 @@
+// A hand-written (`extern`) handler returns domain values, and its route puts them on
+// the wire as a generated handler's: an amount at its fixed scale, a whole second
+// without a fraction, a value object as its fields without the `secret` one, an
+// absent optional as null, a declared error's fields encoded, and a projection row
+// with its masked field withheld.  The bodies live under
+// `hatches/hatch-result-values/node/`.
+system HatchResultValues {
+  roles { hr staff }
+  user { id: string  role: string }
+  subdomain Money {
+    context Ledger has handlers {
+      valueObject Fee { amount: money  since: datetime  basis: string secret }
+      payload Quote { total: money, at: datetime, fee: Fee, note: string? }
+      error Declined { missing: money, until: datetime }
+      event Paid { account: Account id, amount: money }
+      aggregate Account is optimisticallyConcurrent, has crud { owner: string }
+      projection Paying keyed by account {
+        account: Account id
+        paid: money mask unless currentUser.role == hr
+        on(p: Paid) { paid := paid + p.amount }
+      }
+      queryHandler Quoted(n: int): Quote extern;
+      queryHandler Quotes(n: int): Quote[] extern;
+      queryHandler MaybeQuote(n: int): Quote? extern;
+      queryHandler QuotePage(n: int): Quote paged extern;
+      queryHandler Priced(n: int): money extern;
+      queryHandler Dated(n: int): datetime extern;
+      queryHandler Fees(n: int): Fee[] extern;
+      queryHandler QuoteOr(n: int): Quote or Declined extern;
+      queryHandler AmountOr(n: int): money or Declined extern;
+      commandHandler Forgets(owner: string): Account extern;
+      queryHandler PayingRow(account: Account id): Paying extern;
+    }
+  }
+  api MoneyApi has routes(of: Money) {
+    httpStatus Declined -> 409
+    route GET "/quoted/{n}" -> Ledger.Quoted
+    route GET "/quotes/{n}" -> Ledger.Quotes
+    route GET "/maybe/{n}" -> Ledger.MaybeQuote
+    route GET "/page/{n}" -> Ledger.QuotePage
+    route GET "/priced/{n}" -> Ledger.Priced
+    route GET "/dated/{n}" -> Ledger.Dated
+    route GET "/fees/{n}" -> Ledger.Fees
+    route GET "/quote-or/{n}" -> Ledger.QuoteOr
+    route GET "/amount-or/{n}" -> Ledger.AmountOr
+    route POST "/forgets" -> Ledger.Forgets
+    route GET "/paying-row/{account}" -> Ledger.PayingRow
+  }
+  storage primary { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: MoneyApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a hand-written handler's values leave encoded" against d {
+    as { id: "s", role: "staff" }
+    let q = MoneyApi.quoted(n: 2)
+    expect(q.total).toBe("2.5000")
+    expect(q.at).toBe("2026-01-02T03:04:05Z")
+    expect(q.fee.amount).toBe("0.5000")
+    expect(q.note).toBe(null)
+    expect(MoneyApi.quotes(n: 2).first().total).toBe("2.5000")
+    expect(MoneyApi.maybeQuote(n: 0)).toBe(null)
+    expect(MoneyApi.maybeQuote(n: 2).total).toBe("2.5000")
+    expect(MoneyApi.quotePage(n: 2).items.first().fee.since).toBe("2026-01-02T03:04:05Z")
+    expect(MoneyApi.priced(n: 2)).toBe("2.5000")
+    expect(MoneyApi.dated(n: 2)).toBe("2026-01-02T03:04:05Z")
+    expect(MoneyApi.fees(n: 2).first().amount).toBe("0.5000")
+    expect(MoneyApi.quoteOr(n: 2).total).toBe("2.5000")
+    expect(MoneyApi.quoteOr(n: 0)).toThrow(409)
+    expect(MoneyApi.amountOr(n: 2).value).toBe("2.5000")
+    expect(MoneyApi.amountOr(n: 0)).toThrow(409)
+  }
+
+  test e2e "a projection row a hand-written handler builds is masked for its caller" against d {
+    as { id: "h", role: "hr" }
+    let a = MoneyApi.createAccount(owner: "Ada")
+    expect(MoneyApi.payingRow(account: a.id).paid).toBe("2.5000")
+    as { id: "s", role: "staff" }
+    expect(MoneyApi.payingRow(account: a.id).paid).toBe(null)
+  }
+
+  test e2e "a body that returns nothing where it promised a row fails, and keeps nothing" against d {
+    as { id: "h", role: "hr" }
+    let before = MoneyApi.listAccounts().total
+    expect(MoneyApi.forgets(owner: "Lost")).toThrow(500)
+    expect(MoneyApi.listAccounts().total).toBe(before)
+  }
+
+  test e2e "the aggregate and the projection beside them answer as before" against d {
+    as { id: "h", role: "hr" }
+    let a = MoneyApi.createAccount(owner: "Bob")
+    MoneyApi.updateAccount(id: a.id, owner: "Bob B.")
+    expect(MoneyApi.getAccountById(id: a.id).owner).toBe("Bob B.")
+    expect(MoneyApi.listAccounts().total).toBeGreaterThanOrEqual(1)
+    expect(MoneyApi.listPaying().items.count).toBe(0)
+    expect(MoneyApi.getPaying(key: a.id)).toThrow(404)
+    MoneyApi.destroyAccount(id: a.id)
+  }
+}
+
+language Domain { term Account { plural: Accounts }  term Paying { plural: AllPaying } }

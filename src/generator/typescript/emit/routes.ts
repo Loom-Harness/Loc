@@ -874,11 +874,15 @@ export function renderHttpIndex(
             // middleware takes the connection itself.
             `  const request = ${ref(tsNamed(NODE_MODULES.requestTransaction, "requestTransaction"))}();`,
             "  const connection = db;",
-            // A wrapped handle is a new object, so it is registered as the
-            // primary database's, or other contexts would run on it.
-            options.severalDatabases
-              ? `  db = ${T.ownedBy}(${T.DATABASES}[0].name, request.db(db));`
-              : "  db = request.db(db);",
+            // The wrapped handle becomes the primary database's connection for every
+            // context: one that asks for it by name (`databaseHandle`) inside a keyed
+            // request gets the request's transaction.  The bare connection would be a
+            // second one to a database the request holds one of already, and once the
+            // pool is taken by such requests each waits for the others.
+            "  db = request.db(db);",
+            ...(options.severalDatabases
+              ? [`  ${T.registerDatabase}(${T.DATABASES}[0].name, db);`]
+              : []),
             "  events = request.events(events);",
           ]
         : []),
