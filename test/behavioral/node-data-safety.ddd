@@ -1,6 +1,6 @@
 // Node behaviour that the frozen backends are not rendered: an `X id[]` as a
 // set, a fold reading the column it writes, a reactor saving a parent before
-// the rows under it, and `has crud` on a subtype writing inherited fields.
+// the rows under it (bound under the names the emitter writes itself), and `has crud` on a subtype writing inherited fields.
 system NodeDataSafety {
   subdomain Core {
     context Core has handlers {
@@ -59,9 +59,11 @@ system NodeDataSafety {
       workflow fanOut {
         key: Trigger id
         create(a: Asked) by a.id2 {
-          let b: Batch id = send CreateBatch { name: a.name }
-          let rows = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
-          for s in rows { send CreateLine { batch: b, label: s.label } }
+          // Named after what the node emitter itself calls its database handle,
+          // dispatcher, transaction and saga row.
+          let db: Batch id = send CreateBatch { name: a.name }
+          let events = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
+          for tx in events { send CreateLine { batch: db, label: tx.label } }
         }
       }
       // --- projection-fold-reads-value-object ---

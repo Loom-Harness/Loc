@@ -41,7 +41,7 @@ import {
 } from "../_expr/target.js";
 import { ref as importRef } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
-import { tsBackingSlot, tsRepoHandle } from "../_symbols/plan.js";
+import { tsBackingSlot, tsBinding, tsRepoHandle } from "../_symbols/plan.js";
 import { type LiveTypeTarget, renderTypeWith } from "../_type/target.js";
 import { renderChangesCall } from "./emit/snapshot.js";
 import { obsModule, repositoryModule } from "./layout.js";
@@ -119,6 +119,9 @@ export interface TsRenderContext {
   /** The read-repo handles a bare sibling call takes ahead of its arguments, as
    *  `readRepoArgs` answers for a call through a service's name. */
   freeCallPorts?: (name: string) => string[];
+  /** The variable the body holds a repository in, where it binds the
+   *  repository's own handle (`tsRepoHandle`) itself. */
+  repoHandle?: (repoName: string) => string;
   /** Text a `this` field READ renders as, where the receiver holds a stored
    *  column rather than the domain value (a projection fold's read-model row,
    *  whose money and decimal columns are strings). */
@@ -349,16 +352,17 @@ function renderRef(e: RefExpr, ctx: TsRenderContext): string {
       // expression-level pattern binding, so the binding is an alias of the
       // scrutinee — render the subject text installed in `ctx.matchBindings`
       // (falls back to the bare name if the side-channel is missing).
-      return ctx.matchBindings?.get(e.name) ?? e.name;
+      return ctx.matchBindings?.get(e.name) ?? tsBinding(e.name);
     case "let":
+      // Locals introduced inside the body, spelled as their declaration is
+      // (`let new` → `new_`).
+      return tsBinding(e.name);
     case "lambda":
-      // Locals introduced inside the body; escape keyword collisions so the
-      // use matches the (also-escaped) binding (`let new` → `new_`).
       return escapeTsIdent(e.name);
     case "param":
       // A parameter BINDING escapes a reserved word (`class` → `class_`) at
       // its declaration, so the use escapes the same way.
-      return ctx.paramExpr?.(e.name) ?? escapeTsIdent(e.name);
+      return ctx.paramExpr?.(e.name) ?? tsBinding(e.name);
     case "this-prop":
       // Inside the aggregate class: read the private backing field.
       // Outside (projection reads, e.g. row `r`): use the public
@@ -659,7 +663,7 @@ function renderCall(
       // instead of being dropped for the whole-table read.  A single-result
       // `find` takes the first row (`((…)[0] ?? null)`), mirroring the if-let render.
       const read = e.repoRead!;
-      const handle = tsRepoHandle(read.repo);
+      const handle = (ctx.repoHandle ?? tsRepoHandle)(read.repo);
       if (read.retrievalName) {
         if (!ctx.queryMethod) {
           throw new Error(
