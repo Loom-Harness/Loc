@@ -34,7 +34,6 @@ import {
   isMacroArgRef,
   isPage,
   isPageMenuMeta,
-  isRequiresProp,
   isStore,
   isSystem,
   isUiFunction,
