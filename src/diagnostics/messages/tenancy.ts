@@ -83,6 +83,10 @@ export const messages = {
     `deployable '${p.deployable}' serves tenant data but does not host the tenant registry ` +
     `'${p.registry}', which is \`softDeletable\`: it could not see that a tenant was closed and would go on ` +
     `serving it.  Host the registry's context here, or drop \`is softDeletable\` from '${p.registry}'.`,
+  "loom.cross-tenant-emit-unpartnered": (p: { event: unknown; registry: unknown }) =>
+    `'${p.event}' is raised in another tenant, which only a partner tenant may do, and the tenancy names no ` +
+    `partners: every such emit would be refused.  Write \`partnership using <Aggregate>(manage: …)\` in the ` +
+    `\`tenancy using ${p.registry} { … }\` block.`,
   "loom.cross-tenant-write": (p: { where: unknown; what: unknown; row: unknown }) =>
     `'${p.what}' in ${p.where} writes '${p.row}', which was read with \`ignoring tenantOwned\` and may ` +
     `belong to any tenant.  The clause widens the read only.  Write it inside that row's tenant: ` +

@@ -202,6 +202,8 @@ export const messages = {
     `another deployable, and no channel carries it — this listener would never receive it. ` +
     `Declare a channel that carries '${p.event}', bind it with a \`channelSource\` and list ` +
     `that in \`channels: [...]\` on both deployables, or host '${p.ctxName}' on '${p.name}'.`,
+  "loom.channel-internal-event": (p: { event: unknown; chName: unknown; csName: unknown }) =>
+    `channel '${p.chName}' sends '${p.event}' to the broker of '${p.csName}', and no deployable of the system reads it, so it leaves the system, yet '${p.event}' is internal to its context. Write 'published event ${p.event} { … }'.`,
   "loom.channel-duplicate-carrier": (p: { name: unknown; event: unknown; channels: unknown }) =>
     `Deployable '${p.name}' listens to '${p.event}', and listed channels '${p.channels}' would ` +
     `each feed that listener, so it would receive every event twice. List one of them.`,
@@ -361,6 +363,8 @@ export const messages = {
     `\`requires currentUser.isSystem || ${p.gate}\`; otherwise call an ungated operation, or move the ` +
     `check onto the command that emits '${p.event}'.`,
 
+  "loom.reactor-cause-claim": (p: { record: unknown; gate: unknown; claim: unknown }) =>
+    `'send ${p.record}' runs as the user who caused the event, of whom only the id, the role, the permissions and the tenant are stored, but its gate \`requires ${p.gate}\` reads \`currentUser.${p.claim}\`: the claim is unknown there and the gate refuses. Test a permission or the role instead.`,
   "loom.reactor-channel-ambiguous": (p: {
     name: unknown;
     label: unknown;
