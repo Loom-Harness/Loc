@@ -200,6 +200,7 @@ export function honoWorkflowStmtTarget(
   const queryReads = acts
     ? [`${handle} as never`, handle === "tx" ? "__deferred" : "events"]
     : ["db", "events"];
+  const readsWork = acts?.work ?? `${T.ambientWork}(${queryReads.join(", ")})`;
   const renderArg = (e: ExprIR): string => renderExprWithParams(e, paramExprs, thisName, readScope);
   // How many gates the body runs: past the throw of one that compares a claim to
   // a literal, TypeScript narrows the claim, and a later gate comparing it to
@@ -622,7 +623,7 @@ export function honoWorkflowStmtTarget(
       if (!agg) throw new Error(`history read over unknown aggregate '${st.aggName}'`);
       const name = DOMAIN_NAMES.ts.binding(st.name);
       return [
-        `${indent}const ${name} = await ${historyReaderRef(agg)}(${readsOn}, ${renderArg(st.id)});`,
+        `${indent}const ${name} = await ${historyReaderRef(agg)}(${readsWork}, ${renderArg(st.id)});`,
         `${indent}if (!${name}) ${tsNotFoundThrow(agg.name, renderArg(st.id))}`,
       ];
     },

@@ -2398,7 +2398,7 @@ export function generateTypeScriptForContexts(
         const put = (category: "history-wire" | "history-query", text: string): void =>
           place(ctx.name, category, agg.name, text, agg.origin, construct);
         put("history-wire", renderHistoryWire(ctx.payloads, agg));
-        put("history-query", renderHistoryQuery(ctx, agg, usingMikro, databaseOfContext(ctx.name)));
+        put("history-query", renderHistoryQuery(ctx, agg, databaseOfContext(ctx.name)));
       }
       const eventStreamWire = buildEventStreamWireFile(agg, ctx);
       if (eventStreamWire)

@@ -192,9 +192,7 @@ function emitHistoryRoute(
   }
   // The reader resolves the row through the entity
   // read and serializes the trail.
-  out.push(
-    `    const __entries = await ${T.requestWork}(c).run((db) => ${historyReaderRef(agg)}(db as never, id));`,
-  );
+  out.push(`    const __entries = await ${historyReaderRef(agg)}(${T.requestWork}(c), id);`);
   // RS-27, same site class as the getById route above: history is a by-id read,
   // so its 404 carries the same sentence.
   out.push(`    if (!__entries) ${tsNotFoundThrow(agg.name, "id")}`);

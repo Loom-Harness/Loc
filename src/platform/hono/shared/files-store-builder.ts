@@ -27,13 +27,11 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { FILE_KEY_DIGEST_TS, memberNames } from "../../../generator/typescript/file-keys.js";
 import {
-  barrel,
   NODE_MODULES,
-  obsModule,
   repositoryModule,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
-import { openRepository } from "../../../generator/typescript/open-repository.js";
+import { openOnWork, STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { fileUrlExpr } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -158,12 +156,15 @@ export function buildFilesStore(o: FilesStoreOptions): string {
   const put = fn("putBytes");
   const get = fn("getBytes");
   const conn = `${T.sqlOf}<${o.usingMikro ? TT.EntityManager : TT.NodePgDatabase}>`;
-  const events = TT.DomainEventDispatcher;
-  const user = o.authRequired ? TT.User : "never";
   const tenantOf = o.tenantMember ? `String(user?.${o.tenantMember} ?? "")` : `""`;
   const idOf = o.principalHasId
     ? `String((user?.isSystem ? user.causedBy : user?.id) ?? "")`
     : `""`;
+  // Without a sign-in a key names nobody, and no caller is read.
+  const work = o.authRequired ? "work" : "_work";
+  const principal = o.authRequired
+    ? [`  const user = ${T.stampedBy}(work.caller).currentUser;`]
+    : [];
 
   const holderBlocks = holders.map(({ agg, ctx, paths }) => {
     const repo = ref(tsNamed(repositoryModule(agg.name), `${agg.name}Repository`));
@@ -172,11 +173,9 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     const gate = byIdRouteFind(
       ctx.repositories.find((r) => r.aggregateName === agg.name),
     )?.requires;
-    // With several databases, a holder is read on its own database's
-    // connection: the handle in hand may be another's transaction.
+    // With several databases, a holder is read on its own.
     const database = o.databaseOf(ctx.name);
-    const handle =
-      database === undefined ? "db" : `${T.databaseHandle}(${JSON.stringify(database)})`;
+    const there = database === undefined ? "work" : `work.on(${JSON.stringify(database)})`;
     const wire =
       aggregateWireMasked(agg) && o.authRequired
         ? "repo.toWireMasked(row, currentUser)"
@@ -189,18 +188,18 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     );
     const union = selects.join(" union ");
     const query = o.usingMikro
-      ? `(await ${conn}(${handle}).execute(${JSON.stringify(union)}, [${[...union.matchAll(/\?::text/g)].map(() => "key").join(", ")}])) as { id: string }[]`
-      : `(await ${conn}(${handle}).execute(${T.sql}\`${union}\`)).rows as { id: string }[]`;
+      ? `(await ${conn}(db).execute(${JSON.stringify(union)}, [${[...union.matchAll(/\?::text/g)].map(() => "key").join(", ")}])) as { id: string }[]`
+      : `(await ${conn}(db).execute(${T.sql}\`${union}\`)).rows as { id: string }[]`;
     const idType = `${T.Ids}.${agg.name}Id`;
     return [
       "  {",
       `    paths: ${JSON.stringify(memberNames(paths))},`,
-      `    candidates: async (db: ${TT.Db}, key: string) =>`,
-      `      (${query}).map((r) => String(r.id)),`,
-      `    visible: async (db: ${TT.Db}, events: ${events}, id: string) => {`,
-      ...(usesUser ? [`      const currentUser = ${T.requireCurrentUser}();`] : []),
+      `    candidates: (work: ${STORE_WORK}, key: string) =>`,
+      `      ${there}.run(async (db) => (${query}).map((r) => String(r.id))),`,
+      `    visible: async (work: ${STORE_WORK}, id: string) => {`,
+      ...(usesUser ? [`      const currentUser = ${T.userOf}(work.caller);`] : []),
       ...(gate === undefined ? [] : [`      if (!(${renderTsExpr(gate)})) return null;`]),
-      `      const repo = ${openRepository(repo, `${handle} as never`, "events")};`,
+      `      const repo = ${openOnWork(repo)};`,
       `      const row = await repo.findById(${idType}(id));`,
       `      return row ? ${wire} : null;`,
       "    },",
@@ -222,12 +221,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       tsImportSlot("drizzle-orm/node-postgres"),
       tsImportSlot("@mikro-orm/postgresql"),
       ...holders.map((h) => tsImportSlot(repositoryModule(h.agg.name))),
-      tsImportSlot(barrel("events"), { inlineType: true }),
-      `import { requestContext } from "${obsModule("als")}";`,
       tsImportSlot(NODE_MODULES.errors),
-      "",
-      "/** The principal of the request in flight; null for an anonymous caller. */",
-      `const principal = (): ${user} | null => (requestContext()?.currentUser ?? null) as ${user} | null;`,
       "",
       ...FILE_KEY_DIGEST_TS,
       "",
@@ -236,17 +230,17 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "  /^(?:[0-9a-f]{32}~[0-9a-f]{32}~)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;",
       "",
       "/** Whether `key` was minted for this tenant (and, asked, this uploader). */",
-      "function mintedFor(key: string, uploader: boolean): boolean {",
+      `function mintedFor(key: string, ${work}: ${STORE_WORK}, uploader: boolean): boolean {`,
       '  const [tenant, owner, uuid, ...rest] = key.split("~");',
       "  if (!tenant || !owner || !uuid || rest.length > 0) return false;",
-      "  const user = principal();",
+      ...principal,
       `  if (tenant !== digest(uuid, ${tenantOf})) return false;`,
       `  return !uploader || owner === digest(uuid, ${idOf});`,
       "}",
       "",
       "/** Store an upload and name it for the caller. */",
-      "export async function uploadFile(bytes: Uint8Array, contentType: string) {",
-      "  const user = principal();",
+      `export async function uploadFile(${work}: ${STORE_WORK}, bytes: Uint8Array, contentType: string) {`,
+      ...principal,
       "  const uuid = randomUUID();",
       `  const key = \`\${digest(uuid, ${tenantOf})}~\${digest(uuid, ${idOf})}~\${uuid}\`;`,
       `  await ${put}(key, bytes, contentType);`,
@@ -266,18 +260,20 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "",
       "/** Whether the caller may read `key`: through a row they can read that",
       " *  shows it, or, while no row holds it, as its uploader. */",
-      `async function mayRead(db: ${TT.Db}, events: ${events}, key: string): Promise<boolean> {`,
+      `async function mayRead(work: ${STORE_WORK}, key: string): Promise<boolean> {`,
       "  if (!KEY_SHAPE.test(key)) return false;",
-      ...(o.authRequired ? ["  if (principal() === null) return false;"] : []),
+      ...(o.authRequired
+        ? [`  if (${T.stampedBy}(work.caller).currentUser === null) return false;`]
+        : []),
       "  let held = false;",
       "  for (const holder of holders) {",
-      "    for (const id of await holder.candidates(db, key)) {",
+      "    for (const id of await holder.candidates(work, key)) {",
       "      held = true;",
-      "      const wire = await holder.visible(db, events, id);",
+      "      const wire = await holder.visible(work, id);",
       "      if (wire !== null && holder.paths.some((p) => filesAt(p, wire).some((f) => f.key === key))) return true;",
       "    }",
       "  }",
-      "  return !held && mintedFor(key, true);",
+      "  return !held && mintedFor(key, work, true);",
       "}",
       "",
       "/** Refuse a save that brings in a key from another tenant, one the writer",
@@ -288,8 +284,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "  paths: readonly (readonly string[])[],",
       "  row: unknown,",
       "  stored: () => Promise<unknown>,",
-      `  db: ${TT.Db},`,
-      `  events: ${events},`,
+      `  work: ${STORE_WORK},`,
       "): Promise<void> {",
       "  if (paths.every((path) => filesAt(path, row).length === 0)) return;",
       "  const before = await stored();",
@@ -299,7 +294,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "    const held = new Map<string, FileRef>(filesAt(path, before).map((f) => [f.key, f]));",
       "    for (const file of filesAt(path, row)) {",
       "      let facts: { contentType: string; size: number } | undefined = held.get(file.key);",
-      "      if (!facts && mintedFor(file.key, false) && (await mayRead(db, events, file.key))) {",
+      "      if (!facts && mintedFor(file.key, work, false) && (await mayRead(work, file.key))) {",
       `        facts = (await ${get}(file.key)) ?? undefined;`,
       "      }",
       "      if (!facts) {",
@@ -316,8 +311,8 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "",
       "/** The stored object `key`, for a caller entitled to it; else null, the",
       " *  same answer as for a key that names nothing. */",
-      `export async function downloadFile(db: ${TT.Db}, events: ${events}, key: string) {`,
-      `  return (await mayRead(db, events, key)) ? await ${get}(key) : null;`,
+      `export async function downloadFile(work: ${STORE_WORK}, key: string) {`,
+      `  return (await mayRead(work, key)) ? await ${get}(key) : null;`,
       "}",
     ) + "\n"
   );

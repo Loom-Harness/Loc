@@ -203,7 +203,7 @@ function emitPagedRunHandler(
     if (!agg) throw new Error(`internal: history read over unknown aggregate '${stream.aggName}'`);
     const id = renderExprWithParams(stream.id, paramExprs, "this");
     out.push(
-      `    const result = await ${historyPageReaderRef(agg)}(db, ${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
+      `    const result = await ${historyPageReaderRef(agg)}(${WORK}, ${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
       `    if (!result) ${tsNotFoundThrow(agg.name, id)}`,
       ...answerLines("result", 200),
       `  },`,

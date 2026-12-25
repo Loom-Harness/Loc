@@ -663,12 +663,12 @@ export function renderHttpIndex(
         `    }`,
         `    const bytes = new Uint8Array(await file.arrayBuffer());`,
         `    const contentType = file.type || "application/octet-stream";`,
-        `    return c.json(await ${files!.upload}(bytes, contentType), 201);`,
+        `    return c.json(await ${files!.upload}(${T.requestWork}(c), bytes, contentType), 201);`,
         `  });`,
         `  // File download — only to a caller entitled to the row that holds it.`,
         `  app.get("${FILES_PATH}/:key", async (c) => {`,
         `    const key = c.req.param("key");`,
-        `    const obj = await ${files!.download}(db, events, key);`,
+        `    const obj = await ${files!.download}(${T.requestWork}(c), key);`,
         // M-T6.39 — an absent object raises the app's ONE 404 producer instead of
         // hand-building a body.  This route is mounted on the ROOT app, which
         // carries the domain ladder below, so the throw is rendered as

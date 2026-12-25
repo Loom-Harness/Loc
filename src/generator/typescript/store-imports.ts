@@ -27,10 +27,8 @@ export const ON_THE_BRIDGE: readonly { readonly file: RegExp; readonly opens: st
   { file: /^[^/]+\/dispatch\.ts$/, opens: "those of a handler with a `with` block" },
   { file: /^host\/workflows\.ts$/, opens: "those of a workflow body or a reactor" },
   { file: /^host\/query-projections\.ts$/, opens: "a query-time projection's sources" },
-  { file: /^[^/]+\/[^/]+\.history\.query\.ts$/, opens: "the row whose history is read" },
   { file: /^[^/]+\/history\.store\.ts$/, opens: "the audit entry" },
   { file: /^[^/]+\/read-port\.store\.ts$/, opens: "the rows another database's save asks for" },
-  { file: /^host\/files\.store\.ts$/, opens: "the rows that hold a file" },
   { file: /^platform\/orgs\.store\.ts$/, opens: "the tenant registry" },
   { file: /^host\/seed\.ts$/, opens: "the rows of the first boot" },
 ];
