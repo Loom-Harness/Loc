@@ -33,14 +33,14 @@ const SRC = `
 let cache: Map<string, string> | undefined;
 async function routes(): Promise<string> {
   cache ??= await generateSystemFiles(SRC);
-  const k = [...cache.keys()].find((key) => key.endsWith("host/query-projections.ts"));
-  expect(k, "query-projections.ts not emitted").toBeDefined();
+  const k = [...cache.keys()].find((key) => key.endsWith("api/api/routes.ts"));
+  expect(k, "the api's routes.ts not emitted").toBeDefined();
   return cache.get(k!)!;
 }
 
 function handlerBody(src: string, projName: string): string {
-  // Each route is `app.openapi(createRoute({ … operationId: "projection<Name>" …`.
-  const marker = `operationId: "projection${projName}"`;
+  // Each route is `app.openapi(createRoute({ … operationId: "list<Name>" …`.
+  const marker = `operationId: "list${projName}"`;
   const start = src.indexOf(marker);
   expect(start, `route ${projName} not found`).toBeGreaterThanOrEqual(0);
   const next = src.indexOf("app.openapi(", start + 1);
@@ -53,11 +53,11 @@ describe("node/Hono projection `requires` gate emission", () => {
     const body = handlerBody(r, "AdminOrders");
     expect(body).toContain('.get("currentUser")');
     expect(body).toMatch(
-      /if \(!\(currentUser\.role === "admin"\)\) throw new ForbiddenError\("Forbidden: projection AdminOrders"\);/,
+      /if \(!\(.*currentUser\.role === "admin"\)\)+ throw new ForbiddenError\("Forbidden: projection AdminOrders"\);/,
     );
     // The gate precedes the read the route hands to the projection's reader.
     expect(body.indexOf("ForbiddenError")).toBeLessThan(
-      body.indexOf("await readQueryAdminOrders("),
+      body.indexOf("await readQueryAdminOrdersPage("),
     );
   });
 
@@ -70,7 +70,7 @@ describe("node/Hono projection `requires` gate emission", () => {
     expect(throws.length).toBe(1);
     // LiveOrders' handler (up to its read) carries no gate.
     const live = handlerBody(r, "LiveOrders");
-    const liveGate = live.slice(0, live.indexOf("await readQueryLiveOrders("));
+    const liveGate = live.slice(0, live.indexOf("await readQueryLiveOrdersPage("));
     expect(liveGate).not.toContain("ForbiddenError");
   });
 
@@ -79,7 +79,7 @@ describe("node/Hono projection `requires` gate emission", () => {
     // The gate text goes to the `forbidden` log line; the body carries
     // `err.detail` (echoed only under the dev-stub verifier — ruling D4, #20).
     expect(r).toMatch(
-      /if \(err instanceof ForbiddenError\) \{ c\.get\("log"\)\.warn\(\{ event: "forbidden", message: err\.message, status: 403 \}\); return problem\(403, "Forbidden", err\.detail, "problem\.forbidden"\); \}/,
+      /if \(err instanceof ForbiddenError\) \{\s*c\.get\("log"\)\.warn\(\{ event: "forbidden", message: err\.message, status: 403 \}\);\s*return problem\(403, "Forbidden", err\.detail, "problem\.forbidden"\);/,
     );
   });
 });
