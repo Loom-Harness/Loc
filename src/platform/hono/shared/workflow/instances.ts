@@ -11,7 +11,7 @@ import {
 } from "../../../../generator/_symbols/plan.js";
 import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { recordedAnswer } from "../../../../generator/typescript/read-record.js";
-import { renderTsExpr } from "../../../../generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T as TS } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
 import { instanceLadder, ladderPredicates } from "../../../../ir/plan/gate-ladder.js";
@@ -121,7 +121,7 @@ export function emitInstanceRoutes(
       );
     }
     gl.push(
-      `${pad}if (!(${renderTsExpr(gate)})) throw new ${TS.ForbiddenError}(${JSON.stringify(
+      `${pad}if (!(${renderModuleExpr(gate)})) throw new ${TS.ForbiddenError}(${JSON.stringify(
         `Forbidden: workflow ${wf.name} instances`,
       )});`,
     );

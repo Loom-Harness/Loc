@@ -99,7 +99,7 @@ export function hatchBody(at: {
     ...(h.rateLimit ? { count: takeLine(h.rateLimit, ctx, paramExprs, "    ", dispatched) } : {}),
   });
   if (dispatched && only?.kind === "record" && record?.kind === "entity") {
-    const dispatch = dispatchFunction(ctx.name, record.name, only, wrapper, usingMikro);
+    const dispatch = dispatchFunction(h, ctx, record.name, only, wrapper, usingMikro);
     const userArg = dispatch.usesUser
       ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
       : "";

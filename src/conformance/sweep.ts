@@ -42,7 +42,7 @@ import type { ExprIR, TypeIR } from "../ir/types/loom-ir.js";
 import { walkExprDeep } from "../ir/util/walk.js";
 import { snake } from "../util/naming.js";
 import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "../util/principal.js";
-import { RUNTIME_TABLES } from "../util/runtime-tables.js";
+import { isRuntimeTable } from "../util/runtime-tables.js";
 import { RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
 import { type EvalEnv, holds, mentionedLiterals, rowFieldsRead, userFieldsRead } from "./eval.js";
 import type { OpenApiDoc } from "./probes.js";
@@ -2018,12 +2018,12 @@ function diff(a: Snapshot, b: Snapshot): Change[] {
   return out;
 }
 
-/** `amount_due` → `amountDue`: the field a column stores. */
 /** `state` with the row that holds request key `key` past its time; `undefined`
- *  when the app stored none. */
+ *  when the app stored none.  The table is known by that row, whatever the app
+ *  calls it. */
 function withKeyRunOut(state: Snapshot, key: string): Snapshot | undefined {
   for (const [name, rows] of state) {
-    if (!bareTable(name).endsWith(RUNTIME_TABLES.idempotencyKey)) continue;
+    if (!isRuntimeTable(bareTable(name))) continue;
     const held = [...rows].find(([, row]) => row.key === key);
     if (!held) continue;
     const created_at = new Date(Date.now() - KEY_RUN_OUT_MS).toISOString();
@@ -2037,6 +2037,7 @@ function withKeyRunOut(state: Snapshot, key: string): Snapshot | undefined {
 const asked = (req: SweepRequest, a: SweepAnswer) =>
   `${req.method} ${req.path}${req.headers?.[REQUEST_KEY] ? " with another caller's request key" : ""} answered ${a.status}`;
 
+/** `amount_due` → `amountDue`: the field a column stores. */
 const fieldOf = (column: string) =>
   column.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 /** A row is gone, or flagged deleted: either way later attacks would miss it. */

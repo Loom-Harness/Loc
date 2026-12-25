@@ -4,7 +4,7 @@ import { refType, tsNamed } from "../../../../generator/_imports/ts.js";
 import { tsRepoHandle } from "../../../../generator/_symbols/plan.js";
 import { aggregateModule } from "../../../../generator/typescript/layout.js";
 import { recordMembers } from "../../../../generator/typescript/record-wire.js";
-import { renderTsType } from "../../../../generator/typescript/render-expr.js";
+import { renderModuleType } from "../../../../generator/typescript/render-module-expr.js";
 import { T, T as TS } from "../../../../generator/typescript/ts-symbols.js";
 import { isWorkflowSelfType } from "../../../../ir/plan/index.js";
 import { isScalarVariant, variantTag } from "../../../../ir/stdlib/unions.js";
@@ -85,7 +85,7 @@ export function workflowResultTs(
   ctx: BoundedContextIR,
 ): string {
   const self = workflowStateType(wf);
-  if (!er) return isWorkflowSelfType(wf, t) ? self : renderTsType(t);
+  if (!er) return isWorkflowSelfType(wf, t) ? self : renderModuleType(t);
   const variants = t.kind === "union" ? t.variants : [];
   const successes = er.arms.flatMap((arm) => {
     const type = `type: ${JSON.stringify(arm.tag)}`;
@@ -103,7 +103,7 @@ export function workflowResultTs(
             ? self
             : arm.kind === "aggregate"
               ? refType(tsNamed(aggregateModule(arm.name), arm.name))
-              : renderTsType(v);
+              : renderModuleType(v);
         return [`{ ${type}; value: ${value} }`];
       }
       default:

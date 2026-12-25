@@ -100,7 +100,7 @@
             "action": "remind",
             "actor": {
               "causedBy": null,
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": true,
               "operatingTenant": "globex",
@@ -139,7 +139,7 @@
             "action": "remind",
             "actor": {
               "causedBy": "alice",
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": true,
               "operatingTenant": "acme",
@@ -529,7 +529,7 @@
             "action": "remind",
             "actor": {
               "causedBy": "alice",
-              "homeOrg": null,
+              "homeTenant": null,
               "id": "<volatile:key>",
               "isSystem": true,
               "operatingTenant": "acme",
