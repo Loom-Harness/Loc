@@ -1,4 +1,5 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { instanceRecordName } from "../../../util/instance-record.js";
 import { SERVED_SUBJECT_MEMBERS } from "../../../util/observe-ambient.js";
 import {
   copiedDisclosures,
@@ -8,6 +9,7 @@ import {
   entryDisclosures,
   partAnswers,
   recordedPart,
+  recordedState,
   writtenGatheredAnswers,
 } from "../../plan/disclosures.js";
 import { entrySurface } from "../../plan/entry-surface.js";
@@ -48,7 +50,8 @@ import {
 //   - over what each entry can disclose (`src/ir/plan/disclosures.ts`), where
 //     an observer would record it: `loom.disclosure-unnamed` when a tagged
 //     field leaves with no row to name: in a grouped projection, as a copy, or
-//     in a part answered without its aggregate;
+//     in a part answered without its aggregate, or in a workflow's instance
+//     whose record leaves out its key;
 //   - `loom.observe-persistence-unsupported`: `persistence: mikroorm` renders
 //     none.  The frozen backends refuse one with `loom.target-frozen-unsupported`.
 // ---------------------------------------------------------------------------
@@ -254,6 +257,22 @@ export function validateDisclosures(sys: SystemIR, diags: LoomDiagnostic[]): voi
             projection: w.projection,
           }),
           `${ctx.name}/${w.handler}`,
+        );
+      }
+      for (const wf of ctx.workflows) {
+        const record = ctx.payloads.find(
+          (p) => p.kind === "response" && p.name === instanceRecordName(wf.name),
+        );
+        const key = wf.correlationField;
+        if (!record || !key || record.fields.some((f) => f.name === key)) continue;
+        if (!recordedState({ kind: "workflow", name: wf.name }, ctx)) continue;
+        reportUnnamed(
+          diagMessage("loom.disclosure-unnamed#instance", {
+            record: record.name,
+            workflow: wf.name,
+            key,
+          }),
+          `${ctx.name}/${record.name}`,
         );
       }
       for (const c of copiedDisclosures(ctx)) {

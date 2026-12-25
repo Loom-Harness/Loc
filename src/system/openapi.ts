@@ -309,7 +309,9 @@ function entitySchema(t: TypeIR, dir: Direction, used: Used): Schema {
     used.entities.add(e.name);
     return ref(`${e.name}Response`);
   }
-  if (e.declKind === "workflow" || e.declKind === "projection") {
+  // A create that returns its own workflow answers the instance it started.
+  if (e.declKind === "workflow") return ref(SCHEMA_NAMES.instanceResponse(e.name));
+  if (e.declKind === "projection") {
     used.entities.add(e.name);
     return ref(listsQueryRows(e.name, used) ? `${e.name}Row` : `${e.name}Response`);
   }
