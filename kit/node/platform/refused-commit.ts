@@ -42,11 +42,12 @@ export function refusedCommit(err: unknown, c: Context): Response | undefined {
   const effects = c.get(EFFECTS) as readonly string[] | undefined;
   requestLog().warn({ event: "conflict", message: `the database refused the transaction (${sqlstate})`, status: 409 });
   recordDomainFault("conflict");
+  const rest = effects
+    ? `Before that, this may have happened: ${effects.join(", ")}.`
+    : "It can be sent again as it is.";
   return answerProblem(c, 409, {
     title: "Conflict",
-    detail: `Another request was changing the same data at the same time, so this change was not stored. ${
-      effects ? `Before that, this may have happened: ${effects.join(", ")}.` : "It can be sent again as it is."
-    }`,
+    detail: `Another request was changing the same data at the same time, so this change was not stored. ${rest}`,
     code: "problem.concurrent-write",
   });
 }

@@ -1780,7 +1780,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The name comes off a create, call, delete or save of the body, which lowering resolved in the body's own context; a cross-context one is refused before generation.",
   },
-  "src/platform/hono/shared/body-acts.ts#save": {
+  "src/platform/hono/shared/body-acts.ts#changedRow": {
     invariant:
       "`saves-at-exit` plans a save only for a row the body created or called an operation on, and either one leaves a result here.",
   },
