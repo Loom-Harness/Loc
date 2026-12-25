@@ -121,8 +121,10 @@ const PROBE_BODY = `Stack {
         FileUpload { "SlotFileUploadLabel", bind: doc },
         Tabs { Tab { "SlotTabLabel", Text { "SlotTabPanel" } } },
         QueryView {
-          of: ShopApi.Product.all,
-          data: rows => Table { rows: rows, Column { "SlotColumnHeader", o => Text { o.name } } }
+          of: ShopApi.Product.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
+          data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+            Column { "SlotColumnHeader", o => Text { o.name }, sortable: true, field: "name" } }
         },
         Table { rows: picked, filter: tableQuery, Column { "SlotColumnHeader", n => Text { n } } },
         Loader()__GRID____DROPDOWN____NAV__
@@ -210,6 +212,9 @@ function uiBlock(t: FrontendTarget): string {
         doc: File
         picked: string[] = []
         tableQuery: string = ""
+        pageNum: int = 1
+        sortKey: string = ""
+        sortDir: string = "asc"
       }
       body: ${probeBody(t)}
     }
@@ -913,7 +918,7 @@ const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string =>
         route: "/console"
         title: "SlotConsoleTitle"
         body: Stack {
-          QueryView { of: A.Appt.all, data: rows => Table { rows: rows,
+          QueryView { of: A.Appt.all, paged: true, data: rows => Table { rows: rows.items,
             Column { "Done", o => Action { o.complete } } } }
         }
       }

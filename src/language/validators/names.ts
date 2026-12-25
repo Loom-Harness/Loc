@@ -64,6 +64,7 @@ import {
   isQueryHandler,
   isTestBlock,
   isThisRef,
+  isWithStmt,
   type LValue,
   type Model,
   type NameRef,
@@ -403,6 +404,10 @@ export function checkUnknownNameRefs(
       !node.thisRef &&
       node.$container?.$type === "AssignOrCallStmt";
     if (!stmtHead && !isNameRef(node)) continue;
+    // `with currentUser = cause` names a principal, which `stmt-placement.ts`
+    // checks (`loom.with-provider`).
+    const holder = node.$container;
+    if (isWithStmt(holder) && holder.provider === "currentUser" && holder.value === node) continue;
     if (!stmtHead && reportMemberInTest(node as NameRef, accept)) continue;
     if (!stmtHead && reportDeclarationAsValue(node as NameRef, accept)) continue;
     const name = stmtHead ? (node as LValue).head : (node as NameRef).name;

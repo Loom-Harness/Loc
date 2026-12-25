@@ -126,17 +126,20 @@ system Shop {
   ui WebApp {
     page Products {
       route: "/"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: Stack {
         Heading { "Products", level: 1 },
         Badge { "beta" },
         Divider { },
         QueryView {
-          of: ShopApi.Product.all,
+          of: ShopApi.Product.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
           loading: Skeleton { },
           error: Alert { "Failed" },
           empty: Text { "None" },
           data: rows => Table {
-            rows: rows,
+            rows: rows.items,
+            page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
             Column { "Product", p => Stack {
               Text { p.name },
               Money { p.price },

@@ -29,7 +29,7 @@ import { parseString } from "../_helpers/parse.js";
 const sys = (members: string) => `
 system X {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate Part { sku: string }
 ${members}
     }

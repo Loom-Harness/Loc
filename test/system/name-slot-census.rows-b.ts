@@ -57,9 +57,6 @@ export const ROWS_B: Record<string, SlotRow> = {
   "LiteralConnectionSource.literal": {
     free: "a literal connection string for a storage, an opaque value handed to the driver",
   },
-  "MenuLink.externalLabel": { free: "the visible text of an external sidebar link" },
-  "MenuLink.externalUrl": { free: "the href of an external sidebar link, an opaque URL" },
-  "MenuSection.label": { free: "the visible heading of a sidebar section" },
   "NotFoundStmt.detail": { free: "the human-readable detail text of the 404 a handler answers" },
   "LayoutEntry.aggregate": {
     resolves: "loom.resource-layout-unknown-aggregate",
@@ -93,7 +90,7 @@ export const ROWS_B: Record<string, SlotRow> = {
   "MacroCall.registry": {
     resolves: "loom.tenancy-join-unknown",
     fixture: fx(
-      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org is optimisticallyConcurrent { name: string } } context C has multitenancy(Missing) { aggregate T is optimisticallyConcurrent { name: string } } } }`,
+      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org is optimisticallyConcurrent { name: string } } context C has multitenancy(Missing), handlers { aggregate T is optimisticallyConcurrent { name: string } } } }`,
       "Missing",
     ),
   },
@@ -128,12 +125,6 @@ system Shop {
     ),
   },
 
-  "MenuMetaEntry.name": {
-    free: "a menu-metadata key the scaffold macros set; the written `menu { }` spelling is refused whole by loom.removed-menu",
-  },
-  "MenuLinkProp.name": {
-    free: "a removed spelling: `menu { }` is refused whole by loom.removed-menu, its link properties are never resolved",
-  },
   "RequirementProp.name": {
     resolves: "loom.requirement-property-unknown",
     fixture: fx(

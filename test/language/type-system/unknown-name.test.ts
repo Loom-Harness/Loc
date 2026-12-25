@@ -167,6 +167,22 @@ describe("loom.unknown-name — unresolved bare identifier", () => {
     expect(unknownName(e), e.join("\n")).toHaveLength(0);
   });
 
+  it("accepts `cause`, the principal of a `with` block, and no other use of the name", async () => {
+    const listener = (body: string) => `
+      event Filed { order: Order id }
+      aggregate Order { note: string }
+      command Close { order: Order id }
+      commandHandler CloseIt(cmd: Close): int { return 1 }
+      workflow W { order: Order id  create(e: Filed) by e.order { ${body} } }`;
+    const send = "send Close { order: e.order }";
+    expect(await errs(listener(`with currentUser = cause { ${send} }`))).not.toContainEqual(
+      expect.stringContaining("Unknown name"),
+    );
+    expect(await errs(listener(`let who = cause  ${send}`))).toContainEqual(
+      expect.stringContaining("Unknown name 'cause'"),
+    );
+  });
+
   it("does not fire in a `ui` page body (allowlisted zone)", async () => {
     const e = await errs(`aggregate Order { total: int }
       api SalesApi has routes(of: M)

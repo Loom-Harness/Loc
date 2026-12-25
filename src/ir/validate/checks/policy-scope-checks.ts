@@ -278,7 +278,7 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
           );
         continue;
       }
-    } else if (!agg || !hasTenantOwned(agg)) continue;
+    } else if (!agg || hasTenantRegistry(agg)) continue;
     if ((rule.level !== "local" || rule.when || rule.where) && inHierarchy(agg)) {
       push(
         diags,

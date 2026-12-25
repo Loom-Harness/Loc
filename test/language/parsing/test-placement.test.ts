@@ -63,7 +63,7 @@ describe("parse: test placement (`for` head + hoisted positions)", () => {
     // Both start with `test`; `e2e` after the keyword must still route to TestE2E.
     const { model, errors } = await parseString(`
       system S {
-        subdomain M { context C { aggregate Order is optimisticallyConcurrent { code: string } } }
+        subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent { code: string } } }
         deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         test e2e "round trip" against api { expect(1).toBe(1) }

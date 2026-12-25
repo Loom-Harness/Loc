@@ -139,7 +139,7 @@ The lowering phase has two sub-passes, both driven by `lowerModel`:
 
 After lowering, `src/ir/enrich/` (`enrichments.ts` + `wire-projection.ts`) runs **one pure pass** (phase ⑥) that derives:
 
-1. **The wire shape** is not derived here: it is the declared `response <Agg>Response` / `<Part>Response` record every exposed context carries (`handlers`, the splice for a context a deployable hosts directly, or hand-written). `responseWireFor` (`src/ir/util/response-wire.ts`) turns a record into the ordered rows the backends' DTOs and serializers render (`id`, then the record's fields, masks from `declaredResponseFor`), so cross-backend wire compatibility is structural, not coincidental; a value object's wire is its declaration (`valueObjectWire`). `wire-projection.ts` keeps the access-modifier filters and the create/update input derivations.
+1. **The wire shape** is not derived here: it is the declared `response <Agg>Response` / `<Part>Response` record every exposed context carries (`has handlers`, or hand-written; a hosted context without one is `loom.hosted-context-without-records`). `responseWireFor` (`src/ir/util/response-wire.ts`) turns a record into the ordered rows the backends' DTOs and serializers render (`id`, then the record's fields, masks from `declaredResponseFor`), so cross-backend wire compatibility is structural, not coincidental; a value object's wire is its declaration (`valueObjectWire`). `wire-projection.ts` keeps the access-modifier filters and the create/update input derivations.
 2. **Auto-`findAll`** on every aggregate's repository.
 3. **Associations** for `X id[]` collection fields (join-table metadata).
 4. **Frontend `targets:` module inheritance** — frontend deployables inherit their target backend's `moduleNames`.

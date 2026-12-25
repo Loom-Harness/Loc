@@ -23,7 +23,7 @@ const TABLES = systemTablesOf({ name: "api", platform: "node" });
 const MODEL = `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud { status: string }
       event OrderPlaced { order: Order id }
       event Noted { order: Order id }

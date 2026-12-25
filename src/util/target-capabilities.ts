@@ -572,11 +572,11 @@ const UNWITNESSED: CompositionVerdict = {
   verdict: "refused",
   slug: "feature-composition-unwitnessed",
 };
-/** Refused by the stamp check: an event-sourced aggregate has no state row to
- *  carry a stamped column. */
-const STAMP_ON_EVENT_SOURCED: CompositionVerdict = {
+/** Refused in the model, on every target: an event-sourced aggregate has no
+ *  stored row for the capability's field. */
+const NEEDS_STORED_ROW: CompositionVerdict = {
   verdict: "owned",
-  code: "loom.stamp-on-event-sourced-invalid",
+  code: "loom.capability-event-sourced",
 };
 
 /** Owned by the `exists` check: the share rules quantify over the shared row. */
@@ -605,11 +605,11 @@ const COMMON_COMPOSITIONS: Readonly<Record<FeatureTuple, CompositionVerdict>> = 
   // The stream is the concurrency control: no backend folds or bumps the
   // spliced `version` field, so the ETag / If-Match protocol answers a value
   // that never moves.
-  "persistence:eventLog+capability:optimisticallyConcurrent": BROKEN,
+  "persistence:eventLog+capability:optimisticallyConcurrent": NEEDS_STORED_ROW,
   // No event-sourced repository reads `isDeleted`: a deleted stream stays
   // readable by id, in the list and through every find.
-  "persistence:eventLog+capability:softDeletable": BROKEN,
-  "persistence:eventLog+capability:timestamped": STAMP_ON_EVENT_SOURCED,
+  "persistence:eventLog+capability:softDeletable": NEEDS_STORED_ROW,
+  "persistence:eventLog+capability:timestamped": NEEDS_STORED_ROW,
   // The stream carries its tenant as event metadata.
   "persistence:eventLog+capability:tenantOwned": {
     verdict: "supported",

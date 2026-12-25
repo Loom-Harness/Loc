@@ -43,20 +43,23 @@ system VanillaI18nIcu {
   ui OrdersAdmin {
     page Orders {
       route: "/orders"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: Stack {
         // Tier 1 — a plain literal.  gettext alone resolves this one; it must
         // keep working in an app that ALSO carries ICU messages.
         Heading { "Orders" },
         QueryView {
-          of:      Order.all,
+          of:      Order.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
           loading: Loader {},
           error:   Alert { "Couldn't load orders" },
           empty:   Empty { "No orders yet." },
           data:    rows => Paper {
             Table {
-              rows: rows,
-              Column { "Code",  o => Text { o.code } },
-              Column { "Total", o => Money { o.total } }
+              rows: rows.items,
+              page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+              Column { "Code",  o => Text { o.code }, sortable: true, field: "code" },
+              Column { "Total", o => Money { o.total }, sortable: true, field: "total" }
             }
           }
         }

@@ -24,7 +24,6 @@ import {
   type Aggregate,
   type EntityPart,
   isAggregate,
-  isArea,
   isBoundedContext,
   isChannel,
   isComponent,
@@ -34,7 +33,6 @@ import {
   isEventDecl,
   isFunctionDecl,
   isModel,
-  isPage,
   isPayloadDecl,
   isPortDecl,
   isProjection,
@@ -249,10 +247,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
     // it a user-field name stays out of scope everywhere else.  The `registry`
     // slot needs no arm: aggregates are exported to the global scope by bare
     // name (collectExportedSymbols below), so the default provider resolves it.
-    if (
-      (context.container.$type === "TenancyDecl" || context.container.$type === "TenantSource") &&
-      context.property === "claim"
-    ) {
+    if (context.container.$type === "TenantSource" && context.property === "claim") {
       const userBlock = projectNodes(context.container).filter(isUserBlock).head();
       if (!userBlock) return EMPTY_SCOPE;
       return this.createScopeForNodes(userBlock.fields);
@@ -281,35 +276,6 @@ export class DddScopeProvider extends DefaultScopeProvider {
       context.property === "event"
     ) {
       return this.createScopeForNodes(projectNodes(context.container).filter(isEventDecl));
-    }
-    // `menu { link Orders.List }` (the refused legacy block) — a page link resolves within the enclosing
-    // ui, by BOTH the page's bare name (`Home`, a unique top-level page) AND its
-    // area-qualified dotted name (`Orders.List`, `Sales.Orders.List`).  The
-    // qualifier is needed because the scaffold names every aggregate's pages by
-    // ROLE (`List`/`New`/`Detail`), so the bare name collides across
-    // aggregates.  Built here (not in `collectExportedSymbols`) because the
-    // scaffold macro synthesises the area+page nodes AFTER global indexing —
-    // they only exist on the tree at link time.
-    if (context.container.$type === "MenuLink" && context.property === "page") {
-      const ui = AstUtils.getContainerOfType(context.container, isUi);
-      if (!ui) return super.getScope(context);
-      const descs: AstNodeDescription[] = [];
-      const collect = (members: readonly AstNode[], areaPath: readonly string[]): void => {
-        for (const m of members) {
-          if (isPage(m)) {
-            // Bare name first so it wins on a duplicate (preserves the legacy
-            // nearest-match behaviour for an unqualified `link List`).
-            descs.push(this.descriptions.createDescription(m, m.name));
-            if (areaPath.length > 0) {
-              descs.push(this.descriptions.createDescription(m, `${areaPath.join(".")}.${m.name}`));
-            }
-          } else if (isArea(m)) {
-            collect(m.members, [...areaPath, m.name]);
-          }
-        }
-      };
-      collect(ui.members, []);
-      return this.createScope(descs);
     }
     return super.getScope(context);
   }

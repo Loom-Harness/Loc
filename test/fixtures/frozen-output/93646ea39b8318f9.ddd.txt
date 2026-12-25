@@ -46,6 +46,8 @@ system W {
         send CreateTag { label: label }
       }
     }
+    response TicketResponse { subject: string, priority: Priority, createdAt: datetime, updatedAt: datetime, createdBy: string, updatedBy: string, rowVersion: int }
+    response TagResponse { label: string, createdAt: datetime, rowVersion: int }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

@@ -98,7 +98,7 @@ describe("entrySurface", () => {
     const gateway = (apps: string) =>
       bindUiApis(`
 system Gw {
-  subdomain Catalog { context Catalog {
+  subdomain Catalog { context Catalog has handlers {
     aggregate Product has crud { sku: string }
   } }
   ui Back has scaffold(subdomains: [Catalog]) { }

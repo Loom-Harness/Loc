@@ -1,6 +1,6 @@
 // `ui Web has pages(of: [SalesApi])`: the pages a ui builds from the apis it
 // calls.  Each aggregate the api routes gets List / New / Detail, read through
-// the api's operations; the ui gets one Home.
+// the api's operations, and `home` writes the landing page.
 //
 // What this proves: the React pages equal the ones `scaffold` builds over the
 // api's subdomain (the reads resolve to the same hooks), the expansion prints
@@ -39,7 +39,7 @@ system Shop {
 language Domain { term Order { plural: Orders } term Note { plural: Notes } }
 `);
 
-const PAGES = "ui Web has pages(of: [SalesApi]) { framework: react }";
+const PAGES = "ui Web has pages(of: [SalesApi]), home { framework: react }";
 const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }";
 
 /** A Vue ui over the same backend, beside the React one. */
@@ -75,7 +75,7 @@ describe("pages(of: [Api])", () => {
     );
     expect(printed).toContain("SalesApi.getOrderById(id: id)");
 
-    const unfolded = src.replace(PAGES, printed.replace(" has pages(of: [SalesApi])", ""));
+    const unfolded = src.replace(PAGES, printed.replace(" has pages(of: [SalesApi]), home", ""));
     expect(unfolded).not.toContain("pages(of:");
     const before = pagesOf(await generateSystemFiles(src));
     const after = pagesOf(await generateSystemFiles(unfolded));
@@ -152,7 +152,10 @@ describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
     const { model } = await parseString(audited);
     const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
     const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
-    const unfolded = audited.replace(PAGES, printed.replace(" has pages(of: [SalesApi])", ""));
+    const unfolded = audited.replace(
+      PAGES,
+      printed.replace(" has pages(of: [SalesApi]), home", ""),
+    );
     expect(unfolded).not.toContain("pages(of:");
     const before = pagesOf(await generateSystemFiles(audited));
     const after = pagesOf(await generateSystemFiles(unfolded));

@@ -20,11 +20,13 @@ system Shop {
     page OrderList {
       route: "/orders"
       title: "Orders"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: Stack {
         QueryView {
-          of: SalesApi.Order.all,
+          of: SalesApi.Order.all(pageNum, 20, sortKey, sortDir),
+          paged: true,
           empty: Text { "none" },
-          data: rows => Table { rows: rows, Column { "Display", o => o.display } }
+          data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, Column { "Display", o => o.display, sortable: true, field: "display" } }
         }
       }
     }

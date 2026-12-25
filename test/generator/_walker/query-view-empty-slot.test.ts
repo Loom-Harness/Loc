@@ -30,7 +30,7 @@ const UI = `
       route: "/"
       body: Stack {
         Heading { "Orders" },
-        QueryView { of: SalesApi.Order.all, data: rows => Table { rows: rows } }
+        QueryView { of: SalesApi.Order.all, paged: true, data: rows => Table { rows: rows.items } }
       }
     }
     page OrderDetail {

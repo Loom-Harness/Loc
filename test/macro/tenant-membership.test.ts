@@ -17,6 +17,7 @@ import { CAPABILITIES_TAG } from "../../src/util/capability-tag.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { SYNTHETIC_NODES } from "../_helpers/synthetic-nodes.js";
 import { theSystem } from "../_helpers/system-view.js";
 
 /** A system whose context holds `body`; with `entry`, the tenancy block binds
@@ -139,7 +140,8 @@ async function declarations(source: string): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (const m of ctx.members) {
     const name = (m as { name?: string }).name;
-    if (name !== undefined) out.set(`${m.$type} ${name}`, printStructural(m));
+    if (name !== undefined && !SYNTHETIC_NODES.has(m.$type))
+      out.set(`${m.$type} ${name}`, printStructural(m));
   }
   return out;
 }

@@ -20,6 +20,7 @@ system Acme {
           send CreateShipment { orderCode: o.code, status: "Pending" }
         }
       }
+      response ShipmentResponse { orderCode: string, status: string, rowVersion: int }
     }
   }
   api OrdersApi has routes(of: Core)

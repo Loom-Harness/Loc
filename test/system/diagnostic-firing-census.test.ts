@@ -721,7 +721,7 @@ system S {
   // aggregate stay silent, which is what makes this the ambiguous one.
   "loom.ambiguous-enum-value": `
 system EnumAmbiguity {
-  subdomain S { context Billing {
+  subdomain S { context Billing has handlers {
     enum OrderStatus   { Draft, Confirmed }
     enum InvoiceStatus { Draft, Issued, Paid }
     aggregate Invoice has crud {
@@ -828,7 +828,6 @@ system S {
 system S {
   subdomain Notes { context NotesCtx has handlers {
     aggregate Note has crud { title: string }
-    repository Notes for Note { }
   } }
   api NotesApi has routes(of: Notes)
   storage db { type: postgres }
@@ -995,7 +994,7 @@ system S {
   "loom.auth-ui-missing": `
 system P {
   user { id: string }
-  subdomain D { context Orders { aggregate Order { total: int } } }
+  subdomain D { context Orders has handlers { aggregate Order { total: int } } }
   ui W { }
   deployable api { platform: node contexts: [Orders] auth: required port: 3000 serves: none }
   deployable web { platform: web design: mantine targets: api ui: W port: 3001 }
@@ -1112,7 +1111,7 @@ system S {
   // A parameter given twice: by position and again by name.
   "loom.call-arg-duplicate": `
 system P {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     aggregate Thing has crud {
       name: string
       function g(a: int, b: int): int = a
@@ -1123,7 +1122,7 @@ system P {
   // A named call argument that is no parameter of the callee.
   "loom.call-arg-unknown": `
 system P {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     aggregate Thing has crud {
       name: string
       function g(a: int, b: int): int = a
@@ -1137,9 +1136,9 @@ system P {
   // callable site and `CALLABLE_SITES` refuses it WITH the reason.
   "loom.callable-modifier-not-allowed-here": `
 system P {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     domainService Pricing {
-      operation quote(base: int): int audited { return base }
+      operation quote(base: int): int extern { return base }
     }
     aggregate Thing { name: string }
   } }
@@ -1178,13 +1177,13 @@ system S { subdomain M { context C has handlers {
   // join-table set, and JPA crashed demanding an association for it.
   // A channel with no `retention:` — the knob has no default.
   "loom.channel-retention-missing": `
-system S { subdomain M { context C {
+system S { subdomain M { context C has handlers {
   event E { order: string }
   channel Ch { carries: E  delivery: broadcast }
 } } }`,
   "loom.collection-field-unpersisted": `
 system OptRefColl {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     aggregate Tag has crud { label: string }
     aggregate Order has crud {
       code: string
@@ -1199,7 +1198,6 @@ system OptRefColl {
   "loom.command-sensitive-result": `
 context C {
   aggregate P { ssn: string sensitive(pii) of this }
-  repository Ps for P { }
   command Look { p: P id }
   commandHandler look(cmd: Look): P { let x = Ps.getById(cmd.p)  return x }
 }`,
@@ -1359,7 +1357,7 @@ system S {
   // client-suppliable field — `n` names none.
   "loom.create-param-not-a-field": `
 system P {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     aggregate Thing {
       name: string?
       create(n: string) { }
@@ -1370,7 +1368,7 @@ system P {
   // would give `secret` a value at creation.
   "loom.create-param-required-omitted": `
 system P {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     aggregate Thing {
       name: string
       secret: string
@@ -1731,7 +1729,7 @@ system S {
   "loom.domain-service-changes-aggregate": `
 system R {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate Account { balance: int  operation withdraw(n: int) { balance := balance - n } }
       domainService Transfer {
         operation run(src: Account, dst: Account, n: int) { src.withdraw(n) }
@@ -1763,7 +1761,7 @@ system S {
 system R {
   user { id: string  permissions: string[] }
   subdomain S {
-    context C {
+    context C has handlers {
       domainService Calc {
         operation f(x: int): int {
           requires currentUser.permissions.contains("x")
@@ -1830,9 +1828,6 @@ system P {
   // only the second.  The other three are confirmed preempted and pinned below.
   // Two `repository` declarations are the point of this fixture, so keep them as written.
   // Two `repository` declarations are the point of this fixture, so keep them as written.
-  "loom.duplicate-repository": repoOnly(`    aggregate Thing has crud { name: string }
-    repository Things for Thing
-    repository Things2 for Thing`),
   "loom.duplicate-resource": systemScope(
     "  storage pg { type: postgres }\n" +
       "  resource st { for: C, kind: state, use: pg }\n" +
@@ -2499,7 +2494,7 @@ system P {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable app { platform: flutter targets: api ui: WebApp { Api: api } port: 3001 }
+  deployable app { platform: flutter targets: api ui: WebApp port: 3001 }
 }`,
   "loom.flutter-deployable-missing-ui": spaMissingUi("flutter"),
 
@@ -2512,11 +2507,11 @@ system P {
   // Another context listening to an event its context keeps internal.
   "loom.foreign-internal-declaration": `
 system P {
-  context Billing {
+  context Billing has handlers {
     aggregate Invoice has crud { amount: int }
     event Invoiced is tenantOwned { invoice: Invoice id }
   }
-  context Ledger {
+  context Ledger has handlers {
     workflow book { on(e: Billing.Invoiced) { } }
   }
 }`,
@@ -2748,7 +2743,7 @@ system S {
   // A history read in a command handler — it binds only in a queryHandler.
   "loom.history-read-placement": repoOnly(`    aggregate Thing has crud {
       name: string
-      operation rename(n: string) audited { name := n }
+      operation rename(n: string) { name := n }
     }
     commandHandler RenameThing(tid: Thing id) {
       let h = Thing.history(tid)
@@ -2756,6 +2751,14 @@ system S {
       t.rename("x")
     }`),
   // Two contexts one deployable hosts, each declaring an `Order` aggregate.
+  // A hosted context whose aggregate has no response record.
+  "loom.hosted-context-without-records": `
+system S {
+  subdomain Sub { context C { aggregate Thing { name: string } } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: none port: 3000 }
+}`,
   "loom.hosted-type-name-collision": `
 system S {
   subdomain D {
@@ -2872,7 +2875,7 @@ system S {
   // page has the translation layer that renders one.
   "loom.interp-format-in-domain": `
 system IcuDrop {
-  subdomain S { context Sales {
+  subdomain S { context Sales has handlers {
     aggregate Order has crud {
       qty: int
       derived label: string = \`{qty, plural, one {# item} other {# items}}\`
@@ -2882,7 +2885,7 @@ system IcuDrop {
   // A plural with no `other` branch: no ICU runtime can render it.
   "loom.interp-format-invalid": `
 system IcuInvalid {
-  subdomain S { context Sales {
+  subdomain S { context Sales has handlers {
     aggregate Order has crud { qty: int }
   } }
   ui Web {
@@ -2894,7 +2897,7 @@ system IcuInvalid {
   // Ruling 178: a format pattern is the fixed token set; `yy` is not in it.
   "loom.intrinsic-format-pattern": `
 system FmtPattern {
-  subdomain S { context Sales {
+  subdomain S { context Sales has handlers {
     aggregate Order has crud {
       placed: date
       derived label: string = placed.format("yy-MM-dd")
@@ -2904,7 +2907,7 @@ system FmtPattern {
   // The parse service's internal conversion called from authored code.
   "loom.intrinsic-parse": `
 system ParseName {
-  subdomain S { context Sales {
+  subdomain S { context Sales has handlers {
     aggregate Order has crud {
       qty: int
       raw: string
@@ -2993,10 +2996,11 @@ system P {
 
   "loom.macro-arg-missing": uiWith("scaffoldAggregate()"),
   "loom.macro-positional-arg":
-    "system S { subdomain M { context C {\n  aggregate Order has softDelete(Org) { code: string }\n} } }",
+    "system S { subdomain M { context C has handlers {\n  aggregate Order has softDelete(Org) { code: string }\n} } }",
   // `crud` is a macro: `is` names capabilities, so the wrong word is refused.
   "loom.macro-word-mismatch":
-    "system S { subdomain M { context C {\n" + "  aggregate Order is crud { code: string }\n} } }",
+    "system S { subdomain M { context C has handlers {\n" +
+    "  aggregate Order is crud { code: string }\n} } }",
   // A collection op is an EXPRESSION: its lambda body renders through the
   // expression renderer, so a primitive there emits as a bare function call
   // (`Card(Text(i.name))`) that nothing imports.  `For { each: … }` is the
@@ -3066,7 +3070,7 @@ system S {
   // and only the IR backstop sees it. Before #3133 node emitted `…[0].nope`.
   "loom.member-unresolved": `
 system MemberBackstop {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     valueObject Addr { street: string }
     aggregate Task has crud {
       title: string
@@ -3115,8 +3119,8 @@ system S {
 
   "loom.migration-move-across-databases": `
 system S {
-  subdomain D1 { context A { aggregate Keep has crud { name: string } } }
-  subdomain D2 { context B { aggregate Note has crud { name: string } } }
+  subdomain D1 { context A has handlers { aggregate Keep has crud { name: string } } }
+  subdomain D2 { context B has handlers { aggregate Note has crud { name: string } } }
   deployable one { platform: node, contexts: [A], port: 3000, serves: none
 }
   deployable two { platform: node, contexts: [B], port: 3001, serves: none
@@ -3126,8 +3130,8 @@ migration "m" { A.Note -> B.Note }`,
   "loom.migration-move-across-deployable-databases": `
 system S {
   subdomain D {
-    context A { aggregate Keep has crud { name: string } }
-    context B { aggregate Note has crud { name: string } }
+    context A has handlers { aggregate Keep has crud { name: string } }
+    context B has handlers { aggregate Note has crud { name: string } }
   }
   storage pg { type: postgres }
   storage pg2 { type: postgres }
@@ -3219,7 +3223,7 @@ system S {
   "loom.money-sort-mixed-currency": `
 system MoneySort {
   subdomain B {
-    context Billing {
+    context Billing has handlers {
       aggregate Invoice has crud { total: Money }
       criterion Any() of Invoice = true
       retrieval Biggest() of Invoice { where Any()  sort: [total desc] }
@@ -3535,7 +3539,7 @@ system S {
   user { id: string  permissions: string[] }
   subdomain M {
     permissions { manage }
-    context C { aggregate Org { name: string }  aggregate Partner has partnership(manage: manage) { note: string? } }
+    context C has handlers { aggregate Org { name: string }  aggregate Partner has partnership(manage: manage) { note: string? } }
   }
 }`,
   // `partnership` applied by hand instead of through the tenancy block.
@@ -3545,7 +3549,7 @@ system S {
   subdomain M {
     tenancy using Org
     permissions { manage }
-    context C {
+    context C has handlers {
       aggregate Org { name: string }
       aggregate Partner is tenantOwned, has partnership(manage: manage) { note: string? }
       policy { write Org requires currentUser.permissions.contains(permissions.manage) }
@@ -3559,7 +3563,7 @@ system S {
   subdomain M {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }
-    context C {
+    context C has handlers {
       aggregate Org { name: string }
       aggregate Partner { note: string? }
       policy { write Org requires currentUser.permissions.contains(permissions.manage) }
@@ -3599,7 +3603,6 @@ system S {
     "  subdomain Sales { permissions { ordersRead }\n" +
     "    context C has handlers {\n" +
     "      aggregate Order has crud { code: string }\n" +
-    "      repository Orders for Order\n" +
     "      policy { read Order requires currentUser.permissions.contains(ordersWrite) }\n" +
     "    } }\n" +
     "}",
@@ -3742,7 +3745,7 @@ system S {
     tenancy using Org
     context C has handlers {
       aggregate Org has crud { name: string }
-      abstract aggregate Doc inheritanceUsing: sharedTable is tenantOwned { title: string }
+      abstract aggregate Doc is tenantOwned { title: string }
       aggregate Memo extends Doc is tenantOwned has crud { body: string }
       policy { allow on Memo as m where m.body == currentUser.role }
       policy { write Org requires currentUser.role == admin }
@@ -3875,7 +3878,7 @@ system S {
   // A running total over an optional field with nothing to start from.
   "loom.projection-accumulate-optional": `
 system AccumOptional {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id, n: int }
     projection Board keyed by order {
@@ -3924,7 +3927,7 @@ system S {
   "loom.projection-columnless-source": `
 system S {
   subdomain Sales { context Orders has handlers {
-    aggregate Order shape: document, has crud { code: string  total: int }
+    aggregate Order has crud { code: string  total: int }
     projection OrderVolume {
       revenue: int
       from Order as o
@@ -3970,7 +3973,7 @@ system S {
   user { id: guid  org: string }
   subdomain Sales { tenancy using Tenant context Orders has handlers {
     aggregate Tenant has crud { slug: string }
-    aggregate Order shape: document, is tenantOwned, softDeletable has crud { code: string }
+    aggregate Order is tenantOwned, softDeletable has crud { code: string }
     projection OrderVolume {
       rows: int
       from Order as o
@@ -3986,7 +3989,7 @@ system S {
   // A required fold column whose type has no zero and that declares no default.
   "loom.projection-field-no-start": `
 system NoStart {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     projection Board keyed by order {
@@ -4004,7 +4007,7 @@ ${repoOnly("    aggregate Thing has crud { name: string }")}`,
 system P {
   subdomain A { context Customers has handlers { aggregate Customer has crud { name: string } } }
   subdomain B {
-    context Reports {
+    context Reports has handlers {
       projection Names { n: int  from Customers.Customer as c  select n = count() }
     }
   }
@@ -4012,7 +4015,7 @@ system P {
   // A fold assigning its own key: the row is created with the routing key.
   "loom.projection-key-assign": `
 system KeyAssign {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id }
     projection Board keyed by order {
@@ -4101,7 +4104,7 @@ system S {
   // \`duration\` has no column and no wire form, and node / .NET crashed on it.
   "loom.projection-select-duration": `
 system SpanSelect {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     aggregate Order has crud {
       code: string
       openedAt: datetime
@@ -4117,7 +4120,7 @@ system SpanSelect {
   // A `select` whose target is no declared row field.
   "loom.projection-select-unknown-field": `
 system P {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     aggregate Order has crud { code: string  open: bool }
     projection OpenOrders { code: string  from Order as o  where o.open == true  select nope = o.code }
   } }
@@ -4150,7 +4153,7 @@ system S {
   // A published event carrying a type its context keeps internal.
   "loom.published-carries-internal": `
 system P {
-  context Orders {
+  context Orders has handlers {
     enum Priority { Low, High }
     published event OrderPlaced is tenantOwned { priority: Priority }
   }
@@ -4158,7 +4161,7 @@ system P {
   // `published` on a root-level declaration, the shared kernel.
   "loom.published-root-level": `
 published enum CurrencyCode { EUR, USD }
-system P { context Orders { aggregate Order has crud { c: CurrencyCode } } }`,
+system P { context Orders has handlers { aggregate Order has crud { c: CurrencyCode } } }`,
   // A context calling `stats()` that declares its own `QueueStats`.
   "loom.queue-stats-name-reserved": `
 system S {
@@ -4219,8 +4222,7 @@ system S {
     }
   } }
 }`,
-  // The dropped header spelling still parses so the error lands on the keyword;
-  // it is the point of this fixture, so keep it as written.
+  // The dropped header spelling is the point of this fixture, so keep it as written.
   "loom.removed-aggregate-layout-header": layoutSystem(
     "aggregate Cart shape: document { name: string }",
   ),
@@ -4234,12 +4236,11 @@ system S {
       aggregate Org has crud { name: string }
       aggregate Note is tenantOwned has crud { text: string }
       event Noted { at: string }
-      repository Orgs for Org { }
       criterion AllOrgs of Org = true
       workflow w {
         at: string
         create(e: Noted) by e.at {
-          let os = Orgs.all(AllOrgs)
+          let os = Org.all(AllOrgs)
           for o in os { as tenant o { let n = Note.create(text: "x") } }
         }
       }
@@ -4249,7 +4250,7 @@ system S {
 
   // Written with `=` on purpose: this fixture proves the old backfill spelling is refused.
   "loom.removed-backfill-equals":
-    "system S { subdomain M { context C {\n" +
+    "system S { subdomain M { context C has handlers {\n" +
     "  aggregate Order { code: string  label: string }\n" +
     "} } }\n" +
     'migration "fill-code" { Order.code = label }',
@@ -4261,33 +4262,31 @@ system S {
   ),
   // `crossTenant` is the point of this fixture: the removed stance word.
   "loom.removed-cross-tenant":
-    "system S { subdomain M { context C {\n" +
+    "system S { subdomain M { context C has handlers {\n" +
     "  aggregate Plan crossTenant { code: string }\n} } }",
 
   // Written with `eventSourced` on purpose: this fixture proves the old spelling is refused.
   "loom.removed-event-sourced":
-    "system S { subdomain M { context C {\n" +
+    "system S { subdomain M { context C has handlers {\n" +
     "  aggregate Order { code: string }\n" +
     "  workflow Tally eventSourced {\n    count: int\n  }\n} } }",
 
   // `implements` is the point of this fixture, so keep it as written.
   "loom.removed-implements":
-    "system S { subdomain M { context C {\n" +
+    "system S { subdomain M { context C has handlers {\n" +
     "  aggregate Order {\n    implements softDeletable\n    code: string\n  }\n} } }",
 
-  // The dropped `layout` spelling still parses so the error lands on the keyword;
-  // the old spelling is the point of this fixture, so keep it as written.
+  // The dropped `layout` spelling is the point of this fixture, so keep it as written.
   "loom.removed-layout":
     "system S {\n" +
     "  layout Shell { main }\n" +
     '  ui Web { page Home { route: "/"  layout: Shell  body: Text { "x" } } }\n}',
 
   "loom.removed-macro-name":
-    "system S { subdomain M { context C {\n" +
+    "system S { subdomain M { context C has handlers {\n" +
     "  aggregate Order has crudish { code: string }\n} } }",
 
-  // The dropped `menu { }` spelling still parses so the error lands on the keyword;
-  // the old spelling is the point of this fixture, so keep it as written.
+  // The dropped `menu { }` spelling is the point of this fixture, so keep it as written.
   "loom.removed-menu":
     "system S {\n" +
     '  ui Web { page Home { route: "/"  body: Text { "x" } }\n' +
@@ -4295,21 +4294,19 @@ system S {
 
   // The `repository` declaration is the point of this fixture, so keep it as written.
   "loom.removed-repository":
-    "system S { subdomain M { context C {\n" +
+    "system S { subdomain M { context C has handlers {\n" +
     "  aggregate Order has crud { code: string }\n  repository Orders for Order\n} } }",
-  // The dropped resource kinds and knobs still parse so the error lands on the
-  // keyword.  The old spelling is the point of these fixtures: keep it as written.
+  // The old spelling is the point of these fixtures: keep it as written.
   "loom.removed-resource-kind":
-    "system S { subdomain D { context C { aggregate Thing { name: string } } }\n" +
+    "system S { subdomain D { context C has handlers { aggregate Thing { name: string } } }\n" +
     "  storage pg { type: postgres }\n  resource snap { for: C, kind: snapshot, use: pg } }",
   "loom.removed-resource-knob":
-    "system S { subdomain D { context C { aggregate Thing { name: string } } }\n" +
+    "system S { subdomain D { context C has handlers { aggregate Thing { name: string } } }\n" +
     "  storage pg { type: postgres }\n  resource st { for: C, kind: state, use: pg, retain: 5 } }",
 
-  // The dropped spelling still parses so the error lands on the keyword; the old
-  // spelling (`where:`) is the point of this fixture, so keep it as written.
+  // The old spelling (`where:`) is the point of this fixture, so keep it as written.
   "loom.removed-retrieval-where-colon":
-    "system S { subdomain M { context C {\n" +
+    "system S { subdomain M { context C has handlers {\n" +
     "  aggregate Order { code: string }\n" +
     '  retrieval ByCode of Order { where: code == "a" }\n} } }',
 
@@ -4321,7 +4318,6 @@ system S {
     "  subdomain Sales { permissions { ordersRead }\n" +
     "    context C has handlers {\n" +
     "      aggregate Order has crud { code: string }\n" +
-    "      repository Orders for Order\n" +
     '      policy { read Order requires currentUser.permissions.contains("ordersRead") }\n' +
     "    } }\n" +
     "}",
@@ -4333,7 +4329,6 @@ system S {
     "  subdomain Sales { permissions { ordersRead }\n" +
     "    context C has handlers {\n" +
     "      aggregate Order has crud { code: string }\n" +
-    "      repository Orders for Order\n" +
     '      policy { read Order requires currentUser.role == "clerk" }\n' +
     "    } }\n" +
     "}",
@@ -4344,8 +4339,12 @@ system S {
 system S {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
-  subdomain M { context C { aggregate Org { name: string } } }
+  subdomain M { context C has handlers { aggregate Org { name: string } } }
 }`,
+  "loom.removed-timer-clause":
+    "system S { subdomain M { context C has handlers {\n" +
+    "  aggregate Order { code: string }\n  event Tick { at: datetime }\n} }\n" +
+    '  timerSource nightly { for: Tick, cron: "0 2 * * *", overlap: allow }\n}',
   "loom.removed-ui-api-param": uiMembers("api Sales: SubApi"),
   "loom.removed-ui-channel": `
 system S {
@@ -4354,18 +4353,18 @@ system S {
   }
 }`,
   "loom.removed-union-bar":
-    "system S { subdomain M { context C {\n" +
+    "system S { subdomain M { context C has handlers {\n" +
     "  payload A { x: int }\n  payload B { y: int }\n" +
     "  payload U = A | B\n} } }",
 
   // Likewise `valueobject` stays as written.
   "loom.removed-valueobject":
-    "system S { subdomain M { context C {\n" +
+    "system S { subdomain M { context C has handlers {\n" +
     "  valueobject Cost { amount: decimal }\n  aggregate Order { code: string }\n} } }",
 
   // The `with` header is the point of this fixture, so keep it as written.
   "loom.removed-with-header":
-    "system S { subdomain M { context C {\n" +
+    "system S { subdomain M { context C has handlers {\n" +
     "  aggregate Order with softDeletable { code: string }\n} } }",
 
   // `all(…)` over an inline predicate rather than a criterion / retrieval
@@ -4438,7 +4437,7 @@ system S {
   // A member holding the plural an aggregate is read through.
   "loom.repository-name-taken": `
 language L { term Thing { plural: Things } }
-system S { subdomain D { context C {
+system S { subdomain D { context C has handlers {
   aggregate Thing { n: int }
   event Things { n: int }
 } } }`,
@@ -4499,7 +4498,7 @@ testCase T12 verifies R12 { covers [ D.C.Order.ship ] }`,
   // `display`/`inspect` are reserved derived names that only mean something on
   // an aggregate — on a value object they are rejected.
   "loom.reserved-aggregate-verb":
-    "system S { subdomain M { context C {\n" +
+    "system S { subdomain M { context C has handlers {\n" +
     "  aggregate Order { code: string  create get(code: string) { this.code := code } }\n} } }",
 
   "loom.reserved-derived-on-vo": repoOnly(`    valueObject Cost {
@@ -4649,7 +4648,6 @@ system S {
     "  subdomain Sales { permissions { ordersRead }\n" +
     "    context C has handlers {\n" +
     "      aggregate Order has crud { code: string }\n" +
-    "      repository Orders for Order\n" +
     "    } }\n" +
     "}",
   // A bare grant two subdomains declare.
@@ -4660,7 +4658,6 @@ system S {
     "  subdomain Sales { permissions { ordersRead }\n" +
     "    context C has handlers {\n" +
     "      aggregate Order has crud { code: string }\n" +
-    "      repository Orders for Order\n" +
     "    } }\n" +
     "  subdomain Billing { permissions { ordersRead } }\n" +
     "}",
@@ -4672,7 +4669,6 @@ system S {
     "  subdomain Sales { permissions { ordersRead }\n" +
     "    context C has handlers {\n" +
     "      aggregate Order has crud { code: string }\n" +
-    "      repository Orders for Order\n" +
     "    } }\n" +
     "}",
   // A bare role the `roles { }` catalogue does not hold.
@@ -4694,7 +4690,6 @@ system S {
     "  subdomain Sales { permissions { ordersRead }\n" +
     "    context C has handlers {\n" +
     "      aggregate Order has crud { code: string }\n" +
-    "      repository Orders for Order\n" +
     "      policy { read Order requires currentUser.role == superuser }\n" +
     "    } }\n" +
     "}",
@@ -4707,7 +4702,6 @@ system S {
     "  subdomain Sales { permissions { ordersRead }\n" +
     "    context C has handlers {\n" +
     "      aggregate Order has crud { code: string }\n" +
-    "      repository Orders for Order\n" +
     "    } }\n" +
     "}",
 
@@ -4977,7 +4971,7 @@ system S {
   "loom.serves-context-unhosted": `
 system S {
   subdomain A { context Ca has handlers { aggregate Foo has crud { name: string } } }
-  subdomain B { context Cb { aggregate Bar has crud { name: string } } }
+  subdomain B { context Cb has handlers { aggregate Bar has crud { name: string } } }
   api AApi has routes(of: A)
   storage pg { type: postgres }
   resource caState { for: Ca, kind: state, use: pg }
@@ -5086,7 +5080,7 @@ system S {
   }
 }`,
   "loom.shareable-no-tenancy": `
-context C {
+context C has handlers {
   aggregate Doc is tenantOwned has sharing, crud { title: string }
 }`,
   // `shareable` on an aggregate every caller already reads.
@@ -5154,7 +5148,7 @@ system S {
   "loom.stamp-reads-aggregate-unsupported": `
 system P {
   subdomain D { context Orders has handlers {
-    aggregate Order shape: document has crud {
+    aggregate Order has crud {
       qty: int
       total: int managed
       function doubled(): int = qty * 2
@@ -5231,7 +5225,7 @@ system S {
   // interpolation.
   "loom.string-dollar-placeholder": `
 system Placeholder {
-  subdomain S { context Sales {
+  subdomain S { context Sales has handlers {
     aggregate Order has crud {
       qty: int
       derived label: string = "qty \${qty}"
@@ -5255,8 +5249,7 @@ system S {
 }`,
 
   // A client-side `Table { filter: … }` over a SERVER-PAGED table narrows one
-  // server window, so the walker drops the arg.  The auto-paged rewrite makes
-  // this the shape the simplest hand-written paged table lands in (M-T1.1).
+  // server window, so the walker drops the arg.
   "loom.table-filter-server-paged": `
 system S {
   subdomain Sub { context C has handlers {
@@ -5267,17 +5260,43 @@ system S {
     framework: react
     page Home {
       route: "/"
-      state { q: string = "" }
+      state { q: string = "" pageNum: int = 1 }
       body: QueryView {
-        of: Api.Thing.all,
-        data: rows => Table { rows: rows, filter: q, Column { "Name", o => Text { o.name } } }
+        of: Api.Thing.all(pageNum, 20),
+        paged: true,
+        data: rows => Table { rows: rows.items, page: pageNum, serverPaged: true, totalPages: rows.totalPages,
+          filter: q, Column { "Name", o => Text { o.name } } }
       }
     }
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Api: api } port: 3001 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+}`,
+
+  // A `Table` binding the rows of a paged read, with no pager: the rows after
+  // the first page cannot be reached.
+  "loom.table-paged-read": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
+  } }
+  api Api has routes(of: Sub)
+  ui WebApp {
+    framework: react
+    page Home {
+      route: "/"
+      body: QueryView {
+        of: Api.Thing.all,
+        data: rows => Table { rows: rows, Column { "Name", o => Text { o.name } } }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
 }`,
   // A construct its target's capability table refuses: `DataGrid` on Flutter
   // (no JS runtime, so no TanStack row model).
@@ -5307,10 +5326,10 @@ system S {
   user { id: string  tenantId: string  email: string? }
   subdomain Core {
     tenancy using Org { membership using Member(profileReaders: Readers) }\n    tenancy using Org
-    context People {
+    context People has handlers {
       aggregate Org { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member with tenantOwned { }
+      aggregate Member is tenantOwned { }
     }
   }
 }`, // The block sits in another subdomain than the registry's.
@@ -5319,10 +5338,10 @@ system S {
   user { id: string  tenantId: string  email: string? }
   subdomain Core {
     
-    context People {
+    context People has handlers {
       aggregate Org { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member with tenantOwned { }
+      aggregate Member is tenantOwned { }
     }
   }\n  subdomain Other { tenancy using Org { membership using Member(profileReaders: Readers) } context X { aggregate Y { n: string } } }
 }`, // One entry kind twice.
@@ -5337,7 +5356,7 @@ system S {
   user { id: string  tenantId: string  email: string? }
   subdomain Core {
     tenancy using Org { membership using Member(profileReaders: Readers)  membership using Member(profileReaders: Readers) }
-    context People {
+    context People has handlers {
       aggregate Org { name: string }
       policy Readers(): bool = currentUser.email != null
       aggregate Member is tenantOwned { }
@@ -5349,7 +5368,7 @@ system S {
   user { id: string  tenantId: string  email: string? }
   subdomain Core {
     tenancy using Org { friendship using Member() }
-    context People {
+    context People has handlers {
       aggregate Org { name: string }
       policy Readers(): bool = currentUser.email != null
       aggregate Member is tenantOwned { }
@@ -5361,7 +5380,7 @@ system S {
   user { id: string  tenantId: string  email: string? }
   subdomain Core {
     tenancy using Org { membership using Nobody() }
-    context People {
+    context People has handlers {
       aggregate Org { name: string }
       policy Readers(): bool = currentUser.email != null
       aggregate Member is tenantOwned { }
@@ -5424,7 +5443,7 @@ system S {
 }`,
 
   "loom.tenancy-join-unknown":
-    "system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Lab) { aggregate T { name: string } } } }",
+    "system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Lab), handlers { aggregate T { name: string } } } }",
   // A query-time projection over a tenant-scoped fold: the raw-table query
   // path carries no fold read scope.
   "loom.tenancy-projection-over-scoped-fold": `
@@ -5564,7 +5583,7 @@ system S {
       aggregate Org has crud { name: string }
       policy { write Org requires currentUser.role == admin }
     }
-    context C {
+    context C has handlers {
       aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
       event Went { p: P id }
       workflow W {
@@ -5629,7 +5648,7 @@ system S {
   }
 }`,
   "loom.tenant-membership-no-tenancy": `
-context C {
+context C has handlers {
   policy Readers(): bool = currentUser.email != null
   aggregate Member is tenantOwned has tenantMembership(profileReaders: Readers) { }
 }`,
@@ -5679,7 +5698,7 @@ system S {
   "loom.tenant-registry-authored": `
 system S {
   user { id: guid  tenantId: string }
-  subdomain M { tenancy using Org context C {
+  subdomain M { tenancy using Org context C has handlers {
     aggregate Org is tenantRegistry { name: string }
   } }
 }`,
@@ -5688,7 +5707,7 @@ system Billder {
   user { id: guid  email: string  tenantId: string }
   subdomain Billing {
     tenancy using Organization
-    context Accounts {
+    context Accounts has handlers {
       aggregate Organization { name: string }
     }
   }
@@ -5748,7 +5767,7 @@ system S {
   }),
   "loom.test-statement-invalid": `
 system TestVocab {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     event Pinged is tenantOwned { n: int }
     aggregate Task has crud { title: string }
     test "t" { emit Pinged { n: 1 } }
@@ -5794,7 +5813,7 @@ system S {
   "loom.test-throw-unsupported": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Box shape: document, has crud {
+    aggregate Box has crud {
       size: int = 1
       invariant size > 0
       operation shrink(by: int) { size := size - by }
@@ -6160,7 +6179,7 @@ system S {
 `,
   "loom.ui-listener-internal-event": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C has handlers {
     event Noted { a: int }
     channel L { carries: Noted  delivery: broadcast  retention: ephemeral }
   } }
@@ -6191,7 +6210,7 @@ system S {
 }`,
   "loom.ui-listener-uncarried": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C has handlers {
     published event Noted { a: int }
   } }
   ui WebApp {
@@ -6210,7 +6229,7 @@ system S {
   // exactly where the scaffold's `ShipWorkflow` page goes.  The two classify
   // DIFFERENTLY, so only the path check sees this one.
   "loom.ui-page-path-collision": uiPages(
-    " with scaffold(workflows: [ship])",
+    " has scaffold(workflows: [ship])",
     `    area Workflows {
       page Ship {
         route: "/workflows/ship-custom"
@@ -6238,7 +6257,7 @@ system S {
   // nothing at all.
   "loom.ui-page-slot-collision": withPlurals(
     uiPages(
-      " with scaffold(aggregates: [Order])",
+      " has scaffold(aggregates: [Order])",
       `    area Sales {
       area Orders {
         page List {
@@ -6319,11 +6338,11 @@ system P {
   // check there leaves the id to dangle on delete.
   "loom.unchecked-same-context": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C has handlers {
     aggregate Owner has crud { name: string }
     aggregate Thing has crud { owner: Owner id unchecked }
   } }
-  api A from Sub
+  api A has routes(of: Sub)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
@@ -6338,7 +6357,7 @@ system S {
   // honest about what the gate refuses.
   "loom.unconstructible-server-field": `
 system Unconstructible {
-  subdomain S { context Billing {
+  subdomain S { context Billing has handlers {
     aggregate Invoice has crud {
       reference: string
       total: money managed
@@ -6416,7 +6435,7 @@ system TpcUnique {
   // a business rule that can never fire (python/elixir compile it happily).
   "loom.unknown-method": `
 system UnknownMethod {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     aggregate Task has crud { title: string }
     domainService Svc { operation f(t: Task) { t.zuk() } }
   } }
@@ -6536,7 +6555,7 @@ system P {
   "loom.user-reserved-field": `
 system Reserved {
   user { id: guid  isSystem: bool }
-  subdomain S { context C { aggregate A has crud { name: string } } }
+  subdomain S { context C has handlers { aggregate A has crud { name: string } } }
 }`,
   // V7 — a value-object field read straight into a text slot.
   "loom.valueobject-in-text-slot": uiPage(
@@ -6687,7 +6706,7 @@ system R {
   // need the key's id class).
   "loom.workflow-correlation-required": `
 system EsNoKey {
-  subdomain S { context C {
+  subdomain S { context C has handlers {
     event Recorded is tenantOwned { code: string, count: int }
     workflow Tracker persistedAs: eventLog {
       code: string

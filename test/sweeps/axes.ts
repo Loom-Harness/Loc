@@ -294,9 +294,8 @@ const READS: Readonly<Record<string, Point>> = Object.fromEntries(
     projectionRow: ["Board", "Board.get(h)"],
     projectionRows: ["Board paged", "Board.all()"],
     queryRows: ["Rows paged", "Rows.all()"],
-    // A workflow's row has no type an author can name.
     instance: ["int", "Saga.instance(h)", "r.n"],
-    instances: ["int", "Saga.instances()", "r.count"],
+    instances: ["SagaInstance paged", "Saga.instances()"],
     history: ["AuditEntry paged", "H.history(h)"],
   }).map(([kind, [type, read, answer]]) => [
     kind,
@@ -460,7 +459,7 @@ const PAGE_SLOTS: Readonly<Record<string, (x: string) => string>> = {
   forEach: (x) => `body: QueryView { of: A.listHs(), data: rows => For { each: rows, r => ${x} } }`,
   slotParam: (x) => `body: Stack { Framed { inside: ${x} } }`,
   column: (x) =>
-    `body: QueryView { of: A.listHs(), data: rows => Table { rows: rows, Column { "N", r => ${x} } } }`,
+    `body: QueryView { of: A.listHs(), paged: true, data: rows => Table { rows: rows.items, Column { "N", r => ${x} } } }`,
   keyValue: (x) => `body: KeyValueRow { "k", ${x} }`,
 };
 

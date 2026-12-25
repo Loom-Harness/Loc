@@ -109,7 +109,7 @@ describe("a two-file project, with and without --json", () => {
     const dir = path.join(tmp, "patch");
     fs.mkdirSync(dir);
     const file = path.join(dir, "main.ddd");
-    fs.writeFileSync(file, `import "./lib.ddd"\nvalueobject Tag { label: string }\nsystem M { }\n`);
+    fs.writeFileSync(file, `import "./lib.ddd"\nvalueObject Tag { label: string }\nsystem M { }\n`);
     fs.writeFileSync(path.join(dir, "lib.ddd"), "context C { aggregate Item { tag: Tag } }\n");
     const patches = path.join(dir, "p.json");
     fs.writeFileSync(
@@ -127,7 +127,7 @@ describe("a two-file project, with and without --json", () => {
     fs.mkdirSync(path.join(dir, "shared"), { recursive: true });
     // main -> model -> shared/kernel: the rename is made two imports down.
     const kernel = path.join(dir, "shared", "kernel.ddd");
-    fs.writeFileSync(kernel, "valueobject Tag { label: string }\nvalueobject Spare { n: int }\n");
+    fs.writeFileSync(kernel, "valueObject Tag { label: string }\nvalueObject Spare { n: int }\n");
     fs.writeFileSync(
       path.join(dir, "model.ddd"),
       `import "./shared/kernel.ddd"\ncontext C { aggregate Item { tag: Tag } }\n`,
@@ -149,7 +149,7 @@ describe("a two-file project, with and without --json", () => {
 
     const allowed = patch("Spare");
     expect(allowed.status, allowed.stderr).toBe(0);
-    expect(allowed.stdout).toContain("valueobject Label");
+    expect(allowed.stdout).toContain("valueObject Label");
   });
 });
 

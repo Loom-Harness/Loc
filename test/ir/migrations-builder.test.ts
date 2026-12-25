@@ -44,7 +44,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SHOP_SOURCE = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent {
         customer: Customer id
         total: int
@@ -93,7 +93,7 @@ describe("schemaFromModule", () => {
       withPlurals(`
       system Saga {
         subdomain S {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent { total: int }
             event OrderPlaced { order: Order id, at: datetime }
             channel L { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
@@ -137,7 +137,7 @@ describe("schemaFromModule", () => {
       withPlurals(`
       system Billing {
         subdomain Cost {
-          context Cost {
+          context Cost has handlers {
             aggregate Invoice is optimisticallyConcurrent { subtotal: money }
           }
         }
@@ -177,10 +177,10 @@ describe("schemaFromModule", () => {
     const src = `
       system Acme {
         subdomain Sales {
-          context Orders {
+          context Orders has handlers {
             aggregate Order is optimisticallyConcurrent { customerId: string }
           }
-          context Shipping {
+          context Shipping has handlers {
             aggregate Shipment is optimisticallyConcurrent { orderRef: Orders.Order id }
           }
         }
@@ -734,7 +734,7 @@ describe("buildMigrations — table/aggregate rename intent (M-T2.1)", () => {
   const SRC = (aggName: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate ${aggName} is optimisticallyConcurrent {
         total: int
         tags: Tag id[]
@@ -837,12 +837,12 @@ describe("buildMigrations — sibling reference-collection targetFk cascade (M-T
   const SRC = (aggName: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate ${aggName} is optimisticallyConcurrent { total: int }
     }
   }
   subdomain Fulfilment {
-    context Shipping {
+    context Shipping has handlers {
       aggregate Shipment is optimisticallyConcurrent { parcels: Orders.${aggName} id[] }
     }
   }
@@ -921,7 +921,7 @@ describe("buildMigrations — migration-block rename intent (M-T2.1)", () => {
   const RENAME_SRC = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent { quantity: int }
     }
   }
@@ -972,7 +972,7 @@ migration "rename-qty" { Order.qty -> quantity }
   const TPH_RENAME_SRC = `
 system Reg {
   subdomain Registry {
-    context Parties {
+    context Parties has handlers {
       abstract aggregate Party is optimisticallyConcurrent {
         name: string
       }
@@ -1060,7 +1060,7 @@ describe("buildMigrations", () => {
     const loom = await buildLoomModel(
       withPlurals(`
 system Twin {
-  subdomain A { context Ca { aggregate X is optimisticallyConcurrent { n: int } } }
+  subdomain A { context Ca has handlers { aggregate X is optimisticallyConcurrent { n: int } } }
   subdomain B { context Cb { aggregate Y is optimisticallyConcurrent { n: int } } }
   deployable api { platform: node, contexts: [Ca], port: 3000, serves: none
 }
@@ -1187,7 +1187,7 @@ function withModifiedTable(
 const DOC_SOURCE = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Cart is optimisticallyConcurrent {
         customer: Customer id
         total: int
@@ -1237,7 +1237,7 @@ describe("schemaFromModule — embedded shape", () => {
   const EMBEDDED_SOURCE = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Cart is optimisticallyConcurrent {
         customer: Customer id
         total: int
@@ -1281,7 +1281,7 @@ describe("buildMigrations — binding layout", () => {
       withPlurals(`
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Cart is optimisticallyConcurrent { total: int }
     }
   }
@@ -1329,10 +1329,10 @@ describe("A8.4 — duplicate-table guard", () => {
       withPlurals(`
 system Shop {
   subdomain Commerce {
-    context Sales {
+    context Sales has handlers {
       aggregate Order is optimisticallyConcurrent { total: int }
     }
-    context Billing {
+    context Billing has handlers {
       aggregate Order is optimisticallyConcurrent { amount: int }
     }
   }
@@ -1352,10 +1352,10 @@ system Shop {
       withPlurals(`
 system Shop {
   subdomain Commerce {
-    context Sales {
+    context Sales has handlers {
       aggregate Order is optimisticallyConcurrent { total: int }
     }
-    context Billing {
+    context Billing has handlers {
       aggregate Order is optimisticallyConcurrent { amount: int }
     }
   }
@@ -1893,7 +1893,7 @@ describe("buildMigrations — backfill steps (M-T2.3)", () => {
   const BF_SRC = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent { quantity: int  status: string }
     }
   }
@@ -2032,7 +2032,7 @@ describe("buildMigrations — raw sql steps + ledger (M-T2.3)", () => {
   const SQL_SRC = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent { quantity: int  status: string }
     }
   }
@@ -2076,7 +2076,7 @@ describe("buildMigrations — a spent migration block is announced (loom.migrati
   const V1 = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent { quantity: int  status: string  note: string? }
     }
   }
@@ -2087,7 +2087,7 @@ system Shop {
   const V2 = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent { quantity: int  state: string  note: string  placedAt: datetime }
     }
   }
@@ -2179,7 +2179,7 @@ describe("buildMigrations — TPH discriminator fix-up (M-T2.1 c / M-T2.3)", () 
   const TPH_SRC = `
 system Fleet {
   subdomain Registry {
-    context Reg {
+    context Reg has handlers {
       abstract aggregate Party is optimisticallyConcurrent { name: string }
       aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
       aggregate Sponsor extends Party is optimisticallyConcurrent { rating: int }
@@ -2251,7 +2251,7 @@ describe("buildMigrations — shape-coverage rename cascade (M-T2.1 c)", () => {
     const TPC = (name: string) => `
 system Fleet {
   subdomain Reg {
-    context Reg {
+    context Reg has handlers {
       abstract aggregate Vehicle is optimisticallyConcurrent { name: string }
       aggregate ${name} extends Vehicle is optimisticallyConcurrent { doors: int }
       aggregate Truck extends Vehicle is optimisticallyConcurrent { axles: int }
@@ -2276,7 +2276,7 @@ system Fleet {
     const DOC = (name: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate ${name} is optimisticallyConcurrent { customer: Customer id  total: int }
       aggregate Customer is optimisticallyConcurrent { name: string }
     }
@@ -2298,7 +2298,7 @@ system Shop {
     const EMB = (name: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate ${name} is optimisticallyConcurrent {
         customer: Customer id
         total: int
@@ -2333,7 +2333,7 @@ system Shop {
     const ES = (name: string) => `
 system Tally {
   subdomain Core {
-    context Core {
+    context Core has handlers {
       event Bumped { tally: ${name} id, by: int }
       aggregate ${name} persistedAs: eventLog {
         total: int
@@ -2388,7 +2388,7 @@ describe("buildMigrations — reshape detection (M-T2.4)", () => {
   const SHAPED = (shape: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Cart is optimisticallyConcurrent {
         customer: Customer id
         total: int
@@ -2483,7 +2483,7 @@ system Shop {
     const HIER = (layout: string) => `
 system Fleet {
   subdomain Registry {
-    context Reg {
+    context Reg has handlers {
       abstract aggregate Party is optimisticallyConcurrent { name: string }
       aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
       aggregate Sponsor extends Party is optimisticallyConcurrent { rating: int }
@@ -2525,7 +2525,7 @@ system Fleet {
   const WITH_CHILDREN = (shape: string, extra = "") => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       valueObject Line { sku: string  qty: int }
       aggregate Cart is optimisticallyConcurrent {
         owner: string
@@ -2716,7 +2716,7 @@ describe("diffSchema — decimal bounds (M-T2.14)", () => {
   const MONEY_SOURCE = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent {
         total: money
       }
@@ -2845,7 +2845,7 @@ describe("diffSchema — value-object collection fields (M-T2.15)", () => {
   const VC_BASE = `
 system P {
   subdomain Ordering {
-    context Ord {
+    context Ord has handlers {
       valueObject LineVO { sku: string  qty: int }
       aggregate Order is optimisticallyConcurrent { note: string }
     }
@@ -2944,7 +2944,7 @@ describe("field defaults reach the add-column diff only (M-T2.16)", () => {
   const src = (aggBody: string, extra = "") => `
 system P {
   subdomain S {
-    context C {
+    context C has handlers {
       enum Tier { Free, Pro }
       aggregate A is optimisticallyConcurrent { ${aggBody} }
     }
@@ -3185,7 +3185,7 @@ ${extra}
     const withPart = (agg: string, part: string) => `
 system P {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate A is optimisticallyConcurrent {
         name: string ${agg}
         contains legs: Leg[]
@@ -3513,7 +3513,7 @@ migration "add-supplier-ref" { Part.supplierRef := "NO-SUPPLIER" }
 
 system M {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate Part is optimisticallyConcurrent { sku: string  supplierRef: string }
     }
   }
@@ -3731,7 +3731,7 @@ describe("buildMigrations — the inferred rename reaches the caller (F-3)", () 
   const SRC = (field: string) => `
 system M {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate Part is optimisticallyConcurrent { sku: string  ${field}: string }
     }
   }

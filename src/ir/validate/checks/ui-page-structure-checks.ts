@@ -21,6 +21,7 @@ import {
   WALKER_READ_PRIMITIVES,
   WALKER_SUB_PRIMITIVE_PARENTS,
 } from "../../../util/walker-primitive-names.js";
+import { createRequestRecord } from "../../plan/create-request.js";
 import type {
   ActionIR,
   AggregateIR,
@@ -28,6 +29,7 @@ import type {
   ExprIR,
   FindIR,
   PageIR,
+  PayloadIR,
   StmtIR,
   TypeIR,
 } from "../../types/loom-ir.js";
@@ -459,7 +461,9 @@ export function checkDestroyFormOf(
 // that serves no create.  The form submits the aggregate's create request,
 // and `X` has none: no create record, no create route, no create hook or
 // context function.  Every target would render a form calling something that
-// was never emitted, so the model is refused here instead.  An `of:` that is
+// was never emitted, so the model is refused here instead.  One whose context
+// writes its records by hand and leaves the create record out is refused too:
+// the form shows that record's fields.  An `of:` that is
 // not a resolved aggregate is the walker's own give-up, not this check's.
 // -------------------------------------------------------------------------
 
@@ -469,6 +473,7 @@ export function checkCreateFormOf(
   host: PageIR | ComponentIR,
   where: string,
   aggByName: ReadonlyMap<string, AggregateIR>,
+  payloads: readonly PayloadIR[],
   diags: LoomDiagnostic[],
 ): void {
   const flagged = new Set<string>();
@@ -478,12 +483,15 @@ export function checkCreateFormOf(
       const of = namedArg(e, "of");
       if (of?.kind !== "ref") return;
       const agg = aggByName.get(of.name);
-      if (agg === undefined || emitsRestCreate(agg) || flagged.has(agg.name)) return;
+      if (agg === undefined || flagged.has(agg.name)) return;
+      if (emitsRestCreate(agg) && createRequestRecord(payloads, agg)) return;
       flagged.add(agg.name);
       diags.push({
         severity: "error",
         code: "loom.create-form-no-create",
-        message: diagMessage("loom.create-form-no-create", { name: agg.name }),
+        message: emitsRestCreate(agg)
+          ? diagMessage("loom.create-form-no-create#record", { name: agg.name })
+          : diagMessage("loom.create-form-no-create", { name: agg.name }),
         source: where,
         origin: host.origin,
       });

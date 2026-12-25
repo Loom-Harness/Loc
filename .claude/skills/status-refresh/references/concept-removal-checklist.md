@@ -42,8 +42,7 @@ Run it across **all five surfaces** — missing one is how the tail re-accretes:
    → `scaffold-page-bodies.test.ts` rename). A green test with a stale name still teaches
    the wrong concept.
 3. **`docs/` — reference docs.** Every reference doc (incl. `docs/language-reference/`
-   and `docs/decisions/`) that documented the concept. A removed *language form* that
-   still parses (so its `loom.removed-*` error can name the replacement) is caught in
+   and `docs/decisions/`) that documented the concept. A removed *language form* is caught in
    ```ddd fences by `test/system/doc-fence-syntax.test.ts`, which fails any fence that
    raises a removed-form code; prose and inline code spans still need the grep.
 4. **`CLAUDE.md`.** The architecture summary names phases and concepts directly (it

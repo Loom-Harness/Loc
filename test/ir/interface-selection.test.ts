@@ -25,7 +25,7 @@ describe("defaultInterfaceFor", () => {
 
 const SRC = `
 system Sys {
-  subdomain Sales { context Sales { aggregate Order is optimisticallyConcurrent { name: string } } }
+  subdomain Sales { context Sales has handlers { aggregate Order is optimisticallyConcurrent { name: string } } }
   storage pg    { type: postgres }
   storage files { type: s3,    config: { bucket: "b" } }
   storage bus   { type: rabbitmq }

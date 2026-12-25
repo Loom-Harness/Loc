@@ -57,9 +57,11 @@ system ComponentHostBindings {
 
     // Renders a stateful component: itself inlined transitively.
     component Wrapper() {
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: QueryView {
-        of: Customer.all,
-        data: rows => Table { rows: rows }
+        of: Customer.all(pageNum, 20, sortKey, sortDir),
+        paged: true,
+        data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages }
       }
     }
 

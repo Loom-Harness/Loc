@@ -20,7 +20,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 
 const FULLSTACK_SOURCE = `
 system FullstackDemo {
-  subdomain Sales { context T {
+  subdomain Sales { context T has handlers {
     aggregate Order is optimisticallyConcurrent {
       name: string
       derived display: string = name
@@ -38,7 +38,7 @@ language Domain { term Order { plural: Orders } }
 
 const BACKEND_ONLY_SOURCE = `system BackendOnly {
   subdomain Sales {
-    context T {
+    context T has handlers {
       aggregate Order is optimisticallyConcurrent {
         name: string
         derived display: string = name

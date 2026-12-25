@@ -545,6 +545,14 @@ export const messages = {
   "loom.capability-shadowed-by-macro#planned": (p: { name: unknown }) =>
     `capability '${p.name}' takes the name of a stdlib macro planned after version 1, and 'has ${p.name}' ` +
     `will run the macro once it ships.  Rename it.`,
+  "loom.capability-event-sourced": (p: {
+    aggregate: unknown;
+    capability: unknown;
+    member: unknown;
+  }) =>
+    `Capability '${p.capability}' brings '${p.member}', which needs a stored row, and aggregate '${p.aggregate}' ` +
+    `is event-sourced (\`persistedAs: eventLog\`): it has only its event stream.  Apply '${p.capability}' to the ` +
+    `aggregates that store a row instead of to '${p.aggregate}' or to its whole context.`,
   "loom.capability-host-invalid": (p: { name: unknown; hostKind: unknown }) =>
     `Capability '${p.name}' can only be applied to an aggregate or context (got '${p.hostKind}').  ` +
     "A capability is a pure mixin over domain state, not a UI or API concern.",

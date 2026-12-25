@@ -104,7 +104,7 @@ describe("operation returns — accepted on every backend (no per-backend gate)"
     const sys = `
       system Shop {
         subdomain Sales {
-          context Shop {
+          context Shop has handlers {
             error NotFound { resource: string }
             event Accepted { code: string }
             aggregate Order is optimisticallyConcurrent {
@@ -129,7 +129,7 @@ describe("operation returns — accepted on every backend (no per-backend gate)"
     const sys = `
       system Shop {
         subdomain Sales {
-          context Shop {
+          context Shop has handlers {
             error NotFound { resource: string }
             aggregate Tag is optimisticallyConcurrent { label: string }
             aggregate Order is optimisticallyConcurrent {
@@ -155,7 +155,7 @@ describe("operation returns — accepted on every backend (no per-backend gate)"
     const sys = `
       system Shop {
         subdomain Sales {
-          context Shop {
+          context Shop has handlers {
             error NotFound { resource: string }
             aggregate Order is optimisticallyConcurrent {
               code: string
@@ -224,7 +224,7 @@ describe("operation returns — scalar (non-union) returns stay valid (BUG-003 n
     const { model } = await parseString(
       `system Shop {
         subdomain Sales {
-          context Shop {
+          context Shop has handlers {
             error NotFound { resource: string }
             aggregate Order is optimisticallyConcurrent {
               code: string
