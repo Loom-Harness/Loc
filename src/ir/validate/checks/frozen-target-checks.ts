@@ -921,6 +921,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     backend: (ctx, sys) => {
       const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
       return (ctx.projections ?? []).flatMap((p) =>
+        p.query?.rowMasks !== undefined ||
         gatheredRead(p, ctx, { contexts }).some(
           (r) => r.role === "from" && carriesFieldMask(r.aggregate),
         )

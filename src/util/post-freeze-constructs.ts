@@ -176,8 +176,9 @@ const SORTED = [
    *  aggregate: each entry's actor is resolved when the trail is read, from the
    *  viewed tenant's memberships (`src/ir/plan/history-actor.ts`). */
   "read:historyActors@context",
-  /** A projection whose \`from\` source carries a \`mask unless\` field it does
-   *  not read (\`projectionMaskReads\`, \`src/ir/plan/projection-mask-reads.ts\`). */
+  /** A projection whose `from` source carries a `mask unless` field, or whose
+   *  row a mask nulls in part (`projectionReadMasks`,
+   *  `src/ir/plan/projection-mask-reads.ts`). */
   "read:maskedSource@projection",
   /** A `tenantMembership` aggregate: every request into a tenant needs the
    *  caller's active membership there, and `currentUser.role` is that

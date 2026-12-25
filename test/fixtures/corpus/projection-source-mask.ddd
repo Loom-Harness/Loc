@@ -1,0 +1,222 @@
+// What a query-time projection answers of a `mask unless` field of its source
+// (docs/auth.md, "Where a masked value flows"):
+//
+//   - a `select` computed from one is null to a caller the mask refuses — the
+//     field, an expression over it (`PayRow`), an aggregation of it
+//     (`PayTotals`), a folded projection's masked column (`StartRow`), a
+//     contained part's, read off the source (`PayRow.costs`) or through a join
+//     (`DeskRow.bossCosts`), and a sibling context's (`Reports.PayCard`);
+//   - a `where` (`WellPaid`) or a `group by` (`PayBand`) that reads one decides
+//     which rows come back, so that caller is refused (403).
+//
+// The value is null in the row itself, so a query handler that copies it out
+// (`Payroll`) copies null, and one that reads a refused projection
+// (`WellPaidNames`) is refused with it.
+system ProjectionSourceMask {
+  roles { hr staff }
+  user { id: string  role: string }
+
+  subdomain People {
+    context Staff has handlers {
+      aggregate Emp is optimisticallyConcurrent {
+        name: string
+        team: string
+        pay: int mask unless currentUser.role == hr
+        contains slips: Slip[]
+        entity Slip { label: string  cost: int mask unless currentUser.role == hr }
+        create(name: string, team: string, pay: int) {
+          name := name
+          team := team
+          pay := pay
+          emit Hired { who: id, start: pay }
+        }
+        operation claim(label: string, cost: int) { slips += Slip { label: label, cost: cost } }
+        derived twice: int = pay * 2
+        function fee(): int = pay + 1
+      }
+      aggregate Desk is optimisticallyConcurrent {
+        name: string
+        boss: Emp id
+        create(name: string, boss: Emp id) {
+          name := name
+          boss := boss
+        }
+      }
+      event Hired { who: Emp id  start: int mask unless currentUser.role == hr }
+      channel Hires { carries: Hired  delivery: broadcast  retention: ephemeral }
+
+      projection Starts keyed by who {
+        who: Emp id
+        start: int mask unless currentUser.role == hr
+        on(h: Hired) { start := h.start }
+      }
+      projection StartRow {
+        who: Emp id
+        start: int
+        from Starts as s
+        select who = s.who, start = s.start
+      }
+
+      projection PayRow {
+        name: string
+        pay: int
+        band: string
+        twice: int
+        fee: int
+        costs: int
+        from Emp as e
+        select name = e.name,
+               pay = e.pay,
+               band = e.pay > 50 ? "high" : "low",
+               twice = e.twice,
+               fee = e.fee(),
+               costs = e.slips.sum(s => s.cost)
+      }
+      projection PayTotals {
+        people: int
+        total: int?
+        from Emp as e
+        select people = count(), total = sum(e.pay)
+      }
+      projection TeamPay {
+        team: string
+        people: int
+        top: int
+        from Emp as e
+        group by e.team
+        select team = e.team, people = count(), top = max(e.pay)
+      }
+      projection PayBand {
+        pay: int
+        people: int
+        from Emp as e
+        group by e.pay
+        select pay = e.pay, people = count()
+      }
+      projection WellPaid(min: int) {
+        name: string
+        from Emp as e
+        where e.pay >= min
+        select name = e.name
+      }
+      projection DeskRow {
+        name: string
+        bossCosts: int?
+        from Desk as d
+        join Emp as e on d.boss
+        select name = d.name, bossCosts = e.slips.sum(s => s.cost)
+      }
+
+      queryHandler PayPage(): PayRow paged {
+        let r = PayRow.all()
+        return r
+      }
+      response PayrollSum { people: int  amount: int? }
+      queryHandler Payroll(): PayrollSum {
+        let t = PayTotals.get()
+        return PayrollSum { people: t.people, amount: t.total }
+      }
+      queryHandler WellPaidNames(min: int): WellPaid paged {
+        let rows = WellPaid(min).all()
+        return rows
+      }
+    }
+
+    context Reports has handlers {
+      projection PayCard {
+        name: string
+        pay: int
+        from Staff.Emp as e
+        select name = e.name, pay = e.pay
+      }
+    }
+  }
+
+  api PeopleApi has routes(of: People) {
+    route GET "/reports/pay_page" -> Staff.PayPage
+    route GET "/reports/payroll" -> Staff.Payroll
+    route GET "/reports/well_paid" -> Staff.WellPaidNames
+  }
+
+  storage pg { type: postgres }
+  resource staffState { for: Staff, kind: state, use: pg }
+  resource reportsState { for: Reports, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Staff, Reports]
+    dataSources: [staffState, reportsState]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a projection masks what it selects of a masked field and refuses to filter by it" against d {
+    as { id: "hana", role: "hr" }
+    let ada = api.emps.create({ name: "Ada", team: "core", pay: 100 })
+    api.emps.claim(ada, { label: "train", cost: 12 })
+    api.emps.claim(ada, { label: "hotel", cost: 30 })
+    api.emps.create({ name: "Bo", team: "core", pay: 40 })
+    let desk = api.desks.create({ name: "north", boss: ada.id })
+    expect(api.emps.getById(ada).pay).toBe(100)
+    expect(api.emps.all({ sort: "name", dir: "asc" }).total).toBe(2)
+    expect(api.desks.getById(desk).name).toBe("north")
+    expect(api.desks.all().total).toBe(1)
+
+    let paid = api.payRow.list().where(r => r.name == "Ada").first()
+    expect(paid.pay).toBe(100)
+    expect(paid.band).toBe("high")
+    expect(paid.twice).toBe(200)
+    expect(paid.fee).toBe(101)
+    expect(paid.costs).toBe(42)
+    expect(api.payTotals.list().total).toBe(140)
+    expect(api.teamPay.list().first().top).toBe(100)
+    expect(api.payBand.list().count()).toBe(2)
+    expect(api.wellPaid.list(50).first().name).toBe("Ada")
+    expect(api.startRow.list().where(r => r.who == ada.id).first().start).toBe(100)
+    expect(api.starts.list().where(r => r.who == ada.id).first().start).toBe(100)
+    expect(api.starts.byKey(ada.id).start).toBe(100)
+    expect(api.deskRow.list().first().bossCosts).toBe(42)
+    expect(api.payCard.list().where(r => r.name == "Ada").first().pay).toBe(100)
+    expect(api.staff.payPage().total).toBe(2)
+    expect(api.staff.payroll().amount).toBe(140)
+    expect(api.staff.wellPaidNames(50).total).toBe(1)
+
+    // The mask refuses this caller: the rows are the same, the values are null.
+    as { id: "sam", role: "staff" }
+    let hidden = api.payRow.list().where(r => r.name == "Ada").first()
+    expect(hidden.pay).toBe(null)
+    expect(hidden.band).toBe(null)
+    expect(hidden.twice).toBe(null)
+    expect(hidden.fee).toBe(null)
+    expect(hidden.costs).toBe(null)
+    expect(api.payTotals.list().people).toBe(2)
+    expect(api.payTotals.list().total).toBe(null)
+    expect(api.teamPay.list().first().people).toBe(2)
+    expect(api.teamPay.list().first().top).toBe(null)
+    expect(api.startRow.list().where(r => r.who == ada.id).first().start).toBe(null)
+    expect(api.deskRow.list().first().bossCosts).toBe(null)
+    expect(api.payCard.list().where(r => r.name == "Ada").first().pay).toBe(null)
+    expect(api.staff.payPage().total).toBe(2)
+    expect(api.staff.payroll().people).toBe(2)
+    expect(api.staff.payroll().amount).toBe(null)
+
+    // Which rows come back would answer the value, so these are refused.
+    expect(api.payBand.list()).toThrow(403)
+    expect(api.wellPaid.list(50)).toThrow(403)
+    expect(api.staff.wellPaidNames(50)).toThrow(403)
+  }
+}
+
+language Domain {
+  term Emp { plural: Emps }
+  term Desk { plural: Desks }
+  term StartRow { plural: StartRows }
+  term PayRow { plural: PayRows }
+  term PayTotals { plural: PayTotalses }
+  term TeamPay { plural: TeamPays }
+  term PayBand { plural: PayBands }
+  term WellPaid { plural: WellPaids }
+  term DeskRow { plural: DeskRows }
+  term PayCard { plural: PayCards }
+  term Starts { plural: Startses }
+}

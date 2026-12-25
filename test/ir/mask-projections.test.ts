@@ -1,8 +1,8 @@
 // Holds D-MASK-FLOW (docs/decisions/D-MASK-FLOW.md).
 // What a query-time projection may read of a `mask unless` member
 // (`src/ir/plan/projection-mask-reads.ts`).  A refused model emits nothing, so
-// no booted tier can carry the refusals; the redaction of a join is asserted by
-// the corpus fixture `sibling-read-policy`.
+// no booted tier can carry the refusals; the answers are asserted by the corpus
+// fixtures `projection-source-mask` and `sibling-read-policy`.
 
 import { describe, expect, it } from "vitest";
 import { gatheredRead } from "../../src/ir/plan/gathered-read.js";
@@ -68,30 +68,81 @@ const from = (select: string, type = "int", rest = "") =>
 const join = (select: string, type = "int?") =>
   `projection R { a: ${type}  from Desk as d  join Emp as e on d.boss  select a = ${select} }`;
 
+/** The row fields of `R` a mask nulls, and whether a mask gates its read. */
+async function row(projection: string): Promise<{ nulled: string[]; gated: boolean }> {
+  const { loom, found } = await read(projection);
+  expect(found).toEqual([]);
+  const r = loom.systems[0]!.subdomains[0]!.contexts[0]!.projections.find((p) => p.name === "R")!;
+  return {
+    nulled: (r.query?.rowMasks ?? []).map((m) => m.field),
+    gated: r.query?.requires !== undefined,
+  };
+}
+
+const NULLED = { nulled: ["a"], gated: false };
+const CLEAR = { nulled: [], gated: false };
+
 describe("the `from` source", () => {
   it.each([
-    ["a function that reads a masked field", from("e.fee()"), "pay Emp"],
-    ["a choice made on one", from('e.pay > 9 ? "a" : "b"', "string"), "pay Emp"],
-    ["a contained part's masked field", from("e.slips.sum(s => s.cost)"), "Slip.cost Emp"],
+    ["a masked field", from("e.pay")],
+    ["a derived over one", from("e.twice")],
+    ["a function that reads one", from("e.fee()")],
+    ["a choice made on one", from('e.pay > 9 ? "a" : "b"', "string")],
+    ["an aggregation of one", from("sum(e.pay)")],
+    ["a contained part's masked field", from("e.slips.sum(s => s.cost)")],
+    ["its own field beside a join of itself", from("e.pay", "int", "join Emp as m on e.mentor")],
     [
-      "its own field beside a join of itself",
-      from("e.pay", "int", "join Emp as m on e.mentor"),
-      "pay Emp",
+      "a folded projection's masked column",
+      "projection R { a: int  from Board as b  select a = b.start }",
     ],
-  ])("is refused when the projection reads %s", async (_, projection, named) => {
-    expect((await hits(projection)).map((h) => h.split(" ").slice(0, 3).join(" "))).toEqual([
-      `loom.mask-flow ${named}`,
-    ]);
+  ])("nulls a `select` of %s", async (_, projection) => {
+    expect(await row(projection)).toEqual(NULLED);
   });
 
-  it("is admitted when a contained part's mask is not read", async () => {
-    expect(await hits(from("e.name", "string"))).toEqual([]);
+  it.each([
+    ["an unmasked field", from("e.name", "string")],
+    ["a folded projection's key", "projection R { a: Emp id  from Board as b  select a = b.who }"],
+  ])("answers %s to everyone", async (_, projection) => {
+    expect(await row(projection)).toEqual(CLEAR);
   });
 
-  it("is refused when it is a folded projection's masked column", async () => {
-    const start = "projection R { a: int  from Board as b  select a = b.start }";
-    expect((await hits(start))[0]).toContain("loom.mask-flow start Board");
-    expect(await hits("projection R { a: Emp id  from Board as b  select a = b.who }")).toEqual([]);
+  it("is gated by the mask when a `where` or a `group by` reads one", async () => {
+    const gated = { nulled: [], gated: true };
+    expect(await row(from("e.name", "string", "where e.pay > 9"))).toEqual(gated);
+    // Whoever passes the gate sees the key.
+    expect(await row(from("e.pay", "int", "group by e.pay"))).toEqual(gated);
+  });
+
+  it("nulls what is read through a join keyed by a masked field", async () => {
+    const members = `boss: Emp id ${MASK}`;
+    const { loom } = await read(from("m.name", "string", "join Emp as m on e.boss"), { members });
+    const r = loom.systems[0]!.subdomains[0]!.contexts[0]!.projections.find((p) => p.name === "R")!;
+    expect(r.query?.rowMasks?.map((m) => m.field)).toEqual(["a"]);
+  });
+
+  it("is refused where the rows are the source's own, or its filter compares the field", async () => {
+    expect((await hits("projection R { name: string  from Emp as e }"))[0]).toMatch(
+      /^loom\.mask-flow .*pay/,
+    );
+    const members = "filter this.pay > 10";
+    expect((await hits(from("e.name", "string"), { members }))[0]).toMatch(
+      /^loom\.mask-flow .*pay/,
+    );
+  });
+});
+
+describe("a query handler that reads a nulled field", () => {
+  const total = (type: string) => `projection R { a: ${type}  from Emp as e  select a = sum(e.pay) }
+    response Out { v: int? }
+    queryHandler Q(): Out { let t = R.get() return Out { v: t.a } }`;
+  const refusals = async (type: string) => {
+    const { loom } = await read(total(type));
+    return validateLoomModel(loom).filter((d) => d.code === "loom.projection-select-optional");
+  };
+
+  it("must see it as optional", async () => {
+    expect(await refusals("int")).toHaveLength(1);
+    expect(await refusals("int?")).toEqual([]);
   });
 });
 
@@ -102,14 +153,16 @@ describe("a joined aggregate", () => {
     }
   });
 
-  it("is refused when a contained part's masked field is read", async () => {
-    expect((await hits(join("e.slips.sum(s => s.cost)")))[0]).toContain("loom.mask-flow Slip.cost");
-    expect(await hits(join("e.name", "string"))).toEqual([]);
+  it("nulls a `select` of a contained part's masked field", async () => {
+    expect(await row(join("e.slips.sum(s => s.cost)"))).toEqual(NULLED);
+    expect(await row(join("e.name", "string"))).toEqual(CLEAR);
   });
 
   it("is refused when its capability filter compares a masked field", async () => {
     const members = "filter this.pay > 10";
-    expect((await hits(join("e.name", "string"), { members }))[0]).toContain("loom.mask-flow pay");
+    expect((await hits(join("e.name", "string"), { members }))[0]).toMatch(
+      /^loom\.mask-flow .*pay/,
+    );
   });
 
   it("masks the functions that read a masked member, and no other", async () => {

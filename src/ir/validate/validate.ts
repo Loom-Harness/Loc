@@ -58,6 +58,7 @@ import {
   validateBrokerEventMasks,
   validateExposures,
   validateHiddenRowFields,
+  validateMaskedRowReads,
   validateMaskSinks,
   validateMigrationMasks,
   validateProjectionMaskReads,
@@ -621,6 +622,7 @@ function validateLoomModelIn(
     validateMaskSinks(c, diags);
     validateSecretFilters(c, systemOfContext.get(c), diags);
     validateProjectionMaskReads(c, systemOfContext.get(c), diags);
+    validateMaskedRowReads(c, diags);
     validateStateMasks(c, diags);
     validateHiddenRowFields(c, diags);
     validateExposures(c, systemOfContext.get(c), diags);

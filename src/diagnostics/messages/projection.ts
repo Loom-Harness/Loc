@@ -228,6 +228,15 @@ export const messages = {
     `projection '${p.name}': 'select ${p.field} = …' is a grouping key that can be absent, but the ` +
     `row declares '${p.field}: ${p.type}' required, so the group of rows without a value has no ` +
     `answer. Declare '${p.field}: ${p.type}?'.`,
+  "loom.projection-select-optional#masked": (p: {
+    reader: unknown;
+    name: unknown;
+    field: unknown;
+    type: unknown;
+  }) =>
+    `'${p.reader}' reads '${p.field}' of projection '${p.name}', which is null to a ` +
+    `caller the \`mask unless\` on its source refuses, but the row declares '${p.field}: ${p.type}' ` +
+    `required. Declare '${p.field}: ${p.type}?'.`,
   "loom.projection-aggregate-arity#count": (p: { name: unknown; field: unknown }) =>
     `projection '${p.name}': 'select ${p.field} = count(…)' passes a column to 'count', which ` +
     `takes none — 'count()' counts the rows (per group under 'group by'), never the values of ` +
