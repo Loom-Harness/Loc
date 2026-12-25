@@ -1,6 +1,6 @@
 # 21. Externs
 
-The escape hatches from the model to hand-written code, each with a typed boundary Loom generates and checks. Four seams: an `extern` **operation** (the body declares only its preconditions; the aggregate runs them, then calls a co-located hook you own), an `extern` **commandHandler / queryHandler** (a bodyless application-layer handler whose impl file you own — the home for "one external-service call around one aggregate"), an `extern` **component** (a page region rendered by a hand-written module against a generated props interface), and an `extern` **function** (a typed pure frontend function with a generated signature + conformance shim). Reach for `extern` when the *decision* belongs outside the model — pricing, fraud scoring, a call to a system of record — while the invariants stay on the aggregate.
+The escape hatches from the model to hand-written code, each with a typed boundary Loom generates and checks. Five seams: a [`port`](#port-and-adapter) (an outside system declared as typed operations, implemented by a hand-written `adapter`), an `extern` **operation** (the body declares only its preconditions; the aggregate runs them, then calls a co-located hook you own), an `extern` **commandHandler / queryHandler** (a bodyless application-layer handler whose impl file you own — the home for "one external-service call around one aggregate"), an `extern` **component** (a page region rendered by a hand-written module against a generated props interface), and an `extern` **function** (a typed pure frontend function with a generated signature + conformance shim). Reach for `extern` when the *decision* belongs outside the model — pricing, fraud scoring, a call to a system of record — while the invariants stay on the aggregate.
 
 > **Grammar:** `Operation`, `CommandHandler` / `QueryHandler` (`extern?` after the whole signature — parameters, then return type — before the gates and the body or `;`), `Component` (`extern?='extern' 'from' externPath`), `UiFunction` (`'extern' 'from' externPath`) · **Validators:** `loom.extern-body-not-precondition`, `loom.extern-on-private-operation`, `loom.extern-handler-has-body`, `loom.handler-missing-body`, `loom.extern-component-has-body`, `loom.component-missing-body`, `loom.extern-function-shadows-stdlib`, `loom.user-component-deferred-target` · **Docs:** [`../extern.md`](../extern.md)
 
@@ -10,7 +10,7 @@ An extern operation's body is **gates only** — `requires` and `precondition` s
 load aggregate → run preconditions → call your hook → run invariants → save → drain events
 ```
 
-The hook file is a **hatch file** on every backend: `ddd scaffold` writes it only when it is missing, `ddd generate system` never writes it and refuses while it is missing, and nothing in the file marks it — its existence is the whole state. The stub **throws** until you fill it in, so a forgotten implementation is a loud 500, never a silent success.
+The hook file is a **hatch file** on every backend: `ddd scaffold` writes it only when it is missing, `ddd generate system` never writes it and refuses while it is missing, and nothing in the file marks it — its existence is the whole state. The stub **throws** until you fill it in, so a forgotten implementation is a loud failure (501 on node), never a silent success.
 
 ## `extern` operation
 
@@ -173,6 +173,8 @@ const aggregate = await repo.getById(Ids.OrderId(id));
 await repo.save(await confirmOrder(work, aggregate));
 ```
 
+Around the hook the operation is a generated one: request parsing, `requires`, preconditions, invariants, the transaction, the tenant-scoped repository and audit apply as to any operation.
+
 ### Calling an extern from a workflow
 
 A workflow reaches an extern op like any other public operation, through the command it sends; the handler's op-call is a plain `o.confirm()` on every backend and the method runs preconditions → hook → invariants internally. Parameterized externs pass their domain-typed args straight through (`o.flag(cmd.score)`).
@@ -223,8 +225,8 @@ export type GetQuoteResult = string;
 [ExternHandler]
 public sealed class GetQuoteExternHandler : IGetQuoteHandler
 {
-    public ValueTask<string> Handle(string sku, CancellationToken cancellationToken)
-        => throw new NotImplementedException("extern queryHandler 'GetQuote' is not implemented — fill in <Context>/Application/Handlers/GetQuoteExternHandler.cs");
+    public ValueTask<string> Handle(GetQuoteRequest request, GetQuoteCtx ctx, CancellationToken cancellationToken)
+        => throw new ExternNotImplementedException("extern queryHandler 'GetQuote' is not implemented — fill in Application/Handlers/GetQuoteExternHandler.cs");
 }
 ```
 == java
@@ -233,16 +235,16 @@ public sealed class GetQuoteExternHandler : IGetQuoteHandler
 @Service
 public class GetQuoteHandlerImpl implements GetQuotePort {
     @Override
-    public String handle(String sku) {
-        throw new UnsupportedOperationException("extern queryHandler 'GetQuote' is not implemented — fill in GetQuoteHandlerImpl.java");
+    public String handle(GetQuoteInput request, GetQuoteCtx ctx) {
+        throw new NotImplementedException("extern queryHandler 'GetQuote' is not implemented — fill in GetQuoteHandlerImpl.java");
     }
 }
 ```
 == python
 ```python
 # app/<context>/impl/get_quote_impl.py — yours
-async def get_quote_impl(sku: str) -> str:
-    raise NotImplementedError(
+async def get_quote_impl(request: GetQuoteRequest, ctx: GetQuoteCtx) -> str:
+    raise ExternNotImplementedError(
         "extern queryHandler 'GetQuote' is not implemented — fill in app/<context>/impl/get_quote_impl.py"
     )
 ```
@@ -261,6 +263,86 @@ end
 ::: end
 
 The impl file's path is deterministic and stable, so a rename never orphans your code. The bodied handler forms are covered in [Behavior & statements](06-behavior-and-statements.md#handler-bodies--commandhandler--queryhandler) (declaration surface: [Domain modeling](03-domain-modeling.md#commandhandler--queryhandler)); the `route … -> Ctx.Handler` binding is in [APIs, storage, resources & channels](14-apis-storage-resources-channels.md).
+
+### What the body receives
+
+On node, .NET, Java and Python the generated wrapper calls the body as `(request, ctx)`; the Elixir stub takes the params map. On node `ctx` holds:
+
+- `repositories` — the context's own repositories, inside the handler's unit of work, so tenant scope, row rules, invariants and audit apply. A read across tenants exists only as one the model writes with `ignoring tenantOwned`.
+- `emit` — raises any event the context declares (command handlers only; a query raises none).
+- `currentUser` — when the deployable requires sign-in.
+- `ports` and `idempotencyKey` — when the context declares a [port](#port-and-adapter).
+
+It holds no raw database access, no other context's repositories, no way to send a command, no HTTP response, no DI container and no workflow state.
+
+The files are `<context>/<name>-handler-impl.ts` (yours) and `<name>-handler-contract.ts` (generated); a name that already ends in `Handler` does not repeat it. The body implements the generated types, so a change of signature in the model is a compile error, and `ddd render <file.ddd> <path>` prints the fresh stub. A unit test calls the body with a `ctx` it builds by hand:
+
+```ts
+const result = await payByHandImpl({ token: "tok_1" }, {
+  repositories: fakeRepositories,
+  emit: (event) => raised.push(event),
+  ports: fakePorts,
+  idempotencyKey: "test",
+});
+```
+
+The wrapper logs `extern_handler_invoked` and runs the body in a span named `<Context>.<Handler>`. The hand-written units are this body, a query handler's, an [operation](#extern-operation)'s, a [port adapter](#port-and-adapter), a UI [`function`](#extern-function), a UI [`component`](#extern-component) and a ui's `frame: extern`. Domain services, workflow blocks, reactions, projection folds and pages are always generated.
+
+## `port` and `adapter`
+
+A `port` declares an outside system as typed operations of one context. A top-level `adapter` implements it, and each deployable that hosts the context binds one in `adapters:`. The adapter's code is hand-written; the adapter takes no `extern` word. Ports are rendered on `platform: node`; a frozen backend refuses them (`loom.target-frozen-unsupported`).
+
+```ddd
+context Billing has handlers {
+  error CardDeclined { reason: string }
+  payload ChargeRef { ref: string }
+  command PayCharge { token: string }
+  port PaymentGateway {
+    effect charge(token: string, amount: int): ChargeRef or CardDeclined
+    read charges(): int
+  }
+  commandHandler Pay(cmd: PayCharge): ChargeRef or CardDeclined {
+    let r = PaymentGateway.charge(token: cmd.token, amount: 500)
+    match r {
+      ChargeRef c => { return c }
+      CardDeclined d => { fail d }
+    }
+  }
+}
+
+storage provider { type: restApi, config: { baseUrl: "https://pay.example.com" } }
+adapter StripeGateway(apiKey: string secret, retries: int?) for Billing.PaymentGateway { use: provider }
+
+deployable api { platform: node  contexts: [Billing]  adapters: [StripeGateway]  serves: BillingApi  … }
+```
+
+```ts
+// node — platform/resources/ports.ts (generated)
+export interface Billing$PaymentGateway {
+  charge(token: string, amount: number, opts: { idempotencyKey: string }): Promise<({ type: "ChargeRef"; ref: string } | { type: "CardDeclined"; reason: string })>;
+  charges(): Promise<number>;
+}
+const stripeGatewaySettings = {
+  apiKey: setting("STRIPE_GATEWAY_API_KEY", false, "string"),
+  retries: setting("STRIPE_GATEWAY_RETRIES", true, "int"),
+  baseUrl: process.env.PROVIDER_URL || "https://pay.example.com",
+} as StripeGatewaySettings;
+
+// billing/dispatch.ts — the call in `Pay`
+const r = (await callPort("PaymentGateway", "charge", true, (opts) => ports.Billing.PaymentGateway.charge(cmd.token, 500, opts)));
+```
+
+**Operations and calls.** An operation is `read` (no outside effect) or `effect`; neither is a keyword, and another word is `loom.port-op-kind`. It answers `T`, `T?`, `T or E` or nothing, and only an `or E` result must be matched (`loom.unhandled-result`). Records, enums, ids, scalars and `bytes` cross a port; a stored row (aggregate, entity part, workflow instance, projection) does not (`loom.port-type-not-allowed`). A port is called with its name as the receiver, as a statement or a `let`, in a `commandHandler`, a `queryHandler` or a workflow block of its own context (`loom.port-call-placement`); the ports a body uses are derived. An `extern` handler calls them as `ctx.ports.<Port>.<op>(…)`, without the options argument. `port:` on a deployable is the listening port and does not clash with this keyword.
+
+**Binding.** A deployable binds exactly one adapter to each port it hosts (`loom.port-unbound`, `loom.port-ambiguous`), and lists no adapter for a port it does not host (`loom.adapter-port-not-hosted`). A setting is a `string`, `int` or `bool`, optional with `?` (`loom.adapter-setting-type`). Each is read from `<ADAPTER>_<SETTING>`, passed through in compose and k8s, and held in the chart's Secret when `secret`; an unset required one stops the service at boot with `config_missing`. `use:` names a `restApi` storage (`loom.adapter-use-not-rest`), whose base URL the adapter receives: `<STORAGE>_URL` when set, else its `baseUrl`. A test points the adapter at a fake by setting that variable, or lists a fake adapter.
+
+**The adapter file.** On node it is `adapters/<adapter>.ts`, written once by `ddd scaffold`: a factory that takes the settings and returns the port's generated interface. `ddd generate system` refuses while it is missing. Outbound webhooks and foreign message formats are written here.
+
+**At run time (node).** A call runs under a 10-second limit in a span named `<Port>.<op>`. A throw or a timeout is logged `port_call_failed` and answers 502 `problem.upstream-failed`; a declared `E` is a value the body matches. No result is stored.
+
+**Effect keys.** An `effect` receives `{ idempotencyKey }` as its last argument, `<base>:<Port>.<op>:<position>`, where the position counts the body's port effects from 0; a `read` gets none. In a reaction the base is made from the message's id and the handler, so a redelivery sends the same keys and the provider can answer without repeating the effect. In a command handler it is made from the request's `Idempotency-Key`, its caller and the handler, else it is a fresh id; a command `create` of a workflow uses a fresh id. `ctx.idempotencyKey` in a hand-written body is the same base.
+
+Ports, resource verbs and typed api calls are classified alike as reads or effects for [`loom.effect-in-query` and `loom.effect-in-transaction`](13-workflows.md#resource-consumption).
 
 ## `extern` component
 
@@ -360,4 +442,4 @@ export const initials: InitialsFn = _impl;
 
 Feliz and Flutter call the function bare from the module the `from` path names; Phoenix/HEEx renders it fully qualified (`<%= Helpers.Format.initials(…) %>`). The function name may not shadow a walker-stdlib primitive (`loom.extern-function-shadows-stdlib` — `function Table(...)` is rejected).
 
-When to reach for `extern`: the *decision* lives outside the model. For a purely internal mutation a plain `operation` is simpler — no extra file, no hook to fill. Keep invariants on the aggregate; `extern` is for the choice, not for relaxing the rules. An extern *operation* that really calls an external service belongs in an `extern commandHandler` instead — see [`../extern.md`](../extern.md) § "Migration".
+When to reach for `extern`: the *decision* lives outside the model. For a purely internal mutation a plain `operation` is simpler — no extra file, no hook to fill. Keep invariants on the aggregate; `extern` is for the choice, not for relaxing the rules. An operation's `extern` is for logic inside the aggregate that Loom cannot express; a body that needs an outside call uses a [port](#port-and-adapter).

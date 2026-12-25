@@ -9,14 +9,8 @@
 // keeps its gate.  Which writes a share then OPENS is the policy row rules'
 // business (`policy-scopes.ts`), not this pass's.
 
+import { SHAREABLE_CAPABILITY, shareAggregateName } from "../../util/builtin-type-names.js";
 import type { AggregateIR, ExprIR, PolicyShareGateIR, StmtIR } from "../types/loom-ir.js";
-
-const SHAREABLE = "shareable";
-
-/** The share aggregate's name for shareable aggregate `x`. */
-function shareAggregateName(x: string): string {
-  return `${x}Share`;
-}
 
 /** The lifecycle gate a share of `x` carries — the rules' conditions ORed. */
 function shareGateOf(x: string, gates: readonly PolicyShareGateIR[]): ExprIR {
@@ -50,7 +44,8 @@ export function applyShareGates<A extends AggregateIR>(
 ): A[] {
   const shareOf = new Map<string, string>();
   for (const a of aggregates) {
-    if (a.capabilities.includes(SHAREABLE)) shareOf.set(shareAggregateName(a.name), a.name);
+    if (a.capabilities.includes(SHAREABLE_CAPABILITY))
+      shareOf.set(shareAggregateName(a.name), a.name);
   }
   if (shareOf.size === 0) return [...aggregates];
   return aggregates.map((a) => {

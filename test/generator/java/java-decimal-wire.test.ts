@@ -30,7 +30,7 @@ system Money {
 
       valueObject Rate { factor: decimal  label: string }
 
-      event OrderRated { order: Order id, factor: decimal, at: datetime }
+      published event OrderRated { order: Order id, factor: decimal, at: datetime }
 
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string
@@ -104,7 +104,7 @@ system Broker {
           emit OrderRated { order: id, factor: newFactor, at: now() }
         }
       }
-      event OrderRated { order: Order id, factor: decimal, at: datetime }
+      published event OrderRated { order: Order id, factor: decimal, at: datetime }
       channel Rates { carries: OrderRated  delivery: broadcast  retention: log  key: order }
       workflow notify {
         create(code: string) {

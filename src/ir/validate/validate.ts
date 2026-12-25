@@ -591,6 +591,7 @@ function validateLoomModelIn(
     validateReactorGates(
       withReadsBeforeWrites(c, live),
       diags,
+      host,
       member?.context === c ? member.aggregate.name : undefined,
     );
     validateSeedGates(c, diags);

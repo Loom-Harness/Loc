@@ -202,7 +202,7 @@ const PROBES: readonly Probe[] = [
   { primitive: "Empty", body: `Empty { "SlotEmpty" }`, sentinels: { empty: "SlotEmpty" } },
   {
     primitive: "Anchor",
-    body: `Anchor { "SlotAnchor", to: "/x" }`,
+    body: `Anchor { "SlotAnchor", to: "#x" }`,
     sentinels: { anchor: "SlotAnchor" },
   },
   {
@@ -217,7 +217,7 @@ const PROBES: readonly Probe[] = [
   { primitive: "Badge", body: `Badge { "SlotBadge" }`, sentinels: { badge: "SlotBadge" } },
   {
     primitive: "Button",
-    body: `Button { "SlotButton", label: "SlotButtonAria", to: "/x" }`,
+    body: `Button { "SlotButton", label: "SlotButtonAria", to: "#x" }`,
     sentinels: { button: "SlotButton", buttonAria: "SlotButtonAria" },
   },
   {
