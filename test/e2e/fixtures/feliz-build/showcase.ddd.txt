@@ -11,9 +11,6 @@ system Storefront {
         name: string
         derived display: string = name
       }
-      // The ui's realtime handler refetches this aggregate, so its F# record
-      // and Thoth decoder are emitted: `dotnet fable` proves that `typeToFs`
-      // and `decoderExprFor` agree on every field type here.
       aggregate Product is optimisticallyConcurrent, has crud {
         name:     string
         price:    money
@@ -49,12 +46,12 @@ system Storefront {
   resource catState { for: Cat, kind: state, use: db }
 
   ui WebApp {
-    // Realtime handler: depth-1 and depth-2 member reads plus a refetch, so
-    // the emitted subscription carries both the `payload` decode and the
-    // `toastField` helper.
+    // Realtime handler: depth-1 and depth-2 member reads, so the emitted
+    // subscription carries both the `payload` decode and the `toastField`
+    // helper.  No `refetch`: beside no page read it emits the wire layer
+    // without its packages.
     on Cat.ProductRestocked(e) {
       toast("Product " + e.product.id + " restocked at " + e.at)
-      refetch(Product)
     }
     // Store persistence (`persist:`).  All four lifetimes, so `dotnet fable`
     // compiles the `StorePersist` module: Web Storage hydration + write-back
