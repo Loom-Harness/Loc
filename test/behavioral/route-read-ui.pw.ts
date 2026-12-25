@@ -71,3 +71,12 @@ test("each submit attempt names itself with its own Idempotency-Key", async ({ p
   expect(keys.every((k) => (k?.length ?? 0) >= 16)).toBe(true);
   expect(keys[0]).not.toBe(keys[1]);
 });
+
+test("an unwritten hand-written component renders a placeholder listing its props", async ({
+  page,
+}) => {
+  await page.goto("/priority");
+  const stub = page.getByTestId("extern-PriorityBadge");
+  await expect(stub).toContainText("PriorityBadge is not written yet.");
+  await expect(stub.locator("li")).toHaveText(["score: int", "label: string?"]);
+});
