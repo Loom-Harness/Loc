@@ -803,7 +803,7 @@ channels:
     messages:
       "OrderPlaced":
         name: "OrderPlaced"
-    x-loom:
+    x-messaging:
       delivery: queue
       retention: work
       key: "order"

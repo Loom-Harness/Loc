@@ -3,7 +3,7 @@
 // Levels: verbose (`debug`) in dev, quiet (`warn`) in prod.  Override at
 // runtime without a rebuild — append `?debug` to the URL (→ `trace`) or
 // `localStorage.setItem("loglevel", "<level>")`.  All output flows through
-// the real `console.*`, so host tooling captures it for free (the Loom
+// the real `console.*`, so host tooling captures it for free (the
 // playground's "App logs" stream; Playwright's `page.on("console")`).
 import log, { type Logger, type LogLevelDesc } from "loglevel";
 

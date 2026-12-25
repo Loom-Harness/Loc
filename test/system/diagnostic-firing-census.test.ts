@@ -7050,7 +7050,7 @@ const UNREACHABLE_PINS: Record<string, string> = {
     "emitter: test/generator/flutter/action-navigate.test.ts drives the one arm a well-formed " +
     "`.ddd` can reach (`#navigate-route-param` — `navigate(<Page>)` at a page whose route " +
     "carries a `:param` the call supplies no value for) through a real `generate system`, and " +
-    "asserts both the `loom:unrendered` sentinel and that the broken " +
+    "asserts both the `codegen:unrendered` sentinel and that the broken " +
     "`navigateTo('/products/${id}')` interpolation is NOT emitted.  Re-test by deleting that " +
     "arm: the Dart then references an unbound `id`.",
 
@@ -7186,7 +7186,7 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // The body-walker GIVE-UP codes (M-T9.55).  Reachable from ordinary `.ddd`
   // source — `Stack { CreateForm { } }` reaches one — but never out of
   // `validate()`: they are attached in phase 8 by `giveUp()` and rendered into
-  // the emitted page as `loom:unrendered [<code>] ...`, because codegen has no
+  // the emitted page as `codegen:unrendered [<code>] ...`, because codegen has no
   // diagnostic channel.  The pointed-at file drives all four through all seven
   // frontend targets and asserts each is produced (`MUST_EXERCISE`), so this
   // pointer is the same kind of claim the macro trio's is.  They move to

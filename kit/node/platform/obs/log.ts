@@ -25,7 +25,7 @@ import { requestContextStore } from "~/platform/obs/als";
  *                                surfaces its own scope; empty outside a request
  *                                (boot / outbox relay).
  *    - `browser`              — the SAME envelope when this backend is bundled
- *                                for a browser runtime (the Loom playground runs
+ *                                for a browser runtime (the playground runs
  *                                it in a worker), where pino resolves its
  *                                `browser` entry instead of the node build.
  *                                That build reads `browser.formatters` — NOT the
