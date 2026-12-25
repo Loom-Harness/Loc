@@ -45,7 +45,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `rowScopeSplit` is absent where no level rule narrows its rows, and each of
   // its two halves where none narrows that access.  Its `reachSlot` is absent
   // where the reach has a tenant floor to sit on, or no rule narrows a read.
-  "aggregate.ts": 30,
+  "aggregate.ts": 29,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -109,8 +109,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `keyPrefix` and `ttl` are absent when not declared.  A system's `roles`
   // is absent when it declares no catalogue.  An aggregate's
   // `writeScopeFilter` is absent where nothing narrows its writes beyond its
-  // reads.
-  "lowered.ts": 7,
+  // reads, and its `observers` when it declares no `observe` member.
+  "lowered.ts": 8,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
