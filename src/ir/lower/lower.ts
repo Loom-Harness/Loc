@@ -98,6 +98,7 @@ import {
   isStorage,
   isSubdomain,
   isSystem,
+  isSystemMember,
   isTestAdvance,
   isTestBlock,
   isTestCase,
@@ -470,36 +471,12 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     });
   }
   const systemNodes = allMembers.filter(isSystem);
-  // Every top-level system-scoped declaration across the import graph —
-  // domain (Tier 1: subdomain / context) plus deployment (Tier 2:
-  // deployable / storage / resource / ui / theme / user / api / layout /
-  // e2e).  These fold into the project's single system.
-  const topLevelSystemMembers = allMembers.filter(
-    (
-      m,
-    ): m is
-      | Subdomain
-      | BoundedContext
-      | Deployable
-      | Storage
-      | Resource
-      | ChannelSource
-      | Ui
-      | ThemeBlock
-      | UserBlock
-      | Api
-      | TestE2E =>
-      isSubdomain(m) ||
-      isBoundedContext(m) ||
-      isDeployable(m) ||
-      isStorage(m) ||
-      isResource(m) ||
-      isChannelSource(m) ||
-      isUi(m) ||
-      isThemeBlock(m) ||
-      isUserBlock(m) ||
-      isApi(m) ||
-      isTestE2E(m),
+  // Every top-level system-scoped declaration across the import graph folds
+  // into the project's single system.  The grammar's own union decides which
+  // ones: a hand-kept list that lacks a kind drops a declaration the validator
+  // read (an `auth { … }` block, and with it the sign-in).
+  const topLevelSystemMembers = allMembers.filter((m): m is Extract<typeof m, SystemMember> =>
+    isSystemMember(m),
   );
   const compose = systemNodes.length === 1;
 

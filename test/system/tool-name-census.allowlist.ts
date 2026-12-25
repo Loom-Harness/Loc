@@ -74,6 +74,10 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
   { name: "loomR", group: "helper", step: 4 },
   { name: "seed_loom_demo_tenant", group: "helper", step: 4 },
   { name: "seedLoomDemoTenant", group: "helper", step: 4 },
+  { name: "seedClinicDirectoryLoomDemoTenant", group: "helper", step: 4 },
+  { name: "seedClinicPeopleLoomDemoTenant", group: "helper", step: 4 },
+  { name: "seedLabDirectoryLoomDemoTenant", group: "helper", step: 4 },
+  { name: "seedLabPeopleLoomDemoTenant", group: "helper", step: 4 },
 
   // ── file ────────────────────────────────────────────────────────
   { name: "path:com/loom", group: "file", step: 3, note: "Java base package directory" },
