@@ -3,11 +3,5 @@
   "title": "a non-transactional stateful workflow that fails part-way keeps none of its writes and leaves no instance row",
   "doc": "workflow",
   "backends": "ALL",
-  "note": "Node writes the body once, at its end.  The frozen backends save at the end of each loop iteration and branch (a listed known difference), so on them the failure keeps the earlier writes: tracked below as expected failures.",
-  "apiCaller": {
-    "//": "The workflow command and its instance read — the not-lifted workflow-route class.",
-    "unattributed": [
-      "api.archiveRun.run (no such aggregate)"
-    ]
-  }
+  "note": "Node writes the body once, at its end.  The frozen backends save at the end of each loop iteration and branch (a listed known difference), so on them the failure keeps the earlier writes: tracked below as expected failures."
 }

@@ -28,15 +28,15 @@ system ProjectionSourceFunction {
   }
 
   test e2e "a projection column calls a function of its source row" against d {
-    let order = api.orders.create({ code: "A1" })
-    api.orders.update(order, { code: "A2" })
-    expect(api.orders.getById(order).code).toBe("A2")
-    expect(api.orders.all().items.length).toBe(1)
-    let rows = api.orderLines.list()
-    expect(rows.length).toBe(1)
-    expect(rows.first().code).toBe("#A2")
-    expect(rows.first().tag).toBe("t-A2!")
-    api.orders.destroy(order)
+    let order = ShopApi.createOrder(code: "A1")
+    ShopApi.updateOrder(id: order.id, code: "A2")
+    expect(ShopApi.getOrderById(id: order.id).code).toBe("A2")
+    expect(ShopApi.listOrders().items.length).toBe(1)
+    let rows = ShopApi.listOrderLines()
+    expect(rows.items.length).toBe(1)
+    expect(rows.items.first().code).toBe("#A2")
+    expect(rows.items.first().tag).toBe("t-A2!")
+    ShopApi.destroyOrder(id: order.id)
   }
 }
 

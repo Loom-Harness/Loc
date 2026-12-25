@@ -1874,13 +1874,13 @@ deployable through HTTP:
 
 ```ddd
 test e2e "create then confirm an order" against api {
-    let cust = api.customers.create({ name: "Ada", email: "ada@example.com" })
-    let prod = api.products.create({ sku: "WIDGET-1", price: { amount: 5.0, currency: "USD" } })
-    let ord = api.orders.create({ number: "A-1", customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
-    api.orders.addLine(ord, { productId: prod.id, qty: 3, price: { amount: 5.0, currency: "USD" } })
-    api.orders.confirm(ord)
-    let read = api.orders.getById(ord)
-    expect(read.status).toBe("Confirmed")
+    let cust = SalesApi.createCustomer(name: "Ada", email: "ada@example.com")
+    let prod = SalesApi.createProduct(sku: "WIDGET-1", price: { amount: 5.0, currency: "USD" })
+    let ord = SalesApi.createOrder(number: "A-1", customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
+    SalesApi.addLineOrder(id: ord.id, productId: prod.id, qty: 3, price: { amount: 5.0, currency: "USD" })
+    SalesApi.confirmOrder(id: ord.id)
+    let read = SalesApi.getOrderById(id: ord.id)
+    expect(read.status).toBe(Confirmed)
     expect(read.lines.length).toBe(1)
 }
 ```
@@ -1889,56 +1889,40 @@ test e2e "create then confirm an order" against api {
 this document.)  An optional `verifies <TestCase>` after the target links
 the test to a traceability `testCase` ([`traceability.md`](traceability.md)).
 
-The magic identifier `api` resolves to the named deployable's HTTP
-surface.  Member-access chains describe the call shape:
+A call names an api the deployable serves (`serves: SalesApi`) and one of
+its operations: a route the api writes, by hand or through
+`has routes(of: …)`, under the name of the handler it reaches.  Every
+argument is named.  With `api SalesApi has routes(of: Sales)`:
 
-| Form | Lowers to |
+| Call | Request |
 | --- | --- |
-| `api.<aggregate>.create({ … })` | `POST /<plural>` with the body. |
-| `api.<aggregate>.getById(idExpr)` | `GET /<plural>/{id}`. |
-| `api.<aggregate>.destroy(idExpr)` | `DELETE /<plural>/{id}` — the canonical destroy, asserted to answer `204` with an empty body. Available only on an aggregate that declares one (an unnamed `destroy { }`, e.g. via `crud`). |
-| `api.<aggregate>.all(args?)` | `GET /<plural>` — the auto-`findAll` at the **bare collection root**, not `/<plural>/all`. Args ride as the query string (`page`, `pageSize`, `sort`, `dir`). It answers the paged envelope (`items`, `page`, `pageSize`, `total`, `totalPages`) on every relational aggregate, a TPH subtype included. Four shapes answer a bare array, with the paging args ignored: an event-sourced aggregate (`persistedAs: eventLog`), a `shape: document` or `shape: embedded` aggregate, and a TPC (`ownTable`) subtype, whose whole read the polymorphic base reader merges before paging. On an abstract base it is that base's polymorphic read ([`inheritance.md`](inheritance.md#polymorphic-reads-find-all-base)), served where the base read is routed; `api.<base>.getById(id)` is its TPH by-id read. |
-| `api.<aggregate>.<operation>(idExpr, body?)` | `POST /<plural>/{id}/<op_snake>` with the body (or `{}` if absent). |
-| `api.<aggregate>.<find>(args)` | `GET /<plural>/<find_snake>?…` with args as query string. |
-| `api.<projection>.byKey(keyExpr)` | `GET /projections/<proj_snake>/{key}` — one folded read-model row by its correlation key. |
-| `api.<projection>.list()` | `GET /projections/<proj_snake>` — every folded read-model row. |
-| `api.<workflow>.run({ … })` | `POST /workflows/<wf_snake>` with the body — the workflow's command `create`, answering `204`. |
-| `api.<workflow>.instances()` | `GET /workflows/<wf_snake>/instances` — every persisted instance row. |
-| `api.<workflow>.instance(keyExpr)` | `GET /workflows/<wf_snake>/instances/{key}` — one instance row by its correlation key. |
-| `api.<context>.<handler>(args…)` | The explicit `route <METHOD> <PATH> -> <Context>.<Handler>` binding — `<METHOD> <PATH>` with each `{token}` substituted from the positionally matching argument and the remaining params in the JSON body. |
+| `SalesApi.createOrder(…)` | `POST /orders`; the arguments are the body. |
+| `SalesApi.getOrderById(id: …)` | `GET /orders/{id}`. |
+| `SalesApi.updateOrder(id: …, …, ifMatch: v?)` | `POST /orders/{id}/update`; `ifMatch` sends the `If-Match` header where the row is versioned. |
+| `SalesApi.destroyOrder(id: …)` | `DELETE /orders/{id}`, asserted to answer `204` with an empty body. |
+| `SalesApi.listOrders(page?, pageSize?, sortKey?, sortDir?)` | `GET /orders`; the arguments are the query string. It answers the paged envelope (`items`, `page`, `pageSize`, `total`, `totalPages`), or a bare array where the read returns `T[]`. |
+| `SalesApi.confirmOrder(id: …)` | `POST /orders/{id}/confirm`. |
+| `SalesApi.startFulfillment(…)` | `POST /workflows/fulfillment` — the workflow's `create`. |
+| `SalesApi.listFulfillmentInstances()`, `SalesApi.getFulfillmentInstance(id: …)` | `GET /workflows/fulfillment/instances`, `…/{id}` — the persisted instance rows. |
+| `SalesApi.<handler>(…)` | The route the author wrote to `<Context>.<Handler>`: an argument named by a `{token}` goes in the path, the others in the query string of a `GET` or `DELETE` and in the JSON body otherwise. |
 
-`all` returns whatever the aggregate's `all` find returns, unwrapped by
-nobody: the paged envelope (`{ items, page, pageSize, total, totalPages }`)
-for a relational aggregate, a bare JSON array where `all` is typed `T[]`
-— exactly like a declared collection find, so `expect(xs.items.length)`
-reads the same as it does for `find … paged`.
-
-A ROUTED HANDLER is addressed through the same two-level shape, with the
-bounded CONTEXT in the slug position and the HANDLER in the method
-position — the spelling `route POST "/echo/{text}" -> Sales.Echo` already
-uses, so `api.sales.echo("hi")` posts `/api/echo/hi`.  Arguments bind
-POSITIONALLY to the declared params; a wrong count is
-`loom.e2e-routed-handler-arity`.  A param no `{token}` binds rides the
-query string on a `GET`/`DELETE` route (those methods carry no body) and
-the JSON body otherwise.  An aggregate verb always wins, so a
-context whose name slugs like an aggregate changes no existing call.
-
-The projection verbs read a folded `projection`'s read model (see
-[`projection.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/projection.md)), so a `test e2e` can
-assert the state an operation's events fold into (drive an operation,
-then `byKey` the row and `expect` its columns).
-
-The workflow verbs reach the orchestration tier through the workflow's own
-name in the slug position (an aggregate slug wins a collision):
+The api decides what a test can call.  An operation it does not write is
+`loom.e2e-unknown-operation`, which lists the ones it does; an api the
+deployable does not serve is `loom.e2e-api-unserved`; an argument that is
+unnamed, unknown, repeated or missing is `loom.e2e-call-argument`; a read of
+a field the operation's response does not carry is
+`loom.e2e-unknown-response-field`.  A call derived from the aggregate,
+`api.orders.create({ … })`, is `loom.e2e-old-call`.  The full rules are in
+[`language-reference/18-testing.md`](language-reference/18-testing.md).
 
 ```ddd
 test e2e "shipping folds into the saga row" against api {
-    let ord = api.orders.create({ sku: "SKU-1", status: "Placed" })
-    api.fulfillment.run({ orderId: ord.id })
-    let running = api.fulfillment.instances()
+    let ord = SalesApi.createOrder(sku: "SKU-1", status: "Placed")
+    SalesApi.startFulfillment(orderId: ord.id)
+    let running = SalesApi.listFulfillmentInstances()
     expect(running.length).toBe(1)
-    api.orders.ship(ord)
-    let row = api.fulfillment.instance(ord)
+    SalesApi.shipOrder(id: ord.id)
+    let row = SalesApi.getFulfillmentInstance(id: ord.id)
     expect(row.status).toBe("Shipped")
 }
 ```
@@ -1954,57 +1938,22 @@ const row = await get(`${base}/api/workflows/fulfillment/instances/${ord.id}`);
 expect(row.status).toBe("Shipped");
 ```
 
-`run`'s single argument is the workflow `create`'s params by name. A key
-the workflow does not declare is `loom.e2e-unknown-body-key`, and an
-omitted one `loom.e2e-missing-required-field`.  `instance` and `instances`
-return the instance wire shape: the correlation field, then the state
-fields.  Reading any other field off an `instance` result is
-`loom.e2e-unknown-response-field`.  Both routes are conditional.  An
-event-triggered workflow mounts no `POST`, so `.run()` on it is
-`loom.e2e-unrouted-verb`.  A workflow with no correlation field persists
-no row, so `.instances()` / `.instance(key)` on it is refused the same
-way.  The full rules are in
-[`language-reference/18-testing.md`](language-reference/18-testing.md).
-
-**Every verb must resolve to a route this same compilation emits.**  The
-table above is what a verb *lowers to*, not a promise that the route is
-there: `POST /<plural>` appears only when the aggregate declares a
-canonical `create` (by hand or via `has crud`), `DELETE /{id}` only
-when it declares an unnamed `destroy`, `GET /<plural>/{id}/history` only
-when it is `timestamped` (a compiler-synthesized retrieval has no route of its
-own).  Calling a verb whose route the
-model does not emit is `loom.e2e-unrouted-verb` — a phase-⑦ error naming
-the aggregate, the verb and the fix.  The check resolves each verb against
-`deriveAggregateOperations`, the same derivation every backend's route
-builder renders from, so it cannot drift from what the backends mount.
-Before it existed, `api.products.create({…})` on an aggregate with no
-`create` compiled with **0 errors** and shipped a suite that answered
-`405 Method Not Allowed` against the very backend the same run generated.
-
 On the `ui` side the harness drives page objects rather than routes, and
 addresses exactly three shapes — the New-page `create` flow (present only
 when the aggregate has a create surface, the same gate that drops the
 scaffolded `New` page), the Detail-page `getById`, and a public
 `operation`'s detail-page action.  A `ui.<agg>.<find>(…)` has no page
-object and raises the same code.
+object and is `loom.e2e-unrouted-verb`.
 
 An e2e body speaks **wire, not domain**: it sends JSON and reads JSON
-back, and it resolves no context-scoped names (one body may drive several
-contexts, so there is no single scope to resolve against).  The only
-names it binds are its own `let` bindings and the magic receivers
-`api`/`ui`.  So an enum value goes in as the string the backend
-serializes — `{ status: "Placed" }`, not `{ status: Placed }`.  The bare
-form is rejected with `loom.e2e-unresolved-ref`; before that check
-existed it lowered to an unresolved reference and emitted an undefined
-identifier into the generated test.
+back.  The only names it binds are its own `let` bindings, the apis and
+`ui`; any other name is `loom.e2e-unresolved-ref`.  An enum value is written
+by name (`Placed`), as in every other body; the string is refused.
+An argument declared `X id` takes the id, so a `let` bound to a create is
+passed as `ord.id`.
 
-When an argument is a previously bound `let` name (typically the result
-of a `create` call), `.id` is appended automatically — `api.x.getById(p)`
-becomes `GET /x/{p.id}`.
-
-Bare object literals `{ a: 1, b: "x" }` are allowed inside test bodies
-(elsewhere in the DSL only `new <PartName> { … }` is permitted).  They
-serialize to JSON as the request body.
+Bare object literals `{ a: 1, b: "x" }` are allowed inside test bodies, for a
+value object or a part in an argument.  They serialize to JSON.
 
 #### Negative-path assertions — `expect(<call>).toThrow(<status>)`
 
@@ -2014,10 +1963,10 @@ status **parity** assertion — pass the status to `toThrow`:
 
 ```ddd
 test e2e "creating a project with an empty name is rejected" against api {
-    expect(api.projects.create({ name: "" })).toThrow(422)
+    expect(ProjectsApi.createProject(name: "")).toThrow(422)
 }
 test e2e "reading a non-existent project is 404" against api {
-    expect(api.projects.getById("…")).toThrow(404)
+    expect(ProjectsApi.getProjectById(id: "…")).toThrow(404)
 }
 ```
 

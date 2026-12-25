@@ -130,6 +130,14 @@ const PINNED: Record<string, Pin> = {
     discipline: "per-run-reset",
     reason: "`lowerModel` calls `setAmbientEnumIndex` before lowering any body (lower.ts:271).",
   },
+  "src/ir/lower/lower-expr.ts:projectRoots": {
+    discipline: "per-run-reset",
+    reason: "`lowerProject` calls `setProjectRoots` before lowering any body.",
+  },
+  "src/ir/lower/lower-expr.ts:projectEnumIndex": {
+    discipline: "per-run-reset",
+    reason: "Built from `projectRoots` on first use; `setProjectRoots` clears it.",
+  },
   "src/ir/lower/lower-expr.ts:modelTextIndex": {
     discipline: "per-run-reset",
     reason: "`lowerProject` calls `setModelTextIndex` before lowering any body.",

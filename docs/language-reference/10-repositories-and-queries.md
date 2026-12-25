@@ -115,7 +115,7 @@ end
 ```
 ::: end
 
-A `queryHandler` returns the trail itself as `AuditEntry paged`, a page of the built-in record of one entry; its route takes `page` and `pageSize` and answers the same page as `GET /<aggs>/{id}/history`. Where a frozen target serves or shows the context, it returns the whole trail as `AuditEntry[]` instead; on the live targets alone that spelling is `loom.history-read-unpaged`. A `test e2e` reads `api.<aggs>.history(id)` as a page wherever a handler answers it, so a test that uses the answer of a frozen backend fails there; generating it warns (`loom.e2e-frozen-history-list`). `AuditEntry` stands only there: in a field, a parameter, a payload or an event it is `loom.audit-entry-position`, as it is for a single `AuditEntry`, an optional or another carrier, and for a context with no audited aggregate.
+A `queryHandler` returns the trail itself as `AuditEntry paged`, a page of the built-in record of one entry; its route takes `page` and `pageSize` and answers the same page as `GET /<aggs>/{id}/history`. Where a frozen target serves or shows the context, it returns the whole trail as `AuditEntry[]` instead; on the live targets alone that spelling is `loom.history-read-unpaged`. A `test e2e` reads it by its operation, `SalesApi.getOrderHistory(id: o.id)`. `AuditEntry` stands only there: in a field, a parameter, a payload or an event it is `loom.audit-entry-position`, as it is for a single `AuditEntry`, an optional or another carrier, and for a context with no audited aggregate.
 
 ```ddd
 queryHandler OrderTrail(orderId: Order id): AuditEntry paged {   // `AuditEntry[]` on a frozen backend
@@ -827,7 +827,7 @@ Naming a capability the aggregate does not implement is `loom.filter-bypass-unkn
 
 ## `projection` — the read model
 
-A `projection` is a named read model served at `GET /projections/<snake_name>` (and `/{key}` for a keyed one). It comes in two flavours, decided by which clauses the body carries — never both (`loom.projection-query-and-fold-invalid`):
+A `projection` is a named read model served at `GET /projections/<snake_name>` (and `/{key}` for a folded one; a `keyed by` query-time projection answers its rows only, read in a handler with `P.all()`). It comes in two flavours, decided by which clauses the body carries — never both (`loom.projection-query-and-fold-invalid`):
 
 | Flavour | Body | Storage | Serves |
 |---|---|---|---|
@@ -1056,7 +1056,7 @@ from(order in D.Catalog.Order, where: not order.is_deleted,
 
 ### Parameters — the only filter input
 
-A query-time projection's declared parameters are its read route's only filter input (D-PROJECTION-PARAMS). The route binds exactly those names off the query string, under their declared spelling, on every arm — grouped, singleton, repository, workflow- and projection-sourced. Each value is checked like an operation input before the gate or the query runs: a malformed `X id` answers the 422 `field-invalid` envelope with `field.malformed-id` at `/<name>`, an integer outside `int` with `field.integer-range` and its bounds, a missing required parameter with `field.missing`. A parameter declared `T?` is optional. The plan is `projectionQueryParams` (`src/ir/plan/projection-params.ts`); a `test e2e` reads a parameterised projection with `api.<proj>.list(a, b, …)`, positionally in declared order.
+A query-time projection's declared parameters are its read route's only filter input (D-PROJECTION-PARAMS). The route binds exactly those names off the query string, under their declared spelling, on every arm — grouped, singleton, repository, workflow- and projection-sourced. Each value is checked like an operation input before the gate or the query runs: a malformed `X id` answers the 422 `field-invalid` envelope with `field.malformed-id` at `/<name>`, an integer outside `int` with `field.integer-range` and its bounds, a missing required parameter with `field.missing`. A parameter declared `T?` is optional. The plan is `projectionQueryParams` (`src/ir/plan/projection-params.ts`); a `test e2e` reads a parameterised projection by its operation, the parameters named: `SalesApi.listSalesByMonth(from: …, to: …)`.
 
 ```ddd
 projection TopRanked(maxRank: int) {

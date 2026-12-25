@@ -61,10 +61,10 @@ system OpReturnThis {
   }
 
   test e2e "an operation returning its aggregate answers the aggregate's wire shape" against d {
-    let a = api.accounts.create({ owner: "ann", ownerName: "Ann Lee", unitPrice: money("12.50"), balance: 100 })
+    let a = BankApi.createAccount(owner: "ann", ownerName: "Ann Lee", unitPrice: money("12.50"), balance: 100)
 
     // `return this` answers AccountResponse.
-    let b = api.accounts.bump(a)
+    let b = BankApi.bumpAccount(id: a.id)
     expect(b.id).toBe(a.id)
     expect(b.owner).toBe("ann")
     expect(b.balance).toBe(101)
@@ -72,7 +72,7 @@ system OpReturnThis {
     expect(b.unitPrice).toBe("12.5000")
 
     // The aggregate arm of a union answers AccountResponse tagged `Account`.
-    let w = api.accounts.withdraw(a, { amt: 10 })
+    let w = BankApi.withdrawAccount(id: a.id, amt: 10)
     expect(w.type).toBe("Account")
     expect(w.id).toBe(a.id)
     expect(w.owner).toBe("ann")
@@ -80,32 +80,32 @@ system OpReturnThis {
 
     // A body that ends without a `return` answers `this` too: bare, and as the
     // aggregate arm of a union (tagged), with the error arm still reachable.
-    let t = api.accounts.touch(a)
+    let t = BankApi.touchAccount(id: a.id)
     expect(t.id).toBe(a.id)
     expect(t.balance).toBe(93)
-    let sp = api.accounts.spend(a, { amt: 3 })
+    let sp = BankApi.spendAccount(id: a.id, amt: 3)
     expect(sp.type).toBe("Account")
     expect(sp.balance).toBe(90)
-    expect(api.accounts.spend(a, { amt: 500 })).toThrow(409)
+    expect(BankApi.spendAccount(id: a.id, amt: 500)).toThrow(409)
 
     // A payload success arm keys its fields by their camelCase wire names;
     // `money` rides as the fixed-scale string.
-    let q = api.accounts.quote(a)
+    let q = BankApi.quoteAccount(id: a.id)
     expect(q.type).toBe("Quote")
     expect(q.unitCost).toBe("12.5000")
     expect(q.ownerName).toBe("Ann Lee")
 
     // The error arm answers its mapped status and leaves no trace.
-    expect(api.accounts.withdraw(a, { amt: 500 })).toThrow(409)
-    expect(api.accounts.getById(a).balance).toBe(90)
+    expect(BankApi.withdrawAccount(id: a.id, amt: 500)).toThrow(409)
+    expect(BankApi.getAccountById(id: a.id).balance).toBe(90)
 
     // The remaining generated routes.
-    api.accounts.update(a, { owner: "bea", ownerName: "Bea", unitPrice: money("12.50"), balance: 91 })
-    expect(api.accounts.getById(a).owner).toBe("bea")
-    let listed = api.accounts.all()
+    BankApi.updateAccount(id: a.id, owner: "bea", ownerName: "Bea", unitPrice: money("12.50"), balance: 91)
+    expect(BankApi.getAccountById(id: a.id).owner).toBe("bea")
+    let listed = BankApi.listAccounts()
     expect(listed.items.length).toBe(1)
-    api.accounts.destroy(a)
-    expect(api.accounts.getById(a)).toThrow(404)
+    BankApi.destroyAccount(id: a.id)
+    expect(BankApi.getAccountById(id: a.id)).toThrow(404)
   }
 }
 

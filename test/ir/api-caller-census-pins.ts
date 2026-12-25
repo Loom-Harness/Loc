@@ -39,8 +39,8 @@
 //
 // `autoFindAll` and `destroy` USED to be in the unreachable class — 104 of the
 // 216 pins were those two routes, together the delete and list paths of every
-// generated system.  Both became reachable (#2429: `api.x.all()` →
-// `GET /api/<aggs>`, `api.x.destroy(id)` → `DELETE /api/<aggs>/{id}`), and both
+// generated system.  Both became reachable (`Api.listXs()` →
+// `GET /api/<aggs>`, `Api.destroyX(id: …)` → `DELETE /api/<aggs>/{id}`), and both
 // are now fully drained.
 //
 // COUNT HISTORY.  216 (#2380, the census) → 210 (#2429, destroy + all reach
@@ -124,13 +124,15 @@ import { CORPUS } from "../fixtures/corpus/manifest.js";
 /** Why an operation is pinned.  Grouped by CLASS — see the header. */
 export const R = {
   /**
+   * UN-AUTHORED — the test body can call the operation by its name, and does
+   * not.  Adding the call rebaselines the case's wire golden on every leg.
+   */
+  unwritten: "un-authored: callable by name; no `test e2e` calls it yet",
+  /**
    * UN-AUTHORED — the auto-`findAll` (`GET /api/<aggs>`, the bare collection
    * root; the paged envelope, or a bare array where `all` is typed `T[]` —
-   * event-sourced / document / subtype).  Reachable since #2429 as
-   * `api.<aggs>.all()`, optionally `all({ page, pageSize, sort, dir })`:
-   * `renderFindCall` routes the `all` find to the root rather than to
-   * `/<aggs>/all`, which is the path no backend mounts and the reason this
-   * class was previously UNREACHABLE.
+   * event-sourced / document / subtype).  Reachable as `Api.list<Aggs>()`,
+   * optionally with `page`, `pageSize`, `sortKey` and `sortDir`.
    *
    * FULLY DRAINED — no pin carries this reason.  Kept, like `crudishUpdate` and
    * `create` below, because the class recurs the moment a new fixture adds an
@@ -138,7 +140,7 @@ export const R = {
    *
    * Two rules the 53 callers had to obey, both learned the hard way and worth
    * repeating for the next one:
-   *   • a read returning MORE THAN ONE row passes `{ sort, dir }`, because the
+   *   • a read returning MORE THAN ONE row passes `sortKey` and `sortDir`, because the
    *     wire golden compares whole bodies and diffs item ORDER as its own
    *     divergence kind.  A bare-ARRAY `all` (event-sourced / document /
    *     embedded / TPC subtype) has no sort param at all, so those are
@@ -147,7 +149,7 @@ export const R = {
    *     capability-filtered fixture asserts it explicitly: a count that skipped
    *     the tenant/criterion predicate is a leak no `items`-only assertion sees.
    */
-  autoFindAll: "un-authored: reachable as api.x.all() — the root list route GET /api/<aggs>",
+  autoFindAll: "un-authored: reachable as Api.listXs() — the root list route GET /api/<aggs>",
   /**
    * UNREACHABLE — a route on the TENANT REGISTRY (`tenancy using
    * <Registry>`).  Enrichment appends the derived self-scope filter `this.id ==
@@ -341,12 +343,8 @@ export const R = {
     "un-authored: all five legs now seed identically (M-T6.37 landed the elixir seeder), so these two collection reads are writable — but adding them rebaselines corpus/seeding's wire golden on every leg, which wants its own PR",
   /**
    * UN-AUTHORED — the canonical destroy (`DELETE /api/<aggs>/{id}`, 204 empty).
-   * Reachable since #2429 as `api.<aggs>.destroy(id)`.  Previously
-   * UNREACHABLE for a subtler reason than a wrong path: the canonical destroy
-   * is not in `agg.operations` at all (lowering keeps it on
-   * `agg.canonicalDestroy`), so the verb was rejected as an unknown method and
-   * the test could not even be written.  The write-path-never-driven class of
-   * `experience_gathered.md` §59.
+   * Reachable as `Api.destroy<Agg>(id: …)`.  The write-path-never-driven class
+   * of `experience_gathered.md` §59.
    *
    * FULLY DRAINED — no pin carries this reason.  Kept because the class recurs
    * on the next `crud` aggregate nothing deletes.
@@ -360,7 +358,7 @@ export const R = {
    * (`corpus/saga`), the caller deletes an unreferenced sibling and the site
    * carries the reproducer instead of an assertion.
    */
-  destroy: "un-authored: reachable as api.x.destroy(id) — the canonical DELETE (204, no body)",
+  destroy: "un-authored: reachable as Api.destroyX(id: …) — the canonical DELETE (204, no body)",
   /**
    * UNREACHABLE — the `when`-gate probe (`GET /api/<aggs>/{id}/can_<op>`).  The
    * e2e DSL exposes no `can*` verb; the gate itself IS exercised (the corpus
@@ -427,7 +425,7 @@ export const R = {
     "DRAINED (dispatch is deferred past the caller's transaction) — kept for recurrence",
   /**
    * UN-AUTHORED — `crud`'s canonical `update` (`POST /api/<aggs>/{id}/update`).
-   * Reachable today (`api.<aggs>.update(id, { … })`), simply never written.
+   * Reachable today (`Api.update<Agg>(id: …, …)`), simply never written.
    * This is the exact route #2342 found carrying TWO contract bugs (a PATCH the
    * spec never advertised, and a 200-with-body against a declared 204) — found
    * by hand precisely because no test called it.  It WAS the highest-value
@@ -440,28 +438,28 @@ export const R = {
    * because the class recurs the moment a new fixture adds a `crud`
    * aggregate without a caller, and the census will name it here.
    */
-  crudishUpdate: "un-authored: reachable as api.x.update(id, {…}) — the zero-caller route of #2342",
-  /** UN-AUTHORED — `GET /api/<aggs>/{id}`.  Reachable as `api.x.getById(id)`;
+  crudishUpdate: "un-authored: reachable as Api.updateX(id: …, …) — the zero-caller route of #2342",
+  /** UN-AUTHORED — `GET /api/<aggs>/{id}`.  Reachable as `Api.getXById(id: …)`;
    *  usually uncalled because the fixture asserts through a find instead.
    *  At zero: the destroy scenarios all read the row back after the DELETE, so
    *  the by-id route came free with the 404 probe. */
-  getById: "un-authored: reachable as api.x.getById(id)",
-  /** UN-AUTHORED — `POST /api/<aggs>` create.  Reachable as `api.x.create({…})`;
+  getById: "un-authored: reachable as Api.getXById(id: …)",
+  /** UN-AUTHORED — `POST /api/<aggs>` create.  Reachable as `Api.createX(…)`;
    *  uncalled on aggregates the fixture never seeds (a subtype, a second
    *  aggregate the scenario reads only).  At zero. */
-  create: "un-authored: reachable as api.x.create({…})",
+  create: "un-authored: reachable as Api.createX(…)",
   /** UN-AUTHORED — a declared repository find.  Reachable as
-   *  `api.x.<find>({…})`.  At zero: a delete is only proven by re-reading
+   *  `Api.<find>(…)`.  At zero: a delete is only proven by re-reading
    *  through EVERY route that used to answer, the declared finds included. */
-  declaredFind: "un-authored: reachable as api.x.<find>({…})",
+  declaredFind: "un-authored: reachable as Api.<find>(…)",
   /** UN-AUTHORED — an event-sourced aggregate's stream read, `GET
    *  /api/<aggs>/{id}/events`, which the scaffold macros print for every
    *  `persistedAs: eventLog` aggregate.  The `event-stream` fixture drives it;
    *  a fixture whose subject is something else leaves it uncalled. */
   eventStream: "un-authored: the scaffolded stream read — driven by the event-stream fixture",
   /** UN-AUTHORED — a declared domain operation.  Reachable as
-   *  `api.x.<op>(id, {…})`.  At zero. */
-  domainOp: "un-authored: reachable as api.x.<op>(id, {…})",
+   *  `Api.<op>X(id: …, …)`.  At zero. */
+  domainOp: "un-authored: reachable as Api.<op>X(id: …, …)",
 } as const;
 
 /** `<case key> → { <derived operationId>: reason }`.  Case keys match
@@ -473,6 +471,9 @@ export const UNCALLED_PINS: Record<string, Record<string, string>> = {
   // Pins for a non-corpus case (`systems/…`, `broad/…`) go here; a corpus
   // fixture's go in its sidecar.
   "systems/ledger": { "route:GET /api/accounts/{id}/events": R.eventStream },
+  "broad/sales-system": {
+    "route:POST /api/workflows/place_order": R.unwritten,
+  },
   "broad/paged-principal": {
     "route:GET /api/requests/{id}": R.getById,
     "route:POST /api/requests/{id}/update": R.crudishUpdate,
@@ -536,29 +537,6 @@ export const UNCALLED_PINS: Record<string, Record<string, string>> = {
           return [op, R[cls as keyof typeof R]];
         }),
       ),
-    ]),
-  ),
-};
-
-/**
- * `api.<slug>.<method>` calls that map to NO derived operation, per case.
- *
- * Such a call credits no coverage, so it must be an explicit, reviewed entry
- * rather than something the census silently drops: a projection read or a
- * workflow run (`apiSurfaceCoverage.notLifted` — the derivation does not cover
- * those route classes yet) is legitimate; anything else means the attribution
- * is broken and an operation is about to look uncovered for the wrong reason.
- */
-export const UNATTRIBUTED_CALLS: Record<string, readonly string[]> = {
-  // Calls for a non-corpus case go here; a corpus fixture's go in its sidecar.
-  // A workflow run: the derivation does not cover that route class.
-  "broad/policy-read-through-service": ["api.openNote.run (no such aggregate)"],
-  "broad/storefront-system": ["api.checkout.run (no such aggregate)"],
-  "broad/names-as-written": ["api.restock.run (no such aggregate)"],
-  ...Object.fromEntries(
-    CORPUS.filter((f) => f.apiCaller?.unattributed).map((f) => [
-      `corpus/${f.id}`,
-      f.apiCaller?.unattributed ?? [],
     ]),
   ),
 };

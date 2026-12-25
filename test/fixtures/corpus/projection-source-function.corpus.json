@@ -8,11 +8,6 @@
     "python"
   ],
   "note": "elixir declares the function outside the projection module, so the call does not compile there",
-  "apiCaller": {
-    "unattributed": [
-      "api.orderLines.list (no such aggregate)"
-    ]
-  },
   "behavioural": {
     "xfail": {
       "elixir": {

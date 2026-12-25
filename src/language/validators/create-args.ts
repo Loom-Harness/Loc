@@ -22,8 +22,8 @@
 // `loom.create-server-field` (`builder-call.ts`), which say whether the name
 // is server-owned or a typo.
 //
-// `api.orders.create({ … })` in a `test e2e` body is an HTTP client call whose
-// argument is the request body; its receiver is a member chain, not an
+// `ui.orders.create({ … })` in a `test e2e` body fills the New page's form; its
+// receiver is a member chain, not an
 // aggregate name, so `factoryCallOf` never matches it.
 
 import { AstUtils, type ValidationAcceptor } from "langium";
