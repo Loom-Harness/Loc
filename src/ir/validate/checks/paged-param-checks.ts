@@ -1,10 +1,11 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { snake } from "../../../util/naming.js";
 import { PAGED_QUERY_PARAMS, pagedReturn } from "../../stdlib/generics.js";
-import type { BoundedContextIR, QueryHandlerIR, TypeIR } from "../../types/loom-ir.js";
+import type { BoundedContextIR, ExprIR, QueryHandlerIR, TypeIR } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { requestRecordFor } from "../../util/handler-contracts.js";
 import { pagingControls } from "../../util/paged-run.js";
-import { walkWorkflowStmtExprsDeep } from "../../util/walk.js";
+import { walkExprDeep, walkWorkflowStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 // ---------------------------------------------------------------------------
@@ -89,12 +90,17 @@ export function validatePagedParamNames(ctx: BoundedContextIR, diags: LoomDiagno
       // A `query` record param rides the query string field by field, so each
       // field is a query key of its own.
       const rec = requestRecordFor(p.type, ctx);
-      const at = { name: h.name, reserved: PAGED_RESERVED_LIST };
+      const name = h.name;
       if (!rec) {
         const key = pagedReservedKey(p.name);
         if (key)
           report(
-            diagMessage("loom.paged-param-reserved#query-handler", { ...at, param: p.name, key }),
+            diagMessage("loom.paged-param-reserved#query-handler", {
+              name,
+              param: p.name,
+              key,
+              reserved: PAGED_RESERVED_LIST,
+            }),
           );
         continue;
       }
@@ -102,24 +108,36 @@ export function validatePagedParamNames(ctx: BoundedContextIR, diags: LoomDiagno
       for (const f of rec.fields) {
         const key = pagedReservedKey(f.name);
         if (!key) continue;
-        const field = { ...at, record: rec.name, field: f.name, key };
-        if (f.name !== key) report(diagMessage("loom.paged-param-reserved#query-record", field));
+        const field = f.name;
+        const record = rec.name;
+        if (f.name !== key)
+          report(
+            diagMessage("loom.paged-param-reserved#query-record", {
+              name,
+              record,
+              field,
+              key,
+              reserved: PAGED_RESERVED_LIST,
+            }),
+          );
         else if (!controls.includes(key))
-          report(diagMessage("loom.paged-param-reserved#no-sort", field));
+          report(diagMessage("loom.paged-param-reserved#no-sort", { name, record, field }));
         else if (f.default || !isControlType(key, f.type))
           report(
             diagMessage("loom.paged-param-reserved#control-type", {
-              ...field,
+              name,
+              record,
+              field,
               type: CONTROL_TYPE[key],
             }),
           );
         declared.add(f.name);
       }
-      const read = controlReadIn(h, p.name, declared);
+      const read = controlReadIn(ctx, h, p.name, declared);
       if (read)
         report(
           diagMessage("loom.paged-param-reserved#control-read", {
-            ...at,
+            name,
             param: p.name,
             field: read,
           }),
@@ -144,15 +162,20 @@ function isControlType(control: string, type: TypeIR): boolean {
 /** The first of the record's `controls` the body reads: the paged read already
  *  takes them, and the record the body sees holds the other fields only. */
 function controlReadIn(
+  ctx: BoundedContextIR,
   h: QueryHandlerIR,
   param: string,
   controls: ReadonlySet<string>,
 ): string | undefined {
   let found: string | undefined;
-  for (const st of h.statements)
-    walkWorkflowStmtExprsDeep(st, (e) => {
-      if (e.kind !== "member" || !controls.has(e.member)) return;
-      if (e.receiver.kind === "ref" && e.receiver.name === param) found ??= e.member;
-    });
+  const visit = (e: ExprIR): void => {
+    if (e.kind !== "member" || !controls.has(e.member)) return;
+    if (e.receiver.kind === "ref" && e.receiver.name === param) found ??= e.member;
+  };
+  eachContextBody(ctx, {}, (b) => {
+    if (b.decl !== h) return;
+    if (b.form === "workflow") for (const st of b.stmts) walkWorkflowStmtExprsDeep(st, visit);
+    else if (b.kind === "handler-answer" && b.form === "expr") walkExprDeep(b.expr, visit);
+  });
   return found;
 }
