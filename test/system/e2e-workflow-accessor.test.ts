@@ -114,12 +114,12 @@ describe("e2e workflow accessor — the three verbs", () => {
     expect(e2e).toContain("await post(`${base}/api/workflows/fulfillment`, {})");
   });
 
-  it("`instances()` GETs the list read", async () => {
+  it("`instances()` GETs every page of the list read", async () => {
     const e2e = await e2eOf(
       sys(`let xs = api.fulfillment.instances()
       expect(xs.length).toBe(0)`),
     );
-    expect(e2e).toContain("await get(`${base}/api/workflows/fulfillment/instances`)");
+    expect(e2e).toContain("await getRows(`${base}/api/workflows/fulfillment/instances`)");
   });
 
   it("`instance(key)` GETs the by-correlation read", async () => {

@@ -142,9 +142,10 @@ describe("direct-table projection — node (Hono/MikroORM)", () => {
 
   it("applies the source's schema filters to the QueryBuilder read", async () => {
     const f = await fileContaining(softDeleteSystem(mikro), "query-projections");
-    // Two direct-table reads (whole-table + grouped), each applying the filters
-    // the Order schema declares — a QueryBuilder is not filtered by itself.
-    expect([...f.matchAll(/await qb\.applyFilters\(\{\}\);/g)].length).toBe(2);
+    // Three direct-table reads (whole-table, grouped, a page of the grouped),
+    // each applying the filters the Order schema declares — a QueryBuilder is
+    // not filtered by itself.
+    expect([...f.matchAll(/await qb\.applyFilters\(\{\}\);/g)].length).toBe(3);
     expect(f).not.toContain("isDeleted");
     const entities = await fileContaining(softDeleteSystem(mikro), "host/entities");
     expect(entities).toContain('"softDeletable": { name: "softDeletable"');

@@ -1,0 +1,59 @@
+// A membership's forms, driven in a browser by `membership-form-ui.pw.ts`: the
+// role is chosen from the `roles { }` catalogue, and a blank or malformed input
+// is named at its field before anything is sent.
+
+system MembershipForm {
+  roles {
+    owner grants [membersManage]
+    admin grants [membersManage]
+    clerk
+  }
+  user { id: string  email: string?  emailVerified: bool?  permissions: string[] }
+
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, founderRole: owner) }
+    sensitivity { pii }
+    permissions { membersManage, found }
+    context People has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
+        name: string
+      }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      policy {
+        write Org requires currentUser.permissions.contains(permissions.found)
+        read Org requires currentUser.permissions.contains(permissions.found)
+        read Member requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
+      }
+    }
+  }
+  api PeopleApi has routes(of: Core)
+  ui Admin has scaffold(subdomains: [Core], api: [PeopleApi]) {
+  }
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [People]
+    dataSources: [state]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+    tenant: header "x-tenant"
+  }
+  deployable web {
+    platform: web
+    design: shadcn
+    targets: d
+    ui: Admin { PeopleApi: d }
+    port: 3001
+    auth: ui
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+  term MemberFounding { plural: MemberFoundings }
+}
