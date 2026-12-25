@@ -43,7 +43,7 @@ The generated wrapper runs, in order:
    before anything else;
 2. **unit of work** — the transaction `bodyIsolation` gives the handler: a
    command handler holds one, a query handler none; the hand-written body reads
-   and writes inside it;
+   and writes inside it, and a store call it does not await rolls it back on node;
 3. **call** — the hand-written body; an unimplemented body answers 501. A
    handler declared `T or E` returns one variant; an `error` variant (the
    step's `declaredErrors`) keeps nothing — the unit of work rolls back, no
@@ -51,7 +51,7 @@ The generated wrapper runs, in order:
    problem+json;
 4. **commit**;
 5. **events** — what `ctx.emit` raised is dispatched once the unit of work has
-   committed. A save the body did not await rolls the unit of work back on node.
+   committed.
 
 A log event and a span go around the call, named by the hatch's owner key
 (`Ctx.Handler`). A hand-written handler that is the one catcher of a declared

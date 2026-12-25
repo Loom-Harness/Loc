@@ -66,9 +66,7 @@ describe("Hono single-row read requires gate", () => {
   // the gate reads it — or the project does not type-check.
   it("binds currentUser from the request before the gate reads it", async () => {
     const rf = await routesFile("requires currentUser.role == agent ");
-    expect(rf).toContain(
-      "const currentUser = work.caller.user;",
-    );
+    expect(rf).toContain("const currentUser = work.caller.user;");
     expect(rf).toContain(
       'if (!((!currentUser.isSystem) && (currentUser.role === "agent"))) throw new ForbiddenError("Forbidden: read Ticket requires currentUser.role == \\"agent\\"");',
     );
