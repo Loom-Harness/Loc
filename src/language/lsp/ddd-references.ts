@@ -9,8 +9,10 @@ import {
 } from "langium";
 import { DefaultReferencesProvider, type LangiumServices } from "langium/lsp";
 import { Location, type Position, type ReferenceParams } from "vscode-languageserver";
-import { isCapability, isImplementsDecl, isMacroCall, type Model } from "../generated/ast.js";
+import { composedFor } from "../composed-roots.js";
+import { isCapability, isMacroCall, type Model } from "../generated/ast.js";
 import { collectMemberUsages, memberDeclAt } from "./member-refs.js";
+import { collectNameSites, declarationAt, USE_SITE_TYPES } from "./name-refs.js";
 
 // ---------------------------------------------------------------------------
 // DddReferencesProvider — extends the default with member-access find-all.
@@ -54,6 +56,12 @@ export class DddReferencesProvider extends DefaultReferencesProvider {
     const extra: Location[] = collectMemberUsages(document, target).map((cst) =>
       Location.create(uri, cst.range),
     );
+    const root = document.parseResult.value as Model;
+    for (const model of [root, ...composedFor(root)]) {
+      const modelUri = AstUtils.getDocument(model).textDocument.uri;
+      for (const site of collectNameSites(model, target, "_"))
+        extra.push(Location.create(modelUri, site.cst.range));
+    }
     if (params.context?.includeDeclaration) {
       const nameNode = this.nameProvider.getNameNode(target);
       if (nameNode) extra.push(Location.create(uri, nameNode.range));
@@ -75,8 +83,8 @@ export class DddReferencesProvider extends DefaultReferencesProvider {
     // so `findDeclaration` won't return it).
     if (isCapability(leaf.astNode) && leaf.text === leaf.astNode.name) return leaf.astNode;
     const declared = this.references.findDeclarations(leaf)[0];
-    if (declared && declared.$type !== "MemberSuffix") return declared;
-    return memberDeclAt(leaf);
+    if (declared && !USE_SITE_TYPES.has(declared.$type)) return declared;
+    return memberDeclAt(leaf) ?? declarationAt(document.parseResult.value, leaf.offset, leaf.text);
   }
 
   /** Every `with <name>` / `implements <name>` capability application across the
@@ -90,9 +98,6 @@ export class DddReferencesProvider extends DefaultReferencesProvider {
       for (const node of AstUtils.streamAllContents(root)) {
         if (isMacroCall(node) && node.name === name) {
           const cst = GrammarUtils.findNodeForProperty(node.$cstNode, "name") ?? node.$cstNode;
-          if (cst) out.push(Location.create(uri, cst.range));
-        } else if (isImplementsDecl(node) && node.cap === name) {
-          const cst = GrammarUtils.findNodeForProperty(node.$cstNode, "cap") ?? node.$cstNode;
           if (cst) out.push(Location.create(uri, cst.range));
         }
       }

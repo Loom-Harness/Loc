@@ -182,3 +182,83 @@ describe("resource index: — validation", () => {
     expect(d).toEqual([]);
   });
 });
+
+const hierarchy = (layout: string, index: string) => `
+  system M {
+    subdomain D {
+      context C has handlers {
+        valueObject Size { w: int  h: int }
+        aggregate Tag has crud { n: string }
+        aggregate Doc has crud { title: string  contains lines: Line[]  entity Line { sku: string } }
+        aggregate Rel has crud { size: Size  sizes: Size[]  tags: Tag id[]  words: string[] }
+        aggregate Log persistedAs: eventLog {
+          note: string
+          create(note: string) { emit Noted { log: id, note: note } }
+          apply(e: Noted) { note := e.note }
+        }
+        published event Noted { log: Log id, note: string }
+        abstract aggregate Unit { code: string }
+        aggregate Truck extends Unit has crud { plate: string }
+        aggregate Van extends Unit has crud { seats: int }
+        abstract aggregate Ghost { label: string }
+      }
+    }
+    api A has routes(of: D)
+    storage pg { type: postgres }
+    resource st { for: C, kind: state, use: pg, ${layout} index: [${index}] }
+    resource lg { for: C, kind: eventLog, use: pg }
+    deployable d { platform: node contexts: [C] dataSources: [st, lg] serves: A port: 4000 }
+  }
+`;
+
+const indexesOf = async (source: string): Promise<string[]> =>
+  [...sqlOf(await generateSystemFiles(source)).matchAll(/CREATE INDEX "(\w+)" ON "c"\."(\w+)"/g)]
+    .map((m) => `${m[2]}:${m[1]}`)
+    .filter((i) => !i.endsWith("_id_idx"))
+    .sort();
+
+describe("resource index: on an aggregate that shares or has no table", () => {
+  it("indexes a sharedTable subtype's field on the root's table", async () => {
+    const source = hierarchy("", "Truck.plate, Truck.code");
+    expect(await indexesOf(source)).toEqual(["unit:unit_code_idx", "unit:unit_plate_idx"]);
+  });
+
+  it("indexes an ownTable base's field on every concrete subtype's table", async () => {
+    const source = hierarchy("inheritanceUsing: { Unit: ownTable },", "Unit.code");
+    expect(await indexesOf(source)).toEqual(["truck:truck_code_idx", "van:van_code_idx"]);
+  });
+
+  it.each([
+    ["shape: { Doc: document },", "Doc.title"],
+    ["shape: { Doc: document },", "Line.sku"],
+    ["shape: { Doc: embedded },", "Line.sku"],
+    ["", "Log.note"],
+    ["inheritanceUsing: { Ghost: ownTable },", "Ghost.label"],
+    ["", "Rel.size"],
+    ["", "Rel.sizes"],
+    ["", "Rel.tags"],
+  ])("refuses an entry no column can carry (%s %s)", async (layout, index) => {
+    expect((await diags(hierarchy(layout, index))).map((d) => d.code)).toEqual([
+      "loom.resource-index-no-column",
+    ]);
+  });
+
+  it("accepts the fields that do have a column", async () => {
+    expect(await diags(hierarchy("shape: { Doc: embedded },", "Doc.title, Rel.words"))).toEqual([]);
+    expect(await diags(hierarchy("shape: { Rel: embedded },", "Rel.size, Rel.tags"))).toEqual([]);
+  });
+});
+
+describe("loom.index-suggestion", () => {
+  it("does not suggest an entry the schema cannot place", async () => {
+    const source = hierarchy("", "Rel.words").replace(
+      "tags: Tag id[]  words: string[] }",
+      "tags: Tag id[]  words: string[] }\n        criterion Tagged(t: Tag id) of Rel = this.tags.contains(t)",
+    );
+    const { model } = await parseString(source, { validate: false });
+    const suggested = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
+      (d) => d.code === "loom.index-suggestion",
+    );
+    expect(suggested).toEqual([]);
+  });
+});

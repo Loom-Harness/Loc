@@ -12,6 +12,9 @@
 //     memo's reader), so the plain foreign key decides;
 //   - a `crossTenant` target, or any target outside a tenancy, is global
 //     too;
+//   - a target with no tenant whose `policy` levels narrow who reads it
+//     (`AggregateIR.reachSlot`) resolves among the rows the writer may read,
+//     so a refusal does not tell apart a hidden row and a missing one;
 //   - a target with no table beside the row (another context's aggregate)
 //     cannot be resolved by the context alone, which `loom.ref-scope-unresolvable`
 //     reports when that target is tenant-scoped.
@@ -54,6 +57,7 @@ import type {
   SystemIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import { isTphConcrete } from "../util/inheritance.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { hasTenantOwned } from "../util/tenant-stance.js";
 import { declaringContext, sharesStorage } from "./gathered-read.js";
@@ -61,9 +65,11 @@ import { declaringContext, sharesStorage } from "./gathered-read.js";
 /** Where a persisted reference must resolve. */
 export type RefScope =
   /** The target is `tenantOwned`: it resolves only among the rows of the
-   *  writing row's tenant. */
+   *  writing row's tenant.  Or it has no tenant and level rules narrow its
+   *  reads: it resolves only among the rows the writer may read. */
   | "row-tenant"
-  /** No tenant constraint: the foreign key admits every existing row. */
+  /** No tenant constraint: the foreign key admits every existing row
+   *  (narrowed to the subtype by `subtypeReferences`). */
   | "global"
   /** The target has no table beside the row, so no write-time check is
    *  possible. */
@@ -91,14 +97,14 @@ export interface ScopedReference {
   scope: RefScope;
 }
 
-type Stance = Pick<AggregateIR, "name" | "capabilities" | "contextFilterOrigins">;
+type Stance = Pick<AggregateIR, "name" | "capabilities" | "contextFilterOrigins" | "reachSlot">;
 
 /** The scope a reference to `target` resolves in when written from `source`,
  *  read off the target alone: a `tenantOwned` target resolves in the row's
  *  tenant when its table lives beside the row (`hosted`), and is unresolvable
  *  otherwise. */
 export function refScopeOf(_source: Stance, target: Stance, hosted: boolean): RefScope {
-  if (!hasTenantOwned(target)) return "global";
+  if (!hasTenantOwned(target) && target.reachSlot === undefined) return "global";
   return hosted ? "row-tenant" : "unresolvable";
 }
 
@@ -171,6 +177,22 @@ export function admittedReferences(
   hosted: readonly AggregateIR[],
 ): ScopedReference[] {
   return scopedReferences(agg, hosted).filter((r) => r.scope === "row-tenant");
+}
+
+/** The references of `agg` the foreign key alone would admit too widely: a
+ *  global reference to a subtype whose table its siblings share.  The save
+ *  asks that the row is of the named subtype. */
+export function subtypeReferences(
+  agg: AggregateIR,
+  hosted: readonly AggregateIR[],
+): ScopedReference[] {
+  const pool = [...hosted];
+  return scopedReferences(agg, hosted).filter((r) => {
+    const target = pool.find((a) => a.name === r.target);
+    return (
+      r.scope === "global" && !r.unchecked && target !== undefined && isTphConcrete(target, pool)
+    );
+  });
 }
 
 function referenceShape(

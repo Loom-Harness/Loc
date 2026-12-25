@@ -48,6 +48,7 @@ import {
   checkDataGridSelection,
   checkFixedSlotArity,
   checkFrontendCollectionOps,
+  checkOperationFormShape,
   checkPrimitiveNamedArgs,
   checkPrimitiveNamedArgValues,
   checkTableFilterSupport,
@@ -273,6 +274,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         valueObjects: new Set(allContexts(loom).flatMap((c) => c.valueObjects.map((v) => v.name))),
         functions: new Set((ui.functions ?? []).map((f) => f.name)),
       };
+      const storesByName = new Map(ui.stores.map((s) => [s.name, s]));
       for (const page of ui.pages) {
         const actionsByName = new Map(page.actions.map((a) => [a.name, a]));
         const ctx: BodyCheckCtx = {
@@ -288,6 +290,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           scope: new Set(),
           where: pageWhere(page),
           actionsByName,
+          storesByName,
         };
         checkBody(page.body, ctx, diags);
         checkBody(page.title, ctx, diags);
@@ -312,6 +315,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkSlotOutsideComponent(page, pageWhere(page), diags);
         checkUnresolvedPageRefs(page, pageWhere(page), callableNames, diags);
         checkFixedSlotArity(page, pageWhere(page), diags);
+        checkOperationFormShape(page, pageWhere(page), diags);
         checkPrimitiveNamedArgs(page, pageWhere(page), diags);
         checkPrimitiveNamedArgValues(page, pageWhere(page), diags);
         checkOfReadResolves(
@@ -423,6 +427,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           scope: new Set(),
           where: `component '${comp.name}'`,
           actionsByName,
+          storesByName,
         };
         checkBody(comp.body, ctx, diags);
         for (const d of comp.derived) checkBody(d.expr, ctx, diags);
@@ -435,6 +440,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkUnknownPageElements(comp, `component '${comp.name}'`, callableNames, diags);
         checkUnresolvedPageRefs(comp, `component '${comp.name}'`, callableNames, diags);
         checkFixedSlotArity(comp, `component '${comp.name}'`, diags);
+        checkOperationFormShape(comp, `component '${comp.name}'`, diags);
         checkOfReadResolves(
           comp,
           `component '${comp.name}'`,
@@ -530,6 +536,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
             scope: new Set(store.state.map((s) => s.name)),
             where: `store '${store.name}'`,
             actionsByName: new Map(store.actions.map((a) => [a.name, a])),
+            storesByName,
           },
           diags,
         );
@@ -564,6 +571,10 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
       }
     }
   }
+  // A component declared outside every `ui` reads its own parameters and state.
+  const noReads: MoneySlotCtx = { aggByName: new Map(), apiParamNames: new Set() };
+  for (const comp of loom.components)
+    checkMoneyInTextSlot(comp, `component '${comp.name}'`, noReads, diags);
 }
 
 /** …with ONE framework carved out.  The walker has no `exprLambda` seam: a

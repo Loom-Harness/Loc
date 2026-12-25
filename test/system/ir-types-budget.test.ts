@@ -43,8 +43,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `stamp` block writes.  An aggregate's `activeUniqueKey` is absent on every
   // aggregate but the system's membership table.  An aggregate's
   // `rowScopeSplit` is absent where no level rule narrows its rows, and each of
-  // its two halves where none narrows that access.
-  "aggregate.ts": 30,
+  // its two halves where none narrows that access.  Its `reachSlot` is absent
+  // where the reach has a tenant floor to sit on, or no rule narrows a read.
+  "aggregate.ts": 31,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -52,7 +53,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // whole level), a row rule's `crossTenant` mark (absent = a share), an event's
   // `crossTenant` mark (absent = a tenant event), a channel's key, a
   // union payload's variants, a monomorphized payload's carrier, a domain
-  // service op's return, a retrieval's criterion, the `declaredPublished`
+  // service op's return and its `origin` (absent on a synthesised op), a retrieval's criterion, the `declaredPublished`
   // mark on an event, enum, value object and record (absent = internal to its
   // context), the shared `Bypassing`
   // stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
@@ -64,7 +65,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `joinsTenancy` with its registry (absent on a context that writes no
   // `has multitenancy`, or names none), and a context's own `readObservers`
   // (absent when it declares none).
-  "context.ts": 34,
+  "context.ts": 35,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -87,8 +88,12 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `responseType` only on an explicit route, `answersId` only on a `create` call,
   // `tenantLink` only on a link to a link-only route in a ui with a tenant
   // switcher, and `startsWorkflow` only on a workflow's start route named as a
-  // `WorkflowForm` operand.
-  "expr.ts": 44,
+  // `WorkflowForm` operand; a literal carries `origin` only where it is the
+  // unknown-permission sentinel, and an `object` `absent` only
+  // where a constructed command leaves an optional field out.  A
+  // variant arm carries `ok` only when it is the `Ok` arm of an operation that
+  // answers nothing.
+  "expr.ts": 47,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
@@ -117,7 +122,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: an operation `emit`'s `inOrg`, absent on every emit outside a
   // `with currentTenant = …` block (the event is raised in the
   // operation's own tenant).
-  "stmt.ts": 10,
+  // A returned match arm's `arms`: present only where the arm's value is itself
+  // a `match`.
+  "stmt.ts": 11,
 
   // Kept: the declared-or-absent system blocks (`user`, `auth`,
   // `theme`, the service principals — absent keeps a system that declares
@@ -126,11 +133,11 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // tenancy registry, the tenancy block's two bindings (a block may bind
   // neither, and a system may declare no block) and the membership entry's
   // `inviteTtl:` (absent = the default lifetime) and `founderRole:` (absent =
-  // a founded tenant invites nobody), a timer's inert clauses, and a storage's instance /
+  // a founded tenant invites nobody), and a storage's instance /
   // connection (absent = derived by the orchestrator), the system's
   // `adapters` (absent when it declares none) and an adapter's `use:` storage
   // (absent when it reaches no `restApi`).
-  "system.ts": 33,
+  "system.ts": 31,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.  A promise's `sweepNotRun` is absent wherever the
@@ -154,9 +161,12 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote;
   // `CommandHandlerIR.isolation`: present only on `isolation(<level>)`;
   // `WorkflowIR.instanceTenancy`: present only on a workflow whose instance
-  // rows carry a tenant; `rateLimit` (command handler, query handler, create):
+  // rows carry a tenant; `branchAnswer` (a create, a command and a query handler):
+  // present only on a body that answers from the branches of its last statement
+  // in a form the frozen targets refuse;
+  // `rateLimit` (command handler, query handler, create):
   // present only on a header with a `rateLimited(…)` clause.
-  "workflow.ts": 16,
+  "workflow.ts": 19,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
   // `single` (only `P.get()`), and `op-call`'s `fromRecord` (only `update(cmd)`).

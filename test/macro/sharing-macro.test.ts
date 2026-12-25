@@ -47,9 +47,9 @@ context C {
     expect(diagnostics.map((d) => d.code)).toContain("loom.shareable-no-tenancy");
   });
 
-  it("refuses `implements shareable`", async () => {
+  it("refuses a hand-written `is shareable`", async () => {
     const { diagnostics } = await parseString(
-      system("", "aggregate Doc is tenantOwned { title: string  implements shareable }"),
+      system("", "aggregate Doc is tenantOwned, shareable { title: string }"),
     );
     expect(diagnostics.map((d) => d.code)).toContain("loom.unknown-capability");
   });

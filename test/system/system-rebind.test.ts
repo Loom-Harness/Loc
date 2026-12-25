@@ -40,7 +40,7 @@ describe("System builder — rebind a construct's reference", () => {
   it("reports the current target and the candidate set", () => {
     const api = find(parse(acme), "Api", "CustomerMgmtApi");
     expect(currentTarget(api, "api" satisfies RebindKind)).toBe("CustomerMgmt");
-    const mods = rebindTargets(parse(acme), "api");
+    const mods = rebindTargets(parse(acme));
     expect(mods).toEqual(expect.arrayContaining(["CustomerMgmt", "Sales"]));
   });
 

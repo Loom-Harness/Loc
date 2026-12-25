@@ -346,12 +346,16 @@ describe("unappliedCapabilityFilters — what a document aggregation would still
     ]);
   });
 
-  it("`ignoring *` waives an anonymous filter too", () => {
+  it("`ignoring *` leaves an anonymous filter to apply too", () => {
+    // `ignoring *` drops what a capability contributed (`ignoringDrops`), and no
+    // capability contributed this one.
     const anon = agg({
       contextFilters: [{} as never],
       contextFilterOrigins: [],
     } as Partial<EnrichedAggregateIR>);
-    expect(unappliedCapabilityFilters(proj({ bypassAll: true }), anon)).toEqual([]);
+    expect(unappliedCapabilityFilters(proj({ bypassAll: true }), anon)).toEqual([
+      "a 'filter' on 'Order'",
+    ]);
   });
 
   it("deduplicates two predicates from the SAME capability into one label", () => {

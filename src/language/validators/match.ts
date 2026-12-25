@@ -10,12 +10,15 @@ import {
   type CallSuffix,
   type ExpectStmt,
   type Expression,
+  isBoolLit,
   isCallSuffix,
+  isDecLit,
   isExpectStmt,
   isIntLit,
   isMemberSuffix,
   isNameRef,
   isPostfixChain,
+  isStringLit,
   isTestE2E,
   type MatchExpr,
   type MemberSuffix,
@@ -24,7 +27,10 @@ import {
   type TestE2E,
 } from "../generated/ast.js";
 import { isSettleMatch } from "../settle-line.js";
+import { comparable, envForNode, isAssignable, typeOf, typeToString } from "../type-system.js";
 import { typingFor } from "../typing/shared.js";
+import { canPromoteLiteralTo } from "./_shared.js";
+import { misfit } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 
 export function checkMatchExpressions(model: Model, accept: ValidationAcceptor): void {
@@ -311,6 +317,67 @@ export function checkExpectMatcher(model: Model, accept: ValidationAcceptor): vo
     }
   }
 }
+
+/** Matchers comparing the subject with their one argument. */
+const COMPARING_MATCHERS: ReadonlySet<string> = new Set([
+  "toBe",
+  "toBeGreaterThan",
+  "toBeGreaterThanOrEqual",
+  "toBeLessThan",
+  "toBeLessThanOrEqual",
+  "toContain",
+]);
+
+/** In a unit `test`, a matcher's argument must be a value the subject can
+ *  meet, as an `==` operand must (for `toContain`, one the collection can
+ *  hold).  The assertion renders into compiled code, where a misfit either does
+ *  not compile or fails for a reason the test does not name.  A literal
+ *  argument is judged on the resolved IR (`checkMatcherLiteralType`), and a
+ *  string literal stands for an id or a point in time.  A `test e2e` reads wire
+ *  values, whose types are not the model's, and is not judged. */
+export function checkMatcherArgTypes(model: Model, accept: ValidationAcceptor): void {
+  for (const stmt of modelContents(model)) {
+    if (!isExpectStmt(stmt) || isTestE2E(stmt.$container)) continue;
+    const matcher = trailingMatcher(stmt.expr);
+    const arg = matcher?.args[0]?.value;
+    if (!matcher || !arg || !COMPARING_MATCHERS.has(matcher.member)) continue;
+    if (!isPostfixChain(stmt.expr)) continue;
+    const subject = stmt.expr.head;
+    // Only `expect(<subject>)[.not].<matcher>(…)`: a longer chain reads on.
+    if (stmt.expr.suffixes.length !== (isNegated(stmt.expr) ? 2 : 1)) continue;
+    const env = envForNode(stmt);
+    let expected = typeOf(subject, env);
+    if (matcher.member === "toContain") {
+      const held = expected.kind === "optional" ? expected.inner : expected;
+      if (held.kind === "array") expected = held.element;
+    }
+    if (expected.kind === "unknown") continue;
+    const bad = misfit(
+      arg,
+      env,
+      (t, e) =>
+        isLiteralValue(e) ||
+        comparable(expected, t) ||
+        isAssignable(t, expected) ||
+        isAssignable(expected, t) ||
+        canPromoteLiteralTo(e, expected),
+    );
+    if (!bad) continue;
+    accept(
+      "error",
+      diagMessage("loom.matcher-type-mismatch#argument", {
+        actual: subject.$cstNode?.text ?? "",
+        type: typeToString(expected),
+        matcher: matcher.member,
+        argType: typeToString(bad.type),
+      }),
+      { node: bad.node, code: "loom.matcher-type-mismatch" },
+    );
+  }
+}
+
+const isLiteralValue = (e: Expression | undefined): boolean =>
+  isStringLit(e) || isIntLit(e) || isDecLit(e) || isBoolLit(e);
 
 /** The grammar's `ThrowKind` slot is reachable on ANY member call — it had to
  *  be, because `precondition` / `invariant` are hard keywords that no ordinary

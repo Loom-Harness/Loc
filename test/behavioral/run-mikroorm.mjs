@@ -40,13 +40,19 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes, otherTenantCredentials, resetDatabase, awaitOutboxDrained, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
+import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, fileProbesOf, otherTenantCredentials, resetDatabase, awaitOutboxDrained, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
+import { reportKeyedIsolation } from "./keyed-isolation.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runFileAccessChecksOnMikroorm } from "./file-access.mjs";
-import { reportChecks, runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
+import { runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
+import { runEffectKeyOwnerChecksOnMikroorm } from "./effect-key-owners.mjs";
 import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
+import { runMikroInstanceFreshnessChecks } from "./instance-freshness-mikroorm.mjs";
+import { reportChecks } from "./mikro-app.mjs";
+import { runWorkflowStoreChecksOnMikroorm } from "./workflow-stores.mjs";
+import { runSaveAfterDeleteChecksOnPostgres } from "./save-after-delete.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -217,7 +223,7 @@ async function waitForHealth(base, timeoutMs = 30_000) {
 
 /** The e2e-run entry (bundled by esbuild): loads the emitted api suite and
  *  dispatches each request over real HTTP at the booted Hono/mikroorm server. */
-function entrySource(e2eFile, bearerToken, hasAuth, authzLadder, unauthorizedCreds, otherTenantCreds, mountsFiles) {
+function entrySource(e2eFile, bearerToken, hasAuth, authzLadder, unauthorizedCreds, otherTenantCreds, fileProbes) {
   const J = JSON.stringify;
   const bearerEnv = bearerToken ? `, E2E_BEARER_TOKEN: ${J(bearerToken)}` : "";
   return `
@@ -260,7 +266,7 @@ export async function run() {
   const results = await runTests(cases);
   // RS-9 — appended AFTER the tier so the probes never shift the ordinals the
   // golden aligns on, and so a failing tier is diagnosed on its own requests.
-  await __frameworkProbes(dispatch, { auth: ${J(!!hasAuth)}, files: ${J(!!mountsFiles)}, filesBase: "/api" });
+  await __frameworkProbes(dispatch, { auth: ${J(!!hasAuth)}, files: ${J(fileProbes)}, filesBase: "/api" });
   // M-T9.28 — the authorization ladder, on the cases that declare one.  Runs
   // last and off the RECORDER (see __authzLadder) so it neither shifts wire
   // ordinals nor perturbs the tier it follows.
@@ -340,8 +346,8 @@ async function runCase(c) {
     // Drives the anonymous `/api/auth/me` probe — see __frameworkProbes.
     const hasAuth = /\n\s*auth:\s*required\b/.test(c.source);
     // Does this deployable mount the /files pair (M-T6.39)?  Drives the
-    // absent-file probe — see __frameworkProbes.
-    const mountsFiles = mountsFileRoutes(c.source);
+    // file probes — see __frameworkProbes.
+    const fileProbes = fileProbesOf(c);
     const oidcEnv =
       isOidc && oidc
         ? { OIDC_ISSUER: oidc.issuer, OIDC_CLIENT_ID: "loom-behavioural", NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" }
@@ -395,7 +401,7 @@ async function runCase(c) {
         AUTHZ_LADDERS[c.name] ?? null,
         unauthorizedCredentials(isOidc ? "oidc" : hasAuth ? "devstub" : "none", isOidc && oidc ? oidc.unauthorizedToken : null),
         otherTenantCredentials(isOidc ? "oidc" : hasAuth ? "devstub" : "none"),
-        mountsFiles,
+        fileProbes,
       ),
     );
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
@@ -526,6 +532,14 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
   deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT));
 }
 
+// Whose an effect key is (effect-key-owners.mjs): one `Idempotency-Key` from two
+// callers and at two workflows, which a `test e2e` block cannot send.
+let effectKeysBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("effect-key-owners"))) {
+  process.stdout.write("\n▶ effect-key-owners  [mikroorm]\n");
+  effectKeysBad = !reportChecks(await runEffectKeyOwnerChecksOnMikroorm({ databaseUrl: DATABASE_URL }));
+}
+
 // Folds of one row over two connections are each kept (fold-concurrency.mjs), on
 // both adapters: the row lock needs the real Postgres this leg has.
 let foldsBad = false;
@@ -534,8 +548,39 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("fold-concurrency"))) 
   foldsBad = !reportChecks(await runFoldConcurrencyChecksOnPostgres({ databaseUrl: DATABASE_URL }));
 }
 
+// A reaction continues the stored instance, not the copy this process loaded
+// (instance-freshness-mikroorm.mjs): the case needs a write beside the server.
+let freshnessBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("instance-freshness"))) {
+  process.stdout.write("\n▶ instance-freshness  [mikroorm]\n");
+  freshnessBad = !reportChecks(await runMikroInstanceFreshnessChecks(DATABASE_URL, PORT));
+}
+
+// The checks of the workflow instances' and the outbox's stores
+// (workflow-stores.mjs): the outbox's is a rendered module no generated app emits.
+let storesFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("workflow-stores"))) {
+  process.stdout.write("\n▶ workflow-stores  [mikroorm]\n");
+  const checks = await runWorkflowStoreChecksOnMikroorm({ databaseUrl: DATABASE_URL });
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) storesFailed = 1;
+}
+
+// A deleted row stays deleted when a save races the delete (save-after-delete.mjs),
+// on both adapters: the race needs the real Postgres this leg has.
+let deletesBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("save-after-delete"))) {
+  process.stdout.write("\n▶ save-after-delete  [drizzle and mikroorm]\n");
+  deletesBad = !reportChecks(await runSaveAfterDeleteChecksOnPostgres({ databaseUrl: DATABASE_URL }));
+}
+
 const wireBad = await wire.finish();
 
+// Two keyed requests at once, on both adapters, against this leg's Postgres.
+const keyedBad = only.length === 0 ? await reportKeyedIsolation(DATABASE_URL) : 0;
 // The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
 // they need, with two roles in it.
 let jobsFailed = 0;
@@ -564,5 +609,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || deadLettersBad || foldsBad || filesFailed || jobsFailed || migrateFailed ? 1 : 0,
+  failed || deadLettersBad || effectKeysBad || foldsBad || deletesBad || freshnessBad || filesFailed || storesFailed || jobsFailed || migrateFailed || keyedBad > 0
+    ? 1
+    : 0,
 );

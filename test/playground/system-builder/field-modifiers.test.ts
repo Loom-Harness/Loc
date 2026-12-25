@@ -42,7 +42,7 @@ const SRC = `system Shop {
       customerId: Customer id
       // how much, in the order's currency
       total: decimal = 0
-      ssn: string sensitive(pii) secret mask unless currentUser.isAdmin
+      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin
       status: string   // draft | placed | shipped
       qty: int check qtyPositive: qty > 0
       note: string
@@ -144,8 +144,10 @@ describe("field modifiers — default", () => {
     expectHunk(
       SRC,
       out,
-      ["      ssn: string sensitive(pii) secret mask unless currentUser.isAdmin"],
-      ['      ssn: string sensitive(pii) secret = "redacted" mask unless currentUser.isAdmin'],
+      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
+      [
+        '      ssn: string sensitive(pii) of this secret = "redacted" mask unless currentUser.isAdmin',
+      ],
     );
   });
 
@@ -285,8 +287,8 @@ describe("field modifiers — mask unless", () => {
     expectHunk(
       SRC,
       out,
-      ["      ssn: string sensitive(pii) secret mask unless currentUser.isAdmin"],
-      ["      ssn: string sensitive(pii) secret mask unless currentUser.isOwner"],
+      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
+      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isOwner"],
     );
   });
 
@@ -295,8 +297,8 @@ describe("field modifiers — mask unless", () => {
     expectHunk(
       SRC,
       out,
-      ["      ssn: string sensitive(pii) secret mask unless currentUser.isAdmin"],
-      ["      ssn: string sensitive(pii) secret"],
+      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
+      ["      ssn: string sensitive(pii) of this secret"],
     );
     expect(modsOf(out as string, "ssn")).toMatchObject({ maskUnless: null, access: "secret" });
   });
@@ -320,8 +322,8 @@ describe("field modifiers — access", () => {
     expectHunk(
       SRC,
       out,
-      ["      ssn: string sensitive(pii) secret mask unless currentUser.isAdmin"],
-      ["      ssn: string sensitive(pii) token mask unless currentUser.isAdmin"],
+      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
+      ["      ssn: string sensitive(pii) of this token mask unless currentUser.isAdmin"],
     );
   });
 
@@ -330,8 +332,8 @@ describe("field modifiers — access", () => {
     expectHunk(
       SRC,
       out,
-      ["      ssn: string sensitive(pii) secret mask unless currentUser.isAdmin"],
-      ["      ssn: string sensitive(pii) mask unless currentUser.isAdmin"],
+      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
+      ["      ssn: string sensitive(pii) of this mask unless currentUser.isAdmin"],
     );
     expect(modsOf(out as string, "ssn").access).toBeNull();
   });
@@ -347,7 +349,15 @@ describe("field modifiers — access", () => {
 describe("field modifiers — sensitive", () => {
   it("adds a tag clause to a bare field", () => {
     const out = setFieldSensitivity(SRC, "aggregate", "Order", fieldIndex("note"), ["pii"]);
+    // `Order` names a customer, so whose data the note is stays the author's to say:
+    // the validator asks for it (`loom.sensitive-subject-missing`).
     expectHunk(SRC, out, ["      note: string"], ["      note: string sensitive(pii)"]);
+  });
+
+  it("says `of this` itself only where the row names no other", () => {
+    const alone = SRC.replace("customerId: Customer id", "customer: string");
+    const out = setFieldSensitivity(alone, "aggregate", "Order", fieldIndex("note"), ["pii"]);
+    expectHunk(alone, out, ["      note: string"], ["      note: string sensitive(pii) of this"]);
     expectCommentsIntact(out);
   });
 
@@ -356,8 +366,8 @@ describe("field modifiers — sensitive", () => {
     expectHunk(
       SRC,
       out,
-      ["      ssn: string sensitive(pii) secret mask unless currentUser.isAdmin"],
-      ["      ssn: string sensitive(pii, phi) secret mask unless currentUser.isAdmin"],
+      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
+      ["      ssn: string sensitive(pii, phi) of this secret mask unless currentUser.isAdmin"],
     );
     expect(modsOf(out as string, "ssn").sensitivity).toEqual(["pii", "phi"]);
   });
@@ -367,7 +377,7 @@ describe("field modifiers — sensitive", () => {
     expectHunk(
       SRC,
       out,
-      ["      ssn: string sensitive(pii) secret mask unless currentUser.isAdmin"],
+      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
       ["      ssn: string secret mask unless currentUser.isAdmin"],
     );
     expect(setFieldSensitivity(out as string, "aggregate", "Order", fieldIndex("ssn"), [" "])).toBe(
@@ -462,7 +472,7 @@ describe("field modifiers — composition", () => {
     expectHunk(
       SRC,
       src,
-      ["      ssn: string sensitive(pii) secret mask unless currentUser.isAdmin"],
+      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
       ["      ssn: string"],
     );
     expectCommentsIntact(src);
@@ -514,7 +524,7 @@ describe("field modifiers — events share the Property rule", () => {
       EVT,
       src,
       ["    event OrderPlaced { at: datetime, by: string }"],
-      ['    event OrderPlaced { at: datetime, by: string sensitive(pii) = "system" }'],
+      ['    event OrderPlaced { at: datetime, by: string sensitive(pii) of this = "system" }'],
     );
   });
 });
@@ -552,8 +562,8 @@ describe("field modifiers — guards", () => {
     expect(setFieldMask(SRC, "aggregate", "Nope", 0, "true")).toBeNull();
     expect(setFieldAccess(SRC, "aggregate", "Nope", 0, "secret")).toBeNull();
     expect(setFieldSensitivity(SRC, "aggregate", "Nope", 0, ["pii"])).toBeNull();
-    // `repository` is not a Property-bearing kind.
-    expect(setFieldDefault(SRC, "repository", "Order", 0, "1")).toBeNull();
+    // `workflow` is not a Property-bearing kind.
+    expect(setFieldDefault(SRC, "workflow", "Order", 0, "1")).toBeNull();
   });
 });
 

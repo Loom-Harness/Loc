@@ -1122,6 +1122,50 @@ write = the same, over the write rules
   rows says so in code, `X.all(C) ignoring tenantOwned`, behind a permission.
   See [`tenancy.md`](tenancy.md#the-policy--block--levels-row-rules-and-deny).
 
+#### Rules without a tenant
+
+The level rules do not need a tenancy. On an aggregate with no tenant the floor
+is every row, so `local` is every row, `own` the rows the caller created, and a
+caller no `when` admits reads nothing. "Each user sees their own orders" is one
+rule:
+
+```ddd
+context Sales has handlers {                       // no `tenancy` in the system
+  aggregate Order is attributed has crud { note: string  open: bool }
+  policy {
+    allow own on Order when currentUser.role == buyer
+    allow local on Order when currentUser.role == admin
+    allow local on Order as o when currentUser.role == clerk where o.open
+    allow write own on Order when currentUser.role == buyer
+  }
+}
+```
+
+```ts
+// sales/read-scopes.ts, node
+export function orderScope(_use: ScopeUse = {}): SQL | undefined {
+  return and(
+    or((requireCurrentUser().isSystem === true ? sql`true` : sql`false`), or(or(and((requireCurrentUser().role === "buyer" ? sql`true` : sql`false`), eq(schema.orders.createdBy, requireCurrentUser().id)), (requireCurrentUser().role === "admin" ? sql`true` : sql`false`)), and((requireCurrentUser().role === "clerk" ? sql`true` : sql`false`), eq(schema.orders.open, true)))),
+  );
+}
+```
+
+- **Every read and write follows it**: the list and its total, by id (404), a
+  criterion read, a projection's count, the change history, an update and a
+  delete. No `ignoring` drops it.
+- **The system principal** (a listener, a timer) reads every row, so it can load
+  what another user wrote.
+- **A reference** to such a row resolves among the rows its writer may read, so a
+  refusal (422) does not tell a hidden row from a missing one.
+- **Live events** of the aggregate reach a browser as a name and an id, and the
+  page reads the row again as its caller.
+- **Not without a tenant**: a share (`allow on X as x where …`), whose proof needs
+  the row's tenant. Write a level with a `where` instead.
+- In a system **with** a tenancy such an aggregate is shared data: a rule on it
+  reads the token's `permissions` or the caller's id, not `currentUser.role`,
+  which is a role inside one tenant (`loom.tenancy-tenantless-gate`).
+- Node only: a frozen backend refuses the rule (`loom.target-frozen-unsupported`).
+
 A named policy function called inside a `where` (on the row, or on an `X id` it
 dereferences with `exists`) is inlined into the query predicate:
 
@@ -1217,6 +1261,12 @@ policy {
 - **`deny write on X`** denies **write** only: reads still work, but every instance
   mutation (update-style ops, `destroy`, applier dispatch) 404s.
 <!-- gate: `test/fixtures/corpus/policy-deny.ddd` -->
+
+**A body that only reads a row loads it under the read scope.** `let b = Badge.get(id)`
+in a workflow or handler answers every row the caller may read, as `GET` does. It
+takes the write scope only when that body changes, deletes or saves the row. A
+workflow's loads are therefore always reads: the handler of a command it sends
+loads the row for itself.
 
 **Every mutation re-checks the write scope, whatever loaded the row.** A workflow
 command or `commandHandler` can hold a row no write-scope load produced — one
@@ -1324,12 +1374,15 @@ still drops a masked field's change from the history for a caller who fails the
 predicate.
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
 
+On **node** the redaction is in the aggregate's serializer,
+`<context>/<aggregate>.wire.ts`: each masked field is one expression, and a
+second function gives the full copy the audit trail stores
+([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)).
+
 ```ts
-// generated (Hono) — the aggregate's read serializer
-toWireMasked(root: Person, currentUser: User | null): unknown {
-  const wire = this.toWire(root) as Record<string, unknown>;
-  if (!(currentUser !== null && ((currentUser.permissions).includes("hr.salaryUnmask")))) wire.salary = null;
-  return wire;
+// generated (Hono) — people/person.wire.ts
+export function personWire(person: Person, currentUser: User | null) {
+  return wire({ id: person.id as string, name: person.name, salary: currentUser !== null && ((currentUser.permissions).includes("hr.salaryUnmask")) ? person.salary.toFixed(4, Decimal.ROUND_HALF_EVEN) : null, rowVersion: person.rowVersion });
 }
 ```
 
@@ -1416,9 +1469,9 @@ The root's response serializer is then the redacting one, even when no root fiel
 is masked, and it descends into the containment:
 
 ```ts
-// generated (Hono) — `toWireMasked`
-for (const entry of (wire["comments"] ?? []) as Record<string, unknown>[]) {
-  if (!(currentUser !== null && (currentUser.role === "agent"))) entry.internal = null;
+// generated (Hono) — people/ticket.wire.ts
+export function ticketWire(ticket: Ticket, currentUser: User | null) {
+  return wire({ id: ticket.id as string, subject: ticket.subject, rowVersion: ticket.rowVersion, comments: ticket.comments.map((e: Comment) => ({ id: e.id as string, body: e.body, internal: currentUser !== null && (currentUser.role === "agent") ? e.internal : null })) });
 }
 ```
 
@@ -1433,6 +1486,7 @@ wire =
   end)
 ```
 
+Node writes the part's masked member inside the root's serializer, as above;
 Python walks the same plan in `to_wire_masked`; .NET wraps the part's argument
 inside the inlined `new CommentResponse(...)` projection; Java gives
 `CommentResponse` its own `fromMasked`, which the root's `fromMasked` maps the
@@ -1527,9 +1581,8 @@ aggregate Employee is optimisticallyConcurrent, has crud {
 ```
 
 ```ts
-// generated (Hono) — the masked serializer nulls the derived too
-if (!(currentUser !== null && ((currentUser.permissions).includes("hr.unmask")))) wire.salary = null;
-if (!(currentUser !== null && ((currentUser.permissions).includes("hr.unmask")))) wire.band = null;
+// generated (Hono) — the serializer's `band` member redacts too
+band: currentUser !== null && ((currentUser.permissions).includes("hr.unmask")) ? employee.band : null
 ```
 
 **Who may change a masked field.** Choosing the stored value counts as sending
@@ -1545,6 +1598,9 @@ operation reset() { pay := 0 }                                                  
 A [named policy function](#named-policy-functions) called on a masked field is
 read as if its body stood there: its result is refused, hidden or gated like the
 comparison it makes.
+
+Why one analysis and not a check per position, and why `exposed(…)` is the only
+way out: [D-MASK-FLOW](decisions/D-MASK-FLOW.md).
 
 #### What an `exists` tells
 
@@ -1949,6 +2005,44 @@ When an aggregate operation references `currentUser`, the route
 handler reads `c.get("currentUser") as User` at the top and passes
 it as the trailing argument to the aggregate method.
 
+### A caller without an optional claim
+
+A caller may lack an optional claim, and a role outside the `roles { }`
+catalogue counts as absent too. What an authorization predicate asks of a claim
+that is not there is **unknown**, and a grant admits only on **true**: the test
+refuses the caller however it is written. Only `== null` and `!= null` ask
+whether the claim is there. This holds in every gate (`requires` on an
+operation, a create, a destroy, a handler, a workflow start or a page), in
+`policy { read X requires … }`, in a rule's `when` and `where`, in
+`mask unless`, and through a policy function, a criterion or a local that is
+given the claim.
+
+```ddd
+user { id: string  tenantId: string  desk: string? }
+// …
+operation close() requires currentUser.desk != "north" { }
+policy { allow local on Visit as v where v.desk != currentUser.desk }
+```
+
+```ts
+// node — the gate, and the filter of the read
+if (!((currentUser.desk !== null) && (currentUser.desk !== "north"))) throw new ForbiddenError(…);
+and((currentUser.desk != null ? sql`true` : sql`false`), ne(schema.visits.desk, currentUser.desk))
+```
+
+| Written | A caller without `desk` |
+|---|---|
+| `currentUser.desk != "north"`, `!(currentUser.desk == "north")`, `currentUser.desk < "z"` | refused |
+| `currentUser.desk != "north" \|\| currentUser.id == "una"` | the second test decides |
+| `currentUser.desk == null` | admitted |
+
+To admit a caller without the claim, say so:
+`currentUser.desk == null || currentUser.desk != "north"`.
+The rule is written into the predicates once, before any renderer reads them
+(`claimAwareView`, `src/ir/plan/absent-claims.ts`). The frozen backends compare
+with null instead.
+<!-- gate: `test/fixtures/corpus/absent-claim-rules.ddd`, `test/fixtures/corpus/absent-claim-stream.ddd`, `test/ir/absent-claims.test.ts` -->
+
 ### Absent claims (generated OIDC verifier)
 
 A claim the verified token does not carry becomes the field's **null**, never
@@ -2053,7 +2147,8 @@ catalogue) from the realm's default group. `emailVerified` is
 then read from the realm's own verified flag, so a registered user binds an
 invite only once an admin marks the e-mail verified. Under a tenancy with a
 `membership using` entry, the demo tenant also holds a pending invite per role
-for that user's e-mail; the first sign-in binds it.
+for that user's e-mail; the first sign-in binds it. `demo` and `demo-admin` get the
+first role of the catalogue there, and `demo-other` gets it in the second tenant.
 
 ```ddd
 roles { admin grants [membersManage]  clerk }
@@ -2379,6 +2474,13 @@ auth { oidc { issuer: env("OIDC_ISSUER") clientId: "gate" audience: env("OIDC_AU
 
 A literal value needs no check: it is its own fallback.
 
+The node backend also runs the browser sign-in, so it checks two more settings
+the same way: an `env("…")`-bound `clientId`, and `OIDC_REDIRECT_URI`. The
+latter falls back to `http://localhost:3000/api/auth/callback`, so an unset one
+stops the start only under `NODE_ENV=production`, which the generated image
+sets; an empty one always does. It logs every missing setting before it exits.
+<!-- gate: `test/generator/typescript/auth-oidc-boot-settings.test.ts` -->
+
 ## Token audience (`aud`)
 
 `oidc { audience: … }` is the token's intended recipient. When it resolves to a
@@ -2420,7 +2522,8 @@ by setting `OIDC_AUDIENCE` in compose — no `.ddd` edit, no rebuild.
 > **A rejected token is logged.** Every verifier still answers a failed
 > verification with 401 (never 500), and now also logs the catalog event
 > `auth_token_rejected` at `debug` with a `reason` field (`unexpected "aud"
-> claim value`, `Audience doesn't match`, a discovery failure, …). Set
+> claim value`, `Audience doesn't match`, …; on the frozen backends also a
+> discovery failure). Set
 > `LOG_LEVEL=debug` to see why a token was refused.
 >
 > **An ID token is not a credential.** The node verifier refuses a token whose
@@ -2551,7 +2654,7 @@ loom.api-call-principal-unsupported S/shopSvc: 'onPoke.create(p: Poked)' on depl
 calls 'tenants', which 'netSvc' serves with 'auth: required'.  A typed call forwards the
 caller's own credential, and an event reactor (…) has none, so the call would answer 401.
 Make the call from a command workflow or handler, or drop 'auth: required' on 'netSvc'.
-A service credential for reactor callers is tracked in #4804.
+A service credential for reactor callers is not supported yet.
 ```
 
 ## Auth routes
@@ -2600,12 +2703,42 @@ The handshake is hardened by default (no knobs):
   On node, tabs that renew at the same moment share one exchange, because they
   present the same cookie and the token is good for one. The bundled dev realm
   of an all-node system refuses a spent token; a real IdP decides that itself.
-- **Sign-out revokes the refresh token** (node) — `/api/auth/logout` sends the
-  refresh token to the IdP's revocation endpoint (RFC 7009) when discovery names
-  one, so a copy of it cannot open a new session. Both cookies are cleared
-  whatever the IdP answers, and sign-out waits for it 2 seconds at most; a
-  failure is logged as `auth_revoke_failed`. The access token stays valid until
-  it expires, and the IdP's own session stays open.
+- **A token larger than one cookie** (node) — a browser silently drops a cookie
+  over 4096 bytes, so a longer access token is split over `session`, `session.1`
+  and `session.2` (12,000 bytes together). A larger one fails the sign-in and
+  logs `auth_sign_in_failed`. A proxy may allow less: nginx refuses a `Cookie`
+  header over 8 KB unless `large_client_header_buffers` says otherwise.
+- **An identity provider that can't be reached is a 503** (node), never a 401 or
+  a sign-out: no answer within 5 seconds, a 5xx, or a discovery or key document
+  that can't be read. It holds for `/api/auth/login`, `/api/auth/refresh`, which
+  keeps the cookies, and any request whose token can't be checked because the
+  signing keys were never read. Keys already read keep working. The answer is
+  `problem.unavailable` with `Retry-After`; `/api/auth/callback` sends the
+  browser back to the app instead. The log names the host and the innermost
+  cause:
+
+  ```json
+  {"level":"error","event":"identity_provider_unavailable","host":"id.example.com","path":"/realms/shop/.well-known/openid-configuration","reason":"getaddrinfo ENOTFOUND id.example.com"}
+  ```
+  <!-- gate: `test/generator/typescript/auth-oidc-keys-outage.test.ts` -->
+- **Sign-out ends the session everywhere it can** (node) — `/api/auth/logout`
+  clears the cookies, sends the refresh token to the IdP's revocation endpoint
+  (RFC 7009) when discovery names one, and then sends the browser on to the IdP's
+  `end_session_endpoint` (OpenID Connect RP-Initiated Logout), which ends the
+  IdP's own session and returns to the app. Without that, the next person at the
+  browser would be signed straight back in. When the IdP offers no such endpoint,
+  or doesn't say so in time, the next sign-in from this browser sends
+  `prompt=login`, so the IdP asks for the password. There is no setting for this.
+  - The request carries the ID token as `id_token_hint`, so the IdP doesn't ask
+    whether to sign out. It is kept in an HttpOnly cookie that only
+    `/api/auth/logout` receives.
+  - `post_logout_redirect_uri` is `OIDC_POST_LOGIN_REDIRECT`, read against the
+    origin of `OIDC_REDIRECT_URI`. **Register it with the IdP**; Keycloak uses the
+    client's valid redirect URIs unless you list others.
+  - Other apps that share the IdP's session are signed out of it as well.
+  - Sign-out waits 2 seconds at most for the IdP; a failed revocation is logged
+    as `auth_revoke_failed`. The access token stays valid until it expires.
+  <!-- gate: `test/e2e/auth-oidc-e2e.test.ts` -->
 - **`Secure` cookies, gated on the deploy flag** — the session, refresh and
   PKCE cookies carry `Secure` (and `SameSite=Lax`, so the IdP's redirect back
   to `/callback` still carries them) unless `SECURE_TRANSPORT` is
@@ -2619,6 +2752,27 @@ The handshake is hardened by default (no knobs):
 Hono, .NET, Java/Spring, Python/FastAPI and Phoenix each emit the handshake
 with these three properties.
 <!-- gate: `test/harness/fake-oidc.test.ts` (the code-flow driver every backend's behavioural leg runs, proven against hand-written handshakes) -->
+
+### When a sign-in fails, and when a session ends
+
+On node the cookies of a sign-in carry its `state` in their name, so two tabs can
+sign in at once; they last 30 minutes. A sign-in that cannot be finished (an
+unknown `state`, a refusal by the IdP, a failed code exchange) goes back to the
+page it started from, or to `OIDC_POST_LOGIN_REDIRECT`, with `signInFailed=1` in
+the query, and logs `auth_sign_in_failed` with the reason:
+
+```http
+GET /api/auth/callback?error=access_denied&state=…
+302 Location: https://app.example.com/orders?signInFailed=1
+```
+
+The React app shows "Signing in did not work. Please try again." above the
+Sign in button and takes the mark off the address. It also goes to the Sign in
+screen when a request answers 401 and the session cannot be renewed, for example
+after a sign-out in another tab; a tab notices at its next request. A tenant
+chosen in the [tenant switcher](language-reference/15-ui-pages-structure.md#the-tenant-switcher)
+is dropped when a different user signs in on the tab.
+<!-- gate: `test/harness/fake-oidc.test.ts` -->
 
 ### Requests from another origin's page
 

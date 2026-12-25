@@ -23,7 +23,7 @@ export const REFUSAL_WHY = {
 
 export interface RefusalDetail {
   /** The construct / action the user was editing — "aggregate Order",
-   *  "field total", "+ Repository". */
+   *  "field total", "+ Workflow". */
   what: string;
   why: string;
   /** The source at the time of the refusal and the rejected candidate, when

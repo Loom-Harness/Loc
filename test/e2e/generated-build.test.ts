@@ -308,7 +308,7 @@ describe.skipIf(!ENABLED)(
       },
     );
 
-    // Lifecycle stamping (capabilities.md) — `is timestamped, attributed` on an
+    // Lifecycle stamping (capabilities.md) — `is auditable` on an
     // `auth: required` node deployable.  node-persist-time-auditing relocated
     // stamping into the drizzle `save()` (db/audit-stamp.ts): the upsert wraps
     // its insert values in `stampInsert` and conflict `set` in `stampUpdate`,
@@ -887,7 +887,7 @@ describe.skipIf(!ENABLED)(
           // stream_type.
           const schema = readGen(proj, "schema.ts");
           expect(schema).toContain("fulfillment_events");
-          const wf = readGen(proj, "host/workflows.ts");
+          const wf = readGen(proj, "host/workflows.store.ts");
           expect(wf).toContain("function foldOrderFulfillment");
           expect(wf).toContain("appendOrderFulfillmentEvents");
           await linkDependencies(proj);

@@ -79,10 +79,7 @@ export function renderPgStep(step: MigrationStep): string {
     case "addForeignKey":
       return renderAddForeignKey(step.table, step.schema, step.fk);
     case "dropForeignKey":
-      return (
-        `ALTER TABLE ${qualified(step.schema, step.table)} ` +
-        `DROP CONSTRAINT IF EXISTS ${ident(fkConstraintName(step.table, step.column))};`
-      );
+      return renderDropForeignKey(step.table, step.schema, step.column);
     case "renameIndex":
       return `${renderRenameIndexSql(step)};`;
     case "sqlComment":
@@ -196,10 +193,18 @@ export function renderAlterColumnTypeSql(step: {
   name: string;
   to: ColumnType;
   schema?: string;
+  wrap?: true;
 }): string {
+  const column = ident(step.name);
+  const type = renderPgType(step.to);
+  // Casting text to an array reads it as an array literal (`{a,b}`), so a
+  // scalar that becomes a list is wrapped instead; NULL stays NULL.
+  const value = step.wrap
+    ? `CASE WHEN ${column} IS NULL THEN NULL ELSE ARRAY[${column}]::${type} END`
+    : `${column}::${type}`;
   return (
-    `ALTER TABLE ${qualified(step.schema, step.table)} ALTER COLUMN ${ident(step.name)} ` +
-    `TYPE ${renderPgType(step.to)} USING ${ident(step.name)}::${renderPgType(step.to)}`
+    `ALTER TABLE ${qualified(step.schema, step.table)} ALTER COLUMN ${column} ` +
+    `TYPE ${type} USING ${value}`
   );
 }
 
@@ -350,6 +355,25 @@ function renderAddForeignKey(table: string, schema: string | undefined, fk: FKSh
   );
 }
 
+/** Drops the foreign key of `column` whatever it is called: its name depends on
+ *  how it was created, and keeps the table's and column's old names after a
+ *  rename.  One line, so a statement splitter keeps the block whole. */
+export function renderDropForeignKey(
+  table: string,
+  schema: string | undefined,
+  column: string,
+): string {
+  const literal = (text: string): string => `'${text.replaceAll("'", "''")}'`;
+  const t = literal(qualified(schema, table));
+  return (
+    `DO $$ DECLARE fk name; BEGIN ` +
+    `FOR fk IN SELECT c.conname FROM pg_constraint c JOIN pg_attribute a ` +
+    `ON a.attrelid = c.conrelid AND c.conkey = ARRAY[a.attnum] ` +
+    `WHERE c.contype = 'f' AND c.conrelid = ${t}::regclass AND a.attname = ${literal(column)} ` +
+    `LOOP EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', ${t}, fk); END LOOP; END $$;`
+  );
+}
+
 function renderFkConstraint(fk: FKShape, schema?: string): string {
   return (
     `FOREIGN KEY (${ident(fk.column)}) REFERENCES ${qualified(fk.refSchema ?? schema, fk.refTable)} ` +
@@ -383,14 +407,15 @@ function renderAddIndex(idx: IndexShape, schema?: string, concurrently = false):
   // Partial index (`WHERE …`) — set on a `unique` index derived for a
   // softDeletable aggregate so re-create after soft-delete is allowed.
   const where = idx.predicate ? ` WHERE ${idx.predicate}` : "";
-  const cols = idx.columns.map((c) => ident(c)).join(", ");
+  const gin = idx.using === "gin";
+  const cols = idx.columns.map((c) => ident(c) + (gin ? " jsonb_path_ops" : "")).join(", ");
   return (
     `CREATE ${unique}INDEX ${conc}${ident(idx.name)} ON ${qualified(schema, idx.table)} ` +
-    `(${cols})${where};`
+    `${gin ? "USING gin " : ""}(${cols})${where};`
   );
 }
 
-function renderPgType(t: ColumnType): string {
+export function renderPgType(t: ColumnType): string {
   switch (t.kind) {
     case "uuid":
       return "UUID";

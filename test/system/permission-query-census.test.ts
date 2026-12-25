@@ -27,26 +27,17 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { routeContext, routeHandlerName } from "../../src/ir/plan/route-handler.js";
-import { deriveContextOperations } from "../../src/ir/util/api-surface.js";
+import { deriveContextOperations } from "../../src/ir/util/derived-operations.js";
 import { isPermissionQueryOp } from "../../src/ir/util/op-gates.js";
 import { isAggregate, isBoundedContext, isOperation } from "../../src/language/generated/ast.js";
 import { hasPermissionQuery } from "../../src/language/op-gate-params.js";
 import { canHandlerName } from "../../src/macros/stdlib/scaffold/_handlers-shared.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, trackedDddFiles } from "../_helpers/ddd-corpus.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 import { parseString } from "../_helpers/parse.js";
 
 const repo = path.resolve(__dirname, "../..");
-
-function tsFiles(dir: string): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const p = path.join(dir, e.name);
-    if (e.isDirectory()) return tsFiles(p);
-    return e.name.endsWith(".ts") && !e.name.endsWith(".test.ts") ? [p] : [];
-  });
-}
-
-const rel = (p: string) => path.relative(repo, p).split(path.sep).join("/");
 
 /** Spellings that decide "this op has a permission query" from `when` alone:
  *  `visibility === "public" && op.when` and `gated: !!op.when`. */
@@ -56,10 +47,7 @@ const REDERIVATION = [
 ];
 
 /** Sites that read `when` for a different decision, with the reason. */
-const WAIVED: Record<string, string> = {
-  "src/generator/java/emit/service.ts":
-    "the set of operations whose `when` answers 409 on submit, not the permission query",
-};
+const WAIVED: Record<string, string> = {};
 
 /** Every tracked `.ddd` — the corpus, the examples, the fixtures — that
  *  parses clean. */
@@ -67,11 +55,8 @@ const corpusFiles = () => trackedDddFiles().filter((f) => f.endsWith(".ddd"));
 
 describe("permission query census", () => {
   it("no emitter re-derives the permission-query decision from `when`", () => {
-    const files = [
-      ...tsFiles(path.join(repo, "src/generator")),
-      ...tsFiles(path.join(repo, "src/platform")),
-    ].map(rel);
-    expectReach("emitter files", files.length, 750);
+    const files = ["src/generator", "src/platform"].flatMap(liveSourceFiles);
+    expectReach("emitter files", files.length, 380);
     const offenders = files.filter((f) => {
       const code = fs
         .readFileSync(path.join(repo, f), "utf8")

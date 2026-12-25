@@ -30,12 +30,12 @@ import {
   type ApiOperationIR,
   absenceUnionAbsent,
   apiSurfaceCoverage,
-  deriveContextOperations,
   findValidatesRequest,
   isAllFind,
   relativeOpPath,
   successStatus,
 } from "../../src/ir/util/api-surface.js";
+import { deriveContextOperations } from "../../src/ir/util/derived-operations.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { withPlurals } from "../_helpers/plurals.js";
 

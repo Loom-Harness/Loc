@@ -56,7 +56,7 @@ system S {
     aggregate Org has crud { name: string }
     aggregate Note is tenantOwned has crud { text: string }
     seed default raw { Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" } }
-    policy { write Org requires currentUser.tenantId == "root" }
+    policy { write Org requires currentUser.tenantId == "root"  allow on Org when currentUser.tenantId == "root" }
   } }
   api A has routes(of: D)
   storage pg { type: postgres }
@@ -269,7 +269,7 @@ system S {
 system S {
   subdomain M {
     sensitivity { phi }
-    context C has handlers { aggregate Person is optimisticallyConcurrent, has crud { ssn: string sensitive(pii) internal } }
+    context C has handlers { aggregate Person is optimisticallyConcurrent, has crud { ssn: string sensitive(pii) of this internal } }
   }
 }`,
       "pii",
@@ -408,10 +408,6 @@ system S {
     resolves: "loom.timer-cadence",
     fixture: slotFx(timerSys(`cron: "bogus"`), "bogus"),
   },
-  "TimerSource.timezone": {
-    resolves: "loom.reserved-not-emitted",
-    fixture: slotFx(timerSys(`cron: "*/5 * * * *", in: "Mars/Olympus"`), "Mars/Olympus"),
-  },
   "UiFunction.externPath": {
     free: "module path of the author's implementation file; a missing file is refused at generate time, the string names no declaration",
   },
@@ -444,14 +440,6 @@ system S {
       `system S { subdomain D { context C { aggregate Customer is optimisticallyConcurrent { email: string  unique (email) ignoring tenantOwnd } } } }`,
       "tenantOwnd",
     ),
-  },
-  "Aggregate.legacyInheritanceUsing": {
-    resolves: "loom.removed-aggregate-layout-header",
-    fixture: slotFx(agg("inheritanceUsing: notALayout"), "notALayout"),
-  },
-  "Aggregate.legacyShape": {
-    resolves: "loom.removed-aggregate-layout-header",
-    fixture: slotFx(agg("shape: notAShape"), "notAShape"),
   },
   "Aggregate.persistedAs": {
     resolves: "loom.value-unknown",
@@ -488,9 +476,6 @@ system S {
       "ownTabel",
     ),
   },
-  "LayoutNamedSlot.name": {
-    free: "the slot name of the removed `layout` declaration, which is refused whole (loom.removed-layout); nothing reads it",
-  },
   "Resource.isolationLevel": {
     resolves: "loom.value-unknown",
     fixture: slotFx(menuSys({ resource: "isolationLevel: serialisable" }), "serialisable"),
@@ -498,10 +483,6 @@ system S {
   "Resource.kind": {
     resolves: "loom.value-unknown",
     fixture: slotFx(menuSys({ kind: "stat" }), "stat,"),
-  },
-  "Resource.legacyShape": {
-    resolves: "loom.removed-binding-shape-scalar",
-    fixture: slotFx(menuSys({ resource: "shape: notAShape" }), "notAShape"),
   },
   "ShapeEntry.shape": {
     resolves: "loom.value-unknown",

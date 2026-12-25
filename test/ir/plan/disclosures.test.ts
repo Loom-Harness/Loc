@@ -22,18 +22,24 @@ system Clinic {
   subdomain Care {
     sensitivity { pii, phi }
     context Wards has handlers {
-      valueObject Address { street: string sensitive(pii)  town: string }
-      valueObject Allergy { drug: string sensitive(phi)  note: string sensitive(phi) internal }
-      valueObject Chart { allergy: Allergy sensitive(pii)  next: Chart? }
+      valueObject Address { street: string sensitive(pii) of this  town: string }
+      valueObject Allergy { drug: string sensitive(phi) of this  note: string sensitive(phi) of this internal }
+      valueObject Chart { allergy: Allergy sensitive(pii) of this }
       aggregate Patient has crud {
-        name: string sensitive(pii) ${M}
+        name: string sensitive(pii) of this ${M}
         home: Address ${M}
         chart: Chart ${M}
+        kin: Contact ${M}
+        report: Report sensitive(phi) of ward ${M}
+        ward: Ward id
         derived greeting: string = "Dear " + name
         derived initial: string = exposed(name)
         operation admit() { emit Admitted { patient: id, reason: "x" } }
       }
       aggregate Doctor has crud { name: string }
+      aggregate Ward has crud { label: string }
+      valueObject Contact { person: Doctor id  phone: string sensitive(pii) of person }
+      valueObject Report { body: string sensitive(pii) of this }
       aggregate Visit has crud {
         patient: Patient id
         doctor: Doctor id
@@ -44,9 +50,9 @@ system Clinic {
         entity Line { text: string sensitive(phi) of patient ${M} }
       }
       abstract aggregate Staff { badge: string }
-      aggregate Nurse extends Staff has crud { phone: string sensitive(pii) ${M} }
+      aggregate Nurse extends Staff has crud { phone: string sensitive(pii) of this ${M} }
       event Admitted { patient: Patient id, reason: string }
-      event Issued { card: Card id, pin: string sensitive(pii) ${M} }
+      event Issued { card: Card id, pin: string sensitive(pii) of this ${M} }
       aggregate Card persistedAs: eventLog {
         label: string
         create issue(label: string, pin: string) { emit Issued { card: id, pin: pin } }
@@ -123,7 +129,11 @@ function at(path: string, method = "get"): string[] {
     s.fields.length === 0
       ? [`${s.shape.name}: nothing`]
       : s.fields.map((f) => {
-          const who = f.subject && (f.subject.kind === "row" ? "row" : f.subject.type);
+          const who =
+            f.subject &&
+            (f.subject.kind === "row"
+              ? "row"
+              : `${f.subject.type}${f.subject.through ? ` via ${f.subject.through}` : ""}`);
           return `${s.shape.name}: ${f.owner}.${f.field}[${f.members}]=${who}${f.manyRows ? " many" : ""}`;
         }),
   );
@@ -137,6 +147,11 @@ describe("what an entry discloses", () => {
       "Patient: Chart.allergy[chart]=row",
       // Under a tag of its own, so a tagged holder does not stand for it.
       "Patient: Allergy.drug[chart]=row",
+      // A value object names somebody by its own reference, unless the field that
+      // holds it says otherwise.
+      "Patient: Contact.phone[kin]=Doctor via kin",
+      "Patient: Patient.report[report]=Ward",
+      "Patient: Report.body[report]=Ward",
     ];
     expect(at("/patients/{id}")).toEqual(patient);
     expect(at("/patients")).toEqual(patient);
@@ -204,17 +219,8 @@ describe("whose data a field is", () => {
     expect(dataSubject(notes, { fields: [notes] })).toEqual({ kind: "row" });
   });
 
-  it("is never guessed where it does, one reference or two", () => {
-    expect(dataSubject(notes, { fields: [notes, f("ward", id("Ward"))] })).toBeUndefined();
-    const root = { fields: [f("patient", { kind: "optional", inner: id("Patient") })] };
-    expect(dataSubject(notes, { fields: [notes], root })).toBeUndefined();
-  });
-
-  it("does not count a reference the runtime writes, or an event's own row", () => {
-    const by = f("createdBy", id("User"), { access: "managed" });
-    expect(dataSubject(notes, { fields: [notes, by] })).toEqual({ kind: "row" });
-    const card = f("card", id("Card"));
-    expect(dataSubject(notes, { fields: [card, notes], self: "Card" })).toEqual({ kind: "row" });
+  it("is the row itself where no reference is named, whatever the row references", () => {
+    expect(dataSubject(notes, { fields: [notes, f("ward", id("Ward"))] })).toEqual({ kind: "row" });
   });
 
   it("is the row the written field names, and nothing when it names no reference", () => {

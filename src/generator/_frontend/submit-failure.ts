@@ -21,6 +21,7 @@
 // sentence.  The page stays as it was (no navigation, no `then:` step), and the
 // rejection is handled there: it never reaches the app-wide crash banner.
 
+import { DATABASE_UNAVAILABLE } from "../../ir/plan/database-unavailable.js";
 import { wireCode } from "../../ir/util/wire-policy.js";
 
 /** A failed submit's outcome. */
@@ -35,7 +36,14 @@ export const STATUS_PROBLEM_CODE: Readonly<Record<number, string>> = {
   422: wireCode("field-invalid"),
 };
 
-/** The code of a status no row above names (every 5xx and the rest). */
+/** The rows of a live frontend: the ones above, and a server that cannot answer
+ *  now, whether it says so itself or a proxy in front of it does. */
+export const LIVE_STATUS_PROBLEM_CODE: Readonly<Record<number, string>> = {
+  ...STATUS_PROBLEM_CODE,
+  [DATABASE_UNAVAILABLE.status]: DATABASE_UNAVAILABLE.code,
+};
+
+/** The code of a status no row above names (every other 5xx and the rest). */
 export const FALLBACK_PROBLEM_CODE = wireCode("internal");
 
 /** The chrome key of the sentence a form shows when the server never

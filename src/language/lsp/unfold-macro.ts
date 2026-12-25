@@ -28,15 +28,15 @@
 // structural printer roundtrip guarantees from the print-roundtrip
 // test, the unfolded output re-parses to a working program.
 
-import { type AstNode, AstUtils, type LangiumDocument } from "langium";
+import { AstUtils, type LangiumDocument } from "langium";
 import type { TextEdit } from "vscode-languageserver";
-import type { MacroDefinition, MacroFacts, OriginToken } from "../../macros/api/define.js";
+import type { MacroDefinition, OriginToken } from "../../macros/api/define.js";
 import { _withOrigin } from "../../macros/api/factories.js";
 import { area } from "../../macros/api/ui-factories.js";
-import { resolveMacroArgs } from "../../macros/expander.js";
+import { macroFacts, resolveMacroArgs } from "../../macros/expander.js";
 import { builtinCapabilities } from "../../macros/prelude.js";
 import { lookupMacro } from "../../macros/registry.js";
-import { tenancyFacts } from "../../macros/tenancy-facts.js";
+import { inLanguageOf } from "../../util/naming.js";
 import { renderHeader, wordedCalls } from "../decl-header.js";
 import {
   type Aggregate,
@@ -46,36 +46,22 @@ import {
   type DeclHeader,
   type HeaderItem,
   isAggregate,
+  isAppliedCapability,
   isBoundedContext,
   isCapability,
-  isImplementsDecl,
-  isUserBlock,
+  isRepository,
   type MacroCall,
   type Model,
   type Page,
   type Ui,
 } from "../generated/ast.js";
+import { projectLanguage } from "../language-terms.js";
 import { atColumn, joinDecls, printStructural } from "../print/index.js";
-import { declaredTenancies } from "../tenancy-scope.js";
 
 const DEST_PROP = "$destination" as const;
 /** The transient key the expander's `ExpandContext.sibling` sets; the unfold's
  *  own `sibling` sets the same one. */
 const SIBLING_PROP = "$sibling" as const;
-
-/** The workspace facts the expander hands a macro on `host`
- *  (`ExpandContext.facts`), read off this document's declarations. */
-function factsFor(document: LangiumDocument, host: AstNode): MacroFacts {
-  const model = document.parseResult?.value as Model | undefined;
-  const facts: MacroFacts = model ? tenancyFacts(host, declaredTenancies(model.members)) : {};
-  for (const node of model ? AstUtils.streamAllContents(model) : []) {
-    if (isUserBlock(node)) {
-      const id = node.fields.find((f) => f.name === "id");
-      if (id?.type) facts.userIdType = id.type;
-    }
-  }
-  return facts;
-}
 
 /** Result of unfolding a macro call.  Returns the set of text
  * edits needed to apply the unfold, plus a human-readable title
@@ -91,6 +77,11 @@ export interface UnfoldResult {
  * etc.) — the caller should fall back to no action rather than
  * surfacing a broken refactor. */
 export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldResult | undefined {
+  // The macro runs again here, so it names things in the project's dictionary.
+  return inLanguageOf(projectLanguage(call), () => unfoldMacroIn(document, call));
+}
+
+function unfoldMacroIn(document: LangiumDocument, call: MacroCall): UnfoldResult | undefined {
   const host = findCallHost(call);
   if (!host) return undefined;
   const hostKind = hostKindOf(host);
@@ -103,6 +94,7 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
   if (!macro) return unfoldCapability(document, call, host, hostKind);
   if (macro.target !== hostKind) return undefined;
 
+  const model = document.parseResult?.value as Model | undefined;
   const args = bindArgsForUnfold(document, macro, call);
   const origin: OriginToken = {
     _kind: "macro-origin",
@@ -128,7 +120,7 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
           (node as Record<string, unknown>)[SIBLING_PROP] = true;
           return node;
         },
-        facts: factsFor(document, host),
+        facts: model ? macroFacts(host, model) : {},
       }),
     );
   } catch {
@@ -181,9 +173,11 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
     additionsByTarget.set(target, list);
   };
   for (const [dest, nodes] of byDest) {
-    const members = nodes.filter((n) => !isImplementsDecl(n));
+    // A repository has no source spelling: the expander supplies it again for
+    // the aggregate beside it.
+    const members = nodes.filter((n) => !isAppliedCapability(n) && !isRepository(n));
     for (const n of nodes)
-      if (isImplementsDecl(n) && n.cap) addItem(dest, { word: "is", text: n.cap });
+      if (isAppliedCapability(n) && n.cap) addItem(dest, { word: "is", text: n.cap });
     if (members.length === 0) byDest.delete(dest);
     else byDest.set(dest, members);
   }
@@ -545,7 +539,7 @@ function buildHeaderEdit(
     const cst = (c as { $cstNode?: { offset: number; end: number } }).$cstNode;
     if (!cst) continue;
     items.push({
-      word: word === "with" ? (lookupMacro(c.name) ? "has" : "is") : word,
+      word,
       text: text.slice(cst.offset, cst.end),
     });
   }
@@ -667,6 +661,10 @@ export function enumerateScaffoldPageUnfolds(
   document: LangiumDocument,
   call: MacroCall,
 ): PageUnfoldOption[] {
+  return inLanguageOf(projectLanguage(call), () => scaffoldPageUnfolds(document, call));
+}
+
+function scaffoldPageUnfolds(document: LangiumDocument, call: MacroCall): PageUnfoldOption[] {
   const host = findCallHost(call);
   if (!host || hostKindOf(host) !== "ui") return [];
   const macro = lookupMacro(call.name, "ui");

@@ -2,7 +2,7 @@
 
 Reading data: the aggregate's read contract (`Order.get(id)`), the natural-key reads `getBy` / `findBy` over a declared `unique (…)` key, the restricted "queryable subset" a `where` clause admits, reusable `criterion` predicate specifications, `Agg.find(<Criterion>)` / `Agg.all(<Criterion>, sort:)` and `retrieval` query bundles with `sort`/`loads`, the `paged` read shape, the `ignoring` capability-filter bypass, and — the read-model surface that replaced the removed `view` — `projection` in its two flavours: **query-time** (`from … where … join … group by … select …`, computed on every read) and **folded** (`keyed by` + `on(e: Event) { … }`, a materialized read-model table). Reach for it when you need to know exactly what SQL a read lowers to on each backend, why a `where` is rejected, or which read shape (contract verb / criterion / retrieval / projection) to pick.
 
-> **Grammar:** `IgnoringClause` (fragment), `Criterion`, `Retrieval`, `SortItem` (also the `sort:` slot of a member call), `LoadPath`, `Projection`, `ProjectionMember`, `ProjectionOn`, `ProjectionJoin`, `ProjectionSelect`, `QueryHandler` · **Validators:** `loom.repo-get-criterion`, `loom.repo-find-retrieval`, `loom.repo-all-arg`, `loom.repo-sort-placement`, `loom.repo-key-not-unique`, `loom.repo-key-incomplete`, `loom.duplicate-repository`, `loom.policy-read-gate-not-current-user`, `loom.index-suggestion`, `loom.findall-*`, `loom.criterion-*` (incl. `loom.criterion-retrieval-name-clash`), `loom.retrieval-*`, `loom.filter-bypass-*`, `loom.ignoring-clause-placement`, `loom.projection-*` (30 codes), `loom.mask-flow`, `loom.read-context-repo-write`, `loom.paged-query-handler-shape`, `loom.paged-param-reserved` (queryable oracle: `firstNonQueryableNode` + `firstNonQueryablePredicate` in `src/ir/validate/checks/shared.ts`) · **Docs:** [`../criterion.md`](../criterion.md), [`../scaffold-macros.md`](../scaffold-macros.md) (`getHandler`, `pagedHandler`, `dashboard`)
+> **Grammar:** `IgnoringClause` (fragment), `Criterion`, `Retrieval`, `SortItem` (also the `sort:` slot of a member call), `LoadPath`, `Projection`, `ProjectionMember`, `ProjectionOn`, `ProjectionJoin`, `ProjectionSelect`, `QueryHandler` · **Validators:** `loom.repo-get-criterion`, `loom.repo-find-retrieval`, `loom.repo-all-arg`, `loom.repo-sort-placement`, `loom.repo-key-not-unique`, `loom.repo-key-incomplete`, `loom.policy-read-gate-not-current-user`, `loom.index-suggestion`, `loom.findall-*`, `loom.criterion-*` (incl. `loom.criterion-retrieval-name-clash`), `loom.retrieval-*`, `loom.filter-bypass-*`, `loom.ignoring-clause-placement`, `loom.projection-*` (30 codes), `loom.mask-flow`, `loom.read-context-repo-write`, `loom.paged-query-handler-shape`, `loom.paged-param-reserved` (queryable oracle: `firstNonQueryableNode` + `firstNonQueryablePredicate` in `src/ir/validate/checks/shared.ts`) · **Docs:** [`../criterion.md`](../criterion.md), [`../scaffold-macros.md`](../scaffold-macros.md) (`getHandler`, `pagedHandler`, `dashboard`)
 
 All multi-backend examples below are generated from one scratch `system` (`Catalog` context: `Product`, `Customer`, `Order is softDeletable`) once per backend pin; output is excerpted.
 
@@ -20,7 +20,7 @@ An aggregate is read through its own name: `Order.get(id)`, `Order.all()`, `Orde
 | `Agg.all(<Criterion>(args), sort: […], page: {…})` | every row a criterion matches, in `sort:` order (paged with `page:` / by a paged `queryHandler`) | `T[]` |
 | `Agg.all(<Retrieval>(args), page: {…})` | every row a retrieval selects, in its declared order | `T[]` |
 | `Agg.all()` | every row — the paged list route and a `test e2e` read; a `let` over it in a body is refused (`loom.workflow-load-array-unsupported`), read the rows with `Agg.all(<Criterion>(args))` | `T[]` |
-| `Agg.remove(x)` | — deletes `x` (a write; it yields nothing) | — |
+| `Agg.remove(x)` | — deletes `x` (a write; it yields nothing), behind the aggregate's `destroy` gate; `x.destroy()` on a loaded row is the same delete | — |
 
 A `T?` read is an `if let` source, and a plain `let` binds it as `T?`. A trailing `ignoring …` widens one call past the capability filters (see [`ignoring`](#ignoring--capability-filter-bypass)). A name no verb spells — `Orders.byCode(c)` — is refused (`loom.workflow-unknown-repository-method` in a workflow, an unresolved member elsewhere).
 
@@ -80,14 +80,15 @@ queryHandler OrderChangeCount(orderId: Order id): int {
 ::: tabs backend
 == node
 ```ts
-// <api>/order.routes.ts — the reader the history route and the handler share
-export async function readOrderHistory(db: NodePgDatabase<typeof schema>, repo: OrderRepository, id: string): Promise<AuditEntry[] | null> {
-  const target = await repo.findById(Ids.OrderId(id));
-  if (!target) return null;
-  // … the audit rows for ("Order", id), oldest first, mapped to entries
+// <context>/order.history.query.ts — the reader the history route and the handler share
+export async function readOrderHistory(db: NodePgDatabase<typeof schema>, id: string) {
+  const row = await new OrderRepository(db, NoopDomainEventDispatcher).findById(Ids.OrderId(id));
+  if (row === null) return null;
+  const entries = await openOrderHistory(db).trail(row);
+  return wireList(entries.map((e) => orderHistoryWire(e)));
 }
 // the handler
-const h = await readOrderHistory(db, orders, orderId);
+const h = await readOrderHistory(db, orderId);
 if (!h) throw new AggregateNotFoundError(`Order ${orderId} not found`);
 ```
 == dotnet
@@ -114,10 +115,10 @@ end
 ```
 ::: end
 
-A `queryHandler` returns the trail itself as `AuditEntry[]`, the built-in record of one entry. Its route answers the same entries, in the same order, as `GET /<aggs>/{id}/history`. `AuditEntry` stands only there: in a field, a parameter, a payload or an event it is `loom.audit-entry-position`, as it is for a single `AuditEntry`, an optional or a carrier, and for a context with no audited aggregate.
+A `queryHandler` returns the trail itself as `AuditEntry paged`, a page of the built-in record of one entry; its route takes `page` and `pageSize` and answers the same page as `GET /<aggs>/{id}/history`. Where a frozen target serves or shows the context, it returns the whole trail as `AuditEntry[]` instead; on the live targets alone that spelling is `loom.history-read-unpaged`. A `test e2e` reads `api.<aggs>.history(id)` as a page wherever a handler answers it, so a test that uses the answer of a frozen backend fails there; generating it warns (`loom.e2e-frozen-history-list`). `AuditEntry` stands only there: in a field, a parameter, a payload or an event it is `loom.audit-entry-position`, as it is for a single `AuditEntry`, an optional or another carrier, and for a context with no audited aggregate.
 
 ```ddd
-queryHandler OrderTrail(orderId: Order id): AuditEntry[] {
+queryHandler OrderTrail(orderId: Order id): AuditEntry paged {   // `AuditEntry[]` on a frozen backend
   let h = Order.history(orderId)
   return h
 }
@@ -127,10 +128,10 @@ api OrderingApi has routes(of: Ordering) { route GET "/orders/{orderId}/trail" -
 ::: tabs backend
 == node
 ```ts
-// http/orderingApi-routes.ts — AuditEntry from audit/history.ts
-const h = await readOrderHistory(db, orders, orderId);
+// <api>/routes.ts
+const h = await readOrderHistoryPage(db, orderId, page, pageSize);
 if (!h) throw new AggregateNotFoundError(`Order ${orderId} not found`);
-return httpCtx.json(h as unknown, 200);
+return answer(c, h, 200);
 ```
 == dotnet
 ```csharp
@@ -837,7 +838,7 @@ Both may declare row fields (`name: type`), take parameters (`projection OrdersI
 
 ### Query-time — `from … select …`
 
-The per-row read: `from` names the source, `where` is a criterion position over it (the queryable subset), each `join <Agg> as <c> on <idRef>` is a **by-id follow** (the key is an `<Agg> id`, on the source row or on an earlier join's row, as in `join Region as r on c.region`; anything else is refused with `loom.projection-join-key-mismatch`; two joins may load the same aggregate under two aliases), and `select` fills each declared field from the source alias and join aliases. The query itself is the source aggregate's repository (a synthesised source find carrying the `where` and the capability filters); the joins are an app-level bulk load by id after it.
+The per-row read: `from` names the source, `where` is a criterion position over it (the queryable subset), each `join <Agg> as <c> on <idRef>` is a **by-id follow** (the key is an `<Agg> id`, on the source row or on an earlier join's row, as in `join Region as r on c.region`; anything else is refused with `loom.projection-join-key-mismatch`; two joins may load the same aggregate under two aliases), and `select` fills each declared field from the source alias and join aliases, with a value of the field's type (`loom.projection-select-type`). The query itself is the source aggregate's repository (a synthesised source find carrying the `where` and the capability filters); the joins are an app-level bulk load by id after it.
 
 ```ddd
 projection OrderWithCustomer {
@@ -892,6 +893,8 @@ customer_by_id = from(row in D.Catalog.Customer, where: row.id in ^Enum.map(rows
 Enum.map(rows, fn record -> %{orderId: record.id, ref: record.ref, customerName: Map.get(customer_by_id, record.customer_id).name} end)
 ```
 ::: end
+
+A `select` that may be absent cannot fill a required field: declare the field `T?` or give the value a fallback, `nick = e.nick ?? ""` (`loom.projection-select-optional`). A grouping key takes no fallback, so its field is declared `T?`. A field read through a `join` is published nullable either way.
 
 A `select` that names nothing resolvable is `loom.projection-select-unresolved`; a `where` outside the queryable subset is `loom.projection-where-not-queryable`.
 
@@ -1171,7 +1174,7 @@ One more condition bites the surviving document `count()`: a capability-filtered
 
 ### Folded — `keyed by` + `on(e: Event)`
 
-A projection with no query clauses and one or more `on(e: <Event>) { … }` handlers is a **materialized read model**: a table with one row per `keyed by` key, updated by a pure fold on each event. `keyed by` must name a declared id-shaped field (`loom.projection-key-unknown` / `-key-not-id`); the routing key is `e.<key>` unless `by <expr>` says otherwise (an event without the key field and no `by` is `loom.projection-event-unkeyed`). The grammar makes `keyed by` optional — but a *fold* without it has no key to route by and is refused by that same `loom.projection-event-unkeyed`; the keyless ("singleton") projection is the query-time whole-table aggregation above, not a fold. Each event type folds in exactly one handler (`loom.projection-duplicate-on`), and the body is a **pure fold** — `:=` assignments, `+=` / `-=` and `let` only; an `emit`, a call, a guard or a `return` is `loom.projection-fold-impure` (use a workflow `on(e)` reactor instead). The statements apply in order, each reading the row as the ones before it left it; a collection `+=` appends one element and a collection `-=` removes every equal element. The key field is never assigned (`loom.projection-key-assign`): the row is created with the key the fold routes by (**D-PROJECTION-FOLD**). A fresh row starts each column at its declared default, else a required column at its type's neutral zero (`0`, `false`, `""`, the empty list), else (an optional column) null; a required column whose type has no zero (a datetime, an enum, an id, a value object) must declare a default (`loom.projection-field-no-start`) (**D-PROJECTION-ROW-SEED**); a `+=` / `-=` on an optional field with no default has nothing to start from and is refused (`loom.projection-accumulate-optional`). A fold runs after the command that raised its event commits, isolated per handler: a failing fold is logged `reactor_failed` and never fails the command (**D-PROJECTION-FOLD-AFTER-COMMIT**). A durably delivered event folds once: the fold claims the event in the consumer inbox in the transaction that saves the row, so a redelivery changes nothing (**D-CONSUMER-INBOX**). An `on(e: E)` handler IS the subscription (**D-PROJECTION-IMPLICIT-SUB**): a fold whose event no `channel` carries still dispatches in-process on all five backends, so no carrying channel is required. The warning that once demanded one, `loom.projection-event-uncarried`, was retired with the decision; folding an event that carries a `mask unless` field would launder the masked value into an unredacted row, so it is refused too (`loom.field-mask-projection-source` — see [chapter 17](17-auth.md)). In a tenant system a fold over `tenantOwned` producers' events is tenant-scoped: each row is stamped with the event's tenant (read from the event metadata), keyed by `(tenant_id, <key>)`, and every read applies the tenant floor; a fold over only shared (tenant-less) events is exempt, and one mixing the two is refused (`loom.tenancy-folded-projection-mixed`) — see [`../tenancy.md`](../tenancy.md#folded-projections--rows-carry-the-events-tenant).
+A projection with no query clauses and one or more `on(e: <Event>) { … }` handlers is a **materialized read model**: a table with one row per `keyed by` key, updated by a pure fold on each event. `keyed by` must name a declared id-shaped field (`loom.projection-key-unknown` / `-key-not-id`); the routing key is `e.<key>` unless `by <expr>` says otherwise (an event without the key field and no `by` is `loom.projection-event-unkeyed`, and one whose key may be absent is `loom.event-key-optional`). The grammar makes `keyed by` optional — but a *fold* without it has no key to route by and is refused by that same `loom.projection-event-unkeyed`; the keyless ("singleton") projection is the query-time whole-table aggregation above, not a fold. Each event type folds in exactly one handler (`loom.projection-duplicate-on`), and the body is a **pure fold** — `:=` assignments, `+=` / `-=` and `let` only; an `emit`, a call, a guard or a `return` is `loom.projection-fold-impure` (use a workflow `on(e)` reactor instead). The statements apply in order, each reading the row as the ones before it left it; a collection `+=` appends one element and a collection `-=` removes every equal element. The key field is never assigned (`loom.projection-key-assign`): the row is created with the key the fold routes by (**D-PROJECTION-FOLD**). A fresh row starts each column at its declared default, else a required column at its type's neutral zero (`0`, `false`, `""`, the empty list), else (an optional column) null; a required column whose type has no zero (a datetime, an enum, an id, a value object) must declare a default (`loom.projection-field-no-start`) (**D-PROJECTION-ROW-SEED**); a `+=` / `-=` on an optional field with no default has nothing to start from and is refused (`loom.projection-accumulate-optional`). A fold runs after the command that raised its event commits, isolated per handler: a failing fold is logged `reactor_failed` and never fails the command (**D-PROJECTION-FOLD-AFTER-COMMIT**). A durably delivered event folds once: the fold claims the event in the consumer inbox in the transaction that saves the row, so a redelivery changes nothing (**D-CONSUMER-INBOX**). An `on(e: E)` handler IS the subscription (**D-PROJECTION-IMPLICIT-SUB**): a fold whose event no `channel` carries still dispatches in-process on all five backends, so no carrying channel is required. The warning that once demanded one, `loom.projection-event-uncarried`, was retired with the decision; folding an event that carries a `mask unless` field would launder the masked value into an unredacted row, so it is refused too (`loom.field-mask-projection-source` — see [chapter 17](17-auth.md)). In a tenant system a fold over `tenantOwned` producers' events is tenant-scoped: each row is stamped with the event's tenant (read from the event metadata), keyed by `(tenant_id, <key>)`, and every read applies the tenant floor; a fold over only shared (tenant-less) events is exempt, and one mixing the two is refused (`loom.tenancy-folded-projection-mixed`) — see [`../tenancy.md`](../tenancy.md#folded-projections--rows-carry-the-events-tenant).
 
 ```ddd
 event OrderConfirmed { orderRef: Order id, at: datetime }

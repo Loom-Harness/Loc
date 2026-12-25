@@ -19,6 +19,7 @@ import {
   refusalText,
 } from "../../system/migration-diff.js";
 import {
+  isReshapeBackup,
   MigrationBackfillDiscardedError,
   MigrationDestructiveError,
   MigrationProjectionFillError,
@@ -54,12 +55,18 @@ export function isMigrationRefusal(err: unknown): err is Error {
 }
 
 /** Run `body`, reporting a migration refusal as a clean failure. */
-async function migrationCommand(file: string, body: () => Promise<boolean>): Promise<boolean> {
+async function migrationCommand(
+  file: string,
+  body: () => Promise<boolean>,
+  /** Said after a refusal whose own text names another command. */
+  onRefusal?: string,
+): Promise<boolean> {
   try {
     return await body();
   } catch (err) {
     if (isMigrationRefusal(err)) {
       console.error(`${file}: ${refusalText(err)}`);
+      if (onRefusal && err instanceof MigrationDestructiveError) console.error(onRefusal);
       return false;
     }
     throw err;
@@ -118,7 +125,7 @@ async function runMigrateStatus(
       );
     }
     const chain = files ? parseChain(files) : EMPTY_CHAIN;
-    const { modules, spentBlocks } = migrationStatus(loom, chain);
+    const { modules, spentBlocks, reshapeBackups } = migrationStatus(loom, chain);
     if (options.json) {
       console.log(
         JSON.stringify(
@@ -128,6 +135,7 @@ async function runMigrateStatus(
             head: chain.entries.at(-1)?.version ?? null,
             modules: modules.map(({ destructiveMessage: _, ...m }) => m),
             spentBlocks,
+            reshapeBackups,
           },
           null,
           2,
@@ -166,6 +174,12 @@ async function runMigrateStatus(
       );
     }
     for (const b of spentBlocks) console.log(`  ${b}`);
+    if (reshapeBackups.length > 0) {
+      console.log(
+        `Held from a reshape: ${reshapeBackups.join(", ")}. Once every database has its rows copied, ` +
+          `and with no other change pending, drop with \`ddd migrate add <name> ${file} --allow-destructive\`.`,
+      );
+    }
     return true;
   });
 }
@@ -173,7 +187,8 @@ async function runMigrateStatus(
 /** `ddd migrate remove` — delete the newest entry of any chain (always the
  *  head of its own chain), so that chain's previous entry is its baseline
  *  again.  Newest overall rather than per chain: it is the one a mistaken
- *  `migrate add` just wrote, and it takes no chain name to pick. */
+ *  `migrate add` just wrote, and it takes no chain name to pick.  It reads the
+ *  chain and not the model, so it still undoes while the model has errors. */
 async function runMigrateRemove(file: string): Promise<boolean> {
   return migrationCommand(file, async () => {
     const chain = readMigrationChain(file);
@@ -206,11 +221,14 @@ async function runMigrateRemove(file: string): Promise<boolean> {
  *  record the model's changes again on top of the other. */
 async function runMigrateRebase(
   file: string,
-  options: { move?: string; name?: string; allWarnings?: boolean },
+  options: { move?: string; name?: string; allowDestructive?: boolean; allWarnings?: boolean },
 ): Promise<boolean> {
   const loom = await loadValidProject(file, options.allWarnings);
   if (!loom) return false;
-  return migrationCommand(file, async () => {
+  const hint =
+    `While the chain has two heads, \`migrate add\` cannot record it: ` +
+    `the flag goes on \`ddd migrate rebase ${file} --allow-destructive\`.`;
+  const rebase = async (): Promise<boolean> => {
     const files = readChainFiles(file) ?? [];
     const forked = parseForkedChain(files);
     if (!forked) {
@@ -234,7 +252,8 @@ async function runMigrateRebase(
       pick = side === 0 ? 0 : 1;
     }
     const { kept, moved } = dropForkTails(forked, pick);
-    const allowDestructive = moved.some((e) => e.allowDestructive);
+    const allowDestructive =
+      options.allowDestructive === true || moved.some((e) => e.allowDestructive);
     const name =
       options.name ?? kebabName(moved.find((e) => e.name !== "Initial")?.name ?? "Initial");
     const warnings: MigrationWarning[] = [];
@@ -242,6 +261,10 @@ async function runMigrateRebase(
       name,
       now: utcVersionNow(),
       allowDestructive,
+      // Only when the dropped tail held that drop itself.
+      dropReshapeBackups: moved.some((e) =>
+        e.steps.some((s) => s.op === "dropTable" && isReshapeBackup(s.name)),
+      ),
       warnings,
     });
     printMigrationWarnings(warnings);
@@ -257,7 +280,8 @@ async function runMigrateRebase(
       );
     }
     return true;
-  });
+  };
+  return migrationCommand(file, rebase, hint);
 }
 
 /** Registers `ddd migrate` on the CLI program. */
@@ -318,9 +342,21 @@ export function registerMigrateCommand(program: Command): void {
       "--name <name>",
       "kebab-case name for the re-recorded migration (default: the moved one's)",
     )
+    .option(
+      "--allow-destructive",
+      "permit destructive steps in the re-recorded migration, when the merged model drops what the other branch recorded",
+    )
     .option(ALL_WARNINGS_FLAG, ALL_WARNINGS_HELP)
     .action(
-      async (file: string, options: { move?: string; name?: string; allWarnings?: boolean }) => {
+      async (
+        file: string,
+        options: {
+          move?: string;
+          name?: string;
+          allowDestructive?: boolean;
+          allWarnings?: boolean;
+        },
+      ) => {
         process.exit((await runMigrateRebase(file, options)) ? 0 : 1);
       },
     );

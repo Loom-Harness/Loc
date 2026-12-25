@@ -1,0 +1,53 @@
+// A stored file's address, followed as a browser follows a link: the caller's
+// sign-in and no header.  Ann is a member of two tenants; `file-link.mjs` asks
+// in each of them, once per way a request can name its tenant.
+system FileLink {
+  roles { admin grants [membersManage] }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage) }
+    permissions { membersManage }
+    sensitivity { pii }
+    context Books has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
+        text: string
+        attachment: File?
+      }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "gil", role: "admin", name: "Gil", status: "active" }
+      }
+
+      policy { write Org requires currentUser.id == "root" }
+    }
+  }
+  api BooksApi has routes(of: Core)
+  storage primary { type: postgres }
+  storage disk { type: localDisk }
+  resource booksState { for: Books, kind: state, use: primary }
+  resource booksFiles { for: Books, kind: objectStore, use: disk }
+  deployable d {
+    platform: node
+    contexts: [Books]
+    dataSources: [booksState, booksFiles]
+    serves: BooksApi
+    port: 4000
+    auth: required
+    tenant: header "x-tenant"
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+  term Member { plural: Members }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+}

@@ -796,10 +796,18 @@ export default function App(): JSX.Element {
     // is imported dynamically because it is the module that touches
     // `monaco-editor` directly.
     if (!lspClient) return;
+    const client = lspClient;
     let dispose: (() => void) | null = null;
     let cancelled = false;
-    void import("./lsp/model-host").then(({ monacoModelHost }) => {
-      if (cancelled) return;
+    // Not before the services are up: the first question to Monaco starts it
+    // with its built-in services, and the client's own can't be added after.
+    // (A failed start is the editor's to report.)
+    void client.ready().then(
+      () => import("./lsp/model-host"),
+      () => null,
+    ).then((module) => {
+      if (cancelled || !module) return;
+      const { monacoModelHost } = module;
       dispose = syncWorkspaceToLsp(sources.controller, {
         getActivePath: () => activePathRef.current,
         host: monacoModelHost,

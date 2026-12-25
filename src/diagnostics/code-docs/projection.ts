@@ -22,10 +22,12 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.paged-list-unsupported": "10-repositories-and-queries.md#orderall--the-paged-queryhandler",
   "loom.paged-query-handler-shape":
     "10-repositories-and-queries.md#orderall--the-paged-queryhandler",
+  "loom.projection-select-type": "10-repositories-and-queries.md#query-time--from--select-",
   "loom.projection-key-assign": "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.projection-accumulate-optional":
     "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.projection-field-no-start": "10-repositories-and-queries.md#folded--keyed-by--one-event",
+  "loom.projection-select-optional": "10-repositories-and-queries.md#query-time--from--select-",
   "loom.projection-select-duration": "04-type-system.md#duration--expression-only",
   "loom.projection-aggregate-arg-not-columnar": "10-repositories-and-queries.md#grouped--group-by",
   "loom.projection-money-sum-mixed-currency": "10-repositories-and-queries.md#grouped--group-by",

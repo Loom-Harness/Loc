@@ -1,7 +1,7 @@
 import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
-import { plural, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
+import { plural, pluralsOf, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
@@ -41,7 +41,10 @@ import type {
   ExprIR,
   FieldIR,
   FindIR,
+  FunctionIR,
   GenericCtorName,
+  InvariantIR,
+  LanguageTermIR,
   LoadPlanIR,
   LoomInterface,
   LoomModel,
@@ -154,11 +157,10 @@ import { applyShareGates } from "./share-gates.js";
 // ---------------------------------------------------------------------------
 
 export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
-  // The merged model carries every file's dictionary; install it before any
-  // emitter names an aggregate's plural.
-  setDeclaredPlurals(
-    new Map(loom.language.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : []))),
-  );
+  // The merged model carries every file's dictionary.  It stays installed for a
+  // caller that asks a naming helper directly; every entry point handed a model
+  // scopes the registry itself (`inLanguageOf`).
+  setDeclaredPlurals(pluralsOf(loom));
   // Root-level VOs / enums are visible from every context as an
   // implicit shared kernel (see docs/multi-file-source.md).  We fold
   // them into each context's effective VO / enum list so every
@@ -172,7 +174,7 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
   const rootPayloads = loom.rootPayloads;
   return {
     systems: loom.systems.map((s) =>
-      enrichDeclaredSystem(s, enrichedRootVOs, rootEnums, rootPayloads),
+      enrichDeclaredSystem(s, loom.language, enrichedRootVOs, rootEnums, rootPayloads),
     ),
     contexts: attachSiblingValueObjects(
       applyMaskReadGates(
@@ -252,12 +254,15 @@ function foldStructuralStatuses(apis: readonly ApiIR[]): Record<string, number> 
  *  nothing here reads a tenant fact without a tenancy. */
 function enrichDeclaredSystem(
   sys: DeclaredSystemIR,
+  language: LanguageTermIR[],
   rootValueObjects: EnrichedValueObjectIR[],
   rootEnums: EnumIR[],
   rootPayloads: PayloadIR[] = [],
 ): EnrichedDeclaredSystemIR {
-  const enrich = (view: SystemIR): EnrichedSystemIR =>
-    enrichSystem(view, rootValueObjects, rootEnums, rootPayloads);
+  const enrich = (view: SystemIR): EnrichedSystemIR => ({
+    ...enrichSystem(view, rootValueObjects, rootEnums, rootPayloads),
+    language,
+  });
   if (sys.tenancies.length <= 1) {
     const { tenancy: _tenancy, ...enriched } = enrich(tenancyViews(sys)[0]!);
     return refuseTenancyRead(enriched);
@@ -276,6 +281,7 @@ function enrichDeclaredSystem(
   const deployables = enrichDeployables(sys.deployables);
   return refuseTenancyRead({
     ...declared,
+    language,
     deployables,
     // A view drops the routes to built-ins no live backend serves.
     apis: sys.apis.map((a) => views.flatMap((v) => v.apis).find((x) => x.name === a.name) ?? a),
@@ -299,7 +305,7 @@ function enrichSystem(
   rootValueObjects: EnrichedValueObjectIR[],
   rootEnums: EnumIR[],
   rootPayloads: PayloadIR[] = [],
-): EnrichedSystemIR {
+): Omit<EnrichedSystemIR, "language"> {
   // Resolve each subdomain's lifecycle URL style from the api(s) that
   // surface it (`api X has routes(of: <subdomain>)`).  An aggregate belongs to one
   // subdomain, so this uniquely determines its actions' route slugs.
@@ -994,6 +1000,47 @@ export function enrichContext(
     const inherited = baseFields.filter((f) => !ownNames.has(f.name));
     return inherited.length > 0 ? [...inherited, ...a.fields] : a.fields;
   };
+  // A base's `derived` getters are members of every concrete below it: they
+  // ride its wire after the containments and may be read by its own bodies.
+  // Same order and shadowing as the fields; `apiReadFields` (macros) builds the
+  // scaffolded response record by the same rule.
+  const mergedDerivedFor = (a: AggregateIR, seen: Set<string>): DerivedIR[] => {
+    if (!a.extendsAggregate || seen.has(a.name)) return a.derived;
+    seen.add(a.name);
+    const base = byName.get(a.extendsAggregate);
+    if (!base) return a.derived;
+    const ownNames = new Set([...a.fields, ...a.derived, ...a.contains].map((m) => m.name));
+    const inherited = mergedDerivedFor(base, seen).filter((d) => !ownNames.has(d.name));
+    return inherited.length > 0 ? [...inherited, ...a.derived] : a.derived;
+  };
+  // `a`'s ancestors, root-most first.
+  const ancestorsOf = (a: AggregateIR): AggregateIR[] => {
+    const chain: AggregateIR[] = [];
+    const seen = new Set<string>([a.name]);
+    for (let next = a.extendsAggregate; next && !seen.has(next); ) {
+      seen.add(next);
+      const base = byName.get(next);
+      if (!base) break;
+      chain.unshift(base);
+      next = base.extendsAggregate;
+    }
+    return chain;
+  };
+  // A base's functions are members of every concrete below it, so its getters,
+  // its rules and the concrete's own bodies can call them.  A nearer function
+  // of the name wins.
+  const inheritedFunctionsFor = (a: AggregateIR): FunctionIR[] => {
+    const byFn = new Map(ancestorsOf(a).flatMap((b) => b.functions.map((f) => [f.name, f])));
+    for (const f of a.functions) byFn.delete(f.name);
+    return [...byFn.values()];
+  };
+  // A base's rules bind every concrete below it.  None shadows another: a rule
+  // is keyed by the aggregate that declares it, so two of one name both hold.
+  // A model enriched before already holds them: the same rule counts once.
+  const inheritedInvariantsFor = (a: AggregateIR): InvariantIR[] => {
+    const own = new Set(a.invariants);
+    return [...new Set(ancestorsOf(a).flatMap((b) => b.invariants))].filter((i) => !own.has(i));
+  };
   // A concrete's writes are bound by every `unique (…)` key an ancestor
   // declares, so the keys land on the concrete too.  Root-most keys first.
   //   * TPC (`ownTable`): the concrete is a standalone table — without the copy
@@ -1021,6 +1068,9 @@ export function enrichContext(
     if (!a.extendsAggregate) return a;
     const merged = mergedFieldsFor(a, new Set<string>());
     const fieldsChanged = merged !== a.fields;
+    const derived = mergedDerivedFor(a, new Set<string>());
+    const functions = inheritedFunctionsFor(a);
+    const invariants = inheritedInvariantsFor(a);
     const own = a.uniqueKeys ?? [];
     const ownKeys = new Set(own.map((uk) => uk.columns.join(",")));
     const inherited =
@@ -1029,10 +1079,19 @@ export function enrichContext(
             (uk) => !ownKeys.has(uk.columns.join(",")),
           )
         : [];
-    if (!fieldsChanged && inherited.length === 0) return a;
+    if (
+      !fieldsChanged &&
+      derived === a.derived &&
+      [inherited, functions, invariants].every((m) => m.length === 0)
+    ) {
+      return a;
+    }
     return {
       ...a,
       fields: merged,
+      derived,
+      functions: [...functions, ...a.functions],
+      invariants: [...invariants, ...a.invariants],
       ...(inherited.length > 0 ? { uniqueKeys: [...inherited, ...own] } : {}),
     };
   });
@@ -1959,9 +2018,8 @@ function enrichAggregate(
   const parts = agg.parts.map(enrichPart);
   const fields = promoteStampTargets(agg.fields.map(resolveFieldAccess), agg.contextStamps);
   // Synthesize a `derived inspect: string = <structural>` when the user
-  // didn't declare one.  Always-present after enrichment so backends
-  // can emit a `ToString()` / `Inspect` / `util.inspect.custom` hook
-  // unconditionally.
+  // didn't declare one, for the backends' `ToString()` / `Inspect` /
+  // `util.inspect.custom` hooks.
   //
   // The VO lookup gives synth visibility into nested fields so a
   // `price: Money` field can expand to `price: <Money(amount: ...,
@@ -1970,7 +2028,14 @@ function enrichAggregate(
   const voLookup = new Map(contextVOs.map((v) => [v.name, v] as const));
   const userInspect = agg.derived.find((d) => d.name === "inspect");
   const inspectDerived = userInspect ?? synthesizeInspect(agg, voLookup);
-  const derived = userInspect ? agg.derived : [...agg.derived, inspectDerived];
+  // A member of the author's own called `inspect` keeps the name: the class
+  // then has no synthesized getter, and no debug hook reads one.
+  const inspectTaken =
+    userInspect !== undefined ||
+    [agg.fields, agg.contains, agg.functions, agg.operations].some((ms) =>
+      ms.some((m) => m.name === "inspect"),
+    );
+  const derived = inspectTaken ? agg.derived : [...agg.derived, inspectDerived];
   // Resolve `derived`/`fields` on the post-synthesis, post-access-resolution
   // agg so enrichment is idempotent (second enrichment finds the synthesized
   // inspect already in `derived` and doesn't double-add, and

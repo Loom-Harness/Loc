@@ -1,13 +1,11 @@
-// Gate for D-TIME-AS-EVENT (docs/decisions).
 // `loom.reserved-not-emitted` — the ONE refusal for a PARSE-BUT-NO-EMIT
 // surface.
 //
 // Loom's grammar keeps growing a clause ahead of the emitter that would honour
-// it: `timerSource … in: "<tz>"`, `overlap: allow`, `storage … connection:
-// secret(x)`.  Each parses, validates and lowers, and then no generator reads
-// it, so the generated runtime would do the OPPOSITE of what the source says
-// (the cron fires in UTC; overlapping runs are still skipped; the deployment
-// reads a heuristically derived connection string, not the declared secret).
+// it: `storage … connection: secret(x)`.  It parses, validates and lowers, and
+// then no generator reads it, so the generated runtime would do the OPPOSITE of
+// what the source says (the deployment reads a heuristically derived connection
+// string, not the declared secret).
 // The model is therefore refused with an error, not built with a warning.
 //
 // `src/ir/validate/checks/reserved-surfaces.ts` is the registry these route
@@ -24,11 +22,10 @@ import { parseString } from "../_helpers/parse.js";
 
 const CODE = "loom.reserved-not-emitted";
 
-const sys = (storageClause: string, timerClause: string, extra = "") => `
+const sys = (storageClause: string) => `
 system Reaping {
   subdomain Ops {
     context Sweeps has handlers {
-      event SweepTick { at: datetime }
       aggregate Job has crud { name: string }
     }
   }
@@ -42,36 +39,15 @@ system Reaping {
     serves: Api
     port: 4000
   }
-  timerSource sweep { for: SweepTick, cron: "*/5 * * * *"${timerClause} }
-${extra}
 }`;
 
-async function diags(storageClause = "", timerClause = "", extra = "") {
-  const { model, errors } = await parseString(sys(storageClause, timerClause, extra));
+async function diags(storageClause = "") {
+  const { model, errors } = await parseString(sys(storageClause));
   if (errors.length) throw new Error(`unexpected parse errors:\n${errors.join("\n")}`);
   return validateLoomModel(enrichLoomModel(lowerModel(model)));
 }
 
 describe("loom.reserved-not-emitted", () => {
-  it('refuses `timerSource … in: "<tz>"` — the cron actually fires in UTC', async () => {
-    const hits = (await diags("", `, in: "America/New_York"`)).filter((d) => d.code === CODE);
-    expect(hits).toHaveLength(1);
-    expect(hits[0]!.severity).toBe("error");
-    expect(hits[0]!.source).toBe("Reaping/timerSource/sweep");
-    expect(hits[0]!.message).toContain(`in: "America/New_York"`);
-    // The message must state the CONSEQUENCE, not just "unsupported" — the
-    // point of the code is that the runtime does something else.
-    expect(hits[0]!.message).toMatch(/UTC/);
-  });
-
-  it("refuses `overlap: allow` — overlapping runs are still skipped", async () => {
-    const hits = (await diags("", ", overlap: allow")).filter((d) => d.code === CODE);
-    expect(hits).toHaveLength(1);
-    expect(hits[0]!.severity).toBe("error");
-    expect(hits[0]!.message).toContain("overlap: allow");
-    expect(hits[0]!.message).toMatch(/advisory lock/);
-  });
-
   it("refuses `storage … connection:` and names the declared source", async () => {
     const hits = (await diags(`, connection: env("DB_URL")`)).filter((d) => d.code === CODE);
     expect(hits).toHaveLength(1);
@@ -81,10 +57,10 @@ describe("loom.reserved-not-emitted", () => {
   });
 
   it("refuses once PER declaration when several reserved clauses are spelled", async () => {
-    const hits = (
-      await diags(`, connection: secret(dbUrl)`, `, in: "Europe/Berlin", overlap: allow`)
-    ).filter((d) => d.code === CODE);
-    expect(hits).toHaveLength(3);
+    const hits = (await diags(`, connection: secret(dbUrl), instance: pgHost`)).filter(
+      (d) => d.code === CODE,
+    );
+    expect(hits).toHaveLength(2);
     expect(hits.every((d) => d.severity === "error")).toBe(true);
   });
 
@@ -98,12 +74,7 @@ describe("loom.reserved-not-emitted", () => {
   // without deleting its warning; both are silent lies about what ships.
   it("every RESERVED_SURFACES row is reachable — no stale rows", async () => {
     const fired = new Set(
-      (
-        await diags(
-          `, connection: secret(dbUrl), instance: pgHost`,
-          `, in: "Europe/Berlin", overlap: allow`,
-        )
-      )
+      (await diags(`, connection: secret(dbUrl), instance: pgHost`))
         .filter((d) => d.code === CODE)
         .map((d) => d.message),
     );

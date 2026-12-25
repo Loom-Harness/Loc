@@ -27,7 +27,7 @@ HttpMethod: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 HandlerRef: context=[BoundedContext:ID] '.' handler=ID
 ```
 
-An `api` is a contract over a *subdomain*: `has routes(of: Sales)` prints the routes for the operation/query/create/destroy declarations inside that subdomain's aggregates, and `has handlers` on each context prints the handlers and contract records they dispatch to. The block is optional; the bare `api OrdersApi has routes(of: Sales)` form is a whole-subdomain api. A backend deployable exposes a contract with `serves: OrdersApi`. An api needs a surface: a `with` macro (`has routes(of: Sales)`) or explicit `route` lines. An api with neither is refused with **`loom.api-no-surface`**. The older `api X from <Subdomain>` form is refused with **`loom.api-from-removed`**.
+An `api` is a contract over a *subdomain*: `has routes(of: Sales)` prints the routes for the operation/query/create/destroy declarations inside that subdomain's aggregates, and `has handlers` on each context prints the handlers and contract records they dispatch to. The block is optional; the bare `api OrdersApi has routes(of: Sales)` form is a whole-subdomain api. A backend deployable exposes a contract with `serves: OrdersApi`. An api needs a surface: a `has` macro (`has routes(of: Sales)`) or explicit `route` lines. An api with neither is refused with **`loom.api-no-surface`**. The older `api X from <Subdomain>` form is refused with **`loom.api-from-removed`**.
 
 ```ddd
 api OrdersApi has routes(of: Sales) {
@@ -381,9 +381,11 @@ On `platform: node`, every command a deployable with a database serves is dedupe
 | the same request | the first status and body; nothing runs again |
 | a different method, path, query or body | 422 |
 | another caller | 403 |
-| while the first is still running | 409 |
+| while the first is still running, however long that takes | 409 |
 
-A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept 24 hours. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
+A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept at least 24 hours. A running request renews its hold on the key; if its process dies, a retry takes the key over after 30 seconds. A request at `repeatable read` or `serializable` does not renew: one that runs longer than 30 seconds can lose the key to a retry; it is then rolled back, so the change is made once.
+
+On `platform: node` a keyed request and its stored answer commit together: the request runs in one transaction that also writes the answer, so a process that dies leaves both, or neither, and a retry runs once. The transaction runs at the isolation level the handler or workflow declares, and the events the request raised in process go out after the commit. A commit refused at `serializable` or `repeatable read` answers 500 and releases the key, so a retry with the same key runs again. On a deployable that keeps state in several databases, this covers the writes to the database that holds the keys. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
 
 ## `storage`
 
@@ -575,6 +577,8 @@ CREATE INDEX "orders_code_idx" ON "orders"."orders" ("code");
 CREATE INDEX "orders_status_code_idx" ON "orders"."orders" ("status", "code");
 ```
 
+An entry goes on the table that holds the field. A subtype of a `sharedTable` hierarchy is indexed on the shared table, and a field of an `ownTable` abstract base on each concrete subtype's table. An entry no table column can carry is `loom.resource-index-no-column`: a field of an aggregate stored as an event stream or a JSON document, of a part folded into an `embedded` root, or a value object or collection that a relational table spreads over several columns or a child table.
+
 ### `use: <Api>` — the typed in-system client
 
 Bind an `api` instead of a `storage` on a `kind: api` resource and the caller gets a **typed** client for a sibling deployable — named operations, derived request/response types, and a compose address derived from the servers' service slug + port (no `baseUrl` is authored). Binding an api on any other kind is `loom.resource-api-target-kind`; the api must be served by exactly one backend deployable (`loom.resource-api-unserved` / `loom.resource-api-ambiguous-server`), and a deployable may not wire a resource pointing at an api it serves itself (`loom.resource-api-self-call` — call the context in-process). Every backend emits the typed client; the untyped `get` / `post` verbs over a `storage restApi` binding are the escape hatch for an api Loom does not own.
@@ -750,4 +754,4 @@ channels:
       wiredBy: ["ordersSvc", "shipSvc"]
 ```
 
-A UI subscribes to a context's broadcast channel with a `channel <Handle>: <Context>.<Channel>` parameter on its `ui` block (`UiChannelParam`); the frontend then refetches through its authorised reads when an event arrives. See [`../resources.md`](../resources.md) for the broader infra model.
+A UI listens to a context's published event with an `on <Context>.<Event>(e) { … }` handler (`UiNotification`); its reads refetch when the event arrives. The older `channel <Handle>: …` parameter is refused with `loom.removed-ui-channel`. See [`../resources.md`](../resources.md) for the broader infra model.

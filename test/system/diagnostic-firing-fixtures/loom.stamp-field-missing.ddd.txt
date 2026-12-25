@@ -1,0 +1,6 @@
+// The context's stamp reaches Plain, which has no such field.
+system S { subdomain D { context C {
+  stamp onCreate { createdAt := now() }
+  aggregate Dated is optimisticallyConcurrent { createdAt: datetime }
+  aggregate Plain is optimisticallyConcurrent { n: int }
+} } }

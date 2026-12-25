@@ -458,8 +458,8 @@ Rules (all compile-time errors):
 | `return this` needs a correlated workflow (an id-shaped state field) | `loom.workflow-return-this-uncorrelated` |
 | The returned value is assignable to `T` | `loom.workflow-return-type-mismatch` |
 | `: T` needs a terminal `return`; a `return` needs `: T` | `loom.workflow-return-missing` / `loom.workflow-return-untyped` |
-| `return` is the last top-level statement — or, for `T or E`, the last statement of every arm of a terminal `match`, reading no arm-local `let` | `loom.workflow-return-not-last` |
-| Only the create the `POST` serves — not `create(e: E) by …`, not a named create beside the unnamed one | `loom.workflow-return-no-caller` |
+| `return` is the last top-level statement — or the last statement of every branch of a final `if let … else` or `match` | `loom.workflow-return-not-last` |
+| Only a command-triggered create, not `create(e: E) by …` | `loom.workflow-return-no-caller` |
 | Not on an `persistedAs: eventLog` workflow (its create may only `emit`) | `loom.workflow-return-event-sourced` |
 
 ### `return this` — the instance state
@@ -658,7 +658,12 @@ effect key and the handler's result is stored under it in the target database,
 so a re-run of the block returns the stored result instead of running the
 command twice; the `loom.effect-in-transaction` hint marks the line.  The write
 stays committed when the block later fails for good, and a client retry
-without `Idempotency-Key` is a new request.  A `transactional` workflow refuses
+without `Idempotency-Key` is a new request.  The key belongs to the caller and
+the workflow: another caller's request, or another workflow that reacts to the
+same event, sends on its own.  A stored result is kept as long as what it
+answers: 24 hours for a request, `OUTBOX_RETENTION_DAYS` (default 7, never less
+than 24 hours) for an event.  A dead letter retried after that window sends
+again.  A `transactional` workflow refuses
 a send that cannot join its transaction (`loom.workflow-step-cross-storage`).
 Queued work is an `emit` plus a reaction.  Undoing a committed send is an
 explicit reaction (see Sequences and compensation).

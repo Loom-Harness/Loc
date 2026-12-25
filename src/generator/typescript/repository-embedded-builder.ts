@@ -11,17 +11,17 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
+import { directParentName } from "../../ir/util/containment-parent.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import { sortableFields } from "../../ir/util/sortable-fields.js";
 import { isValueCollectionType } from "../../ir/util/value-collections.js";
 import { lines } from "../../util/code-builder.js";
-import { plural } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { spellMarkers } from "../_imports/symbol.js";
 import { tsImportSlot } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
-import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import {
   aggregateIsAudited,
@@ -77,6 +77,8 @@ import { inRowTenant } from "./row-tenant.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
+  rowGone,
+  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -153,8 +155,10 @@ export function buildEmbeddedRepositoryFile(
   _emitTrace = false,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** What the save checks before anything else (`attachCheckLines`). */
+  attach: readonly string[] = [],
 ): string {
-  const tableName = N.stem(plural(agg.name));
+  const tableName = tsTableConst(agg.name);
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // `toWireMasked(root, currentUser: User | null)` NAMES `User` — the mask is
   // a second reason this file needs the import, as on the relational builder.
@@ -216,9 +220,12 @@ export function buildEmbeddedRepositoryFile(
   // + 1 on the CAS update) — mirroring repository-save-builder.ts.
   const versioned = rowVersionGuarded(agg);
   const guarded = hasSavePreconditions(agg);
-  // Persist-time lifecycle stamps (`stamp onUpdate { … }`) land on the row a
-  // guarded write sets, so a token a stamp advances moves with the write.
-  const audited = guarded && aggregateIsAudited(agg);
+  // Persist-time lifecycle stamps (`stamp onCreate / onUpdate`, the tenant
+  // among them) land on the row at this write, as in the relational builder:
+  // the insert stamps every column, the update drops the create-only ones.
+  const audited = aggregateIsAudited(agg);
+  const inserted = (row: string): string => (audited ? stampInsertCall(agg, row) : row);
+  const updated = (row: string): string => (audited ? stampUpdateCall(agg, row) : row);
   const emitsDelete = !!canonicalDestroy(agg);
   // A versioned aggregate carries `version` as a projected column entry
   // (`version: aggregate.version`); the guarded path stamps version itself, so
@@ -326,6 +333,7 @@ export function buildEmbeddedRepositoryFile(
       : versioned
         ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
         : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    ...attach,
     // The row to write and the version it expects, ahead of the transaction.
     guarded || !versioned ? `    const rootRow = ${rootRow};` : false,
     ...(versioned && !guarded
@@ -342,28 +350,34 @@ export function buildEmbeddedRepositoryFile(
             ...savePreconditionGuardedWrite(agg, {
               tableName,
               indent: "      ",
-              insertValues: audited ? stampInsertCall(agg, "rootRow") : "rootRow",
-              updateSet: audited ? stampUpdateCall(agg, "rootRow") : "rootRow",
+              insertValues: inserted("rootRow"),
+              updateSet: updated("rootRow"),
               db: "tx",
             }),
           ]
         : versioned
           ? [
               `      const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-              `      if (existing.length === 0) {`,
-              `        await tx.insert(schema.${tableName}).values(${rootRowInsert});`,
+              `      if (existing.length === 0 && !${T.isStored}(aggregate)) {`,
+              `        await tx.insert(schema.${tableName}).values(${inserted(rootRowInsert)});`,
               savedVersionOnInsert("        "),
               `      } else {`,
-              `        const updated = await tx.update(schema.${tableName}).set(${rootRowUpdate}).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
+              `        const updated = await tx.update(schema.${tableName}).set(${updated(rootRowUpdate)}).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
               `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
               savedVersionOnUpdate("        "),
               `      }`,
             ]
           : [
-              `      await tx.insert(schema.${tableName}).values(rootRow).onConflictDoUpdate({ target: schema.${tableName}.id, set: rootRow });`,
+              `      if (${T.isStored}(aggregate)) {`,
+              `        const updated = await tx.update(schema.${tableName}).set(${updated("rootRow")}).where(eq(schema.${tableName}.id, aggregate.id)).returning({ id: schema.${tableName}.id });`,
+              rowGone("        ", "updated.length === 0", agg.name),
+              `      } else {`,
+              `        await tx.insert(schema.${tableName}).values(${inserted("rootRow")}).onConflictDoUpdate({ target: schema.${tableName}.id, set: ${updated("rootRow")} });`,
+              `      }`,
             ]),
     ]),
     versioned && !guarded && applySavedVersion("    "),
+    rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `    for (const event of dispatchAfterCommit) {`,
     `      ${renderHonoStoreLogCall("eventDispatched", `event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string`)}`,
@@ -398,7 +412,10 @@ export function buildEmbeddedRepositoryFile(
     // Containment (de)serialisers — parts only; the root uses columns.
     ...agg.parts.flatMap((p) => [docTypeAlias(p, false, agg.name, ctx), ""]),
     ...agg.parts.flatMap((p) => [entityToDocFn(p, ctx), ""]),
-    ...agg.parts.flatMap((p) => [entityFromDocFn(p, false, agg.name, ctx), ""]),
+    ...agg.parts.flatMap((p) => [
+      entityFromDocFn(p, false, directParentName(agg, p.name, agg.name), ctx),
+      "",
+    ]),
   );
 
   // Everything this module emits: the criterion fns sit outside the class but
@@ -461,7 +478,7 @@ function embeddedFindMethod(
   ctx: EnrichedBoundedContextIR,
   filterPred: string | null,
 ): string {
-  const tableName = N.stem(plural(agg.name));
+  const tableName = tsTableConst(agg.name);
   const usesUser = findUsesCurrentUser(find);
   const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");

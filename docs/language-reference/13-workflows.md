@@ -94,11 +94,13 @@ end
 | `create(e: SomeEvent) by e.field` | event-triggered starter (single event param + `by`) | in-process dispatch only |
 | `create(e: SomeEvent)` without `by` | refused: it would be a public route taking a forged event (`loom.workflow-event-create-without-by`) | — |
 
+An event is a subscription, never a request body: an event-typed parameter is legal only as the sole parameter of a `by` create, and every other shape is an error (`loom.workflow-create-event-param`).
+
 A workflow may declare at most one **unnamed** `create` (`loom.canonical-create-duplicate-workflow`); extra entry points must be named, and no two share a name (`loom.create-name-conflict-workflow`).
 
 There is no workflow `handle name(params) { body }` member: a named command entry is a context-level `commandHandler`, which an `api` `route` addresses as `<Context>.<Name>` ([APIs](14-apis-storage-resources-channels.md#route--the-explicit-transport-binding)). A leftover `handle` is a parse error naming the replacement (see [`workflow.md`](../workflow.md#there-is-no-handle)).
 
-> **Honest gap — only the canonical `create` gets an entry point today.** The unnamed `create` becomes the `POST /api/workflows/<snake>` route on every backend. A **named** command-triggered `create expedite(…)` lowers to IR (`WorkflowIR.creates`) and its repository needs are collected, but no backend emits a route, a command, or any other callable for it (#4094). A named *event*-triggered `create` is dispatcher-routed and does work.
+**Every command `create` has a route.** The unnamed one (else the first) serves `POST /api/workflows/<snake>` (`/<snake>/<name>` when it is named); each further named one serves `POST /api/workflows/<snake>/<name>` with its own request record `<Name><Workflow>Request`, on node; a frozen backend refuses it (`loom.target-frozen-unsupported`). A `test e2e` block calls a workflow by its name, which reaches the first of these only. A named *event*-triggered `create` is dispatcher-routed.
 
 ```ddd
 workflow placeOrder {
@@ -228,8 +230,8 @@ workflow openAccount {
 | The result type is an `X id`, `string`, `int`, `long` or `bool`, the workflow itself (`return this`, its instance state — a correlated workflow only, `loom.workflow-return-this-uncorrelated`), or an expected failure `T or E` (below).  A value object / decimal / money / datetime result needs a wire projection the route doesn't have yet — return it inside a payload | `loom.workflow-return-type-unsupported` |
 | The returned value is assignable to the declared type | `loom.workflow-return-type-mismatch` |
 | A `: T` needs a terminal `return`, and a `return` needs a `: T` | `loom.workflow-return-missing` / `loom.workflow-return-untyped` |
-| `return` is the last top-level statement (not nested in `if` / `for`, not mid-body) — or, for a `T or E` result, the last statement of every arm of a terminal `match` | `loom.workflow-return-not-last` |
-| Only the create the `POST` route serves may declare one — not an event-triggered `create(e: E) by …`, not a named create beside the unnamed one | `loom.workflow-return-no-caller` |
+| `return` is the last top-level statement (not nested in `if` / `for`, not mid-body) — or the last statement of every branch of a final `if let … else` or `match` | `loom.workflow-return-not-last` |
+| Only a command-triggered create may declare one, not an event-triggered `create(e: E) by …` | `loom.workflow-return-no-caller` |
 | An `persistedAs: eventLog` workflow's create may only `emit`, so it declares no result | `loom.workflow-return-event-sourced` |
 
 ::: tabs backend
@@ -334,7 +336,41 @@ The answer is the operation's `or E` translation: a success variant answers **20
 
 **An error answer rolls the whole command back** (D-FAILURE-MODEL).  The block is ONE transaction, with or without `transactional`: the rows its commands saved, the saga row, outbox / audit / provenance rows and the error arm's own sends (the `Note` above) are discarded, and no event is dispatched — neither the workflow's `emit`s nor the aggregates' events.  A success commits, then dispatches.
 
-The body answers once, after the `match`: lowering keeps each arm's statements in the statement `match` and answers a value `match` over the same subject, so an arm's `return` may read the arm's binding and the lets declared before the `match`, not a `let` declared inside the arm (`loom.workflow-return-not-last#arm-local-let`; `loom.handler-return-not-last#arm-local-let` on a handler).  A union with no `error` variant stays a transport shape out of place (`loom.union-position`), and an `on(…)` reactor, an event-triggered or named create, and an `persistedAs: eventLog` workflow keep refusing a result.
+The body answers once, after the `match`: lowering keeps each arm's statements in the statement `match` and answers a value `match` over the same subject.  An arm's `return` reads the arm's binding and its own lets, and may itself answer a `match`.  A create whose union has no `error` variant is refused (`loom.union-position`).  A `commandHandler` or `queryHandler` may have one, but only to pass on a result that already is the union (`let r = t.resolve(kind)  return r`); a variant it builds itself would carry no tag and is refused with the same code.  An `on(…)` reactor, an event-triggered create, and an `persistedAs: eventLog` workflow keep refusing a result.
+
+A plain result answers from its branches too, and so does a final `if let … else`; a branch may end in `notFound` or `fail` instead.  That makes a create idempotent with nothing but `unique`:
+
+```ddd
+aggregate Order is optimisticallyConcurrent {
+  key: string
+  customer: string
+  unique (key)
+  create(key: string, customer: string) { }
+}
+commandHandler Place(cmd: PlaceOrder): Order id {
+  if let existing = Order.findBy(key: cmd.key) {
+    return existing.id
+  } else {
+    let placed = Order.create(key: cmd.key, customer: cmd.customer)
+    return placed.id
+  }
+}
+```
+
+```ts
+// sales/dispatch.ts (node)
+let __from_placed!: Order;
+const existing = await orders.findByKey(cmd.key);
+if (existing === null) {
+  const placed = Order.create({ key: cmd.key, customer: cmd.customer });
+  await orders.save(placed);
+  __from_placed = placed;
+}
+const placed = __from_placed;
+return existing !== null ? existing.id : placed.id;
+```
+
+Two requests that race on one key leave one row: the later insert breaks the `unique` rule and answers 409 (`problem.unique-conflict`), and its retry answers the stored record.  A frozen platform refuses a body that answers this way (`loom.target-frozen-unsupported`).
 
 ::: tabs backend
 == node
@@ -822,6 +858,29 @@ workflow fulfillment {
 
 The reactor lowers to a handler that **loads or allocates** the persisted saga-instance row by correlation key, then runs the body; a missing instance on an `on` reactor drops + logs `event_unrouted`. The per-context in-process dispatcher fans each emitted event to every matching reactor / starter.
 
+A workflow that declares both `create(e: X)` and `on(e: X)` is **start-or-continue**: `create` runs when the event's key has no instance, `on` when it has one, never both.
+
+```ddd
+workflow Restock {
+  itemId: Item id
+  restocks: int
+  create(e: Stocked) by e.item { restocks := 1 }
+  on(e: Stocked) by e.item { restocks := restocks + 1 }
+}
+```
+
+```ts
+// host/workflows.ts (node) — one listener, one transaction
+const __found = await loadRestock(db, __key);
+if (__found) {
+  await restockOnStockedApply(db, events, e);
+  return;
+}
+const state: RestockState = { itemId: __key, restocks: 0 };
+state.restocks = 1;
+await saveRestock(db, state);
+```
+
 ::: tabs backend
 == node
 ```ts
@@ -917,7 +976,6 @@ What follows from having no instance:
 TimerSource: 'timerSource' name=LooseName '{'
     ('for' ':' event=[EventDecl:ID] ','?)
     ('cron' ':' cron=STRING ','?)? ('every' ':' every=DURATION ','?)?
-    ('in' ':' timezone=STRING ','?)? ('overlap' ':' overlap?='allow' ','?)?
 '}'
 ```
 
@@ -944,7 +1002,7 @@ Gates (`src/language/validators/timer.ts` for the cadence, `src/ir/validate/chec
 | `loom.timer-event-shape` | the `for:` event is also emitted by domain logic (**error** — a tick must be infrastructure-emitted only), or it has no `at: datetime` field (**warning** — the reactor can't read the fire time). |
 | `loom.timer-needs-state` | the owning deployable's platform binds no relational state, or no database-backed deployable owns the event's context. Single-fire across replicas needs a Postgres-backed ledger. |
 | `loom.timer-source-unbound` | no workflow reacts to the event (**warning**) — the timer fires into the void. |
-| `loom.reserved-not-emitted` | `in: "<tz>"` or `overlap: allow` is written (**error**). Both parse, but no emitter reads either — cron is evaluated in the container's clock, an `every:` timer skips a poll while its previous run is still going, and a `cron:` timer's overlap behaviour is its job runner's — so the model is refused rather than built with a clause it would ignore. |
+| `loom.removed-timer-clause` | an `in:` or `overlap:` clause is written: a timer has neither, and a `cron:` is read in UTC |
 
 Every timer fires once per period across the replicas of its owning deployable and across deployables that share its storage ([D-TIMER-SINGLE-FIRE](../decisions/D-TIMER-SINGLE-FIRE.md)).
 
@@ -1048,7 +1106,7 @@ workflow settlement persistedAs: eventLog {
 }
 ```
 
-The fold rehydrates instance state from the stream; the `on` reactor folds the existing stream, runs, and appends the new events (filtered to the folded set) before re-dispatching them.
+The fold rehydrates instance state from the stream; the `on` reactor folds the existing stream, runs, and appends the new events (filtered to the folded set) before re-dispatching them. A command `create` does the same to the stream its key parameter names; one that emits a folded event with no parameter named like the id field is refused (`loom.workflow-create-correlation-unsupplied`).
 
 ::: tabs backend
 == node
@@ -1155,7 +1213,7 @@ commandHandler ImportOrders(cmd: Import)
 ```ts
 // node
 if (!(currentUser.role === "manager")) throw new ForbiddenError(…);
-if (__entry) await openRateLimits(db, …).take("Sales.ImportOrders", String(currentUser.id), 5, 3600000);
+if (__entry) await countCall(db, "Sales.ImportOrders", String(currentUser.id), 5, 3600000);
 const __response = await db.transaction(async (tx) => { … });
 ```
 
@@ -1181,7 +1239,7 @@ aggregate Report rateLimited(20, per: minutes(1), by: currentUser.id) has crud {
 ```ts
 // node, dispatchExportReportCommand
 if (!(currentUser.role === "agent")) throw new ForbiddenError(…);
-if (__entry) await openRateLimits(db, …).take("Ops.Report.export", String(currentUser.id), 5, 3600000);
+if (__entry) await countCall(db, "Ops.Report.export", String(currentUser.id), 5, 3600000);
 const __response = await db.transaction(async (tx) => { … o.export(); … });
 ```
 
@@ -1262,7 +1320,7 @@ public void transferCredit(TransferCreditRequest request) {
 
 ## Resource consumption
 
-`objectStore` / `queue` / `api` / `mailer` resources are *used*, not persisted to. A workflow calls them through an **ambient handle** (the resource name, in scope like `currentUser`) and a closed per-kind verb vocabulary — `objectStore`: `put` / `get` / `list` / `signedUrl` / `delete`; `queue`: `enqueue` / `publish`; `api`: `get` / `post`; `mailer`: `send(to, subject, body)`. The verbs are legal in a **workflow body and a `commandHandler` / `queryHandler` body, and nowhere else** — an aggregate `operation`, an invariant, a `derived`, any `function` (a workflow's included), a handler's `return` value, a repository filter, and a `domainService` operation are all `loom.resource-op-outside-workflow` (only the application-layer render sites have the client in scope; a projection fold is `loom.projection-fold-impure`). They are capability-gated against the bound sourceType (an unknown verb is `loom.resource-verb-invalid`) and legal inside a transaction; a call whose effect cannot roll back with the DB is named by the advisory `loom.effect-in-transaction` ([`../resources.md`](../resources.md#resource-calls-inside-a-transaction)).
+`objectStore` / `queue` / `api` / `mailer` resources are *used*, not persisted to. A workflow calls them through an **ambient handle** (the resource name, in scope like `currentUser`) and a closed per-kind verb vocabulary — `objectStore`: `put` / `get` / `list` / `signedUrl` / `delete`; `queue`: `enqueue` / `publish`; `api`: `get` / `post`; `mailer`: `send(to, subject, body)`. The verbs are legal in a **workflow body and a `commandHandler` / `queryHandler` body, and nowhere else** — an aggregate `operation`, an invariant, a `derived`, any `function` (a workflow's included), a handler's `return` value, a repository filter, and a `domainService` operation are all `loom.resource-op-outside-workflow` (only the application-layer render sites have the client in scope; a projection fold is `loom.projection-fold-impure`). They are capability-gated against the bound sourceType (an unknown verb is `loom.resource-verb-invalid`), the deployable hosting the body must list the resource in its `dataSources:` (else `loom.resource-op-unlisted`), and they are legal inside a transaction; a call whose effect cannot roll back with the DB is named by the advisory `loom.effect-in-transaction` ([`../resources.md`](../resources.md#resource-calls-inside-a-transaction)).
 
 ```ddd
 resource files { for: Sales, kind: objectStore, use: bucket }

@@ -17,6 +17,10 @@
 // `ignoring` clause drops the whole tenant scope exactly as it dropped the bare
 // floor.
 //
+// An aggregate outside tenancy has no entry to replace: its floor is every row,
+// so its reach is appended as a filter of its own (`AggregateIR.reachSlot`)
+// with no origin, which no `ignoring` drops.
+//
 // WRITE: the write composite becomes `writeScopeFilter`.  Every command load
 // applies the read scope AND the write scope, so a row a read rule opens is
 // still out of write reach unless a write rule (or the write default) admits it
@@ -78,15 +82,29 @@ function composeContext(ctx: EnrichedBoundedContextIR, idType: TypeIR) {
     ...ctx,
     aggregates: ctx.aggregates.map((agg) => {
       // Idempotent: every aggregate this pass composes leaves with a write
-      // scope (and only `deny`, which runs after it, sets one otherwise), so a
+      // scope or a reach of its own (and only `deny`, which runs after it, sets one otherwise), so a
       // second enrichment finds the composite in place and keeps it.
-      if (agg.writeScopeFilter !== undefined) return agg;
+      if (agg.writeScopeFilter !== undefined || agg.reachSlot !== undefined) return agg;
       const read = rowScope(agg, "read", policy, idType);
       const write = rowScope(agg, "write", policy, idType);
       if (!isPolicyShaped(read) && !isPolicyShaped(write)) return agg;
       const readSplit = splitRowScope(read);
       const writeSplit = splitRowScope(write);
-      const slot = tenancySlot(agg)!;
+      const slot = tenancySlot(agg);
+      if (slot === undefined) {
+        return {
+          ...agg,
+          ...(readSplit
+            ? {
+                contextFilters: [...agg.contextFilters, readSplit.reach],
+                contextFilterRefs: [...agg.contextFilterRefs, undefined],
+                contextFilterOrigins: [...agg.contextFilterOrigins, undefined],
+                reachSlot: agg.contextFilters.length,
+              }
+            : {}),
+          ...(writeSplit ? { writeScopeFilter: writeSplit.reach } : {}),
+        };
+      }
       const filters = [...agg.contextFilters];
       filters[slot] = composeRowScope(read)!;
       return {

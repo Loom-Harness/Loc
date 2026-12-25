@@ -15,11 +15,11 @@ system S {
   subdomain M { sensitivity { pii }
     context C has handlers {
       valueObject Key { label: string  raw: string secret }
-      valueObject Phone { area: string  digits: string sensitive(pii) }
+      valueObject Phone { area: string  digits: string sensitive(pii) of this }
       aggregate Acct is optimisticallyConcurrent, has crud {
         name: string
         hash: string secret
-        ssn: string sensitive(pii) internal = "the-ssn"
+        ssn: string sensitive(pii) of this internal = "the-ssn"
         pay: string mask unless currentUser.role == hr
         key: Key
         phone: Phone mask unless currentUser.role == hr

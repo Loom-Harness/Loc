@@ -1,3 +1,4 @@
+// Holds D-MASK-FLOW (docs/decisions/D-MASK-FLOW.md).
 // What a query-time projection may read of a `mask unless` member
 // (`src/ir/plan/projection-mask-reads.ts`).  A refused model emits nothing, so
 // no booted tier can carry the refusals; the redaction of a join is asserted by

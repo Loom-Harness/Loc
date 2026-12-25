@@ -174,7 +174,7 @@ const SHIPPED: Record<string, string[] | null> = {
   ResourceOp: ["boundApi", "capability", "interface", "resourceKind", "resourceName", "verb"],
   ContractResponse: ["entity", "fields", "name"],
   ContractResponseField: ["derived", "maskable", "name", "optional", "provenanced", "type"],
-  ReturnVariantIR: ["variantShape", "variantTag"],
+  ReturnVariantIR: ["arms", "variantShape", "variantTag"],
   "RouteBindingIR.handler": ["context", "handler"],
   "RouteBindingIR.send": ["context", "record"],
   RouteIR: ["binding", "method", "path"],
@@ -235,8 +235,8 @@ const SHIPPED: Record<string, string[] | null> = {
     "toasts",
     "workflows",
   ],
-  VariantArm: ["binding", "isError", "value", "varType"],
-  VariantStmtArm: ["binding", "body", "isError", "varType"],
+  VariantArm: ["binding", "isError", "ok", "value", "varType"],
+  VariantStmtArm: ["binding", "body", "isError", "ok", "varType"],
 };
 
 describe("Frontend Contract allowlist", () => {

@@ -19,7 +19,7 @@ system Shop {
     tenancy using Org
     context Orgs has handlers {
       aggregate Org has crud { name: string }
-      policy { write Org requires true }
+      policy { write Org requires currentUser.isSystem == false }
     }
     context Sales has multitenancy, handlers {
       aggregate Quote is tenantOwned {
@@ -62,12 +62,18 @@ async function pushed(source: string, event: Record<string, unknown>): Promise<u
     .slice(0, emitted.indexOf("export function realtimeRoutes("))
     .replace(/^import .*$/gm, "")
     .replace("function publishRealtime", "function publishRealtimeInner");
+  // What a frame carries is its serializer's, `http/realtime.wire.ts`.
+  const [, frames] = [...files].find(
+    ([p]) => p.endsWith("/realtime.wire.ts") && p.startsWith("api/"),
+  )!;
   const js = ts.transpileModule(
     `const requestContext = () => ({ currentUser: { operatingTenant: "o1" } });
+const wire = (value: unknown) => value;
+${frames.replace(/^import .*$/gm, "")}
 ${body}
 export function run(event: any): unknown {
   let out: unknown;
-  const sub = (frame: any) => { out = JSON.parse(typeof realtimeWire === "function" ? realtimeWire(frame) : JSON.stringify(frame)); };
+  const sub = (frame: any) => { out = JSON.parse(JSON.stringify(frameWire(frame))); };
   subscribers.add(sub);
   roomFor("o1").add(sub);
   publishRealtimeInner(event);
@@ -132,8 +138,8 @@ describe("what the model may do with it", () => {
 const shared = (opts: { gated?: boolean; toast?: string } = {}) =>
   model({ rule: false })
     .replace(
-      "      policy { write Org requires true }\n    }",
-      `      policy { write Org requires true }
+      "      policy { write Org requires currentUser.isSystem == false }\n    }",
+      `      policy { write Org requires currentUser.isSystem == false }
     }
     context Catalog has handlers {
       aggregate Product {

@@ -88,6 +88,9 @@ export interface JsonDiagnostic {
   severity: JsonSeverity;
   phase: JsonPhase;
   message: string;
+  /** The `.ddd` file the diagnostic is in.  Present when the project has more
+   *  than one document; `range` is a position in that file. */
+  file?: string;
   /** Present (and `true`) only on an ADVISORY diagnostic — a code in
    *  `src/diagnostics/advisory.ts`.  An advisory rides at `warning` severity
    *  but is advice, not a verdict: it is counted under `summary.suggestions`,
@@ -122,7 +125,6 @@ export interface OutlineContext {
   workflows: string[];
   enums: string[];
   events: string[];
-  repositories: string[];
 }
 
 export interface OutlineSystem {

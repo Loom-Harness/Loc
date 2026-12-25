@@ -200,13 +200,7 @@ const RESERVED_UNEMITTED: Readonly<Record<string, string>> = {
 
 describe("log-event catalog — no orphan entries", () => {
   it("every catalog entry is emitted by some backend, or waived with a reason", () => {
-    const srcRoot = path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      "..",
-      "..",
-      "..",
-      "src",
-    );
+    const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
     const files: string[] = [];
     const walk = (dir: string): void => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -217,7 +211,9 @@ describe("log-event catalog — no orphan entries", () => {
         }
       }
     };
-    walk(srcRoot);
+    walk(path.join(repoRoot, "src"));
+    // Files a generated project carries verbatim, so an emitter too.
+    walk(path.join(repoRoot, "kit"));
     const all = files.map((f) => fs.readFileSync(f, "utf8")).join("\n");
 
     // A key is REACHED when the emitters name it, either by catalog key

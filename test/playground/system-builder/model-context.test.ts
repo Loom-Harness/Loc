@@ -36,13 +36,12 @@ describe("v1 buildSystemGraph — context nodes", () => {
     ]);
   });
 
-  it("still wires repository → aggregate and other pre-existing edges alongside the new context node", () => {
+  it("still wires the other edges alongside the new context node", () => {
     const D = `system Sales {
   context Orders {
     aggregate Order is optimisticallyConcurrent {
       status: string
     }
-    repository Orders for Order
   }
   deployable Api {
     platform: node
@@ -53,11 +52,6 @@ describe("v1 buildSystemGraph — context nodes", () => {
     const { edges } = buildSystemGraph(parse(D));
     expect(edges).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({
-          source: "repository:Orders",
-          target: "aggregate:Order",
-          label: "for",
-        }),
         expect.objectContaining({
           source: "deployable:Api",
           target: "context:Orders",

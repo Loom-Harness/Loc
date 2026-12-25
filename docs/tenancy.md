@@ -42,10 +42,17 @@ system Billder {
       // read-only API.  `tenancy-owned.ddd` — the fixture that pins the
       // bootstrap end-to-end — declares it the same way.
       aggregate Organization is optimisticallyConcurrent, has crud { name: string }
+      // Founding a tenant is gated like any write; `true` is self-service signup.
+      policy { write Organization requires true }
     }
   }
+  storage primary { type: postgres }
+  resource catalogState { for: Catalog, kind: state, use: primary }
+  resource invoicingState { for: Invoicing, kind: state, use: primary }
+  resource accountsState { for: Accounts, kind: state, use: primary }
   deployable api {
     platform: node  contexts: [Catalog, Invoicing, Accounts]  port: 3000
+    dataSources: [catalogState, invoicingState, accountsState]
     auth: required                // the filter/stamp read the principal
     tenant: user.tenantId         // the claim that carries the caller's tenant
     serves: none
@@ -402,7 +409,8 @@ The tenant fields only ever come from a capability the model names: a context's
 |---|---|---|
 | linking error (`Could not resolve reference …`) | `tenant: user.<claim>` names a field not on the `user {}` shape, or `tenancy using` names a non-existent aggregate — both bindings are real cross-references (navigation / rename / find-refs work) | error |
 | `loom.tenancy-claim-disagreement` | two deployables name different claims in `tenant: user.<claim>` | error |
-| `loom.tenancy-tenant-missing` | a backend deployable serves tenant data (a `tenantOwned` aggregate or the registry) but declares no `tenant:`. A deployable that serves no api and no ui needs none where another deployable reads its tenant from a claim: its listeners take the tenant from the event | error |
+| `loom.tenancy-nobody-enters` | a deployable takes its tenant from a header or path, and neither a membership nor an `allow on <Registry> when …` rule lets any caller into one | error |
+| `loom.tenancy-tenant-missing` | a backend deployable serves tenant data (a `tenantOwned` aggregate or the registry) but declares no `tenant:`. A deployable that serves no api and no ui needs none: its listeners take the tenant from the event. A frozen one still needs another deployable to read its tenant from a claim | error |
 | `loom.removed-tenancy-by` | the system-level line `tenancy by user.<claim> of <Registry>` — write the `tenancy using` block and `tenant: user.<claim>` | error |
 | `loom.tenant-owned-without-tenancy` | `is tenantOwned` but no `tenancy using` block | error |
 | `loom.tenancy-registry-marked` | the registry carries `tenantOwned` — written on it, or applied by a `has multitenancy` context; move it to a context of its own | error |
@@ -862,7 +870,9 @@ A `timerSource` tick has no originating request and therefore **no
 tenant** — a tenant-owned read in a timer-driven reactor would match nothing —
 so it must be explicitly cross-tenant: widen the read with `ignoring
 tenantOwned` (`<Agg>.all(C) ignoring tenantOwned`, `<Agg>.getBy(…) ignoring
-tenantOwned`), or `loom.timer-tenant-read` (error) refuses it.
+tenantOwned`), or `loom.timer-tenant-read` (error) refuses it.  Every read the body makes is judged: a
+`let`, an `if let` source, a read in a called domain service. A read inside
+`with currentTenant = … { … }` has that tenant as its tenant.
 
 ```ddd
 criterion ByCode(c: string) of Job = this.code == c
@@ -1055,7 +1065,7 @@ names. `ddd conform` judges one deployable by its own tenancy's rules, and
 
 Where the tenancy binds a membership, the `tenancy using <Registry>` block
 writes the founding beside the registry: `published event <Registry>Founded
-{ tenant: <Registry> id, owner: string? }` (`owner` is `sensitive(pii)` when the
+{ tenant: <Registry> id, owner: string? }` (`owner` is `sensitive(pii) of this` when the
 subdomain's catalogue declares `pii`), and an input-only `owner` parameter on
 the registry's canonical create, which raises the event. The registry's context
 holds no tenant data, so the event carries no tenant. `owner` is the founder's
@@ -1076,7 +1086,7 @@ subdomain Core {
     //     name: string
     //     create(name: string, owner: string?) { emit OrgFounded { tenant: id, owner: owner } }
     //   }
-    //   published event OrgFounded { tenant: Org id, owner: string? sensitive(pii) }
+    //   published event OrgFounded { tenant: Org id, owner: string? sensitive(pii) of this }
   }
 }
 ```
@@ -1144,7 +1154,7 @@ subdomain Core {
   (`loom.target-frozen-unsupported`).
 
 ```ts
-// platform/tenants.store.ts (generated): the one read of the fact
+// platform/orgs.store.ts (generated): the one read of the fact
 async isClosed(tenant: string): Promise<boolean> {
   if (!ORG_ID.test(tenant)) return false;
   const found = (await conn.execute(sql`select 1 from "accounts"."tenants" where "id" = ${tenant} and "is_deleted" limit 1`)).rows as unknown[];
@@ -1520,6 +1530,9 @@ context Books {
 | `deny write on X` | `X` stays readable; every mutation (update, delete, operation) answers the op route's 404. |
 | `deny on X` | no read and no write of `X` at all. |
 
+`own` and `local` rules work on an aggregate with no tenant too, where the floor
+is every row: see [rules without a tenant](auth.md#rules-without-a-tenant).
+
 A read rule never widens the write scope: every mutation loads its row through
 the read scope AND the write scope, so a shared row stays read-only until a
 write rule admits it.
@@ -1727,6 +1740,7 @@ system TenantContext {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
+      policy { write Org requires true }   // any signed-in caller may found a tenant
     }
   }
   // … an `auth: required`, `tenant: user.tenantId` deployable hosting Books

@@ -40,6 +40,7 @@ export interface TenantChoice {
 
 // Per tab: sessionStorage is not shared between tabs and ends with the tab.
 const KEY = "tab-tenant";
+const USER_KEY = "tab-tenant-user";
 
 function read(): TenantChoice | null {
   try {
@@ -62,6 +63,18 @@ export function chooseTenant(choice: TenantChoice | null): void {
     // A browser that refuses storage keeps the choice for this page load.
   }
   for (const l of listeners) l();
+}
+
+/** Drop the choice when someone else signed in on this tab.  A signed-out tab
+ *  keeps it, so the same person comes back to the tenant they left. */
+export function keepTenantFor(user: string): void {
+  try {
+    const before = sessionStorage.getItem(USER_KEY);
+    sessionStorage.setItem(USER_KEY, user);
+    if (before !== null && before !== user) chooseTenant(null);
+  } catch {
+    // Without storage the choice did not outlive the page load.
+  }
 }
 
 function subscribe(l: () => void): () => void {

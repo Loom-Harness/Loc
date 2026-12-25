@@ -306,6 +306,9 @@ export const MASK_POINT_PROBES = {
   eventStream: {
     none: "deferred: a stored event's masked field, on the stream read; tracked on #6380",
   },
+  deadLetter: {
+    none: "deferred: a parked delivery needs a failing listener; tracked on #6380",
+  },
   projectionSource: { none: "deferred: a projection over another aggregate; tracked on #6380" },
   projectionJoin: { none: "deferred: a projection over another aggregate; tracked on #6380" },
   projectionRows: { none: "deferred: folded rows need settle (#6379)" },
@@ -889,12 +892,14 @@ class Generator {
 
   /** The `filter`s the aggregate itself declares; the tenant floor and the
    *  prelude's own (`softDeletable`) admit a fresh row.  A `deny` is stored as
-   *  a filter that asks nothing, and is `levels`' to answer. */
+   *  a filter that asks nothing, and is `levels`' to answer, as is the reach of
+   *  an aggregate with no tenant (`reachSlot`). */
   private ownFilters(aggregate: string): ExprIR[] {
     const agg = this.findAggregate(aggregate)?.agg;
     return (agg?.contextFilters ?? []).filter(
       (_, i) =>
         agg!.contextFilterOrigins[i] === undefined &&
+        i !== agg!.reachSlot &&
         rowFieldsRead(agg!.contextFilters[i]!).size + userFieldsRead(agg!.contextFilters[i]!).size >
           0,
     );
@@ -956,7 +961,7 @@ class Generator {
       // An invite: the e-mail is optional on the wire and required by the rule.
       const address = `invite-${name}-{{run}}@probe.example`;
       body[this.membership.bind.emailField] = address;
-      body[this.membership.roleField] = catalogueRoleNames(this.a.sys)[0] ?? "member";
+      body[this.membership.roleField] = this.memberRole();
       markers.push(address);
     }
     const idVar = `${name}_id`;
@@ -2011,6 +2016,15 @@ class Generator {
     return type?.kind === "primitive" && type.name === "guid" ? SAMPLE_GUID : "probe";
   }
 
+  /** A role the model declares, for a membership row.  Not the founder's where
+   *  there is another: a rule of its own refuses that one, and would answer for
+   *  a missing gate. */
+  private memberRole(): string {
+    const roles = catalogueRoleNames(this.a.sys);
+    const founder = this.a.sys.tenancy?.founderRole;
+    return roles.find((r) => r !== founder) ?? roles[0] ?? "member";
+  }
+
   /** A valid request body for `entry`'s attack, or `undefined` for none. */
 
   private requestBody(entry: Entry, name: string, every = false): Json | undefined {
@@ -2038,12 +2052,15 @@ class Generator {
       if (v === undefined) throw new NotDerivable(`no sample value for ${field}`);
       body[field] = v;
     }
-    if (
-      this.membership &&
-      entry.kind === "create" &&
-      entry.owner.aggregate === this.membership.aggregate.name
-    ) {
-      body[this.membership.bind.emailField] = `invite-${name}-{{run}}@probe.example`;
+    if (this.membership && entry.owner.aggregate === this.membership.aggregate.name) {
+      if (entry.kind === "create") {
+        body[this.membership.bind.emailField] = `invite-${name}-{{run}}@probe.example`;
+      }
+      // An invite and a role change refuse a role the model does not declare,
+      // before any rule the probe is about.
+      if (this.membership.roleField in body) {
+        body[this.membership.roleField] = this.memberRole();
+      }
     }
     const owner = this.aggregateOf(entry);
     const save = owner && this.rulesOf(entry).saves.find((s) => s.aggregate === owner.agg.name);
@@ -2144,12 +2161,15 @@ class Generator {
     const steps: ProbeStep[] = [];
     const lost: ProbeStep[] = [];
     for (const step of p.steps) {
-      const row = seeded.find((x) => x.step !== step && this.countsOn(step, x, principals));
+      const counts = seeded.filter((x) => x.step !== step && this.countsOn(step, x, principals));
+      // The row a step addresses decides before one its body refers to.
+      const row = counts.find((x) => !this.refersTo(step, x)) ?? counts[0];
       if (!row || !("principal" in step.as)) {
         steps.push(step);
         continue;
       }
-      const as = this.reaching(step.as.principal, row, step.method !== "GET", principals);
+      const writesRow = step.method !== "GET" && !this.refersTo(step, row);
+      const as = this.reaching(step.as.principal, row, writesRow, principals);
       if (as) steps.push({ ...step, as: { ...step.as, principal: as } });
       else lost.push(step);
     }
@@ -2219,7 +2239,18 @@ class Generator {
       return isGranted(step) && step.path.includes(`{{${row.idVar}}}`);
     }
     return (
-      step.path.includes(`{{${row.idVar}}}`) || (step.method === "GET" && step.path === row.list)
+      step.path.includes(`{{${row.idVar}}}`) ||
+      (step.method === "GET" && step.path === row.list) ||
+      this.refersTo(step, row)
+    );
+  }
+
+  /** `step` stores a reference to the row, which its caller must be able to
+   *  read (`src/ir/plan/ref-scope.ts`). */
+  private refersTo(step: ProbeStep, row: SeededRow): boolean {
+    return (
+      !step.path.includes(`{{${row.idVar}}}`) &&
+      JSON.stringify(step.body ?? null).includes(`{{${row.idVar}}}`)
     );
   }
 

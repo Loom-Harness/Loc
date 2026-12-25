@@ -120,11 +120,11 @@ export function buildPageObjectModule(
     lines.push("");
     lines.push(`  async fill(input: Partial<Create${agg.name}Request>): Promise<this> {`);
     for (const f of required) {
-      lines.push(
-        ...fillBlock(`input`, f.name, f.type, ctx, `${slug}-new-input-${f.name}`, selectStyle).map(
-          (l) => `    ${l}`,
-        ),
-      );
+      const testId = `${slug}-new-input-${f.name}`;
+      const block = agg.createChoices?.has(f.name)
+        ? choiceFill(`input`, f.name, testId)
+        : fillBlock(`input`, f.name, f.type, ctx, testId, selectStyle);
+      lines.push(...block.map((l) => `    ${l}`));
     }
     lines.push(`    return this;`);
     lines.push(`  }`);
@@ -208,16 +208,11 @@ export function buildPageObjectModule(
       lines.push(`    await this.page.getByTestId("${slug}-op-${op.name}-form").waitFor();`);
       // The form leaves the masked merge-patch keys out.
       for (const p of op.formParams) {
-        lines.push(
-          ...fillBlock(
-            "input",
-            p.name,
-            p.type,
-            ctx,
-            `${slug}-op-${op.name}-input-${p.name}`,
-            selectStyle,
-          ).map((l) => `    ${l}`),
-        );
+        const testId = `${slug}-op-${op.name}-input-${p.name}`;
+        const block = op.choices?.has(p.name)
+          ? choiceFill("input", p.name, testId)
+          : fillBlock("input", p.name, p.type, ctx, testId, selectStyle);
+        lines.push(...block.map((l) => `    ${l}`));
       }
       lines.push(`    await this.page.getByTestId("${slug}-op-${op.name}-submit").click();`);
       lines.push(
@@ -281,6 +276,23 @@ function robustFill(testId: string, valueExpr: string): string[] {
     `    const __input = this.page.locator("input, textarea");`,
     `    await __f.locator(__input).or(__f.and(__input)).first().fill(${valueExpr});`,
     `  }`,
+  ];
+}
+
+/** Fill an input that takes one word of a fixed list (`wordChoices`):
+ *  the reference frontend renders a select, a frozen one a text input. */
+function choiceFill(inputVar: string, path: string, testId: string): string[] {
+  const accessor = `${inputVar}.${path}`;
+  return [
+    `if (${accessor} !== undefined) {`,
+    `  const __f = this.page.getByTestId("${testId}");`,
+    `  if ((await __f.getAttribute("role")) === "combobox") {`,
+    `    await __f.click();`,
+    `    await this.page.getByRole("option", { name: ${accessor}!, exact: true }).click();`,
+    `  } else {`,
+    `    await __f.fill(${accessor}!);`,
+    `  }`,
+    `}`,
   ];
 }
 

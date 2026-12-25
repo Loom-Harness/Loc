@@ -88,13 +88,7 @@ export const messages = {
     uiName: unknown;
     name: unknown;
   }) =>
-    `\`match await …\` (an async effect) is used in a COMPONENT action on ui ` +
-    `'${p.uiName}', hosted by the Flutter deployable '${p.name}', but the Flutter component ` +
-    `emitter does not render one — an async effect needs the page shell's notifier and route ` +
-    `id.  A component carrying one is DROPPED: no widget is emitted for it and every call ` +
-    `site renders an empty \`SizedBox.shrink()\`.  Move the \`match await\` into a PAGE ` +
-    `action (Flutter renders it there), or drive the op through a form primitive ` +
-    `(CreateForm/OperationForm).`,
+    `\`match await …\` (an async effect) is used in a COMPONENT action on ui '${p.uiName}', hosted by the Flutter deployable '${p.name}', but the Flutter component emitter does not render one — an async effect needs the page shell's notifier and route id.  A component carrying one is DROPPED: no widget is emitted for it and every call site renders an empty \`SizedBox.shrink()\`.  Move the \`match await\` into a PAGE action (Flutter renders it there), or drive the op through a form primitive (CreateForm/OperationForm) on the page.`,
 
   // ----------------------------------------------------------------------
   // src/generator/flutter/riverpod-emit.ts
@@ -106,11 +100,7 @@ export const messages = {
   // full-parity)` comments with no code and no sentinel.
   // ----------------------------------------------------------------------
   "loom.flutter-action-statement-unsupported#navigate-route-param": (p: { page: unknown }) =>
-    `\`navigate(${p.page})\` in a Flutter action body targets a page whose route carries a ` +
-    `':param' segment, and the call supplies no value for it — a Riverpod Notifier method has ` +
-    `no route arguments in scope, so the navigation is DROPPED rather than emitted as Dart ` +
-    `that will not compile. Spell the destination as a path instead ` +
-    `(\`navigate("/products/" + id)\`), or navigate from a body slot that binds the id.`,
+    `\`navigate(${p.page})\` in a Flutter action body targets a page whose route carries a ':param' segment, and the call supplies no value for it — a Riverpod Notifier method has no route arguments in scope, so the navigation is DROPPED rather than emitted as Dart that will not compile. Navigate from a body slot that binds the id (\`Button { "Open", to: Item(id) }\`).`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — a declared component
@@ -217,16 +207,5 @@ export const messages = {
   // no change to the emitters.
   // --------------------------------------------------------------------
   "loom.frontend-collection-op-unsupported": (p: { where: unknown; op: unknown }) =>
-    `uses the collection op \`.${p.op}\` on a collection in a page/component ` +
-    `expression.  The frontends render the ops that RESHAPE a collection — \`count\`, ` +
-    `\`where\`, \`any\`, \`all\`, \`map\`, \`sortBy\`, \`take\`, \`skip\`, \`join\` — but not ` +
-    `\`.${p.op}\`, because the six frontends disagree on how its result is REPRESENTED: ` +
-    `\`sum\`/\`min\`/\`max\`/\`avg\` fold arithmetic, and \`money\` is a \`Decimal\` object ` +
-    `on React/Vue/Svelte/Angular and Phoenix but a native scalar on Feliz and Flutter; ` +
-    `\`first\`/\`firstOrNull\` differ on emptiness (\`undefined\` on the JS frontends, a ` +
-    `raised exception on F#/Dart) and on the optional type; \`distinct\`/\`contains\` need ` +
-    `value equality, which Flutter's generated models do not define.  Emitting anyway would ` +
-    `mean a project that fails to compile, or worse, one that compiles and answers wrong.  ` +
-    `Compute this one server-side instead — a repository \`find\`, an aggregate ` +
-    `\`derived\`, or a \`projection\` read model — and bind the result in the page.`,
+    `uses the collection op \`.${p.op}\` on a collection in a page/component expression.  The frontends render the ops that RESHAPE a collection — \`count\`, \`where\`, \`any\`, \`all\`, \`map\`, \`sortBy\`, \`take\`, \`skip\`, \`join\` — but not \`.${p.op}\`, because the six frontends disagree on how its result is REPRESENTED: \`sum\`/\`min\`/\`max\`/\`avg\` fold arithmetic, and \`money\` is a \`Decimal\` object on React/Vue/Svelte/Angular and Phoenix but a native scalar on Feliz and Flutter; \`first\`/\`firstOrNull\` differ on emptiness (\`undefined\` on the JS frontends, a raised exception on F#/Dart) and on the optional type; \`distinct\`/\`contains\` need value equality, which Flutter's generated models do not define.  Emitting anyway would mean a project that fails to compile, or worse, one that compiles and answers wrong.  Compute this one server-side instead — an aggregate \`derived\` or a \`projection\` read model — and bind the result in the page.`,
 } satisfies Record<string, MessageEntry>;

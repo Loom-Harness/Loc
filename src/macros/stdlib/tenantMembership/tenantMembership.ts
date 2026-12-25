@@ -93,6 +93,7 @@ import {
   INVITE_TTL_DAYS,
   INVITE_VERIFIED_CLAIM,
   MEMBERSHIP_FEED_HANDLER,
+  membershipEraseWorkflow,
   NOT_BLANK_SHAPE,
 } from "../../../util/principal.js";
 import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../api/index.js";
@@ -158,7 +159,7 @@ function names(host: string) {
     criterion: `${host}OfUser`,
     activeCriterion: `Active${host}OfUser`,
     feed: MEMBERSHIP_FEED_HANDLER,
-    workflow: `${host}EraseEverywhere`,
+    workflow: membershipEraseWorkflow(host),
     founding: `${host}Founding`,
     eraseOne: `${host}EraseOne`,
     inviteFounder: `${host}InviteFounder`,
@@ -352,12 +353,12 @@ export default defineMacro({
       field("user", userType(uid, true)),
       field("role", primType("string")),
       field("name", primType("string"), {
-        sensitive: ["pii"],
+        sensitive: { tags: ["pii"], of: "this" },
         maskUnless: mask(),
         default: stringLit(""),
       }),
       field("email", primType("string", { optional: true }), {
-        sensitive: ["pii"],
+        sensitive: { tags: ["pii"], of: "this" },
         maskUnless: mask(),
       }),
       field("invitedAt", primType("datetime", { optional: true }), {
@@ -443,7 +444,7 @@ export default defineMacro({
         n.invited,
         [
           field("member", idRef(host.name)),
-          field("email", primType("string"), { sensitive: ["pii"] }),
+          field("email", primType("string"), { sensitive: { tags: ["pii"], of: "member" } }),
           field("role", primType("string")),
         ],
         { is: ["tenantOwned"], published: true },

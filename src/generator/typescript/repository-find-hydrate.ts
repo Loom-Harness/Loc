@@ -5,7 +5,7 @@
 // find methods splice into their emitted bodies.  Pure leaf — the find
 // method builders depend on these, never the other way around.
 
-import { absenceProbe } from "../../ir/plan/value-object-columns.js";
+import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object-columns.js";
 import type {
   BoundedContextIR,
   EnrichedAggregateIR,
@@ -58,7 +58,7 @@ export function hydrateRootExpr(
   for (const c of agg.contains) {
     fields.push(`${c.name}`);
   }
-  return `${agg.name}._rehydrate({ ${fields.join(", ")} })`;
+  return `${T.storedRow}(${agg.name}._rehydrate({ ${fields.join(", ")} }))`;
 }
 
 /** Construct one value object from a child-collection row.  Each VO field
@@ -103,7 +103,7 @@ export function hydrateConcreteFromSharedRow(
   for (const c of agg.contains) {
     fields.push(`${c.name}: ${c.collection ? "[]" : "null"}`);
   }
-  return `${agg.name}._rehydrate({ ${fields.join(", ")} })`;
+  return `${T.storedRow}(${agg.name}._rehydrate({ ${fields.join(", ")} }))`;
 }
 
 function provHydrateEntries(fields: FieldIR[], rowVar: string): string[] {
@@ -162,13 +162,36 @@ export function partValueCollectionMap(part: EntityPartIR, f: FieldIR): string {
   return `${vc ? vc.tableConst : f.name}ByPart`;
 }
 
-function hydrateFieldExpr(
+/** Whether a column of type `t` hands back another form than its domain value:
+ *  `numeric` is text, and a value object is several columns. */
+export function storedUnlikeDomain(t: TypeIR, ctx: BoundedContextIR): boolean {
+  if (t.kind === "optional") return storedUnlikeDomain(t.inner, ctx);
+  const scalar = t.kind === "array" ? t.element : t;
+  if (scalar.kind === "primitive") return scalar.name === "money" || scalar.name === "decimal";
+  return isFlattenedValueObject(t, ctx);
+}
+
+/** A stored field's domain value, read off its row's columns. */
+export function hydrateFieldExpr(
   f: FieldIR,
   rowVar: string,
   ctx: BoundedContextIR,
   forceNonNull = false,
+  /** How a value object's class is written where the read lands. */
+  typeName: (name: string) => string = (name) => name,
 ): string {
-  return hydrateValueExpr(f.name, f.type, rowVar, ctx, f.optional, forceNonNull);
+  return hydrateValueExpr(f.name, f.type, rowVar, ctx, f.optional, forceNonNull, false, typeName);
+}
+
+/** A value-object field rebuilt from the leaf columns `row` holds for it, for a
+ *  reader outside a repository (a projection fold). */
+export function hydrateValueObjectColumns(
+  field: string,
+  type: TypeIR,
+  row: string,
+  ctx: BoundedContextIR,
+): string {
+  return hydrateValueExpr(field, type, row, ctx, type.kind === "optional", true);
 }
 
 /** Where a stored value is read back from. */
@@ -181,6 +204,7 @@ interface ColumnRead {
   optional: boolean;
   forceNonNull: boolean;
   voSubfield: boolean;
+  typeName: (name: string) => string;
 }
 
 function hydrateValueExpr(
@@ -191,6 +215,7 @@ function hydrateValueExpr(
   optional: boolean,
   forceNonNull = false,
   voSubfield = false,
+  typeName: (name: string) => string = (name) => name,
 ): string {
   // For a TPH concrete's required column (nullable in the shared table, but
   // guaranteed present by the `kind` filter), assert non-null on read.
@@ -205,6 +230,7 @@ function hydrateValueExpr(
     optional,
     forceNonNull,
     voSubfield,
+    typeName,
   });
 }
 
@@ -270,8 +296,9 @@ const COLUMN_READ: PositionTable<"columnRead", ColumnRead, string, ((v: string) 
             true,
             cx.forceNonNull,
             cx.voSubfield,
+            cx.typeName,
           )
-        : `(${cx.rowVar}.${cx.fieldName} == null ? null : ${hydrateValueExpr(cx.fieldName, inner, cx.rowVar, cx.ctx, true, cx.forceNonNull, cx.voSubfield)})`,
+        : `(${cx.rowVar}.${cx.fieldName} == null ? null : ${hydrateValueExpr(cx.fieldName, inner, cx.rowVar, cx.ctx, true, cx.forceNonNull, cx.voSubfield, cx.typeName)})`,
     list: (element, cx) => {
       const convert = renderElementAt("columnRead", COLUMN_READ, element, cx);
       return convert ? `(${cx.col} ?? []).map((__v) => ${convert("__v")})` : cx.col;
@@ -304,6 +331,7 @@ function hydrateValueObject(name: string, cx: ColumnRead): string {
         false,
         cx.forceNonNull || optional,
         true,
+        cx.typeName,
       ),
     )
     .join(", ");
@@ -313,9 +341,9 @@ function hydrateValueObject(name: string, cx: ColumnRead): string {
       probe.length === 0
         ? `${rowVar}.${fieldName} == null`
         : probe.map((l) => `${rowVar}.${l.prop} == null`).join(" && ");
-    return `(${absent} ? null : ${storedValueObject(vo, name, args)})`;
+    return `(${absent} ? null : ${storedValueObject(vo, cx.typeName(name), args)})`;
   }
-  return storedValueObject(vo, name, args);
+  return storedValueObject(vo, cx.typeName(name), args);
 }
 
 /** Variant of `hydrateRootExpr` where ALL containments
@@ -350,5 +378,5 @@ export function hydrateRootForFindAllExpr(
       fields.push(`${c.name}: ${c.name}ByParent.get(${rowVar}.id) ?? null`);
     }
   }
-  return `${agg.name}._rehydrate({ ${fields.join(", ")} })`;
+  return `${T.storedRow}(${agg.name}._rehydrate({ ${fields.join(", ")} }))`;
 }

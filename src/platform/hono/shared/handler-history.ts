@@ -1,25 +1,28 @@
 // What a handler's body announces about its writes: the log line and counter of
-// each domain operation, and the provenance lineage of each provenanced save, spelled as the derived routes
-// spell them (`routes-builder.ts`) and decided by the plan
-// (`ir/plan/handler-observation.ts`, `ir/plan/handler-audit.ts`).  A
-// change-audited row is recorded by the save itself, through its observers.
+// each domain operation, and the provenance lineage of each provenanced save,
+// decided by the plan (`ir/plan/handler-observation.ts`,
+// `ir/plan/handler-audit.ts`).  A change-audited row is recorded by the save
+// itself, through its observers.
 //
 // Every write is announced after the save that persists it, wherever that save
-// stands (`ir/plan/after-save.ts`): a failed save leaves no line behind.  This module therefore
+// stands (`ir/plan/after-save.ts`): a failed save leaves no line and no row
+// behind.  The lineage rows are the history store's
+// (`emit/history-store.ts`).  This module therefore
 // spells the handler's saves too, the exit's and every block's.
 
+import { ref } from "../../../generator/_imports/symbol.js";
+import { tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { LiveWorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
-import { historyTableOf } from "../../../generator/typescript/emit/history-tables.js";
-import { lineageRowMembers } from "../../../generator/typescript/emit/lineage-row.js";
+import { historyStoreName } from "../../../generator/typescript/emit/history-store.js";
+import { historyStoreModule } from "../../../generator/typescript/layout.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { type AnnouncingSave, announcementPlan } from "../../../ir/plan/after-save.js";
 import { leavesLineage } from "../../../ir/plan/handler-audit.js";
 import type { ObservedOperation } from "../../../ir/plan/handler-observation.js";
 import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
-import { lowerFirst } from "../../../util/naming.js";
 
 /** Where the rows go and how a repository projects an aggregate. */
 export interface HistoryScope {
@@ -28,7 +31,6 @@ export interface HistoryScope {
   readonly handle: string;
   /** Repository name → the variable that holds it (`repoHandles`). */
   readonly handleOf: (repoName: string) => string;
-  readonly usingMikro: boolean;
 }
 
 export interface HandlerAnnouncer {
@@ -57,7 +59,6 @@ export function handlerAnnouncer(
   const held = new Map<WorkflowStmtIR, Lines[]>();
   const queued = new Set<AnnouncingSave>();
   const queue = (s: AnnouncingSave): string => `__afterSave${s.index}`;
-  let seq = 0;
 
   /** `lines` where the plan announces the write `st`: held for its save, or
    *  queued when the save stands outside the block `st` runs in. */
@@ -90,7 +91,9 @@ export function handlerAnnouncer(
   const saveLines = (e: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[] => [
     `${indent}await ${scope.handleOf(e.repoName)}.save(${DOMAIN_NAMES.ts.binding(e.name)});`,
     ...announce(at, indent),
-    ...(lineage(e) ? provenanceFlushLines(e, seq++, indent, scope, ctx) : []),
+    ...(lineage(e)
+      ? [`${indent}await ${history(e.aggName)}.lineage(${DOMAIN_NAMES.ts.binding(e.name)});`]
+      : []),
   ];
 
   /** `lines`, a block's rendered body, then the saves the block owes. */
@@ -103,6 +106,10 @@ export function handlerAnnouncer(
     ...lines,
     ...owed.flatMap((e) => saveLines(e, plan.atEnd(list ?? [], e.name), `${indent}  `)),
   ];
+
+  /** The history of an aggregate, opened in the handler's transaction. */
+  const history = (aggregate: string): string =>
+    `${ref(tsNamed(historyStoreModule(ctx.name), historyStoreName({ name: aggregate })))}(${scope.handle})`;
 
   return {
     exitSaves: (owed, indent) =>
@@ -167,34 +174,4 @@ export function handlerAnnouncer(
       },
     }),
   };
-}
-
-/** The lineage a provenanced save drains into `provenance_records`, at
- *  `indent`, right after it.  `n` tells the locals of two saves in one block
- *  apart. */
-function provenanceFlushLines(
-  save: SaveEntry,
-  n: number,
-  indent: string,
-  scope: HistoryScope,
-  ctx: Pick<BoundedContextIR, "name" | "aggregates">,
-): string[] {
-  const context = ctx.name;
-  const agg = ctx.aggregates.find((a) => a.name === save.aggName)!;
-  const record = DOMAIN_NAMES.ts.binding(save.name);
-  const lineage = `__${lowerFirst(save.aggName)}Lineage__${n}`;
-  return [
-    `${indent}const ${lineage} = ${record}.drainLineage();`,
-    `${indent}for (const __entry of ${lineage}) {`,
-    `${indent}  const __reqCtx = ${T.requestContext}();`,
-    scope.usingMikro
-      ? `${indent}  await ${scope.handle}.insert(${T.provenanceRecordRowOf}.${context}.${save.aggName}, {`
-      : `${indent}  await ${scope.handle}.insert(${historyTableOf("provenance", context, save.aggName, `${T.schema}`)}).values({`,
-    ...lineageRowMembers(agg, "__entry", record, "__reqCtx").map((m) => `${indent}    ${m}`),
-    `${indent}  });`,
-    `${indent}}`,
-    `${indent}if (${lineage}.length > 0) {`,
-    `${indent}  ${renderHonoStoreLogCall("provenanceRecorded", `aggregate: ${JSON.stringify(save.aggName)}, count: ${lineage}.length`, T.requestLog)}`,
-    `${indent}}`,
-  ];
 }

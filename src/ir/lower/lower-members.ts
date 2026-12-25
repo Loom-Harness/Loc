@@ -88,10 +88,39 @@ export function lowerApply(a: Apply, env: Env): ApplyIR {
   let bodyEnv = inner;
   for (const s of a.body) {
     const result = lowerStatement(s, bodyEnv);
-    statements.push(result.stmt);
+    statements.push(scalarFold(result.stmt));
     bodyEnv = result.envAfter;
   }
   return { event: eventName, param: a.param, statements };
+}
+
+/** `n += v` / `n -= v` on a scalar in an applier is the assignment
+ *  `n := n + v`, so no backend's list `add` / `remove` arm ever sees it. */
+function scalarFold(st: StmtIR): StmtIR {
+  if (st.kind === "if") {
+    return {
+      ...st,
+      thenBody: st.thenBody.map(scalarFold),
+      ...(st.elseBody ? { elseBody: st.elseBody.map(scalarFold) } : {}),
+    };
+  }
+  if ((st.kind !== "add" && st.kind !== "remove") || st.collection) return st;
+  const { target, elementType: type, prov } = st;
+  if (target.segments.length !== 1) return st;
+  return {
+    kind: "assign",
+    target,
+    value: {
+      kind: "binary",
+      op: st.kind === "add" ? "+" : "-",
+      left: { kind: "ref", name: target.segments[0]!, refKind: "this-prop", type },
+      right: st.value,
+      leftType: type,
+      resultType: type,
+    },
+    targetType: type,
+    ...(prov ? { prov } : {}),
+  };
 }
 
 export function lowerEntityPart(part: EntityPart, agg: Aggregate, outer: Env): EntityPartIR {
@@ -140,7 +169,9 @@ export function lowerField(p: Property, env?: Env): FieldIR {
     optional: !!p.type?.optional,
     provenanced: !!p.provenanced,
     ...(sensitivity ? { sensitivity } : {}),
-    ...(p.sensitivity?.subject ? { subjectField: p.sensitivity.subject } : {}),
+    ...(p.sensitivity?.subject && p.sensitivity.subject !== "this"
+      ? { subjectField: p.sensitivity.subject }
+      : {}),
     // `access` lives on the field, not the type — it's a field role
     // (input-shaping, read exposure) rather than a type property.
     // Enrichment fills in the default / inferred-from-type cases.
@@ -374,8 +405,8 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
 // — its synthesised IR `name` is the keyword itself, and `canonical` is
 // set so the Phase-2 route enrichment can route it to the bare
 // collection URL.  create / destroy are never `private` / `extern`, so
-// those default off; `audited` is read from the postfix grammar slot
-// (`create(...) audited { }` / `destroy audited { }`).
+// those default off; `audited` is set by the frozen targets' audit plan
+// (`ir/plan/frozen-change-audit.ts`), never from source.
 export function lowerCreate(c: Create, env: Env): OperationIR {
   const ir = lowerActionBody(
     {

@@ -142,7 +142,11 @@ export default defineMacro({
           throw new Error(
             `getHandler(of: ${src.aggName}, key: …): '${c}' is not a field of '${src.aggName}'`,
           );
-        return field(c, cloneTypeRef(f.type));
+        // An absent value names no row, so the key is required, also where the
+        // field is optional.
+        const type = cloneTypeRef(f.type);
+        type.optional = false;
+        return field(c, type);
       });
       read = [
         letStmt(

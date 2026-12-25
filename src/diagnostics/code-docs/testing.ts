@@ -33,34 +33,11 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.test-principal-no-user": "18-testing.md#running-as-a-principal",
   "loom.test-principal-unknown-claim": "18-testing.md#running-as-a-principal",
   "loom.test-principal-claim-type": "18-testing.md#running-as-a-principal",
-  "loom.e2e-principal-claim-not-carried": "18-testing.md#running-as-a-principal",
   "loom.test-duration-verb": "18-testing.md#advance--moving-time",
-  "loom.e2e-advance-placement": "18-testing.md#advance--moving-time",
-  "loom.e2e-principal-ui": "18-testing.md#running-as-a-principal",
-  "loom.e2e-unsupported-statement":
-    "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-unrouted-verb": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-call-options": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-routed-handler-arity":
-    "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-unknown-body-key": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-unknown-query-key":
-    "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-projection-read-arity":
-    "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-missing-required-field":
-    "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-body-type-mismatch":
-    "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-unknown-response-field":
-    "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
   "loom.locator-matcher-receiver":
     "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
-  "loom.e2e-ui-throw-invalid": "18-testing.md#tothrow--the-throw-assertion",
-  "loom.e2e-throw-kind-invalid": "18-testing.md#tothrow--the-throw-assertion",
   "loom.test-throw-not-a-call": "18-testing.md#tothrow--the-throw-assertion",
   "loom.test-throw-returned-error": "18-testing.md#tothrow--the-throw-assertion",
   "loom.test-throw-unsupported": "18-testing.md#tothrow--the-throw-assertion",
   "loom.unit-absent-invalid": "18-testing.md#absence--tobenull--tobeabsent",
-  "loom.e2e-ui-absence-invalid": "18-testing.md#absence--tobenull--tobeabsent",
 };

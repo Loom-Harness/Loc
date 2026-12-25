@@ -29,6 +29,7 @@ import { emitEnumSchema, zodForResponse } from "../../../../generator/_frontend/
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
 import { SCHEMA_NAMES } from "../../../../generator/_symbols/plan.js";
+import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { apiCallPrincipal } from "../../../../ir/enrich/hosting-facts.js";
 import {
   apiCallStepName,
@@ -37,7 +38,7 @@ import {
   idempotentMethod,
   remoteCallRetry,
 } from "../../../../ir/plan/effect-key.js";
-import { accessRecord, contextOperations } from "../../../../ir/plan/index.js";
+import { accessRecord, routedContextOperations } from "../../../../ir/plan/index.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -273,7 +274,9 @@ export function emitApiClientModule(
   for (const b of bindings) {
     const envVar = resourceEnvUrlVar(b.resource.name);
     const ops = servedContextsFor(b, sys).flatMap((ctx) =>
-      contextOperations(ctx).map((op) => ({ op, ctx, poly: polymorphicRowOf(op, ctx) })),
+      routedContextOperations(sys.apis.find((a) => a.name === b.apiName)?.routes ?? [], ctx).map(
+        (op) => ({ op, ctx, poly: polymorphicRowOf(op, ctx) }),
+      ),
     );
     out.push(`// ---- ${b.resource.name} → api '${b.apiName}' (served by '${b.server.name}')`);
     out.push(
@@ -504,22 +507,12 @@ function callerCredentialCapture(forwardsReason: boolean): string[] {
   return [
     `const callerCredential = new ${ref(tsNamed("node:async_hooks", "AsyncLocalStorage"))}<Record<string, string>>();`,
     ``,
-    `function sessionCookie(cookies: string | undefined): string | null {`,
-    `  for (const pair of (cookies ?? "").split(";")) {`,
-    `    const eq = pair.indexOf("=");`,
-    `    if (eq < 0 || pair.slice(0, eq).trim() !== "session") continue;`,
-    `    const value = decodeURIComponent(pair.slice(eq + 1).trim());`,
-    `    return value.length > 0 ? value : null;`,
-    `  }`,
-    `  return null;`,
-    `}`,
-    ``,
     `/** Captures the inbound caller's credential for the in-system calls this`,
     ` *  request makes.  Mounted after the auth middleware. */`,
     `export const forwardCallerCredential = ${ref(tsNamed("hono/factory", "createMiddleware"))}(async (c, next) => {`,
     `  const headers: Record<string, string> = {};`,
     `  const authorization = c.req.header("authorization");`,
-    `  const session = authorization ? null : sessionCookie(c.req.header("cookie"));`,
+    `  const session = authorization ? null : ${T.sessionToken}(c.req.header("cookie"));`,
     `  if (authorization) headers.authorization = authorization;`,
     "  else if (session) headers.authorization = `Bearer ${session}`;",
     `  const devClaims = c.req.header("${RUNTIME_HEADERS.devClaims}");`,

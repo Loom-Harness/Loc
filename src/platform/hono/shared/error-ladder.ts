@@ -16,6 +16,7 @@ import {
   PG_FOREIGN_KEY_VIOLATION,
   PG_UNIQUE_VIOLATION,
 } from "../../../generator/_persistence/pg-sqlstate.js";
+import { databaseUnavailableArmLines } from "../../../generator/typescript/database-unavailable-arm.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
@@ -138,9 +139,10 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
 
   const lines: string[] = [];
   lines.push(`  app.onError((err, c) => {`);
+  lines.push(...databaseUnavailableArmLines());
   lines.push(`    const traceId = c.get("requestId") ?? "";`);
   lines.push(
-    `    const problem = (status: ${union}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `    const problem = (status: ${union}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...${T.problemParams}(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
   );
   lines.push(`    if (err instanceof ${T.ForbiddenError}) {`);
   lines.push(
@@ -264,7 +266,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   lines.push(`    if (err instanceof ${T.HTTPException}) {`);
   lines.push(`      ${renderHonoLogCall("clientError", "error: err.message, status: err.status")}`);
   lines.push(
-    `      return c.body(frameworkProblemBody(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `      return c.body(${T.frameworkProblemBody}(err.status, err.message, c.req.path), err.status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
   );
   lines.push(`    }`);
   lines.push(

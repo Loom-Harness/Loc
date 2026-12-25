@@ -190,10 +190,10 @@ already references hosted contexts.  Two binding forms parse:
   by several backends.  `hosts: [A, B]` is the inverse spelling (a host naming
   the uis it serves).
 
-One ui can be served by **many** frontend deployables at once — the same
-`ui SalesAdmin` mounts on react, vue, svelte, angular, feliz and flutter
-deployables, and on `platform: elixir` it renders as Phoenix LiveView
-(§16).  That is the point of the metamodel being framework-neutral.
+A ui renders in one framework.  Several deployables may mount it (one per
+region, say) as long as all of them render it in that framework; two frameworks
+are two uis over one model.  A component declared at file level is shared by
+both, since the primitives are framework-neutral.
 
 **Validator obligations**
 
@@ -206,6 +206,8 @@ deployables, and on `platform: elixir` it renders as Phoenix LiveView
 - The host must be able to *run* the ui's framework: a `framework: phoenixLiveView`
   ui only mounts on `platform: elixir`, and a JS-bundle framework only on a host
   that serves bundles (`loom.ui-framework-unhostable`).
+- The deployables that mount one `ui` render it in the same framework
+  (`loom.ui-several-frameworks`).
 - Every aggregate a page (or component) of the `ui` reads — bare (`Task.all`,
   `CreateForm { of: Task }`) or through an api handle (`Notes.Task.all`) — must
   belong to a context the frontend deployable's `targets:` backend serves
@@ -883,8 +885,10 @@ const problem = (e as { body?: any }).body;
 if (problem?.type === "/errors/rejected") { const e = problem; sonnerToast.error(e.reason); return; }
 ```
 
-An arm that is not a `toast`, a lambda that is not `r => match r { … }`, or `onResult:` on a form that
-names no api operation is `loom.api-call-argument`. A form over an api write that answers `T or E` and
+An arm reads only its own binding: the form runs it, so page state, derived values and `currentUser` are
+refused. An arm that is not a `toast`, a lambda that is not `r => match r { … }`, or `onResult:` on a form that
+names no api operation is `loom.api-call-argument`. Over an operation that returns nothing the success
+arm is `Ok => toast(…)`, in `onResult:` as in `match await` ([`actions.md`](actions.md)). A form over an api write that answers `T or E` and
 carries no `onResult:` drops the error case, which is `loom.unhandled-result`.
 
 An explicit `route` of the api is named by the handler it reaches (`route GET "/orders/by_customer/{customerId}"
@@ -924,6 +928,23 @@ const ship = async (id: string) => { const result = await orderShipAt.mutateAsyn
 `use<Op><Agg>At()` takes no id where it is hoisted; the call names the record. It is emitted for each
 write a page calls with an explicit `id:`. An argument count that differs from the action's parameters,
 or arguments in another slot, is `loom.action-payload-mismatch`.
+
+A store's action follows the same rule, called or by name:
+
+```ddd
+Button { "Add", onClick: Cart.add(o.id) }
+Button { "Clear", onClick: Cart.clear }
+```
+
+```tsx
+<Button onClick={() => add(o.id)}>Add</Button>
+<Button onClick={clear}>Clear</Button>
+```
+
+The page binds a store member under its own name, or under the store's (`cartAdd`) where the page
+already uses that name: for a state cell or its setter, a parameter, a derived value, an action, a
+lambda's row, or a member of a second store. An action the store does not declare is
+`loom.unresolved-action-ref`.
 
 A write that carries a `when` has a permission probe. `can SalesApi.shipOrder("o-1")` asks it, and a
 trigger gates on it explicitly:
@@ -968,7 +989,7 @@ the table below is the map.
 | `Heading`, `Text`, `Bold`, `Italic`, `InlineCode`, `Badge`, `Stat`, `Empty`, `Anchor`, `Image`, `Avatar`, `Loader`, `Skeleton`, `Alert`, `KeyValueRow`, `Icon`, `Slot` | Display primitives. `Bold`/`Italic`/`InlineCode` are inline-emphasis spans, and a `Text` may interleave strings, `` `{hole}` `` templates and those spans as ONE sentence — `Text { "Read the ", Bold { "terms" }, " first" }` is the single catalog message `Read the <b>terms</b> first`, so a translator can reorder the parts (the tags are `<b>`, `<i>`, `<code>`; any other child is `loom.page-primitive-extra-children`); `Slot { }` renders the children a caller passed (component bodies only — `loom.slot-outside-component`); `Icon` is a builtin-name or `svg:` literal, decorative-by-default (`aria-hidden`) unless `label:` gives it meaning — which makes it a named `role="img"` and makes that name a user-visible slot, translated through the message catalog. |
 | `Field`, `NumberField`, `PasswordField`, `MultilineField`, `Toggle`, `SelectField { label, bind, options }`, `FileUpload` | Bindable inputs, each `bind:`-bound to a `state` field. `MultilineField` is the textarea twin of `Field`; `SelectField` is a controlled single-select over a string-array `options:` expression; `FileUpload` binds a `File` state field (`loom.file-upload-not-file-field`). All accept an optional `error:` expression rendered in the pack's inline error slot (§8.2). |
 | `Chart { of:, kind:, x:, y: }` | Line / bar series over a **grouped** query-time `projection` — `kind:` is `"line"` or `"bar"` (`loom.chart-kind-invalid`), `of:` must be a grouped projection (`loom.chart-of-not-grouped`), and the accessors must be simple row fields (`loom.chart-accessor-not-field`). Ships on every frontend, LiveView included (inline SVG there — no JS charting library). |
-| `Timeline { of: <entries> }` | A change-audited aggregate's history (the `AuditEntry[]` served at `GET /<agg>/{id}/history`) as an ordered action / time / actor / field-change list. |
+| `Timeline { of: <entries> }` | A change-audited aggregate's history (the `AuditEntry` records served at `GET /<agg>/{id}/history`) as an ordered action / time / actor / field-change list. |
 | `Action(operation, then?)`, `Button { label, on? }` | Action primitives. |
 | `Modal { trigger, … }` | Disclosure surface — hosts an `OperationForm` (scaffold detail pages) or a state-controlled `open:` body. The state-controlled form ships on **all six frontends**. Flutter's dialogs are imperative (`showDialog` pushes a route), so there is no widget to conditionally render: it bridges through a generated `LoomModalHost` that drives `showDialog` on the flag's rising edge and reports dismissal back, keeping the page's state the single source of truth. `title:` is a user-visible slot on both shapes — it is the dialog's title, translated through the message catalog. The two shapes do not COMBINE on every target: `Modal { open: <stateBool>, OperationForm { … } }` renders on Angular, Feliz and HEEx (which drive the dialog from their own trigger) and collapses the whole modal to a comment on React/Vue/Svelte/Flutter, so it is a compile error there (`loom.modal-controlled-op-form-unsupported`) — use the trigger shape, which drives the dialog itself. |
 | `Money(value, currency?, decimals?, format?)`, `DateDisplay`, `EnumBadge`, `IdLink`, `FileLink` | Formatter primitives. `Money` renders the wire value **verbatim** by default — its own digits, locale-neutral, with no `Number()` coercion, no grouping separators, no currency symbol and no re-scaling, so a `NUMERIC(19,4)` value's 4th decimal is visible (Loom `money` has no currency dimension, so nothing may be invented for it). `decimals: n` re-scales the digit string to exactly *n* fraction digits, half-even — the backends' own rounding mode, never through a float. `currency: "EUR"` prefixes **the code you passed**, verbatim (`EUR 12.3456`). The contract is one shared implementation across all 15 design packs (`src/generator/_frontend/money-format.ts`; [design-packs.md](design-packs.md) § the money-display contract). Feliz renders the raw string and prefixes only a declared currency, so it matches by construction — it ignores `decimals:` on the verbatim path; Flutter follows the same contract through `LoomMoney.display` on the wire string. **`format: "locale"`** (or bare `format: locale`) is the opt-in locale mode: the same digits in the active locale's number conventions and currency placement (`1 234,50 €` in fr), formatted from the decimal string, never a float (`Intl.NumberFormat` on the JS frontends and Feliz, `intl`'s pattern on Flutter). Phoenix LiveView refuses it (`loom.target-unsupported#money-locale-format`). `Money(m)` over a built-in `Money` (`i.total`) shows `m.amount` with the code `m.currency`, a dash when an optional one is absent, and `format: "locale"` formats with `m.currency`; it renders on react + shadcn and a frozen design pack refuses it (`loom.target-frozen-unsupported`, `expr:moneyDisplay@ui`). |
@@ -977,7 +998,7 @@ the table below is the map.
 | `Table`, `Column` | Tabular display (data lambda accessors). `Column` is the sub-element of `Table`/`DataGrid`. `filter: <state>` binds a client-side search box above the table; it renders on the six `walkBody` frontends and on a CLIENT-paged table only. On HEEx there is no filter seam (`loom.table-filter-unsupported`), and a server-paged table's rows are one server window, so a client filter there would narrow that page rather than the result set (`loom.table-filter-server-paged`) — note the auto-paged rewrite turns the simplest hand-written `Table { rows: rows, filter: q }` over a paged `.all` into the server-paged shape. |
 | `DataGrid` | **React, Vue, Svelte, Angular, Feliz.** Interactive grid over the same `Column` children — multi-column sort, per-column filters, column-visibility toggles, client pagination, optional row selection. Backed by [TanStack Table](https://tanstack.com/table); see §9.1 below. Sort, filter and pagination all run over the `rows:` it was handed — the grid issues no server read of its own. Using it on HEEx or Flutter is a permanent compile error (`loom.target-unsupported#datagrid`) — use `Table`, which sorts and pages on every frontend (its client `filter:` is the six `walkBody` frontends, client-paged only — see the `Table` row). |
 | `For { each: T[], empty?: markup, item => markup }` | List comprehension — emits the item lambda's markup once per element. TSX lowers to a keyed `.map` + `<Fragment>`, Vue to `<template v-for :key>`, Svelte to a keyed `{#each}`, Angular to an `@for (… ; track …)` block, Phoenix LiveView to a `for … do … end` block. A child primitive (nest inside a layout container — it isn't a standalone page body); the list key is the loop index. The optional `empty:` arm is rendered when the collection is empty — Svelte's native `{:else}`, a TSX `length === 0 ? … : .map(…)` ternary, a Vue `v-if` sibling `<template>`, Angular's `@for`/`@empty` block, a HEEx `Enum.empty?/1` guard. |
-| `QueryView { of:, loading:, error:, empty:, data:, single?:, paged?: }` | 4-arm query-state branching (collection or single-record). The `data:` binding also exposes the paged envelope's page metadata — see §9.2. |
+| `QueryView { of:, loading:, error:, forbidden?:, empty:, data:, single?:, paged?: }` | 4-arm query-state branching (collection or single-record), with an optional `forbidden:` arm that takes a 403 in place of `error:` (React with `shadcn` only). The `data:` binding also exposes the paged envelope's page metadata — see §9.2. |
 
 **Removed from earlier drafts:** `Wizard`, `Stage`, `Switch`, `Case`, `When`,
 `Sequence` — all subsumed by `match` plus the state/transition primitives.  The
@@ -1478,13 +1499,15 @@ rejects it.
 
 A ui's navigation is its frame's `nav:`: `frame: Frame { nav: Nav { NavLink { Orders.List() } } }`
 ([`language-reference/15-ui-pages-structure.md`](language-reference/15-ui-pages-structure.md#frames)).
-A ui that declares no `frame:` renders the generated default shell, whose
-sidebar is derived:
+On React/`shadcn`, `scaffold(…)` and `pages(of: …)` write that frame as source
+([`scaffold-macros.md`](scaffold-macros.md#the-scaffolded-frame)).  A ui with
+neither a `frame:` nor a scaffold that writes one renders the generated default
+shell, whose sidebar is derived:
 
 ```
 1. Run the scaffold macro → pages, each carrying section / label / order /
-   hidden menu metadata (defaults: aggregates → "Aggregates",
-   workflows → "Workflows")
+   hidden menu metadata (defaults: aggregates and workflows → their context's name,
+   the index of workflows from several contexts → "Workflows")
 2. Apply explicit `page X` overrides (by name)
 3. sidebar = the scaffold defaults, MERGED with this ui's own pages:
      - a hand-written page with a parameterless route appends to a "Pages"
@@ -1669,7 +1692,7 @@ unions and unrelated members elided.  The grammar file is the authority.
 // 1. `ui` is BOTH a SystemMember and a root-level ModelMember
 SystemMember:
     Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | AuthBlock
-  | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource
+  | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource
   | TimerSource | Capability | FunctionDecl;
 
 // 2. Deployable's ui binding — sugar or compose, plus `hosts:`
@@ -1688,12 +1711,11 @@ Framework returns string:
     'react' | 'svelte' | 'vue' | 'angular' | 'feliz' | 'flutter' | 'phoenixLiveView';
 
 UiMember:
-    UiApiParam | UiChannelParam | UiNotification | UiFunction
+    UiApiParam | UiNotification | UiReadModelUpdate | UiFunction
   | Page | Component | Store | Area | FrameClause | SubframeClause;
 
 UiApiParam:     'api' name=ID ':' apiRef=[Api:ID];
-UiChannelParam: 'channel' name=ID ':' context=[BoundedContext:ID] '.' channel=[Channel:ID];
-UiNotification: 'on' param=[UiChannelParam:ID] '.' event=[EventDecl:ID]
+UiNotification: 'on' context=[BoundedContext:ID] '.' event=[EventDecl:ID]
                     '(' bind=ID ')' '{' body+=AssignOrCallStmt* '}';
 UiFunction:     'function' name=ID '(' params? ')' ':' returnType=TypeRef
                     'extern' 'from' externPath=STRING;

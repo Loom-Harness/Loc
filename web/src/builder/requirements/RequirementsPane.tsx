@@ -1227,7 +1227,6 @@ const KIND_BADGE_COLOR: Record<string, string> = {
   Operation: "cyan",
   ValueObject: "teal",
   EventDecl: "orange",
-  Repository: "grape",
   Workflow: "indigo",
   Deployable: "pink",
   Api: "yellow",

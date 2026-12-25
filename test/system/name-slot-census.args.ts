@@ -100,6 +100,10 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
+  home: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(`system S { ui U has home(zzzNotAParam: 1) { } }`, "zzzNotAParam"),
+  },
   scaffoldSubdomain: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(

@@ -33,10 +33,12 @@ import type {
 import {
   isContainment,
   isCreate,
+  isDeployable,
   isDerivedProp,
   isDestroy,
   isOperation,
   isProperty,
+  isUi,
 } from "./generated/ast.js";
 
 /** The kind of type a path's head names. */
@@ -91,6 +93,18 @@ function membersOfAggregateLike(members: readonly AstNode[]): Map<string, ModelT
   return out;
 }
 
+/** The fields and getters `agg` holds through `extends`: a path names them on
+ *  the concrete, whose own key they get. */
+function inheritedFields(agg: Aggregate): Map<string, ModelTextFacet> {
+  const out = new Map<string, ModelTextFacet>();
+  const seen = new Set<Aggregate>([agg]);
+  for (let cur = agg.superType?.ref; cur && !seen.has(cur); cur = cur.superType?.ref) {
+    seen.add(cur);
+    for (const m of cur.members) if (isProperty(m) || isDerivedProp(m)) out.set(m.name, "field");
+  }
+  return out;
+}
+
 function workflowMembers(wf: Workflow): Map<string, ModelTextFacet> {
   const out = new Map<string, ModelTextFacet>();
   for (const m of wf.members) {
@@ -118,7 +132,7 @@ function indexContextMember(
         ctx,
         name: agg.name,
         kind: "aggregate",
-        members: membersOfAggregateLike(agg.members),
+        members: new Map([...inheritedFields(agg), ...membersOfAggregateLike(agg.members)]),
       });
       for (const part of agg.members) {
         if (part.$type !== "EntityPart") continue;
@@ -177,11 +191,32 @@ export function buildModelTextIndex(roots: Iterable<AstNode>): ModelTextIndex {
   return index;
 }
 
-/** Resolve a `label(…)` / `plural(…)` path against the index. */
+/** The contexts the ui around `node` reads: those of the `targets:` backend of
+ *  each deployable hosting it (its own, when it hosts the ui itself).  Empty
+ *  outside a `ui`. */
+export function contextsReadBy(node: AstNode, roots: Iterable<AstNode>): ReadonlySet<string> {
+  const out = new Set<string>();
+  const ui = AstUtils.getContainerOfType(node, isUi);
+  if (!ui) return out;
+  for (const root of roots) {
+    for (const d of AstUtils.streamAllContents(root)) {
+      if (!isDeployable(d)) continue;
+      const hosted = [...d.hosts, d.uiCompose?.ref, d.uiSugar?.ref];
+      if (!hosted.some((h) => h?.ref === ui)) continue;
+      for (const c of (d.targets?.ref ?? d).contextRefs) out.add(c.$refText);
+    }
+  }
+  return out;
+}
+
+/** Resolve a `label(…)` / `plural(…)` path against the index.  A type name
+ *  several contexts declare resolves to the one among `read` — the contexts
+ *  the calling ui reads ({@link contextsReadBy}) — when only one is. */
 export function resolveModelText(
   kind: "label" | "plural",
   path: readonly string[],
   index: ModelTextIndex,
+  read: () => ReadonlySet<string> = () => new Set(),
 ): ModelTextResolution | ModelTextFailure {
   if (path.length === 0 || path.length > 3) return { ok: false, reason: "unresolved" };
   // `[Ctx.]Type[.member]` — try the qualified reading first when it fits.
@@ -198,9 +233,14 @@ export function resolveModelText(
       (t) => r.ctx === undefined || t.ctx === r.ctx,
     );
     if (candidates.length === 0) continue;
-    const viable =
+    let viable =
       r.member === undefined ? candidates : candidates.filter((t) => t.members.has(r.member!));
     if (viable.length === 0) continue;
+    if (viable.length > 1) {
+      const own = read();
+      const narrowed = viable.filter((t) => t.ctx !== undefined && own.has(t.ctx));
+      if (narrowed.length === 1) viable = narrowed;
+    }
     if (viable.length > 1) {
       ambiguous = true;
       continue;

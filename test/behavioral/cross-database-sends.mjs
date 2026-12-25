@@ -7,7 +7,9 @@
 //
 //   replay      the same request retried with its `Idempotency-Key` answers
 //               the same bill and Billing holds ONE bill                  → the claim + the stored result
-//   effect-key  the stored key is `<request key>:Billing.OpenBill:0`      → `effectKeyOf` + `sendEffectStep`
+//   revived     the body computes on the money amount a send answered,
+//               first run and replay alike                                → `resultRevival`
+//   effect-key  the stored key is `<base>:Billing.OpenBill:0`            → `effectKeyOf` + `sendEffectStep`
 //   unkeyed     a request without the header opens a bill every time      → a fresh base per execution
 //   apart       the bill is written in Billing's database only            → `databaseHandle(<target database>)`
 //
@@ -67,10 +69,26 @@ export async function run() {
       first.status < 300 && again.status < 300 && firstBody === againBody && (await bills("R1")) === 1,
       { first: [first.status, firstBody], again: [again.status, againBody], bills: await bills("R1") });
 
+    // revived
+    const price = (headers) =>
+      app.fetch(new Request("http://x/api/workflows/price_twice", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify({ ref: "P1", cost: "1.25" }),
+      }));
+    const pk = { "idempotency-key": "retry-2" };
+    const priced = await price(pk);
+    const pricedBody = await priced.text();
+    const repriced = await price(pk);
+    const repricedBody = await repriced.text();
+    check("revived: a body computes on the money amount a send answered, first run and replay alike",
+      priced.status === 200 && repriced.status === 200 && pricedBody === repricedBody,
+      { first: [priced.status, pricedBody], again: [repriced.status, repricedBody] });
+
     // effect-key
     const keys = (await ledgerPg.query("select key from shop.__send_result")).rows.map((r) => r.key);
-    check("effect-key: the stored key is <request key>:Billing.OpenBill:0",
-      keys.includes("retry-1:Billing.OpenBill:0"), { keys });
+    check("effect-key: the stored key is <base>:Billing.OpenBill:0",
+      keys.length > 0 && keys.some((k) => /^request-key:[0-9a-f]{64}:Billing\\.OpenBill:0$/.test(k)), { keys });
 
     // unkeyed
     await open({ ref: "U1", amt: 1 });

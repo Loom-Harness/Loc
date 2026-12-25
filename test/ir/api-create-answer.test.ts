@@ -42,7 +42,7 @@ const errors = async (read: string) => {
 
 describe("the answer of a create over an api", () => {
   it("gives its id", async () => {
-    expect(await errors("first.id")).toEqual([]);
+    expect(await errors("string(first.id)")).toEqual([]);
   });
 
   it("refuses any other member, once", async () => {

@@ -50,7 +50,7 @@ export function localizeProblem(code: string, fallback: string, params?: Record<
 }
 
 /** The problem code each status answers when the body names none. */
-const STATUS_PROBLEM_CODE: Readonly<Record<number, string>> = {"401":"problem.unauthenticated","403":"problem.forbidden","404":"problem.not-found","409":"problem.version-conflict","422":"problem.field-invalid"};
+const STATUS_PROBLEM_CODE: Readonly<Record<number, string>> = {"401":"problem.unauthenticated","403":"problem.forbidden","404":"problem.not-found","409":"problem.version-conflict","422":"problem.field-invalid","503":"problem.unavailable"};
 /** The code of a status the table does not name. */
 const FALLBACK_PROBLEM_CODE = "problem.internal";
 /** The English of a code the table can answer, in the active locale. */
@@ -66,6 +66,8 @@ function problemEnglish(code: string): string {
       return t("problem.version-conflict", "Someone else changed this. Reload and try again.");
     case "problem.field-invalid":
       return t("problem.field-invalid", "One or more fields are invalid.");
+    case "problem.unavailable":
+      return t("problem.unavailable", "The service is temporarily unavailable. Try again in a moment.");
     default:
       return t("problem.internal", "Something went wrong. Request id: {requestId}");
   }

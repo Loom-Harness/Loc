@@ -42,8 +42,6 @@ export function checkRepositoryNames(model: Model, accept: ValidationAcceptor): 
   for (const ctx of modelContents(model)) {
     if (!isBoundedContext(ctx)) continue;
     for (const { aggregate, name, holder } of blockedRepositories(ctx)) {
-      // A written `repository` is refused on its own (`loom.removed-repository`).
-      if (isRepository(holder) && holder.$cstNode) continue;
       accept(
         "error",
         diagMessage("loom.repository-name-taken", {

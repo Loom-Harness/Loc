@@ -51,9 +51,6 @@ const BLOCKS: Readonly<Record<string, BlockKeys>> = {
       tablePrefix: "tablePrefix",
       keyPrefix: "keyPrefix",
       ttl: "ttl",
-      legacyEvery: "every",
-      legacyRetain: "retain",
-      legacyTtl: "ttl",
       isolationLevel: "isolationLevel",
       readonly: "readonly",
       shape: "shape",
@@ -72,7 +69,7 @@ const BLOCKS: Readonly<Record<string, BlockKeys>> = {
   TimerSource: {
     label: "timerSource",
     required: { event: "for" },
-    single: { event: "for", cron: "cron", every: "every", timezone: "in", overlap: "overlap" },
+    single: { event: "for", cron: "cron", every: "every" },
   },
   Solution: { label: "solution", required: {}, single: { title: "title" } },
   TestCase: { label: "testCase", required: {}, single: { title: "title" } },

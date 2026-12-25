@@ -35,6 +35,7 @@ import { TENANT_OWNED_CAPABILITY } from "../../src/ir/util/tenant-stance.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SCANNED = ["src/generator", "src/platform"];
@@ -62,16 +63,6 @@ const SPLIT_HELD: Waiver | undefined = {
   reviewUntil: "2027-03-31",
   blockedBy: "#6373",
 };
-
-function sourceFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(path.join(REPO_ROOT, dir), { withFileTypes: true })) {
-    const rel = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) out.push(...sourceFiles(rel));
-    else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) out.push(rel);
-  }
-  return out;
-}
 
 /** The file's text with comments blanked, so prose is not code. */
 function code(rel: string): string {
@@ -122,7 +113,11 @@ async function wholeDrops(split: boolean): Promise<{ violations: string[]; shape
             ignoring: { bypassCaps: [TENANT_OWNED_CAPABILITY] },
             split,
           });
-          if (!read.restrictions.some((r) => r.kind === "tenancy")) {
+          // Outside tenancy the reach is a restriction of its own.
+          const kept = read.restrictions.some(
+            (r) => r.kind === "tenancy" || (r.slot !== undefined && r.slot === agg.reachSlot),
+          );
+          if (!kept) {
             violations.push(`${ddd} → ${ctx.name}.${agg.name}`);
           }
         }
@@ -133,7 +128,7 @@ async function wholeDrops(split: boolean): Promise<{ violations: string[]; shape
 }
 
 describe("ignoring census: the plan decides what a clause drops", () => {
-  const files = SCANNED.flatMap(sourceFiles);
+  const files = SCANNED.flatMap(liveSourceFiles);
 
   it("single: no emitter decides `ignoring` membership outside a live waiver", () => {
     expectReach("emitter source files", files.length, 100);
@@ -171,7 +166,7 @@ describe("ignoring census: the plan decides what a clause drops", () => {
     const READS =
       /\b(rowScopeRestrictions|rowScopeWriteGuard|streamTenancyFor|existsScopePredicates|cachePlanFor)\(((?:[^()]|\([^()]*\))*)\)/g;
     const calls = ["src/generator/typescript", "src/platform/hono"]
-      .flatMap(sourceFiles)
+      .flatMap(liveSourceFiles)
       .flatMap((f) => [...code(f).matchAll(READS)].map((m) => ({ f, call: m[0] })));
     expectReach("node readers of a row scope", calls.length, 10);
     const whole = calls.filter((c) => !/split: true/.test(c.call)).map((c) => `${c.f}: ${c.call}`);

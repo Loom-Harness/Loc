@@ -42,8 +42,6 @@ export const messages = {
     `${p.owner}: \`served.${p.member}\` names whose data was disclosed, so only an \`observe onDisclose\` body can read it. Move it into an \`observe onDisclose\` of its own.`,
   "loom.observe-read-unsupported": (p: { context: unknown; deployable: unknown }) =>
     `${p.context}: \`observe onRead\` and \`onDisclose\` (\`is readAudited\`, \`is disclosureAudited\`) are not rendered yet, and deployable '${p.deployable}' would answer reads without recording them. Remove them until they are.`,
-  "loom.disclosure-subject-unresolved": (p: { field: unknown; owner: unknown; at: unknown }) =>
-    `${p.field} is disclosed by ${p.at}, and nothing says whose data it is: ${p.owner} references other rows, so it could be about any of them. Write \`sensitive(…) of <field>\`, naming the \`X id\` field of the person it is about.`,
   "loom.disclosure-subject-field": (p: { field: unknown; subject: unknown }) =>
     `${p.field}: \`of ${p.subject}\` must name an \`X id\` field of the same row, the reference to the person the value is about.`,
   "loom.disclosure-unnamed": (p: { projection: unknown; field: unknown; members: unknown }) =>
