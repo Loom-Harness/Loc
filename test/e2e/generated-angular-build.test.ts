@@ -289,7 +289,8 @@ const SHOWCASE: Case = {
             Panel("Summary", Text { "projected child" }),
             OrderCount { },
             QueryView {
-              of: SalesApi.Order.all,
+              of: SalesApi.Order.all(pageNum, 20, sortKey, sortDir),
+              paged: true,
               data: rows => Table {
                 Column { "Customer", o => Text { o.customerId }, sortable: true, field: "customerId" },
                 Column { "Status", o => Text { o.status }, sortable: true, field: "status" },

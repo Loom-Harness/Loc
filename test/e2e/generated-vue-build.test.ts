@@ -167,7 +167,8 @@ const SCAFFOLD: Case = {
           state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
           body: Stack {
             QueryView {
-              of: SalesApi.Product.all,
+              of: SalesApi.Product.all(pageNum, 20, sortKey, sortDir),
+              paged: true,
               data: rows => Table {
                 rows: rows.items,
                 page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,

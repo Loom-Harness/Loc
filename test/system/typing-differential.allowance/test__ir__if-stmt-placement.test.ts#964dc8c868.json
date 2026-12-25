@@ -1,0 +1,3 @@
+{
+  "test/ir/if-stmt-placement.test.ts#964dc8c868 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}
