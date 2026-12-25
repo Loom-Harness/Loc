@@ -26,37 +26,15 @@ import {
 } from "./projection-query-routes-builder.js";
 import { instancePageReaderName } from "./workflow/instances.js";
 
-/** The state fields a hand-declared `<W>Instance` record names, when it leaves
- *  some of the workflow's out: the page answers those and no others.
- *  `undefined` where the record holds the whole state. */
-function keptInstanceFields(
-  workflow: string,
-  returns: TypeIR | undefined,
-  ctx: EnrichedBoundedContextIR,
-): readonly string[] | undefined {
-  const state = ctx.workflows.find((w) => w.name === workflow)?.instanceWireShape ?? [];
-  const row = returns && pagedReturn(returns)?.arg;
-  const record = ctx.payloads.find((p) => row?.kind === "entity" && p.name === row.name);
-  if (!record) return undefined;
-  const kept = state
-    .map((f) => f.name)
-    .filter((name) => record.fields.some((f) => f.name === name));
-  return kept.length < state.length ? kept : undefined;
-}
-
 /** The route's 200 schema: an instance page names its rows, whose schema the
  *  workflow module declares; a projection's rows are typed by their serializer. */
 export function pagedListSchema(
   read: NonNullable<ReturnType<typeof returnedListRead>>,
-  returns: TypeIR | undefined,
-  ctx: EnrichedBoundedContextIR,
 ): string | undefined {
   if (read.kind !== "instance-let") return undefined;
-  const whole = ref(
+  const row = ref(
     tsNamed(NODE_MODULES.workflows, SCHEMA_NAMES.instanceResponse(read.workflowName)),
   );
-  const kept = keptInstanceFields(read.workflowName, returns, ctx);
-  const row = kept ? `${whole}.pick({ ${kept.map((f) => `${f}: true`).join(", ")} })` : whole;
   const int = "z.number().int()";
   return `z.object({ items: z.array(${row}), page: ${int}, pageSize: ${int}, total: ${int}, totalPages: ${int} })`;
 }

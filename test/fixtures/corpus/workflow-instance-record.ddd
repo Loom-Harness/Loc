@@ -1,0 +1,56 @@
+// A context that writes its own `<W>Instance` record answers an instance as that
+// record lists it.  State the record leaves out reaches no caller: not from a
+// handler that returns the instance or a list of them, and not from a `create` that
+// answers its own workflow.  A handler's body still reads all of it.
+system WorkflowInstanceRecord {
+  subdomain Shipping {
+    context Dispatch {
+      aggregate Order { code: string  create(code: string) { code := code } }
+      workflow Ship {
+        order: Order id
+        crates: int
+        remark: string
+        create(order: Order id, crates: int, remark: string): Ship {
+          order := order
+          crates := crates
+          remark := remark
+          return this
+        }
+      }
+      response ShipInstance { order: Order id  crates: int }
+
+      command Place { code: string }
+      commandHandler PlaceOrder(p: Place): Order id { let o = Order.create(code: p.code)  return o.id }
+      queryHandler Shipment(order: Order id): ShipInstance { let s = Ship.instance(order)  return s }
+      queryHandler Shipments(): ShipInstance[] { let all = Ship.instances()  return all }
+      queryHandler Remark(order: Order id): string { let s = Ship.instance(order)  return s.remark }
+    }
+  }
+  api ShippingApi {
+    route POST "/orders" -> Dispatch.PlaceOrder
+    route POST "/shipments" send Dispatch.StartShip
+    route GET "/shipments" -> Dispatch.Shipments
+    route GET "/shipments/{order}" -> Dispatch.Shipment
+    route GET "/shipments/{order}/remark" -> Dispatch.Remark
+  }
+  storage primary { type: postgres }
+  resource dispatchState { for: Dispatch, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Dispatch]
+    dataSources: [dispatchState]
+    serves: ShippingApi
+    port: 4000
+  }
+
+  test e2e "an instance is answered as its record lists it" against d {
+    let order = api.dispatch.placeOrder({ code: "A-1" })
+    let started = api.dispatch.ship(order, 2, "fragile")
+    expect(started.crates).toBe(2)
+    expect(api.dispatch.shipment(order).crates).toBe(2)
+    expect(api.dispatch.shipments().first().crates).toBe(2)
+    expect(api.dispatch.remark(order)).toBe("fragile")
+  }
+}
+
+language Domain { term Order { plural: Orders }  term Ship { plural: Ships } }
