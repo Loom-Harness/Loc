@@ -184,24 +184,30 @@
       "method": "GET",
       "path": "/api/workflows/hold/instances",
       "status": 200,
-      "body": [
-        {
-          "amount": "2.5000",
-          "holdOf": "<uuid>",
-          "involved": [
-            "<uuid>"
-          ],
-          "rate": 0.5
-        },
-        {
-          "amount": "2.5000",
-          "holdOf": "<uuid>",
-          "involved": [
-            "<uuid>"
-          ],
-          "rate": 0.5
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "amount": "2.5000",
+            "holdOf": "<uuid>",
+            "involved": [
+              "<uuid>"
+            ],
+            "rate": 0.5
+          },
+          {
+            "amount": "2.5000",
+            "holdOf": "<uuid>",
+            "involved": [
+              "<uuid>"
+            ],
+            "rate": 0.5
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 14,

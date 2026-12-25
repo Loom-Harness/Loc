@@ -33,12 +33,12 @@ import {
   isStore,
   isStringLit,
   isUi,
-  isUiApiParam,
   isUiFunction,
   type Page,
   type PostfixChain,
   type Ui,
 } from "./generated/ast.js";
+import { apisInScope } from "./ui-apis.js";
 
 /** The shape of a link: the dotted path written and the call's arguments.
  *  `Admin.Users(x)` → `{ path: ["Admin", "Users"], args: [x] }`. */
@@ -89,10 +89,10 @@ function pageAt(ui: Ui, path: readonly string[]): Page | undefined {
   return members.find((m): m is Page => isPage(m) && m.name === name);
 }
 
-/** True when `head` names a top-level area of `ui` and no store. */
+/** True when `head` names a top-level area of `ui`, and no store or api. */
 export function namesArea(ui: Ui, head: string): boolean {
-  const taken = (m: AstNode) => (isStore(m) || isUiApiParam(m)) && m.name === head;
-  if (ui.members.some(taken)) return false;
+  if (ui.members.some((m) => isStore(m) && m.name === head)) return false;
+  if (apisInScope(ui).some((a) => a.name === head)) return false;
   return ui.members.some((m) => isArea(m) && m.name === head);
 }
 

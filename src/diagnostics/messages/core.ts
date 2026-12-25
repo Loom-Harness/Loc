@@ -22,7 +22,6 @@ export const segments = [
   "multiple",
   "no",
   "top",
-  "foreign",
   "published",
   "block",
   "import",
@@ -83,16 +82,6 @@ export const messages = {
   // src/language/validators/duplicates.ts
   // ----------------------------------------------------------------------
   // The two APPLICATION handler kinds share one route-target namespace.
-  "loom.duplicate-repository": (p: {
-    name: unknown;
-    agg: unknown;
-    first: unknown;
-    ctxName: unknown;
-  }) =>
-    `Repository '${p.name}' is a second repository for aggregate '${p.agg}' in context ` +
-    `'${p.ctxName}'; '${p.first}' already serves it. An aggregate has one repository — every ` +
-    `repository exposes the same verb contract, so a second one is only another name for the ` +
-    `same store. Use '${p.first}' and remove '${p.name}'.`,
   "loom.duplicate-handler": (p: { name: unknown; ctxName: unknown; kind: unknown }) =>
     `Duplicate handler '${p.name}' in context '${p.ctxName}'; a ${p.kind} shares its name ` +
     `with another handler. A 'route -> ${p.ctxName}.${p.name}' would ` +
@@ -101,6 +90,18 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/names.ts
   // ----------------------------------------------------------------------
+  "loom.unknown-name#this":
+    "`this` names the record whose member is running, and nothing here has one: a service, a handler and a test work on the values they load. Name the value you mean.",
+  "loom.unknown-name#field-in-test": (p: { name: unknown }) =>
+    `'${p.name}' is a field, and a test runs outside any instance. Read it from the value you built: 'x.${p.name}'.`,
+  "loom.unknown-name#not-a-value": (p: { name: unknown; what: unknown }) =>
+    `'${p.name}' names ${p.what}, which is not a value. Read a row of it, or name the value you mean.`,
+  "loom.unknown-name#not-callable": (p: { name: unknown; what: unknown }) =>
+    `'${p.name}' names ${p.what}, not a function. Write it without the parentheses, or call a function.`,
+  "loom.duplicate-declaration": (p: { ctx: unknown; kind: unknown; name: unknown }) =>
+    `context '${p.ctx}' declares ${p.kind} '${p.name}' twice, and a use of the name finds only one. Rename or remove one.`,
+  "loom.duplicate-operation": (p: { name: unknown; owner: unknown }) =>
+    `${p.owner} declares operation '${p.name}' twice; a call names it by its name alone. Rename one.`,
   "loom.unknown-name": (p: { hint: unknown; name: unknown }) =>
     p.hint
       ? `Unknown name '${p.name}' — did you mean '${p.hint}'?`
@@ -115,10 +116,6 @@ export const messages = {
   "loom.unresolved-member": (p: { member: unknown }) => `Cannot resolve member '${p.member}'.`,
   "loom.unresolved-member#on-type": (p: { member: unknown; recv: unknown }) =>
     `Cannot resolve member '${p.member}' on type '${p.recv}'.`,
-  // src/language/validators/foreign-names.ts — row 510: inside a context, a
-  // declaration of another context is named with its context.
-  "loom.foreign-name-unqualified": (p: { name: unknown; context: unknown; here: unknown }) =>
-    `'${p.name}' is declared in context '${p.context}', not in '${p.here}'. Name it '${p.context}.${p.name}'.`,
   // src/language/validators/published.ts — what `published` opens and what
   // it requires.
   "loom.published-carries-internal": (p: {
@@ -133,16 +130,6 @@ export const messages = {
   "loom.published-root-level": (p: { kind: unknown; name: unknown }) =>
     `\`published\` on '${p.name}' is redundant: a root-level declaration is the shared kernel, and ` +
     `every context already uses it. Drop the word from \`${p.kind} ${p.name}\`.`,
-  "loom.foreign-internal-declaration": (p: {
-    here: unknown;
-    name: unknown;
-    context: unknown;
-    keyword: unknown;
-    bare: unknown;
-  }) =>
-    `${p.here} uses '${p.name}', which is internal to ${p.context}. Another context may use only ` +
-    `${p.context}'s aggregate ids and its published declarations: mark it \`published ${p.keyword} ${p.bare}\`` +
-    (p.keyword === "event" ? "." : ", or move it to root level."),
   "loom.unresolved-lvalue-head": (p: { head: unknown }) => `Cannot resolve '${p.head}'.`,
   "loom.duplicate-let": (p: { name: unknown; what: unknown }) =>
     `'let ${p.name}' rebinds a name ${p.what} already binds in this body. Java and C# refuse a ` +
@@ -180,6 +167,19 @@ export const messages = {
     `duplicate root-level value object '${p.name}' — declare it once in the workspace.`,
   "loom.duplicate-enum": (p: { name: unknown }) =>
     `duplicate root-level enum '${p.name}' — declare it once in the workspace.`,
+  "loom.duplicate-enum#value-object": (p: { name: unknown }) =>
+    `'${p.name}' is declared at the model root both as a value object and as an enum.  The two share one type-name namespace — rename one.`,
+  "loom.duplicate-context-type#root": (p: {
+    name: unknown;
+    kind: unknown;
+    ctxName: unknown;
+    root: unknown;
+  }) =>
+    `context '${p.ctxName}' declares ${p.kind} '${p.name}', and the model root declares ${p.root} '${p.name}', ` +
+    `which every context sees under that bare name. Rename one of them.`,
+  "loom.duplicate-toplevel-function": (p: { name: unknown }) =>
+    `top-level function '${p.name}' is declared more than once in the project. ` +
+    `A call names one body, so rename or delete the others.`,
   "loom.duplicate-system": (p: { name: unknown }) =>
     `duplicate system '${p.name}' — declare each system once across the workspace.`,
   "loom.duplicate-context": (p: { name: unknown }) =>
@@ -187,7 +187,7 @@ export const messages = {
   "loom.duplicate-table": (p: { who: unknown; key: unknown }) =>
     `aggregates ${p.who} all map to the same database table \`${p.key}\` — ` +
     `their migrations would create and clobber one relation. Give the ` +
-    `owning contexts distinct \`dataSource\` schemas (\`schema: "..."\`) so ` +
+    `owning contexts distinct \`resource\` schemas (\`schema: "..."\`) so ` +
     `each lands in its own Postgres schema, or rename one aggregate.`,
 
   // --- M-T5.34 / #2864 D6, decision D-2 -----------------------------------
@@ -251,7 +251,7 @@ export const messages = {
   "loom.unknown-primitive-member#money": (p: { member: unknown; known: unknown }) =>
     `'${p.member}' is not a member of 'money'. 'money' is a PRIMITIVE — a precise decimal (decimal.js / decimal / BigDecimal / Decimal per backend), not a record: it carries an amount and nothing else, so it has no '.amount' and no '.currency' to read.${p.known} Compare or arithmetic the value directly ('limit > deductible'); if you wanted an amount with its currency, type the field with the built-in 'Money' ('{ amount: money, currency: Currency }'). Left un-rejected, '.${p.member}' reaches the generated code verbatim: node/.NET/Java fail their own compile, python/elixir do not, so an invariant over it silently never fires.`,
   "loom.unknown-primitive-member#json": (p: { member: unknown }) =>
-    `'${p.member}' is not a member of 'json'. 'json' is an OPAQUE blob — Loom does not model its interior, so no member of it can be typed, validated, or rendered. Declare a 'valueobject' (or an entity part) when the shape is known, and keep 'json' for genuinely freeform payloads.`,
+    `'${p.member}' is not a member of 'json'. 'json' is an OPAQUE blob — Loom does not model its interior, so no member of it can be typed, validated, or rendered. Declare a 'valueObject' (or an entity part) when the shape is known, and keep 'json' for genuinely freeform payloads.`,
   "loom.unknown-primitive-member#file": (p: { member: unknown }) =>
     `'${p.member}' is not a member of 'File'. A 'File' field carries a wire-only REFERENCE — its '{ url, key, contentType, size }' shape is emitted at the boundary, but Loom does not expose those members to expressions on any backend, so '.${p.member}' would be rendered verbatim into code that has no such value. Pass the whole 'File' value to the primitive that renders it ('FileLink { a.attachment }' downloads it, 'FileUpload' writes it); if you need a member in domain logic, store it as its own field.`,
 
@@ -469,6 +469,8 @@ export const messages = {
   // SET, so the reply is the nearest legal spelling plus a sample of the set.
   "loom.import-not-found": (p: { path: unknown; resolved: unknown }) =>
     `import "${p.path}" names no file: nothing exists at ${p.resolved}.`,
+  "loom.import-unread": (p: { paths: unknown }) =>
+    `This call reads one source and no other file, so ${p.paths} is not followed and what it declares is unknown here.  Check the project from its entry file on disk: \`ddd parse <entry.ddd> --json\`.`,
   "loom.import-misplaced": () =>
     "An 'import' comes before every declaration of the file.  Move it up, under the 'version' line.",
   "loom.parse-error#unexpected-token": (p: {
@@ -494,7 +496,7 @@ export const messages = {
     `Rename it — '${p.found}Ref' or a domain-specific synonym.`,
   "loom.parse-error#ignoring-on-aggregate": () =>
     "'ignoring' cannot sit on an aggregate: a capability applies to every row of it. Write " +
-    "the clause on the one statement that needs it — a read ('Repo.all(C) ignoring X') or a " +
+    "the clause on the one statement that needs it — a read ('<Aggregate>.all(C) ignoring X') or a " +
     "create ('let x = Agg.create(…) ignoring X').",
   // A declaration of a built-in library type: the model already sees the
   // built-in, so the fix is deleting the declaration, not renaming it.
@@ -535,6 +537,13 @@ export const messages = {
   // managed`.  The property ends at the default and the modifier is read as
   // the next field's NAME, so chevrotain reports "Expecting ':'" on the line
   // below.  Say the order (`src/language/parse-errors.ts`).
+  "loom.parse-error#bare-condition": (p: { keyword: unknown }) =>
+    `The condition of '${p.keyword}' ends at the first \`{\`, which opens the body, so it cannot hold a bare \`a ? b : c\`, \`match { … }\`, lambda or \`Name { … }\`. Put that part in parentheses, as in \`${p.keyword} (a ? b : c) { … }\`.`,
+  "loom.parse-error#declared-find":
+    "There is no `find` declaration. Name the condition with `criterion <Name>(…) of <Aggregate> = …` " +
+    "and read through the aggregate in a body: `<Aggregate>.find(<Name>(…))` for one row, " +
+    "`<Aggregate>.all(<Name>(…))` for many; a `queryHandler` serves it. A `repository` block holding " +
+    "the `find` is deleted with it.",
   "loom.parse-error#access-modifier-after-default": (p: { modifier: unknown; fixed: unknown }) =>
     `The access modifier '${p.modifier}' goes before the default: \`${p.fixed}\`.`,
 } satisfies Record<string, MessageEntry>;

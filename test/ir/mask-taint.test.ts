@@ -217,7 +217,7 @@ describe("visibility taint — read sinks", () => {
 
 describe("visibility taint — sort sinks", () => {
   const members = `criterion ByName(n: string) of P = this.name == n
-      retrieval BySsnOrder(n: string) of P { where: this.name == n, sort: [ssn] }
+      retrieval BySsnOrder(n: string) of P { where this.name == n, sort: [ssn] }
       response Hit { n: int }
       query Q { n: string }
       queryHandler Inline(q: Q): Hit { let xs = P.all(ByName(q.n), sort: [salary])  return Hit { n: xs.count } }

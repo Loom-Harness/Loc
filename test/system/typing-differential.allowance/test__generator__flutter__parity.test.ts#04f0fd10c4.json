@@ -1,0 +1,3 @@
+{
+  "test/generator/flutter/parity.test.ts#04f0fd10c4 :: ir-differs": {"n": 9, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

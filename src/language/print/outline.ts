@@ -26,7 +26,6 @@ import {
   isEnumDecl,
   isEventDecl,
   isPage,
-  isRepository,
   isStore,
   isSubdomain,
   isSystem,
@@ -60,7 +59,6 @@ const KEYWORD_BY_TYPE: Record<string, string> = {
   EnumDecl: "enum",
   EnumValue: "value",
   EventDecl: "event",
-  Repository: "repository",
   Deployable: "deployable",
   Workflow: "workflow",
   Projection: "projection",
@@ -204,7 +202,6 @@ function outlineContext(ctx: BoundedContext): OutlineContext {
   const workflows: string[] = [];
   const enums: string[] = [];
   const events: string[] = [];
-  const repositories: string[] = [];
 
   const pushAddr = (m: AstNode, into: string[]) => {
     const a = addressOf(m);
@@ -221,7 +218,6 @@ function outlineContext(ctx: BoundedContext): OutlineContext {
     } else if (isWorkflow(m)) pushAddr(m, workflows);
     else if (isEnumDecl(m)) pushAddr(m, enums);
     else if (isEventDecl(m)) pushAddr(m, events);
-    else if (isRepository(m) && m.$cstNode) pushAddr(m, repositories); // a synthesized repository is not source
   }
 
   return {
@@ -231,7 +227,6 @@ function outlineContext(ctx: BoundedContext): OutlineContext {
     workflows,
     enums,
     events,
-    repositories,
   };
 }
 

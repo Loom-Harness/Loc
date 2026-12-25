@@ -55,6 +55,19 @@ export function sortCollatesByCodePoint(t: TypeIR | undefined): boolean {
   return cls === "text" || cls === "enum";
 }
 
+/** Does an ordering comparison (`<`, `<=`, `>`, `>=`) over these operands take
+ *  `COLLATE "C"` in SQL: is it one between text or enum values?  Without it the
+ *  database answers in its locale's order, and the same comparison in memory
+ *  or in a sort in code-point order. */
+export function orderingCollatesByCodePoint(e: {
+  readonly op: string;
+  readonly leftType?: TypeIR;
+  readonly rightType?: TypeIR;
+}): boolean {
+  if (e.op !== "<" && e.op !== "<=" && e.op !== ">" && e.op !== ">=") return false;
+  return sortCollatesByCodePoint(e.leftType) || sortCollatesByCodePoint(e.rightType);
+}
+
 /** The fields of a row type whose SQL sort takes `COLLATE "C"`: its text and
  *  enum columns, by Loom field name. */
 export function codePointSortFields(

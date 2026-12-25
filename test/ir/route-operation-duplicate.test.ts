@@ -26,12 +26,10 @@ async function errors(routes: string): Promise<string[]> {
 
 describe("two routes onto one handler", () => {
   it("is refused when a written route repeats the handler a spliced route reaches", async () => {
-    expect(await errors(`route POST "/settle/{id}" send C.SettleFooCommand`)).toEqual([CODE]);
+    expect(await errors(`route POST "/settle/{id}" send C.SettleFoo`)).toEqual([CODE]);
   });
 
   it("is not reported for a route written where the splice already puts it", async () => {
-    expect(await errors(`route POST "/foo/{id}/settle" send C.SettleFooCommand`)).not.toContain(
-      CODE,
-    );
+    expect(await errors(`route POST "/foo/{id}/settle" send C.SettleFoo`)).not.toContain(CODE);
   });
 });

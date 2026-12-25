@@ -96,7 +96,7 @@ system LifecycleGuardScaffolded {
       workflow Receiving {
         crateId: Crate id
         create(e: CrateReady) by e.crate {
-          send CreateShipmentCommand { reference: "auto" }
+          send CreateShipment { reference: "auto" }
         }
       }
     }
@@ -121,10 +121,10 @@ system LifecycleGuardScaffolded {
     expect(api.shipments.getById(ship).held).toBe(true)
 
     // ── The scaffolded query-time projection reads, routed where the derived ones were ──
-    expect(api.warehouse.listHeldShipments().count).toBe(1)
+    expect(api.warehouse.listHeldShipments().total).toBe(1)
     expect(api.warehouse.getShipmentTotals().shipments).toBe(1)
-    expect(api.warehouse.listShipmentsOver({ min: 3 }).count).toBe(1)
-    expect(api.warehouse.listShipmentsOver({ min: 4 }).count).toBe(0)
+    expect(api.warehouse.listShipmentsOver({ min: 3 }).total).toBe(1)
+    expect(api.warehouse.listShipmentsOver({ min: 4 }).total).toBe(0)
 
     expect(api.shipments.destroy(ship)).toThrow(403)
     expect(api.shipments.getById(ship).reference).toBe("SH-1")
@@ -141,7 +141,7 @@ system LifecycleGuardScaffolded {
 
     // ── The scaffolded instance reads, routed where the derived ones were ──
     expect(api.warehouse.getReceivingInstance({ id: crate.id }).crateId).toBe(crate.id)
-    expect(api.warehouse.listReceivingInstances().count).toBe(1)
+    expect(api.warehouse.listReceivingInstances().total).toBe(1)
 
     // ── GATE 3: principal-only destroy, on the audited aggregate ────────────
     api.crates.destroy(crate)

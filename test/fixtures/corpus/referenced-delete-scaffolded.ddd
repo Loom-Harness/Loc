@@ -29,7 +29,7 @@ system ReferencedDeleteScaffolded {
       // the handler's still-referenced refusal as the handler's own route does.
       workflow Clearing transactional {
         create(rack: Rack id) {
-          send DestroyRackCommand { id: rack }
+          send DestroyRack { id: rack }
         }
       }
     }

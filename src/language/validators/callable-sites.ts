@@ -8,9 +8,9 @@
 // (`CALLABLE_SITES`, `src/language/callable-sites.ts`) to reject what a site
 // does not carry — WITH THE REASON.
 //
-// Before this, each rule hard-coded its own subset, so `audited` on a
+// Before this, each rule hard-coded its own subset, so `extern` on a
 // `domainService` operation was a bare parse error ("expecting '{' but found
-// 'audited'") the author had to reverse-engineer from the grammar.  The
+// 'extern'") the author had to reverse-engineer from the grammar.  The
 // capability surface is unchanged: every combination newly accepted by the
 // parser is refused here, which is why emission stays byte-identical across
 // all eleven targets.

@@ -62,7 +62,7 @@ system S {
       aggregate Receipt is tenantOwned, optimisticallyConcurrent has crud { n: int }
       workflow ack {
         note: Note id
-        create(e: NoteFiled) by e.note { send CreateReceiptCommand { n: 1 } }
+        create(e: NoteFiled) by e.note { send CreateReceipt { n: 1 } }
       }
     }
   }

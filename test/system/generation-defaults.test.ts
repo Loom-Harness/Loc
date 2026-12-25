@@ -65,8 +65,8 @@ system Shop {
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable ordersApi { platform: node contexts: [Orders] serves: OrdersApi dataSources: [st] port: 8080 }
-  ui web { api ordersApi: OrdersApi }
-  deployable webApp { platform: web design: mantine ui: web { ordersApi: ordersApi } targets: ordersApi port: 3000 }
+  ui web { }
+  deployable webApp { platform: web design: mantine ui: web targets: ordersApi port: 3000 }
 }`;
 
 // ---------------------------------------------------------------------------

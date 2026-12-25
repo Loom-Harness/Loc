@@ -12,7 +12,7 @@ import { parseString } from "../../_helpers/parse.js";
 const sys = (members: string) => `
 system Demo {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate Order has crud {
         qty: int
         function g(a: int, b: int): int = a - b

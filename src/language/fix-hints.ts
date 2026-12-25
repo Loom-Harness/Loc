@@ -35,6 +35,8 @@ import type { JsonFixHint } from "../diagnostics/contract.js";
 import {
   type Aggregate,
   isAggregate,
+  isBoundedContext,
+  isBuilderCall,
   isDeployable,
   isMacroArgRefList,
   isMacroCall,
@@ -49,10 +51,13 @@ import {
   type Property,
   type RequiresStmt,
   type Statement,
+  type Ui,
   type Workflow,
 } from "./generated/ast.js";
+import { applyPagedForm, pagedFormEdits, unpagedTable } from "./paged-table.js";
 import { addressOf, isAddressable } from "./print/outline.js";
 import { apisRouting, scaffoldedContexts } from "./scaffold-api.js";
+import { uiClauseFor } from "./ui-apis.js";
 
 /** The tightest ADDRESSABLE declaration enclosing `node` — the unit a
  *  member-level patch replaces.
@@ -169,11 +174,12 @@ function missingUiFix(
   if (!target || !system) return undefined;
   const uis = system.members.filter(isUi);
   if (uis.length === 0) return undefined;
+  const clause = (ui: Ui) => uiClauseFor(node, ui);
   if (uis.length === 1) {
     return {
       kind: "insert-decl",
       summary: `Bind ui: ${uis[0].name}.`,
-      patch: { op: "add", target, source: `ui: ${uis[0].name}` },
+      patch: { op: "add", target, source: clause(uis[0]) },
     };
   }
   return {
@@ -181,9 +187,34 @@ function missingUiFix(
     summary: "Bind one of the declared ui blocks.",
     options: uis.map((u) => ({
       summary: `ui: ${u.name}`,
-      patch: { op: "add", target, source: `ui: ${u.name}` },
+      patch: { op: "add", target, source: clause(u) },
     })),
   };
+}
+
+/** Write the `ui:` clause that binds every api the hosted ui names, in place of
+ *  the mount the deployable has (`ui: Web`, `ui: Web { … }`, `hosts: Web`). */
+function unboundApiFix(
+  _d: Diagnostic,
+  _doc: LangiumDocument,
+  node: AstNode,
+): JsonFixHint | undefined {
+  if (!isDeployable(node) || !node.$cstNode) return undefined;
+  const binding = node.uiSugar ?? node.uiCompose;
+  if (binding ? node.hosts.length > 0 : node.hosts.length !== 1) return undefined;
+  const ui = binding ? binding.ref.ref : node.hosts[0]?.ref;
+  const mount = binding?.$cstNode ?? GrammarUtils.findNodeForKeyword(node.$cstNode, "hosts");
+  if (!ui || !mount) return undefined;
+  const text = node.$cstNode.text;
+  const clause = uiClauseFor(node, ui);
+  const from = mount.offset - node.$cstNode.offset;
+  // The mount as written, without its separating comma.
+  const written = binding
+    ? mount.text.replace(/\s*,$/, "")
+    : (/^hosts\s*:\s*(\[[^\]]*\]|\w+)/.exec(text.slice(from))?.[0] ?? "");
+  if (!written) return undefined;
+  const to = from + written.length;
+  return replaceNode(node, text.slice(0, from) + clause + text.slice(to), `Write ${clause}.`);
 }
 
 /** True when a `header-end` insert is safe on this declaration.  The applier
@@ -450,6 +481,24 @@ const PROVIDERS: Record<string, FixHintProvider> = {
   // enclosing node (page, component, ui) can be a patch target.  It becomes
   // provideable when the address space grows a page/ui arm — not before.
 
+  // A hosted context with no response records → `has handlers` on its header,
+  // which writes them.
+  "loom.hosted-context-without-records": (_d, _doc, node) => {
+    const cst = node.$cstNode;
+    if (!isBoundedContext(node) || !cst) return undefined;
+    const items = node.header?.items ?? [];
+    const last = items[items.length - 1];
+    const word = last && [...items].reverse().find((i) => i.word)?.word;
+    const end = node.header?.$cstNode?.end;
+    const at =
+      end !== undefined
+        ? end - cst.offset
+        : cst.text.slice(0, cst.text.indexOf("{")).trimEnd().length;
+    const clause = !last ? " has handlers" : word === "has" ? ", handlers" : ", has handlers";
+    const source = cst.text.slice(0, at) + clause + cst.text.slice(at);
+    return replaceNode(node, source, "Write the records and their handlers: `has handlers`.");
+  },
+
   // `Field { value: draft }` → `Field { bind: draft }`.  A bindable input binds
   // to page state through `bind:`; `value:` is the React habit, and the walker
   // silently drops it — the input renders uncontrolled and no state wires up.
@@ -468,6 +517,18 @@ const PROVIDERS: Record<string, FixHintProvider> = {
     if (r.text.slice(r.start, r.end) !== "value") return undefined;
     const source = `${r.text.slice(0, r.start)}bind${r.text.slice(r.end)}`;
     return replaceNode(host, source, "Bind to page state — write 'bind:'.");
+  },
+
+  // `Table { rows: rows, … }` over a paged read → the paged form (page state,
+  // the read fed by it, the pager's props), written into the page or component.
+  "loom.table-paged-read": (_d, _doc, node) => {
+    const table = AstUtils.getContainerOfType(node, isBuilderCall);
+    const site = table && unpagedTable(table);
+    const edits = site && pagedFormEdits(site);
+    const host = enclosingMember(node);
+    if (!edits || !host?.$cstNode) return undefined;
+    const source = applyPagedForm(host.$cstNode.text, host.$cstNode.offset, edits);
+    return replaceNode(host, source, "Page the table: every row can be reached.");
   },
 
   // A bare name that resolves to nothing, where the validator already computed
@@ -492,6 +553,7 @@ const PROVIDERS: Record<string, FixHintProvider> = {
   // order-independent, so the generic `add` op (append before `}`) is valid —
   // the previous "positional, can't auto-fix" note was stale.  One provider,
   // shared across the four per-platform codes.
+  "loom.ui-binding-missing": unboundApiFix,
   "loom.web-deployable-missing-ui": missingUiFix,
 
   // A `scaffold(...)` on the reference pair that names no api, or whose listed apis route none of

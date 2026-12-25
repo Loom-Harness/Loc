@@ -1,0 +1,9 @@
+// advice: a workflow sends that handler's command
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Order has crud {
+      name: string
+      }
+    commandHandler Clone(id: Order id) { let o = Order.get(id)  let x = Order.create(name: o.name) }
+  } }
+}

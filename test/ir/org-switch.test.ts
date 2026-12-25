@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -17,7 +18,10 @@ const model = (opts: {
   tenancy?: string;
   second?: string;
   extraApi?: string;
-}) => `system S {
+  /** The apis the backend serves; `PeopleApi` unless a case adds one. */
+  serves?: string;
+}) =>
+  bindUiApis(`system S {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   roles { admin grants [membersManage] }
   subdomain Core {
@@ -39,7 +43,7 @@ const model = (opts: {
     page Home { route: "/" body: Stack { ${opts.switcher}${opts.second ? `, ${opts.second}` : ""} } }
   }
   deployable d {
-    platform: node, contexts: [People], dataSources: [state], serves: PeopleApi, port: 4000
+    platform: node, contexts: [People], dataSources: [state], serves: ${opts.serves ?? "PeopleApi"}, port: 4000
     auth: required
     tenant: ${opts.tenant ?? "user.tenantId"}
   }
@@ -55,7 +59,7 @@ language Domain {
   term MemberEraseEverywhere { plural: MemberEraseEverywheres }
   term MemberFounding { plural: MemberFoundings }
 }
-`;
+`);
 
 const good = "OrgSwitch { mine: PeopleApi.myMemberships, others: PeopleApi.searchOrgs }";
 
@@ -101,9 +105,11 @@ describe("OrgSwitch", () => {
     expect(await codes(model({ switcher: good, second: good }))).toEqual([]);
     const extraApi = 'api OtherApi { route GET "/orgs/find" send People.SearchOrgs }';
     const differing = good.replace("PeopleApi.searchOrgs", "OtherApi.searchOrgs");
-    expect(await codes(model({ switcher: good, second: differing, extraApi }))).toContain(
-      "loom.ui-tenant-switch-conflict",
-    );
+    expect(
+      await codes(
+        model({ switcher: good, second: differing, extraApi, serves: "[PeopleApi, OtherApi]" }),
+      ),
+    ).toContain("loom.ui-tenant-switch-conflict");
   });
 
   it("refuses a system with no membership", async () => {

@@ -23,6 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
+import { listedRows } from "./support/listed-rows.js";
 import { mixDepsGet } from "./support/mix-retry.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
@@ -77,7 +78,7 @@ function feedContext(indent: string): string {
     "  seen: int",
     "  create(e: Catalog.ProductLogged) by e.product {",
     "    seen := 1",
-    '    send CreateNoteCommand { text: "fed" }',
+    '    send CreateNote { text: "fed" }',
     "  }",
     "}",
     "projection Tally keyed by product {",
@@ -271,7 +272,7 @@ describe.skipIf(!ENABLED).each(LEGS)(
       });
     const instances = async (): Promise<{ productId: string }[]> => {
       const res = await fetch(`${base}/api/workflows/feed/instances`);
-      return res.ok ? ((await res.json()) as { productId: string }[]) : [];
+      return res.ok ? listedRows(await res.json()) : [];
     };
     const notes = async (): Promise<number> => {
       const res = await fetch(`${base}/api/notes`);

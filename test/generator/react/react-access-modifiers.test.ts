@@ -13,7 +13,7 @@ async function gen(src: string): Promise<Map<string, string>> {
 const FIXTURE = `
 system Demo {
   subdomain M {
-    context Accounts {
+    context Accounts has handlers {
       aggregate Account is optimisticallyConcurrent, has crud {
         handle: string
         slug: string immutable
@@ -27,10 +27,10 @@ system Demo {
   ui Web {
     page Home { body: Text("hi") }
   }
+  api AccountsApi has routes(of: M)
   storage loomDb { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: loomDb }
-  deployable api { platform: node, contexts: [Accounts], dataSources: [accountsState], port: 3000, serves: none
-}
+  deployable api { platform: node, contexts: [Accounts], dataSources: [accountsState], port: 3000, serves: AccountsApi }
   deployable web { platform: web design: mantine, contexts: [Accounts], targets: api, ui: Web, port: 3001 }
 }
 `;

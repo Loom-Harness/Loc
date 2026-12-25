@@ -280,15 +280,40 @@ function valueCollectionColumn(
   ctx: EnrichedBoundedContextIR,
 ): MikroColumn {
   const inner = f.type.kind === "optional" ? f.type.inner : f.type;
-  const vc = valueCollectionsFor({ name: owner, fields: [f] })[0]!;
-  const el = (inner as Extract<TypeIR, { kind: "array" }>).element;
   return {
     prop: f.name,
     mikroType: "json",
     tsType: docFieldType(inner, ctx),
     nullable: false,
     primary: false,
-    formula: `(SELECT COALESCE(jsonb_agg(${elementJsonSql(el, "", ctx)} ORDER BY __c.ordinal), '[]'::jsonb) FROM "${vc.childTable}" __c WHERE __c."${vc.parentFk}" = \${cols.id})`,
+    formula: valueCollectionSql(f, owner, ctx),
+  };
+}
+
+/** The document-shape json of `owner`'s child rows of collection `f`. */
+function valueCollectionSql(f: FieldIR, owner: string, ctx: EnrichedBoundedContextIR): string {
+  const inner = f.type.kind === "optional" ? f.type.inner : f.type;
+  const vc = valueCollectionsFor({ name: owner, fields: [f] })[0]!;
+  const el = (inner as Extract<TypeIR, { kind: "array" }>).element;
+  return `(SELECT COALESCE(jsonb_agg(${elementJsonSql(el, "", ctx)} ORDER BY __c.ordinal), '[]'::jsonb) FROM "${vc.childTable}" __c WHERE __c."${vc.parentFk}" = \${cols.id})`;
+}
+
+/** A value-object collection a TPH base declares.  Each concrete keeps its own
+ *  child table (`rec_vs`), so the shared row reads the one its kind names; one
+ *  property on the root, because the subclasses of a single-table mapping share
+ *  their property names. */
+function tphBaseValueCollectionColumn(
+  f: FieldIR,
+  base: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+): MikroColumn {
+  const arms = tphConcreteAggregates(base, ctx.aggregates).map(
+    (c) =>
+      `WHEN '${discriminatorValue(c, ctx.aggregates)}' THEN ${valueCollectionSql(f, c.name, ctx)}`,
+  );
+  return {
+    ...valueCollectionColumn(f, base.name, ctx),
+    formula: `(CASE \${cols.kind} ${arms.join(" ")} END)`,
   };
 }
 
@@ -417,6 +442,12 @@ function tphRootColumns(
   const seen = new Set(cols.map((c) => c.prop));
   for (const f of base.fields) {
     if (isRefCollectionType(f.type)) continue;
+    if (isValueCollectionType(f.type)) {
+      // A base with no concrete has no row to hold a list.
+      if (discriminated) cols.push(tphBaseValueCollectionColumn(f, base, ctx));
+      seen.add(f.name);
+      continue;
+    }
     for (const c of fieldColumns(f, ctx)) {
       if (seen.has(c.prop)) continue;
       seen.add(c.prop);
@@ -1145,11 +1176,9 @@ export function renderMikroEntities(
         schemaNames.push(partSchema);
         blocks.push(block);
       }
-      // …and its own value-object collections keep their child tables, FK'd to
-      // the shared base row like the parts.
-      const base = aggs.find((a) => a.name === owner);
-      const ownFields = base ? ownFieldsOf(agg, base) : agg.fields;
-      for (const owned of [{ name: agg.name, fields: ownFields }, ...(agg.parts ?? [])]) {
+      // …and its value-object collections, inherited ones included, keep their
+      // child tables, FK'd to the shared base row like the parts.
+      for (const owned of [agg, ...(agg.parts ?? [])]) {
         for (const { block, schemaName: s } of renderValueCollectionRowEntities(owned, ctx)) {
           schemaNames.push(s);
           blocks.push(block);

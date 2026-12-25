@@ -18,11 +18,13 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 const CODE = "loom.op-form-needs-route-id";
 
-const wrap = (pages: string) => `
+const wrap = (pages: string) =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context Shop has handlers {
@@ -35,14 +37,13 @@ system Demo {
   api ShopApi has routes(of: S)
   ui Web {
     framework: react
-    api Shop: ShopApi
     ${pages}
   }
   storage primarySql { type: postgres }
   resource shopState { for: Shop, kind: state, use: primarySql }
   deployable api { platform: node contexts: [Shop] dataSources: [shopState] serves: ShopApi port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: Web { Shop: api } port: 3001 }
-}`;
+  deployable web { platform: web design: mantine targets: api ui: Web port: 3001 }
+}`);
 
 async function codes(pages: string): Promise<string[]> {
   const { model, errors } = await parseString(wrap(pages));
@@ -79,7 +80,7 @@ describe("loom.op-form-needs-route-id — the gate", () => {
     expect(
       await codes(
         `page C { route: "/c"  body: QueryView {
-           of: Shop.Item.all,
+           of: ShopApi.Item.all,
            single: true,
            loading: Skeleton { count: 1 },
            error: Alert { "err" },

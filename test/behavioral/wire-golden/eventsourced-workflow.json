@@ -53,13 +53,19 @@
       "method": "GET",
       "path": "/api/workflows/order_fulfillment/instances",
       "status": 200,
-      "body": [
-        {
-          "cancelled": true,
-          "orderId": "<volatile:key>",
-          "paid": 0
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "cancelled": true,
+            "orderId": "<volatile:key>",
+            "paid": 0
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 5,
@@ -111,12 +117,18 @@
       "method": "GET",
       "path": "/api/workflows/archive_tracker/instances",
       "status": 200,
-      "body": [
-        {
-          "archivedCount": 2,
-          "orderId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "archivedCount": 2,
+            "orderId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 11,

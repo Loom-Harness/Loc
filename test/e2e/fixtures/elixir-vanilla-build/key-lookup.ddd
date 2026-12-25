@@ -52,21 +52,21 @@ system KeyShop {
 
       workflow repriceFirstInRegion {
         create(region: string, to: int) {
-          if let p = Product.find(ProductsInRegion(region)) { send RepriceProductCommand { id: p.id, to: to } }
+          if let p = Product.find(ProductsInRegion(region)) { send RepriceProduct { id: p.id, to: to } }
         }
       }
 
       workflow repriceFirstInRegionEvenDeleted {
         create(region: string, to: int) {
           if let p = Product.find(ProductsInRegion(region)) ignoring softDeletable {
-            send RepriceProductCommand { id: p.id, to: to }
+            send RepriceProduct { id: p.id, to: to }
           }
         }
       }
 
       workflow archiveFirstInRegionEver {
         create(region: string) {
-          if let p = Product.find(ProductsInRegion(region)) ignoring * { send ArchiveProductCommand { id: p.id } }
+          if let p = Product.find(ProductsInRegion(region)) ignoring * { send ArchiveProduct { id: p.id } }
         }
       }
 
@@ -79,7 +79,7 @@ system KeyShop {
         create(w: ListingWatched) by w.product { }
         on(c: ListingClosed) by c.product {
           if let p = Product.find(ProductsInRegion(c.region)) ignoring softDeletable {
-            send ArchiveProductCommand { id: p.id }
+            send ArchiveProduct { id: p.id }
           }
         }
       }
@@ -87,14 +87,14 @@ system KeyShop {
       workflow repriceBySku {
         create(sku: string, to: int) {
           let p = Product.getBy(sku: sku)
-          send RepriceProductCommand { id: p.id, to: to }
+          send RepriceProduct { id: p.id, to: to }
         }
       }
 
       workflow archiveIfListed {
         create(region: string, name: string) {
           if let p = Product.findBy(name: name, region: region) {
-            send ArchiveProductCommand { id: p.id }
+            send ArchiveProduct { id: p.id }
           }
         }
       }

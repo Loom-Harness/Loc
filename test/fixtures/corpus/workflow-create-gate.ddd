@@ -30,15 +30,15 @@ system WorkflowCreateGate {
         write Badge requires currentUser.role == hr
       }
       workflow Granting {
-        create(title: string) { send CreateGrantCommand { title: title } }
+        create(title: string) { send CreateGrant { title: title } }
       }
       workflow Badging {
-        create(title: string) { send CreateBadgeCommand { title: title } }
+        create(title: string) { send CreateBadge { title: title } }
       }
       // The workflow's own gate admits the clerk; the create's still refuses.
       workflow Both {
         create(title: string) requires currentUser.id == "carl" {
-          send CreateGrantCommand { title: title }
+          send CreateGrant { title: title }
         }
       }
     }

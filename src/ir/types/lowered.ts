@@ -1,7 +1,8 @@
 // The members a node carries that only `src/ir/` may read.
 //
 // `FieldIR`, `WireField`, `AggregateIR`, `UniqueKeyIR`,
-// `OperationIR`, `EventIR`, `EnumIR`, `ValueObjectIR` and `PayloadIR` are the types everything outside
+// `OperationIR`, `EventIR`, `EnumIR`, `ValueObjectIR`, `PayloadIR` and
+// `DataSourceIR` are the types everything outside
 // `src/ir/` holds.  They do not name the members declared here, so a generator
 // that reads one does not compile: what it needs is the answer of a function
 // in `src/ir/`.  The object is the same one; the doors here are the only way
@@ -14,6 +15,7 @@
 
 import type { AggregateIR, SavePreconditionIR } from "./aggregate.js";
 import type { EnumIR, EventIR, PayloadIR, ValueObjectIR } from "./context.js";
+import type { DataSourceIR } from "./deployment.js";
 import type { ExprIR } from "./expr.js";
 import type { FieldIR, OperationIR, UniqueKeyIR, WireField } from "./members.js";
 
@@ -99,3 +101,15 @@ export interface LoweredEventIR extends EventIR, Published {
 }
 
 export const loweredEvent = (e: EventIR): LoweredEventIR => e;
+
+/** A resource binding as lowering builds it. */
+export interface LoweredDataSourceIR extends DataSourceIR {
+  /** A cache resource's `keyPrefix:`.  Read through `src/ir/plan/cache.ts`. */
+  keyPrefix?: string;
+  /** Cache TTL in seconds (the source's duration literal, converted).
+   *  Validator requires storage type to be cache-capable (e.g. redis) when
+   *  this is set.  Read through `src/ir/plan/cache.ts`. */
+  ttl?: number;
+}
+
+export const loweredDataSource = (d: DataSourceIR): LoweredDataSourceIR => d;

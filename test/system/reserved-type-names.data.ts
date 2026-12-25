@@ -35,6 +35,10 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "MiddlewareHandler",
     "RequestLogger",
     "SERVICE_NAME",
+    "CALLS_OTHER_SYSTEMS",
+    // The watch over the database pool (`platform/obs/database.ts`) binds no model
+    // name; the error handlers import only its function.
+    "DatabaseUnavailable",
     // The session cookie (`platform/auth/session-cookie.ts`) binds no model name.
     "CookieOptions",
     // The identity provider calls (`platform/auth/provider.ts`) bind no model

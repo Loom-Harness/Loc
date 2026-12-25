@@ -20,7 +20,7 @@ system C {
   user { id: string  tenantId: string  role: string }
   subdomain Core {
     tenancy using Org
-    context Main {
+    context Main has handlers {
       aggregate Org is optimisticallyConcurrent, has crud { name: string }
       aggregate Plan is optimisticallyConcurrent, has crud { code: string }
       aggregate Note is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
@@ -94,7 +94,10 @@ describe("cache plan", () => {
     const own = SRC.replace("aggregate Plan is", "aggregate Plan is readAudited,");
     expect(await recorded(own)).toEqual([["Plan"], ["Org", "Note", "Doc", "Share"]]);
     // Of a context that records disclosures, only a row that can make one.
-    const context = SRC.replace("context Main {", "context Main is disclosureAudited {")
+    const context = SRC.replace(
+      "context Main has handlers {",
+      "context Main is disclosureAudited has handlers {",
+    )
       .replace("subdomain Core {", "subdomain Core {\n    sensitivity { pii }")
       .replace(
         "code: string",

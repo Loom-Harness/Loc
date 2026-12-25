@@ -1,0 +1,17 @@
+{
+  "title": "capabilities on a context: every aggregate in it gets the fields, the stamp and the read filter",
+  "doc": "capabilities",
+  "backends": [
+    "node",
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "typing": {
+    "unknown{unresolved-name}": {
+      "n": 4,
+      "why": "a capability's own body has no aggregate to resolve its fields against (`edits + 1`, `!this.hidden`); lowering reads only the copies in the aggregates it reaches, which are typed"
+    }
+  }
+}

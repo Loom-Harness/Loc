@@ -14,7 +14,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system S {
-  subdomain M { context C {
+  subdomain M { context C has handlers {
     event Placed { order: Order id }
     command Place { code: string }
     query Quote { sku: string }

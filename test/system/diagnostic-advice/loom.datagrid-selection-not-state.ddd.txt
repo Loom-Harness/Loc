@@ -1,0 +1,22 @@
+// advice: selectedIds: string[]
+system S {
+  subdomain Sales { context Orders has handlers {
+    aggregate Order has crud { code: string
+ note: string
+ operation activate() { }
+ operation rename(n: string) { code := n } }
+  } }
+  api SalesApi has routes(of: Sales)
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  ui WebApp {
+    framework: react
+    
+    page X { route: "/x"
+      state { selectedIds: string[] = [] }
+      
+      body: QueryView { of: SalesApi.Order.all, data: rows => DataGrid(Column("c", o => o.code), rows: rows, selection: selectedIds) } }
+  }
+  deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable web { platform: web, design: mantine, targets: api, port: 3001, ui: WebApp { SalesApi: api } }
+}

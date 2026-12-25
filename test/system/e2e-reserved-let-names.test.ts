@@ -21,7 +21,6 @@ system KwE2e {
   storage primary { type: postgres }
   resource trackingState { for: Tracking, kind: state, use: primary }
   ui WebApp has scaffold(subdomains: [Work], api: [TrackingApi]) {
-    api Work: TrackingApi
   }
   deployable d {
     platform: node
@@ -34,7 +33,7 @@ system KwE2e {
     platform: web
     design: mantine
     targets: d
-    ui: WebApp { Work: d }
+    ui: WebApp { TrackingApi: d }
     port: 3000
   }
 

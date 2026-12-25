@@ -6,11 +6,11 @@ import {
   deployableContexts,
   deployableServes,
   deployableTargets,
+  deployableUi,
   setDeployableContexts,
   setDeployableServes,
   setDeployableTargets,
   setDeployableUi,
-  uiKind,
 } from "../../web/src/builder/system/deployable-bindings.js";
 import { parseRaw } from "../_helpers/index.js";
 
@@ -33,7 +33,7 @@ function deployable(name: string): { $type: string } {
 }
 
 describe("System builder — deployable bindings", () => {
-  it("reads contexts / serves / targets / ui kind", () => {
+  it("reads contexts / serves / targets / ui", () => {
     expect(deployableContexts(deployable("api"))).toEqual(["Products", "Orders", "Customers"]);
     expect(deployableServes(deployable("api"))).toEqual([
       "CatalogApi",
@@ -41,8 +41,8 @@ describe("System builder — deployable bindings", () => {
       "CustomerMgmtApi",
     ]);
     expect(deployableTargets(deployable("webApp"))).toBe("api");
-    expect(uiKind(deployable("webApp"))).toBe("compose"); // `ui: WebApp { … }` — advanced, hidden from the picker
-    expect(uiKind(deployable("api"))).toBe("none");
+    expect(deployableUi(deployable("webApp"))).toBe("WebApp");
+    expect(deployableUi(deployable("api"))).toBeNull();
   });
 
   it("edits the context set", () => {
@@ -53,11 +53,13 @@ describe("System builder — deployable bindings", () => {
 
   it("edits serves and targets", () => {
     expect(setDeployableServes(acme, "api", ["CatalogApi"])).toMatch(/serves: \[CatalogApi\]/);
-    expect(setDeployableTargets(acme, "webApp", "billingApi")).toMatch(/targets: billingApi/);
+    expect(setDeployableTargets(acme, "webApp", "billingApi")).toMatch(
+      /targets: billingApi[\s\S]*ui: WebApp \{ CatalogApi: billingApi/,
+    );
   });
 
-  it("sets a sugar ui binding", () => {
-    expect(setDeployableUi(acme, "api", "WebApp")).toMatch(/ui: WebApp\b/);
+  it("sets a ui binding", () => {
+    expect(setDeployableUi(acme, "api", "WebApp")).toMatch(/ui: WebApp \{ CatalogApi: api/);
   });
 
   it("returns null for an unknown deployable", () => {

@@ -25,11 +25,13 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
 const CODE = "loom.page-primitive-extra-children";
 
-const wrap = (uiBody: string) => `
+const wrap = (uiBody: string) =>
+  bindUiApis(`
 system Demo {
   subdomain S {
     context C has handlers {
@@ -44,14 +46,13 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: react
-    api Shop: A
     ${uiBody}
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
-  deployable web { platform: web design: mantine  targets: api  port: 3001  ui: Web { Shop: api } }
-}`;
+  deployable web { platform: web design: mantine  targets: api  port: 3001  ui: Web }
+}`);
 
 async function diagnostics(uiBody: string) {
   const { model, errors } = await parseString(wrap(uiBody));
@@ -212,8 +213,9 @@ describe("loom.page-primitive-extra-children — what it must NOT flag", () => {
         page X {
           route: "/x"
           body: QueryView {
-            of: Shop.Customer.all,
-            data: rows => Table { rows: rows, Column { "Name", o => Text { o.name } } }
+            of: A.Customer.all,
+            paged: true,
+            data: rows => Table { rows: rows.items, Column { "Name", o => Text { o.name } } }
           }
         }
       `),

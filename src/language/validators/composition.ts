@@ -17,7 +17,6 @@ import {
   isApi,
   isChannelSource,
   isDeployable,
-  isLayout,
   isResource,
   isStorage,
   isSubdomain,
@@ -105,7 +104,6 @@ function foldableKeyword(m: AstNode): string | undefined {
   if (isThemeBlock(m)) return "theme";
   if (isUserBlock(m)) return "user";
   if (isApi(m)) return "api";
-  if (isLayout(m)) return "layout";
   if (isTestE2E(m)) return "test e2e";
   return undefined;
 }

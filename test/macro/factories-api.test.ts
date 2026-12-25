@@ -121,13 +121,11 @@ describe("member factories", () => {
     expect((p2 as { $containerIndex?: number }).$containerIndex).toBe(1);
     expect(op.private).toBe(false);
     expect(op.extern).toBe(false);
-    expect(op.audited).toBe(false);
   });
 
-  it("operation honours private/audited opts", () => {
-    const op = operation("rotate", [], [], { private: true, audited: true });
+  it("operation honours the private opt", () => {
+    const op = operation("rotate", [], [], { private: true });
     expect(op.private).toBe(true);
-    expect(op.audited).toBe(true);
   });
 });
 

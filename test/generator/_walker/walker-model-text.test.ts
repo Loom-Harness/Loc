@@ -10,9 +10,11 @@
 
 import { describe, expect, it } from "vitest";
 import { isModelTextKey } from "../../../src/util/model-text-key.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const SYSTEM = (pages: string) => `
+const SYSTEM = (pages: string) =>
+  bindUiApis(`
 system Shop {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
@@ -24,14 +26,13 @@ system Shop {
   storage db { type: postgres }
   resource s { for: Cat, kind: state, use: db }
   ui WebApp {
-    api Shop: ShopApi
     ${pages}
   }
   deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { Shop: api } port: 3005 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3005 }
 }
 language Domain { term Product { plural: Products } }
-`;
+`);
 
 const TWO_PAGES = `
     page Home {
@@ -48,8 +49,9 @@ const TWO_PAGES = `
       body: Stack {
         Heading { plural(Product) },
         QueryView {
-          of: Shop.Product.all,
-          data: rows => Table { Column { label(Product.status), p => EnumBadge { p.status } }, rows: rows }
+          of: ShopApi.Product.all,
+          paged: true,
+          data: rows => Table { Column { label(Product.status), p => EnumBadge { p.status } }, rows: rows.items }
         }
       }
     }`;

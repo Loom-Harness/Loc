@@ -25,11 +25,13 @@ import { DART_LEAVES, DART_NOW } from "../../../src/generator/flutter/dart-expr.
 import { renderRiverpod } from "../../../src/generator/flutter/riverpod-emit.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { contractWalkerModel } from "../../_helpers/ir.js";
 import { parseString } from "../../_helpers/parse.js";
 
-const sys = (page: string) => `
+const sys = (page: string) =>
+  bindUiApis(`
 system Sched {
   subdomain S { context Shop has handlers {
     aggregate Product { name: string }
@@ -44,7 +46,7 @@ system Sched {
   deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: A port: 8081 }
   deployable app { platform: flutter targets: api1 ui: MobileApp port: 3006 }
 }
-`;
+`);
 
 /** The Riverpod projection (`<Page>State` / `<Page>Notifier` / provider) for a page. */
 async function riverpod(page: string): Promise<string> {

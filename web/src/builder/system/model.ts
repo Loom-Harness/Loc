@@ -10,18 +10,18 @@ import type {
   EmitStmt,
   EventDecl,
   Subdomain,
-  Repository,
   Storage,
   Ui,
   ValueObject,
   Workflow,
 } from "../../../../src/language/generated/ast.js";
+import { currentTarget } from "./rebind";
 
 // ---------------------------------------------------------------------------
 // AST → graph model for the System / Model Builder.
 //
 // Maps the structural model to nodes (one per construct) and edges (the clear
-// cross-references: repository→aggregate, api→module, deployable→module/ui/api).
+// cross-references: api→subdomain, deployable→context/ui/api).
 // The pane lays these out and renders them with React Flow;
 // edits splice the backing AST node's CST range via the structural printer.
 //
@@ -35,7 +35,6 @@ export type NodeKind =
   | "aggregate"
   | "valueobject"
   | "event"
-  | "repository"
   | "workflow"
   | "deployable"
   | "api"
@@ -87,7 +86,6 @@ const COLUMN_ORDER: NodeKind[] = [
   "aggregate",
   "valueobject",
   "event",
-  "repository",
   "workflow",
   "api",
   "ui",
@@ -121,7 +119,6 @@ export function buildSystemGraph(ast: AstNode): SystemGraph {
       case "Aggregate": addNode("aggregate", (node as Aggregate).name, node); break;
       case "ValueObject": addNode("valueobject", (node as ValueObject).name, node); break;
       case "EventDecl": addNode("event", (node as EventDecl).name, node); break;
-      case "Repository": addNode("repository", (node as Repository).name, node); break;
       case "Workflow": addNode("workflow", (node as Workflow).name, node); break;
       case "Deployable": addNode("deployable", (node as Deployable).name, node); break;
       case "Api": addNode("api", (node as Api).name, node); break;
@@ -142,16 +139,10 @@ export function buildSystemGraph(ast: AstNode): SystemGraph {
   // Second pass — resolve the clear references into edges.
   for (const node of AstUtils.streamAst(ast)) {
     switch (node.$type) {
-      case "Repository": {
-        const r = node as Repository;
-        addEdge(nodeId("repository", r.name), nodeId("aggregate", r.aggregate.$refText), "for");
-        break;
-      }
       case "Api": {
         const a = node as Api;
-        // `from <Subdomain>` is optional (a routes macro may supply the
-        // surface instead) — only draw the edge when it was written.
-        if (a.source) addEdge(nodeId("api", a.name), nodeId("subdomain", a.source.$refText), "from");
+        const of = currentTarget(a, "api");
+        if (of) addEdge(nodeId("api", a.name), nodeId("subdomain", of), "routes of");
         break;
       }
       case "Deployable": {
@@ -279,7 +270,6 @@ const NODE_KIND_TO_REF: Record<NodeKind, string> = {
   aggregate: "aggregate",
   valueobject: "valueobject",
   event: "event",
-  repository: "repository",
   workflow: "workflow",
   deployable: "deployable",
   api: "api",

@@ -197,20 +197,26 @@
       "method": "GET",
       "path": "/api/projections/takings",
       "status": 200,
-      "body": [
-        {
-          "at": "<timestamp>",
-          "product": "<uuid>",
-          "rate": 0.5,
-          "total": "9.0000"
-        },
-        {
-          "at": "<timestamp>",
-          "product": "<uuid>",
-          "rate": 0.5,
-          "total": "4.5000"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "at": "<timestamp>",
+            "product": "<uuid>",
+            "rate": 0.5,
+            "total": "9.0000"
+          },
+          {
+            "at": "<timestamp>",
+            "product": "<uuid>",
+            "rate": 0.5,
+            "total": "4.5000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 19,
@@ -227,16 +233,22 @@
       "method": "GET",
       "path": "/api/workflows/payout/instances",
       "status": 200,
-      "body": [
-        {
-          "due": "4.5000",
-          "product": "<uuid>"
-        },
-        {
-          "due": "4.5000",
-          "product": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "due": "4.5000",
+            "product": "<uuid>"
+          },
+          {
+            "due": "4.5000",
+            "product": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 21,

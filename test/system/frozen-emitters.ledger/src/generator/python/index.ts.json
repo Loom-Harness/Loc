@@ -1,6 +1,6 @@
 {
-  "kind": "flow-through",
-  "why": "one word, tenant (#7204): the header, log fields, OpenAPI text and comments a frozen backend spells follow the shared names; nothing else in the emitted code changes",
-  "reviewUntil": "2027-01-22",
-  "hash": "e149d1e24e9a195cd33d7b5082744451308a416b64148976e5ba9635347054d6"
+  "kind": "byte-identical",
+  "why": "The derived operation list moves to ir/util/derived-operations.ts; only import paths change (frozen-output lock unchanged)",
+  "reviewUntil": "2027-01-23",
+  "hash": "89dd881ae01722b452947842a8013054788df958b03a691ea59ca4cd2689da8b"
 }

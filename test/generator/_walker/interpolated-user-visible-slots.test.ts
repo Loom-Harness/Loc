@@ -30,13 +30,15 @@
 // is why this is pinned across the six that share `i18n-emit.ts`.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 /** Feliz and flutter host themselves; every other frontend is a `web` bundle
  *  whose ui names its framework. */
 const selfHosted = (frontend: string): boolean => frontend === "feliz" || frontend === "flutter";
 
-const SYSTEM = (body: string, frontend: string, pack: string): string => `
+const SYSTEM = (body: string, frontend: string, pack: string): string =>
+  bindUiApis(`
   system Shop {
     api ShopApi has routes(of: Catalog)
     subdomain Catalog {
@@ -48,7 +50,6 @@ const SYSTEM = (body: string, frontend: string, pack: string): string => `
     resource s { for: Cat, kind: state, use: db }
     ui WebApp {
       ${selfHosted(frontend) ? "" : `framework: ${frontend}`}
-      api Shop: ShopApi
       page Home {
         route: "/"
         state { caption: string = "hi" }
@@ -57,10 +58,10 @@ const SYSTEM = (body: string, frontend: string, pack: string): string => `
     }
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web {
-      platform: ${selfHosted(frontend) ? frontend : "web"} design: "${pack}" targets: api ui: WebApp { Shop: api } port: 3005
+      platform: ${selfHosted(frontend) ? frontend : "web"} design: "${pack}" targets: api ui: WebApp port: 3005
     }
   }
-`;
+`);
 
 async function filesOf(body: string, frontend: string, pack: string) {
   return await generateSystemFiles(SYSTEM(body, frontend, pack));

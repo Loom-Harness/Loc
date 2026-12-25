@@ -23,6 +23,7 @@
 //                  side-effect CSS import from TypeScript — TS2882)
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 const DOMAIN = `
@@ -32,7 +33,7 @@ const DOMAIN = `
 /** One system, four frontends over one backend — so a single generate covers
  *  the whole parity claim. */
 function sys(homeBody: string): string {
-  return `
+  return bindUiApis(`
 system CbDemo {
   subdomain Docs { context Snippets has handlers {${DOMAIN}
   } }
@@ -61,7 +62,7 @@ ${[
   deployable webvue { platform: web design: vuetify, targets: api, ui: WebVue, port: 3002 }
   deployable websvelte { platform: web design: shadcnSvelte, targets: api, ui: WebSvelte, port: 3003 }
   deployable webangular { platform: web design: angularMaterial, targets: api, ui: WebAngular, port: 3004 }
-}`;
+}`);
 }
 
 const WITH_CODE_BLOCK = sys(`

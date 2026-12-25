@@ -17,12 +17,14 @@
       }
       page ThingList {
         route: "/things"
+        state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
         body: Stack {
           Panel(heading: "outer"),
-          QueryView { of: Thing.all, data: rows => Table {
-            Column { "Name", r => Text { r.name } },
+          QueryView { of: Thing.all(pageNum, 20, sortKey, sortDir), paged: true, data: rows => Table {
+            Column { "Name", r => Text { r.name }, sortable: true, field: "name" },
             Column { "Panel", r => Panel(heading: "in-cell") },
-            rows: rows
+            rows: rows.items,
+            page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages
           } }
         }
       }

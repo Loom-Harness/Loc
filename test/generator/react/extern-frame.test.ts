@@ -14,6 +14,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { lspCodes } from "../../_helpers/diagnostics.js";
 import { generateSystemResult } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
@@ -21,7 +22,8 @@ import { parseString } from "../../_helpers/parse.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.join(here, "..", "..", "..", "bin", "cli.js");
 
-const source = (opts: { uiFrame?: string } = {}): string => `
+const source = (opts: { uiFrame?: string } = {}): string =>
+  bindUiApis(`
 system Shop {
   subdomain Catalog { context Items has handlers { aggregate Item has crud { name: string } } }
   api ShopApi has routes(of: Catalog)
@@ -37,7 +39,7 @@ system Shop {
   resource itemsState { for: Items, kind: state, use: loomDb }
   deployable api { platform: node, contexts: [Items], dataSources: [itemsState], serves: ShopApi, port: 3000 }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
-}`;
+}`);
 
 describe("frame: extern from — React", () => {
   it("routes an area's pages through a layout that renders the wrapper around the page", async () => {

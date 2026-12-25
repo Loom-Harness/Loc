@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
@@ -19,7 +20,7 @@ const frameworkClause = (frontend: string) =>
 
 /** A one-page ui on `frontend`, the page carrying `page` members. */
 function onePage(frontend: string, page: string, repo = "", extraUi = ""): string {
-  return `
+  return bindUiApis(`
 system S {
   subdomain M { context Sales has handlers {
     aggregate Thing has crud { name: string  qty: int }
@@ -27,7 +28,7 @@ system S {
   } }
   api SApi has routes(of: M)
   ui WebApp {
-    ${frameworkClause(frontend)}api C: SApi
+    ${frameworkClause(frontend)}
     ${extraUi}
     page Home {
       route: "/"
@@ -38,13 +39,13 @@ system S {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SApi port: 3000 }
-  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: WebApp { C: api } port: 3005 }
-}`;
+  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: WebApp port: 3005 }
+}`);
 }
 
 /** A `:id` page awaiting a union-returning op, on `frontend`. */
 function awaitPage(frontend: string, action: string, store = ""): string {
-  return `
+  return bindUiApis(`
 system Demo {
   subdomain S { context C has handlers {
     error OrderMissing { missingRef: string }
@@ -55,7 +56,7 @@ system Demo {
   } }
   api A has routes(of: S) { httpStatus OrderMissing -> 404 }
   ui Web {
-    ${frameworkClause(frontend)}api C: A
+    ${frameworkClause(frontend)}
     ${store}
     page Detail(id: Order id) {
       route: "/orders/:id"
@@ -67,12 +68,12 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web { C: api } port: 3001 }
-}`;
+  deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web port: 3001 }
+}`);
 }
 
 const NESTED =
-  'match await C.Order.reserve() { Order o => { match await C.Order.reserve() { Order p => { draftName := p.customerId } else => { draftName := "b" } } } else => { draftName := "u" } }';
+  'match await A.Order.reserve() { Order o => { match await A.Order.reserve() { Order p => { draftName := p.customerId } else => { draftName := "b" } } } else => { draftName := "u" } }';
 
 const CASES: readonly { site: string; src: string; code: string }[] = [
   {

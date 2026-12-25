@@ -780,6 +780,16 @@ export function firstNonQueryableNode(e: ExprIR): string | null {
         }
         if (sig) return `non-queryable intrinsic '.${e.member}'`;
       }
+      // A part collection is the usual cause: its rows are not columns of the
+      // row the query reads.
+      if (e.receiverType.kind === "array" && e.receiverType.element.kind === "entity") {
+        const part = e.receiverType.element.name;
+        return (
+          `collection op '.${e.member}' over the '${part}' part rows — a query reads the row's ` +
+          `own columns, never its parts; model '${part}' as an aggregate that holds the owner's ` +
+          `id and test it with 'exists ${part} as x where x.<ownerId> == this.id && …'`
+        );
+      }
       return `collection op '.${e.member}'`;
     case "lambda":
       return "lambda";

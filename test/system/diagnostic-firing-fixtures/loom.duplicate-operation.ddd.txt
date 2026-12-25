@@ -1,0 +1,7 @@
+// A service's operations are called by name, with no overloads.
+system S { subdomain D { context C {
+  domainService Q {
+    operation f(a: int): int { return a }
+    operation f(a: string): string { return a }
+  }
+} } }

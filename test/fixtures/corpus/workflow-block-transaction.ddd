@@ -87,7 +87,7 @@ system WorkflowBlockTransaction {
       workflow Audit {
         account: Account id
         create(e: Paired) by e.acct {
-          send CreateEntryCommand { note: "paired" }
+          send CreateEntry { note: "paired" }
         }
       }
     }

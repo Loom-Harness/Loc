@@ -43,6 +43,45 @@ async function post(origin, path, body) {
   return text ? JSON.parse(text) : undefined;
 }
 
+/** The scaffolded list of instances over two pages: ten rows, then the other
+ *  two, and back.  The probe has started one `Ship` before. */
+async function instanceListProbe(page, origin) {
+  const why = [];
+  for (let i = 0; i < 11; i++) {
+    const order = await post(origin, "/orders", {
+      code: `P-${i}`,
+      total: { amount: "1", currency: "EUR" },
+    });
+    await post(origin, "/workflows/ship", { order: order.id, fee: "1" });
+  }
+  await page.goto(`${origin}/workflows/ship/instances`);
+  const rows = page.locator('[data-testid^="ship-instances-row-"]');
+  const pager = page.getByTestId("pager");
+  const ids = () => rows.evaluateAll((all) => all.map((r) => r.getAttribute("data-testid")));
+  const shows = async (label, count) => {
+    await pager
+      .getByText(label)
+      .waitFor({ timeout: 15000 })
+      .catch(() => why.push(`the instance list does not show "${label}"`));
+    await page
+      .waitForFunction(
+        (n) => document.querySelectorAll('[data-testid^="ship-instances-row-"]').length === n,
+        count,
+        { timeout: 15000 },
+      )
+      .catch(async () => why.push(`"${label}" shows ${await rows.count()} rows, want ${count}`));
+    return ids();
+  };
+  const first = await shows("Page 1 of 2", 10);
+  await pager.getByRole("button", { name: "Next" }).click();
+  const second = await shows("Page 2 of 2", 2);
+  if (new Set([...first, ...second]).size !== 12) why.push("the two pages do not hold every row once");
+  await pager.getByRole("button", { name: "Prev" }).click();
+  const again = await shows("Page 1 of 2", 10);
+  if (again.join() !== first.join()) why.push("the first page holds other rows the second time");
+  return why;
+}
+
 /** Problems found, `[]` when the page is right. */
 export async function instanceViewProbe(page, origin) {
   const why = [];
@@ -87,5 +126,7 @@ export async function instanceViewProbe(page, origin) {
     .waitFor({ timeout: 30000 })
     .catch(() => why.push("an unknown id shows no failure message"));
   if (await page.getByTestId("ship-instance").count()) why.push("an unknown id shows rows");
+
+  why.push(...(await instanceListProbe(page, origin)));
   return why;
 }

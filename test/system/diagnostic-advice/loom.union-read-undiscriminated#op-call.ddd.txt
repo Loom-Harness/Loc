@@ -1,0 +1,9 @@
+// advice: Load it with 'get'
+system S { subdomain Sub { context C has handlers {
+ error NotFound { resource: string }
+ aggregate Order has crud { code: string
+ operation bump() { code := "b" }
+ operation probe(): Order or NotFound { fail NotFound { resource: code } }
+ operation touch() {  }
+ } 
+ commandHandler H(id: Order id) { let r = Order.get(id)  r.bump() } } } }
