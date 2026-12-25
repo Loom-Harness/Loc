@@ -3,6 +3,8 @@
 //
 //   async getById(id): Promise<StoredOrder>       every load
 //   async save(row: Order | ChangedOrder)         what an act returned
+//   async saveAll(rows: ChangedOrder[])           several of them, written in id order;
+//                                                 where a handler does (`save-order.ts`)
 //   async insert(row: NewOrder)                   what the create returned; the row
 //                                                 it answers is the stored one
 //   async remove(row: RemovedOrder)               what the destroy returned
@@ -10,6 +12,7 @@
 // A `StoredOrder` is the class instance and the read-only row at once, so a body
 // may call an operation on it or hand it to the gated function.
 
+import { writesTogether } from "../../ir/plan/save-order.js";
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import {
@@ -22,6 +25,7 @@ import { refType, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { gateNames } from "./gates-builder.js";
 import { aggregateGatesModule } from "./layout.js";
+import { openOnWork } from "./open-repository.js";
 import { deletesByRowVersion } from "./repository-guarded-write.js";
 import { EXPECTED_PARAM, expectedParam } from "./save-precondition-repo.js";
 import { T } from "./ts-symbols.js";
@@ -70,6 +74,17 @@ export function markedWrites(agg: EnrichedAggregateIR, ctx: BoundedContextIR): s
     `    await this.save(row as unknown as ${agg.name});`,
     `    return ${markLoaded(agg, ctx, "row as unknown")};`,
     `  }`,
+    ...(writesTogether(ctx, agg.name)
+      ? [
+          "",
+          `  /** Store changed rows in the order of their ids, so that two requests changing the`,
+          `   *  same rows wait for each other instead of deadlocking.  Their events go out in the`,
+          `   *  order given.  An \`undefined\` is skipped. */`,
+          `  async saveAll(rows: readonly (${rowType(agg, ctx, "changed")} | undefined)[]): Promise<void> {`,
+          `    await this.work.inIdOrder(rows, (work, row) => ${openOnWork(`${agg.name}Repository`)}.save(row));`,
+          `  }`,
+        ]
+      : []),
   ];
   if (!canonicalDestroy(agg)) return insert.join("\n");
   const [param, version] = hasSavePreconditions(agg)

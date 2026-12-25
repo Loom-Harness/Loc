@@ -16,7 +16,7 @@ import {
   PG_FOREIGN_KEY_VIOLATION,
   PG_UNIQUE_VIOLATION,
 } from "../../../generator/_persistence/pg-sqlstate.js";
-import { databaseUnavailableArmLines } from "../../../generator/typescript/database-unavailable-arm.js";
+import { databaseArmLines } from "../../../generator/typescript/database-arms.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
@@ -139,7 +139,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
 
   const lines: string[] = [];
   lines.push(`  app.onError((err, c) => {`);
-  lines.push(...databaseUnavailableArmLines());
+  lines.push(...databaseArmLines());
   lines.push(`    const traceId = c.get("requestId") ?? "";`);
   lines.push(
     `    const problem = (status: ${union}, title: string, detail: string, code: string, params?: Parameters<typeof ${T.problemParams}>[2]) => ${T.answerProblem}(c, status, { title, detail, code, ...${T.problemParams}(code, c.req.path, params) }, { "x-request-id": traceId });`,

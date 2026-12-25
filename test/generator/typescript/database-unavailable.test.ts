@@ -33,11 +33,10 @@ const sourcesOf = async (source: string): Promise<[string, string][]> =>
   [...(await generateSystemFiles(source))].filter(([p]) => p.endsWith(".ts"));
 
 describe("node: a request that gets no database connection", () => {
-  // The workflow router's own handler does not ask (#8429); a handler that is
-  // added without asking joins this list and fails.
-  it("is asked about first in every error handler but the workflow router's", async () => {
+  // With it goes the transaction the database refused, whose answer is booted
+  // (`test/behavioral/save-order.mjs`) on two of these handlers only.
+  it("is asked about first in every error handler", async () => {
     let handlers = 0;
-    const silent = new Set<string>();
     for (const source of [
       model(ENTRY),
       ...[
@@ -49,21 +48,17 @@ describe("node: a request that gets no database connection", () => {
       for (const [path, text] of await sourcesOf(source)) {
         for (const at of text.matchAll(/\.onError\(\(err, c\) => \{\n(.*)\n(.*)\n/g)) {
           handlers++;
-          if (!at[1]!.includes("databaseUnavailable(")) {
-            silent.add(path);
-            continue;
-          }
-          expect(at[1], path).toContain("const unavailable = databaseUnavailable(err, c);");
-          expect(at[2], path).toContain("if (unavailable) return unavailable;");
+          expect(at[1], path).toContain(
+            "const refused = databaseUnavailable(err, c) ?? refusedCommit(err, c);",
+          );
+          expect(at[2], path).toContain("if (refused) return refused;");
         }
-        if (silent.has(path)) continue;
         expect(text.match(/\.onError\(/g)?.length ?? 0, path).toBe(
           text.match(/ = databaseUnavailable\(err, c\)/g)?.length ?? 0,
         );
       }
     }
     expect(handlers).toBeGreaterThan(5);
-    expect([...silent]).toEqual(["d/host/workflows.ts"]);
   });
 
   it.each([

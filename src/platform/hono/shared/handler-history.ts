@@ -21,6 +21,7 @@ import { T } from "../../../generator/typescript/ts-symbols.js";
 import type { AnnouncingSave } from "../../../ir/plan/after-save.js";
 import { leavesLineage } from "../../../ir/plan/handler-audit.js";
 import type { ObservedOperation } from "../../../ir/plan/handler-observation.js";
+import { saveSteps } from "../../../ir/plan/save-order.js";
 import type { SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
 import type { BodyActs } from "./body-acts.js";
@@ -91,8 +92,29 @@ export function handlerAnnouncer(
     return at.writes.flatMap((w) => (held.get(w) ?? []).flatMap((l) => l(indent)));
   };
 
-  const saveLines = (e: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[] => [
-    ...acts.save(e, at, indent),
+  /** The saves one point of the body owes (`saveSteps`), each announced once it is
+   *  stored.  `siteOf` says what a save persists. */
+  const savesLines = (
+    owed: readonly SaveEntry[],
+    siteOf: (e: SaveEntry) => AnnouncingSave | undefined,
+    indent: string,
+  ): string[] =>
+    saveSteps(owed, ctx.aggregates, (e) => acts.inserts(e, siteOf(e))).flatMap((step) =>
+      step.kind === "one"
+        ? [
+            ...acts.save(step.save, siteOf(step.save), indent),
+            ...afterSave(step.save, siteOf(step.save), indent),
+          ]
+        : [
+            ...acts.saveAll(
+              step.saves.map((entry) => ({ entry, at: siteOf(entry) })),
+              indent,
+            ),
+            ...step.saves.flatMap((e) => afterSave(e, siteOf(e), indent)),
+          ],
+    );
+
+  const afterSave = (e: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[] => [
     ...announce(at, indent),
     ...(lineage(e)
       ? [`${indent}await ${history(e.aggName)}.lineage(${DOMAIN_NAMES.ts.binding(e.name)});`]
@@ -107,7 +129,7 @@ export function handlerAnnouncer(
     indent: string,
   ): string[] => [
     ...lines,
-    ...owed.flatMap((e) => saveLines(e, plan.atEnd(list ?? [], e.name), `${indent}  `)),
+    ...savesLines(owed, (e) => plan.atEnd(list ?? [], e.name), `${indent}  `),
   ];
 
   /** The history of an aggregate, opened in the handler's transaction. */
@@ -115,8 +137,7 @@ export function handlerAnnouncer(
     `${ref(tsNamed(historyStoreModule(ctx.name), historyStoreName({ name: aggregate })))}(${scope.handle})`;
 
   return {
-    exitSaves: (owed, indent) =>
-      owed.flatMap((e) => saveLines(e, plan.atEnd(stmts, e.name), indent)),
+    exitSaves: (owed, indent) => savesLines(owed, (e) => plan.atEnd(stmts, e.name), indent),
     queues: (indent) => [
       ...acts.ownWork(indent),
       ...acts.declarations(indent),
@@ -124,7 +145,7 @@ export function handlerAnnouncer(
     ],
     wrap: (target) => ({
       ...target,
-      saveBefore: (entries, indent) => entries.flatMap((e) => saveLines(e, plan.early(e), indent)),
+      saveBefore: (entries, indent) => savesLines(entries, plan.early, indent),
       // Each block's saves are rendered into its body.
       forEach: (st, indent, body) =>
         target.forEach(st, indent, saved(body, st.body, st.savesPerIteration, indent)),

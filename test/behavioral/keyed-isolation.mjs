@@ -5,7 +5,7 @@
 //
 //   level        the handler's writes run at `serializable` inside the key's
 //                transaction                        → the level the route declares
-//   refused      one of the two is refused and answers 500, its key unused
+//   refused      one of the two is refused and answers 409, its key unused
 //   retried      the same key then runs again and applies once
 //   replayed     the winner's key replays without running
 //
@@ -45,7 +45,7 @@ const probePort = () =>
     });
   });
 
-async function query(url, text) {
+export async function query(url, text) {
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
@@ -67,7 +67,7 @@ async function freshDatabase(url, name) {
 /** Generate `source` for `persistence`, boot its deployable on an empty
  *  database (and an empty one for each variable in `extra`) and run `body`
  *  with a client for it, signed in with `claims`. */
-async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims }, body) {
+export async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims }, body) {
   const results = [];
   const check = (label, ok, detail) => results.push({ name: `${persistence}: ${label}`, ok: !!ok, detail });
   const genDir = mkdtempSync(join(tmpdir(), `loom-${name}-`));
@@ -119,7 +119,7 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [],
   return results;
 }
 
-const idOf = (res) => JSON.parse(res.body).id;
+export const idOf = (res) => JSON.parse(res.body).id;
 
 /** Two keyed requests at once on a `serializable` handler. */
 const checkIsolation = (databaseUrl, persistence) =>
@@ -137,7 +137,7 @@ const checkIsolation = (databaseUrl, persistence) =>
 
     const [a, b] = await Promise.all([reserve("a"), reserve("b")]);
     const statuses = [a.status, b.status].sort();
-    check("refused: one of two concurrent serializable requests answers 500", statuses[0] === 200 && statuses[1] === 500 && (await balance()) === 1, { a, b, log: log() });
+    check("refused: one of two concurrent serializable requests answers 409", statuses[0] === 200 && statuses[1] === 409 && (await balance()) === 1, { a, b, log: log() });
     const [winner, loser] = a.status === 200 ? ["a", "b"] : ["b", "a"];
     const won = a.status === 200 ? a : b;
     const retried = await reserve(loser);

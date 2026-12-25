@@ -1337,6 +1337,35 @@ public void transferCredit(TransferCreditRequest request) {
 ```
 ::: end
 
+### Two requests that change the same rows
+
+On node a handler that changes two or more loaded rows writes them in the order of their ids, whatever order the body names them in. Two requests that name the same rows in opposite order then wait for each other instead of deadlocking. The rows it creates are inserted first, and the events go out in the body's order.
+
+```ddd
+commandHandler Swap(cmd: Swap) {
+  let x = Wallet.get(cmd.a)
+  let y = Wallet.get(cmd.b)
+  x.put(0 - cmd.n)
+  y.put(cmd.n)
+}
+```
+
+```ts
+// node — ledger/dispatch.ts
+await wallets.saveAll([changedX, changedY]);
+```
+
+These can still deadlock:
+
+- a loop that saves a row in each turn;
+- a save in the middle of a body;
+- one transaction over several sent commands;
+- rows of an aggregate with a `unique` key, which keep the body's order because one row may take the value another gives up.
+
+When Postgres refuses a transaction, because of a deadlock or because it could not be serialized, the request answers 409 with the code `problem.concurrent-write`. Nothing of it is stored and node does not repeat it: the client may send it again as it is. If the body may already have sent a mail, changed a stored file, queued a job, called another service or run `extern` code, the `detail` says so.
+
+<!-- gate: `test/behavioral/save-order.mjs`, `test/ir/plan/save-order.test.ts` -->
+
 ## Resource consumption
 
 `objectStore` / `queue` / `api` / `mailer` resources are *used*, not persisted to. A workflow calls them through an **ambient handle** (the resource name, in scope like `currentUser`) and a closed per-kind verb vocabulary — `objectStore`: `put` / `get` / `list` / `signedUrl` / `delete`; `queue`: `enqueue` / `publish`; `api`: `get` / `post`; `mailer`: `send(to, subject, body)`. The verbs are legal in a **workflow body and a `commandHandler` / `queryHandler` body, and nowhere else** — an aggregate `operation`, an invariant, a `derived`, any `function` (a workflow's included), a handler's `return` value, a repository filter, and a `domainService` operation are all `loom.resource-op-outside-workflow` (only the application-layer render sites have the client in scope; a projection fold is `loom.projection-fold-impure`). They are capability-gated against the bound sourceType (an unknown verb is `loom.resource-verb-invalid`), the deployable hosting the body must list the resource in its `dataSources:` (else `loom.resource-op-unlisted`), and they are legal inside a transaction; a call whose effect cannot roll back with the DB is named by the advisory `loom.effect-in-transaction` ([`../resources.md`](../resources.md#resource-calls-inside-a-transaction)).

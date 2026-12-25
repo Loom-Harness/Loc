@@ -1,0 +1,82 @@
+// Requests that change the same rows at once (`save-order.mjs`).
+system SaveOrder {
+  subdomain Bank {
+    context Ledger has handlers {
+      aggregate Wallet is optimisticallyConcurrent, has crud {
+        name: string
+        bal: int
+        operation put(n: int) { bal := bal + n }
+      }
+      // Its rows keep the body's order: one gives up the code the other takes.
+      aggregate Seat has crud {
+        code: string
+        unique (code)
+        operation sit(code: string) { this.code := code }
+      }
+
+      command Swap { a: Wallet id, b: Wallet id, n: int }
+      commandHandler Swap(cmd: Swap) {
+        let x = Wallet.get(cmd.a)
+        let y = Wallet.get(cmd.b)
+        x.put(0 - cmd.n)
+        y.put(cmd.n)
+      }
+
+      command Reseat { from: Seat id, to: Seat id, code: string }
+      commandHandler Reseat(cmd: Reseat) {
+        let x = Seat.get(cmd.from)
+        let y = Seat.get(cmd.to)
+        x.sit(cmd.code + "-old")
+        y.sit(cmd.code)
+      }
+
+      // What the save order does not cover: one transaction over two commands.
+      command Put { wallet: Wallet id, n: int }
+      commandHandler Put(cmd: Put) {
+        let w = Wallet.get(cmd.wallet)
+        w.put(cmd.n)
+      }
+      workflow Shift {
+        create(a: Wallet id, b: Wallet id, n: int) {
+          send Put { wallet: a, n: 0 - n }
+          send Put { wallet: b, n: n }
+        }
+      }
+
+      command Reserve { wallet: Wallet id }
+      commandHandler Reserve(cmd: Reserve) isolation(serializable) {
+        let w = Wallet.get(cmd.wallet)
+        w.put(1)
+      }
+      command Receipt { wallet: Wallet id }
+      commandHandler Receipt(cmd: Receipt) isolation(serializable) {
+        let w = Wallet.get(cmd.wallet)
+        files.put("receipts/" + w.name, w.name)
+        w.put(1)
+      }
+    }
+  }
+  api BankApi has routes(of: Bank) {
+    route POST "/swap" send Ledger.Swap
+    route POST "/reseat" send Ledger.Reseat
+    route POST "/reserve" send Ledger.Reserve
+    route POST "/receipt" send Ledger.Receipt
+  }
+  storage primary { type: postgres }
+  storage disk { type: localDisk }
+  resource state { for: Ledger, kind: state, use: primary }
+  resource files { for: Ledger, kind: objectStore, use: disk }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ledger]
+    dataSources: [state, files]
+    serves: BankApi
+    port: 4000
+  }
+}
+
+language Domain {
+  term Wallet { plural: Wallets }
+  term Seat { plural: Seats }
+  term Shift { plural: Shifts }
+}
