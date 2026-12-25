@@ -12,6 +12,8 @@
 // caller it belongs to (`effectKeyBase`).  Sends run in workflow bodies, which may not
 // make a system caller (`restricted-imports.ts`): `sendOnce` makes its own and
 // hands the body the transaction only.
+// `sendOnce`, `claimDelivery` and `countCall` have one shape: each makes its own system
+// scope and hands its caller the answer, never the scope.
 // Drizzle only: on MikroORM such a send is refused
 // (`loom.datasource-several-databases-unsupported`).
 

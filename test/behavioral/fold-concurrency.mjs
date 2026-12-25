@@ -9,8 +9,8 @@
 // different replicas do.  Each counter then reads what a one-by-one delivery gives:
 //
 //   claiming    one of the events rides a durable channel, so listeners take
-//               their event ids to the inbox; each event is also delivered to
-//               the projection twice and counts once
+//               their event ids to the inbox; each event is also delivered twice
+//               at once, over both connections, and counts once
 //   plain       no event is durable, so nothing claims
 //
 // A workflow's request starts are called over HTTP, two at once beside a reaction
@@ -112,7 +112,9 @@ export async function run() {
     const events = { dispatch: async () => {} };
     const failed = [];
     const together = async (order, handlers) => {
-      const runs = handlers.map((handle, i) => handle(replicas[i % 2], events, { order, price: new Decimal(1)${claiming ? ", __eventId: randomUUID()" : ""} }));
+      const made = handlers.map(() => ({ order, price: new Decimal(1)${claiming ? ", __eventId: randomUUID()" : ""} }));
+      const deliver = (shift) => handlers.map((handle, i) => handle(replicas[(i + shift) % 2], events, made[i]));
+      const runs = [...deliver(0)${claiming ? ", ...deliver(1)" : ""}];
       for (const r of await Promise.allSettled(runs)) if (r.status === "rejected") failed.push(String(r.reason?.cause ?? r.reason).slice(0, 200));
     };
     for (const order of orders) {

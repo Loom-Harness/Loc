@@ -97,6 +97,7 @@ export const NODE_FILES = {
   platformEntities: "platform/entities.ts",
   inboxPurge: "platform/inbox-purge.ts",
   inboxStore: "platform/inbox.store.ts",
+  claimDelivery: "platform/claim-delivery.ts",
   outboxStore: "platform/outbox.store.ts",
   sendOnce: "platform/send-once.ts",
   effectKeys: "platform/effect-keys.ts",

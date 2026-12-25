@@ -1,13 +1,16 @@
 // The consumer inbox: the store that writes and prunes its claims
-// (`platform/inbox.store.ts`) and the schedule that prunes
+// (`platform/inbox.store.ts`), the one function that claims
+// (`platform/claim-delivery.ts`), and the schedule that prunes
 // (`platform/inbox-purge.ts`), started at boot wherever the deployable carries
 // the inbox.
 //
-// A claim commits or rolls back with the effects it guards, so a consumer opens
-// the store on the transaction it writes them in.  A claim is a platform row, so the
-// entry that delivers makes the scope:
+// A claim commits or rolls back with the effects it guards, so a consumer claims
+// on the transaction it writes them in:
 //
-//   openInbox(tx, system).claim("Billing/on/Tab.Charged", event.eventId)
+//   if (!(await claimDelivery(tx, "Billing/on/Tab.Charged", eventId))) return;
+//
+// `claimDelivery`, `sendOnce` and `countCall` have one shape: each makes its own
+// system scope and hands its caller the answer, never the scope.
 
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { inboxClaimSql, inboxPurgeSql } from "../../../ir/plan/index.js";
@@ -52,6 +55,20 @@ export function renderInboxStore(usingMikro: boolean, tables: SystemTables): str
     `      await ${store.prune};`,
     "    },",
     "  };",
+    "}",
+    "",
+  );
+}
+
+/** `platform/claim-delivery.ts`. */
+export function renderClaimDelivery(): string {
+  return lines(
+    "// Auto-generated — whether a delivered event is this consumer's to apply.",
+    "",
+    "/** Claim one delivery for `consumer`, in the transaction `tx` its effects are",
+    " *  written in: false when it was applied before. */",
+    `export function claimDelivery(tx: ${TT.Db}, consumer: string, eventId: string): Promise<boolean> {`,
+    `  return ${T.openInbox}(tx, ${T.systemScope}("inbox claim")).claim(consumer, eventId);`,
     "}",
     "",
   );
