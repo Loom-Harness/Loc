@@ -344,7 +344,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   let emittedUnionResponse = false;
   for (const op of agg.operations) {
     if (!op.union) continue;
-    lines.push(...emitOperationUnionResponse(op.name, agg.name, op.union, agg.errorRecord));
+    lines.push(...emitOperationUnionResponse(op.baseName, op.union, agg.errorRecord));
     emittedUnionResponse = true;
   }
   // Only separate the union-response block from the Hooks section when one was
@@ -669,12 +669,12 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
  *  it exists so the arm binding + reification cast typecheck).  Emitted after
  *  the aggregate's response schemas so `<Agg>Response.extend(…)` resolves. */
 export function emitOperationUnionResponse(
-  opName: string,
-  aggName: string,
+  /** The operation's base name. */
+  base: string,
   variants: readonly TypeIR[],
   errorRecord: FrontendAggregate["errorRecord"],
 ): string[] {
-  const name = `${upperFirst(opName)}${aggName}Response`;
+  const name = `${base}Response`;
   const member = (v: TypeIR): string => {
     const tag = variantTag(v);
     const literal = `type: z.literal(${JSON.stringify(tag)})`;

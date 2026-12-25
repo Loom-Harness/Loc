@@ -2671,7 +2671,7 @@ function emitVariantMatch(
       // The op's `or`-union response type — the discriminated union the
       // api-module emits.  The action's `result` narrows on it, and the
       // page-shell imports it alongside the binding.
-      resultType = `${upperFirstName(op.name)}${agg.name}Response`;
+      resultType = `${op.baseName}Response`;
       addPageImport(ctx, `${binding.importFrom}`, resultType);
     }
   }

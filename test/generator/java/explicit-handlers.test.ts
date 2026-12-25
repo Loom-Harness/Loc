@@ -77,7 +77,7 @@ describe("java — scaffolded handlers consume command/query record params", () 
     expect(createH).toContain("var order = Order.create(code, status, total);");
     expect(createH).not.toContain("cmd.");
     // Operation: the id stays a flat param, the op's params ride the record.
-    const setNoteH = fileEndingWith(m, "SetNoteOrderHandler.java");
+    const setNoteH = fileEndingWith(m, "SetNoteHandler.java");
     expect(setNoteH).toContain("public void handle(OrderId id, String note) {");
     expect(setNoteH).toContain("order.setNote(note);");
     expect(setNoteH).not.toContain("cmd.");
@@ -99,9 +99,9 @@ describe("java — scaffolded handlers consume command/query record params", () 
       "var result = orderingMessageRouter.dispatch(new CreateOrder(body.code(), body.status(), body.total()));",
     );
     // An operation's record carries the path id and the op's params, so the
-    // body is the derived `SetNoteOrderRequest` (its validator runs at `@Valid`)
+    // body is the derived `SetNoteRequest` (its validator runs at `@Valid`)
     // and the id rides the path.
-    expect(ctrl).toContain("@Valid @RequestBody SetNoteOrderRequest body");
+    expect(ctrl).toContain("@Valid @RequestBody SetNoteRequest body");
     expect(ctrl).toContain(
       "orderingMessageRouter.dispatch(new SetNote(new OrderId(id), body.note()), IfMatch.expectedVersion(ifMatch));",
     );

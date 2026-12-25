@@ -18,6 +18,7 @@ import {
   projectionGetHandlerName,
   projectionListHandlerName,
 } from "../../macros/stdlib/scaffold/_handlers-shared.js";
+import { operationBaseName } from "../../macros/stdlib/scaffold/_operation-names.js";
 import { pagedHandlerName } from "../../macros/stdlib/scaffold/_paged-shared.js";
 import { pluralsOf, termKey, upperFirst } from "../../util/naming.js";
 import { camelId, opHandler } from "../../util/openapi-ids.js";
@@ -173,11 +174,10 @@ function operationSpellings(target: AstNode, project: Project): ((name: string) 
   }
   if (isOperation(target)) {
     return aggregatesWith(target, project).flatMap((a) => [
-      (n: string) => handlerName(n, a.name),
-      (n: string) => canHandlerName(handlerName(n, a.name)),
-      // A multi-word operation may be named by itself.
-      (n: string) => upperFirst(n),
-      (n: string) => canHandlerName(upperFirst(n)),
+      // The old name and the new may differ in form: `touch` is `TouchItem`,
+      // `touchAll` is `TouchAll`.
+      (n: string) => operationBaseName(n, a),
+      (n: string) => canHandlerName(operationBaseName(n, a)),
     ]);
   }
   if (isCreate(target) && isAggregate(target.$container)) {

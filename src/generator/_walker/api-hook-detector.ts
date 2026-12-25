@@ -37,6 +37,7 @@
 // ---------------------------------------------------------------------------
 
 import { type ExprIR, lit } from "../../ir/types/loom-ir.js";
+import { upperFirst } from "../../util/naming.js";
 import { PAGING_CONTROLS } from "../../util/paging-controls.js";
 
 /** A framework-agnostic detected api call.  Produced by
@@ -90,7 +91,15 @@ export interface ApiHookDetectorContext {
   /** Container of aggregate PascalCase names declared in the bound
    *  modules.  Patterns D / E (no api-param prefix) match against
    *  this set. */
-  aggregatesByName: { has(name: string): boolean };
+  aggregatesByName: {
+    has(name: string): boolean;
+    /** The walk's view of one, for the client name of an operation. */
+    get?(
+      name: string,
+    ):
+      | { readonly operations?: readonly { readonly name: string; readonly baseName?: string }[] }
+      | undefined;
+  };
   /** Container of workflow names declared in the bound modules.
    *  Patterns F / G (`<Workflow>.instances.…`) match against this set.
    *  Optional so callers that never reference workflow instances need
@@ -102,6 +111,17 @@ export interface ApiHookDetectorContext {
    *  whose frontend client isn't ported) leaves the pattern inert and keeps
    *  its previous output byte-for-byte. */
   projectionsByName?: { has(name: string): boolean };
+}
+
+/** `shortName` for an aggregate-rooted call of an operation whose client names
+ *  leave the aggregate out. */
+function ownName(
+  ctx: ApiHookDetectorContext,
+  aggregate: string,
+  operation: string,
+): { shortName?: string } {
+  const op = ctx.aggregatesByName.get?.(aggregate)?.operations?.find((o) => o.name === operation);
+  return op && op.baseName === upperFirst(op.name) ? { shortName: op.name } : {};
 }
 
 /** The route's own name where it leaves the aggregate out (`addLine`,
@@ -190,7 +210,13 @@ export function tryDetectApiHook(
   if (expr.kind === "member" && expr.receiver.kind === "member") {
     const inner = expr.receiver;
     if (inner.receiver.kind === "ref" && ctx.apiParamNames.has(inner.receiver.name)) {
-      return { aggregateName: inner.member, operation: expr.member, args: [], kind: "aggregate" };
+      return {
+        aggregateName: inner.member,
+        operation: expr.member,
+        args: [],
+        kind: "aggregate",
+        ...ownName(ctx, inner.member, expr.member),
+      };
     }
   }
   // Pattern B: method-call(member(ref:apiParam, agg), op, args)
@@ -202,6 +228,7 @@ export function tryDetectApiHook(
         operation: expr.member,
         args: expr.args,
         kind: "aggregate",
+        ...ownName(ctx, inner.member, expr.member),
       };
     }
   }

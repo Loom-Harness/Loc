@@ -67,12 +67,12 @@ describe("React variant-`match await` (MVU Stage 2)", () => {
     // The handler is async so it can `await`.
     expect(tsx).toContain("const submit = async () =>");
     // The mutation is hoisted off the route id and awaited.
-    expect(tsx).toContain('const placeOrder = usePlaceOrderOrder(id ?? "");');
+    expect(tsx).toContain('const placeOrder = usePlaceOrder(id ?? "");');
     expect(tsx).toContain("result = await placeOrder.mutateAsync({});");
     // A caught ApiError is reified into the error variant (its `type` re-stamped
     // to the statically-known error tag — the backend overwrote it with the URI).
     expect(tsx).toContain("if (e instanceof ApiError) {");
-    expect(tsx).toContain('type: "Failed" } as PlaceOrderOrderResponse;');
+    expect(tsx).toContain('type: "Failed" } as PlaceOrderResponse;');
     // Discriminant switch with a case per variant, each binding the narrowed value.
     expect(tsx).toContain("switch (result.type) {");
     expect(tsx).toContain('case "Order": {');
@@ -83,7 +83,7 @@ describe("React variant-`match await` (MVU Stage 2)", () => {
     expect(tsx).toContain("setMessage(f.reason);");
     // The page imports ApiError + the union response type, and binds the route id.
     expect(tsx).toContain('import { ApiError } from "../api/client";');
-    expect(tsx).toContain('import { PlaceOrderOrderResponse } from "../api/order";');
+    expect(tsx).toContain('import { PlaceOrderResponse } from "../api/order";');
     expect(tsx).toContain("const { id } = useParams");
   });
 
@@ -93,15 +93,15 @@ describe("React variant-`match await` (MVU Stage 2)", () => {
     expect(api).toBeDefined();
 
     // The union-returning op hook parses + RETURNS the discriminated union.
-    expect(api).toContain("export function usePlaceOrderOrder(id: string) {");
-    expect(api).toContain("return PlaceOrderOrderResponse.parse(response);");
+    expect(api).toContain("export function usePlaceOrder(id: string) {");
+    expect(api).toContain("return PlaceOrderResponse.parse(response);");
     // The discriminated-union DTO: success variant extends its response schema,
     // the error variant is its own tagged object.
-    expect(api).toContain('export const PlaceOrderOrderResponse = z.discriminatedUnion("type", [');
+    expect(api).toContain('export const PlaceOrderResponse = z.discriminatedUnion("type", [');
     expect(api).toContain('OrderResponse.extend({ type: z.literal("Order") })');
     expect(api).toContain('z.object({ type: z.literal("Failed"), reason: z.string() })');
     expect(api).toContain(
-      "export type PlaceOrderOrderResponse = z.infer<typeof PlaceOrderOrderResponse>;",
+      "export type PlaceOrderResponse = z.infer<typeof PlaceOrderResponse>;",
     );
   });
 });

@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
+  "why": ".NET files its own command as <Op>; a written handler named by the operation alone keeps the <Op><Agg> class stem so it does not replace it (#7750).",
   "reviewUntil": "2027-01-24",
-  "hash": "735b71e669f871881040f43c91075bdcfe9c646f27a4a9c39e1cc0b3fa7ae168"
+  "hash": "07e41dfb87e5606c8bfc28efa52ac0f7a0950fb4ee26e523100ec91cd71fac8a"
 }

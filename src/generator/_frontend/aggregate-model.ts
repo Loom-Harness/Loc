@@ -287,6 +287,7 @@ export type FrontendAggregateResolver = (
 /** The resolver over the Frontend Contract. */
 export function frontendAggregatesOfContract(
   contract: FrontendContract,
+  naming: OperationNaming = "qualified",
 ): FrontendAggregateResolver {
-  return (aggregate) => frontendAggregateOfContract(contract, aggregate);
+  return (aggregate) => frontendAggregateOfContract(contract, aggregate, [], naming);
 }

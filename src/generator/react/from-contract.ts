@@ -313,7 +313,7 @@ export function generateReactFromContract(
     ...(options.sourceOrigins ? { sourceOrigins: options.sourceOrigins } : {}),
     i18nEnabled,
     walkerModel: walkerModelOfContract(contract, contextNames, "aggregates", "routed"),
-    frontendAggregate: frontendAggregatesOfContract(contract),
+    frontendAggregate: frontendAggregatesOfContract(contract, "routed"),
   };
   if (i18nEnabled) {
     // The source-language catalog, then every TRANSLATED catalog `ddd i18n`

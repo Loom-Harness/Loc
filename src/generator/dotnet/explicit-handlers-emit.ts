@@ -95,7 +95,7 @@ import { walkWorkflowStmtsDeep, workflowEmits } from "../../ir/util/walk.js";
 import { writeScopeContext } from "../../ir/util/write-scope-guards.js";
 import { rewrite } from "../../util/emission-sink.js";
 import { hatchStub } from "../../util/hatch.js";
-import { plural } from "../../util/naming.js";
+import { plural, upperFirst } from "../../util/naming.js";
 import { explicitRoutePath } from "../_api/explicit-route-mount.js";
 import { HOOK_CONTRACT_NOTE } from "../_hatch-note.js";
 import { spellMarkers } from "../_imports/symbol.js";
@@ -318,13 +318,13 @@ ${recordBinding(h, ctx, kind, recName, retCs)}`;
  *  itself reports a record with no handler only when it is sent).  Empty for
  *  a handler no record is dispatched through. */
 function recordBinding(
-  h: Handler,
+  h: Handler & { written?: string },
   ctx: EnrichedBoundedContextIR,
   kind: "Command" | "Query",
   recName: string,
   retCs: string | undefined,
 ): string {
-  if (!dispatchedRecord(ctx, h.name)) return "";
+  if (!dispatchedRecord(ctx, h.written ?? h.name)) return "";
   const handlerName = `${DOMAIN_NAMES.csharp.type(h.name)}Handler`;
   const iface = kind === "Command" ? "ICommandHandler" : "IQueryHandler";
   return `
@@ -1128,6 +1128,10 @@ export function sentRecordResolver(
  *  record that no longer exists (CS1729), so its types take the `<Name>Entry`
  *  stem and both slices stand.
  *
+ *  An operation's handler named by the operation alone (`AddLine`) would land on
+ *  the operation's own slice and replace the handler the auto controller sends
+ *  to, so its stem is `<Name><Agg>`.
+ *
  *  Pure over `out`: the controller emitter asks again after the handlers are
  *  written and gets the same answer — the path then holds this handler's own
  *  record (superseded) or the auto slice's (escaped). */
@@ -1151,12 +1155,21 @@ function handlerSlice(
   const standsIn =
     existing === undefined ||
     (shape !== undefined && shape === recordShape(finalizedLike(out, render(h))));
-  const name = standsIn ? h.name : `${h.name}Entry`;
+  const own = shortOperationAggregate(h, ctx);
+  const name = own !== undefined ? `${h.name}${own}` : standsIn ? h.name : `${h.name}Entry`;
   return {
     record: `${home}/${DOMAIN_NAMES.csharp.type(name)}${kind}.cs`,
     handler: `${home}/${DOMAIN_NAMES.csharp.type(name)}Handler.cs`,
-    typed: name === h.name ? h : { ...h, name },
+    typed: name === h.name ? h : { ...h, name, ...(own !== undefined ? { written: h.name } : {}) },
   };
+}
+
+/** The aggregate whose operation `h` is named by alone, or undefined. */
+function shortOperationAggregate(h: Handler, ctx: EnrichedBoundedContextIR): string | undefined {
+  const agg = ctx.aggregates.find((a) => a.name === primaryAgg(h));
+  const op = agg?.operations.find((o) => upperFirst(o.name) === h.name);
+  if (!agg || !op || operationNameOf(ctx.payloads, agg, op.name) !== h.name) return undefined;
+  return agg.name;
 }
 
 /** `text` spelled the way `out` finalizes a unit — so a rendered record
