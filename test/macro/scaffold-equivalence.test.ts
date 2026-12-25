@@ -1,18 +1,12 @@
-// Scaffold stdlib macro emits the expected Page AST shape for each
-// selector kind.  Originally written as a legacy-vs-macro
-// equivalence test; with the legacy `scaffold` keyword removed in
-// the Phase 4 finalisation commit, the macro is the only path —
-// these tests pin the output shape directly so any future refactor
-// surfaces immediately.
+// `pages(of: …), home` emits the expected Page AST shape, for aggregates and for
+// workflows.
 
 import { describe, expect, it } from "vitest";
 import type { Model, Ui, UiMember } from "../../src/language/generated/ast.js";
 import { isPage } from "../../src/language/generated/ast.js";
-import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
-const wrapWith = (uiArgs: string) =>
-  bindUiApis(`
+const wrapWith = (api = "SalesApi") => `
   system Demo {
     subdomain Sales {
       context Orders has handlers {
@@ -23,11 +17,12 @@ const wrapWith = (uiArgs: string) =>
     }
       }
     }
-    ui App has scaffold(${uiArgs}) { }
+    api SalesApi has routes(of: Sales)
+    ui App has pages(of: [${api}]), home { }
   }
 
 language Domain { term Order { plural: Orders } term Customer { plural: Customers } }
-`);
+`;
 
 function findUi(model: Model): Ui {
   for (const sm of model.members ?? []) {
@@ -88,24 +83,34 @@ function pageBodyCallee(model: Model, name: string): string | undefined {
   return undefined;
 }
 
-describe("scaffold macro: aggregate selector", () => {
+describe("pages(of:): aggregates", () => {
   it("emits List/New/Detail per aggregate, plus Home and the indexes that apply", async () => {
-    const { model, errors } = await parseString(wrapWith("aggregates: [Order, Customer]"));
+    const { model, errors } = await parseString(wrapWith());
     expect(errors).toEqual([]);
     // Pages are role-named (`List`/`New`/`Detail`), scoped to their
     // per-aggregate area — so the names repeat across Order's + Customer's areas.
-    expect(pageNames(model)).toEqual(["Detail", "Detail", "Home", "List", "List", "New", "New"]);
+    expect(pageNames(model)).toEqual([
+      "Detail",
+      "Detail",
+      "Home",
+      "List",
+      "List",
+      "New",
+      "New",
+      "PlaceOrderWorkflow",
+      "WorkflowsIndex",
+    ]);
   });
 
   it("List pages get pluralised snake-case routes", async () => {
-    const { model } = await parseString(wrapWith("aggregates: [Order]"));
+    const { model } = await parseString(wrapWith());
     expect(pageRoute(model, "List")).toBe("/orders");
     expect(pageRoute(model, "New")).toBe("/orders/new");
     expect(pageRoute(model, "Detail")).toBe("/orders/:id");
   });
 
   it("bodies are emitted as full unfoldable trees (the flip)", async () => {
-    const { model } = await parseString(wrapWith("aggregates: [Order]"));
+    const { model } = await parseString(wrapWith());
     // The scaffold macro now emits the FULL page-body tree directly (the
     // unfoldable scaffolders) instead of a `scaffold<X>(of:|runs:)` sentinel
     // the IR phase later expanded — every page body is a top-level `Stack`.
@@ -115,19 +120,19 @@ describe("scaffold macro: aggregate selector", () => {
   });
 });
 
-describe("scaffold macro: workflow / module selectors", () => {
+describe("pages(of:): workflows", () => {
   it("workflows produce one Form page each", async () => {
-    const { model, errors } = await parseString(wrapWith("workflows: [placeOrder]"));
+    const { model, errors } = await parseString(wrapWith());
     expect(errors).toEqual([]);
     expect(pageNames(model)).toContain("PlaceOrderWorkflow");
     // Flipped: the body is the full `Stack(Breadcrumbs, Heading,
-    // Card(WorkflowForm(runs:)))` tree, not a `scaffoldWorkflowForm` sentinel.
+    // Card(WorkflowForm(…)))` tree.
     expect(pageBodyCallee(model, "PlaceOrderWorkflow")).toBe("Stack");
     expect(pageNames(model)).toContain("WorkflowsIndex");
   });
 
-  it("modules fan out into aggregate + workflow pages", async () => {
-    const { model, errors } = await parseString(wrapWith("subdomains: [Sales]"));
+  it("an api covers aggregate + workflow pages", async () => {
+    const { model, errors } = await parseString(wrapWith());
     expect(errors).toEqual([]);
     // Sales contains Order, Customer, placeOrder.
     const names = pageNames(model);
@@ -147,7 +152,7 @@ describe("scaffold macro: workflow / module selectors", () => {
 
 // An event-sourced workflow is now observable too (it carries `instanceWireShape`
 // + a folded `GET /workflows/<wf>/instances[/{id}]` read model since #1497), so a
-// correlation-bearing ES workflow listed in `scaffold(workflows: [...])` emits the
+// correlation-bearing ES workflow emits the
 // same read-only `<Wf>InstancesList` / `<Wf>InstanceDetail` instance pages a
 // state-table saga does — it previously did NOT (the macro excluded ES workflows).
 // A stateless ES workflow (no id-shaped state field ⇒ no correlation read model)
@@ -190,13 +195,14 @@ const ES_STATELESS = `
         }
       }
     }
+    api SalesApi has routes(of: Sales)
     ui App has pages(of: [SalesApi]), home { }
   }
 
 language Domain { term Order { plural: Orders } term Counter { plural: Counters } }
 `;
 
-describe("scaffold macro: event-sourced workflow instance pages", () => {
+describe("pages(of:): event-sourced workflow instance pages", () => {
   it("emits InstancesList + InstanceDetail for a correlation-bearing ES workflow", async () => {
     const { model, errors } = await parseString(ES_OBS);
     expect(errors).toEqual([]);
@@ -228,10 +234,10 @@ describe("scaffold macro: event-sourced workflow instance pages", () => {
   });
 });
 
-describe("scaffold macro: composition rules", () => {
-  it("reports unknown aggregate name with a helpful diagnostic", async () => {
-    const { errors } = await parseString(wrapWith("aggregates: [Bogus]"));
-    expect(errors.join("\n")).toMatch(/unknown Aggregate 'Bogus'/);
+describe("pages(of:): composition rules", () => {
+  it("reports an unknown api name with a helpful diagnostic", async () => {
+    const { errors } = await parseString(wrapWith("BogusApi"));
+    expect(errors.join("\n")).toMatch(/unknown Api 'BogusApi'/);
   });
 
   it("override-by-name is scope-local: an explicit area page wins over the scaffolded one", async () => {
@@ -242,6 +248,7 @@ describe("scaffold macro: composition rules", () => {
             aggregate Order is optimisticallyConcurrent { subject: string }
           }
         }
+        api SalesApi has routes(of: Sales)
         ui App has pages(of: [SalesApi]), home {
           area Orders {
             page List { route: "/custom"  body: Stack { Heading { "Orders" } } }
@@ -278,6 +285,7 @@ language Domain { term Order { plural: Orders } }
             aggregate Order is optimisticallyConcurrent { subject: string }
           }
         }
+        api SalesApi has routes(of: Sales)
         ui App has pages(of: [SalesApi]), home { }
       }
     

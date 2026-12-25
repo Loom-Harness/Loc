@@ -53,7 +53,7 @@ language Domain { term Order { plural: Orders } }
 
 type Family = "markup" | "feliz" | "flutter" | "heex";
 const CASES: ReadonlyArray<{ target: string; design?: string; family: Family }> = [
-  { target: "react", design: shadcn, family: "markup" },
+  { target: "react", design: "shadcn", family: "markup" },
   { target: "react", design: "shadcn", family: "markup" },
   { target: "react", design: "mui", family: "markup" },
   { target: "react", design: "chakra", family: "markup" },

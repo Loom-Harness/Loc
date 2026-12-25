@@ -3,7 +3,7 @@
 //
 // What this proves: which regions, links and controls the macro writes for a
 // model, that the result is source (it prints, re-parses, and renders the same
-// app), and where nothing is written: an author's own frame, a frozen ui.  What
+// app), and where nothing is written: an author's own frame.  What
 // the frame does in a browser is `test/behavioral/scaffold-frame-ui.ddd`.
 
 import { describe, expect, it } from "vitest";
@@ -229,14 +229,5 @@ describe("the scaffolded frame", () => {
     expect(frame.match(/frame:/g)).toHaveLength(1);
     expect(frame).toContain("nav-orders");
     expect(frame).toContain("nav-workflow-place_order");
-  });
-
-  it("writes nothing for a frozen ui", async () => {
-    expect(
-      await frameOf({
-        design: shadcn,
-        header: "has pages(of: [SalesApi]), home",
-      }),
-    ).toBe("");
   });
 });

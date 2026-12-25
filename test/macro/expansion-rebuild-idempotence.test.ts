@@ -80,13 +80,14 @@ describe("macro expansion is idempotent across LSP rebuilds", () => {
   }
 
   const SALES = `subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent { name: string  qty: int }
     }
-  }`;
+  }
+  api SalesApi has routes(of: Sales)`;
   const HOST = `import "./sales.ddd"
 system S { }
-ui Web has scaffold(subdomains: [Sales]) { }
+ui Web has pages(of: [SalesApi]) { }
 `;
 
   it("re-editing the macro host does not splice the expansion twice", async () => {

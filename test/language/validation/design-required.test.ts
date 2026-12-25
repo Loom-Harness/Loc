@@ -98,7 +98,7 @@ describe("loom.design-required", () => {
 describe("no fallback pack (census)", () => {
   it("a generator never defaults a missing design", () => {
     expect(() => requireDesign({ deployable: "web" })).toThrow(/loom\.design-required/);
-    expect(requireDesign({ deployable: "web", design: shadcn })).toBe("mantine@v9");
+    expect(requireDesign({ deployable: "web", design: "shadcn" })).toBe("mantine@v9");
   });
 
   it("the target facts name no pack", () => {

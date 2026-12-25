@@ -70,7 +70,7 @@ const CASES: Case[] = [
   {
     name: "react / mantine (call-site trigger)",
     target: "react",
-    design: shadcn,
+    design: "shadcn",
     client: "/can_complete`",
     disabled: "disabled={ canComplete.data?.allowed === false }",
     ungated: /canRename|can_rename/,

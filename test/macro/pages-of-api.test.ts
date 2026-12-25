@@ -40,7 +40,6 @@ language Domain { term Order { plural: Orders } term Note { plural: Notes } }
 `);
 
 const PAGES = "ui Web has pages(of: [SalesApi]), home { framework: react }";
-const SCAFFOLD = "ui Web has pages(of: [SalesApi]), home { framework: react }";
 
 /** A Vue ui over the same backend, beside the React one. */
 const withFrozenUi = (src: string): string =>
@@ -265,14 +264,6 @@ describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
   });
 });
 
-describe("scaffold(...) on a frozen ui", () => {
-  it("keeps the aggregate-shaped reads, whatever api it names", async () => {
-    const files = await generateSystemFiles(system(SCAFFOLD, "mantine"));
-    expect(files.get("fe/src/pages/orders/list.tsx")).toBeDefined();
-    expect(files.get("fe/src/api/routes.ts")).toBeUndefined();
-  });
-});
-
 describe("a hand-written aggregate-shaped read", () => {
   const read =
     'ui Web { framework: react page Board { route: "/board" body: QueryView { of: Order.all, data: rows => Text { "x" } } } }';
@@ -285,7 +276,7 @@ describe("a hand-written aggregate-shaped read", () => {
     expect(await codes("shadcn")).toContain("loom.ui-read-api-shaped");
   });
 
-  it("is kept on another design pack", async () => {
-    expect(await codes("mantine")).not.toContain("loom.ui-read-api-shaped");
+  it("is refused on a frozen target too", async () => {
+    expect(await codes("mantine")).toContain("loom.ui-read-api-shaped");
   });
 });

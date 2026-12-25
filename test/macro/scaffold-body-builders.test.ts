@@ -645,19 +645,19 @@ describe("scalarColumnsForAggregate — resolves columns from the aggregate AST"
 describe("scaffoldHome", () => {
   const nav = {
     aggregates: [
-      { aggregate: "Issue", label: "Issues", route: "/issues" },
-      { aggregate: "Project", label: "Projects", route: "/projects" },
+      { aggregate: "Issue", label: "Issues" },
+      { aggregate: "Project", label: "Projects" },
     ],
   };
 
-  it("renders one launcher card per sidebar entry, linking its route", () => {
+  it("renders one launcher card per sidebar entry, linking its page", () => {
     const body = flat(printExpr(scaffoldHome({ aggregates: 2, workflows: 1 }, links, [], nav)));
-    // The sidebar's own labels + routes — not "2 aggregates".
+    // The sidebar's own labels and pages — not "2 aggregates".
     expect(body).toContain(
-      'Card(Heading(plural(Issue), level: 4), Anchor("Open issues →", to: "/issues"))',
+      'Card(Heading(plural(Issue), level: 4), Anchor("Open issues →", to: Issues.List()))',
     );
     expect(body).toContain(
-      'Card(Heading(plural(Project), level: 4), Anchor("Open projects →", to: "/projects"))',
+      'Card(Heading(plural(Project), level: 4), Anchor("Open projects →", to: Projects.List()))',
     );
     // The workflows index is one more sidebar entry, so one more card.
     expect(body).toContain('Anchor("Open workflows →", to: WorkflowsIndex())');

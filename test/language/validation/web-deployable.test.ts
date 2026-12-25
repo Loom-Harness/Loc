@@ -96,7 +96,7 @@ describe("validator: web deployable", () => {
     { fw: "", design: "vuetify", says: /is a vue pack but framework 'react' renders tsx/ },
     {
       fw: "framework: vue",
-      design: shadcn,
+      design: "shadcn",
       says: /is a tsx pack but framework 'vue' renders vue/,
     },
     {
@@ -106,7 +106,7 @@ describe("validator: web deployable", () => {
     },
     {
       fw: "framework: angular",
-      design: shadcn,
+      design: "shadcn",
       says: /is a tsx pack but framework 'angular' renders angular.*angularMaterial.*primeng.*spartanNg/s,
     },
   ])("rejects a $design pack under a ui with `$fw` (format mismatch)", async ({

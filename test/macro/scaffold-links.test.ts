@@ -1,5 +1,4 @@
-// The links a scaffold writes: typed page links on the reference pair, paths on
-// any other host.
+// The links the page macros write: typed page links.
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
@@ -37,7 +36,7 @@ async function links(o: Parameters<typeof system>[0]) {
 }
 
 describe("scaffolded links", () => {
-  it("name the pages on the reference pair", async () => {
+  it("name the pages", async () => {
     const { errors, ui } = await links({});
     expect(errors).toEqual([]);
     expect(ui).not.toMatch(/\bto: "/);
@@ -53,13 +52,6 @@ describe("scaffolded links", () => {
     ])
       expect(ui, link).toContain(`to: ${link}`);
     expect(ui).toContain("page Detail(id: Order id)");
-  });
-
-  it("keep paths on a frozen host", async () => {
-    const { errors, ui } = await links({ design: shadcn });
-    expect(errors).toEqual([]);
-    expect(ui).toContain('to: "/orders"');
-    expect(ui).toContain("page Detail {");
   });
 
   it("lead Home to the author's landing page, and nowhere without one", async () => {

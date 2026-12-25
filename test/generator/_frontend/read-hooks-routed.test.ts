@@ -69,7 +69,7 @@ function hookGets(files: ReadonlyMap<string, string>, frontendDir: string): stri
 }
 
 const STARTERS = [
-  { framework: "react", design: shadcn },
+  { framework: "react", design: "shadcn" },
   { framework: "vue", design: "vuetify" },
   { framework: "svelte", design: "shadcnSvelte" },
   { framework: "angular", design: "angularMaterial" },

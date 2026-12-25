@@ -36,7 +36,7 @@ const SYS = (opts: { withCommand: boolean; framework: string; design: string }) 
 `);
 
 const FRONTENDS = [
-  { framework: "react", design: shadcn },
+  { framework: "react", design: "shadcn" },
   { framework: "vue", design: "vuetify" },
   { framework: "svelte", design: "shadcnSvelte" },
   { framework: "angular", design: "angularMaterial" },
