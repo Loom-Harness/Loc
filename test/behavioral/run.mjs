@@ -31,6 +31,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, fileProbesOf, otherTenantCredentials, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
 import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
+import { replaceAmbientCaller } from "./ambient-caller.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 const { OUTBOX_PENDING_PREDICATE } = await import(new URL("../../out/util/channels.js", import.meta.url).href);
 import { authzLadderTail, makeWireGate, recorderPreamble } from "./wire-differential.mjs";
@@ -454,6 +455,9 @@ async function runCase(c) {
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", srcPath, "-o", genDir], { stdio: "pipe" });
     fakes = await startSidecars(srcPath, c.source, { genDir, caseName: c.name });
     const deplDir = findNodeDeployable(genDir);
+    // `run-ambient-caller.mjs` sets it.
+    if (process.env.LOOM_OTHER_AMBIENT_CALLER === "1" && !replaceAmbientCaller(deplDir))
+      process.stdout.write("  ambient caller: not replaced, nobody signs in\n");
     const e2eDir = join(genDir, "e2e");
     // Tiers are DERIVED from the emitted file map, not declared: a system that
     // emits an e2e suite runs the api tier; one that emits unit tests runs the
