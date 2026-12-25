@@ -88,7 +88,9 @@ function emitReactionWrapper(
     openTransaction("  "),
     ...claimed,
     `    await ${fn}Apply(${WORK}, ${paramName});`,
-    closeTransaction("  ", isolation),
+    // The relay may have opened it: for this listener at its level, or for one whose
+    // event this one reacts to.
+    closeTransaction("  ", isolation && { unlessOpen: isolation }),
     `}`,
     ``,
   ];

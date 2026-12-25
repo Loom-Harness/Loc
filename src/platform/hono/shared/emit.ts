@@ -363,6 +363,7 @@ import {
   renderPurgeTenantJob,
 } from "./ops-jobs-builder.js";
 import { renderOrgsStore } from "./orgs-store-builder.js";
+import { renderOutboxStore } from "./outbox-store-builder.js";
 import { renderPartnersStore } from "./partners-store-builder.js";
 import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
@@ -376,6 +377,7 @@ import {
   renderSendResultStore,
 } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
+import { relayIsolations, renderOutbox } from "./workflow/outbox.js";
 import { buildWorkflowsFile, type SentRecord } from "./workflow-builder.js";
 import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
@@ -1520,8 +1522,6 @@ export function generateTypeScriptForContexts(
         0,
     ) ||
     (!!system && keepsIdempotencyStore(system.deployable, system.sys));
-  /** A request or a delivery may leave a write that survives its rollback. */
-  const settles = contexts.some(recordsOverrides);
   /** The name of the context declaring the item `name` of a kind. */
   const owningContextOf = (
     items: (c: (typeof contexts)[number]) => readonly { name: string }[],
@@ -1722,7 +1722,6 @@ export function generateTypeScriptForContexts(
     const workflowOpFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
     const workflowsContent = buildWorkflowsFile(
       merged,
-      systemTables,
       workflowOpFragments,
       resolveStreamContext,
       usingMikro,
@@ -1736,7 +1735,6 @@ export function generateTypeScriptForContexts(
       workflowStarts,
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
       new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
-      settles,
     );
     out.set(NODE_FILES.workflows, workflowsContent);
     // The instances a workflow's own routes answer, where no record says the same.
@@ -1755,10 +1753,6 @@ export function generateTypeScriptForContexts(
         NODE_FILES.workflowWires,
         `// Auto-generated.  Do not edit by hand.\n${wires.join("\n\n")}\n`,
       );
-    // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
-    if (workflowsContent.includes("export function startOutboxRelay(")) {
-      out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
-    }
     if (sourcemap && workflowOpFragments) {
       const spelling = out.spellingOf(NODE_FILES.workflows);
       for (const frag of workflowOpFragments) {
@@ -1784,6 +1778,29 @@ export function generateTypeScriptForContexts(
     databaseOf: (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
   });
   if (workflowStore) writeStore(NODE_FILES.workflowStore, workflowStore);
+  if (chPlan.hostedDurable.size > 0) {
+    out.set(
+      NODE_FILES.outbox,
+      renderOutbox({
+        usingMikro,
+        durable: chPlan.hostedDurable,
+        carriesOrigin: authRequired,
+        delivery,
+        contexts: [merged],
+        sys: system.sys,
+      }),
+    );
+    writeStore(
+      NODE_FILES.outboxStore,
+      renderOutboxStore({
+        usingMikro,
+        tables: systemTables,
+        pinned: relayIsolations(delivery, [merged], system.sys).size > 0,
+      }),
+    );
+    // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
+    out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
+  }
   if (merged.projections.some(isMaterializedProjection)) {
     const noticed = new Set(readModelNotices(merged, system.sys).map((p) => p.name));
     writeStore(
@@ -1983,7 +2000,6 @@ export function generateTypeScriptForContexts(
           }
         : {}),
       byIdCache: byIdCacheModule !== null,
-      settledWrites: settles,
       authRequired,
       cookieSession: !!oidcAuth,
       ...(authRequired && tenantSourceOf(system.sys, system.deployable)?.kind === "path"
@@ -2695,13 +2711,10 @@ export function generateTypeScriptForContexts(
       c,
       usingMikro,
       actorHosts,
-      registry !== undefined && recordsOverrides(c)
-        ? { registry, database: databaseOfContext(c.name) }
-        : undefined,
+      recordsOverrides(c) ? registry : undefined,
     );
     if (text !== undefined) writeStore(contextFiles(c.name).historyStore, text);
   }
-  if (settles) out.set(NODE_FILES.settledWrites, kitFile("node", NODE_FILES.settledWrites));
   const recordsReads = contexts.some(hasReadObservers);
   if (recordsReads) out.set(NODE_FILES.recordingReads, kitFile("node", NODE_FILES.recordingReads));
   // The command frame and caller copy an observer or an `override` entry reads
@@ -3845,9 +3858,9 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   };
   const raisedChain = (): string => {
     const local = hasRealtime
-      ? `${T.realtimeTee}(${folding("self", "handle")})`
-      : folding("self", "handle");
-    const captured = outboxRelay ? `${T.createOutboxDispatcher}(handle, ${local})` : local;
+      ? `${T.realtimeTee}(${folding("self", "on")})`
+      : folding("self", "on");
+    const captured = outboxRelay ? `${T.createOutboxDispatcher}(${local})` : local;
     return hasChannels ? `${T.channelPublishTee}(channelTransports, ${captured})` : captured;
   };
   const sharedExpr = (options = ""): string => {
@@ -3862,7 +3875,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
       : dispatcher;
   const raisedDecl = raises
     ? `// What a reactor raises goes out the way a command's events do.
-const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
+const raisedOn = (${folding("self", "on") === "self" ? "_on" : "on"}: ${TT.ReactsOn}) => (self: ${TT.DomainEventDispatcher}) =>
   ${raisedChain()};
 `
     : "";
@@ -3925,12 +3938,10 @@ ${
       }const app = ${
         hasChannels
           ? `createApp(db, ${T.channelPublishTee}(channelTransports, ${
-              outboxRelay
-                ? `${T.createOutboxDispatcher}(db, ${requestEventsVar})`
-                : requestEventsVar
+              outboxRelay ? `${T.createOutboxDispatcher}(${requestEventsVar})` : requestEventsVar
             }))`
           : outboxRelay
-            ? `createApp(db, ${T.createOutboxDispatcher}(db, ${requestEventsVar}))`
+            ? `createApp(db, ${T.createOutboxDispatcher}(${requestEventsVar}))`
             : "createApp(db)"
       };
 ${
@@ -3953,7 +3964,7 @@ const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
             ? guarded(
                 `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`,
               )
-            : `(handle) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`, "handle")}`
+            : `(work) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("work")}, { fromRelay: true })`, "work")}`
         });
 `
       : cfg.databases
@@ -3965,17 +3976,15 @@ const relayStops = ${T.DATABASES}.map(({ name }) =>
     usingMikro
       ? // The mikroorm relay dispatches after its pass commits, on the
         // database's own connection.
-        `${T.startOutboxRelay}(${T.databaseHandle}(name), ${guarded(inProcessChain(`${T.databaseHandle}(name)`))})`
-      : `${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${guarded(inProcessChain(`${T.ownedBy}(name, handle)`), "handle")})`
+        `${T.startOutboxRelay}((name) => ${T.databaseHandle}(name as never), ${guarded(inProcessChain(`${T.databaseHandle}(name)`))}, { database: name })`
+      : `${T.startOutboxRelay}((name) => ${T.databaseHandle}(name as never), (work) => ${guarded(inProcessChain("work"), "work")}, { database: name })`
   },
 );
 const stopOutboxRelay = (): void => {
   for (const stopRelay of relayStops) stopRelay();
 };\n`
         : `const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
-            usingMikro
-              ? "inProcessEvents"
-              : `(handle) => ${guarded(inProcessChain("handle"), "handle")}`
+            usingMikro ? "inProcessEvents" : `(work) => ${guarded(inProcessChain("work"), "work")}`
           });\n`
     : ""
 }${

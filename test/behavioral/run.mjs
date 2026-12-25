@@ -503,7 +503,7 @@ async function runCase(c) {
     // entrySource): the transports exist only there.
     const channelsPath = join(deplDir, "host", "channels.ts");
     const bootPath = join(deplDir, "host/boot.ts");
-    const relayBoot = existsSync(bootPath) && /\bstartOutboxRelay\((?:db|databaseHandle\(name\)), \(handle\)/.test(readFileSync(bootPath, "utf8"));
+    const relayBoot = existsSync(bootPath) && /\bstartOutboxRelay\((?:db|\(name\) => databaseHandle\(name as never\)), \(work\)/.test(readFileSync(bootPath, "utf8"));
     const channelBoot =
       (existsSync(channelsPath) &&
         /export function createChannelTransports\b/.test(readFileSync(channelsPath, "utf8")) &&

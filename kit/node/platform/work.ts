@@ -21,6 +21,7 @@
 // earlier one opened has to answer it and roll back.
 import type {
   Db,
+  ReactionScope,
   SystemScope,
 } from "./store";
 
@@ -44,7 +45,7 @@ export interface Delivery {
   failed(raised: Raised, error: unknown): void;
   /** A write apart (`Work.apart`) threw, and an earlier error is already the
    *  answer, so this reports the record that is missing. */
-  unwritten(caller: SystemScope, error: unknown): void;
+  unwritten(caller: Unattended, error: unknown): void;
 }
 
 /** The connection of each database, by name.  An app with one passes it alone. */
@@ -71,13 +72,16 @@ interface Unit {
   readonly apart: Apart[];
 }
 
+/** A caller with nobody behind it: the system, as itself or in one tenant. */
+type Unattended = SystemScope | ReactionScope<unknown>;
+
 interface Entry {
   /** The innermost open transaction: only what stands in it takes a call. */
   open: Unit | undefined;
 }
 
 interface Apart {
-  readonly caller: SystemScope;
+  readonly caller: Unattended;
   readonly write: () => Promise<void>;
 }
 
@@ -180,7 +184,7 @@ class Work<out Caller> extends Handed<Caller> {
     const level = typeof at !== "object" ? at : nested ? undefined : at.unlessOpen;
     if (nested && level !== undefined && level !== outer.level)
       throw new Error(`a transaction at ${level} cannot open inside one at ${outer.level ?? "the default level"}`);
-        const beside = this.#at === outer ? outer.beside : this.#at;
+    const beside = this.#at === outer ? outer.beside : this.#at;
     const inner = unit(outer.entry, outer.database, undefined, nested ? outer.level : (level ?? null), beside);
     const running = this.run((db) => {
       const { entry } = outer;
@@ -240,6 +244,28 @@ class Work<out Caller> extends Handed<Caller> {
     const rest = await this.run((db) => this.#delivery.record(raised, db));
     if (this.#unit.level !== undefined) this.#unit.raised.push(...rest);
     else await this.#deliver(rest);
+  }
+
+  /** Run `body` for another `caller` inside the open transaction, as an entry of its own
+   *  would run it: what it raises goes to `delivery` as soon as it returns, still before
+   *  the commit, and a delivery that throws fails this too.  The relay runs a listener
+   *  so: its effects, what follows from them and the mark that it ran commit together. */
+  async enter<Other>(
+    caller: Other,
+    delivery: Delivery,
+    body: (work: Work<Other>) => Promise<void>,
+  ): Promise<void> {
+    const { level, raised } = this.#unit;
+    if (level === undefined) throw new Error("no transaction is open to enter");
+    const before = raised.length;
+    const work = new Work(this.#connections, caller, delivery, this.#unit, this.#at);
+    let own: Raised[] = [];
+    try {
+      await body(work);
+    } finally {
+      own = raised.splice(before);
+    }
+    await work.#deliver(own);
   }
 
   /** Run every held write; answers the first failure, unless an error is already the
@@ -309,9 +335,9 @@ class Work<out Caller> extends Handed<Caller> {
    *
    *  Users: the access record of a tenant entered by header or switch, and the
    *  `override` audit entry of a `with currentTenant` block. */
-  async apart(
-    caller: SystemScope,
-    body: (work: Work<SystemScope>) => Promise<void>,
+  async apart<Held extends Unattended>(
+    caller: Held,
+    body: (work: Work<Held>) => Promise<void>,
   ): Promise<void> {
     const within = this.#unit;
     const { database } = within;
@@ -336,6 +362,13 @@ class Work<out Caller> extends Handed<Caller> {
 
 // The types only: a `work` is made by an entry (`withWork`) or by a `work`.
 export type { Handed as HandedWork, Work };
+
+/** Where a reaction to an event runs: in an entry of its own on a connection, or in the
+ *  transaction the relay settles the event's message in. */
+export type ReactsOn = Db | Work<SystemScope>;
+
+/** Whether that is the relay's transaction. */
+export const isWork = (on: ReactsOn): on is Work<SystemScope> => on instanceof Work;
 
 /** The whole `work` behind one that was handed on.  Only a store or a gated function
  *  may import it, like `sqlOf`. */

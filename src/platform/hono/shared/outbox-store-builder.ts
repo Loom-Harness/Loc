@@ -2,8 +2,8 @@
 //
 // The only module that reads or writes the rows a durable event owes:
 //
-//   openOutbox(tx, systemScope("outbox capture")).record(rows)
-//   openOutbox(db, systemScope("outbox relay")).deliver(batch, relay)
+//   recordOutbox(db, rows)                          // in the raising write's transaction
+//   openOutbox(work).deliver(batch, relay)          // `work`: the relay's, for the system
 //
 // The store holds the statements and the transactions they run in; what a row
 // holds, whom it is sent to and what a failure costs it are the caller's
@@ -15,14 +15,15 @@
 // claims its batch in one transaction and the listeners write beside it.
 
 import { ref } from "../../../generator/_imports/symbol.js";
-import { tsNamed } from "../../../generator/_imports/ts.js";
+import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { TS_RUNTIME } from "../../../generator/_symbols/plan.js";
 import { MIKRO_OUTBOX_ROW_CLASS } from "../../../generator/typescript/emit/mikroorm.js";
-import { barrel } from "../../../generator/typescript/layout.js";
+import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
   deliveryClaimByIdSql,
   deliveryPickSql,
+  parkedCountSql,
   parkUndestinedSql,
 } from "../../../ir/plan/delivery.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
@@ -39,6 +40,8 @@ export interface OutboxStoreArgs {
 export function renderOutboxStore(args: OutboxStoreArgs): string {
   return args.usingMikro ? mikroStore() : drizzleStore(args);
 }
+
+const WORK = `${refType(tsNamed(NODE_MODULES.work, "Work"))}<${TT.SystemScope}>`;
 
 const HEAD = "// Auto-generated — the events a commit owes, one row per delivery.";
 
@@ -62,14 +65,19 @@ const relayMembers = [
   "  parked(message: OutboxMessage, failure: OutboxFailure): void;",
 ];
 
-const opener = (handle: string): string[] => [
-  `export function openOutbox(db: ${TT.Db}, _within: ${TT.SystemScope}) {`,
+const OPENER = [`export function openOutbox(work: ${WORK}) {`, "  return {"];
+
+/** `recordOutbox`: `insert` writes `rows` on `conn`. */
+const recorder = (handle: string, rows: string, insert: readonly string[]): string[] => [
+  "/** Record what events owe, on `db`: the transaction of the write that raised them. */",
+  `export async function recordOutbox(db: ${TT.Db}, rows: ${rows}): Promise<void> {`,
+  "  if (rows.length === 0) return;",
   `  const conn = ${T.sqlOf}<${handle}>(db);`,
-  "  return {",
+  ...insert,
+  "}",
+  "",
 ];
 
-const RECORD_DOC =
-  "    /** Record what an event owes, in the transaction of the write that raised it. */";
 const PRUNE_DOC = "    /** Drop the messages delivered before `cutoff`; a parked one stays. */";
 
 function drizzleStore({ tables, pinned }: OutboxStoreArgs): string {
@@ -100,9 +108,9 @@ function drizzleStore({ tables, pinned }: OutboxStoreArgs): string {
         ]
       : []),
     "export interface OutboxRelay {",
-    "  /** Run the message's one listener over `handle`: the transaction that settles",
-    "   *  the message, so its effects and the done mark commit together. */",
-    `  send(message: OutboxMessage, handle: ${TT.Db}): Promise<void>;`,
+    "  /** Run the message's one listener in the transaction that settles the message, so",
+    "   *  its effects and the done mark commit together. */",
+    `  send(message: OutboxMessage, work: ${WORK}): Promise<void>;`,
     ...relayMembers,
     ...(pinned
       ? [
@@ -126,46 +134,55 @@ function drizzleStore({ tables, pinned }: OutboxStoreArgs): string {
     "  );",
     "};",
     "",
-    "/** Send a claimed message in a savepoint and settle it in `tx`; the failure it",
-    " *  was charged with, if any. */",
-    `async function settle(tx: ${tx}, message: OutboxMessage, relay: OutboxRelay): Promise<OutboxFailure | undefined> {`,
+    "/** What a pass did with a claimed message.  `halted` is the error that ends the pass:",
+    " *  the message is not at fault, and its row stays as it was. */",
+    "interface Settled {",
+    "  readonly message: OutboxMessage;",
+    "  readonly failure?: OutboxFailure;",
+    "  readonly halted?: { readonly err: unknown };",
+    "}",
+    "",
+    "/** Send a claimed message in a savepoint and settle it in the transaction of `work`. */",
+    `async function settle(work: ${WORK}, message: OutboxMessage, relay: OutboxRelay): Promise<Settled> {`,
     "  try {",
-    "    await tx.transaction((sp) => relay.send(message, sp));",
-    `    await tx.update(${outbox}).set({ dispatchedAt: new Date() }).where(${T.eq}(${outbox}.id, message.id));`,
-    "    return undefined;",
+    "    await work.transaction((work) => relay.send(message, work));",
     "  } catch (err) {",
     "    const failure = relay.failed(message, err);",
-    "    if (failure === undefined) throw err;",
-    `    await tx.update(${outbox}).set({`,
+    "    if (failure === undefined) return { message, halted: { err } };",
+    `    await work.run((db) => ${T.sqlOf}<${tx}>(db).update(${outbox}).set({`,
     "      attempts: failure.attempts,",
     "      lastError: failure.error,",
     "      nextAttemptAt: failure.retryAt,",
     "      deadAt: failure.retryAt === null ? new Date() : null,",
-    `    }).where(${T.eq}(${outbox}.id, message.id));`,
-    "    return failure;",
+    `    }).where(${T.eq}(${outbox}.id, message.id)));`,
+    "    return { message, failure };",
     "  }",
+    `  await work.run((db) => ${T.sqlOf}<${tx}>(db).update(${outbox}).set({ dispatchedAt: new Date() }).where(${T.eq}(${outbox}.id, message.id)));`,
+    "  return { message };",
     "}",
     "",
-    ...opener(tx),
-    RECORD_DOC,
-    "    async record(rows: OutboxRow[]): Promise<void> {",
-    `      if (rows.length > 0) await conn.insert(${outbox}).values(rows);`,
-    "    },",
+    ...recorder(tx, "OutboxRow[]", [`  await conn.insert(${outbox}).values(rows);`]),
+    ...OPENER,
     PRUNE_DOC,
     "    async prune(cutoff: Date): Promise<void> {",
-    `      await conn.delete(${outbox}).where(${ref(tsNamed("drizzle-orm", "lt"))}(${outbox}.dispatchedAt, cutoff));`,
+    `      await work.run((db) => ${T.sqlOf}<${tx}>(db).delete(${outbox}).where(${ref(tsNamed("drizzle-orm", "lt"))}(${outbox}.dispatchedAt, cutoff)));`,
     "    },",
     "    /** Park the rows that name no destination: no relay can deliver them. */",
     "    async parkUndestined(): Promise<void> {",
-    `      await conn.execute(${T.sql}\`${parkUndestinedSql(tables)}\`);`,
+    `      await work.run((db) => ${T.sqlOf}<${tx}>(db).execute(${T.sql}\`${parkUndestinedSql(tables)}\`));`,
+    "    },",
+    "    /** How many messages each destination has parked. */",
+    "    async parkedCounts(): Promise<{ listener: string; count: number }[]> {",
+    `      const { rows } = await work.run((db) => ${T.sqlOf}<${tx}>(db).execute(${T.sql}\`${parkedCountSql(tables)}\`));`,
+    "      return rows as { listener: string; count: number }[];",
     "    },",
     "    /** Deliver up to `limit` messages, each in a transaction of its own.  A keyed",
     "     *  listener gets a key's messages in commit order: one that waits or is parked",
     "     *  holds back the later ones. */",
     "    async deliver(limit: number, relay: OutboxRelay): Promise<void> {",
     "      for (let taken = 0; taken < limit; taken++) {",
-    "        const claimed = await conn.transaction(async (tx) => {",
-    `          const message = messageOf((await tx.execute(${T.sql}\`${deliveryPickSql("1", tables)}\`)).rows);`,
+    `        ${pinned ? "let" : "const"} settled = await work.transaction(async (work)${pinned ? ": Promise<Settled | undefined>" : ""} => {`,
+    `          const message = messageOf((await work.run((db) => ${T.sqlOf}<${tx}>(db).execute(${T.sql}\`${deliveryPickSql("1", tables)}\`))).rows);`,
     "          if (message === undefined) return undefined;",
     ...(pinned
       ? [
@@ -174,26 +191,25 @@ function drizzleStore({ tables, pinned }: OutboxStoreArgs): string {
           "          if (relay.isolation(message.destination) !== undefined) return { message };",
         ]
       : []),
-    "          return { message, failure: await settle(tx, message, relay) };",
+    "          return settle(work, message, relay);",
     "        });",
-    "        if (claimed === undefined) return;",
-    pinned
-      ? "        let { message, failure } = claimed;"
-      : "        const { message, failure } = claimed;",
+    "        if (settled === undefined) return;",
     ...(pinned
       ? [
-          "        const isolationLevel = relay.isolation(message.destination);",
-          "        if (isolationLevel !== undefined) {",
-          "          failure = await conn.transaction(async (tx) => {",
-          `            const again = messageOf((await tx.execute(${T.sql}\`${claimHead}\${message.id}${claimTail}\`)).rows);`,
-          "            if (again === undefined) return undefined;",
-          "            message = again;",
-          "            return settle(tx, again, relay);",
-          "          }, { isolationLevel });",
+          "        const { message } = settled;",
+          "        const level = relay.isolation(message.destination);",
+          "        if (level !== undefined) {",
+          "          settled = await work.transaction(async (work) => {",
+          `            const again = messageOf((await work.run((db) => ${T.sqlOf}<${tx}>(db).execute(${T.sql}\`${claimHead}\${message.id}${claimTail}\`))).rows);`,
+          "            // Another relay has it meanwhile.",
+          "            return again === undefined ? { message } : settle(work, again, relay);",
+          "          }, level);",
           "        }",
         ]
       : []),
-    "        if (failure?.retryAt === null) relay.parked(message, failure);",
+    "        const { failure, halted } = settled;",
+    "        if (halted) throw halted.err;",
+    "        if (failure?.retryAt === null) relay.parked(settled.message, failure);",
     "      }",
     "    },",
     "  };",
@@ -226,38 +242,39 @@ function mikroStore(): string {
     ...relayMembers,
     "}",
     "",
-    ...opener(TT.EntityManager),
-    RECORD_DOC,
-    "    async record(rows: readonly OutboxRow[]): Promise<void> {",
-    "      const em = conn.fork({ keepTransactionContext: true });",
-    "      for (const { type, payload } of rows) {",
-    `        await em.insert(${row}, { id: ${T.randomUUID}(), occurredAt: new Date(), type, payload, dispatchedAt: null, attempts: 0, deadAt: null });`,
-    "      }",
-    "    },",
+    ...recorder(TT.EntityManager, "readonly OutboxRow[]", [
+      "  const em = conn.fork({ keepTransactionContext: true });",
+      "  for (const { type, payload } of rows) {",
+      `    await em.insert(${row}, { id: ${T.randomUUID}(), occurredAt: new Date(), type, payload, dispatchedAt: null, attempts: 0, deadAt: null });`,
+      "  }",
+    ]),
+    ...OPENER,
     PRUNE_DOC,
     "    async prune(cutoff: Date): Promise<void> {",
-    `      await conn.fork().nativeDelete(${row}, { dispatchedAt: { $lt: cutoff } });`,
+    `      await work.run((db) => ${T.sqlOf}<${TT.EntityManager}>(db).fork().nativeDelete(${row}, { dispatchedAt: { $lt: cutoff } }));`,
     "    },",
     "    /** Deliver up to `limit` messages, oldest first.  No other relay takes one of",
     "     *  them meanwhile. */",
     "    async deliver(limit: number, relay: OutboxRelay): Promise<void> {",
     "      const parked: [OutboxMessage, OutboxFailure][] = [];",
-    "      const halted = await conn.fork().transactional(async (tx) => {",
-    "        const rows = await tx.find(",
+    "      const halted = await work.transaction(async (work) => {",
+    `        const rows = await work.run((db) => ${T.sqlOf}<${TT.EntityManager}>(db).find(`,
     `          ${row},`,
     "          { dispatchedAt: null, deadAt: null },",
     `          { orderBy: { occurredAt: "asc" }, limit, lockMode: ${ref(tsNamed("@mikro-orm/postgresql", "LockMode"))}.PESSIMISTIC_PARTIAL_WRITE },`,
-    "        );",
+    "        ));",
+    "        const mark = (id: string, now: object) =>",
+    `          work.run((db) => ${T.sqlOf}<${TT.EntityManager}>(db).nativeUpdate(${row}, { id }, now));`,
     "        for (const { id, type, payload, attempts } of rows) {",
     "          const message: OutboxMessage = { id, type, payload: payload as Record<string, unknown>, attempts };",
     "          try {",
     "            await relay.send(message);",
-    `            await tx.nativeUpdate(${row}, { id }, { dispatchedAt: new Date() });`,
+    "            await mark(id, { dispatchedAt: new Date() });",
     "          } catch (err) {",
     "            const failure = relay.failed(message, err);",
     "            // What the pass delivered so far stays marked.",
     "            if (failure === undefined) return { err };",
-    `            await tx.nativeUpdate(${row}, { id }, { attempts: failure.attempts, deadAt: failure.retryAt === null ? new Date() : null });`,
+    "            await mark(id, { attempts: failure.attempts, lastError: failure.error, deadAt: failure.retryAt === null ? new Date() : null });",
     "            if (failure.retryAt === null) parked.push([message, failure]);",
     "          }",
     "        }",

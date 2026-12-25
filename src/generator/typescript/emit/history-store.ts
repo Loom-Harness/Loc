@@ -50,8 +50,7 @@ import {
   obsModule,
   repositoryModule,
 } from "../layout.js";
-import { openOnWork } from "../open-repository.js";
-import { ownHandle } from "../own-handle.js";
+import { openOnWork, STORE_WORK } from "../open-repository.js";
 import { T, TT } from "../ts-symbols.js";
 import { type HistoryPageSpelling, historyCountExpr, historyRowsExpr } from "./audit-history.js";
 import { historyTableOf } from "./history-tables.js";
@@ -70,26 +69,13 @@ function holds(ctx: BoundedContextIR, agg: AggregateIR): Holds {
   };
 }
 
-/** What the `override` entries of a context are written with. */
-export interface OverrideWrite {
-  /** The tenancy registry: an entry names the tenant entered as a row of it. */
-  readonly registry: string;
-  /** The context's database, on a deployable with several. */
-  readonly database: string | undefined;
-}
-
 /** The function that records an entry into another tenant. */
 export const RECORD_OVERRIDE = "recordOverride";
 
-/** `recordOverride()`: called first inside a `with currentTenant` block, in the
- *  frame of the tenant entered, which it reads.  The entry is built there and
- *  written once the outermost transaction has settled
+/** `recordOverride(work)`: called first inside a `with currentTenant` block, with the
+ *  `work` of the tenant entered.  The entry is built there and written apart
  *  (`src/ir/plan/override-record.ts`). */
-function overrideLines(
-  ctx: BoundedContextIR,
-  { registry, database }: OverrideWrite,
-  usingMikro: boolean,
-): string[] {
+function overrideLines(ctx: BoundedContextIR, registry: string): string[] {
   const command = (name: string): string => ref(tsNamed(obsModule("command"), name));
   const store = ctx.aggregates.find((a) => a.name === AUDIT_ENTRY_AGGREGATE) as EnrichedAggregateIR;
   const create = ref(
@@ -98,15 +84,12 @@ function overrideLines(
   const repository = ref(
     tsNamed(repositoryModule(AUDIT_ENTRY_AGGREGATE), `${AUDIT_ENTRY_AGGREGATE}Repository`),
   );
-  const handle = usingMikro
-    ? `${kit("sqlOf")}<${TT.EntityManager}>(db).fork()`
-    : `${kit("sqlOf")}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(db)`;
   const held = store.fields.some((f) => f.name === "tenantId");
   return [
-    "/** Record that the running command entered the tenant of the current frame.  The",
-    " *  entry is kept when the command rolls back. */",
-    `export function ${RECORD_OVERRIDE}(): void {`,
-    `  const tenant = ${ref(tsNamed(authModule("middleware"), "currentEventOrigin"))}()?.tenant ?? "";`,
+    "/** Record that the running command entered the tenant `work` is for.  The entry is",
+    " *  kept when the command rolls back. */",
+    `export async function ${RECORD_OVERRIDE}(work: ${STORE_WORK}): Promise<void> {`,
+    `  const tenant = work.caller.tenant ?? "";`,
     `  const { name, id } = ${command("currentCommand")}();`,
     `  const input = {`,
     `    ...${command("auditFrame")}(),`,
@@ -119,11 +102,10 @@ function overrideLines(
     `    actor: ${command("currentPrincipalCopy")}(),`,
     "    at: new Date(),",
     "  };",
-    `  ${ref(tsNamed(NODE_MODULES.settledWrites, "afterSettled"))}(async (db) => {`,
-    `    const work = ${T.ambientWork}(${ownHandle(database, handle)}, ${T.NoopDomainEventDispatcher});`,
-    `    const system = ${ref(tsNamed(authModule("callers"), "systemFor"))}(work.caller, "override record");`,
-    `    const row = await ${create}(work.as(system), input);`,
-    `    await ${openOnWork(repository)}.insertAll([{ row${held ? ", tenant" : ""} }]);`,
+    `  const system = ${ref(tsNamed(authModule("callers"), "systemFor"))}(work.caller, "override record");`,
+    "  await work.apart(system, async (work) => {",
+    `    const row = await ${create}(work, input);`,
+    `    await ${openOnWork(repository, "work")}.insertAll([{ row${held ? ", tenant" : ""} }]);`,
     "  });",
     "}",
   ];
@@ -143,8 +125,9 @@ export function renderHistoryStore(
   ctx: BoundedContextIR,
   usingMikro: boolean,
   actors: HistoryActorHosts | undefined,
-  /** Given when the context records the tenants its bodies enter. */
-  overrides?: OverrideWrite,
+  /** The tenancy registry, when the context records the tenants its bodies enter: an
+   *  entry names the tenant entered as a row of it. */
+  overrides?: string,
 ): string | undefined {
   const kept = ctx.aggregates
     .map((agg) => ({ agg, does: holds(ctx, agg) }))
@@ -164,7 +147,7 @@ export function renderHistoryStore(
       "",
       ...openerLines(ctx, agg as EnrichedAggregateIR, does, usingMikro, actors),
     ]),
-    ...(overrides ? ["", ...overrideLines(ctx, overrides, usingMikro)] : []),
+    ...(overrides ? ["", ...overrideLines(ctx, overrides)] : []),
   )}\n`;
 }
 

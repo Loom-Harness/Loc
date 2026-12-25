@@ -515,7 +515,9 @@ export function honoWorkflowStmtTarget(
         `${indent}await ${T.inTenant}(${WORK}, ${renderArg(st.org)}, { site: ${JSON.stringify(site)} }, async (${WORK}) => {`,
         ...blockHead(bodyLines, `${indent}  `),
         ...(recordsOverrides(home)
-          ? [`${indent}  ${ref(tsNamed(historyStoreModule(home.name), RECORD_OVERRIDE))}();`]
+          ? [
+              `${indent}  await ${ref(tsNamed(historyStoreModule(home.name), RECORD_OVERRIDE))}(${WORK});`,
+            ]
           : []),
         ...bodyLines,
         `${indent}});`,

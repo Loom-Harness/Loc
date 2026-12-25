@@ -42,7 +42,6 @@ import {
   referencedDeleteAnswer,
   workflowsReachDelete,
 } from "../../../ir/plan/referenced-delete.js";
-import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import { workflowRequestParams } from "../../../ir/plan/workflow-request.js";
 import { startAnswer, type WorkflowStart } from "../../../ir/plan/workflow-start.js";
@@ -86,7 +85,6 @@ import {
   emitInstanceResponseSchemas,
   emitInstanceRoutes,
 } from "./workflow/instances.js";
-import { emitOutboxMachinery } from "./workflow/outbox.js";
 import {
   emitEventSourcedHandlerFn,
   emitHandlerFn,
@@ -99,7 +97,7 @@ import {
   zodForWorkflowParam,
 } from "./workflow/request.js";
 import { emitWorkflowFnHelpers, emitWorkflowRoute, startTakesRecord } from "./workflow/route.js";
-import { handlerName, settlingUnit, storeLog, wfDbType } from "./workflow/shared.js";
+import { handlerName, storeLog } from "./workflow/shared.js";
 import { reactionWhy } from "./workflow/state.js";
 import { type SentRecord, sendOnDatabaseDecl } from "./workflow-send-builder.js";
 
@@ -145,8 +143,6 @@ export type { SentRecord } from "./workflow-send-builder.js";
 
 export function buildWorkflowsFile(
   ctx: EnrichedBoundedContextIR,
-  /** Where the deployable keeps its system tables. */
-  tables: SystemTables,
   /** Source-map (workflow-body statement regions) — allocated by
    *  the caller (`src/platform/hono/shared/emit.ts`) ONLY when a recorder is
    *  present, so a no-`--sourcemap` run pays no per-statement bookkeeping
@@ -199,12 +195,8 @@ export function buildWorkflowsFile(
   /** Workflows whose completion notice a ui listens to (\`workflowNotices\`):
    *  each handler that saves an instance announces its key. */
   noticed: ReadonlySet<string> = new Set(),
-  /** A delivery may leave a write that survives its rollback
-   *  (`platform/settled-writes.ts`): each one runs as a unit of work. */
-  settles = false,
 ): string {
-  if (ctx.workflows.length === 0)
-    return buildProducerOutboxFile(ctx, tables, usingMikro, carriesOrigin, delivery, durable);
+  if (ctx.workflows.length === 0) return producerDispatcherFile(durable);
   const body: string[] = [];
 
   // The request schema of every declared record a workflow parameter names.  A
@@ -535,7 +527,6 @@ export function buildWorkflowsFile(
     body.push(
       ...emitSubscriptionHandlers(
         ctx,
-        tables,
         opFragments,
         usingMikro,
         carriesOrigin,
@@ -546,32 +537,12 @@ export function buildWorkflowsFile(
         durable,
         databaseOf,
         noticed,
-        settles,
       ),
     );
   } else if (durable.size > 0) {
-    // PRODUCER-ONLY, but this context HAS a workflow — so the early return to
-    // `buildProducerOutboxFile` above did not fire, and the branch that would
-    // have emitted the machinery (`emitSubscriptionHandlers`) is skipped
-    // because there is no reactor.  Neither path ran, while `index.ts` and
-    // `http/index.ts` import and call all three factories unconditionally:
-    // both key off "this context has durable events", not "it has a reactor"
-    // (`emit.ts` ~L1794, `routes.ts` ~L255).  Emitter condition ≠ reference
-    // condition, so `tsc` failed with TS2304 + three TS2305 on a model that
-    // validated `0 error(s)` — the ordinary "this service publishes, that one
-    // consumes" saga, which is uncompilable the moment the producer also owns
-    // one workflow.
-    //
-    // Same two emissions `buildProducerOutboxFile` makes for the workflow-LESS
-    // shape, in the same order: an empty in-process fan-out plus the outbox.
-    // The file's imports are derived from the body text below, so they pick
-    // these up without a second hard-coded import list.
-    body.push("");
-    body.push(...emitDispatcherFactory(new Map(), new Map(), usingMikro));
-    body.push("");
-    body.push(
-      ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx], sys),
-    );
+    // This context raises durable events and reacts to none: boot hands the relay an
+    // in-process dispatcher all the same, one without a listener.
+    body.push("", ...emitDispatcherFactory(new Map(), new Map()));
   }
   // Every name another module declares is a reference: the finalizer writes each
   // slot's import from the ones that survive.  The statement renderer still
@@ -617,7 +588,6 @@ const WORKFLOW_RUNTIME_SLOTS = [
  *  factory for a context that has channel-routed subscriptions. */
 function emitSubscriptionHandlers(
   ctx: EnrichedBoundedContextIR,
-  tables: SystemTables,
   /** Source-map — forwarded into each reactor/starter handler
    *  body (see `emitHandlerFn` / `emitEventSourcedHandlerFn`). */
   opFragments?: OpFragment[],
@@ -635,7 +605,6 @@ function emitSubscriptionHandlers(
   /** The database a workflow's reactors run on, on a deployable with several. */
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
   noticed: ReadonlySet<string> = new Set(),
-  settles = false,
 ): string[] {
   const subs = ctx.eventSubscriptions;
   const out: string[] = [];
@@ -733,7 +702,6 @@ function emitSubscriptionHandlers(
     ...emitDispatcherFactory(
       byEvent,
       whys,
-      usingMikro,
       delivery.size > 0 ? destinations : undefined,
       // Every reactor the dispatcher runs inline runs as the system principal.
       // On drizzle a durable event reaches it only from the relay, which
@@ -742,62 +710,32 @@ function emitSubscriptionHandlers(
       carriesOrigin ? (event) => usingMikro || !durable.has(event) : () => false,
       commands,
       carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set(),
-      settles,
     ),
   );
-  if (durable.size > 0) {
-    out.push("");
-    out.push(
-      ...emitOutboxMachinery(
-        tables,
-        durable,
-        usingMikro,
-        carriesOrigin,
-        delivery,
-        [ctx],
-        sys,
-        settles,
-      ),
-    );
-  }
   return out;
 }
 
-/** The in-process dispatcher: a `DomainEventDispatcher` whose `dispatch`
- *  switches on `event.type` and fans each event out to its handlers, passing
- *  itself so a handler's own emits re-enter.  `createApp` installs this as the
- *  default dispatcher (replacing Noop) when the context has subscriptions. */
-/** Workflow-less durable-broker PRODUCER shape (M-T4.4): the
- *  deployable hosts no reactor, but its durable events ride a broker-bound
- *  `queue`/`work` channel — the outbox must capture them (routes wire
- *  `createOutboxDispatcher`) and the relay publishes them on drain
- *  (index.ts wraps the relay dispatcher in the channel tee).  The
- *  in-process dispatcher is the empty fan-out.  A workflow-less context
- *  with no durable events keeps returning "" (byte-identical). */
-function buildProducerOutboxFile(
-  ctx: EnrichedBoundedContextIR,
-  tables: SystemTables,
-  usingMikro = false,
-  carriesOrigin = false,
-  delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
-  durable: ReadonlySet<string> = durableEventTypes(ctx),
-): string {
+/** The workflows module of a deployable without workflows whose durable events another
+ *  one consumes: the in-process dispatcher the relay hands them to, one without a
+ *  listener.  Empty where no event is durable. */
+function producerDispatcherFile(durable: ReadonlySet<string>): string {
   if (durable.size === 0) return "";
   return `${[
     "// Auto-generated.  Do not edit by hand.",
     tsImportSlot(barrel("events")),
     ...WORKFLOW_RUNTIME_SLOTS,
     "",
-    ...emitDispatcherFactory(new Map(), new Map(), usingMikro),
-    "",
-    ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx]),
+    ...emitDispatcherFactory(new Map(), new Map()),
   ].join("\n")}\n`;
 }
 
+/** The in-process dispatcher: a `DomainEventDispatcher` whose `dispatch`
+ *  switches on `event.type` and fans each event out to its handlers, passing
+ *  itself so a handler's own emits re-enter.  `createApp` installs this as the
+ *  default dispatcher (replacing Noop) when the context has subscriptions. */
 function emitDispatcherFactory(
   byEvent: Map<string, string[]>,
   whys: ReadonlyMap<string, string>,
-  usingMikro = false,
   /** With an outbox: each handler's delivery-row destination.  A relayed
    *  event names its row's destination and runs only that handler; an inline
    *  dispatch names none and runs every handler. */
@@ -817,9 +755,7 @@ function emitDispatcherFactory(
    *  own whose principal is the system principal with no tenant
    *  (docs/tenancy.md → "Tenant-less bodies"), whichever tenant raised it. */
   orgless: ReadonlySet<string> = new Set(),
-  settles = false,
 ): string[] {
-  const [settle, settled] = settlingUnit(settles);
   const out: string[] = [];
   // Reactor failure isolation (H-28, workflow.md § "Reactor failures").  The
   // request path dispatches AFTER the command committed, so a reactor throw
@@ -865,7 +801,7 @@ function emitDispatcherFactory(
     out.push(``);
   }
   out.push(`export function createInProcessDispatcher(`);
-  out.push(`  db: ${wfDbType(usingMikro)},`);
+  out.push(`  ${hasHandlers ? "on" : "_on"}: ${TT.ReactsOn},`);
   out.push(`  ${hasHandlers ? "opts" : "_opts"}: InProcessDispatchOptions = {},`);
   out.push(`): ${TT.DomainEventDispatcher} {`);
   out.push(`  const dispatcher: ${TT.DomainEventDispatcher} = {`);
@@ -881,7 +817,7 @@ function emitDispatcherFactory(
     for (const fn of fns) {
       const command = commands.get(fn);
       const reacting = ref(tsNamed(NODE_MODULES.reactions, "reacting"));
-      const reaction = `${reacting}(db, raised, ${JSON.stringify(whys.get(fn))}, (work) => ${fn}(work, event))`;
+      const reaction = `${reacting}(on, raised, ${JSON.stringify(whys.get(fn))}, (work) => ${fn}(work, event))`;
       const call =
         command === undefined
           ? reaction
@@ -891,7 +827,7 @@ function emitDispatcherFactory(
         : systemFrame(event)
           ? `${T.runAsEventOrigin}(${T.currentEventOrigin}(), () => ${call})`
           : call;
-      const run = `await runReactor(opts, "${fn}", event, () => ${settle}${frame}${settled});`;
+      const run = `await runReactor(opts, "${fn}", event, () => ${frame});`;
       if (!destinations) {
         out.push(`          ${run}`);
         continue;

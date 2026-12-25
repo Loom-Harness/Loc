@@ -56,7 +56,8 @@ import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
-import { createInProcessDispatcher, startOutboxRelay } from ${J(join(deplDir, "host/workflows.ts"))};
+import { createInProcessDispatcher } from ${J(join(deplDir, "host/workflows.ts"))};
+import { startOutboxRelay } from ${J(join(deplDir, "host/outbox.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const claims = (tenantId, permissions) =>
@@ -106,7 +107,7 @@ export async function run() {
     const operator = claims("acme", [READ, RETRY]);
     const stranger = claims("globex", [READ, RETRY]);
 
-    stop = startOutboxRelay(db, (h) => createInProcessDispatcher(h), { intervalMs: 5, maxAttempts: 5 });
+    stop = startOutboxRelay(db, (work) => createInProcessDispatcher(work), { intervalMs: 5, maxAttempts: 5 });
     const parkedCount = async () => (await q("select count(*)::int as n from d.__outbox where dead_at is not null"))[0].n;
 
     // parks

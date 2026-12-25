@@ -478,7 +478,7 @@ function emitProjectionTee(
   for (const p of projections) {
     for (const h of foldHandlers(p)) {
       const fn = `fold${h.event}Into${N.type(p.name)}`;
-      const run = `await ${reacting}(db, inner, "fold ${h.event} into ${p.name}", (work) => ${fn}(work, event as ${TT.Events}.${h.event}))`;
+      const run = `await ${reacting}(on, inner, "fold ${h.event} into ${p.name}", (work) => ${fn}(work, event as ${TT.Events}.${h.event}))`;
       // A relayed delivery row names the one fold it is for: that fold runs
       // and its failure fails the row, which the relay retries and parks.
       const dest = (delivery.get(h.event) ?? []).find(
@@ -521,7 +521,7 @@ function emitProjectionTee(
   if (byEvent.size === 0) {
     return [
       `export function projectionTee(`,
-      `  _db: ${TT.Db},`,
+      `  _on: ${TT.ReactsOn},`,
       `  inner: ${TT.DomainEventDispatcher},`,
       ...(consumed ? [`  _opts: { propagateFailures?: boolean } = {},`] : []),
       `): ${TT.DomainEventDispatcher} {`,
@@ -531,7 +531,7 @@ function emitProjectionTee(
   }
   const out = [
     `export function projectionTee(`,
-    `  db: ${TT.Db},`,
+    `  on: ${TT.ReactsOn},`,
     `  inner: ${TT.DomainEventDispatcher},`,
     ...(consumed ? [`  opts: { propagateFailures?: boolean } = {},`] : []),
     `): ${TT.DomainEventDispatcher} {`,

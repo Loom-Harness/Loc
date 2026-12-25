@@ -49,7 +49,8 @@ import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { createApp } from ${J(join(deplDir, "host/app.ts"))};
-import { createInProcessDispatcher, startOutboxRelay } from ${J(join(deplDir, "host/workflows.ts"))};
+import { createInProcessDispatcher } from ${J(join(deplDir, "host/workflows.ts"))};
+import { startOutboxRelay } from ${J(join(deplDir, "host/outbox.ts"))};
 import { projectionTee } from ${J(join(deplDir, "host/projections.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -76,7 +77,7 @@ export async function run() {
     const relays = [];
     const relay = (n = 1) => {
       for (let i = 0; i < n; i++)
-        relays.push(startOutboxRelay(db, (h) => projectionTee(h, createInProcessDispatcher(h)), { intervalMs: 10, maxAttempts: 3 }));
+        relays.push(startOutboxRelay(db, (work) => projectionTee(work, createInProcessDispatcher(work)), { intervalMs: 10, maxAttempts: 3 }));
     };
     const stopRelays = () => { for (const stop of relays.splice(0)) stop(); };
     const until = async (what, pred, ms = 20000) => {

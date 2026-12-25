@@ -23,7 +23,7 @@ import {
   obsFile,
   obsModule,
 } from "./layout.js";
-import { AMBIENT_READERS, ON_THE_BRIDGE, UNCONVERTED } from "./store-imports.js";
+import { AMBIENT_READERS, ON_THE_BRIDGE } from "./store-imports.js";
 
 /** Modules that are not stores and keep the tables for good. */
 const WIRING: ReadonlySet<string> = new Set([
@@ -44,6 +44,7 @@ const ENTRIES: ReadonlySet<string> = new Set([
   NODE_FILES.hostBoot,
   NODE_FILES.idempotency,
   NODE_FILES.inboxPurge,
+  NODE_FILES.outbox,
   NODE_FILES.purgeAudit,
   NODE_FILES.purgeTenant,
   NODE_FILES.rateLimit,
@@ -77,12 +78,8 @@ const KINDS = {
   auth: (path) => path.startsWith(authFile("x").slice(0, -"x.ts".length)),
   /** The host app: its probes, metrics and test hooks answer for no context. */
   hostApp: (path) => path === NODE_FILES.hostApp,
-  /** `<context>/history.store.ts`: what happened to the context's rows. */
-  historyStore: (path) => base(path) === "history.store.ts",
   /** `<context>/read-recorder.ts`: writes what the read observers leave. */
   readRecorder: (path) => base(path) === "read-recorder.ts",
-  /** Runs a request, or a delivered event, as one unit of work. */
-  settles: (path) => path === NODE_FILES.hostApp || path === NODE_FILES.workflows,
   /** Starts work: a request, a tick, a delivered event. */
   entry: (path) => ENTRIES.has(path),
   /** Runs a body or a fold for a delivered event. */
@@ -97,8 +94,6 @@ const KINDS = {
    *  opens its `work` over the bridge for them: it can make no other caller, so no test is
    *  a way around a gate. */
   test: (path) => path.endsWith(".test.ts"),
-  /** Still waits for its store. */
-  unconverted: (path) => UNCONVERTED.some((u) => u.file.test(path)),
   /** Still opens its repositories for the ambient caller. */
   onTheBridge: (path) => ON_THE_BRIDGE.some((m) => m.file.test(path)),
   /** Still asks the ambient frame who the caller is. */
@@ -291,26 +286,12 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a store module (`*.store.ts`, `*.repository.ts`) says whether a row is stored",
   },
   {
-    // Its write survives a rollback, the one way around all-or-nothing.
-    from: kit("settledWrites"),
-    names: ["afterSettled"],
-    only: ["historyStore"],
-    why: "only a context's history store (`history.store.ts`) queues a write that survives a rollback",
-  },
-  {
-    // Whoever opened the unit would decide when such writes are made.
-    from: kit("settledWrites"),
-    names: ["settling", "settledWrites"],
-    only: ["settles"],
-    why: "only the host app and the event relay (`host/workflows.ts`) run a unit of work",
-  },
-  {
     // The tables themselves, and the barrels that join each context's.  A type
     // import types the database handle in modules that only pass it on.
     from: (module) => /(^|\/)(schema|entities)$/.test(module),
     names: "*",
     typesFree: true,
-    only: ["store", "tables", "wiring", "test", "unconverted"],
+    only: ["store", "tables", "wiring", "test"],
     handedOnBy: ["tables"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) names a table",
   },

@@ -8,7 +8,7 @@ import { DOMAIN_NAMES, TS_RUNTIME, tsRepoHandle } from "../../../../generator/_s
 import { NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { rowsOf, type TsRenderContext } from "../../../../generator/typescript/render-expr.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
-import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
+import { T } from "../../../../generator/typescript/ts-symbols.js";
 import type { ListenerOrderKey } from "../../../../ir/plan/delivery.js";
 import {
   reposNeeded,
@@ -35,12 +35,6 @@ import type { SendRendering, SentRecord } from "../workflow-send-builder.js";
 /** A log line through the request's store, its accessor imported by use. */
 export const storeLog = (event: LogEventKey, fields: string): string =>
   renderHonoStoreLogCall(event, fields, T.requestLog);
-
-/** The `db` handle's TS type in an emitted workflow function signature —
- *  `EntityManager` under the MikroORM adapter (`persistence: mikroorm`), the
- *  Drizzle `NodePgDatabase` otherwise.  Threaded from `buildWorkflowsFile`. */
-export const wfDbType = (usingMikro: boolean): string =>
-  usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
 
 /** True when a body holds a workflow `send`. */
 function hasSend(statements: readonly WorkflowStmtIR[]): boolean {
@@ -226,14 +220,6 @@ export function collectReposForWorkflow(wf: {
 }[] {
   // A history is read by its own module, which opens the repository itself.
   return reposNeeded([wf.statements.filter((s) => s.kind !== "history-let")], wf.savesAtExit);
-}
-
-/** What wraps an expression that runs as one unit of work over `db`: nothing in a
- *  deployable that queues no write for after it. */
-export function settlingUnit(settles: boolean): readonly [string, string] {
-  return settles
-    ? [`${ref(tsNamed(NODE_MODULES.settledWrites, "settling"))}(db, () => `, ")"]
-    : ["", ""];
 }
 
 /** The context declaring `wf`, of the hosted ones `ctx` pools. */

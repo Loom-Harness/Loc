@@ -29,7 +29,8 @@ import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { createApp } from ${J(join(deplDir, "host/app.ts"))};
-import { createInProcessDispatcher, createOutboxDispatcher, startOutboxRelay } from ${J(join(deplDir, "host/workflows.ts"))};
+import { createInProcessDispatcher } from ${J(join(deplDir, "host/workflows.ts"))};
+import { createOutboxDispatcher, startOutboxRelay } from ${J(join(deplDir, "host/outbox.ts"))};
 import { channelPublishTee } from ${J(join(deplDir, "host/channels.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -53,7 +54,7 @@ export async function run() {
       async close() {},
     };
     const transports = new Map([["lifecycleBus", transport], ["pingBus", transport]]);
-    const app = createApp(db, channelPublishTee(transports, createOutboxDispatcher(db, createInProcessDispatcher(db))));
+    const app = createApp(db, channelPublishTee(transports, createOutboxDispatcher(createInProcessDispatcher(db))));
     const call = async (path) => {
       const r = await app.fetch(new Request("http://x" + path, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }));
       const text = await r.text();
@@ -61,7 +62,7 @@ export async function run() {
       return text ? JSON.parse(text) : null;
     };
     const q = async (sql) => (await pglite.query(sql)).rows;
-    stop = startOutboxRelay(db, (h) => channelPublishTee(transports, createInProcessDispatcher(h), { fromRelay: true }), { intervalMs: 10, maxAttempts: 3 });
+    stop = startOutboxRelay(db, (work) => channelPublishTee(transports, createInProcessDispatcher(work), { fromRelay: true }), { intervalMs: 10, maxAttempts: 3 });
     const drained = async () => {
       for (let i = 0; i < 300; i++) {
         const [{ n }] = await q("select count(*)::int as n from d.__outbox where dispatched_at is null and dead_at is null");
