@@ -39,10 +39,13 @@ of default-deny errors), so compile early and often.
 4. **Generate and typecheck.** `node bin/cli.js generate system model.ddd -o out`,
    then in `out/<deployable>`: `npm install && npx tsc --noEmit`. Target node
    (`platform: node`); other backends are frozen.
-5. **Idiomatic pass.** Re-read the model against the idiom table: named policies
+5. **Concurrency pass.** The compiler does not do this one for you. For each
+   aggregate, ask what happens when two requests change the same row at once, and
+   answer it in the model ("Two writers at once" below).
+6. **Idiomatic pass.** Re-read the model against the idiom table: named policies
    instead of inline role checks, criteria instead of ad-hoc filters, derived
    values instead of stored copies, one `when` per transition.
-6. **Write findings** with `references/findings-template.md`.
+7. **Write findings** with `references/findings-template.md`.
 
 ## Where to look, in order
 
@@ -50,7 +53,7 @@ of default-deny errors), so compile early and often.
 | --- | --- |
 | "How do I …" | `docs/how-do-i.md` |
 | A function on a string, date, list, money | `docs/stdlib.md` (authoritative for what exists today) |
-| `is …` capabilities (versioned, timestamped, attributed, softDeletable, tenantOwned) | `docs/capabilities.md` |
+| `is …` capabilities (optimisticallyConcurrent, timestamped, attributed, softDeletable, tenantOwned) | `docs/capabilities.md` |
 | Who may call what; row visibility; masks | `docs/auth.md` |
 | Workflows, sagas, timers | `docs/workflow.md`, `examples/timers.ddd` |
 | Records, `T or E`, paging | `docs/payloads.md` |
@@ -91,9 +94,38 @@ generates and typechecks on node. Copy its shape rather than starting blank.
   An `unchecked` id is stored as given (no probe, no FK, may dangle) and following it types as
   `X?`. Don't use it on a same-context id (warning); there the default `X id` is the guarantee.
 
+## Two writers at once
+
+A save without `is optimisticallyConcurrent` is last-write-wins: the second of two
+overlapping requests overwrites the first, both answer success, and **no diagnostic
+says so**. This is the author's decision, not a compiler gap; do not file it as one.
+
+- **Write `is optimisticallyConcurrent` on every row-stored aggregate that is changed
+  after it is created**, last in its `is` list. A stale save then answers 409.
+- It is **required** when an operation computes from what it read: `count := count + 1`,
+  a list it extends, a `when` on a status, an `invariant` over the written fields, or
+  a load and save in an `extern` handler.
+- Leave it out only when losing the earlier write is fine (a "last seen" time, a
+  preference), and say so in a comment above the aggregate.
+- Say who handles the 409. A reaction is retried by the outbox. An HTTP caller has to
+  send the request again.
+
+```ddd
+aggregate Run is optimisticallyConcurrent {
+  open: int = 0
+  operation taskDone() requires Works() { open := open - 1 }
+}
+```
+
+**Prove it.** A `test e2e` that calls one step after another passes with and without the
+capability. When a rule depends on what was read, start the generated app, send the
+competing requests together, and check the stored result, not only the status codes.
+The workflow-engine spike passed every scenario, yet without the capability 49 of 50
+runs hung under simultaneous requests (`spikes/workflow-engine/FINDINGS.md`).
+
 ## When to stop
 
 Stop and report when the remaining refusals are all known or new gaps with
-recorded diagnostics, the model generates, and the generated deployable
-typechecks. Do not paper over a gap with an `extern` unless the task asks for a
+recorded diagnostics, the model generates, the generated deployable
+typechecks, and every aggregate has an answer for two writers at once. Do not paper over a gap with an `extern` unless the task asks for a
 running system; say in findings which `extern`s stand in for which gap.

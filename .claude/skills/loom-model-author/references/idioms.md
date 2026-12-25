@@ -18,7 +18,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 | Domain events published by hand | `emit OrderSubmitted { order: id, … }` inside the operation; `event OrderSubmitted { … }` in the context |
 | Hangfire / Quartz / `setInterval` | `timerSource name { for: TickEvent, cron: "*/5 * * * *" }` at system scope plus a workflow reacting to the tick (`examples/timers.ddd`). There is no `every:` |
 | `[PersonalData]`, a PII annotation | `notes: string sensitive(phi) of patient mask unless currentUser.role == medic`, with the tag in the subdomain's `sensitivity { phi }`. Say whose data it is: the reference that names the person, or `of this` when the row is the person. Ask the domain, don't default to `of this` |
-| Optimistic concurrency (`rowversion`, `@Version`) | `is optimisticallyConcurrent` on the aggregate: a write checks the version it read and a stale one answers 409. Without it the last write wins |
+| Optimistic concurrency (`rowversion`, `@Version`) | `is optimisticallyConcurrent` on the aggregate: a write checks the version it read and a stale one answers 409. Without it the last write wins and nothing warns you, so decide it for every aggregate, also when the source system has no version column (SKILL.md, "Two writers at once") |
 
 ## Reading data
 
