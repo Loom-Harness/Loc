@@ -196,6 +196,7 @@ describe("no generated OpenAPI document mints one component name twice (F-026, t
       workflow scheduleWorkOrder {
         create(note: string) { send CreateWorkOrder { title: note, scheduled: false } }
       }
+      response WorkOrderResponse { title: string, scheduled: bool, rowVersion: int }
     }
   }
   storage p { type: postgres }

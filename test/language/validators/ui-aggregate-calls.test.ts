@@ -4,39 +4,41 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { validate, validateDocuments } from "../../../src/api/index.js";
 import { loadDocuments } from "../../../src/cli/project.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 
 // A `ui` calls on an aggregate only what its api serves.  `create`, `update`
 // and `delete` exist only where the aggregate declares them, whichever way the
 // call is spelled.
 
-const model = (agg: string, ui: string) => `
+const model = (agg: string, ui: string) =>
+  bindUiApis(`
 system S { subdomain D { context C has handlers {
   aggregate Order ${agg} { code: string  operation confirm() { } }
 } }
 api A has routes(of: D)
-ui W { api Shop: A  ${ui} }
+ui W { ${ui} }
 storage pg { type: postgres }
 resource st { for: C, kind: state, use: pg }
 deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
-deployable w { platform: web targets: d ui: W { Shop: d } design: shadcn port: 3000 } }`;
+deployable w { platform: web targets: d ui: W design: shadcn port: 3000 } }`);
 
 const page = (body: string, extra = "") => `page Home { route: "/"  ${extra} body: ${body} }`;
 const onClick = (stmt: string) => page('Button { "Go", onClick: go }', `action go() { ${stmt} }`);
 
 /** Every place a page can call `verb`, keyed by how it is written. */
 const PLACES: [string, string, string][] = [
-  ["a statement through a handle", "create", onClick('Shop.Order.create(code: "x")')],
+  ["a statement through a handle", "create", onClick('A.Order.create(code: "x")')],
   ["a statement by name", "delete", onClick('Order.delete("x")')],
-  ["a lambda", "delete", page('Button { "Go", onClick: e => { Shop.Order.delete("x") } }')],
+  ["a lambda", "delete", page('Button { "Go", onClick: e => { A.Order.delete("x") } }')],
   [
     "a store action",
     "create",
-    `store S { action go() { Shop.Order.create(code: "x") } }  ${page('Button { "Go", onClick: S.go }')}`,
+    `store S { action go() { A.Order.create(code: "x") } }  ${page('Button { "Go", onClick: S.go }')}`,
   ],
   [
     "a component action",
     "delete",
-    `component K() { action go() { Shop.Order.delete("x") }  body: Button { "Go", onClick: go } }  ${page("K {}")}`,
+    `component K() { action go() { A.Order.delete("x") }  body: Button { "Go", onClick: go } }  ${page("K {}")}`,
   ],
   [
     "an operation form",
@@ -99,9 +101,10 @@ subdomain D { context C has handlers {
   aggregate Order { code: string  operation confirm() { } }
 } }
 enum Shade { Dark, Light }`;
-  const entry = (ui: string, more = "") => `import "./domain.ddd"
+  const entry = (ui: string, more = "") =>
+    bindUiApis(`import "./domain.ddd"
 system S { ui W { ${ui} } }
-${more}`;
+${more}`);
   const handler = `subdomain E { context X has handlers {
   aggregate Log has crud { n: int }
   commandHandler H(n: int): int { Shade.bogus(n)  let l = Log.create(n: n)  return 1 }

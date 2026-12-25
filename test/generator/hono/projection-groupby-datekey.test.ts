@@ -70,7 +70,11 @@ describe("hono grouped aggregation with a computed date key", () => {
 
   it("uses date_trunc('day', …) exactly three times — select, group, order — and no raw column grouping", async () => {
     const p = await routes();
-    expect(p.split("date_trunc('day'").length - 1).toBe(3);
+    // The reader of one page repeats the query beside its count of the groups.
+    expect(
+      p.split("export async function readQueryRevenueByDayPage")[0]!.split("date_trunc('day'")
+        .length - 1,
+    ).toBe(3);
     expect(p).not.toContain(".groupBy(schema.orders.placedAt)");
   });
 

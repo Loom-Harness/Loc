@@ -4,9 +4,11 @@
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
 
-const model = (body: string, opts: { result?: string; frontend?: string } = {}) => `
+const model = (body: string, opts: { result?: string; frontend?: string } = {}) =>
+  bindUiApis(`
 system S {
   subdomain Sales {
     context SalesCtx has handlers {
@@ -31,7 +33,7 @@ system S {
   deployable web { platform: web, design: ${opts.frontend === "vue" ? "vuetify" : "shadcn"}, targets: api, ui: Web, port: 3001 }
 }
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
 const action = (arms: string) => `
       action cancel(id: Order id) { match await SalesApi.cancelOrder(id: id, reason: "r") { ${arms} } }

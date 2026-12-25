@@ -783,7 +783,7 @@ user { id: string  tenantId: string  email: string?  emailVerified: bool?  permi
 subdomain People {
   permissions { membersManage }
   tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers) }
-  context People {
+  context People has handlers {
     aggregate Org is optimisticallyConcurrent, has crud { name: string }
     aggregate Member is tenantOwned, optimisticallyConcurrent { }
     // …
@@ -1080,7 +1080,7 @@ aggregate Order is optimisticallyConcurrent {
 workflow closeOrder {
   orderRef: Order id
   create(e: Shipped) by e.order {
-    send FinishOrderCommand { id: e.order }   // its handler's gate runs against the system principal
+    send FinishOrder { id: e.order }   // its handler's gate runs against the system principal
   }
 }
 ```
@@ -1092,7 +1092,7 @@ workflow closeOrder {
 export async function closeOrderStartShipped(db, events, e: Events.Shipped): Promise<void> {
   const currentUser = systemPrincipal();          // auth/middleware.ts
   // …
-  await dispatchFinishOrderCommand(db, events, { id: e.order }, currentUser);
+  await dispatchFinishOrder(db, events, { id: e.order }, currentUser);
 }
 // ord/dispatch.ts — the handler evaluates the gate
 if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("d.close")))
@@ -1260,7 +1260,7 @@ workflow nightly {
   create(t: NightTick) by t.run {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
-      with currentTenant = o.tenantId { send CreateReminderCommand { invoice: o.number } }
+      with currentTenant = o.tenantId { send CreateReminder { invoice: o.number } }
     }
   }
 }

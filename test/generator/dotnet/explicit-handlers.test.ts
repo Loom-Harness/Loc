@@ -103,10 +103,10 @@ system Shop {
     }
   }
   api SalesApi has routes(of: Sales) {
-    httpStatus CreateOrderCommand -> 201
-    route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
-    route POST "/orders" send Ordering.CreateOrderCommand
-    route POST "/orders/{id}/set_note" send Ordering.SetNoteOrderCommand
+    httpStatus CreateOrder -> 201
+    route GET "/orders/{id}" send Ordering.GetOrderById
+    route POST "/orders" send Ordering.CreateOrder
+    route POST "/orders/{id}/set_note" send Ordering.SetNoteOrder
     route GET "/orders" -> Ordering.ListOrders
   }
   storage pg { type: postgres }

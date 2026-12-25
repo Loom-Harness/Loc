@@ -14,8 +14,6 @@ const NOT_TARGETS: Record<string, string> = {
   LetStmt: "a local binding",
   Parameter: "a callable's parameter",
   AdapterParam: "an adapter's setting, read from its environment variable",
-  UiApiParam: "a ui's handle on an api — a binding, not a declaration",
-  UiParamBinding: "a page argument binding",
   // Syntax that spells a name it does not declare.
   NameRef: "a use of a name",
   CallArg: "a named call argument",

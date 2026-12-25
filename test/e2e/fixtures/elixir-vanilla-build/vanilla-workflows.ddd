@@ -53,8 +53,8 @@ system Tasks {
       // create-fields (the simplest mutating shape).
       workflow createAndComplete transactional {
         create() {
-          let t: Task id = send CreateTaskCommand { title: "Untitled", done: false, labels: ["init"] }
-          send MarkDoneTaskCommand { id: t }
+          let t: Task id = send CreateTask { title: "Untitled", done: false, labels: ["init"] }
+          send MarkDoneTask { id: t }
         }
       }
 
@@ -69,8 +69,8 @@ system Tasks {
         create(initialTitle: string) requires true {
           precondition initialTitle.length > 0
           let normalised = initialTitle
-          let t: Task id = send CreateTaskCommand { title: normalised, done: false, labels: ["init"] }
-          send MarkDoneTaskCommand { id: t }
+          let t: Task id = send CreateTask { title: normalised, done: false, labels: ["init"] }
+          send MarkDoneTask { id: t }
         }
       }
 
@@ -82,7 +82,7 @@ system Tasks {
       // local + the id param-surfacing compile under --warnings-as-errors.
       workflow completeExisting transactional {
         create(taskId: Task id) {
-          send MarkDoneTaskCommand { id: taskId }
+          send MarkDoneTask { id: taskId }
         }
       }
 
@@ -94,7 +94,7 @@ system Tasks {
       event TaskFinished { task: Task id, at: datetime }
       workflow finishExisting transactional {
         create(taskId: Task id) {
-          send MarkDoneTaskCommand { id: taskId }
+          send MarkDoneTask { id: taskId }
           emit TaskFinished { task: taskId, at: now() }
         }
       }
@@ -140,7 +140,7 @@ system Tasks {
         create(d: bool) {
           let xs = Task.all(DoneTasks(d), page: { offset: 0, limit: 100 })
           for x in xs {
-            send MarkDoneTaskCommand { id: x.id }
+            send MarkDoneTask { id: x.id }
           }
         }
       }
@@ -154,7 +154,7 @@ system Tasks {
         create(d: bool) {
           let xs = Task.all(DoneTasks(d), page: { offset: 0, limit: 100 })
           for x in xs {
-            send MarkDoneTaskCommand { id: x.id }
+            send MarkDoneTask { id: x.id }
             emit TaskFinished { task: x.id, at: now() }
           }
         }
@@ -169,10 +169,10 @@ system Tasks {
       workflow findOrCreate transactional {
         create(flag: bool) {
           if let t = Task.find(Pending(flag)) {
-            send MarkDoneTaskCommand { id: t.id }
+            send MarkDoneTask { id: t.id }
             emit TaskFinished { task: t.id, at: now() }
           } else {
-            send CreateTaskCommand { title: "fallback", done: false, labels: ["init"] }
+            send CreateTask { title: "fallback", done: false, labels: ["init"] }
           }
         }
       }

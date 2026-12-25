@@ -33,7 +33,7 @@ system Demo {
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
   deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState], serves: ShopApi, port: 3000 }
-  deployable web { platform: web design: mantine, targets: api, ui: Admin, port: 3001 }
+  deployable web { platform: web design: mantine, targets: api, ui: Admin { ShopApi: api }, port: 3001 }
 }`;
 
 const phoenixSys = `
@@ -44,7 +44,7 @@ system Demo {
   ui Admin has scaffold(subdomains: [Shop], api: [ShopApi]) { }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
-  deployable app { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [catalogState], serves: ShopApi, ui: Admin, port: 4000 }
+  deployable app { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [catalogState], serves: ShopApi, ui: Admin { ShopApi: app }, port: 4000 }
 }`;
 
 const has = (files: Map<string, string>, re: RegExp): boolean =>

@@ -62,7 +62,7 @@ system TenancyShopLive {
     dataSources: [ledgerState]
     port: 4000
     auth: required
-    ui: Web
+    ui: Web { LedgerApi: api }
   }
 }
 

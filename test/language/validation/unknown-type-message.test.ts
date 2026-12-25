@@ -89,7 +89,7 @@ describe("an unknown type reports as a type, not as a dangling reference", () =>
     // positions use.  Everything else — a missing ui, page, context in a
     // deployable's `contexts:`, … — is untouched.
     const { doc } = await parseString(`system T {
-      subdomain S { context C {
+      subdomain S { context C has handlers {
         aggregate Doc is optimisticallyConcurrent { title: string  derived display: string = "x" }
       } }
       storage p { type: postgres }  resource r { for: C, kind: state, use: p }

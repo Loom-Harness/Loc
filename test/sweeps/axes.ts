@@ -1,4 +1,4 @@
-// The axes of the compile sweeps, and the model each cell is.
+import { bindUiApis } from "../_helpers/bind-ui-apis.js"; // The axes of the compile sweeps, and the model each cell is.
 //
 // A cell is the smallest model that puts one thing in one place: a type in a
 // position, a name on a binding, `currentUser` in an expression, a return kind
@@ -89,7 +89,7 @@ export function system(p: Point): string {
     ...(p.cached ? ["ch"] : []),
     ...(files ? ["fs"] : []),
   ];
-  return `system M {
+  return bindUiApis(`system M {
   ${p.user ? "user { id: guid name: string permissions: string[] }" : ""}
   subdomain D { ${p.user ? "permissions { manage }" : ""} context C has handlers {
     ${vocabulary(p.body, p.ui ?? false)}
@@ -116,7 +116,7 @@ ${
         .join(" ")} }`
     : ""
 }
-`;
+`);
 }
 
 /** Each position a type can stand in on a backend. */
@@ -292,11 +292,10 @@ const READS: Readonly<Record<string, Point>> = Object.fromEntries(
     list: ["H[]", 'H.all(Named("x"))'],
     paged: ["H paged", 'H.all(Named("x"))'],
     projectionRow: ["Board", "Board.get(h)"],
-    projectionRows: ["Board[]", "Board.all()"],
-    queryRows: ["Rows[]", "Rows.all()"],
-    // A workflow's row has no type an author can name.
+    projectionRows: ["Board paged", "Board.all()"],
+    queryRows: ["Rows paged", "Rows.all()"],
     instance: ["int", "Saga.instance(h)", "r.n"],
-    instances: ["int", "Saga.instances()", "r.count"],
+    instances: ["SagaInstance paged", "Saga.instances()"],
     history: ["AuditEntry paged", "H.history(h)"],
   }).map(([kind, [type, read, answer]]) => [
     kind,
@@ -460,7 +459,7 @@ const PAGE_SLOTS: Readonly<Record<string, (x: string) => string>> = {
   forEach: (x) => `body: QueryView { of: A.listHs(), data: rows => For { each: rows, r => ${x} } }`,
   slotParam: (x) => `body: Stack { Framed { inside: ${x} } }`,
   column: (x) =>
-    `body: QueryView { of: A.listHs(), data: rows => Table { rows: rows, Column { "N", r => ${x} } } }`,
+    `body: QueryView { of: A.listHs(), paged: true, data: rows => Table { rows: rows.items, Column { "N", r => ${x} } } }`,
   keyValue: (x) => `body: KeyValueRow { "k", ${x} }`,
 };
 

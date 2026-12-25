@@ -28,7 +28,7 @@ import {
 const FIXTURE = `
 system Ops {
   subdomain Field {
-    context Work {
+    context Work has handlers {
       published enum Priority { low high }
       // Carried by the same channel, subscribed by NOBODY.  A broadcast
       // channel delivers everything it carries to every subscriber, so this
@@ -87,6 +87,7 @@ system Ops {
           send CreateNotification { workOrder: e.workOrder, sentAt: e.at }
         }
       }
+      response NotificationResponse { workOrder: Work.WorkOrder id, sentAt: datetime, display: string }
     }
   }
   storage primary { type: postgres }
@@ -293,7 +294,7 @@ describe("F-019 — broker consumer wire decode (node)", () => {
 const MULTI = `
 system Multi {
   subdomain S {
-    context Producer {
+    context Producer has handlers {
       published event Done { job: Job id  at: datetime }
       aggregate Job has crud {
         state: string = "open"
@@ -310,7 +311,7 @@ system Multi {
       }
       workflow onDone {
         jobId: Producer.Job id
-        create(e: Producer.Done) by e.job { send CreateReceiptCommand { job: e.job, seenAt: e.at } }
+        create(e: Producer.Done) by e.job { send CreateReceipt { job: e.job, seenAt: e.at } }
       }
     }
   }

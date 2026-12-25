@@ -46,8 +46,8 @@ system Faults {
       }
       workflow RunJob {
         create(label: string) {
-          let j: Job id = send CreateJobCommand { label: label }
-          send FinishJobCommand { id: j }
+          let j: Job id = send CreateJob { label: label }
+          send FinishJob { id: j }
         }
       }
     }

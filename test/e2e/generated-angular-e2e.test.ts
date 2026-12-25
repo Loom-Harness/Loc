@@ -67,7 +67,7 @@ const SOURCE = `
     resource ordersState { for: Orders, kind: state, use: primary }
     api SalesApi has routes(of: Sales)
     deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
-    deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp { SalesApi: api }, port: 3004 }
   }
 `;
 

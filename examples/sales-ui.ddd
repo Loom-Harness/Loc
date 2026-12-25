@@ -68,7 +68,7 @@ system SalesAdminApp {
       workflow placeOrder {
         create(customerId: Customer id, placedAt: datetime) {
           let customer = Customer.get(customerId)
-          send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: placedAt }
+          send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
         }
       }
     }
@@ -77,8 +77,6 @@ system SalesAdminApp {
   api SalesApi has routes(of: Sales)
 
   ui SalesAdmin has scaffold(aggregates: [Customer, Product], workflows: [placeOrder], api: [SalesApi]) {
-    api Sales: SalesApi
-
     // ── 2. Reusable component ──────────────────────────────────────
     // A typed function from params to a body.  No route, no menu.
     component OrderPanel(order: Order) {
@@ -97,7 +95,7 @@ system SalesAdminApp {
       route: "/orders"
       title: "Orders"
       body: QueryView {
-        of: Sales.Order.all,
+        of: SalesApi.Order.all,
         loading: Loader {},
         empty: Empty { "No orders yet" },
         data: rows => Stack { For { each: rows, o => OrderPanel(order: o) } }
@@ -134,7 +132,7 @@ system SalesAdminApp {
       body: Stack {
         Heading { "Sales dashboard", level: 1 },
         QueryView {
-          of: Sales.Order.all,
+          of: SalesApi.Order.all,
           loading: Loader {},
           empty: Empty { "No orders yet" },
           data: rows => Grid {
@@ -169,7 +167,7 @@ system SalesAdminApp {
     platform: web
     design: mantine
     targets: api
-    ui: SalesAdmin { Sales: api }
+    ui: SalesAdmin { SalesApi: api }
     port: 3001
   }
 }

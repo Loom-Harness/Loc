@@ -86,7 +86,7 @@ exceptions are in
 [chapter 1](language-reference/01-lexical-structure.md#soft-keywords).
 
 ```ddd
-context Orders {
+context Orders has handlers {
   aggregate Order is optimisticallyConcurrent {
     state: string        // page-DSL `state {}` keyword — soft as a field
     kind: string         // resource clause key — soft as a field
@@ -109,7 +109,7 @@ system — or inside a `subdomain`:
 
 ```ddd
 // One project: a root-level context, folded into the project's system.
-context Sales {
+context Sales has handlers {
     // declarations...
 }
 system Shop {
@@ -121,8 +121,8 @@ system Shop {
 // Another project: subdomains and several deployables.  `generate system`
 // emits every deployable as its own project plus a docker-compose.yml.
 system Acme {
-    subdomain Catalog { context Products { … } }
-    subdomain Sales   { context Orders   { … } }
+    subdomain Catalog { context Products has handlers { … } }
+    subdomain Sales   { context Orders has handlers { … } }
     storage primary { type: postgres }
     resource productsState { for: Products, kind: state, use: primary }
     resource ordersState   { for: Orders,   kind: state, use: primary }
@@ -164,7 +164,7 @@ import "./shared/money.ddd"
 import "./orders.ddd"
 
 system Shop {
-    subdomain Sales { context Orders { … } }
+    subdomain Sales { context Orders has handlers { … } }
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api {
@@ -185,7 +185,7 @@ enum Currency { USD, EUR, GBP }
 
 ```ddd
 // orders.ddd
-context Orders {
+context Orders has handlers {
     aggregate Order is optimisticallyConcurrent {
         total: Money            // root-level Money resolves here
         currency: Currency
@@ -1169,7 +1169,7 @@ call inside a `find … where` stays queryable.
 function isBlank(s: string): bool = s.trim().length == 0
 function withTax(amount: int, pct: int): int = amount + (amount * pct).divTrunc(100)
 
-context Sales {
+context Sales has handlers {
   aggregate Invoice is optimisticallyConcurrent {
     customerName: string
     net: int
@@ -2276,7 +2276,7 @@ Warnings (non-fatal):
 ## A complete example
 
 ```ddd
-context Sales {
+context Sales has handlers {
 
     enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 

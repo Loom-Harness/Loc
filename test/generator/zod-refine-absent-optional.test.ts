@@ -58,7 +58,6 @@ const SOURCE = `
     }
     api TrackingApi has routes(of: Work)
     ui Console has scaffold(subdomains: [Work], api: [TrackingApi]) {
-      api Tracking: TrackingApi
     }
     storage db { type: postgres }
     resource st { for: Tracking, kind: state, use: db }
@@ -67,7 +66,7 @@ const SOURCE = `
       platform: web
       design: mantine
       targets: nodeApi
-      ui: Console { Tracking: nodeApi }
+      ui: Console { TrackingApi: nodeApi }
       port: 3000
     }
   }

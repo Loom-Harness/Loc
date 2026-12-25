@@ -33,12 +33,11 @@ const STAGE2 = `
     resource orderingState { for: Ordering, kind: state, use: primarySql }
     ui Web {
       framework: vue
-      api Sales: SalesApi
       page OrderDetail {
         route: "/orders/:id"
         state { message: string = "" }
         action submit() {
-          match await Sales.Order.placeOrder() {
+          match await SalesApi.Order.placeOrder() {
             Order o => { message := o.code }
             Failed f => { message := f.reason }
           }
@@ -57,7 +56,7 @@ const STAGE2 = `
       platform: web
       design: vuetify
       targets: api
-      ui: Web { Sales: api }
+      ui: Web { SalesApi: api }
       port: 3001
     }
   }

@@ -26,7 +26,7 @@ function model(platform: string, layout: Layout, extra = ""): string {
   return `
 system Fleets {
   subdomain D {
-    context Fleet {
+    context Fleet has handlers {
       abstract aggregate Vehicle is softDeletable {
         name: string
         plate: string

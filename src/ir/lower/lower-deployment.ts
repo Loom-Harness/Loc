@@ -5,7 +5,7 @@ import { defaultsFor } from "../../platform/adapter-metadata.js";
 import { descriptorFor } from "../../platform/metadata.js";
 import { frameworkFacts } from "../../platform/target-facts.js";
 import { parseBuiltinDesignRef } from "../../util/builtin-formats.js";
-import type { DeployableIR, Platform, TenantSourceIR, UiParamBindingIR } from "../types/loom-ir.js";
+import type { DeployableIR, Platform, TenantSourceIR } from "../types/loom-ir.js";
 import { qualifyDesign, qualifyPlatform } from "./lower-platform.js";
 import { originFor } from "./origin.js";
 
@@ -34,7 +34,7 @@ export function lowerDeployable(d: Deployable): DeployableIR {
   const uiName =
     d.uiSugar?.ref?.ref?.name ?? d.uiCompose?.ref?.ref?.name ?? firstHostedUi?.name ?? undefined;
   // Page-metamodel UI binding.  The grammar accepts two surface forms —
-  // `ui: WebApp` (sugar) and `ui: WebApp { Sales: salesApi }` (compose).
+  // `ui: WebApp` (sugar) and `ui: WebApp { SalesApi: backend }` (compose).
   // Both lower to the same `uiName` + optional `uiFramework` here.
   // `uiName` is computed above so the `design` default can branch on it
   // for a backend that embeds a ui only when bound.  Validator enforces that
@@ -64,12 +64,6 @@ export function lowerDeployable(d: Deployable): DeployableIR {
       : qualifyDesign(d.design);
   // Explicit api composition.
   const serves = (d.serves ?? []).map((r) => r.ref?.name ?? "").filter(Boolean);
-  const uiBindings = (d.uiCompose?.bindings ?? []).map(
-    (b): UiParamBindingIR => ({
-      paramName: b.name,
-      sourceDeployableName: b.source?.ref?.name ?? "",
-    }),
-  );
   // D-STORAGE-SPLIT: `contexts:` clause references bounded contexts
   // directly; `dataSources:` clause references the (context, kind)
   // bindings the deployable hosts.
@@ -105,7 +99,6 @@ export function lowerDeployable(d: Deployable): DeployableIR {
     uiFramework,
     hostedUiNames,
     serves,
-    uiBindings,
     favicon: d.favicon,
     ...(d.gathers.length > 0
       ? {

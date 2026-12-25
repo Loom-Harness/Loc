@@ -155,6 +155,7 @@ system Cross {
           send CreateShipment { orderCode: o.code }
         }
       }
+      response ShipmentResponse { orderCode: string, rowVersion: int }
     }
   }
   api OrdersApi has routes(of: Sales)

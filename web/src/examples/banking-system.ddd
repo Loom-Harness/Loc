@@ -161,8 +161,8 @@ system BankingSystem {
         create(fromAccount: Account id, toAccount: Account id, amount: Money) {
           precondition transferAmountMustBePositive: amount.amount > 0
           precondition transferMustBeBetweenTwoDifferentAccounts: fromAccount != toAccount
-          send WithdrawAccountCommand { id: fromAccount, amount: amount }
-          send DepositAccountCommand { id: toAccount, amount: amount }
+          send WithdrawAccount { id: fromAccount, amount: amount }
+          send DepositAccount { id: toAccount, amount: amount }
         }
       }
     }
@@ -180,7 +180,7 @@ system BankingSystem {
     dataSources: [bankingState] port: 3000
     serves: BankingApi
   }
-  deployable webApp { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+  deployable webApp { platform: web design: mantine targets: api ui: WebApp { BankingApi: api } port: 3001 }
 }
 
 solution SOL-001 for US-001 {

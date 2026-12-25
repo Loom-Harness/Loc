@@ -23,6 +23,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -36,7 +37,8 @@ async function irErrors(source: string) {
   );
 }
 
-const sys = (subdomains: string) => `
+const sys = (subdomains: string) =>
+  bindUiApis(`
 system X {
   user { id: string  permissions: string[] }
   auth { enforcement: opt, oidc { issuer: env("I") clientId: env("C") } }
@@ -54,11 +56,11 @@ ${subdomains}
   deployable api { platform: node, contexts: [C], dataSources: [r], auth: required, port: 3000, serves: none }
   deployable web { platform: web design: mantine, targets: api, ui: Web, auth: ui, port: 3001 }
 }
-`;
+`);
 
 const ONE_SUBDOMAIN = sys(`  subdomain S {
     permissions { read }
-    context C {
+    context C has handlers {
       aggregate Thing is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
     }
   }`);
@@ -67,7 +69,7 @@ const ONE_SUBDOMAIN = sys(`  subdomain S {
  *  from a ui, so it must NOT resolve to either one. */
 const AMBIGUOUS = sys(`  subdomain S {
     permissions { read }
-    context C {
+    context C has handlers {
       aggregate Thing is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
     }
   }
@@ -118,7 +120,8 @@ describe("a page `requires` gate resolves `permissions.<name>`", () => {
 
 const TYPO = "currentUser.permissions.contains(permissions.nope)";
 
-const inContext = (member: string, ui = "") => `
+const inContext = (member: string, ui = "") =>
+  bindUiApis(`
 system M {
   user { id: guid  role: string  permissions: string[] }
   subdomain D {
@@ -133,7 +136,7 @@ system M {
   }
   api A { with routes(of: D) }
   ${ui}
-}`;
+}`);
 
 const inAggregate = (member: string) =>
   inContext("").replace("name: string }", `name: string  ${member} }`);

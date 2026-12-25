@@ -35,6 +35,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
 /** A page hosting BOTH forms — the operation's and the workflow's — on the four
@@ -47,7 +48,7 @@ const FRONTENDS: ReadonlyArray<readonly [string, string]> = [
   ["WA", "angular"],
 ];
 
-const COLLIDING = `
+const COLLIDING = bindUiApis(`
 system P {
   api Pub has routes(of: S)
   subdomain S { context C has handlers {
@@ -60,7 +61,7 @@ system P {
     }
     workflow scheduleWorkOrder {
       create(workOrder: WorkOrder id, technician: Tech id, at: datetime) {
-        send ScheduleWorkOrderCommand { id: workOrder, tech: technician, at: at }
+        send ScheduleWorkOrder { id: workOrder, tech: technician, at: at }
       }
     }
   } }
@@ -69,7 +70,6 @@ system P {
 ${FRONTENDS.map(
   ([ui, fw]) => `  ui ${ui} {
     ${fw === "react" ? "" : `framework: ${fw}`}
-    api P: Pub
     page Sched {
       route: "/sched/:id"
       body: Stack {
@@ -82,12 +82,12 @@ ${FRONTENDS.map(
 ).join(
   "",
 )}  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Pub, port: 3000 }
-  deployable web { platform: web design: mantine, targets: api, ui: W { P: api }, port: 3001 }
-  deployable webv { platform: web design: vuetify, targets: api, ui: WV { P: api }, port: 3002 }
-  deployable webs { platform: web design: shadcnSvelte, targets: api, ui: WS { P: api }, port: 3003 }
-  deployable weba { platform: web design: angularMaterial, targets: api, ui: WA { P: api }, port: 3004 }
+  deployable web { platform: web design: mantine, targets: api, ui: W, port: 3001 }
+  deployable webv { platform: web design: vuetify, targets: api, ui: WV, port: 3002 }
+  deployable webs { platform: web design: shadcnSvelte, targets: api, ui: WS, port: 3003 }
+  deployable weba { platform: web design: angularMaterial, targets: api, ui: WA, port: 3004 }
 }
-`;
+`);
 
 /** The same system with the collision removed — the workflow renamed so no
  *  `<Op><Agg>` spells it.  Every emitted name must be the historical one. */

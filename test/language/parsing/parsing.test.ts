@@ -245,7 +245,7 @@ describe("parsing & validation of examples", () => {
         }
 
         subdomain Sales {
-          context Orders {
+          context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
@@ -293,7 +293,7 @@ describe("parsing & validation of examples", () => {
           role: string
         }
         subdomain Sales {
-          context Orders {
+          context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() requires currentUser.role == manager {
@@ -322,7 +322,7 @@ describe("parsing & validation of examples", () => {
             ordersCancel,
             ordersRead
           }
-          context Orders {
+          context Orders has handlers {
             aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
@@ -405,7 +405,7 @@ describe("page metamodel — grammar smoke tests", () => {
   it("parses a `ui` block with a `scaffold modules: …` directive", async () => {
     const { errors } = await parseSnippet(`
       system Acme {
-        subdomain Sales { context S { } }
+        subdomain Sales { context S has handlers { } }
         ui WebApp has scaffold(subdomains: [Sales]) {
         }
       }
@@ -426,7 +426,7 @@ describe("page metamodel — grammar smoke tests", () => {
   it("parses a deployable's empty-block `ui:` sugar binding", async () => {
     const { errors } = await parseSnippet(`
       system Acme {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp { }
         deployable api {
           platform: dotnet
@@ -449,7 +449,7 @@ describe("page metamodel — grammar smoke tests", () => {
     // diagnostics).
     const { parserErrors } = await parseRaw(`
       system Acme {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp { }
         deployable api {
           platform: web
@@ -466,7 +466,7 @@ describe("page metamodel — grammar smoke tests", () => {
   it("parses the replacement idiom: `framework:` on the ui decl + `ui:` sugar mount", async () => {
     const { parserErrors } = await parseRaw(`
       system Acme {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui WebApp { framework: react }
         deployable api {
           platform: web
@@ -557,7 +557,7 @@ describe("page metamodel — grammar smoke tests", () => {
           }
         }
         subdomain M {
-          context C {
+          context C has handlers {
             enum Status { Draft, Confirmed }
             aggregate Order is optimisticallyConcurrent {
               status: Status
@@ -580,7 +580,7 @@ describe("page metamodel — grammar smoke tests", () => {
     const { errors } = await parseSnippet(`
       system Acme {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Order is optimisticallyConcurrent {
               total: int
               operation noop() {
@@ -619,7 +619,7 @@ describe("page metamodel — grammar smoke tests", () => {
     // so the existing e2e test surface keeps parsing.
     const { errors } = await parseSnippet(`
       system Acme {
-        subdomain M { context C { } }
+        subdomain M { context C has handlers { } }
         ui A { }
         deployable api {
           platform: dotnet
@@ -648,7 +648,7 @@ describe("page metamodel — grammar smoke tests", () => {
     const { errors } = await parseSnippet(`
       system Acme {
         subdomain M {
-          context C {
+          context C has handlers {
             event Tick {
               order: int,
               label: string,
@@ -671,7 +671,7 @@ describe("page metamodel — grammar smoke tests", () => {
     const { errors } = await parseSnippet(`
       system Acme {
         subdomain M {
-          context C {
+          context C has handlers {
             enum Status { Open, Closed }
             aggregate Order is optimisticallyConcurrent {
               state: Status
@@ -692,7 +692,7 @@ describe("page metamodel — grammar smoke tests", () => {
     const { errors } = await parseSnippet(`
       system Acme {
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Post is optimisticallyConcurrent {
               title: string
               body: string
@@ -713,7 +713,7 @@ describe("page metamodel — grammar smoke tests", () => {
       system Acme {
         theme { primary: "#3b82f6" }
         subdomain M {
-          context C {
+          context C has handlers {
             aggregate Metric is optimisticallyConcurrent {
               primary: bool
               search: string
@@ -750,7 +750,7 @@ describe("page metamodel — grammar smoke tests", () => {
       }
       system Shop {
         subdomain Identity {
-          context Auth {
+          context Auth has handlers {
             aggregate LoginSession {
               operation start() {}
               test "successful start" verifies TC-001 { expect(1 + 1).toBe(2) }
@@ -790,7 +790,7 @@ describe("page metamodel — grammar smoke tests", () => {
       `
       requirement US-001 { type: UserStory  title: "x" }
       system S {
-        subdomain M { context C { aggregate A { operation go() {} } } }
+        subdomain M { context C has handlers { aggregate A { operation go() {} } } }
         deployable api { platform: node  contexts: [C]  serves: none }
       }
       solution SOL-001 for US-001 { entitles [ M.C.A.go, api ] }
@@ -813,7 +813,7 @@ describe("page metamodel — grammar smoke tests", () => {
       `
       requirement US-001 { type: UserStory  title: "x" }
       system Shop {
-        subdomain Identity { context Auth { aggregate LoginSession { operation start() {} } } }
+        subdomain Identity { context Auth has handlers { aggregate LoginSession { operation start() {} } } }
       }
       testCase TC-001 verifies US-001 {
         covers [ Identity.Auth.LoginSession.nonexistent ]

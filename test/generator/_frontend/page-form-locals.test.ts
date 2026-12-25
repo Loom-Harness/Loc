@@ -24,6 +24,7 @@
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { buildLoomModel } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -52,20 +53,21 @@ const DOMAIN = `
 
 async function formDiags(framework: string, body: string): Promise<string[]> {
   const selfHosted = framework === "feliz" || framework === "flutter";
-  const loom = await buildLoomModel(`
+  const loom = await buildLoomModel(
+    bindUiApis(`
     system Demo {
       ${DOMAIN}
       ui Web {
         ${selfHosted ? "" : `framework: ${framework}`}
-        api C: Api
         page Probe { route: "/probe" body: ${body} }
       }
       storage loomDb { type: postgres }
       resource st { for: C, kind: state, use: loomDb }
       deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-      deployable web { platform: ${selfHosted ? framework : "web"}${designClauseFor(framework)}, targets: api, ui: Web { C: api }, port: 3001 }
+      deployable web { platform: ${selfHosted ? framework : "web"}${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
     }
-  `);
+  `),
+  );
   return validateLoomModel(loom)
     .filter((d) => d.code === "loom.page-form-locals-unsupported")
     .map((d) => d.message);

@@ -23,6 +23,7 @@ import {
   type Projection,
 } from "../../../language/generated/ast.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
+import { apisOfUi } from "../../../language/ui-apis.js";
 import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
 import { isMoneyTypeRef } from "../../../util/money-algebra.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
@@ -74,15 +75,11 @@ import {
 } from "./_handlers-shared.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
 
-/** The ui's first api handle (`api <name>: <Api>`), or `undefined` when the ui
- *  serves no api — the receiver root the scaffolded aggregate queries reach
- *  through (`<handle>.<Agg>.all`).  Macro-time twin of the expander's
- *  `findApiHandleFor` (first-api-param-wins). */
+/** The first api the ui calls or is bound to, or `undefined` when it names
+ *  none — the receiver root the aggregate-shaped scaffold reads go through
+ *  (`SalesApi.Order.all`) on a frozen target. */
 function firstApiHandle(ui: Ui): string | undefined {
-  for (const m of ui.members) {
-    if (m.$type === "UiApiParam") return m.name;
-  }
-  return undefined;
+  return apisOfUi(ui)[0]?.name;
 }
 
 /** Every deployable that hosts the ui, found by name: macros run before linking. */
@@ -185,7 +182,7 @@ export function areaForAggregate(
  *     (`extends`) aggregates keep the unbounded `T[]` (their read path can't be
  *     a plain SQL `LIMIT/OFFSET` page), so their scaffold list stays
  *     CLIENT-paged. */
-export function aggregateHasPagedFindAll(agg: Aggregate): boolean {
+function aggregateHasPagedFindAll(agg: Aggregate): boolean {
   return (
     agg.persistedAs !== "eventLog" &&
     (declaredShapeOf(agg) ?? "relational") === "relational" &&
@@ -342,7 +339,11 @@ export function workflowIsObservable(wf: Workflow): boolean {
  *  are born from triggers, not a form).  Mirrors `pagesForAggregate`'s
  *  List/Detail; the bodies are built by `scaffoldInstanceList` /
  *  `scaffoldInstanceDetails` in `_body-builders.ts`. */
-export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[] {
+export function pagesForWorkflowInstances(
+  wf: Workflow,
+  routed?: string,
+  facts?: MacroFacts,
+): Page[] {
   // `has handlers` writes `List<W>Instances` / `Get<W>Instance`; the pages read them as the api's
   // routes when a routing api exists.
   const ctx = wf.$container as BoundedContext | undefined;
@@ -351,6 +352,8 @@ export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[]
     headerCalls(ctx.header).some((c) => c.name === "handlers") &&
     instanceReadTargets(ctx).some((t) => t.workflow === wf);
   const api = handled ? routed : undefined;
+  // `List<W>Instances` answers a page wherever live targets alone read it.
+  const paged = api !== undefined && (facts?.servedLive?.(ctx?.name ?? "") ?? true);
   const slug = snake(wf.name);
   const wfName = wf.name;
   // The workflow's HEADER gate guards `GET /workflows/<wf>/instances[/{id}]`
@@ -372,7 +375,8 @@ export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[]
       name: `${upperFirst(wfName)}InstancesList`,
       route: `/workflows/${slug}/instances`,
       requires: gate(),
-      body: scaffoldInstanceList(wf, api),
+      body: scaffoldInstanceList(wf, api, paged),
+      ...(paged ? { state: [{ name: "pageNum", type: "int", init: 1 } as const] } : {}),
       menu: {
         section: menuSection(wf),
         label: stringLit(`${humanize(wfName)} Instances`),

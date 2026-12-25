@@ -448,9 +448,8 @@ export function walkBody(
    *  "unknown component" placeholder.  Required for cross-component
    *  composition (one component invoking another). */
   userComponents: ReadonlyMap<string, readonly ParamIR[]> = new Map(),
-  /** UI api parameters.  Each entry maps a local
-   *  handle (e.g. `Sales`) to an api name (e.g. `SalesApi`).
-   *  Body refs of the form `<paramName>.<aggregate>.<op>` get
+  /** The apis the ui names.  Body refs of the form
+   *  `<Api>.<aggregate>.<op>` get
    *  detected by the walker, hoisted to a hook call at page top,
    *  and rewritten to the local hook variable. */
   apiParams: ReadonlyArray<UiApiParamIR> = [],

@@ -319,6 +319,11 @@ export function tsProjectionFind(projection: string): string {
   return REPOSITORY_MEMBERS.has(name) ? `${name}_` : name;
 }
 
+/** The repository method that runs one page of it. */
+export function tsProjectionPageFind(projection: string): string {
+  return `${lowerFirst(projection)}Page`;
+}
+
 /** The variable or parameter a function holds the repository `repoName` in.  A
  *  repository is named by its aggregate's plural, which may be a reserved word. */
 export function tsRepoHandle(repoName: string): string {

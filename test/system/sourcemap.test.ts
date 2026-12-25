@@ -82,7 +82,7 @@ system SourceMapDemo {
       workflow confirmOrder {
         create(orderId: Order id) {
           let order = Order.get(orderId)
-          send ConfirmOrderCommand { id: order.id }
+          send ConfirmOrder { id: order.id }
         }
       }
 
@@ -94,7 +94,7 @@ system SourceMapDemo {
       workflow archiveOrder transactional {
         create(productId: Product id) {
           let product = Product.get(productId)
-          send DiscontinueProductCommand { id: product.id }
+          send DiscontinueProduct { id: product.id }
         }
       }
 
@@ -117,7 +117,7 @@ system SourceMapDemo {
         create(orderId: Order id) { }
         on(o: OrderPlaced) by o.order {
           let placed = Order.get(o.order)
-          send ConfirmOrderCommand { id: placed.id }
+          send ConfirmOrder { id: placed.id }
         }
       }
 
@@ -160,7 +160,7 @@ const BACKENDS: readonly Backend[] = ["node", "dotnet", "python", "java", "elixi
 const DEPLOYABLES: Record<Backend, string> = {
   node: [
     "  deployable honoApi  { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }",
-    "  deployable reactApp { platform: web design: mantine targets: honoApi ui: SalesUi port: 3001 }",
+    "  deployable reactApp { platform: web design: mantine targets: honoApi ui: SalesUi { SalesApi: honoApi } port: 3001 }",
   ].join("\n"),
   dotnet:
     "  deployable dotnetApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }",
@@ -168,7 +168,7 @@ const DEPLOYABLES: Record<Backend, string> = {
     "  deployable pythonApi { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }",
   java: "  deployable javaApi { platform: java contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8081 }",
   elixir:
-    "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi serves: SalesApi port: 4000 }",
+    "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi { SalesApi: phoenixApi } serves: SalesApi port: 4000 }",
 };
 
 const sourceOn = (platform: Backend): string => `${HEAD}\n${DEPLOYABLES[platform]}\n}\n`;
@@ -771,7 +771,7 @@ describe("debug/sourcemap.json", () => {
   // machinery (`statementSubRegions` + `SourceMapRecorder.fragment`) via the
   // shared `renderWorkflowStmtChunks` spine.  `confirmOrder`'s `create` body
   // has 2 statements (`let order = Order.get(orderId)` then
-  // `send ConfirmOrderCommand`); both carry `origin` at lowering.
+  // `send ConfirmOrder`); both carry `origin` at lowering.
   //
   // Unlike the op-body case, three of the four covered backends (node,
   // python, java) emit the workflow body into a POOLED file shared by every
@@ -891,7 +891,7 @@ describe("debug/sourcemap.json", () => {
 
     // Each statement region's origin resolves to a span whose text contains
     // that statement's own distinctive token, in source order.
-    const tokens = ["Order.get(", "send ConfirmOrderCommand"];
+    const tokens = ["Order.get(", "send ConfirmOrder"];
     stmtRegions.forEach((r, i) => {
       const resolved = wireSourceOf(r.origin);
       expect(resolved, `stmt region ${i} origin never resolves to a source span`).toBeDefined();
@@ -903,7 +903,7 @@ describe("debug/sourcemap.json", () => {
   // Milestone 12 (reactor-file recording) — the REACTOR-body analogue of the
   // Milestone 11 command-workflow-body case above.  `notifyPlaced`'s `on`
   // reactor has 2 statements (`let placed = Order.get(o.order)` then
-  // `send ConfirmOrderCommand`), riding the SAME `renderWorkflowStmtChunks` +
+  // `send ConfirmOrder`), riding the SAME `renderWorkflowStmtChunks` +
   // `statementSubRegions` + `fragment()` machinery, now extended onto the
   // reactor/event-create dispatch files: .NET's per-subscription
   // `<Wf>On<Event>Handler.cs` (whole-file + fragments), and the pooled
@@ -1025,7 +1025,7 @@ describe("debug/sourcemap.json", () => {
 
     // Each statement region's origin resolves to a span whose text contains
     // that statement's own distinctive token, in source order.
-    const tokens = ["Order.get(", "send ConfirmOrderCommand"];
+    const tokens = ["Order.get(", "send ConfirmOrder"];
     stmtRegions.forEach((r, i) => {
       const resolved = wireSourceOf(r.origin);
       expect(resolved, `stmt region ${i} origin never resolves to a source span`).toBeDefined();
@@ -1083,7 +1083,7 @@ describe("debug/sourcemap.json", () => {
     // read `span.start`/`span.end` off a wire span that is a TUPLE: both were
     // `undefined`, so `String.slice` returned the whole source and every
     // `toContain` was vacuous (M-T9.50).
-    const tokens = ["Product.get(", "send DiscontinueProductCommand"];
+    const tokens = ["Product.get(", "send DiscontinueProduct"];
     stmtRegions.forEach((r, i) => {
       const resolved = wireSourceOf(r.origin);
       expect(resolved, `stmt region ${i} origin never resolves`).toBeDefined();

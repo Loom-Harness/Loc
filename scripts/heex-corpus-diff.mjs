@@ -57,16 +57,16 @@ const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "
 const RENDERED = /_web\/(live|components)\//;
 
 /** Where `frontend-showcase-render.test.ts` injects its cell deployable. */
-const SHOWCASE_ANCHOR = `        ui: Admin
+const SHOWCASE_ANCHOR = `        ui: Admin { AccountsApi: api }
         port: 3003
         design: shadcn
     }`;
 
 /** The showcase uis, each bound back to the self-hosting Phoenix cell. */
 const SHOWCASE_UIS = {
-  Console: "ui: Console { Projects: feCell, Delivery: feCell, Accounts: feCell }",
+  Console: "ui: Console { ProjectsApi: feCell }",
   Ops: "ui: Ops",
-  Admin: "ui: Admin",
+  Admin: "ui: Admin { AccountsApi: feCell }",
 };
 
 const showcaseCell = (binding) => `    deployable feCell {

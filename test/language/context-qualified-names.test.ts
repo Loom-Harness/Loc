@@ -14,13 +14,13 @@ import { parseString, parseValid } from "../_helpers/parse.js";
 const model = (q: (ctx: string) => string) => `
 system S {
   subdomain Sales {
-    context Customers {
+    context Customers has handlers {
       aggregate Customer is optimisticallyConcurrent, has crud { name: string  tier: Tier }
       published enum Tier { Gold, Silver }
       published valueObject Addr { city: string }
       published event CustomerJoined { customer: Customer id }
     }
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         customer: ${q("Customers")}Customer id
         tier: ${q("Customers")}Tier
@@ -43,7 +43,7 @@ system S {
         on(e: ${q("Customers")}CustomerJoined) { }
       }
     }
-    context Reports {
+    context Reports has handlers {
       projection Names {
         n: int
         from ${q("Customers")}Customer as c

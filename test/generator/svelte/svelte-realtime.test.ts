@@ -29,7 +29,6 @@ system RealtimeSvelteShop {
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
     framework: svelte
-    api Fulfillment: FulfillmentApi
     on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
@@ -45,7 +44,7 @@ system RealtimeSvelteShop {
     platform: web
     design: shadcnSvelte
     targets: backend
-    ui: WebApp { Fulfillment: backend }
+    ui: WebApp
     port: 3001
   }
 }

@@ -54,7 +54,7 @@ system S {
       workflow closeOrder {
         orderRef: Order id
         ${trigger} {
-          send FinishOrderCommand { id: ${trigger.startsWith("create(orderRef") ? "orderRef" : "e.order"} }
+          send FinishOrder { id: ${trigger.startsWith("create(orderRef") ? "orderRef" : "e.order"} }
         }
       }
     }
@@ -76,7 +76,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     expect(hit).toHaveLength(1);
     expect(hit[0]!.severity).toBe("warning");
     expect(hit[0]!.message).toContain("closeOrder.create(e: Shipped)");
-    expect(hit[0]!.message).toContain("the command 'FinishOrderCommand'");
+    expect(hit[0]!.message).toContain("the command 'FinishOrder'");
     expect(hit[0]!.message).toContain(`currentUser.isSystem || ${CLAIMS_GATE}`);
   });
 
@@ -109,7 +109,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     expect(ast).toEqual([]);
     const hit = ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable");
     expect(hit).toHaveLength(1);
-    expect(hit[0]!.message).toContain("the command 'FinishOrderCommand'");
+    expect(hit[0]!.message).toContain("the command 'FinishOrder'");
     expect(hit[0]!.message).toContain(`\`requires currentUser.isSystem || ${CLAIMS_GATE}\``);
     const admitted = await diags(src(`currentUser.isSystem || ${CLAIMS_GATE}`));
     expect(admitted.ast).toEqual([]);
@@ -198,14 +198,14 @@ system Sweeper {
           ${
             read === "scoped" || read === "anyTenant"
               ? `let js = Job.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
-          for j in js { ${read === "anyTenant" ? "with currentTenant = j.tenantId { send CloseJobCommand { id: j.id } }" : "send CloseJobCommand { id: j.id }"} }`
+          for j in js { ${read === "anyTenant" ? "with currentTenant = j.tenantId { send CloseJob { id: j.id } }" : "send CloseJob { id: j.id }"} }`
               : `let j = Job.find(ByCode("x"))${read === "findAnyTenant" ? " ignoring tenantOwned" : ""}
-          if let k = j { ${read === "findAnyTenant" ? "with currentTenant = k.tenantId { send CloseJobCommand { id: k.id } }" : "send CloseJobCommand { id: k.id }"} }`
+          if let k = j { ${read === "findAnyTenant" ? "with currentTenant = k.tenantId { send CloseJob { id: k.id } }" : "send CloseJob { id: k.id }"} }`
           }
         }
       }
     }
-    context Accounts {
+    context Accounts has handlers {
       aggregate Organization has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
@@ -235,11 +235,11 @@ describe("loom.timer-tenant-read (ruling D1)", () => {
       .replace(
         `create(t: SweepTick) by t.sweep {
           let js = Job.all(ByCode("x"))
-          for j in js { send CloseJobCommand { id: j.id } }
+          for j in js { send CloseJob { id: j.id } }
         }`,
         `create(t: SweepTick) by t.sweep {
           let j = Job.get(t.job)
-          send CloseJobCommand { id: j.id }
+          send CloseJob { id: j.id }
         }`,
       )
       .replace(
@@ -286,7 +286,7 @@ describe("loom.timer-tenant-read reads every read form", () => {
     timer("scoped")
       .replace(
         `let js = Job.all(ByCode("x"))
-          for j in js { send CloseJobCommand { id: j.id } }`,
+          for j in js { send CloseJob { id: j.id } }`,
         body,
       )
       .replace("workflow sweepRun {", `${members}\n      workflow sweepRun {`);
@@ -310,7 +310,7 @@ describe("loom.timer-tenant-read reads every read form", () => {
 
   it("accepts an `if let` source widened with `ignoring tenantOwned`", async () => {
     const body = `if let j = Job.find(ByCode("x")) ignoring tenantOwned {
-            with currentTenant = j.tenantId { send CloseJobCommand { id: j.id } }
+            with currentTenant = j.tenantId { send CloseJob { id: j.id } }
           }`;
     expect(await hits(withBody(body))).toEqual([]);
   });
@@ -318,7 +318,7 @@ describe("loom.timer-tenant-read reads every read form", () => {
   it("judges an `if let` over a bound local by the read that bound it", async () => {
     const body = `let x = Job.find(ByCode("x")) ignoring tenantOwned
           if let j = x {
-            with currentTenant = j.tenantId { send CloseJobCommand { id: j.id } }
+            with currentTenant = j.tenantId { send CloseJob { id: j.id } }
           }`;
     expect(await hits(withBody(body))).toEqual([]);
   });
@@ -336,7 +336,7 @@ describe("loom.timer-tenant-read reads every read form", () => {
           for o in all {
             with currentTenant = o.tenantId {
               let js = Job.all(ByCode("y"))
-              for j in js { send CloseJobCommand { id: j.id } }
+              for j in js { send CloseJob { id: j.id } }
             }
           }`;
     expect(await hits(withBody(body))).toEqual([]);

@@ -123,7 +123,7 @@ system DomainSvc {
       workflow RegisterAccount transactional {
         create(holder: string, balance: Money) {
           precondition Registration.isHolderFree(holder)
-          send CreateAccountCommand { holder: holder, balance: balance }
+          send CreateAccount { holder: holder, balance: balance }
         }
       }
 
@@ -135,8 +135,8 @@ system DomainSvc {
           // never changes what this workflow does; the point is that the call
           // is EMITTED, and compiles.
           precondition s.tier(money("0")) != ""
-          send WithdrawAccountCommand { id: source, amount: amount }
-          send DepositAccountCommand { id: dest, amount: amount }
+          send WithdrawAccount { id: source, amount: amount }
+          send DepositAccount { id: dest, amount: amount }
         }
       }
     }

@@ -27,6 +27,7 @@ import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
@@ -361,11 +362,11 @@ function apiErrorOf(
   ) as never;
 }
 
-const system = (t: Target) => `
+const system = (t: Target) =>
+  bindUiApis(`
   system S {${DOMAIN}
     ui Web {
       ${t.framework ? `framework: ${t.framework}` : ""}
-      api Work: WorkApi
       page NewTicket { route: "/new" body: CreateForm { of: Ticket } }
     }
     storage db { type: postgres }
@@ -375,10 +376,10 @@ const system = (t: Target) => `
       platform: ${t.platform}
       ${t.design ? `design: ${t.design}` : designClauseFor(t.platform)}
       targets: api
-      ui: Web { Work: api }
+      ui: Web
       port: 3005
     }
-  }`;
+  }`);
 
 /** The wire pointer → the form's dot-path (`/price/amount` → `price.amount`). */
 const fieldOf = (pointer: string): string => pointer.replace(/^\//, "").replaceAll("/", ".");

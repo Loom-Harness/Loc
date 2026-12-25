@@ -11,7 +11,7 @@ Every aggregate body lowers through one shared `lowerStatement`, so an `operatio
 `[private] operation name(params) [: ReturnType] [extern] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out.
 
 ```ddd
-context Orders {
+context Orders has handlers {
   enum Status { Draft, Placed, Done }
   event OrderConfirmed { order: Order id, at: datetime }
 
@@ -142,7 +142,7 @@ workflow assignJob {
   create(jobId: Job id, techId: Technician id) {
     let tech = Technician.get(techId)
     let job = Job.get(jobId)
-    send AssignJobCommand { id: jobId, assignTo: techId, skilled: tech.skills.contains(job.requiredSkill) }
+    send AssignJob { id: jobId, assignTo: techId, skilled: tech.skills.contains(job.requiredSkill) }
   }
 }
 ```
@@ -859,7 +859,7 @@ The full runnable example is [`examples/event-sourcing.ddd`](../../examples/even
 `operation foo(): X or Error { … return … }` declares an `or`-union return; instead of throwing, the body answers a designed-in outcome that the route translates: `return` a success, answered 200 (on a hand-written route, at the success status its api declares), and [`fail`](#fail--the-declared-error) a declared error, answered at its RFC-7807 status. Each answer is tagged at lowering with the variant whose structural shape matches the returned value. An `error` with no stdlib status and no `httpStatus <Error> -> <code>` line on the serving `api` defaults to **500** and warns (`loom.unmapped-error-status`).
 
 ```ddd
-context Orders {
+context Orders has handlers {
   error NotAllowed { reason: string }
   aggregate Order is optimisticallyConcurrent {
     status: Status
@@ -1135,12 +1135,11 @@ The frontend form awaits a remote operation and matches its result:
 
 ```ddd
 ui Console {
-  api Orders: OrdersApi
   page OrderPage(id: Order id) {
     route: "/orders/:id"
     state { message: string = "" }
     action place() {
-      match await Orders.Order.place() {
+      match await OrdersApi.Order.place() {
         Order o      => { message := "placed" }
         NotAllowed e => { message := e.reason }
       }
@@ -1150,7 +1149,7 @@ ui Console {
 }
 ```
 
-The `await` is the **effect marker**. A bare `Orders.Order.place()` in an action body is `loom.missing-effect-marker` (an error — every remote mutating command is awaited and its result matched); the same call inside a render-tree lambda is `loom.effect-in-lambda`; an instance op needs a `:id` route param in scope (`loom.instance-effect-needs-route-id`); the call's arguments must match the operation signature (`loom.match-await-arg-mismatch` / `loom.match-await-arg-type`). A context-local `error` resolves in an arm only when the page's `api X: Y` handle binds the context that owns it.
+The `await` is the **effect marker**. A bare `OrdersApi.Order.place()` in an action body is `loom.missing-effect-marker` (an error — every remote mutating command is awaited and its result matched); the same call inside a render-tree lambda is `loom.effect-in-lambda`; an instance op needs a `:id` route param in scope (`loom.instance-effect-needs-route-id`); the call's arguments must match the operation signature (`loom.match-await-arg-mismatch` / `loom.match-await-arg-type`). A context-local `error` resolves in an arm only when an api of the page's system routes the context that owns it.
 
 ::: tabs frontend
 == react
@@ -1442,7 +1441,7 @@ system Shop {
       workflow checkout transactional {
         orderId: Order id
         create(target: Order id) by target {
-          send PlaceOrderCommand { id: target }
+          send PlaceOrder { id: target }
         }
       }
 
@@ -1463,7 +1462,6 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui Web {
-    api Shop: ShopApi
     page Home {
       route: "/"
       state { count: int = 0 }
@@ -1472,7 +1470,7 @@ system Shop {
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable web { platform: web design: mantine targets: api ui: Web { Shop: api } port: 3001 }
+  deployable web { platform: web design: mantine targets: api ui: Web port: 3001 }
 }
 ```
 

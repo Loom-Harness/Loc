@@ -20,6 +20,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -32,7 +33,8 @@ const frameworkClause = (frontend: string): string =>
 
 /** A scaffolded aggregate with a `provenanced` `total`, served by a node
  *  backend and hosted on `frontend`. */
-const provScaffoldSystem = (frontend: string): string => `
+const provScaffoldSystem = (frontend: string): string =>
+  bindUiApis(`
   system ProvDemo {
     subdomain Ordering {
       context Ordering has handlers {
@@ -62,7 +64,7 @@ const provScaffoldSystem = (frontend: string): string => `
   }
 
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
 /** Concatenate every generated file so the assertions stay path-agnostic. */
 function allFiles(files: Map<string, string>): string {
@@ -150,7 +152,8 @@ describe("ProvenanceInfo — Angular renders an `@if (…; as prov)` disclosure"
 
 /** A HAND-WRITTEN detail page reading the provenanced `total` twice: once bare,
  *  once through the explicit `.value` hop.  Both must render the figure. */
-const bareReadSystem = (frontend: string): string => `
+const bareReadSystem = (frontend: string): string =>
+  bindUiApis(`
   system BareRead {
     api SalesApi has routes(of: Sales)
     subdomain Sales {
@@ -164,11 +167,10 @@ const bareReadSystem = (frontend: string): string => `
     storage primary { type: postgres }
     ui Web {
       ${frameworkClause(frontend)}
-      api A: SalesApi
       page OrderDetail(id: Order id) {
         route: "/orders/:id"
         body: QueryView {
-          of: A.Order.byId(id),
+          of: SalesApi.Order.byId(id),
           data: o => Stack { Text { o.total }, Text { string(o.total.value) } }
         }
       }
@@ -178,11 +180,11 @@ const bareReadSystem = (frontend: string): string => `
       platform: node, contexts: [Orders], dataSources: [ordersState],
       serves: SalesApi, port: 3000
     }
-    deployable web { platform: ${hostFor(frontend)}${designClauseFor(frontend)}, targets: api, ui: Web { A: api }, port: 3001 }
+    deployable web { platform: ${hostFor(frontend)}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }
 
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
 /** The HEEx twin — Phoenix LiveView is fullstack, so the ui is hosted ON the
  *  elixir backend rather than on a separate frontend deployable. */
@@ -199,11 +201,10 @@ const bareReadHeex = `
     }
     storage primary { type: postgres }
     ui Web {
-      api A: SalesApi
       page OrderDetail(id: Order id) {
         route: "/orders/:id"
         body: QueryView {
-          of: A.Order.byId(id),
+          of: SalesApi.Order.byId(id),
           data: o => Stack { Text { o.total }, Text { string(o.total.value) } }
         }
       }
@@ -211,7 +212,7 @@ const bareReadHeex = `
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable app {
       platform: elixir design: coreComponents, contexts: [Orders], dataSources: [ordersState],
-      serves: SalesApi, ui: Web { A: app }, port: 4000
+      serves: SalesApi, ui: Web { SalesApi: app }, port: 4000
     }
   }
 

@@ -11,5 +11,5 @@ system S {
     framework: react
     page Board { route: "/board"  body: QueryView { of: SubApi.listOrder(), data: rows => Text { "x" } } }
   }
-  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
+  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web { SubApi: svc }, port: 3001 }
 }

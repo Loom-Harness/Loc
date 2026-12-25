@@ -11,6 +11,7 @@
 //     already did.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
@@ -58,28 +59,28 @@ const DOMAIN = `
   api A has routes(of: Sup)
   storage db { type: postgres }
   resource st { for: T, kind: state, use: db }
-  ui W has scaffold(subdomains: [Sup], api: [A]) { api X: A }`;
+  ui W has scaffold(subdomains: [Sup], api: [A]) { }`;
 
 /** The static-bundle frameworks render on `platform: web`, named by the ui's
  *  `framework:`; feliz and flutter are their own platforms. */
 function spa(framework: Framework): string {
   const web = framework !== "feliz" && framework !== "flutter";
   const domain = web
-    ? DOMAIN.replace("{ api X: A }", `{ framework: ${framework} api X: A }`)
+    ? DOMAIN.replace("api: [A]) { }", `api: [A]) { framework: ${framework} }`)
     : DOMAIN;
-  return `system S {
+  return bindUiApis(`system S {
     roles { agent }
     ${domain}
     deployable api { platform: node, contexts: [T], dataSources: [st], serves: A, port: 3000, auth: required }
-    deployable web { platform: ${web ? "web" : framework}${designClauseFor(framework)}, targets: api, ui: W { X: api }, port: 3001, auth: ui }
-  }`;
+    deployable web { platform: ${web ? "web" : framework}${designClauseFor(framework)}, targets: api, ui: W, port: 3001, auth: ui }
+  }`);
 }
 
-const PHOENIX = `system S {
+const PHOENIX = bindUiApis(`system S {
   roles { agent }
   ${DOMAIN}
-  deployable app { platform: elixir design: coreComponents, contexts: [T], dataSources: [st], serves: A, ui: W { X: app }, port: 4000, auth: required }
-}`;
+  deployable app { platform: elixir design: coreComponents, contexts: [T], dataSources: [st], serves: A, ui: W, port: 4000, auth: required }
+}`);
 
 function file(files: Map<string, string>, path: string): string {
   const out = files.get(path);

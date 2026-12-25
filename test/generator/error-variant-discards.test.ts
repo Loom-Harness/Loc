@@ -78,7 +78,7 @@ describe("an error variant discards the operation's writes", () => {
     expect(slice(handler, 'case "Account": {', "break;")).toContain(
       "await accounts.save(account);",
     );
-    const fn = slice(src, "export async function dispatchWithdrawAccountCommand(", "\n}\n");
+    const fn = slice(src, "export async function dispatchWithdrawAccount(", "\n}\n");
     expectBefore(fn, "throw rollback;", "await deferredEvents.flush();");
   });
 

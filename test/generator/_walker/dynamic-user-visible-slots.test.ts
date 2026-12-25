@@ -13,9 +13,11 @@
 // it is still the author's user-visible text, so it binds as an expression.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const SYSTEM = (body: string, framework: string, pack: string): string => `
+const SYSTEM = (body: string, framework: string, pack: string): string =>
+  bindUiApis(`
   system Shop {
     api ShopApi has routes(of: Catalog)
     subdomain Catalog {
@@ -27,7 +29,6 @@ const SYSTEM = (body: string, framework: string, pack: string): string => `
     resource s { for: Cat, kind: state, use: db }
     ui WebApp {
       framework: ${framework}
-      api Shop: ShopApi
       page Home {
         route: "/"
         state { caption: string = "hi" }
@@ -36,10 +37,10 @@ const SYSTEM = (body: string, framework: string, pack: string): string => `
     }
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web {
-      platform: web design: "${pack}" targets: api ui: WebApp { Shop: api } port: 3005
+      platform: web design: "${pack}" targets: api ui: WebApp port: 3005
     }
   }
-`;
+`);
 
 async function pageOf(body: string, framework = "react", pack = "mantine"): Promise<string> {
   const files = await generateSystemFiles(SYSTEM(body, framework, pack));

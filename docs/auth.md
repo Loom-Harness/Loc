@@ -247,7 +247,7 @@ system Acme {
       ordersRead
     }
 
-    context Orders {
+    context Orders has handlers {
       enum OrderStatus { Draft, Confirmed, Cancelled }
 
       aggregate Customer is optimisticallyConcurrent { name: string }
@@ -1031,7 +1031,7 @@ subdomain Sales {
   // permission namespace, and `sales.approve` below is its qualified name.
   permissions { approve, manage }
 
-  context Orders {
+  context Orders has handlers {
     enum OrderStatus { Draft, Approved }
 
     policy CanApprove(cap: money): bool =
@@ -1292,7 +1292,7 @@ event's own fields.
 workflow touchLedgers {
   create() {
     let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
-    for l in rows { send TouchLedgerCommand { id: l.id } }  // under `deny write on Ledger` → 404, nothing changes
+    for l in rows { send TouchLedger { id: l.id } }  // under `deny write on Ledger` → 404, nothing changes
   }
 }
 ```
@@ -1301,7 +1301,7 @@ workflow touchLedgers {
 // loads its row through `getById` (the write-scope load) before the mutation
 await db.transaction(async (tx) => {
   for (const l of rows) {
-    await dispatchTouchLedgerCommand(tx, deferredEvents, { id: l.id });
+    await dispatchTouchLedger(tx, deferredEvents, { id: l.id });
   }
 });
 ```

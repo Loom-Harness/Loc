@@ -385,7 +385,7 @@ system AC {
       workflow fulfil {
         create(code: string) {
           let fetched = ${call}
-          send CreateShipmentCommand { orderCode: code }
+          send CreateShipment { orderCode: code }
         }
       }
     }
@@ -425,7 +425,7 @@ system AC {
   it("a client of a hand-written api calls only what it routes", async () => {
     const byHand = apiSrc(`orders.listOrder()`).replace(
       "api OrdersApi has routes(of: D)",
-      'api OrdersApi { route GET "/order/{id}" send Orders.GetOrderByIdQuery }',
+      'api OrdersApi { route GET "/order/{id}" send Orders.GetOrderById }',
     );
     const hits = validateLoomModel(await enriched(byHand)).filter(
       (d) => d.code === "loom.resource-verb-invalid",

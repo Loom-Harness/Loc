@@ -14,7 +14,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 const SOURCE = `
   system Shop {
     subdomain Sales {
-      context Orders {
+      context Orders has handlers {
         aggregate Customer is optimisticallyConcurrent, has crud {
           name: string
         }

@@ -29,13 +29,13 @@ system Billder {
 
   subdomain Billing {
     tenancy using Organization                  // the registry
-    context Catalog {                              // shared data: no marker
+    context Catalog has handlers {                              // shared data: no marker
       aggregate Plan is optimisticallyConcurrent { code: string  monthlyPrice: decimal }
     }
-    context Invoicing has multitenancy {           // tenant data
+    context Invoicing has multitenancy, handlers {           // tenant data
       aggregate Invoice is optimisticallyConcurrent { number: string  amountDue: decimal }
     }
-    context Accounts {
+    context Accounts has handlers {
       // The registry — named by `tenancy using`, no tenancy marker.  `has crud` is not
       // decoration: the signup bootstrap two sections down turns on `POST
       // /tenants` existing, and an aggregate with no `create` emits a
@@ -880,7 +880,7 @@ workflow sweepRun {
   sweep: Sweep id
   create(t: SweepTick) by t.sweep {
     let js = Job.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
-    for j in js { with currentTenant = j.tenantId { send CloseJobCommand { id: j.id } } }
+    for j in js { with currentTenant = j.tenantId { send CloseJob { id: j.id } } }
   }
 }
 ```
@@ -971,13 +971,13 @@ has one tenancy (`loom.tenancy-join-missing`).
 ```ddd
 subdomain Clinics {
   tenancy using Clinic
-  context ClinicDirectory { aggregate Clinic has crud { name: string } }
-  context Visits has multitenancy(Clinic) { aggregate Visit { patient: string } }
+  context ClinicDirectory has handlers { aggregate Clinic has crud { name: string } }
+  context Visits has multitenancy(Clinic), handlers { aggregate Visit { patient: string } }
 }
 subdomain Labs {
   tenancy using Lab
-  context LabDirectory { aggregate Lab has crud { name: string } }
-  context Samples has multitenancy(Lab) { aggregate Sample { code: string } }
+  context LabDirectory has handlers { aggregate Lab has crud { name: string } }
+  context Samples has multitenancy(Lab), handlers { aggregate Sample { code: string } }
 }
 subdomain Reference {                              // no tenancy: shared by both
   context Geo { aggregate Country { code: string } }
@@ -1031,14 +1031,14 @@ deployable of shared contexts takes no tenant line
 ```ddd
 subdomain Clinics {
   tenancy using Clinic
-  context ClinicDirectory {
+  context ClinicDirectory has handlers {
     aggregate Clinic has crud { name: string }
     seed default raw { Clinic north { id: "00000000-0000-4000-8000-00000000c001", name: "North" } }
   }
 }
 subdomain Labs {
   tenancy using Lab
-  context LabDirectory {
+  context LabDirectory has handlers {
     aggregate Lab has crud { name: string }
     seed default raw { Lab delta { id: "00000000-0000-4000-8000-00000000ab01", name: "Delta" } }
   }
@@ -1116,7 +1116,7 @@ them a tenant has no closed state, and nothing is checked.
 ```ddd
 subdomain Core {
   tenancy using Organization
-  context Accounts {
+  context Accounts has handlers {
     aggregate Organization is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
       name: string
       create(name: string) { name := name }
@@ -1339,7 +1339,7 @@ commandHandler PingHandler(cmd: Ping): int {
   return 1
 }
 workflow Notify {
-  on(e: Pinged) { send CreateNoticeCommand { text: e.text } }   // runs in `cmd.to`
+  on(e: Pinged) { send CreateNotice { text: e.text } }   // runs in `cmd.to`
 }
 ```
 
@@ -1559,7 +1559,7 @@ share grants write, every `create` of its record requires write access to the
 shared row, so a read grantee cannot write itself a write share:
 
 ```ddd
-context Catalog {
+context Catalog has handlers {
   aggregate Category is tenantOwned, optimisticallyConcurrent has crud { name: string }
   aggregate CategoryShare is tenantOwned, optimisticallyConcurrent has crud(updateOnly: true) {
     category: Category id
@@ -1696,7 +1696,7 @@ workflow remind {
   create(e: PlanRepriced) by e.plan {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
-      with currentTenant = o.tenantId { send CreateReminderCommand { invoice: o.number, note: "repriced" } }
+      with currentTenant = o.tenantId { send CreateReminder { invoice: o.number, note: "repriced" } }
     }
   }
 }
@@ -1707,7 +1707,7 @@ Inside `with currentTenant = o.tenantId { … }` the body runs in `o`'s tenant �
 ```ts
 await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
   void currentUser;
-  await dispatchCreateReminderCommand(db, events, { invoice: o.number, note: "repriced" });
+  await dispatchCreateReminder(db, events, { invoice: o.number, note: "repriced" });
 });
 ```
 

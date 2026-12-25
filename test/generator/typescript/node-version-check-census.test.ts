@@ -110,7 +110,7 @@ describe("node checksVersion census — emitted routes and saves", () => {
       .map(([, t]) => t)
       .join("\n");
     const dispatchFn = (opId: string): string | undefined => {
-      const name = `dispatch${opId[0]!.toUpperCase()}${opId.slice(1)}Command(`;
+      const name = `dispatch${opId[0]!.toUpperCase()}${opId.slice(1)}(`;
       const at = dispatchSrc.indexOf(`export async function ${name}`);
       return at < 0 ? undefined : dispatchSrc.slice(at, dispatchSrc.indexOf("\n}\n", at));
     };

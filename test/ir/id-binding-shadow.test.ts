@@ -251,7 +251,7 @@ system IdShadow {
       }
       workflow closeOrder {
         create(id: WorkOrder id) {
-          send CloseWorkOrderCommand { id: id }
+          send CloseWorkOrder { id: id }
         }
       }
     }

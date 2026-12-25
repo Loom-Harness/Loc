@@ -20,6 +20,7 @@
 
 import { describe, expect, it } from "vitest";
 import { API_BASE_PATH } from "../../../src/util/api-base.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -114,7 +115,8 @@ const TARGETS: readonly Target[] = [
   },
 ];
 
-const SRC = (t: Target) => `
+const SRC = (t: Target) =>
+  bindUiApis(`
 system Docs {
   api DocsApi has routes(of: Media)
   subdomain Media {
@@ -131,7 +133,6 @@ system Docs {
   resource docFiles { for: Documents, kind: objectStore, use: blobs }
   ui WebApp {
     ${t.framework ? `framework: ${t.framework}` : ""}
-    api Docs: DocsApi
     page NewAttachment {
       route: "/new"
       body: Stack { Heading { "New", level: 1 }, CreateForm { of: Attachment } }
@@ -143,9 +144,9 @@ system Docs {
     }
   }
   deployable api { platform: node contexts: [Documents] dataSources: [docState, docFiles] serves: DocsApi port: 3000 }
-  deployable web { platform: ${t.platform} targets: api ui: WebApp { Docs: api } port: 3005 ${t.design ? `design: ${t.design}` : designClauseFor(t.platform)} }
+  deployable web { platform: ${t.platform} targets: api ui: WebApp port: 3005 ${t.design ? `design: ${t.design}` : designClauseFor(t.platform)} }
 }
-`;
+`);
 
 /** Every multipart upload PATH a frontend source posts to, across the three
  *  spellings the targets use: `api.upload("<p>", …)`, the client's

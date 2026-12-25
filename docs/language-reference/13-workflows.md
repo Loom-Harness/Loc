@@ -106,7 +106,7 @@ There is no workflow `handle name(params) { body }` member: a named command entr
 workflow placeOrder {
   create(customerId: Customer id, placedAt: datetime) {
     let customer = Customer.get(customerId)        // load (must exist → 404)
-    let order: Order id = send CreateOrderCommand {    // the handler creates and saves it
+    let order: Order id = send CreateOrder {    // the handler creates and saves it
       customerId: customerId, status: Draft, placedAt: placedAt
     }
     emit OrderPlaced { order: order, at: placedAt }    // workflow-level event
@@ -131,7 +131,7 @@ async (c) => {
   const customers = new CustomerRepository(db, events);
   const customer = await customers.getById(customerId);
   await db.transaction(async (tx) => {
-    const order = (await dispatchCreateOrderCommand(tx, deferredEvents, { customerId: customerId, status: OrderStatus.Draft, placedAt: placedAt })) as unknown as Ids.OrderId;
+    const order = (await dispatchCreateOrder(tx, deferredEvents, { customerId: customerId, status: OrderStatus.Draft, placedAt: placedAt })) as unknown as Ids.OrderId;
     workflowEvents.push({ type: "OrderPlaced", order: order, at: placedAt });
   });
   await deferredEvents.flush();
@@ -170,7 +170,7 @@ async def place_order_workflow(body: PlaceOrderRequest, session: SessionDep) -> 
     customers = CustomerRepository(session, make_dispatcher(session))
     workflow_events: list[DomainEvent] = []
     await customers.get_by_id(customer_id)
-    order = await send_sales(session, CreateOrderCommand(customer_id=customer_id, status=OrderStatus.Draft, placed_at=placed_at))
+    order = await send_sales(session, CreateOrder(customer_id=customer_id, status=OrderStatus.Draft, placed_at=placed_at))
     workflow_events.append(OrderPlaced(order=order, at=placed_at))
     dispatcher = make_dispatcher(session)
     for event in workflow_events:
@@ -186,7 +186,7 @@ public void placeOrder(PlaceOrderRequest request) {
         var customerId = new CustomerId(request.customerId());
         var placedAt = Instant.parse(request.placedAt());
         var customer = customerRepository.getById(customerId);
-        OrderId order = salesBus.send(new CreateOrderCommand(customerId, OrderStatus.Draft, placedAt));
+        OrderId order = salesBus.send(new CreateOrder(customerId, OrderStatus.Draft, placedAt));
         eventPublisher.publishEvent(new OrderPlaced(order, placedAt));
         StructuredLog.event("workflow_completed", "info", "workflow", "placeOrder");
     }
@@ -200,7 +200,7 @@ def run(params, current_user) when is_map(params) do
   Logger.info("workflow_started", event: "workflow_started", workflow: "placeOrder")
   %{"customerId" => customer_id, "placedAt" => placed_at} = params
   with {:ok, _customer} <- Sales.get_customer(customer_id),
-       {:ok, order} <- ApiElixir.WorkflowSends.join(fn -> Sales.Bus.join({:create_order_command, %{"customerId" => customer_id, "status" => :Draft, "placedAt" => placed_at}}, current_user) end) do
+       {:ok, order} <- ApiElixir.WorkflowSends.join(fn -> Sales.Bus.join({:create_order, %{"customerId" => customer_id, "status" => :Draft, "placedAt" => placed_at}}, current_user) end) do
     Sales.Dispatcher.AfterCommit.dispatch(%Sales.Events.OrderPlaced{order: order, at: placed_at})
     Logger.info("workflow_completed", event: "workflow_completed", workflow: "placeOrder")
     {:ok, order}
@@ -217,7 +217,7 @@ A command-triggered `create` may answer its caller: declare a result type after 
 ```ddd
 workflow openAccount {
   create(owner: Customer id, number: string): Account id {
-    let account: Account id = send CreateAccountCommand { owner: owner, number: number, balance: 0 }
+    let account: Account id = send CreateAccount { owner: owner, number: number, balance: 0 }
     return account
   }
 }
@@ -243,7 +243,7 @@ async (c) => {
   …
   let workflowResult!: string;
   await db.transaction(async (tx) => {
-    const account = (await dispatchCreateAccountCommand(tx, deferredEvents, { owner: owner, number: number, balance: 0 })) as unknown as Ids.AccountId;
+    const account = (await dispatchCreateAccount(tx, deferredEvents, { owner: owner, number: number, balance: 0 })) as unknown as Ids.AccountId;
     workflowResult = account;
   });
   return c.json(workflowResult, 200);
@@ -274,7 +274,7 @@ return Ok(result.Value);
 @router.post("/open_account", status_code=200, operation_id="openAccountWorkflow", …)
 async def open_account_workflow(body: OpenAccountRequest, session: SessionDep) -> str:
     …
-    account = await send_banking(session, CreateAccountCommand(owner=owner, number=number, balance=0))
+    account = await send_banking(session, CreateAccount(owner=owner, number=number, balance=0))
     workflow_result = account
     return workflow_result
 ```
@@ -283,7 +283,7 @@ async def open_account_workflow(body: OpenAccountRequest, session: SessionDep) -
 // <context>/application/BankingWorkflows.java — the service returns the wire value
 public UUID openAccount(OpenAccountRequest request) {
     …
-    AccountId account = bankingBus.send(new CreateAccountCommand(owner, number, 0));
+    AccountId account = bankingBus.send(new CreateAccount(owner, number, 0));
     var workflowResult = account.value();
     return workflowResult;
 }
@@ -296,7 +296,7 @@ public UUID openAccount(@Valid @RequestBody OpenAccountRequest request) {
 == elixir
 ```elixir
 # lib/d/banking/workflows/open_account.ex — the declared result closes the `with` chain
-with {:ok, account} <- D.WorkflowSends.join(fn -> Banking.Bus.join({:create_account_command, %{"owner" => owner, "number" => number, "balance" => 0}}, current_user) end) do
+with {:ok, account} <- D.WorkflowSends.join(fn -> Banking.Bus.join({:create_account, %{"owner" => owner, "number" => number, "balance" => 0}}, current_user) end) do
   {:ok, account}
 end
 # lib/d_web/<api>/workflows_controller.ex
@@ -306,7 +306,7 @@ def respond_result(conn, other), do: respond(conn, other)
 ```
 ::: end
 
-A binding does not follow a later send, so a result that depends on what a command did reads the row again after it: `send WithdrawAccountCommand { id: src, amount: n }  let source = Account.get(src)  return source.balance`. The generated workflow form pages on all six frontends accept a 2xx with or without a body, so a result changes nothing on the UI side.
+A binding does not follow a later send, so a result that depends on what a command did reads the row again after it: `send WithdrawAccount { id: src, amount: n }  let source = Account.get(src)  return source.balance`. The generated workflow form pages on all six frontends accept a 2xx with or without a body, so a result changes nothing on the UI side.
 
 ### Expected failures
 
@@ -319,11 +319,11 @@ payload Receipt { left: int }
 workflow Pay transactional {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
     emit Attempted { account: account, amt: amt }
-    let r = send WithdrawAccountCommand { id: account, amt: amt }   // int or Insufficient
+    let r = send WithdrawAccount { id: account, amt: amt }   // int or Insufficient
     match r {
       int left => { return Receipt { left: left } }
       Insufficient e => {
-        send CreateNoteCommand { text: "declined" }
+        send CreateNote { text: "declined" }
         fail PaymentDeclined { available: amt - e.needed }
       }
     }
@@ -517,13 +517,12 @@ The workflow body draws from a narrowed statement set — distinct from an aggre
 
 A `commandHandler` / `queryHandler` body draws from the same set, minus own-state assignment: a handler has no state of its own, so `x := …` there is `loom.handler-unrecognised-statement` — change an aggregate through one of its operations (`let o = Order.get(id)` then `o.close()`).
 
-A `queryHandler` body also reads a workflow's running instances: `W.instances()` binds every instance, `W.instance(k)` the one keyed by `k` (its correlation field), with the instance route's 404 when there is none. The handler calls the same reader the `GET /workflows/<w>/instances[/{id}]` routes call, and the workflow's instance gate (`workflow W requires …`) runs first. The read is refused in a `commandHandler` or a workflow body (`loom.instance-read-placement`) and on a workflow that keeps no instance rows (`loom.instance-read-unobservable`).
+A `queryHandler` body also reads a workflow's running instances: `W.instance(k)` binds the one keyed by `k` (its correlation field), with the instance route's 404 when there is none. The handler calls the same reader the `GET /workflows/<w>/instances[/{id}]` routes call, and the workflow's instance gate (`workflow W requires …`) runs first. The read is refused in a `commandHandler` or a workflow body (`loom.instance-read-placement`) and on a workflow that keeps no instance rows (`loom.instance-read-unobservable`).
 
 ```ddd
 queryHandler FulfillmentAttempts(orderId: Order id): int {
-  let all = OrderFulfillment.instances()
   let one = OrderFulfillment.instance(orderId)
-  return one.attempts * 10 + all.count
+  return one.attempts * 10
 }
 ```
 
@@ -531,28 +530,24 @@ queryHandler FulfillmentAttempts(orderId: Order id): int {
 == node
 ```ts
 // <api>/routes.ts — readers exported from host/workflows.ts
-const all = await readOrderFulfillmentInstances(db);
 const one = await readOrderFulfillmentInstance(db, orderId);
 if (!one) throw new AggregateNotFoundError(`OrderFulfillment ${orderId} not found`);
 ```
 == dotnet
 ```csharp
 // <Context>/Application/Handlers/FulfillmentAttemptsHandler.cs
-var all = await global::D.Infrastructure.Persistence.FulfillmentWorkflowInstanceReads.ListOrderFulfillmentInstancesAsync(_instanceDb);
 var one = await global::D.Infrastructure.Persistence.FulfillmentWorkflowInstanceReads.GetOrderFulfillmentInstanceAsync(_instanceDb, command.OrderId.Value);
 if (one is null) throw new AggregateNotFoundException($"OrderFulfillment {command.OrderId.Value} not found");
 ```
 == java
 ```java
 // <context>/application/FulfillmentAttemptsHandler.java — injects FulfillmentWorkflowInstanceReads
-var all = workflowInstanceReads.listOrderFulfillmentInstances();
 var one = workflowInstanceReads.findOrderFulfillmentInstance(orderId.value())
     .orElseThrow(() -> new AggregateNotFoundException("OrderFulfillment " + orderId.value() + " not found"));
 ```
 == python
 ```python
 # app/<context>/service.py — readers from app/host/workflow_routes.py
-all = await read_order_fulfillment_instances(session)
 one = await read_order_fulfillment_instance(session, str(order_id))
 if one is None:
     raise AggregateNotFoundError(f"OrderFulfillment {order_id} not found")
@@ -560,21 +555,36 @@ if one is None:
 == elixir
 ```elixir
 # lib/d/fulfillment/handlers/fulfillment_attempts.ex — readers in D.Fulfillment.WorkflowInstanceReads
-with {:ok, all} <- {:ok, Fulfillment.WorkflowInstanceReads.order_fulfillment_instances()},
-     {:ok, one} <- (case Fulfillment.WorkflowInstanceReads.order_fulfillment_instance(order_id) do
+with {:ok, one} <- (case Fulfillment.WorkflowInstanceReads.order_fulfillment_instance(order_id) do
        nil -> {:error, {:not_found, "OrderFulfillment #{order_id} not found"}}
        row -> {:ok, row}
      end) do
 ```
 ::: end
 
-A `queryHandler` body reads a folded projection's rows too: `P.all()` binds every row, `P.get(k)` the row keyed by `k`, with the read route's 404 when there is none. The handler calls the reader the `GET /projections/<p>[/{key}]` routes call, so the projection's `requires` gate runs first and a tenant-scoped fold's read scope applies. A handler may return the rows as the projection itself (`: P` or `: P[]`); they go out as the projection's wire shape, the one its read routes serve. The read is refused in a `commandHandler` or a workflow body (`loom.projection-read-placement`). A projection's required field reads as its declared type: the fold seeds every new row.
+A handler that answers the rows themselves answers them a page at a time: it is declared `: T paged` (`<W>Instance` for the instances of `W`, a record `has handlers` declares), its body is the read and its `return`, and its route takes `?page=` (from 1) and `?pageSize=` (20 unless given). The rows come in the order of the correlation key, and `total` counts all of them.
 
-A query-time projection (computed per read, no `on(e)` folds) is read the same way on the reference backend (`platform: node`): `P.all()` binds the rows of one that answers rows, `P.get()` the one row of a whole-table aggregation, and `P(args).all()` / `P(args).get()` a parameterised one, its arguments typed against the declared parameters (a `string`, `int`, `long`, `bool` or `X id`). The handler calls the reader the derived `GET /projections/<p>` route calls. A read that does not fit the projection (a key, the wrong arity, `all()` over a one-row aggregation) is `loom.projection-read-shape`. A frozen backend refuses the read in a hand-written handler (`loom.target-frozen-unsupported`) and omits the handlers `handlers` writes, serving the slot through its derived route.
+```ddd
+queryHandler Fulfillments(): OrderFulfillmentInstance paged {
+  let r = OrderFulfillment.instances()
+  return r
+}
+```
+
+```ts
+// node — GET /fulfillments?page=2&pageSize=20
+{ "items": [{ "orderId": "…", "attempts": 1 }], "page": 2, "pageSize": 20, "total": 21, "totalPages": 2 }
+```
+
+`P.all()` and `P(args).all()` below page the same way, after the projection's `where` and `group by`. These two reads bring every row, so they stand nowhere else: a handler that returns the list (`: T[]`), or counts, filters or picks from it, is refused (`loom.instance-read-unpaged`, `loom.projection-read-unpaged`). For one row read `W.instance(k)` or `P.get(k)`; for a count or a sum declare a projection the database computes (`projection Totals { open: int  from OrderFulfillment as f  select open = count() }`) and read it with `Totals.get()`. In a context a frozen backend or a frozen ui serves, which has no page read, a handler may return the list or compute from it.
+
+A `queryHandler` body reads a folded projection's rows too: `P.get(k)` binds the row keyed by `k`, with the read route's 404 when there is none. The handler calls the reader the `GET /projections/<p>[/{key}]` routes call, so the projection's `requires` gate runs first and a tenant-scoped fold's read scope applies. A handler may return the rows as the projection itself (`: P` or `: P paged`); they go out as the projection's wire shape, the one its read routes serve. The read is refused in a `commandHandler` or a workflow body (`loom.projection-read-placement`). A projection's required field reads as its declared type: the fold seeds every new row.
+
+A query-time projection (computed per read, no `on(e)` folds) is read the same way on the reference backend (`platform: node`): `P.all()` answers a page of one that answers rows, `P.get()` binds the one row of a whole-table aggregation, and `P(args).all()` / `P(args).get()` a parameterised one, its arguments typed against the declared parameters (a `string`, `int`, `long`, `bool` or `X id`). The handler calls the reader the derived `GET /projections/<p>` route calls. A read that does not fit the projection (a key, the wrong arity, `all()` over a one-row aggregation) is `loom.projection-read-shape`. A frozen backend refuses the read in a hand-written handler (`loom.target-frozen-unsupported`) and omits the handlers `handlers` writes, serving the slot through its derived route.
 
 ```ddd
 projection Cheap { from Item where cost < 10 }
-queryHandler ListCheap(): Cheap[] { let r = Cheap.all()  return r }
+queryHandler ListCheap(): Cheap paged { let r = Cheap.all()  return r }
 ```
 
 ```ts
@@ -643,7 +653,7 @@ workflow Labeller {
   create(c: string) {
     let o = Order.find(ByCode(c))
     let text = o != null ? o.status : "missing"
-    send CreateNoteCommand { text: text }
+    send CreateNote { text: text }
   }
 }
 ```
@@ -652,7 +662,7 @@ workflow Labeller {
 const o = (await orders.findByCode(c, { limit: 1 }))[0] ?? null;
 const text = o !== null ? o.status : "missing";
 await db.transaction(async (tx) => {
-  await dispatchCreateNoteCommand(tx, deferredEvents, { text: text });
+  await dispatchCreateNote(tx, deferredEvents, { text: text });
 });
 ```
 
@@ -662,9 +672,9 @@ A plain `if` branches on a boolean:
 workflow Bump {
   create(x: Prov id) {
     let p = Prov.get(x)
-    if p.rank > 0 { send BumpProvCommand { id: x } }
+    if p.rank > 0 { send BumpProv { id: x } }
     let after = Prov.get(x)
-    if after.bumps >= 2 { send CreateNoteCommand { text: "bumped twice" } }
+    if after.bumps >= 2 { send CreateNote { text: "bumped twice" } }
   }
 }
 ```
@@ -674,11 +684,11 @@ const p = await provs.getById(x);
 await db.transaction(async (tx) => {
   const provs = new ProvRepository(tx, deferredEvents);
   if (p.rank > 0) {
-    await dispatchBumpProvCommand(tx, deferredEvents, { id: x });
+    await dispatchBumpProv(tx, deferredEvents, { id: x });
   }
   const after = await provs.getById(x);
   if (after.bumps >= 2) {
-    await dispatchCreateNoteCommand(tx, deferredEvents, { text: "bumped twice" });
+    await dispatchCreateNote(tx, deferredEvents, { text: "bumped twice" });
   }
 });
 ```
@@ -792,7 +802,7 @@ workflow fulfil {
   function slaDays(priority: int): int = priority > 5 ? 1 : 5
   create(orderId: Order id) {
     let order = Order.get(orderId)
-    send ScheduleShipmentOrderCommand { id: orderId, days: slaDays(order.priority) }
+    send ScheduleShipmentOrder { id: orderId, days: slaDays(order.priority) }
   }
 }
 ```
@@ -803,7 +813,7 @@ workflow fulfil {
 // host/workflows.ts
 function fulfilSlaDays(priority: number): number { return priority > 5 ? 1 : 5; }
 // …
-await dispatchScheduleShipmentOrderCommand(tx, deferredEvents, { id: orderId, days: fulfilSlaDays(order.priority) });
+await dispatchScheduleShipmentOrder(tx, deferredEvents, { id: orderId, days: fulfilSlaDays(order.priority) });
 ```
 == dotnet
 ```csharp
@@ -818,14 +828,14 @@ await _sender.Send(new ScheduleShipmentOrderCommand(command.OrderId, FulfilFunct
 def fulfil_sla_days(priority: int) -> int:
     return (1 if priority > 5 else 5)
 # …
-await send_c(session, ScheduleShipmentOrderCommand(id=order_id, days=fulfil_sla_days(order.priority)))
+await send_c(session, ScheduleShipmentOrder(id=order_id, days=fulfil_sla_days(order.priority)))
 ```
 == java
 ```java
 // <context>/application/CWorkflows.java
 private int fulfilSlaDays(int priority) { return priority > 5 ? 1 : 5; }
 // …
-cBus.send(new ScheduleShipmentOrderCommand(orderId, this.fulfilSlaDays(order.priority())));
+cBus.send(new ScheduleShipmentOrder(orderId, this.fulfilSlaDays(order.priority())));
 ```
 == elixir
 ```elixir
@@ -851,7 +861,7 @@ workflow fulfillment {
     let order = Order.get(placed.order)
   }
   on(paid: PaymentReceived) by paid.order {        // routed by paid.order
-    send MarkSettledOrderCommand { id: orderId }   // orderId = the loaded instance's correlation
+    send MarkSettledOrder { id: orderId }   // orderId = the loaded instance's correlation
   }
 }
 ```
@@ -896,7 +906,7 @@ export async function fulfillmentOnPaymentReceived(
     requestLog().warn({ event: "event_unrouted", workflow: "fulfillment", event_type: "PaymentReceived", key: key });
     return;
   }
-  await dispatchMarkSettledOrderCommand(db, events, { id: state.orderId });
+  await dispatchMarkSettledOrder(db, events, { id: state.orderId });
   await saveFulfillment(db, state);
 }
 
@@ -932,7 +942,7 @@ A workflow that declares **no state field** keeps no instance: nothing to correl
 
 ```ddd
 workflow ShipOnPlacement {
-  on(e: OrderPlaced) { send CreateShipmentCommand { orderRef: e.ref, status: "Pending" } }
+  on(e: OrderPlaced) { send CreateShipment { orderRef: e.ref, status: "Pending" } }
 }
 ```
 
@@ -948,14 +958,14 @@ export async function shipOnPlacementOnOrderPlaced(db, events, e: Events.OrderPl
   await deferredEvents.flush();
 }
 async function shipOnPlacementOnOrderPlacedApply(db, events, e: Events.OrderPlaced): Promise<void> {
-  await dispatchCreateShipmentCommand(db, events, { orderRef: e.ref, status: "Pending" });
+  await dispatchCreateShipment(db, events, { orderRef: e.ref, status: "Pending" });
 }
 ```
 == java
 ```java
 public void onShipOnPlacementOnOrderPlaced(OrderPlaced e) {
     try (var _ = RequestContext.openChild()) {
-        ordersBus.send(new CreateShipmentCommand(e.ref(), "Pending"));
+        ordersBus.send(new CreateShipment(e.ref(), "Pending"));
     }
 }
 ```
@@ -1237,7 +1247,7 @@ aggregate Report rateLimited(20, per: minutes(1), by: currentUser.id) has crud {
 ```
 
 ```ts
-// node, dispatchExportReportCommand
+// node, dispatchExportReport
 if (!(currentUser.role === "agent")) throw new ForbiddenError(…);
 if (__entry) await countCall(db, "Ops.Report.export", String(currentUser.id), 5, 3600000);
 const __response = await db.transaction(async (tx) => { … o.export(); … });
@@ -1258,8 +1268,8 @@ A command handler is one transaction too, and pins its level with `commandHandle
 workflow transferCredit transactional(serializable) {
   create(payer: Customer id, payee: Customer id, amount: int) {
     precondition amount > 0
-    send DeductCreditCustomerCommand { id: payer, amount: amount }
-    send AddCreditCustomerCommand { id: payee, amount: amount }
+    send DeductCreditCustomer { id: payer, amount: amount }
+    send AddCreditCustomer { id: payee, amount: amount }
   }
 }
 ```
@@ -1272,8 +1282,8 @@ The isolation level is threaded into each backend's native transaction API, for 
 // host/workflows.ts — POST /api/workflows/transfer_credit
 await db.transaction(async (tx) => {
   if (!(amount > 0)) throw new DomainError("Business rule violated", "precondition");
-  await dispatchDeductCreditCustomerCommand(tx, deferredEvents, { id: payer, amount: amount });
-  await dispatchAddCreditCustomerCommand(tx, deferredEvents, { id: payee, amount: amount });
+  await dispatchDeductCreditCustomer(tx, deferredEvents, { id: payer, amount: amount });
+  await dispatchAddCreditCustomer(tx, deferredEvents, { id: payee, amount: amount });
 }, { isolationLevel: "serializable" });
 ```
 == dotnet
@@ -1299,8 +1309,8 @@ async def transfer_credit_workflow(body: TransferCreditRequest, session: Session
     amount = body.amount
     if not (amount > 0):
         raise DomainError("Invalid value")
-    await send_sales(session, DeductCreditCustomerCommand(id=payer, amount=amount))
-    await send_sales(session, AddCreditCustomerCommand(id=payee, amount=amount))
+    await send_sales(session, DeductCreditCustomer(id=payer, amount=amount))
+    await send_sales(session, AddCreditCustomer(id=payee, amount=amount))
     return Response(status_code=204)
 ```
 == java
@@ -1312,8 +1322,8 @@ public void transferCredit(TransferCreditRequest request) {
     var payee = new CustomerId(request.payee());
     var amount = request.amount();
     if (!(amount > 0)) throw new DomainException("Invalid value");
-    salesBus.send(new DeductCreditCustomerCommand(payer, amount));
-    salesBus.send(new AddCreditCustomerCommand(payee, amount));
+    salesBus.send(new DeductCreditCustomer(payer, amount));
+    salesBus.send(new AddCreditCustomer(payee, amount));
 }
 ```
 ::: end

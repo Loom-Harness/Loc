@@ -871,7 +871,7 @@ describe(".NET generator", () => {
         workflow placeOrder {
       create(customerId: Customer id, amount: decimal, placedAt: datetime) {
           precondition amount > 0
-          send DeductCreditCustomerCommand { id: customerId, amount: amount }
+          send DeductCreditCustomer { id: customerId, amount: amount }
           let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
           emit OrderPlaced { order: order, at: placedAt }
         }
@@ -1018,27 +1018,27 @@ describe(".NET generator", () => {
         }
         workflow ser transactional(serializable) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow rr transactional(repeatableRead) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow ru transactional(readUncommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow rc transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
         workflow plain transactional {
       create(customerId: Customer id, amount: decimal) {
-          send AddCreditCustomerCommand { id: customerId, amount: amount }
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
       }
@@ -1628,7 +1628,7 @@ describe(".NET generator", () => {
         withPlurals(`
         system S {
           subdomain D {
-            context Roster {
+            context Roster has handlers {
               aggregate Pokemon is optimisticallyConcurrent, has crud { species: string }
               aggregate Trainer is optimisticallyConcurrent, has crud {
                 name: string

@@ -21,6 +21,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -31,7 +32,8 @@ const platformOf = (target: string): string => (selfHosted(target) ? target : "w
 const frameworkClause = (target: string): string =>
   selfHosted(target) ? "" : `framework: ${target}`;
 
-const displaySystem = (target: string): string => `
+const displaySystem = (target: string): string =>
+  bindUiApis(`
   system Library {
     subdomain Core {
       context Projects has handlers {
@@ -55,12 +57,13 @@ const displaySystem = (target: string): string => `
   }
 
 language Domain { term Project { plural: Projects } term Task { plural: Tasks } }
-`;
+`);
 
 /** No `display` on `Customer` — so no `X id` FIELD may point at it from a
  *  ui-mounting deployable (`loom.ui-id-ref-no-display`); the only way to link
  *  to one is a hand-written `IdLink`, which is the fallback case. */
-const noDisplaySystem = (target: string): string => `
+const noDisplaySystem = (target: string): string =>
+  bindUiApis(`
   system S {
     subdomain M {
       context C has handlers {
@@ -82,7 +85,7 @@ const noDisplaySystem = (target: string): string => `
   }
 
 language Domain { term Customer { plural: Customers } }
-`;
+`);
 
 interface Case {
   target: string;

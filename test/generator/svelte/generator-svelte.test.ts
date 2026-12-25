@@ -48,7 +48,6 @@ system Shop {
     resource ordersState { for: Orders, kind: state, use: primarySql }
     ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
         framework: svelte
-        api Sales: SalesApi
         page Welcome {
             route: "/welcome"
             title: "Welcome"
@@ -71,7 +70,7 @@ system Shop {
         platform: web
         design: shadcnSvelte
         targets: api
-        ui: WebApp { Sales: api }
+        ui: WebApp { SalesApi: api }
         port: 3002
     }
 }
@@ -207,16 +206,15 @@ describe("svelte generator — project shape", () => {
         }
         ui WebApp {
           framework: svelte
-          api Sales: SalesApi
           page ItemDetail {
             route: "/items/:id"
-            body: QueryView { of: Sales.Item.byId(id), single: true, data: o => Text { o.name } }
+            body: QueryView { of: SalesApi.Item.byId(id), single: true, data: o => Text { o.name } }
           }
         }
         storage loomDb { type: postgres }
         resource ordersState { for: Orders, kind: state, use: loomDb }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: shadcnSvelte, targets: api, ui: WebApp { Sales: api }, port: 3002 }
+        deployable web { platform: web design: shadcnSvelte, targets: api, ui: WebApp { SalesApi: api }, port: 3002 }
       }
     
 language Domain { term Item { plural: Items } }

@@ -13,6 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
@@ -30,18 +31,17 @@ const DOMAIN = `
  *  falls back — which is the case under test. */
 const spa = (framework: string): string => {
   const selfHosted = framework === "feliz" || framework === "flutter";
-  return `
+  return bindUiApis(`
   system Fable {${DOMAIN}
     ui Web has scaffold(subdomains: [S], api: [DemoApi]) {
       ${selfHosted ? "" : `framework: ${framework}`}
-      api Ops: DemoApi
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable webApp { platform: ${selfHosted ? framework : "web"}${designClauseFor(framework)}, targets: api, ui: Web { Ops: api }, port: 3001 }
+    deployable webApp { platform: ${selfHosted ? framework : "web"}${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
   }
-`;
+`);
 };
 
 /** Where each frontend spells the app title, and what it should say. */
@@ -73,10 +73,10 @@ describe("E7 — the app title comes from the system, not the deployable", () =>
 
 describe("a page's own static title still wins", () => {
   it("react: a `/` page with `title:` keeps titling the shell", async () => {
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(
+      bindUiApis(`
   system Fable {${DOMAIN}
     ui Web {
-      api Ops: DemoApi
       page Landing {
         route: "/"
         title: "Docs home"
@@ -86,9 +86,10 @@ describe("a page's own static title still wins", () => {
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable webApp { platform: web design: mantine, targets: api, ui: Web { Ops: api }, port: 3001 }
+    deployable webApp { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
   }
-`);
+`),
+    );
     const html = [...files].find(([p]) => p.endsWith("web_app/index.html"))![1];
     // The static title carries its catalog key, so the runtime re-spells it
     // in the active locale at boot and on a switch.

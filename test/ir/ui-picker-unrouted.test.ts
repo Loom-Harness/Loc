@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 
 // A form's `<X> id` picker lists X with `GET /<x>`, so a ui renders one only
 // where the target serves that route.
 
-const sys = (routes: string, body: string) => `
+const sys = (routes: string, body: string) =>
+  bindUiApis(`
 system S {
   subdomain B { context Flows has handlers {
     aggregate Flow has crud { name: string  derived display: string = name }
@@ -25,9 +27,9 @@ system S {
   ui Web { page P { route: "/p/:id"  body: ${body} } }
   deployable d { platform: node contexts: [Runs, Flows] dataSources: [st, st2] serves: [RunApi, Engine] port: 8080 }
   deployable w { platform: web design: shadcn targets: d ui: Web port: 8081 }
-}`;
+}`);
 
-const BY_ID = `route GET "/flow/{id}" send Flows.GetFlowByIdQuery`;
+const BY_ID = `route GET "/flow/{id}" send Flows.GetFlowById`;
 const LIST = `${BY_ID}  route GET "/flow" -> Flows.ListFlow`;
 
 async function refused(routes: string, body: string): Promise<string[]> {

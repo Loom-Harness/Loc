@@ -21,7 +21,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 const baseSystem = (dataSourceClauses: string, dataSourceNames: string) => `
 system Sys {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order {
         name: string
         contains lines: Line[]

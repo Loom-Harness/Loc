@@ -526,7 +526,7 @@ describe("the attack sweep", () => {
         user { id: string  permissions: string[] }
         subdomain D {
           permissions { manage }
-          context C {
+          context C has handlers {
             event Done { at: datetime }
             aggregate Log is optimisticallyConcurrent { n: int  create(n: int) requires currentUser.isSystem { n := n } }
             aggregate Kept is optimisticallyConcurrent { n: int  create(n: int) requires currentUser.permissions.contains(permissions.manage) { n := n } }

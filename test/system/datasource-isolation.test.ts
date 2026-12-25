@@ -5,6 +5,7 @@
 // proves the value actually shows up in the generated source.
 
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -29,7 +30,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomerCommand { id: customerId, amount: amount }
+              send AddCreditCustomer { id: customerId, amount: amount }
             }
     }
           }
@@ -68,7 +69,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomerCommand { id: customerId, amount: amount }
+              send AddCreditCustomer { id: customerId, amount: amount }
             }
     }
           }
@@ -107,7 +108,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit {
       create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomerCommand { id: customerId, amount: amount }
+              send AddCreditCustomer { id: customerId, amount: amount }
             }
     }
           }
@@ -144,7 +145,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomerCommand { id: customerId, amount: amount }
+              send AddCreditCustomer { id: customerId, amount: amount }
             }
     }
           }
@@ -157,7 +158,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
         }
         deployable phoenixApp {
           platform: elixir design: coreComponents, contexts: [C], dataSources: [cState],
-          serves: CApi, ui: Admin, port: 4000
+          serves: CApi, ui: Admin { CApi: phoenixApp }, port: 4000
         }
       }
     `);
@@ -192,7 +193,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomerCommand { id: customerId, amount: amount }
+              send AddCreditCustomer { id: customerId, amount: amount }
             }
     }
           }
@@ -205,7 +206,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
         }
         deployable phoenixApp {
           platform: elixir design: coreComponents, contexts: [C], dataSources: [cState],
-          serves: CApi, ui: Admin, port: 4000
+          serves: CApi, ui: Admin { CApi: phoenixApp }, port: 4000
         }
       }
     `);
@@ -223,7 +224,8 @@ describe("resource isolationLevel — end-to-end emit", () => {
   // both must resolve it the same way the other backends do — the workflow's
   // own `transactional(<level>)`, else its context's state dataSource default.
   // String tier: the isolation option is wiring no booted leg observes.
-  const nodeModel = (platform: string, workflowHeader: string, dsIsolation = "serializable") => `
+  const nodeModel = (platform: string, workflowHeader: string, dsIsolation = "serializable") =>
+    bindUiApis(`
     system Sys {
       subdomain M {
         context C has handlers {
@@ -237,7 +239,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
           }
           workflow ${workflowHeader} {
             create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomerCommand { id: customerId, amount: amount }
+              send AddCreditCustomer { id: customerId, amount: amount }
             }
           }
         }
@@ -247,7 +249,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
       resource cState { for: C, kind: state, use: pg, isolationLevel: ${dsIsolation} }
       deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [cState], port: 3000 serves: MApi }
     }
-  `;
+  `);
   const nodeWorkflows = async (src: string) => {
     const files = await emit(src);
     const key = [...files.keys()].find((k) => k.endsWith("host/workflows.ts"));

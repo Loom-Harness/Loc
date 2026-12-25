@@ -428,8 +428,8 @@ Deployable:
             // deployable serves no api (a consumer or listener).
           | ('serves' ':' (servesNone?='none' | '[' serves+=[Api:ID] (',' serves+=[Api:ID])* ','? ']' | serves+=[Api:ID]) ','?)
             // UI binding — references a `ui { ... }` block at system scope:
-            //   ui: WebApp                            // sugar — no params
-            //   ui: WebApp { Sales: salesApi, ... }   // compose-block
+            //   ui: WebApp                            // a ui that names no api
+            //   ui: WebApp { SalesApi: backend, ... } // each api the ui names, and its backend
             // (The legacy colon-less `ui WebApp { framework: react }` block
             // form was removed — set `framework:` on the `ui` declaration.)
           | (uiSugar=UiSugarBinding | uiCompose=UiComposeBinding)
@@ -472,10 +472,10 @@ GatheredPart:
 GatewayApp:
     'app' part=[Deployable:LooseName] 'label' label=STRING ','?;
 
-// Frontend composition.  `ui: WebApp { Sales: salesApi }` binds each UI api
-// parameter (the `Sales` declared as `api Sales: SalesApi` in the ui block)
-// to the backend deployable that supplies that contract.  Validator enforces
-// that `salesApi.serves: SalesApi`.
+// Frontend composition.  `ui: WebApp { SalesApi: salesBackend }` binds each
+// api the ui names to the backend deployable that serves it.  Validator
+// enforces that every named api is bound and that `salesBackend` lists it in
+// its `serves:`.
 // The trailing `','?` matches every other deployable member (`port:`,
 // `targets:`, `serves:`, and `UiSugarBinding`).  Without it, `ui: WebApp {
 // Sales: api }, port: 3001` was a PARSE ERROR — Langium error-recovered into a
@@ -485,11 +485,11 @@ GatewayApp:
 // error.
 UiComposeBinding:
     'ui' ':' ref=[Ui:UiName] '{'
-        (bindings+=UiParamBinding (','? bindings+=UiParamBinding)* ','?)?
+        (bindings+=UiApiBinding (','? bindings+=UiApiBinding)* ','?)?
     '}' ','?;
 
-UiParamBinding:
-    name=LooseName ':' source=[Deployable:LooseName];
+UiApiBinding:
+    api=[Api:ID] ':' source=[Deployable:LooseName];
 
 // What a `resource` may bind to.  A `storage` is infrastructure Loom does NOT
 // own — its address and vendor parameters are facts only the author knows.  An
@@ -632,7 +632,7 @@ UiName returns string:
     ID | 'web';
 
 UiMember:
-    UiApiParam | UiNotification | UiReadModelUpdate | UiFunction | Page | Component | Store | Area | FrameClause | SubframeClause;
+    UiNotification | UiReadModelUpdate | UiFunction | Page | Component | Store | Area | FrameClause | SubframeClause;
 
 // The frame around every routed page below its scope: on a ui, the frame of
 // all its pages; on an area, the frame of the pages inside it, replacing the
@@ -828,18 +828,6 @@ ConnectionSource:
     | {infer EnvConnectionSource}     'env'     '(' env=STRING ')'
     | {infer SecretConnectionSource}  'secret'  '(' secret=ID ')'
     | {infer LiteralConnectionSource} 'literal' '(' literal=STRING ')';
-
-// ---- ui api parameter ------------------------------------------
-//
-// UI-scope api dependency declaration with a local handle.  The
-// local name (e.g. `Sales`) is what page bodies use to reference
-// operations: `Sales.Customer.all.data`, `Sales.Customer.create.mutate(...)`.
-// The deployable composition supplies the binding (which backend
-// deployable serves the api).
-//
-//   api Sales: SalesApi
-UiApiParam:
-    'api' name=ID ':' apiRef=[Api:ID];
 
 // Frontend logic escape hatch:
 //

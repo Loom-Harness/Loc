@@ -64,17 +64,17 @@ ${body}
 }
 
 const INLINE_FOR = `      for f in Follow.all(FollowersOf(e.author)) {
-        send CreateNoteCommand { member: f.follower, post: e.post }
+        send CreateNote { member: f.follower, post: e.post }
       }`;
 
 /** A `for` over a value that is no aggregate array (an event field). */
 const BAD_FOR = `      for f in e.author {
-        send CreateNoteCommand { member: e.author, post: e.post }
+        send CreateNote { member: e.author, post: e.post }
       }`;
 
 const LET_FOR = `      let fs = Follow.all(FollowersOf(e.author), page: { offset: 0, limit: 50 })
       for f in fs {
-        send CreateNoteCommand { member: f.follower, post: e.post }
+        send CreateNote { member: f.follower, post: e.post }
       }`;
 
 describe("workflow reactor / handler bodies are validated (not just the create facade)", () => {

@@ -50,7 +50,7 @@ system WfPrimSys {
           amount: Money,
           memo: string?
         ) {
-          send CreateAccountCommand { holder: holder, balance: qty, active: flag, tier: tier }
+          send CreateAccount { holder: holder, balance: qty, active: flag, tier: tier }
         }
       }
     }

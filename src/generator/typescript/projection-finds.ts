@@ -26,12 +26,17 @@
 // ---------------------------------------------------------------------------
 
 import { polymorphicReadFor } from "../../ir/enrich/read-scope.js";
-import type { EnrichedBoundedContextIR, FindIR } from "../../ir/types/loom-ir.js";
+import type { EnrichedBoundedContextIR, FindIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { isQueryTimeProjection, PLAIN_FIND_FLAGS } from "../../ir/types/loom-ir.js";
-import { tsProjectionFind } from "../_symbols/plan.js";
+import { pagedListReads } from "../../ir/util/paged-run.js";
+import { groupedAggregates, wholeTableAggregates } from "../../ir/util/projection-aggregate.js";
+import { tsProjectionFind, tsProjectionPageFind } from "../_symbols/plan.js";
 
 /** The synthesised repository finds for every query-time projection in `ctx`
- *  sourced from the aggregate named `aggName`, in declaration order. */
+ *  sourced from the aggregate named `aggName`, in declaration order.  A
+ *  projection a paged handler reads also gets `<proj>Page`, the paged find over
+ *  the same rows; an abstract base has none, its page being cut from the merged
+ *  reads of its concretes. */
 export function synthProjectionFinds(aggName: string, ctx: EnrichedBoundedContextIR): FindIR[] {
   const bases = new Set<string | undefined>(
     ctx.aggregates
@@ -40,21 +45,38 @@ export function synthProjectionFinds(aggName: string, ctx: EnrichedBoundedContex
       )
       .map((base) => base.name),
   );
+  const paged = pagedListReads(ctx).projections;
+  const isBase = ctx.aggregates.some((a) => a.name === aggName && a.isAbstract);
   return (ctx.projections ?? [])
     .filter(
       (p) =>
         isQueryTimeProjection(p) && (p.query?.source === aggName || bases.has(p.query?.source)),
     )
-    .map((p) => ({
-      ...PLAIN_FIND_FLAGS,
-      name: tsProjectionFind(p.name),
-      params: p.params ?? [],
-      returnType: {
-        kind: "array",
-        element: { kind: "entity", name: aggName, declKind: "aggregate" },
-      },
-      filter: p.query?.filter,
-      bypassAll: p.query?.bypassAll,
-      bypassCaps: p.query?.bypassCaps,
-    }));
+    .flatMap((p): FindIR[] => {
+      const row: TypeIR = { kind: "entity", name: aggName, declKind: "aggregate" };
+      const read = {
+        ...PLAIN_FIND_FLAGS,
+        params: p.params ?? [],
+        filter: p.query?.filter,
+        bypassAll: p.query?.bypassAll,
+        bypassCaps: p.query?.bypassCaps,
+      };
+      const whole: FindIR = {
+        ...read,
+        name: tsProjectionFind(p.name),
+        returnType: { kind: "array", element: row },
+      };
+      // A whole-table or grouped aggregation reads its table, not the repository.
+      const rowsRead = !wholeTableAggregates(p) && !groupedAggregates(p);
+      return paged.has(p.name) && rowsRead && p.query?.source === aggName && !isBase
+        ? [
+            whole,
+            {
+              ...read,
+              name: tsProjectionPageFind(p.name),
+              returnType: { kind: "genericInstance", ctor: "paged", arg: row },
+            },
+          ]
+        : [whole];
+    });
 }

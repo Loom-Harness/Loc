@@ -49,14 +49,13 @@ system Secure {
   resource st { for: C, kind: state, use: db }
   ui App {
     framework: flutter
-    api Shop: A
     on C.OrderPlaced(e) { toast(e.code) }
     page Home {
       route: "/"
       body: Stack {
         Heading { "Orders", level: 1 },
         QueryView {
-          of: Shop.Order.all,
+          of: A.Order.all,
           loading: Text { "L" }, error: Text { "E" }, empty: Text { "N" },
           data: rows => Stack { For { each: rows, o => Text { o.code } } }
         }
@@ -65,7 +64,7 @@ system Secure {
     page New { route: "/new"  body: Stack { Heading { "New", level: 1 }, CreateForm { of: Order } } }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081${authed ? "\n    auth: required" : ""} }
-  deployable app { platform: flutter targets: api1 ui: App { Shop: api1 } port: 3006${authed ? "\n    auth: ui" : ""} }
+  deployable app { platform: flutter targets: api1 ui: App { A: api1 } port: 3006${authed ? "\n    auth: ui" : ""} }
 }`;
 }
 

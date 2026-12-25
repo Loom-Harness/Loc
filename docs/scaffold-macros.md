@@ -70,8 +70,8 @@ QueryView { of: SalesApi.getOrderHistory(id: id, page: historyPage, pageSize: 20
 QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, observable workflow
 ```
 
-`node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the api the ui binds
-(`api D: DeskApi`), else the first api of the system.
+`node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the first api of the
+system.
 
 ### The scaffolded frame
 
@@ -329,7 +329,7 @@ a paged `queryHandler` over `<Agg>.all(<read>)`, and `pagedRoute` (target
 `api`) emits the `GET /<plural>/projections/<read>` route bound to it. `of:` takes
 either kind, and the macro reads the argument's kind. Over a retrieval, the
 `sort:` is the page's default order. The handler takes one query record,
-`<Handler>Query`, whose fields are the read's params; they ride the query
+named like the handler, whose fields are the read's params; they ride the query
 string beside `page` / `pageSize` / `sort` / `dir`, which a field may not
 shadow (`loom.paged-param-reserved`). `requires: <Policy>` (a parameterless
 function-form policy) gates the handler, the same rule as `crud(requires:)`:
@@ -342,12 +342,12 @@ api TasksApi has routes(of: Core), pagedRoute(of: TasksInProject) { }
 expands to (unfold ejects exactly this):
 
 ```ddd
-query ListTaskByTasksInProjectQuery { p: Project id }
-queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProjectQuery): Task paged requires Members() {
+query ListTaskByTasksInProject { p: Project id }
+queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProject): Task paged requires Members() {
   let result = Task.all(TasksInProject(query.p))
   return result
 }
-route GET "/tasks/projections/tasks_in_project" send Projects.ListTaskByTasksInProjectQuery
+route GET "/tasks/projections/tasks_in_project" send Projects.ListTaskByTasksInProject
 ```
 
 The generated route and backend are in
@@ -380,21 +380,21 @@ api ShopApi has routes(of: Sales), getRoute(of: ByCode), getRoute(of: Item, key:
 expands to (unfold ejects exactly this):
 
 ```ddd
-query GetOrderByCodeQuery { code: string }
-queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order requires Clerks() {
+query GetOrderByCode { code: string }
+queryHandler GetOrderByCode(query: GetOrderByCode): Order requires Clerks() {
   if let order = Order.find(ByCode(query.code)) {
     return order
   } else {
     notFound "not_found"
   }
 }
-query GetItemBySkuQuery { sku: string }
-queryHandler GetItemBySku(query: GetItemBySkuQuery): Item {
+query GetItemBySku { sku: string }
+queryHandler GetItemBySku(query: GetItemBySku): Item {
   let item = Item.getBy(sku: query.sku)
   return item
 }
-route GET "/orders/by_code" send Shop.GetOrderByCodeQuery   // GET /api/orders/by_code?code=…
-route GET "/items/by_sku" send Shop.GetItemBySkuQuery       // GET /api/items/by_sku?sku=…
+route GET "/orders/by_code" send Shop.GetOrderByCode   // GET /api/orders/by_code?code=…
+route GET "/items/by_sku" send Shop.GetItemBySku       // GET /api/items/by_sku?sku=…
 ```
 
 The path is the aggregate's collection route plus the read's snake-cased name
@@ -456,8 +456,8 @@ The `Ordering` context gains:
 
 ```ddd
 response OrderResponse { code: string, status: string, rowVersion: int }
-query GetOrderByIdQuery { }
-command CreateOrderCommand { code: string, status: string }
+query GetOrderById { }
+command CreateOrder { code: string, status: string }
 ```
 
 For a context a deployable hosts directly the routes and handlers stay derived,
@@ -520,33 +520,34 @@ surface serves them on, so the explicit route owns the slot:
 
 ```ddd
 // a change-audited aggregate `Order`
-query GetOrderHistoryQuery { id: Order id }
-queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry paged {
+query GetOrderHistory { id: Order id }
+queryHandler GetOrderHistory(query: GetOrderHistory): AuditEntry paged {
   let h = Order.history(query.id)
   return h
 }
 // a folded projection `Totals keyed by order`
-query GetTotalsQuery { key: Order id }
-queryHandler ListTotals(): Totals[] { let result = Totals.all()  return result }
-queryHandler GetTotals(query: GetTotalsQuery): Totals { let result = Totals.get(query.key)  return result }
+query GetTotals { key: Order id }
+queryHandler ListTotals(): Totals paged { let result = Totals.all()  return result }
+queryHandler GetTotals(query: GetTotals): Totals { let result = Totals.get(query.key)  return result }
 
 // on the api
-route GET "/orders/{id}/history" send Ordering.GetOrderHistoryQuery
+route GET "/orders/{id}/history" send Ordering.GetOrderHistory
 route GET "/projections/totals" -> Ordering.ListTotals
-route GET "/projections/totals/{key}" send Ordering.GetTotalsQuery
+route GET "/projections/totals/{key}" send Ordering.GetTotals
 ```
 
 The history handler answers a page of the trail (`?page=2&pageSize=20`; 404 when
 the row is unreachable). In a context that a frozen backend hosts or a frozen ui
 reads, it returns `AuditEntry[]`, the whole trail, instead. The projection reads
-answer on the derived routes' wire: the rows as `TotalsResponse`, and 404 for an
-absent key. The key is typed as its declared id, so a malformed key answers
+answer on the derived routes' wire: a page of the rows, each as `TotalsResponse`
+(the whole list, `Totals[]`, where a frozen target serves the context), and 404
+for an absent key. A workflow's `List<W>Instances` is paged the same way. The key is typed as its declared id, so a malformed key answers
 422.
 
 A query-time projection is read the same way, at its derived path: an unkeyed
 projection answering rows by `List<P>` (`P.all()`), one answering a single
 aggregate row by `Get<P>` (`P.get()`), and a parameterised one through a
-`<Handler>Query` record carrying its parameters (`P(query.max).all()`).  Its
+record named like the handler, carrying its parameters (`P(query.max).all()`).  Its
 parameters must be `string`, `int`, `long`, `bool` or `X id`; a projection with
 another parameter type keeps its derived route.  A frozen backend omits these
 handlers and routes and answers the slot through its derived route.
@@ -767,7 +768,7 @@ operation update(title: string, note: string?) {
   patch(title, note)
 }
 // written by `has handlers`: load and call
-commandHandler UpdateMemo(cmd: UpdateMemoCommand) {
+commandHandler UpdateMemo(cmd: UpdateMemo) {
   let memo = Memo.get(cmd.id)
   memo.update(cmd)
 }

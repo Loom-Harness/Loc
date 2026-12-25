@@ -1,3 +1,0 @@
-{
-  "test/generator/_walker/collection-ops.test.ts#c18a6c3c00 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

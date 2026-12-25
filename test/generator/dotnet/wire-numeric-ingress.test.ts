@@ -43,7 +43,7 @@ system Mon {
       }
       workflow Settle transactional {
         create(amount: money) {
-          send CreateOrderCommand { code: "x", price: amount, due: now(), best: Bid { offer: amount } }
+          send CreateOrder { code: "x", price: amount, due: now(), best: Bid { offer: amount } }
         }
       }
     }
