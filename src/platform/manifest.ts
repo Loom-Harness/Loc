@@ -11,7 +11,7 @@
 // backend package's `package.json`, with the resolver reading the
 // consuming project's dependency closure instead of the in-tree set.
 //
-// `family` + `loomVersion` are exactly the two halves
+// `family` + `backendVersion` are exactly the two halves
 // `parseBuiltinPlatformRef` splits a `node@v5` ref into.  Keep this
 // shape minimal — it is a public contract; additive fields are a
 // minor change, shape changes are a breaking ABI bump every backend
@@ -25,10 +25,10 @@ export interface LoomBackendManifest {
   readonly kind: "backend";
   /** The `platform:` bareword this package provides (`"node"`). */
   readonly family: string;
-  /** The `@vN` pin segment (`"v5"`).  `family@loomVersion` is the
+  /** The `@vN` pin segment (`"v5"`).  `family@backendVersion` is the
    *  canonical identity; the npm package version is independent
    *  (release cadence) and intentionally not encoded here. */
-  readonly loomVersion: string;
+  readonly backendVersion: string;
   /** SemVer range of the `PlatformSurface` contract this package
    *  was built against.  The resolver refuses a backend whose
    *  range doesn't satisfy the running core — a loud early error

@@ -281,7 +281,7 @@ Each registered backend ships a manifest:
 interface LoomBackendManifest {
   kind: "backend";
   family: BackendFamily;       // "node" | "dotnet" | "elixir" | "python" | "java"
-  loomVersion: string;         // e.g. "v5"
+  backendVersion: string;         // e.g. "v5"
   core: string;                // semver range against @loom/core
 }
 ```

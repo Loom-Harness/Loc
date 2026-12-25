@@ -32,7 +32,7 @@ describe("in-tree discovery (default source)", () => {
     expect(node?.manifest).toMatchObject({
       kind: "backend",
       family: "node",
-      loomVersion: "v5",
+      backendVersion: "v5",
     });
     expect(node?.manifest.core).toMatch(/^\^?\d/);
   });
@@ -40,7 +40,7 @@ describe("in-tree discovery (default source)", () => {
   it("discovers exactly the registered backend versions", () => {
     expect(
       discoverBackends()
-        .map((b) => `${b.manifest.family}@${b.manifest.loomVersion}`)
+        .map((b) => `${b.manifest.family}@${b.manifest.backendVersion}`)
         .sort(),
     ).toEqual(["dotnet@v10", "elixir@v1", "java@v1", "node@v5", "python@v1"]);
   });
@@ -60,10 +60,10 @@ describe("injectable source — resolver is discovery-agnostic", () => {
   it("setBackendSource swaps what the resolver sees", () => {
     const real = discoverBackends().find((b) => b.manifest.family === "node")!;
     // A stub source exposing only node, but pinned at a different
-    // loomVersion — proves resolution keys off the manifest, not a
+    // backendVersion — proves resolution keys off the manifest, not a
     // hardcoded map.
     const stub: DiscoveredBackend = {
-      manifest: { kind: "backend", family: "node", loomVersion: "v9", core: "^1.0.0" },
+      manifest: { kind: "backend", family: "node", backendVersion: "v9", core: "^1.0.0" },
       surface: real.surface,
     };
     setBackendSource(() => [stub]);
