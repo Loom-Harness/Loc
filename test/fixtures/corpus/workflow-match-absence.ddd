@@ -41,22 +41,22 @@ system WorkflowMatchAbsence {
   }
 
   test e2e "a workflow match over an optional find binds the row in its present arm" against d {
-    let x = api.accts.create({ label: "x", bal: 0 })
-    api.creditViaMatch.run({ a: x.id })
-    expect(api.accts.getById(x).bal).toBe(100)
-    api.bonuses.create({ acct: x.id, n: 7 })
-    api.creditViaMatch.run({ a: x.id })
-    expect(api.accts.getById(x).bal).toBe(107)
+    let x = BankApi.createAcct(label: "x", bal: 0)
+    BankApi.startCreditViaMatch(a: x.id)
+    expect(BankApi.getAcctById(id: x.id).bal).toBe(100)
+    BankApi.createBonus(acct: x.id, n: 7)
+    BankApi.startCreditViaMatch(a: x.id)
+    expect(BankApi.getAcctById(id: x.id).bal).toBe(107)
 
     // The derived surface, so each derived route has a runtime caller.
-    api.accts.deposit(x, { n: 1 })
-    expect(api.accts.all().items.length).toBe(1)
-    let b = api.bonuses.all().items.first()
-    expect(api.bonuses.getById(b).n).toBe(7)
-    api.bonuses.update(b, { acct: x.id, n: 8 })
-    api.bonuses.destroy(b)
-    api.accts.update(x, { label: "y", bal: 0 })
-    api.accts.destroy(x)
+    BankApi.depositAcct(id: x.id, n: 1)
+    expect(BankApi.listAccts().items.length).toBe(1)
+    let b = BankApi.listBonuses().items.first()
+    expect(BankApi.getBonusById(id: b.id).n).toBe(7)
+    BankApi.updateBonus(id: b.id, acct: x.id, n: 8)
+    BankApi.destroyBonus(id: b.id)
+    BankApi.updateAcct(id: x.id, label: "y", bal: 0)
+    BankApi.destroyAcct(id: x.id)
   }
 }
 

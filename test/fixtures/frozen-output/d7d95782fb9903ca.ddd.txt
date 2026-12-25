@@ -41,46 +41,6 @@ system LeasingSystem {
     serves: LeasingApi
     port: 4000
   }
-
-  test e2e "a provenanced money lineage carries money at the wire scale" against d {
-    let l = api.leases.create({ rent: money("1000"), market: money("900"), rate: 1.5, reviewedAt: "2024-01-01T00:00:00Z" })
-    api.leases.assess(l, { comparable: money("1000.1"), units: 3 })
-    let read = api.leases.getById(l)
-    expect(read.market.value).toBe("3000.3000")
-    expect(read.market.lineage.computedValue).toBe("3000.3000")
-    expect(read.market.lineage.inputs.where(i => i.path == "comparable").first().value).toBe("1000.1000")
-
-    // The crud `update` is the second write site: the lineage records the
-    // submitted value itself, at the same scale.
-    api.leases.update(l, { rent: money("1000"), market: money("12.5"), rate: 1.5, reviewedAt: "2024-01-01T00:00:00Z" })
-    let updated = api.leases.getById(l)
-    expect(updated.market.lineage.computedValue).toBe("12.5000")
-    expect(updated.market.lineage.inputs.where(i => i.path == "market").first().value).toBe("12.5000")
-
-    // A decimal in a lineage is its RS-24 number (ruling 1).
-    api.leases.rerate(l, { base: 1.25, factor: 2 })
-    let rerated = api.leases.getById(l)
-    expect(rerated.rate.value).toBe(2.5)
-    expect(rerated.rate.lineage.computedValue).toBe(2.5)
-    expect(rerated.rate.lineage.inputs.where(i => i.path == "base").first().value).toBe(1.25)
-
-    // A datetime in a lineage is its RS-38 instant (ruling 2): no fraction on
-    // a whole second, exactly three digits on a sub-second one.
-    api.leases.review(l, { at: "2024-03-01T10:20:30Z" })
-    let whole = api.leases.getById(l)
-    expect(whole.reviewedAt.lineage.computedValue).toBe("2024-03-01T10:20:30Z")
-    expect(whole.reviewedAt.lineage.inputs.where(i => i.path == "at").first().value).toBe("2024-03-01T10:20:30Z")
-    api.leases.review(l, { at: "2024-03-01T10:20:30.120Z" })
-    let fraction = api.leases.getById(l)
-    expect(fraction.reviewedAt.value).toBe("2024-03-01T10:20:30.120Z")
-    expect(fraction.reviewedAt.lineage.computedValue).toBe("2024-03-01T10:20:30.120Z")
-
-    // The list route reads the same lineage column in bulk.
-    let listed = api.leases.all()
-    expect(listed.items.length).toBe(1)
-    api.leases.destroy(l)
-    expect(api.leases.getById(l)).toThrow(404)
-  }
 }
 language Domain {
   term Lease { plural: Leases }

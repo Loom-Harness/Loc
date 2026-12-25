@@ -29,6 +29,7 @@
     "explicitHandler DELETE /api/orders/{id}": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
     "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "explicitHandler GET /api/projections/my_org": "signedInGate",
     "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity",
     "explicitHandler GET /api/members/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
@@ -75,7 +76,8 @@
       "route:POST /api/orders/{id}/update": "crudishUpdate",
       "route:DELETE /api/orders/{id}": "destroy",
       "route:POST /api/members/{id}/change_role": "domainOp",
-      "route:POST /api/members/{id}/revoke": "domainOp"
+      "route:POST /api/members/{id}/revoke": "domainOp",
+      "route:GET /api/projections/my_org": "unwritten"
     }
   },
   "typing": {

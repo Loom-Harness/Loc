@@ -189,8 +189,8 @@ test("the generated tree marks files changed since the last generate", async ({ 
   //
   // OPTIONAL (`brand: string?`) on purpose.  A REQUIRED field would be new
   // create input, and Acme's two `test e2e` bodies already call
-  // `api.products.create({ sku, price })` — so the edit would leave them
-  // under-supplying the create and raise `loom.e2e-missing-required-field`,
+  // `createProduct(sku: …, price: …)` — so the edit would leave them
+  // under-supplying the create and raise `loom.e2e-call-argument`,
   // and the "0 errors" wait below would time out.  That diagnostic is correct
   // (the body would answer 422), but required-ness is not what this test is
   // about: it wants ANY edit that changes Product's emitted files, and an

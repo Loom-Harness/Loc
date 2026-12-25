@@ -341,10 +341,10 @@ system ${sys} {
   // \`cd e2e && npm install && npx vitest run\`.
   test e2e "one organization cannot read another's projects" against api {
     as { permissions: ["core.manage"] }
-    let ours = api.projects.create({ name: "Ours" })
-    expect(api.projects.getById(ours).name).toBe("Ours")
+    let ours = ${sys}Api.createProject(name: "Ours")
+    expect(${sys}Api.getProjectById(id: ours.id).name).toBe("Ours")
     as { tenantId: "00000000-0000-4000-8000-00000000de41" }
-    expect(api.projects.getById(ours)).toThrow(404)
+    expect(${sys}Api.getProjectById(id: ours.id)).toThrow(404)
   }
 
   storage primary { type: postgres }

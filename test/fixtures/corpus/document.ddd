@@ -74,11 +74,11 @@ system DocSys {
   }
 
   test e2e "document aggregate round-trips the jsonb tree" against d {
-    let a = api.articles.create({ title: "T1", viewCount: 0 })
-    api.articles.addSection(a, { heading: "H", body: "B" })
-    let read = api.articles.getById(a)
+    let a = CmsApi.createArticle(title: "T1", viewCount: 0)
+    CmsApi.addSectionArticle(id: a.id, heading: "H", body: "B")
+    let read = CmsApi.getArticleById(id: a.id)
     expect(read.title).toBe("T1")
-    expect(read.stage).toBe("Pending")
+    expect(read.stage).toBe(Pending)
 
     // The canonical `update` on a `shape: document` aggregate rewrites the
     // ROOT scalars only — `sections` is a containment, not an update param —
@@ -87,74 +87,74 @@ system DocSys {
     // the document from the update input alone loses the section here.
     // The update is full-replacement, so it carries `stage` too: a default is a
     // construction rule and relaxes no update field (RS-26).
-    api.articles.update(a, { title: "T2", viewCount: 5, stage: "Published" })
-    let updated = api.articles.getById(a)
+    CmsApi.updateArticle(id: a.id, title: "T2", viewCount: 5, stage: Published)
+    let updated = CmsApi.getArticleById(id: a.id)
     expect(updated.title).toBe("T2")
-    expect(updated.stage).toBe("Published")
+    expect(updated.stage).toBe(Published)
     expect(updated.viewCount).toBe(5)
     expect(updated.sections.length).toBe(1)
 
     // Free adjacents in the same scenario: the domain op that increments the
     // same column the update just set, and the declared find whose threshold
     // that column now crosses.
-    api.articles.bump(a)
-    let bumped = api.articles.getById(a)
+    CmsApi.bumpArticle(id: a.id)
+    let bumped = CmsApi.getArticleById(id: a.id)
     expect(bumped.viewCount).toBe(6)
-    let popular = api.cms.listArticlesPopular(6)
+    let popular = CmsApi.listArticlesPopular(min: 6)
     expect(popular.items.length).toBe(1)
 
     // The root LIST route.  On `shape: document` the auto-`findAll` is a BARE
     // ARRAY, not the paged envelope (there is no queryable column to page over
     // — the whole tree is one opaque jsonb blob), so this drives the array arm
     // of a derivation every other fixture exercises paged.
-    let listed = api.articles.all()
+    let listed = CmsApi.listArticles()
     expect(listed.length).toBe(1)
 
     // DELETE takes the whole document — root scalars AND the contained sections
     // that live inside the same jsonb column, with no child table to cascade
     // from.  Both the by-id read and the declared find must stop answering.
-    api.articles.destroy(a)
-    expect(api.articles.getById(a)).toThrow(404)
-    let empty = api.articles.all()
+    CmsApi.destroyArticle(id: a.id)
+    expect(CmsApi.getArticleById(id: a.id)).toThrow(404)
+    let empty = CmsApi.listArticles()
     expect(empty.length).toBe(0)
-    let gone = api.cms.listArticlesPopular(0)
+    let gone = CmsApi.listArticlesPopular(min: 0)
     expect(gone.items.length).toBe(0)
 
     // ── the capability filter, evaluated in-app ────────────────────────────
     // Two drafts share a title; one is shelved after creation.  Every read
     // must see only the live one — the custom find's own predicate matches
     // both, so the capability has to narrow first.
-    let live = api.drafts.create({ title: "Plan", archived: false })
-    let shelved = api.drafts.create({ title: "Plan", archived: false })
-    api.drafts.shelve(shelved)
-    expect(api.drafts.getById(live).title).toBe("Plan")
-    expect(api.drafts.getById(shelved)).toThrow(404)
-    expect(api.drafts.all().length).toBe(1)
-    let plans = api.cms.listDraftsByTitle("Plan")
+    let live = CmsApi.createDraft(title: "Plan", archived: false)
+    let shelved = CmsApi.createDraft(title: "Plan", archived: false)
+    CmsApi.shelveDraft(id: shelved.id)
+    expect(CmsApi.getDraftById(id: live.id).title).toBe("Plan")
+    expect(CmsApi.getDraftById(id: shelved.id)).toThrow(404)
+    expect(CmsApi.listDrafts().length).toBe(1)
+    let plans = CmsApi.listDraftsByTitle(t: "Plan")
     expect(plans.items.length).toBe(1)
     expect(plans.items.first().archived).toBe(false)
     // The write routes load through the same scope.
-    api.drafts.update(live, { title: "Plan v2", archived: false })
-    expect(api.drafts.getById(live).title).toBe("Plan v2")
-    api.drafts.destroy(live)
-    expect(api.drafts.all().length).toBe(0)
+    CmsApi.updateDraft(id: live.id, title: "Plan v2", archived: false)
+    expect(CmsApi.getDraftById(id: live.id).title).toBe("Plan v2")
+    CmsApi.destroyDraft(id: live.id)
+    expect(CmsApi.listDrafts().length).toBe(0)
 
     // ── a value-object collection nested inside a value object ─────────────
-    let pol = api.policies.create({ name: "P1", rules: [{ ruleKey: "r1", thresholds: [{ minValue: 3 }, { minValue: 7 }] }], box: { label: "b", primary: { ruleKey: "r2", thresholds: [{ minValue: 11 }] } } })
-    let readPol = api.policies.getById(pol)
+    let pol = CmsApi.createPolicy(name: "P1", rules: [{ ruleKey: "r1", thresholds: [{ minValue: 3 }, { minValue: 7 }] }], box: { label: "b", primary: { ruleKey: "r2", thresholds: [{ minValue: 11 }] } })
+    let readPol = CmsApi.getPolicyById(id: pol.id)
     expect(readPol.rules.length).toBe(1)
     expect(readPol.rules.first().ruleKey).toBe("r1")
     expect(readPol.rules.first().thresholds.length).toBe(2)
     expect(readPol.rules.first().thresholds.first().minValue).toBe(3)
     expect(readPol.box.primary.thresholds.first().minValue).toBe(11)
-    api.policies.update(pol, { name: "P2", rules: [], box: { label: "c", primary: { ruleKey: "r3", thresholds: [] } } })
-    let updatedPol = api.policies.getById(pol)
+    CmsApi.updatePolicy(id: pol.id, name: "P2", rules: [], box: { label: "c", primary: { ruleKey: "r3", thresholds: [] } })
+    let updatedPol = CmsApi.getPolicyById(id: pol.id)
     expect(updatedPol.rules.length).toBe(0)
     expect(updatedPol.box.primary.ruleKey).toBe("r3")
     expect(updatedPol.box.primary.thresholds.length).toBe(0)
-    expect(api.policies.all().length).toBe(1)
-    api.policies.destroy(pol)
-    expect(api.policies.all().length).toBe(0)
+    expect(CmsApi.listPolicies().length).toBe(1)
+    CmsApi.destroyPolicy(id: pol.id)
+    expect(CmsApi.listPolicies().length).toBe(0)
   }
 }
 

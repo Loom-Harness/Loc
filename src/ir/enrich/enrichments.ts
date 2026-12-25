@@ -1,6 +1,7 @@
 import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
+import { instanceRecordName } from "../../util/instance-record.js";
 import { plural, pluralsOf, repositoryName, setDeclaredPlurals, snake } from "../../util/naming.js";
 import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
@@ -1190,7 +1191,9 @@ export function enrichContext(
   // Derive each workflow's tail-position success type once, so the backends
   // can narrow `{:ok, term()}` to a concrete `{:ok, T}` instead of re-walking
   // the body per emitter (static-analysis-followups.md).
-  const workflows = ctx.workflows.map(enrichWorkflowReturnType).map(enrichWorkflowInstanceShape);
+  const workflows = ctx.workflows
+    .map(enrichWorkflowReturnType)
+    .map((wf) => enrichWorkflowInstanceShape(wf, ctx.payloads));
   // In-process dispatch slice: the channel-routed subscription join.
   const eventSubscriptions = deriveEventSubscriptions(ctx.channels, workflows);
   // criterion.md, use site 3: materialise the synthetic retrievals that back
@@ -1596,10 +1599,21 @@ function enrichWorkflowReturnType(wf: WorkflowIR): WorkflowIR {
  *  correlation field ⇒ no instance to read).  Event-sourced workflows DO carry
  *  it: `workflowInstanceWire` reads only `correlationField` + `stateFields`
  *  (both present on ES workflows), and the read body folds the per-correlation
- *  event stream instead of selecting a `<wf>_state` row. */
-function enrichWorkflowInstanceShape(wf: WorkflowIR): WorkflowIR {
+ *  event stream instead of selecting a `<wf>_state` row.
+ *
+ *  A `response <W>Instance` record the author wrote is what an instance is
+ *  answered as, so the shape is the state that record lists: state it leaves out
+ *  reaches no caller. */
+function enrichWorkflowInstanceShape(wf: WorkflowIR, payloads: readonly PayloadIR[]): WorkflowIR {
   if (!wf.correlationField) return wf;
-  return { ...wf, instanceWireShape: workflowInstanceWire(wf) };
+  const whole = workflowInstanceWire(wf);
+  const name = instanceRecordName(wf.name);
+  const record = payloads.find((p) => p.kind === "response" && p.name === name);
+  const listed = record?.fields.flatMap((f) => {
+    const row = whole.find((w) => w.name === f.name);
+    return row ? [{ ...row, type: f.type, optional: f.optional }] : [];
+  });
+  return { ...wf, instanceWireShape: listed ?? whole };
 }
 
 /** Derive a projection's canonical wire shape (projection.md) — the correlation

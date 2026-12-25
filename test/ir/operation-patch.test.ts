@@ -81,7 +81,7 @@ describe("patch(…)", () => {
 
 describe("an update that only assigns", () => {
   // The contract, not a request: a `test e2e` that leaves a required parameter
-  // out is refused (`loom.e2e-missing-required-field`).
+  // out is refused (`loom.e2e-call-argument`).
   const required = async (body: string): Promise<unknown> => {
     const op = `operation update(title: string, body: string?) { ${body} }`;
     const files = await generateSystemFiles(model(op));

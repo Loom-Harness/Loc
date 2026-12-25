@@ -101,24 +101,24 @@ system ProjectionDocumentAggregation {
     // Empty table first: `count()` must zero-default rather than answer NULL —
     // the shape that 500s a backend mapping a NULL aggregate onto a
     // non-nullable response field.
-    let empty = api.articleVolume.list()
+    let empty = CmsApi.getArticleVolume()
     expect(empty.articles).toBe(0)
-    let noRows = api.articleTitles.list()
-    expect(noRows.count()).toBe(0)
+    let noRows = CmsApi.listArticleTitles()
+    expect(noRows.items.count()).toBe(0)
 
-    let a = api.articles.create({ title: "First", viewCount: 3 })
-    api.articles.create({ title: "Second", viewCount: 7 })
-    api.articles.create({ title: "Third", viewCount: 11 })
+    let a = CmsApi.createArticle(title: "First", viewCount: 3)
+    CmsApi.createArticle(title: "Second", viewCount: 7)
+    CmsApi.createArticle(title: "Third", viewCount: 11)
 
     // The table-level `count(*)` over `(id, data, version)`…
-    let volume = api.articleVolume.list()
+    let volume = CmsApi.getArticleVolume()
     expect(volume.articles).toBe(3)
     // …and the repository-hydrated per-row arm over the SAME source, which
     // reads declared fields OUT of the jsonb blob.  Same source, two emission
     // paths: they must agree on the row count, and the per-row arm must carry
     // real field values rather than nulls.
-    let rows = api.articleTitles.list()
-    expect(rows.count()).toBe(3)
+    let rows = CmsApi.listArticleTitles()
+    expect(rows.items.count()).toBe(3)
 
     // NOTHING HERE ASSERTS WHICH ROW COMES FIRST.  Neither projection declares
     // `order by`, so row order is unspecified — and it genuinely varies: the
@@ -128,27 +128,27 @@ system ProjectionDocumentAggregation {
     // per-ROW identity assertions therefore go through `getById`, which
     // addresses a row rather than a position; the projections are asserted on
     // what they actually promise, which is the COUNT.
-    api.articles.update(a, { title: "First Revised", viewCount: 4 })
-    expect(api.articleVolume.list().articles).toBe(3)
-    expect(api.articleTitles.list().count()).toBe(3)
+    CmsApi.updateArticle(id: a.id, title: "First Revised", viewCount: 4)
+    expect(CmsApi.getArticleVolume().articles).toBe(3)
+    expect(CmsApi.listArticleTitles().items.count()).toBe(3)
 
     // The blob round-trip, addressed by id: `update` rewrote the jsonb and the
     // hydrating read must see the new values.
-    let readBack = api.articles.getById(a)
+    let readBack = CmsApi.getArticleById(id: a.id)
     expect(readBack.title).toBe("First Revised")
     expect(readBack.viewCount).toBe(4)
     // `all()` on this aggregate answers a BARE ARRAY, not the paged
     // `{ items, total }` envelope — nothing here declares `paged`, so the root
     // list read is the collection itself and `.count()` is how it is measured.
-    let listed = api.articles.all()
+    let listed = CmsApi.listArticles()
     expect(listed.count()).toBe(3)
 
     // …and a delete moves it back, on BOTH reads.
-    api.articles.destroy(a)
-    let afterDelete = api.articleVolume.list()
+    CmsApi.destroyArticle(id: a.id)
+    let afterDelete = CmsApi.getArticleVolume()
     expect(afterDelete.articles).toBe(2)
-    let rowsAfter = api.articleTitles.list()
-    expect(rowsAfter.count()).toBe(2)
+    let rowsAfter = CmsApi.listArticleTitles()
+    expect(rowsAfter.items.count()).toBe(2)
   }
 }
 

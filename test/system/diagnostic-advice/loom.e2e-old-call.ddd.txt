@@ -1,0 +1,15 @@
+// advice: a test calls an operation of an api by name, its arguments named
+system S {
+  subdomain D { context C has handlers {
+    aggregate Order has crud { code: string }
+  } }
+  api SalesApi has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C], dataSources: [st], serves: SalesApi, port: 4000 }
+  test e2e "t" against d {
+    let o = SalesApi.createOrder(code: "A-1")
+    expect(SalesApi.getOrderById(id: o.id).code).toBe("A-1")
+  }
+}
+language Domain { term Order { plural: Orders } }

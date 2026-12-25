@@ -60,20 +60,20 @@ system SagaDurableCrossContext {
   // migration is the behavioral harness's schema-agreement probe (every
   // ORM-mapped column selects against the migrated schema), not a read here.
   test e2e "a command on the producing context emits across the durable channel" against d {
-    let p = api.products.create({ sku: "s1" })
-    api.products.record(p)
-    api.relog.run({ p: p.id })
-    let got = api.products.getById(p)
+    let p = CatalogApi.createProduct(sku: "s1")
+    CatalogApi.recordProduct(id: p.id)
+    CatalogApi.startRelog(p: p.id)
+    let got = CatalogApi.getProductById(id: p.id)
     expect(got.sku).toBe("s1")
-    api.products.update(p, { sku: "s2" })
-    let listed = api.products.all({ sort: "sku", dir: "asc" })
+    CatalogApi.updateProduct(id: p.id, sku: "s2")
+    let listed = CatalogApi.listProducts(sortKey: "sku", sortDir: "asc")
     expect(listed.total).toBe(1)
-    api.products.destroy(p)
-    let n = api.notes.create({ text: "t" })
-    expect(api.notes.getById(n).text).toBe("t")
-    api.notes.update(n, { text: "u" })
-    expect(api.notes.all({ sort: "text", dir: "asc" }).total).toBe(1)
-    api.notes.destroy(n)
+    CatalogApi.destroyProduct(id: p.id)
+    let n = AdminApi.createNote(text: "t")
+    expect(AdminApi.getNoteById(id: n.id).text).toBe("t")
+    AdminApi.updateNote(id: n.id, text: "u")
+    expect(AdminApi.listNotes(sortKey: "text", sortDir: "asc").total).toBe(1)
+    AdminApi.destroyNote(id: n.id)
   }
 }
 

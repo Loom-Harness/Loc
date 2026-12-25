@@ -43,7 +43,7 @@ system AnswerRecords {
       queryHandler OneNote(id: Note id): NoteResponse { let n = Note.get(id)  return n }
       queryHandler LinesOf(id: Note id): LineResponse[] { let n = Note.get(id)  return n.lines }
       queryHandler Runs(): RunInstance paged { let r = Run.instances()  return r }
-      queryHandler BegunRun(id: Note id): RunInstance? { let r = Run.instance(id)  return r.steps > 0 ? r : null }
+      queryHandler MaybeRun(id: Note id): RunInstance? { let r = Run.instance(id)  return r }
       queryHandler RunOf(id: Note id): RunInstance { let r = Run.instance(id)  return r }
     }
   }
@@ -54,7 +54,7 @@ system AnswerRecords {
     route GET "/notes/{id}" -> Desk.OneNote
     route GET "/notes/{id}/lines" -> Desk.LinesOf
     route GET "/runs" -> Desk.Runs
-    route GET "/runs/{id}/begun" -> Desk.BegunRun
+    route GET "/runs/{id}/maybe" -> Desk.MaybeRun
     route GET "/runs/{id}" -> Desk.RunOf
   }
   storage pg { type: postgres }
