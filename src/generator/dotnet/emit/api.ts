@@ -26,14 +26,7 @@ import {
   PG_REFERENCED_IN_USE_SQLSTATES,
   PG_UNIQUE_VIOLATION,
 } from "../../_persistence/pg-sqlstate.js";
-import {
-  camelId,
-  type OpIdTokens,
-  opDestroy,
-  opFind,
-  opGetById,
-  opOperation,
-} from "../../_symbols/plan.js";
+import { camelId, type OpIdTokens, opDestroy, opFind, opGetById } from "../../_symbols/plan.js";
 import type { ReturnUnionSpec } from "../cqrs/controller.js";
 import { CS_NAME, sortedCsUsings } from "../cs-symbols.js";
 import { ROLE_ROOT } from "../layout.js";
@@ -146,6 +139,8 @@ export interface ControllerShape {
   destroyApiOp?: ApiOperationIR;
   publicOps: Array<{
     name: string;
+    /** The class of the request body (`AddLineRequest`). */
+    requestName: string;
     routeSlug?: string;
     /** The derived `kind: "operation"` entry this action renders — route
      *  template + declared error statuses come from it. */
@@ -770,7 +765,7 @@ export function renderOperationActionBlock(
     ...responseDecls,
     // An operation that takes a parameter reads a JSON body; one that takes none
     // reads no body and answers any request, whatever its content type.
-    `    public async Task<IActionResult> ${actionName(opOperation(agg.name, op.name))}([FromRoute] ${shape.idClrType} id${op.paramNames.length > 0 ? `, [FromBody] ${upperFirst(op.name)}${agg.name}Request request` : ""})`,
+    `    public async Task<IActionResult> ${actionName(op.apiOp.idTokens)}([FromRoute] ${shape.idClrType} id${op.paramNames.length > 0 ? `, [FromBody] ${op.requestName} request` : ""})`,
     "    {",
     // VO-invariant → 422: validate the wire request before constructing the
     // throwing domain VOs, so a malformed VO field is a 422 not a 400.

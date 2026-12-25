@@ -27,6 +27,7 @@ import type {
   StmtIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
+import { operationIdOf } from "../../../ir/util/declared-request.js";
 import { branchesContain } from "../../../ir/util/if-normal-form.js";
 import { operationGates } from "../../../ir/util/op-gates.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
@@ -47,7 +48,7 @@ import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version
 import { numericEncode } from "../../_numeric/target.js";
 import { renderPhoenixDomainOperation, renderPhoenixLogCall } from "../../_obs/render-phoenix.js";
 import { RFC7807_MEMBERS, type UnionMoneyKey, unionMoneyArms } from "../../_payload/union-wire.js";
-import { camelId, opOperation } from "../../_symbols/plan.js";
+import { camelId } from "../../_symbols/plan.js";
 import { type SourceMapSubRegion, statementSubRegions } from "../../_trace/sourcemap.js";
 import {
   type ElixirChannelsCfg,
@@ -1122,7 +1123,7 @@ export function renderReturningOpFunction(
       txTail.push(
         auditRecordCall({
           appModule,
-          operationId: camelId(opOperation(agg.name, op.name)),
+          operationId: camelId(operationIdOf(ctx.payloads, agg, op.name)),
           action: op.name,
           targetType: aggPascal,
           targetId: "saved.id",
@@ -1164,6 +1165,7 @@ export function renderReturningOpFunction(
                 contextHasDispatcher(ctx as EnrichedBoundedContextIR, extraChannels),
                 channels,
                 () => answers[0]!.trimStart(),
+                (ctx as EnrichedBoundedContextIR).payloads,
               ),
             ]
           : answers;
@@ -2073,6 +2075,7 @@ export function stagedApplyTail(
   /** The answer the tail ends with, given the handle's staged list; the
    *  default answers the struct beside it. */
   answer: (staged: string) => string = (staged) => `{:ok, record, ${staged}}`,
+  payloads: readonly PayloadIR[] = [],
 ): string {
   const appModule = rc.contextModule.split(".")[0]!;
   const aggPascal = upperFirst(rc.agg!.name);
@@ -2091,7 +2094,7 @@ export function stagedApplyTail(
       ? [
           auditRecordCall({
             appModule,
-            operationId: camelId(opOperation(rc.agg!.name, op.name)),
+            operationId: camelId(operationIdOf(payloads, rc.agg!, op.name)),
             action: op.name,
             targetType: aggPascal,
             targetId: "saved.id",

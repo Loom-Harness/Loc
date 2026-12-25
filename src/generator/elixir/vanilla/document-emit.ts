@@ -60,6 +60,7 @@ import type {
   SystemIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
+import { operationIdOf } from "../../../ir/util/declared-request.js";
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import { singleFieldConstraints } from "../../../ir/util/invariant-classify.js";
 import { aggregateHasMergePatchUpdate } from "../../../ir/util/merge-patch.js";
@@ -75,7 +76,7 @@ import {
 } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { namedRuleText } from "../../_i18n/rule-text.js";
-import { camelId, opOperation } from "../../_symbols/plan.js";
+import { camelId } from "../../_symbols/plan.js";
 import { statementSubRegions } from "../../_trace/sourcemap.js";
 import { opUsesCurrentUser, stmtUsesParam } from "../domain/predicates.js";
 import { platformModule } from "../layout.js";
@@ -1111,7 +1112,7 @@ export function renderDocNamedOpFunction(
               ? [
                   auditRecordCall({
                     appModule,
-                    operationId: camelId(opOperation(agg.name, op.name)),
+                    operationId: camelId(operationIdOf(ctx.payloads, agg, op.name)),
                     action: op.name,
                     targetType: aggPascal,
                     targetId: "saved.id",
@@ -1139,7 +1140,7 @@ export function renderDocNamedOpFunction(
             "        {:ok, saved} ->",
             auditRecordCall({
               appModule,
-              operationId: camelId(opOperation(agg.name, op.name)),
+              operationId: camelId(operationIdOf(ctx.payloads, agg, op.name)),
               action: op.name,
               targetType: aggPascal,
               targetId: "saved.id",
@@ -1355,7 +1356,7 @@ export function renderDocReturningOpFunction(
     const auditCall = hasAudit
       ? auditRecordCall({
           appModule,
-          operationId: camelId(opOperation(agg.name, op.name)),
+          operationId: camelId(operationIdOf(ctx.payloads, agg, op.name)),
           action: op.name,
           targetType: aggPascal,
           targetId: "saved.id",

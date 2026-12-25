@@ -48,7 +48,7 @@ api OrdersApi {
 }
 ```
 
-The routes mount under `/api`, each with its handler's name as operationId. The paths read `orders` because a [`language`](24-language-dictionary.md) block declares that plural; without one they are `/order`. The samples in this chapter declare it.
+The routes mount under `/api`, each with its handler's name as operationId. The paths read `orders` because a [`language`](24-language-dictionary.md) block declares that plural; without one they are `/order`. The samples in this chapter declare it. A node backend mounts nothing else; a frozen backend also derives each served aggregate's routes from the model.
 
 ::: tabs backend
 == node

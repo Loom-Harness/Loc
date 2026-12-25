@@ -45,6 +45,7 @@ import {
   workflowStartRoutePath,
   workflowStartTargets,
 } from "./_handlers-shared.js";
+import { operationBaseName } from "./_operation-names.js";
 
 /** The handler or record a route the author wrote reaches. */
 const routedName = (r: Route): string | undefined => r.target?.handler ?? r.sends?.record;
@@ -136,15 +137,15 @@ export default defineMacro({
       // The permission queries: `GET /<coll>/{id}/can_<op>`, the slot the
       // derived probe would otherwise serve (an explicit route claims it).
       for (const { agg, op } of permissionQueryTargets(ctx)) {
-        if (taken.has(canHandlerName(op.name, agg.name))) continue;
-        if (taken.has(canRecordName(op.name, agg.name))) continue;
+        if (taken.has(canHandlerName(operationBaseName(op.name, agg)))) continue;
+        if (taken.has(canRecordName(operationBaseName(op.name, agg)))) continue;
         if (authored.has(routeSlotOf("GET", canRoutePath(agg.name, op.name)))) continue;
         out.push(
           sendRoute(
             "GET",
             canRoutePath(agg.name, op.name),
             ctx.name,
-            canRecordName(op.name, agg.name),
+            canRecordName(operationBaseName(op.name, agg)),
           ),
         );
       }

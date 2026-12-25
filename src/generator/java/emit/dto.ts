@@ -13,6 +13,7 @@ import type {
   WireField,
 } from "../../../ir/types/loom-ir.js";
 import { emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
+import { operationNameOf } from "../../../ir/util/declared-request.js";
 import { declaredResponseFor } from "../../../ir/util/declared-response.js";
 import { type MergePatchField, mergePatchFields } from "../../../ir/util/merge-patch.js";
 import { isPermissionQueryOp } from "../../../ir/util/op-gates.js";
@@ -291,7 +292,7 @@ export function renderDtoFiles(
     if (op.params.length === 0) continue;
     const patch = mergePatchFields(op);
     if (patch) {
-      const name = `${upperFirst(op.name)}${agg.name}Request`;
+      const name = `${operationNameOf(payloads, agg, op.name)}Request`;
       out.push({
         name: `${name}.java`,
         category: "request-dto",
@@ -326,12 +327,12 @@ export function renderDtoFiles(
       return `${jsonProp(p.name, imports)}@${NOT_NULL} ${nested ? `@${VALID} ` : ""}${noNul ? nulGuarded(boxedType, basePkg) : boxedType} ${jid(p.name)}`;
     });
     out.push({
-      name: `${upperFirst(op.name)}${agg.name}Request.java`,
+      name: `${operationNameOf(payloads, agg, op.name)}Request.java`,
       category: "request-dto",
       content: recordFile(
         pkgs.request,
         basePkg,
-        `${upperFirst(op.name)}${agg.name}Request`,
+        `${operationNameOf(payloads, agg, op.name)}Request`,
         components,
         [],
         imports,

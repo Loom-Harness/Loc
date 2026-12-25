@@ -32,6 +32,7 @@ import {
   canonicalDestroy,
   emitsRestCreate,
 } from "../../../ir/util/canonical-lifecycle.js";
+import { operationNameOf } from "../../../ir/util/declared-request.js";
 import { disallowedDetail } from "../../../ir/util/denial-detail.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
@@ -615,7 +616,7 @@ export function renderJavaService(
     .filter((op) => op.visibility === "public")
     .flatMap((op) => {
       const hasParams = op.params.length > 0;
-      const reqType = `${DOMAIN_NAMES.java.type(op.name)}${agg.name}Request`;
+      const reqType = `${DOMAIN_NAMES.java.type(operationNameOf(ctx.boundedContext?.payloads ?? [], agg, op.name))}Request`;
       const paramSig =
         (hasParams ? `${idClass} id, ${reqType} request` : `${idClass} id`) + ifMatchParam(op);
       const opLocals = javaLocals(

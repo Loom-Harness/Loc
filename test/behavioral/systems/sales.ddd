@@ -218,7 +218,7 @@ system Sales {
     let prod = SalesApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: USD })
     let cust = SalesApi.createCustomer(name: "Buyer2", email: "buyer2@acme.test", externalRef: "ext-b2")
     let ord = SalesApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
-    SalesApi.addLineOrder(id: ord.id, productId: prod.id, qty: 3)
+    SalesApi.addLine(id: ord.id, productId: prod.id, qty: 3)
     SalesApi.confirmOrder(id: ord.id)
     let read = SalesApi.getOrderById(id: ord.id)
     expect(read.status).toBe(Confirmed)

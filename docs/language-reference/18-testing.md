@@ -367,7 +367,7 @@ await post(`${base}/api/articles`, { title: "First", author: ann.id, favoritedBy
 test e2e "create, add a line to, and confirm an order" against api {
   let prod = SalesApi.createProduct(sku: "WIDGET-2", price: { amount: 5.00, currency: "USD" })
   let ord  = SalesApi.createOrder(customerId: "c-9", status: Draft)
-  SalesApi.addLineOrder(id: ord.id, productId: prod.id, qty: 3)
+  SalesApi.addLine(id: ord.id, productId: prod.id, qty: 3)
   SalesApi.confirmOrder(id: ord.id)
   let read = SalesApi.getOrderById(id: ord.id)
   expect(read.status).toBe(Confirmed)

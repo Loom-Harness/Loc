@@ -70,8 +70,8 @@ system DocCollectionRead {
   // re-embed, lands a different number here.
   test e2e "collection reads fold the document's own in-memory lists" against d {
     let o = ShopApi.createOrder(reference: "R1", tags: ["bulk", "rush"])
-    ShopApi.addLineOrder(id: o.id, sku: "A", qty: 4)
-    ShopApi.addLineOrder(id: o.id, sku: "B", qty: 11)
+    ShopApi.addLine(id: o.id, sku: "A", qty: 4)
+    ShopApi.addLine(id: o.id, sku: "B", qty: 11)
 
     // `lines.sum(l => l.qty)` over the containment the two appends built.
     ShopApi.retotalOrder(id: o.id)
@@ -87,7 +87,7 @@ system DocCollectionRead {
     // qty-11 line satisfies it) and `.contains` over the scalar array.  A
     // backend that read either list wrong fails the precondition and 422s
     // instead of reaching the increment.
-    ShopApi.markBulkOrder(id: o.id)
+    ShopApi.markBulk(id: o.id)
     let bulked = ShopApi.getOrderById(id: o.id)
     expect(bulked.total).toBe(16)
     expect(bulked.lines.length).toBe(2)
