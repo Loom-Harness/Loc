@@ -1,0 +1,3 @@
+{
+  "test/behavioral/leaks/answer-records.ddd :: ir-differs": {"n": 1, "why": "the bare `null` its BegunRun handler answers when no step ran: the pass types it never?, the IR's untyped null literal carries the string placeholder", "issue": "#8478"}
+}
