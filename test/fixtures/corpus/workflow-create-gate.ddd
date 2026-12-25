@@ -2,8 +2,9 @@
 // (docs/auth.md → "Gate order"), as `POST /api/<aggs>` and a command handler
 // do: the create's own `requires`, and the aggregate's `policy { write X }`.
 // A refused start stores nothing.  A reaction sends as the system principal, so
-// the same gate refuses it unless it admits `currentUser.isSystem`
-// (D-REACTOR-SYSTEM-PRINCIPAL).  A handler's body refuses a caller before it
+// the same gate refuses it unless it admits `currentUser.isSystem` for the row at
+// hand (D-REACTOR-SYSTEM-PRINCIPAL): `Grant` admits it for one title only, because
+// a gate that never can is refused at compile time.  A handler's body refuses a caller before it
 // judges what stands between the row it loads and the operation it calls.  The
 // deployable platform is substituted per leg.
 system WorkflowCreateGate {
@@ -23,7 +24,9 @@ system WorkflowCreateGate {
     context Desk has handlers, multitenancy {
       aggregate Grant is optimisticallyConcurrent {
         title: string
-        create(title: string) requires currentUser.role == hr { title := title }
+        create(title: string) requires currentUser.role == hr || (currentUser.isSystem && title == "standing") {
+          title := title
+        }
       }
       aggregate Badge is optimisticallyConcurrent {
         title: string
@@ -182,7 +185,7 @@ system WorkflowCreateGate {
     as { id: "hanna", tenantId: "globex", role: "hr" }
     let r = DeskApi.createRequest(title: "asked")
     DeskApi.submitRequest(id: r.id)
-    // `hr` passes this gate, the reaction to what `hr` did does not.
+    // `hr` passes this gate for any title, the reaction to what `hr` did does not.
     expect(DeskApi.listGrants().total).toBe(0)
     expect(DeskApi.listReceipts().total).toBe(1)
   }
