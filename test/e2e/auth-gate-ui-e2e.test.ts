@@ -125,7 +125,7 @@ const JOB_PAGE = `
     }`;
 
 /** The cases of the shared spec that open the job page. */
-const JOB_PAGE_CASES = "^op button";
+const JOB_PAGE_CASES = "op button:";
 
 /** Generate the fixture with its ui rendering `fw` (`framework: <fw>` on the
  *  ui and that framework's pack as the deployable's `design:`, the deployable

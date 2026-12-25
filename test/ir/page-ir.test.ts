@@ -55,9 +55,8 @@ describe("page metamodel — IR shape", () => {
     const ui = uiByName(loom, "WebApp");
     expect(ui.pages).toEqual([]);
     expect(ui.components).toEqual([]);
-    // `ui.scaffolds` was removed when `scaffold` migrated to a
-    // stdlib macro — see Phase 4 of the macro plan.  Pages and
-    // components are the only first-class UI members now.
+    // Page macros expand before lowering: pages and
+    // components are the only first-class UI members.
   });
 
   it("preserves source order of multiple ui blocks", async () => {
@@ -65,20 +64,17 @@ describe("page metamodel — IR shape", () => {
       system Acme {
         ui A { }
         ui B { }
-        api ...Api has routes(of: ...)
         ui C { }
       }
     `);
     expect(firstSystem(loom).uis.map((u) => u.name)).toEqual(["A", "B", "C"]);
   });
 
-  it("`has pages(of: [...Api]), home` synthesises pages by AST time", async () => {
-    // The `scaffold` macro splices Page AST nodes into the ui's
+  it("`has pages(of: […]), home` synthesises pages by AST time", async () => {
+    // The page macros splice Page AST nodes into the ui's
     // members at the IndexedContent phase; by the time we lower
     // to IR, every page is a regular PageIR with no special
-    // provenance flag.  The original macro call has no IR-level
-    // residue (was previously kept on `ui.scaffolds`, removed in
-    // the Phase 4 finalisation commit).
+    // provenance flag.
     const loom = await buildLoom(`
       system Acme {
         subdomain M { context A has handlers { aggregate Order is optimisticallyConcurrent, has crud { x: int } } }

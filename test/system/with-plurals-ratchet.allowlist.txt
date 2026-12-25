@@ -38,7 +38,6 @@ e2e/shared-storage-e2e.test.ts
 e2e/size-boot-budget.test.ts
 e2e/support/extern-user-path.ts
 e2e/support/hono-openapi-extract.ts
-e2e/support/masked-fields.ts
 e2e/timer-single-fire-e2e.test.ts
 e2e/vo-roundtrip-elixir-vanilla.test.ts
 generator/_frontend/event-sourced-create-request.test.ts

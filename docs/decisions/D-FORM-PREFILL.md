@@ -44,4 +44,4 @@ target re-derives which fields qualify.
 cross-aggregate reads) keep their current behaviour. Update and operation forms
 are unchanged: they prefill from the record or from a client-evaluable default.
 
-**Enforced by:** `test/generator/_frontend/form-prefill-census.test.ts`, `test/generator/_frontend/form-spec-rederive-census.test.ts`, `test/behavioral/form-spec-ui.ddd`
+**Enforced by:** `test/generator/_frontend/form-prefill-census.test.ts`, `test/generator/_frontend/form-spec-rederive-census.test.ts`
