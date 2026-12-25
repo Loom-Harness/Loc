@@ -31,7 +31,7 @@ import {
 import { blankTsLiterals } from "../../../../util/ts-scan.js";
 import { pgIsolationLevel } from "../command-entry.js";
 import { reviveTs } from "../json-revive.js";
-import { OUTBOX, renderExprWithParams } from "./shared.js";
+import { OUTBOX, renderExprWithParams, settlingUnit } from "./shared.js";
 
 /** `json` (an event a reaction run saved) as the event `event`: its fields
  *  revived by type, its `type` tag kept. */
@@ -166,6 +166,7 @@ export function emitOutboxMachinery(
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
   contexts: readonly BoundedContextIR[] = [],
   sys?: SystemIR,
+  settles = false,
 ): string[] {
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).  An event raised across
@@ -225,7 +226,7 @@ export function emitOutboxMachinery(
   out.push(...emitOutboxRetention());
   out.push(``);
   if (usingMikro) {
-    out.push(...emitMikroOutboxMachinery(captured, redeliver));
+    out.push(...emitMikroOutboxMachinery(captured, redeliver, settles));
     return out;
   }
   out.push(...emitDeliveryTable(delivery, carriesOrigin, originOf));
@@ -262,7 +263,9 @@ export function emitOutboxMachinery(
   out.push(`  };`);
   out.push(`}`);
   out.push(``);
-  out.push(...emitDeliveryRelay(tables, carriesOrigin, relayIsolations(delivery, contexts, sys)));
+  out.push(
+    ...emitDeliveryRelay(tables, carriesOrigin, relayIsolations(delivery, contexts, sys), settles),
+  );
   return out;
 }
 
@@ -394,6 +397,7 @@ function emitDeliveryRelay(
   tables: SystemTables,
   carriesOrigin: boolean,
   isolations: ReadonlyMap<string, string>,
+  settles: boolean,
 ): string[] {
   const out: string[] = [];
   out.push(`type OutboxClaim = {`);
@@ -500,7 +504,9 @@ function emitDeliveryRelay(
     out.push(
       `        let pinnedRow: { id: string; level: (typeof DESTINATION_ISOLATION)[string] } | undefined;`,
     );
-  out.push(`        await db.transaction(async (tx) => {`);
+  // A write that survives a rollback waits for the whole delivery.
+  const [settle, settled] = settlingUnit(settles);
+  out.push(`        await ${settle}db.transaction(async (tx) => {`);
   out.push(`          const picked = await tx.execute(sql.raw(PICK_DELIVERY));`);
   out.push(`          const row = picked.rows[0] as OutboxClaim | undefined;`);
   out.push(`          if (row === undefined) {`);
@@ -515,11 +521,11 @@ function emitDeliveryRelay(
     out.push(`          }`);
   }
   out.push(`          halted = await deliver(tx as unknown as Handle, row);`);
-  out.push(`        });`);
+  out.push(`        })${settled};`);
   if (pinned.length > 0) {
     out.push(`        if (pinnedRow) {`);
     out.push(`          const { id, level } = pinnedRow;`);
-    out.push(`          await db.transaction(async (tx) => {`);
+    out.push(`          await ${settle}db.transaction(async (tx) => {`);
     out.push(
       `            const claimed = await tx.execute(sql.join([sql.raw(CLAIM_HEAD), sql.param(id), sql.raw(CLAIM_TAIL)], sql.raw("")));`,
     );
@@ -527,7 +533,7 @@ function emitDeliveryRelay(
     out.push(
       `            if (row !== undefined) halted = await deliver(tx as unknown as Handle, row);`,
     );
-    out.push(`          }, { isolationLevel: level });`);
+    out.push(`          }, { isolationLevel: level })${settled};`);
     out.push(`        }`);
   }
   out.push(`        if (halted) throw halted;`);
@@ -568,8 +574,10 @@ function emitDeliveryRelay(
 function emitMikroOutboxMachinery(
   captured: string,
   redeliver: (indent: string) => string[],
+  settles: boolean,
 ): string[] {
   const ROW = MIKRO_OUTBOX_ROW_CLASS;
+  const [settle, settled] = settlingUnit(settles);
   return [
     `export function createOutboxDispatcher(`,
     `  db: ${TT.EntityManager},`,
@@ -637,7 +645,7 @@ function emitMikroOutboxMachinery(
     // The pass claims its batch (FOR UPDATE SKIP LOCKED) inside one
     // transaction, exactly like the drizzle relay above.
     `      let halted: unknown;`,
-    `      await em.transactional(async (tx) => {`,
+    `      await ${settle}em.transactional(async (tx) => {`,
     `        const rows = await tx.find(`,
     `          ${ROW},`,
     `          { dispatchedAt: null, deadAt: null },`,
@@ -661,7 +669,7 @@ function emitMikroOutboxMachinery(
     `            }`,
     `          }`,
     `        }`,
-    `      });`,
+    `      })${settled};`,
     `      if (halted) throw halted;`,
     ...relayPassTail(),
     `}`,

@@ -34,11 +34,6 @@ const ALLOWANCE: Record<string, number> = {
   "src/generator/typescript/emit/mikroorm-entities.ts": 1,
   "src/generator/typescript/emit/mikroorm-event-sourced.ts": 1,
   "src/generator/typescript/emit/mikroorm-relational.ts": 1,
-  "src/generator/typescript/read-scopes-builder.ts": 1,
-  "src/generator/typescript/repository-builder.ts": 1,
-  "src/generator/typescript/repository-document-builder.ts": 1,
-  "src/generator/typescript/repository-embedded-builder.ts": 1,
-  "src/generator/typescript/repository-eventsourced-builder.ts": 1,
 };
 
 function scan(): Map<string, number> {

@@ -64,6 +64,7 @@ import { anyRouteReadsIfMatch } from "../../ir/enrich/version-check.js";
 import { valueObjectParams } from "../../ir/plan/value-object-params.js";
 import { sendsIn } from "../../ir/plan/workflow-sends.js";
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
+import { commandAudited } from "../../ir/util/command-audited.js";
 import { errorStatuses } from "../../ir/util/openapi-errors.js";
 import { collectReachableTypes } from "../../ir/util/reachable-types.js";
 import { mapExprChildren, workflowEmits } from "../../ir/util/walk.js";
@@ -2153,7 +2154,7 @@ export function csWorkflowStmtTarget(
       // so the row's scope / parent ids are already set; `_audit.Stage` adds it
       // to the scoped AppDbContext, flushed by the aggregate's SaveAsync.
       const agg = ctx.aggregates.find((a) => a.name === st.aggName);
-      if (audit && op?.audited && agg) {
+      if (audit && commandAudited(op) && agg) {
         const n = auditSeq++;
         const before = `__wfAuditBefore${n}`;
         const after = `__wfAuditAfter${n}`;

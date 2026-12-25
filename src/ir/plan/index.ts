@@ -22,8 +22,9 @@
 //
 // `test/platform/pipeline-layering.test.ts` enforces the import rules.
 
-export { type AccessRecordPlan, accessRecord, switchLeavesHomeOrg } from "./access-record.js";
+export { type AccessRecordPlan, accessRecord, switchLeavesHomeTenant } from "./access-record.js";
 export { type AnnouncementPlan, type AnnouncingSave, announcementPlan } from "./after-save.js";
+export { awaitsNothing, writeAnswersNothing } from "./awaited-result.js";
 export {
   assignsOwnState,
   carriedInto,
@@ -96,7 +97,7 @@ export {
   workflowStartKey,
   workflowsDedupe,
 } from "./consumer-inbox.js";
-export { hasDurableEvents, raisesDurableEvents } from "./context-events.js";
+export { hasDurableEvents } from "./context-events.js";
 export {
   type DerivedSurface,
   derivedSurfaceOf,
@@ -356,7 +357,7 @@ export {
   type ResourceOpRef,
   resourceCalls,
 } from "./workflow-calls.js";
-export { namesBound, namesUsed, refsRead } from "./workflow-names.js";
+export { namesBound, namesUsed, paramsRead, refsRead } from "./workflow-names.js";
 export {
   auditedOpCallAggregates,
   callsAuditedOp,

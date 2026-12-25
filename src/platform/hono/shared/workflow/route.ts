@@ -88,6 +88,7 @@ import {
   bodySends,
   collectReposForWorkflow,
   dispatchWorkflowEvents,
+  homeOf,
   limitReadsUser,
   mergeReadRepoRepos,
   NO_CROSS_ORG,
@@ -560,6 +561,7 @@ function routeWrites(r: RouteFacts): string[] {
         handleOf,
         undefined,
         answer,
+        homeOf(wf, ctx, r.sys),
       ),
       pad,
     ).map((chunk, i) => (i < r.counted.gates ? [] : chunk));

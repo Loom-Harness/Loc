@@ -14,13 +14,13 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { isGrammarKeyword } from "../../../language/soft-keywords.js";
+import { frozenUiTarget } from "../../../platform/frozen-ui.js";
 import { backendPlatformNames, factsFor } from "../../../platform/metadata.js";
 import {
   frameworkFacts,
   PACK_FAMILY_FACTS,
   uiFrameworkNames,
 } from "../../../platform/target-facts.js";
-import { parseBuiltinDesignRef } from "../../../util/builtin-formats.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { upperFirst } from "../../../util/naming.js";
 import {
@@ -32,7 +32,7 @@ import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { CONTRACT_VERBS } from "../../../util/repository-contract.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { carriesFieldMask } from "../../enrich/mask-members.js";
-import { switchLeavesHomeOrg } from "../../plan/access-record.js";
+import { switchLeavesHomeTenant } from "../../plan/access-record.js";
 import { isChangeAudited } from "../../plan/change-audit.js";
 import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
@@ -88,7 +88,7 @@ import type {
   UiIR,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
-import { eachContextBody, entryName } from "../../util/bodies.js";
+import { allUiBodies, eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
 import { registryContextName } from "../../util/current-tenant.js";
@@ -219,7 +219,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     // The registry rung lets a caller switch into a foreign tenant, and every such
     // switch writes the built-in `AccessRecord`, which only a live backend serves.
     backend: (ctx, sys) => {
-      if (ctx.name !== registryContextName(sys) || !switchLeavesHomeOrg(sys)) return [];
+      if (ctx.name !== registryContextName(sys) || !switchLeavesHomeTenant(sys)) return [];
       const registry = sys.tenancy?.registryName as string;
       return [
         {
@@ -691,6 +691,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/projection/${p.name}`,
           origin: p.origin,
         })),
+  },
+  "match:okArm@ui": {
+    label: "an `Ok => …` arm on an operation that returns nothing",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      allUiBodies(ui, (b) => {
+        if (b.form !== "stmts") return;
+        for (const top of b.stmts) {
+          walkStmtsDeep(top, (s) => {
+            if (s.kind === "variant-match" && s.arms.some((a) => a.ok)) {
+              uses.push({ what: `\`${entryName(b)}\``, source: ui.name, origin: undefined });
+            }
+          });
+        }
+      });
+      return uses;
+    },
   },
   "member:hiddenField@row": {
     label: "an `internal` or `secret` field of an event, a projection or a workflow's state",
@@ -1423,15 +1440,6 @@ function liveBackends(): string {
   return backendPlatformNames()
     .filter((p) => factsFor(p)?.frozen === false)
     .join(", ");
-}
-
-/** The frozen target a ui renders through, or `undefined` when it is live:
- *  its framework, else its built-in design pack. */
-function frozenUiTarget(fw: string, d: DeployableIR): string | undefined {
-  if (frameworkFacts(fw)?.frozen) return `ui framework ${fw}`;
-  const family = d.design ? parseBuiltinDesignRef(d.design)?.family : undefined;
-  if (family && PACK_FAMILY_FACTS[family]?.frozen) return `design pack ${family}`;
-  return undefined;
 }
 
 function refuse(

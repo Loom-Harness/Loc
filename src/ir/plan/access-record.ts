@@ -44,7 +44,7 @@ export function accessRecord(sys: SystemIR): AccessRecordPlan | undefined {
  *  rung lifts that (`allow on <Registry> when …` — the callers its `when`
  *  admits read every tenant), so it lets a caller operate in a foreign tenant.  A system with no switch gate
  *  (nothing reads `currentTenant`) never switches. */
-export function switchLeavesHomeOrg(sys: SystemIR): boolean {
+export function switchLeavesHomeTenant(sys: SystemIR): boolean {
   return !!sys.tenancy?.claimField && systemReadsTenantContext(sys) && registryReadRung(sys);
 }
 

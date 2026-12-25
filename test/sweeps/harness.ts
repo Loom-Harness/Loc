@@ -8,6 +8,7 @@ import { parseString } from "../_helpers/parse.js";
 import type { Cell } from "./axes.js";
 import {
   harvestNames,
+  isMemberSlot,
   isTypeSlot,
   LANDINGS,
   LOWERED,
@@ -151,6 +152,28 @@ const worldOf = (p: Project): string => {
   return AMBIENT_PACKAGES.filter((a) => sources.some((t) => t.includes(`from "${a}`))).join(" ");
 };
 
+/** The last sweep's checker.  An install and the libraries parsed from it cost
+ *  more than most programs, and a kind's sweeps ask for the same packages. */
+let kept: TypeChecker | undefined;
+
+/** Remove the install the sweeps share.  Whoever sweeps calls it at the end. */
+export function disposeChecker(): void {
+  kept?.dispose();
+  kept = undefined;
+}
+
+/** A checker whose install has every package `projects` declare. */
+function checkerFor(kind: ProjectKind, projects: readonly Project[]): TypeChecker {
+  if (kept?.kind === kind && kept.covers(projects)) {
+    kept.reset();
+    return kept;
+  }
+  disposeChecker();
+  kept = new TypeChecker(kind);
+  kept.install(projects);
+  return kept;
+}
+
 /** Project id → its type errors; a project with none is absent. */
 export function typeErrors(
   projects: readonly Project[],
@@ -167,22 +190,17 @@ export function typeErrors(
     const world = worldOf(p);
     worlds.set(world, [...(worlds.get(world) ?? []), p]);
   }
-  const checker = new TypeChecker(kind);
-  try {
-    checker.install(projects);
-    for (const p of projects) {
-      for (const i of checker.undeclaredImports(p)) add(p.id, `undeclared package: ${i}`);
-    }
-    for (const world of worlds.values()) {
-      checker.newWorld();
-      for (const program of programsOf(world, batch)) {
-        for (const e of checker.check(program)) {
-          add(e.id, `${e.file}:${e.line} TS${e.code} ${e.message}`);
-        }
+  const checker = checkerFor(kind, projects);
+  for (const p of projects) {
+    for (const i of checker.undeclaredImports(p)) add(p.id, `undeclared package: ${i}`);
+  }
+  for (const world of worlds.values()) {
+    checker.newWorld();
+    for (const program of programsOf(world, batch)) {
+      for (const e of checker.check(program)) {
+        add(e.id, `${e.file}:${e.line} TS${e.code} ${e.message}`);
       }
     }
-  } finally {
-    checker.dispose();
   }
   return out;
 }
@@ -290,9 +308,12 @@ export async function sweepNames(
   return sweepSlots(
     Object.entries(NAME_SLOTS).map(([slot, { unit }]) => ({
       prefix: `name/${slot}.`,
-      names: (isTypeSlot(slot) ? harvested.types : harvested.values).filter((n) =>
-        slotTakes(slot, n),
-      ),
+      names: (isTypeSlot(slot)
+        ? harvested.types
+        : isMemberSlot(slot)
+          ? harvested.members
+          : harvested.values
+      ).filter((n) => slotTakes(slot, n)),
       model: (names) => nameModel(slot, names),
       ownUnit: (n) => unit !== undefined && n.toLowerCase().includes(`${unit}0`.toLowerCase()),
     })),

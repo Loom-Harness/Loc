@@ -44,8 +44,8 @@ import type {
   PayloadIR,
   TypeIR,
   ValueObjectIR,
-  WireField,
 } from "../types/loom-ir.js";
+import { fieldMask, type MaskedWireField, maskedWireFields } from "../util/mask-of.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { ruleParamRefs } from "../util/rule-params.js";
 import { forApiRead, isNeverRead } from "../util/wire-access.js";
@@ -120,8 +120,8 @@ export function readMasks(agg: AggregateIR): ReadMask[] {
 export function responseMaskedFields(
   agg: Parameters<typeof responseWireFor>[1],
   payloads: readonly PayloadIR[],
-): WireField[] {
-  return responseWireFor(payloads, agg).filter((wf) => wf.maskUnless !== undefined);
+): MaskedWireField[] {
+  return maskedWireFields(responseWireFor(payloads, agg));
 }
 
 /** The fields of a folded projection's rows a `projectionRows` point redacts:
@@ -130,9 +130,10 @@ export function responseMaskedFields(
 export function projectionRowMasks(p: {
   stateFields: readonly FieldIR[];
 }): { readonly name: string; readonly pred: ExprIR }[] {
-  return forApiRead(p.stateFields).flatMap((f) =>
-    f.maskUnless ? [{ name: f.name, pred: f.maskUnless }] : [],
-  );
+  return forApiRead(p.stateFields).flatMap((f) => {
+    const pred = fieldMask(f);
+    return pred ? [{ name: f.name, pred }] : [];
+  });
 }
 
 /** The members of `ent` whose value no log line may show: a field `inspect`
@@ -177,7 +178,7 @@ export interface EchoedParam {
   name: string;
   ref: ExprIR & { kind: "ref" };
   /** The predicate the caller must satisfy for the value to be there. */
-  maskUnless?: ExprIR;
+  seenWhen?: ExprIR;
 }
 
 /** What `rule` echoes when it refuses, `owner` being the entity whose members
@@ -194,8 +195,8 @@ export function echoedParams(
   return ruleParamRefs(rule).flatMap(({ name, ref }) => {
     const ofRow = ref.refKind !== "param";
     if (ofRow && secrets?.has(name)) return [];
-    const maskUnless = ofRow ? masks?.get(name) : undefined;
-    return [{ name, ref, ...(maskUnless ? { maskUnless } : {}) }];
+    const seenWhen = ofRow ? masks?.get(name) : undefined;
+    return [{ name, ref, ...(seenWhen ? { seenWhen } : {}) }];
   });
 }
 
@@ -211,9 +212,10 @@ export interface EventPayloadMask {
  *  be on any other wire.  Events with no masked field are absent. */
 export function eventPayloadMasks(ctx: { events: readonly EventIR[] }): EventPayloadMask[] {
   return ctx.events.flatMap((e) => {
-    const fields = e.fields.flatMap((f) =>
-      f.maskUnless ? [{ name: f.name, pred: f.maskUnless }] : [],
-    );
+    const fields = e.fields.flatMap((f) => {
+      const pred = fieldMask(f);
+      return pred ? [{ name: f.name, pred }] : [];
+    });
     return fields.length > 0 ? [{ event: e.name, fields }] : [];
   });
 }
@@ -244,7 +246,7 @@ export function realtimeFrameOmittedFields(
   for (const ev of ctx.events) {
     if (!carried.has(ev.name)) continue;
     const names = ev.fields
-      .filter((f) => f.maskUnless !== undefined || isNeverRead(f))
+      .filter((f) => fieldMask(f) !== undefined || isNeverRead(f))
       .map((f) => f.name);
     if (names.length > 0) out[ev.name] = names;
   }

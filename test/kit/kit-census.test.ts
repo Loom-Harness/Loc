@@ -54,6 +54,12 @@ describe("runtime kit census", () => {
       // The request transaction ships with a project that keeps request keys or
       // declares a route's level; its verbatim-copy check is below.
       if (f === "platform/request-transaction.ts") continue;
+      // The writes that survive a rollback ship with a deployable that records its
+      // entries into another tenant; the verbatim-copy check is below.
+      if (f === "platform/settled-writes.ts") continue;
+      // The caller of a row filter ships with a MikroORM app that has a repository;
+      // the verbatim-copy check is below.
+      if (f === "platform/caller-filters.ts") continue;
       // The write-only marks ship with a value object that has a `secret` field;
       // the verbatim-copy check is below.
       if (f === "platform/write-only.ts") continue;
@@ -67,12 +73,10 @@ describe("runtime kit census", () => {
       // `serve()` ships with a project that has a route, and the writer of a
       // `reply { }` block with one that has such a block; both are checked below.
       if (f === "platform/route.ts" || f === "platform/reply.ts") continue;
-      // The row marks and the wait for a queried gate ship with the gates modules
-      // (`src/generator/typescript/gates-builder.ts`); their verbatim-copy check
-      // is below.
-      if (f === "platform/row.ts" || f === "platform/gate.ts") continue;
-      // The unit of work ships when repositories open with it (#7878, step 10).
-      if (f === "platform/work.ts") continue;
+      // The row marks, the wait for an act and the unit of work ship with the gates
+      // modules (`src/generator/typescript/gates-builder.ts`); their verbatim-copy
+      // check is below.
+      if (["row", "gate", "work"].some((n) => f === `platform/${n}.ts`)) continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );
@@ -106,7 +110,7 @@ describe("runtime kit census", () => {
       readFileSync(join(root, "platform/route.ts"), "utf8"),
     );
     expect(files.has("d/platform/reply.ts")).toBe(false);
-    for (const f of ["row", "gate"])
+    for (const f of ["row", "gate", "work"])
       expect(files.get(`d/platform/${f}.ts`)).toBe(
         readFileSync(join(root, `platform/${f}.ts`), "utf8"),
       );
@@ -118,6 +122,38 @@ describe("runtime kit census", () => {
     expect(files.get("d/platform/reply.ts")).toBe(kit);
     // The kit cannot import the compiler's constant.
     expect(kit).toContain(JSON.stringify(REDIRECT_NOT_ALLOWED_CODE));
+  });
+
+  it("the callers of its row filters ship verbatim, on MikroORM only", async () => {
+    const shipped = (persistence: string) =>
+      generateSystemFiles(`system S {
+  subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent, has crud { name: string } } }
+  api A has routes(of: M)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node${persistence}  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+}`);
+    const mikro = await shipped(" { persistence: mikroorm }");
+    expect(mikro.get("d/platform/caller-filters.ts")).toBe(
+      readFileSync(join(root, "platform/caller-filters.ts"), "utf8"),
+    );
+    expect((await shipped("")).has("d/platform/caller-filters.ts")).toBe(false);
+  });
+
+  it("the settled writes ship verbatim, and only where an override is recorded", async () => {
+    const shipped = async (fixture: string) => {
+      const source = readFileSync(join(__dirname, `../fixtures/corpus/${fixture}.ddd`), "utf8");
+      const out = await generateSystemFiles(source.replaceAll("__PLATFORM__", "node"));
+      return out.get("d/platform/settled-writes.ts");
+    };
+    // The finalizer writes the project-root imports relative to the file.
+    expect(await shipped("tenant-with")).toBe(
+      readFileSync(join(root, "platform/settled-writes.ts"), "utf8").replaceAll(
+        "~/platform/",
+        "./",
+      ),
+    );
+    expect(await shipped("change-audited")).toBeUndefined();
   });
 
   it("the write-only marks ship verbatim, and only where a schema has one", async () => {

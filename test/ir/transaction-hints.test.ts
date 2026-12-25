@@ -113,6 +113,24 @@ system S {
     ).toEqual([]);
   });
 
+  it.each([
+    "",
+    " persistedAs: eventLog",
+  ])("says how to move an effect out of a create that keeps an instance%s", async (stored) => {
+    const hits = await hints(
+      resourceSys(`workflow Track${stored} {
+          invoice: Invoice id
+          create(invoice: Invoice id, email: string) { mail.send(email, "Hi", "Body") }
+        }`),
+      CODE,
+    );
+    expect(hits.map((h) => h.message)).toEqual([
+      expect.stringMatching(
+        /'mail\.send\(…\)' in workflow 'Track' create .* a workflow without state that emits the result/,
+      ),
+    ]);
+  });
+
   it("names an effect in a reaction — an on reactor and an event-triggered create", async () => {
     const hits = await hints(
       resourceSys(`workflow Trail {

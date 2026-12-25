@@ -13,7 +13,12 @@ import {
   presenceSides,
 } from "../../../../generator/_workflow/stmt-target.js";
 import { historyReaderRef } from "../../../../generator/typescript/emit/history-query.js";
-import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
+import { RECORD_OVERRIDE } from "../../../../generator/typescript/emit/history-store.js";
+import {
+  authModule,
+  historyStoreModule,
+  NODE_MODULES,
+} from "../../../../generator/typescript/layout.js";
 import { renderTsExpr } from "../../../../generator/typescript/render-expr.js";
 import { deletesByRowVersion } from "../../../../generator/typescript/repository-guarded-write.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
@@ -23,6 +28,7 @@ import { crossTenantWrites } from "../../../../ir/plan/cross-tenant-writes.js";
 import type { BodyGatePlan, HoistedGate } from "../../../../ir/plan/gate-ladder.js";
 import { importedStampFields } from "../../../../ir/plan/imported-stamps.js";
 import { type ByIdLoadScopes, bodyPorts, lookupOp } from "../../../../ir/plan/index.js";
+import { recordsOverrides } from "../../../../ir/plan/override-record.js";
 import { queryMethodName } from "../../../../ir/plan/query-method.js";
 import {
   mergePatchArgs,
@@ -167,6 +173,9 @@ export function honoWorkflowStmtTarget(
   /** The locals the body's answer reads out of the branches of its last
    *  statement (`branchAnswer`). */
   answer: BranchAnswer = branchAnswer([], undefined),
+  /** The context declaring the body: `ctx` itself, unless the body sits in a
+   *  file pooling several. */
+  home: BoundedContextIR = ctx,
 ): LiveWorkflowStmtTarget & {
   /** A gate the plan runs next to a load, for a body that runs it ahead of its
    *  transaction instead (`countedEntryLines`). */
@@ -566,6 +575,9 @@ export function honoWorkflowStmtTarget(
       return [
         `${indent}await ${ref(tsNamed(authModule("middleware"), "runInOrg"))}(${renderArg(st.org)}, { site: ${JSON.stringify(site)} }, async (currentUser) => {`,
         `${indent}  void currentUser;`,
+        ...(recordsOverrides(home)
+          ? [`${indent}  ${ref(tsNamed(historyStoreModule(home.name), RECORD_OVERRIDE))}();`]
+          : []),
         ...bodyLines,
         ...blockSaves(`${indent}  `, st.savesInScope),
         // The entry's own reads run in the body's transaction.

@@ -41,7 +41,11 @@ async function moduleOf(file: string, local: Record<string, unknown> = {}): Prom
 
 async function limitBody(): Promise<LimitBody> {
   const wire = await moduleOf("platform/wire.ts");
-  const problems = await moduleOf("platform/problem-details.ts", { "./wire": wire });
+  const params = await moduleOf("kernel/problem-params.ts");
+  const problems = await moduleOf("platform/problem-details.ts", {
+    "./wire": wire,
+    "../kernel/problem-params": params,
+  });
   return (problems as { limitBody: LimitBody }).limitBody;
 }
 

@@ -190,6 +190,13 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { DEFAULT_SOURCE_LOCALE, lit } from "../types/loom-ir.js";
+import type {
+  LoweredAggregateIR,
+  LoweredEnumIR,
+  LoweredEventIR,
+  LoweredPayloadIR,
+  LoweredValueObjectIR,
+} from "../types/lowered.js";
 import { macroNameOf } from "../types/origin.js";
 import {
   type ApiOperationIR,
@@ -1901,7 +1908,7 @@ function lowerLoadPath(p: LoadPath): LoadSegmentIR[] {
   return p.segments.map((seg) => ({ name: seg.name, collection: !!seg.collection }));
 }
 
-function lowerEnum(e: EnumDecl): EnumIR {
+function lowerEnum(e: EnumDecl): LoweredEnumIR {
   return {
     name: e.name,
     values: e.values.map((v) => v.name),
@@ -1911,7 +1918,7 @@ function lowerEnum(e: EnumDecl): EnumIR {
   };
 }
 
-function lowerValueObject(vo: ValueObject, env: Env): ValueObjectIR {
+function lowerValueObject(vo: ValueObject, env: Env): LoweredValueObjectIR {
   const inner = inValueObject(env, vo);
   const props = vo.members.filter(isProperty) as Property[];
   return {
@@ -1937,7 +1944,7 @@ function eventCapabilities(e: EventDecl): string[] {
   return [...new Set(names)].sort();
 }
 
-function lowerEvent(e: EventDecl, env: Env): EventIR {
+function lowerEvent(e: EventDecl, env: Env): LoweredEventIR {
   return {
     name: e.name,
     // A field lowers in the context env: its default is what a stored payload
@@ -1958,7 +1965,7 @@ function lowerEvent(e: EventDecl, env: Env): EventIR {
  *    - named union (P4):  `payload Foo = A or B`  → `variants` (each arm lowered
  *      as a type atom), empty `fields`.  The variant set is canonicalized only
  *      for identity/duplicate checks; the lowered list preserves source order. */
-function lowerPayload(p: PayloadDecl, env?: Env): PayloadIR {
+function lowerPayload(p: PayloadDecl, env?: Env): LoweredPayloadIR {
   if (p.variants.length > 0) {
     return {
       name: p.name,
@@ -1997,7 +2004,7 @@ function lowerAggregate(
   env: Env,
   contextLevelCaps: ContextLevelCapabilities = EMPTY_CONTEXT_CAPABILITIES,
   layout: DeclaredLayout = {},
-): AggregateIR {
+): LoweredAggregateIR {
   const inner = inAggregate(env, agg);
   const props = valueProperties(agg.members);
   const containments = lowerContainments(agg.members);

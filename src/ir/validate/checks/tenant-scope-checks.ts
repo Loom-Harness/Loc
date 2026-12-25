@@ -26,6 +26,7 @@ import {
   tenantlessBodies,
 } from "../../plan/tenant-scope.js";
 import type { BoundedContextIR, StmtIR, SystemIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import { fieldMask } from "../../util/mask-of.js";
 import {
   classifyTenantStance,
   eventOrg,
@@ -234,7 +235,7 @@ function checkUiListeners(sys: SystemIR, diags: LoomDiagnostic[]): void {
       const ev = orgless.get(n.eventType);
       if (!ev || seen.has(ev.name)) continue;
       seen.add(ev.name);
-      const masked = ev.fields.find((f) => f.maskUnless !== undefined);
+      const masked = ev.fields.find((f) => fieldMask(f) !== undefined);
       if (!masked) continue;
       diags.push({
         severity: "error",

@@ -33,7 +33,7 @@ import {
   opOperation,
   SCHEMA_NAMES,
 } from "../generator/_symbols/plan.js";
-import { accessRecord, switchLeavesHomeOrg } from "../ir/plan/access-record.js";
+import { accessRecord, switchLeavesHomeTenant } from "../ir/plan/access-record.js";
 import { contractComponents } from "../ir/plan/contract-components.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
@@ -101,6 +101,7 @@ import {
 } from "../ir/util/foreign-event-types.js";
 import { routedAbsenceAnswers404 } from "../ir/util/handler-contracts.js";
 import { joinReadFieldNames } from "../ir/util/join-read.js";
+import { wireMaskable } from "../ir/util/mask-of.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
 import { pagedRowRead, pagedRunSortColumns, pagedRunSortDefault } from "../ir/util/paged-run.js";
@@ -1196,7 +1197,7 @@ function entityResponses(ctx: EnrichedBoundedContextIR, doc: Document): void {
     const properties: Record<string, Schema> = {};
     const required: string[] = [];
     for (const r of rows) {
-      const masked = r.maskUnless !== undefined;
+      const masked = wireMaskable(r);
       const s = schemaFor(r.type, "response", doc.used);
       // An optional contained part is a row the record marks optional rather
       // than an optional type: the server answers `null` for an unset one.
@@ -1312,7 +1313,8 @@ function withSecurity(
   // source is a claim.
   const tenantContext = named ? named.kind === "header" : tenantContextDeclared(sys);
   // A switch out of the home tenant must say why (`x-access-reason`), else 400.
-  const accessReason = tenantContext && accessRecord(sys) !== undefined && switchLeavesHomeOrg(sys);
+  const accessReason =
+    tenantContext && accessRecord(sys) !== undefined && switchLeavesHomeTenant(sys);
   const requirement = oidc ? [{ bearerAuth: [] }, { sessionCookie: [] }] : [{ bearerAuth: [] }];
   // A link-only route also reads the tenant from the query, on the backends that do.
   const linkPaths = new Set(

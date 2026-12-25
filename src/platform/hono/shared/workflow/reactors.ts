@@ -18,9 +18,8 @@ import {
 } from "../../../../ir/plan/delivery.js";
 import { apiCallSteps } from "../../../../ir/plan/effect-key.js";
 import { bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
-import { byIdLoadScope, inboxClaimSql, isStatelessWorkflow } from "../../../../ir/plan/index.js";
+import { byIdLoadScope, isStatelessWorkflow } from "../../../../ir/plan/index.js";
 import { workflowInstanceRowScope } from "../../../../ir/plan/route-scope.js";
-import type { SystemTables } from "../../../../ir/plan/system-tables.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -39,6 +38,7 @@ import {
   bodySends,
   collectReposFromStmts,
   dispatchWorkflowEvents,
+  homeOf,
   NO_CROSS_ORG,
   RUN_SCOPE,
   renderOrderKey,
@@ -59,7 +59,6 @@ import { honoWorkflowStmtTarget, portKeyLines } from "./statements.js";
  *  already applied, here or on another replica. */
 function emitReactionWrapper(
   fn: string,
-  tables: SystemTables,
   consumerKey: string | undefined,
   eventName: string,
   paramName: string,
@@ -86,31 +85,22 @@ function emitReactionWrapper(
     );
   }
   out.push(`  const __deferred = deferredDispatcher(events);`);
-  const key = consumerKey !== undefined ? JSON.stringify(consumerKey) : "";
+  // The claim runs on the reaction's own transaction.
+  const claimed =
+    consumerKey === undefined
+      ? []
+      : [
+          `    if (__eventId !== undefined && !(await ${T.claimDelivery}(__tx, ${JSON.stringify(consumerKey)}, __eventId))) return;`,
+        ];
   if (usingMikro) {
-    out.push(`  await db.transactional(async (__tx) => {`);
-    if (consumerKey !== undefined) {
-      out.push(
-        `    if (__eventId !== undefined) {`,
-        `      const __claimed = await __tx.execute(${JSON.stringify(inboxClaimSql("?", "?", true, tables))}, [${key}, __eventId]);`,
-        `      if (__claimed.length === 0) return;`,
-        `    }`,
-      );
-    }
+    out.push(`  await db.transactional(async (__tx) => {`, ...claimed);
     out.push(`    await ${fn}Apply(__tx, __deferred, ${paramName});`, `  }${txOpts});`);
   } else {
     out.push(
       `  await db.transaction(async (__tx) => {`,
+      ...claimed,
       `    const __db = __tx as unknown as ${TT.NodePgDatabase}<typeof schema>;`,
     );
-    if (consumerKey !== undefined) {
-      out.push(
-        `    if (__eventId !== undefined) {`,
-        `      const __claimed = await __db.execute(${T.sql}\`${inboxClaimSql(`\${${key}}`, "${__eventId}", true, tables)}\`);`,
-        `      if (__claimed.rows.length === 0) return;`,
-        `    }`,
-      );
-    }
     out.push(`    await ${fn}Apply(__db, __deferred, ${paramName});`, `  }${txOpts});`);
   }
   out.push(`  await __deferred.flush();`, `}`, ``);
@@ -170,7 +160,6 @@ function continueInstance(
  *  reading the row, and the row is saved at exit. */
 export function emitHandlerFn(
   fn: string,
-  tables: SystemTables,
   wf: WorkflowIR,
   trigger: "on" | "create",
   eventName: string,
@@ -200,7 +189,7 @@ export function emitHandlerFn(
   /** The workflow's database, on a deployable with several. */
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
-  tenancy?: Pick<SystemIR, "tenancy">,
+  tenancy?: Pick<SystemIR, "tenancy" | "subdomains">,
   /** A ui listens to this workflow's completion notice. */
   announced = false,
   /** The principal's member naming its tenant (`runScopeLines`). */
@@ -219,7 +208,6 @@ export function emitHandlerFn(
     out.push(
       ...emitReactionWrapper(
         fn,
-        tables,
         consumerKey,
         eventName,
         paramName,
@@ -316,6 +304,9 @@ export function emitHandlerFn(
       true,
       bodyCrossOrg,
       handleOf,
+      undefined,
+      undefined,
+      homeOf(wf, ctx, tenancy),
     ),
     "  ",
   );
@@ -358,7 +349,6 @@ export function emitHandlerFn(
  *  forbids it — state changes only through folded events). */
 export function emitEventSourcedHandlerFn(
   fn: string,
-  tables: SystemTables,
   wf: WorkflowIR,
   trigger: "on" | "create",
   eventName: string,
@@ -385,7 +375,7 @@ export function emitEventSourcedHandlerFn(
   /** The workflow's database, on a deployable with several. */
   database?: string,
   /** The system's tenancy, which decides the body's cross-tenant emits. */
-  tenancy?: Pick<SystemIR, "tenancy">,
+  tenancy?: Pick<SystemIR, "tenancy" | "subdomains">,
   /** A ui listens to this workflow's completion notice. */
   announced = false,
   /** The principal's member naming its tenant (`runScopeLines`). */
@@ -400,7 +390,6 @@ export function emitEventSourcedHandlerFn(
     out.push(
       ...emitReactionWrapper(
         fn,
-        tables,
         consumerKey,
         eventName,
         paramName,
@@ -479,6 +468,9 @@ export function emitEventSourcedHandlerFn(
       true,
       bodyCrossOrg,
       handleOf,
+      undefined,
+      undefined,
+      homeOf(wf, ctx, tenancy),
     ),
     "  ",
   );

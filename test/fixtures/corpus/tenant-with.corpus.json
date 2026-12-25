@@ -78,6 +78,11 @@
     "find GET /api/flyers": "sharedTenancyIdentity",
     "explicitHandler GET /api/flyers/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/flyers": "sharedTenancyIdentity",
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler GET /api/trail": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "getById GET /api/audit_entries/{id}": "trailGate",
     "explicitHandler POST /api/dead_letters/{id}/retry": "sharedTenancyIdentity",
     "explicitHandler POST /api/dead_letters/{id}/discard": "sharedTenancyIdentity"
   }

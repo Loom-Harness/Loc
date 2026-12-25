@@ -293,7 +293,7 @@ Seen by a context that names `AuditEntry` or `AuditEntries`; read through `Audit
 
 | Field | Type | |
 |---|---|---|
-| `kind` | `AuditKind` | what the line records: a change, a read or a disclosure |
+| `kind` | `AuditKind` | what the line records: a change, a read, a disclosure or an override |
 | `targetType` | `string` | the aggregate the line is about |
 | `targetId` | `string` | the row the line is about |
 | `action` | `string` | what happened to the row |

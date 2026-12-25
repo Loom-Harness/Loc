@@ -8,6 +8,7 @@
 // write through a `send`.
 
 import type { AggregateIR, BoundedContextIR, WorkflowStmtIR } from "../types/loom-ir.js";
+import { loweredUniqueKey } from "../types/lowered.js";
 import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { wireStatus } from "../util/wire-policy.js";
 import type { CommandBusContext } from "./command-bus.js";
@@ -39,7 +40,7 @@ export function operationCanRepeatKey(
   const op = (agg.operations ?? []).find((o) => o.name === name);
   if (!op) return false;
   if (op.extern) return true;
-  const keyed = new Set((agg.uniqueKeys ?? []).flatMap((uk) => uk.columns));
+  const keyed = new Set((agg.uniqueKeys ?? []).flatMap((uk) => loweredUniqueKey(uk).columns));
   const visited = new Set([...seen, name]);
   let writes = false;
   for (const root of op.statements) {

@@ -50,6 +50,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { aggregateArg, allContexts } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 import type { DeclaredSystemIR } from "../types/system.js";
 import { uiContextsByPrecedence } from "../util/ui-contexts.js";
@@ -761,7 +762,7 @@ function verifyAggregate(agg: AggregateIR, index: ContextIndex, out: LoweringVio
     agg.fields.map((f) => f.default),
     out,
   );
-  for (const p of agg.savePreconditions)
+  for (const p of loweredAggregate(agg).savePreconditions)
     verifyBody(
       { ...base(`precondition on${p.event}`, [], p.origin), persisted: true },
       [],
