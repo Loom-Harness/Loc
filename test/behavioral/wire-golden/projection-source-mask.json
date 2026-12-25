@@ -149,24 +149,30 @@
       "method": "GET",
       "path": "/api/projections/pay_row",
       "status": 200,
-      "body": [
-        {
-          "band": "high",
-          "costs": 42,
-          "fee": 101,
-          "name": "Ada",
-          "pay": 100,
-          "twice": 200
-        },
-        {
-          "band": "low",
-          "costs": 0,
-          "fee": 41,
-          "name": "Bo",
-          "pay": 40,
-          "twice": 80
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "band": "high",
+            "costs": 42,
+            "fee": 101,
+            "name": "Ada",
+            "pay": 100,
+            "twice": 200
+          },
+          {
+            "band": "low",
+            "costs": 0,
+            "fee": 41,
+            "name": "Bo",
+            "pay": 40,
+            "twice": 80
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,
@@ -224,27 +230,39 @@
       "method": "GET",
       "path": "/api/projections/well_paid?min=50",
       "status": 200,
-      "body": [
-        {
-          "name": "Ada"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "name": "Ada"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 14,
       "method": "GET",
       "path": "/api/projections/start_row",
       "status": 200,
-      "body": [
-        {
-          "start": 100,
-          "who": "<uuid>"
-        },
-        {
-          "start": 40,
-          "who": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "start": 100,
+            "who": "<uuid>"
+          },
+          {
+            "start": 40,
+            "who": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 15,
@@ -283,28 +301,40 @@
       "method": "GET",
       "path": "/api/projections/desk_row",
       "status": 200,
-      "body": [
-        {
-          "bossCosts": 42,
-          "name": "north"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "bossCosts": 42,
+            "name": "north"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 18,
       "method": "GET",
       "path": "/api/projections/pay_card",
       "status": 200,
-      "body": [
-        {
-          "name": "Ada",
-          "pay": 100
-        },
-        {
-          "name": "Bo",
-          "pay": 40
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "name": "Ada",
+            "pay": 100
+          },
+          {
+            "name": "Bo",
+            "pay": 40
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 19,
@@ -368,24 +398,30 @@
       "method": "GET",
       "path": "/api/projections/pay_row",
       "status": 200,
-      "body": [
-        {
-          "band": null,
-          "costs": null,
-          "fee": null,
-          "name": "Ada",
-          "pay": null,
-          "twice": null
-        },
-        {
-          "band": null,
-          "costs": null,
-          "fee": null,
-          "name": "Bo",
-          "pay": null,
-          "twice": null
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "band": null,
+            "costs": null,
+            "fee": null,
+            "name": "Ada",
+            "pay": null,
+            "twice": null
+          },
+          {
+            "band": null,
+            "costs": null,
+            "fee": null,
+            "name": "Bo",
+            "pay": null,
+            "twice": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 23,
@@ -450,44 +486,62 @@
       "method": "GET",
       "path": "/api/projections/start_row",
       "status": 200,
-      "body": [
-        {
-          "start": null,
-          "who": "<uuid>"
-        },
-        {
-          "start": null,
-          "who": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "start": null,
+            "who": "<uuid>"
+          },
+          {
+            "start": null,
+            "who": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 28,
       "method": "GET",
       "path": "/api/projections/desk_row",
       "status": 200,
-      "body": [
-        {
-          "bossCosts": null,
-          "name": "north"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "bossCosts": null,
+            "name": "north"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 29,
       "method": "GET",
       "path": "/api/projections/pay_card",
       "status": 200,
-      "body": [
-        {
-          "name": "Ada",
-          "pay": null
-        },
-        {
-          "name": "Bo",
-          "pay": null
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "name": "Ada",
+            "pay": null
+          },
+          {
+            "name": "Bo",
+            "pay": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 30,

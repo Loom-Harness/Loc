@@ -10,14 +10,5 @@
     "python",
     "vanilla"
   ],
-  "note": "Every frozen backend refuses a projection over a masked source (`loom.target-frozen-unsupported`, `read:maskedSource@projection`).",
-  "apiCaller": {
-    "unattributed": [
-      "api.deskRow.list (no such aggregate)",
-      "api.payCard.list (no such aggregate)",
-      "api.payRow.list (no such aggregate)",
-      "api.startRow.list (no such aggregate)",
-      "api.wellPaid.list (no such aggregate)"
-    ]
-  }
+  "note": "Every frozen backend refuses a projection over a masked source (`loom.target-frozen-unsupported`, `read:maskedSource@projection`)."
 }

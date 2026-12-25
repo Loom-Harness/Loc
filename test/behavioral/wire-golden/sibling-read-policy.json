@@ -324,43 +324,61 @@
       "method": "GET",
       "path": "/api/projections/vault_code",
       "status": 200,
-      "body": [
-        {
-          "code": "V-1"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "V-1"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 23,
       "method": "GET",
       "path": "/api/projections/dossier_title?min=1",
       "status": 200,
-      "body": [
-        {
-          "pages": 3,
-          "title": "open"
-        },
-        {
-          "pages": 7,
-          "title": "closing"
-        },
-        {
-          "pages": 1,
-          "title": "open"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "pages": 3,
+            "title": "open"
+          },
+          {
+            "pages": 7,
+            "title": "closing"
+          },
+          {
+            "pages": 1,
+            "title": "open"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 24,
       "method": "GET",
       "path": "/api/projections/dossier_title?min=7",
       "status": 200,
-      "body": [
-        {
-          "pages": 7,
-          "title": "closing"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "pages": 7,
+            "title": "closing"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 25,
@@ -415,7 +433,13 @@
       "method": "GET",
       "path": "/api/projections/dossier_title?min=7",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 29,
@@ -572,7 +596,13 @@
       "method": "GET",
       "path": "/api/projections/vault_code",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 39,
