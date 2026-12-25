@@ -26,16 +26,18 @@ system NotFoundStatement {
 
       criterion OpenFor(c: string) of Ticket = this.customer == c && this.open
 
-      commandHandler EscalateOpen(customer: string) {
-        if let t = Ticket.find(OpenFor(customer)) {
+      command EscalateOpen { customer: string }
+      commandHandler EscalateOpen(cmd: EscalateOpen) {
+        if let t = Ticket.find(OpenFor(cmd.customer)) {
           t.escalate()
         } else {
           notFound "no open ticket"
         }
       }
 
-      commandHandler CloseOpen(customer: string) {
-        if let t = Ticket.find(OpenFor(customer)) {
+      command CloseOpen { customer: string }
+      commandHandler CloseOpen(cmd: CloseOpen) {
+        if let t = Ticket.find(OpenFor(cmd.customer)) {
           t.escalate()
         } else {
           notFound
@@ -55,8 +57,8 @@ system NotFoundStatement {
   }
 
   api DeskApi has routes(of: Help) {
-    route POST "/customers/{customer}/escalations" -> Desk.EscalateOpen
-    route POST "/customers/{customer}/closures" -> Desk.CloseOpen
+    route POST "/customers/{customer}/escalations" send Desk.EscalateOpen
+    route POST "/customers/{customer}/closures" send Desk.CloseOpen
   }
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }

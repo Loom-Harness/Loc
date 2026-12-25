@@ -11,14 +11,16 @@ system Catalog {
       criterion Recent of Order = this.total > 0
       criterion AllRows of Order = this.total >= 0
       criterion Normal of Order = this.total > 0
-      queryHandler GetRecent(): Order {
+      query GetRecent { }
+      queryHandler GetRecent(q: GetRecent): Order {
         if let x = Order.find(Recent()) ignoring softDeletable {
           return x
         } else {
           notFound "not_found"
         }
       }
-      queryHandler GetAnyRow(): Order {
+      query GetAnyRow { }
+      queryHandler GetAnyRow(q: GetAnyRow): Order {
         if let x = Order.find(AllRows()) ignoring * {
           return x
         } else {

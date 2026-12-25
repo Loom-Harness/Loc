@@ -27,19 +27,21 @@ system SubstringFilter {
 
       criterion NotesMatching(q: string) of Note = this.body.contains(q)
       criterion NotesMatchingAnyCase(q: string) of Note = this.body.toLower().contains(q.toLower())
-      queryHandler ListNotesMatching(q: string): Note[] {
-        let r = Note.all(NotesMatching(q))
+      query ListNotesMatching { q: string }
+      queryHandler ListNotesMatching(request: ListNotesMatching): Note[] {
+        let r = Note.all(NotesMatching(request.q))
         return r
       }
-      queryHandler ListNotesMatchingAnyCase(q: string): Note[] {
-        let r = Note.all(NotesMatchingAnyCase(q))
+      query ListNotesMatchingAnyCase { q: string }
+      queryHandler ListNotesMatchingAnyCase(request: ListNotesMatchingAnyCase): Note[] {
+        let r = Note.all(NotesMatchingAnyCase(request.q))
         return r
       }
     }
   }
   api NotesApi has routes(of: Core) {
-    route GET "/notes/matching/{q}" -> Notes.ListNotesMatching
-    route GET "/notes/matching-any-case/{q}" -> Notes.ListNotesMatchingAnyCase
+    route GET "/notes/matching/{q}" send Notes.ListNotesMatching
+    route GET "/notes/matching-any-case/{q}" send Notes.ListNotesMatchingAnyCase
   }
   storage primary { type: postgres }
   resource notesState { for: Notes, kind: state, use: primary }

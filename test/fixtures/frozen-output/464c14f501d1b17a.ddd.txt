@@ -36,33 +36,40 @@ system Probe {
       event OrderBumped { order: Order id, amount: int }
       channel L { carries: OrderBumped  delivery: broadcast  retention: ephemeral }
 
-      commandHandler BumpR(result: Order id, n: int): Order id {
-        let o = Order.get(result)
-        o.bump(n)
+      command BumpR { result: Order id  n: int }
+      commandHandler BumpR(cmd: BumpR): Order id {
+        let o = Order.get(cmd.result)
+        o.bump(cmd.n)
         return o.id
       }
-      commandHandler BumpB(body: Order id, n: int): Order id {
-        let o = Order.get(body)
-        o.bump(n)
+      command BumpB { body: Order id  n: int }
+      commandHandler BumpB(cmd: BumpB): Order id {
+        let o = Order.get(cmd.body)
+        o.bump(cmd.n)
         return o.id
       }
-      commandHandler BumpH(bumpHHandler: Order id, n: int): Order id {
-        let o = Order.get(bumpHHandler)
-        o.bump(n)
+      command BumpH { bumpHHandler: Order id  n: int }
+      commandHandler BumpH(cmd: BumpH): Order id {
+        let o = Order.get(cmd.bumpHHandler)
+        o.bump(cmd.n)
         return o.id
       }
-      commandHandler BumpV(result: Order id) {
-        let o = Order.get(result)
+      command BumpV { result: Order id }
+      commandHandler BumpV(cmd: BumpV) {
+        let o = Order.get(cmd.result)
         o.bump(1)
       }
-      queryHandler ListQ(result: string): Order paged {
-        let r = Order.all(InRegion(result))
+      query ListQ { result: string }
+      queryHandler ListQ(q: ListQ): Order paged {
+        let r = Order.all(InRegion(q.result))
         return r
       }
-      commandHandler Charge(chargePort: int): int extern;
+      command Charge { chargePort: int }
+      commandHandler Charge(cmd: Charge): int extern;
 
-      commandHandler LetH(orderId: Order id): Order id {
-        let ordersRepository = Order.get(orderId)
+      command LetH { orderId: Order id }
+      commandHandler LetH(cmd: LetH): Order id {
+        let ordersRepository = Order.get(cmd.orderId)
         ordersRepository.bump(1)
         return ordersRepository.id
       }
@@ -103,13 +110,13 @@ system Probe {
     }
   }
   api A has routes(of: O) {
-    route POST "/a/{result}" -> O.BumpR
-    route POST "/b/{body}" -> O.BumpB
-    route POST "/h/{bumpHHandler}" -> O.BumpH
-    route POST "/v/{result}" -> O.BumpV
-    route GET "/q" -> O.ListQ
-    route POST "/charge" -> O.Charge
-    route POST "/leth/{orderId}" -> O.LetH
+    route POST "/a/{result}" send O.BumpR
+    route POST "/b/{body}" send O.BumpB
+    route POST "/h/{bumpHHandler}" send O.BumpH
+    route POST "/v/{result}" send O.BumpV
+    route GET "/q" send O.ListQ
+    route POST "/charge" send O.Charge
+    route POST "/leth/{orderId}" send O.LetH
   }
   storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }

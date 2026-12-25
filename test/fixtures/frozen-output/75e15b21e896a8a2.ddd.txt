@@ -8,11 +8,12 @@ system Catalog {
       }
       criterion OrdersOver(minTotal: int) of Order = this.total >= minTotal
       criterion ByCustomer(customerId: string) of Order = this.customerId == customerId
-      queryHandler Sum(leftValue: int, rightValue: int, note: string?): int { return leftValue + rightValue }
+      query Sum { leftValue: int  rightValue: int  note: string? }
+      queryHandler Sum(q: Sum): int { return q.leftValue + q.rightValue }
     }
   }
   api CatalogApi has routes(of: Core), pagedRoute(of: OrdersOver), getRoute(of: ByCustomer) {
-    route GET "/sum/{leftValue}" -> Shop.Sum
+    route GET "/sum/{leftValue}" send Shop.Sum
   }
   storage pg { type: postgres }
   resource orderState { for: Shop, kind: state, use: pg }
