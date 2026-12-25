@@ -78,6 +78,12 @@ It passes the same scenarios, load checks, race checks and probe (67 of 71). The
 - **Order matters.** The first draft changed the task before the run while a cancel did the reverse. That gave 24 deadlocks, some answered with 500 (#8430). Every block now changes the run first, through `VisitRunCommand`. The compiler does not point this out.
 - **Much of the queue's delay is a setting.** The relay sleeps 500 ms between passes and takes at most 50 rows per pass, also when more are waiting. With 1,000 rows per pass the hatch variant's load check fell from 4.6 to 5.6 s to 3.0 to 3.8 s.
 
+## On a newer compiler
+
+The models here are written for `9460a6f12`, which checks the row version on every save. A newer compiler does so only for an aggregate that says `is optimisticallyConcurrent`. Without it on `Flow`, `Run` and `Task`, the one-step variant loses updates: 49 of 50 runs in the load check never ended, on `b2ee7067f`, and the compiler gave no hint. With it all 50 ended. The generated command names also lose their `Command` suffix there, and the tests are written differently.
+
+One finish sends 69 statements where the TypeScript version sends 14, and takes 11.6 ms against 3.6 ms. The generator loads and saves the same row once per command and rewrites unchanged lists.
+
 ## Second review
 
 A second reviewer, given the first three without earlier conclusions, ranked them for this module: TypeScript, hatch variant, all in the model. For thirty modules with a few engines: hatch variant, TypeScript, all in the model, once the relay stall is fixed.
