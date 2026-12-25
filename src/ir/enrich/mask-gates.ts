@@ -578,8 +578,11 @@ const overFold = (p: ProjectionIR): boolean => p.query?.sourceKind === "projecti
 
 /** `p` with what `masks` hides written on it: the row fields, and the gate of a
  *  `where` or a `group by` that reads a masked member. */
-function withReadMasks(p: ProjectionIR, { rowMasks, gate }: ProjectionReadMasks): ProjectionIR {
-  if (!p.query || (rowMasks.length === 0 && !gate)) return p;
+function withReadMasks(
+  p: ProjectionIR,
+  { rowMasks, joinMasks, gate }: ProjectionReadMasks,
+): ProjectionIR {
+  if (!p.query || (rowMasks.length === 0 && joinMasks.length === 0 && !gate)) return p;
   const own = p.query.requires;
   const requires =
     !gate || (own && conjoins(own, gate)) ? own : conjoinPredicates([...(own ? [own] : []), gate]);
@@ -589,6 +592,7 @@ function withReadMasks(p: ProjectionIR, { rowMasks, gate }: ProjectionReadMasks)
       ...p.query,
       ...(requires ? { requires } : {}),
       ...(rowMasks.length > 0 ? { rowMasks } : {}),
+      ...(joinMasks.length > 0 ? { joinMasks } : {}),
     },
   };
 }

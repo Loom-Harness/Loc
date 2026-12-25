@@ -106,7 +106,7 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
     ...ctx.workflows.map((w) => ({ fields: w.stateFields ?? [] })),
   ].some((h) => h.fields.some((f) => f.maskUnless || f.access === "secret"));
   // A row computed from a sibling context's masked field hides a value too.
-  if (!hides && !ctx.projections.some((p) => p.query?.rowMasks)) return;
+  if (!hides && !ctx.projections.some((p) => p.query?.rowMasks ?? p.query?.joinMasks)) return;
   for (const { unit, via, exit, secret } of maskedAnswers(ctx)) {
     const source = `${ctx.name}/${unit}`;
     if (secret) {

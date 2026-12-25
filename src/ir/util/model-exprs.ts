@@ -307,7 +307,7 @@ export const SITES = {
    *    system itself is put together from, so the walk reaches each one there.
    *  - `ExistsReadIR.args` are the row-free subterms of their `exists` node's
    *    own `where` — the very same objects, which the walk reaches there.
-   *  - `ProjectionQueryIR.rowMasks` hold the predicates of the `mask unless`
+   *  - `ProjectionQueryIR.rowMasks` and `joinMasks` hold the predicates of the `mask unless`
    *    fields the row reads, which the walk reaches on those fields. */
   aliased: new Set<string>([
     "BoundedContextIR.siblingValueObjects",
@@ -322,6 +322,7 @@ export const SITES = {
     "EnrichedSubdomainIR.contexts",
     "EnrichedDeclaredSystemIR.subdomains",
     "EnrichedDeclaredSystemIR.tenancyViews",
+    "ProjectionQueryIR.joinMasks",
     "ProjectionQueryIR.rowMasks",
   ]),
   inert: new Map<string, string>([]),

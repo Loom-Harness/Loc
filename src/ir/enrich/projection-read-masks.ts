@@ -21,7 +21,7 @@ import {
   projectionSourceAggregate,
   projectionSourceContext,
 } from "../util/projection-source.js";
-import { walkExprDeep } from "../util/walk.js";
+import { mapExprChildren, walkExprDeep } from "../util/walk.js";
 import { allMaskPredicates, conjoinPredicates, maskedMembersRead } from "./mask-members.js";
 
 export type Source = Parameters<typeof maskedMembersRead>[0];
@@ -45,15 +45,18 @@ export const labels = (
     ]),
   );
 
-/** The rows whose masks nothing applies before the projection reads them: the
- *  `from` source's, and the contained parts of each joined aggregate. */
-function unredacted(
+/** The rows `p` reads.  `row`: the ones whose masks nothing applies before the
+ *  projection reads them, which are the `from` source's and the contained parts
+ *  of each joined aggregate.  `joined`: the joined aggregates, whose own masks
+ *  the join applies. */
+function sourcesOf(
   p: ProjectionIR,
   host: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
-): Source[] {
+): { row: Source[]; joined: { alias: string; src: Source }[] } {
   const q = p.query;
   const out: Source[] = [];
+  const joins: { alias: string; src: Source }[] = [];
   if (q?.source && q.sourceKind === "projection") {
     const home = projectionSourceContext(p, host, contexts);
     const fold = home?.projections.find((x) => x.name === q.source);
@@ -64,15 +67,28 @@ function unredacted(
   for (const j of q?.joins ?? []) {
     const home = declaringContext(j.aggregate, host, contexts);
     const joined = home?.aggregates.find((a) => a.name === j.aggregate);
-    if (joined) out.push({ ...NO_MEMBERS, parts: joined.parts });
+    if (!joined) continue;
+    out.push({ ...NO_MEMBERS, parts: joined.parts });
+    joins.push({ alias: j.alias, src: joined });
   }
-  return out;
+  return { row: out, joined: joins };
+}
+
+/** `e` as the row joined under `alias` reads it: the alias is `this`, and the
+ *  source's own row is nothing to it. */
+function onJoined(e: ExprIR, alias: string): ExprIR {
+  if (e.kind === "ref" && e.name === alias) return { kind: "this" };
+  if (e.kind === "this" || (e.kind === "ref" && e.refKind === "this-prop"))
+    return { kind: "literal", lit: "null", value: "null" };
+  return mapExprChildren(e, (c) => onJoined(c, alias));
 }
 
 /** What a caller must satisfy to see projection `p`'s rows as computed. */
 export interface ProjectionReadMasks {
   /** The row fields hidden from a caller the predicate refuses. */
   rowMasks: { field: string; seenWhen: ExprIR }[];
+  /** The ones a joined aggregate's own mask hides. */
+  joinMasks: { field: string; seenWhen: ExprIR }[];
   /** What a caller must satisfy to read the projection at all. */
   gate?: ExprIR;
 }
@@ -85,12 +101,12 @@ export function projectionReadMasks(
   contexts: readonly BoundedContextIR[],
 ): ProjectionReadMasks {
   const q = p.query;
-  if (!q?.source) return { rowMasks: [] };
-  const sources = unredacted(p, host, contexts).map((src) => ({
-    src,
-    masks: allMaskPredicates(src),
-  }));
-  if (sources.every((s) => s.masks.size === 0)) return { rowMasks: [] };
+  if (!q?.source) return { rowMasks: [], joinMasks: [] };
+  const read = sourcesOf(p, host, contexts);
+  const sources = read.row.map((src) => ({ src, masks: allMaskPredicates(src) }));
+  const joined = read.joined.map((j) => ({ ...j, masks: allMaskPredicates(j.src) }));
+  if ([...sources, ...joined].every((s) => s.masks.size === 0))
+    return { rowMasks: [], joinMasks: [] };
   const seenWhen = (
     of: readonly ExprIR[],
     held: (at: number, member: string) => boolean,
@@ -126,5 +142,17 @@ export function projectionReadMasks(
     const pred = seenWhen(of, (at, m) => gated[at]!.has(m));
     return pred ? [{ field, seenWhen: pred }] : [];
   });
-  return { rowMasks, ...(gate ? { gate } : {}) };
+  const joinMasks = reads.flatMap(({ field, of }) => {
+    const pred = conjoinPredicates(
+      joined.flatMap(({ alias, src, masks }) => [
+        ...labels(
+          src,
+          masks,
+          of.map((e) => onJoined(e, alias)),
+        ).values(),
+      ]),
+    );
+    return pred ? [{ field, seenWhen: pred }] : [];
+  });
+  return { rowMasks, joinMasks, ...(gate ? { gate } : {}) };
 }

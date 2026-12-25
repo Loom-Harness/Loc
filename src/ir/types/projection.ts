@@ -119,6 +119,10 @@ export interface ProjectionQueryIR extends Bypassing, ReadGated, Filtered, Crite
    *  context, which neither a backend emitting one context nor a description of
    *  the row can see.  Absent when nothing is hidden. */
   rowMasks?: { field: string; seenWhen: ExprIR }[];
+  /** The same for what a masked member of a joined aggregate hides.  The join
+   *  nulls those where it loads the row, so no row computation reads this: it
+   *  tells what a row carries.  Absent when nothing is hidden. */
+  joinMasks?: { field: string; seenWhen: ExprIR }[];
   /** Bulk-load plan derived from the `join` clauses — the `auxiliaries` shape
    *  built for by-id follows, populated by reading the
    *  DECLARED `join`s. */

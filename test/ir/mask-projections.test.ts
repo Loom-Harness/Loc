@@ -197,6 +197,33 @@ describe("a row read as another principal", () => {
     expect(await refused(sibling)).toEqual(["D/Q"]);
   });
 
+  // Another rule refuses the read here too (`loom.projection-read-unpaged`), so
+  // this holds the mask flow on its own.
+  it("keeps the mask of a field read through a join", async () => {
+    const joined = (field: string) =>
+      system(
+        `aggregate Desk has crud { name: string  boss: Emp id }
+        projection J { n: string  pay: int?  from Desk as d  join Emp as e on d.boss  select n = d.name, pay = e.pay }
+        queryHandler Q(): Out or Denied {
+          with currentUser = Payroll { let rs = J.all()  for r in rs { if r.n == "" { fail Denied { v: r.${field} } } } }
+          return Out { v: 1 }
+        }`,
+        "",
+      );
+    expect(await refused(joined("pay"))).toEqual(["C/Q"]);
+    expect(await refused(joined("n.length"))).toEqual([]);
+  });
+
+  it("is never a projection another context declares: a handler cannot name one", async () => {
+    const src = system("", handler("top", "SiblingOut", "SiblingDenied")).replace(
+      /projection T \{ top: int\? {2}n: int {2}from C\.Emp.*\}/,
+      "",
+    );
+    const { model: ast } = await parseString(src);
+    const codes = validateLoomModel(toLoomModel(ast)).map((d) => d.code);
+    expect(codes).toContain("loom.handler-unknown-name");
+  });
+
   it("answers its unmasked fields, and a masked one to a caller held to the mask", async () => {
     expect(await refused(own("n"))).toEqual([]);
     expect(await refused(own("top", "requires currentUser.role == hr"))).toEqual([]);
