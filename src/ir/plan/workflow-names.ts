@@ -54,9 +54,9 @@ export function namesUsed(
 }
 
 /** Every name a body binds as a local — `let` (expr / repo / factory / run),
- *  `for-each` and `if-let` variables, and the present arm of a `T?` match — in
- *  first-seen order.  Exhaustive over `WorkflowStmtIR`, so a new binding kind
- *  is a compile error here. */
+ *  the result of an operation or a `send`, `for-each` and `if-let` variables,
+ *  and the present arm of a `T?` match — in first-seen order.  Exhaustive over
+ *  `WorkflowStmtIR`, so a new binding kind is a compile error here. */
 export function namesBound(bodies: readonly (readonly WorkflowStmtIR[])[]): string[] {
   const out = new Set<string>();
   for (const body of bodies) {
@@ -84,7 +84,6 @@ export function namesBound(bodies: readonly (readonly WorkflowStmtIR[])[]): stri
             }
             break;
           case "repo-delete":
-          case "op-call":
           case "if":
           case "precondition":
           case "requires":
@@ -97,6 +96,7 @@ export function namesBound(bodies: readonly (readonly WorkflowStmtIR[])[]): stri
           case "with-user":
           case "with-tenant":
             break;
+          case "op-call":
           case "send":
             if (s.result) out.add(s.result.name);
             break;
