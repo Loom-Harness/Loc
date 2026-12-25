@@ -15,6 +15,7 @@
 
 import { allMaskPredicates, maskedMembersRead, secretToAll } from "../enrich/mask-members.js";
 import type { BoundedContextIR, ExprIR, ProjectionIR } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import { aggregateArg } from "../types/projection.js";
 import { projectionSourceContext } from "../util/projection-source.js";
 import { gatheredRead } from "./gathered-read.js";
@@ -122,15 +123,18 @@ export function projectionMaskReads(
   for (const s of gatheredRead(p, host, { contexts })) {
     const agg = s.aggregate;
     if (s.role === "from") {
-      fromSource(agg.name, agg, agg.contextFilters);
-      addSecrets("from", agg.name, agg, [...secretExprs, ...agg.contextFilters]);
+      fromSource(agg.name, agg, loweredAggregate(agg).contextFilters);
+      addSecrets("from", agg.name, agg, [...secretExprs, ...loweredAggregate(agg).contextFilters]);
       continue;
     }
     const parts = { ...NO_MEMBERS, parts: agg.parts };
     add("join", agg.name, [
-      ...new Set([...membersRead(parts, exprs ?? []), ...membersRead(agg, agg.contextFilters)]),
+      ...new Set([
+        ...membersRead(parts, exprs ?? []),
+        ...membersRead(agg, loweredAggregate(agg).contextFilters),
+      ]),
     ]);
-    addSecrets("join", agg.name, agg, [...secretExprs, ...agg.contextFilters]);
+    addSecrets("join", agg.name, agg, [...secretExprs, ...loweredAggregate(agg).contextFilters]);
   }
   return { reads, waived };
 }

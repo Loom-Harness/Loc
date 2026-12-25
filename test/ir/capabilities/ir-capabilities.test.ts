@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { AggregateIR, EnrichedLoomModel } from "../../../src/ir/types/loom-ir.js";
+import { loweredAggregate } from "../../../src/ir/types/lowered.js";
 import { buildHostedModel, buildLoomModel, responseRows } from "../../_helpers/ir.js";
 
 function findAgg(ir: EnrichedLoomModel, name: string): AggregateIR {
@@ -56,9 +57,9 @@ describe("macro capabilities propagate to AggregateIR", () => {
       }
     `);
     const agg = findAgg(ir, "Doc");
-    expect(agg.contextFilters).toBeDefined();
-    expect(agg.contextFilters!.length).toBe(1);
-    const pred = agg.contextFilters![0]!;
+    expect(loweredAggregate(agg).contextFilters).toBeDefined();
+    expect(loweredAggregate(agg).contextFilters!.length).toBe(1);
+    const pred = loweredAggregate(agg).contextFilters![0]!;
     expect(pred.kind).toBe("unary");
     if (pred.kind === "unary") {
       expect(pred.op).toBe("!");
@@ -86,12 +87,14 @@ describe("macro capabilities propagate to AggregateIR", () => {
     `);
     const agg = findAgg(ir, "Doc");
     // Two filters: softDeletable's `!this.isDeleted` + the local `!this.archived`.
-    expect(agg.contextFilters!.length).toBe(2);
-    expect(agg.contextFilterOrigins).toBeDefined();
-    expect(agg.contextFilterOrigins!.length).toBe(agg.contextFilters!.length);
+    expect(loweredAggregate(agg).contextFilters!.length).toBe(2);
+    expect(loweredAggregate(agg).contextFilterOrigins).toBeDefined();
+    expect(loweredAggregate(agg).contextFilterOrigins!.length).toBe(
+      loweredAggregate(agg).contextFilters!.length,
+    );
     // The capability filter is tagged; the hand-written one is not.
-    expect(agg.contextFilterOrigins).toContain("softDeletable");
-    expect(agg.contextFilterOrigins).toContain(undefined);
+    expect(loweredAggregate(agg).contextFilterOrigins).toContain("softDeletable");
+    expect(loweredAggregate(agg).contextFilterOrigins).toContain(undefined);
   });
 
   it("contextFilterOrigins holds an undefined slot per filter when none came from a capability", async () => {
@@ -106,10 +109,10 @@ describe("macro capabilities propagate to AggregateIR", () => {
       }
     `);
     const agg = findAgg(ir, "Doc");
-    expect(agg.contextFilters!.length).toBe(1);
+    expect(loweredAggregate(agg).contextFilters!.length).toBe(1);
     // Only a hand-written filter → one `undefined` origin and ref, index-aligned.
-    expect(agg.contextFilterOrigins).toEqual([undefined]);
-    expect(agg.contextFilterRefs).toEqual([undefined]);
+    expect(loweredAggregate(agg).contextFilterOrigins).toEqual([undefined]);
+    expect(loweredAggregate(agg).contextFilterRefs).toEqual([undefined]);
   });
 
   it("composed trios yield both capability kinds, independently", async () => {
@@ -125,7 +128,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
     `);
     const agg = findAgg(ir, "Order");
     expect(agg.contextStamps?.length).toBe(2);
-    expect(agg.contextFilters?.length).toBe(1);
+    expect(loweredAggregate(agg).contextFilters?.length).toBe(1);
   });
 
   it("the `auditable` capability co-locates fields AND stamps in one `with`", async () => {
@@ -190,7 +193,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
       }
     `);
     const agg = findAgg(ir, "Plain");
-    expect(agg.contextFilters).toEqual([]);
+    expect(loweredAggregate(agg).contextFilters).toEqual([]);
     expect(agg.contextStamps).toEqual([]);
   });
 });

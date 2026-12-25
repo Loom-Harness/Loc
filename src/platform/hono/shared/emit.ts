@@ -1674,7 +1674,6 @@ export function generateTypeScriptForContexts(
       ctx,
       dispatch: buildContextDispatchFile(
         ctx,
-        contexts,
         usingMikro,
         hatchHost,
         databaseOfContext(ctx.name),
