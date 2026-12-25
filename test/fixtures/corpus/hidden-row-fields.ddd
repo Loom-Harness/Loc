@@ -86,6 +86,22 @@ system HiddenRowFields {
         let row = Codes.get(q.door)
         return row
       }
+      query LoadOf { door: Door id }
+      queryHandler LoadOf(q: LoadOf): int {
+        let w = Watch.instance(q.door)
+        return w.weight * 2 + w.entries
+      }
+      query Watches { }
+      queryHandler Watches(q: Watches): WatchInstance paged {
+        let all = Watch.instances()
+        return all
+      }
+      query OneWatch { door: Door id }
+      queryHandler OneWatch(q: OneWatch): WatchInstance {
+        let w = Watch.instance(q.door)
+        let same = w
+        return same
+      }
       query WeightOf { door: Door id }
       queryHandler WeightOf(q: WeightOf): int {
         let row = Codes.get(q.door)
@@ -96,6 +112,9 @@ system HiddenRowFields {
   api DoorsApi has routes(of: Ops) {
     route GET "/all-codes" send Doors.AllCodes
     route GET "/code-of/{door}" send Doors.CodeOf
+    route GET "/load-of/{door}" send Doors.LoadOf
+    route GET "/one-watch/{door}" send Doors.OneWatch
+    route GET "/watches" send Doors.Watches
     route GET "/weight-of/{door}" send Doors.WeightOf
   }
   storage pg { type: postgres }
@@ -129,6 +148,12 @@ system HiddenRowFields {
     // The workflow compared the stored secret and added the internal weight.
     expect(DoorsApi.getWatchInstance(id: door.id).entries).toBe(7)
     expect(DoorsApi.listWatchInstances().items.count()).toBe(1)
+
+    // A handler's body reads the hidden weight; an instance it answers has none.
+    expect(DoorsApi.loadOf(door: door.id)).toBe(21)
+    expect(DoorsApi.watches().total).toBe(1)
+    expect(DoorsApi.watches().items.first().entries).toBe(7)
+    expect(DoorsApi.oneWatch(door: door.id).entries).toBe(7)
     expect(DoorsApi.getDoorById(id: door.id).name).toBe("north")
     expect(DoorsApi.listDoors().count()).toBe(1)
   }

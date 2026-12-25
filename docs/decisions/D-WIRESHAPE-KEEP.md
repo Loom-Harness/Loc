@@ -1,5 +1,7 @@
 # D-WIRESHAPE-KEEP — the derived wire shape stays the source of truth; the declared response record is the thing that must be made to agree with it
 
+**Reference:** none — superseded by D-WIRE-RECORDS
+
 **Status:** SUPERSEDED by D-WIRE-RECORDS: the derived wire shape and its
 helpers are gone, and the declared contract records are the only wire source.
 What follows records why the derived shape was kept until both re-open

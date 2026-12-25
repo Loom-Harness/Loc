@@ -74,7 +74,8 @@ public List<FulfillmentInstanceResponse> allFulfillmentInstances() {
 def fulfillment_instances(conn, _params) do
   current_user = Map.get(conn.assigns, :current_user)
   if not (current_user.role == "supervisor") do
-    ProblemDetails.problem_response(conn, 403, "Forbidden", "Forbidden: workflow fulfillment instances")
+    ProblemDetails.problem_response(conn, 403, "Forbidden", "Forbidden: workflow fulfillment instances", "problem.forbidden")
+    # the response detail is "Forbidden"; the gate text is only logged
   else
     data = Enum.map(ApiElixir.Repo.all(ApiElixir.Sales.Workflows.FulfillmentState), fn row -> %{orderId: row.order_id, attempts: row.attempts} end)
     json(conn, data)
@@ -869,6 +870,14 @@ workflow fulfillment {
     send MarkSettledOrder { id: orderId }   // orderId = the loaded instance's correlation
   }
 }
+```
+
+A consumer (`on`, or an event-triggered `create`) of an event that **more than one** channel of the context carries is warned about (`loom.reactor-channel-ambiguous`): in-process dispatch records the first channel by declaration order. Carry the event on one channel.
+
+```ddd
+channel a { carries: [OrderPlaced]  retention: work }
+channel b { carries: [OrderPlaced]  retention: work }
+// warning loom.reactor-channel-ambiguous on a workflow that consumes OrderPlaced
 ```
 
 The reactor lowers to a handler that **loads or allocates** the persisted saga-instance row by correlation key, then runs the body; a missing instance on an `on` reactor drops + logs `event_unrouted`. The per-context in-process dispatcher fans each emitted event to every matching reactor / starter.

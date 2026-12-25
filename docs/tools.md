@@ -39,6 +39,7 @@ ddd migrate status <file.ddd> [--json]            # each module's recorded head 
 ddd migrate remove <file.ddd>                     # delete the newest recorded migration
 ddd migrate rebase <file.ddd> [--allow-destructive]  # after a merge leaves two heads, re-record one on top of the other
 ddd diff <file.ddd> [--baseline <old.ddd> | --git <ref>] [--json]  # classify changes as compatible / breaking-for-clients / breaking-for-data; exit 1 on breaking
+ddd test <file.ddd> [--json]                      # run the model's own tests in one process, no Docker (see `test` below)
 ddd verify <file.ddd> --results <results.json>    # join test results onto the requirements graph
 ddd verify <file.ddd> --from-vitest <report.json> # …the same, straight from `vitest run --reporter=json`
 ddd verify <file.ddd> --from-vitest unit.json --from-vitest e2e.json --from-playwright ui.json --from-conform gate.json  # every flag repeatable — one per runner report
@@ -163,7 +164,7 @@ that may declare per-file `import "./path"` statements at the top.
 The CLI walks the import graph transitively, registers every
 reachable document with the Langium workspace, and produces a single
 project from the merged model.  See
-[`language.md`](language.md#multi-file-projects-import-and-root-level-shared-types)
+[`import` / multi-file source](language-reference/01-lexical-structure.md#import--multi-file-source)
 for the language surface; the original design rationale is preserved
 at [`plans/multi-file-source.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/multi-file-source.md).
 
@@ -261,6 +262,56 @@ and it counts as a warning.
 For the last mile a `tsc` / compiler run on the emitted target is still
 the stronger gate — it catches emitter bugs no model-level check can.
 See the pipeline phases in [`technical.md`](technical.md).
+
+### `test`
+
+`ddd test` runs the model's tests while you write it: every `test` block, and
+every `test e2e` against the node backend.  They run as the generated node
+code, in one process, on an in-process Postgres (PGlite).  It needs no Docker
+and writes nothing into the project.
+
+```ddd
+test "raising adds" verifies TC-2 {
+  let order = Order.create(total: 1)
+  order.raise(2)
+  expect(order.total).toBe(4)
+}
+```
+
+```text
+$ ddd test shop.ddd
+✓ Order › a negative total is refused
+✗ Order › raising adds
+    AssertionError: expected 3 to be 4 // Object.is equality
+✓ Shop e2e › an order reads back against api
+○ Shop e2e › place an order through the UI
+    a ui test drives the generated frontend in a browser
+2 passed, 1 failed, 1 did not run (1.7 s).
+```
+
+A test that cannot run this way is listed with the reason, never as passed:
+
+- a ui test, which needs a browser;
+- a test against a backend that is not node;
+- a `test e2e` of a model with several node deployables, with state in several
+  databases, or with a resource outside the process (object store, mailer,
+  queue, remote api, redis cache). Its `test` blocks still run;
+- any test of a model with an extern implementation it cannot find. `-o <dir>`
+  names the generated tree that holds yours.
+
+What the run does differently from a deployed app: requests are signed in as the
+development user (`--claims '{"role":"agent"}'` sets its claims), brokers are in
+memory, and the database starts from the model as it is, so a change whose
+migration is not recorded yet is testable.  Listeners run after the reply, as
+when deployed: a test that reads what one writes needs a `settle` first.
+
+`--json` prints the report, which `ddd verify --results` reads.  `--timeout
+<seconds>` bounds the tests (default 60).  The exit code is 1 when a test fails
+or none ran, and 2 when the model does not validate.
+
+The first run for a set of dependencies installs the generated backend's npm
+packages into `~/.cache/loom/fast-tests` (`LOOM_CACHE_DIR` moves it), without
+running install scripts.  Later runs need no network.
 
 ### `verify` and `snapshot`
 
@@ -1466,7 +1517,7 @@ Every `web` deployable ships a Playwright suite under `<deployable>/e2e/`:
 The DSL `test e2e "..." against <web-deployable> { … }` form lowers
 to a Playwright spec (`<System>.ui.spec.ts`) routing every
 `ui.<aggregate>.<verb>(...)` call through the page objects above —
-see [`language.md`](language.md#ui-e2e-tests-against-a-frontend-deployable).
+see [Testing § Against a frontend](language-reference/18-testing.md#against-a-frontend--playwright-over-page-objects).
 
 Page-object classes are derived directly from the IR.  Per aggregate:
 

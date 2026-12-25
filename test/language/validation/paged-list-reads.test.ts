@@ -73,6 +73,31 @@ describe("a list read returned by a handler", () => {
     expect(await errors(src.replace("platform: node", "platform: python"))).not.toContain(code);
   });
 
+  // A `keyed by` query-time projection is rows read with `all()`: the scaffold
+  // writes its handler and route, and it has no read by key.
+  it("reads a keyed query-time projection by `all()` and not by key", async () => {
+    const open =
+      "projection Open keyed by order { order: Order id  from Order as o  select order = o.id }";
+    expect(
+      await errors(
+        SRC(`${open}
+      query Rows { }
+      queryHandler Rows(q: Rows): Open paged { let r = Open.all()  return r }`),
+      ),
+    ).toEqual([]);
+    expect(
+      await errors(
+        SRC(`${open}
+      query One { id: Order id }
+      queryHandler One(q: One): Open { let r = Open.get(q.id)  return r }`),
+      ),
+    ).toEqual(["loom.projection-read-shape"]);
+    const routed = [...(await generateSystemFiles(SRC(open)))].find(([path]) =>
+      path.endsWith("a/routes.ts"),
+    )![1];
+    expect(routed).toContain('operationId: "listOpen"');
+  });
+
   it("admits one row, and a count the database computes", async () => {
     expect(
       await errors(
@@ -116,7 +141,14 @@ describe("a hand-declared instance record", () => {
     const routes = [...files].find(([, text]) => text.includes('path: "/ships"'))![1];
     // Read off the text: no fixture hides a workflow's state on the wire.
     expect(routes).toContain("z.array(ShipInstanceResponse.pick({ order: true }))");
-    expect(routes).toContain("items: p.items.map((r) => ({ order: r.order }))");
+    // The page leaves through the record's serializer, which writes `order` alone.
+    expect(routes).toMatch(
+      /wirePage\(await readShipInstancePage\(.*\(item\) => shipInstanceWire\(/,
+    );
+    const serializer = files.get("d/ordering/record-wires.ts") ?? "";
+    expect(/function shipInstanceWire[\s\S]*?\n}/.exec(serializer)?.[0]).toContain(
+      "return wire({ order: r.order as string });",
+    );
   });
 });
 

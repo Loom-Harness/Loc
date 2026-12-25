@@ -5,7 +5,7 @@
 // judged as its first variant.
 
 import type { PrimitiveName } from "../../ir/types/loom-ir.js";
-import { upperFirst } from "../../util/naming.js";
+import { instanceRecordName } from "../../util/instance-record.js";
 import { type RecordShape, type Ty, tyKey } from "./ty.js";
 
 /** `none` is the unit variant only an `option` builds, so a two-variant union
@@ -143,8 +143,7 @@ function isWireProjection(value: Ty, target: Ty): boolean {
   const p = target.shape.ref;
   if (p.kind !== "response") return false;
   // A workflow instance (`W.instance(k)`) fits its `<W>Instance` record.
-  if (value.shape.of === "workflow")
-    return p.name === `${upperFirst(value.shape.ref.name)}Instance`;
+  if (value.shape.of === "workflow") return p.name === instanceRecordName(value.shape.ref.name);
   if (value.shape.of !== "aggregate" && value.shape.of !== "part") return false;
   return p.name === `${value.shape.ref.name}Response`;
 }

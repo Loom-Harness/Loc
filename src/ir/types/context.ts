@@ -427,7 +427,9 @@ export interface BoundedContextIR extends Sourced {
    *  of the context (`mountedSurfaceView`): `"unmounted"` when no api it serves
    *  covers the context, so no derived route is answered (history, projection
    *  and workflow reads included).  Absent outside a deployable's view. */
-  derivedSurface?: "unmounted" | { readonly api: string };
+  derivedSurface?:
+    | "unmounted"
+    | { readonly api: string; readonly writtenRoutes?: readonly string[] };
   /** Set by a live deployable's view of the context (`contextForDeployable`):
    *  a write that addresses an existing row passes the row's read gate before
    *  its own gates (`docs/auth.md` -> "Gate order").  Absent on a frozen
