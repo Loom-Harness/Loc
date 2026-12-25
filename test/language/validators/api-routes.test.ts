@@ -60,3 +60,12 @@ describe("the `httpStatus` lines of an api", () => {
     expect(await errors("httpStatus Closed -> 409 httpStatus NotFound -> 410")).toEqual([]);
   });
 });
+
+describe("a GET route", () => {
+  it("sends no command, and a POST may send a query", async () => {
+    expect(await errors('route GET "/ping" send C.Ping')).toEqual([
+      "loom.route-get-command: api 'A' sends the command 'C.Ping' on `GET /ping`, and a GET may be repeated or prefetched. Use POST, or make it a query.",
+    ]);
+    expect(await errors('route POST "/total" send C.Total')).toEqual([]);
+  });
+});

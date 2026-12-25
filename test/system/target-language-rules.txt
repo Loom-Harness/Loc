@@ -66,6 +66,7 @@ loom.reserved-type-name <= The reserved-names list holds only names the generate
 loom.handler-duplicate <= At most one handler per record: a second one is an error.
 loom.workflow-send-handler <= A record with no handler is a contract only; sending it is an error.
 loom.workflow-send-handler <= A `paged` query is never a bus entry: sending one is an error.
+loom.route-get-command <= A `GET` route that sends a command is refused; a `POST` may send a query.
 loom.route-send-binding <= N)` (413 past it) or `string`; runtime headers (`Authorization`, `Cookie`, `Idempotency-Key`, `x-tenant-context`, `x-access-reason`, …) are refused on both sides and there is no `cookie` source.
 loom.route-reply <= A raw body is a `string` (UTF-8) or `bytes` field with a `type/subtype` media type, and every other field is then bound; a header carries a scalar, and the runtime's own headers are refused.
 nothing to write <= The success status is fixed per result record; variance goes through error variants and caching is left to the runtime ETag.

@@ -7,6 +7,7 @@
 export const anchors: Readonly<Record<string, string>> = {
   "loom.route-path-invalid": "14-apis-storage-resources-channels.md#api",
   "loom.route-path-builtin": "14-apis-storage-resources-channels.md#api",
+  "loom.route-get-command": "14-apis-storage-resources-channels.md#api",
   "loom.route-operation-duplicate":
     "14-apis-storage-resources-channels.md#serves-and-the-openapi-document",
   "loom.route-tenant-param-reserved": "15-ui-pages-structure.md#the-tenant-switcher",

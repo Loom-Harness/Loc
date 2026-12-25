@@ -25,6 +25,7 @@ import {
 import { ROUTE_CREATED_STATUS } from "../../plan/route-success.js";
 import { variantTag } from "../../stdlib/unions.js";
 import type {
+  ApiIR,
   BoundedContextIR,
   CommandHandlerIR,
   DeclaredSystemIR,
@@ -197,6 +198,27 @@ export function validateApplicationHandlers(ctx: BoundedContextIR, diags: LoomDi
  *  `loom.read-context-repo-write`). */
 const READ_ROUTE_METHODS = new Set(["GET"]);
 
+const isReadRoute = (route: RouteIR): boolean => READ_ROUTE_METHODS.has(route.method.toUpperCase());
+
+/** `loom.route-get-command`: browsers, proxies and crawlers repeat a GET at
+ *  will, so it reads.  A handler that is seen to write is
+ *  `loom.read-context-repo-write`'s. */
+function readRouteCommand(api: ApiIR, route: RouteIR, source: string): LoomDiagnostic {
+  return {
+    severity: "error",
+    code: "loom.route-get-command",
+    message: diagMessage("loom.route-get-command", {
+      name: api.name,
+      path: route.path,
+      command:
+        route.binding.kind === "send"
+          ? `${route.binding.context}.${route.binding.record}`
+          : `${route.binding.context}.${route.binding.handler}`,
+    }),
+    source,
+  };
+}
+
 /** Whole-model: every `route` target must resolve to a `commandHandler`
  *  or `queryHandler` member in the named context
  *  (`loom.route-handler-unresolved`).  The route's context is a real Langium
@@ -235,7 +257,11 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
           const ok = validateSendRoute(ctx, route, label, `${sys.name}/${api.name}`, diags);
           if (!ok) continue;
           // The workflow's command route answers a positional start's route.
-          if (startedWorkflow(route, ctx)) continue;
+          if (startedWorkflow(route, ctx)) {
+            if (isReadRoute(route))
+              diags.push(readRouteCommand(api, route, `${sys.name}/${api.name}`));
+            continue;
+          }
         }
         const routed = routeHandler(route, ctx);
         if (routed && route.binding.kind === "send" && route.binding.reply.length > 0)
@@ -296,7 +322,7 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
         // WRITE face, so a GET/HEAD bound to one lets a
         // read save — exactly what the `reading`-tier gate forbids in a service
         // body, generalised here to the transport edge.
-        if (READ_ROUTE_METHODS.has((route.method ?? "").toUpperCase())) {
+        if (isReadRoute(route)) {
           const cmd = routed.kind === "command" ? routed.handler : undefined;
           if (cmd && !cmd.extern && handlerWrites(ctx, cmd)) {
             diags.push({
@@ -311,7 +337,7 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
               }),
               source: `${sys.name}/${api.name}`,
             });
-          }
+          } else if (cmd) diags.push(readRouteCommand(api, route, `${sys.name}/${api.name}`));
         }
       }
     }
