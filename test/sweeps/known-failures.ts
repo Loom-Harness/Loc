@@ -8,7 +8,6 @@
 import type { KnownFailure } from "./register.js";
 
 export const KNOWN_FAILURES: readonly KnownFailure[] = [
-
   // ── Node: what an entry answers or receives ─────────────────────────────
   {
     issue: "#7785",
