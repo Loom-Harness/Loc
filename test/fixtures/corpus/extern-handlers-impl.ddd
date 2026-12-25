@@ -73,13 +73,13 @@ system ExternHandlerImplSys {
   }
 
   test e2e "a hand-written handler that forgets to await a save stores nothing" against d {
-    let before = api.orders.all().items.length
+    let before = SalesApi.listOrders().items.length
     // It throws while its save still runs: the save ends inside the transaction, and
     // rolls back with it.
-    expect(api.sales.placeOrder("hasty")).toThrow(500)
+    expect(SalesApi.placeOrder(customerId: "hasty")).toThrow(500)
     // It answers before its save has ended, which nobody else would tell the author.
-    expect(api.sales.placeOrder("late")).toThrow(500)
-    expect(api.orders.all().items.length).toBe(before)
+    expect(SalesApi.placeOrder(customerId: "late")).toThrow(500)
+    expect(SalesApi.listOrders().items.length).toBe(before)
   }
 
   test e2e "a declared error from a hand-written handler answers its status and keeps nothing" against d {
