@@ -102,11 +102,17 @@
       "method": "GET",
       "path": "/api/workflows/retirements/instances",
       "status": 200,
-      "body": [
-        {
-          "plan": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "plan": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 9,
@@ -398,14 +404,20 @@
       "method": "GET",
       "path": "/api/workflows/retirements/instances",
       "status": 200,
-      "body": [
-        {
-          "plan": "<uuid>"
-        },
-        {
-          "plan": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "plan": "<uuid>"
+          },
+          {
+            "plan": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 32,

@@ -53,12 +53,18 @@
       "method": "GET",
       "path": "/api/workflows/book_shipment/instances",
       "status": 200,
-      "body": [
-        {
-          "quoteId": "<volatile:key>",
-          "seats": 3
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "quoteId": "<volatile:key>",
+            "seats": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 5,
@@ -75,12 +81,18 @@
       "method": "GET",
       "path": "/api/workflows/seat_plan/instances",
       "status": 200,
-      "body": [
-        {
-          "quoteId": "<volatile:key>",
-          "seats": 3
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "quoteId": "<volatile:key>",
+            "seats": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
@@ -104,11 +116,17 @@
       "method": "GET",
       "path": "/api/workflows/ping_log/instances",
       "status": 200,
-      "body": [
-        {
-          "quoteId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "quoteId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,
@@ -218,7 +236,13 @@
       "method": "GET",
       "path": "/api/workflows/catalogue/instances",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 21,
@@ -239,7 +263,13 @@
       "method": "GET",
       "path": "/api/workflows/book_shipment/instances",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 23,
@@ -260,7 +290,13 @@
       "method": "GET",
       "path": "/api/workflows/seat_plan/instances",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 25,
@@ -281,7 +317,13 @@
       "method": "GET",
       "path": "/api/workflows/ping_log/instances",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 27,
@@ -302,7 +344,13 @@
       "method": "GET",
       "path": "/api/workflows/reservation/instances",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 29,
@@ -323,7 +371,13 @@
       "method": "GET",
       "path": "/api/workflows/hold_log/instances",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 31,
@@ -388,12 +442,18 @@
       "method": "GET",
       "path": "/api/workflows/reservation/instances",
       "status": 200,
-      "body": [
-        {
-          "planId": "<volatile:key>",
-          "seats": 7
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "planId": "<volatile:key>",
+            "seats": 7
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 37,
@@ -410,12 +470,18 @@
       "method": "GET",
       "path": "/api/workflows/hold_log/instances",
       "status": 200,
-      "body": [
-        {
-          "planId": "<volatile:key>",
-          "seats": 7
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "planId": "<volatile:key>",
+            "seats": 7
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 39,
@@ -432,11 +498,17 @@
       "method": "GET",
       "path": "/api/workflows/listing/instances",
       "status": 200,
-      "body": [
-        {
-          "planId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "planId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 41,
@@ -452,12 +524,18 @@
       "method": "GET",
       "path": "/api/workflows/shelf/instances",
       "status": 200,
-      "body": [
-        {
-          "planId": "<volatile:key>",
-          "shelved": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "planId": "<volatile:key>",
+            "shelved": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 43,
@@ -474,14 +552,26 @@
       "method": "GET",
       "path": "/api/workflows/catalogue/instances",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 45,
       "method": "GET",
       "path": "/api/workflows/book_shipment/instances",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 46,
@@ -498,12 +588,18 @@
       "method": "GET",
       "path": "/api/workflows/reservation/instances",
       "status": 200,
-      "body": [
-        {
-          "planId": "<volatile:key>",
-          "seats": 3
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "planId": "<volatile:key>",
+            "seats": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 48,
@@ -791,11 +887,17 @@
       "method": "GET",
       "path": "/api/workflows/listing/instances",
       "status": 200,
-      "body": [
-        {
-          "planId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "planId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 69,
@@ -816,12 +918,18 @@
       "method": "GET",
       "path": "/api/workflows/shelf/instances",
       "status": 200,
-      "body": [
-        {
-          "planId": "<volatile:key>",
-          "shelved": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "planId": "<volatile:key>",
+            "shelved": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 71,

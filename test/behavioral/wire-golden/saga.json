@@ -57,12 +57,18 @@
       "method": "GET",
       "path": "/api/workflows/order_fulfillment/instances",
       "status": 200,
-      "body": [
-        {
-          "attempts": 3,
-          "orderId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "attempts": 3,
+            "orderId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 6,

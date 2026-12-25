@@ -21,7 +21,7 @@ system P {
         placed: int
         on(e: OrderPlaced) { placed := placed + 1 }
       }
-      queryHandler boardRows(): OrderBoard[] {
+      queryHandler boardRows(): OrderBoard paged {
         let rows = OrderBoard.all()
         return rows
       }
@@ -52,6 +52,6 @@ describe("a route read of a folded projection on React", () => {
     expect(projections).not.toContain("useOrderBoard");
     const routes = files.get("web/src/api/routes.ts")!;
     expect(routes).toContain('import { OrderBoardResponse } from "./projections";');
-    expect(routes).toContain("z.array(OrderBoardResponse).parse(response)");
+    expect(routes).toContain("items: z.array(OrderBoardResponse)");
   });
 });

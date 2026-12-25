@@ -23,7 +23,7 @@ export default defineMacro({
     of: { kind: "ref", of: "Workflow" },
     api: { kind: "refList", of: "Api", default: [] },
   },
-  expand({ target, args }) {
+  expand({ target, args, facts }) {
     const wf = args.of as Workflow;
     const pages: Page[] = [];
     // An event-triggered-only workflow runs via the in-process dispatch
@@ -39,7 +39,7 @@ export default defineMacro({
     if (form) pages.push(pageForWorkflow(wf, api));
     // A correlation-bearing workflow also gets read-only instance pages
     // (workflow-instance-visibility.md) — additive, independent of the form.
-    if (observable) pages.push(...pagesForWorkflowInstances(wf, api));
+    if (observable) pages.push(...pagesForWorkflowInstances(wf, api, facts));
     return pages;
   },
 });

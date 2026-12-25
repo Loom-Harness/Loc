@@ -199,6 +199,7 @@ import {
   operationBodyUsesCurrentUser,
   type RequiresStmtIR,
 } from "../../../ir/util/op-gates.js";
+import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   collectReachableTypes,
@@ -281,6 +282,7 @@ import {
   repositoryModule,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
+import { PAGE_PARAMS, pageEnvelope } from "../../../generator/typescript/list-page.js";
 import {
   DELIVERY_ENVELOPE,
   type DeliveryRow,
@@ -2259,6 +2261,17 @@ function emitInstanceReaders(
     `  return ${rowsExpr} as unknown as z.infer<typeof ${SCHEMA_NAMES.instanceListResponse(wf.name)}>;`,
     `}`,
     ``,
+    ...(pagedListReads(ctx).workflows.has(wf.name)
+      ? [
+          `export async function ${instancePageReaderName(wf)}(db: ${db}, ${PAGE_PARAMS}) {`,
+          ...user,
+          `  const { rows, total } = await ${store}.page(page, pageSize);`,
+          `  const items = ${rowsExpr} as unknown as z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>[];`,
+          `  return ${pageEnvelope("items")};`,
+          `}`,
+          ``,
+        ]
+      : []),
     `export async function ${instanceReaderName(wf)}(db: ${db}, id: string): Promise<z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}> | null> {`,
     ...user,
     `  const row = await ${store}.get(id);`,
@@ -2275,6 +2288,11 @@ const withoutMembers = (row: string, names: readonly string[]): string =>
 /** `read<Wf>Instances` — the instance list reader. */
 export function instancesReaderName(wf: { name: string }): string {
   return `read${DOMAIN_NAMES.ts.type(wf.name)}Instances`;
+}
+
+/** `read<Wf>InstancePage` — one page of the instances, by key, serialized. */
+export function instancePageReaderName(wf: { name: string }): string {
+  return `read${DOMAIN_NAMES.ts.type(wf.name)}InstancePage`;
 }
 
 /** `read<Wf>Instance` — the by-correlation-id instance reader. */

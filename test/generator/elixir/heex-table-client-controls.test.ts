@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
@@ -78,7 +79,7 @@ const filterUi = (name: string): string => `  ui ${name} {
 
 /** A hand-written page with `Table { filter: q }` over a plain-array read:
  *  a client-side table, so the filter reaches the walker. */
-const FILTER_SRC = `
+const FILTER_SRC = bindUiApis(`
 system Shop {
   subdomain M {
     context C has handlers {
@@ -94,13 +95,13 @@ ${filterUi("ShopUi")}${filterUi("ShopWeb")}  storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb, shape: { Product: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: ShopApi,
-    ui: ShopUi { ShopApi: phoenixApp }, port: 4000
+    ui: ShopUi, port: 4000
   }
   deployable web {
-    platform: web design: mantine, targets: phoenixApp, ui: ShopWeb { ShopApi: phoenixApp }, port: 3000
+    platform: web design: mantine, targets: phoenixApp, ui: ShopWeb, port: 3000
   }
 }
-`;
+`);
 
 /** Scaffolded list over a PAGED `all` — the server leg, unchanged. */
 const SERVER_SRC = `

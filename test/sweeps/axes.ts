@@ -292,8 +292,8 @@ const READS: Readonly<Record<string, Point>> = Object.fromEntries(
     list: ["H[]", 'H.all(Named("x"))'],
     paged: ["H paged", 'H.all(Named("x"))'],
     projectionRow: ["Board", "Board.get(h)"],
-    projectionRows: ["Board[]", "Board.all()"],
-    queryRows: ["Rows[]", "Rows.all()"],
+    projectionRows: ["Board paged", "Board.all()"],
+    queryRows: ["Rows paged", "Rows.all()"],
     // A workflow's row has no type an author can name.
     instance: ["int", "Saga.instance(h)", "r.n"],
     instances: ["int", "Saga.instances()", "r.count"],

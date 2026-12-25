@@ -32,11 +32,11 @@ system RealtimeGateSys {
         touched: int
         on(e: NoteTouched) { touched := touched + 1 }
       }
-      queryHandler orderRows(): OrderBoard[] {
+      queryHandler orderRows(): OrderBoard paged {
         let rows = OrderBoard.all()
         return rows
       }
-      queryHandler noteRows(): NoteBoard[] {
+      queryHandler noteRows(): NoteBoard paged {
         let rows = NoteBoard.all()
         return rows
       }

@@ -44,7 +44,7 @@ system PetShop {
       o.billing
         ? `context Billing has handlers {
       aggregate Invoice has crud { code: string }
-      workflow billOrder { create(code: string) { send CreateInvoiceCommand { code: code } } }
+      workflow billOrder { create(code: string) { send CreateInvoice { code: code } } }
     }`
         : ""
     }

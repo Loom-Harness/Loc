@@ -61,31 +61,43 @@
       "method": "GET",
       "path": "/api/projections/run_outcome?r=<uuid>",
       "status": 200,
-      "body": [
-        {
-          "bestScore": 4,
-          "providers": 1,
-          "qualifies": false
-        },
-        {
-          "bestScore": 9.5,
-          "providers": 2,
-          "qualifies": true
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "bestScore": 4,
+            "providers": 1,
+            "qualifies": false
+          },
+          {
+            "bestScore": 9.5,
+            "providers": 2,
+            "qualifies": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
       "method": "GET",
       "path": "/api/projections/run_outcome?r=<uuid>",
       "status": 200,
-      "body": [
-        {
-          "bestScore": 8,
-          "providers": 1,
-          "qualifies": true
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "bestScore": 8,
+            "providers": 1,
+            "qualifies": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 8,
@@ -119,35 +131,47 @@
       "method": "GET",
       "path": "/api/projections/qualifying?minScore=7.5&q=true&since=2026-07-15",
       "status": 200,
-      "body": [
-        {
-          "id": "<volatile:key>",
-          "matchedOn": "2026-08-01",
-          "provider": "acme",
-          "qualifies": true,
-          "rank": 1,
-          "rowVersion": 1,
-          "run": "<uuid>",
-          "score": 9.5
-        },
-        {
-          "id": "<volatile:key>",
-          "matchedOn": "2026-08-03",
-          "provider": "umbrella",
-          "qualifies": true,
-          "rank": 2,
-          "rowVersion": 1,
-          "run": "<uuid>",
-          "score": 8
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "matchedOn": "2026-08-01",
+            "provider": "acme",
+            "qualifies": true,
+            "rank": 1,
+            "rowVersion": 1,
+            "run": "<uuid>",
+            "score": 9.5
+          },
+          {
+            "id": "<volatile:key>",
+            "matchedOn": "2026-08-03",
+            "provider": "umbrella",
+            "qualifies": true,
+            "rank": 2,
+            "rowVersion": 1,
+            "run": "<uuid>",
+            "score": 8
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,
       "method": "GET",
       "path": "/api/projections/qualifying?minScore=1&q=false&since=2026-09-01",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 13,
@@ -479,7 +503,13 @@
       "method": "GET",
       "path": "/api/projections/run_outcome?r=<uuid>",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 34,

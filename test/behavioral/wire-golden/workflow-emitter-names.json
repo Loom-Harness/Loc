@@ -198,11 +198,17 @@
       "method": "GET",
       "path": "/api/workflows/watch/instances",
       "status": 200,
-      "body": [
-        {
-          "order": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "order": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 14,
@@ -218,11 +224,17 @@
       "method": "GET",
       "path": "/api/workflows/bill/instances",
       "status": 200,
-      "body": [
-        {
-          "order": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "order": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 16,

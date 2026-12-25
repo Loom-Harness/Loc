@@ -339,7 +339,11 @@ export function workflowIsObservable(wf: Workflow): boolean {
  *  are born from triggers, not a form).  Mirrors `pagesForAggregate`'s
  *  List/Detail; the bodies are built by `scaffoldInstanceList` /
  *  `scaffoldInstanceDetails` in `_body-builders.ts`. */
-export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[] {
+export function pagesForWorkflowInstances(
+  wf: Workflow,
+  routed?: string,
+  facts?: MacroFacts,
+): Page[] {
   // `has handlers` writes `List<W>Instances` / `Get<W>Instance`; the pages read them as the api's
   // routes when a routing api exists.
   const ctx = wf.$container as BoundedContext | undefined;
@@ -348,6 +352,8 @@ export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[]
     headerCalls(ctx.header).some((c) => c.name === "handlers") &&
     instanceReadTargets(ctx).some((t) => t.workflow === wf);
   const api = handled ? routed : undefined;
+  // `List<W>Instances` answers a page wherever live targets alone read it.
+  const paged = api !== undefined && (facts?.servedLive?.(ctx?.name ?? "") ?? true);
   const slug = snake(wf.name);
   const wfName = wf.name;
   // The workflow's HEADER gate guards `GET /workflows/<wf>/instances[/{id}]`
@@ -369,7 +375,8 @@ export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[]
       name: `${upperFirst(wfName)}InstancesList`,
       route: `/workflows/${slug}/instances`,
       requires: gate(),
-      body: scaffoldInstanceList(wf, api),
+      body: scaffoldInstanceList(wf, api, paged),
+      ...(paged ? { state: [{ name: "pageNum", type: "int", init: 1 } as const] } : {}),
       menu: {
         section: menuSection(wf),
         label: stringLit(`${humanize(wfName)} Instances`),

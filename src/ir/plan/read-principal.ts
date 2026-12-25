@@ -17,6 +17,7 @@ import {
   pagedRunFindName,
   pagedRunGates,
   pagedRunStmt,
+  returnedListRead,
 } from "../util/paged-run.js";
 
 /** True when the repository method a paged run calls takes the principal: the
@@ -41,11 +42,13 @@ export function pagedRunUsesCurrentUser(
 ): boolean {
   const run = pagedRunStmt(h);
   const row = pagedRowRead(h);
+  const list = returnedListRead(h);
   return (
     pagedRunGates(h).some((g) => exprUsesCurrentUser(g.expr)) ||
     (!!h.rateLimit && exprUsesCurrentUser(h.rateLimit.key)) ||
     (!!run && pagedRunArgs(run).some(exprUsesCurrentUser)) ||
     (!!row && exprUsesCurrentUser(row.id)) ||
+    (list?.kind === "projection-let" && (list.args ?? []).some(exprUsesCurrentUser)) ||
     pagedRunReadTakesCurrentUser(h, ctx)
   );
 }

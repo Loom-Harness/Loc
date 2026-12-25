@@ -240,54 +240,72 @@
       "method": "GET",
       "path": "/api/projections/dossier_pages?min=1",
       "status": 200,
-      "body": [
-        {
-          "n": 1,
-          "pages": 7,
-          "title": "closing"
-        },
-        {
-          "n": 2,
-          "pages": 4,
-          "title": "open"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "n": 1,
+            "pages": 7,
+            "title": "closing"
+          },
+          {
+            "n": 2,
+            "pages": 4,
+            "title": "open"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 20,
       "method": "GET",
       "path": "/api/projections/dossier_pages?min=2",
       "status": 200,
-      "body": [
-        {
-          "n": 1,
-          "pages": 7,
-          "title": "closing"
-        },
-        {
-          "n": 1,
-          "pages": 3,
-          "title": "open"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "n": 1,
+            "pages": 7,
+            "title": "closing"
+          },
+          {
+            "n": 1,
+            "pages": 3,
+            "title": "open"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 21,
       "method": "GET",
       "path": "/api/projections/dossier_pages?min=1",
       "status": 200,
-      "body": [
-        {
-          "n": 1,
-          "pages": 7,
-          "title": "closing"
-        },
-        {
-          "n": 2,
-          "pages": 4,
-          "title": "open"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "n": 1,
+            "pages": 7,
+            "title": "closing"
+          },
+          {
+            "n": 2,
+            "pages": 4,
+            "title": "open"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 22,
@@ -301,13 +319,19 @@
       "method": "GET",
       "path": "/api/projections/dossier_pages?min=1",
       "status": 200,
-      "body": [
-        {
-          "n": 2,
-          "pages": 4,
-          "title": "open"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "n": 2,
+            "pages": 4,
+            "title": "open"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 24,

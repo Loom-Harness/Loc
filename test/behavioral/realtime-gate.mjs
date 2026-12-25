@@ -107,7 +107,7 @@ async function run(mod) {
       const r = await booted.app.fetch(
         new Request("http://x/api/order-board", { headers: { "x-dev-claims": claimsOf("agent") } }),
       );
-      return r.ok ? (await r.json())[0]?.placed : r.status;
+      return r.ok ? (await r.json()).items[0]?.placed : r.status;
     });
     const clerk = await browser(booted.app, "clerk");
     browsers.push(agent, clerk);

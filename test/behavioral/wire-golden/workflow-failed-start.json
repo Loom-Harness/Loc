@@ -61,12 +61,18 @@
       "method": "GET",
       "path": "/api/workflows/onboarding/instances",
       "status": 200,
-      "body": [
-        {
-          "customer": "<uuid>",
-          "step": 1
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "customer": "<uuid>",
+            "step": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 6,

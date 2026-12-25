@@ -76,15 +76,21 @@
       "method": "GET",
       "path": "/api/projections/held_shipments",
       "status": 200,
-      "body": [
-        {
-          "held": true,
-          "id": "<volatile:key>",
-          "quantity": 3,
-          "reference": "SH-1",
-          "rowVersion": 3
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "held": true,
+            "id": "<volatile:key>",
+            "quantity": 3,
+            "reference": "SH-1",
+            "rowVersion": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 8,
@@ -100,22 +106,34 @@
       "method": "GET",
       "path": "/api/projections/shipments_over?min=3",
       "status": 200,
-      "body": [
-        {
-          "held": true,
-          "id": "<volatile:key>",
-          "quantity": 3,
-          "reference": "SH-1",
-          "rowVersion": 3
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "held": true,
+            "id": "<volatile:key>",
+            "quantity": 3,
+            "reference": "SH-1",
+            "rowVersion": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,
       "method": "GET",
       "path": "/api/projections/shipments_over?min=4",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 11,
@@ -245,11 +263,17 @@
       "method": "GET",
       "path": "/api/workflows/receiving/instances",
       "status": 200,
-      "body": [
-        {
-          "crateId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "crateId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 21,

@@ -61,31 +61,43 @@
       "method": "GET",
       "path": "/api/projections/run_outcome?r=<uuid>",
       "status": 200,
-      "body": [
-        {
-          "bestScore": 4,
-          "providers": 1,
-          "qualifies": false
-        },
-        {
-          "bestScore": 9.5,
-          "providers": 2,
-          "qualifies": true
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "bestScore": 4,
+            "providers": 1,
+            "qualifies": false
+          },
+          {
+            "bestScore": 9.5,
+            "providers": 2,
+            "qualifies": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
       "method": "GET",
       "path": "/api/projections/run_outcome?r=<uuid>",
       "status": 200,
-      "body": [
-        {
-          "bestScore": 8,
-          "providers": 1,
-          "qualifies": true
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "bestScore": 8,
+            "providers": 1,
+            "qualifies": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 8,
@@ -428,7 +440,13 @@
       "method": "GET",
       "path": "/api/projections/run_outcome?r=<uuid>",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 31,

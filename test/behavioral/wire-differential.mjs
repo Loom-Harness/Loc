@@ -49,6 +49,9 @@ import {
 
 export { GOLDEN_OPT_OUT, goldenPath, requiredGoldenCases, sharedSystemGoldenCases };
 
+/** The legs of the frozen backends. */
+const FROZEN_LEGS = new Set(["dotnet", "dapper", "java", "python", "elixir"]);
+
 export const WIRE_OFF = process.env.LOOM_WIRE_OFF === "1";
 export const WIRE_UPDATE = process.env.LOOM_WIRE_UPDATE === "1";
 
@@ -156,7 +159,10 @@ export async function gateWireRecording({ backend, caseName, entries, effects, w
     };
   }
 
-  const divergences = core.diffRecording(golden.entries, entries);
+  const oracle = FROZEN_LEGS.has(backend)
+    ? core.goldenForFrozenLists(golden.entries, entries)
+    : golden.entries;
+  const divergences = core.diffRecording(oracle, entries);
   const split = core.applyWaivers(divergences, backend, caseName, core.WIRE_WAIVERS);
   const fx = gateEffects(backend, caseName, golden.effects, effects);
   return {

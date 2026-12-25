@@ -1,12 +1,14 @@
 // A ui renders in one framework, and a `function` reads no `currentUser`.
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 
 const raised = async (source: string, code: string): Promise<string[]> =>
   (await validate(source)).diagnostics.filter((d) => d.code === code).map((d) => d.message);
 
 const FRAMEWORKS = "loom.ui-several-frameworks";
-const system = (ui: string, web: string): string => `system S {
+const system = (ui: string, web: string): string =>
+  bindUiApis(`system S {
   subdomain D { context C has handlers { aggregate Task has crud { title: string } } }
   api A has routes(of: D)
   ${ui}
@@ -14,7 +16,7 @@ const system = (ui: string, web: string): string => `system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   ${web}
-}`;
+}`);
 const page = `page Home { route: "/" body: Text { "Hi" } }`;
 const web = (name: string, platform: string, design: string, ui: string, port: number): string =>
   `deployable ${name} { platform: ${platform} design: ${design} targets: api ui: ${ui} port: ${port} }`;
@@ -51,14 +53,15 @@ describe("currentUser in a function", () => {
     root: string,
     inside: string,
     user = "user { id: string  role: string }",
-  ): string => `${root}
+  ): string =>
+    bindUiApis(`${root}
 system S {
   ${user}
   subdomain D { context C has handlers {
     aggregate Task has crud { title: string  owner: string  operation go() requires owner == currentUser.id { title := "x" } }
     ${inside}
   } }
-}`;
+}`);
 
   it("is refused at file level, naming a policy and a parameter as the ways to write it", async () => {
     const got = await raised(

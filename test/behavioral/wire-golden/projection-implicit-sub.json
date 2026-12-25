@@ -44,12 +44,18 @@
       "method": "GET",
       "path": "/api/workflows/fulfilment/instances",
       "status": 200,
-      "body": [
-        {
-          "orderRef": "<uuid>",
-          "shippedAt": null
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "orderRef": "<uuid>",
+            "shippedAt": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 5,
@@ -84,13 +90,19 @@
       "method": "GET",
       "path": "/api/projections/order_board",
       "status": 200,
-      "body": [
-        {
-          "at": "<timestamp>",
-          "orderRef": "<uuid>",
-          "status": "Shipped"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "at": "<timestamp>",
+            "orderRef": "<uuid>",
+            "status": "Shipped"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 9,

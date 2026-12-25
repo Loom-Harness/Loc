@@ -29,7 +29,6 @@ system MembershipForm {
   }
   api PeopleApi has routes(of: Core)
   ui Admin has scaffold(subdomains: [Core], api: [PeopleApi]) {
-    api Core: PeopleApi
   }
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
@@ -46,7 +45,7 @@ system MembershipForm {
     platform: web
     design: shadcn
     targets: d
-    ui: Admin { Core: d }
+    ui: Admin { PeopleApi: d }
     port: 3001
     auth: ui
   }

@@ -99,11 +99,17 @@
       "method": "GET",
       "path": "/api/workflows/on_debit/instances",
       "status": 200,
-      "body": [
-        {
-          "a": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "a": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 8,

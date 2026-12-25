@@ -546,8 +546,9 @@ export function scaffoldWorkflowsIndex(workflows: readonly Workflow[]): Expressi
 /** `scaffoldInstanceList` — scaffolds an observable workflow's running-instances
  *  list page body.  The correlation
  *  column links to the instance detail (an `Anchor`, not an `IdLink`), the rest
- *  dispatch by type; `rowTestid` keys on the correlation field. */
-export function scaffoldInstanceList(wf: Workflow, api?: string): Expression {
+ *  dispatch by type; `rowTestid` keys on the correlation field.  A `paged` read
+ *  is shown a page at a time, by the page's `pageNum` state. */
+export function scaffoldInstanceList(wf: Workflow, api?: string, paged = false): Expression {
   const slug = snake(wf.name);
   const humanWf = humanize(wf.name);
   const lowerWf = humanWf.toLowerCase();
@@ -594,7 +595,17 @@ export function scaffoldInstanceList(wf: Workflow, api?: string): Expression {
 
   const table = callExpr("Table", [
     ...cols,
-    { name: "rows", value: nameRefExpr("rows") },
+    {
+      name: "rows",
+      value: paged ? memberAccess(nameRefExpr("rows"), "items") : nameRefExpr("rows"),
+    },
+    ...(paged
+      ? [
+          { name: "page", value: nameRefExpr("pageNum") },
+          { name: "serverPaged", value: boolLit(true) },
+          { name: "totalPages", value: memberAccess(nameRefExpr("rows"), "totalPages") },
+        ]
+      : []),
     { name: "striped", value: boolLit(true) },
     { name: "highlight", value: boolLit(true) },
     { name: "sticky", value: boolLit(true) },
@@ -646,10 +657,16 @@ export function scaffoldInstanceList(wf: Workflow, api?: string): Expression {
           value: api
             ? memberAccess(nameRefExpr(api), camelId(opHandler(instanceListHandlerName(wf.name))), {
                 call: true,
-                args: [],
+                namedArgs: paged
+                  ? [
+                      { name: "page", value: nameRefExpr("pageNum") },
+                      { name: "pageSize", value: intLit(10) },
+                    ]
+                  : [],
               })
             : memberAccess(queryRoot(), "all"),
         },
+        ...(paged ? [{ name: "paged", value: boolLit(true) }] : []),
         { name: "loading", value: callExpr("Skeleton", [{ name: "count", value: intLit(5) }]) },
         {
           name: "error",

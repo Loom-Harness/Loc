@@ -295,13 +295,6 @@ system O {
 function answerOf(files: Map<string, string>, opName: string, result: unknown): unknown {
   const dispatch = files.get("d/c/dispatch.ts")!;
   const Op = `${opName[0]!.toUpperCase()}${opName.slice(1)}`;
-  // The answer is TypeScript (a narrowing cast reads the arm's encoded
-  // positions); strip the types, then run the statements the arm holds.
-  const evaluate = (param: string, expr: string, pre = ""): unknown => {
-    const source = `function answer(${param}: unknown) { ${pre} return (${expr.replace(/ as unknown as z\.infer<typeof \w+>/, "")}); }`;
-    const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } });
-    return JSON.parse(JSON.stringify(new Function(`${js.outputText}\nreturn answer;`)()(result)));
-  };
   const fnAt = dispatch.indexOf(`export async function dispatch${Op}Order(`);
   expect(fnAt, `dispatch${Op}Order`).toBeGreaterThan(-1);
   const fn = dispatch.slice(fnAt, dispatch.indexOf("\n}\n", fnAt));

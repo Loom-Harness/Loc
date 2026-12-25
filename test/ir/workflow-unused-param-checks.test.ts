@@ -73,7 +73,7 @@ describe("loom.workflow-param-unused", () => {
     payload Receipt { note: string }
     workflow file {
       create(reference: string, note: string): Receipt {
-        send CreateClaimCommand { reference: reference, note: "n" }
+        send CreateClaim { reference: reference, note: "n" }
         return Receipt { note: note }
       }
     }`),

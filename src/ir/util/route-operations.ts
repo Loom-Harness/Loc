@@ -16,7 +16,7 @@ import type {
   RouteIR,
   TypeIR,
 } from "../types/loom-ir.js";
-import { pagedRowRead } from "./paged-run.js";
+import { pagesInReadOrder } from "./paged-run.js";
 import { type RoutedParamSource, routedPagedRun, routedParamBindings } from "./routed-handler.js";
 
 /** One slot a route parses from the request. */
@@ -53,8 +53,8 @@ export interface ResolvedRouteOperation {
 }
 
 /** The query controls a paged handler's route reads beside its own parameters:
- *  the page window, and the order of a run (one row's records page oldest
- *  first).  All optional, as the route defaults them. */
+ *  the page window, and the order of a run (one row's records, a workflow's
+ *  instances and a projection's rows page in the order of their read).  All optional, as the route defaults them. */
 function pageControls(
   h: CommandHandlerIR | QueryHandlerIR,
 ): { name: string; type: TypeIR; location: "query"; wire: string }[] {
@@ -68,7 +68,7 @@ function pageControls(
   return [
     control("page", "int"),
     control("pageSize", "int"),
-    ...(pagedRowRead(h) ? [] : [control("sort", "string"), control("dir", "string")]),
+    ...(pagesInReadOrder(h) ? [] : [control("sort", "string"), control("dir", "string")]),
   ];
 }
 
