@@ -588,6 +588,7 @@ function validateLoomModelIn(
     validateReactorGates(
       withReadsBeforeWrites(c, live),
       diags,
+      host,
       member?.context === c ? member.aggregate.name : undefined,
     );
     // `ignoring tenantOwned` widens a read; it admits no write outside a

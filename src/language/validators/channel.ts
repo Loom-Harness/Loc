@@ -50,6 +50,20 @@ export function checkChannels(model: Model, accept: ValidationAcceptor): void {
     });
   }
 
+  // A `work` record goes to one consumer and a broadcast to every one, so no
+  // transport can keep both promises.
+  for (const ch of channels) {
+    if ((ch.delivery ?? "broadcast") !== "broadcast" || ch.retention !== "work") continue;
+    accept(
+      "error",
+      diagMessage("loom.channel-pair-invalid", {
+        name: ch.name,
+        implied: ch.delivery === undefined,
+      }),
+      { node: ch, property: "retention", code: "loom.channel-pair-invalid" },
+    );
+  }
+
   // 2. key field must exist on every carried event.
   for (const ch of channels) {
     if (!ch.key) continue;

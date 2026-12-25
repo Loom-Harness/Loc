@@ -36,10 +36,10 @@ export default defineMacro({
       (args.api as readonly Api[] | undefined) ?? [],
       wf.$container as BoundedContext,
     );
-    if (form) pages.push(pageForWorkflow(wf, api));
+    if (form) pages.push(pageForWorkflow(wf, target as Ui, api));
     // A correlation-bearing workflow also gets read-only instance pages
     // (workflow-instance-visibility.md) — additive, independent of the form.
-    if (observable) pages.push(...pagesForWorkflowInstances(wf, api, facts));
+    if (observable) pages.push(...pagesForWorkflowInstances(wf, target as Ui, api, facts));
     return pages;
   },
 });

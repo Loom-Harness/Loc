@@ -9,8 +9,10 @@ import { forEachModelExpr } from "../../util/model-exprs.js";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { isStdlibError, STRUCTURAL_CONFLICT_ERRORS } from "../../../util/error-defaults.js";
 import { bodyTypeOf } from "../../../util/expr-body-type.js";
+import { snake } from "../../../util/naming.js";
 import { tableNameFor } from "../../../util/storage-names.js";
 import { buildCreateInput } from "../../enrich/wire-projection.js";
+import { SHARED_UNITS } from "../../plan/code-layout.js";
 import { formResultSitesOf } from "../../plan/form-result.js";
 import { awaitsNothing, foldedEventNames, writeAnswersNothing } from "../../plan/index.js";
 import type {
@@ -111,6 +113,16 @@ export function validateWorkspaceUniqueness(
   // in the file map.
   const ctxSeen = new Set<string>();
   for (const c of allContexts(loom)) {
+    // A context is one folder of the generated project, beside these.
+    const unit = SHARED_UNITS.find((u) => u === snake(c.name));
+    if (unit)
+      diags.push({
+        severity: "error",
+        code: "loom.reserved-context-name",
+        source: `context ${c.name}`,
+        origin: c.origin,
+        message: diagMessage("loom.reserved-context-name", { name: c.name, unit }),
+      });
     if (ctxSeen.has(c.name)) {
       diags.push({
         severity: "error",

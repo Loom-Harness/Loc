@@ -71,7 +71,9 @@ system Billder {
   registry rung), so with no membership only a registry rung admits a caller,
   and such an entry carries `x-access-reason`.  The deployable needs
   `auth: required` and hosts the registry
-  (`loom.tenancy-registry-remote-unsupported` otherwise). Such a deployable has
+  (`loom.tenancy-registry-remote-unsupported` otherwise, which holds for a claim on a
+  deployable that serves tenant data too: a tenant is looked up in the registry). A
+  deployable that names its tenant by header or path has
   no home tenant and `x-tenant-context` is not used on it; a path source serves
   tenant-less routes outside the `/<tenant id>` prefix. The contract records the
   source as `x-tenant-source`, and `in { tenant: acme }` in a `test e2e` (`acme`
@@ -1148,8 +1150,8 @@ subdomain Core {
   the registry row, and a tenant with no row is not closed. Declare the registry
   `has crud(updateOnly: true)`.
 - **Where.** The deployable that hosts the registry answers whether a tenant is
-  closed. A deployable that serves tenant data without hosting a `softDeletable`
-  registry is refused (`loom.tenancy-registry-remote-unsupported`): it could not see
+  closed. A listener-only deployable that hosts tenant data without a `softDeletable`
+  registry is refused too (`loom.tenancy-registry-remote-unsupported`): it could not see
   the closing. Closing renders on `platform: node` and is refused on frozen targets
   (`loom.target-frozen-unsupported`).
 
@@ -1312,7 +1314,8 @@ An `emit` inside `with currentTenant = x { … }` raises its event in
 tenant `x` on behalf of the tenant the block was entered from. When the two tenants
 differ, the emit crosses tenants, and it passes only while they are partners:
 `x` holds a partner row naming the sending tenant, as the rows stand inside the
-emitting transaction. Between tenants that are not partners the emit is refused
+emitting transaction. A tenancy with no `partnership using` entry has no partner
+rows, so there such an emit is an error (`loom.cross-tenant-emit-unpartnered`). Between tenants that are not partners the emit is refused
 (403) and the body's work rolls back. A block entered from no tenant (a timer
 tick, a reaction to a shared event) sends from no tenant, so nothing is checked.
 
