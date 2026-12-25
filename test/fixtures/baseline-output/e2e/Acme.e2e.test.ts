@@ -7,28 +7,6 @@ const ENDPOINTS: Record<string, string> = {
   web_app: process.env.E2E_WEB_APP_BASE ?? "http://localhost:3001",
 };
 
-// One routed-handler call.  `body` is omitted for a bodyless method (GET /
-// DELETE), whose params are all path- or query-bound — `fetch` refuses a body
-// there, and the e2e renderer refuses the call rather than dropping an
-// argument silently.  The thrown message carries `→ <status>`, the shape
-// `expect(...).toThrow(N)` matches on.
-async function route(method: string, url: string, body?: unknown): Promise<WireBody> {
-  const headers: Record<string, string> = { ...authHeaders() };
-  const init: RequestInit = { method, headers };
-  if (body !== undefined) {
-    headers["content-type"] = "application/json";
-    init.body = JSON.stringify(body);
-  }
-  const response = await fetch(url, init);
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${method} ${url} → ${response.status} ${response.statusText}${text ? ": " + text : ""}`);
-  try {
-    return text ? JSON.parse(text) : {};
-  } catch {
-    throw new Error(`${method} ${url} → ${response.status}: expected JSON, got ${JSON.stringify(text.slice(0, 200))}`);
-  }
-}
-
 // The parsed JSON body of one generated call.  A generated assertion reads
 // DECLARED wire fields straight off it (`read.code`, `page.items[0].total`),
 // and this project has no DTO types to import — the wire schemas live inside
@@ -308,7 +286,7 @@ describe("Acme e2e", () => {
     const base = ENDPOINTS.api;
     await resetState(base);
     await post(`${base}/api/orders`, { customerId: "cust-002", status: "Draft", placedAt: "2024-01-02T00:00:00Z" });
-    const list = await route("GET", `${base}/api/orders/by_customer/${encodeURIComponent(String("cust-002"))}`);
+    const list = await get(`${base}/api/orders/by_customer/${encodeURIComponent(String("cust-002"))}`);
     expect(list.length).toBeGreaterThanOrEqual(1);
   });
 
