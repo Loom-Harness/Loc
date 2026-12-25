@@ -186,6 +186,8 @@ loom.tenancy-filter-bypass <= On a read it drops X's filter for that one read (`
 loom.ignoring-create-missing-field <= On a create or save it skips X's stamp for that row only, and every field X stamps must then be set (a compile error otherwise;
 no syntax in sub: context X { aggregate Y ignoring tenantOwned { a: string } } <= There is no `aggregate X ignoring tenantOwned`.
 no syntax in agg: filter write code != "" <= There is no `filter write`: the write law below (`allow write on …`) and the save-time `precondition onUpdate | onDelete … else E` cover which rows a write reaches and when it is refused.
+run time <= A row that takes it later is refused with a field error that asks for a new upload. "Holds" counts every place in every database of the deployable: fields, parts, documents, recorded events, soft-deleted rows, workflow state, folded projections and undelivered events.
+run time <= When one database cannot be read, nothing is deleted.
 run time <= An outbox row stores the short caller copy; gates re-check against it when the delivery runs, and any other claim is unknown there and refuses.
 loom.reactor-cause-claim <= A gate naming a claim outside the copy gets a warning.
 loom.sensitive-served-unmasked <= A served `sensitive` field declares `mask unless`, `internal` or `secret`; anything else is an error.
