@@ -588,8 +588,10 @@ language Domain { term Order { plural: Orders } }
       expect(routes).toMatch(/\.get\("requestId"\) \?\? ""/);
       // RFC 7807: trace_id rides the x-request-id response header (off the
       // body); each status arm returns an application/problem+json body.
-      expect(routes).toMatch(
-        /"content-type": "application\/problem\+json", "x-request-id": traceId/,
+      // The arms answer through the kit door, which writes the content type.
+      expect(routes).toMatch(/=> answerProblem\(c, status, .*\{ "x-request-id": traceId \}\);/);
+      expect(nodeFile(files, "platform/wire.ts")).toMatch(
+        /"content-type": "application\/problem\+json"/,
       );
       expect(routes).toMatch(
         /return problem\(403, "Forbidden", err\.detail, "problem\.forbidden"\)/,
