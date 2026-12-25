@@ -58,6 +58,41 @@
     },
     {
       "seq": 5,
+      "method": "POST",
+      "path": "/api/weights",
+      "status": 200,
+      "body": {
+        "grams": 750
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/weights/{id}",
+      "status": 200,
+      "body": {
+        "grams": 750
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/weights",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "grams": 750
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -71,7 +106,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 9,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -85,7 +120,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 10,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,

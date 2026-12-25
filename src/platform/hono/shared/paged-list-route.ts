@@ -18,7 +18,7 @@ import {
 } from "../../../ir/types/loom-ir.js";
 import type { returnedListRead } from "../../../ir/util/paged-run.js";
 import { answeredRow } from "./handler-answer.js";
-import { instanceAnswer, instanceInBody } from "./instance-answer.js";
+import { instanceAnswer, instanceOnRecord } from "./instance-answer.js";
 import { projectionPageReaderName, recordsProjection } from "./projection-builder.js";
 import {
   holdsProjectionRows,
@@ -57,7 +57,7 @@ export function pagedListCall(
     const row = returns && pagedReturn(returns)?.arg;
     const record = row?.kind === "entity" && ctx.payloads.some((p) => p.name === row.name);
     const wire = record
-      ? answeredRow(row, instanceInBody("__e", wf, ctx), ctx)
+      ? answeredRow(row, instanceOnRecord("__e", wf, ctx), ctx)
       : instanceAnswer("__e", wf, ctx, ctx.name);
     return `${ref(tsNamed(NODE_MODULES.wire, "wirePage"))}(await ${reader}(db, ${page}), (__e) => ${wire})`;
   }
