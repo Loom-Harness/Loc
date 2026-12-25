@@ -183,7 +183,7 @@ system Sweeper {
   subdomain Ops {
     tenancy using Organization
     context Jobs has handlers {
-      aggregate Sweep { runId: string  job: Job id }
+      aggregate Sweep { runId: string }
       criterion EverySweep of Sweep = true
       event SweepTick { at: datetime }
       aggregate Job is tenantOwned has crud {
@@ -231,14 +231,20 @@ describe("loom.timer-tenant-read (ruling D1)", () => {
   });
 
   it("names the surface verb for a let-bound id read, never the IR method", async () => {
-    const src = timer("scoped").replace(
-      `let js = Job.all(ByCode("x"))
+    // A tick carries no id, so the reaction gets one from a row it looped over.
+    const src = timer("scoped")
+      .replace(
+        "aggregate Sweep { runId: string }",
+        "aggregate Sweep { runId: string  job: Job id }",
+      )
+      .replace(
+        `let js = Job.all(ByCode("x"))
           for j in js { send CloseJob { id: j.id } }`,
-      `for s in Sweep.all(EverySweep, page: { offset: 0, limit: 10 }) {
+        `for s in Sweep.all(EverySweep, page: { offset: 0, limit: 10 }) {
             let j = Job.get(s.job)
             send CloseJob { id: j.id }
           }`,
-    );
+      );
     const { ir } = await diags(src);
     const hit = ir.filter((d) => d.code === "loom.timer-tenant-read");
     expect(hit).toHaveLength(1);
