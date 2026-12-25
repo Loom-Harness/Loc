@@ -55,12 +55,11 @@ system PerTenantJob {
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource ledgerState { for: Ledger, kind: state, use: primary }
-  resource nightState { for: Night, kind: state, use: primary }
   timerSource nightClock { for: NightTick, cron: "0 0 * * *" }
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Ledger, Night]
-    dataSources: [directoryState, ledgerState, nightState]
+    dataSources: [directoryState, ledgerState]
     serves: BooksApi
     port: 4000
     auth: required
@@ -71,11 +70,11 @@ system PerTenantJob {
   // refusal rolls the whole tick back, every other tenant's closing with it.
   test e2e "the job runs once in every open tenant" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] }
-    let before = api.closings.all().total
+    let before = BooksApi.listClosings().total
     advance 25h
-    expect(api.closings.all().total).toBe(before + 1)
+    expect(BooksApi.listClosings().total).toBe(before + 1)
     as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk", permissions: [] }
-    expect(api.closings.all().total).toBe(1)
+    expect(BooksApi.listClosings().total).toBe(1)
   }
 }
 
