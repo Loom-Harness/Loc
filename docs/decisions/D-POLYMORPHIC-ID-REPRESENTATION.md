@@ -1,5 +1,7 @@
 # D-POLYMORPHIC-ID-REPRESENTATION — a `<Base> id` to a TPC base is a plain id column: no FK, no discriminator
 
+**Reference:** none — not built (a Base id to a TPC base is still refused, as ch 08 says)
+
 **Status:** applied — the proposed default took effect 2026-09-24 (merged to `main` 2026-09-22 in #2970; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 Owner mission **M-T5.7**; register row `loom.polymorphic-id-ref-unsupported`.
 
