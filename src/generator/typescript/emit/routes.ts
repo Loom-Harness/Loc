@@ -1,5 +1,4 @@
 import { DEFAULT_BODY_LIMIT, DEFAULT_UPLOAD_LIMIT } from "../../../ir/plan/body-limit.js";
-import { isChangeAudited } from "../../../ir/plan/change-audit.js";
 import type { PartnerLinkPlan } from "../../../ir/plan/cross-org-emit.js";
 import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
 import {
@@ -17,8 +16,6 @@ import {
 } from "../../../ir/util/aggregate-flags.js";
 import { contextStaticSubpathRoutes } from "../../../ir/util/api-surface.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
-import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
-import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   MISSING_FILE_PART_DETAIL,
   wireCode,
@@ -49,21 +46,19 @@ import {
 } from "../../../util/test-reset.js";
 import { TOOLCHAIN_VERSION } from "../../../util/toolchain-version.js";
 import { ref } from "../../_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
-import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
+import { baseRoutesImport, baseRoutesMount } from "../base-reader-builder.js";
 import {
   authModule,
   barrel,
   NODE_MODULES,
   obsFile,
   obsModule,
-  repositoryModule,
   resourceModule,
   routesModule,
 } from "../layout.js";
-import { openRepository } from "../open-repository.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
@@ -405,6 +400,8 @@ export function renderHttpIndex(
      *  the test reset clears each one, and `createApp` registers the handle it
      *  wraps. */
     severalDatabases?: boolean;
+    /** The app has stores, so each request runs on a `work`. */
+    opensWork?: boolean;
     /** The model's tests move time (`advance`): the test-clock hook is
      *  registered beside the reset, under the same opt-in. */
     testClock?: { timerTables: readonly string[] };
@@ -492,29 +489,19 @@ export function renderHttpIndex(
   // Abstract bases (aggregate-inheritance.md) own only the shared TPH table —
   // no domain module, repository, or routes — so they're never mounted here.
   const aggregates = ctx.aggregates.filter((a) => !a.isAbstract);
-  const aggregateImports = aggregates.flatMap((a) => [
-    `import { ${lowerFirst(a.name)}Routes } from "${routesModule(a.name)}";`,
-    `import { ${a.name}Repository } from "${repositoryModule(a.name)}";`,
-  ]);
+  const aggregateImports = aggregates.map(
+    (a) => `import { ${lowerFirst(a.name)}Routes } from "${routesModule(a.name)}";`,
+  );
   // Polymorphic base reads (aggregate-inheritance.md) — the paged
   // `GET /api/<bases>` of each abstract base whose read is routed, on either
   // persistence adapter.
   const routedBases = ctx.aggregates.filter((a) => a.isAbstract && !!routedPolymorphicRead(a, ctx));
-  const baseImports = routedBases.flatMap(baseRoutesImports);
+  const baseImports = routedBases.map(baseRoutesImport);
   const baseRoutes = routedBases.map(baseRoutesMount);
-  const aggregateRoutes = aggregates.map((a) => {
-    // Aggregates with a provenanced public operation also receive `db` +
-    // `events` so the route can run its save + provenance flush in one
-    // transaction (matches the transactional router signature in
-    // routes-builder).
-    const needsTx =
-      a.operations.some((o) => o.visibility === "public" && opHasProvSite(o)) ||
-      existsReadAggregates(a).length > 0 ||
-      isChangeAudited(a);
-    const repoArg = `${openRepository(`${a.name}Repository`, "db", "events")}`;
-    const args = needsTx ? `${repoArg}, db, events` : repoArg;
-    return `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${lowerFirst(a.name)}Routes(${args}));`;
-  });
+  const aggregateRoutes = aggregates.map(
+    (a) =>
+      `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${lowerFirst(a.name)}Routes());`,
+  );
   // Extern operations (extern (b)) re-home to aggregate-owned hooks
   // implemented by a scaffold-once subclass — a missing implementation is a
   // COMPILE error (unimplemented abstract), so there is no boot-time registry
@@ -926,6 +913,17 @@ export function renderHttpIndex(
       options.idempotencyKeys
         ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(connection, request));`
         : null,
+      ...(options.opensWork
+        ? [
+            "  // One `work` for the request: its caller, the connection, and where its events go.",
+            '  app.use("*", (c, next) =>',
+            `    ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(${options.severalDatabases ? `new ${jsGlobal("Map")}(${T.DATABASES}.map(({ name }) => [name, ${T.onDatabase}(name, db)]))` : "db"}, ${T.requestCaller}(c), ${T.deliveryOf}(events), (work) => {`,
+            `      ${T.holdWork}(c, work);`,
+            "      return next();",
+            "    }),",
+            "  );",
+          ]
+        : []),
       authRoutesMount,
       "  // Liveness probe — cheap, no I/O.  K8s livenessProbe / docker-compose",
       '  // healthcheck use this to decide "is the process alive?".  A DB blip',

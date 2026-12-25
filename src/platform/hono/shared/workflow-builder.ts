@@ -406,7 +406,7 @@ export function buildWorkflowsFile(
   // query handler's `W.instances()` / `W.instance(k)` read through one body.
   for (const wf of ctx.workflows) {
     if (!wf.instanceWireShape) continue;
-    body.push(...emitInstanceReaders(wf, usingMikro, tenantMember), "");
+    body.push(...emitInstanceReaders(wf, tenantMember), "");
   }
 
   // A derived workflow route is mounted only where the deployable serves it

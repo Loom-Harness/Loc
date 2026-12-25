@@ -1,6 +1,6 @@
 // `platform/auth/callers.ts` (`auth-callers.ts`): who a body runs for, as a value.
-// No generated entry opens a `work` yet, so no booted tier reaches the module: it is
-// compiled here for each shape of model and run against the kit, with lookups that
+// A request's half runs in every booted app; the rest no generated entry calls yet, so
+// it is compiled here for each shape of model and run against the kit, with lookups that
 // write down which caller they were asked as.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -158,7 +158,9 @@ describe("a caller", async () => {
     expect(m.requestCaller(c(abroad))).toMatchObject({ kind: "principal", tenant: "globex" });
     expect(m.requestCaller(c({ ...abroad, operatingTenant: "" })).tenant).toBeNull();
     expect(m.requestCaller(c(undefined))).toEqual({ kind: "anonymous" });
-    expect(() => m.requestWork(c(workOf(m.anonymousScope())))).toThrow(/signed in only/);
+    // Nobody gets the request's work too: what they may not do, the stores refuse.
+    const nobodys = workOf(m.anonymousScope());
+    expect(m.requestWork(c(nobodys))).toBe(nobodys);
     expect(() => m.requestWork(c(undefined))).toThrow(/no work is open/);
   });
 

@@ -4,10 +4,10 @@ import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
-import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
-import { ownHandle } from "../../../../generator/typescript/own-handle.js";
+import { NODE_MODULES } from "../../../../generator/typescript/layout.js";
+import { STORE_WORK } from "../../../../generator/typescript/open-repository.js";
 import { renderTsType } from "../../../../generator/typescript/render-expr.js";
-import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
+import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { branchAnswer } from "../../../../ir/plan/branch-answer.js";
 import { crossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import { type BodyGatePlan, bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
@@ -26,22 +26,21 @@ import type {
   TypeIR,
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
-import { type EntryResult, entryErrorTags } from "../../../../ir/util/entry-result.js";
+import type { EntryResult } from "../../../../ir/util/entry-result.js";
 import { workflowEmits } from "../../../../ir/util/walk.js";
 import { repositoryName } from "../../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
 import { bodyActs } from "../body-acts.js";
+import { inTransaction, onHandedWork, raiseCollected, storeScope, WORK } from "../body-frame.js";
 import { answeredArm, answersMasked, REFUSED, refusalType } from "../handler-answer.js";
 import { handlerAnnouncer } from "../handler-history.js";
 import { rowReads } from "../handler-reads.js";
 import { answersReferencedDelete } from "../referenced-delete.js";
-import { txWrapperCall } from "../routes-builder.js";
 import {
   bodySends,
   type CountedEntry,
   carriedLetLines,
   countedEntryLines,
-  dispatchWorkflowEvents,
   entryResultLines,
   honoWorkflowStmtTarget,
   NO_CROSS_ORG,
@@ -50,7 +49,6 @@ import {
   repoHandles,
   savedRow,
   taggedRecord,
-  transactionOpts,
 } from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
 import { maskBind } from "./responses.js";
@@ -122,20 +120,18 @@ export function dispatchName(record: string): string {
 
 export const NO_RECORDS: ReadonlyMap<string, SentRecord> = new Map();
 
-/** One `dispatch<Record>` entry: its function text, the named record type it
- *  takes, and whether it takes the caller's user. */
+/** One `dispatch<Record>` entry: its function text and the named record type it
+ *  takes. */
 export interface DispatchBlock {
   context: string;
   record: string;
   fn: string;
-  usesUser: boolean;
   /** `export type <Record> = { … };` */
   recordDecl: string;
   /** `export async function dispatch<Record>(…) { … }` */
   lines: string[];
   /** The same function on the context's own database, for a deployable that
-   *  keeps state in several (`ownHandle`): its handle parameter is taken
-   *  through `onDatabase` before the body runs. */
+   *  keeps state in several. */
   onDatabase(database: string): string[];
 }
 
@@ -149,45 +145,39 @@ export function dispatchFunction(
   record: string,
   param: { name: string; fields: { field: string; type: TypeIR; patched?: boolean }[] },
   routeBody: readonly string[],
-  usingMikro: boolean,
 ): DispatchBlock {
   const body = routeBody.map((l) => (l.startsWith("  ") ? l.slice(2) : l));
   const text = body.join("\n");
   const usesUser = /\bcurrentUser\b/.test(text);
+  const works = new RegExp(`\\b(?:${WORK}|db|events|currentUser)\\b`).test(text);
   const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${DOMAIN_NAMES.ts.field(f.field)}${f.patched ? "?" : ""}: ${renderTsType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
   const params = [
-    `${/\bdb\b/.test(text) ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`}`,
-    `${/\bevents\b/.test(text) ? "events" : "_events"}: ${TT.DomainEventDispatcher}`,
+    `${works ? WORK : "_work"}: ${STORE_WORK}`,
     `${DOMAIN_NAMES.ts.binding(param.name)}: ${record}`,
-    ...(usesUser ? [`__currentUser?: import("${authModule("user-types")}").User`] : []),
     ...(/\bif \(__entry\)/.test(text) ? ["__entry = false"] : []),
     ...(/\b__cc\b/.test(text) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
   ];
-  // The caller passes the request's user, absent on an anonymous call.  The
-  // body reads it as the route that owned it did: bound as the user type (a
-  // gate over `currentUser.<claim>` type-checks), with a mask's
-  // `currentUser ?? null` still seeing an absent one.
-  if (usesUser) {
-    body.unshift(
-      `  const currentUser = __currentUser as import("${authModule("user-types")}").User;`,
-    );
-  }
+  const lines = (params: readonly string[], on: readonly string[]): string[] => [
+    `export async function ${dispatchName(record)}(${params.join(", ")}) {`,
+    ...on,
+    // Nobody has no user, whatever the type says: a mask's `currentUser ?? null` sees it.
+    ...(usesUser ? [`  const currentUser = ${WORK}.caller.user;`] : []),
+    ...onHandedWork(body, "  "),
+    `}`,
+  ];
   return {
     context,
     record,
     fn: dispatchName(record),
-    usesUser,
     recordDecl,
-    lines: [`export async function ${dispatchName(record)}(${params.join(", ")}) {`, ...body, `}`],
+    lines: lines(params, []),
     onDatabase: (database) =>
-      params[0]!.startsWith("db:")
-        ? [
-            `export async function ${dispatchName(record)}(${[params[0]!.replace(/^db:/, "__given:"), ...params.slice(1)].join(", ")}) {`,
-            `  const db = ${ownHandle(database, "__given")};`,
-            ...body,
-            `}`,
-          ]
-        : [`export async function ${dispatchName(record)}(${params.join(", ")}) {`, ...body, `}`],
+      works
+        ? lines(
+            [params[0]!.replace(WORK, "__given"), ...params.slice(1)],
+            [`  const ${WORK} = __given.on(${JSON.stringify(database)});`],
+          )
+        : lines(params, []),
   };
 }
 
@@ -195,7 +185,7 @@ export function dispatchFunction(
  *  E`): it runs in ONE transaction, with aggregate events buffered until it
  *  commits.  An `error` answer rolls the whole command back — its saves and
  *  the error arm's own writes — announces nothing, and answers the error at
- *  its mapped status as problem+json; a success commits, flushes the events
+ *  its mapped status as problem+json; a success commits, sends the events
  *  and answers the tagged success arm at the route's success status. */
 export function entryHandlerBody(
   h: Handler,
@@ -203,7 +193,6 @@ export function entryHandlerBody(
   ctx: EnrichedBoundedContextIR,
   paramExprs: Map<string, string>,
   repos: readonly { aggName: string; repoName: string }[],
-  usingMikro: boolean,
   /** `dispatch`: the body is the record's entry, and returns `handlerResult`;
    *  `route`: it leaves the value in that local for the route to answer. */
   mode: "route" | "dispatch",
@@ -234,9 +223,9 @@ export function entryHandlerBody(
   out.push(...maskBind(answersMasked(h.returnType, ctx), mode));
   out.push(`    const __rollback = new Error("expected failure");`);
   out.push(`    let ${REFUSED} = undefined as ${refusalType(er, ctx)} | undefined;`);
-  out.push(`    const __deferred = deferredDispatcher(events);`);
-  if (hasEmit) out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
-  out.push(`    const handlerResult = await ${txWrapperCall(usingMikro)}`);
+  const inTx: string[] = [];
+  if (hasEmit) inTx.push(`      const workflowEvents: Events.DomainEvent[] = [];`);
+  const stores = storeScope(h.statements, true);
   const readScope = readScopeOf(ctx, handleOf);
   const scope = handlerScope(
     h,
@@ -257,16 +246,15 @@ export function entryHandlerBody(
     statements: h.statements,
     saves: h.savesAtExit,
     params: h.params,
-    handle: "tx",
-    events: "__deferred",
+    ...stores,
     handleOf,
     ...(cc ? { versionCheck: { loadIndex: cc.loadIndex, lines: versionLines } } : {}),
   });
-  out.push(...acts.open(all, "      "));
+  inTx.push(...acts.open(all, "      "));
   const announcer = handlerAnnouncer(ctx, h.statements, { handle: "tx", handleOf, acts });
   const answer = branchAnswer(h.statements, h.returnValue);
   const carried = carriedLetLines(answer, ctx, "      ");
-  out.push(...carried.head);
+  inTx.push(...carried.head);
   const { target } = rowReads(
     announcer.wrap(
       answersReferencedDelete(
@@ -278,7 +266,7 @@ export function entryHandlerBody(
           "tx",
           "this",
           undefined,
-          bodySends(h.statements, { handle: "tx", events: "__deferred" }, records),
+          bodySends(h.statements, stores, records),
           principal,
           crossOrg,
           handleOf,
@@ -299,10 +287,10 @@ export function entryHandlerBody(
       return [...chunk, ...versionLines("      ")];
     },
   );
-  out.push(...announcer.queues("      "), ...body);
-  out.push(...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit), "      "));
-  out.push(...carried.tail);
-  out.push(
+  inTx.push(...announcer.queues("      "), ...body);
+  inTx.push(...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit), "      "));
+  inTx.push(...carried.tail);
+  inTx.push(
     ...entryResultLines(
       er,
       (e) => renderExprWithParams(e, paramExprs, "this", readScope),
@@ -319,24 +307,26 @@ export function entryHandlerBody(
             ? savedRow(leaf.arm.name, rendered, repoVarByAgg.get(leaf.arm.name)!)
             : rendered;
         const arm = answeredArm(leaf, h, value, ctx);
-        return [...arm.pre.map((l) => `${pad}${l}`), `${pad}return ${arm.value};`];
+        return [
+          ...arm.pre.map((l) => `${pad}${l}`),
+          ...(hasEmit ? [raiseCollected(pad)] : []),
+          `${pad}return ${arm.value};`,
+        ];
       },
     ),
   );
   out.push(
-    `    }${transactionOpts(bodyIsolation(scope, ctx, sys).level, usingMikro)}).catch((err: unknown) => {`,
+    ...inTransaction({
+      pad: "    ",
+      head: "const handlerResult = ",
+      body: inTx,
+      level: bodyIsolation(scope, ctx, sys).level,
+      tail: ".catch((err: unknown) => {",
+    }),
+    `      if (err !== __rollback || !${REFUSED}) throw err;`,
+    `      return ${REFUSED};`,
+    `    });`,
   );
-  out.push(`      if (err !== __rollback || !${REFUSED}) throw err;`);
-  out.push(`      return ${REFUSED};`);
-  out.push(`    });`);
-  // A refusal rolled the command back: nothing is announced.
-  const refused = entryErrorTags(er)
-    .map((t) => `handlerResult.type === ${JSON.stringify(t)}`)
-    .join(" || ");
-  out.push(`    if (!(${refused})) {`);
-  out.push(`      await __deferred.flush();`);
-  if (hasEmit) out.push(dispatchWorkflowEvents("      ", crossOrg.size > 0));
-  out.push(`    }`);
   if (mode === "dispatch") out.push(`    return handlerResult;`);
   return out;
 }

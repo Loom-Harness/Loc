@@ -173,7 +173,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: callersModule,
-    names: ["requestCaller", "reactionTo"],
+    names: ["requestCaller", "reactionTo", "holdWork"],
     only: ["entry", "test"],
     why: "only a module that starts work names its caller",
   },
@@ -191,7 +191,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: kit("ambientWork"),
-    names: ["ambientWork"],
+    names: ["ambientWork", "dispatcherOf"],
     only: ["onTheBridge", "test"],
     why: "a new module takes the `work` of its entry; the list of those that do not yet only shrinks",
   },

@@ -126,6 +126,7 @@ describe("the shrinking list of modules on the bridge", async () => {
     [
       "audit-history-guarded",
       "tenant-with",
+      "cross-tenant-write",
       "file-download",
       "foreign-id-two-databases",
       "tenancy-registry-document",
@@ -136,12 +137,12 @@ describe("the shrinking list of modules on the bridge", async () => {
   );
   const opening = apps.flatMap((files) =>
     [...files]
-      .filter(([, text]) => /\bambientWork\(/.test(text))
+      .filter(([, text]) => /\b(ambientWork|dispatcherOf)\(/.test(text))
       .map(([file]) => file.split("/").slice(1).join("/")),
   );
 
   it("is this long, and only gets shorter", () => {
-    expect(ON_THE_BRIDGE).toHaveLength(11);
+    expect(ON_THE_BRIDGE).toHaveLength(10);
   });
 
   it.each(

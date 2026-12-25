@@ -35,6 +35,9 @@ export interface SentRecord {
   /** The dispatch module (`~/http/<context>-dispatch`) and its function. */
   readonly module: string;
   readonly fn: string;
+  /** Its dispatch takes a `work`, which says who sends; a workflow's start still takes
+   *  the handle, a dispatcher and the user. */
+  readonly takesWork?: boolean;
   readonly usesUser: boolean;
   readonly fields: readonly FieldIR[];
   /** The database the record's context keeps its state in, on a deployable
@@ -117,6 +120,8 @@ export function structuralResultTs(t: TypeIR, records: readonly PayloadIR[]): st
 export interface SendScope {
   readonly handle: string;
   readonly events: string;
+  /** The variable of the body's `work`, when it is handed one. */
+  readonly work?: string;
 }
 
 export interface SendRendering {
@@ -238,12 +243,16 @@ export function honoSendLeaf(
         const sep = JSON.stringify(
           `${EFFECT_KEY_SEPARATOR}${sendEffectStep(st)}${EFFECT_KEY_SEPARATOR}`,
         );
-        const run = `await sendOnDatabase(${JSON.stringify(sent.database)}, ${key}, ${cx.body.events}, (__tx, __events) => ${dispatch}(__tx, __events, ${recordLiteral(st, sent)}${user}))`;
+        const run = `await sendOnDatabase(${JSON.stringify(sent.database)}, ${key}, ${cx.body.events}, (__tx, __events) => ${dispatch}(${sent.takesWork ? `${T.ambientWork}(__tx, __events)` : "__tx, __events"}, ${recordLiteral(st, sent)}${user}))`;
         const keyLine = `${indent}const ${key} = __sendBase + ${sep} + __sendPosition++;`;
         if (!st.result) return [...gate, keyLine, `${indent}${run};`];
         return [...gate, keyLine, ...bound(st.result, sent, run, indent)];
       }
-      const call = `await ${dispatch}(${cx.body.handle}, ${cx.body.events}, ${recordLiteral(st, sent)}${user})`;
+      const { handle, events, work } = cx.body;
+      const on = sent.takesWork
+        ? (work ?? `${T.ambientWork}(${handle}, ${events})`)
+        : `${handle}${work === undefined ? "" : " as never"}, ${events}`;
+      const call = `await ${dispatch}(${on}, ${recordLiteral(st, sent)}${user})`;
       if (!st.result) return [...gate, `${indent}${call};`];
       return [...gate, ...bound(st.result, sent, call, indent)];
     },

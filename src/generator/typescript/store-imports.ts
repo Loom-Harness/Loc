@@ -23,9 +23,8 @@ export const MAKES_ITS_CALLER: readonly { readonly file: RegExp; readonly caller
  *  shrinks, and its length is pinned (`store-module-imports.test.ts`); with the last
  *  entry the bridge goes. */
 export const ON_THE_BRIDGE: readonly { readonly file: RegExp; readonly opens: string }[] = [
-  { file: /^host\/app\.ts$/, opens: "the repositories it mounts routers with" },
-  { file: /^[^/]+\/routes\.ts$/, opens: "the repositories of the routes of a context" },
-  { file: /^[^/]+\/dispatch\.ts$/, opens: "those of a command or a query handler" },
+  { file: /^[^/]+\/routes\.ts$/, opens: "those of a `with` block a route runs itself" },
+  { file: /^[^/]+\/dispatch\.ts$/, opens: "those of a handler with a `with` block" },
   { file: /^host\/workflows\.ts$/, opens: "those of a workflow body or a reactor" },
   { file: /^host\/query-projections\.ts$/, opens: "a query-time projection's sources" },
   { file: /^[^/]+\/[^/]+\.history\.query\.ts$/, opens: "the row whose history is read" },

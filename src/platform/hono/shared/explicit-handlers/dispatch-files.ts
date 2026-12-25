@@ -4,7 +4,6 @@ import { spellMarkers } from "../../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsPrivate } from "../../../../generator/_imports/ts.js";
 import {
   aggregateModule,
-  authModule,
   barrel,
   contextFiles,
   dispatchModule,
@@ -12,7 +11,7 @@ import {
   repositoryModule,
   resourceModule,
 } from "../../../../generator/typescript/layout.js";
-import { DB, TT } from "../../../../generator/typescript/ts-symbols.js";
+import { STORE_WORK } from "../../../../generator/typescript/open-repository.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import { resourceCalls } from "../../../../ir/plan/index.js";
@@ -37,7 +36,6 @@ function dispatchedHandlers(ctx: EnrichedBoundedContextIR): Handler[] {
 /** The `dispatch<Record>` entries of one context, in handler order. */
 function contextDispatchBlocks(
   ctx: EnrichedBoundedContextIR,
-  usingMikro: boolean,
   hatchHost: HatchHost | undefined,
   records: ReadonlyMap<string, SentRecord>,
 ): { handler: Handler; block: DispatchBlock }[] {
@@ -55,7 +53,6 @@ function contextDispatchBlocks(
       },
       h,
       ctx,
-      usingMikro,
       sink,
       hatchHost,
       undefined,
@@ -85,7 +82,7 @@ export function buildContextDispatchFile(
   database?: string,
   sentRecords: ReadonlyMap<string, SentRecord> = new Map(),
 ): { path: string; content: string; entries: DispatchBlock[] } | undefined {
-  const blocks = contextDispatchBlocks(ctx, usingMikro, hatchHost, sentRecords);
+  const blocks = contextDispatchBlocks(ctx, hatchHost, sentRecords);
   if (blocks.length === 0) return undefined;
   const resourceHelperByModule = new Map<string, Set<string>>();
   const apiHelpers = new Set<string>();
@@ -125,9 +122,6 @@ export function buildContextDispatchFile(
   // imported by hand.
   imports.push(
     tsImportSlot(barrel("ids")),
-    ...(/\bdeferredDispatcher\(/.test(bodyStr)
-      ? [EVENTS_WITH_DEFERRED.replace(", type DomainEventDispatcher", "")]
-      : []),
     ...(/\bEvents\./.test(bodyStr) ? [EVENTS_NAMESPACE] : []),
     // The database handle's type is a symbol too; only the schema slot stays.
     ...dbImports(usingMikro).filter((l) => !l.startsWith("import type {")),
@@ -152,23 +146,15 @@ export function buildContextDispatchFile(
 export function buildContextBusFile(
   ctx: EnrichedBoundedContextIR,
   entries: readonly DispatchBlock[],
-  usingMikro: boolean,
 ): { path: string; content: string } {
-  const usesUser = entries.some((e) => e.usesUser);
-  const userType = `import("${authModule("user-types")}").User`;
   const request = (e: DispatchBlock): string => `{ type: "${e.record}"; record: ${e.record} }`;
   const named = entries.flatMap((e) => [e.fn, `type ${e.record}`]).sort();
   const imports = [
     "// Auto-generated.  Do not edit by hand.",
-    `import type { DomainEventDispatcher } from "${barrel("events")}";`,
-    ...dbImports(usingMikro),
     `import { ${named.join(", ")} } from "${dispatchModule(ctx.name)}";`,
   ];
-  const db = usingMikro ? TT.EntityManager : `NodePgDatabase<typeof ${TT.schema}>`;
-  const user = usesUser ? `, currentUser?: ${userType}` : "";
   const out: string[] = [...imports, ""];
   const results = tsPrivate("BusResults");
-  out.push(`type ${DB} = ${db};`, "");
   out.push(`/** Every request the ${ctx.name} bus accepts, tagged by its record. */`);
   out.push("export type BusRequest =");
   entries.forEach((e, i) => {
@@ -184,7 +170,7 @@ export function buildContextBusFile(
   }
   out.push("};", "");
   out.push(
-    `export async function send<R extends BusRequest>(db: ${DB}, events: DomainEventDispatcher, request: R${user}): Promise<${results}[R["type"]]> {`,
+    `export async function send<R extends BusRequest>(work: ${STORE_WORK}, request: R): Promise<${results}[R["type"]]> {`,
   );
   out.push(`  const bus: BusRequest = request;`);
   out.push(`  const tag = bus.type;`);
@@ -192,7 +178,7 @@ export function buildContextBusFile(
   for (const e of entries) {
     out.push(
       `    case "${e.record}":`,
-      `      return (await ${e.fn}(db, events, bus.record${e.usesUser ? ", currentUser" : ""})) as ${results}[R["type"]];`,
+      `      return (await ${e.fn}(work, bus.record)) as ${results}[R["type"]];`,
     );
   }
   out.push(`    default: {`);
@@ -231,7 +217,6 @@ interface BodyImports {
 }
 
 /** The events-barrel imports a module holding handler bodies writes. */
-const EVENTS_WITH_DEFERRED = `import { deferredDispatcher, type DomainEventDispatcher } from "${barrel("events")}";`;
 const EVENTS_TYPE_ONLY = `import type { DomainEventDispatcher } from "${barrel("events")}";`;
 const EVENTS_NAMESPACE = `import type * as Events from "${barrel("events")}";`;
 
@@ -282,14 +267,9 @@ export function handlerBodyImports(
   if (errorClasses.length > 0) {
     out.errors.push(`import { ${errorClasses.join(", ")} } from "${NODE_MODULES.errors}";`);
   }
-  // An expected-failure handler buffers its aggregate events
-  // (`deferredDispatcher`) and may collect workflow emits (`Events.`).
-  const usesDeferred = /\bdeferredDispatcher\(/.test(bodyStr);
-  const withDeferred = EVENTS_WITH_DEFERRED;
-  const typeOnly = EVENTS_TYPE_ONLY;
-  const eventsNsLine = EVENTS_NAMESPACE;
-  const eventsNs = /\bEvents\./.test(bodyStr) ? `\n${eventsNsLine}` : "";
-  out.events.push(`${usesDeferred ? withDeferred : typeOnly}${eventsNs}`);
+  out.events.push(EVENTS_TYPE_ONLY);
+  // Workflow emits a body collects.
+  if (/\bEvents\./.test(bodyStr)) out.events.push(EVENTS_NAMESPACE);
   out.db.push(...dbImports(usingMikro));
   for (const aggName of [...new Set(aggsReferenced)]) {
     out.aggs.push(`import { ${aggName} } from "${aggregateModule(aggName)}";`);

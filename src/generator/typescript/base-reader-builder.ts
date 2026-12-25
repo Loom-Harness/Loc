@@ -59,14 +59,7 @@ import {
   repositoryModule,
   routesModule,
 } from "./layout.js";
-import {
-  OWN_CALLER,
-  openOnWork,
-  openRepository,
-  queryMember,
-  STORE_WORK,
-  workMember,
-} from "./open-repository.js";
+import { OWN_CALLER, openOnWork, queryMember, STORE_WORK, workMember } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { renderTsExpr } from "./render-expr.js";
 import { hydrateRootExpr } from "./repository-find-hydrate.js";
@@ -587,7 +580,7 @@ export function buildBaseRoutesFile(
     `export const ${SCHEMA_NAMES.response(B)} = z.discriminatedUnion("type", [${members.join(", ")}]).openapi("${SCHEMA_NAMES.response(B)}");`,
     `export const ${SCHEMA_NAMES.paged(base.name)} = z.object({ items: z.array(${SCHEMA_NAMES.response(B)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${SCHEMA_NAMES.paged(base.name)}");`,
     "",
-    `export function ${N.stem(B)}Routes(repo: ${B}Repository): ${T.OpenAPIHono} {`,
+    `export function ${N.stem(B)}Routes(): ${T.OpenAPIHono} {`,
     `  const app = newApp();`,
     "",
     ...(mounts("find")
@@ -608,7 +601,7 @@ export function buildBaseRoutesFile(
           `    async (c) => {`,
           ...handlerHead,
           `      const params = c.req.valid("query");`,
-          `      const result = await repo.findPage(params.page, params.pageSize);`,
+          `      const result = await ${requestRepository(B)}.findPage(params.page, params.pageSize);`,
           `      return ${kit("answer")}(c, ${kit("wirePage")}(result, (r) => ${aggregateWireRef(B)}(r${wireArgs})), 200);`,
           `    },`,
           `  );`,
@@ -626,7 +619,7 @@ export function buildBaseRoutesFile(
     ...derivedImports(body, [
       { from: "@hono/zod-openapi", values: ["OpenAPIHono", "createRoute", "z"] },
       { from: NODE_MODULES.problemDetails, values: ["ProblemDetails", "UuidString", "newApp"] },
-      { from: `${repositoryModule(B)}`, types: [`${B}Repository`] },
+      { from: `${repositoryModule(B)}`, values: [`${B}Repository`] },
       { from: barrel("ids"), namespace: "Ids" },
       { from: NODE_MODULES.errors, values: ["AggregateNotFoundError", "ForbiddenError"] },
       ...read.variants.map((v) => ({
@@ -640,13 +633,13 @@ export function buildBaseRoutesFile(
   );
 }
 
-/** The `createApp` imports of a routed polymorphic read: its router and its
- *  reader. */
-export function baseRoutesImports(base: EnrichedAggregateIR): string[] {
-  return [
-    `import { ${N.stem(base.name)}Routes } from "${routesModule(base.name)}";`,
-    `import { ${base.name}Repository } from "${repositoryModule(base.name)}";`,
-  ];
+/** The repository of base `B`, on the request's `work`. */
+const requestRepository = (B: string): string =>
+  openOnWork(`${B}Repository`, `${T.requestWork}(c)`);
+
+/** The `createApp` import of a routed polymorphic read. */
+export function baseRoutesImport(base: EnrichedAggregateIR): string {
+  return `import { ${N.stem(base.name)}Routes } from "${routesModule(base.name)}";`;
 }
 
 /** The base-read handler's opening lines: bind the principal when a gate or a
@@ -694,7 +687,7 @@ function byIdRouteLines(
     `    async (c) => {`,
     ...handlerHead,
     `      const { id } = c.req.valid("param");`,
-    `      const found = await repo.findById(${T.Ids}.${B}Id(id));`,
+    `      const found = await ${requestRepository(B)}.findById(${T.Ids}.${B}Id(id));`,
     `      if (!found) ${tsNotFoundThrow(B, "id")}`,
     `      return ${kit("answer")}(c, ${aggregateWireRef(B)}(found${wireArgs}), 200);`,
     `    },`,
@@ -705,5 +698,5 @@ function byIdRouteLines(
 
 /** The `createApp` mount line for a routed polymorphic read. */
 export function baseRoutesMount(base: EnrichedAggregateIR): string {
-  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes(${openRepository(`${base.name}Repository`, "db", "events")}));`;
+  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes());`;
 }

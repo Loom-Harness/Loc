@@ -84,7 +84,7 @@ describe("the table", () => {
     },
     "a new module takes the `work` of its entry": {
       line: 'import { ambientWork } from "../platform/ambient-work";',
-      admits: ["sales/dispatch.ts", "host/app.ts", "sales/order.test.ts"],
+      admits: ["sales/dispatch.ts", "host/workflows.ts", "sales/order.test.ts"],
     },
     "only the host app and the event relay": {
       line: 'import { settling } from "../platform/settled-writes";',

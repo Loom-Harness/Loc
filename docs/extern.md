@@ -485,10 +485,7 @@ return { type: "Employee", value: e };
 
 The old form does not compile, and neither does a value already spelled for the
 wire (`"2.5000"` for a `money`): `tsc` reports it at the `return`, or at the call
-in the generated route when the body declares its own result type. A second,
-larger change to hand-written handlers follows: a repository answers read-only
-rows, and `ctx` gains `work`, which a body passes on to the functions that act on
-them. Adapt a body to the results only, and leave the rest until then.
+in the generated route when the body declares its own result type.
 
 An `extern` handler may declare an expected failure, `T or E`, like a bodied
 one. The impl returns one variant, tagged by its `type`; an `error` variant
@@ -522,7 +519,7 @@ a user-owned impl instead of a DSL-lowered body:
 
 | Backend | Generated dispatch | User-owned impl (hatch file) |
 |---|---|---|
-| Hono | the route (or the record's `dispatch<Record>` entry) runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.emit` raised — inside a log event and a span | `<context>/<kebab>-handler-impl.ts` — `throw new NotImplementedError(...)`, answered 501 `problem.not-implemented`; its `<Name>Ctx`, `<Name>Request` and `<Name>Result` types are generated beside it in `<kebab>-handler-contract.ts` (records they name in `record-types.ts`) |
+| Hono | the route (or the record's `dispatch<Record>` entry) runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, the events `ctx.emit` raised (a durable one is recorded in the transaction), commit, then their delivery — inside a log event and a span | `<context>/<kebab>-handler-impl.ts` — `throw new NotImplementedError(...)`, answered 501 `problem.not-implemented`; its `<Name>Ctx`, `<Name>Request` and `<Name>Result` types are generated beside it in `<kebab>-handler-contract.ts` (records they name in `record-types.ts`) |
 | .NET | the Mediator handler runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.Emit` raised — inside a log event and an `Activity`; it ctor-injects `I<Name>Handler`, the port whose one method takes the generated `<Name>Request` and `<Name>Ctx` (`Repositories`, `Emit`, `CurrentUser` when the host requires sign-in), declared beside it in `<Context>/Application/Handlers/I<Name>Handler.cs`; Scrutor registers the `[ExternHandler]` impl + a startup verify | `<Context>/Application/Handlers/<Name>ExternHandler.cs` — `Handle(request, ctx, cancellationToken)` throwing `ExternNotImplementedException`, answered 501 `problem.not-implemented` |
 | Java | the `@Service` handler runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.emit` raised — inside a log event and a span; it ctor-injects `<Name>Port` (Spring auto-wires), whose one method takes the request (the dispatched record, else a generated `<Name>Input`) and `<Name>Ctx` (`repositories()`, `emit`, `currentUser()` when the host requires sign-in), generated beside it | `<Name>HandlerImpl.java` — `handle(request, ctx)` throwing `NotImplementedException`, answered 501 `problem.not-implemented` |
 | Python | `app/<context>/service.py` (and the record's `dispatch_<record>`) runs the generated wrapper — gates, the request's session as the unit of work, the call as `(request, ctx)`, then the events `ctx.emit` raised — inside a log event and a span; the request class and `<Name>Ctx` (`repositories`, `emit`, `current_user` when the host requires sign-in) are generated beside it in `app/<context>/impl/<snake>_ctx.py` | `app/<context>/impl/<snake>_impl.py` — `async def <snake>_impl(request, ctx)` raising `ExternNotImplementedError`, answered 501 `problem.not-implemented` |
@@ -539,9 +536,12 @@ Hono impl for the example above:
 import type * as Ids from "./ids";
 import type * as Events from "./events";
 import type { OrderRepository } from "./order.repository";
+import type { StoreCaller } from "../platform/auth/callers";
 import type { User } from "../platform/auth/user-types";
+import type { HandedWork } from "../platform/work";
 
 export interface PlaceOrderCtx {
+  work: HandedWork<StoreCaller>;
   repositories: { orders: OrderRepository };
   emit(event: Events.DomainEvent): void;
   currentUser?: User; // when the deployable requires auth
@@ -571,6 +571,24 @@ declared parameters as one object keyed by name. `ctx.repositories` are the
 context's repositories on the handler's transaction, so tenant scope, row rules
 and audit apply to every write as in a generated body; an error thrown by the
 body rolls the transaction back.
+
+On node, `ctx.work` is what you pass on and `ctx.currentUser` is what you read.
+`ctx.work` is the handler's unit of work, the first argument of every generated
+operation, which checks its gate against the caller it carries:
+
+```ts
+const order = await ctx.repositories.orders.getById(request.id);
+await ctx.repositories.orders.save(await shipOrder(ctx.work, order, request.carrier));
+```
+
+The unit of work lasts as long as the body. Two mistakes end in a 500 and store
+nothing, and the log names them:
+
+- a save, or any other store call, without its `await`: the transaction waits for
+  the call, then rolls back with `a store call was not awaited, so its transaction
+  was rolled back`;
+- a store used after the body has returned, in a timer for example: `a store was used
+  after the work it was opened for ended`.
 
 Use it when the *whole* handler is an outbound call (a payment gateway, a quote
 service, an external search) rather than a DSL-expressible load→mutate→save. For

@@ -23,12 +23,20 @@ export function renderAnonymousCallers(): string {
   return `${lines(
     "// Auto-generated.",
     "// Who a body runs for: nobody signs in to this app.",
-    `import type { AnonymousScope } from "${NODE_MODULES.store}";`,
-    `import type { Raised } from "${NODE_MODULES.work}";`,
+    'import type { Context } from "hono";',
+    `import { type AnonymousScope, anonymousScope } from "${NODE_MODULES.store}";`,
+    `import type { Raised, Work } from "${NODE_MODULES.work}";`,
     "",
     "export type Anyone = AnonymousScope;",
     "/** Who a store is opened for. */",
     "export type StoreCaller = AnonymousScope;",
+    "",
+    "/** The caller of a request: nobody. */",
+    "export function requestCaller(_c: Context): Anyone {",
+    "  return anonymousScope();",
+    "}",
+    "",
+    ...renderRequestWork("AnonymousScope", "/** The work the app opened for this request. */"),
     "",
     "/** `events`, raised for nobody.  The third argument is the row's tenant in an app that",
     " *  has them. */",
@@ -51,6 +59,24 @@ export function renderAnonymousCallers(): string {
     "  return { currentUser: null, actorId: null };",
     "}",
   )}\n`;
+}
+
+/** `holdWork`, by which the app hands a request's work to its route, and `requestWork`,
+ *  by which the route takes it. */
+function renderRequestWork(caller: string, ...doc: string[]): string[] {
+  return [
+    "/** Hands `work` to the route of `c`. */",
+    "export function holdWork(c: Context, work: Work<Anyone>): void {",
+    '  (c as unknown as { set(key: "work", value: Work<Anyone>): void }).set("work", work);',
+    "}",
+    "",
+    ...doc,
+    `export function requestWork(c: Context): Work<${caller}> {`,
+    `  const work = (c as unknown as { get(key: "work"): Work<${caller}> | undefined }).get("work");`,
+    '  if (work === undefined) throw new Error("no work is open for this route");',
+    "  return work;",
+    "}",
+  ];
 }
 
 /** What the model decides about the module. */
@@ -155,13 +181,13 @@ export function renderCallers(plan: CallersPlan): string {
     "  return user === undefined ? anonymousScope() : principalScope(user, tenantOf(user));",
     "}",
     "",
-    "/** The work the entry opened, on a route that is reached signed in only. */",
-    "export function requestWork(c: Context): Work<SignedIn> {",
-    '  const work = (c as unknown as { get(key: "work"): Work<Anyone> | undefined }).get("work");',
-    '  if (work === undefined) throw new Error("no work is open for this route");',
-    '  if (work.caller.kind === "anonymous") throw new Error("this route is reached signed in only");',
-    "  return work as Work<SignedIn>;",
-    "}",
+    ...renderRequestWork(
+      "SignedIn",
+      "/** The work the app opened for this request.  Its caller may be nobody, on a route",
+      " *  served without a sign-in, although the type says signed in: nobody does not get by",
+      " *  on it.  A read whose scope names the user is refused, and so is storing a row that",
+      " *  names no tenant. */",
+    ),
     "",
     "/** The caller of a reaction to an event from `origin`: the system, in the tenant",
     " *  the event was raised in.  No origin (a timer's tick) and an event shared by",

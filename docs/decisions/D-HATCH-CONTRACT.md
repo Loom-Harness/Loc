@@ -11,7 +11,8 @@ request and one context object, `(record, ctx)`. The request is the handler's
 one declared `command` / `query` record; a handler that declares other
 parameters receives them as one object keyed by name.
 
-`ctx` has exactly three members, spelled in each backend's casing:
+`ctx` has exactly three members, spelled in each backend's casing, and on node a
+fourth, `work`:
 
 - `repositories` — the owning context's repositories, one per repository,
   keyed by the repository's name and constructed on the handler's unit of
@@ -19,12 +20,16 @@ parameters receives them as one object keyed by name.
   exactly as they do in a generated body. They sit under one key, not beside
   `emit`, so a repository name can never shadow another member;
 - `emit(event)` — raises the owning context's own events; the wrapper
-  buffers them and dispatches them after commit;
+  buffers them and dispatches them after commit. Node records a durable one in the
+  unit of work, so it commits with the write it is about (`D-WRITE-TX`);
 - `currentUser` — the caller (`D-CTX-SHAPE`), present exactly when the
   hosting deployable requires sign-in (`auth: required` and the system
   declares a `user`, `requiresSignIn`). Without sign-in no caller is
   resolved, so there is none to copy and the member is absent from the type,
-  not null. The plan decides this (`ctx.principal`); no backend does.
+  not null. The plan decides this (`ctx.principal`); no backend does;
+- `work` (node) — the handler's unit of work, which a body passes to the generated
+  operations (`D-GATED-WRITES`). Its type opens no transaction and names no other
+  caller.
 
 It does not reach raw database access (the repositories are the only handle
 on the unit of work), another context's repositories, command sends (no bus
@@ -46,7 +51,7 @@ The generated wrapper runs, in order:
    problem+json;
 4. **commit**;
 5. **events** — what `ctx.emit` raised is dispatched once the unit of work has
-   committed.
+   committed. A save the body did not await rolls the unit of work back on node.
 
 A log event and a span go around the call, named by the hatch's owner key
 (`Ctx.Handler`). A hand-written handler that is the one catcher of a declared

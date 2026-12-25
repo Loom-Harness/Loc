@@ -60,19 +60,17 @@ describe("node hand-written handler wrapper", () => {
     expect(dispatch).toMatch(/^export async function dispatchQuote\(/m);
     expect(dispatch).toContain('import { placeOrderImpl } from "./place-order-handler-impl";');
     // The call is `(request, ctx)`: the record local, then the context object
-    // whose repositories sit on the transaction handle and its deferred dispatcher.
+    // with the transaction's `work` and the repositories on it.
     expect(dispatch).toContain("await placeOrderImpl(cmd, ctx)");
-    expect(dispatch).toContain("orders: new OrderRepository(ambientWork(tx, deferredEvents))");
-    // The query holds no transaction: its repositories sit on the request handle.
-    expect(dispatch).toContain("orders: new OrderRepository(ambientWork(db, events))");
+    expect(dispatch).toContain("orders: new OrderRepository(work)");
     const routes = file(files, /\/api\/routes\.ts$/);
-    expect(routes).toContain("await dispatchPlace(db, events, cmd");
+    expect(routes).toContain("await dispatchPlace(work, cmd");
     // The route imports the dispatch, not the impl of a dispatched handler.
     expect(routes).not.toContain("import { placeOrderImpl }");
     expect(routes).toContain('import { bumpImpl } from "../c/bump-handler-impl";');
   });
 
-  it("orders the steps: unit of work, call, commit, events", async () => {
+  it("raises the body's events in its transaction, after the call", async () => {
     const files = await generateSystemFiles(SRC);
     const dispatch = file(files, /\/c\/dispatch\.ts$/);
     const at = (needle: string): number => {
@@ -85,11 +83,10 @@ describe("node hand-written handler wrapper", () => {
       at("export type Quote"),
     );
     const order = [
-      "deferredDispatcher(events)",
-      "db.transaction(async (tx) =>",
+      "work.transaction(async (work) =>",
       "await placeOrderImpl(cmd, ctx)",
-      "await deferredEvents.flush();",
-      "await events.dispatch(ev)",
+      "await work.raise(raisedBy(work.caller, workflowEvents));",
+      "\n  });",
     ].map((n) => {
       const i = place.indexOf(n);
       expect(i, `missing ${n}`).toBeGreaterThan(-1);
@@ -169,7 +166,6 @@ describe("node hand-written handler wrapper", () => {
       ctxType: "PlaceOrderCtx",
       requestType: "PlaceOrderRequest",
       paramExprs: new Map([["cmd", "cmd"]]),
-      usingMikro: false,
       exit: () => [],
     });
     const text = spellMarkers(lines.join("\n"));
@@ -178,7 +174,7 @@ describe("node hand-written handler wrapper", () => {
     expect(gateAt).toBeGreaterThan(-1);
     expect(gateAt).toBeLessThan(callAt);
     // Before the unit of work: a denied caller opens no transaction.
-    expect(gateAt).toBeLessThan(text.indexOf("db.transaction("));
+    expect(gateAt).toBeLessThan(text.indexOf(".transaction("));
     // The plan's own (empty) gate list renders no gate.
     const plain = renderHatchWrapper(hatch, ctx, {
       implFn: "placeOrderImpl",

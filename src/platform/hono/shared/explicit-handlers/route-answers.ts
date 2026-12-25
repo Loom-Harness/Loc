@@ -10,7 +10,7 @@ import {
   renderCacheHit,
   renderCacheStore,
 } from "../../../../generator/typescript/emit/by-id-cache.js";
-import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
+import { NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../../ir/plan/cache.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
@@ -27,6 +27,7 @@ import { normalizeHandlerReturn } from "../../../../ir/util/handler-contracts.js
 import { routeReplyPlan } from "../../../../ir/util/routed-handler.js";
 import { reasonPhrase, successPhrase } from "../../../../ir/util/wire-policy.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
+import { WORK } from "../body-frame.js";
 import { answerEmptyLine, answeredId, answerLines, answerSchema } from "../handler-answer.js";
 import { type DispatchBlock, dispatchFunction, dispatchName, entryArg } from "./dispatch.js";
 import type { Materialised } from "./request.js";
@@ -210,7 +211,6 @@ export interface AnsweredBody {
 export function answerBody(at: {
   readonly h: Handler;
   readonly ctx: EnrichedBoundedContextIR;
-  readonly usingMikro: boolean;
   readonly emitTrace: boolean;
   readonly answers: RouteAnswers;
   readonly cc: ReturnType<typeof handlerConcurrency>;
@@ -224,7 +224,7 @@ export function answerBody(at: {
   /** The expression that holds the body's value, serialized. */
   readonly value: string | undefined;
 }): AnsweredBody {
-  const { h, ctx, usingMikro, emitTrace, answers, cc, routeCc } = at;
+  const { h, ctx, emitTrace, answers, cc, routeCc } = at;
   const { onlyParam, dispatchesRecord, body, value } = at;
   const { success, cached, ret } = answers;
   const idObject = success.body === "id-object";
@@ -251,12 +251,8 @@ export function answerBody(at: {
   const record = onlyParam?.kind === "record" ? h.params[0]!.type : undefined;
   if (onlyParam?.kind === "record" && record?.kind === "entity" && dispatchesRecord) {
     const entry = value === undefined ? body : [...body, `    return ${value};`];
-    const dispatch = dispatchFunction(ctx.name, record.name, onlyParam, entry, usingMikro);
-    const usesUser = entry.some((l) => /\bcurrentUser\b/.test(l));
-    const userArg = usesUser
-      ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
-      : "";
-    const call = `${dispatchName(record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${entryArg(h, ctx)}${routeCc ? ", __cc" : ""})`;
+    const dispatch = dispatchFunction(ctx.name, record.name, onlyParam, entry);
+    const call = `${dispatchName(record.name)}(${WORK}, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${entryArg(h, ctx)}${routeCc ? ", __cc" : ""})`;
     if (value === undefined) {
       return { lines: [`    await ${call};`, answerEmptyLine(success.status)], dispatch };
     }

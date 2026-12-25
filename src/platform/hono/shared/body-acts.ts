@@ -54,6 +54,8 @@ export interface ActEnv {
   /** The handle and the dispatcher the body's repositories are opened over. */
   readonly handle: string;
   readonly events: string;
+  /** The variable that holds the body's `work`, when it is handed one. */
+  readonly work?: string;
   readonly handleOf: (repoName: string) => string;
   /** The version check of the row that statement `loadIndex` loads: it runs between
    *  the gates of the act on that row and the act. */
@@ -65,6 +67,8 @@ export interface ActEnv {
 
 export interface BodyActs {
   readonly plan: AnnouncementPlan;
+  /** The variable of the `work` the body is handed, if it is. */
+  readonly work?: string;
   /** The body's `work`, and its repositories opened on it. */
   open(repos: readonly { aggName: string; repoName: string }[], indent: string): string[];
   /** The body's `work` when it asks for one and opens no repository. */
@@ -109,9 +113,9 @@ export function bodyActs(env: ActEnv): BodyActs {
     taken.add(n);
     return n;
   };
-  const work = free("work");
+  const work = env.work ?? free("work");
   // A body that opens no repository may still ask a gate.
-  let declared = false;
+  let declared = env.work !== undefined;
   let used = false;
   const workLine = (indent: string): string => {
     declared = true;
@@ -233,12 +237,13 @@ export function bodyActs(env: ActEnv): BodyActs {
 
   return {
     plan,
+    ...(env.work === undefined ? {} : { work: env.work }),
     checksVersionInAct: checksIn !== undefined,
     open: (repos, indent) =>
       repos.length === 0
         ? []
         : [
-            workLine(indent),
+            ...(env.work === undefined ? [workLine(indent)] : []),
             ...repos.map(
               (r) =>
                 `${indent}const ${env.handleOf(r.repoName)} = ${openOnWork(`${r.aggName}Repository`, work)};`,

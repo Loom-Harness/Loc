@@ -204,6 +204,92 @@
     },
     {
       "seq": 14,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/orders",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/orders",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
       "method": "POST",
       "path": "/api/reservations",
       "status": 200,
@@ -213,7 +299,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 19,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -225,7 +311,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 20,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -257,7 +343,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 21,
       "method": "POST",
       "path": "/api/reservations",
       "status": 409,
@@ -275,7 +361,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 22,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -307,7 +393,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 23,
       "method": "POST",
       "path": "/api/holds",
       "status": 200,
@@ -317,7 +403,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 24,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -329,7 +415,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 25,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -367,7 +453,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 26,
       "method": "POST",
       "path": "/api/holds",
       "status": 409,
@@ -385,7 +471,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 27,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -423,7 +509,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 28,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -437,7 +523,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 29,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -451,7 +537,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 30,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,

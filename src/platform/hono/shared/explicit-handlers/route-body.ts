@@ -5,7 +5,6 @@ import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
-import { authModule } from "../../../../generator/typescript/layout.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { branchAnswer } from "../../../../ir/plan/branch-answer.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
@@ -31,6 +30,7 @@ import { writeScopeContext } from "../../../../ir/util/write-scope-guards.js";
 import { FIND_ABSENT_DETAIL } from "../../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
 import { bodyActs } from "../body-acts.js";
+import { inTransaction, raiseCollected, storeScope, WORK } from "../body-frame.js";
 import {
   answerEmptyLine,
   answered,
@@ -41,19 +41,16 @@ import {
 import { handlerAnnouncer } from "../handler-history.js";
 import { answeredSend, readsLocal, rowReads, sentLocal } from "../handler-reads.js";
 import { answersReferencedDelete } from "../referenced-delete.js";
-import { txWrapperCall } from "../routes-builder.js";
 import {
   bodySends,
   carriedLetLines,
   collectReposForWorkflow,
-  dispatchWorkflowEvents,
   honoWorkflowStmtTarget,
   mergeHandlerReadRepoRepos,
   NO_CROSS_ORG,
   readScopeOf,
   renderExprWithParams,
   repoHandles,
-  transactionOpts,
 } from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
 import {
@@ -116,7 +113,6 @@ export function routeBody(at: {
   readonly route: RouteIR;
   readonly h: Handler;
   readonly ctx: EnrichedBoundedContextIR;
-  readonly usingMikro: boolean;
   readonly emitTrace: boolean;
   /** Whether the route's caller is resolved. */
   readonly hostPrincipal: boolean;
@@ -126,7 +122,7 @@ export function routeBody(at: {
   readonly paramExprs: Map<string, string>;
   readonly answers: RouteAnswers;
 }): AnsweredBody {
-  const { route, h, ctx, usingMikro, emitTrace, hostPrincipal, tenancyHost } = at;
+  const { route, h, ctx, emitTrace, hostPrincipal, tenancyHost } = at;
   const { records, materialised, paramExprs, answers } = at;
   const { hasReturn, success, ret, er } = answers;
   // The emits of the body that raise their event across tenants.
@@ -168,7 +164,6 @@ export function routeBody(at: {
       ctx,
       paramExprs,
       repos,
-      usingMikro,
       cc,
       routeCc,
       hostPrincipal,
@@ -201,12 +196,11 @@ export function routeBody(at: {
   const head: string[] = [];
   head.push(...counted.lines);
   const out: string[] = [];
-  const [handle, dispatcher] = inTx ? ["tx", "__deferred"] : ["db", "events"];
-  // An `emit` collects onto `workflowEvents`, dispatched once the body (and,
-  // in a transaction, its commit) has succeeded — the workflow route's sink.
+  const stores = storeScope(h.statements, inTx);
+  const { handle } = stores;
+  // An `emit` collects onto `workflowEvents`, raised once the body has succeeded.
   const hasEmit = workflowEmits(h.statements).length > 0;
-  if (hasEmit) head.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
-  const dispatchEmits = hasEmit ? [dispatchWorkflowEvents("    ", routeCrossOrg.size > 0)] : [];
+  if (hasEmit) out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
   // Load → mutate → save body, rendered through the shared Hono workflow stmt
   // target (handlers carry no `this` state, so the default `thisName` is inert).
   const readScope = readScopeOf(ctx, handleOf);
@@ -225,8 +219,7 @@ export function routeBody(at: {
     statements: h.statements,
     saves: h.savesAtExit,
     params: h.params,
-    handle: handle,
-    events: dispatcher,
+    ...stores,
     handleOf,
     ...(cc ? { versionCheck: { loadIndex: cc.loadIndex, lines: versionLines } } : {}),
   });
@@ -250,7 +243,7 @@ export function routeBody(at: {
           writeScope,
           bodySends(
             h.statements,
-            { handle, events: dispatcher },
+            stores,
             records,
             undefined,
             sent === undefined ? undefined : { name: sent, read: readsLocal(h, sent) },
@@ -313,24 +306,24 @@ export function routeBody(at: {
       value = spelled.value;
     }
   }
+  if (hasEmit) out.push(raiseCollected("    "));
   if (inTx) {
     if (value !== undefined) out.push(`    return ${value};`);
-    head.push(`    const __deferred = deferredDispatcher(events);`);
     head.push(
-      `    ${value === undefined ? "" : "const __response = "}await ${txWrapperCall(usingMikro)}`,
+      ...inTransaction({
+        pad: "    ",
+        ...(value === undefined ? {} : { head: "const __response = " }),
+        body: out.map((l) => (l === "" ? l : `  ${l}`)),
+        level: isolation.level,
+      }),
     );
-    for (const l of out) head.push(l === "" ? l : `  ${l}`);
-    head.push(`    }${transactionOpts(isolation.level, usingMikro)});`);
-    head.push(`    await __deferred.flush();`);
     if (value !== undefined) value = "__response";
   } else {
     head.push(...out);
   }
-  head.push(...dispatchEmits);
   const done = answerBody({
     h,
     ctx,
-    usingMikro,
     emitTrace,
     answers,
     cc,
@@ -355,7 +348,6 @@ function failureBody(at: {
   readonly ctx: EnrichedBoundedContextIR;
   readonly paramExprs: Map<string, string>;
   readonly repos: ReturnType<typeof mergeHandlerReadRepoRepos>;
-  readonly usingMikro: boolean;
   readonly cc: ReturnType<typeof handlerConcurrency>;
   readonly routeCc: ReturnType<typeof routeConcurrency>;
   readonly hostPrincipal: boolean;
@@ -364,7 +356,7 @@ function failureBody(at: {
   readonly onlyParam: Materialised | undefined;
   readonly answers: RouteAnswers;
 }): AnsweredBody {
-  const { h, er, ctx, paramExprs, repos, usingMikro, cc, routeCc } = at;
+  const { h, er, ctx, paramExprs, repos, cc, routeCc } = at;
   const { hostPrincipal, tenancyHost, records, onlyParam, answers } = at;
   const out: string[] = [];
   let dispatch: DispatchBlock | undefined;
@@ -382,7 +374,6 @@ function failureBody(at: {
       ctx,
       paramExprs,
       repos,
-      usingMikro,
       "dispatch",
       cc,
       hostPrincipal,
@@ -390,13 +381,9 @@ function failureBody(at: {
       !!routeCc?.sendsETag,
       records,
     );
-    dispatch = dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro);
-    const usesUser = body.some((l) => /\bcurrentUser\b|__maskUser/.test(l));
-    const userArg = usesUser
-      ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
-      : "";
+    dispatch = dispatchFunction(ctx.name, recordParam.name, onlyParam, body);
     out.push(
-      `    const handlerResult = await ${dispatchName(recordParam.name)}(db, events, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${userArg}${entryArg(h, ctx)}${routeCc ? ", __cc" : ""});`,
+      `    const handlerResult = await ${dispatchName(recordParam.name)}(${WORK}, ${DOMAIN_NAMES.ts.binding(onlyParam.name)}${entryArg(h, ctx)}${routeCc ? ", __cc" : ""});`,
       ...refusalAnswers(er, ctx, "handlerResult"),
       ...(routeCc?.sendsETag ? [ROW_ETAG_LINE] : []),
       ...exitLines(answers, "handlerResult"),
@@ -409,7 +396,6 @@ function failureBody(at: {
         ctx,
         paramExprs,
         repos,
-        usingMikro,
         "route",
         cc,
         hostPrincipal,

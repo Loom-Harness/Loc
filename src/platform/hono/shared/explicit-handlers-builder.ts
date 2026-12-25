@@ -137,6 +137,8 @@ export function buildExplicitRoutesFile(
   /** Each record a send or a route dispatches (`<context>.<record>`), the
    *  workflow starts' among them. */
   sentRecords: ReadonlyMap<string, SentRecord> = new Map(),
+  /** The database of a context, on a deployable with several. */
+  databaseOf: (context: string) => string | undefined = () => undefined,
 ): string | undefined {
   const byName = new Map(contexts.map((c) => [c.name, c] as const));
   const routeBlocks: string[][] = [];
@@ -309,7 +311,6 @@ export function buildExplicitRoutesFile(
         r,
         h,
         ctx,
-        usingMikro,
         dispatchBlocks,
         hatchHost,
         requestImports,
@@ -325,6 +326,7 @@ export function buildExplicitRoutesFile(
             }
           : undefined,
         sentRecords,
+        databaseOf(ctx.name),
       ),
     );
   }

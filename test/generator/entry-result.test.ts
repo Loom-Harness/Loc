@@ -78,25 +78,3 @@ describe("expected-failure entry result — Python", () => {
     expect(pay.indexOf("await dispatcher.dispatch(ev)")).toBeGreaterThan(answer);
   });
 });
-
-describe("expected-failure entry result — node on MikroORM", () => {
-  // The router's `db` is an EntityManager there, whose transaction seam is
-  // `transactional`; drizzle's `transaction` does not exist on it.
-  it("runs a routed handler's command in the EntityManager's transaction", async () => {
-    const all = await generateSystemFiles(
-      // MikroORM renders no observer, so the fixture runs here without its
-      // change trail.
-      readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8")
-        .replace("is changeAudited, ", "is ")
-        // The fixture's own tests read the trail, so they stay behind.
-        .replace(/\n {2}test e2e[\s\S]*\n}\s*$/, "\n}\n")
-        .replace("__PLATFORM__", platformSource("node { persistence: mikroorm }")),
-    );
-    const key = [...all.keys()].find(
-      (k) => /\/[\w-]+\/routes\.ts$/.test(k) && all.get(k)!.includes("handlerResult"),
-    )!;
-    const routes = all.get(key)!;
-    expect(routes).toContain("await db.transactional(async (tx) => {");
-    expect(routes).not.toContain("await db.transaction(async (tx) => {");
-  });
-});

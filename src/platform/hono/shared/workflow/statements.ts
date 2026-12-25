@@ -193,6 +193,13 @@ export function honoWorkflowStmtTarget(
   // so a service reading `Accounts` is passed the workflow's `accounts` repo.
   // PURE services resolve to `[]` → byte-identical.
   const readScope = readScopeOf(ctx, handleOf);
+  // A handler reads in its transaction, through the handle its `work` gives (the
+  // reader of a query-time projection still names the ORM's own type).  A workflow's
+  // body reads through the pool.
+  const readsOn = acts ? handle : "db";
+  const queryReads = acts
+    ? [`${handle} as never`, handle === "tx" ? "__deferred" : "events"]
+    : ["db", "events"];
   const renderArg = (e: ExprIR): string => renderExprWithParams(e, paramExprs, thisName, readScope);
   // How many gates the body runs: past the throw of one that compares a claim to
   // a literal, TypeScript narrows the claim, and a later gate comparing it to
@@ -235,7 +242,7 @@ export function honoWorkflowStmtTarget(
     const rendered = renderTsExpr(expr, {
       thisName: receiver,
       ...(paramExpr ? { paramExpr } : {}),
-      existsHandle: handle,
+      ...(acts?.work === undefined ? { existsHandle: handle } : { existsWork: acts.work }),
     });
     const pred = gatePredicate(expr, rendered, widen);
     const cond = present === undefined ? `!(${pred})` : `${present} !== undefined && !(${pred})`;
@@ -615,7 +622,7 @@ export function honoWorkflowStmtTarget(
       if (!agg) throw new Error(`history read over unknown aggregate '${st.aggName}'`);
       const name = DOMAIN_NAMES.ts.binding(st.name);
       return [
-        `${indent}const ${name} = await ${historyReaderRef(agg)}(db, ${renderArg(st.id)});`,
+        `${indent}const ${name} = await ${historyReaderRef(agg)}(${readsOn}, ${renderArg(st.id)});`,
         `${indent}if (!${name}) ${tsNotFoundThrow(agg.name, renderArg(st.id))}`,
       ];
     },
@@ -628,7 +635,7 @@ export function honoWorkflowStmtTarget(
       if (!wf) throw new Error(`instance read over unknown workflow '${st.workflowName}'`);
       const read = (reader: string): string => ref(tsNamed(NODE_MODULES.workflows, reader));
       if (st.read.op === "all") {
-        const rows = `await ${read(instancesReaderName(wf))}(db)`;
+        const rows = `await ${read(instancesReaderName(wf))}(${readsOn})`;
         const held = instanceInBody("r", wf, ctx);
         return [
           `${indent}const ${name} = ${held === "r" ? rows : `(${rows}).map((r) => (${held}))`};`,
@@ -639,7 +646,7 @@ export function honoWorkflowStmtTarget(
       const held = instanceInBody(row, wf, ctx);
       const local = held === row ? name : row;
       return [
-        `${indent}const ${local} = await ${read(instanceReaderName(wf))}(db, ${key});`,
+        `${indent}const ${local} = await ${read(instanceReaderName(wf))}(${readsOn}, ${key});`,
         `${indent}if (!${local}) ${tsNotFoundThrow(DOMAIN_NAMES.ts.type(wf.name), key)}`,
         ...(held === row ? [] : [`${indent}const ${name} = ${held};`]),
       ];
@@ -664,17 +671,17 @@ export function honoWorkflowStmtTarget(
         );
         const args = entries.length > 0 ? [`{ ${entries.join(", ")} }`] : [];
         return [
-          `${indent}const ${name} = await ${reader}(${["db", "events", ...args, principal ? "currentUser" : "undefined"].join(", ")});`,
+          `${indent}const ${name} = await ${reader}(${[...queryReads, ...args, principal ? "currentUser" : "undefined"].join(", ")});`,
         ];
       }
       if (st.read.op === "all") {
         const reader = ref(tsNamed(NODE_MODULES.projections, projectionRowsReaderName(p)));
-        return [`${indent}const ${name} = await ${reader}(db);`];
+        return [`${indent}const ${name} = await ${reader}(${readsOn});`];
       }
       const reader = ref(tsNamed(NODE_MODULES.projections, projectionRowReaderName(p)));
       const key = renderArg(st.read.key);
       return [
-        `${indent}const ${name} = await ${reader}(db, ${key});`,
+        `${indent}const ${name} = await ${reader}(${readsOn}, ${key});`,
         `${indent}if (!${name}) ${tsNotFoundThrow(DOMAIN_NAMES.ts.type(st.projectionName), key)}`,
       ];
     },

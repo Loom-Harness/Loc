@@ -11,7 +11,7 @@ import {
 } from "../../../../generator/_symbols/plan.js";
 import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { renderTsExpr } from "../../../../generator/typescript/render-expr.js";
-import { T as TS } from "../../../../generator/typescript/ts-symbols.js";
+import { T as TS, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
 import { instanceLadder, ladderPredicates } from "../../../../ir/plan/gate-ladder.js";
 import { workflowInstanceRowScope } from "../../../../ir/plan/route-scope.js";
@@ -21,7 +21,6 @@ import { snake } from "../../../../util/naming.js";
 import { answerLines } from "../handler-answer.js";
 import { zodForResponse } from "../routes-builder.js";
 import { openWorkflowInstances, workflowStateType } from "../workflow-store-builder.js";
-import { wfDbType } from "./shared.js";
 import { tenantOfUser } from "./state.js";
 
 /** The instance-response Zod DTO + its list carrier for an observable
@@ -49,12 +48,7 @@ export function emitInstanceResponseSchemas(wf: WorkflowIR): string[] {
 /** `read<Wf>Instances` / `read<Wf>Instance` — the module-scope readers both
  *  instance routes and a body's instance read call: what the store
  *  (`host/workflows.store.ts`) lets the frame's principal read. */
-export function emitInstanceReaders(
-  wf: WorkflowIR,
-  usingMikro: boolean,
-  tenantMember: string | undefined,
-): string[] {
-  const db = wfDbType(usingMikro);
+export function emitInstanceReaders(wf: WorkflowIR, tenantMember: string | undefined): string[] {
   const scoped = workflowInstanceRowScope(wf) !== undefined;
   // No principal, no read.
   const user = scoped ? [`  const user = ${TS.requireCurrentUser}();`] : [];
@@ -65,12 +59,12 @@ export function emitInstanceReaders(
   );
   const type = workflowStateType(wf);
   return [
-    `export async function ${instancesReaderName(wf)}(db: ${db}): Promise<${type}[]> {`,
+    `export async function ${instancesReaderName(wf)}(db: ${TT.Db}): Promise<${type}[]> {`,
     ...user,
     `  return ${store}.all();`,
     `}`,
     ``,
-    `export async function ${instanceReaderName(wf)}(db: ${db}, id: string): Promise<${type} | undefined> {`,
+    `export async function ${instanceReaderName(wf)}(db: ${TT.Db}, id: string): Promise<${type} | undefined> {`,
     ...user,
     `  return ${store}.get(id);`,
     `}`,

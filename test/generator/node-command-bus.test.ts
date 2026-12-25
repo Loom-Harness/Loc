@@ -73,7 +73,7 @@ describe("node command bus", () => {
       expect(bus).toContain(`{ type: "${record}"; record: ${record} }`);
       expect(bus).toContain(`case "${record}":`);
       expect(bus).toContain(
-        `return (await dispatch${record}(db, events, bus.record)) as BusResults[R["type"]];`,
+        `return (await dispatch${record}(work, bus.record)) as BusResults[R["type"]];`,
       );
       expect(bus).toContain(`${record}: Awaited<ReturnType<typeof dispatch${record}>>;`);
     }

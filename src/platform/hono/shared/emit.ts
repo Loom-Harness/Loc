@@ -1579,6 +1579,11 @@ export function generateTypeScriptForContexts(
     databases && name !== undefined
       ? contextDatabase(system.sys, system.deployable, name)?.name
       : undefined;
+  /** Repositories and handler bodies run on a `work`. */
+  const usesWork = contexts.some(
+    (c) =>
+      c.aggregates.length + (c.commandHandlers ?? []).length + (c.queryHandlers ?? []).length > 0,
+  );
   /** A request or a delivery may leave a write that survives its rollback. */
   const settles = contexts.some(recordsOverrides);
   /** The name of the context declaring the item `name` of a kind. */
@@ -1739,6 +1744,7 @@ export function generateTypeScriptForContexts(
       module: dispatchModule(ctx.name),
       fn,
       usesUser,
+      takesWork: true,
       fields: payload?.fields ?? [],
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
@@ -1753,30 +1759,18 @@ export function generateTypeScriptForContexts(
     for (const b of busEntries(ctx))
       if (b.handler.form !== "workflow-create")
         recordEntry(ctx, b.record, `dispatch${b.record}`, false);
-  const buildDispatchFiles = () =>
-    contexts.map((ctx) => ({
+  const dispatchFiles = contexts.map((ctx) => ({
+    ctx,
+    dispatch: buildContextDispatchFile(
       ctx,
-      dispatch: buildContextDispatchFile(
-        ctx,
-        contexts,
-        resourceSourceTypes,
-        usingMikro,
-        hatchHost,
-        databaseOfContext(ctx.name),
-        sentRecords,
-      ),
-    }));
-  let dispatchFiles = buildDispatchFiles();
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const { ctx, dispatch } of dispatchFiles)
-      for (const e of dispatch?.entries ?? []) {
-        if (sentRecords.get(`${ctx.name}.${e.record}`)?.usesUser === e.usesUser) continue;
-        recordEntry(ctx, e.record, e.fn, e.usesUser);
-        changed = true;
-      }
-    if (changed) dispatchFiles = buildDispatchFiles();
-  }
+      contexts,
+      resourceSourceTypes,
+      usingMikro,
+      hatchHost,
+      databaseOfContext(ctx.name),
+      sentRecords,
+    ),
+  }));
   // A record whose one catcher is a workflow `create` dispatches by starting
   // the workflow: its `dispatch<Record>` lives beside the workflow routes.
   // Only the starts a send or a served route reaches are rendered.
@@ -1976,7 +1970,7 @@ export function generateTypeScriptForContexts(
   for (const { ctx, dispatch } of dispatchFiles) {
     if (!dispatch) continue;
     out.set(dispatch.path, dispatch.content);
-    const bus = buildContextBusFile(ctx, dispatch.entries, usingMikro);
+    const bus = buildContextBusFile(ctx, dispatch.entries);
     out.set(bus.path, bus.content);
   }
   const explicitRouters: { fn: string; module: string; mountPath: string }[] = [];
@@ -1993,6 +1987,7 @@ export function generateTypeScriptForContexts(
       { sys: system.sys, deployable: system.deployable },
       emitTrace,
       sentRecords,
+      databaseOfContext,
     );
     if (!content) continue;
     const slug = lowerFirst(api.name);
@@ -2060,6 +2055,7 @@ export function generateTypeScriptForContexts(
       systemTables,
       apiTitle: system ? `${system.sys.name} ${system.deployable.name}` : "API",
       ...(databases ? { severalDatabases: true } : {}),
+      ...(usesWork ? { opensWork: true } : {}),
       ...(system && !system.migrations?.length ? { noMigrator: true } : {}),
       ...(system && usesTestClock(system.sys)
         ? { testClock: { timerTables: claimedTimerTables(system, systemTables) } }
@@ -2668,8 +2664,6 @@ export function generateTypeScriptForContexts(
     }
   }
 
-  // Every repository works through a `work`.
-  const usesWork = merged.aggregates.length > 0;
   // MikroORM's row filters stand on the tables and ask the manager for the caller.
   if (usesWork && usingMikro)
     out.set(NODE_FILES.callerFilters, kitFile("node", NODE_FILES.callerFilters));
