@@ -7,9 +7,7 @@ import { printStructural } from "../../src/language/print/index.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
 
-const system = (
-  o: { header?: string; body?: string; design?: string; aggregates?: string } = {},
-) =>
+const system = (o: { header?: string; body?: string; design?: string; aggregates?: string } = {}) =>
   bindUiApis(`system S {
   subdomain Sales {
     context Shop has handlers {
