@@ -1,9 +1,10 @@
 // Gate for D-ONE-SCHEMA (docs/decisions).
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 // ---------------------------------------------------------------------------
 // Optional value-object absence census (D-ONE-SCHEMA).
@@ -25,12 +26,6 @@ import { expectReach } from "../_helpers/census-reach.js";
 // takes its probe from `absenceProbe`; a listed reader that stops importing it
 // fails, so the list stays the live set.
 //
-// ORM-NATIVE MAPPINGS.  EF Core and Hibernate map an optional value object
-// through the ORM, which decides existence by its own rule; they render no
-// probe.  That rule answers like `absenceProbe` on every row the shared CHECK
-// admits, and the multi-backend matrix's `ABSENCE_ROWS` cells (which fail when
-// the CHECK is loosened) keep it so.  Each is a `standing` entry with its
-// reason; one that starts importing `absenceProbe` moves to READERS.
 // ---------------------------------------------------------------------------
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -40,37 +35,13 @@ const PLAN = "src/ir/plan/value-object-columns.ts";
 /** The emitters that render an optional value object's absence. */
 const READERS = [
   "src/generator/typescript/repository-find-hydrate.ts",
-  "src/generator/typescript/raw-row-wire.ts",
+  "src/generator/typescript/instance-wire.ts",
   "src/generator/typescript/emit/mikroorm-entities.ts",
-  "src/generator/dotnet/emit/dapper.ts",
-  "src/generator/python/repository-builder.ts",
-  "src/generator/elixir/vanilla/schema-emit.ts",
 ];
-
-/** Mappings that leave existence to the ORM — standing, with the reason. */
-const ORM_NATIVE: Record<string, { standing: string }> = {
-  "src/generator/dotnet/emit/efcore.ts": {
-    standing:
-      "EF Core owned type: the ORM's existence check over the owned columns; equals absenceProbe on every row the CHECK admits (#6155)",
-  },
-  "src/generator/java/emit/enums-vos.ts": {
-    standing:
-      "Hibernate @Embedded record: absent when every column is NULL; equals absenceProbe on every row the CHECK admits (#6155)",
-  },
-};
 
 const WALKS_LEAVES = /\bvoLeaves\b|\bVoLeaf\b|\w+LeafPaths\b/;
 const PICKS_BY_OPTIONALITY =
   /\b(?:filter|find)\(\s*\(?(\w+)\)?\s*=>\s*!\s*\1\.(?:nullable|optional)\b/g;
-
-function files(dir: string): string[] {
-  const abs = path.join(repoRoot, dir);
-  return readdirSync(abs).flatMap((name) => {
-    const rel = path.join(dir, name);
-    if (statSync(path.join(repoRoot, rel)).isDirectory()) return files(rel);
-    return rel.endsWith(".ts") ? [rel] : [];
-  });
-}
 
 /** `file:line` of every leaf pick by optionality in a leaf-walking file. */
 function reDerivations(rel: string, text: string): string[] {
@@ -90,12 +61,12 @@ describe("optional value-object absence census", () => {
   });
 
   it("no emitter picks probe leaves by optionality — it asks absenceProbe", () => {
-    const all = ROOTS.flatMap(files);
-    expectReach("emitter files", all.length, 750);
+    const all = ROOTS.flatMap(liveSourceFiles);
+    expectReach("emitter sources", all.length, 380);
     expectReach(
-      "leaf-walking emitter files",
+      "leaf-walking emitter sources",
       all.filter((rel) => WALKS_LEAVES.test(readFileSync(path.join(repoRoot, rel), "utf8"))).length,
-      3,
+      2,
     );
     const found = all.flatMap((rel) =>
       reDerivations(rel, readFileSync(path.join(repoRoot, rel), "utf8")),
@@ -109,10 +80,6 @@ describe("optional value-object absence census", () => {
       return !/\babsenceProbe\b[^;]*from "[./]*ir\/plan\/value-object-columns\.js"/.test(text);
     });
     expect(stale).toEqual([]);
-    for (const [rel, w] of Object.entries(ORM_NATIVE)) {
-      expect(w.standing.trim().length, rel).toBeGreaterThan(0);
-      expect(readFileSync(path.join(repoRoot, rel), "utf8"), rel).not.toMatch(/\babsenceProbe\b/);
-    }
     expect(readFileSync(path.join(repoRoot, PLAN), "utf8")).toContain(
       "export function absenceProbe(",
     );

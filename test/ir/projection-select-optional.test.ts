@@ -35,7 +35,7 @@ describe(CODE, () => {
       "projection Picked { nick: string  left: datetime  from Employee as e  select nick = e.nick, left = e.left }",
     );
     expect(found).toHaveLength(2);
-    expect(found[0]).toContain("Declare 'nick: string?'");
+    expect(found[0]).toContain("declare 'nick: string?'");
   });
 
   it("fires for a `group by` key", async () => {

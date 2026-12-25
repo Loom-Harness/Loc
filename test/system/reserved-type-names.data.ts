@@ -19,6 +19,12 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // those units bind no model name.
     "Logger",
     "RequestContext",
+    // The outbox's store (`platform/outbox.store.ts`) binds no model name.
+    "OutboxFailure",
+    "OutboxIsolation",
+    "OutboxMessage",
+    "OutboxRelay",
+    "OutboxRow",
     // The observer's command frame (`platform/obs/command.ts`) binds no model
     // name either.
     "Command",
@@ -60,6 +66,17 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // The row marks (`platform/row.ts`) bind no model name; a gates module imports
     // it under an alias beside a domain type of the same name.
     "Caller",
+    // The unit of work and the callers (`platform/work.ts`,
+    // `platform/auth/callers.ts`) bind no model name.
+    "Anyone",
+    "CallerLookups",
+    "Db",
+    "PrincipalScope",
+    "Raised",
+    "ReactionScope",
+    "SignedIn",
+    "SystemScope",
+    "Work",
     // The route door (`platform/route.ts`) binds no model name.
     "RouteConfig",
     "RouteHandler",

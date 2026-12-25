@@ -215,7 +215,7 @@ system WorkflowExpectedFailure {
   test e2e "an audited operation a handler calls leaves its entry" against d {
     let w = api.wallets.create({ funds: 1 })
     api.ledger.topup(w.id, 4)
-    expect(api.wallets.history(w).count).toBe(2)
+    expect(api.wallets.history(w).total).toBe(2)
   }
 }
 

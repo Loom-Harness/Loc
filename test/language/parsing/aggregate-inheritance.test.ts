@@ -857,7 +857,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
       /from\(schema\.parties\)[^;]*\.orderBy\(asc\(schema\.parties\.id\)\)\.limit\(pageSize\)\.offset\(offset\)/,
     );
     expect(reader).toMatch(/switch \(root\.kind\)/);
-    expect(reader).toMatch(/case "Customer": return \[Customer\._rehydrate\(/);
+    expect(reader).toMatch(/case "Customer": return \[storedRow\(Customer\._rehydrate\(/);
     expect(reader, "no per-subtype read concatenated").not.toMatch(/this\.customerRepo\.all\(\)/);
   });
 

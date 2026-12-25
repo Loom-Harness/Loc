@@ -9,6 +9,8 @@
 //   replay       a repeated key with the same request answers the first
 //                answer and creates one row                          → the callee's key store
 //   mismatch     the same key with a different request answers 422   → the stored request hash
+//   atomic       the answer and the effect commit together: when the
+//                answer cannot be stored, the effect is not there      → the request's transaction
 //   unkeyed      a request without the header runs every time        → the store guards keyed requests only
 //   crash-once   a create that died between its call and its commit,
 //                retried with its own key, calls again with the same
@@ -74,13 +76,23 @@ export async function run() {
       if (fault !== undefined) return new Response("{}", { status: fault, headers: { "content-type": "application/json" } });
       return orders.fetch(new Request(url, init));
     };
-    // A handle whose first \`transaction()\` never returns: the process died
-    // after the call answered, before the body's write committed.
+    // A handle whose first \`transaction()\` runs its body, rolls back and never
+    // returns: the process died after the call answered, before the commit.
+    let died = false;
     const dying = new Proxy(shippingHandle, {
-      get(target, prop, receiver) {
-        const member = Reflect.get(target, prop, receiver);
-        if (prop !== "transaction") return member;
-        return () => new Promise(() => {});
+      get(target, prop) {
+        if (prop === "transaction" && !died) {
+          died = true;
+          return (body) => {
+            target.transaction(async (tx) => {
+              await body(tx);
+              throw new Error("died");
+            }).catch(() => undefined);
+            return new Promise(() => undefined);
+          };
+        }
+        const value = Reflect.get(target, prop, target);
+        return typeof value === "function" ? value.bind(target) : value;
       },
     });
     const send = (app, method, path, body, headers = {}) =>
@@ -108,6 +120,20 @@ export async function run() {
     check("mismatch: the same key with a different request answers 422",
       other.status === 422 && (await ordersCoded("R2")) === 0,
       { status: other.status, body: await other.text() });
+
+    // atomic: the answer cannot be stored, so the effect must not stay.
+    await ordersDb.exec(
+      "create function orders_svc.no_answer() returns trigger language plpgsql as $f$ begin raise exception 'no answer'; end $f$;" +
+      "create trigger no_answer before update on orders_svc.__idempotency_key for each row when (new.status is not null) execute function orders_svc.no_answer();",
+    );
+    const a1 = { "idempotency-key": "atomic-1" };
+    const lost = await send(orders, "POST", "/api/orders", { code: "A1", status: "Draft" }, a1);
+    const afterLost = await ordersCoded("A1");
+    await ordersDb.exec("drop trigger no_answer on orders_svc.__idempotency_key");
+    const redo = await send(orders, "POST", "/api/orders", { code: "A1", status: "Draft" }, a1);
+    check("atomic: an answer that cannot be stored leaves no effect, and the retry applies it once",
+      lost.status === 500 && afterLost === 0 && redo.status === 201 && (await ordersCoded("A1")) === 1,
+      { lost: lost.status, afterLost, redo: redo.status, rows: await ordersCoded("A1") });
 
     // unkeyed
     await send(orders, "POST", "/api/orders", { code: "U1", status: "Draft" });

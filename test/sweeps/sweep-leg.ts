@@ -10,7 +10,7 @@
 // A cell that compiles is therefore not proof that the value is right, and the
 // sweeps undercount until the casts go.
 
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import {
   type Cell,
   contextCells,
@@ -22,7 +22,14 @@ import {
   storageCells,
 } from "./axes.js";
 import { corpusIds, sweepCorpus } from "./corpus.js";
-import { type Outcome, sweep, sweepLandings, sweepNames } from "./harness.js";
+import {
+  disposeChecker,
+  type Outcome,
+  sweep,
+  sweepLandings,
+  sweepLowered,
+  sweepNames,
+} from "./harness.js";
 import { KNOWN_FAILURES } from "./known-failures.js";
 import { disagreements, expand } from "./register.js";
 
@@ -47,6 +54,17 @@ export function describeCompileSweeps(shard: number, shards: number): void {
   describe.skipIf(process.env.LOOM_COMPILE_SWEEP !== "1")(
     `what validates clean compiles (${shard} of ${shards})`,
     () => {
+      afterAll(disposeChecker);
+
+      // These two first: the sweeps after them share one install.
+      it("React on shadcn: types in the positions a page renders, and hand-written pages", async () => {
+        agrees(await sweep(own(reactTypeCells(), pageCells()), "react"));
+      }, 900_000);
+
+      it("node on MikroORM: the behavioural corpus", async () => {
+        agrees(await sweepCorpus(corpusIds().filter(mine)));
+      }, 900_000);
+
       it("node: types in positions, storage shapes, returns, currentUser, two contexts", async () => {
         agrees(
           await sweep(
@@ -54,14 +72,6 @@ export function describeCompileSweeps(shard: number, shards: number): void {
             "node",
           ),
         );
-      }, 900_000);
-
-      it("node on MikroORM: the behavioural corpus", async () => {
-        agrees(await sweepCorpus(corpusIds().filter(mine)));
-      }, 900_000);
-
-      it("React on shadcn: types in the positions a page renders, and hand-written pages", async () => {
-        agrees(await sweep(own(reactTypeCells(), pageCells()), "react"));
       }, 900_000);
 
       it("node: an author's names against the emitters' own", async () => {
@@ -72,6 +82,11 @@ export function describeCompileSweeps(shard: number, shards: number): void {
             known.filter((id) => id.startsWith("name/")),
           ),
         );
+      }, 900_000);
+
+      it("node: a declaration bound in lower case, under reserved words and its modules' names", async () => {
+        const known = KNOWN_FAILURES.flatMap((k) => k.cells.flatMap(expand));
+        agrees(await sweepLowered(mine, known));
       }, 900_000);
 
       it("node: an author's type under the names of the modules it lands in", async () => {

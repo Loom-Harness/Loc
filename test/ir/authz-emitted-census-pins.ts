@@ -40,6 +40,7 @@ const NO_TENANT_STREAM_READS: readonly string[] = [
   "Secret.<byId>",
 ];
 export const UNLOCATED_READ_PINS: Readonly<Record<string, readonly string[]>> = {
+  "corpus/absent-claim-stream × node": ["Entry.all", "Entry.<byId>"],
   "corpus/es-tenant-bypass × node": EVENT_STREAM_READS,
   "corpus/es-tenant-bypass × java": EVENT_STREAM_READS,
   "corpus/es-tenant-bypass × python": EVENT_STREAM_READS,
@@ -53,4 +54,12 @@ export const UNLOCATED_READ_PINS: Readonly<Record<string, readonly string[]>> = 
     "Secret.all",
     "Secret.<byId>",
   ],
+};
+
+/** Reads the model declares and node emits, but nothing in the app calls: a
+ *  retrieval no handler names, and one its handler serves through the paged twin.
+ *  No request reaches them, so they prove nothing about one.  Ratchets both ways. */
+export const UNCALLED_READ_PINS: Readonly<Record<string, readonly string[]>> = {
+  "corpus/principal-read-filter": ["WorkOrder.MyOpenWork"],
+  "corpus/principal-read-routes": ["Job.OpenMine"],
 };

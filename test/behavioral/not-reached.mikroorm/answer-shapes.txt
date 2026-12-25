@@ -1,0 +1,2 @@
+d GET /api/part-condone/{id} (no row)
+d GET /api/part-one/{id} (no row)

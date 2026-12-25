@@ -1543,7 +1543,17 @@ export class Elaborator {
         );
       }
       if (verb === "destroy") return Ty.never;
-      if (verb === AUDIT_HISTORY_FIND) return Ty.array(AUDIT_ENTRY);
+      if (verb === AUDIT_HISTORY_FIND) {
+        // Where a handler answers the history, the read is a page of entries.
+        // A context a frozen target serves keeps the list on the wire (a listed
+        // known difference); its test reads the page form and fails there.
+        const handled = AstUtils.getContainerOfType(target, isBoundedContext)?.members.some(
+          (m) => isQueryHandler(m) && m.name === `Get${target.name}History`,
+        );
+        return handled
+          ? { kind: "generic", ctor: "paged", arg: AUDIT_ENTRY }
+          : Ty.array(AUDIT_ENTRY);
+      }
       // A public operation: no declared result answers 204 with no body.
       const op = publicOperation(target, verb);
       if (op)

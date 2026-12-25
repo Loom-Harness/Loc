@@ -86,7 +86,7 @@ end
 ```
 ::: end
 
-**Optimistic concurrency is opt-in.** An aggregate that applies `is optimisticallyConcurrent` gets `rowVersion: int token = 1`: its table carries `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read and echoed back as `If-Match`). Without the capability the last write wins. `version` is an ordinary field name. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
+**Optimistic concurrency is opt-in.** An aggregate that applies `is optimisticallyConcurrent` gets `rowVersion: int token = 1`: its table carries `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read and echoed back as `If-Match`). Without the capability the last write wins, except over a delete: a row deleted since it was loaded stays deleted, and the save answers **404** (**409** with the capability). `version` is an ordinary field name. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
 
 A `shape: document` aggregate keeps the same repository surface over a blob table:
 
@@ -872,13 +872,26 @@ A **performance** index (non-unique) is not a domain fact — it lives on the st
 
 ## `sensitive(...)`
 
-`sensitive(tag1, tag2, …)` tags a field with one or more data-category classifications. Tags are bare identifiers, opaque to the compiler — `pii`, `phi`, `cred`, `audit` are conventional but any identifier that is not a Loom keyword is accepted (`audited` is a keyword, so `sensitive(audited)` is refused). The downstream effect today: the field is **redacted in the aggregate's `inspect` / `ToString()` debug form** (so it never lands in logs, exceptions, or debugger watches). A `mask unless` and a `secret` field are redacted there too. On node, a `--trace` line that reports a written value prints `<redacted>` for each of the three, and for a value object or part that holds one. It is orthogonal to access — combine `sensitive(...) secret` for a field that is both write-only and log-redacted.
+`sensitive(tag1, tag2, …)` tags a field with one or more data-category classifications. Tags are bare identifiers, opaque to the compiler — `pii`, `phi`, `cred`, `audit` are conventional but any identifier that is not a Loom keyword is accepted (`audited` is a keyword, so `sensitive(audited)` is refused). The downstream effect today: the field is **redacted in the aggregate's `inspect` / `ToString()` debug form** (so it never lands in logs, exceptions, or debugger watches). A `mask unless` and a `secret` field are redacted there too. On node, a `--trace` line that reports a written value prints `<redacted>` for each of the three, and for a value object or part that holds one. It is orthogonal to access — combine `sensitive(...) of this secret` for a field that is both write-only and log-redacted.
+
+**Whose data it is.** Every clause names the row the value is about, because an audit trail records disclosures per person and nothing in a `Visit` with a patient and a doctor says which of them its notes concern. Leaving it out is `loom.sensitive-subject-missing`, in an audited model or not.
+
+| Written | The data is about |
+|---|---|
+| `sensitive(phi) of patient` | the row the field `patient: Patient id` names. The field stands in the same declaration, or on the aggregate around a contained part |
+| `sensitive(pii) of this` on an aggregate, a projection or a workflow | that row |
+| … on a contained part | its aggregate's row |
+| … on an event | the aggregate that raised it |
+| … on a value object | the row that holds the value. A tagged field that holds the value object speaks for all of it: `contact: Contact sensitive(pii) of patient` |
+| … on a command, query or response record | nobody: nothing is recorded from a record |
+
+A name that is no reference is `loom.disclosure-subject-field`. `node scripts/codemod-sensitive-subject.mjs --write <files>` writes `of this` where a row names no other, and lists the clauses a person has to decide.
 
 ```ddd
 context Orders {
   aggregate Order is optimisticallyConcurrent {
     reference: string
-    email: string sensitive(pii)
+    email: string sensitive(pii) of this
   }
 }
 ```

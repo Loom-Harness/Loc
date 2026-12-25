@@ -5,9 +5,7 @@
 // recorded in a provenance lineage and carried inside a channel envelope; this
 // file only says how Java, Hibernate and JDBC write that decision down.  Every
 // java emitter asks here, or `numeric-codec.ts` for the read-boundary numeric
-// leaves, instead of choosing an encoding itself —
-// `test/generator/java/codec-census.test.ts` fails on a column type, a scale, a
-// range bound, a money grammar or a date / datetime form chosen anywhere else.
+// leaves, instead of choosing an encoding itself.
 
 import {
   envelopeInstantWire,

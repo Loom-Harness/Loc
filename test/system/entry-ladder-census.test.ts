@@ -23,45 +23,13 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
 import { REPO_ROOT } from "../_helpers/ddd-corpus.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 const SCANNED = ["src/generator", "src/platform"];
 
 /** A route reading its gates from the declaration instead of the ladder. */
 const DECLARED_GATES =
   /\blifecycleGates\s*\(|\binstanceReadGate\b|\b[A-Za-z]*[Ff]ind\??\.requires\b|\bquery\??\.requires\b/g;
-
-/** The deferral both counts below share: each renders a destroy's gates in
- *  source order from `lifecycleGates`, where `destroyLadder` puts the
- *  row-independent gates before the row-reading ones.  A destroy whose
- *  row-reading gate comes first in source refuses in a different order from
- *  the ladder, so moving the reader changes behaviour: it is the held half of
- *  the authorization piece. */
-const DEFERRAL = {
-  deferred:
-    "renders a destroy's gates in source order, not in `destroyLadder` order (row-independent " +
-    "first)",
-  reviewUntil: "2027-03-31",
-  blockedBy: "#6568",
-};
-
-/** A deferral may not be parked further out than this. */
-const MAX_DEFERRAL_DAYS = 180;
-
-/** `file` → how many declared-gate reads it still makes. */
-const DEFERRED_READS: Readonly<Record<string, number>> = {
-  "src/generator/dotnet/cqrs/commands.ts": 1,
-  "src/generator/elixir/vanilla/context-emit.ts": 1,
-};
-
-function sourceFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of fs.readdirSync(path.join(REPO_ROOT, dir), { withFileTypes: true })) {
-    const rel = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) out.push(...sourceFiles(rel));
-    else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) out.push(rel);
-  }
-  return out;
-}
 
 /** The file's text with comments blanked, so prose is not code. */
 function code(rel: string): string {
@@ -73,7 +41,7 @@ function code(rel: string): string {
 
 function scan(): Map<string, number> {
   const found = new Map<string, number>();
-  for (const f of SCANNED.flatMap(sourceFiles)) {
+  for (const f of SCANNED.flatMap(liveSourceFiles)) {
     const n = code(f).match(DECLARED_GATES)?.length ?? 0;
     if (n > 0) found.set(f, n);
   }
@@ -81,34 +49,13 @@ function scan(): Map<string, number> {
 }
 
 describe("entry-ladder census: routes read their gates from the ladder", () => {
-  it("readers: no file reads a declaration's gates beyond its deferral", () => {
-    expectReach("emitter files", SCANNED.flatMap(sourceFiles).length, 750);
-    const found = scan();
-    const problems: string[] = [];
-    for (const [f, n] of found) {
-      const allowed = DEFERRED_READS[f] ?? 0;
-      if (n > allowed) {
-        problems.push(
-          `${f}: ${n} declared-gate read(s), ${allowed} deferred — take the rung's gates from ` +
-            "the ladder (`ladderGates`, `ladderPredicates`)",
-        );
-      }
-    }
-    expect(problems, problems.join("\n")).toEqual([]);
-  });
-
-  it("readers: every deferral is live — its count is exact and it has not expired", () => {
-    const found = scan();
-    const problems: string[] = [];
-    for (const [f, n] of Object.entries(DEFERRED_READS)) {
-      const now = found.get(f) ?? 0;
-      if (now !== n) problems.push(`${f}: deferral says ${n}, the file makes ${now} — update it`);
-    }
-    const due = Date.parse(`${DEFERRAL.reviewUntil}T23:59:59Z`);
-    if (due < Date.now()) problems.push(`the deferral expired on ${DEFERRAL.reviewUntil}`);
-    if ((due - Date.now()) / 86_400_000 > MAX_DEFERRAL_DAYS) {
-      problems.push(`reviewUntil ${DEFERRAL.reviewUntil} is past the ${MAX_DEFERRAL_DAYS}-day cap`);
-    }
+  it("readers: no file reads a declaration's gates", () => {
+    expectReach("emitter files", SCANNED.flatMap(liveSourceFiles).length, 380);
+    const problems = [...scan()].map(
+      ([f, n]) =>
+        `${f}: ${n} declared-gate read(s) — take the rung's gates from the ladder ` +
+        "(`ladderGates`, `ladderPredicates`)",
+    );
     expect(problems, problems.join("\n")).toEqual([]);
   });
 });

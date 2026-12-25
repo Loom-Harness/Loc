@@ -67,14 +67,12 @@ describe("dashboard — the projection half", () => {
     // followed the select's INFERRED type could emit `Number(...)` into a field
     // the schema declares `z.string()` (money) — which `.parse` then rejects at
     // runtime.  The declared field is the contract.
-    const routes = (await generateSystemFiles(WITH_DASHBOARD)).get(
-      "api/host/query-projections.ts",
-    )!;
-    expect(routes).toContain("totalSum: z.string(),");
+    const files = await generateSystemFiles(WITH_DASHBOARD);
+    expect(files.get("api/host/query-projections.ts")).toContain("totalSum: z.string(),");
     // …and a money sum is formatted to the FIXED wire scale, not shipped at
     // whatever scale SQL returned (RS-12 / #2549), so the dashboard tile reads
     // the same value the aggregate's own route sends.
-    expect(routes).toContain(
+    expect(files.get("api/host/query-projections.wire.ts")).toContain(
       "totalSum: new Decimal(row?.totalSum ?? 0).toFixed(4, Decimal.ROUND_HALF_EVEN),",
     );
   });

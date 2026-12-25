@@ -136,6 +136,9 @@ describe("named-expansion census", () => {
     expectReach("named additions", named, 1000);
   }, 180_000);
 
+  // A table with no pager, kept apart so the paging codemod leaves it as it is.
+  const TABLE = `QueryView { of: TasksApi.Task.all, data: rows => Table { rows: rows, Column { "T", o => o.title } } }`;
+
   it("leaves a hosted context and a hand-written page as written", async () => {
     const { model } = await parseString(`
 system S {
@@ -151,7 +154,7 @@ system S {
   ui Web {
     page Tasks {
       route: "/tasks"
-      body: QueryView { of: TasksApi.Task.all, data: rows => Table { rows: rows, Column { "T", o => o.title } } }
+      body: ${TABLE}
     }
   }
   deployable be { platform: node contexts: [C] dataSources: [st] serves: none port: 3000 }

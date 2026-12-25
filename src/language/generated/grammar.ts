@@ -16385,16 +16385,30 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                 "value": "of"
               },
               {
-                "$type": "Assignment",
-                "feature": "subject",
-                "operator": "=",
-                "terminal": {
-                  "$type": "RuleCall",
-                  "rule": {
-                    "$ref": "#/rules@209"
+                "$type": "Alternatives",
+                "elements": [
+                  {
+                    "$type": "Assignment",
+                    "feature": "subject",
+                    "operator": "=",
+                    "terminal": {
+                      "$type": "RuleCall",
+                      "rule": {
+                        "$ref": "#/rules@209"
+                      },
+                      "arguments": []
+                    }
                   },
-                  "arguments": []
-                }
+                  {
+                    "$type": "Assignment",
+                    "feature": "subject",
+                    "operator": "=",
+                    "terminal": {
+                      "$type": "Keyword",
+                      "value": "this"
+                    }
+                  }
+                ]
               }
             ],
             "cardinality": "?"

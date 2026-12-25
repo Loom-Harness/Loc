@@ -7,9 +7,11 @@ import { headerCalls } from "../../src/language/decl-header.js";
 import { isUi, type Page, type Ui } from "../../src/language/generated/ast.js";
 import { unfoldMacro } from "../../src/language/lsp/unfold-macro.js";
 import { printStructural } from "../../src/language/print/index.js";
+import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/index.js";
 
-const system = (ui: string) => `
+const system = (ui: string) =>
+  bindUiApis(`
 system Shop {
   subdomain Sales {
     context Ordering has handlers, dashboard {
@@ -28,7 +30,7 @@ system Shop {
   deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
 }
 language Domain { term Order { plural: Orders } term Note { plural: Notes } }
-`;
+`);
 
 async function parsed(ui: string) {
   const { model, errors } = await parseString(system(ui));

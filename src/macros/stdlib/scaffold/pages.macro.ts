@@ -35,7 +35,7 @@ export default defineMacro({
           // An abstract base serves no routes of its own; its subtypes get pages.
           if (agg.isAbstract || all.has(agg)) continue;
           all.add(agg);
-          out.push(areaForAggregate(agg, ui, api.name));
+          out.push(areaForAggregate(agg, ui, api.name, facts));
         }
       }
     }

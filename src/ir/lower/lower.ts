@@ -195,7 +195,7 @@ import { macroNameOf } from "../types/origin.js";
 import { type ApiOperationIR, operationCallName, routeSlot } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
-import { type RouteOperation, routeOperationsOf } from "../util/route-operations.js";
+import { pageRouteOperationsOf, type RouteOperation } from "../util/route-operations.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
 import { verifyLoweredModel } from "../verify/verify-lowered.js";
 import { lowerAuth } from "./lower-auth.js";
@@ -1510,7 +1510,7 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
     // api serves.
     const routes = (api.routes ?? []).map(lowerRoute);
     const served = enrichedContexts.flatMap((c) => routedApiOperations(routes, c));
-    const written = routeOperationsOf((api.routes ?? []).map(lowerRoute), enrichedContexts);
+    const written = pageRouteOperationsOf((api.routes ?? []).map(lowerRoute), enrichedContexts);
     const derived = new Map(served.map((o) => [operationCallName(o), o]));
     const explicit = written.filter((o) => {
       const d = derived.get(o.id);
@@ -1656,9 +1656,9 @@ function lowerContext(
     else if (isCommandHandler(m)) commandHandlers.push(lowerCommandHandler(m, env, ctx));
     else if (isQueryHandler(m)) queryHandlers.push(lowerQueryHandler(m, env, ctx));
   }
+  const readObservers = collectReadObservers(ctxCaps.readObserveDecls, env);
   // A handler's `n.patch(cmd)` is an operation of the aggregate it patches.
   addPatchOperations(aggregates, commandHandlers, payloads);
-  const readObservers = collectReadObservers(ctxCaps.readObserveDecls, env);
   // `policy {}` rules — a pure structural projection (`lower-policy.ts`);
   // composition is enrichment, validation phase ⑦.
   const {

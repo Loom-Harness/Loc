@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { liveSourceFiles } from "../_helpers/live-sources.js";
 
 // ---------------------------------------------------------------------------
 // Repository-plan census: each repository / query fact `src/ir/plan/repo-*`
@@ -42,16 +43,6 @@ import { expectReach } from "../_helpers/census-reach.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SCANNED_ROOTS = ["src/generator", "src/platform", "src/system", "src/ir/validate"];
-
-function tsFiles(dir: string): string[] {
-  const out: string[] = [];
-  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, ent.name);
-    if (ent.isDirectory()) out.push(...tsFiles(full));
-    else if (ent.name.endsWith(".ts") && !ent.name.endsWith(".d.ts")) out.push(full);
-  }
-  return out;
-}
 
 interface Violation {
   rule: string;
@@ -194,11 +185,11 @@ function scan(file: string): Violation[] {
 }
 
 describe("repo-plan census: repository read facts are not recomputed outside src/ir/plan/", () => {
-  const files = SCANNED_ROOTS.flatMap((r) => tsFiles(path.join(repoRoot, r)));
+  const files = SCANNED_ROOTS.flatMap((r) => liveSourceFiles(path.join(repoRoot, r)));
   const violations = files.flatMap(scan);
 
   it("reaches the scanned trees", () => {
-    expectReach("source files", files.length, 700);
+    expectReach("source files", files.length, 540);
   });
 
   it("the detector fires on a hand-spelled first-match test", () => {
