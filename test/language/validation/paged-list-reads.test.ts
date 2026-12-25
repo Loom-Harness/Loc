@@ -97,7 +97,7 @@ describe("a list read returned by a handler", () => {
 describe("a hand-declared instance record", () => {
   it("answers the state fields it names and no others", async () => {
     const src = SRC(`response ShipInstance { order: Order id }
-      response OrderResponse { id: Order id  code: string  total: int }
+      response OrderResponse { code: string  total: int }
       queryHandler Ships(): ShipInstance paged { let r = Ship.instances()  return r }`)
       .replace(" has handlers", "")
       .replace("api A has routes(of: Sales) { }", 'api A { route GET "/ships" -> Ordering.Ships }')
