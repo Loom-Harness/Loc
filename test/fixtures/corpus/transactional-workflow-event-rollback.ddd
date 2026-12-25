@@ -99,7 +99,7 @@ system TransactionalWorkflowEventRollback {
     let afterTwice = LedgerApi.listAudits()
     expect(afterTwice.total).toBe(1)
     // Only the committed run started a reactor instance.
-    expect(LedgerApi.listOnDebitInstances().count()).toBe(1)
+    expect(LedgerApi.listOnDebitInstances().items.count()).toBe(1)
     LedgerApi.getOnDebitInstance(id: a.id)
     let audit = LedgerApi.getAuditById(id: afterTwice.items.first().id)
     expect(audit.note).toBe("debited")

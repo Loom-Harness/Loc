@@ -21,7 +21,7 @@ system BrowserBackplaneKafka {
         broadcast: int
         on(e: OrderPlaced) { broadcast := broadcast + 1 }
       }
-      queryHandler orderRows(): OrderBoard[] {
+      queryHandler orderRows(): OrderBoard paged {
         let rows = OrderBoard.all()
         return rows
       }

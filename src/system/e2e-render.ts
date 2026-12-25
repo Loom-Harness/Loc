@@ -14,6 +14,7 @@ import {
   e2eOperationOf,
   e2eOperations,
 } from "../ir/plan/e2e-calls.js";
+import { routeSuccess } from "../ir/plan/route-success.js";
 import { seededOrgId, tenantSourceOf } from "../ir/plan/tenant-source.js";
 import { advancesTime } from "../ir/plan/test-clock.js";
 import { failedRecords, failsSends, settlesDelivery } from "../ir/plan/test-delivery.js";
@@ -959,9 +960,8 @@ function renderApiCall(call: E2eCall, ctx: RenderCtx): string {
   }
   if (op.method === "GET") {
     const query = sent("query");
-    return query.length > 0
-      ? `await __getQuery(${url}, ${objectOf(query)})`
-      : `await __get(${url})`;
+    const read = query.length > 0 ? `__getQuery(${url}, ${objectOf(query)})` : `__get(${url})`;
+    return op.rowsOnly ? `await __asPage(${read})` : `await ${read}`;
   }
   if (op.method === "POST" && (op.sendsRecord || body.length > 0 || ifMatch !== undefined)) {
     return ifMatch !== undefined
@@ -1279,6 +1279,15 @@ function __replied(response: Response, text: string, spec: __ReplySpec, url: str
     record[spec.attachment] = star ? decodeURIComponent(star[1]) : plain ? plain[1] : null;
   }
   return record;
+}`,
+  },
+  {
+    // A frozen backend's plain list, as the page the operation declares.
+    name: "__asPage",
+    src: `async function __asPage(read: Promise<__WireBody>): Promise<__WireBody> {
+  const rows = await read;
+  if (!Array.isArray(rows)) return rows;
+  return { items: rows, page: 1, pageSize: rows.length, total: rows.length, totalPages: 1 };
 }`,
   },
   {

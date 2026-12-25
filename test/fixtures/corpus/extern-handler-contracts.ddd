@@ -122,7 +122,7 @@ system ExternHandlerContracts {
     expect(SalesApi.getOrderById(id: o.id).ref).toBe("R-1")
     expect(SalesApi.listOrders().total).toBe(1)
     expect(SalesApi.shipOrder(id: o.id)).toThrow(501)
-    expect(SalesApi.listTotals().count()).toBe(0)
+    expect(SalesApi.listTotals().items.count()).toBe(0)
   }
 }
 

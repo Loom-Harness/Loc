@@ -159,8 +159,8 @@ system SiblingReadTwoDatabases {
 
     // The manager passes the vault's gate and the email's mask.
     let seen = SalesApi.listOrderCard()
-    expect(seen.count()).toBe(1)
-    let lamp = seen.where(r => r.item == "lamp").first()
+    expect(seen.items.count()).toBe(1)
+    let lamp = seen.items.where(r => r.item == "lamp").first()
     expect(lamp.customerName).toBe("Ada")
     expect(lamp.customerEmail).toBe("ada@acme.test")
     expect(lamp.emailLength).toBe(13)
@@ -171,21 +171,21 @@ system SiblingReadTwoDatabases {
     expect(SalesApi.getVaultCount().n).toBe(1)
 
     // The tenant floor: the row the referrer names belongs to globex.
-    expect(SalesApi.listReferral().first().referrerName).toBe(null)
+    expect(SalesApi.listReferral().items.first().referrerName).toBe(null)
 
     // The grouped read takes its parameter, and counts acme's rows only.
-    expect(SalesApi.listDossierPages(min: 1).where(r => r.title == "open").first().pages).toBe(4)
-    expect(SalesApi.listDossierPages(min: 2).where(r => r.title == "open").first().pages).toBe(3)
-    expect(SalesApi.listDossierPages(min: 1).count()).toBe(2)
+    expect(SalesApi.listDossierPages(min: 1).items.where(r => r.title == "open").first().pages).toBe(4)
+    expect(SalesApi.listDossierPages(min: 2).items.where(r => r.title == "open").first().pages).toBe(3)
+    expect(SalesApi.listDossierPages(min: 1).items.count()).toBe(2)
 
     // The row rule: once sealed, a dossier is out of every read, the join and
     // the group included.
     SalesApi.sealDossier(id: closing.id)
-    expect(SalesApi.listDossierPages(min: 1).count()).toBe(1)
+    expect(SalesApi.listDossierPages(min: 1).items.count()).toBe(1)
     SalesApi.sealDossier(id: open.id)
     expect(SalesApi.getDossierById(id: open.id)).toThrow(404)
     expect(SalesApi.listDossiers(sortKey: "title", sortDir: "asc").total).toBe(1)
-    let sealedCard = SalesApi.listOrderCard().first()
+    let sealedCard = SalesApi.listOrderCard().items.first()
     expect(sealedCard.item).toBe("lamp")
     expect(sealedCard.dossierTitle).toBe(null)
 
@@ -196,8 +196,8 @@ system SiblingReadTwoDatabases {
     expect(SalesApi.getVaultById(id: safe.id)).toThrow(403)
     expect(SalesApi.getCustomerById(id: ada.id).email).toBe(null)
     let hidden = SalesApi.listOrderCard()
-    expect(hidden.count()).toBe(1)
-    let lamp2 = hidden.where(r => r.item == "lamp").first()
+    expect(hidden.items.count()).toBe(1)
+    let lamp2 = hidden.items.where(r => r.item == "lamp").first()
     expect(lamp2.customerName).toBe("Ada")
     expect(lamp2.customerEmail).toBe(null)
     expect(lamp2.emailLength).toBe(null)

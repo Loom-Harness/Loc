@@ -33,8 +33,11 @@ rendering.  `dotnet`, `elixir`, `python`, `java`, `feliz` and `flutter`, the
 `vue`, `svelte`, `angular` and `phoenixLiveView` frameworks, and every design
 pack but `shadcn` are **frozen and experimental**: they keep compiling and keep
 their behaviour, take no new rendering and no bug fixes, and refuse a construct
-added after the freeze with `loom.target-frozen-unsupported`.  A
-target's `frozen` fact says which (`src/platform/target-facts.ts`); the rules
+added after the freeze with `loom.target-frozen-unsupported`.  A frozen
+backend answers the list reads of a workflow's instances, a projection's rows
+and a row's history with every row as a plain list, where `node` answers a page;
+the generated test client wraps that list as one page, so a `test e2e` reads the
+same on both.  A target's `frozen` fact says which targets are frozen (`src/platform/target-facts.ts`); the rules
 are in [`agent-runbook.md`](agent-runbook.md#frozen-targets).  `gateway` and
 `mock` render no domain or ui and are live.
 

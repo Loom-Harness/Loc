@@ -96,7 +96,12 @@ import { ARTIFACT_PATHS, messageCatalogPath, openApiPath } from "./artifact-path
 import { renderAsyncApi } from "./asyncapi.js";
 import { renderSystemBriefs } from "./briefs.js";
 import { renderDataSourcesMd } from "./datasources.js";
-import { contextForEmission, systemForEmission, systemForSchema } from "./deployable-view.js";
+import {
+  contextForEmission,
+  systemForEmission,
+  systemForSchema,
+  viewForEmission,
+} from "./deployable-view.js";
 import { type DevIdpTokenSource, type DevIdpUser, renderE2EFile } from "./e2e-render.js";
 import { signInFrontDoors } from "./front-doors.js";
 import { healthPath, renderGatewayProject } from "./gateway.js";
@@ -467,7 +472,7 @@ function emitSystem(
   for (const [path, text] of renderSystemBriefs(sys, documents)) out.set(path, text);
   for (const d of sys.deployables) {
     // The project is rendered from the system as `d`'s tenancy sees it.
-    const view = deployableView(sys, d);
+    const view = viewForEmission(deployableView(sys, d), d);
     const dSys = systemForEmission(view, d);
     const hosted = collectContextsFor(d, view.subdomains, view.apis);
     const contexts = descriptorFor(d.platform).isFrontend

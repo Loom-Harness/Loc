@@ -11,7 +11,7 @@
 //
 // The `test e2e` principal is the role `agent` (`id` `u1`).
 system WorkflowEntryGates {
-  roles { agent manager }
+  roles { agent manager visitor }
   user { id: string  role: string }
   auth {
     enforcement: opt
@@ -151,7 +151,7 @@ system WorkflowEntryGates {
     DeskApi.closeTicket(id: t.id)
     expect(DeskApi.getTicketById(id: t.id)).toThrow(404)
     expect(DeskApi.listTickets().total).toBe(0)
-    expect(DeskApi.listSweepInstances().count()).toBe(1)
+    expect(DeskApi.listSweepInstances().items.count()).toBe(1)
     DeskApi.getSweepInstance(id: t.id)
   }
 

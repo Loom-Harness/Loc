@@ -34,10 +34,9 @@ import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.
 import { valueCollectionsFor } from "../../ir/util/value-collections.js";
 import { FIND_ABSENT_DETAIL } from "../../ir/util/wire-policy.js";
 import { indent, lines } from "../../util/code-builder.js";
-import { plural } from "../../util/naming.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
-import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { renderTsType } from "./render-expr.js";
@@ -184,7 +183,7 @@ function bulkLoadContainmentLines(
   ids = "rootIds",
 ): string[] {
   return eagerContains.flatMap(({ c, part }) => {
-    const childTable = N.stem(plural(part.name));
+    const childTable = tsTableConst(part.name);
     const head = `    const ${c.name}Rows = await this.db.select().from(schema.${childTable}).where(inArray(schema.${childTable}.parentId, ${ids}));`;
     // Load this part's OWN nested containments first (keyed by its row ids) so
     // the hydrate below can reference their `<name>ByParent` maps.  Empty for a
@@ -237,7 +236,7 @@ function nestedContainLoads(
     ...part.contains.flatMap((nc) => {
       const ncPart = agg.parts.find((p) => p.name === nc.partName);
       if (!ncPart) return [];
-      const ncTable = N.stem(plural(ncPart.name));
+      const ncTable = tsTableConst(ncPart.name);
       const rowsLocal = `${nc.name}Rows`;
       const out = [
         `${indent}const ${rowsLocal} = await ${dbExpr}.select().from(schema.${ncTable}).where(inArray(schema.${ncTable}.parentId, ${rowsVar}.map((r) => r.id)));`,
@@ -412,7 +411,7 @@ function txCallbackBody(
   const childLoads = agg.contains.flatMap((c): string[] => {
     const part = agg.parts.find((p) => p.name === c.partName);
     if (!part) return [];
-    const childTable = N.stem(plural(part.name));
+    const childTable = tsTableConst(part.name);
     // Nested containments of this part, loaded (keyed by its row ids) before
     // the hydrate references their `<name>ByParent` maps.  Empty for a leaf
     // part → byte-identical.

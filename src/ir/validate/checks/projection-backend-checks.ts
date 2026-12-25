@@ -22,9 +22,11 @@ import { macroNameOf } from "../../types/origin.js";
 import {
   eventStreamReadStmt,
   pagedListIsSingleTable,
+  pagedRowReadIsPure,
   pagedRunBodyIsPure,
   pagedRunReadsList,
   pagedRunStmt,
+  returnedListReadIsPure,
 } from "../../util/paged-run.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import {
@@ -301,6 +303,10 @@ export function validatePagedQueryHandlerShape(
         // The event-stream read pages one row's stored events; its body is
         // checked with the read (`event-stream-checks.ts`).
         if (eventStreamReadStmt(h)) continue;
+        // A history read pages one row's trail (`let h = X.history(id)`).
+        if (pagedRowReadIsPure(h)) continue;
+        // A workflow's instances or a projection's rows (`let r = P.all()`).
+        if (returnedListReadIsPure(h)) continue;
         const run = pagedRunStmt(h);
         const runsNamedRead =
           !!run &&

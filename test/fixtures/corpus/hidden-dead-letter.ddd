@@ -63,7 +63,7 @@ system HiddenDeadLetter {
     expect(HallsApi.stuck().items.first().type).toBe("Rung")
 
     // The row's own reads and writes are untouched by the parked reaction.
-    expect(HallsApi.listBellInstances().count()).toBe(0)
+    expect(HallsApi.listBellInstances().items.count()).toBe(0)
     expect(HallsApi.getBellInstance(id: note.id)).toThrow(404)
     expect(HallsApi.getNoteById(id: note.id).heard).toBe(0)
   }

@@ -113,13 +113,13 @@ system WorkflowBlockTransaction {
     // The second send is refused: the first, the state row and the event go too.
     expect(BankApi.startPair(acct: a.id, first: 5, second: -1)).toThrow(422)
     expect(BankApi.getAccountById(id: a.id).bal).toBe(10)
-    expect(BankApi.listPairInstances().count()).toBe(0)
+    expect(BankApi.listPairInstances().items.count()).toBe(0)
     expect(BankApi.listEntries().items.length).toBe(0)
     BankApi.startPair(acct: a.id, first: 5, second: 6)
     expect(BankApi.getAccountById(id: a.id).bal).toBe(21)
     expect(BankApi.getPairInstance(id: a.id).steps).toBe(2)
     expect(BankApi.listEntries().items.length).toBe(1)
-    expect(BankApi.listAuditInstances().count()).toBe(1)
+    expect(BankApi.listAuditInstances().items.count()).toBe(1)
     BankApi.getAuditInstance(id: a.id)
 
     // An error answered before the send, after it, and a success.
@@ -133,7 +133,7 @@ system WorkflowBlockTransaction {
     expect(BankApi.startQuote(n: 0)).toThrow(409)
     expect(BankApi.startQuote(n: 4).value).toBe(8)
     expect(BankApi.startOpen(opened: a.id, n: 0)).toThrow(409)
-    expect(BankApi.listOpenInstances().count()).toBe(0)
+    expect(BankApi.listOpenInstances().items.count()).toBe(0)
     expect(BankApi.startOpen(opened: a.id, n: 3).value).toBe(3)
     expect(BankApi.getOpenInstance(id: a.id).n).toBe(3)
 

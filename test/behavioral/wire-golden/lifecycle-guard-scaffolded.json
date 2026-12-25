@@ -76,15 +76,21 @@
       "method": "GET",
       "path": "/api/projections/held_shipments",
       "status": 200,
-      "body": [
-        {
-          "held": true,
-          "id": "<volatile:key>",
-          "quantity": 3,
-          "reference": "SH-1",
-          "rowVersion": 3
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "held": true,
+            "id": "<volatile:key>",
+            "quantity": 3,
+            "reference": "SH-1",
+            "rowVersion": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 8,
@@ -100,22 +106,34 @@
       "method": "GET",
       "path": "/api/projections/shipments_over?min=3",
       "status": 200,
-      "body": [
-        {
-          "held": true,
-          "id": "<volatile:key>",
-          "quantity": 3,
-          "reference": "SH-1",
-          "rowVersion": 3
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "held": true,
+            "id": "<volatile:key>",
+            "quantity": 3,
+            "reference": "SH-1",
+            "rowVersion": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 10,
       "method": "GET",
       "path": "/api/projections/shipments_over?min=4",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 11,
@@ -245,11 +263,17 @@
       "method": "GET",
       "path": "/api/workflows/receiving/instances",
       "status": 200,
-      "body": [
-        {
-          "crateId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "crateId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 21,
@@ -296,52 +320,58 @@
       "method": "GET",
       "path": "/api/crates/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": [
-              "ops.manage"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "C-2",
+                "before": null,
+                "field": "label"
+              }
             ],
-            "role": null
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
           },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "C-2",
-              "before": null,
-              "field": "label"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "release",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": [
-              "ops.manage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+          {
+            "action": "release",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [],
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
     },
     {
       "seq": 26,
@@ -509,33 +539,39 @@
       "method": "GET",
       "path": "/api/crates/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": [
-              "ops.manage"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "authz ladder probe",
+                "before": null,
+                "field": "label"
+              }
             ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "authz ladder probe",
-              "before": null,
-              "field": "label"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 38,
@@ -893,6 +929,8 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Crate"
           },
@@ -922,6 +960,8 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Crate"
           },
@@ -949,6 +989,8 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Crate"
           },
@@ -976,6 +1018,8 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Crate"
           },
@@ -1005,6 +1049,8 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Crate"
           },
@@ -1032,6 +1078,8 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Crate"
           },
@@ -1059,6 +1107,8 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Crate"
           },
@@ -1086,6 +1136,8 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
+            "subjectId": null,
+            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Crate"
           }

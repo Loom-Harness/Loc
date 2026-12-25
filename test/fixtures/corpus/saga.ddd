@@ -102,7 +102,7 @@ system FulfillmentSaga {
     // that lost its read-back answers 1, and one that never persisted 0.
     let saga = FulfillmentApi.getOrderFulfillmentInstance(id: ord.id)
     expect(saga.attempts).toBe(3)
-    expect(FulfillmentApi.listOrderFulfillmentInstances().count()).toBe(1)
+    expect(FulfillmentApi.listOrderFulfillmentInstances().items.count()).toBe(1)
     // The same row read from a handler body: 3 attempts on the one saga.
     expect(FulfillmentApi.fulfillmentAttempts(orderId: ord.id)).toBe(31)
 

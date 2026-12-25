@@ -67,7 +67,7 @@ system WorkflowPartialStateRow {
     let lockedRead = StockApi.getItemById(id: locked.id)
     expect(lockedRead.status).toBe("z-locked")
     expect(StockApi.getArchiveRunInstance(id: mixed.id)).toThrow(404)
-    expect(StockApi.listArchiveRunInstances().count()).toBe(1)
+    expect(StockApi.listArchiveRunInstances().items.count()).toBe(1)
 
     // The remaining CRUD routes.
     let spare = StockApi.createItem(bin: ok.id, status: "a-open")

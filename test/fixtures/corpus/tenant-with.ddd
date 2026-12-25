@@ -175,7 +175,7 @@ system TenantWith {
     expect(CoreApi.listReminders().items.where(r => r.note == "repriced").count).toBe(1)
     // `remind` has no header gate and a shared event starts it: its instance
     // has no tenant, so nobody reads it.
-    expect(CoreApi.listRemindInstances().count()).toBe(0)
+    expect(CoreApi.listRemindInstances().items.count()).toBe(0)
     expect(CoreApi.getRemindInstance(id: basic.id)).toThrow(404)
     // The invoices' own routes, inside the caller's tenant.
     expect(CoreApi.getInvoiceById(id: a1.id).number).toBe("A-1")

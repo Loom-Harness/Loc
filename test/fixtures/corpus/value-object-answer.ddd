@@ -77,7 +77,7 @@ system ValueObjectAnswer {
     expect(deal.agreed.price).toBe("4.5000")
     expect(deal.agreed.window.from).toBe("2026-01-02T03:04:05Z")
     expect(deal.total).toBe("4.5000")
-    expect(OffersApi.listDealInstances().first().agreed.price).toBe("4.5000")
+    expect(OffersApi.listDealInstances().items.first().agreed.price).toBe("4.5000")
 
     OffersApi.updateOffer(id: o.id, title: "B", terms: { price: "5",
       window: { from: "2026-01-02T03:04:05Z", factor: 1.5 }, fallback: null })

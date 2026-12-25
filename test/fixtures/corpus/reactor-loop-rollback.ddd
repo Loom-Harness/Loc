@@ -99,7 +99,7 @@ system ReactorLoopRollback {
     expect(StockApi.getArchiveBinInstance(id: mixed.id)).toThrow(404)
     let started = StockApi.getArchiveBinInstance(id: ok.id)
     expect(started.bin).toBe(ok.id)
-    expect(StockApi.listArchiveBinInstances().count()).toBe(1)
+    expect(StockApi.listArchiveBinInstances().items.count()).toBe(1)
 
     // The remaining CRUD routes, on rows no reactor touches.
     let spare = StockApi.createItem(bin: ok.id, status: "a-open")

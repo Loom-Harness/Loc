@@ -179,7 +179,7 @@ system WorkflowIf {
     let pinged = RankApi.listNotes()
     expect(pinged.items.where(n => n.text == "followed").count).toBe(1)
     expect(pinged.items.where(n => n.text == "low ping").count).toBe(1)
-    expect(RankApi.listFollowInstances().count()).toBe(2)
+    expect(RankApi.listFollowInstances().items.count()).toBe(2)
 
     // The remaining generated routes.
     let note = RankApi.createNote(text: "manual")

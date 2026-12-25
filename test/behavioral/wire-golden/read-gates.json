@@ -70,12 +70,18 @@
       "method": "GET",
       "path": "/api/projections/order_book",
       "status": 200,
-      "body": [
-        {
-          "code": "O-2",
-          "orderRef": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "O-2",
+            "orderRef": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 6,
@@ -394,20 +400,26 @@
       "method": "GET",
       "path": "/api/projections/order_book",
       "status": 200,
-      "body": [
-        {
-          "code": "O-2",
-          "orderRef": "<uuid>"
-        },
-        {
-          "code": "O-1",
-          "orderRef": "<uuid>"
-        },
-        {
-          "code": "ladder",
-          "orderRef": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "O-1",
+            "orderRef": "<uuid>"
+          },
+          {
+            "code": "O-2",
+            "orderRef": "<uuid>"
+          },
+          {
+            "code": "ladder",
+            "orderRef": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
     },
     {
       "seq": 31,

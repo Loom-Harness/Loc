@@ -169,12 +169,12 @@ system AuditingSystem {
     let o = OrderingApi.createOrder(reference: "R1", quantity: 2)
     OrderingApi.cancelOrder(id: o.id, reason: 3)
     let trail = OrderingApi.getOrderHistory(id: o.id)
-    expect(trail.count).toBe(2)
-    expect(trail.first().action).toBe("create")
+    expect(trail.total).toBe(2)
+    expect(trail.items.first().action).toBe("create")
     let s = OrderingApi.createShipment(code: "SH-1", dispatched: false)
     OrderingApi.dispatchShipment(id: s.id)
     let shipTrail = OrderingApi.getShipmentHistory(id: s.id)
-    expect(shipTrail.skip(shipTrail.count - 1).first().action).toBe("dispatch")
+    expect(shipTrail.items.skip(shipTrail.total - 1).first().action).toBe("dispatch")
   }
 }
 

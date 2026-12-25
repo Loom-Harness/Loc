@@ -11,7 +11,8 @@
 // The ui is scaffolded beside that page, so the probe also reads the
 // scaffolded instance page, which is the same `InstanceView`, and the built-in
 // `Money` where a scaffold shows one: a list cell, the detail rows (one of them
-// absent) and a dashboard tile.
+// absent) and a dashboard tile; and the scaffolded list of instances, two pages
+// of it.
 system InstanceViewUi {
   subdomain Sales {
     context Orders has handlers, dashboard {

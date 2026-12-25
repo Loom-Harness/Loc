@@ -121,11 +121,17 @@
       "method": "GET",
       "path": "/api/workflows/receiving/instances",
       "status": 200,
-      "body": [
-        {
-          "crateId": "<volatile:key>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "crateId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 12,
@@ -218,33 +224,39 @@
       "method": "GET",
       "path": "/api/crates/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": [
-              "ops.manage"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "C-1",
+                "before": null,
+                "field": "label"
+              }
             ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "C-1",
-              "before": null,
-              "field": "label"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 19,
@@ -412,33 +424,39 @@
       "method": "GET",
       "path": "/api/crates/{id}/history",
       "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": [
-              "ops.manage"
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "at": "<timestamp>",
+            "auditId": "<volatile:key>",
+            "changes": [
+              {
+                "after": "authz ladder probe",
+                "before": null,
+                "field": "label"
+              }
             ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "authz ladder probe",
-              "before": null,
-              "field": "label"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+            "correlationId": "<volatile:key>",
+            "operationId": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 31,

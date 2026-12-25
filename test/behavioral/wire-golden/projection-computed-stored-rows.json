@@ -1,0 +1,301 @@
+{
+  "case": "projection-computed-stored-rows",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/parcels",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/parcels/{id}/weigh",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/projections/quotes",
+      "status": 200,
+      "body": [
+        {
+          "charged": "7.2500",
+          "code": "HVY",
+          "dear": false,
+          "half": 3,
+          "parcel": "<uuid>",
+          "twice": "5.0000"
+        }
+      ]
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/projections/bills",
+      "status": 200,
+      "body": [
+        {
+          "code": "HVY",
+          "parcel": "<uuid>",
+          "twice": "5.0000"
+        }
+      ]
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/parcels",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/parcels/{id}/weigh",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/projections/tariff/{id}",
+      "status": 200,
+      "body": {
+        "due": "6.0000",
+        "fee": {
+          "amount": "1.0000",
+          "code": "OLD"
+        },
+        "parcel": "<uuid>",
+        "rate": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/parcels/{id}/weigh",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/projections/tariff/{id}",
+      "status": 200,
+      "body": {
+        "due": "6.0000",
+        "fee": null,
+        "parcel": "<uuid>",
+        "rate": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/projections/tariff",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "due": "2.5000",
+            "fee": {
+              "amount": "7.2500",
+              "code": "HVY"
+            },
+            "parcel": "<uuid>",
+            "rate": 1.5
+          },
+          {
+            "due": "6.0000",
+            "fee": null,
+            "parcel": "<uuid>",
+            "rate": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/workflows/billing/instances/{id}",
+      "status": 200,
+      "body": {
+        "due": "6.0000",
+        "fee": null,
+        "parcel": "<uuid>"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/workflows/billing/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "due": "2.5000",
+            "fee": {
+              "amount": "7.2500",
+              "code": "HVY"
+            },
+            "parcel": "<uuid>"
+          },
+          {
+            "due": "6.0000",
+            "fee": null,
+            "parcel": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/parcels/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/parcels/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Box"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/parcels",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Crate"
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "Box"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 15,
+      "method": "DELETE",
+      "path": "/api/parcels/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "PATCH",
+      "path": "/api/parcels",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/parcels",
+        "instance": "/api/parcels",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/parcels",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/parcels",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/projections/tariff/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Tariff {id} not found",
+        "instance": "/api/projections/tariff/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/workflows/billing/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Billing {id} not found",
+        "instance": "/api/workflows/billing/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/parcels/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Parcel {id} not found",
+        "instance": "/api/parcels/{id}/update",
+        "params": {
+          "type": "Shop.Parcel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

@@ -195,6 +195,17 @@ describe("the rest of the e2e api client's surface", () => {
     expect(await typeOfText(src, `c.field == "name"`)).toBe("p:bool");
   });
 
+  it("history a handler answers is a page of audit entries", async () => {
+    const src = audited(
+      `let h = A.getCustomerHistory(id: "x")  let a = h.items.first().at  let n = h.total`,
+    ).replace(
+      "aggregate Customer is optimisticallyConcurrent, has crud, audited {",
+      "aggregate Customer is changeAudited, has crud {",
+    );
+    expect(await typeOfText(src, "h.items.first().at")).toBe("p:string");
+    expect(await typeOfText(src, "h.total")).toBe("p:int");
+  });
+
   it("a provenanced field reads as its carrier, its lineage as the lineage record", async () => {
     const src = audited(`let o = A.getOrderById(id: "x")  let v = o.tally.value
       let cv = o.tally.lineage.computedValue  let p = o.tally.lineage.inputs.first().path`);

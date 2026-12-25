@@ -74,7 +74,7 @@ system Multitenancy {
     expect(CoreApi.getPlanById(id: basic.id).code).toBe("basic")
     expect(CoreApi.getPublications(key: basic.id).count).toBe(1)
     CoreApi.publishPlan(id: basic.id)
-    expect(CoreApi.listPublications().length).toBe(1)
+    expect(CoreApi.listPublications().items.length).toBe(1)
 
     as { id: "alice", tenantId: "acme", role: "clerk" }
     expect(CoreApi.getPublications(key: basic.id).count).toBe(2)

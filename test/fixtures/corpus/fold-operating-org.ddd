@@ -74,15 +74,15 @@ system FoldOperatingTenant {
     expect(PeopleApi.getPlanViews(key: basic.id).times).toBe(2)
 
     in { tenant: globex }
-    expect(PeopleApi.listPlanViews().length).toBe(0)
+    expect(PeopleApi.listPlanViews().items.length).toBe(0)
     expect(PeopleApi.getPlanViews(key: basic.id)).toThrow(404)
     PeopleApi.viewPlan(id: basic.id)
     expect(PeopleApi.getPlanViews(key: basic.id).times).toBe(1)
-    expect(PeopleApi.listPlanViews().length).toBe(1)
+    expect(PeopleApi.listPlanViews().items.length).toBe(1)
 
     in { tenant: acme }
     expect(PeopleApi.getPlanViews(key: basic.id).times).toBe(2)
-    expect(PeopleApi.listPlanViews().length).toBe(1)
+    expect(PeopleApi.listPlanViews().items.length).toBe(1)
   }
 }
 

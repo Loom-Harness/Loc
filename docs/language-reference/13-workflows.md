@@ -568,13 +568,29 @@ with {:ok, all} <- {:ok, Context.WorkflowInstanceReads.order_fulfillment_instanc
 ```
 ::: end
 
-A `queryHandler` body reads a folded projection's rows too: `P.all()` binds every row, `P.get(k)` the row keyed by `k`, with the read route's 404 when there is none. The handler calls the reader the `GET /projections/<p>[/{key}]` routes call, so the projection's `requires` gate runs first and a tenant-scoped fold's read scope applies. A handler may return the rows as the projection itself (`: P` or `: P[]`); they go out as the projection's wire shape, the one its read routes serve. The read is refused in a `commandHandler` or a workflow body (`loom.projection-read-placement`). A projection's required field reads as its declared type: the fold seeds every new row.
+A handler that answers the rows themselves answers them a page at a time: it is declared `: T paged` (`<W>Instance` for the instances of `W`, a record `has handlers` declares), its body is the read and its `return`, and its route takes `?page=` (from 1) and `?pageSize=` (20 unless given). The rows come in the order of the correlation key, and `total` counts all of them.
+
+```ddd
+queryHandler Fulfillments(): OrderFulfillmentInstance paged {
+  let r = OrderFulfillment.instances()
+  return r
+}
+```
+
+```ts
+// node — GET /fulfillments?page=2&pageSize=20
+{ "items": [{ "orderId": "…", "attempts": 1 }], "page": 2, "pageSize": 20, "total": 21, "totalPages": 2 }
+```
+
+`P.all()` and `P(args).all()` below page the same way, after the projection's `where` and `group by`. A handler that returns either read as a list (`: T[]`) is refused (`loom.instance-read-unpaged`, `loom.projection-read-unpaged`), because the list grows with the data; in a context a frozen backend or a frozen ui serves, which has no page read, it returns the list.
+
+A `queryHandler` body reads a folded projection's rows too: `P.all()` binds every row, `P.get(k)` the row keyed by `k`, with the read route's 404 when there is none. The handler calls the reader the `GET /projections/<p>[/{key}]` routes call, so the projection's `requires` gate runs first and a tenant-scoped fold's read scope applies. A handler may return the rows as the projection itself (`: P` or `: P paged`); they go out as the projection's wire shape, the one its read routes serve. The read is refused in a `commandHandler` or a workflow body (`loom.projection-read-placement`). A projection's required field reads as its declared type: the fold seeds every new row.
 
 A query-time projection (computed per read, no `on(e)` folds) is read the same way on the reference backend (`platform: node`): `P.all()` binds the rows of one that answers rows, `P.get()` the one row of a whole-table aggregation, and `P(args).all()` / `P(args).get()` a parameterised one, its arguments typed against the declared parameters (a `string`, `int`, `long`, `bool` or `X id`). The handler calls the reader the derived `GET /projections/<p>` route calls. A read that does not fit the projection (a key, the wrong arity, `all()` over a one-row aggregation) is `loom.projection-read-shape`. A frozen backend refuses the read in a hand-written handler (`loom.target-frozen-unsupported`) and omits the handlers `handlers` writes, serving the slot through its derived route.
 
 ```ddd
 projection Cheap { from Item where cost < 10 }
-queryHandler ListCheap(): Cheap[] { let r = Cheap.all()  return r }
+queryHandler ListCheap(): Cheap paged { let r = Cheap.all()  return r }
 ```
 
 ```ts
@@ -1214,7 +1230,7 @@ commandHandler ImportOrders(cmd: Import)
 ```ts
 // node
 if (!(currentUser.role === "manager")) throw new ForbiddenError(…);
-if (__entry) await openRateLimits(db, …).take("Sales.ImportOrders", String(currentUser.id), 5, 3600000);
+if (__entry) await countCall(db, "Sales.ImportOrders", String(currentUser.id), 5, 3600000);
 const __response = await db.transaction(async (tx) => { … });
 ```
 
@@ -1240,7 +1256,7 @@ aggregate Report rateLimited(20, per: minutes(1), by: currentUser.id) has crud {
 ```ts
 // node, dispatchExportReportCommand
 if (!(currentUser.role === "agent")) throw new ForbiddenError(…);
-if (__entry) await openRateLimits(db, …).take("Ops.Report.export", String(currentUser.id), 5, 3600000);
+if (__entry) await countCall(db, "Ops.Report.export", String(currentUser.id), 5, 3600000);
 const __response = await db.transaction(async (tx) => { … o.export(); … });
 ```
 

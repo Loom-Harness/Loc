@@ -38,12 +38,12 @@ system FileRefs {
     let read = DocsApi.getAttachmentById(id: a.id)
     expect(read.doc).toBe(null)
     expect(read.scan).toBe(null)
-    expect(DocsApi.listAttachmentFiles().first().title).toBe("spec")
-    expect(DocsApi.listAttachmentFiles().first().doc).toBe(null)
+    expect(DocsApi.listAttachmentFiles().items.first().title).toBe("spec")
+    expect(DocsApi.listAttachmentFiles().items.first().doc).toBe(null)
 
     DocsApi.updateAttachment(id: a.id, title: "spec-v2")
     expect(DocsApi.listAttachments().items.first().title).toBe("spec-v2")
-    expect(DocsApi.listAttachmentFiles().first().doc).toBe(null)
+    expect(DocsApi.listAttachmentFiles().items.first().doc).toBe(null)
   }
 }
 

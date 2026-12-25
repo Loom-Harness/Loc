@@ -66,45 +66,45 @@ system ProjectionJoinChainSys {
     let o4 = OrdersApi.createOrder(code: "O-4", buyer: cy.id)
 
     let rows = OrdersApi.listOrderCard()
-    expect(rows.count()).toBe(4)
+    expect(rows.items.count()).toBe(4)
 
     // The two sides differ, and the region is the seller's, not the buyer's.
-    let first = rows.where(r => r.code == "O-1").first()
+    let first = rows.items.where(r => r.code == "O-1").first()
     expect(first.buyerName).toBe("Ada")
     expect(first.sellerName).toBe("Ben")
     expect(first.sellerRegion).toBe("South")
-    let second = rows.where(r => r.code == "O-2").first()
+    let second = rows.items.where(r => r.code == "O-2").first()
     expect(second.buyerName).toBe("Ben")
     expect(second.sellerName).toBe("Ada")
     expect(second.sellerRegion).toBe("North")
 
     // The seller is there and has no region.
-    let third = rows.where(r => r.code == "O-3").first()
+    let third = rows.items.where(r => r.code == "O-3").first()
     expect(third.sellerName).toBe("Cy")
     expect(third.sellerRegion).toBe(null)
 
     // No seller, so nothing to follow to a region either.
-    let fourth = rows.where(r => r.code == "O-4").first()
+    let fourth = rows.items.where(r => r.code == "O-4").first()
     expect(fourth.buyerName).toBe("Cy")
     expect(fourth.sellerName).toBe(null)
     expect(fourth.sellerRegion).toBe(null)
 
     // The chained join follows the seller's current region.
     OrdersApi.updatePerson(id: ben.id, name: "Ben", region: north.id)
-    let moved = OrdersApi.listOrderCard().where(r => r.code == "O-1").first()
+    let moved = OrdersApi.listOrderCard().items.where(r => r.code == "O-1").first()
     expect(moved.sellerRegion).toBe("North")
 
     // An order that gains a seller gains both joins behind it.  It is the last
     // row, so the update leaves the order of an unordered read alone.
     OrdersApi.updateOrder(id: o4.id, code: "O-4", buyer: cy.id, seller: ben.id)
-    let sold = OrdersApi.listOrderCard().where(r => r.code == "O-4").first()
+    let sold = OrdersApi.listOrderCard().items.where(r => r.code == "O-4").first()
     expect(sold.buyerName).toBe("Cy")
     expect(sold.sellerName).toBe("Ben")
     expect(sold.sellerRegion).toBe("North")
 
     // The region's own row is read, not a copy taken with the join.
     OrdersApi.updateRegion(id: north.id, title: "Far North")
-    let renamed = OrdersApi.listOrderCard().where(r => r.code == "O-2").first()
+    let renamed = OrdersApi.listOrderCard().items.where(r => r.code == "O-2").first()
     expect(renamed.sellerRegion).toBe("Far North")
 
     // The aggregates' own routes beside the read model.
@@ -121,7 +121,7 @@ system ProjectionJoinChainSys {
     OrdersApi.destroyPerson(id: ada.id)
     OrdersApi.destroyRegion(id: south.id)
     let left = OrdersApi.listOrderCard()
-    expect(left.count()).toBe(0)
+    expect(left.items.count()).toBe(0)
   }
 }
 

@@ -71,7 +71,7 @@ system ReactorFailureOrder {
     expect(surveys.total).toBe(1)
     let rated = DeskApi.getAskForRatingInstance(id: ok.id)
     expect(rated.ticket).toBe(ok.id)
-    expect(DeskApi.listAskForRatingInstances().count()).toBe(1)
+    expect(DeskApi.listAskForRatingInstances().items.count()).toBe(1)
 
     // The guard after the create refuses: the create is rolled back.
     let guarded = DeskApi.createTicket(email: "boom@example.test", status: "Open", score: 4)

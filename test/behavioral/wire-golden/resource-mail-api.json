@@ -55,11 +55,17 @@
       "method": "GET",
       "path": "/api/workflows/touch_trail/instances",
       "status": 200,
-      "body": [
-        {
-          "orderRef": "<uuid>"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "orderRef": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,

@@ -101,13 +101,13 @@ system SystemGate {
     expect(traces.items.first().label).toBe("admitted")
 
     // A refused reaction keeps no instance either.
-    expect(DeskApi.listMarkCardInstances().count()).toBe(0)
+    expect(DeskApi.listMarkCardInstances().items.count()).toBe(0)
     expect(DeskApi.getMarkCardInstance(id: c.id)).toThrow(404)
-    expect(DeskApi.listTraceRefusedInstances().count()).toBe(0)
+    expect(DeskApi.listTraceRefusedInstances().items.count()).toBe(0)
     expect(DeskApi.getTraceRefusedInstance(id: c.id)).toThrow(404)
-    expect(DeskApi.listTraceBothInstances().count()).toBe(0)
+    expect(DeskApi.listTraceBothInstances().items.count()).toBe(0)
     expect(DeskApi.getTraceBothInstance(id: c.id)).toThrow(404)
-    expect(DeskApi.listTraceAdmittedInstances().count()).toBe(1)
+    expect(DeskApi.listTraceAdmittedInstances().items.count()).toBe(1)
     DeskApi.getTraceAdmittedInstance(id: c.id)
 
     // The request principal passes the same gate as written.

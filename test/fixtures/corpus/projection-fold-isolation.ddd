@@ -49,7 +49,7 @@ system FoldIsolationSys {
     BillingApi.chargeAccount(id: a.id, amount: "600000000000000.00")
     expect(BillingApi.getAccountById(id: a.id).charges).toBe(2)
     expect(BillingApi.getTotals(key: a.id).total).toBe(before.total)
-    expect(BillingApi.listTotals().count()).toBe(1)
+    expect(BillingApi.listTotals().items.count()).toBe(1)
 
     // The derived surface, so each derived route has a runtime caller.
     expect(BillingApi.listAccounts().items.length).toBe(1)

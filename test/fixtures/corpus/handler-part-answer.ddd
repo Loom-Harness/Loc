@@ -1,0 +1,63 @@
+// A query handler that answers a contained part by itself, one row and a list of
+// them, through the part's own response record: its amounts are encoded and its
+// masked field is null for a caller who may not see it, as inside the
+// aggregate's read.
+system HandlerPartAnswer {
+  roles { manager clerk }
+  user { id: string  role: string }
+  subdomain Shop {
+    context Sales has handlers {
+      aggregate Order {
+        code: string
+        entity Line { sku: string  price: money  cost: money mask unless currentUser.role == manager }
+        lines: Line[]
+        create(code: string) { code := code }
+        operation add(sku: string, price: money, cost: money) {
+          lines += Line { sku: sku, price: price, cost: cost }
+        }
+      }
+      queryHandler FirstLine(order: Order id): LineResponse {
+        let o = Order.get(order)
+        return o.lines.first()
+      }
+      queryHandler Lines(order: Order id): LineResponse[] {
+        let o = Order.get(order)
+        return o.lines
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route GET "/orders/{order}/first-line" -> Sales.FirstLine
+    route GET "/orders/{order}/lines" -> Sales.Lines
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a part answered by itself is encoded, and masked for the caller" against d {
+    as { id: "m", role: "manager" }
+    let o = ShopApi.createOrder(code: "A-1")
+    ShopApi.addOrder(id: o.id, sku: "tea", price: "4.5", cost: "3")
+    ShopApi.addOrder(id: o.id, sku: "mug", price: "9", cost: "6")
+    let first = ShopApi.firstLine(order: o.id)
+    expect(first.sku).toBe("tea")
+    expect(first.price).toBe("4.5000")
+    expect(first.cost).toBe("3.0000")
+    expect(ShopApi.getOrderById(id: o.id).lines.first().price).toBe("4.5000")
+    expect(ShopApi.listOrders().total).toBeGreaterThanOrEqual(1)
+    as { id: "c", role: "clerk" }
+    expect(ShopApi.firstLine(order: o.id).cost).toBe(null)
+    let lines = ShopApi.lines(order: o.id)
+    expect(lines.first().price).toBe("4.5000")
+    expect(lines.first().cost).toBe(null)
+  }
+}
+
+language Domain { term Order { plural: Orders } }

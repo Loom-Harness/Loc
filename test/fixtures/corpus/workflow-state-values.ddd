@@ -63,7 +63,7 @@ system WorkflowStateValues {
     expect(moved.gift.row).toBe(2)
     expect(moved.weight).toBe(1.75)
     expect(moved.total.amount).toBe(ship.total.amount)
-    expect(ShopApi.listShipInstances().count()).toBe(1)
+    expect(ShopApi.listShipInstances().items.count()).toBe(1)
   }
 
   test e2e "a workflow's create reads the signed-in caller" against d {

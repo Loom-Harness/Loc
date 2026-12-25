@@ -81,13 +81,13 @@ system ProjectionParamsSys {
 
     // ── GROUPED: only run r1's rows, one group per `qualifies` ─────────────
     let outcome = RunsApi.listRunOutcome(r: r1.id)
-    expect(outcome.count()).toBe(2)
-    let passing = outcome.where(o => o.qualifies).first()
+    expect(outcome.items.count()).toBe(2)
+    let passing = outcome.items.where(o => o.qualifies).first()
     expect(passing.providers).toBe(2)
     expect(decimal(passing.bestScore)).toBe(9.5)
     let other = RunsApi.listRunOutcome(r: r2.id)
-    expect(other.count()).toBe(1)
-    expect(other.first().providers).toBe(1)
+    expect(other.items.count()).toBe(1)
+    expect(other.items.first().providers).toBe(1)
 
     // ── SINGLETON: the int param bounds the count ──────────────────────────
     expect(RunsApi.getTopRanked(maxRank: 2).providers).toBe(2)
@@ -96,10 +96,10 @@ system ProjectionParamsSys {
 
     // ── REPOSITORY arm: decimal + bool + date together ─────────────────────
     let q = RunsApi.listQualifying(minScore: 7.5, q: true, since: "2026-07-15")
-    expect(q.count()).toBe(2)
-    expect(q.map(x => x.provider).join("|")).toBe("acme|umbrella")
+    expect(q.items.count()).toBe(2)
+    expect(q.items.map(x => x.provider).join("|")).toBe("acme|umbrella")
     let none = RunsApi.listQualifying(minScore: 1, q: false, since: "2026-09-01")
-    expect(none.count()).toBe(0)
+    expect(none.items.count()).toBe(0)
 
     // ── malformed params are refused before any query runs ─────────────────
     // The refusals the wire policy rules for a scalar (`malformed-id`,
@@ -128,7 +128,7 @@ system ProjectionParamsSys {
     RunsApi.destroyMatchResult(id: b.id)
     RunsApi.destroyMatchResult(id: c.id)
     RunsApi.destroyMatchResult(id: d2.id)
-    expect(RunsApi.listRunOutcome(r: r1.id).count()).toBe(0)
+    expect(RunsApi.listRunOutcome(r: r1.id).items.count()).toBe(0)
     RunsApi.destroyRun(id: r1.id)
     RunsApi.destroyRun(id: r2.id)
   }

@@ -79,7 +79,7 @@ system UngatedBuiltinRecords {
     expect(OpsApi.getNoteById(id: n.id).body).toBe("second")
     expect(OpsApi.listNotes().total).toBe(1)
     let runs = OpsApi.listArchiveInstances()
-    expect(runs.length).toBe(1)
+    expect(runs.total).toBe(1)
     OpsApi.destroyNote(id: n.id)
     expect(OpsApi.stuck()).toThrow(403)
     expect(OpsApi.trail()).toThrow(403)

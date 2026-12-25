@@ -108,9 +108,9 @@ system WorkflowEmitterNames {
     // the `Watch` reactor and both `Bill` handlers
     expect(DeskApi.listSeens().total).toBe(3)
     expect(DeskApi.listSeconds().total).toBe(1)
-    expect(DeskApi.listWatchInstances().count()).toBe(1)
+    expect(DeskApi.listWatchInstances().items.count()).toBe(1)
     DeskApi.getWatchInstance(id: o.id)
-    expect(DeskApi.listBillInstances().count()).toBe(1)
+    expect(DeskApi.listBillInstances().items.count()).toBe(1)
     DeskApi.getBillInstance(id: o.id)
   }
 

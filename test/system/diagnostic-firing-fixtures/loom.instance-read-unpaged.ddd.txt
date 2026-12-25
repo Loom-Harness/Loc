@@ -1,0 +1,16 @@
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string  operation poke() { emit Poked { thing: id } } }
+    event Poked { thing: Thing id }
+    workflow Watch {
+      thing: Thing id
+      pokes: int = 0
+      create(p: Poked) by p.thing { pokes := 1 }
+    }
+    queryHandler Watches(): WatchInstance[] {
+      let r = Watch.instances()
+      return r
+    }
+  } }
+}
+language Domain { term Thing { plural: Things } }

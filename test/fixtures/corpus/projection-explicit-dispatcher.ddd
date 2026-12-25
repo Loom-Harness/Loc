@@ -75,7 +75,7 @@ system ExplicitDispatcherSys {
     let o = SalesApi.createOrder(customerId: "c-1", status: "Draft")
     SalesApi.placeOrder(id: o.id)
     expect(SalesApi.getOrderBoard(key: o.id).note).toBe("placed")
-    expect(SalesApi.listOrderBoard().count()).toBe(1)
+    expect(SalesApi.listOrderBoard().items.count()).toBe(1)
     expect(SalesApi.getOrderById(id: o.id).status).toBe("Placed")
     expect(SalesApi.listOrders().items.length).toBe(1)
     SalesApi.updateOrder(id: o.id, customerId: "c-2", status: "Placed")

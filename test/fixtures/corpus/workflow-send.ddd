@@ -236,7 +236,7 @@ system WorkflowSend {
     let c = BankApi.createAccount(name: "c", bal: 0, last: 0)
     BankApi.creditAccount(id: c.id, n: 2)
     BankApi.getNoterInstance(id: c.id)
-    expect(BankApi.listNoterInstances().count()).toBe(3)
+    expect(BankApi.listNoterInstances().items.count()).toBe(3)
     BankApi.debitAccount(id: c.id, n: 1)
     BankApi.setLastAccount(id: c.id, v: 7)
     expect(BankApi.takeAccount(id: c.id, n: 1).value).toBe(0)

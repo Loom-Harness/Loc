@@ -93,7 +93,7 @@ system EphemeralListenersSys {
     expect(receipt.customer).toBe("c-1")
     expect(receipt.bySystem).toBe(true)
     expect(ShopApi.getAcknowledgeInstance(id: ok.id).order).toBe(ok.id)
-    expect(ShopApi.listAcknowledgeInstances().count()).toBe(1)
+    expect(ShopApi.listAcknowledgeInstances().items.count()).toBe(1)
 
     // Shape A, failing: the command answers 2xx with its write committed, the
     // listener's effect is absent, and no delivery row parks.
@@ -108,7 +108,7 @@ system EphemeralListenersSys {
     // delivered after the commit, once.
     ShopApi.shipOrder(id: ok.id)
     expect(ShopApi.getShipments(key: ok.id).shipped).toBe(1)
-    expect(ShopApi.listShipments().count()).toBe(1)
+    expect(ShopApi.listShipments().items.count()).toBe(1)
     expect(ShopApi.stuck().total).toBe(0)
 
     // The remaining derived routes, on rows no listener reacts to.

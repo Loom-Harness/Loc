@@ -1750,7 +1750,22 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/platform/hono/shared/explicit-handlers-builder.ts#emitPagedRunHandler": {
     invariant:
-      "The paged route is emitted only for a handler `routedPagedRun` names, which is either an event-stream read (rendered above the throw) or a paged run; no .ddd input reaches it.",
+      "The aggregate is the one the handler's own `X.history(id)` statement names, which lowering resolved in this context; no .ddd input reaches it.",
+  },
+  "src/platform/hono/shared/explicit-handlers-builder.ts#emitPagedRunHandler$2": {
+    invariant:
+      "The paged route is emitted only for a handler `routedPagedRun` names, which is either a row read — an event stream or an audit trail (rendered above the throw) — or a paged run; no .ddd input reaches it.",
+  },
+  "src/platform/hono/shared/handler-answer.ts#answeredArm": {
+    invariant: "a leaf's tag is one lowering read off the handler's own declared union",
+  },
+  "src/platform/hono/shared/handler-answer.ts#owned": {
+    invariant:
+      "a handler's result names an aggregate, a part of one or a projection; a workflow's rows go out through `answersRaw`",
+  },
+  "src/platform/hono/shared/paged-list-route.ts#pagedListCall": {
+    invariant:
+      "Lowering makes a `projection-let` only for a projection the handler's context declares, and the paged-shape gate runs over the same context.",
   },
   "src/platform/hono/shared/projection-query-routes-builder.ts#buildQueryProjectionsFile": {
     invariant:
@@ -1778,6 +1793,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/projection-query-routes-builder.ts#mikroGroupKeySql": {
     invariant:
       "GroupKeyTransform is the single literal 'startOfDay', and MIKRO_GROUP_KEY_TRANSFORM_SQL is a Record keyed by that type with a startOfDay entry, so the lookup cannot miss. (src/ir/util/projection-aggregate.ts:111,126; src/platform/hono/shared/projection-query-routes-builder.ts:984-989)",
+  },
+  "src/platform/hono/shared/projection-query-routes-builder.ts#rawTableKey": {
+    invariant:
+      "Called only for a `from` over a workflow's instances or a folded projection's rows, and a source without a correlation field keeps no table to read (`loom.projection-workflow-source-not-observable`).",
   },
   "src/platform/hono/shared/projection-query-routes-builder.ts#zodForRow": {
     guardedBy: ["loom.projection-select-duration"],
@@ -1824,6 +1843,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/workflow-builder.ts#historyLet": {
     invariant:
       "A `history-let` names a repository of the same context, and lowering takes its aggregate from that repository, so the aggregate is in `ctx.aggregates`.",
+  },
+  "src/platform/hono/shared/workflow-builder.ts#tenantOfUser": {
+    invariant:
+      "Instances carry a tenant only under a `tenancy using`, and there `tenantSourceOf` answers a source for every deployable: a claim, which names the member, or a header or path, which turns the tenant-switch gate on and with it the operating tenant.",
   },
   "src/platform/hono/shared/workflow-builder.ts#workflowResultTsType": {
     guardedBy: ["loom.workflow-return-type-unsupported"],

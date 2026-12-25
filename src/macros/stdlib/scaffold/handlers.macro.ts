@@ -127,7 +127,7 @@ export default defineMacro({
     "Emits a commandHandler/queryHandler for every operation, create, find, and " +
     "get-by-id read of every aggregate in the context (load/construct via the " +
     "aggregate's repository or factory, then the op-call / find / return).",
-  expand({ target, error }) {
+  expand({ target, error, facts }) {
     const ctx = target as BoundedContext;
     // A name an authored declaration holds is never taken over silently: the
     // scaffold refuses it, leaves that declaration its name and emits nothing
@@ -188,6 +188,10 @@ export default defineMacro({
         ],
       ),
     );
+    // Whether the context's lists are read a page at a time: a frozen backend or
+    // ui reads the whole lists it was frozen with.
+    const pagedLists = facts?.servedLive?.(ctx.name) ?? true;
+    const listOf = { [pagedLists ? "paged" : "array"]: true };
     // The history read: `GetOrderHistory(query) { let h = Orders.history(query.id) }`.
     const histories = historyReadTargets(ctx).filter(
       ({ agg }) =>
@@ -201,7 +205,7 @@ export default defineMacro({
       queryHandler(
         historyHandlerName(agg.name),
         [param(QUERY, namedType(queryRecordName(historyHandlerName(agg.name))))],
-        primType("AuditEntry", { array: true }),
+        primType("AuditEntry", listOf),
         [
           letStmt(
             "h",
@@ -249,7 +253,7 @@ export default defineMacro({
       ]),
     );
     const projectionReads = projections.flatMap(({ projection: p }) => [
-      queryHandler(projectionListHandlerName(p.name), [], namedType(p.name, { array: true }), [
+      queryHandler(projectionListHandlerName(p.name), [], namedType(p.name, listOf), [
         letStmt("result", memberAccess(nameRef(p.name), "all", { call: true, args: [] })),
         returnStmt(nameRef("result")),
       ]),
@@ -298,7 +302,7 @@ export default defineMacro({
       return queryHandler(
         handler,
         params.length > 0 ? [param(QUERY, namedType(queryRecordName(handler)))] : [],
-        namedType(p.name, shape === "many" ? { array: true } : {}),
+        namedType(p.name, shape === "many" ? listOf : {}),
         [letStmt("result", read), returnStmt(nameRef("result"))],
       );
     });
@@ -325,7 +329,7 @@ export default defineMacro({
       queryHandler(
         instanceListHandlerName(w.name),
         [],
-        namedType(instanceRecordName(w.name), { array: true }),
+        namedType(instanceRecordName(w.name), listOf),
         [
           letStmt("result", memberAccess(nameRef(w.name), "instances", { call: true, args: [] })),
           returnStmt(nameRef("result")),

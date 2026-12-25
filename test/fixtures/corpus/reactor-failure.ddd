@@ -65,7 +65,7 @@ system ReactorFailure {
     expect(surveys.total).toBe(1)
     let rated = DeskApi.getAskForRatingInstance(id: ok.id)
     expect(rated.ticket).toBe(ok.id)
-    expect(DeskApi.listAskForRatingInstances().count()).toBe(1)
+    expect(DeskApi.listAskForRatingInstances().items.count()).toBe(1)
 
     // The reactor refuses this one.  The command must still answer 2xx (an
     // e2e call throws on any non-2xx), and its own write must be committed.

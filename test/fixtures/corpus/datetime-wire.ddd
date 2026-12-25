@@ -129,14 +129,14 @@ system DatetimeWire {
     // repository, so slot B's joined `venueOpenedAt` has no row to read.
     BookingApi.softDeleteVenue(id: annex.id)
     let board = BookingApi.listSlotBoard()
-    expect(board.count()).toBe(2)
-    let rowA = board.where(r => r.label == "A").first()
+    expect(board.items.count()).toBe(2)
+    let rowA = board.items.where(r => r.label == "A").first()
     expect(rowA.startsAt).toBe("2024-03-02T09:00:00.050Z")
     expect(rowA.venueOpenedAt).toBe("2024-03-01T10:20:30Z")
     expect(rowA.venueCapacity).toBe(40)
     expect(rowA.venueName).toBe("Hall")
     expect(rowA.venueFee).toBe(2.5)
-    let rowB = board.where(r => r.label == "B").first()
+    let rowB = board.items.where(r => r.label == "B").first()
     expect(rowB.startsAt).toBe("2024-03-01T10:20:30.999Z")
     expect(rowB.venueOpenedAt).toBe(null)
     // The VALUE-TYPED joined member — .NET's `default!` read `0` here.

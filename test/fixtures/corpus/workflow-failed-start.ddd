@@ -38,7 +38,7 @@ system WorkflowFailedStart {
     CrmApi.startOnboarding(customer: c.id, ready: true)
     let started = CrmApi.getOnboardingInstance(id: c.id)
     expect(started.step).toBe(1)
-    expect(CrmApi.listOnboardingInstances().count()).toBe(1)
+    expect(CrmApi.listOnboardingInstances().items.count()).toBe(1)
 
     // The remaining CRUD routes.
     CrmApi.updateCustomer(id: c.id, name: "grace")

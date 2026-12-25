@@ -97,8 +97,8 @@ system ProjectionSys {
     // `*-projection.test.ts` string copies, M-T9.42, which pinned both routes
     // under /api/projections as emitted text): one folded row, the same state.
     let boards = OrdersApi.listOrderBoard()
-    expect(boards.count()).toBe(1)
-    expect(boards.first().status).toBe(Shipped)
+    expect(boards.items.count()).toBe(1)
+    expect(boards.items.first().status).toBe(Shipped)
 
     // The aggregate's own LIST route, beside the projection read.  Two
     // collections over the same lifecycle — one derived, one folded — and the

@@ -1,0 +1,72 @@
+// The row of a folded projection, holding each kind of stored value: a masked
+// money, a decimal, a date, an enum and a value object kept as columns, one of
+// them a decimal.  Every kind leaves the list and the by-key read in its declared
+// form, and the masked one only for a caller who may see it.
+system FoldRow {
+  roles { agent clerk }
+  user { id: string  role: string }
+  subdomain People {
+    context Staff has handlers {
+      enum Tier { Gold Silver }
+      valueObject Addr { street: string  since: datetime  fee: money  rate: decimal }
+      aggregate Employee has crud {
+        name: string
+        tier: Tier
+        home: Addr
+        operation place() { emit Paid { who: id, pay: money("9.00"), rate: 1.5, at: now(), home: home } }
+      }
+      event Paid { who: Employee id, pay: money, rate: decimal, at: datetime, home: Addr }
+      projection Board keyed by who {
+        who: Employee id
+        pay: money mask unless currentUser.role == agent
+        rate: decimal
+        at: datetime?
+        tier: Tier?
+        home: Addr?
+        n: int
+        tags: string[]
+        ok: bool
+        on(p: Paid) { pay := p.pay  rate := p.rate  at := p.at  tier := Gold  home := p.home  n := n + 1  ok := true }
+      }
+    }
+  }
+  api StaffApi has routes(of: People)
+  storage pg { type: postgres }
+  resource st { for: Staff, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Staff]
+    dataSources: [st]
+    serves: StaffApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a folded projection's reads answer the declared row, masked for the caller" against d {
+    as { id: "a", role: "agent" }
+    let e = StaffApi.createEmployee(name: "Ada", tier: Gold, home: { street: "Main", since: "2026-01-01T10:00:00Z", fee: money("2.50"), rate: 0.5 })
+    StaffApi.placeEmployee(id: e.id)
+    let b = StaffApi.getBoard(key: e.id)
+    expect(b.pay).toBe("9.0000")
+    expect(b.rate).toBe(1.5)
+    expect(b.home.since).toBe("2026-01-01T10:00:00Z")
+    expect(b.home.rate).toBe(0.5)
+    expect(b.n).toBe(1)
+    as { id: "b", role: "clerk" }
+    expect(StaffApi.getBoard(key: e.id).pay).toBeNull()
+    expect(StaffApi.listBoard().items.first().pay).toBeNull()
+    expect(StaffApi.listBoard().items.first().tier).toBe(Gold)
+    expect(StaffApi.getBoard(key: "00000000-0000-4000-8000-000000000000")).toThrow(404)
+    StaffApi.updateEmployee(id: e.id, name: "Ada L.", tier: Silver, home: { street: "Side", since: "2026-02-01T10:00:00Z", fee: money("3.00"), rate: 0.25 })
+    expect(StaffApi.getEmployeeById(id: e.id).name).toBe("Ada L.")
+    expect(StaffApi.listEmployees().total).toBe(1)
+    StaffApi.destroyEmployee(id: e.id)
+    expect(StaffApi.getEmployeeById(id: e.id)).toThrow(404)
+    expect(StaffApi.listBoard().items.count()).toBe(1)
+  }
+}
+
+language Domain {
+  term Employee { plural: Employees }
+  term Board { plural: Boards }
+}

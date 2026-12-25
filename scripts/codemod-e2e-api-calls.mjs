@@ -11,8 +11,9 @@
 // Each old call names a request (method and path).  The rewrite finds the route
 // of an api the tested deployable serves that answers the same request, and names
 // it by its operation.  A call no route answers is left as it stands and listed.
-// A second pass writes each enum value by its name, where a call sends one and
-// where an assertion or a comparison reads one.
+// A second pass reads the rows of a list the api answers a page at a time:
+// `running.length` → `running.items.length`.  A third writes each enum value by its
+// name, where a call sends one and where an assertion or a comparison reads one.
 //
 //   npx tsc -b && node scripts/codemod-e2e-api-calls.mjs            every tracked model
 //   … <file>...   these files     … --check   list, change nothing, exit 1 on any
@@ -119,7 +120,7 @@ async function load(source) {
 /** `{ text, missed }`: the rewritten model, and the old calls no route answers. */
 export async function rewriteModel(source) {
   const { text, missed } = await rewriteCalls(source);
-  return { text: await nameEnumValues(text), missed };
+  return { text: await nameEnumValues(await readPageItems(text)), missed };
 }
 
 async function rewriteCalls(source) {
@@ -147,6 +148,57 @@ async function rewriteCalls(source) {
   } finally {
     await drop();
   }
+}
+
+const PAGE_FIELDS = new Set(["items", "page", "pageSize", "total", "totalPages"]);
+
+/** Every read of a page's rows as if the page were the list, through `.items`. */
+async function readPageItems(source) {
+  if (!/\btest\s+e2e\b/.test(source)) return source;
+  const { doc, drop } = await load(source.replaceAll("__PLATFORM__", "node        "));
+  try {
+    if (doc.parseResult.parserErrors.length > 0) return source;
+    const paging = pagedOperations(doc.parseResult.value);
+    const at = [];
+    for (const block of AstUtils.streamAllContents(doc.parseResult.value)) {
+      if (block.$type !== "TestE2E") continue;
+      const paged = new Set();
+      for (const s of block.body) {
+        for (const n of AstUtils.streamAllContents(s)) {
+          if (n.$type !== "PostfixChain" || n.head?.$type !== "NameRef") continue;
+          const held = paged.has(n.head.name);
+          const read = n.suffixes[held ? 0 : 1];
+          if (!read || PAGE_FIELDS.has(read.member) || read.member === undefined) continue;
+          // `<Api>.<operation>(…)`, read on the spot.
+          if (!held && !paging.has(`${n.head.name}.${n.suffixes[0].member}`)) continue;
+          at.push(held ? n.head.$cstNode.end : n.suffixes[0].$cstNode.end);
+        }
+        if (s.$type === "LetStmt") {
+          const t = typeOf(s.expr, envForNode(s.expr));
+          if (t.kind === "generic" && t.ctor === "paged") paged.add(s.name);
+        }
+      }
+    }
+    let text = source;
+    for (const i of at.sort((a, b) => b - a)) text = `${text.slice(0, i)}.items${text.slice(i)}`;
+    return text;
+  } finally {
+    await drop();
+  }
+}
+
+/** The operations of the model that answer a page, as `<Api>.<operation>`. */
+function pagedOperations(root) {
+  const loom = enrichLoomModel(lowerModel(root));
+  return new Set(
+    loom.systems.flatMap((sys) => {
+      const contexts = sys.subdomains.flatMap((m) => m.contexts);
+      return sys.deployables
+        .flatMap((d) => e2eOperations(d, sys.apis, contexts))
+        .filter((o) => o.answer.type?.kind === "genericInstance" && o.answer.type.ctor === "paged")
+        .map((o) => `${o.api}.${o.id}`);
+    }),
+  );
 }
 
 /** Every string of a `test e2e` block over an api that stands for an enum value,

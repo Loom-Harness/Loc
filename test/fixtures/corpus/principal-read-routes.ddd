@@ -80,8 +80,8 @@ system PrincipalRoutes {
     expect(WorkApi.byRetrieval().total).toBe(2)
 
     let readers = WorkApi.listJobReaders()
-    expect(readers.count()).toBe(3)
-    expect(readers.first().reader).toBe("admin")
+    expect(readers.items.count()).toBe(3)
+    expect(readers.items.first().reader).toBe("admin")
   }
 }
 

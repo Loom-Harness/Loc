@@ -74,14 +74,14 @@ system EventOrg {
     expect(CoreApi.listPlans().total).toBe(1)
     expect(CoreApi.getPlanById(id: basic.id).code).toBe("basic")
     // The fold row of acme's notes is acme's: globex has none until it notes.
-    expect(CoreApi.listNotes().length).toBe(0)
+    expect(CoreApi.listNotes().items.length).toBe(0)
     expect(CoreApi.getNotes(key: basic.id)).toThrow(404)
     CoreApi.notePlan(id: basic.id)
     expect(CoreApi.getNotes(key: basic.id).count).toBe(1)
 
     as { id: "alice", tenantId: "acme", role: "clerk" }
     expect(CoreApi.getNotes(key: basic.id).count).toBe(2)
-    expect(CoreApi.listNotes().length).toBe(1)
+    expect(CoreApi.listNotes().items.length).toBe(1)
     expect(CoreApi.getInvoiceById(id: inv.id).number).toBe("A-1")
     CoreApi.updateInvoice(id: inv.id, number: "A-1b")
     expect(CoreApi.listInvoices().total).toBe(1)

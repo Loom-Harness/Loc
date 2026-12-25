@@ -25,6 +25,7 @@ import { isMoneyTypeRef } from "../../../util/money-algebra.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
+import type { MacroFacts } from "../../api/define.js";
 import type {
   Aggregate,
   Area,
@@ -34,8 +35,21 @@ import type {
   Ui,
   Workflow,
 } from "../../api/index.js";
-import { area, boolLit, callExpr, modelTextExpr, page, stringLit } from "../../api/index.js";
 import {
+  area,
+  assignStmt,
+  binaryExpr,
+  boolLit,
+  callExpr,
+  intLit,
+  modelTextExpr,
+  nameRefExpr,
+  page,
+  stringLit,
+} from "../../api/index.js";
+import {
+  HISTORY_PAGE,
+  historyPages,
   listReadGateForAggregate,
   listShapeForAggregate,
   scaffoldDetailsParts,
@@ -131,8 +145,13 @@ export function scaffoldApiOf(
  *  (`src/pages/orders/list.tsx`).  The emitted component / module identifiers
  *  are the aggregate-qualified `OrderList` form via `pageEmitName`.  See
  *  https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/unfoldable-page-scaffolding.md. */
-export function areaForAggregate(agg: Aggregate, ui: Ui, api?: string): Area {
-  return area(plural(agg.name), pagesForAggregate(agg, ui, api));
+export function areaForAggregate(
+  agg: Aggregate,
+  ui: Ui,
+  api: string | undefined,
+  facts: MacroFacts | undefined,
+): Area {
+  return area(plural(agg.name), pagesForAggregate(agg, ui, api, facts));
 }
 
 /** Whether the aggregate's `all` read is the paged `Paged<T>` findAll (M-T2.6)
@@ -175,8 +194,20 @@ function isTenantRegistry(agg: Aggregate): boolean {
 
 /** `api`, when set, is the api the pages read through (`pages(of: [SalesApi])`):
  *  the list and the record are read as that api's operations. */
-export function pagesForAggregate(agg: Aggregate, ui: Ui, routed?: string): Page[] {
+export function pagesForAggregate(
+  agg: Aggregate,
+  ui: Ui,
+  routed?: string,
+  facts?: MacroFacts,
+): Page[] {
   const api = routed;
+  const pagedHistory = historyPages(agg, api, facts?.servedLive);
+  const stepHistory = (name: string, op: "+" | "-") => ({
+    name,
+    stmts: [
+      assignStmt(HISTORY_PAGE.state, binaryExpr(nameRefExpr(HISTORY_PAGE.state), op, intLit(1))),
+    ],
+  });
   const pluralSnake = routeSegmentFor(agg.name);
   const aggName = agg.name;
   const apiHandle = api ? undefined : firstApiHandle(ui);
@@ -243,9 +274,16 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, routed?: string): Page
           api,
           withOperations: true,
           withDelete: uiReadsThroughApis(ui),
+          pagedHistory,
         }),
         { name: "testid", value: stringLit(`${pluralSnake}-detail`) },
       ]),
+      ...(pagedHistory
+        ? {
+            state: [{ name: HISTORY_PAGE.state, type: "int", init: 1 } as const],
+            actions: [stepHistory(HISTORY_PAGE.back, "-"), stepHistory(HISTORY_PAGE.next, "+")],
+          }
+        : {}),
       menu: { hidden: boolLit(true) },
     }),
   ];
@@ -296,7 +334,11 @@ export function workflowIsObservable(wf: Workflow): boolean {
  *  are born from triggers, not a form).  Mirrors `pagesForAggregate`'s
  *  List/Detail; the bodies are built by `scaffoldInstanceList` /
  *  `scaffoldInstanceDetails` in `_body-builders.ts`. */
-export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[] {
+export function pagesForWorkflowInstances(
+  wf: Workflow,
+  routed?: string,
+  facts?: MacroFacts,
+): Page[] {
   // `has handlers` writes `List<W>Instances` / `Get<W>Instance`; the pages read them as the api's
   // routes when a routing api exists.
   const ctx = wf.$container as BoundedContext | undefined;
@@ -305,6 +347,8 @@ export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[]
     headerCalls(ctx.header).some((c) => c.name === "handlers") &&
     instanceReadTargets(ctx).some((t) => t.workflow === wf);
   const api = handled ? routed : undefined;
+  // `List<W>Instances` answers a page wherever live targets alone read it.
+  const paged = api !== undefined && (facts?.servedLive?.(ctx?.name ?? "") ?? true);
   const slug = snake(wf.name);
   const wfName = wf.name;
   // The workflow's HEADER gate guards `GET /workflows/<wf>/instances[/{id}]`
@@ -326,7 +370,8 @@ export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[]
       name: `${upperFirst(wfName)}InstancesList`,
       route: `/workflows/${slug}/instances`,
       requires: gate(),
-      body: scaffoldInstanceList(wf, api),
+      body: scaffoldInstanceList(wf, api, paged),
+      ...(paged ? { state: [{ name: "pageNum", type: "int", init: 1 } as const] } : {}),
       menu: {
         section: stringLit("Workflows"),
         label: stringLit(`${humanize(wfName)} Instances`),

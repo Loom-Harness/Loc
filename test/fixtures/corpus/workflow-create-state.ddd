@@ -146,7 +146,7 @@ system WorkflowCreateState {
     // ② The row it allocated. One row, because one order
     // has been enrolled.
     let running = FulfilApi.listFulfillmentInstances()
-    expect(running.length).toBe(1)
+    expect(running.items.length).toBe(1)
 
     // ③ The same row by its CORRELATION key — the order's id, which is what
     // `by`-less name-matching routes on.
@@ -183,7 +183,7 @@ system WorkflowCreateState {
     // by a param of the matching name.
     FulfilApi.raiseEscalation(order: ord.id)
     let escalations = FulfilApi.listEscalationInstances()
-    expect(escalations.length).toBe(1)
+    expect(escalations.items.length).toBe(1)
     let esc = FulfilApi.getEscalationInstance(id: ord.id)
     expect(esc.escalatedOrder).toBe(ord.id)
     expect(esc.level).toBe(1)
@@ -197,7 +197,7 @@ system WorkflowCreateState {
     expect(orders.total).toBe(1)
     // The enrolled order survived, and so did its saga row.
     let stillRunning = FulfilApi.listFulfillmentInstances()
-    expect(stillRunning.length).toBe(1)
+    expect(stillRunning.items.length).toBe(1)
   }
 }
 

@@ -7,6 +7,7 @@
 // renderer both read this list, so a call that validates is a call that sends
 // the request the route parses.
 
+import { factsFor } from "../../platform/metadata.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { PAGING_CONTROLS } from "../../util/paging-controls.js";
 import { isRequiredCreateInput } from "../enrich/wire-projection.js";
@@ -22,6 +23,7 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
+import { pagesInReadOrder } from "../util/paged-run.js";
 import { resolvedRouteOperations, workflowStartRoutes } from "../util/route-operations.js";
 import {
   apisServedBy,
@@ -121,6 +123,11 @@ export interface E2eOperation {
   readonly sendsRecord: boolean;
   /** What it answers when it succeeds. */
   readonly answer: E2eAnswer;
+  /** The answer is declared a page, and the deployable sends its rows as a
+   *  plain list: a frozen backend serves a workflow's instances, a
+   *  projection's rows and a row's history from the derived read, which has no
+   *  page.  The test client makes the page, so a test reads one everywhere. */
+  readonly rowsOnly: boolean;
 }
 
 /** `body`: the JSON value itself, the `{ id }` object an `X id` result crosses
@@ -142,38 +149,42 @@ const PAGING_WIRE: Readonly<Record<(typeof PAGING_CONTROLS)[number], string>> = 
   sortDir: "dir",
 };
 
-const pagingParams = (): E2eParam[] =>
-  PAGING_CONTROLS.map((name) => ({
-    name,
-    type: {
-      kind: "primitive",
-      name: name === "page" || name === "pageSize" ? "int" : "string",
-    },
-    source: "query",
-    wire: PAGING_WIRE[name],
-    required: false,
-  }));
+const pagingParams = (h: CommandHandlerIR | QueryHandlerIR): E2eParam[] =>
+  PAGING_CONTROLS.filter((name) => PAGING_WIRE[name] === name || !pagesInReadOrder(h)).map(
+    (name) => ({
+      name,
+      type: {
+        kind: "primitive",
+        name: name === "page" || name === "pageSize" ? "int" : "string",
+      },
+      source: "query",
+      wire: PAGING_WIRE[name],
+      required: false,
+    }),
+  );
 
 /** The operations `d` answers, over the apis it serves: per api its routes in
  *  written order, then its workflow starts. */
 export function e2eOperations(
-  d: Pick<DeployableIR, "serves">,
+  d: Pick<DeployableIR, "serves" | "platform">,
   apis: readonly ApiIR[],
   contexts: readonly BoundedContextIR[],
 ): E2eOperation[] {
   return apisServedBy(d as DeployableIR, apis).flatMap((api) => {
     const out: E2eOperation[] = [];
+    const frozen = factsFor(d.platform)?.frozen === true;
     const add = (op: E2eOperation): void => {
       if (!out.some((o) => o.id === op.id)) out.push(op);
     };
     for (const r of resolvedRouteOperations(api.routes, contexts)) {
       const { handler } = r.routed;
+      const rowsOnly = frozen && routedPagedRun(handler) && pagesInReadOrder(handler);
       add({
         api: api.name,
         id: r.operation.id,
         method: r.operation.method,
         path: r.operation.path,
-        params: routedParams(r.route, handler, r.context),
+        params: routedParams(r.route, handler, r.context, rowsOnly),
         context: r.context,
         routed: { route: r.route, handler },
         ...(r.routed.kind === "command" && r.routed.start
@@ -185,6 +196,7 @@ export function e2eOperations(
           ...routeSuccess(api, r.route, handler),
           ...(handler.returnType ? { type: handler.returnType } : {}),
         },
+        rowsOnly,
       });
     }
     for (const s of workflowStartRoutes(api.routes, contexts)) {
@@ -205,6 +217,7 @@ export function e2eOperations(
         sendsRecord: true,
         readsIfMatch: false,
         answer: commandAnswer(s.workflow),
+        rowsOnly: false,
       });
     }
     return out;
@@ -221,6 +234,7 @@ function routedParams(
   route: RouteIR,
   handler: CommandHandlerIR | QueryHandlerIR,
   ctx: BoundedContextIR,
+  rowsOnly: boolean,
 ): E2eParam[] {
   // A merge patch may leave any of its fields out.
   const patched = handlerPatchedTypes(ctx, handler);
@@ -238,5 +252,5 @@ function routedParams(
       }),
     ),
   );
-  return routedPagedRun(handler) ? [...out, ...pagingParams()] : out;
+  return routedPagedRun(handler) && !rowsOnly ? [...out, ...pagingParams(handler)] : out;
 }

@@ -1,0 +1,360 @@
+{
+  "case": "projection-fold-row",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/employees",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/employees/{id}/place",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/projections/board/{id}",
+      "status": 200,
+      "body": {
+        "at": "<timestamp>",
+        "home": {
+          "fee": "2.5000",
+          "rate": 0.5,
+          "since": "<timestamp>",
+          "street": "Main"
+        },
+        "n": 1,
+        "ok": true,
+        "pay": "9.0000",
+        "rate": 1.5,
+        "tags": [],
+        "tier": "Gold",
+        "who": "<uuid>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/projections/board/{id}",
+      "status": 200,
+      "body": {
+        "at": "<timestamp>",
+        "home": {
+          "fee": "2.5000",
+          "rate": 0.5,
+          "since": "<timestamp>",
+          "street": "Main"
+        },
+        "n": 1,
+        "ok": true,
+        "pay": null,
+        "rate": 1.5,
+        "tags": [],
+        "tier": "Gold",
+        "who": "<uuid>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/projections/board",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "at": "<timestamp>",
+            "home": {
+              "fee": "2.5000",
+              "rate": 0.5,
+              "since": "<timestamp>",
+              "street": "Main"
+            },
+            "n": 1,
+            "ok": true,
+            "pay": null,
+            "rate": 1.5,
+            "tags": [],
+            "tier": "Gold",
+            "who": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/projections/board",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "at": "<timestamp>",
+            "home": {
+              "fee": "2.5000",
+              "rate": 0.5,
+              "since": "<timestamp>",
+              "street": "Main"
+            },
+            "n": 1,
+            "ok": true,
+            "pay": null,
+            "rate": 1.5,
+            "tags": [],
+            "tier": "Gold",
+            "who": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/projections/board/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Board {id} not found",
+        "instance": "/api/projections/board/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/employees/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "home": {
+          "fee": "3.0000",
+          "rate": 0.25,
+          "since": "<timestamp>",
+          "street": "Side"
+        },
+        "id": "<volatile:key>",
+        "name": "Ada L.",
+        "tier": "Silver"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/employees",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "home": {
+              "fee": "3.0000",
+              "rate": 0.25,
+              "since": "<timestamp>",
+              "street": "Side"
+            },
+            "id": "<volatile:key>",
+            "name": "Ada L.",
+            "tier": "Silver"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "DELETE",
+      "path": "/api/employees/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Employee {id} not found",
+        "instance": "/api/employees/{id}",
+        "params": {
+          "type": "Staff.Employee"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/projections/board",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "at": "<timestamp>",
+            "home": {
+              "fee": "2.5000",
+              "rate": 0.5,
+              "since": "<timestamp>",
+              "street": "Main"
+            },
+            "n": 1,
+            "ok": true,
+            "pay": null,
+            "rate": 1.5,
+            "tags": [],
+            "tier": "Gold",
+            "who": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "PATCH",
+      "path": "/api/employees",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/employees",
+        "instance": "/api/employees",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/employees",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/employees",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/projections/board/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Board {id} not found",
+        "instance": "/api/projections/board/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/employees/{id}/place",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Employee {id} not found",
+        "instance": "/api/employees/{id}/place",
+        "params": {
+          "type": "Staff.Employee"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/employees/{id}/place",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Employee {id} not found",
+        "instance": "/api/employees/{id}/place",
+        "params": {
+          "type": "Staff.Employee"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/employees/{id}/place",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Employee {id} not found",
+        "instance": "/api/employees/{id}/place",
+        "params": {
+          "type": "Staff.Employee"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

@@ -104,7 +104,7 @@ system ProjectionDocumentAggregation {
     let empty = CmsApi.getArticleVolume()
     expect(empty.articles).toBe(0)
     let noRows = CmsApi.listArticleTitles()
-    expect(noRows.count()).toBe(0)
+    expect(noRows.items.count()).toBe(0)
 
     let a = CmsApi.createArticle(title: "First", viewCount: 3)
     CmsApi.createArticle(title: "Second", viewCount: 7)
@@ -118,7 +118,7 @@ system ProjectionDocumentAggregation {
     // paths: they must agree on the row count, and the per-row arm must carry
     // real field values rather than nulls.
     let rows = CmsApi.listArticleTitles()
-    expect(rows.count()).toBe(3)
+    expect(rows.items.count()).toBe(3)
 
     // NOTHING HERE ASSERTS WHICH ROW COMES FIRST.  Neither projection declares
     // `order by`, so row order is unspecified — and it genuinely varies: the
@@ -130,7 +130,7 @@ system ProjectionDocumentAggregation {
     // what they actually promise, which is the COUNT.
     CmsApi.updateArticle(id: a.id, title: "First Revised", viewCount: 4)
     expect(CmsApi.getArticleVolume().articles).toBe(3)
-    expect(CmsApi.listArticleTitles().count()).toBe(3)
+    expect(CmsApi.listArticleTitles().items.count()).toBe(3)
 
     // The blob round-trip, addressed by id: `update` rewrote the jsonb and the
     // hydrating read must see the new values.
@@ -148,7 +148,7 @@ system ProjectionDocumentAggregation {
     let afterDelete = CmsApi.getArticleVolume()
     expect(afterDelete.articles).toBe(2)
     let rowsAfter = CmsApi.listArticleTitles()
-    expect(rowsAfter.count()).toBe(2)
+    expect(rowsAfter.items.count()).toBe(2)
   }
 }
 

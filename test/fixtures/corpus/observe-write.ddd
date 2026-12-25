@@ -111,7 +111,7 @@ system ObserveWriteSys {
     expect(ShopApi.listOrders().total).toBe(1)
     expect(ShopApi.getTrail(key: p.id).changes).toBe(1)
     expect(ShopApi.getTrail(key: p.id).lastAfter).toBe(1)
-    expect(ShopApi.listTrail().count()).toBe(2)
+    expect(ShopApi.listTrail().items.count()).toBe(2)
   }
 }
 

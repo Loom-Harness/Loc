@@ -152,7 +152,7 @@ system FailStatement {
     expect(BankApi.getAccountById(id: a.id).bal).toBe(25)
     expect(BankApi.getAccountById(id: b.id).bal).toBe(13)
     expect(BankApi.listEntries().items.length).toBe(1)
-    expect(BankApi.listAuditInstances().count()).toBe(1)
+    expect(BankApi.listAuditInstances().items.count()).toBe(1)
     BankApi.getAuditInstance(id: b.id)
 
     // The remaining generated routes.

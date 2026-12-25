@@ -307,13 +307,13 @@ system Mem {
     as { id: "tia", tenantId: "acme", email: "tia@x.test", emailVerified: true }
     MemApi.renameMember(id: t.id, to: "Tessa")
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(MemApi.getMemberHistory(id: t.id).count).toBe(2)
+    expect(MemApi.getMemberHistory(id: t.id).total).toBe(2)
     as { id: "anon", tenantId: "acme" }
     expect(MemApi.getMemberHistory(id: t.id)).toThrow(403)
     as { id: "tia", tenantId: "acme", email: "tia@x.test", emailVerified: true }
     MemApi.createMemberErasure(user: "tia")
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
-    expect(MemApi.getMemberHistory(id: t.id).where(e => e.action == "rename").count).toBe(1)
+    expect(MemApi.getMemberHistory(id: t.id).items.where(e => e.action == "rename").count).toBe(1)
   }
 
   test e2e "an operator erases one membership through its own route" against d {

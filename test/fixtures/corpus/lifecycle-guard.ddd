@@ -169,7 +169,7 @@ system LifecycleGuard {
     // carried `R.principalLessSubscriberCrash`.
     WarehouseApi.releaseCrate(id: crate.id)
     // The release started one Receiving instance, keyed on the crate.
-    expect(WarehouseApi.listReceivingInstances().count()).toBe(1)
+    expect(WarehouseApi.listReceivingInstances().items.count()).toBe(1)
     WarehouseApi.getReceivingInstance(id: crate.id)
 
     // The ungated COLLECTION reads. Cheap, but they are the only assertion
@@ -196,7 +196,7 @@ system LifecycleGuard {
 
   test e2e "the audited crate's trail holds its create" against d {
     let crate = WarehouseApi.createCrate(label: "C-1")
-    expect(WarehouseApi.getCrateHistory(id: crate.id).first().action).toBe("create")
+    expect(WarehouseApi.getCrateHistory(id: crate.id).items.first().action).toBe("create")
   }
 
   api WarehouseApi has routes(of: Ops)

@@ -231,13 +231,19 @@
       "method": "GET",
       "path": "/api/projections/payments",
       "status": 200,
-      "body": [
-        {
-          "count": 1,
-          "employee": "<uuid>",
-          "total": 40
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "count": 1,
+            "employee": "<uuid>",
+            "total": 40
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 16,
@@ -331,13 +337,19 @@
       "method": "GET",
       "path": "/api/all-payments",
       "status": 200,
-      "body": [
-        {
-          "count": 1,
-          "employee": "<uuid>",
-          "total": 40
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "count": 1,
+            "employee": "<uuid>",
+            "total": 40
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 19,
@@ -493,13 +505,19 @@
       "method": "GET",
       "path": "/api/projections/payments",
       "status": 200,
-      "body": [
-        {
-          "count": 1,
-          "employee": "<uuid>",
-          "total": null
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "count": 1,
+            "employee": "<uuid>",
+            "total": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 25,
@@ -696,13 +714,19 @@
       "method": "GET",
       "path": "/api/all-payments",
       "status": 200,
-      "body": [
-        {
-          "count": 1,
-          "employee": "<uuid>",
-          "total": null
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "count": 1,
+            "employee": "<uuid>",
+            "total": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 31,

@@ -274,6 +274,12 @@ function servedObserver(event: "onRead" | "onDisclose", kind: string): Capabilit
           { name: "action", value: command("name") },
           { name: "commandId", value: command("id") },
           { name: "fields", value: served("fields") },
+          ...(event === "onDisclose"
+            ? [
+                { name: "subjectType", value: served("subjectType") },
+                { name: "subjectId", value: served("subjectId") },
+              ]
+            : []),
           { name: "actor", value: memberAccess(nameRef("currentUser"), PRINCIPAL_COPY_MEMBER) },
           { name: "at", value: nowExpr() },
         ],
@@ -289,6 +295,7 @@ function servedObserver(event: "onRead" | "onDisclose", kind: string): Capabilit
  *   observe onDisclose {
  *     AuditEntry.create(kind: disclosure, targetType: served.shape, targetId: served.id,
  *       action: command.name, commandId: command.id, fields: served.fields,
+ *       subjectType: served.subjectType, subjectId: served.subjectId,
  *       actor: currentUser.copy, at: now())
  *   } */
 function buildDisclosureAudited(): Capability {

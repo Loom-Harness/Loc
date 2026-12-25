@@ -22,6 +22,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
+import { listedRows } from "./support/listed-rows.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
 
@@ -276,7 +277,7 @@ describe.skipIf(!ENABLED)(`cross-deployable broker delivery (channels-e2e, ${LEG
       async () => {
         const res = await fetch(`http://localhost:${SHIP_PORT}/api/workflows/fulfil/instances`);
         if (!res.ok) return false;
-        const instances = (await res.json()) as { orderId: string }[];
+        const instances = listedRows<{ orderId: string }>(await res.json());
         return instances.some((i) => i.orderId === id);
       },
       10_000,

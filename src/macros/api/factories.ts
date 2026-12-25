@@ -198,7 +198,7 @@ export function primType(
     | "string"
     /** The built-in record a history read answers. */
     | "AuditEntry",
-  opts: { array?: boolean; optional?: boolean } = {},
+  opts: { array?: boolean; optional?: boolean; paged?: boolean } = {},
 ): TypeRef {
   const origin = currentOrigin();
   const prim: PrimitiveType = tag(mkPrimitiveType({ $type: "PrimitiveType", name }), origin);
@@ -206,7 +206,7 @@ export function primType(
     mkTypeRef({
       $type: "TypeRef",
       base: prim,
-      ctors: [],
+      ctors: opts.paged ? ["paged"] : [],
       alternatives: [],
       array: opts.array ?? false,
       optional: opts.optional ?? false,
@@ -321,20 +321,24 @@ export function field(
     provenanced?: boolean;
     access?: FieldAccess;
     default?: Expression;
-    /** The classification tags of `sensitive(<tags…>)`. */
-    sensitive?: readonly string[];
+    /** `sensitive(<tags…>) of <subject>`: the classification tags, and the
+     *  reference that names whose data it is, or `this` for the row itself. */
+    sensitive?: { readonly tags: readonly string[]; readonly of: string };
     /** The `mask unless <expr>` read mask. */
     maskUnless?: Expression;
   } = {},
 ): Property {
   const origin = currentOrigin();
-  const sensitivity: SensitivityClause | undefined =
-    opts.sensitive && opts.sensitive.length > 0
-      ? tag(
-          mkAst<SensitivityClause>({ $type: "SensitivityClause", tags: [...opts.sensitive] }),
-          origin,
-        )
-      : undefined;
+  const sensitivity: SensitivityClause | undefined = opts.sensitive
+    ? tag(
+        mkAst<SensitivityClause>({
+          $type: "SensitivityClause",
+          tags: [...opts.sensitive.tags],
+          subject: opts.sensitive.of,
+        }),
+        origin,
+      )
+    : undefined;
   const prop: Property = tag(
     mkProperty({
       $type: "Property",

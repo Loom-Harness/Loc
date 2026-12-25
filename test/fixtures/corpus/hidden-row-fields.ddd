@@ -45,7 +45,38 @@ system HiddenRowFields {
         }
       }
 
-      queryHandler AllCodes(): Codes[] {
+      // A money or value-object state is converted between its columns and the
+      // body, so these answers are built field by field: the row a start
+      // returns, the stored row and the folded stream.
+      valueObject Lock { brand: string  bolts: int }
+      workflow Fit {
+        doorId: Door id
+        cost: money
+        lock: Lock
+        floor: money internal
+        margin: money secret
+        create(doorId: Door id, cost: money, lock: Lock): Fit {
+          cost := cost
+          lock := lock
+          floor := cost * 2
+          margin := cost * 3
+          return this
+        }
+      }
+      event Fitted { door: Door id, cost: money, lock: Lock, pin: string secret }
+      workflow FitLog persistedAs: eventLog {
+        doorId: Door id
+        cost: money
+        lock: Lock
+        floor: money internal
+        pin: string secret
+        create(doorId: Door id, cost: money, lock: Lock) {
+          emit Fitted { door: doorId, cost: cost, lock: lock, pin: "k-pin" }
+        }
+        apply(e: Fitted) { cost := e.cost  lock := e.lock  floor := e.cost * 2  pin := e.pin }
+      }
+
+      queryHandler AllCodes(): Codes paged {
         let rows = Codes.all()
         return rows
       }
@@ -102,8 +133,8 @@ system HiddenRowFields {
 
     // Computed from the `internal` column, which stays out itself.
     expect(DoorsApi.getCodes(key: door.id).double).toBe(14)
-    expect(DoorsApi.listCodes().first().name).toBe("north")
-    expect(DoorsApi.allCodes().first().double).toBe(14)
+    expect(DoorsApi.listCodes().items.first().name).toBe("north")
+    expect(DoorsApi.allCodes().items.first().double).toBe(14)
     expect(DoorsApi.anyCode().double).toBe(14)
     expect(DoorsApi.someCodes(all: true).first().double).toBe(14)
     expect(DoorsApi.someCodes(all: false).first().double).toBe(14)
@@ -112,13 +143,28 @@ system HiddenRowFields {
 
     // The workflow compared the stored secret and added the internal weight.
     expect(DoorsApi.getWatchInstance(id: door.id).entries).toBe(7)
-    expect(DoorsApi.listWatchInstances().count()).toBe(1)
+    expect(DoorsApi.listWatchInstances().items.count()).toBe(1)
     expect(DoorsApi.getDoorById(id: door.id).name).toBe("north")
     expect(DoorsApi.listDoors().count()).toBe(1)
+  }
+
+  test e2e "a converted workflow state answers no hidden field either" against d {
+    let door = DoorsApi.installDoor(name: "south", code: "k-hidden")
+    let started = DoorsApi.startFit(doorId: door.id, cost: "5", lock: { brand: "abus", bolts: 3 })
+    expect(started.cost).toBe("5.0000")
+    expect(started.lock.brand).toBe("abus")
+    expect(DoorsApi.getFitInstance(id: door.id).cost).toBe("5.0000")
+    expect(DoorsApi.listFitInstances().items.first().lock.brand).toBe("abus")
+
+    DoorsApi.startFitLog(doorId: door.id, cost: "5", lock: { brand: "abus", bolts: 3 })
+    expect(DoorsApi.getFitLogInstance(id: door.id).cost).toBe("5.0000")
+    expect(DoorsApi.listFitLogInstances().items.first().lock.brand).toBe("abus")
   }
 }
 
 language Domain {
   term Door { plural: Doors }
   term Codes { plural: Codeses }
+  term Fit { plural: Fits }
+  term FitLog { plural: FitLogs }
 }

@@ -105,7 +105,7 @@ system TenantNamedGate {
     in { tenant: globex, reason: "ticket 8104" }
     let n = BooksApi.createNote(text: "checked")
     BooksApi.updateNote(id: n.id, text: "checked twice")
-    expect(BooksApi.getNoteHistory(id: n.id).length).toBe(2)
+    expect(BooksApi.getNoteHistory(id: n.id).total).toBe(2)
   }
 }
 

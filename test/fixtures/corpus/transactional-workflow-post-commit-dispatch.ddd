@@ -119,7 +119,7 @@ system TransactionalWorkflowPostCommitDispatch {
     expect(afterOnce.total).toBe(1)
     let seen = LedgerApi.getAuditById(id: afterOnce.items.first().id)
     expect(seen.peerBalance).toBe(110)
-    expect(LedgerApi.listOnDebitInstances().count()).toBe(1)
+    expect(LedgerApi.listOnDebitInstances().items.count()).toBe(1)
     LedgerApi.getOnDebitInstance(id: a.id)
 
     // The rolled-back run: `a`'s debit was saved and its `Debited` drained

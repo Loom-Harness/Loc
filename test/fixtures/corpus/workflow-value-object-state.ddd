@@ -68,7 +68,7 @@ system WorkflowValueObjectState {
     let p = HiringApi.createPerson(handle: "dana")
     HiringApi.startHire(who: p.id, contact: { name: "Dana", phone: "555", tier: Gold },
       terms: { pay: "4.5", range: { low: 1.5, high: 2.25 }, stretch: null })
-    let hire = HiringApi.listHireInstances().first()
+    let hire = HiringApi.listHireInstances().items.first()
     expect(hire.main.name).toBe("Dana")
     expect(hire.main.tier).toBe(Gold)
     expect(hire.offer.pay).toBe("4.5000")
@@ -89,7 +89,7 @@ system WorkflowValueObjectState {
     expect(left.first).toBe(null)
     expect(left.last.name).toBe("Bo")
     expect(left.calls).toBe(102)
-    expect(HiringApi.listTrackInstances().count()).toBe(1)
+    expect(HiringApi.listTrackInstances().items.count()).toBe(1)
     expect(HiringApi.getHireInstance(id: p.id).main.name).toBe("Dana")
 
     HiringApi.updatePerson(id: p.id, handle: "ann")

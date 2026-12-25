@@ -25,7 +25,13 @@
       "method": "GET",
       "path": "/api/workflows/review/instances",
       "status": 200,
-      "body": []
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
     },
     {
       "seq": 3,
@@ -59,24 +65,36 @@
       "method": "GET",
       "path": "/api/workflows/triage/instances",
       "status": 200,
-      "body": [
-        {
-          "claim": "<uuid>",
-          "claimState": "UnderReview"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "claim": "<uuid>",
+            "claimState": "UnderReview"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 7,
       "method": "GET",
       "path": "/api/workflows/review/instances",
       "status": 200,
-      "body": [
-        {
-          "claim": "<uuid>",
-          "claimState": "Filed"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "claim": "<uuid>",
+            "claimState": "Filed"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 8,

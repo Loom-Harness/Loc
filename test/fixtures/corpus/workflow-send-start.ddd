@@ -93,7 +93,7 @@ system WorkflowSendStart {
     // `let h = send` binds the started instance's id: the account.
     BankApi.startHolder(acct: a.id)
     expect(BankApi.getAccountById(id: a.id).bal).toBe(26)
-    expect(BankApi.listHoldInstances().count()).toBe(1)
+    expect(BankApi.listHoldInstances().items.count()).toBe(1)
     BankApi.getHoldInstance(id: a.id)
 
     // A failure after the start rolls the started workflow back too.

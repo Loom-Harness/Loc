@@ -178,7 +178,7 @@ system FindBypass {
     expect(OrdersApi.getOrderByUnfiltered(c: "O-1").code).toBe("O-1")
     OrdersApi.updateOrder(id: o.id, code: "O-2", total: "6.00")
     expect(OrdersApi.getOrderById(id: o.id).code).toBe("O-2")
-    expect(OrdersApi.listLiveOrderCodes().length).toBe(1)
+    expect(OrdersApi.listLiveOrderCodes().items.length).toBe(1)
 
     OrdersApi.softDeleteOrder(id: o.id)
     expect(OrdersApi.getOrderByScoped(c: "O-2")).toThrow(404)
@@ -195,8 +195,8 @@ system FindBypass {
     // no `ignoring` does not see it.
     expect(OrdersApi.getOrderIncludingDeleted(c: "O-2").code).toBe("O-2")
     expect(OrdersApi.listOrdersIncludingDeleted(c: "O-2").length).toBe(1)
-    expect(OrdersApi.listOrderCodesIncludingDeleted().length).toBe(1)
-    expect(OrdersApi.listLiveOrderCodes().length).toBe(0)
+    expect(OrdersApi.listOrderCodesIncludingDeleted().items.length).toBe(1)
+    expect(OrdersApi.listLiveOrderCodes().items.length).toBe(0)
 
     // Several rows match a widened first-match read; it answers the first in
     // id order, the same row the clause-less read answers.  Ids are created in

@@ -129,15 +129,15 @@ system ReadGates {
     // (2) the gated FOLDED projection — `place()` folded exactly one row
     let folded = SalesApi.getOrderBook(key: b.id)
     expect(folded.code).toBe("O-2")
-    expect(SalesApi.listOrderBook().count()).toBe(1)
+    expect(SalesApi.listOrderBook().items.count()).toBe(1)
 
     // (3) the gated QUERY-TIME projection — `place()` closed O-2, so only the
     // untouched O-1 is still open
     let open = SalesApi.listOpenOrders()
-    expect(open.length).toBe(1)
+    expect(open.items.length).toBe(1)
     SalesApi.placeOrder(id: a.id)
     let none = SalesApi.listOpenOrders()
-    expect(none.length).toBe(0)
+    expect(none.items.length).toBe(0)
 
     // (4) the gated BY-ID read — and, beside it, the UNGATED crud writes.
     // Neither write carries a `requires`, so the same principal must reach

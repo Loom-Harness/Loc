@@ -153,7 +153,7 @@ system WorkflowExpectedFailure {
     let notes = BankApi.listNotes()
     expect(notes.items.length).toBe(1)
     expect(notes.items.first().text).toBe("attempted")
-    expect(BankApi.listAuditInstances().count()).toBe(1)
+    expect(BankApi.listAuditInstances().items.count()).toBe(1)
     BankApi.getAuditInstance(id: a.id)
 
     // A correlated create answers its own instance state.
@@ -162,7 +162,7 @@ system WorkflowExpectedFailure {
     expect(held.holdOf).toBe(a.id)
     expect(held.amount).toBe(20)
     expect(BankApi.getHoldInstance(id: a.id).amount).toBe(20)
-    expect(BankApi.listHoldInstances().count()).toBe(1)
+    expect(BankApi.listHoldInstances().items.count()).toBe(1)
     expect(BankApi.getAccountById(id: a.id).balance).toBe(50)
     let b = BankApi.createAccount(owner: "bob", balance: 5)
     expect(BankApi.startHold(account: b.id, amt: 50)).toThrow(409)
@@ -215,7 +215,7 @@ system WorkflowExpectedFailure {
   test e2e "an audited operation a handler calls leaves its entry" against d {
     let w = BankApi.createWallet(funds: 1)
     BankApi.topup(wallet: w.id, amt: 4)
-    expect(BankApi.getWalletHistory(id: w.id).count).toBe(2)
+    expect(BankApi.getWalletHistory(id: w.id).total).toBe(2)
   }
 }
 

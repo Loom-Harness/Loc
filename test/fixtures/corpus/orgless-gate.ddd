@@ -67,7 +67,7 @@ system OrglessGate {
     CoreApi.updatePlan(id: basic.id, code: "basic-2")
     expect(CoreApi.listPlans().total).toBe(1)
     CoreApi.retirePlan(id: basic.id)
-    expect(CoreApi.listRetirementsInstances().count()).toBe(1)
+    expect(CoreApi.listRetirementsInstances().items.count()).toBe(1)
     CoreApi.getRetirementsInstance(id: basic.id)
     as { id: "bob", tenantId: "globex", role: "admin", permissions: [] }
     expect(CoreApi.listRetirementsInstances()).toThrow(403)

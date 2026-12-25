@@ -49,7 +49,7 @@ system DeliveredEventEnumSys {
     expect(ShopApi.getPlacements(key: o.id).placed).toBe(1)
     expect(ShopApi.getPlacements(key: o.id).speed).toBe(Express)
     expect(ShopApi.getPlacements(key: o.id).offers).toBe(2)
-    expect(ShopApi.listPlacements().count()).toBe(1)
+    expect(ShopApi.listPlacements().items.count()).toBe(1)
     expect(ShopApi.getOrderById(id: o.id).status).toBe("Placed")
     expect(ShopApi.listOrders().items.length).toBe(1)
     ShopApi.updateOrder(id: o.id, customerId: "c-10", status: "Placed")

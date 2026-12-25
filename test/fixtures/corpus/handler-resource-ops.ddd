@@ -112,7 +112,7 @@ system HandlerResourceOps {
     // retire starts the ArchiveTrail instance the touch reactor then runs on.
     A.retireOrder(id: o.id)
     A.touchOrder(id: o.id)
-    expect(A.listArchiveTrailInstances().count()).toBe(1)
+    expect(A.listArchiveTrailInstances().items.count()).toBe(1)
     A.getArchiveTrailInstance(id: o.id)
     expect(A.getOrderById(id: o.id).name).toBe("ada@hro.test")
     A.updateOrder(id: o.id, name: "ada2@hro.test")

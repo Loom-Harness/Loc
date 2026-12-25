@@ -120,12 +120,12 @@ system WorkflowInstanceTenancy {
     CoreApi.bookQuote(id: q.id, seats: 3)
     expect(CoreApi.getQuoteById(id: q.id).code).toBe("a-1")
     expect(CoreApi.listQuotes().total).toBe(1)
-    expect(CoreApi.listBookShipmentInstances().count()).toBe(1)
+    expect(CoreApi.listBookShipmentInstances().items.count()).toBe(1)
     expect(CoreApi.getBookShipmentInstance(id: q.id).seats).toBe(3)
-    expect(CoreApi.listSeatPlanInstances().count()).toBe(1)
+    expect(CoreApi.listSeatPlanInstances().items.count()).toBe(1)
     expect(CoreApi.getSeatPlanInstance(id: q.id).seats).toBe(3)
     CoreApi.pingQuote(id: q.id)
-    expect(CoreApi.listPingLogInstances().count()).toBe(1)
+    expect(CoreApi.listPingLogInstances().items.count()).toBe(1)
     let plan = PricingApi.createPlan(code: "basic")
     CoreApi.reserveQuote(id: q.id, plan: plan.id, seats: 2)
     CoreApi.extendQuote(id: q.id, plan: plan.id, seats: 1)
@@ -138,20 +138,20 @@ system WorkflowInstanceTenancy {
     expect(PricingApi.listPlans().items.first().seen).toBe(2)
     // The shared runs: no permission, no read; no gate, no read for anyone.
     expect(PricingApi.listListingInstances()).toThrow(403)
-    expect(PricingApi.listCatalogueInstances().count()).toBe(0)
+    expect(PricingApi.listCatalogueInstances().items.count()).toBe(0)
     expect(PricingApi.getCatalogueInstance(id: plan.id)).toThrow(404)
 
     // Another tenant's admin without the permission.
     as { id: "bob", tenantId: "globex", role: "admin", permissions: [] }
-    expect(CoreApi.listBookShipmentInstances().count()).toBe(0)
+    expect(CoreApi.listBookShipmentInstances().items.count()).toBe(0)
     expect(CoreApi.getBookShipmentInstance(id: q.id)).toThrow(404)
-    expect(CoreApi.listSeatPlanInstances().count()).toBe(0)
+    expect(CoreApi.listSeatPlanInstances().items.count()).toBe(0)
     expect(CoreApi.getSeatPlanInstance(id: q.id)).toThrow(404)
-    expect(CoreApi.listPingLogInstances().count()).toBe(0)
+    expect(CoreApi.listPingLogInstances().items.count()).toBe(0)
     expect(CoreApi.getPingLogInstance(id: q.id)).toThrow(404)
-    expect(CoreApi.listReservationInstances().count()).toBe(0)
+    expect(CoreApi.listReservationInstances().items.count()).toBe(0)
     expect(CoreApi.getReservationInstance(id: plan.id)).toThrow(404)
-    expect(CoreApi.listHoldLogInstances().count()).toBe(0)
+    expect(CoreApi.listHoldLogInstances().items.count()).toBe(0)
     expect(CoreApi.getHoldLogInstance(id: plan.id)).toThrow(404)
     expect(PricingApi.listListingInstances()).toThrow(403)
     expect(PricingApi.getShelfInstance(id: plan.id)).toThrow(403)
@@ -159,24 +159,24 @@ system WorkflowInstanceTenancy {
     // The same plan is a second instance for this tenant.
     let g = CoreApi.createQuote(code: "g-1")
     CoreApi.reserveQuote(id: g.id, plan: plan.id, seats: 7)
-    expect(CoreApi.listReservationInstances().count()).toBe(1)
+    expect(CoreApi.listReservationInstances().items.count()).toBe(1)
     expect(CoreApi.getReservationInstance(id: plan.id).seats).toBe(7)
-    expect(CoreApi.listHoldLogInstances().count()).toBe(1)
+    expect(CoreApi.listHoldLogInstances().items.count()).toBe(1)
     expect(CoreApi.getHoldLogInstance(id: plan.id).seats).toBe(7)
 
     // An operator holding the permission reads the shared runs, and only its
     // own tenant's tenant rows.
     as { id: "carol", tenantId: "globex", role: "clerk", permissions: ["ops.manage"] }
-    expect(PricingApi.listListingInstances().count()).toBe(1)
+    expect(PricingApi.listListingInstances().items.count()).toBe(1)
     PricingApi.getListingInstance(id: plan.id)
-    expect(PricingApi.listShelfInstances().count()).toBe(1)
+    expect(PricingApi.listShelfInstances().items.count()).toBe(1)
     expect(PricingApi.getShelfInstance(id: plan.id).shelved).toBe(1)
-    expect(PricingApi.listCatalogueInstances().count()).toBe(0)
-    expect(CoreApi.listBookShipmentInstances().count()).toBe(0)
+    expect(PricingApi.listCatalogueInstances().items.count()).toBe(0)
+    expect(CoreApi.listBookShipmentInstances().items.count()).toBe(0)
     expect(CoreApi.getReservationInstance(id: plan.id).seats).toBe(7)
 
     as { id: "alice", tenantId: "acme", role: "clerk", permissions: [] }
-    expect(CoreApi.listReservationInstances().count()).toBe(1)
+    expect(CoreApi.listReservationInstances().items.count()).toBe(1)
     expect(CoreApi.getReservationInstance(id: plan.id).seats).toBe(3)
     expect(CoreApi.getHoldLogInstance(id: plan.id).seats).toBe(2)
   }

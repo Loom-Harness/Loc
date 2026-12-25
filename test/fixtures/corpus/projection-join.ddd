@@ -73,17 +73,17 @@ system ProjectionJoinSys {
     let o2 = OrdersApi.createOrder(code: "O-2", total: money("20.00"), customerId: globex.id)
 
     let rows = OrdersApi.listOrderWithCustomer()
-    expect(rows.count()).toBe(2)
+    expect(rows.items.count()).toBe(2)
 
     // The whole point of the clause: `customerName` / `customerTier` are NOT
     // columns of `orders`. A dropped join reads null here while the row count,
     // the order's own columns and the HTTP status all still look right.
-    let first = rows.where(r => r.code == "O-1").first()
+    let first = rows.items.where(r => r.code == "O-1").first()
     expect(first.customerName).toBe("Acme")
     expect(first.customerTier).toBe("gold")
     expect(decimal(first.total)).toBe(10)
 
-    let second = rows.where(r => r.code == "O-2").first()
+    let second = rows.items.where(r => r.code == "O-2").first()
     expect(second.customerName).toBe("Globex")
     expect(second.customerTier).toBe("silver")
 
@@ -91,7 +91,7 @@ system ProjectionJoinSys {
     // customer must move its joined fields — a backend that resolved the join
     // once (or keyed it off the wrong column) keeps the stale name here.
     OrdersApi.updateOrder(id: o1.id, code: "O-1", total: money("10.00"), customerId: globex.id)
-    let moved = OrdersApi.listOrderWithCustomer().where(r => r.code == "O-1").first()
+    let moved = OrdersApi.listOrderWithCustomer().items.where(r => r.code == "O-1").first()
     expect(moved.customerName).toBe("Globex")
     expect(moved.customerTier).toBe("silver")
 
@@ -110,7 +110,7 @@ system ProjectionJoinSys {
     OrdersApi.destroyOrder(id: o2.id)
     expect(OrdersApi.getOrderById(id: o1.id)).toThrow(404)
     let empty = OrdersApi.listOrderWithCustomer()
-    expect(empty.count()).toBe(0)
+    expect(empty.items.count()).toBe(0)
     OrdersApi.destroyCustomer(id: acme.id)
     OrdersApi.destroyCustomer(id: globex.id)
     let noCustomers = OrdersApi.listCustomers()

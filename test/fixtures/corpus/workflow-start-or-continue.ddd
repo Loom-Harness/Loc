@@ -39,7 +39,7 @@ system WorkflowStartOrContinue {
     let run = ShopApi.getRestockInstance(id: item.id)
     expect(run.restocks).toBe(3)
     expect(run.lastN).toBe(4)
-    expect(ShopApi.listRestockInstances().count()).toBe(1)
+    expect(ShopApi.listRestockInstances().items.count()).toBe(1)
     expect(ShopApi.getItemById(id: item.id).qty).toBe(10)
     expect(ShopApi.listItems().items.length).toBe(1)
   }

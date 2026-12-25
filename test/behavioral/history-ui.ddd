@@ -1,0 +1,31 @@
+// The scaffolded History section on the built app: one page of a row's audit
+// trail at a time (`has handlers` writes `GetOrderHistory(…): AuditEntry paged`).
+// `history-ui.mjs` runs more commands on one order than a page holds.
+// React with the `shadcn` pack only: a frozen ui reads the whole list.
+system HistoryUi {
+  subdomain Sales { context Ordering has handlers {
+    policy { read AuditEntry requires true }
+    aggregate Order is changeAudited {
+      code: string
+      create(code: string) { code := code }
+      operation rename(to: string) { code := to }
+    }
+  } }
+  api SalesApi has routes(of: Sales)
+  storage primary { type: postgres }
+  resource state { for: Ordering, kind: state, use: primary }
+  ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) {
+    page Trail(id: string) {
+      route: "/trail/:id"
+      body: QueryView {
+        of: SalesApi.getOrderHistory(id: id, page: 1, pageSize: 5), paged: true,
+        error: Text { "Trail failed", testid: "trail-error" },
+        forbidden: Text { "Trail refused", testid: "trail-forbidden" },
+        data: entries => Timeline { of: entries.items, testid: "trail-entries" }
+      }
+    }
+  }
+  deployable api { platform: node contexts: [Ordering] dataSources: [state] serves: SalesApi port: 3000 }
+  deployable web { platform: web design: shadcn targets: api ui: Web { SalesApi: api } port: 3001 }
+}
+language Domain { term Order { plural: Orders } }
