@@ -202,8 +202,10 @@ export function routeRegistration(at: {
   readonly tenancyHost: HatchHost["sys"] | undefined;
   readonly request: RouteRequest;
   readonly answers: RouteAnswers;
+  /** What the body may do outside its transaction (`outsideEffects`). */
+  readonly effects: readonly string[];
 }): string[] {
-  const { api, route, h, ctx, tenancyHost, request, answers } = at;
+  const { api, route, h, ctx, tenancyHost, request, answers, effects } = at;
   const { pathSlots, querySlots, bodySlots, headerSlots, formSlots, rawBodySlot, formBody } =
     request;
   const { patchedTypes, bodylessCommand } = request;
@@ -225,7 +227,7 @@ export function routeRegistration(at: {
       handlerEntryKey(h, ctx),
       "    ",
       bodyIsolation(handlerScope(h, routeRole), ctx, tenancyHost).level,
-      h,
+      effects,
     ),
   );
   const reqParts: string[] = [];

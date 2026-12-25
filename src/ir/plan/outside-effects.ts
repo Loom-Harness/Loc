@@ -1,6 +1,6 @@
-// What a request's body may have done outside the database: sent a mail, changed a
-// stored file, queued a job, called another service, run hand-written code.  No rollback
-// undoes it, so the answer to a refused commit names it (`refused-commit.ts`).
+// What a request's body may have done outside its transaction: sent a mail, changed a
+// stored file, queued a job, called another service, run hand-written code, committed in
+// another database.  No rollback undoes it, so the answer to a refused commit names it (`refused-commit.ts`).
 
 import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
@@ -8,6 +8,7 @@ import type { CommandBusContext } from "./command-bus.js";
 import { lookupOp } from "./operation-lookup.js";
 import { outsideCallClass } from "./ports.js";
 import { sentHandler } from "./route-handler.js";
+import type { SendIR } from "./workflow-sends.js";
 
 /** What an effect did, in the words of the answer. */
 const DID = {
@@ -16,6 +17,7 @@ const DID = {
   queue: "a job was queued",
   service: "another service was called",
   extern: "hand-written code ran",
+  database: "a change in another database was stored",
 } as const;
 
 function did(e: ExprIR): string | undefined {
@@ -34,15 +36,24 @@ export interface EffectBody {
   readonly extern?: boolean;
 }
 
-/** What `body` may have done outside the database by the time its commit is
- *  refused, itself or in a handler it sends to (resolved among `contexts`), each
- *  once in source order. */
+/** Where a body runs. */
+export interface EffectScope {
+  /** The contexts its sends are resolved among. */
+  readonly contexts: readonly (CommandBusContext & Pick<BoundedContextIR, "aggregates">)[];
+  /** The send of a command that commits in another database by itself
+   *  (`sendDelivery` → `own-database`). */
+  readonly commitsApart: (send: SendIR) => boolean;
+}
+
+/** What `body` may have done outside its transaction by the time that one is
+ *  refused, itself or in a handler it sends to, each once in source order. */
 export function outsideEffects(
   body: EffectBody,
-  contexts: readonly (CommandBusContext & Pick<BoundedContextIR, "aggregates">)[],
+  scope: EffectScope,
   seen: ReadonlySet<string> = new Set(),
 ): string[] {
   if (body.extern) return [DID.extern];
+  const { contexts } = scope;
   const found = new Set<string>();
   const visit = (e: ExprIR): void => {
     const effect = did(e);
@@ -61,7 +72,8 @@ export function outsideEffects(
         .map((c) => sentHandler(c, st.record))
         .find((r) => r !== undefined);
       if (routed?.kind !== "command") return;
-      for (const effect of outsideEffects(routed.handler, contexts, new Set([...seen, key])))
+      if (scope.commitsApart(st)) found.add(DID.database);
+      for (const effect of outsideEffects(routed.handler, scope, new Set([...seen, key])))
         found.add(effect);
     });
   }

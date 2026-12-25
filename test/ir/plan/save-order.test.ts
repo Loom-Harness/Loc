@@ -107,16 +107,33 @@ describe("the order of a body's saves", () => {
   });
 });
 
+const scope = { contexts: [] as EnrichedBoundedContextIR[], commitsApart: () => false };
+beforeAll(() => {
+  scope.contexts = [ctx];
+});
+
 describe("the effects outside the database a refused commit names", () => {
   it("names each once, and no read", () => {
-    expect(outsideEffects(handler("One"), [ctx])).toEqual(["a mail was sent"]);
-    expect(outsideEffects(handler("Look"), [ctx])).toEqual([]);
+    expect(outsideEffects(handler("One"), scope)).toEqual(["a mail was sent"]);
+    expect(outsideEffects(handler("Look"), scope)).toEqual([]);
   });
 
   it("names those of hand-written code and of the handlers a body sends to", () => {
-    expect(outsideEffects(handler("Tear"), [ctx])).toEqual(["hand-written code ran"]);
-    expect(outsideEffects(ctx.workflows.find((w) => w.name === "Both")!, [ctx])).toEqual([
+    expect(outsideEffects(handler("Tear"), scope)).toEqual(["hand-written code ran"]);
+    expect(outsideEffects(ctx.workflows.find((w) => w.name === "Both")!, scope)).toEqual([
       "a stored file was changed",
+      "a mail was sent",
+      "hand-written code ran",
+    ]);
+  });
+
+  it("names a send that commits in another database", () => {
+    const both = ctx.workflows.find((w) => w.name === "Both")!;
+    expect(
+      outsideEffects(both, { ...scope, commitsApart: (send) => send.record === "One" }),
+    ).toEqual([
+      "a stored file was changed",
+      "a change in another database was stored",
       "a mail was sent",
       "hand-written code ran",
     ]);

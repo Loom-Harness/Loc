@@ -413,15 +413,18 @@ class Unbounded<out Caller> extends Work<Caller> {
     caller: () => Caller,
     delivery: Delivery,
     own?: (name: string) => Db,
+    /** The database `connections` is, in an app with several: a transaction opened here
+     *  hands on a `work` the stores ask for it by name. */
+    at?: string,
   ) {
     const db = connections instanceof Map ? undefined : (connections as Db);
-    super(connections, undefined as Caller, delivery, unit(undefined, db));
+    super(connections, undefined as Caller, delivery, unit(at, db));
     this.#caller = caller;
-    this.#open = (caller) => new Work(connections, caller, delivery, unit(undefined, db));
+    this.#open = (caller) => new Work(connections, caller, delivery, unit(at, db));
     this.#on = (name) =>
       own === undefined
         ? this.#open(caller()).on(name)
-        : new Unbounded(own(name), caller, delivery, own);
+        : new Unbounded(own(name), caller, delivery, own, name);
     Object.defineProperty(this, "caller", { get: caller });
   }
 

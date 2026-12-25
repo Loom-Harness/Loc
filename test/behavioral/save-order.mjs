@@ -11,6 +11,9 @@
 //             it runs when it is sent again                → `src/ir/plan/refused-commit.ts`
 //   refused   a `serializable` handler that loses answers the same
 //   effects   one that may have changed a stored file before that says so
+//   databases with two databases, two rows of either are written together
+//   apart     a refused workflow whose command to the other database has already
+//             committed says so, and does not say that it can be sent again (drizzle)
 //
 //   DATABASE_URL=… node save-order.mjs      (from test/behavioral)
 //
@@ -96,12 +99,95 @@ const checkSaves = (databaseUrl, persistence) =>
     );
   });
 
+/** The context `name` with two rows to change at once, on a deployable with two databases. */
+const accounts = (name, more = "") => `
+    context ${name} has handlers {
+      aggregate ${name}Row is optimisticallyConcurrent, has crud {
+        bal: int
+        operation put(n: int) { bal := bal + n }
+      }
+      command Move${name} { a: ${name}Row id, b: ${name}Row id }
+      commandHandler Move${name}(cmd: Move${name}) {
+        let x = ${name}Row.get(cmd.a)
+        let y = ${name}Row.get(cmd.b)
+        x.put(0 - 1)
+        y.put(1)
+      }
+      published command Put${name} { row: ${name}Row id }
+      commandHandler Put${name}(cmd: Put${name}) {
+        let x = ${name}Row.get(cmd.row)
+        x.put(1)
+      }${more}
+    }`;
+/** MikroORM refuses a command to another database
+ *  (`loom.datasource-several-databases-unsupported`), so its app has no such workflow. */
+const two = (persistence) => `
+system SaveOrderTwo {
+  subdomain Bank {${accounts(
+    "Main",
+    persistence === "mikroorm" ? "" : `
+      workflow Pay {
+        create(bill: Side.SideRow id, a: MainRow id, b: MainRow id) {
+          send Side.PutSide { row: bill }
+          send PutMain { row: a }
+          send PutMain { row: b }
+        }
+      }`,
+  )}${accounts("Side")}
+  }
+  api BankApi has routes(of: Bank) {
+    route POST "/move-main" send Main.MoveMain
+    route POST "/move-side" send Side.MoveSide
+  }
+  storage primary { type: postgres }
+  storage ledger { type: postgres }
+  resource mainState { for: Main, kind: state, use: primary }
+  resource sideState { for: Side, kind: state, use: ledger }
+  deployable d { platform: __PLATFORM__ contexts: [Main, Side] dataSources: [mainState, sideState] serves: BankApi port: 4000 }
+}
+language Domain { term MainRow { plural: MainRows } term SideRow { plural: SideRows }${persistence === "mikroorm" ? "" : " term Pay { plural: Pays }"} }
+`;
+
+const checkTwoDatabases = (databaseUrl, persistence) =>
+  booted(databaseUrl, persistence, two(persistence), { dir: "d", name: "save_order_two", extra: ["DATABASE_URL_LEDGER"] }, async ({ url, env, post, check, log }) => {
+    const row = async (path) => idOf(await post(path, { bal: 0 }));
+    const main = [await row("/main_rows"), await row("/main_rows")];
+    const side = [await row("/side_rows"), await row("/side_rows")];
+    const move = (path, [a, b], key) => post(path, { a, b }, key).then((r) => r.status);
+    const moved = [
+      await move("/move-main", main), await move("/move-main", main, "main-1"),
+      await move("/move-side", side), await move("/move-side", side, "side-1"),
+    ];
+    check("databases: two rows of either database are written together, with a request key and without", moved.every((s) => s === 204), { moved, log: log() });
+    if (persistence === "mikroorm") return;
+
+    const balance = async (id) => (await query(env.DATABASE_URL_LEDGER, `select bal from side.side_rows where id = '${id}'`))[0].bal;
+    const before = await balance(side[0]);
+    await query(url, `create function main.hold() returns trigger language plpgsql as $f$ begin
+        perform pg_sleep(0.5); return new; end $f$;
+      create trigger hold after update on main.main_rows for each row execute function main.hold()`);
+    // Each its own row of the other database, so that only the last two sends contend.
+    const [a, b] = main;
+    const paid = await Promise.all([
+      post("/workflows/pay", { bill: side[0], a, b }),
+      post("/workflows/pay", { bill: side[1], a: b, b: a }),
+    ]);
+    const lost = paid.find((r) => r.status === 409);
+    const { code, detail } = lost ? JSON.parse(lost.body) : {};
+    check(
+      "apart: a refused workflow names the change another database has stored",
+      paid.some((r) => r.status === 204) && code === "problem.concurrent-write" &&
+        detail.endsWith("this may have happened: a change in another database was stored.") && (await balance(side[0])) === before + 1,
+      { paid, log: log() },
+    );
+  });
+
 /** Print the checks for both adapters; returns how many failed. */
 export async function reportSaveOrder(databaseUrl) {
   process.stdout.write("\n▶ save-order  [drizzle and mikroorm]\n");
   let failed = 0;
   for (const persistence of ["drizzle", "mikroorm"])
-    for (const c of await checkSaves(databaseUrl, persistence)) {
+    for (const c of [...(await checkSaves(databaseUrl, persistence)), ...(await checkTwoDatabases(databaseUrl, persistence))]) {
       if (!c.ok) failed++;
       process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}\n`);
     }

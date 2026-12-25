@@ -172,6 +172,7 @@ export function buildExplicitRoutesFile(
             }
           : undefined,
         sentRecords,
+        contexts,
       ),
     );
   }

@@ -11,8 +11,9 @@
 //   - An aggregate with a `unique` key keeps the body's order.  One row may give up
 //     the value another takes, which works in one order only, and only the author
 //     knows which.
-//   - The events of the rows keep the body's order: ids are random, so events sent in
-//     id order would leave in a different order each time.
+//   - The events go out in the same two parts: those of the created rows, then those of
+//     the changed ones, each in the body's order.  Ids are random, so events sent in id
+//     order would leave in a different order each time.
 //
 // Three shapes can still deadlock, and then answer `CONCURRENT_WRITE`: a loop that
 // saves a row in each turn, a save in the middle of a body, and one transaction

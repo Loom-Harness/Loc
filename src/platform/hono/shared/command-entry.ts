@@ -12,7 +12,6 @@ import { NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { type Entry, entryCommand } from "../../../ir/plan/entry-surface.js";
 import { contextReadsCommand } from "../../../ir/plan/observers.js";
-import { type EffectBody, outsideEffects } from "../../../ir/plan/outside-effects.js";
 import type { BoundedContextIR, IsolationLevel } from "../../../ir/types/loom-ir.js";
 
 type EntryKey = Pick<Entry, "kind" | "owner" | "trigger">;
@@ -38,9 +37,9 @@ export function commandMiddlewareLines(
   /** The level the entry's transaction runs at, when it names one: the route
    *  declares it, so a transaction opened around the request runs at it too. */
   level?: IsolationLevel,
-  /** The body the route runs: what it may do outside the database is named, for the
-   *  answer to a refused commit. */
-  body?: EffectBody,
+  /** What the route's body may do outside its transaction (`outsideEffects`), named for
+   *  the answer to a refused commit. */
+  effects: readonly string[] = [],
 ): string[] {
   const name = commandNameIn(ctx, entry);
   const mounts: string[] = [];
@@ -50,7 +49,6 @@ export function commandMiddlewareLines(
     mounts.push(
       `${ref(tsNamed(NODE_MODULES.requestTransaction, "atIsolation"))}("${pgIsolationLevel(level)}")`,
     );
-  const effects = body ? outsideEffects(body, [ctx]) : [];
   if (effects.length > 0)
     mounts.push(`${T.mayHaveEffects}(${effects.map((e) => JSON.stringify(e)).join(", ")})`);
   if (mounts.length === 0) return [];

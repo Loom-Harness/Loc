@@ -44,10 +44,12 @@ import {
   workflowStartKey,
   workflowWritePoint,
 } from "../../../../ir/plan/index.js";
+import { outsideEffects } from "../../../../ir/plan/outside-effects.js";
 import {
   workflowRequestParams,
   workflowStartRecord,
 } from "../../../../ir/plan/workflow-request.js";
+import type { SendIR } from "../../../../ir/plan/workflow-sends.js";
 import type { WorkflowStart } from "../../../../ir/plan/workflow-start.js";
 import type {
   EnrichedBoundedContextIR,
@@ -225,6 +227,12 @@ interface RouteFacts extends WorkflowRouteInput {
   readonly writePoint: WritePoint;
 }
 
+/** Whether `send` goes to another database of the deployable, where it commits by itself. */
+const leavesDatabase = (
+  { records, database }: Pick<WorkflowRouteInput, "records" | "database">,
+  send: SendIR,
+): boolean => crossesDatabase(records.get(`${send.context}.${send.record}`), database);
+
 function routeFacts(input: WorkflowRouteInput): RouteFacts {
   const { wf, ctx, dispatch, records, database, sys, durable } = input;
   const result = commandCreateResult(wf);
@@ -272,7 +280,7 @@ function routeFacts(input: WorkflowRouteInput): RouteFacts {
       ctx,
       undefined,
       durable,
-      (send) => !crossesDatabase(records.get(`${send.context}.${send.record}`), database),
+      (send) => !leavesDatabase({ records, database }, send),
     ),
   };
 }
@@ -319,7 +327,10 @@ function routeHead(r: RouteFacts): string[] {
       { kind: "workflowStart", owner: { workflow: wf.name } },
       "    ",
       r.level,
-      { statements: wf.statements, returnValue: result?.value },
+      outsideEffects(
+        { statements: wf.statements, returnValue: result?.value },
+        { contexts: [ctx], commitsApart: (send) => leavesDatabase(r, send) },
+      ),
     ),
   );
   out.push(`    request: {`);
