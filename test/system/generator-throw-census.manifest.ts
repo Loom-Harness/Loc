@@ -486,6 +486,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "Every backend renders workflow `send` / `step` (`stmt:send@workflow-body` is SUPPORTED on all five), and each attaches the optional `send` / `step` leaves to the target of every body that can hold one.",
   },
+  "src/generator/_workflow/stmt-target.ts#unrenderedTenantLoop": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "A target without a `forEachTenant` leaf is a frozen backend, and the loop is refused there (`stmt:tenantLoop@workflow`).",
+  },
   "src/generator/angular/api-module.ts#responseRows": {
     invariant:
       "The contract carries a declared response record for every aggregate and part an Angular api module emits: the module is emitted only for a `clientAggregates` aggregate (one with a response record), and an exposed context declares one per aggregate and part; the workflows module asks only for aggregates with a record.",

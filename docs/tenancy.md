@@ -1682,8 +1682,8 @@ no masked field, since no caller's mask applies to a broadcast
 A reaction to a timer tick or a shared event is **tenant-less**: it runs
 as the system principal with no tenant, whichever tenant raised the event (its
 frame, the outbox row and the channel envelope all carry no tenant). It reads
-every registry row, so a per-tenant job iterates the registry, and every
-tenant's rows under `ignoring tenantOwned`, and does tenant work — creates a tenant-owned row,
+every registry row, and every tenant's rows under `ignoring tenantOwned`, and does
+tenant work — creates a tenant-owned row,
 raises a tenant event, sends a command — only inside a tenant scope block
 (`loom.tenantless-tenant-work`). A command whose handler touches shared data
 only, and raises shared events only, does no tenant work, so it may be sent
@@ -1710,6 +1710,45 @@ await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
   await dispatchCreateReminder(db, events, { invoice: o.number, note: "repriced" });
 });
 ```
+
+### A job for every tenant
+
+A tenant-less body loops over the tenants themselves with `for o in <Registry>.all()`
+and enters each one:
+
+```ddd
+workflow Nightly {
+  run: Run id
+  create(t: NightTick) by t.run {
+    for o in Org.all() {
+      with currentTenant = o.id { send Ledger.CloseDay { day: t.at } }
+    }
+  }
+}
+```
+
+On node:
+
+```ts
+for await (const o of everyTenant(db)) {
+  await runInOrg(o.id, { site: "Directory:2000" }, async (currentUser) => {
+    void currentUser;
+    await dispatchCloseDay(db, events, { day: t.at }, currentUser);
+  }, db);
+}
+```
+
+- The platform reads the ids, page by page, and skips a [closed
+  tenant](#closing-a-tenant). No repository answers the loop, so no policy on the
+  registry applies to it, and the registry may sit in another context of the same
+  deployable.
+- `o` has its `id` and nothing else (`loom.tenant-loop-field`). Load the row
+  inside the block when the job needs more.
+- The loop runs only in a body that has no tenant (`loom.tenant-loop-placement`).
+  A request works in its caller's tenant, so it cannot list the others.
+- The reaction is one transaction: when one tenant's work fails, no tenant's
+  work is kept. To let each tenant succeed or fail on its own, raise an event in
+  the block and do the work in its listener, which runs once per tenant.
 
 ### The `with` statement
 

@@ -255,7 +255,7 @@ export function walkWorkflowStmtChildren(s: WorkflowStmtIR, v: WorkflowStmtChild
       expr?.(s.call);
       break;
     case "for-each":
-      expr?.(s.iterable);
+      if (s.over === "rows") expr?.(s.iterable);
       for (const st of s.body) wf?.(st);
       break;
     case "if-let":

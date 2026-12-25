@@ -232,6 +232,7 @@ import { hasReadObservers } from "../../../ir/plan/read-observers.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
+import { readsEveryTenant } from "../../../ir/plan/tenant-loop.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
@@ -261,7 +262,7 @@ import {
 } from "../../../ir/util/aggregate-flags.js";
 import { apiResourceBindings } from "../../../ir/util/api-resource-binding.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
-import { tenantContextPlan } from "../../../ir/util/current-tenant.js";
+import { registryContextName, tenantContextPlan } from "../../../ir/util/current-tenant.js";
 import {
   contextDatabase,
   type DatabaseBinding,
@@ -365,7 +366,7 @@ import {
   renderPurgeStore,
   renderPurgeTenantJob,
 } from "./ops-jobs-builder.js";
-import { renderOrgsStore } from "./orgs-store-builder.js";
+import { renderEveryTenant, renderOrgsStore } from "./orgs-store-builder.js";
 import { renderPartnersStore } from "./partners-store-builder.js";
 import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
@@ -2147,10 +2148,18 @@ export function generateTypeScriptForContexts(
           tenantSourceOf(system.sys, system.deployable),
         )
       : undefined;
-  if (system && (closable || admission)) {
+  // A job hosted here enters every tenant in turn.
+  const listsTenants = !!system && readsEveryTenant(system.sys, system.deployable.contextNames);
+  if (system && (closable || admission || listsTenants)) {
     writeStore(
       NODE_FILES.orgStore,
-      renderOrgsStore({ sys: system.sys, usingMikro, closable, admission }),
+      renderOrgsStore({ sys: system.sys, usingMikro, closable, admission, listsTenants }),
+    );
+  }
+  if (system && listsTenants) {
+    out.set(
+      NODE_FILES.everyTenant,
+      renderEveryTenant(databaseOfContext(registryContextName(system.sys))),
     );
   }
   const membership =
