@@ -962,20 +962,20 @@ context Orders {
 == node
 ```ts
 // http/ordersApi-routes.ts — one createRoute per `route`, body inlined
-app.openapi(
+serve(app,
   createRoute({
     method: "post", path: "/orders/close", tags: ["OrdersApi"], operationId: "ordersCloseOrder",
     request: { body: { content: { "application/json": { schema: z.object({ orderId: z.string().uuid() }) } } } },
     responses: { 200: { /* OrderResponse */ }, 400: { /* … */ }, 404: { /* … */ }, 415: { /* … */ } },
   }),
-  async (httpCtx) => {
-    const body = httpCtx.req.valid("json");
+  async (c) => {
+    const body = c.req.valid("json");
     const cmd = { orderId: Ids.OrderId(body.orderId) };
     const orders = new OrderRepository(db, events);
     const o = await orders.getById(cmd.orderId);
     o.close();
     await orders.save(o);
-    return httpCtx.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
+    return answer(c, orderWire(o), 200);
   },
 );
 ```

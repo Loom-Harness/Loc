@@ -76,6 +76,8 @@ export const NODE_FILES = {
   problemDetails: "platform/problem-details.ts",
   wire: "platform/wire.ts",
   writeOnly: "platform/write-only.ts",
+  reply: "platform/reply.ts",
+  route: "platform/route.ts",
   probeWires: "platform/probes.wire.ts",
   store: "platform/store.ts",
   row: "platform/row.ts",

@@ -48,6 +48,8 @@ describe("node OIDC verifier with unreadable signing keys", () => {
       "exports.requestLog = () => ({ debug() {}, warn() {}, error() {} });",
     );
     writeFileSync(join(dir, "obs", "log.js"), "exports.baseLogger = { error() {} };");
+    // How a refusal is written is not under test here.
+    writeFileSync(join(dir, "wire.js"), "");
     for (const [path, source] of files) {
       if (!/^api\/platform\/auth\/(oidc|provider|session-cookie|verifier)\.ts$/.test(path))
         continue;

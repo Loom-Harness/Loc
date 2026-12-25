@@ -138,7 +138,7 @@ describe("hono request boundary — media-type gate (F1)", () => {
     // A read/delete route has no body to refuse — the GET-by-id route block
     // must not have picked one up.
     const getById = agg.slice(agg.indexOf('operationId: "getOrderById"'));
-    expect(getById.slice(0, getById.indexOf("app.openapi(") + 1)).not.toContain("415:");
+    expect(getById.slice(0, getById.indexOf("serve(app,") + 1)).not.toContain("415:");
   });
 });
 

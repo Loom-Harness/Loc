@@ -87,10 +87,10 @@ describe("node checksVersion census — source", () => {
 
 const NODE_CASES = CORPUS.filter((f) => f.backends.includes("node")).map((f) => f.id);
 
-/** The handler block of each `app.openapi(` route, keyed by its operationId. */
+/** The handler block of each `serve(app, …)` route, keyed by its operationId. */
 function routeBlocks(src: string): Map<string, string> {
   const out = new Map<string, string>();
-  const parts = src.split(/\n\s*app\.openapi\(/);
+  const parts = src.split(/\n\s*serve\(app,/);
   for (const part of parts.slice(1)) {
     const id = /operationId: "(\w+)"/.exec(part)?.[1];
     if (id) out.set(id, part);

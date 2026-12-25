@@ -147,7 +147,7 @@ function nodeRows(files, dep) {
     const onErrorAt = fnText.indexOf("app.onError(");
     const onError = onErrorAt >= 0 ? balanced(fnText, onErrorAt + "app.onError".length) : "";
     const errorBehaviour = behaviour(onError, new Map());
-    const chunks = fnText.split(/\n {2}app\.openapi\(\n/).slice(1);
+    const chunks = fnText.split(/\n {2}serve\(app,\n/).slice(1);
     for (const whole of chunks) {
       const chunk = balanced(`(${whole}`, 0);
       const cr = chunk.indexOf("createRoute(");

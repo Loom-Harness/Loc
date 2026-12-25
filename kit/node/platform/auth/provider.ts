@@ -6,6 +6,7 @@
 // the reason.  Otherwise an outage reads as everyone being signed out.
 import type { Context } from "hono";
 import { requestLog } from "~/platform/obs/als";
+import { answerProblem } from "../wire";
 
 /** How long a call waits before the provider counts as unreachable. */
 const TIMEOUT_MS = 5000;
@@ -18,17 +19,11 @@ export class ProviderUnavailable extends Error {
   }
 
   answer(c: Context): Response {
-    return c.body(
-      JSON.stringify({
-        type: "about:blank",
-        title: "Service Unavailable",
-        status: 503,
-        detail: DETAIL,
-        instance: c.req.path,
-        code: "problem.unavailable",
-      }),
+    return answerProblem(
+      c,
       503,
-      { "content-type": "application/problem+json", "retry-after": "5" },
+      { title: "Service Unavailable", detail: DETAIL, code: "problem.unavailable" },
+      { "retry-after": "5" },
     );
   }
 }

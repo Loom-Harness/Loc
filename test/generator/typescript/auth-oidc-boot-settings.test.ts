@@ -50,6 +50,8 @@ describe("node sign-in settings at boot", () => {
       join(dir, "obs", "log.js"),
       "exports.lines = []; exports.baseLogger = { error: (l) => exports.lines.push(l) };",
     );
+    // How a refusal is written is not under test here.
+    writeFileSync(join(dir, "wire.js"), "");
     for (const [path, source] of files) {
       if (!/^api\/platform\/auth\/(oidc|provider|session-cookie|verifier)\.ts$/.test(path))
         continue;

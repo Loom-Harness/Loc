@@ -190,7 +190,7 @@ export function bindRouteRequest(at: {
   };
 }
 
-/** `app.openapi(createRoute({ … }), async (__c) => {` — the route's document
+/** `serve(app, createRoute({ … }), async (__c) => {` — the route's document
  *  and the opening of its handler. */
 export function routeRegistration(at: {
   readonly api: Pick<ApiIR, "name" | "routeStatuses">;
@@ -207,7 +207,7 @@ export function routeRegistration(at: {
   const { patchedTypes, bodylessCommand } = request;
   const method = route.method.toLowerCase();
   const out: string[] = [];
-  out.push(`app.openapi(`);
+  out.push(`${T.serve}(app,`);
   out.push(`  createRoute({`);
   out.push(`    method: "${method}",`);
   out.push(`    path: "${route.path}",`);

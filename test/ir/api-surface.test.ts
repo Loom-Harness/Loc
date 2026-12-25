@@ -252,7 +252,7 @@ describe("api-surface lift", () => {
     const src = scaffoldedRoutes(files);
     const abs = (relPath: string): string => `/api${relPath}`;
     const declared = new Map<string, number[]>();
-    for (const block of src.split(/app\.openapi\(/).slice(1)) {
+    for (const block of src.split(/serve\(app,/).slice(1)) {
       const m = block.match(/method:\s*"(\w+)",\s*\n\s*path:\s*"([^"]*)"/);
       if (!m) continue;
       // Bound at the handler, not the first "})," — the zod param object

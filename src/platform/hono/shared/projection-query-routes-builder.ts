@@ -565,7 +565,7 @@ function emitQueryProjectionRoute(
   const colOf: ColumnOf = (arg) => aggregateArgColumn(arg, projectionSourceAggregate(p, ctx), ctx);
   const usesUser = queryProjectionUsesCurrentUser(p);
   const out: string[] = [];
-  out.push(`app.openapi(`);
+  out.push(`${TS.serve}(app,`);
   out.push(`  createRoute({`);
   out.push(`    method: "get",`);
   out.push(`    path: "/${snake(p.name)}",`);

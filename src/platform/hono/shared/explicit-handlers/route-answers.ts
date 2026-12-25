@@ -33,8 +33,9 @@ import type { Materialised } from "./request.js";
 import {
   answersObject,
   declaredAnswer,
+  type ReplyWriter,
   replyResponseZod,
-  replySpecLiteral,
+  replyWriter,
   returnEntity,
   returnedInstanceRead,
   routedProblemResponseLines,
@@ -48,7 +49,7 @@ export interface RouteAnswers {
   readonly success: ReturnType<typeof routeSuccess>;
   readonly plan: ReturnType<typeof routeReplyPlan>;
   /** The reply table entry the answer goes out through, spelled. */
-  readonly reply: string | undefined;
+  readonly reply: ReplyWriter | undefined;
   /** The aggregate a DSL-bodied handler answers. */
   readonly ret: ReturnType<typeof returnEntity>;
   /** The cached by-id read this route answers. */
@@ -81,7 +82,7 @@ export function planRouteAnswers(at: {
   // its `origins:` before it is sent.
   const redirects = success.status >= 300 && success.status < 400;
   const reply =
-    plan && replySpecLiteral(plan, redirects ? (hatchHost?.deployable.origins ?? []) : undefined);
+    plan && replyWriter(plan, redirects ? (hatchHost?.deployable.origins ?? []) : undefined);
   // The aggregate a DSL-bodied handler answers; undefined for extern or a
   // non-entity return.
   const ret = h.extern ? undefined : returnEntity(h, ctx);
@@ -133,7 +134,9 @@ export function planRouteAnswers(at: {
 /** The route's exit for a serialized value. */
 export const exitLines = (answers: RouteAnswers, value: string, trace = false): string[] =>
   answers.reply
-    ? [`    return replyWith(__c, ${value}, ${answers.success.status}, ${answers.reply}) as never;`]
+    ? [
+        `    return ${ref(tsNamed(NODE_MODULES.reply, answers.reply.fn))}(__c, ${value}, ${answers.success.status}, ${answers.reply.spec});`,
+      ]
     : answerLines(value, answers.success.status, trace);
 
 /** The `responses: { … }` a route declares. */

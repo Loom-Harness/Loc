@@ -15,14 +15,23 @@ const options: ts.CompilerOptions = {
 /** Parsed library declarations, shared by every program. */
 const libs = new Map<string, ts.SourceFile | undefined>();
 
+/** The kit's `serve()` without hono: what it types the context by is not installed
+ *  here.  A context typed from nothing would be an error at every answer, and hide
+ *  the one in the answered value. */
+const SERVE =
+  "export declare function serve(app: unknown, route: unknown, handler: (c: any) => unknown): void;";
+
 /** The errors `tsc --strict` reports in the files of `app` that `of` names.  An
  *  npm package that is not installed here is not one. */
 export function errorsIn(app: ReadonlyMap<string, string>, of: readonly string[]): string[] {
   const root = "/app/";
   const host = ts.createCompilerHost(options);
   const { getSourceFile, fileExists, readFile } = host;
-  const own = (f: string): string | undefined =>
-    f.startsWith(root) ? app.get(f.slice(root.length)) : undefined;
+  const own = (f: string): string | undefined => {
+    if (!f.startsWith(root)) return undefined;
+    const text = app.get(f.slice(root.length));
+    return text !== undefined && f.endsWith("/platform/route.ts") ? SERVE : text;
+  };
   host.getCurrentDirectory = () => root;
   host.directoryExists = (d) => `${d}/`.startsWith(root) && !d.includes("node_modules");
   host.fileExists = (f) => own(f) !== undefined || (!f.startsWith(root) && fileExists(f));
