@@ -544,8 +544,9 @@ answer on the derived routes' wire: a page of the rows, each as `TotalsResponse`
 for an absent key. A workflow's `List<W>Instances` is paged the same way. The key is typed as its declared id, so a malformed key answers
 422.
 
-A query-time projection is read the same way, at its derived path: an unkeyed
-projection answering rows by `List<P>` (`P.all()`), one answering a single
+A query-time projection is read the same way, at its derived path: a
+projection answering rows, `keyed by` or not, by `List<P>` (`P.all()`; a keyed
+query-time projection has no read by key), one answering a single
 aggregate row by `Get<P>` (`P.get()`), and a parameterised one through a
 `<Handler>Query` record carrying its parameters (`P(query.max).all()`).  Its
 parameters must be `string`, `int`, `long`, `bool` or `X id`; a projection with

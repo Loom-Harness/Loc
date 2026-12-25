@@ -128,6 +128,11 @@
         "path": "/api/by-code?page=3&pageSize=2"
       },
       {
+        "label": "a keyed query-time projection, page 2 of two rows each",
+        "method": "GET",
+        "path": "/api/projections/order_board?page=2&pageSize=2"
+      },
+      {
         "label": "the orders the scaffold lists",
         "method": "GET",
         "path": "/api/orders"

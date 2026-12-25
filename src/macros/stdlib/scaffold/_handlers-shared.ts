@@ -652,7 +652,13 @@ export function projectionReadTargets(
   return out;
 }
 
-/** Every query-time projection of the context a body can read: unkeyed, with
+/** A `keyed by` query-time projection (a source, no fold): rows, read with
+ *  `P.all()`. */
+function isKeyedQueryTime(p: Projection): boolean {
+  return p.key !== undefined && p.source !== undefined && !p.members.some(isProjectionOn);
+}
+
+/** Every query-time projection of the context a body can read, with
  *  parameters of a kind the query string carries as one scalar (`isQueryStringParam`).  A projection answering rows is read with
  *  `P.all()` by `List<P>`, one answering a single aggregate row with `P.get()`
  *  by `Get<P>`; a parameterised one takes its parameters from a
@@ -672,7 +678,7 @@ export function queryProjectionReadTargets(ctx: BoundedContext): readonly {
   }[] = [];
   const enums = new Set((ctx.members ?? []).filter(isEnumDecl).map((e) => e.name));
   for (const projection of (ctx.members ?? []).filter(isProjection)) {
-    const shape = astProjectionReadShape(projection);
+    const shape = isKeyedQueryTime(projection) ? "many" : astProjectionReadShape(projection);
     if (shape === undefined) continue;
     const params = projection.params ?? [];
     if (!params.every((p) => p.type && isQueryStringParam(p.type, enums))) continue;

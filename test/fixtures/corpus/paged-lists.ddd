@@ -6,7 +6,7 @@
 //   - `pageSize` rows a page, ordered by the row's key, with the whole read's
 //     `total` on every page and an empty page past the end, for each way the
 //     rows are held: a state-stored and an event-stored workflow, a folded
-//     projection, and a query-time one plain, joined, with a parameter and
+//     projection, and a query-time one plain, keyed, joined, with a parameter and
 //     grouped (where `total` counts the GROUPS);
 //   - a filter runs before the cut, so `total` counts the rows it keeps;
 //   - the gate of the workflow or projection refuses a page like the list it
@@ -79,6 +79,14 @@ system PagedLists {
         sold: int
         from Order as o group by o.code
         select code = o.code, sold = count
+      }
+
+      // Declared `keyed by` and computed from a query: rows, read with `all()`.
+      projection OrderBoard keyed by order requires currentUser.role == agent {
+        order: Order id
+        code: string
+        from Order as o
+        select order = o.id, code = o.code
       }
 
       policy { read Order requires currentUser.role == agent }
@@ -161,6 +169,8 @@ system PagedLists {
     expect(SalesApi.listAuditInstances().items.first().seen).toBe(10)
     expect(SalesApi.listPlacements().items.length).toBe(4)
     expect(SalesApi.listCheapOrders().items.count()).toBe(3)
+    expect(SalesApi.listOrderBoard().total).toBe(4)
+    expect(SalesApi.listOrderBoard().items.first().code).toBe("a")
   }
 }
 

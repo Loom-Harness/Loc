@@ -13,8 +13,15 @@
 // sending a workflow's implicit `Start<W>` at `POST /workflows/<w>` occupies
 // no slot: the workflow's command route answers it (`startedWorkflow`).
 
-import type { AggregateIR, ApiIR, BoundedContextIR, DeployableIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  ApiIR,
+  BoundedContextIR,
+  DeployableIR,
+  TypeIR,
+} from "../types/loom-ir.js";
 import { explicitRouteSlot, routeSlot } from "../util/api-surface.js";
+import { isQueryStringType } from "../util/query-string-type.js";
 import { apisServedBy } from "../util/routed-handler.js";
 import { answersWrittenRoutesOnly } from "../util/written-routes-only.js";
 import { isBaseReadRoute } from "./base-reads.js";
@@ -131,9 +138,19 @@ export function servesDerivedRoute(
 ): boolean {
   if (ctx.derivedSurface === "unmounted") return false;
   const slot = routeSlot(method, path);
-  const starts = ctx.derivedSurface?.writtenRoutes;
-  if (starts !== undefined && !unwritable) return starts.includes(slot);
+  const written = ctx.derivedSurface?.writtenRoutes;
+  if (written !== undefined && !unwritable) return written.includes(slot);
   return !(ctx.explicitRouteSlots ?? []).includes(slot);
+}
+
+/** A query-time projection with a parameter the query string does not carry as
+ *  one scalar: a body cannot pass it on, so no handler and no route can be
+ *  written for it. */
+export function isUnwritableProjectionRead(p: {
+  readonly query?: unknown;
+  readonly params?: readonly { readonly type: TypeIR }[];
+}): boolean {
+  return p.query !== undefined && (p.params ?? []).some((q) => !isQueryStringType(q.type));
 }
 
 /** A context as the surface reads it: its name, and what a sent record
@@ -165,13 +182,4 @@ function standsForWorkflowStart(
     workflows: ctx.workflows,
   };
   return startedWorkflow(route, bus) !== undefined;
-}
-
-/** A query-time projection declared `keyed by`: a body cannot read it, so no
- *  handler and no route can be written for it. */
-export function isUnwritableProjectionRead(p: {
-  correlationField?: unknown;
-  query?: unknown;
-}): boolean {
-  return p.correlationField !== undefined && p.query !== undefined;
 }

@@ -73,6 +73,29 @@ describe("a list read returned by a handler", () => {
     expect(await errors(src.replace("platform: node", "platform: python"))).not.toContain(code);
   });
 
+  // A `keyed by` query-time projection is rows read with `all()`: the scaffold
+  // writes its handler and route, and it has no read by key.
+  it("reads a keyed query-time projection by `all()` and not by key", async () => {
+    const open =
+      "projection Open keyed by order { order: Order id  from Order as o  select order = o.id }";
+    expect(
+      await errors(
+        SRC(`${open}
+      queryHandler Rows(): Open paged { let r = Open.all()  return r }`),
+      ),
+    ).toEqual([]);
+    expect(
+      await errors(
+        SRC(`${open}
+      queryHandler One(id: Order id): Open { let r = Open.get(id)  return r }`),
+      ),
+    ).toEqual(["loom.projection-read-shape"]);
+    const routed = [...(await generateSystemFiles(SRC(open)))].find(([path]) =>
+      path.endsWith("a/routes.ts"),
+    )![1];
+    expect(routed).toContain('operationId: "listOpen"');
+  });
+
   it("admits one row, and a count the database computes", async () => {
     expect(
       await errors(
