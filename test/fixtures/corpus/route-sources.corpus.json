@@ -6,6 +6,12 @@
     "node"
   ],
   "note": "the frozen backends refuse the binding block with `loom.target-frozen-unsupported`",
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the bare `null` in `tones == null`: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  },
   "behavioural": {
     "xfail": {
       "dotnet": {
