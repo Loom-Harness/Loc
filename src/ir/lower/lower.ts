@@ -15,7 +15,6 @@ import type {
   ConnectionSource,
   Create,
   Criterion,
-  Deployable,
   Destroy,
   DomainService,
   EntityPart,
@@ -46,7 +45,6 @@ import type {
   TimerSource,
   TypeRef,
   Ui,
-  UserBlock,
   ValueObject,
 } from "../../language/generated/ast.js";
 import {
@@ -57,7 +55,6 @@ import {
   isAuthBlock,
   isBoundedContext,
   isChannel,
-  isChannelSource,
   isColumnStep,
   isCommandHandler,
   isComponent,
@@ -95,7 +92,6 @@ import {
   isServicePrincipal,
   isSolution,
   isSqlStep,
-  isStorage,
   isSubdomain,
   isSystem,
   isSystemMember,
