@@ -343,7 +343,7 @@ import {
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
 import { renderFileAddress } from "./file-address.js";
-import { buildFilesStore } from "./files-store-builder.js";
+import { buildFilesStore, buildFilesWire } from "./files-store-builder.js";
 import { answeredParts, answersInstance, contextRecordWires } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { renderClaimDelivery, renderInboxPurge, renderInboxStore } from "./inbox-builder.js";
@@ -2025,6 +2025,7 @@ export function generateTypeScriptForContexts(
         principalHasId: authRequired && !!system.sys.user && !!actorIdField(system.sys.user),
       }),
     );
+    out.set(NODE_FILES.filesWire, buildFilesWire());
   }
   // The by-id read cache (`src/ir/plan/cache.ts`): one module per deployable,
   // imported by `host/app.ts` so its eviction wraps every repository.

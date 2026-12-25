@@ -151,6 +151,19 @@ function candidateSelects({ agg, ctx }: Holder, sys: SystemIR, key: string): str
   });
 }
 
+/** `host/files.wire.ts`: what an upload answers, the value a `File` field takes. */
+export function buildFilesWire(): string {
+  return `${lines(
+    "// Auto-generated.",
+    tsImportSlot(NODE_MODULES.wire),
+    "",
+    "/** A stored file as its uploader is told of it.  Its address follows from its key. */",
+    "export function fileWire(file: { key: string; contentType: string; size: number }) {",
+    `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({ url: ${fileUrlExpr("file")}, key: file.key, contentType: file.contentType, size: file.size });`,
+    "}",
+  )}\n`;
+}
+
 export function buildFilesStore(o: FilesStoreOptions): string {
   const holders = holdersOf(o.contexts);
   const fn = (name: string): string =>
@@ -225,6 +238,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       tsImportSlot(barrel("events"), { inlineType: true }),
       `import { requestContext } from "${obsModule("als")}";`,
       tsImportSlot(NODE_MODULES.errors),
+      tsImportSlot(NODE_MODULES.wire),
       "",
       "/** The principal of the request in flight; null for an anonymous caller. */",
       `const principal = (): ${user} | null => (requestContext()?.currentUser ?? null) as ${user} | null;`,
@@ -250,7 +264,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "  const uuid = randomUUID();",
       `  const key = \`\${digest(uuid, ${tenantOf})}~\${digest(uuid, ${idOf})}~\${uuid}\`;`,
       `  await ${put}(key, bytes, contentType);`,
-      `  return { url: ${T.fileAddress}(key), key, contentType, size: bytes.byteLength };`,
+      "  return { key, contentType, size: bytes.byteLength };",
       "}",
       "",
       "interface FileRef { url: string; key: string; contentType: string; size: number }",
@@ -317,7 +331,9 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "/** The stored object `key`, for a caller entitled to it; else null, the",
       " *  same answer as for a key that names nothing. */",
       `export async function downloadFile(db: ${TT.Db}, events: ${events}, key: string) {`,
-      `  return (await mayRead(db, events, key)) ? await ${get}(key) : null;`,
+      "  if (!(await mayRead(db, events, key))) return null;",
+      `  const object = await ${get}(key);`,
+      `  return object && ${ref(tsNamed(NODE_MODULES.wire, "release"))}(object);`,
       "}",
     ) + "\n"
   );
