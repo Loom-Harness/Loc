@@ -115,14 +115,14 @@ describe(".NET showcase compile regressions (conformance-parity breakers)", () =
     // — an Application DTO the Domain namespace couldn't see.
     const src = SRC.replace(
       "operation addTag(t: string) {",
-      `contains steps: Step[]
+      `contains stages: Stage[]
           operation reserve(): Project or ProjectNotFound {
             fail ProjectNotFound { resource: name }
           }
           operation addTag(t: string) {`,
     ).replace(
       "aggregate Project is optimisticallyConcurrent, has crud {",
-      "aggregate Project is optimisticallyConcurrent, has crud {\n          entity Step { label: string }",
+      "aggregate Project is optimisticallyConcurrent, has crud {\n          entity Stage { label: string }",
     );
     const files = await generateSystemFiles(src);
     const carrier = find(files, "Domain/Projects/ProjectOrProjectNotFound.cs");

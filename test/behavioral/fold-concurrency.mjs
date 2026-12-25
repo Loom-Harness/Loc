@@ -102,7 +102,7 @@ export async function run() {
       await place(order);
     }
     const [sums] = await q(
-      "select count(*)::int as rows, sum(kept)::int as kept, sum(packed)::float8 as packed, sum(paid)::int as paid, sum(sent)::int as sent from shop.boards",
+      "select count(*)::int as rows, sum(kept)::int as kept, sum(packed)::float8 as packed, sum(paid)::int as paid, sum(sent)::int as sent from shop.overviews",
     );
     // The workflows' reactions, the two starts of an instance at once first.
     const events = { dispatch: async () => {} };

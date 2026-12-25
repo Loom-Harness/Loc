@@ -469,7 +469,7 @@ const readSys = (body: string) =>
       abstract aggregate Party is optimisticallyConcurrent { name: string }
       aggregate Customer extends Party is optimisticallyConcurrent, has crud { creditLimit: int }
       aggregate Widget is optimisticallyConcurrent, has crud { code: string }
-      projection Board keyed by orderId {
+      projection Overview keyed by orderId {
         orderId: Widget id
         total: int
         on(e: Placed) { total := total + e.qty }
@@ -495,10 +495,10 @@ async function readCodes(body: string): Promise<string[]> {
 
 describe("e2e reads — a projection's byKey row", () => {
   it("refuses a field the row does not carry, bound or inline", async () => {
-    expect(await readCodes(`let b = api.board.byKey(w)  expect(b.totl).toBe(0)`)).toEqual([
+    expect(await readCodes(`let b = api.overview.byKey(w)  expect(b.totl).toBe(0)`)).toEqual([
       "loom.e2e-unknown-response-field",
     ]);
-    expect(await readCodes(`expect(api.board.byKey(w).totl).toBe(0)`)).toEqual([
+    expect(await readCodes(`expect(api.overview.byKey(w).totl).toBe(0)`)).toEqual([
       "loom.e2e-unknown-response-field",
     ]);
   });
@@ -506,7 +506,7 @@ describe("e2e reads — a projection's byKey row", () => {
   it("NON-VACUITY: the key and every state field read clean; a list read is not judged", async () => {
     expect(
       await readCodes(
-        `let b = api.board.byKey(w)  expect(b.total).toBe(0)  expect(b.orderId).toBe(w.id)  let bs = api.board.list()  expect(bs.length).toBe(1)`,
+        `let b = api.overview.byKey(w)  expect(b.total).toBe(0)  expect(b.orderId).toBe(w.id)  let bs = api.overview.list()  expect(bs.length).toBe(1)`,
       ),
     ).toEqual([]);
   });
@@ -548,13 +548,13 @@ describe("e2e reads — the all({…}) query keys", () => {
 
 describe("e2e reads — projection read arity", () => {
   it("refuses an argument to list() — the renderer drops it", async () => {
-    expect(await readCodes(`let bs = api.board.list(w)`)).toEqual([
+    expect(await readCodes(`let bs = api.overview.list(w)`)).toEqual([
       "loom.e2e-projection-read-arity",
     ]);
   });
 
   it("refuses byKey() with no key — the renderer cannot address a row", async () => {
-    expect(await readCodes(`let b = api.board.byKey()`)).toEqual([
+    expect(await readCodes(`let b = api.overview.byKey()`)).toEqual([
       "loom.e2e-projection-read-arity",
     ]);
   });

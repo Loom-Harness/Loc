@@ -145,7 +145,7 @@ export const messages = {
     `the variant's name in a result, and the problem's URI on the wire.  Rename the field (\`kind\`).`,
   "loom.reserved-type-name#planned": (p: { name: unknown }) =>
     `'${p.name}' is the name of a built-in planned after version 1, so the name would read two ` +
-    `ways once it ships. Rename the declaration.`,
+    `ways once it ships. Rename the declaration, for example to '${p.name}Entry'.`,
   "loom.reserved-type-name#retired": (p: { name: unknown; replacement: unknown }) =>
     `'${p.name}' is a retired word of the language (now ${p.replacement}), so no declaration may ` +
     `take it. Rename the declaration.`,

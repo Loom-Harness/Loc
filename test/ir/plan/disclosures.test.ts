@@ -71,7 +71,7 @@ system Clinic {
         join Doctor as d on v.doctor
         select doctorName = d.name
       }
-      projection Board keyed by patient {
+      projection Overview keyed by patient {
         patient: Patient id
         reason: string sensitive(phi) of patient ${M}
         on(e: Admitted) { reason := e.reason }
@@ -81,18 +81,18 @@ system Clinic {
         seen: int
         on(e: Admitted) by e.patient { seen := 1 }
       }
-      queryHandler BoardRows(): Board[] {
-        let r = Board.all()
+      queryHandler OverviewRows(): Overview[] {
+        let r = Overview.all()
         return r
       }
       queryHandler HowMany(): int {
-        let r = Board.all()
+        let r = Overview.all()
         return r.count()
       }
     }
   }
   api A has routes(of: Care) {
-    route GET "/board-rows" -> Wards.BoardRows
+    route GET "/overview-rows" -> Wards.OverviewRows
     route GET "/how-many" -> Wards.HowMany
   }
   storage pg { type: postgres }
@@ -181,9 +181,9 @@ describe("what an entry discloses", () => {
   });
 
   it("a folded projection's row, through its own route and an author's handler", () => {
-    const row = ["Board: Board.reason[reason]=Patient"];
-    expect(at("/projections/board")).toEqual(row);
-    expect(at("/board-rows")).toEqual(row);
+    const row = ["Overview: Overview.reason[reason]=Patient"];
+    expect(at("/projections/overview")).toEqual(row);
+    expect(at("/overview-rows")).toEqual(row);
   });
 
   it("a stored event's field, on the stream of the row that raised it", () => {
