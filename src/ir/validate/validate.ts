@@ -2,6 +2,7 @@ import type { DesignPackInspector } from "../../util/design-pack-defects.js";
 import { liveHostedContexts, withReadsBeforeWrites } from "../enrich/builtin-hosting.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
+import { membershipAggregateOf } from "../util/membership-aggregate.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
 import { validateAnonymousPrincipalReads } from "./checks/anonymous-principal-checks.js";
 import { validateAnonymousRoutes } from "./checks/anonymous-route-checks.js";
@@ -185,6 +186,7 @@ import {
   validateSystem,
   validateTenancyFilterBypass,
   validateUiBodyStatementKinds,
+  validateUiOneFramework,
   validateUiProjectionReadFramework,
   validateUiRealtimeSupport,
   validateUiThisUnbound,
@@ -383,6 +385,7 @@ function validateLoomModelIn(
     validateReservedSurfaces(sys, diags);
     validateReactIdReferences(sys, diags);
     validateAuthUiFramework(sys, diags);
+    validateUiOneFramework(sys, diags);
     validateCurrentUserNeedsAuthUi(sys, diags);
     // UI ↔ backend wiring: a frontend is generated against the ONE backend in
     // `targets:`, so a ui whose api handles fan out across several is refused
@@ -580,7 +583,12 @@ function validateLoomModelIn(
     // of each row a sent handler loads.
     const host = systemOfContext.get(c);
     const live = host !== undefined && liveHostedContexts(host).has(c.name);
-    validateReactorGates(withReadsBeforeWrites(c, live), diags);
+    const member = host && membershipAggregateOf(host);
+    validateReactorGates(
+      withReadsBeforeWrites(c, live),
+      diags,
+      member?.context === c ? member.aggregate.name : undefined,
+    );
     // `ignoring tenantOwned` widens a read; it admits no write outside a
     // tenant block.
     validateCrossTenantWrites(c, diags);

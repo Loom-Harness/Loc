@@ -334,6 +334,9 @@ export const messages = {
   "loom.unresolved-action-ref#call-references-no-sibling": (p: { where: unknown; name: unknown }) =>
     `call \`${p.name}(…)\` references no sibling action and resolves to no ` +
     `function — declare an \`action ${p.name}(…)\` on this page/component, or fix the name.`,
+  "loom.unresolved-action-ref#store": (p: { store: unknown; action: unknown }) =>
+    `store '${p.store}' declares no action '${p.action}' — declare \`action ${p.action}(…)\` ` +
+    `in the store, or fix the name.`,
   "loom.unresolved-action-ref#references-which-is-not": (p: {
     where: unknown;
     name: unknown;

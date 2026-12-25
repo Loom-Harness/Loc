@@ -189,6 +189,28 @@ export function renderJsVariantMatch(spec: VariantMatchSpec, mutate: string): st
   const resultType = spec.resultType ?? "{ type: string }";
   const errs = spec.errorVariants ?? [];
   const lines: string[] = [];
+  if (spec.okBody) {
+    // Nothing is answered, so the outcome is whether the write was refused.
+    if (!spec.elseBody) {
+      return ["{", `  await ${mutate};`, ...spec.okBody.map((s) => `  ${s}`), "}"].join("\n");
+    }
+    return [
+      "{",
+      "  let refused = false;",
+      "  try {",
+      `    await ${mutate};`,
+      "  } catch (e) {",
+      "    if (!(e instanceof ApiError)) throw e;",
+      "    refused = true;",
+      "  }",
+      "  if (refused) {",
+      ...spec.elseBody.map((s) => `    ${s}`),
+      "  } else {",
+      ...spec.okBody.map((s) => `    ${s}`),
+      "  }",
+      "}",
+    ].join("\n");
+  }
   lines.push("{");
   if (errs.length > 0) {
     lines.push(`  let result: ${resultType};`);
