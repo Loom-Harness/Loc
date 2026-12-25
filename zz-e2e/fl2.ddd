@@ -1,0 +1,19 @@
+system S {
+  subdomain Sales { context Orders has handlers {
+      enum Usage { Private Commercial }
+      valueObject Line { name: string price: money usage: Usage }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string  price: money }
+  } }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  ui App {
+    page List { route: "/products"
+      state { pageNum: int = 1 sortKey: string = "" sortDir: string = "asc" q: string = "" }
+      body: Stack { 
+       Table { Column { "Name", r => r.name, sortable: true }, Column { "Price", r => Money { r.price } }, rows: [Line("a", money("1.0"), Private), Line("b", money("2.0"), Commercial)], sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 2, filter: q }
+      } }
+  }
+  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: none port: 3000 }
+  deployable app { platform: flutter targets: api ui: App port: 3006 }
+}
+language Domain { term Product { plural: Products } }

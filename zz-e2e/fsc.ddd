@@ -1,0 +1,91 @@
+// The page set of a CRUD app (Home / List / New / Detail in an `area`), built
+// from the primitives such pages are made of, over page state: Feliz renders
+// no api call.  The app sits behind `auth: ui`.
+system Storefront {
+  user { id: string  role: string }
+  roles { buyer }
+  api ShopApi has routes(of: Catalog)
+  subdomain Catalog {
+    context Cat has handlers {
+      aggregate Product is optimisticallyConcurrent, has crud {
+        name:  string
+        price: money
+        cost:  money mask unless currentUser.role == buyer
+        derived display: string = name
+      }
+    }
+  }
+  storage db { type: postgres }
+  resource catState { for: Cat, kind: state, use: db }
+  ui WebApp {
+    page Home {
+      route: "/"
+      body: Stack {
+        Heading { "Welcome", level: 1 },
+        Anchor { "Products", to: "/products" }
+      }
+    }
+    area Products {
+      // The list is paged in the browser: the pager windows the rows the page
+      // holds, and its page count follows them.
+      page List {
+        route: "/products"
+        state { items: string[]  pageNum: int = 1 }
+        action addBatch() { items += "Item A"  items += "Item B"  items += "Item C" }
+        body: Stack {
+          Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Products" } },
+          Toolbar {
+            Heading { "Products", level: 1 },
+            Button { "Add three", onClick: addBatch },
+            Button { "New product", to: "/products/new" }
+          },
+          Paper {
+            Table {
+              Column { "Name", n => n },
+              rows: items,
+              page: pageNum, pageSize: 2,
+              testid: "products-list"
+            }
+          },
+          Empty { "Prices are on request." }
+        }
+      }
+      page New {
+        route: "/products/new"
+        state { name: string = ""  saved: string = "nothing yet" }
+        action save() { saved := name }
+        body: Stack {
+          Breadcrumbs { Anchor { "Products", to: "/products" }, Text { "New" } },
+          Heading { "New product", level: 1 },
+          Card {
+            "Details",
+            Field { "Name", bind: name },
+            Button { "Save", onClick: save }
+          },
+          Text { `Saved: {saved}` }
+        }
+      }
+      page Detail {
+        route: "/products/:id"
+        state { open: bool = false }
+        body: Stack {
+          Breadcrumbs { Anchor { "Products", to: "/products" }, Text { id } },
+          Heading { "Product", level: 1 },
+          Paper {
+            KeyValueRow { "Id", Text { id } },
+            KeyValueRow { "Cost", Text { "—" } }
+          },
+          Alert { "This product is a sample." },
+          Skeleton { count: 2 },
+          Modal { Text { "Ask before you rename." }, trigger: Button { "Rename" }, title: "Rename product" }
+        }
+      }
+    }
+  }
+  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 auth: ui }
+}
+
+language Domain {
+  term Product { plural: Products }
+}

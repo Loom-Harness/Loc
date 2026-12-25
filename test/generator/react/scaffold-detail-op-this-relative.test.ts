@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
-import { livePages } from "../../_helpers/live-pages.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
 // The Detail page's op modals seed a `this.<field>` param default from the loaded
 // record: they render inside the page's QueryView, so the record in scope threads
 // through the dialog's `record` prop into the form's `defaultValues`.
 
-const SRC = livePages(`
+const SRC = `
   system S {
     subdomain Sales {
       context Sales has handlers {
@@ -25,7 +24,7 @@ const SRC = livePages(`
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
     deployable web { platform: web design: shadcn targets: api ui: WebApp { SalesApi: api } port: 3001 }
   }
-`);
+`;
 
 describe("scaffolded Detail op-modal this-relative seeding", () => {
   it("threads the loaded record and seeds defaultValues from it", async () => {

@@ -1,21 +1,18 @@
-// Feliz `DataGrid` runtime smoke (M-T1.1 slice 10e) — drives the previewed
-// showcase bundle's ProductGrid page in headless Chromium and proves the
-// emitted F# runs the REAL TanStack row model, not merely that it compiled.
+// Feliz `DataGrid` runtime smoke — drives the previewed showcase bundle's
+// ProductGrid page in headless Chromium and proves the emitted F# runs the REAL
+// TanStack row model, not merely that it compiled.
 //
-// Why this exists rather than another generator snapshot: the Feliz grid binds
-// `@tanstack/table-core` through Fable interop, and every way that binding can
-// be wrong is invisible to both the F# compiler and a DOM-shape assertion.
-// The sharpest example is the bug that motivated the script — `table-core`'s
-// `getState()` returns the RAW `state` option without merging its defaults, so
-// a partial state throws inside `getHeaderGroups()` and the grid renders
-// NOTHING, with `dotnet fable` and `vite build` both green.  (The shipped
-// Svelte grid had exactly that defect, found the same way.)  So every assertion
-// below is on BEHAVIOUR: which rows are visible, in which order, under which
-// columns.
+// The Feliz grid binds `@tanstack/table-core` through Fable interop, and every
+// way that binding can be wrong is invisible to both the F# compiler and a
+// DOM-shape assertion.  The sharpest example: `table-core`'s `getState()`
+// returns the RAW `state` option without merging its defaults, so a partial
+// state throws inside `getHeaderGroups()` and the grid renders NOTHING, with
+// `dotnet fable` and `vite build` both green.  So every assertion below is on
+// BEHAVIOUR: which rows are visible, in which order, under which columns.
 //
-// Stubs the list response with `page.route` — still no backend, but a grid with
-// zero rows has nothing to sort, filter, hide or select.  Sibling of
-// `feliz-table-smoke.mjs`, which does the same for the simpler `Table`.
+// The page writes its rows itself, so there is something to sort, filter, hide
+// and select with no backend.  Sibling of `feliz-table-smoke.mjs`, which does the
+// same for the simpler `Table`.
 import { chromium } from "playwright";
 
 const URL = process.env.SMOKE_URL ?? "http://localhost:4173/";
@@ -26,34 +23,10 @@ const page = await browser.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e).split("\n")[0]));
 
-// `status` repeats so the SECOND sort key has ties to break — that is what
-// makes the multi-sort assertion distinguishable from a single-column sort.
-const ROWS = [
-  { name: "delta", status: "inactive" },
-  { name: "alpha", status: "active" },
-  { name: "echo", status: "inactive" },
-  { name: "bravo", status: "active" },
-  { name: "charlie", status: "archived" },
-].map((r, i) => ({
-  id: `p${i}`,
-  name: r.name,
-  price: `${i + 1}.00`,
-  // `weight` (decimal) and `sold` (long) are REQUIRED on the fixture's
-  // Product as of M-T1.22, and the emitted decoder reads both through
-  // `get.Required.Field`. A stub row missing either fails the WHOLE record
-  // decode, so the page renders zero rows and every assertion below times
-  // out on absent markup rather than on a wrong value. Decimal is a JSON
-  // number (never money's string) and long encodes as a JSON number too.
-  weight: 1.5,
-  sold: 42,
-  inStock: true,
-  note: null,
-  status: r.status,
-  category: null,
-  contact: { email: null, phone: null },
-  tags: null,
-  rowVersion: 1,
-}));
+/** How many rows the page writes.  Their `status` repeats, so the SECOND sort
+ *  key has ties to break, which is what makes the multi-sort assertion
+ *  distinguishable from a single-column sort. */
+const ROW_COUNT = 5;
 
 const grid = () => page.locator('[data-testid="product-grid"]');
 /** Visible values of the Name column — column 1 is the selection checkbox. */
@@ -73,22 +46,6 @@ const eq = (got, want, what) => {
 };
 
 try {
-  await page.route("**/api/products*", (r) =>
-    r.fulfill({
-      status: 200,
-      contentType: "application/json",
-      // Full paged envelope — see `feliz-table-smoke.mjs`; the DataGrid's own
-      // row model does the windowing, so the counts just describe one server
-      // page holding every row.
-      body: JSON.stringify({
-        items: ROWS,
-        page: 1,
-        pageSize: ROWS.length,
-        total: ROWS.length,
-        totalPages: 1,
-      }),
-    }),
-  );
   await page.goto(`${URL}products/grid`, { waitUntil: "networkidle" });
 
   // The grid RENDERED at all — which is exactly what the `initialState` merge
@@ -153,7 +110,7 @@ try {
   await page.getByText("Selected: 1").waitFor({ timeout: 5000 });
   // Select-all covers the whole page of rows.
   await grid().locator('thead input[type="checkbox"]').click();
-  await page.getByText(`Selected: ${ROWS.length}`).waitFor({ timeout: 5000 });
+  await page.getByText(`Selected: ${ROW_COUNT}`).waitFor({ timeout: 5000 });
 
   // --- A computed cell rendered its MARKUP, not the raw value -------------
   // `Column("Price", p => Money { p.price })` has no accessorKey, so its content
@@ -165,14 +122,11 @@ try {
   if (errors.length > 0) throw new Error(`page errors: ${errors.join(" | ")}`);
   console.log("feliz data-grid smoke: OK");
 } catch (e) {
-  // Report what the PAGE said before re-throwing.  Without this the collected
-  // `errors` are only ever printed by the check at the end of the happy path,
-  // so any failure BEFORE it — in practice a `locator.waitFor` timeout, the
-  // normal shape when the page rendered nothing — loses them entirely and CI
-  // reports "waiting for getByText(...)" with no cause.  A wire-decode failure
-  // is exactly that: one `pageerror`, an empty page, and ten seconds of
-  // waiting for markup that was never coming (M-T1.22 spent a CI round trip
-  // rediscovering this).
+  // Report what the PAGE said before re-throwing.  The collected `errors` are
+  // otherwise only printed by the check at the end of the happy path, so a
+  // failure before it (in practice a `locator.waitFor` timeout, the normal shape
+  // when the page rendered nothing) would lose them, and CI would report
+  // "waiting for getByText(...)" with no cause.
   if (errors.length > 0) {
     e.message += `\n  page errors collected before the failure:\n    ${errors.join("\n    ")}`;
   }

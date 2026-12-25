@@ -1,0 +1,27 @@
+
+    system AI18n {
+      subdomain S {
+        context Sales has handlers {
+          aggregate Order has crud { code: string  derived display: string = code }
+        }
+      }
+      api SalesApi has routes(of: S)
+      ui WebApp {
+        framework: angular
+        page Home {
+          route: "/"
+          state { count: int = 0 }
+          action more() { count := count + 1 }
+          body: Stack {
+            Text { "You have ", Bold { `{count, plural, one {# order} other {# orders}}` }, " waiting" },
+            Button { "More", onClick: more }
+          }
+        }
+      }
+      storage primary { type: postgres }
+      resource st { for: Sales, kind: state, use: primary }
+      deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 3000 }
+      deployable web { platform: web design: "primeng@v1", targets: api, ui: WebApp, port: 3004 }
+    }
+  
+language Domain { term Order { plural: Orders } }

@@ -1,0 +1,21 @@
+
+    system VFileUp {
+      subdomain Media { context Docs has handlers {
+        aggregate Attachment is optimisticallyConcurrent, has crud { title: string  blob: File }
+      } }
+      ui WebApp {
+        framework: vue
+        page Up { route: "/up"  title: "Up"
+          state { doc: File }
+          body: Stack { FileUpload { "Doc", bind: doc } } }
+      }
+      api DocsApi has routes(of: Media)
+      storage primary { type: postgres }
+      storage uploads { type: localDisk }
+      resource docsState { for: Docs, kind: state, use: primary }
+      resource docsFiles { for: Docs, kind: objectStore, use: uploads }
+      deployable api { platform: node, contexts: [Docs], dataSources: [docsState, docsFiles], serves: DocsApi, port: 3000 }
+      deployable web { platform: web design: "shadcnVue@v1", targets: api, ui: WebApp, port: 3003 }
+    }
+  
+language Domain { term Attachment { plural: Attachments } }

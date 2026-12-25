@@ -1,0 +1,158 @@
+system Storefront {
+  api ShopApi has routes(of: Catalog)
+  subdomain Catalog {
+    // `lib/models.dart` carries one Dart class per wire record of this context,
+    // whatever the pages show, so `flutter analyze` compiles every field kind
+    // below: enum, value object, value-object list, optional, id, money, file.
+    context Cat has handlers {
+      enum Status { active inactive archived }
+      valueObject Cost { amount: int  currency: string }
+      valueObject LineItem { sku: string  qty: int }
+      aggregate Category is optimisticallyConcurrent, has crud {
+        name: string
+        derived display: string = name
+      }
+      error OutOfStock { detail: string }
+      aggregate Product is optimisticallyConcurrent, has crud {
+        name: string  price: int  inStock: bool  status: Status  note: string?  cost: Cost
+        // `money` is a Dart `String` (the wire's own digits), beside the
+        // `int` price and the value-object cost.
+        unitPrice: money  discount: money?
+        category: Category id  tags: string[]  lines: LineItem[]
+        // `File` spells the nullable `FileRef?` in Dart already, so a required
+        // and an optional one take different paths through the emitter.
+        manual: File  spec: File?
+        operation rename(newName: string) { name := newName }
+        operation reprice(newPrice: money) { unitPrice := newPrice }
+        operation restock(): Product or OutOfStock { inStock := true }
+      }
+      // A singleton and two grouped projections: a row class each.
+      criterion InStock of Product as p = p.inStock == true
+      projection CatalogSize {
+        products: int
+        stockValue: int
+        from Product as p
+        where InStock
+        select products = count, stockValue = sum(p.price)
+      }
+      projection ProductsByStatus {
+        status: Status
+        n: int
+        from Product as p
+        group by p.status
+        select status = p.status, n = count
+      }
+      projection RevenueByStatus {
+        status: Status
+        revenue: money
+        from Product as p
+        group by p.status
+        select status = p.status, revenue = sum(p.unitPrice)
+      }
+    }
+  }
+  storage db { type: postgres }
+  storage files { type: localDisk }
+  resource catState { for: Cat, kind: state, use: db }
+  resource catFiles { for: Cat, kind: objectStore, use: files }
+  ui MobileApp {
+    framework: flutter
+    component Tagline(text: string) { body: Card { Text { text } } }
+    component MiniCounter(start: int) {
+      state { count: int = start }
+      action inc() { count := count + 1 }
+      action addN(n: int) { count := count + n }
+      body: Card { Stack {
+        Text { `MiniCounter: {count}` },
+        Button { "step", onClick: inc }
+      } }
+    }
+    page Home {
+      route: "/"
+      // `budget` is a money-typed STATE cell seeded from a bare decimal
+      // literal, which has to land in a Dart `String` field.  `raise()` adds a
+      // money LITERAL to it (string concatenation if the operator seam is
+      // missing), and the display + intrinsic below read it back.
+      state { count: int = 0  budget: money = 12.5 }
+      action inc() { count := count + 1 }
+      action raise() { budget := budget + money("2.50") }
+      body: Stack {
+        Heading { "Storefront", level: 1 },
+        Tagline(text: "Shop smarter"),
+        MiniCounter(start: 10),
+        Text { `Taps: {count}` },
+        Money { budget },
+        Money { budget, currency: "USD", decimals: 2 },
+        Text { budget.round(2) },
+        Button { "+", onClick: inc },
+        Button { "Raise budget", onClick: raise },
+        Button { "Browse products", to: "/products" }
+      }
+    }
+    page Products {
+      route: "/products"
+      state { names: string[] }
+      action load() { names := ["Kettle", "Teapot"] }
+      body: Stack {
+        Heading { "Products", level: 1 },
+        Button { "Load names", onClick: load },
+        Stack { For { each: names, n => Card { n, Text { n.toUpper() } } } },
+        Button { "Preferences", to: "/preferences" }
+      }
+    }
+    // The controlled inputs (Field / MultilineField / PasswordField /
+    // NumberField / Toggle / SelectField) and FileUpload through the flutter
+    // pack, with Tabs as their container.
+    page Preferences {
+      route: "/preferences"
+      state { notify: bool = false  displayName: string = ""  about: string = ""  secret: string = ""  themePref: string = "system"  perPage: int = 20  avatar: File }
+      body: Stack {
+        Heading { "Preferences", level: 1 },
+        Tabs {
+          Tab { "Profile", Stack {
+            Field { "Display name", bind: displayName },
+            MultilineField { "About", bind: about },
+            PasswordField { "Secret", bind: secret },
+            FileUpload { "Avatar", bind: avatar }
+          } },
+          Tab { "Settings", Stack {
+            Toggle { "Notifications", bind: notify },
+            SelectField { "Theme", bind: themePref, options: ["system", "light", "dark"] },
+            NumberField { "Rows per page", bind: perPage }
+          } }
+        }
+      }
+    }
+    // A `:id` route: the page binds the route argument, and its action writes
+    // page state.
+    page RestockProduct {
+      route: "/products/:id/restock"
+      state { note: string = "" }
+      action restock() { note := "requested" }
+      body: Stack {
+        Heading { "Restock", level: 1 },
+        Text { id },
+        Text { note },
+        Button { "Restock", onClick: restock }
+      }
+    }
+    page Insights {
+      route: "/insights"
+      state { stock: int = 3  revenue: money = 40.0 }
+      body: Stack {
+        Heading { "Insights", level: 1 },
+        Card { "Catalog", Text { stock }, Money { revenue } }
+      }
+    }
+  }
+  deployable api { platform: node contexts: [Cat] dataSources: [catState, catFiles] serves: ShopApi port: 3000 }
+  deployable app { platform: flutter targets: api ui: MobileApp port: 3006 }
+}
+
+language Domain {
+  term Category { plural: Categories }
+  term Product { plural: Products }
+  term CatalogSize { plural: CatalogSizes }
+  term ProductsByStatus { plural: ProductsByStatuses }
+  term RevenueByStatus { plural: RevenueByStatuses }
+}

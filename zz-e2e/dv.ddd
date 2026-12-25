@@ -1,0 +1,22 @@
+system S {
+  subdomain Sales { context Orders has handlers {
+      enum Usage { Private Commercial }
+      valueObject Row { name: string price: money usage: Usage }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string  price: money rows: Row[] }
+  } }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  ui App {
+    component Line(r: Row) { body: Card { r.name, Money { r.price } } }
+    component PL(p: Product) { body: Card { p.name, Money { p.price } } }
+    area Products { page List { route: "/products"
+      state { rows: Row[] pageNum: int = 1 sortKey: string = "" sortDir: string = "asc" q: string = "" sel: string[] when1: Row? }
+      action fill() { rows := [Row("a", money("1.0"), Private), Row("b", money("2.0"), Commercial)] rows += Row("c", money("3.0"), Commercial) }
+      body: Stack { Button { "Fill", onClick: fill },
+       Table { Column { "Name", r => r.name, sortable: true }, Column { "Price", r => r.price, sortable: true }, rows: rows, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 2, filter: q },
+       For { each: rows, r => Line { r: r } } } } }
+  }
+  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: none port: 3000 }
+  deployable app { platform: flutter targets: api ui: App port: 3006 }
+}
+language Domain { term Product { plural: Products } }

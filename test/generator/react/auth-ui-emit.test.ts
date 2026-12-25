@@ -6,12 +6,11 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
-import { livePages } from "../../_helpers/live-pages.js";
 
 // A frozen pack renders no api call, so its ui is a static page: the guard under test
 // wraps the whole app and does not depend on what a page reads.
 const BASE = (authUi: boolean, design = "shadcn") =>
-  livePages(`
+  `
 system Helpdesk {
   user { id: string role: string }
   auth {
@@ -35,7 +34,7 @@ system Helpdesk {
   }
   deployable web { platform: web targets: api ui: WebApp${design === "shadcn" ? " { SupportApi: api }" : ""} port: 3001 design: ${design}${authUi ? " auth: ui" : ""} }
 }
-`);
+`;
 
 function find(files: Map<string, string>, suffix: string): string {
   for (const [k, v] of files) if (k.endsWith(suffix)) return v;

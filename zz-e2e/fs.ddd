@@ -1,0 +1,264 @@
+system Storefront {
+  api ShopApi has routes(of: Catalog)
+
+  subdomain Catalog {
+    context Cat has handlers {
+      enum Status { active inactive archived }
+      valueObject Contact { email: string?  phone: string? }
+      // One row of the table and the grid below.
+      valueObject Row { name: string  price: money  status: Status }
+      aggregate Category is optimisticallyConcurrent, has crud {
+        name: string
+        derived display: string = name
+      }
+      // The ui's realtime handler refetches this aggregate, so its F# record
+      // and Thoth decoder are emitted: `dotnet fable` proves that `typeToFs`
+      // and `decoderExprFor` agree on every field type here.
+      aggregate Product is optimisticallyConcurrent, has crud {
+        name:     string
+        price:    money
+        // A plain `decimal` (a JSON number on the wire, unlike money's string)
+        // and a `long` (F# `int64`, decoded with `Decode.int64`).
+        weight:   decimal
+        sold:     long
+        // A `guid` is an F# `string` on this frontend, in the record and in
+        // the decoder.
+        serial:   guid?
+        inStock:  bool
+        note:     string?
+        status:   Status
+        category: Category id?
+        contact:  Contact
+        tags:     string[]?
+        operation rename(newName: string) { name := newName }
+      }
+      // Realtime toast (docs/channels.md).  The `ui` below toasts a
+      // MULTI-LEVEL chain, which emits the `toastField` `[<Emit>]` helper: a
+      // two-parameter jsNative binding taking a `string array`.  Only
+      // `dotnet fable` proves that typechecks.
+      published event ProductRestocked { product: Product id, at: datetime }
+      channel Lifecycle {
+        carries: ProductRestocked
+        delivery: broadcast
+        retention: ephemeral
+      }
+    }
+  }
+
+  storage db { type: postgres }
+  resource catState { for: Cat, kind: state, use: db }
+
+  ui WebApp {
+    // Realtime handler: depth-1 and depth-2 member reads plus a refetch, so
+    // the emitted subscription carries both the `payload` decode and the
+    // `toastField` helper.
+    on Cat.ProductRestocked(e) {
+      toast("Product " + e.product.id + " restocked at " + e.at)
+      refetch(Product)
+    }
+    // Store persistence (`persist:`).  All four lifetimes, so `dotnet fable`
+    // compiles the `StorePersist` module: Web Storage hydration + write-back
+    // (local / session, incl. the int / bool / money / string[] codecs), the
+    // query-string mirror plus the `popstate` Elmish subscription (url), and
+    // a `memory` store as the untouched control.  The url store's only field
+    // defaults EMPTY, so the mirror writes no query param and the smoke's path
+    // routing is unaffected.
+    store Draft persist: local {
+      state {
+        note:  string = ""
+        seen:  int = 0
+        ok:    bool
+        price: money
+        tags:  string[]
+      }
+      action write(t: string) { note := t }
+      action bump() { seen := seen + 1 }
+    }
+    store Prefs persist: session {
+      state { mode: string = "dark" }
+      action setMode(m: string) { mode := m }
+    }
+    store Filters persist: url {
+      state { term: string = "" }
+      action setTerm(q: string) { term := q }
+    }
+    store Cart {
+      state { items: int = 0 }
+      action add() { items := items + 1 }
+    }
+    // User (non-extern) components, emitted as F# props functions spliced
+    // ahead of the page views (`feliz/component-emit.ts`).  Two shapes,
+    // because they compile differently: SCALAR props (a
+    // `{| label: string; cents: int |}` record, read as re-bound locals) and a
+    // WIRE-RECORD prop (`{| p: Product |}`), which typechecks only against the
+    // emitted domain record.  No page holds a product, so `ProductLine` is
+    // compiled at its declaration only.
+    component PriceTag(label: string, cents: int) {
+      body: Stack {
+        Text { label },
+        Text { cents > 100 ? "premium" : "budget" },
+        Text { string(cents * 2) }
+      }
+    }
+    component ProductLine(p: Product) {
+      body: Card { p.name, Money { p.price } }
+    }
+    // Every page's state and actions fold into the one Elmish Model and Msg, so
+    // their names differ from page to page.
+    page Home {
+      route: "/"
+      state { count: int = 0 }
+      // A PAGE-level `derived`, a pure function of `state` hoisted as an F#
+      // `let` above the body.  A read of it that failed to resolve would
+      // compile as a comment and render nothing, which only the smoke sees.
+      derived doubled: int = count * 2
+      action inc() { count := count + 1 }
+      body: Stack {
+        Heading { "Storefront", level: 1 },
+        Badge { "beta" },
+        Text { `Clicks: {count}` },
+        Text { `Doubled: {doubled}` },
+        // Integer division WIDENS to decimal in Loom (`5 / 2` is `2.5`), but
+        // F#'s `int / int` truncates.  The walker's `exprNumericBinary` seam
+        // converts both operands; only a Fable compile proves the emitted
+        // `decimal` division typechecks against the `string` coercion around it.
+        Text { `Share: {count / 4}` },
+        // Store reads: the persisted tiers' hydrated values.
+        Text { `Draft: {Draft.note}` },
+        Text { `Mode: {Prefs.mode}` },
+        Text { `Term: {Filters.term}` },
+        Text { `Items: {Cart.items}` },
+        Button { "+", onClick: inc },
+        Divider { },
+        PriceTag { label: "Deal of the day", cents: 250 },
+        Button { "Browse products", to: "/products" }
+      }
+    }
+    page Products {
+      route: "/products"
+      state { samples: string[] }
+      action loadSamples() { samples := ["Kettle", "Teapot"] }
+      body: Stack {
+        Heading { "Products", level: 1 },
+        Button { "Load names", onClick: loadSamples },
+        Stack { For { each: samples, n => Card { n } } },
+        Button { "Add a product", to: "/products/new" },
+        Button { "See the table", to: "/products/table" },
+        Button { "Back home", to: "/" }
+      }
+    }
+    // The sorted / paged / filtered `Table`, over rows written in the page.
+    // The smoke drives its controls and reads the rendered rows.
+    page ProductTable {
+      route: "/products/table"
+      state { sortKey: string = ""  sortDir: string = "asc"  pageNum: int = 1  q: string = "" }
+      body: Stack {
+        Heading { "Product table", level: 1 },
+        Table {
+          Column { "Name", p => p.name, sortable: true },
+          Column { "Price", p => p.price, sortable: true },
+          rows: [
+            Row("delta", money("1.00"), active),
+            Row("alpha", money("2.00"), active),
+            Row("echo", money("3.00"), active),
+            Row("bravo", money("4.00"), active),
+            Row("charlie", money("5.00"), active),
+            Row("foxtrot", money("6.00"), active),
+            Row("golf", money("7.00"), active)
+          ],
+          sortKey: sortKey, sortDir: sortDir,
+          page: pageNum, pageSize: 3,
+          filter: q,
+          testid: "product-table"
+        },
+        Button { "Back to products", to: "/products" }
+      }
+    }
+    // The TanStack-backed `DataGrid`, over rows written in the page.  Its sort,
+    // filter, column visibility and selection are RUNTIME behaviours the F#
+    // compiler cannot check, so the smoke drives each one.
+    page ProductGrid {
+      route: "/products/grid"
+      state { selectedIds: string[] }
+      body: Stack {
+        Heading { "Product grid", level: 1 },
+        // The sibling that reads the page `state` field the grid writes.
+        Text { `Selected: {selectedIds.length}` },
+        DataGrid {
+          Column { "Name", p => p.name, sortable: true, filterable: true },
+          Column { "Status", p => p.status, sortable: true },
+          // No accessorKey: this cell renders through the projected row's lazy
+          // markup thunk instead.
+          Column { "Price", p => Money { p.price } },
+          rows: [
+            Row("delta", money("1.00"), inactive),
+            Row("alpha", money("2.00"), active),
+            Row("echo", money("3.00"), inactive),
+            Row("bravo", money("4.00"), active),
+            Row("charlie", money("5.00"), archived)
+          ],
+          selection: selectedIds,
+          multiSort: true,
+          columnVisibility: true,
+          pageSize: 25,
+          testid: "product-grid"
+        },
+        Button { "Back to products", to: "/products" }
+      }
+    }
+    page Insights {
+      route: "/insights"
+      state { stock: int = 3  stockValue: money = 12.5 }
+      body: Stack {
+        Heading { "Insights", level: 1 },
+        Card { "Catalog",
+          Text { stock },
+          Money { stockValue }
+        },
+        Button { "Back home", to: "/" }
+      }
+    }
+    // Every controlled input, bound to page state: each dispatches its own
+    // `Set<Field>` Msg, and the text below reads the Model back.
+    page ProductNew {
+      route: "/products/new"
+      state {
+        name: string = ""  about: string = ""  secret: string = ""
+        qty: int = 0  inStock: bool = false  status: string = "active"
+      }
+      body: Stack {
+        Heading { "New product", level: 1 },
+        Field { "Name", bind: name },
+        MultilineField { "About", bind: about },
+        PasswordField { "Secret", bind: secret },
+        NumberField { "Quantity", bind: qty },
+        Toggle { "In stock", bind: inStock },
+        SelectField { "Status", bind: status, options: ["active", "inactive"] },
+        Text { `Entry: {name} x {qty} {status}` },
+        Text { inStock ? "available" : "sold out" },
+        Button { "Cancel", to: "/products" }
+      }
+    }
+    // A `:id` route: the view fn takes the parameter `parseUrl` binds.
+    page ProductDetail {
+      route: "/products/:id"
+      state { reserveMsg: string = "idle" }
+      action reserveNow() { reserveMsg := "unavailable" }
+      body: Stack {
+        Heading { "Product", level: 1 },
+        Text { `Id: {id}` },
+        Text { `Reserve: {reserveMsg}` },
+        Button { "Reserve", onClick: reserveNow },
+        Button { "Back to products", to: "/products" }
+      }
+    }
+  }
+
+  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
+}
+
+language Domain {
+  term Category { plural: Categories }
+  term Product { plural: Products }
+}

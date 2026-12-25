@@ -1,0 +1,42 @@
+system ApkSmoke {
+  api ShopApi has routes(of: Cat)
+  subdomain Cat { context C has handlers {
+    aggregate Product is optimisticallyConcurrent, has crud {
+      name: string
+      price: int
+      operation rename(newName: string) { name := newName }
+    }
+  } }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  ui MobileApp {
+    framework: flutter
+    page Home {
+      route: "/"
+      state { note: string = ""  names: string[] }
+      action load() { names := ["Kettle", "Teapot"] }
+      body: Stack {
+        Heading { "Products", level: 1 },
+        For { each: names, n => Card { n } },
+        Field { "Note", bind: note },
+        Button { "Load", onClick: load },
+        Button { "New", to: "/new" }
+      }
+    }
+    page New {
+      route: "/new"
+      state { title: string = ""  price: int = 0 }
+      body: Stack {
+        Heading { "New", level: 1 },
+        Field { "Title", bind: title },
+        NumberField { "Price", bind: price }
+      }
+    }
+  }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: ShopApi port: 3000 }
+  deployable app { platform: flutter targets: api ui: MobileApp port: 3006 }
+}
+
+language Domain {
+  term Product { plural: Products }
+}

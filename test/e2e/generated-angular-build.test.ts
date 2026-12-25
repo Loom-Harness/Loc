@@ -11,17 +11,15 @@ import {
   externUserPathSource,
   seedExternUserModules,
 } from "./support/extern-user-path.js";
-import { maskedFieldsSource } from "./support/masked-fields.js";
 import { installGeneratedProjectAsync } from "./support/npm-install.js";
 import { limiter, PARALLELISM, sh } from "./support/parallel.js";
 
 // ---------------------------------------------------------------------------
-// Generator build gate for the Angular frontend (angular-frontend-plan.md
-// Slice 4): generate a system with an angular deployable, npm-install the
-// emitted project, and `ng build` it (the Angular CLI typechecks + bundles in
-// one step — no separate `--noEmit` like the Vue/React harnesses).  Catches
-// generator/pack drift invisible to the IR-level tests; institutionalises the
-// per-PR `ng build` verification done by hand through the Slice-4 batches.
+// Generator build gate for the Angular frontend: generate a system with an
+// angular deployable, npm-install the emitted project, and `ng build` it (the
+// Angular CLI typechecks + bundles in one step — no separate `--noEmit` like the
+// Vue/React harnesses).  Catches generator/pack drift invisible to the IR-level
+// tests.  Angular renders no api call, so every page holds page state.
 //
 // Run modes:
 //   1. `LOOM_ANGULAR_BUILD=1 npx vitest run …` (or `npm run test:angular-build`).
@@ -55,8 +53,7 @@ interface Case {
   userModules?: Readonly<Record<string, string>>;
 }
 
-/** Minimal angular system — one aggregate (crud → full read + create
- *  surface) and one explicit static page. */
+/** Minimal angular system — one aggregate and one explicit static page. */
 const MINIMAL: Case = {
   name: "minimal",
   angularDir: "web",
@@ -86,40 +83,16 @@ const MINIMAL: Case = {
   `,
 };
 
-/** Scaffolded ui — exercises the router emitters across the
- *  scaffold-synthesised page set (list / new / detail / home).  Every page
- *  now renders a real body: the detail page's op-forms (#1457), the list
- *  (QueryView), and the new (CreateForm) — no page stubs in this set.
+/** The page set of a CRUD app, over page state: a `Home` page and one `area`
+ *  per aggregate, each with its own `List`, `New` and `Detail` page, so the
+ *  router emitters and the per-area file and class names compile together.
+ *  Angular renders no api call, so the pages hold their own data.
  *
- *  `LineItem.price: money` is the money-in-a-ROW witness (2026-09-10 e-shop
- *  audit, P8).  Angular builds its row controls from its OWN `form-fields.ts`
- *  rather than the shared `_walker/form-fields-vm.ts` the JSX/markup frontends
- *  use, so it did NOT carry that defect — and nothing in this corpus proved it,
- *  because `items: LineItem[]` had no money sub-field.  `mustEmit` pins the row
- *  control's seed, the Angular twin of SHOWCASE's single-field pin: Angular maps
- *  wire `money` to `string`, so a future row that reached for a `Decimal` (or
- *  for `FormControl(0)`) is a `ng build` TS2345 rather than a silent divergence
- *  from the other five frontends. */
+ *  `mustEmit` pins the parameterised route and the second area's list route. */
 const SCAFFOLD: Case = {
   name: "scaffold",
   angularDir: "web",
-  mustEmit: [
-    'price: new FormControl("0"',
-    'inputmode="decimal"',
-    // The scalar-array control seeds [] (not null) so `getRawValue()` stays
-    // assignable to `string[]`, and renders the comma-separated list input that
-    // writes the parsed array back (never a string-writing value accessor).
-    // Pinning both halves keeps a green `ng build` from hiding the second one.
-    //
-    // Pinned WITH the explicit generic, which is the part that carries the
-    // guarantee: `nonNullableTsType` names the element type, so a regression to
-    // `FormControl(null)` or to the accidental `FormControl<never[]>` fails
-    // here.  An earlier revision of this line pinned the bare `FormControl([]`
-    // spelling — it matched a fix that was superseded, and then matched nothing
-    // at all, which this gate only discovered in the merge queue.
-    "tags: new FormControl<string[]>([]",
-    "setListItems(",
-  ],
+  mustEmit: ['path: "orders/:id"', 'path: "customers/new"', "app-table"],
   source: `
     system Shop {
       subdomain Sales {
@@ -128,115 +101,135 @@ const SCAFFOLD: Case = {
             name: string
             email: string
           }
-          valueObject LineItem { sku: string  qty: int  price: money }
           aggregate Order is optimisticallyConcurrent, has crud {
             total: int
-            items: LineItem[]
-            // A SCALAR array, which is NOT the same shape as the value-object
-            // array above: a VO array is diverted to a FormArray of row groups,
-            // a scalar array falls through to a plain FormControl.  This case
-            // carried only the VO array, and its only scalar array lived in a
-            // store/state block — a position that structurally cannot reach
-            // controlInit — so the gate contained the literal string[] and
-            // still never touched the code under test, and
-            // FormControl(null, { nonNullable: true }) shipped (F-033).
             tags: string[]
+          }
+          valueObject OrderRow { code: string  total: int }
+        }
+      }
+      api SalesApi has routes(of: Sales)
+      ui WebApp {
+        framework: angular
+        page Home {
+          route: "/"
+          body: Stack {
+            Heading { "Welcome", level: 1 },
+            Anchor { "Orders", to: "/orders" },
+            Anchor { "Customers", to: "/customers" }
+          }
+        }
+        area Orders {
+          page List {
+            route: "/orders"
+            state {
+              codes: string[]  codesPage: int = 1
+              pageNum: int = 1  sortKey: string = ""  sortDir: string = "asc"  q: string = ""
+              first: string = "A-1"  second: string = "A-2"  third: string = "A-3"
+            }
+            action load() { codes := ["A-1", "A-2", "A-3"] }
+            body: Stack {
+              Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Orders" } },
+              Toolbar { Heading { "Orders", level: 1 }, Button { "Load", onClick: load } },
+              Paper {
+                Table {
+                  Column { "Code", c => c },
+                  Column { "Lower", c => c.toLower() },
+                  rows: codes, keyExpr: "idx",
+                  page: codesPage, pageSize: 2, testid: "orders-codes"
+                }
+              },
+              // Sorted, filtered and paged over rows with fields.
+              Table {
+                Column { "Code", o => o.code, sortable: true },
+                Column { "Total", o => o.total, sortable: true },
+                rows: [OrderRow(first, 30), OrderRow(second, 10), OrderRow(third, 20)], keyExpr: "idx",
+                sortKey: sortKey, sortDir: sortDir, filter: q,
+                page: pageNum, pageSize: 2, testid: "orders-list"
+              },
+              Empty { "No drafts." },
+              Skeleton { count: 2 }
+            }
+          }
+          page Detail {
+            route: "/orders/:id"
+            body: Stack {
+              Heading { "Order", level: 1 },
+              Paper { KeyValueRow { "Id", Text { id } }, KeyValueRow { "Placed", DateDisplay { "2026-01-01" } } },
+              Alert { "This order is a sample." }
+            }
+          }
+        }
+        area Customers {
+          page List {
+            route: "/customers"
+            body: Stack { Heading { "Customers", level: 1 }, Button { "New customer", to: "/customers/new" } }
+          }
+          page New {
+            route: "/customers/new"
+            state { name: string = ""  about: string = ""  secret: string = ""  visits: int = 0  active: bool = false  tier: string = "gold" }
+            body: Card {
+              "New customer",
+              Field { "Name", bind: name },
+              MultilineField { "About", bind: about },
+              PasswordField { "Secret", bind: secret },
+              NumberField { "Visits", bind: visits },
+              Toggle { "Active", bind: active },
+              SelectField { "Tier", bind: tier, options: ["gold", "silver"] },
+              Text { \`{name}: {visits} {tier}\` }
+            }
+          }
+          page Detail {
+            route: "/customers/:id"
+            body: Stack { Heading { "Customer", level: 1 }, Text { id } }
           }
         }
       }
-      ui WebApp has pages(of: [SalesApi]), home { framework: angular }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      api SalesApi has routes(of: Sales)
-      deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
-      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp { SalesApi: api }, port: 3004 }
+      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
 };
 
-/** Feature-comprehensive hand-written ui covering the Slice-4 surface that
- *  actually renders: a collection QueryView + Table list, a CreateForm (string
- *  / enum / int / bool / datetime fields), and a byId detail page hosting an
- *  inline `Action(inst.op)` button. */
+/** Hand-written components and pages: every component shape Angular emits as a
+ *  standalone class, a tabbed page, a money and a match cell. */
 const SHOWCASE: Case = {
   name: "showcase",
   angularDir: "web",
-  // The required-money form control is the surface this case exists to compile
-  // for M-T1.24: a `FormControl(0)` behind the `price: string` request field is
-  // exactly the TS2345 `ng build` catches.  Pinning both halves (the string seed
-  // and the non-numeric input) keeps a green build honest.
-  //
-  // The last two pins are wave C2 packet 2h's: a walked component is invoked by
-  // its own TAG, and the children passed at the call site are really IN the
-  // page's template (they used to be dropped with a comment).  A green build
-  // alone would not say that — the outlet form also builds.
-  mustEmit: [
-    'price: new FormControl("0"',
-    'inputmode="decimal"',
-    `<app-panel [label]='"Summary"'>`,
-    "projected child",
-    // The Angular validation fork (M-T1.12 slice 6).  Pack-NEUTRAL on purpose:
-    // the message carries an id a screen reader can be pointed at, under both
-    // shapes the fork emits — a `<mat-error>` inside the form field on
-    // angularMaterial (`MatFormField` derives `aria-describedby` from it), a
-    // trailing `<p>` plus explicit `[attr.aria-*]` on the raw packs.  A pin on
-    // either spelling would fail on two thirds of this matrix.
-    `id="orders-new-error-customerId"`,
-    "@if (orderForm.controls.customerId.invalid && orderForm.controls.customerId.touched)",
-  ],
+  // A walked component is invoked by its own TAG, and the children passed at the
+  // call site are really IN the page's template.  A green build alone would not
+  // say that: the outlet form also builds.
+  mustEmit: [`<app-panel [label]='"Summary"'>`, "projected child", "<app-order-line [order]="],
   source: `
     system Shop {
       api SalesApi has routes(of: Sales)
       subdomain Sales {
         context Orders has handlers {
           enum OrderStatus { Draft, Confirmed, Shipped }
+          valueObject OrderRow { customerId: string  status: OrderStatus  priority: int  price: money }
           aggregate Order has crud {
             customerId: string
             status: OrderStatus
             priority: int
-            rush: bool
-            placedAt: datetime
-            // REQUIRED money — the only shape that reaches a non-null money
-            // FormControl (M-T1.24 / audit F6).  \`total: money?\` below stays
-            // because the optional arm seeds \`null\` and compiled either way;
-            // it never proved the string seed.
             price: money
             total: money?
-            // Wire-translatable invariants — the only shape that reaches
-            // \`angularValidatorMap\`, and with it the inline \`ValidatorFn\`
-            // (an \`AbstractControl\` arrow) and the two \`[attr.aria-*]\`
-            // bindings on the control (M-T1.12 slice 6).  Nothing in this
-            // matrix carried an invariant before, so the whole Angular
-            // validation fork — a TEMPLATE expression on a typed
-            // \`FormGroup\`, which only \`ng build\` checks — was never compiled.
-            invariant customerId.length >= 1
-            invariant priority >= 1
             operation confirm() { }
-          }
-          criterion ConfirmedOrders of Order as o = o.status == OrderStatus.Confirmed
-          projection RevenueSnapshot {
-            confirmed: int
-            revenue: money
-            from Order as o
-            where ConfirmedOrders
-            select confirmed = count, revenue = sum(o.total)
           }
         }
       }
       ui WebApp {
         framework: angular
         // User (non-extern) components — emitted as standalone @Component
-        // classes under src/app/components/ (angular/components-emit.ts).
-        // THREE shapes, because they typecheck differently under
-        // strictTemplates: scalar @Input()s read bare in the template; an
-        // aggregate-typed input carrying the wire DTO (its ../../api/<agg>
-        // import resolves only at component depth); and a STATEFUL component
+        // classes under src/app/components/ (angular/components-emit.ts).  The
+        // shapes typecheck differently under strictTemplates: scalar @Input()s
+        // read bare in the template; an aggregate-typed input carrying the wire
+        // DTO (its ../../api/<agg> import resolves only at component depth); a
+        // value-object input, spelled structurally; and a STATEFUL component
         // whose signal / computed / action-method members come from the page
-        // shell's own machinery; a component that ISSUES A READ (its TanStack
-        // query hoists as a class field, the same as a page's); and the
-        // canonical Action host (an @Input()-typed record + the mutation the
-        // click method awaits).  ng build is the only gate that type-checks a
-        // generated Angular TEMPLATE, so all five live here.
+        // shell's own machinery.  ng build is the only gate that type-checks a
+        // generated Angular TEMPLATE, so all of them live here.
         component TierBadge(label: string, level: int) {
           body: Stack {
             Text { label },
@@ -244,19 +237,15 @@ const SHOWCASE: Case = {
             Text { string(level * 2) }
           }
         }
-        component OrderLine(order: Order) {
+        // No page holds an order, so this one is compiled at its declaration.
+        component OrderSummary(order: Order) {
           body: Stack { Text { order.customerId }, Text { string(order.priority) } }
         }
-        component OrderActions(order: Order) {
-          body: Stack { Action { order.confirm } }
-        }
-        component OrderCount() {
-          body: QueryView {
-            of: SalesApi.Order.all,
-            loading: Loader { },
-            error: Alert { "Could not count orders" },
-            empty: Text { "No orders yet" },
-            data: rows => Text { string(rows.length) }
+        component OrderLine(order: OrderRow) {
+          body: Stack {
+            Text { order.customerId },
+            EnumBadge { order.status },
+            Money { order.price }
           }
         }
         component Ticker(caption: string) {
@@ -269,84 +258,51 @@ const SHOWCASE: Case = {
             Button { "more", onClick: bump }
           }
         }
-        // A component that RECEIVES CHILDREN (wave C2 packet 2h).  Its call
-        // site is \`<app-panel [label]='…'>…</app-panel>\` — a real element tag,
-        // which only \`ng build\` can prove resolves: an unknown element under
+        // A component that RECEIVES CHILDREN.  Its call site is
+        // \`<app-panel [label]='…'>…</app-panel>\`, a real element tag, which
+        // only \`ng build\` can prove resolves: an unknown element under
         // strictTemplates is NG8001, and a class missing from the standalone
-        // \`imports: []\` is exactly what produces one.  The old
-        // \`ngComponentOutlet\` form could never fail that way (the outlet is
-        // selector-free), so this shape is the one the build gate gained.
+        // \`imports: []\` is exactly what produces one.
         component Panel(label: string) {
           body: Card { Heading { label, level: 3 }, Slot { } }
         }
         page OrderList {
           route: "/"
-          state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
+          state { price: money = 12.5  step: int = 1 }
           body: Stack {
             Heading { "Orders" },
             TierBadge { label: "gold", level: 3 },
             Ticker { caption: "hits" },
             Panel("Summary", Text { "projected child" }),
-            OrderCount { },
-            QueryView {
-              of: SalesApi.Order.all(pageNum, 20, sortKey, sortDir),
-              paged: true,
-              data: rows => Table {
-                Column { "Customer", o => Text { o.customerId }, sortable: true, field: "customerId" },
-                Column { "Status", o => Text { o.status }, sortable: true, field: "status" },
-                rows: rows.items,
-                page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages
-              }
+            For {
+              each: [OrderRow("Ada", Confirmed, 1, price), OrderRow("Bob", Draft, 2, price)],
+              o => OrderLine { order: o }
             },
-            Anchor { "New order", to: "/orders/new" },
-            QueryView {
-              of: SalesApi.RevenueSnapshot,
-              loading: Loader { },
-              error: Alert { "Could not load revenue" },
-              empty: Text { "No confirmed orders yet" },
-              data: r => Group {
-                Stat { "Confirmed orders", r.confirmed },
-                Stat { "Revenue", Money { r.revenue } },
-                testid: "revenue-snapshot"
-              }
-            }
+            Group {
+              Stat { "Confirmed orders", 1 },
+              Stat { "Revenue", Money { price } },
+              testid: "revenue-snapshot"
+            },
+            Tabs {
+              Tab { "Open", Text { "None open." } },
+              Tab { "Closed", Text { "None closed." } }
+            },
+            match {
+              step > 1 => Text { "later" },
+              else     => Text { "first" }
+            },
+            Anchor { "Order one", to: "/orders/1" }
           }
-        }
-        page OrderNew {
-          route: "/orders/new"
-          body: Card { CreateForm { of: Order, testid: "orders-new" } }
         }
         page OrderDetail {
           route: "/orders/:id"
-          body: QueryView {
-            of: SalesApi.Order.byId(id),
-            single: true,
-            data: o => Stack {
-              Heading { "Order" },
-              Text { o.customerId },
-              OrderLine { order: o },
-              OrderActions { order: o },
-              Action { o.confirm }
-            }
-          }
+          body: Stack { Heading { "Order" }, Text { id } }
         }
       }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      deployable api {
-        platform: node
-        contexts: [Orders]
-        dataSources: [ordersState]
-        serves: SalesApi
-        port: 8080
-      }
-      deployable web {
-        platform: web
-        design: angularMaterial
-        targets: api
-        ui: WebApp { SalesApi: api }
-        port: 3004
-      }
+      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
 };
@@ -447,14 +403,8 @@ const STORE: Case = {
   `,
 };
 
-/** The angular pack matrix.  angularMaterial (Material components), primeng
- *  (PrimeNG components), and spartanNg (shadcn-for-Angular design language,
- *  plain styled elements) all ship the required template surface. */
-/** File upload (M-T1.2 slice 4b) — a `File` aggregate field in a CreateForm
- *  renders a native file input wired through `onFileUpload` into a
- *  `FormControl<FileRef | null>`; the standalone `FileUpload(bind: <File
- *  state>)` (the `Up` page) wires a `signal<FileRef | null>` through the
- *  component's `onFileUploadTo` method.  Both paths must tsc-build. */
+/** File upload — the standalone `FileUpload(bind: <File state>)` wires a
+ *  `signal<FileRef | null>` through the component's `onFileUploadTo` method. */
 const FILE: Case = {
   name: "file",
   angularDir: "web",
@@ -465,8 +415,6 @@ const FILE: Case = {
       } }
       ui WebApp {
         framework: angular
-        page NewDoc { route: "/new"  title: "New"
-          body: Stack { CreateForm { of: Attachment } } }
         page Up { route: "/up"  title: "Upload"
           state { doc: File }
           body: Stack { FileUpload { "Doc", bind: doc } } }
@@ -482,32 +430,28 @@ const FILE: Case = {
   `,
 };
 
-/** DataGrid (M-T1.1 slice 10) — the TanStack-backed grid, whose markup the
- *  walker renders into a HOISTED SIBLING COMPONENT
- *  (`src/app/components/<kebab>.component.ts`) rather than the page.  Angular
- *  is the target where that matters most: its template is type-checked under
- *  `strictTemplates`, and every name the markup calls has to be re-exposed as
- *  a CLASS MEMBER (`String`, `Math`, the format helpers, `t` for the pager's
- *  translated chrome) — a missing member is an `ng build` error the page's own
+/** DataGrid — the TanStack-backed grid, whose markup the walker renders into a
+ *  HOISTED SIBLING COMPONENT (`src/app/components/<kebab>.component.ts`).
+ *  Angular is the target where that matters most: its template is type-checked
+ *  under `strictTemplates`, and every name the markup calls has to be re-exposed
+ *  as a CLASS MEMBER (`String`, `Math`, the format helpers, `t` for the pager's
+ *  translated chrome).  A missing member is an `ng build` error the host's own
  *  compile never sees.
  *
- *  React has had a DataGrid build case since the primitive landed
- *  (`react-build-cases.ts`); Vue, Svelte and Angular never did.  Filterable +
- *  computed-cell + selection on purpose: those switch on the branches
- *  (`hasFilters`, the `@if` cell branch, the `selectionChange` output) a bare
- *  grid leaves unemitted. */
+ *  The page writes the rows, from cells of its own state.  Filterable + computed-cell + selection on purpose:
+ *  those switch on the branches (`hasFilters`, the `@if` cell branch, the
+ *  `selectionChange` output) a bare grid leaves unemitted. */
 const GRID: Case = {
   name: "grid",
   angularDir: "web",
+  mustEmit: ["selectionChange", "customer-data-grid"],
   source: `
     system AGrid {
       subdomain Sales { context Orders has handlers {
         enum Tier { Bronze, Silver, Gold }
+        valueObject CustomerRow { name: string  tier: Tier  sequence: int  spend: money }
         aggregate Customer {
           name: string
-          tier: Tier
-          sequence: int
-          spend: money
         }
       } }
       api SalesApi has routes(of: Sales)
@@ -516,179 +460,176 @@ const GRID: Case = {
         page CustomerGrid {
           route: "/customers"
           title: "Customers"
-          state { selectedIds: string[] }
+          state {
+            selectedIds: string[]
+            ada: string = "Ada"  bob: string = "Bob"
+            high: Tier = Gold  low: Tier = Bronze
+            spend: money = 12.5
+          }
           body: Stack {
             Heading { "Customers", level: 1 },
             Text { \`Selected: {selectedIds.length}\` },
-            QueryView { of: SalesApi.Customer.all, data: rows => DataGrid {
+            DataGrid {
               Column { "Name", o => o.name, sortable: true, filterable: true },
               Column { "Sequence", o => o.sequence, sortable: true },
               Column { "Spend", o => o.spend, sortable: true },
               Column { "Tier", o => EnumBadge { o.tier } },
-              rows: rows,
+              rows: [CustomerRow(ada, high, 1, spend), CustomerRow(bob, low, 2, spend)],
               selection: selectedIds,
               multiSort: true,
               columnVisibility: true,
               pageSize: 25,
               testid: "customer-data-grid"
-            } }
+            }
           }
         }
       }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-      deployable web {
-        platform: web
-        design: angularMaterial
-        targets: api
-        ui: WebApp { SalesApi: api }
-        port: 3004
-      }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
 };
 
-/** Entity history (M-T3.9) — an `audited` aggregate PAIRED WITH a scaffolded
- *  `ui`, which is the only shape that emits the scaffolded History section.
+/** A change history: the `Timeline` markup over entries in the audit trail's own
+ *  shape.
  *
- *  Why this case has to exist at all: no example and no corpus fixture pairs
- *  those two, so the section — the `Timeline` over `useHistory<Agg>(id)` that
- *  `scaffoldDetails` hangs off the Detail page — was never generated by any
- *  build matrix.  Its author verified it by hand across four frontends, and
- *  hand verification is exactly what rots.
- *
- *  Why ANGULAR is the arm that carries it (and, per the matrix policy in
- *  `.github/workflows/generated-angular-build.yml`, ONE cell of it): the
- *  History section's whole payload is a TEMPLATE — an `@for`/`@if` tree over an
- *  `AuditEntry[]` whose `actor` / `before` / `after` are `unknown` on the wire.
- *  `ng build` runs `strictTemplates` over exactly that markup, resolving every
- *  name against the component class.  The defect that shipped and was caught by
- *  hand is in this class: `(orderHistory.data() ?? []) ?? []`, TS2869, because
- *  the `QueryView` data-lambda binding arrives already guarded and `Timeline`
- *  re-guarded it (`_walker/primitives/timeline.ts` `guardedList`).
- *
- *  Deliberately minimal: ONE audited aggregate, `crud` for the write surface
- *  the trail records, and nothing else — every other page the scaffold emits is
- *  already covered by the `scaffold` case. */
+ *  Its whole payload is a TEMPLATE — an `@for`/`@if` tree over the entries and
+ *  their changes — and `ng build` runs `strictTemplates` over exactly that
+ *  markup, resolving every name against the component class.  The entries come in
+ *  as a typed component input, so each field the template reads is checked. */
 const HISTORY: Case = {
   name: "history",
   angularDir: "web",
-  // The three pieces that have to meet for this case to be testing anything:
-  // the api-client read, the scaffolded section frame, and the `Timeline`
-  // markup `strictTemplates` then has to accept.
-  mustEmit: ["useHistoryOrder", "orders-detail-history", "app-timeline"],
+  mustEmit: ["app-timeline-changes", "order-history"],
   source: `
     system AuditShop {
       subdomain Sales {
         context Orders has handlers {
+          valueObject FieldChange { field: string  before: string?  after: string? }
+          valueObject HistoryEntry {
+            auditId: string
+            action: string
+            at: datetime
+            actor: string?
+            changes: FieldChange[]
+          }
           aggregate Order is changeAudited, optimisticallyConcurrent, has crud {
             reference: string
             quantity: int
           }
         }
       }
-      ui WebApp has pages(of: [SalesApi]), home { framework: angular }
+      api SalesApi has routes(of: Sales)
+      ui WebApp {
+        framework: angular
+        component OrderHistory(entries: HistoryEntry[]) {
+          body: Timeline { of: entries, testid: "order-history" }
+        }
+        page Home {
+          route: "/"
+          body: Stack {
+            Heading { "History", level: 1 },
+            OrderHistory { entries: [] }
+          }
+        }
+      }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      api SalesApi has routes(of: Sales)
-      deployable api {
-        platform: node
-        contexts: [Orders] serves: SalesApi
-        dataSources: [ordersState]
-        port: 3000
-      }
-      deployable web {
-        platform: web
-        design: angularMaterial
-        targets: api
-        ui: WebApp { SalesApi: api }
-        port: 3004
-      }
+      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
 };
 
-/** Optional fields (M-FT.22) — every optionality shape a scaffolded page has
- *  to render, on one aggregate: nullable scalars, an optional VALUE OBJECT
- *  (read as flattened leaf rows on the detail page, bound as a nested field
- *  group in the `fund` op-form), and an optional `File`.
+/** Optional fields — every optionality shape a page reads, on one input: nullable
+ *  scalars and an optional VALUE OBJECT with an enum field, plus a `File` cell in
+ *  page state.  One row carries absent cells, the other a value in each.
  *
- *  Angular is where these fail LOUDLY.  `ng build` type-checks the template
- *  under `strictTemplates`, so `p.budget.amount` on a `Budget?` is TS2531
- *  rather than a runtime throw nobody sees; and a `File?` used to miss the
- *  `fieldInput` File arm entirely (which matched the RAW type), so the emitted
- *  `FormControl<FileRef | null>` referenced an unimported `FileRef` and an
- *  unimported `api` — TS2304, twice, on a page the other frontends bundled
- *  green because their build never type-checked it.
+ *  Angular is where these fail LOUDLY.  `ng build` type-checks the template under
+ *  `strictTemplates`, so `p.budget.amount` on a `Budget?` is TS2531 rather than a
+ *  runtime throw nobody sees.
  *
- *  `mustEmit` pins both halves: the File control's generic (the emitter still
- *  reaches the File arm) and the null-safe read (the guard is still applied). */
+ *  `mustEmit` pins the null-safe reads and the `File` cell. */
 const OPTIONAL: Case = {
   name: "optional",
   angularDir: "web",
-  mustEmit: ["FormControl<FileRef | null>", "budget?.amount", "attachment: FileRef | null"],
+  mustEmit: ["budget?.amount", "budget?.kind", "FileRef | null"],
   source: `
     system AOptFields {
       subdomain Core {
         context Tracking has handlers {
+          enum Kind { Capital, Running }
           valueObject Budget {
             amount: decimal
             currency: string
+            kind: Kind
           }
-          aggregate Project is optimisticallyConcurrent, has crud {
+          valueObject ProjectRow {
             name: string
             note: string?
             estimate: int?
             dueAt: datetime?
             budget: Budget?
+          }
+          aggregate Project is optimisticallyConcurrent, has crud {
+            name: string
+            budget: Budget?
             attachment: File?
             derived display: string = name
-            operation fund(amount: decimal, currency: string) {
-              budget := Budget { amount: amount, currency: currency }
-            }
           }
         }
       }
       api TrackingApi has routes(of: Core)
-      ui WebApp has pages(of: [TrackingApi]), home {
+      ui WebApp {
         framework: angular
+        component ProjectFacts(project: ProjectRow) {
+          body: Card {
+            project.name,
+            KeyValueRow { "Note", Text { project.note } },
+            KeyValueRow { "Estimate", Text { project.estimate } },
+            KeyValueRow { "Due", DateDisplay { project.dueAt } },
+            KeyValueRow { "Amount", Text { project.budget.amount } },
+            KeyValueRow { "Currency", Text { project.budget.currency } },
+            KeyValueRow { "Kind", EnumBadge { project.budget.kind } }
+          }
+        }
+        page Projects {
+          route: "/"
+          state {
+            attachment: File
+            note: string?  estimate: int?  dueAt: datetime?  budget: Budget?
+          }
+          body: Stack {
+            Heading { "Projects", level: 1 },
+            For {
+              each: [
+                ProjectRow("Bare", note, estimate, dueAt, budget),
+                ProjectRow("Funded", "ready", 3, dueAt, Budget(12.5, "EUR", Capital))
+              ],
+              p => ProjectFacts { project: p }
+            },
+            FileUpload { "Attachment", bind: attachment }
+          }
+        }
       }
       storage primary { type: postgres }
       storage blobs { type: localDisk }
       resource trackingState { for: Tracking, kind: state, use: primary }
       resource trackingFiles { for: Tracking, kind: objectStore, use: blobs }
-      deployable api {
-        platform: node
-        contexts: [Tracking]
-        dataSources: [trackingState, trackingFiles]
-        serves: TrackingApi
-        port: 3000
-      }
-      deployable web {
-        platform: web
-        design: angularMaterial
-        targets: api
-        ui: WebApp { TrackingApi: api }
-        port: 3004
-      }
+      deployable api { platform: node, contexts: [Tracking], dataSources: [trackingState, trackingFiles], serves: TrackingApi, port: 3000 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
 };
 
-/** A value object nested inside a value object, and inside an array row: each
- *  renders as a nested `FormGroup`, so the typed `getRawValue()` keeps the
- *  nested wire shape the request DTO declares.  `mustEmit` pins the nested
- *  group declaration, and the `AddressResponse` field the detail page reads. */
+/** A value object nested inside a value object, and inside an array row: the
+ *  template reads through both, against the structurally spelled input type. */
 const NESTED_VO: Case = {
   name: "nested-vo",
   angularDir: "web",
-  mustEmit: [
-    'geo: new FormGroup({ lat: new FormControl("0", { nonNullable: true',
-    'formGroupName="spot"',
-    "  zone: string;",
-    ".address.zone",
-  ],
+  mustEmit: ["venue.address.geo.lat", "stop.spot.lng"],
   source: `
     system ANested {
       subdomain Core {
@@ -696,6 +637,7 @@ const NESTED_VO: Case = {
           valueObject Geo { lat: decimal  lng: decimal }
           valueObject Address { street: string  geo: Geo  zone: string }
           valueObject Stop { label: string  spot: Geo }
+          valueObject VenueRow { name: string  address: Address  stops: Stop[] }
           aggregate Venue is optimisticallyConcurrent, has crud {
             name: string
             address: Address
@@ -705,106 +647,109 @@ const NESTED_VO: Case = {
         }
       }
       api PlacesApi has routes(of: Core)
-      ui WebApp has pages(of: [PlacesApi]), home {
+      ui WebApp {
         framework: angular
+        component VenueFacts(venue: VenueRow) {
+          body: Stack {
+            Heading { venue.name, level: 2 },
+            Text { venue.address.zone },
+            Text { venue.address.geo.lat },
+            For {
+              each: venue.stops,
+              stop => Card { stop.label, Text { stop.spot.lat }, Text { stop.spot.lng } }
+            }
+          }
+        }
+        page Venues {
+          route: "/"
+          body: Stack {
+            Heading { "Venues", level: 1 },
+            VenueFacts {
+              venue: VenueRow(
+                "Hall",
+                Address("1 Road", Geo(59.9, 10.7), "north"),
+                [Stop("Gate", Geo(59.9, 10.8)), Stop("Dock", Geo(60.0, 10.9))]
+              )
+            }
+          }
+        }
       }
       storage primary { type: postgres }
       resource placesState { for: Places, kind: state, use: primary }
-      deployable api {
-        platform: node
-        contexts: [Places]
-        dataSources: [placesState]
-        serves: PlacesApi
-        port: 3000
-      }
-      deployable web {
-        platform: web
-        design: angularMaterial
-        targets: api
-        ui: WebApp { PlacesApi: api }
-        port: 3004
-      }
+      deployable api { platform: node, contexts: [Places], dataSources: [placesState], serves: PlacesApi, port: 3000 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
 };
 
-/** Arrays inside a value object: a scalar collection is one `string[]` control
- *  of the nested group, a value-object collection a nested `FormArray` whose
- *  accessors take the enclosing control (a group path, or a row's loop
- *  variable).  Both only typecheck under `ng build`'s strict templates. */
+/** Arrays inside a value object: the inner loop runs over a field of the outer
+ *  loop's row, a scalar collection beside a value-object collection.  Both
+ *  bindings only typecheck under `ng build`'s strict templates. */
 const NESTED_ARRAY: Case = {
   name: "nested-array",
   angularDir: "web",
-  mustEmit: [
-    "tags: new FormControl<string[]>([], { nonNullable: true })",
-    "rowsRouteStops(parent: AbstractControl | null)",
-    "@for (row2 of rowsRoutesStops(row)",
-  ],
+  mustEmit: ["of leg.stops;", "of stop.tags;"],
   source: `
     system AArrays {
       subdomain Core {
         context Places has handlers {
-          valueObject Note { text: string  tags: string[] }
           valueObject Stop { label: string  tags: string[] }
           valueObject Route { name: string  tags: string[]  stops: Stop[] }
-          aggregate Venue is optimisticallyConcurrent, has crud {
-            name: string
-            note: Note
-            operation plan(route: Route, routes: Route[]) { }
-          }
+          aggregate Venue is optimisticallyConcurrent, has crud { name: string }
         }
       }
       api PlacesApi has routes(of: Core)
       ui WebApp {
         framework: angular
-        page VenueNew {
-          route: "/"
-          body: CreateForm { of: Venue, testid: "venues-new" }
+        component RouteList(routes: Route[]) {
+          body: Stack {
+            For {
+              each: routes,
+              leg => Card {
+                leg.name,
+                For { each: leg.tags, tag => Badge { tag } },
+                For {
+                  each: leg.stops,
+                  stop => Stack { Text { stop.label }, For { each: stop.tags, mark => Badge { mark } } }
+                }
+              }
+            }
+          }
         }
         page VenuePlan {
-          route: "/plan/:id"
-          body: OperationForm { of: Venue, op: plan, testid: "venues-plan" }
+          route: "/"
+          body: Stack {
+            Heading { "Routes", level: 1 },
+            RouteList {
+              routes: [
+                Route("Long", ["scenic"], [Stop("Gate", ["steps"]), Stop("Dock", [])]),
+                Route("Short", [], [])
+              ]
+            }
+          }
         }
       }
       storage primary { type: postgres }
       resource placesState { for: Places, kind: state, use: primary }
-      deployable api {
-        platform: node
-        contexts: [Places]
-        dataSources: [placesState]
-        serves: PlacesApi
-        port: 3000
-      }
-      deployable web {
-        platform: web
-        design: angularMaterial
-        targets: api
-        ui: WebApp
-        port: 3004
-      }
+      deployable api { platform: node, contexts: [Places], dataSources: [placesState], serves: PlacesApi, port: 3000 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
 };
 
 /** Translated page text: a rich `Text` (bound through `[innerHTML]` from the
- *  locale adapter's `tRich`) whose emphasis carries a plural hole, and a
- *  `WorkflowForm` whose run button reads the workflow's `op.run` key.  Both
- *  calls resolve against the page class only under `strictTemplates`, which
- *  only `ng build` checks. */
+ *  locale adapter's `tRich`) whose emphasis carries a plural hole.  The call
+ *  resolves against the page class only under `strictTemplates`, which only
+ *  `ng build` checks. */
 const I18N_TEXT: Case = {
   name: "i18n-text",
   angularDir: "web",
-  mustEmit: ["tRich(", '"Sales.PlaceOrder.op.run"'],
+  mustEmit: ["tRich("],
   source: `
     system AI18n {
       subdomain S {
         context Sales has handlers {
           aggregate Order has crud { code: string  derived display: string = code }
-          workflow PlaceOrder transactional {
-            create(ref: string) {
-              send CreateOrder { code: ref }
-            }
-          }
         }
       }
       api SalesApi has routes(of: S)
@@ -813,67 +758,17 @@ const I18N_TEXT: Case = {
         page Home {
           route: "/"
           state { count: int = 0 }
+          action more() { count := count + 1 }
           body: Stack {
             Text { "You have ", Bold { \`{count, plural, one {# order} other {# orders}}\` }, " waiting" },
-            WorkflowForm { runs: PlaceOrder }
+            Button { "More", onClick: more }
           }
         }
       }
       storage primary { type: postgres }
       resource st { for: Sales, kind: state, use: primary }
-      deployable api {
-        platform: node
-        contexts: [Sales]
-        dataSources: [st]
-        serves: SalesApi
-        port: 3000
-      }
-      deployable web {
-        platform: web
-        design: angularMaterial
-        targets: api
-        ui: WebApp
-        port: 3004
-      }
-    }
-  `,
-};
-
-/** Optional value object with an enum field + optional reference on a scaffolded
- *  detail page.  The enum-label lookup reads through `vehicle?.usage` and the
- *  reference label takes a nullable id; both must compile under
- *  `strictTemplates`. */
-const OPTIONAL_VO_ENUM_REF: Case = {
-  name: "optional-vo-enum-ref",
-  angularDir: "web",
-  mustEmit: ["?.usage", "app-ref-label"],
-  source: `
-    system Cover {
-      subdomain Cover {
-        context Cover has handlers {
-          enum Usage { Private, Commercial }
-          valueObject Vehicle {
-            vin: string
-            usage: Usage
-          }
-          aggregate Provider is optimisticallyConcurrent, has crud {
-            name: string
-            derived display: string = name
-          }
-          aggregate Policy is optimisticallyConcurrent, has crud {
-            holder: string
-            provider: Provider id
-            backup: Provider id?
-            vehicle: Vehicle?
-          }
-        }
-      }
-      api CoverApi has routes(of: Cover)
-      ui WebApp has pages(of: [CoverApi]), home { framework: angular }
-      storage primary { type: postgres }
-      resource coverState { for: Cover, kind: state, use: primary }
-      deployable api { platform: node, contexts: [Cover], dataSources: [coverState], serves: CoverApi, port: 3000 }
-      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp { CoverApi: api }, port: 3004 }
+      deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 3000 }
+      deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
 };
@@ -889,14 +784,9 @@ const EXTERN_USER_PATH: Case = {
   userModules: externUserModules("angular"),
 };
 
-/** Masked fields read null-safely on every scaffolded page
- *  (`support/masked-fields.ts`). */
-const MASKED_FIELDS: Case = {
-  name: "masked-fields",
-  angularDir: "web",
-  source: maskedFieldsSource("angular"),
-};
-
+/** The angular pack matrix.  angularMaterial (Material components), primeng
+ *  (PrimeNG components), and spartanNg (shadcn-for-Angular design language,
+ *  plain styled elements) all ship the required template surface. */
 const PACKS = ["angularMaterial@v1", "primeng@v1", "spartanNg@v1"] as const;
 
 interface MatrixCase extends Case {
@@ -916,8 +806,6 @@ const allCases: MatrixCase[] = [
   NESTED_VO,
   NESTED_ARRAY,
   I18N_TEXT,
-  OPTIONAL_VO_ENUM_REF,
-  MASKED_FIELDS,
 ]
   .flatMap((c) => PACKS.map((pack) => ({ ...c, pack, label: `${c.name}:${pack}` })))
   // Pack-independent: one pack is enough to prove the shims resolve.

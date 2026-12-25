@@ -1,0 +1,99 @@
+
+    system Shop {
+      subdomain Sales {
+        context Orders has handlers {
+          aggregate Customer is optimisticallyConcurrent, has crud {
+            name: string
+            email: string
+          }
+          aggregate Order is optimisticallyConcurrent, has crud {
+            total: int
+            tags: string[]
+          }
+          valueObject OrderRow { code: string  total: int }
+        }
+      }
+      api SalesApi has routes(of: Sales)
+      ui WebApp {
+        framework: angular
+        page Home {
+          route: "/"
+          body: Stack {
+            Heading { "Welcome", level: 1 },
+            Anchor { "Orders", to: "/orders" },
+            Anchor { "Customers", to: "/customers" }
+          }
+        }
+        area Orders {
+          page List {
+            route: "/orders"
+            state {
+              codes: string[]  codesPage: int = 1
+              pageNum: int = 1  sortKey: string = ""  sortDir: string = "asc"  q: string = ""
+              first: string = "A-1"  second: string = "A-2"  third: string = "A-3"
+            }
+            action load() { codes := ["A-1", "A-2", "A-3"] }
+            body: Stack {
+              Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Orders" } },
+              Toolbar { Heading { "Orders", level: 1 }, Button { "Load", onClick: load } },
+              Paper {
+                Table {
+                  Column { "Code", c => c },
+                  Column { "Lower", c => c.toLower() },
+                  rows: codes, keyExpr: "idx",
+                  page: codesPage, pageSize: 2, testid: "orders-codes"
+                }
+              },
+              // Sorted, filtered and paged over rows with fields.
+              Table {
+                Column { "Code", o => o.code, sortable: true },
+                Column { "Total", o => o.total, sortable: true },
+                rows: [OrderRow(first, 30), OrderRow(second, 10), OrderRow(third, 20)], keyExpr: "idx",
+                sortKey: sortKey, sortDir: sortDir, filter: q,
+                page: pageNum, pageSize: 2, testid: "orders-list"
+              },
+              Empty { "No drafts." },
+              Skeleton { count: 2 }
+            }
+          }
+          page Detail {
+            route: "/orders/:id"
+            body: Stack {
+              Heading { "Order", level: 1 },
+              Paper { KeyValueRow { "Id", Text { id } }, KeyValueRow { "Placed", DateDisplay { "2026-01-01" } } },
+              Alert { "This order is a sample." }
+            }
+          }
+        }
+        area Customers {
+          page List {
+            route: "/customers"
+            body: Stack { Heading { "Customers", level: 1 }, Button { "New customer", to: "/customers/new" } }
+          }
+          page New {
+            route: "/customers/new"
+            state { name: string = ""  about: string = ""  secret: string = ""  visits: int = 0  active: bool = false  tier: string = "gold" }
+            body: Card {
+              "New customer",
+              Field { "Name", bind: name },
+              MultilineField { "About", bind: about },
+              PasswordField { "Secret", bind: secret },
+              NumberField { "Visits", bind: visits },
+              Toggle { "Active", bind: active },
+              SelectField { "Tier", bind: tier, options: ["gold", "silver"] },
+              Text { `{name}: {visits} {tier}` }
+            }
+          }
+          page Detail {
+            route: "/customers/:id"
+            body: Stack { Heading { "Customer", level: 1 }, Text { id } }
+          }
+        }
+      }
+      storage primary { type: postgres }
+      resource ordersState { for: Orders, kind: state, use: primary }
+      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+      deployable web { platform: web design: "primeng@v1", targets: api, ui: WebApp, port: 3004 }
+    }
+  
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
