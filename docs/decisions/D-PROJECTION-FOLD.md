@@ -20,9 +20,8 @@ match while three removed the first, and one built its write from the
 pre-fold row so a later statement read a stale value. A fact computed once
 cannot disagree with itself.
 
-**Enforced by** `test/system/projection-fold-census.test.ts`: no emitter under
-`src/generator/` or `src/platform/` reads a fold handler's raw `statements`
-(checked with the TypeScript type checker), and every fold emitter calls
-`foldSteps`.
+**Enforced by** the types: `statements` is not on the `ProjectionOnIR` that code
+outside `src/ir/` holds (`src/ir/types/lowered.ts`), so an emitter that reads a
+fold handler's raw body does not compile. `foldSteps` is what it can ask.
 
-**Enforced by:** `test/system/projection-fold-census.test.ts`, `test/fixtures/corpus/projection-fold-statements.ddd`, `test/ir/projection.test.ts`
+**Enforced by:** `test/fixtures/corpus/projection-fold-statements.ddd`, `test/ir/projection.test.ts`
