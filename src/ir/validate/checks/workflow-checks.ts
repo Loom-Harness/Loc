@@ -1358,7 +1358,6 @@ function validateWorkflowCorrelation(
         message: diagMessage("loom.correlation-uninferrable", {
           name: wf.name,
           label: sub.label,
-          event: sub.event,
           corrName: corr.name,
         }),
         source: src,

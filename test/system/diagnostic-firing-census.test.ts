@@ -4218,7 +4218,7 @@ system S {
     workflow Settle {
       order: Order id
       st: string
-      on(e: OrderPaid) { st := "paid" }
+      on(e: OrderPaid) by e.order { st := "paid" }
     }
   } }
 }`,
