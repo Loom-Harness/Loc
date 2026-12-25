@@ -70,29 +70,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["currentUser/workflowReturn"],
   },
 
-  // ── Node: an author's name an emitter's own local takes ─────────────────
-  {
-    issue: "#7733",
-    what: "the emitter's local and the author's binding meet in one function",
-    error: /routes\.ts:\d+ TS(?:2339|2345|2451|7006) /,
-    cells: ["name/pagedHandlerParam.hRepository"],
-  },
-
-  {
-    issue: "#8507",
-    what: "a field's backing slot meets a slot the class keeps for itself",
-    error: /c\/\w+\.ts:\d+ TS2(?:300|322|717) /,
-    cells: ["name/field.events"],
-  },
-
-  {
-    issue: "#7733",
-    what: "a repository's variable, its aggregate's plural, meets the emitter's local",
-    error:
-      /(?:routes|dispatch|services)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2554|7006|7022) /,
-    cells: ["lowered/plural.{Query,R,V}"],
-  },
-
   // ── Node: a type name the modules it lands in already hold ──────────────
   {
     issue: "#8065",

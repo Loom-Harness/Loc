@@ -2,12 +2,7 @@
 
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
-import {
-  camelId,
-  DOMAIN_NAMES,
-  opHandler,
-  tsRepoHandle,
-} from "../../../../generator/_symbols/plan.js";
+import { camelId, DOMAIN_NAMES, opHandler } from "../../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
 import { HISTORY_PAGE_SCHEMA } from "../../../../generator/typescript/emit/audit-history.js";
 import { historyPageReaderRef } from "../../../../generator/typescript/emit/history-query.js";
@@ -54,7 +49,12 @@ import {
   wireToDomainExpr,
   zodFor,
 } from "../routes-builder.js";
-import { honoWorkflowStmtTarget, renderExprWithParams, takeLine } from "../workflow-builder.js";
+import {
+  honoWorkflowStmtTarget,
+  renderExprWithParams,
+  repoHandles,
+  takeLine,
+} from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
 import { type DispatchBlock, NO_RECORDS } from "./dispatch.js";
 import { pathParamZod, sortZod } from "./request.js";
@@ -98,9 +98,16 @@ function emitPagedRunHandler(
   const slots = bindings.flatMap((b) => b.slots);
   const pathParams = slots.filter((s) => s.source === "path");
   const queryParams = slots.filter((s) => s.source !== "path");
-  // The request-wire local is `__query` when a handler param is itself named
-  // `query` (a `query` record param), so the two never share a declaration.
-  const wireVar = h.params.some((p) => p.name === "query") ? "__query" : "query";
+  // The read's own `let` is not emitted, so only the parameters are the author's.
+  const handleOf = repoHandles([], h.params);
+  const pagedRepo = (stream ?? run)?.repoName;
+  // The request-wire local is a temporary only where a parameter or the
+  // repository's variable is itself called `query`.
+  const wireVar =
+    h.params.some((p) => p.name === "query") ||
+    (pagedRepo !== undefined && handleOf(pagedRepo) === "query")
+      ? "__query"
+      : "query";
   const out: string[] = [];
   out.push(`app.openapi(`);
   out.push(`  createRoute({`);
@@ -220,7 +227,7 @@ function emitPagedRunHandler(
   if (stream) {
     // The row resolves through the entity read first (absent or out of scope
     // → `null` → the getById 404), then one page of its stored events.
-    const repoVar = tsRepoHandle(stream.repoName);
+    const repoVar = handleOf(stream.repoName);
     const id = renderExprWithParams(stream.id, paramExprs, "this");
     out.push(
       `    const ${repoVar} = ${openRepository(`${stream.aggName}Repository`, "db", "events")};`,
@@ -235,7 +242,7 @@ function emitPagedRunHandler(
     return out;
   }
   if (!run) throw new Error(`internal: paged queryHandler '${h.name}' has no run`);
-  const repoVar = tsRepoHandle(run.repoName);
+  const repoVar = handleOf(run.repoName);
   out.push(`    const ${repoVar} = ${openRepository(`${run.aggName}Repository`, "db", "events")};`);
   // Criterion args (handler params passed to the criterion) + the pagination
   // controls → the paged FIND method call.

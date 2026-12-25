@@ -117,6 +117,9 @@ export interface TsRenderContext {
   /** The read-repo handles a bare sibling call takes ahead of its arguments, as
    *  `readRepoArgs` answers for a call through a service's name. */
   freeCallPorts?: (name: string) => string[];
+  /** The variable the body holds a repository in, where it binds the
+   *  repository's own handle (`tsRepoHandle`) itself. */
+  repoHandle?: (repoName: string) => string;
   /** Text a `this` field READ renders as, where the receiver holds a stored
    *  column rather than the domain value (a projection fold's read-model row,
    *  whose money and decimal columns are strings). */
@@ -634,7 +637,7 @@ function renderCall(
       // instead of being dropped for the whole-table read.  A single-result
       // `find` takes the first row (`((…)[0] ?? null)`), mirroring the if-let render.
       const read = e.repoRead!;
-      const handle = tsRepoHandle(read.repo);
+      const handle = (ctx.repoHandle ?? tsRepoHandle)(read.repo);
       if (read.retrievalName) {
         if (!ctx.queryMethod) {
           throw new Error(
