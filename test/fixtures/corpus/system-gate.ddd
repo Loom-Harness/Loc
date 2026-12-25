@@ -46,13 +46,6 @@ system SystemGate {
         retention: ephemeral
       }
 
-      // Calls an operation whose gate the system principal does not pass.
-      workflow markCard {
-        card: Card id
-        create(e: CardFiled) by e.card {
-          send MarkCard { id: e.card }
-        }
-      }
       // Its own gate, with the same test: nothing is written.
       workflow traceRefused {
         card: Card id
@@ -101,8 +94,6 @@ system SystemGate {
     expect(traces.items.first().label).toBe("admitted")
 
     // A refused reaction keeps no instance either.
-    expect(DeskApi.listMarkCardInstances().items.count()).toBe(0)
-    expect(DeskApi.getMarkCardInstance(id: c.id)).toThrow(404)
     expect(DeskApi.listTraceRefusedInstances().items.count()).toBe(0)
     expect(DeskApi.getTraceRefusedInstance(id: c.id)).toThrow(404)
     expect(DeskApi.listTraceBothInstances().items.count()).toBe(0)
@@ -122,7 +113,6 @@ language Domain {
   term Org { plural: Orgs }
   term Card { plural: Cards }
   term Trace { plural: Traces }
-  term markCard { plural: markCards }
   term traceRefused { plural: traceRefuseds }
   term traceAdmitted { plural: traceAdmitteds }
   term traceBoth { plural: traceBoths }

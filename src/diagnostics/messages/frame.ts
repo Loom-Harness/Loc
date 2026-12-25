@@ -39,6 +39,11 @@ export const messages = {
     declared: unknown;
   }) =>
     `\`${p.link}(…)\` passes ${p.actual} for parameter '${p.param}', which the page declares as ${p.declared}.${misfitBranch(p.branch)}`,
+  "loom.link-path-string": (p: { path: unknown; link?: unknown }) =>
+    `\`to: "${p.path}"\` is a path, which goes nowhere once the page moves.  ` +
+    (p.link
+      ? `Name the page: \`to: ${p.link}\`.`
+      : "Name the page it opens (`to: Orders.List()`, `to: Orders.Detail(o.id)`), or write an absolute URL or an in-page `#anchor`."),
   "loom.link-navlink-target": () =>
     "`NavLink` takes one page link: `NavLink { Settings.Profile() }`, with an optional `label:`.",
   "loom.link-navlink-params": (p: { page: unknown }) =>
