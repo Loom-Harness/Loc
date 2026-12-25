@@ -125,7 +125,6 @@ export interface OutlineContext {
   workflows: string[];
   enums: string[];
   events: string[];
-  repositories: string[];
 }
 
 export interface OutlineSystem {

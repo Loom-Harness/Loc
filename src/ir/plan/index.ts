@@ -292,6 +292,7 @@ export {
   polymorphicReadGates,
   polymorphicReadMasked,
   polymorphicReadOperations,
+  routedContextOperations,
   routedPolymorphicRead,
 } from "./repo-polymorphic.js";
 export { clientSortTieBreak, singleReadOrder } from "./repo-read.js";

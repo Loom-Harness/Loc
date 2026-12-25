@@ -66,7 +66,7 @@ function model(variant: Variant, names: readonly string[], scaffolded = false): 
 ${decls.join("\n")}
     }
   }
-  api ProofApi ${scaffolded ? "has routes(of: S)" : "from S"}
+  api ProofApi${scaffolded ? " has routes(of: S)" : ""}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

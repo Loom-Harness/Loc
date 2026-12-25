@@ -15,7 +15,6 @@ const NOT_TARGETS: Record<string, string> = {
   Parameter: "a callable's parameter",
   AdapterParam: "an adapter's setting, read from its environment variable",
   UiApiParam: "a ui's handle on an api — a binding, not a declaration",
-  UiChannelParam: "the removed ui channel parameter, parsed only to be refused",
   UiParamBinding: "a page argument binding",
   // Syntax that spells a name it does not declare.
   NameRef: "a use of a name",
@@ -39,7 +38,6 @@ const NOT_TARGETS: Record<string, string> = {
   LanguageTerm: "a dictionary term, matched to an aggregate by name",
   RequirementProp: "a requirement property key",
   ThemeProp: "a theme property key",
-  MenuLinkProp: "a menu link property key",
   MenuMetaEntry: "a page menu property key",
   TestPrincipalClaim: "a claim of a test's principal",
   TenantSource: "the value of a deployable's `tenant:` clause, not a declaration",

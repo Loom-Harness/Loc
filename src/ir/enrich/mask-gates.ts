@@ -64,6 +64,7 @@ import {
   conjoinPredicates,
   flowScope,
 } from "./mask-members.js";
+import { ignoringDrops } from "./read-scope.js";
 
 /** A read's `ignoring` stance — which capability query-filters it skips. */
 interface BypassStance {
@@ -76,13 +77,10 @@ interface BypassStance {
 function carriedFilters(agg: AggregateIR, stance: BypassStance | undefined): ExprIR[] {
   // The caller's reach is what no `ignoring` drops (`rowScopeSplit`).
   const reach = agg.rowScopeSplit?.read?.reach;
-  if (stance?.bypassAll) return reach ? [reach] : [];
-  const bypassed = new Set(stance?.bypassCaps ?? []);
-  const kept = (agg.contextFilters ?? []).filter((_, i) => {
-    const cap = agg.contextFilterOrigins?.[i];
-    return cap === undefined || !bypassed.has(cap);
-  });
-  return reach && bypassed.has(TENANT_OWNED_CAPABILITY) ? [...kept, reach] : kept;
+  const kept = (agg.contextFilters ?? []).filter(
+    (_, i) => !ignoringDrops(agg.contextFilterOrigins?.[i], stance),
+  );
+  return reach && ignoringDrops(TENANT_OWNED_CAPABILITY, stance) ? [...kept, reach] : kept;
 }
 
 /** The rows a predicate can reach, by aggregate name: its own context's, and

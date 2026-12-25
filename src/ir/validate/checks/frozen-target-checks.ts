@@ -98,6 +98,7 @@ import { chainsJoins } from "../../util/join-read.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { pagedRowRead } from "../../util/paged-run.js";
 import { hasParamTerm } from "../../util/param-term.js";
+import { tenancySlot } from "../../util/row-scope.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
@@ -805,6 +806,21 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
             })),
         );
     },
+  },
+  "policy:levelWithoutTenant@context": {
+    label: "a level rule (`allow own`, `allow local … when` / `where`) on data with no tenant",
+    backend: (ctx) =>
+      [...(ctx.policyReadLevels ?? []), ...(ctx.policyWriteLevels ?? [])]
+        .filter((l) => {
+          const agg = ctx.aggregates.find((a) => a.name === l.aggregate);
+          return (
+            agg !== undefined &&
+            tenancySlot(agg) === undefined &&
+            (l.level === "own" ||
+              (l.level === "local" && (l.when !== undefined || l.where !== undefined)))
+          );
+        })
+        .map((l) => ({ what: `\`${l.source}\``, source: `${ctx.name}/policy` })),
   },
   "policy:registryRung@context": {
     label: "the registry rung (`allow on <Registry> when …`)",

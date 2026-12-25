@@ -177,9 +177,6 @@ export const messages = {
     `Aggregate '${p.names}' is part of an 'extends' cycle: ` +
     `${p.names2}. Inheritance must form a chain, not a loop — ` +
     `break the cycle so one abstract base sits at the top.`,
-  "loom.abstract-repository": (p: { name: unknown; targetName: unknown }) =>
-    `'repository ${p.name} for ${p.targetName}': '${p.targetName}' is an abstract ` +
-    `aggregate and has no repository of its own. Delete the declaration: each concrete subtype is read through its own name.`,
   "loom.polymorphic-id-ref-unsupported": (p: { name: unknown }) =>
     `'${p.name} id' references the abstract base '${p.name}', which uses ` +
     `\`inheritanceUsing: { ${p.name}: ownTable }\` (TPC) — there is no single table to key against, so the ` +

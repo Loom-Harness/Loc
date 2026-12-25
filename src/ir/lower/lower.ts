@@ -202,9 +202,9 @@ import type {
 import { macroNameOf } from "../types/origin.js";
 import { type ApiOperationIR, operationCallName, routeSlot } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
-import { deriveContextOperations } from "../util/derived-operations.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
 import { pageRouteOperationsOf, type RouteOperation } from "../util/route-operations.js";
+import { routedApiOperations } from "../util/routed-api-operations.js";
 import { verifyLoweredModel } from "../verify/verify-lowered.js";
 import { lowerAuth } from "./lower-auth.js";
 import type { ContextLevelCapabilities } from "./lower-capabilities.js";
@@ -1075,8 +1075,6 @@ function lowerSystem(
         cadence: ts.cron
           ? { kind: "cron", cron: ts.cron }
           : { kind: "every", everyMs: parseDurationMs(ts.every ?? "") },
-        ...(ts.timezone ? { timezone: ts.timezone } : {}),
-        ...(ts.overlap ? { overlap: true } : {}),
       }),
     );
   const adapters = members.filter(isAdapter).map((a) => lowerAdapter(a, { locals: new Map() }));
@@ -1506,42 +1504,21 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
   for (const [name, api] of boundApis) {
     const contexts = boundApiContexts(api, allMembers);
     if (contexts.length === 0) continue;
-    const ops: ApiOperationIR[] = [];
     const enrichedContexts: BoundedContextIR[] = [];
     for (const ctx of contexts) {
-      // ENRICHED, not merely lowered.  This index is what the `remote-api-op`
-      // resolver consults, and the client emitters derive their method set from
-      // the enriched IR — so deriving here from an un-enriched context makes the
-      // two halves disagree by exactly the enrichment-derived operations.
-      //
-      // Concretely: auto-`findAll` is an ENRICHMENT, so the un-enriched set had
-      // 5 operations where the emitters saw 6.  Every backend shipped an
-      // `allOrder` client method that no `.ddd` could call — `orders.listOrders()`
-      // was rejected as "not a valid verb for a api resource", because it fell
-      // past the typed path into the untyped verb registry.
-      //
-      // The previous comment here asserted that the derivation "does not read
-      // enrichment output, so an un-enriched context is enough".  It does read
-      // it (`deriveContextOperations` looks for the `all` find), and that
-      // sentence is why the gap went unnoticed.
-      //
-      // Structural only in the sense that matters: no user shape and no module
-      // permissions are threaded in, and `lowerContext`/`enrichContext` are both
-      // pure, so the IR built here is discarded safely.
-      const enriched = enrichContext(lowerContext(ctx));
-      enrichedContexts.push(enriched);
-      ops.push(...deriveContextOperations(enriched));
+      // Enriched, because the client emitters derive their method set from the
+      // enriched IR and the list read is an enrichment (the `all` find).  No
+      // user shape or module permissions are threaded in, and both steps are
+      // pure, so the IR built here is discarded.
+      enrichedContexts.push(enrichContext(lowerContext(ctx)));
     }
-    // An explicit route is named by the handler it reaches.  One at a derived
-    // operation's slot under its name is that operation, not a second one; one
-    // elsewhere takes the name, because the written route is what the api serves.
-    const written = pageRouteOperationsOf((api.routes ?? []).map(lowerRoute), enrichedContexts);
-    // Without `routes(of:)` an api serves its written routes and nothing else, so
-    // a derived operation is callable only where one of them is that operation.
-    const writtenAt = new Set(written.map((o) => `${o.id} ${routeSlot(o.method, o.path)}`));
-    const served = apiCoveredSubdomain(api)
-      ? ops
-      : ops.filter((o) => writtenAt.has(`${operationCallName(o)} ${routeSlot(o.method, o.path)}`));
+    // An explicit route is named by the handler it reaches.  One at an
+    // aggregate operation's slot under its name is that operation, not a second
+    // one; one elsewhere is the author's, because the written route is what the
+    // api serves.
+    const routes = (api.routes ?? []).map(lowerRoute);
+    const served = enrichedContexts.flatMap((c) => routedApiOperations(routes, c));
+    const written = pageRouteOperationsOf(routes, enrichedContexts);
     const derived = new Map(served.map((o) => [operationCallName(o), o]));
     const explicit = written.filter((o) => {
       const d = derived.get(o.id);

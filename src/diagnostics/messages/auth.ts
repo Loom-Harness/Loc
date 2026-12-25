@@ -416,8 +416,8 @@ export const messages = {
     aggregate: unknown;
   }) =>
     `policy in context '${p.name}': \`${p.source}\` names '${p.aggregate}', which ` +
-    `is not an aggregate in this context.  A read rule scopes a tenant-owned aggregate ` +
-    `declared in the same context.`,
+    `is not an aggregate in this context.  A read rule scopes an aggregate declared in the ` +
+    `same context.`,
   "loom.policy-unknown-rule": (p: { word: unknown }) =>
     `'${p.word}' does not start a policy rule — a \`policy { }\` block holds \`allow …\`, ` +
     `\`deny …\` and \`read <Aggregate> requires <expr>\` rules.`,
@@ -434,16 +434,17 @@ export const messages = {
     aggregate: unknown;
   }) =>
     `policy in context '${p.name}': \`${p.source}\` names '${p.aggregate}', which ` +
-    `is not an aggregate in this context.  A write rule scopes a tenant-owned aggregate ` +
-    `declared in the same context.`,
+    `is not an aggregate in this context.  A write rule scopes an aggregate declared in the ` +
+    `same context.`,
   "loom.policy-target-not-tenant-owned#read": (p: {
     name: unknown;
     source: unknown;
     aggregate: unknown;
   }) =>
-    `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', which ` +
-    `is not \`is tenantOwned\`.  A read rule composes with the tenant floor, so it applies only ` +
-    `to tenant-owned aggregates (shared data and the registry have no tenant scope).`,
+    `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', whose rows no level ` +
+    `rule scopes.  Each row of the tenant registry is a tenant, so only the registry rung ` +
+    `(\`allow on ${p.aggregate} when …\`) widens who reads it; a projection has a floor to open ` +
+    `only where its rows carry a tenant.`,
   "loom.policy-target-not-tenant-owned#row": (p: {
     name: unknown;
     source: unknown;
@@ -451,15 +452,16 @@ export const messages = {
   }) =>
     `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', which is neither ` +
     `\`is tenantOwned\` nor the tenant registry.  Its default visibility is already every ` +
-    `row, so a row rule would add nothing; narrow it with \`deny\` or a \`filter\` instead.`,
+    `row, so a row rule would add nothing.  To narrow it, write a level rule: \`allow local on ` +
+    `${p.aggregate} as x where …\`, or \`allow own on ${p.aggregate}\`.`,
   "loom.policy-target-not-tenant-owned#write": (p: {
     name: unknown;
     source: unknown;
     aggregate: unknown;
   }) =>
-    `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', which ` +
-    `is not \`is tenantOwned\`.  A write rule composes with the tenant floor, so it applies only ` +
-    `to tenant-owned aggregates.`,
+    `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', the tenant registry.  ` +
+    `Each of its rows is a tenant, so only the registry rung (\`allow write on ${p.aggregate} ` +
+    `when …\`) widens who changes it; gate the write with \`write ${p.aggregate} requires …\`.`,
   // Row rules, `when` and `own` (D-SHARING) — src/ir/validate/checks/policy-scope-checks.ts
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/policy-scope-checks.ts — the share gate

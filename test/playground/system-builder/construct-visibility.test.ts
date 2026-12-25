@@ -90,7 +90,6 @@ const SRC = `system Shop {
         test "confirming an order" {
         }
       }
-      repository Orders for Order { }
       criterion OrdersById(id: int) of Order = this.id == id
       criterion OrdersOpen of Order = true
       projection OrderRow(limit: int) keyed by sku requires permissions.read {
@@ -194,7 +193,7 @@ describe("Model v2 — context-level constructs render as nodes", () => {
   it("surfaces every declaration-shelf ContextMember kind exactly once", () => {
     const kinds = children(ctxGraph())
       .map((n) => n.kind)
-      .filter((k) => !["aggregate", "valueobject", "event", "repository", "workflow"].includes(k));
+      .filter((k) => !["aggregate", "valueobject", "event", "workflow"].includes(k));
     expect([...new Set(kinds)].sort()).toEqual(
       [
         "channel",

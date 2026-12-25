@@ -1530,6 +1530,9 @@ context Books {
 | `deny write on X` | `X` stays readable; every mutation (update, delete, operation) answers the op route's 404. |
 | `deny on X` | no read and no write of `X` at all. |
 
+`own` and `local` rules work on an aggregate with no tenant too, where the floor
+is every row: see [rules without a tenant](auth.md#rules-without-a-tenant).
+
 A read rule never widens the write scope: every mutation loads its row through
 the read scope AND the write scope, so a shared row stays read-only until a
 write rule admits it.

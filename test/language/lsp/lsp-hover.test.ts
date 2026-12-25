@@ -163,17 +163,6 @@ describe("DddHoverProvider", () => {
     });
   });
 
-  it("marks an unresolved repository aggregate as «unresolved»", async () => {
-    await expectHoverFor({
-      text: `
-        context Sales {
-          repository <|>Orders for Missing { }
-        }`,
-      index: 0,
-      hover: /repository Orders for «unresolved: Missing»/,
-    });
-  });
-
   it("hovers a slot-typed component param and shows the slot type", async () => {
     // Without the `slot` type kind the hover would fall back to "unknown".
     // The variant makes it carry through `resolveTypeRef` → `typeToString`

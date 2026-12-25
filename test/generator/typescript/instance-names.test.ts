@@ -1,4 +1,4 @@
-// The words a generated repository uses for the aggregate it loads and saves
+// The words a generated aggregate it loads and saves
 // (`src/generator/typescript/instance-names.ts`).  String tier on purpose: a
 // local's spelling has no wire effect, so no booted tier observes it.
 

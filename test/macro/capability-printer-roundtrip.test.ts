@@ -1,6 +1,6 @@
 // Roundtrip tests for the structural printer's capability output.
 //
-// Every new node kind (FilterDecl, StampDecl, ImplementsDecl) and
+// Every new node kind (FilterDecl, StampDecl, AppliedCapability) and
 // the BoundedContext `with` clause needs to print back to source
 // that re-parses to a structurally-equivalent AST.  Without this,
 // the planned unfold code action would produce source that drifts

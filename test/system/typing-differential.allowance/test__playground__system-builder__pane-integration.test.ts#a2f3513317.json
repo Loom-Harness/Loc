@@ -1,0 +1,5 @@
+{
+  "test/playground/system-builder/pane-integration.test.ts#a2f3513317 :: nobody-knows": {"n": 1, "why": "re-keyed: the fixture lost its removed `repository` declaration"},
+  "test/playground/system-builder/pane-integration.test.ts#a2f3513317 :: unknown{no-rule}": {"n": 3, "why": "re-keyed: the fixture lost its removed `repository` declaration", "issue": "#6425"},
+  "test/playground/system-builder/pane-integration.test.ts#a2f3513317 :: unknown{unresolved-name}": {"n": 2, "why": "re-keyed: the fixture lost its removed `repository` declaration"}
+}
