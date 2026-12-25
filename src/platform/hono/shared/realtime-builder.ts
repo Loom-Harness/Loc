@@ -28,7 +28,6 @@
 //     room from the verified principal at connect (never a client-supplied
 //     value); an unauthenticated connection joins no room.
 
-import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { barrel, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
@@ -51,7 +50,7 @@ import type {
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
-import { enumPool, findValueObjectInScope } from "../../../ir/util/reachable-types.js";
+import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
 import { noticeType } from "../../../util/read-model-notice.js";
 
