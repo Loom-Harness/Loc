@@ -84,10 +84,8 @@ export function instanceInBody(row: string, wf: WorkflowIR, ctx: BoundedContextI
 }
 
 /** Whether an answered instance of `wf` is recorded. */
-export const recordsInstances = (
-  wf: { readonly name: string },
-  ctx: EnrichedBoundedContextIR,
-): boolean => recordsState({ kind: "workflow", name: wf.name }, declarerIn(ctx, "workflows", wf));
+const recordsInstances = (wf: { readonly name: string }, ctx: EnrichedBoundedContextIR): boolean =>
+  recordsState({ kind: "workflow", name: wf.name }, declarerIn(ctx, "workflows", wf));
 
 /** The tenant `user` works in: whose instances the store hands it, and whose trail
  *  the entry of one belongs in. */

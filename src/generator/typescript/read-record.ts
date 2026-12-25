@@ -578,9 +578,6 @@ export const answerHeld = (held: string): string => `${held}.answer(${SERVED})`;
 /** The held rows `held`, for a body that hands none of them on. */
 export const readHeld = (held: string): string => `${held}.unanswered()`;
 
-/** The type of the held rows of a serialized `t`. */
-export const heldType = (t: string): string => `${kitType("HeldRows")}<${t}>`;
-
 // ---------------------------------------------------------------------------
 // The exit's half
 // ---------------------------------------------------------------------------

@@ -249,7 +249,10 @@ export function validateDisclosures(sys: SystemIR, diags: LoomDiagnostic[]): voi
       }
       for (const w of writtenGatheredAnswers(ctx, contexts)) {
         reportUnnamed(
-          diagMessage("loom.disclosure-unnamed#written", { ...w }),
+          diagMessage("loom.disclosure-unnamed#written", {
+            handler: w.handler,
+            projection: w.projection,
+          }),
           `${ctx.name}/${w.handler}`,
         );
       }
