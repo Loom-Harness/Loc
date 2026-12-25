@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
-import { accessRecord, switchLeavesHomeOrg } from "../../src/ir/plan/access-record.js";
+import { accessRecord, switchLeavesHomeTenant } from "../../src/ir/plan/access-record.js";
 import type { LoomDiagnostic } from "../../src/ir/validate/checks/diagnostic.js";
 import { validateFrozenTargets } from "../../src/ir/validate/checks/frozen-target-checks.js";
 import { parseString } from "../_helpers/parse.js";
@@ -65,7 +65,7 @@ describe("the access record is built in where a switch can leave the home tenant
     expect(plan?.aggregate.name).toBe("AccessRecord");
     expect(plan?.aggregate.builtin).toBe(true);
     expect(plan?.context.name).toBe("C");
-    expect(switchLeavesHomeOrg(sys)).toBe(true);
+    expect(switchLeavesHomeTenant(sys)).toBe(true);
   });
 
   it("a registry share that stays inside the floor brings none", async () => {
@@ -76,7 +76,7 @@ describe("the access record is built in where a switch can leave the home tenant
   it("a registry whose reads stay in the caller's tree brings none", async () => {
     const bare = theSystem(await enriched(system({ rung: false })));
     expect(accessRecord(bare)).toBeUndefined();
-    expect(switchLeavesHomeOrg(bare)).toBe(false);
+    expect(switchLeavesHomeTenant(bare)).toBe(false);
   });
 
   it("carries the five fields, in the operating tenant", async () => {
