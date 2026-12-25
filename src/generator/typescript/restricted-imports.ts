@@ -11,6 +11,7 @@
 // function calling `wire` is what a serializer is; exporting `wire` itself, under
 // any name, is refused.
 
+import { dropTsComments } from "../../util/ts-scan.js";
 import {
   authFile,
   authModule,
@@ -200,6 +201,19 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a module that starts work names its caller",
   },
   {
+    // Each runs a body as somebody else: in another tenant, as another principal.
+    from: callersModule,
+    names: ["inTenant", "asPrincipal"],
+    only: ["onTheBridge"],
+    why: "only a body with a `with` block runs for another caller",
+  },
+  {
+    from: (module) => `~/${module}` === authModule("middleware"),
+    names: ["systemPrincipalFor"],
+    only: ["callers", "wiring"],
+    why: "only `platform/auth/callers.ts`, and the first-boot seed, makes the system's user",
+  },
+  {
     from: kit("work"),
     names: ["withWork"],
     only: ["entry"],
@@ -271,15 +285,16 @@ const SPECIFIER = `["'\`]([^"'\`]+)["'\`]`;
  *  static form, 3 its specifier; 4 is the specifier of a call form, which
  *  reaches every name. */
 const REACHES = new RegExp(
-  `(?:^\\s*(import|export)\\s+([^;"'\`]*?)\\s*from\\s*${SPECIFIER})|(?:\\b(?:import|require)\\s*\\(\\s*${SPECIFIER})`,
+  `(?:(?:^|;)\\s*(import|export)\\s+([^;"'\`]*?)\\s*from\\s*${SPECIFIER})|(?:\\b(?:import|require)\\s*\\(\\s*${SPECIFIER})`,
   "gm",
 );
-/** `import(path)`, `require(path)`: a module nobody can check.  A model may call
+/** `import(path)`, `require(path)`, and a `require` made by `createRequire`: a module nobody can check.  A model may call
  *  an operation `import` or `require`, so a declaration (typed parameters, or a
  *  body after them) is not one, nor is a call of a function the module declares itself. */
 const COMPUTED =
   /(?<![.\w])(?<!function )(import|require)\s*\(\s*(?!["'`)]|\w+\??\s*:|[^()]*\)\s*\{)/g;
 const computesAnImport = (text: string): boolean =>
+  /\bcreateRequire\b/.test(text) ||
   [...text.matchAll(COMPUTED)].some(([, verb]) => !new RegExp(`\\bfunction ${verb}\\b`).test(text));
 
 /** The migrator loads packages a bundler must not see; it runs before any request. */
@@ -338,7 +353,8 @@ const isKind = (path: string, kinds: readonly ModuleKind[]): boolean =>
 /** Throws when the module at `path` writes an import its kind may not, or hands a
  *  restricted name on.  Reads the finalized `text`, so a hand-written import
  *  line counts as a derived one does. */
-export function assertAllowedImports(path: string, text: string): void {
+export function assertAllowedImports(path: string, source: string): void {
+  const text = dropTsComments(source);
   if (computesAnImport(text) && !COMPUTES_ITS_IMPORTS.has(path))
     throw new Error(`internal: ${path} imports a module whose path is computed`);
   let exported: Set<string> | undefined;

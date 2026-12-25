@@ -8,6 +8,8 @@
 //   refused      one of the two is refused and answers 500, its key unused
 //   retried      the same key then runs again and applies once
 //   replayed     the winner's key replays without running
+//   alone, sent  a level a handler has from its data source holds when it commits by
+//                itself; sent from a block it runs at the block's   → `unlessOpen`
 //
 // and under a key, on the same deployables:
 //
@@ -19,6 +21,8 @@
 //   block        the same without a key, for a workflow that creates the row and sends
 //                to the second database, whose save checks it: the row is seen, and
 //                thirty at once all answer          → the same
+//   with         a keyed handler whose `with currentTenant` block saves in the second
+//                database what it checks in the first   → the same
 //
 //   DATABASE_URL=… node keyed-isolation.mjs      (from test/behavioral)
 //
@@ -149,6 +153,19 @@ const checkIsolation = (databaseUrl, persistence) =>
     check("replayed: the winner's key answers the first answer and runs nothing", replayed.status === 200 && replayed.body === won.body && (await balance()) === 2, { replayed, won });
     const levels = (await query(url, "select distinct level from ledger.seen")).map((r) => r.level);
     check("level: every keyed write ran serializable", levels.length === 1 && levels[0] === "serializable", { levels });
+
+    // `Credit` names no level: its data source's `repeatableRead` is for a handler that
+    // commits alone.  Sent from a block, it joins the block's transaction.
+    const levelOf = async (send) => {
+      await query(url, "truncate ledger.seen");
+      const answer = await send();
+      const seen = (await query(url, "select distinct level from ledger.seen")).map((r) => r.level);
+      return { status: answer.status, seen, body: answer.body };
+    };
+    const alone = await levelOf(() => post(`/credit/${id}`, { n: 1 }));
+    check("alone: a handler runs at its data source's level", alone.status === 200 && alone.seen.join() === "repeatable read", alone);
+    const sent = await levelOf(() => post("/workflows/pair", { acct: id, first: 1, second: 1 }));
+    check("sent: the same handler joins the block's transaction at its level", sent.status < 300 && sent.seen.join() === "read committed", sent);
   });
 
 // A gate that reads the database (`exists`), on a route that declares a level.
@@ -260,8 +277,18 @@ function blockSource() {
   insert("      aggregate Order is", `      published command Place { item: string, customer: Customers.Customer id }
       commandHandler PlaceIt(cmd: Place) {
         let o = Order.create(item: cmd.item, customer: cmd.customer, regions: [])
+      }
+      command PlaceIn { tenant: string, item: string, customer: Customers.Customer id }
+      commandHandler PlaceInIt(cmd: PlaceIn): int {
+        with currentTenant = cmd.tenant {
+          let o = Order.create(item: cmd.item, customer: cmd.customer, regions: [])
+        }
+        return 1
       }`);
   insert("  term Order {", "  term Welcome { plural: Welcomes }");
+  source = source.replace("api SalesApi has routes(of: Sales)", `api SalesApi has routes(of: Sales) {
+    route POST "/place-in" send Orders.PlaceIn
+  }`);
   return source;
 }
 
@@ -281,6 +308,12 @@ const checkBlock = (databaseUrl) =>
       const answers = await Promise.all(Array.from({ length: 30 }, (_, i) => run(`n${i}`)));
       const [{ n }] = await query(env.DATABASE_URL_PG, "select count(*)::int as n from orders.orders");
       check("block: thirty at once all answer, each with its row", answers.every((s) => s === 204) && n === 31, { answers, n, log: log() });
+      const customer = idOf(await post("/customers", { name: "Ada" }));
+      const place = (i) =>
+        post("/place-in", { tenant: "acme", item: `t${i}`, customer }, `with-${i}`).then((r) => r.status, (e) => e.name);
+      const placed = await Promise.all(Array.from({ length: 30 }, (_, i) => place(i)));
+      const [{ m }] = await query(env.DATABASE_URL_PG, "select count(*)::int as m from orders.orders where item like 't%'");
+      check("with: thirty keyed `with currentTenant` blocks at once all answer, each with its row", placed.every((s) => s === 200) && m === 30, { placed, m, log: log() });
     },
   );
 

@@ -49,7 +49,7 @@ describe("the table", () => {
       line: 'import { gatedAsync } from "../platform/gate";',
       admits: ["sales/order.gates.ts"],
     },
-    "only `platform/auth/callers.ts`": {
+    "only `platform/auth/callers.ts` says": {
       line: 'import { reactionScope } from "../platform/store";',
       admits: ["platform/auth/callers.ts", "platform/ambient-work.ts"],
     },
@@ -64,6 +64,14 @@ describe("the table", () => {
     "only a module that starts work names": {
       line: 'import { reactionTo } from "../platform/auth/callers";',
       admits: ["host/scheduler.ts"],
+    },
+    "only a body with a `with` block": {
+      line: 'import { inTenant } from "../platform/auth/callers";',
+      admits: ["sales/dispatch.ts", "sales-api/routes.ts", "host/workflows.ts"],
+    },
+    "only `platform/auth/callers.ts`, and": {
+      line: 'import { systemPrincipalFor } from "../platform/auth/middleware";',
+      admits: ["platform/auth/callers.ts", "host/seed.ts"],
     },
     "only a module that starts work opens a `work`": {
       line: 'import { type Work, withWork } from "../platform/work";',
@@ -186,6 +194,10 @@ describe("a restricted name", () => {
     ['import kit = require("../platform/wire");'],
     ['export { wire } from "../platform/wire";'],
     ['export * from "../platform/wire";'],
+    ['const a = 1; import { wire } from "../platform/wire";'],
+    ['import { /* the mark */ wire } from "../platform/wire";'],
+    ['import /* " */ { wire } from "../platform/wire";'],
+    ['import {\n  // the mark\n  wire,\n} from "../platform/wire";'],
   ])("arrives by no other spelling: %s", (line) => {
     expect(write("sales/bus.ts", line)).toThrow(/only a serializer module/);
   });
@@ -193,6 +205,9 @@ describe("a restricted name", () => {
   it("arrives by no path the scan cannot read", () => {
     expect(write("sales/bus.ts", "const m = await import(path);")).toThrow(/path is computed/);
     expect(write("sales/bus.ts", "const m = require(path);")).toThrow(/path is computed/);
+    const made =
+      'import { createRequire } from "node:module";\nconst { wire } = createRequire(import.meta.url)("../platform/wire");';
+    expect(write("sales/bus.ts", made)).toThrow(/path is computed/);
   });
 
   it.each([
@@ -250,11 +265,11 @@ describe("a restricted name", () => {
     expect(write(file, line)).toThrow(why);
   });
 
-  it("is not a type, nor what a body calls to change its caller", () => {
+  it("is not a type, nor the work a route is handed", () => {
     for (const line of [
       'import type { Caller } from "../platform/store";',
       'import type { Work } from "../platform/work";',
-      'import { inTenant, requestWork } from "../platform/auth/callers";',
+      'import { requestWork } from "../platform/auth/callers";',
     ])
       expect(write("sales/bus.ts", line), line).not.toThrow();
   });

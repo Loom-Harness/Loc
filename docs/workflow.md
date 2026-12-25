@@ -779,7 +779,8 @@ const result = await work.transaction(async (work) => { … }, "serializable");
 A sent handler runs in the block's open transaction, whose level is already
 fixed.  A handler that names another one is refused there
 (`loom.workflow-send-isolation`): declare the workflow
-`transactional(serializable)`.
+`transactional(serializable)`.  One that has its level from the data source runs at
+the block's, and the compiler warns: that level holds where the handler commits alone.
 
 A binding is a copy: it does not follow a later send.  Read the row again to see
 what a sent command did to it; the read runs in the same transaction:
