@@ -34,9 +34,7 @@ describe("the base name of an operation's handler", () => {
   });
 
   it("keeps the aggregate when another declaration holds the short name", async () => {
-    const names = await handlerNames(
-      `event AddLine { n: int } ${agg("Order", op("addLine"))}`,
-    );
+    const names = await handlerNames(`event AddLine { n: int } ${agg("Order", op("addLine"))}`);
     expect(names).toContain("AddLineOrder");
   });
 
