@@ -33,13 +33,13 @@ system RowRulesWithoutTenantHistory {
     as { id: "ann", role: "buyer" }
     let o = api.orders.create({ note: "draft" })
     api.orders.update(o, { note: "final" })
-    expect(api.orders.history(o).total).toBe(2)
+    expect(api.orders.history(o).items.length).toBe(2)
     as { id: "bob", role: "buyer" }
     expect(api.orders.history(o)).toThrow(404)
     as { id: "gus", role: "guest" }
     expect(api.orders.history(o)).toThrow(403)
     as { id: "ada", role: "agent" }
-    expect(api.orders.history(o).total).toBe(2)
+    expect(api.orders.history(o).items.length).toBe(2)
   }
 }
 

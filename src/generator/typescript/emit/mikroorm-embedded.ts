@@ -62,7 +62,6 @@ import {
   hasUpdateOnlyStamps,
   stampImportLine,
   stampInsertCall,
-  stampsOnUpdate,
   stampUpdateCall,
   stampUpsertCall,
 } from "./audit-stamp.js";

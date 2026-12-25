@@ -43,6 +43,11 @@ system ContextCapability {
     let quiet = api.notes.create({ text: "c", hidden: true })
     expect(api.notes.getById(quiet)).toThrow(404)
     expect(api.notes.all().total).toBe(1)
+
+    api.orders.destroy(o)
+    expect(api.orders.getById(o)).toThrow(404)
+    api.notes.destroy(n)
+    expect(api.notes.getById(n)).toThrow(404)
   }
 }
 
