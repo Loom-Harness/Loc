@@ -33,28 +33,50 @@ export const OIDC_FEATURES = ["auth-oidc"] as const;
 
 /** `<rule> @ <tree>/<file> :: <line>` → why the hit is not a defect. */
 export const TRIAGE: Readonly<Record<string, string>> = {
-  "loom-ef-bypass-lifts-every-filter @ audit-history/dotnet/d/Ordering/Infrastructure/Repositories/OrderRepository.cs :: if (bypass.All) __q = __q.IgnoreQueryFilters();":
-    "the runtime `bypass.All` path of a criterion read (`Repo.run` / `Repo.find … ignoring *`) on `Order`, which carries no `policy { deny }`, so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
-  "loom-ef-bypass-lifts-every-filter @ field-mask/dotnet/d/Staff/Infrastructure/Repositories/EmployeeRepository.cs :: if (bypass.All) __q = __q.IgnoreQueryFilters();":
-    "the runtime `bypass.All` path of a criterion read (`Repo.run` / `Repo.find … ignoring *`) on `Employee`, which carries no `policy { deny }`, so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
-  "loom-ef-bypass-lifts-every-filter @ find-bypass/dotnet/d/Orders/Infrastructure/Repositories/OrderRepository.cs :: var result = await _db.Orders.IgnoreQueryFilters().Where(new ByCodeCriterion(c).ToExpression()).FirstOrDefaultAsync(cancellationToken);":
-    "find-bypass's `Orders.find(ByCode(c)) ignoring *` on `Order`, which carries no `policy { deny }`, so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
-  "loom-ef-bypass-lifts-every-filter @ find-bypass/dotnet/d/Orders/Infrastructure/Repositories/OrderRepository.cs :: if (bypass.All) __q = __q.IgnoreQueryFilters();":
-    "the runtime `bypass.All` path of a criterion read (`Repo.run` / `Repo.find … ignoring *`) on `Order`, which carries no `policy { deny }`, so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
-  "loom-ef-bypass-lifts-every-filter @ inheritance-read-restrictions/dotnet/d/Fleet/Infrastructure/Repositories/DriverRepository.cs :: if (bypass.All) __q = __q.IgnoreQueryFilters();":
-    "the runtime `bypass.All` path of a criterion read (`Repo.run` / `Repo.find … ignoring *`) on `Driver`, which carries no `policy { deny }`, so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
-  "loom-ef-bypass-lifts-every-filter @ principal-read-filter/dotnet/d/Work/Infrastructure/Repositories/WorkOrderRepository.cs :: if (bypass.All) __q = __q.IgnoreQueryFilters();":
-    "the runtime `bypass.All` path of a criterion read (`Repo.run` / `Repo.find … ignoring *`) on `WorkOrder`, which carries no `policy { deny }`, so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
-  "loom-ef-bypass-lifts-every-filter @ sast~leak-shapes/dotnet/d/Store/Infrastructure/Repositories/OrderRepository.cs :: var result = await _db.Orders.IgnoreQueryFilters().Where(new OrdersByCodeCriterion(c).ToExpression()).FirstOrDefaultAsync(cancellationToken);":
-    "the fixture's deliberate no-deny half: `Orders.find(OrdersByCode(c)) ignoring *` on `Order`, which carries no `policy { deny }`, so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a deny carve-out must survive (its deny half, `Secret`, carries the F2-ADP-1 seed)",
-  "loom-ef-bypass-lifts-every-filter @ tenancy-claim-name/dotnet/d/Billing/Infrastructure/Repositories/InvoiceRepository.cs :: if (bypass.All) __q = __q.IgnoreQueryFilters();":
-    "the runtime `bypass.All` path of a criterion read (`Repo.run` / `Repo.find … ignoring *`) on `Invoice`, which carries no `policy { deny }`, so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
-  "loom-ef-bypass-lifts-every-filter @ tenancy-hierarchy/dotnet/d/Books/Infrastructure/Repositories/AccountRepository.cs :: if (bypass.All) __q = __q.IgnoreQueryFilters();":
-    "the runtime `bypass.All` path of the `Accounts.all(AnyAccount, …)` criterion read on `Account`, whose filters are the `tenantOwned` floor and no `policy { deny }`, so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
-  "loom-ef-bypass-lifts-every-filter @ tenancy-hierarchy/dotnet/d/Books/Infrastructure/Repositories/NoteRepository.cs :: if (bypass.All) __q = __q.IgnoreQueryFilters();":
-    "the runtime `bypass.All` path of the `Notes.all(AnyNote, …)` criterion read on `Note`, whose only policy is `deny write` (a mutation gate, not a read carve-out), so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a read deny must survive",
-  "loom-ef-bypass-lifts-every-filter @ tenancy-owned/dotnet/d/Billing/Infrastructure/Repositories/InvoiceRepository.cs :: if (bypass.All) __q = __q.IgnoreQueryFilters();":
-    "the runtime `bypass.All` path of a criterion read (`Repo.run` / `Repo.find … ignoring *`) on `Invoice`, which carries no `policy { deny }`, so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  "loom-ef-bypass-lifts-every-filter @ audit-history/dotnet/d/Ordering/Infrastructure/Repositories/OrderRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
+    "the runtime `bypass.All` path of a criterion read on `Order`, which carries no `policy { deny }`, so every filter may be lifted \u2014 the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  "loom-ef-bypass-lifts-every-filter @ audited/dotnet/d/Ordering/Infrastructure/Repositories/OrderRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
+    "the runtime `bypass.All` path of a criterion read on `Order`, which carries no `policy { deny }`, so every filter may be lifted \u2014 the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  "loom-ef-bypass-lifts-every-filter @ audited/dotnet/d/Ordering/Infrastructure/Repositories/ShipmentRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
+    "the runtime `bypass.All` path of a criterion read on `Shipment`, which carries no `policy { deny }`, so every filter may be lifted \u2014 the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  "loom-ef-bypass-lifts-every-filter @ exists-read-gate/dotnet/d/Halls/Infrastructure/Repositories/DeskRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
+    "the runtime `bypass.All` path of a criterion read on `Desk`, which carries no `policy { deny }`, so every filter may be lifted \u2014 the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  "loom-ef-bypass-lifts-every-filter @ field-mask/dotnet/d/Staff/Infrastructure/Repositories/EmployeeRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
+    "the runtime `bypass.All` path of a criterion read on `Employee`, which carries no `policy { deny }`, so every filter may be lifted \u2014 the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  "loom-ef-bypass-lifts-every-filter @ find-bypass/dotnet/d/Orders/Infrastructure/Repositories/OrderRepository.cs :: var result = await _db.Orders.IgnoreQueryFilters().Where(new ByCodeCriterion(c).ToExpression()).OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);":
+    "the fixture's deliberate `ignoring *` find on `Order`, which carries no `policy { deny }`, so every filter may be lifted \u2014 the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  "loom-ef-bypass-lifts-every-filter @ find-bypass/dotnet/d/Orders/Infrastructure/Repositories/OrderRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
+    "the runtime `bypass.All` path of a criterion read on `Order`, which carries no `policy { deny }`, so every filter may be lifted \u2014 the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  "loom-ef-bypass-lifts-every-filter @ inheritance-read-restrictions/dotnet/d/Fleet/Infrastructure/Repositories/DriverRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
+    "the runtime `bypass.All` path of a criterion read on `Driver`, which carries no `policy { deny }`, so every filter may be lifted \u2014 the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  "loom-aggregation-without-tenant-floor-ts @ lifecycle-guard-scaffolded/node/d/host/query-projections.ts :: const [row] = await db.select({ shipments: count() }).from(schema.shipments);":
+    "`lifecycle-guard-scaffolded` declares no tenancy (no `tenancy using`, no `tenantOwned`), so the table has no tenant floor to carry",
+  "loom-ef-bypass-lifts-every-filter @ mask-gates/dotnet/d/Staff/Infrastructure/Repositories/DeskRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
+    "the runtime `bypass.All` path of a criterion read on `Desk`, which carries no `policy { deny }`, so every filter may be lifted \u2014 the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  "loom-ef-bypass-lifts-every-filter @ mask-gates/dotnet/d/Staff/Infrastructure/Repositories/EmpRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
+    "the runtime `bypass.All` path of a criterion read on `Emp`, which carries no `policy { deny }`, so every filter may be lifted \u2014 the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  "loom-aggregation-without-tenant-floor-ts @ paged-lists/node/d/host/query-projections.ts :: const [row] = await db.select({ parcels: count(), worth: sum(schema.shipping.worth) }).from(schema.shipping);":
+    "`paged-lists` declares no tenancy (no `tenancy using`, no `tenantOwned`), so the table has no tenant floor to carry",
+  "loom-aggregation-without-tenant-floor-ts @ paged-lists/node/d/host/query-projections.ts :: const rows = await db.select({ code: schema.orders.code, sold: count() }).from(schema.orders).groupBy(schema.orders.code).orderBy(schema.orders.code);":
+    "`paged-lists` declares no tenancy (no `tenancy using`, no `tenantOwned`), so the table has no tenant floor to carry",
+  "loom-aggregation-without-tenant-floor-ts @ paged-lists/node/d/host/query-projections.ts :: const rows = await db.select({ code: schema.orders.code, sold: count() }).from(schema.orders).groupBy(schema.orders.code).orderBy(schema.orders.code).limit(pageSize).offset((page - 1) * pageSize);":
+    "`paged-lists` declares no tenancy (no `tenancy using`, no `tenantOwned`), so the table has no tenant floor to carry",
+  "loom-ef-bypass-lifts-every-filter @ principal-read-filter/dotnet/d/Work/Infrastructure/Repositories/WorkOrderRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
+    "the runtime `bypass.All` path of a criterion read on `WorkOrder`, which carries no `policy { deny }`, so every filter may be lifted \u2014 the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  'loom-aggregation-without-tenant-floor-ts @ row-rules-ignoring/node/d/host/query-projections.ts :: const [row] = await db.select({ orders: count() }).from(schema.orders).where(orderScope({ ignoring: ["tenantOwned"] }));':
+    "the fixture's own `from Order as o ignoring tenantOwned`: the author lifts the tenant floor, and `orderScope` still ANDs the row rules (the fixture's `test e2e` counts them)",
+  "loom-ef-bypass-lifts-every-filter @ sast~leak-shapes/dotnet/d/Store/Infrastructure/Repositories/OrderRepository.cs :: var result = await _db.Orders.IgnoreQueryFilters().Where(new OrdersByCodeCriterion(c).ToExpression()).OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);":
+    "the fixture's deliberate `ignoring *` find on `Order`, which carries no `policy { deny }`, so every filter may be lifted \u2014 the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  "loom-ef-bypass-lifts-every-filter @ tenancy-claim-name/dotnet/d/Billing/Infrastructure/Repositories/InvoiceRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
+    "the runtime `bypass.All` path of a criterion read on `Invoice`, which carries no `policy { deny }`, so every filter may be lifted \u2014 the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  "loom-ef-bypass-lifts-every-filter @ tenancy-gated/dotnet/d/Billing/Infrastructure/Repositories/InvoiceRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
+    "the runtime `bypass.All` path of a criterion read on `Invoice`, which carries no `policy { deny }`, so every filter may be lifted \u2014 the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  "loom-ef-bypass-lifts-every-filter @ tenancy-hierarchy/dotnet/d/Books/Infrastructure/Repositories/AccountRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
+    "the runtime `bypass.All` path of a criterion read. `deny write on Note` is not a query filter (`GetByIdForWriteAsync` states it itself), so lifting every filter cannot lift it, and no read carve-out exists",
+  "loom-ef-bypass-lifts-every-filter @ tenancy-hierarchy/dotnet/d/Books/Infrastructure/Repositories/NoteRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
+    "the runtime `bypass.All` path of a criterion read. `deny write on Note` is not a query filter (`GetByIdForWriteAsync` states it itself), so lifting every filter cannot lift it, and no read carve-out exists",
+  "loom-ef-bypass-lifts-every-filter @ tenancy-owned/dotnet/d/Billing/Infrastructure/Repositories/InvoiceRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
+    "the runtime `bypass.All` path of a criterion read on `Invoice`, which carries no `policy { deny }`, so every filter may be lifted \u2014 the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
 };
 
 export interface Seed {
@@ -117,8 +139,8 @@ export const SEEDS: readonly Seed[] = [
     fixture: LEAK_SHAPES_ID,
     backend: "vanilla",
     file: /query_projections\/order_volume\.ex$/,
-    from: "|> Repo.one(current_user: current_user)",
-    to: "|> Repo.one(current_user: current_user, skip_filters: [:tenant_owned])",
+    from: "|> RepoRecords.one(current_user: current_user)",
+    to: "|> RepoRecords.one(current_user: current_user, skip_filters: [:tenant_owned])",
     defect: "audit A1 (elixir arm)",
   },
   {
@@ -136,7 +158,7 @@ export const SEEDS: readonly Seed[] = [
     rule: "loom-token-logged",
     fixture: "auth-oidc",
     backend: "python",
-    file: /app\/auth\/oidc\.py$/,
+    file: /app\/platform\/auth\/oidc\.py$/,
     from: '"code_verifier": verifier,',
     to: '"code_verifier": verifier,\n            "_": log.info("exchanged %s", tokens.get("access_token")),',
     defect: "the token-exchange response logged",
