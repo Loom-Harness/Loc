@@ -56,6 +56,7 @@ import {
   isEnumDecl,
   isIdRef,
   isLValue,
+  isMemberSuffix,
   isNameRef,
   isPayloadDecl,
   isPostfixChain,
@@ -195,12 +196,19 @@ function inHandler(node: AstNode): boolean {
 }
 
 /** The function a handler or a domain service calls (`total(1)`): no other check
- *  of those bodies looks it up. */
+ *  of those bodies looks it up, but for the query of a service's `Order.all(Due(1))`
+ *  (`loom.repo-all-arg`). */
 const isBodyCallHead = (node: AstNode): boolean =>
   isPostfixChain(node.$container) &&
   node.$containerProperty === "head" &&
   isCallSuffix(node.$container.suffixes[0]) &&
-  (inHandler(node) || AstUtils.getContainerOfType(node, isDomainService) !== undefined);
+  (inHandler(node) ||
+    (AstUtils.getContainerOfType(node, isDomainService) !== undefined && !isQueryArg(node)));
+
+const isQueryArg = (head: AstNode): boolean => {
+  const call = head.$container?.$container?.$container;
+  return isMemberSuffix(call) && call.member === "all";
+};
 
 /** The declarations a bare name may be mistaken to hold a value of. */
 const DECLARATION_WORDS: Readonly<Record<string, string>> = {
