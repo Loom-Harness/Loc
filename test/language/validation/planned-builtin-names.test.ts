@@ -37,6 +37,54 @@ describe("planned built-in names", () => {
   });
 });
 
+describe("a reserved name in any declaration position", () => {
+  const inContext = (decl: string) => `system S { subdomain D { context C { ${decl} } } }`;
+  const refused: Record<string, string> = {
+    "an aggregate named like a planned primitive": inContext("aggregate Calendar { n: int }"),
+    "an enum named like a planned primitive": inContext("enum Step { One }"),
+    "an entity named like a planned primitive": inContext(
+      "aggregate A { steps: Step[]  entity Step { n: int } }",
+    ),
+    "an aggregate named like a planned macro": inContext("aggregate tree { n: int }"),
+    "a criterion named like a planned type": inContext(
+      "aggregate A { n: int }  criterion map of A = this.n > 1",
+    ),
+    "a component named like a planned type":
+      'system S { ui Web { framework: react  component Recurrence() { body: Text { "c" } } } }',
+    "a capability named like a planned primitive":
+      "system S { capability Calendar { n: int } subdomain D { context C { aggregate A { n: int } } } }",
+  };
+  for (const [what, src] of Object.entries(refused)) {
+    it(`refuses ${what}`, async () => {
+      expect(await codes(src)).toEqual(["loom.reserved-type-name"]);
+    });
+  }
+
+  it.each([
+    ["auditable", "timestamped"],
+    ["audited", "changeAudited"],
+    ["crudish", "crud"],
+  ])("refuses the retired word `%s`, naming `%s`", async (word, replacement) => {
+    for (const src of [
+      inContext(`aggregate ${word} { n: int }`),
+      `system S { capability ${word} { n: int } subdomain D { context C { aggregate A { n: int } } } }`,
+    ]) {
+      const { diagnostics } = await parseString(src);
+      const errors = diagnostics.filter((d) => d.severity === 1);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]!.message).toContain(replacement);
+    }
+  });
+
+  it("leaves a planned macro's domain noun, a page and a member alone", async () => {
+    const src = `system S {
+      subdomain D { context Invoicing { aggregate Booking { map: int  text: string } } }
+      ui Web { framework: react  page Board { route: "/" body: Text { "b" } } }
+    }`;
+    expect((await codes(src)).filter((c) => c === "loom.reserved-type-name")).toEqual([]);
+  });
+});
+
 describe("retired macro names", () => {
   for (const [old, replacement, src] of [
     [
