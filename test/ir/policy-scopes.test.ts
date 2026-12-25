@@ -87,7 +87,9 @@ describe("policy scope composition", () => {
     const spelled = await doc(
       "allow own on Doc when !(currentUser.isSystem == true) && (currentUser.isSystem == true)",
     );
-    expect(kinds(written.contextFilters[0])).toEqual(kinds(spelled.contextFilters[0]));
+    expect(kinds(loweredAggregate(written).contextFilters[0])).toEqual(
+      kinds(loweredAggregate(spelled).contextFilters[0]),
+    );
   });
 
   it("composes the registry rung onto the registry's self-scope", async () => {
