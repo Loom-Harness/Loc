@@ -1,7 +1,8 @@
 // The body of a paged route over a list that has an order of its own: a
 // workflow's instances (`W.instances()`) or a projection's rows (`P.all()`,
 // `P(args).all()`).  The gates ran before it; the reader applies the row scope and
-// the masks, and answers the page serialized.
+// the masks.  A projection's reader answers its page serialized; an instance page
+// holds rows as the store answers them, serialized here.
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
@@ -16,12 +17,14 @@ import {
   type TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import type { returnedListRead } from "../../../ir/util/paged-run.js";
+import { answered } from "./handler-answer.js";
+import { instanceAnswer, instanceInBody } from "./instance-answer.js";
 import { projectionPageReaderName, projectionRowSchemaName } from "./projection-builder.js";
 import {
   queryProjectionPageReaderName,
   queryProjectionRowSchemaName,
 } from "./projection-query-routes-builder.js";
-import { instancePageReaderName } from "./workflow-builder.js";
+import { instancePageReaderName } from "./workflow/instances.js";
 
 /** The state fields a hand-declared `<W>Instance` record names, when it leaves
  *  some of the workflow's out: the page answers those and no others.
@@ -76,7 +79,7 @@ function pagedProjection(name: string, ctx: EnrichedBoundedContextIR): Projectio
   return p;
 }
 
-/** The call of the page reader `read` goes through.  `wire` names the route's
+/** The serialized page `read` answers.  `wire` names the route's
  *  parsed query, `render` spells an argument of a parameterised projection. */
 export function pagedListCall(
   read: NonNullable<ReturnType<typeof returnedListRead>>,
@@ -87,18 +90,21 @@ export function pagedListCall(
 ): string {
   const page = `${wire}.page, ${wire}.pageSize`;
   if (read.kind === "instance-let") {
-    const reader = instancePageReaderName({ name: read.workflowName });
-    const call = `${ref(tsNamed(NODE_MODULES.workflows, reader))}(db, ${page})`;
-    const kept = keptInstanceFields(read.workflowName, returns, ctx);
-    if (!kept) return call;
-    const row = kept.map((f) => `${f}: r.${f}`).join(", ");
-    return `${call}.then((p) => ({ ...p, items: p.items.map((r) => ({ ${row} })) }))`;
+    const wf = ctx.workflows.find((w) => w.name === read.workflowName);
+    if (!wf) throw new Error(`internal: page of unknown workflow '${read.workflowName}'`);
+    const reader = ref(tsNamed(NODE_MODULES.workflows, instancePageReaderName(wf)));
+    const row = returns && pagedReturn(returns)?.arg;
+    const record = row?.kind === "entity" && ctx.payloads.some((p) => p.name === row.name);
+    const wire = record
+      ? answered(row, instanceInBody("__e", wf, ctx), ctx).value
+      : instanceAnswer("__e", wf, ctx, ctx.name);
+    return `${ref(tsNamed(NODE_MODULES.wire, "wirePage"))}(await ${reader}(db, ${page}), (__e) => ${wire})`;
   }
   const p = pagedProjection(read.projectionName, ctx);
   if (!isQueryTimeProjection(p))
-    return `${ref(tsNamed(NODE_MODULES.projections, projectionPageReaderName(p)))}(db, ${page})`;
+    return `await ${ref(tsNamed(NODE_MODULES.projections, projectionPageReaderName(p)))}(db, ${page})`;
   const args = (read.args ?? []).map((a, i) => `${p.params[i]!.name}: ${render(a)}`);
-  return `${ref(tsNamed(NODE_MODULES.queryProjections, queryProjectionPageReaderName(p)))}(${[
+  return `await ${ref(tsNamed(NODE_MODULES.queryProjections, queryProjectionPageReaderName(p)))}(${[
     "db",
     "events",
     ...(args.length > 0 ? [`{ ${args.join(", ")} }`] : []),

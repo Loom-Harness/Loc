@@ -107,7 +107,14 @@ describe("a hand-declared instance record", () => {
     const routes = [...files].find(([, text]) => text.includes('path: "/ships"'))![1];
     // Read off the text: no fixture hides a workflow's state on the wire.
     expect(routes).toContain("z.array(ShipInstanceResponse.pick({ order: true }))");
-    expect(routes).toContain("items: p.items.map((r) => ({ order: r.order }))");
+    // The page leaves through the record's serializer, which writes `order` alone.
+    expect(routes).toMatch(
+      /wirePage\(await readShipInstancePage\(.*\(item\) => shipInstanceWire\(/,
+    );
+    const serializer = files.get("d/ordering/record-wires.ts") ?? "";
+    expect(/function shipInstanceWire[\s\S]*?\n}/.exec(serializer)?.[0]).toContain(
+      "return wire({ order: r.order as string });",
+    );
   });
 });
 
