@@ -1,9 +1,4 @@
 {
-<<<<<<<< HEAD:test/system/typing-differential.allowance/test__ir__e2e-payload-contract.test.ts#40cdd5df40.json
-  "test/ir/e2e-payload-contract.test.ts#40cdd5df40 :: nobody-knows": {"n": 2, "why": "a page calling a file-level component (`TaskActions`): the pass does not resolve file-level components", "issue": "#6138"},
-  "test/ir/e2e-payload-contract.test.ts#40cdd5df40 :: unknown{unresolved-member}": {"n": 2, "why": "re-keyed after the window-1A merge"}
-========
   "test/ir/e2e-payload-contract.test.ts#0aa26edfc5 :: nobody-knows": {"n": 2, "why": "a page calling a file-level component (`TaskActions`): the pass does not resolve file-level components", "issue": "#6138"},
   "test/ir/e2e-payload-contract.test.ts#0aa26edfc5 :: unknown{unresolved-member}": {"n": 2, "why": "re-keyed after the window-1A merge"}
->>>>>>>> origin/claude/6698-no-implicit-contracts:test/system/typing-differential.allowance/test__ir__e2e-payload-contract.test.ts#0aa26edfc5.json
 }

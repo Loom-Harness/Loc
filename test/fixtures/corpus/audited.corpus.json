@@ -4,46 +4,6 @@
   "backends": "ALL",
   "behavioural": {
     "xfail": {
-      "dotnet": {
-        "issue": "#7740",
-        "expect": "fail",
-        "tests": {
-          "the trail holds the audited commands": "expected undefined to be 2"
-        },
-        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference)"
-      },
-      "dapper": {
-        "issue": "#7740",
-        "expect": "fail",
-        "tests": {
-          "the trail holds the audited commands": "expected undefined to be 2"
-        },
-        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference)"
-      },
-      "java": {
-        "issue": "#7740",
-        "expect": "fail",
-        "tests": {
-          "the trail holds the audited commands": "expected undefined to be 2"
-        },
-        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference)"
-      },
-      "python": {
-        "issue": "#7740",
-        "expect": "fail",
-        "tests": {
-          "the trail holds the audited commands": "expected undefined to be 2"
-        },
-        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference)"
-      },
-      "elixir": {
-        "issue": "#7740",
-        "expect": "fail",
-        "tests": {
-          "the trail holds the audited commands": "expected undefined to be 2"
-        },
-        "reason": "frozen target: the history route answers the whole trail as a list, not a page (a listed known difference)"
-      },
       "mikroorm": {
         "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
         "issue": "#7261",
