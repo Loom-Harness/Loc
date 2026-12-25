@@ -214,9 +214,11 @@ describe("a scaffolded create or operation route", () => {
       },
     });
     expect(answer("/api/projections/my_org")).toEqual({
-      "application/json": { schema: { $ref: "#/components/schemas/MyOrgResponse" } },
+      "application/json": { schema: { $ref: "#/components/schemas/MyOrgPaged" } },
     });
-    expect(doc.components.schemas.MyOrgResponse).toMatchObject({ type: "array" });
+    expect(doc.components.schemas.MyOrgPaged).toMatchObject({
+      properties: { items: { type: "array", items: { $ref: "#/components/schemas/MyOrgRow" } } },
+    });
   });
 });
 

@@ -12,6 +12,7 @@ import { explicitRouteSlot } from "../../src/ir/util/api-surface.js";
 import { apisServedBy } from "../../src/ir/util/routed-handler.js";
 import { renderSystemOpenApi } from "../../src/system/openapi.js";
 import { serviceSlug } from "../../src/util/service-slug.js";
+import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf } from "../_helpers/ddd-corpus.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 
@@ -50,6 +51,6 @@ describe("a node deployable serves only written routes", () => {
     }
     expect(derived).toEqual([]);
     // The sweep reaches the models: a loader that reads nothing passes nothing.
-    expect(operations).toBeGreaterThan(3000);
+    expectReach("node operations checked for a written route", operations, 3000);
   }, 1_200_000);
 });
