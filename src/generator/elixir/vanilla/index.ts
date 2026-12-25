@@ -47,6 +47,7 @@ import {
 } from "../../_frontend/theme-preparer.js";
 import { hasDomainFloorMessages } from "../../_i18n/domain-floor.js";
 import { collectWireValidationMessages } from "../../_i18n/validation-catalog.js";
+import { spellElixirNames } from "../../_symbols/elixir-names.js";
 import { generateAngularForContexts } from "../../angular/index.js";
 import { generateFelizForContexts } from "../../feliz/index.js";
 import { generateReactForContexts } from "../../react/index.js";
@@ -75,6 +76,7 @@ import { formTextExPath, liveViewFormTextModule } from "../form-text.js";
 import { heexI18nUi } from "../i18n.js";
 import type { GenerateVanillaElixirArgs } from "../index.js";
 import {
+  columnTypeNamespace,
   contextAreaFile,
   hostAreaFile,
   hostFile,
@@ -1142,6 +1144,23 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   // int/decimal/money/bool request field is byte-identical).
   if (helperUses.typeMismatches)
     rewrite(out, webPlatformFile(appName, "ProblemDetails"), renderProblemDetails(true));
+
+  // Last: every module is final, so a helper's callers are all in view.
+  const types = new Set(
+    contexts.flatMap((c) =>
+      [...c.aggregates, ...c.aggregates.flatMap((a) => a.parts), ...c.valueObjects].map((t) =>
+        snake(t.name),
+      ),
+    ),
+  );
+  for (const [path, content] of spellElixirNames(out, {
+    types,
+    columnTypes: columnTypeNamespace(
+      appModule,
+      contexts.map((c) => upperFirst(c.name)),
+    ),
+  }))
+    rewrite(out, path, content);
 
   return out;
 }

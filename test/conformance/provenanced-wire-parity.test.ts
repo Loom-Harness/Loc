@@ -130,13 +130,13 @@ describe("Provenanced<T> — the value+lineage carrier is one shape on all five 
     // wire annotation carries that alias in both directions (F11), inside the
     // provenance carrier as anywhere else.
     expect(out).toContain("total: Provenanced[Int32]");
-    expect(out).toContain(`"total": {"${VALUE}": root.total, "${LINEAGE}": (`);
+    expect(out).toContain(`"total": {"${VALUE}": order.total, "${LINEAGE}": (`);
   });
 
   it("elixir (vanilla Phoenix) — the carrier map in the controller serializer", async () => {
     const out = await emit("elixir");
     expect(out).toContain(
-      `"total" => %{"${VALUE}" => record.total, "${LINEAGE}" => record.total_provenance}`,
+      `"total" => %{"${VALUE}" => order.total, "${LINEAGE}" => order.total_provenance}`,
     );
     // …and the published OpenAPI schema agrees (it named a bare `T` and never
     // mentioned the lineage before the carrier — the Phoenix document

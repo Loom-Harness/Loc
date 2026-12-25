@@ -312,7 +312,7 @@ hook you own.  One file is generated per aggregate that declares an extern op:
 
 - **`<Agg>Extern`** (`.../<context>/domain/<Agg>Extern.java`) — a **hatch**
   class co-located with the aggregate (SAME package → it reaches the entity's
-  package-private fields + `_raiseEvent` natively; Java never had the .NET/Hono
+  package-private fields + `raiseEvent` natively; Java never had the .NET/Hono
   S10 setter leak, so no widening is needed).  One `static` method per extern op,
   taking the loaded aggregate.  Scaffolded once with a loud-throwing stub, then
   **yours** — a `generate system` re-run never overwrites it.
@@ -326,7 +326,7 @@ flow as the other backends):
 public void confirm() {
     if (!(this.isMutable())) throw new DomainException("Business rule violated");
     OrderExtern.confirm(this);   // ← delegate to the co-located hook
-    this._assertInvariants();    // ← invariants re-run, always
+    this.assertInvariants();    // ← invariants re-run, always
 }
 ```
 
@@ -344,9 +344,9 @@ final class OrderExtern {
 
     static void confirm(Order order) {
         // Reaches Order's package-private fields directly; raise events via
-        // order._raiseEvent(...).  The framework re-asserts invariants + saves.
+        // order.raiseEvent(...).  The framework re-asserts invariants + saves.
         order.status = OrderStatus.Confirmed;
-        order._raiseEvent(new OrderConfirmed(order.id(), java.time.Instant.now()));
+        order.raiseEvent(new OrderConfirmed(order.id(), java.time.Instant.now()));
         // throw new UnsupportedOperationException("extern operation `confirm` …");
     }
 }
@@ -392,7 +392,7 @@ other public operation:
 ```ddd
 workflow PlaceAndConfirm {
   create(orderId: Order id) {
-    send ConfirmOrderCommand { id: orderId }   // confirm() is extern — the aggregate runs the dance
+    send ConfirmOrder { id: orderId }   // confirm() is extern — the aggregate runs the dance
   }
 }
 ```
@@ -424,7 +424,7 @@ subdomain Sales {
 
     // The signature is the contract; the impl is yours.  The body, when
     // there is one, holds only the `requires` gates checked before it runs.
-    commandHandler PlaceOrder(code: string): Order id requires code != "" extern;
+    commandHandler PlaceOrder(code: string): Order id extern requires code != "";
     queryHandler   GetQuote(sku: string): string extern;   // external read-projection
   }
 }
@@ -486,7 +486,7 @@ a user-owned impl instead of a DSL-lowered body:
 | Hono | the route (or the record's `dispatch<Record>` entry) runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.emit` raised — inside a log event and a span | `<context>/<kebab>-handler-impl.ts` — `throw new NotImplementedError(...)`, answered 501 `problem.not-implemented`; its `<Name>Ctx`, `<Name>Request` and `<Name>Result` types are generated beside it in `<kebab>-handler-contract.ts` (records they name in `record-types.ts`) |
 | .NET | the Mediator handler runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.Emit` raised — inside a log event and an `Activity`; it ctor-injects `I<Name>Handler`, the port whose one method takes the generated `<Name>Request` and `<Name>Ctx` (`Repositories`, `Emit`, `CurrentUser` when the host requires sign-in), declared beside it in `<Context>/Application/Handlers/I<Name>Handler.cs`; Scrutor registers the `[ExternHandler]` impl + a startup verify | `<Context>/Application/Handlers/<Name>ExternHandler.cs` — `Handle(request, ctx, cancellationToken)` throwing `ExternNotImplementedException`, answered 501 `problem.not-implemented` |
 | Java | the `@Service` handler runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.emit` raised — inside a log event and a span; it ctor-injects `<Name>Port` (Spring auto-wires), whose one method takes the request (the dispatched record, else a generated `<Name>Input`) and `<Name>Ctx` (`repositories()`, `emit`, `currentUser()` when the host requires sign-in), generated beside it | `<Name>HandlerImpl.java` — `handle(request, ctx)` throwing `NotImplementedException`, answered 501 `problem.not-implemented` |
-| Python | `app/<context>/service.py` (and the record's `dispatch_<record>`) runs the generated wrapper — gates, the request's session as the unit of work, the call as `(request, ctx)`, then the events `ctx.emit` raised — inside a log event and a span; the request class and `<Name>Ctx` (`repositories`, `emit`, `current_user` when the host requires sign-in) are generated beside it in `app/<context>/impl/<snake>_ctx.py` | `app/<context>/impl/<snake>_impl.py` — `async def <snake>_impl(request, ctx)` raising `ExternNotImplementedError`, answered 501 `problem.not-implemented` |
+| Python | `app/<context>/service.py` (and the record's `handle_<record>`) runs the generated wrapper — gates, the request's session as the unit of work, the call as `(request, ctx)`, then the events `ctx.emit` raised — inside a log event and a span; the request class and `<Name>Ctx` (`repositories`, `emit`, `current_user` when the host requires sign-in) are generated beside it in `app/<context>/impl/<snake>_ctx.py` | `app/<context>/impl/<snake>_impl.py` — `async def <snake>_impl(request, ctx)` raising `ExternNotImplementedError`, answered 501 `problem.not-implemented` |
 | Elixir | `Handlers.<Name>.run` runs the generated wrapper — gates, the ambient `Repo.transaction` for a command, the call as `handle(request, ctx)`, commit, then the events `ctx.emit` raised, dispatched by `<App>.Platform.PostCommit` — inside a log event and an OpenTelemetry span; the request (an atom-keyed map of the record's fields, or of the declared parameters) and `ctx` (`repositories`, `emit`, `current_user` when the host requires sign-in) are typed by the generated `<Name>Port` behaviour in `handlers/<snake>_port.ex`; `Application.get_env` lets config swap the impl | `lib/<app>/<ctx>/handlers/<snake>_impl.ex` — `@behaviour <Name>Port`, `handle(request, ctx)` raising `NotImplementedError`, answered 501 `problem.not-implemented` |
 
 The impl file's path is **deterministic and stable** — a rename would orphan

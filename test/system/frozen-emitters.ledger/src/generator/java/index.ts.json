@@ -1,6 +1,6 @@
 {
-  "kind": "flow-through",
-  "why": "one word, tenant (#7204): the header, log fields, OpenAPI text and comments a frozen backend spells follow the shared names; nothing else in the emitted code changes",
-  "reviewUntil": "2027-01-22",
-  "hash": "646e5e5fff531f4a91de8340b5717c27eb9fb09cdb2c4a800c6ac1e84b4e9a7f"
+  "kind": "byte-identical",
+  "why": "The delete-refused built-in is named Referenced; the frozen emitters look its status up by the new name and spell it in comments (#8601)",
+  "reviewUntil": "2027-01-24",
+  "hash": "4384129bde51a31a41aa8436facacdee0d659cb38b2bd6478eaf2f47c14b6e24"
 }

@@ -109,25 +109,25 @@ describe("handler read gates — IR (phase ⑥)", () => {
   it("gates a folded projection read with the projection's own gate", async () => {
     const proj = (gate: string) => `event Placed { order: Order id }
         channel L { carries: Placed  delivery: broadcast  retention: ephemeral }
-        projection Board keyed by order${gate} {
+        projection Overview keyed by order${gate} {
           order: Order id
           count: int
           on(e: Placed) { count += 1 }
         }
-        queryHandler BoardCount(orderId: Order id): int {
-          let xs = Board.all()
-          let one = Board.get(orderId)
+        queryHandler OverviewCount(orderId: Order id): int {
+          let xs = Overview.all()
+          let one = Overview.get(orderId)
           return xs.count
         }`;
     const { ctx } = await ctxIR(
       SRC("node", { policy: false, extra: proj(" requires currentUser.role == clerk") }),
     );
-    const stmts = ctx.queryHandlers?.find((q) => q.name === "BoardCount")?.statements ?? [];
-    expect(stmts[0]?.kind === "requires" && stmts[0].readGateOf).toBe("Board");
+    const stmts = ctx.queryHandlers?.find((q) => q.name === "OverviewCount")?.statements ?? [];
+    expect(stmts[0]?.kind === "requires" && stmts[0].readGateOf).toBe("Overview");
     // One gate for the two reads of the same projection.
     expect(stmts.filter((s) => s.kind === "requires")).toHaveLength(1);
     const { ctx: open } = await ctxIR(SRC("node", { policy: false, extra: proj("") }));
-    expect(requiresCount(open, "BoardCount")).toBe(0);
+    expect(requiresCount(open, "OverviewCount")).toBe(0);
   });
 
   it("prepends the read gate to a handler that reads the gated aggregate", async () => {
@@ -232,13 +232,15 @@ describe("handler read gates — emitted handlers", () => {
       const hit = [...files.values()].filter(
         (c) =>
           /Forbidden: read Order requires/.test(c) &&
-          /(?:run_?find_?all_?by|\.findByCode\()/i.test(c),
+          /(?:run_?find_?all_?by|\.findByCode(?:Async)?\(|\.find_(?:order_)?by_code\()/i.test(c),
       );
       expect(hit.length, "gate rendered in a file that holds the handler's read").toBe(1);
       const text = hit[0] as string;
       const gateAt = text.search(/Forbidden: read Order requires/);
       expect(
-        text.slice(gateAt).search(/run_?find_?all_?by|\.findByCode\(/i),
+        text
+          .slice(gateAt)
+          .search(/run_?find_?all_?by|\.findByCode(?:Async)?\(|\.find_(?:order_)?by_code\(/i),
         "read after the gate",
       ).toBeGreaterThan(0);
     });

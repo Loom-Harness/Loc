@@ -136,16 +136,16 @@ describe("a malformed path {id} answers the DECLARED 422, not a framework defaul
     // A controller PLUG, not a per-action `case`: `show` / `delete` / `update` /
     // each named op / each `can_<op>` / `history` all bind `{id}`, and a
     // per-action guard is the one the next action's emitter forgets.
-    expect(ctrl).toContain("plug :__cast_path_id");
+    expect(ctrl).toContain("plug :validate_path_id");
     expect(ctrl).toContain(
-      'defp __cast_path_id(%Plug.Conn{path_params: %{"id" => id}} = conn, _opts) when is_binary(id) do',
+      'defp validate_path_id(%Plug.Conn{path_params: %{"id" => id}} = conn, _opts) when is_binary(id) do',
     );
     expect(ctrl).toContain("case Ecto.UUID.cast(id) do");
     // …and it must HALT, or the action runs anyway after the response is sent.
     expect(ctrl).toContain(':error -> halt(ProblemDetails.invalid_path_id_response(conn, "id"))');
     // The fall-through clause keeps `index` / `create` / every repository find
     // (no `{id}` in the route) untouched.
-    expect(ctrl).toContain("defp __cast_path_id(conn, _opts), do: conn");
+    expect(ctrl).toContain("defp validate_path_id(conn, _opts), do: conn");
 
     // The responder answers the SAME §3.2 envelope the body tier does — the
     // shared 422 sender, `pointer: "/id"`, the java arm's message text.

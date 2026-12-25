@@ -290,12 +290,12 @@ function primitiveBadge(c: Ctx): string {
   return `Chip(label: ${asText(label)}, visualDensity: VisualDensity.compact)`;
 }
 
-/** `Modal { …, open: <state bool> }` → `LoomModalHost(...)` (lib/modal.dart).
+/** `Modal { …, open: <state bool> }` → `AppModalHost(...)` (lib/modal.dart).
  *
  *  Flutter's dialogs are imperative (`showDialog` pushes a route), so there is
  *  no widget to conditionally render — which is why this primitive had no Dart
  *  renderer and a controlled Modal silently degraded to a comment, dropping the
- *  dialog AND its content.  `LoomModalHost` is the standard declarative bridge;
+ *  dialog AND its content.  `AppModalHost` is the standard declarative bridge;
  *  see `modal-runtime.ts` for why it latches and why it reports dismissal back.
  *
  *  `opened` is the state field and `setter` its Notifier setter, so the flag is
@@ -308,7 +308,7 @@ function primitiveModalControlled(c: Ctx): string {
   const title = c.hasTitle ? `title: ${asText(String(c.title ?? ""))}, ` : "";
   const body = childrenList(c);
   return (
-    `LoomModalHost(open: state.${dartMember(opened)}, ${title}` +
+    `__AppModalHost(open: state.${dartMember(opened)}, ${title}` +
     `onClose: () => notifier.${setter}(false), ` +
     `child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: ${body}))`
   );
@@ -453,7 +453,7 @@ function nullSafe(type: string, formatted: string, value: string, empty = "'\u20
 /** Money(value, currency?, decimals?, format?) — the shared money display
  *  contract: the wire digits VERBATIM by default (`EUR 12.3456`), `decimals`
  *  re-scaling the digit string, and `format: "locale"` rendering the same digits
- *  in the active locale's conventions.  All of it runs in `LoomMoney.display`
+ *  in the active locale's conventions.  All of it runs in `Money.display`
  *  (`money-runtime.ts`) on the value's STRING — a money value is never routed
  *  through a `double` for display, so a `NUMERIC(19,4)` amount keeps every
  *  digit.  The `Intl.defaultLocale` the locale runtime keeps current picks the
@@ -463,7 +463,7 @@ function primitiveMoney(c: Ctx): string {
   if (c.hasCurrency) args.push(`currency: ${String(c.currency)}`);
   if (c.hasDecimals) args.push(`decimals: ${Number(c.decimals)}`);
   if (c.hasLocaleFormat) args.push("localized: true");
-  const call = `LoomMoney.display(v${args.map((a) => `, ${a}`).join("")})`;
+  const call = `__Money.display(v${args.map((a) => `, ${a}`).join("")})`;
   return `Text(${nullSafe("Object", call, String(c.valueExpr ?? "0"))}, style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]))`;
 }
 
@@ -482,7 +482,7 @@ function primitiveEnumBadge(c: Ctx): string {
 }
 
 /** Stat(label, value) — a labelled metric block. */
-/** Chart(kind:, of:, x:, y:) — `LoomChart(...)` (lib/chart.dart), a
+/** Chart(kind:, of:, x:, y:) — `AppChart(...)` (lib/chart.dart), a
  *  `CustomPainter` over the rows the page already watches (M-T1.3).
  *
  *  No charting package: the rows are decoded on this side, so the geometry is
@@ -492,7 +492,7 @@ function primitiveEnumBadge(c: Ctx): string {
  *  The accessors are applied HERE because this is where the walker's `x:`/`y:`
  *  field names are in scope.  Both coercions are total over what a projection
  *  row can hold: `toString()` for the category label (a `group by` key is a
- *  string, an enum or an id), and `LoomMoney.toNum(...).toDouble()` for the
+ *  string, an enum or an id), and `Money.toNum(...).toDouble()` for the
  *  series — the Dart spelling of the tsx leg's `Number(...)`: identity on a
  *  `double`, a widening on an `int`, and a parse on the money wire STRING. */
 function primitiveChart(c: Ctx): string {
@@ -505,12 +505,12 @@ function primitiveChart(c: Ctx): string {
   const rows = String(c.dataExpr ?? "const []");
   const x = String(c.dataKey ?? "");
   const y = String(c.seriesField ?? "");
-  // The series coercion is `LoomMoney.toNum`, not an `as num` cast: a money
+  // The series coercion is `Money.toNum`, not an `as num` cast: a money
   // column reaches the row as the wire STRING (M-T1.21), and a projection row's
   // `y:` has no usable static type here, so the coercion has to be total over
   // BOTH a number and that string.  The cast threw on every money series.
-  const point = `LoomChartPoint(r.${dartMember(x)}.toString(), LoomMoney.toNum(r.${dartMember(y)}).toDouble())`;
-  return `LoomChart(isBar: ${isBar}, label: ${label}, points: ${rows}.map((r) => ${point}).toList())`;
+  const point = `__AppChartPoint(r.${dartMember(x)}.toString(), __Money.toNum(r.${dartMember(y)}).toDouble())`;
+  return `__AppChart(isBar: ${isBar}, label: ${label}, points: ${rows}.map((r) => ${point}).toList())`;
 }
 
 function primitiveStat(c: Ctx): string {
@@ -623,7 +623,7 @@ function primitiveQueryView(c: Ctx): string {
   const data = branchWidget(c.dataJsx as string);
   // byId (single): the loaded value is `T?` — empty when `null`, else the
   // flow-promoted record.  List: empty when the `List<T>` is empty.  A
-  // SERVER-PAGED list yields a `LoomPage<T>` instead (rows + page count), so the
+  // SERVER-PAGED list yields a `AppPage<T>` instead (rows + page count), so the
   // emptiness test goes through `.items` — the envelope itself is never empty.
   const emptyGuard = c.single
     ? `${binding} == null`
@@ -755,9 +755,9 @@ function primitiveFileUpload(c: Ctx): string {
     `if (picked == null || picked.files.isEmpty) return; ` +
     `final f = picked.files.single; ` +
     `if (f.bytes == null) return; ` +
-    `final req = http.MultipartRequest('POST', apiUri('/files'))..files.add(http.MultipartFile.fromBytes('file', f.bytes!, filename: f.name)); ` +
-    `final resp = await http.Response.fromStream(await req.send()); ` +
-    `if (resp.statusCode >= 200 && resp.statusCode < 300) { ${String(c.setter)}(FileRef.fromJson(jsonDecode(resp.body) as Map<String, dynamic>)); } ` +
+    `final __request__0 = http.MultipartRequest('POST', apiUri('/files'))..files.add(http.MultipartFile.fromBytes('file', f.bytes!, filename: f.name)); ` +
+    `final __response__0 = await http.Response.fromStream(await __request__0.send()); ` +
+    `if (__response__0.statusCode >= 200 && __response__0.statusCode < 300) { ${String(c.setter)}(FileRef.fromJson(jsonDecode(__response__0.body) as Map<String, dynamic>)); } ` +
     `}`;
   return button(upload);
 }

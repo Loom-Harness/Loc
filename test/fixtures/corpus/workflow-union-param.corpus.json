@@ -28,9 +28,9 @@
         "issue": "#8231",
         "expect": "fail",
         "tests": {
-          "a union parameter is decoded by its tag and a malformed one refused": "POST \\S+/api/workflows/adjust → 500"
+          "a union parameter is decoded by its tag and a malformed one refused": "workflows/adjust → 500"
         },
-        "reason": "frozen target: a union parameter of a workflow create is not decoded"
+        "reason": "frozen target: a union parameter of a workflow create names a response model the routes file does not import: the route fails on Python 3.14, and an older Python does not start the app"
       },
       "elixir": {
         "issue": "#8231",

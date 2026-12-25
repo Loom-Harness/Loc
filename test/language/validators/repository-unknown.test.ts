@@ -113,7 +113,7 @@ describe("`Agg.all()` in a context test is the list read", () => {
     ],
     dotnet: [
       "CIntegrationTests.cs",
-      `var seen = (await noteRepo.All(1, 1000, "id", "asc")).Items;`,
+      `var seen = (await noteRepo.AllAsync(1, 1000, "id", "asc")).Items;`,
     ],
     java: ["CIntegrationTests.java", "var seen = noteRepository.findAll();"],
     elixir: ["test/c_integration_test.exs", "{:ok, %{items: seen}} = D.C.list_notes()"],

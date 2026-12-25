@@ -1,7 +1,7 @@
 // Collision-safe names for the locals a generated C# method declares for
 // itself.
 //
-// A repository method (`find`, `Run<Name>Async`, the paged twin) takes the
+// A repository method (`find`, `<Query>Async`, the paged twin) takes the
 // `.ddd` declaration's params VERBATIM as C# parameters, then declares its own
 // plumbing locals — `conn`, `rows`, `r`, `p`, `sql`, `pg`, `total`, `items`, …
 // A `.ddd` param spelled like one of those is legal Loom, and C# rejects the
@@ -18,9 +18,9 @@
 import { hasIgnoring } from "../../ir/plan/row-scope.js";
 
 /** A namer for one method scope: `local(base)` is `base` unless a parameter is
- *  spelled that way, in which case it gains a `__` prefix until it is free of
- *  both the parameters and `scopeLocals` (the method's other own locals, so a
- *  renamed `rows` cannot land on a sibling `__rows`). */
+ *  spelled that way, in which case it takes the first number that frees it of
+ *  both the parameters and `scopeLocals` (the method's other own locals):
+ *  `rows2`. */
 export function csLocalNamer(
   paramNames: Iterable<string>,
   scopeLocals: Iterable<string> = [],
@@ -29,7 +29,7 @@ export function csLocalNamer(
   const locals = new Set(scopeLocals);
   return (base: string) => {
     let n = base;
-    while (params.has(n) || (n !== base && locals.has(n))) n = `__${n}`;
+    for (let k = 2; params.has(n) || (n !== base && locals.has(n)); k++) n = `${base}${k}`;
     return n;
   };
 }
@@ -41,7 +41,7 @@ export function csLocalNamer(
  *  A `.ddd` read param may be spelled like one of them (`find byToken(
  *  cancellationToken: string)`), which C# rejects as a duplicate parameter
  *  (CS0100).  The method's own parameter is the one that yields
- *  (`__`-prefixed), by the same rule as `csLocalNamer`: the declared param is
+ *  (`cancellationToken2`), by the same rule as `csLocalNamer`: the declared param is
  *  the public surface (the query record, the Spec ctor, the Dapper `@<name>`
  *  placeholder), while these three are .NET plumbing no `.ddd` source names.
  *  Unlike `page`/`pageSize`/`sort`/`dir` on a paged read
@@ -60,7 +60,7 @@ export function csReadOwnParams(paramNames: Iterable<string>): {
 }
 
 /** The named `bypass:` argument a widened list read (`Repo.all(<Ref>) ignoring
- *  …`) passes to its retrieval's `Run<Name>Async`: `ignoring *` →
+ *  …`) passes to its retrieval's `<Query>Async`: `ignoring *` →
  *  `FilterBypass.BypassAll()`, `ignoring <Cap>` → `FilterBypass.Bypass(<cap
  *  names>)` — the DSL capability names, which the repository adapter
  *  translates to its EF / Dapper filters.  The retrieval applies only the

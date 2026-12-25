@@ -15,7 +15,7 @@
 //                      equivalent of Zustand's `subscribe`.
 //   * `url`            additionally re-reads the query string on browser
 //                      back/forward, through a `WidgetsBindingObserver`
-//                      (`LoomUrlStoreSync`) that calls each url store's
+//                      (`UrlStoreSync`) that calls each url store's
 //                      `hydrateFromUrl()`.
 //
 // BACKING STORES.  Dart's core SDK has no key/value store and no query-string
@@ -46,7 +46,7 @@
 // empty, a bool set only when true, a number always written — `0` is a real
 // value).  One caveat stated in the emitted header too: on web the
 // `shared_preferences` backend applies its own value encoding around the string
-// it is handed, so `LoomStorePersist.read` accepts BOTH the bare JSON object a
+// it is handed, so `StorePersist.read` accepts BOTH the bare JSON object a
 // JS frontend writes and the wrapped form the plugin writes back.
 //
 // `session` is not `sessionStorage`: there is no per-tab store reachable from
@@ -112,13 +112,13 @@ export function flutterPersistedStores(
 }
 
 /** True when any persisted store rides `shared_preferences` (local/session) —
- *  the pubspec dependency + the `main()` `await LoomStorePersist.init()` gate. */
+ *  the pubspec dependency + the `main()` `await StorePersist.init()` gate. */
 export function usesSharedPreferences(stores: readonly FlutterPersistedStore[]): boolean {
   return stores.some((p) => p.tier !== "url");
 }
 
 /** True when any persisted store rides the query string — the gate for the
- *  `LoomUrlStoreSync` back/forward observer around `MaterialApp`. */
+ *  `UrlStoreSync` back/forward observer around `MaterialApp`. */
 export function usesUrlStores(stores: readonly FlutterPersistedStore[]): boolean {
   return stores.some((p) => p.tier === "url");
 }
@@ -287,7 +287,7 @@ function loaderMethod(
       // same rule every other conversion in this module follows.
       return [
         `  static ${type} ${name}() {`,
-        `    final raw = LoomStorePersist.param(${key});`,
+        `    final raw = __StorePersist.param(${key});`,
         `    if (raw == null) return ${dflt};`,
         "    try {",
         "      return jsonDecode(raw);",
@@ -299,7 +299,7 @@ function loaderMethod(
     }
     return [
       `  static ${type} ${name}() {`,
-      `    final raw = LoomStorePersist.param(${key});`,
+      `    final raw = __StorePersist.param(${key});`,
       `    if (raw == null) return ${dflt};`,
       `    return ${codec.nullable ? stripNullFallback(fromParamScalar(codec.scalar, "raw", "null")) : fromParamScalar(codec.scalar, "raw", dflt)};`,
       "  }",
@@ -399,7 +399,7 @@ export function persistNotifierMembers(
 
   out.push("", `  void _persist(${stateClass} s) {`);
   if (p.tier === "url") {
-    out.push("    LoomStorePersist.writeParams(<String, String?>{");
+    out.push("    __StorePersist.writeParams(<String, String?>{");
     for (const { field, codec } of p.fields) {
       const access = `s.${dartMember(field.name)}`;
       const value =
@@ -419,7 +419,7 @@ export function persistNotifierMembers(
     }
     out.push("    });");
   } else {
-    out.push("    LoomStorePersist.write(_persistKey, <String, dynamic>{");
+    out.push("    __StorePersist.write(_persistKey, <String, dynamic>{");
     for (const { field, codec } of p.fields) {
       // A list whose element needs no conversion writes the cell itself — a
       // `.map((e) => e).toList()` identity hop is noise in the emitted Dart.
@@ -452,7 +452,7 @@ export function persistNotifierMembers(
     out.push(
       "",
       "  /// Re-read the query string — the browser back/forward half of the `url`",
-      "  /// tier, driven by `LoomUrlStoreSync`.",
+      "  /// tier, driven by `UrlStoreSync`.",
       "  void hydrateFromUrl() {",
       "    state = state.copyWith(",
       ...p.fields.map(
@@ -474,7 +474,7 @@ export function persistBuildPrologue(p: FlutterPersistedStore): string[] {
     "    // equivalent of the JS frontends' store `subscribe`.",
     "    ref.listenSelf((_, next) => _persist(next));",
   ];
-  if (p.tier !== "url") out.push("    final blob = LoomStorePersist.read(_persistKey);");
+  if (p.tier !== "url") out.push("    final blob = __StorePersist.read(_persistKey);");
   return out;
 }
 
@@ -482,7 +482,7 @@ export function persistBuildPrologue(p: FlutterPersistedStore): string[] {
 // `lib/store_persist.dart` — the shared runtime.
 // ---------------------------------------------------------------------------
 
-/** The `LoomStorePersist` runtime — the only place the app touches
+/** The `StorePersist` runtime — the only place the app touches
  *  `shared_preferences` / the route URL.  Emitted only when the ui declares a
  *  persisted store. */
 export function renderStorePersistRuntime(stores: readonly FlutterPersistedStore[]): string {
@@ -494,7 +494,7 @@ export function renderStorePersistRuntime(stores: readonly FlutterPersistedStore
   if (url) imports.push("import 'package:flutter/services.dart';");
   if (web) imports.push("import 'package:shared_preferences/shared_preferences.dart';");
 
-  const body: string[] = ["class LoomStorePersist {"];
+  const body: string[] = ["class __StorePersist {"];
   if (web) {
     body.push(
       "  static SharedPreferences? _prefs;",
@@ -600,7 +600,7 @@ export function renderStorePersistRuntime(stores: readonly FlutterPersistedStore
   )}\n`;
 }
 
-/** The `LoomUrlStoreSync` observer — re-hydrates every `url` store when the
+/** The `UrlStoreSync` observer — re-hydrates every `url` store when the
  *  browser's back/forward buttons change the route.  Lives in `stores.dart`
  *  (it references the store providers), wrapped around `MaterialApp` by
  *  `main.dart`. */
@@ -612,16 +612,16 @@ export function renderUrlStoreSync(stores: readonly FlutterPersistedStore[]): st
     "/// URL → store: re-decode the query string on browser back/forward (and on a",
     "/// manual address edit).  A `WidgetsBindingObserver` rather than a bare",
     "/// listener, so the hook is removed with the widget.",
-    "class LoomUrlStoreSync extends ConsumerStatefulWidget {",
-    "  const LoomUrlStoreSync({super.key, required this.child});",
+    "class __UrlStoreSync extends ConsumerStatefulWidget {",
+    "  const __UrlStoreSync({super.key, required this.child});",
     "",
     "  final Widget child;",
     "",
     "  @override",
-    "  ConsumerState<LoomUrlStoreSync> createState() => _LoomUrlStoreSyncState();",
+    "  ConsumerState<__UrlStoreSync> createState() => _UrlStoreSyncState();",
     "}",
     "",
-    "class _LoomUrlStoreSyncState extends ConsumerState<LoomUrlStoreSync>",
+    "class _UrlStoreSyncState extends ConsumerState<__UrlStoreSync>",
     "    with WidgetsBindingObserver {",
     "  @override",
     "  void initState() {",

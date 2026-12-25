@@ -114,6 +114,10 @@ export interface JavaRepoCtx {
   discards?: boolean;
   /** Retrievals targeting this aggregate (named query bundles). */
   retrievals?: RetrievalIR[];
+  /** The method that runs a retrieval (`queryMethodName`). */
+  queryMethod: (retrieval: string) => string;
+  /** The `<Agg>Criteria` factory of a criterion (`criterionFactoryName`). */
+  criterionFactory: (criterion: string) => string;
   /** True when the retrieval's `where` is exactly an eligible criterion
    *  reference — the impl then consumes the Specification factory. */
   isReified?: (r: RetrievalIR) => boolean;
@@ -136,7 +140,7 @@ export interface JavaRepoCtx {
   staticRestriction?: boolean;
   /** §11.6: per-retrieval-name UNION bypass spec, drawn from the inline
    *  `Repo.run(<Retrieval>(…)) ignoring …` call-sites in the context's workflows.
-   *  A retrieval's `run<Name>` impl method is SHARED across call-sites, so its
+   *  A retrieval's impl method is SHARED across call-sites, so its
    *  promoted-cap disable set is the union of every site's bypass. */
   bypassByRetrieval?: ReadonlyMap<string, FilterBypass>;
   /** The schema the aggregate's table lives in (binding-resolved), for the
@@ -296,7 +300,7 @@ function inMemoryComparator(sort: readonly SortTermIR[], agg: EnrichedAggregateI
 
 /** Document- / event-sourced repositories can't push a retrieval into the
  *  store (the jsonb document / event log is not a query target), so each
- *  `run<Name>` rehydrates every aggregate via `findAll()`, evaluates the
+ *  one rehydrates every aggregate via `findAll()`, evaluates the
  *  retrieval's `where` predicate (a typed `ExprIR`) in memory through the
  *  Java expression renderer, applies the `sort:` as a `Comparator`, and —
  *  for the paged overload — offset/limits the result (null offset → 0,
@@ -305,7 +309,7 @@ function inMemoryComparator(sort: readonly SortTermIR[], agg: EnrichedAggregateI
  *  `Comparator` for a sorted retrieval — are referenced as markers). */
 /** Names an in-memory (document / event-store) read method spells itself —
  *  the `x` / `o` lambda parameters of its predicate and comparators, the
- *  `all` / `items` / `result` / `__cmp` / `__sortField` locals, the paging
+ *  `all` / `items` / `result` / `__comparator` / `__sortField` locals, the paging
  *  controls, and the principal binding.  A find / retrieval param landing
  *  here moves to `<name>_` (`javaLocals`); every other param keeps `jid`. */
 export const IN_MEMORY_READ_NAMES: ReadonlySet<string> = new Set([
@@ -314,7 +318,7 @@ export const IN_MEMORY_READ_NAMES: ReadonlySet<string> = new Set([
   "all",
   "items",
   "result",
-  "__cmp",
+  "__comparator",
   "__sortField",
   "page",
   "pageSize",
@@ -340,14 +344,16 @@ export function inMemoryParamExpr(locals: ReadonlyMap<string, string>): {
 export function inMemoryRetrievalLines(
   agg: EnrichedAggregateIR,
   retrievals: readonly RetrievalIR[],
+  /** The method that runs a retrieval (`queryMethodName`). */
+  queryMethod: (retrieval: string) => string,
   /** §11.6: the promoted-cap `.filter(...)` clause to re-apply for a retrieval's
-   *  `run<Name>` (minus the caps the retrieval's inline `Repo.run` call-sites
+   *  method (minus the caps the retrieval's inline `Repo.run` call-sites
    *  `ignoring`).  `findAll()` applies only the always-on caps here, so a
    *  document repo must conjoin the promoted ones it doesn't bypass.  Returns ""
    *  when there are none.  Absent → no promoted re-application (event store /
    *  the relational path's always-on @Filter handles it at the DB). */
   promotedClauseFor?: (retrievalName: string, varName: string) => string,
-  /** The rehydrate call each `run<Name>` streams off.  Defaults to the
+  /** The rehydrate call each method streams off.  Defaults to the
    *  canonical `findAll()`.  A document repo whose aggregate carries a
    *  BYPASSABLE capability filter passes the unfiltered `rehydrateAll()`
    *  instead — `findAll()` is itself a scoped read there, so a
@@ -381,13 +387,13 @@ export function inMemoryRetrievalLines(
     const pagedParams = [bareParams, "Integer offset, Integer limit"].filter(Boolean).join(", ");
     return [
       `    @Override`,
-      `    public ${J.List}<${javaProjectRef(agg.name)}> run${N.type(r.name)}(${bareParams}) {`,
+      `    public ${J.List}<${javaProjectRef(agg.name)}> ${queryMethod(r.name)}(${bareParams}) {`,
       ...prelude,
       `        return ${sorted}.toList();`,
       `    }`,
       ``,
       `    @Override`,
-      `    public ${J.List}<${javaProjectRef(agg.name)}> run${N.type(r.name)}(${pagedParams}) {`,
+      `    public ${J.List}<${javaProjectRef(agg.name)}> ${queryMethod(r.name)}(${pagedParams}) {`,
       ...prelude,
       `        return ${sorted}`,
       `            .skip(offset == null ? 0L : offset.longValue())`,
@@ -432,7 +438,7 @@ export function isPagedAutoAll(repo: RepositoryIR | undefined): boolean {
  *  Emits a typed `Comparator<Agg>` switched on the whitelisted `sort` key —
  *  `comparingInt`/`comparingLong` for numeric columns, `comparing` for the
  *  rest, `id.toString()` as the stable default — reversed for `dir == "desc"`.
- *  Returns the declaration lines; the caller sorts `<listVar>` through `__cmp`.
+ *  Returns the declaration lines; the caller sorts `<listVar>` through `__comparator`.
  *  Uses record-style accessors (`Agg::field`). */
 export function inMemoryPagedSortLines(
   agg: EnrichedAggregateIR,
@@ -461,11 +467,11 @@ export function inMemoryPagedSortLines(
     `        String __sortField = java.util.List.of(${sortableFields(agg)
       .map((wf) => `"${wf}"`)
       .join(", ")}).contains(sort) ? sort : "id";`,
-    `        java.util.Comparator<${javaProjectRef(agg.name)}> __cmp = switch (__sortField) {`,
+    `        java.util.Comparator<${javaProjectRef(agg.name)}> __comparator = switch (__sortField) {`,
     ...fields.map(arm),
     `            default -> java.util.Comparator.comparing(o -> o.id().toString());`,
     `        };`,
-    `        if ("desc".equals(dir)) __cmp = __cmp.reversed();`,
+    `        if ("desc".equals(dir)) __comparator = __comparator.reversed();`,
     ...declaredInMemoryOrderLines(agg, find),
   ];
 }
@@ -487,11 +493,11 @@ function declaredInMemoryOrderLines(agg: EnrichedAggregateIR, find: FindIR): str
   const whitelist = sortableFields(agg)
     .map((wf) => `"${wf}"`)
     .join(", ");
-  return [`        if (!java.util.List.of(${whitelist}).contains(sort)) __cmp = ${chain};`];
+  return [`        if (!java.util.List.of(${whitelist}).contains(sort)) __comparator = ${chain};`];
 }
 
 /** Names a declared-find delegate in the repository IMPL spells itself — the
- *  `jpa` / `em` / `currentUserAccessor` fields and the `result` / `__sort` /
+ *  `jpa` / `em` / `currentUserAccessor` fields and the `result` / `__sortOrder` /
  *  `__sortField` / `__session` locals.  A find param landing here is declared
  *  under a `_`-suffixed name in the impl (`javaLocals`); the port's parameter
  *  names are irrelevant to the override, so only the impl moves. */
@@ -500,12 +506,12 @@ const REPO_IMPL_FIND_NAMES: ReadonlySet<string> = new Set([
   "em",
   "currentUserAccessor",
   "result",
-  "__sort",
+  "__sortOrder",
   "__sortField",
   "__session",
 ]);
 
-/** Names a JPA retrieval's `run<Name>` overloads spell themselves: the paged
+/** Names a JPA retrieval's overloads spell themselves: the paged
  *  overload's `offset` / `limit` params plus everything a find delegate spells
  *  (`REPO_IMPL_FIND_NAMES` — the `jpa` / accessor fields, the bypass
  *  session).  A retrieval param landing here moves to `<name>_`. */
@@ -566,9 +572,9 @@ export function renderJavaRepositoryInterface(
       .join(", ");
     const pagedParams = [params, "Integer offset, Integer limit"].filter(Boolean).join(", ");
     return [
-      `    List<${javaProjectRef(agg.name)}> run${N.type(r.name)}(${params});`,
+      `    List<${javaProjectRef(agg.name)}> ${ctx.queryMethod(r.name)}(${params});`,
       ``,
-      `    List<${javaProjectRef(agg.name)}> run${N.type(r.name)}(${pagedParams});`,
+      `    List<${javaProjectRef(agg.name)}> ${ctx.queryMethod(r.name)}(${pagedParams});`,
     ];
   });
   const pagedAll = isPagedAutoAll(repo);
@@ -720,7 +726,7 @@ export function renderJavaSpringDataRepository(
       const sigParams = [params, `${PAGEABLE} pageable`].filter(Boolean).join(", ");
       return [
         `    @${QUERY}("select e from ${agg.name} e${where}${jpqlOrderBy(r.sort, codePointSortFields(agg.fields))}")`,
-        `    ${J.List}<${javaProjectRef(agg.name)}> run${N.type(r.name)}(${sigParams});`,
+        `    ${J.List}<${javaProjectRef(agg.name)}> ${ctx.queryMethod(r.name)}(${sigParams});`,
         ``,
       ];
     });
@@ -839,11 +845,10 @@ export function renderJavaRepositoryImpl(
     return wrapWithFilterBypass(caps, body);
   };
   // find_executed (debug) per criterion/retrieval run, labelled with the run
-  // method (`run<Name>`) as python's `run_<name>` runs are: a list read, so
-  // `rows` is the size.
+  // method: a list read, so `rows` is the size.
   const runLogged = (r: RetrievalIR, call: string): string[] => [
     `        var result = ${call};`,
-    `        CatalogLog.event(${javaLogEvent("findExecuted")}, "aggregate", "${agg.name}", "find", "run${N.type(r.name)}", "rows", result.size());`,
+    `        StructuredLog.event(${javaLogEvent("findExecuted")}, "aggregate", "${agg.name}", "find", "${ctx.queryMethod(r.name)}", "rows", result.size());`,
     `        return result;`,
   ];
   const retrievalDelegates = retrievals.flatMap((r) => {
@@ -870,21 +875,21 @@ export function renderJavaRepositoryImpl(
       const args = r.criterionRef.args.map((a) =>
         renderJavaExpr(a, { thisName: "this", ...inMemoryParamExpr(locals) }),
       );
-      const spec = `${criteria}.${r.criterionRef.name}(${args.join(", ")})`;
+      const spec = `${criteria}.${ctx.criterionFactory(r.criterionRef.name)}(${args.join(", ")})`;
       const codePoint = codePointSortFields(agg.fields);
       const collated = sortCollates(r.sort, codePoint);
       const orderedSpec = collated ? `${spec}.and(${javaOrderingSpec(r.sort, codePoint)})` : spec;
       const sortArg = collated ? `${SORT}.unsorted()` : springSort(r.sort);
       return [
         `    @Override`,
-        `    public List<${javaProjectRef(agg.name)}> run${N.type(r.name)}(${params}) {`,
+        `    public List<${javaProjectRef(agg.name)}> ${ctx.queryMethod(r.name)}(${params}) {`,
         ...wrapBypass(retrievalBypass, [
           ...runLogged(r, `jpa.findAll(${orderedSpec}, ${sortArg})`),
         ]),
         `    }`,
         ``,
         `    @Override`,
-        `    public List<${javaProjectRef(agg.name)}> run${N.type(r.name)}(${pagedParams}) {`,
+        `    public List<${javaProjectRef(agg.name)}> ${ctx.queryMethod(r.name)}(${pagedParams}) {`,
         ...wrapBypass(retrievalBypass, [
           ...runLogged(
             r,
@@ -898,18 +903,18 @@ export function renderJavaRepositoryImpl(
     const jpaArgs = (pageable: string): string => [bareArgs, pageable].filter(Boolean).join(", ");
     return [
       `    @Override`,
-      `    public List<${javaProjectRef(agg.name)}> run${N.type(r.name)}(${params}) {`,
+      `    public List<${javaProjectRef(agg.name)}> ${ctx.queryMethod(r.name)}(${params}) {`,
       ...wrapBypass(retrievalBypass, [
-        ...runLogged(r, `jpa.run${N.type(r.name)}(${jpaArgs(`${PAGEABLE}.unpaged()`)})`),
+        ...runLogged(r, `jpa.${ctx.queryMethod(r.name)}(${jpaArgs(`${PAGEABLE}.unpaged()`)})`),
       ]),
       `    }`,
       ``,
       `    @Override`,
-      `    public List<${javaProjectRef(agg.name)}> run${N.type(r.name)}(${pagedParams}) {`,
+      `    public List<${javaProjectRef(agg.name)}> ${ctx.queryMethod(r.name)}(${pagedParams}) {`,
       ...wrapBypass(retrievalBypass, [
         ...runLogged(
           r,
-          `jpa.run${N.type(r.name)}(${jpaArgs(`new ${offsetLimitPageRequest}(offset, limit, ${SORT}.unsorted())`)})`,
+          `jpa.${ctx.queryMethod(r.name)}(${jpaArgs(`new ${offsetLimitPageRequest}(offset, limit, ${SORT}.unsorted())`)})`,
         ),
       ]),
       `    }`,
@@ -921,7 +926,7 @@ export function renderJavaRepositoryImpl(
   // elements, list → size, single nullable → 0/1).  Mirrors the .NET/Hono repo
   // emission so cross-backend consumers see the same event identity + fields.
   const findExecutedLog = (f: FindIR, rowsExpr: string): string =>
-    `        CatalogLog.event(${javaLogEvent("findExecuted")}, "aggregate", "${agg.name}", "find", "${f.name}", "rows", ${rowsExpr});`;
+    `        StructuredLog.event(${javaLogEvent("findExecuted")}, "aggregate", "${agg.name}", "find", "${f.name}", "rows", ${rowsExpr});`;
   const delegateLines = finds.flatMap((f) => {
     const findLocals = javaLocals(
       f.params.map((p) => p.name),
@@ -932,7 +937,7 @@ export function renderJavaRepositoryImpl(
     if (isPagedFind(f)) {
       const args = [
         ...f.params.map((p) => localOf(findLocals, p.name)),
-        `${PAGE_REQUEST}.of(page - 1, pageSize, __sort)`,
+        `${PAGE_REQUEST}.of(page - 1, pageSize, __sortOrder)`,
       ].join(", ");
       // Server-side sort: whitelist the wire key against the sortable
       // columns (unknown → `id`, the stable default) so the derived query can't
@@ -953,8 +958,8 @@ export function renderJavaRepositoryImpl(
           // An unwhitelisted `sort` (the route's `""` default) takes the read's
           // declared order (`defaultSortOrder`).
           declaredOrder
-            ? `        ${SORT} __sort = java.util.List.of(${sortWhitelist}).contains(sort) ? ${javaClientSort(agg, sortPropertyVar(agg))} : ${declaredOrder};`
-            : `        ${SORT} __sort = ${javaClientSort(agg, sortPropertyVar(agg))};`,
+            ? `        ${SORT} __sortOrder = java.util.List.of(${sortWhitelist}).contains(sort) ? ${javaClientSort(agg, sortPropertyVar(agg))} : ${declaredOrder};`
+            : `        ${SORT} __sortOrder = ${javaClientSort(agg, sortPropertyVar(agg))};`,
           `        var result = jpa.${N.op(f.name)}(${args});`,
           findExecutedLog(f, "result.getTotalElements()"),
           `        return new ${pagedRef(ctx.basePkg)}<>(result.getContent(), page, pageSize, (int) result.getTotalElements(), result.getTotalPages());`,
@@ -1018,7 +1023,7 @@ export function renderJavaRepositoryImpl(
     ``,
     `import org.springframework.stereotype.Repository;`,
     ``,
-    `import ${configPkg(ctx.basePkg)}.CatalogLog;`,
+    `import ${configPkg(ctx.basePkg)}.StructuredLog;`,
     ctx.cache ? `import ${configPkg(ctx.basePkg)}.ByIdCaches;` : null,
     `import ${kernelPkg(ctx.basePkg)}.AggregateNotFoundException;`,
     guarded ? `import ${kernelPkg(ctx.basePkg)}.SavePreconditionException;` : null,
@@ -1076,39 +1081,39 @@ export function renderJavaRepositoryImpl(
         ]
       : []),
     versioned
-      ? `        var saved = _isSecondHandle(aggregate) ? _saveSecondHandle(aggregate) : jpa.save(aggregate);`
+      ? `        var saved = _isDetachedCopy(aggregate) ? _saveDetached(aggregate) : jpa.save(aggregate);`
       : `        var saved = jpa.save(aggregate);`,
     // Provenance flush (provenance.md): drain the per-write lineage buffer and
     // persist one provenance_records row per write, BEFORE the @Transactional
     // method returns, so the history commits atomically with the state (the
-    // Java mirror of the Hono/.NET transactional `drainProv()` insert).
+    // Java mirror of the Hono/.NET transactional `drainLineages()` insert).
     ...(provenance
       ? [
           `        var __now = ${J.Instant}.now();`,
-          `        var __prov = aggregate.drainProv();`,
-          `        for (var __lin : __prov) {`,
+          `        var __lineages = aggregate.drainLineages();`,
+          `        for (var __lineage : __lineages) {`,
           `            provenanceRecords.save(new ${javaRef(persistencePkg, "ProvenanceRecord")}(`,
           `                java.util.UUID.randomUUID().toString(),`,
-          `                __lin.snapshotId(),`,
-          `                __lin.target().type(),`,
-          `                __lin.target().field(),`,
-          `                __lin.inputs(),`,
-          `                __lin.computedValue(),`,
+          `                __lineage.snapshotId(),`,
+          `                __lineage.target().type(),`,
+          `                __lineage.target().field(),`,
+          `                __lineage.inputs(),`,
+          `                __lineage.computedValue(),`,
           `                __now,`,
           `                ${requestContext}.correlationId(),`,
           `                ${requestContext}.scopeId(),`,
           `                ${requestContext}.actorId(),`,
           `                ${requestContext}.parentId()));`,
           `        }`,
-          `        if (!__prov.isEmpty()) {`,
-          `            CatalogLog.event(${javaLogEvent("provenanceRecorded")}, "aggregate", "${agg.name}", "count", __prov.size());`,
+          `        if (!__lineages.isEmpty()) {`,
+          `            StructuredLog.event(${javaLogEvent("provenanceRecorded")}, "aggregate", "${agg.name}", "count", __lineages.size());`,
           `        }`,
         ]
       : []),
     // repository_save (debug) — after the save committed; field set mirrors the
     // Hono/.NET emission's (aggregate, id) prefix (children omitted — not
     // cheaply available here).
-    `        CatalogLog.event(${javaLogEvent("repositorySave")}, "aggregate", "${agg.name}", "id", String.valueOf(saved.id().value()));`,
+    `        StructuredLog.event(${javaLogEvent("repositorySave")}, "aggregate", "${agg.name}", "id", String.valueOf(saved.id().value()));`,
     ctx.cache ? renderJavaCacheEvict(ctx.cache, "save", "saved.id().value()") : null,
     `        return saved;`,
     `    }`,
@@ -1118,9 +1123,9 @@ export function renderJavaRepositoryImpl(
     `    public Optional<${javaProjectRef(agg.name)}> findById(${idClass} id) {`,
     ...(versioned
       ? [
-          `        var __shared = _isManaged(id);`,
+          `        var __alreadyManaged = _isManaged(id);`,
           `        var found = jpa.findById(id);`,
-          `        return __shared && found.isPresent() ? Optional.of(_loadSecondHandle(id)) : found;`,
+          `        return __alreadyManaged && found.isPresent() ? Optional.of(_loadDetached(id)) : found;`,
         ]
       : [`        return jpa.findById(id);`]),
     `    }`,
@@ -1135,7 +1140,7 @@ export function renderJavaRepositoryImpl(
     // row is read BEFORE the load — the scoped load still runs (its 404 / write
     // scope is the authority), and only then is a shared instance swapped for
     // an independent handle.
-    versioned ? `        var __shared = _isManaged(id);` : null,
+    versioned ? `        var __alreadyManaged = _isManaged(id);` : null,
     ...(writeScope
       ? [
           `        var __session = em.unwrap(org.hibernate.Session.class);`,
@@ -1151,12 +1156,12 @@ export function renderJavaRepositoryImpl(
     // aggregate_loaded (debug) — mirrors the Hono/.NET repo emission; `found` is
     // a bool so a downstream filter can grep failed loads by
     // (event="aggregate_loaded", found=false).
-    `        CatalogLog.event(${javaLogEvent("aggregateLoaded")}, "aggregate", "${agg.name}", "id", String.valueOf(id.value()), "found", found.isPresent());`,
+    `        StructuredLog.event(${javaLogEvent("aggregateLoaded")}, "aggregate", "${agg.name}", "id", String.valueOf(id.value()), "found", found.isPresent());`,
     ...(versioned
       ? [
-          `        var handle = found.orElseThrow(() ->`,
+          `        var aggregate = found.orElseThrow(() ->`,
           `            ${javaNotFoundThrow(agg.name)});`,
-          `        return __shared ? _loadSecondHandle(id) : handle;`,
+          `        return __alreadyManaged ? _loadDetached(id) : aggregate;`,
         ]
       : [`        return found.orElseThrow(() ->`, `            ${javaNotFoundThrow(agg.name)});`]),
     `    }`,
@@ -1176,9 +1181,9 @@ export function renderJavaRepositoryImpl(
           `    public ${pagedRef(ctx.basePkg)}<${javaProjectRef(agg.name)}> findAllPaged(int page, int pageSize, String sort, String dir) {`,
           `        String __sortField = java.util.List.of(${pagedAllSortWhitelist}).contains(sort) ? sort : "id";`,
           ...sortPropertyLines(agg),
-          `        ${SORT} __sort = ${javaClientSort(agg, sortPropertyVar(agg))};`,
-          `        var result = jpa.findAllPaged(${PAGE_REQUEST}.of(page - 1, pageSize, __sort));`,
-          `        CatalogLog.event(${javaLogEvent("findExecuted")}, "aggregate", "${agg.name}", "find", "all", "rows", result.getTotalElements());`,
+          `        ${SORT} __sortOrder = ${javaClientSort(agg, sortPropertyVar(agg))};`,
+          `        var result = jpa.findAllPaged(${PAGE_REQUEST}.of(page - 1, pageSize, __sortOrder));`,
+          `        StructuredLog.event(${javaLogEvent("findExecuted")}, "aggregate", "${agg.name}", "find", "all", "rows", result.getTotalElements());`,
           `        return new ${pagedRef(ctx.basePkg)}<>(result.getContent(), page, pageSize, (int) result.getTotalElements(), result.getTotalPages());`,
           `    }`,
           ``,
@@ -1254,29 +1259,29 @@ function independentHandleLines(aggName: string, idClass: string): string[] {
     `        var __session = em.unwrap(org.hibernate.Session.class);`,
     `        if (__session.getStatistics().getEntityCount() == 0) return false;`,
     `        return __session.getManagedEntities(${javaProjectRef(aggName)}.class).stream()`,
-    `            .anyMatch(__e -> __e.id().equals(id));`,
+    `            .anyMatch(__managed -> __managed.id().equals(id));`,
     `    }`,
     ``,
     `    /** A handle that is not the managed instance of a row another handle holds. */`,
-    `    private boolean _isSecondHandle(${javaProjectRef(aggName)} aggregate) {`,
+    `    private boolean _isDetachedCopy(${javaProjectRef(aggName)} aggregate) {`,
     `        return !em.contains(aggregate) && _isManaged(aggregate.id());`,
     `    }`,
     ``,
     `    /** An independent, detached handle on a row an earlier load already holds. */`,
-    `    private ${javaProjectRef(aggName)} _loadSecondHandle(${idClass} id) {`,
+    `    private ${javaProjectRef(aggName)} _loadDetached(${idClass} id) {`,
     `        var __session = em.unwrap(org.hibernate.Session.class);`,
     `        __session.flush();`,
-    `        try (var __fork = __session.sessionWithOptions().connection().flushMode(org.hibernate.FlushMode.MANUAL).openSession()) {`,
-    `            return __fork.find(${javaProjectRef(aggName)}.class, id);`,
+    `        try (var __isolatedSession = __session.sessionWithOptions().connection().flushMode(org.hibernate.FlushMode.MANUAL).openSession()) {`,
+    `            return __isolatedSession.find(${javaProjectRef(aggName)}.class, id);`,
     `        }`,
     `    }`,
     ``,
     `    /** Write a second handle without merging it onto the managed first one. */`,
-    `    private ${javaProjectRef(aggName)} _saveSecondHandle(${javaProjectRef(aggName)} aggregate) {`,
+    `    private ${javaProjectRef(aggName)} _saveDetached(${javaProjectRef(aggName)} aggregate) {`,
     `        var __session = em.unwrap(org.hibernate.Session.class);`,
-    `        try (var __fork = __session.sessionWithOptions().connection().flushMode(org.hibernate.FlushMode.MANUAL).openSession()) {`,
-    `            __fork.merge(aggregate);`,
-    `            __fork.flush();`,
+    `        try (var __isolatedSession = __session.sessionWithOptions().connection().flushMode(org.hibernate.FlushMode.MANUAL).openSession()) {`,
+    `            __isolatedSession.merge(aggregate);`,
+    `            __isolatedSession.flush();`,
     `        }`,
     `        return aggregate;`,
     `    }`,

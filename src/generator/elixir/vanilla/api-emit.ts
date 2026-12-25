@@ -994,15 +994,15 @@ ${createCuBind}    case ${ctxModule}.create_${aggSnake}(params${createActor}) do
   // `Ecto.ConstraintError` (type `:foreign_key`).  Left unhandled that is a
   // 500 against the 409 the OpenAPI declares, and against what every other
   // backend serves.  So rescue the ConstraintError and serve the resolved
-  // `ReferencedInUse` status (409 by
-  // default, or the `httpStatus ReferencedInUse -> <Code>` override).  A non-FK
+  // `Referenced` status (409 by
+  // default, or the `httpStatus Referenced -> <Code>` override).  A non-FK
   // constraint can't fire on a delete, so any other type reraises (keeps its
   // 500).  Mirrors the Hono 23503 → 409 arm.
   const referencedInUseStatus = exStatus("referenced-in-use", ctx.structuralErrorStatuses);
   const fkRestrictRescue = `
   rescue
-    fk_error in Ecto.ConstraintError ->
-      if fk_error.type == :foreign_key do
+    __error in Ecto.ConstraintError ->
+      if __error.type == :foreign_key do
         ProblemDetails.problem_response(
           conn,
           ${referencedInUseStatus},
@@ -1011,7 +1011,7 @@ ${createCuBind}    case ${ctxModule}.create_${aggSnake}(params${createActor}) do
           ${exCode("referenced-in-use")}
         )
       else
-        reraise(fk_error, __STACKTRACE__)
+        reraise(__error, __STACKTRACE__)
       end`;
   // The CRUD `delete` action is emitted only when the aggregate exposes a REST
   // delete surface (a reachable `destroy` op).  Without it the action, its

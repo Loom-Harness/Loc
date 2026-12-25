@@ -18,6 +18,7 @@ import {
   routedPolymorphicRead,
   stateRowWorkflows,
 } from "../../ir/plan/index.js";
+import { queryMethodName, withPageMethodNames } from "../../ir/plan/query-method.js";
 import { testPrincipalShape } from "../../ir/plan/test-principal.js";
 import { unionInstanceName } from "../../ir/stdlib/unions.js";
 import type {
@@ -89,7 +90,7 @@ import { hasValueObjectInvariants } from "../../ir/util/value-object-invariants.
 import { aggregateRouteTypes } from "../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { hatchStub } from "../../util/hatch.js";
-import { plural, snake, upperFirst } from "../../util/naming.js";
+import { lowerFirst, plural, snake, upperFirst } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import type { EmitCtx, StyleAdapter } from "../_adapters/index.js";
 import { bootRequiredAuthEnv } from "../_auth/boot-required.js";
@@ -103,6 +104,7 @@ import {
 } from "../_openapi/request-component-names.js";
 import { opUnionResponses, unionMembers } from "../_payload/union-wire.js";
 import { savePreconditionProblems } from "../_persistence/save-precondition-sql.js";
+import { authoredNames } from "../_symbols/java-names.js";
 import { JAVA_RUNTIME, SCHEMA_NAMES } from "../_symbols/plan.js";
 import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { generateAngularForContexts } from "../angular/index.js";
@@ -167,7 +169,11 @@ import {
   renderWireFormatException,
   renderWireNumberStrictness,
 } from "./emit/common.js";
-import { criterionEligible, renderJavaCriteriaClasses } from "./emit/criteria.js";
+import {
+  criterionEligible,
+  criterionFactoryName,
+  renderJavaCriteriaClasses,
+} from "./emit/criteria.js";
 import { renderJavaDispatcher } from "./emit/dispatch.js";
 import { renderJavaDocumentRepositoryImpl } from "./emit/document-store.js";
 import { renderJavaDomainServices } from "./emit/domain-service.js";
@@ -185,10 +191,10 @@ import { renderHttpMetrics } from "./emit/metrics.js";
 import { emitJavaMigrations } from "./emit/migrations.js";
 import {
   renderCatalogLogger,
-  renderLifecycleCatalog,
+  renderLifecycleLogger,
   renderLogbackConfig,
-  renderMigrationCatalogCallback,
-  renderRequestCatalogFilter,
+  renderMigrationLoggingCallback,
+  renderRequestLoggingFilter,
 } from "./emit/observability.js";
 import {
   javaContractPkg,
@@ -341,7 +347,7 @@ export function generateJavaForContexts(
   system?: SystemArgs,
   options: { emitTrace?: boolean; sourcemap?: SourceMapRecorder } = {},
 ): Map<string, string> {
-  const out = new JavaOutputMap();
+  const out = new JavaOutputMap("generator/java/index", authoredNames(contexts));
   // The source map records each unit's FINAL text, which exists only once the
   // whole project is written (a unit's imports depend on the project's type
   // index), so the recordings run after `finalizeUnits`.
@@ -363,7 +369,7 @@ export function generateJavaForContexts(
 function emitProjectFromContexts(
   contexts: EnrichedBoundedContextIR[],
   ns: string,
-  out: Map<string, string>,
+  out: JavaOutputMap,
   system?: SystemArgs,
   emitTrace = false,
   sourcemap?: SourceMapRecorder,
@@ -406,6 +412,9 @@ function emitProjectFromContexts(
     const artifact = { name, content, category, aggregateName } as JavaArtifact;
     const path = javaPathFor(artifact, emitCtx, placer, currentContext);
     out.set(path, content);
+    if (aggregateName && (category === "service" || category.startsWith("repository"))) {
+      out.nameVariables(path, { aggregate: lowerFirst(aggregateName) });
+    }
     if (!sourcemap) return;
     recordings.push(() => {
       sourcemap.file(path, out.get(path)!, origin, construct);
@@ -413,7 +422,15 @@ function emitProjectFromContexts(
       // the whole-file region just recorded above, anchored by exact-text
       // search against this SAME final content.
       for (const frag of opFragments ?? []) {
-        sourcemap.fragment(path, out.get(path)!, spellMarkers(frag.fragmentText), frag.subRegions);
+        const spelling = out.spellingOf(path);
+        sourcemap.fragment(
+          path,
+          spelling.reserved,
+          spellMarkers(frag.fragmentText),
+          frag.subRegions,
+          undefined,
+          spelling,
+        );
       }
     });
   };
@@ -563,7 +580,7 @@ function emitProjectFromContexts(
   }
   place("DomainEvent.java", "event", renderDomainEventInterface(basePkg));
   // The `DataIntegrityViolationException` advice carries BOTH integrity arms —
-  // 23503 (still referenced → `ReferencedInUse`) and 23505 (unique breach →
+  // 23503 (still referenced → `Referenced`) and 23505 (unique breach →
   // `UniquenessConflict`) — so it must be emitted when EITHER can fire.  Gating
   // the whole handler on `unique (...)` keys alone is what made a model with a
   // cross-aggregate reference and no unique key answer 500 on a still-referenced
@@ -629,7 +646,7 @@ function emitProjectFromContexts(
   }
   // Observability catalog — always-on, like dotnet's request log +
   // Hono's pino lines (the obs e2e suites assert this envelope).
-  place("CatalogLog.java", "config", renderCatalogLogger(basePkg));
+  place("StructuredLog.java", "config", renderCatalogLogger(basePkg));
   // The by-id read cache (`src/ir/plan/cache.ts`): one class per deployable.
   const cachedReads = system
     ? contexts.flatMap((c) => cachePlanFor(system.sys, c, system.deployable).cached)
@@ -638,13 +655,13 @@ function emitProjectFromContexts(
     ? renderJavaByIdCaches(system.sys, system.deployable, cachedReads, basePkg)
     : null;
   if (byIdCaches) place(`${BY_ID_CACHES_CLASS}.java`, "config", byIdCaches);
-  place("LifecycleCatalog.java", "config", renderLifecycleCatalog(basePkg));
-  place("RequestCatalogFilter.java", "config", renderRequestCatalogFilter(basePkg));
+  place("LifecycleLogger.java", "config", renderLifecycleLogger(basePkg));
+  place("RequestLoggingFilter.java", "config", renderRequestLoggingFilter(basePkg));
   // RS-39 — an empty request body reads as `{}`.
   place("EmptyJsonBodyFilter.java", "config", renderEmptyJsonBodyFilter(basePkg));
   place("SecurityHeadersFilter.java", "config", renderSecurityHeadersFilter(basePkg));
   // Prometheus HTTP metrics — catalog-driven Micrometer meters, served at
-  // /metrics (Actuator), recorded from RequestCatalogFilter's request_end seam.
+  // /metrics (Actuator), recorded from RequestLoggingFilter's request_end seam.
   place("HttpMetrics.java", "config", renderHttpMetrics(basePkg));
   // Numeric request fields are strict (M-T6.48): no silent float→int
   // truncation, no stringified numbers — both MEASURED as accepted before.
@@ -1144,7 +1161,7 @@ function emitProjectFromContexts(
     // run the handler body, re-publish so choreography chains re-enter.
     // Only collected when a recorder is actually threaded in — a
     // no-sourcemap run pays no per-statement bookkeeping cost.
-    // `<Ctx>Dispatcher.java` pools every reactor / event-create handler, so
+    // `<Ctx>EventListener.java` pools every reactor / event-create handler, so
     // it never gets a whole-file region (origin/construct stay undefined on
     // the `place()` call below) — only these fragment-only statement
     // regions, mirroring the workflow-service `place` above.
@@ -1184,7 +1201,7 @@ function emitProjectFromContexts(
         ...dispatcher.handlers
           .filter((h) => brokerEvents.has(h.event))
           .map((h) => ({
-            dispatcherClass: `${ctx.name}Dispatcher`,
+            dispatcherClass: `${ctx.name}EventListener`,
             dispatcherPkg: pkgFor("workflow-service"),
             method: h.method,
             event: h.event,
@@ -1195,7 +1212,7 @@ function emitProjectFromContexts(
           ...dispatcher.handlers
             .filter((h) => localDurable.has(h.event))
             .map((h) => ({
-              dispatcherClass: `${ctx.name}Dispatcher`,
+              dispatcherClass: `${ctx.name}EventListener`,
               dispatcherPkg: pkgFor("workflow-service"),
               method: h.method,
               event: h.event,
@@ -1619,15 +1636,15 @@ function emitProjectFromContexts(
 
   // Migration-lifecycle catalog (observability.md) — hangs a Flyway Callback
   // off the in-process boot run so migrations_starting / migration_applied /
-  // migrations_complete / migration_failed surface through CatalogLog, sharing
+  // migrations_complete / migration_failed surface through StructuredLog, sharing
   // the cross-backend envelope.  Emitted only when the project ships migrations
   // (Flyway is wired) — otherwise the FlywayConfigurationCustomizer bean would
   // reference an auto-config type that isn't on the classpath.
   if (hasMigrations) {
     place(
-      "MigrationCatalogConfig.java",
+      "MigrationLoggingConfig.java",
       "wiring",
-      renderMigrationCatalogCallback(basePkg, flywayChains),
+      renderMigrationLoggingCallback(basePkg, flywayChains),
     );
   }
 
@@ -1698,7 +1715,7 @@ function emitProjectFromContexts(
     "src/main/resources/application.yml",
     renderApplicationYml(slug, system?.deployable.port ?? 8080),
   );
-  // logback.xml behind the observability catalog (CatalogLog logs through
+  // logback.xml behind the observability catalog (StructuredLog logs through
   // SLF4J; logstash-logback-encoder renders the JSON envelope).
   out.set("src/main/resources/logback.xml", renderLogbackConfig());
   out.set(
@@ -2048,7 +2065,8 @@ function emitAggregate(
   // Views sourced from this aggregate ride synthesized parameterless
   // finds (the mergeViewsAsFinds analog) — repository-level only; the
   // aggregate controller doesn't route them (the views controller does).
-  const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
+  const declaredRepo = ctx.repositories.find((r) => r.aggregateName === agg.name);
+  const repo = declaredRepo && withPageMethodNames(declaredRepo);
   // Retrievals targeting this aggregate; a retrieval whose `where` is
   // exactly an eligible criterion reference consumes the reified
   // Specification factory instead of a JPQL query.
@@ -2081,6 +2099,8 @@ function emitAggregate(
     criteriaPkg: pkgFor("criteria"),
     persistencePkg: pkgFor("platform-persistence"),
     retrievals: aggRetrievals,
+    queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
+    criterionFactory: (criterion) => criterionFactoryName(criterion, ctx),
     isReified,
     provenance: provenancedFieldsOf(agg).length > 0,
     promotedCaps,

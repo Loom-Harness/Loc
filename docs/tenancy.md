@@ -230,7 +230,7 @@ aggregate Organization is optimisticallyConcurrent { name: string }   // you wri
 ```ts
 // node — <context>/organization.repository.ts (generated)
 async all(): Promise<Organization[]> {
-  const rootRows = await this.db.select().from(schema.tenants)
+  const tenantRows = await this.db.select().from(schema.tenants)
     .where(eq(schema.organizations.id, requireCurrentUser().tenantId));
   ...
 }
@@ -282,7 +282,7 @@ Per-backend registry read scope (each row compile-gated by the corpus legs over
 | .NET (EF Core) | `HasQueryFilter("IdFilter", x => x.Id == __SelfScopeId_Organization_0)`, a hoisted `OrganizationId?` member | `Guid.TryParse(…) ? new OrganizationId(g) : null` → `= NULL` |
 | elixir (Ecto) | `fragment("? = ?", record.id, ^…)` — cast in Elixir, compared on the uuid column so the PK index still serves it | `Ecto.UUID.cast/1` → `nil` → `= NULL` |
 | python (SQLAlchemy) | `OrganizationRow.id == user.guid_claim("tenant_id")`, a `with_loader_criteria` the read-scope hook (`app/host/read_scope.py`) builds from the request principal on every ORM read (`false()` with no principal) | `guid_claim` → `None` → `IS NULL` |
-| java (Spring/JPA) | an auto-enabled, by-key `@Filter(name = "Organization_tenancy", condition = "id = :__cuTenantIdAsUuid")` on the entity, the claim a `@ParamDef` whose resolver reads the request principal per query — so every query of the entity carries it, `@Query` finds, Criteria and Spring Data's own `findAll`/`existsById` alike | `<claim>AsUuid()` → `null` → `= NULL` |
+| java (Spring/JPA) | an auto-enabled, by-key `@Filter(name = "Organization_tenancy", condition = "id = :currentUserTenantIdAsUuid")` on the entity, the claim a `@ParamDef` whose resolver reads the request principal per query — so every query of the entity carries it, `@Query` finds, Criteria and Spring Data's own `findAll`/`existsById` alike | `<claim>AsUuid()` → `null` → `= NULL` |
 
 The derived filter is provenance-tagged `tenancy` in
 `contextFilterOrigins`. `tenancy` is not a capability, so a named
@@ -450,7 +450,7 @@ half follows the declaration while the row column stays `tenantId`.
 | .NET (EF Core) | `HasQueryFilter(x => x.TenantId == RequestContext.Current!.CurrentUser!.TenantId)` | the `AuditableInterceptor` (a `SaveChangesInterceptor`) sets `Property(x => x.TenantId).CurrentValue = RequestContext.Current!.CurrentUser!.TenantId` on `Added` |
 | elixir (Ecto) | a `Repo.prepare_query/3` clause on the schema, fail-closed `^(current_user && current_user.tenant_id)` against the read's `current_user:` or the ambient principal; raises when neither is set (`Repo.async/1` carries it into a task) | `Ecto.Changeset.put_change(:tenant_id, current_user && current_user.tenant_id)` |
 | python (FastAPI/SQLAlchemy) | one `do_orm_execute` hook (`app/host/read_scope.py`) adds `with_loader_criteria(<Row>, <Row>.tenant_id == user.tenant_id)` to every ORM read; `false()` with no principal | `self._tenant_id = current_user.tenant_id` in the create factory |
-| java (Spring/JPA) | an auto-enabled `@Filter(condition = "tenant_id = :__cuTenantId")` on the entity (a TPH hierarchy's on its root), the claim a per-query `@ParamDef` resolver; `ignoring tenantOwned` disables it for that read | `@PrePersist` hook reading `CurrentUserAccessor.currentOrNull()`, setting `this.tenantId = currentUser.tenantId()` |
+| java (Spring/JPA) | an auto-enabled `@Filter(condition = "tenant_id = :currentUserTenantId")` on the entity (a TPH hierarchy's on its root), the claim a per-query `@ParamDef` resolver; `ignoring tenantOwned` disables it for that read | `@PrePersist` hook reading `CurrentUserAccessor.currentOrNull()`, setting `this.tenantId = currentUser.tenantId()` |
 
 Every stamp refuses a create whose principal carries an empty claim with a 403
 (`ForbiddenError` / `ForbiddenException`), so a row never lands with no tenant.
@@ -880,7 +880,7 @@ workflow sweepRun {
   sweep: Sweep id
   create(t: SweepTick) by t.sweep {
     let js = Job.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
-    for j in js { with currentTenant = j.tenantId { send CloseJobCommand { id: j.id } } }
+    for j in js { with currentTenant = j.tenantId { send CloseJob { id: j.id } } }
   }
 }
 ```
@@ -1256,7 +1256,7 @@ api PeopleApi has routes(of: Core)
 ```ts
 // node: people/tenant.repository.ts — the match ANDs with the registry's read scope
 const searchOrgsMatchCriterion = (q: string) => sql`strpos(${sql`lower(${schema.tenants.name})`}, ${q.toLowerCase()}) > 0`;
-const rootRows = await this.db.select().from(schema.tenants)
+const tenantRows = await this.db.select().from(schema.tenants)
   .where(and(searchOrgsMatchCriterion(q), orgScope())).orderBy(orderBy, asc(schema.tenants.id)).limit(pageSize).offset(offset);
 ```
 
@@ -1339,7 +1339,7 @@ commandHandler PingHandler(cmd: Ping): int {
   return 1
 }
 workflow Notify {
-  on(e: Pinged) { send CreateNoticeCommand { text: e.text } }   // runs in `cmd.to`
+  on(e: Pinged) { send CreateNotice { text: e.text } }   // runs in `cmd.to`
 }
 ```
 
@@ -1696,7 +1696,7 @@ workflow remind {
   create(e: PlanRepriced) by e.plan {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
-      with currentTenant = o.tenantId { send CreateReminderCommand { invoice: o.number, note: "repriced" } }
+      with currentTenant = o.tenantId { send CreateReminder { invoice: o.number, note: "repriced" } }
     }
   }
 }
@@ -1707,7 +1707,7 @@ Inside `with currentTenant = o.tenantId { … }` the body runs in `o`'s tenant �
 ```ts
 await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
   void currentUser;
-  await dispatchCreateReminderCommand(db, events, { invoice: o.number, note: "repriced" });
+  await dispatchCreateReminder(db, events, { invoice: o.number, note: "repriced" });
 });
 ```
 
@@ -1803,7 +1803,7 @@ neutral catalog (`tenant_context_denied`, `warn`, fields `tenant_context` / `rea
 |---|---|---|---|
 | node (Hono) | `authMiddleware` | `registerOrgRegistry` in `host/boot.ts` (drizzle `orgScope()` / MikroORM filters) | `User.operatingTenant` |
 | .NET | `UserMiddleware` | `I<Registry>Repository.GetByIdAsync` (EF query filters / Dapper scope) | `User.OperatingTenant` |
-| Java (Spring) | `UserFilter` | `OrgRegistry.canRead` → `<Registry>Repository.findById` (Hibernate filters) | record component `operatingTenant()`, set via `User.inOrg(…)` |
+| Java (Spring) | `UserFilter` | `TenantAccess.canRead` → `<Registry>Repository.findById` (Hibernate filters) | record component `operatingTenant()`, set via `User.inTenant(…)` |
 | Python (FastAPI) | `AuthMiddleware` | an ORM `select` under the home principal (the `do_orm_execute` read scope) | `user.operating_tenant` (off `asdict()` / `/auth/me`) |
 | Elixir (Phoenix) | the `Auth` plug, `tenant_context_gate/2` | `<Registry>Repository.find_by_id/2` with the home principal | `current_user.operating_tenant` (seeded on every principal the plug builds) |
 

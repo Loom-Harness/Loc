@@ -329,7 +329,7 @@ a paged `queryHandler` over `<Agg>.all(<read>)`, and `pagedRoute` (target
 `api`) emits the `GET /<plural>/projections/<read>` route bound to it. `of:` takes
 either kind, and the macro reads the argument's kind. Over a retrieval, the
 `sort:` is the page's default order. The handler takes one query record,
-`<Handler>Query`, whose fields are the read's params; they ride the query
+named like the handler, whose fields are the read's params; they ride the query
 string beside `page` / `pageSize` / `sort` / `dir`, which a field may not
 shadow (`loom.paged-param-reserved`). `requires: <Policy>` (a parameterless
 function-form policy) gates the handler, the same rule as `crud(requires:)`:
@@ -342,12 +342,12 @@ api TasksApi has routes(of: Core), pagedRoute(of: TasksInProject) { }
 expands to (unfold ejects exactly this):
 
 ```ddd
-query ListTaskByTasksInProjectQuery { p: Project id }
-queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProjectQuery): Task paged requires Members() {
+query ListTaskByTasksInProject { p: Project id }
+queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProject): Task paged requires Members() {
   let result = Task.all(TasksInProject(query.p))
   return result
 }
-route GET "/tasks/projections/tasks_in_project" send Projects.ListTaskByTasksInProjectQuery
+route GET "/tasks/projections/tasks_in_project" send Projects.ListTaskByTasksInProject
 ```
 
 The generated route and backend are in
@@ -380,21 +380,21 @@ api ShopApi has routes(of: Sales), getRoute(of: ByCode), getRoute(of: Item, key:
 expands to (unfold ejects exactly this):
 
 ```ddd
-query GetOrderByCodeQuery { code: string }
-queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order requires Clerks() {
+query GetOrderByCode { code: string }
+queryHandler GetOrderByCode(query: GetOrderByCode): Order requires Clerks() {
   if let order = Order.find(ByCode(query.code)) {
     return order
   } else {
     notFound "not_found"
   }
 }
-query GetItemBySkuQuery { sku: string }
-queryHandler GetItemBySku(query: GetItemBySkuQuery): Item {
+query GetItemBySku { sku: string }
+queryHandler GetItemBySku(query: GetItemBySku): Item {
   let item = Item.getBy(sku: query.sku)
   return item
 }
-route GET "/orders/by_code" send Shop.GetOrderByCodeQuery   // GET /api/orders/by_code?code=…
-route GET "/items/by_sku" send Shop.GetItemBySkuQuery       // GET /api/items/by_sku?sku=…
+route GET "/orders/by_code" send Shop.GetOrderByCode   // GET /api/orders/by_code?code=…
+route GET "/items/by_sku" send Shop.GetItemBySku       // GET /api/items/by_sku?sku=…
 ```
 
 The path is the aggregate's collection route plus the read's snake-cased name
@@ -423,15 +423,15 @@ createRoute({
   request: { query: z.object({ code: z.string() }) },
   …
 }),
-async (httpCtx) => {
-  const queryParams = httpCtx.req.valid("query");
+async (c) => {
+  const queryParams = c.req.valid("query");
   const code = queryParams.code;
   const orders = new OrderRepository(db, events);
   const x = (await orders.findByCode(code, { limit: 1 }))[0] ?? null;
   if (x === null) {
     throw new AggregateNotFoundError("not_found");
   }
-  return httpCtx.json(orders.toWire(x) as z.infer<typeof OrderResponse>, 200);
+  return c.json(orders.toWire(x) as z.infer<typeof OrderResponse>, 200);
 },
 ```
 
@@ -456,8 +456,8 @@ The `Ordering` context gains:
 
 ```ddd
 response OrderResponse { code: string, status: string, rowVersion: int }
-query GetOrderByIdQuery { }
-command CreateOrderCommand { code: string, status: string }
+query GetOrderById { }
+command CreateOrder { code: string, status: string }
 ```
 
 For a context a deployable hosts directly the routes and handlers stay derived,
@@ -520,20 +520,20 @@ surface serves them on, so the explicit route owns the slot:
 
 ```ddd
 // a change-audited aggregate `Order`
-query GetOrderHistoryQuery { id: Order id }
-queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry paged {
+query GetOrderHistory { id: Order id }
+queryHandler GetOrderHistory(query: GetOrderHistory): AuditEntry paged {
   let h = Order.history(query.id)
   return h
 }
 // a folded projection `Totals keyed by order`
-query GetTotalsQuery { key: Order id }
+query GetTotals { key: Order id }
 queryHandler ListTotals(): Totals paged { let result = Totals.all()  return result }
-queryHandler GetTotals(query: GetTotalsQuery): Totals { let result = Totals.get(query.key)  return result }
+queryHandler GetTotals(query: GetTotals): Totals { let result = Totals.get(query.key)  return result }
 
 // on the api
-route GET "/orders/{id}/history" send Ordering.GetOrderHistoryQuery
+route GET "/orders/{id}/history" send Ordering.GetOrderHistory
 route GET "/projections/totals" -> Ordering.ListTotals
-route GET "/projections/totals/{key}" send Ordering.GetTotalsQuery
+route GET "/projections/totals/{key}" send Ordering.GetTotals
 ```
 
 The history handler answers a page of the trail (`?page=2&pageSize=20`; 404 when
@@ -547,7 +547,7 @@ for an absent key. A workflow's `List<W>Instances` is paged the same way. The ke
 A query-time projection is read the same way, at its derived path: an unkeyed
 projection answering rows by `List<P>` (`P.all()`), one answering a single
 aggregate row by `Get<P>` (`P.get()`), and a parameterised one through a
-`<Handler>Query` record carrying its parameters (`P(query.max).all()`).  Its
+record named like the handler, carrying its parameters (`P(query.max).all()`).  Its
 parameters must be `string`, `int`, `long`, `bool` or `X id`; a projection with
 another parameter type keeps its derived route.  A frozen backend omits these
 handlers and routes and answers the slot through its derived route.
@@ -768,7 +768,7 @@ operation update(title: string, note: string?) {
   patch(title, note)
 }
 // written by `has handlers`: load and call
-commandHandler UpdateMemo(cmd: UpdateMemoCommand) {
+commandHandler UpdateMemo(cmd: UpdateMemo) {
   let memo = Memo.get(cmd.id)
   memo.update(cmd)
 }
@@ -932,13 +932,14 @@ context Sales {
 Capability group: `"softDeletable"`.  The **state + filter** ship as
 the builtin `capability softDeletable` (`isDeleted` + `deletedAt?` +
 `filter !this.isDeleted`, co-located in `src/macros/prelude.ts`); the
-`softDelete` **macro** adds only the two **operations**.  A capability
-is a pure mixin, so compose them: `is softDeletable has softDelete`.
+`softDelete` **macro** adds the two **operations**, and applies the
+capability when the aggregate, its context or its base does not have it.
+`is softDeletable has softDelete` writes the pair out and generates the same.
 
 | Macro / capability | Target | What it adds |
 |---|---|---|
 | `softDeletable` (builtin **capability**) | aggregate | `isDeleted: bool`, `deletedAt: datetime?`, and the `!this.isDeleted` read filter. **No operations.** |
-| `softDelete` (**macro**) | aggregate | The `softDelete()` and `restore()` mutations. **No state/filter** — pair it with the capability. |
+| `softDelete` (**macro**) | aggregate | The `softDelete()` and `restore()` mutations, and `is softDeletable` when it is missing. |
 | `softDelete` (**macro**) | context | Applies `is softDeletable` to the context and `has softDelete` to every aggregate in it. |
 
 The filter is a *context-level* concern carried by the builtin
@@ -948,7 +949,7 @@ capability; the operations are *per-aggregate* (added by `softDelete`).
 
 ```ddd
 context Sales {
-  aggregate Order is softDeletable, optimisticallyConcurrent has softDelete { subject: string }
+  aggregate Order is optimisticallyConcurrent has softDelete { subject: string }
   aggregate Public is optimisticallyConcurrent { name: string }            // not soft-deletable
 }
 ```
@@ -989,7 +990,7 @@ parameter `crud` does — without it, `softDelete` cannot validate
 under `enforcement: denyByDefault`:
 
 ```ddd
-aggregate Order is softDeletable has softDelete(requires: RecordsManager) { … }
+aggregate Order has softDelete(requires: RecordsManager) { … }
 
 // or once for the whole context:
 context Sales has softDelete(requires: RecordsManager) { … }

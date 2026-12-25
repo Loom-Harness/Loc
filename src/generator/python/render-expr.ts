@@ -97,6 +97,10 @@ export interface PyRenderContext {
    *  workflow path wires this — aggregate-op render contexts leave it undefined
    *  (and the validator forbids them calling a non-pure service anyway). */
   readRepoArgs?: (service: string, op: string) => string[];
+  /** The repository method a criterion or retrieval read runs
+   *  (`queryMethodName` over the body's context).  Set wherever a body may
+   *  read a repository. */
+  queryMethod?: (retrieval: string) => string;
   /** Text an operation-PARAMETER ref renders as, overriding the default
    *  snake-cased parameter name.  A hoisted `requires` gate (op-gates.ts) is
    *  evaluated by the CALLER, where the operation's arguments are not yet
@@ -152,7 +156,7 @@ const PY_TARGET: ExprTarget<PyRenderContext> = {
   // land) and keeps the fallback lazy.  The comprehension scope isolates the
   // name, so nested coalesces cannot collide.
   coalesce: (left, fallback) =>
-    `[__c if __c is not None else ${fallback} for __c in (${left},)][0]`,
+    `[__value if __value is not None else ${fallback} for __value in (${left},)][0]`,
   convert: (value, e) => renderPyConvert(e.target, e.from, value),
   // Transparent i18n wrapper (M-T1.11) — drop the format, emit the operand.
   i18nFormat: (inner) => inner,
@@ -517,9 +521,9 @@ export const PY_INTRINSIC_RENDERERS: Record<string, (recv: string, args: string[
   "date.addYears": (recv, args) => pyShiftMonths(recv, `(${args[0]}) * 12`),
   "date.startOfMonth": (recv) => `(${recv}).replace(day=1)`,
   "date.endOfMonth": (recv) =>
-    `(lambda __d: __d.replace(day=${PY.calendar}.monthrange(__d.year, __d.month)[1]))(${recv})`,
+    `(lambda __day: __day.replace(day=${PY.calendar}.monthrange(__day.year, __day.month)[1]))(${recv})`,
   "date.monthsUntil": (recv, args) =>
-    `(lambda __a, __b: (lambda __m, __c: __m - (1 if __m > 0 and __c > __b.day else 0) + (1 if __m < 0 and __c < __b.day else 0))((__b.year - __a.year) * 12 + __b.month - __a.month, min(__a.day, ${PY.calendar}.monthrange(__b.year, __b.month)[1])))(${recv}, ${args[0]})`,
+    `(lambda __start, __end: (lambda __months, __last_day: __months - (1 if __months > 0 and __last_day > __end.day else 0) + (1 if __months < 0 and __last_day < __end.day else 0))((__end.year - __start.year) * 12 + __end.month - __start.month, min(__start.day, ${PY.calendar}.monthrange(__end.year, __end.month)[1])))(${recv}, ${args[0]})`,
   // ---- duration — a `timedelta`.  Its exact microsecond count, divided with
   // truncation toward zero (Python's `//` floors, so a negative count is
   // divided by magnitude and the sign restored).
@@ -529,9 +533,9 @@ export const PY_INTRINSIC_RENDERERS: Record<string, (recv: string, args: string[
   // ---- formatting — invariant text (the catalogue contract).  `len` counts
   // code points, the unit of `.length`.
   "string.padStart": (recv, args) =>
-    `(lambda __s, __k, __f: (__f * __k)[:__k] + __s)(${recv}, max(0, (${args[0]}) - len(${recv})), ${args[1]})`,
+    `(lambda __text, __width, __fill: (__fill * __width)[:__width] + __text)(${recv}, max(0, (${args[0]}) - len(${recv})), ${args[1]})`,
   "string.padEnd": (recv, args) =>
-    `(lambda __s, __k, __f: __s + (__f * __k)[:__k])(${recv}, max(0, (${args[0]}) - len(${recv})), ${args[1]})`,
+    `(lambda __text, __width, __fill: __text + (__fill * __width)[:__width])(${recv}, max(0, (${args[0]}) - len(${recv})), ${args[1]})`,
   "date.format": (recv, args) => pyDateFormat(`(${recv})`, args[0]!),
   "datetime.format": (recv, args) => pyDateFormat(`(${recv}).astimezone(${PY.UTC})`, args[0]!),
   "decimal.format": (recv, args) => pyFixed(`${PY.Decimal}(str(${recv}))`, args[0]!),
@@ -627,25 +631,26 @@ export const PY_COLLECTION_RENDERERS: Record<
     // binary (`[0.1, 0.2]` → 0.30000000000000004).  Lift each element through
     // `Decimal(str(…))`, fold from `Decimal(0)`, narrow once.
     if (sumIsDecimal(e)) {
-      const elem = args.length === 1 ? `(${args[0]})(__x)` : "__x";
-      return `float(sum((${PY.Decimal}(str(${elem})) for __x in ${recv}), ${PY.Decimal}(0)))`;
+      const elem = args.length === 1 ? `(${args[0]})(__item)` : "__item";
+      return `float(sum((${PY.Decimal}(str(${elem})) for __item in ${recv}), ${PY.Decimal}(0)))`;
     }
     if (!sumIsMoney(e)) {
-      return args.length === 1 ? `sum((${args[0]})(__x) for __x in ${recv})` : `sum(${recv})`;
+      return args.length === 1 ? `sum((${args[0]})(__item) for __item in ${recv})` : `sum(${recv})`;
     }
     return args.length === 1
-      ? `sum(((${args[0]})(__x) for __x in ${recv}), ${PY.Decimal}(0))`
+      ? `sum(((${args[0]})(__item) for __item in ${recv}), ${PY.Decimal}(0))`
       : `sum(${recv}, ${PY.Decimal}(0))`;
   },
-  all: (recv, args) => (args.length === 1 ? `all((${args[0]})(__x) for __x in ${recv})` : "True"),
+  all: (recv, args) =>
+    args.length === 1 ? `all((${args[0]})(__item) for __item in ${recv})` : "True",
   any: (recv, args) =>
-    args.length === 1 ? `any((${args[0]})(__x) for __x in ${recv})` : `len(${recv}) > 0`,
+    args.length === 1 ? `any((${args[0]})(__item) for __item in ${recv})` : `len(${recv}) > 0`,
   contains: (recv, args) => `${args[0] ?? "None"} in ${recv}`,
   where: (recv, args) =>
-    args.length === 1 ? `[__x for __x in ${recv} if (${args[0]})(__x)]` : `list(${recv})`,
+    args.length === 1 ? `[__item for __item in ${recv} if (${args[0]})(__item)]` : `list(${recv})`,
   first: (recv) => `${recv}[0]`,
   firstOrNull: (recv) => `(${recv}[0] if ${recv} else None)`,
-  map: (recv, args) => `[(${args[0]})(__x) for __x in ${recv}]`,
+  map: (recv, args) => `[(${args[0]})(__item) for __item in ${recv}]`,
   // The one sort order (`src/ir/plan/sort-order.ts`): `sorted` is stable and
   // `reverse=True` keeps ties in order; `str` compares by code point and a
   // `StrEnum` member by its name.  An absent key sorts last ascending: the key
@@ -655,7 +660,7 @@ export const PY_COLLECTION_RENDERERS: Record<
     const lam = e?.args[0];
     const keyType = lam?.kind === "lambda" && lam.body ? bodyTypeOf(lam.body) : undefined;
     const key = sortKeyOf(keyType).optional
-      ? `lambda __x: (lambda __k: (__k is None, __k))((${args[0]})(__x))`
+      ? `lambda __item: (lambda __key: (__key is None, __key))((${args[0]})(__item))`
       : args[0];
     return e && isDescendingSort(e)
       ? `sorted(${recv}, key=${key}, reverse=True)`
@@ -666,8 +671,8 @@ export const PY_COLLECTION_RENDERERS: Record<
   skip: (recv, args) => `${recv}[${args[0]}:]`,
   join: (recv, args) => `${args[0]}.join(${recv})`,
   // min/max return the PROJECTED value, empty → None (default=None).
-  min: (recv, args) => `min(((${args[0]})(__x) for __x in ${recv}), default=None)`,
-  max: (recv, args) => `max(((${args[0]})(__x) for __x in ${recv}), default=None)`,
+  min: (recv, args) => `min(((${args[0]})(__item) for __item in ${recv}), default=None)`,
+  max: (recv, args) => `max(((${args[0]})(__item) for __item in ${recv}), default=None)`,
 };
 
 function renderCollectionOp(recv: string, name: string, args: string[], e: MethodCallExpr): string {
@@ -740,16 +745,21 @@ function renderCall(args: string[], e: CallExpr, ctx: PyRenderContext): string {
       // is the resolved repo method, snake-cased to the generated Python repo's
       // method name (`byHolder` → `by_holder`, `getById` → `get_by_id`).  A
       // criterion / retrieval read (`find`/`findAll`/`run`) renders against the
-      // synthesized `run_<retrieval>` method (the same one the workflow
+      // synthesized retrieval's method (`queryMethodName`, the same one the workflow
       // `repo-run` uses) so the criterion actually filters the query instead of
       // dropping to the whole-table `find_all`; a single-result `find` takes the
       // first row.
       const read = e.repoRead!;
       const handle = pythonIdent(read.repo);
       if (read.retrievalName) {
-        const call = `${handle}.run_${snake(read.retrievalName)}(${argList})`;
+        if (!ctx.queryMethod) {
+          throw new Error(
+            `repository read '${read.retrievalName}' rendered outside a reading body`,
+          );
+        }
+        const call = `${handle}.${pythonIdent(ctx.queryMethod(read.retrievalName))}(${argList})`;
         return read.op === "select-one"
-          ? `((lambda __r: __r[0] if __r else None)(await ${call}))`
+          ? `((lambda __rows: __rows[0] if __rows else None)(await ${call}))`
           : `(await ${call})`;
       }
       return `(await ${handle}.${snake(read.method)}(${argList}))`;
@@ -1045,13 +1055,13 @@ export function renderPyType(t: TypeIR): string {
 /** `d` moved by `months` calendar months, the day clamped to the target
  *  month's last day (the catalogue's end-of-month rule). */
 function pyShiftMonths(d: string, months: string): string {
-  return `(lambda __d, __t: __d.replace(year=__t // 12, month=__t % 12 + 1, day=min(__d.day, ${PY.calendar}.monthrange(__t // 12, __t % 12 + 1)[1])))(${d}, (${d}).year * 12 + (${d}).month - 1 + ${months})`;
+  return `(lambda __day, __months: __day.replace(year=__months // 12, month=__months % 12 + 1, day=min(__day.day, ${PY.calendar}.monthrange(__months // 12, __months % 12 + 1)[1])))(${d}, (${d}).year * 12 + (${d}).month - 1 + ${months})`;
 }
 
 /** A `timedelta` as a whole number of `unitMicros`-long units, cut toward
  *  zero. */
 function pyTruncUnits(td: string, unitMicros: number): string {
-  return `(lambda __u: -(-__u // ${unitMicros}) if __u < 0 else __u // ${unitMicros})((${td}) // ${PY.timedelta}(microseconds=1))`;
+  return `(lambda __micros: -(-__micros // ${unitMicros}) if __micros < 0 else __micros // ${unitMicros})((${td}) // ${PY.timedelta}(microseconds=1))`;
 }
 
 /** A pattern printed with `%`-formatting over the value's fields (`%04d` /
@@ -1064,13 +1074,13 @@ function pyDateFormat(value: string, pattern: string): string {
       t.kind === "literal" ? t.text.replace(/%/g, "%%") : t.width === 4 ? "%04d" : "%02d",
     )
     .join("");
-  const fields = tokens.flatMap((t) => (t.kind === "field" ? [`__t.${t.field}`] : []));
+  const fields = tokens.flatMap((t) => (t.kind === "field" ? [`__moment.${t.field}`] : []));
   if (fields.length === 0) return JSON.stringify(fmt.replace(/%%/g, "%"));
-  return `(lambda __t: ${JSON.stringify(fmt)} % (${fields.join(", ")},))(${value})`;
+  return `(lambda __moment: ${JSON.stringify(fmt)} % (${fields.join(", ")},))(${value})`;
 }
 
 /** Fixed-point text: half-even, `f` notation (no exponent, no grouping), no
  *  negative zero. */
 function pyFixed(dec: string, places: string): string {
-  return `(lambda __q: format(__q if __q != 0 else abs(__q), "f"))((${dec}).quantize(${PY.Decimal}(1).scaleb(-max(0, ${places})), rounding="ROUND_HALF_EVEN"))`;
+  return `(lambda __rounded: format(__rounded if __rounded != 0 else abs(__rounded), "f"))((${dec}).quantize(${PY.Decimal}(1).scaleb(-max(0, ${places})), rounding="ROUND_HALF_EVEN"))`;
 }

@@ -28,7 +28,7 @@ export function renderAngularChartRuntime(): string {
     "// Auto-generated.  Do not edit by hand.",
     'import { Component, computed, Input, signal } from "@angular/core";',
     "",
-    "export interface LoomChartPoint {",
+    "export interface AppChartPoint {",
     "  label: string;",
     "  value: number;",
     "}",
@@ -56,16 +56,16 @@ export function renderAngularChartRuntime(): string {
     "    .app-chart { width: 100%; height: 10rem; }",
     "  `,",
     "})",
-    "export class LoomChart {",
+    "export class AppChart {",
     "  @Input() isBar = true;",
     '  @Input() label = "";',
     "",
     // The rows arrive as a plain binding but the geometry is `computed`, so a
     // refetch re-derives it — hence the signal behind the setter rather than a
     // bare field.
-    "  private readonly rowsSignal = signal<LoomChartPoint[]>([]);",
+    "  private readonly rowsSignal = signal<AppChartPoint[]>([]);",
     "",
-    "  @Input() set rows(value: LoomChartPoint[]) {",
+    "  @Input() set rows(value: AppChartPoint[]) {",
     "    this.rowsSignal.set(value ?? []);",
     "  }",
     "",

@@ -108,7 +108,8 @@ const BACKEND_FACTS: Readonly<
     catalog: /localize_message|app\/i18n\.py/,
   },
   java: {
-    typeParams: /respond\(typed\(problem\([^\n]*"problem\.not-found", request\), request\)/,
+    typeParams:
+      /respond\(withAggregateType\(problem\([^\n]*"problem\.not-found", request\), request\)/,
     schema: [
       /public record ProblemDetails\([^)]*String code,/,
       /@io\.swagger\.v3\.oas\.annotations\.media\.Schema\(nullable = true\) Map<String, Object> params,/,

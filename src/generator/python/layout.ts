@@ -98,9 +98,9 @@ export const PY_FILES = {
   hostIds: "app/host/ids.py",
   readScope: "app/host/read_scope.py",
   authMiddleware: "app/host/auth_middleware.py",
-  workflowsRoutes: "app/host/workflows_routes.py",
-  projectionsRoutes: "app/host/projections_routes.py",
-  queryProjectionsRoutes: "app/host/query_projections_routes.py",
+  workflowsRoutes: "app/host/workflow_routes.py",
+  projectionsRoutes: "app/host/projection_routes.py",
+  queryProjectionsRoutes: "app/host/query_projection_routes.py",
   filesRoutes: "app/host/files_routes.py",
   // platform/
   platformInit: "app/platform/__init__.py",

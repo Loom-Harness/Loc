@@ -75,10 +75,10 @@ const gen = (backend?: string) => generateSystemFiles(SYS(backend));
 describe("flutter realtime — the subscription", () => {
   it("mounts one subscription for as long as the app runs", async () => {
     const dart = (await gen()).get("web_app/lib/realtime.dart")!;
-    expect(dart).toContain("const List<String> loomRealtimeEvents = <String>['OrderPlaced'];");
-    expect(dart).toContain("class LoomRealtime extends ConsumerStatefulWidget {");
+    expect(dart).toContain("const List<String> realtimeEvents = <String>['OrderPlaced'];");
+    expect(dart).toContain("class AppRealtime extends ConsumerStatefulWidget {");
     expect(dart).toContain(
-      "_subscription = loomEventSource(apiUri('/realtime/events'), loomRealtimeEvents)",
+      "_subscription = eventSource(apiUri('/realtime/events'), realtimeEvents)",
     );
     expect(dart).toContain("_subscription?.cancel();");
   });
@@ -104,7 +104,7 @@ describe("flutter realtime — the subscription", () => {
 
   it("refetches by INVALIDATING the read provider, not by re-issuing the call", async () => {
     const dart = (await gen()).get("web_app/lib/realtime.dart")!;
-    expect(dart).toContain("import 'reads.dart';");
+    expect(dart).toContain("import 'providers.dart';");
     expect(dart).toContain("ref.invalidate(orderAllProvider);");
   });
 
@@ -112,7 +112,7 @@ describe("flutter realtime — the subscription", () => {
     const main = (await gen()).get("web_app/lib/main.dart")!;
     expect(main).toContain("import 'realtime.dart';");
     expect(main).toContain("builder: (context, child) =>");
-    expect(main).toContain("LoomRealtime(child: child ?? const SizedBox.shrink()),");
+    expect(main).toContain("AppRealtime(child: child ?? const SizedBox.shrink()),");
   });
 });
 
@@ -123,7 +123,7 @@ describe("flutter realtime — the transport", () => {
       "export 'realtime_source_io.dart'\n    if (dart.library.js_interop) 'realtime_source_web.dart';",
     );
     // One event record both halves produce.
-    expect(out.get("web_app/lib/realtime_event.dart")!).toContain("class LoomServerEvent {");
+    expect(out.get("web_app/lib/realtime_event.dart")!).toContain("class ServerEvent {");
   });
 
   it("web uses the browser's own EventSource", async () => {
@@ -148,7 +148,7 @@ describe("flutter realtime — the transport", () => {
       "response.stream.transform(utf8.decoder).transform(const LineSplitter())",
     );
     expect(dart).toContain("} else if (line.startsWith('event:')) {");
-    expect(dart).toContain("if (data.isNotEmpty) yield LoomServerEvent(type, data.toString());");
+    expect(dart).toContain("if (data.isNotEmpty) yield ServerEvent(type, data.toString());");
     expect(dart).toContain("client.close();");
   });
 
@@ -170,6 +170,6 @@ describe("flutter realtime — the emission gate", () => {
     expect(out.has("web_app/lib/realtime.dart")).toBe(false);
     expect(out.has("web_app/lib/realtime_source.dart")).toBe(false);
     expect(out.get("web_app/pubspec.yaml")!).not.toContain("web: ^1.0.0");
-    expect(out.get("web_app/lib/main.dart")!).not.toContain("LoomRealtime");
+    expect(out.get("web_app/lib/main.dart")!).not.toContain("AppRealtime");
   });
 });

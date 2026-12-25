@@ -1,15 +1,19 @@
 // Built-in names planned after version 1, reserved now.
 //
-// A user declaration that shares a built-in's name is refused (the component,
-// capability and type rules below).  The names here belong to built-ins that
-// ship after version 1, so a version-1 model cannot take one and break when
-// the built-in arrives: each set extends the rule that already refuses the
-// shipped names, under the same code.  When a planned built-in ships, its name
-// moves from here to the shipped set.
+// A user declaration that shares a built-in's name is refused.  The names here
+// belong to built-ins that ship after version 1, so a version-1 model cannot
+// take one and break when the built-in arrives.  When a planned built-in ships,
+// its name moves from here to the shipped set.
 //
+// Each set extends the rule that already refuses the shipped names of its own
+// kind, under the same code:
 //   - UI primitives and stdlib components → `loom.component-shadows-stdlib`
 //   - stdlib macros and capabilities      → `loom.capability-shadowed-by-macro`
 //   - built-in types                      → `loom.reserved-type-name`
+//
+// A name is reserved whatever declares it, so every other declaration of a
+// context (and a component) is refused by `reservedPlannedName` under
+// `loom.reserved-type-name`.
 
 /** Page primitives and stdlib components planned after version 1. */
 export const PLANNED_UI_PRIMITIVES: ReadonlySet<string> = new Set([
@@ -79,3 +83,17 @@ export const PLANNED_TYPE_NAMES: ReadonlySet<string> = new Set([
   "geo",
   "Recurrence",
 ]);
+
+/** Planned macros named with a common domain noun.  A macro of the name is
+ *  applied with `has`, where no aggregate or workflow can stand, so these are
+ *  refused on a capability only. */
+const MACRO_POSITION_ONLY: ReadonlySet<string> = new Set(["Subscriptions", "Invoicing", "Booking"]);
+
+/** Whether `name` belongs to a planned built-in that no declaration may take. */
+export function reservedPlannedName(name: string): boolean {
+  return (
+    PLANNED_UI_PRIMITIVES.has(name) ||
+    PLANNED_TYPE_NAMES.has(name) ||
+    (PLANNED_MACRO_NAMES.has(name) && !MACRO_POSITION_ONLY.has(name))
+  );
+}

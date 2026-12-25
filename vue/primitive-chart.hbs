@@ -9,9 +9,9 @@
   emitting a template of that name — the shared entry is a default, not a
   ceiling.
 
-  All the geometry lives in `LoomChart.vue` (emitted by `vue/chart-runtime.ts`
+  All the geometry lives in `AppChart.vue` (emitted by `vue/chart-runtime.ts`
   only when a page actually charts), so there is no charting dependency and
   nothing here to compute: `rows` arrives already projected to the flat
   `{ label, value }` point shape by `vueTarget.renderChartData`.
 --}}
-<LoomChart :is-bar="{{#if isLine}}false{{else}}true{{/if}}" label="{{ariaLabel}}" :rows="{{{dataExpr}}}"{{{testidAttr}}} />
+<AppChart :is-bar="{{#if isLine}}false{{else}}true{{/if}}" label="{{ariaLabel}}" :rows="{{{dataExpr}}}"{{{testidAttr}}} />

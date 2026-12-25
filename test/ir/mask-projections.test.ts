@@ -31,7 +31,7 @@ const model = (projection: string, members: string) => `system S {
         ${members}
       }
       event Hired { who: Emp id  start: int ${MASK} }
-      projection Board keyed by who {
+      projection Overview keyed by who {
         who: Emp id
         start: int ${MASK}
         on(h: Hired) { start := h.start }
@@ -89,9 +89,11 @@ describe("the `from` source", () => {
   });
 
   it("is refused when it is a folded projection's masked column", async () => {
-    const start = "projection R { a: int  from Board as b  select a = b.start }";
-    expect((await hits(start))[0]).toContain("loom.mask-flow start Board");
-    expect(await hits("projection R { a: Emp id  from Board as b  select a = b.who }")).toEqual([]);
+    const start = "projection R { a: int  from Overview as b  select a = b.start }";
+    expect((await hits(start))[0]).toContain("loom.mask-flow start Overview");
+    expect(await hits("projection R { a: Emp id  from Overview as b  select a = b.who }")).toEqual(
+      [],
+    );
   });
 });
 

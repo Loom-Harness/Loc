@@ -52,7 +52,7 @@ Thirteen macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), regist
 | Macro | Target | Params | Emits |
 |---|---|---|---|
 | `crud` | `aggregate` | `updateOnly: bool = false` | `update(...)` + canonical `create(...)` + `destroy {}` |
-| `softDelete` | `aggregate` | — | `softDelete()` / `restore()` operations |
+| `softDelete` | `aggregate` | — | `softDelete()` / `restore()` operations, and `is softDeletable` when missing |
 | `softDelete` | `context` | — | `is softDeletable` + `has softDelete` on every child aggregate |
 | `dashboard` | `context` | — | one singleton query-time `projection` per aggregate (row count + a sum per numeric/money field, and a per-day series when a date field exists) |
 | `handlers` | `context` | — | the contract records (`command`/`query`/`response`) + a `commandHandler`/`queryHandler` per operation, create, find and get-by-id read, a `can<Op><Agg>` permission query per operation whose gates read no parameter, and an unrouted `List<Aggs>` paged handler per single-table relational aggregate |
@@ -159,19 +159,19 @@ const UpdateProductRequest = z.object({
 
 ## `softDelete` / `softDeletable`
 
-Soft delete is split deliberately: the **state + read filter** ship as the built-in `capability softDeletable` (`isDeleted: bool`, `deletedAt: datetime?`, and `filter !this.isDeleted`); the `softDelete` **macro** adds only the two **operations**. A capability is a pure mixin, so compose them — `is softDeletable, has softDelete`.
+Soft delete is split deliberately: the **state + read filter** ship as the built-in `capability softDeletable` (`isDeleted: bool`, `deletedAt: datetime?`, and `filter !this.isDeleted`); the `softDelete` **macro** adds the two **operations**, and applies the capability when the aggregate, its context or its base does not have it. `is softDeletable has softDelete` writes the pair out and generates the same.
 
 ::: tabs macro
 == written
 ```ddd
 context Sales {
-  aggregate Order is softDeletable, optimisticallyConcurrent has softDelete { reference: string }
+  aggregate Order is optimisticallyConcurrent has softDelete { reference: string }
 }
 ```
 == expanded (unfolding `softDelete` only)
 ```ddd
 context Sales {
-  aggregate Order is softDeletable, optimisticallyConcurrent {   // the capability stays — unfold ejects one call
+  aggregate Order is optimisticallyConcurrent, softDeletable {   // the macro wrote the missing capability
     reference: string
 
     operation softDelete() {
@@ -194,7 +194,7 @@ The capability's `isDeleted` / `deletedAt` fields and its `!this.isDeleted` read
 == node
 ```ts
 // <context>/order.repository.ts — every read carries the capability filter
-const rootRows = await this.db.select().from(schema.orders)
+const orderRows = await this.db.select().from(schema.orders)
   .where(not(eq(schema.orders.isDeleted, true)))
   .orderBy(orderBy).limit(pageSize).offset(offset);
 ```
@@ -314,28 +314,28 @@ response ProductResponse {
   version: int
 }
 
-query GetProductByIdQuery {
+query GetProductById {
   id: Product id
 }
 
-command RenameProductCommand {
+command RenameProduct {
   id: Product id,
   newName: string
 }
 
-queryHandler GetProductById(query: GetProductByIdQuery): ProductResponse {
+queryHandler GetProductById(query: GetProductById): ProductResponse {
   let product = Product.get(query.id)
   return product
 }
 
-commandHandler RenameProduct(cmd: RenameProductCommand) {
+commandHandler RenameProduct(cmd: RenameProduct) {
   let product = Product.get(cmd.id)
   product.rename(cmd.newName)
 }
 ```
 ::: end
 
-Every handler takes one record. A record that addresses one existing aggregate (an operation, `destroy`, the get-by-id read, a permission query) carries its `id`, which the route's `{id}` binds; a create record carries the create inputs. The record is named after its handler: `<Handler>Command` for a write, `<Handler>Query` for a read.
+Every handler takes one record. A record that addresses one existing aggregate (an operation, `destroy`, the get-by-id read, a permission query) carries its `id`, which the route's `{id}` binds; a create record carries the create inputs. The record has the name of its handler, starting with a capital: `CanCloseTicket` for `canCloseTicket`.
 
 An operation whose result is an expected failure (`T or E`, a union with an `error` variant) gets a handler that answers that result: the handler declares it and answers each variant from its own arm (`return` the success, `fail` the error), so the error answers its mapped status and rolls the command back (see [Expected failures](13-workflows.md#expected-failures)). An operation whose result is any other `or` union (`int or string`) is answered bare, on the tagged `type` wire; a handler answering a union with more than one non-`error` variant is refused on the frozen backends (`loom.target-frozen-unsupported`, `result:multiSuccess@handler`).
 
@@ -385,7 +385,7 @@ if (handlerResult.type === "Unsettled") throw rollback;   // 409 problem+json, n
 ```
 ::: end
 
-An operation with a `when` guard whose gates read no parameter gets a **permission query**: a `queryHandler can<Op><Agg>` that answers whether the operation would run now, through [`can`](05-expressions.md#can--the-permission-query), as the record `payload CanResult { allowed: bool }`. The record is spliced once per context that has one, unless the context declares its own `CanResult`. `routes` sends its record `Can<Op><Agg>Query { id }` at `GET /<aggs>/{id}/can_<op>`, the slot a UI asks before it enables the operation's button. An operation whose gate reads a parameter has no permission query, since there is nothing to ask before its arguments exist: its button stays enabled and its submit answers 403 or 409 itself.
+An operation with a `when` guard whose gates read no parameter gets a **permission query**: a `queryHandler can<Op><Agg>` that answers whether the operation would run now, through [`can`](05-expressions.md#can--the-permission-query), as the record `payload CanResult { allowed: bool }`. The record is spliced once per context that has one, unless the context declares its own `CanResult`. `routes` sends its record `Can<Op><Agg> { id }` at `GET /<aggs>/{id}/can_<op>`, the slot a UI asks before it enables the operation's button. An operation whose gate reads a parameter has no permission query, since there is nothing to ask before its arguments exist: its button stays enabled and its submit answers 403 or 409 itself.
 
 ::: tabs macro
 == written
@@ -403,14 +403,14 @@ context Support has handlers {
 ```ddd
 payload CanResult { allowed: bool }
 
-query CanCloseTicketQuery { id: Ticket id }
+query CanCloseTicket { id: Ticket id }
 
-queryHandler canCloseTicket(query: CanCloseTicketQuery): CanResult {
+queryHandler canCloseTicket(query: CanCloseTicket): CanResult {
   let ticket = Ticket.get(query.id)
   return CanResult { allowed: can ticket.close() }
 }
 // on the api, from routes:
-route GET "/tickets/{id}/can_close" send Support.CanCloseTicketQuery
+route GET "/tickets/{id}/can_close" send Support.CanCloseTicket
 // `reassign` reads `to` in a gate: no permission query
 ```
 == generated (node)
@@ -418,7 +418,7 @@ route GET "/tickets/{id}/can_close" send Support.CanCloseTicketQuery
 // http/deskApi-routes.ts — GET /tickets/{id}/can_close
 const tickets = new TicketRepository(db, events);
 const ticket = await tickets.getById(id);
-return httpCtx.json(({ allowed: ((!ticket.closed)) }) as unknown, 200);
+return c.json(({ allowed: ((!ticket.closed)) }) as unknown, 200);
 ```
 ::: end
 
@@ -434,8 +434,8 @@ context Catalog has pagedHandler(of: Named) {
 ```
 == expanded
 ```ddd
-query ListProductByNamedQuery { needle: string }
-queryHandler ListProductByNamed(query: ListProductByNamedQuery): Product paged {
+query ListProductByNamed { needle: string }
+queryHandler ListProductByNamed(query: ListProductByNamed): Product paged {
   let r = Product.all(Named(query.needle))
   return r
 }
@@ -457,13 +457,13 @@ api CatalogApi has routes(of: Sales), pagedRoute(of: Cheapest) { }
 ```
 == expanded
 ```ddd
-query ListProductByCheapestQuery { needle: string }
-queryHandler ListProductByCheapest(query: ListProductByCheapestQuery): Product paged requires Staff() {
+query ListProductByCheapest { needle: string }
+queryHandler ListProductByCheapest(query: ListProductByCheapest): Product paged requires Staff() {
   let r = Product.all(Cheapest(query.needle))
   return r
 }
 // on CatalogApi:
-route GET "/products/projections/cheapest" send Catalog.ListProductByCheapestQuery
+route GET "/products/projections/cheapest" send Catalog.ListProductByCheapest
 ```
 == node
 ```ts
@@ -471,7 +471,7 @@ route GET "/products/projections/cheapest" send Catalog.ListProductByCheapestQue
 // controls; the route's `sort` defaults to "", i.e. the declared order
 request: { query: z.object({ needle: z.string(), page: …, pageSize: …, sort: z.string().default(""), dir: z.string().default("asc") }) },
 …
-const queryParams = httpCtx.req.valid("query");
+const queryParams = c.req.valid("query");
 const query = { needle: queryParams.needle };
 if (!(currentUser.role === "staff")) throw new ForbiddenError("Forbidden: Staff()");
 const products = new ProductRepository(db, events);
@@ -484,7 +484,7 @@ const orderBy = Object.hasOwn(sortColumns, sort)
 ```
 ::: end
 
-`routes(of: <Subdomain>)` and `pagedRoute(of: <Criterion | Retrieval>)` are the matching **`api`-target** macros — they emit the `route`s (POST for writes, GET for reads; `/projections/<read>` for the paged one) that bind to those handlers. Both `send` each handler's record (`route POST "/products/{id}/rename" send Catalog.RenameProductCommand`, `route GET "/products/projections/cheapest" send Catalog.ListProductByCheapestQuery`):
+`routes(of: <Subdomain>)` and `pagedRoute(of: <Criterion | Retrieval>)` are the matching **`api`-target** macros — they emit the `route`s (POST for writes, GET for reads; `/projections/<read>` for the paged one) that bind to those handlers. Both `send` each handler's record (`route POST "/products/{id}/rename" send Catalog.RenameProduct`, `route GET "/products/projections/cheapest" send Catalog.ListProductByCheapest`):
 
 ```ddd
 subdomain Sales {
@@ -537,7 +537,7 @@ Every macro diagnostic is raised by the expander in phase ②, so it points at y
 | `loom.macro-escapes-host` | an emitted node targets a destination outside the host's subtree — a macro may only modify its host or its descendants |
 | `loom.capability-host-invalid` | a capability name in an `is` item on a `ui` or `api` host |
 | `loom.hosted-context-without-records` | error — a deployable hosts the context, and an aggregate or part of it has no `response` record; write `has handlers`, or the records |
-| `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `ShipOrderCommand`, `OrderResponse`, `ListOrders`, `canShipOrder`, `CanResult`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
+| `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `OrderResponse`, `ListOrders`, `canShipOrder`, `CanResult`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
 | `loom.scaffold-unexpanded` | an unresolved scaffold primitive survives into IR validation |
 
 ```ddd

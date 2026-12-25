@@ -85,13 +85,13 @@ createRoute({
   request: { body: { content: { "application/json": { schema: z.object({ code: z.string() }) } } } },
   // …
 });
-async (httpCtx) => {
-  const body = httpCtx.req.valid("json");
+async (c) => {
+  const body = c.req.valid("json");
   const cmd = { code: body.code };
   const orders = new OrderRepository(db, events);
   const order = Order.create({ code: cmd.code, status: "Draft" });
   await orders.save(order);
-  return httpCtx.json(order.id as unknown, 200);
+  return c.json(order.id as unknown, 200);
 }
 // the extern handler dispatches to a user-owned module
 const result = await getQuoteImpl(sku);
@@ -199,7 +199,7 @@ api BankApi has routes(of: Bank) { route POST "/tabs" send Ledger.OpenTab }
 // a/routes.ts
 const cmd = { acct: Ids.AccountId(body.acct), n: body.n };
 const result = await dispatchOpenTab(db, events, cmd);
-return httpCtx.json(result as unknown, 200);
+return c.json(result as unknown, 200);
 
 // host/workflows.ts — the create's body, on the caller's handle
 export async function dispatchOpenTab(db: NodePgDatabase<typeof schema>, events: DomainEventDispatcher, record: { acct: Ids.AccountId; n: number }): Promise<unknown> {
@@ -213,7 +213,7 @@ An optional **binding block** after the record takes named fields from elsewhere
 
 ```ddd
 command StripeEvent { payload: bytes(max: 64)  signature: string }
-commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature requires true extern;
+commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature extern requires true;
 
 api BillingApi has routes(of: Billing) {
   httpStatus InvalidSignature -> 401
@@ -244,8 +244,8 @@ Each named field must be on the record and bound once; a mismatch is `loom.route
 // <api>/routes.ts
 request: { headers: z.object({ "stripe-signature": z.string() }), body: { content: { "application/octet-stream": { schema: z.string().openapi({ format: "binary" }) } }, required: true } },
 // …
-const headers = httpCtx.req.valid("header");
-const rawBody = await readRawBody(httpCtx, 64);
+const headers = c.req.valid("header");
+const rawBody = await readRawBody(c, 64);
 const cmd = { payload: rawBody, signature: headers["stripe-signature"] };
 
 // route GET "/lookup/{c}" send Shop.Lookup { code: path "c", lang: query "hl" }
@@ -254,7 +254,7 @@ const q = { code: params.c, lang: queryParams.hl };
 
 // route POST "/upload" send Crm.Upload { cv: part "cv", caption: form "caption" }
 request: { body: { content: { "multipart/form-data": { schema: z.object({ cv: z.custom<File>((v) => v instanceof File).openapi({ type: "string", format: "binary" }), caption: z.string() }) } }, required: true } },
-const form = httpCtx.req.valid("form");
+const form = c.req.valid("form");
 const cmd = { cv: await readPart(form.cv, 16), caption: form.caption };
 ```
 ::: end
@@ -290,7 +290,7 @@ The handler must return a declared `response` or `payload` record; a mismatch is
 responses: { 200: { description: "OK", headers: z.object({ "Content-Disposition": z.string() }), content: { "text/csv": { schema: z.string() } } } },
 // …
 const result = await dispatchExportOrders(db, events, q);
-return replyWith(httpCtx, result as unknown as Record<string, unknown>, 200, { raw: { field: "content", mediaType: "text/csv", bytes: false }, headers: [], attachment: "name" }) as never;
+return replyWith(c, result as unknown as Record<string, unknown>, 200, { raw: { field: "content", mediaType: "text/csv", bytes: false }, headers: [], attachment: "name" }) as never;
 ```
 ::: end
 
@@ -319,7 +319,7 @@ A Location is allowed when it is a same-origin path (`/landing/abc`, never `//ho
 // <api>/routes.ts
 responses: { 302: { description: "Found", headers: z.object({ "Location": z.string() }) } },
 // …
-return replyWith(httpCtx, result as unknown as Record<string, unknown>, 302, { headers: [["url", "location"]], redirect: { origins: ["https://shop.example"] } }) as never;
+return replyWith(c, result as unknown as Record<string, unknown>, 302, { headers: [["url", "location"]], redirect: { origins: ["https://shop.example"] } }) as never;
 ```
 ::: end
 
@@ -331,7 +331,7 @@ A handler that is the one catcher of its record is reached through one generated
 |---|---|---|
 | node | `dispatchShipOrder(db, events, record, currentUser?)` in `<api>/routes.ts` | `await dispatchShipOrder(db, events, cmd)` |
 | .NET | the Mediator request `ShipOrderHandlerCommand`, fields in record order | `await _mediator.Send(new ShipOrderHandlerCommand(new OrderId(id), body.Carrier))` |
-| java | `OrderingDispatch.shipOrder(ShipOrder record)` on a `@Service` bean, with `record ShipOrder(OrderId id, String carrier)` | `orderingDispatch.shipOrder(new ShipOrder(new OrderId(id), body.carrier()))` |
+| java | `OrderingMessageRouter.dispatch(ShipOrder command)` on a `@Service` bean, with `record ShipOrder(OrderId id, String carrier)` | `orderingMessageRouter.dispatch(new ShipOrder(new OrderId(id), body.carrier()))` |
 | python | `dispatch_ship_order(session, record, current_user=None)` with `@dataclass(frozen=True) class ShipOrder` in the handler module | `await dispatch_ship_order(session, ShipOrder(id=OrderId(id), carrier=body.carrier))` |
 | elixir | `D.Ordering.Dispatch.ship_order(record, current_user \\ nil)`, the record as its string-keyed wire map | `respond(conn, D.Ordering.Dispatch.ship_order(params))` |
 
@@ -343,13 +343,16 @@ On node the entry exists for a routed handler. A handler whose result is an expe
 
 A deployable mounts an api's routes only if it `serves:` that api — hosting a context never mounts its routes on its own. Every route of an api carries the api's name as its OpenAPI tag, and declares exactly the error statuses its handler can answer: `400` and `415` where it reads a JSON body, `404` where its body loads a row, `403` where a `requires` gate guards it, `409` where it reads `If-Match`, refuses an operation in the wrong state or deletes a referenced row, `422` where it parses a request part or runs a command. A route that takes no parameter (`operation confirm()`) reads no body and accepts any request, whatever its content type.
 
-A deployable must host what it serves. Serving an api whose `routes(of: …)` subdomain has **none** of its contexts in the deployable's `contexts:`, or one of whose explicit routes targets a context the deployable does not host, is refused with **`loom.serves-context-unhosted`**: that surface would not be mounted. Hosting **some** of the subdomain's contexts is fine — one api can be split across deployables, each serving the hosted part:
+A deployable must host what it serves. Serving an api with a route to a context that is not in the deployable's `contexts:` is refused with **`loom.serves-context-unhosted`**, whether the route is written out or comes from `routes(of: …)`: it would not be mounted. So one api belongs to one deployable. A subdomain whose contexts run in two deployables is written as two subdomains, with an api each:
 
 ```ddd
-api OrdersApi has routes(of: Sales)      // Sales = { Ordering, Shipping }
-deployable ordersSvc { platform: node  contexts: [Ordering]  serves: OrdersApi  … }  // ok
-deployable shipSvc   { platform: node  contexts: [Shipping]  serves: OrdersApi  … }  // ok
-deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi  … }  // loom.serves-context-unhosted
+subdomain Sales    { context Ordering has handlers { … } }
+subdomain Delivery { context Shipping has handlers { … } }
+api OrdersApi   has routes(of: Sales)
+api ShippingApi has routes(of: Delivery)
+deployable ordersSvc { platform: node  contexts: [Ordering]  serves: OrdersApi    … }  // ok
+deployable shipSvc   { platform: node  contexts: [Shipping]  serves: ShippingApi  … }  // ok
+deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi    … }  // loom.serves-context-unhosted
 ```
 
 A ui renders a form only where the server it targets serves what the form reads: a `<X> id` field's picker lists X with `GET /<x>`, so a form over an unrouted list is `loom.ui-aggregate-unserved`.

@@ -483,7 +483,7 @@ const readSys = (body: string) =>
       abstract aggregate Party is optimisticallyConcurrent { name: string }
       aggregate Customer extends Party is optimisticallyConcurrent, has crud { creditLimit: int }
       aggregate Widget is optimisticallyConcurrent, has crud { code: string }
-      projection Board keyed by orderId {
+      projection Overview keyed by orderId {
         orderId: Widget id
         total: int
         on(e: Placed) { total := total + e.qty }
@@ -510,10 +510,10 @@ async function readCodes(body: string): Promise<string[]> {
 
 describe("e2e reads — a projection's by-key row", () => {
   it("refuses a field the row does not carry, bound or inline", async () => {
-    expect(await readCodes(`let b = SalesApi.getBoard(key: w.id)  expect(b.totl).toBe(0)`)).toEqual(
+    expect(await readCodes(`let b = SalesApi.getOverview(key: w.id)  expect(b.totl).toBe(0)`)).toEqual(
       ["loom.e2e-unknown-response-field"],
     );
-    expect(await readCodes(`expect(SalesApi.getBoard(key: w.id).totl).toBe(0)`)).toEqual([
+    expect(await readCodes(`expect(SalesApi.getOverview(key: w.id).totl).toBe(0)`)).toEqual([
       "loom.e2e-unknown-response-field",
     ]);
   });
@@ -521,7 +521,7 @@ describe("e2e reads — a projection's by-key row", () => {
   it("NON-VACUITY: the key and every state field read clean; a list read is not judged", async () => {
     expect(
       await readCodes(
-        `let b = SalesApi.getBoard(key: w.id)  expect(b.total).toBe(0)  expect(b.orderId).toBe(w.id)  let bs = SalesApi.listBoard()  expect(bs.items.length).toBe(1)`,
+        `let b = SalesApi.getOverview(key: w.id)  expect(b.total).toBe(0)  expect(b.orderId).toBe(w.id)  let bs = SalesApi.listOverview()  expect(bs.items.length).toBe(1)`,
       ),
     ).toEqual([]);
   });
@@ -563,11 +563,11 @@ describe("e2e reads — a list read's paging arguments", () => {
 
 describe("e2e reads — a projection read's arguments", () => {
   it("refuses an argument the list does not take", async () => {
-    expect(await readCodes(`let bs = SalesApi.listBoard(w)`)).toEqual(["loom.e2e-call-argument"]);
+    expect(await readCodes(`let bs = SalesApi.listOverview(w)`)).toEqual(["loom.e2e-call-argument"]);
   });
 
   it("refuses a by-key read with no key", async () => {
-    expect(await readCodes(`let b = SalesApi.getBoard()`)).toEqual(["loom.e2e-call-argument"]);
+    expect(await readCodes(`let b = SalesApi.getOverview()`)).toEqual(["loom.e2e-call-argument"]);
   });
 });
 

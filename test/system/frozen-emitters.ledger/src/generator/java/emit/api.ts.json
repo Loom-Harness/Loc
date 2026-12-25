@@ -1,6 +1,6 @@
 {
   "kind": "byte-identical",
-  "why": "The derived operation list moves to ir/util/derived-operations.ts; only import paths change (frozen-output lock unchanged)",
-  "reviewUntil": "2027-01-23",
-  "hash": "697fc5d37887a7c3ce3712556cada956a2071e4ac699684cef57564aa22f6f43"
+  "why": "The delete-refused built-in is named Referenced; the frozen emitters look its status up by the new name and spell it in comments (#8601)",
+  "reviewUntil": "2027-01-24",
+  "hash": "efa3374e358cf52f95fedab5801f1b5e53983993a448c1f8cc44671bd5f2a7dd"
 }

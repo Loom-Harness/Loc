@@ -1,6 +1,6 @@
 {
-  "kind": "refusal",
-  "why": "workflow steps (step, undo, final) are refused as loom.workflow-steps-later-version and a command create that sends a command must be transactional, so the frozen emitters drop the step runner, undo stack and per-send commit and render a send only inside the body's transaction",
-  "reviewUntil": "2027-01-14",
-  "hash": "fb32c74d5ec6916a2f74693e740984679fbe2e5e14bee885398c7c9b876986b9"
+  "kind": "byte-identical",
+  "why": "The delete-refused built-in is named Referenced; the frozen emitters look its status up by the new name and spell it in comments (#8601)",
+  "reviewUntil": "2027-01-24",
+  "hash": "cbc1542d6ac038fdc78a1115eba29be1a2fe4f6e76b6db66187f85fed4bf2b62"
 }

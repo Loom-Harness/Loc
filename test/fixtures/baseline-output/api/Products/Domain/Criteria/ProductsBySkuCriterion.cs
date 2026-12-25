@@ -11,13 +11,13 @@ namespace Api.Products.Domain.Criteria;
 
 public sealed class ProductsBySkuCriterion : Criterion<Product>
 {
-    private readonly string sku;
+    private readonly string _sku;
     public ProductsBySkuCriterion(string sku)
     {
-        this.sku = sku;
+        _sku = sku;
     }
 
-    public override bool IsSatisfiedBy(Product candidate) => candidate.Sku == sku;
+    public override bool IsSatisfiedBy(Product candidate) => candidate.Sku == _sku;
 
-    public Expression<Func<Product, bool>> ToExpression() => candidate => candidate.Sku == sku;
+    public Expression<Func<Product, bool>> ToExpression() => candidate => candidate.Sku == _sku;
 }

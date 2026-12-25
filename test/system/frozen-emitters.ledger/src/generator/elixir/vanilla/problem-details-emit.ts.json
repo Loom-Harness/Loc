@@ -1,0 +1,6 @@
+{
+  "kind": "byte-identical",
+  "why": "The delete-refused built-in is named Referenced; the frozen emitters look its status up by the new name and spell it in comments (#8601)",
+  "reviewUntil": "2027-01-24",
+  "hash": "0e130d7f5b3a00bee8e661125671d0ac6ebb13967c6f453788a980cea59e8a09"
+}

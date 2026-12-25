@@ -105,12 +105,12 @@ const BACKENDS = [
   },
   {
     name: "python",
-    file: "http/projections_routes.py",
+    file: "http/projection_routes.py",
     guard: 'raise ForbiddenError("Forbidden: projection OrderBook")',
     list: { at: "async def order_book_list(", read: "await read_order_book_rows(" },
     byKey: { at: "async def order_book_get(", read: "await read_order_book_row(" },
     reader: {
-      file: "http/projections_routes.py",
+      file: "http/projection_routes.py",
       list: "session.execute(select(OrderBookRow))",
       byKey: "session.get(OrderBookRow, key)",
     },
@@ -205,7 +205,7 @@ describe("folded projection `requires` gate", () => {
     expect(await fileEndingWith("dotnet", GATE, "OrdersProjectionsController.cs")).toContain(
       '[ProducesResponseType(typeof(ProblemResponse), 403, "application/problem+json")]',
     );
-    expect(await fileEndingWith("python", GATE, "http/projections_routes.py")).toContain(
+    expect(await fileEndingWith("python", GATE, "http/projection_routes.py")).toContain(
       '403: {"model": ProblemDetails, "description": "Forbidden", "content": PROBLEM_JSON}',
     );
   });
