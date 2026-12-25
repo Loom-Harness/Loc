@@ -750,7 +750,7 @@ The two modifiers hold on every field that is stored, wherever it is declared:
 | an aggregate, an entity part, a value object | every response |
 | an event | the event stream, a dead letter's `payload`, a pushed frame. The stored event, the outbox row and the parked row keep it, so a fold, a reaction, a replay and a `retry` still read it |
 | a folded projection | its list and by-key reads, and a handler that answers its rows |
-| a workflow's state | its instance reads. Only the workflow's own bodies read the field |
+| a workflow's state | its instance reads, and a handler that answers an instance |
 
 A channel bound to a broker may carry an `internal` event field to the system's other deployables, which do not serve it either. A `secret` one is refused there, unless every `emit` writes it as `exposed(…)` (`loom.field-mask-event-broker`): the message is published in clear.
 

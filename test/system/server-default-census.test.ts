@@ -43,7 +43,7 @@ const PLAN = "src/ir/plan/server-default.ts";
 /** The reference backend's request doors: each binds a create request. */
 const REFERENCE_DOORS = [
   "src/platform/hono/shared/routes-builder.ts",
-  "src/platform/hono/shared/explicit-handlers-builder.ts",
+  "src/platform/hono/shared/explicit-handlers/route-registration.ts",
 ];
 
 /** The readers of the bare predicate, each asking it something other than
