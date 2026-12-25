@@ -212,7 +212,7 @@ describe("test principal: negative gates", () => {
       principalSys({
         user: "  user { id: guid  verified: bool }",
         extra: "  auth { provider: keycloak  enforcement: opt }",
-        e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001", verified: true } { let n = api.notes.create({ text: "a" }) }`,
+        e2e: `  test e2e "e" against d as { id: "00000000-0000-0000-0000-000000000001", verified: true } { let n = A.createNote(text: "a") }`,
       }),
     );
     expect(codes).toEqual([]);
