@@ -89,7 +89,7 @@ import * as W from ${J(join(dir, "host/workflows.ts"))};
 export async function run() {
   ${open}
   try {
-    const folds = [P.foldKeptIntoBoard, P.foldPackedIntoBoard, P.foldPaidIntoBoard, P.foldSentIntoBoard];
+    const folds = [P.foldKeptIntoOverview, P.foldPackedIntoOverview, P.foldPaidIntoOverview, P.foldSentIntoOverview];
     const orders = Array.from({ length: ${ORDERS} }, () => randomUUID());
     const place = async (order) => {
       const events = folds.map(() => ({ order, price: new Decimal("1.25")${claiming ? ", __eventId: randomUUID()" : ""} }));
