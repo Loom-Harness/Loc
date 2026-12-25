@@ -334,6 +334,19 @@ export function workflowIsObservable(wf: Workflow): boolean {
   return idProps.length === 1;
 }
 
+/** The pages of one workflow: the form that starts it, unless only an event
+ *  does, and the list and detail of its instances when it has any to show
+ *  (workflow-instance-visibility.md).  `routed` is the api they read and write
+ *  through. */
+export function pagesForWorkflow(wf: Workflow, routed?: string, facts?: MacroFacts): Page[] {
+  return [
+    // An event-triggered-only workflow runs in the in-process dispatch
+    // handlers, not on a request: it has no form to submit.
+    ...(workflowIsEventTriggeredOnly(wf) ? [] : [pageForWorkflow(wf, routed)]),
+    ...(workflowIsObservable(wf) ? pagesForWorkflowInstances(wf, routed, facts) : []),
+  ];
+}
+
 /** The two read-only instance pages for an observable workflow: a list of
  *  running instances and a per-instance detail (no `New` analogue — instances
  *  are born from triggers, not a form).  Mirrors `pagesForAggregate`'s

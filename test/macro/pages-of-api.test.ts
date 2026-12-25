@@ -54,6 +54,77 @@ const withFrozenUi = (src: string): string =>
 const pagesOf = (files: Map<string, string>): Map<string, string> =>
   new Map([...files].filter(([path]) => path.startsWith("fe/src/pages/")));
 
+/** The model with a workflow a request starts, and one only an event does. */
+const withWorkflows = (src: string): string =>
+  src.replace(
+    "      aggregate Note has crud",
+    `      event Placed { order: Order id }
+      event Shipped { order: Order id }
+      workflow Restock {
+        create(order: Order id) { emit Placed { order: order } }
+      }
+      workflow Fulfil {
+        orderId: Order id
+        create(p: Placed) by p.order { emit Shipped { order: p.order } }
+      }
+      aggregate Note has crud`,
+  );
+
+const pageNames = (ui: Ui): string[] =>
+  ui.members.flatMap((m) =>
+    m.$type === "Page" ? [m.name] : m.$type === "Area" ? [`area ${m.name}`] : [],
+  );
+
+const uiOf = async (src: string): Promise<Ui> => {
+  const { model, errors } = await parseString(src);
+  expect(errors).toEqual([]);
+  const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
+  return sys.members.find((m): m is Ui => m.$type === "Ui") as Ui;
+};
+
+describe("pages(of: [Api]) over workflows", () => {
+  it("renders the same whole ui as scaffold: start form, instances, index and frame", async () => {
+    const viaApi = await generateSystemFiles(withWorkflows(system(PAGES)));
+    const viaScaffold = await generateSystemFiles(withWorkflows(system(SCAFFOLD)));
+    const ui = (files: Map<string, string>) =>
+      [...files].filter(([path]) => path.startsWith("fe/") || path.startsWith("contracts/")).sort();
+    expect(ui(viaApi)).toEqual(ui(viaScaffold));
+    expect([...viaApi.keys()]).toContain("fe/src/pages/workflows/restock.tsx");
+  });
+
+  it("writes a form only where a request starts the workflow, instance pages where it keeps some", async () => {
+    expect(pageNames(await uiOf(withWorkflows(system(PAGES))))).toEqual([
+      "area Orders",
+      "area Notes",
+      "RestockWorkflow",
+      "FulfilInstancesList",
+      "FulfilInstanceDetail",
+      "Home",
+      "WorkflowsIndex",
+    ]);
+  });
+
+  it("writes the pages an api lists by hand, and none it does not", async () => {
+    const from = async (route: string) => {
+      const src = withWorkflows(system(PAGES))
+        .replace(
+          "api SalesApi has routes(of: Sales)",
+          `api SalesApi has routes(of: Sales)\n  api StartApi { ${route} }`,
+        )
+        .replace("pages(of: [SalesApi])", "pages(of: [StartApi])");
+      // The deployable's binding is not the macro's: only the pages are read.
+      const { model } = await parseString(src, { validate: false });
+      const sys = model.members.find((m) => m.$type === "System") as unknown as { members: Ui[] };
+      return pageNames(sys.members.find((m) => m.$type === "Ui")!);
+    };
+    expect(await from('route POST "/restock" send Ordering.StartRestock')).toContain(
+      "RestockWorkflow",
+    );
+    const other = await from('route GET "/n" send Ordering.ListNotes');
+    expect(other.filter((n) => /Workflow|Instance/.test(n))).toEqual([]);
+  });
+});
+
 describe("pages(of: [Api])", () => {
   it("renders the pages scaffold renders over the api's subdomain", async () => {
     const viaApi = pagesOf(await generateSystemFiles(system(PAGES)));

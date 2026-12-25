@@ -94,11 +94,12 @@ describe("has home", () => {
   });
 
   it("adds the workflows index only when the ui has a page that starts a workflow", async () => {
-    const none = await parsed("ui Web has pages(of: [SalesApi]), home { framework: react }");
+    const none = await parsed(`ui Web has home {
+    framework: react
+    page Totals { route: "/totals" body: Heading { "Totals" } }
+  }`);
     expect(none.names).not.toContain("WorkflowsIndex");
-    const some = await parsed(
-      "ui Web has scaffoldWorkflow(of: Dispatch, api: [SalesApi]), home { framework: react }",
-    );
+    const some = await parsed("ui Web has pages(of: [SalesApi]), home { framework: react }");
     expect(some.errors).toEqual([]);
     expect(some.names).toContain("WorkflowsIndex");
   });

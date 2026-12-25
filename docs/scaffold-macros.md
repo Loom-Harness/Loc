@@ -120,7 +120,8 @@ Another target keeps its generated shell.
 
 On the React/shadcn ui, `pages(of: [...])` takes apis. Every aggregate an api routes (the contexts of the
 subdomain its `has routes(of: S)` names, plus the context of each explicit route) gets its `area` with
-List, New and Detail. `home` writes the landing page at `/`: a card per list page of the ui, a row of
+List, New and Detail. A workflow gets the form that starts it, and the list and detail of its instances
+when it keeps any; an api with explicit routes gives only the ones it lists. `home` writes the landing page at `/`: a card per list page of the ui, a row of
 totals per aggregate whose context `has dashboard`, and the workflows index when the ui has a page that
 starts a workflow. It reads the pages the ui has, so it stays the same after `pages` is unfolded, and a
 ui that routes its own page at `/` keeps that page. Without `home` and without such a page, `/` shows the
@@ -164,7 +165,7 @@ OperationForm(SalesApi.shipOrder, onResult: r => match r {
 Inside the record's `QueryView`, the form acts on that record and opens on its current values, as
 `OperationForm(data.ship)` does. The trigger stays disabled until the probe answers. The pages render what
 `scaffold` renders over the same subdomain, apart from that gate. The create form, the removal actions,
-the history section and the Home tiles keep their `scaffold` spelling; workflow pages are not built. A
+the history section and the Home tiles keep their `scaffold` spelling. A
 frozen ui refuses the api calls (`loom.target-frozen-unsupported`).
 
 `scaffoldAggregate` and `scaffoldWorkflow` are the
