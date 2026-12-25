@@ -45,6 +45,7 @@ import {
   isQueryTimeProjection,
   isSingletonProjection,
 } from "../../types/loom-ir.js";
+import { loweredProjection } from "../../types/lowered.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
 import { returnedListRead } from "../../util/paged-run.js";
 import { wholeTableAggregates } from "../../util/projection-aggregate.js";
@@ -83,7 +84,8 @@ function projectionReadMisfit(
     return "only an unkeyed query-time projection is read in a body";
   if (s.read.op === "one")
     return "a query-time projection has no key; read it with `all()` or `get()`";
-  const declared = p.params?.length ?? 0;
+  const { params } = loweredProjection(p);
+  const declared = params.length;
   const passed = s.args?.length ?? 0;
   if (declared !== passed)
     return declared === 0
@@ -94,7 +96,7 @@ function projectionReadMisfit(
     if (t.kind === "id" || t.kind === "enum") return true;
     return t.kind === "primitive" && QUERY_STRING_PRIMITIVES.includes(t.name);
   };
-  const unread = p.params?.find((q) => !carried(q.type));
+  const unread = params.find((q) => !carried(q.type));
   if (unread)
     return `its parameter '${unread.name}' is not a scalar a query string carries (a primitive, an id or an enum, optionally nullable), which a body read passes as it is`;
   // A body read answers what the projection's route does: one object only for
