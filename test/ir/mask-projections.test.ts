@@ -146,6 +146,63 @@ describe("a query handler that reads a nulled field", () => {
   });
 });
 
+describe("a row read as another principal", () => {
+  // Nulled for the principal the block runs as, so its value still tells the
+  // caller what the mask hides from them.
+  const PAY = `select top = max(e.pay), n = count() }`;
+  const system = (own: string, sibling: string) => `system S {
+    roles { hr staff }
+    user { id: string  role: string }
+    user Payroll { role: hr }
+    subdomain M {
+      context C has handlers {
+        aggregate Emp has crud { name: string  pay: int ${MASK} }
+        projection T { top: int?  n: int  from Emp as e ${PAY}
+        response Out { v: int? }
+        error Denied { v: int? }
+        ${own}
+      }
+      context D has handlers {
+        projection T { top: int?  n: int  from C.Emp as e ${PAY}
+        response SiblingOut { v: int? }
+        error SiblingDenied { v: int? }
+        ${sibling}
+      }
+    }
+    storage db { type: postgres }
+    resource st { for: C, kind: state, use: db }
+    deployable api { platform: node, contexts: [C, D], dataSources: [st], port: 8080, auth: required, serves: none }
+  }`;
+  const handler = (field: string, out: string, denied: string, gate = "") =>
+    `queryHandler Q(): ${out} or ${denied} ${gate} {
+      let t = T.get()
+      with currentUser = Payroll { let u = T.get()  if u.n > 0 { fail ${denied} { v: u.${field} } } }
+      return ${out} { v: t.top }
+    }`;
+  const refused = async (src: string) => {
+    const { model: ast, errors } = await parseString(src);
+    expect(errors).toEqual([]);
+    return validateLoomModel(toLoomModel(ast))
+      .filter((d) => d.code === "loom.mask-flow")
+      .map((d) => d.source);
+  };
+  const own = (field: string, gate?: string) => system(handler(field, "Out", "Denied", gate), "");
+
+  it("keeps its mask on the way to the caller", async () => {
+    expect(await refused(own("top"))).toEqual(["C/Q"]);
+  });
+
+  it("keeps it where the masked aggregate is a sibling context's", async () => {
+    const sibling = system("", handler("top", "SiblingOut", "SiblingDenied"));
+    expect(await refused(sibling)).toEqual(["D/Q"]);
+  });
+
+  it("answers its unmasked fields, and a masked one to a caller held to the mask", async () => {
+    expect(await refused(own("n"))).toEqual([]);
+    expect(await refused(own("top", "requires currentUser.role == hr"))).toEqual([]);
+  });
+});
+
 describe("a joined aggregate", () => {
   it("is admitted when its own masked members are read: the join redacts them", async () => {
     for (const select of ["e.pay", "e.twice", "e.fee()", "e.costs()"]) {

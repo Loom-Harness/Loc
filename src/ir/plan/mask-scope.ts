@@ -112,6 +112,18 @@ export function maskScope(
       );
     },
     isError: (tag) => errors.has(tag),
+    rowOf(projection) {
+      const p = ctx.projections.find((x) => x.name === projection);
+      const masks = p?.query?.rowMasks;
+      if (!masks) return undefined;
+      const labelled = new Map(masks.map((m) => [m.field, m.seenWhen] as const));
+      return new Map(
+        p.stateFields.map(({ name }) => {
+          const seenWhen = labelled.get(name);
+          return [name, seenWhen ? new Map([[`${projection}.${name}`, seenWhen]]) : NONE] as const;
+        }),
+      );
+    },
     partOf(owner, member) {
       const entity = aggregates.get(owner) ?? parts.find((p) => p.name === owner);
       const contained = entity?.contains.find((c) => c.name === member)?.partName;
