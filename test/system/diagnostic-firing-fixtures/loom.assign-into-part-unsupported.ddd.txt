@@ -1,0 +1,12 @@
+system P {
+  subdomain D { context Orders has handlers {
+    valueObject Tag { label: string }
+    aggregate Order has crud {
+      name: string
+      tag: Tag
+      contains seal: Seal?
+      entity Seal { code: string }
+      operation p() { seal.code := "x" }
+    }
+  } }
+}
