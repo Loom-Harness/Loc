@@ -25,7 +25,7 @@ async function canArgCodes(call: string): Promise<string[]> {
   return diagnostics.filter((d) => d.code === "loom.can-args").map((d) => String(d.message));
 }
 
-describe("can o.op(args) takes a leading prefix of the arguments", () => {
+describe("can o.op(args) takes any subset of the arguments", () => {
   it("leaves out a trailing parameter no gate reads", async () => {
     expect(await canArgCodes(`can o.ship("DHL")`)).toEqual([]);
     expect(await canArgCodes(`can o.ship("DHL", "x")`)).toEqual([]);
@@ -42,6 +42,23 @@ describe("can o.op(args) takes a leading prefix of the arguments", () => {
     expect(msgs).toHaveLength(1);
     expect(msgs[0]).toContain("'c'");
     expect(await canArgCodes(`can o.mark("t", "DHL")`)).toEqual([]);
+  });
+
+  it("binds a named argument, so an unread one before it may be left out", async () => {
+    expect(await canArgCodes(`can o.mark(c: "DHL")`)).toEqual([]);
+    expect(await canArgCodes(`can o.ship(note: "x", c: "DHL")`)).toEqual([]);
+    expect(await canArgCodes(`can o.mark(tag: "t")`)).toEqual([
+      expect.stringContaining("leaves out 'c'"),
+    ]);
+  });
+
+  it("refuses an unknown name and a parameter given twice", async () => {
+    expect(await canArgCodes(`can o.ship(c: "DHL", carrier: "x")`)).toEqual([
+      expect.stringContaining("no parameter 'carrier'"),
+    ]);
+    expect(await canArgCodes(`can o.ship("DHL", c: "x")`)).toEqual([
+      expect.stringContaining("passes 'c'"),
+    ]);
   });
 
   it("refuses more arguments than the operation takes", async () => {

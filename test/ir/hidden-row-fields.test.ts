@@ -19,7 +19,7 @@ import { theSystem } from "../_helpers/system-view.js";
 const model = (context: string, system = "", sources = "", routes = "", stores = "") => `system S {
   user { id: guid  role: string }
   subdomain Core { context Work has handlers {
-    event Rung { note: Note id  text: string  tone: string secret  volume: int internal }
+    published event Rung { note: Note id  text: string  tone: string secret  volume: int internal }
     aggregate Note has crud { text: string
       operation ring(tone: string) { emit Rung { note: id, text: text, tone: tone, volume: 1 } } }
     ${context}

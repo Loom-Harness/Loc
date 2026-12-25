@@ -142,6 +142,22 @@ describe("a hand-declared instance record", () => {
 });
 
 describe("what `has handlers` writes", () => {
+  // Read off the text: an untyped answer boots and answers the same body.
+  it("declares the rows of every page, as the reference contract does", async () => {
+    const files = await generateSystemFiles(SRC());
+    const routes = [...files].find(([, text]) => text.includes('path: "/projections/cheap"'))![1];
+    const doc = JSON.parse(files.get("contracts/d.openapi.json")!) as {
+      components: { schemas: Record<string, unknown> };
+    };
+    for (const [page, row] of [
+      ["CheapPaged", "CheapRow"],
+      ["BookPaged", "BookResponse"],
+    ]) {
+      expect(doc.components.schemas).toHaveProperty(page!);
+      expect(routes).toMatch(new RegExp(`z\\.array\\(${row}\\)[^\n]*\\.openapi\\("${page}"\\)`));
+    }
+  });
+
   it("answers pages on node, and lists where a frozen backend serves the context", async () => {
     const routes = async (platform: string) => {
       const files = await generateSystemFiles(SRC("", platform));

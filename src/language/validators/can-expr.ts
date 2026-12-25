@@ -7,6 +7,7 @@
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { bindCallArgs } from "../call-args.js";
 import { isCanExpr, isOperation, type Model, type Operation } from "../generated/ast.js";
 import { gateReadParams } from "../op-gate-params.js";
 import { envForNode, typeOf } from "../type-system.js";
@@ -36,8 +37,8 @@ export function checkCanExprs(model: Model, accept: ValidationAcceptor): void {
       );
       continue;
     }
-    // A leading prefix of the arguments: every parameter left out must be one
-    // no gate reads, or the query has nothing to answer that gate with.
+    // Any subset of the arguments: every parameter left out must be one no gate
+    // reads, or the query has nothing to answer that gate with.
     if (node.args.length > op.params.length) {
       accept(
         "error",
@@ -51,9 +52,37 @@ export function checkCanExprs(model: Model, accept: ValidationAcceptor): void {
       );
       continue;
     }
+    const { byParam, unknown, duplicate } = bindCallArgs(
+      op.params.map((p) => p.name),
+      node.args,
+    );
+    for (const i of unknown) {
+      const arg = node.args[i]!;
+      accept(
+        "error",
+        diagMessage("loom.can-args#unknown", {
+          aggregate: agg.name,
+          op: node.op,
+          param: arg.name,
+        }),
+        { node: arg, code: "loom.can-args" },
+      );
+    }
+    for (const i of duplicate) {
+      const arg = node.args[i]!;
+      accept(
+        "error",
+        diagMessage("loom.can-args#twice", {
+          aggregate: agg.name,
+          op: node.op,
+          param: arg.name ?? op.params[i]?.name,
+        }),
+        { node: arg, code: "loom.can-args" },
+      );
+    }
     const read = gateReadParams(op);
-    for (const p of op.params.slice(node.args.length)) {
-      if (!read.has(p.name)) continue;
+    for (const [i, p] of op.params.entries()) {
+      if (byParam[i] !== undefined || !read.has(p.name)) continue;
       accept(
         "error",
         diagMessage("loom.can-args#gate-reads", {

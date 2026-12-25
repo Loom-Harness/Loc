@@ -373,13 +373,16 @@ export function buildQueryProjectionsFile(
     tsDeclSlot(enumSchemaDecls(enums)),
     tsDeclSlot(valueObjectSchemaDecls(valueObjects)),
   ];
+  const pagedReads = pagedListReads(ctx).projections;
   // Per-projection row / response schema (the declared `<Proj>Row` shape).
   for (const p of projections) {
     const T = N.type(p.name);
     // A column read through a join answers null when the joined row is absent
     // or its field is hidden from the caller (`joinAbsentGuard`).
     const joined = joinReadFieldNames(p);
-    lines.push(`const ${T}Row = z.object({`);
+    // A paged route in the api's module declares its rows by it.
+    const shared = pagedReads.has(p.name) ? "export " : "";
+    lines.push(`${shared}const ${queryProjectionRowSchemaName(p)} = z.object({`);
     for (const f of p.wireShape ?? []) {
       const z = f.source === "id" ? "z.string()" : zodForRow(f.type, enumValues);
       lines.push(`  ${f.name}: ${joined.has(f.name) && !isNullishZod(z) ? nullishZod(z) : z},`);
@@ -416,7 +419,6 @@ export function buildQueryProjectionsFile(
 
   // One module-scope reader per projection: the derived route calls it, and so
   // does a queryHandler body that reads the projection.
-  const pagedReads = pagedListReads(ctx).projections;
   const routeParts = new Map<string, ProjectionParts>();
   for (const p of projections) {
     const parts = emitQueryProjectionRoute(
@@ -1398,6 +1400,11 @@ export function queryProjectionReaderName(p: { name: string }): string {
 }
 
 /** `readQuery<P>Page` — the reader of one page of a query-time projection's rows. */
+/** The zod schema of one row of a query-time projection. */
+export function queryProjectionRowSchemaName(p: { name: string }): string {
+  return `${N.type(p.name)}Row`;
+}
+
 export function queryProjectionPageReaderName(p: { name: string }): string {
   return `${queryProjectionReaderName(p)}Page`;
 }

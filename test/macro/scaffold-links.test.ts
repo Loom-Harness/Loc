@@ -1,0 +1,102 @@
+// The links a scaffold writes: typed page links on the reference pair, paths on
+// any other host.
+
+import { describe, expect, it } from "vitest";
+import { validate } from "../../src/api/index.js";
+import { isUi, type Ui } from "../../src/language/generated/ast.js";
+import { printStructural } from "../../src/language/print/index.js";
+import { livePages } from "../_helpers/live-pages.js";
+import { parseString } from "../_helpers/parse.js";
+
+const system = (o: { header?: string; body?: string; design?: string } = {}) =>
+  livePages(`system S {
+  subdomain Sales {
+    context Shop has handlers {
+      aggregate Order has crud { code: string  derived display: string = code }
+      event Placed { order: Order id }
+      workflow Ship { order: Order id  create(order: Order id) { emit Placed { order: order } } }
+    }
+  }
+  api SalesApi has routes(of: Sales)
+  storage pg { type: postgres }
+  resource st { for: Shop, kind: state, use: pg }
+  ui Web ${o.header ?? "has scaffold(subdomains: [Sales], api: [SalesApi])"} { ${o.body ?? ""} }
+  deployable svc { platform: node contexts: [Shop] dataSources: [st] serves: SalesApi port: 3000 }
+  deployable fe { platform: web design: ${o.design ?? "shadcn"} targets: svc ui: Web { SalesApi: svc } port: 3001 }
+}
+language Domain { term Order { plural: Orders }  term Ship { plural: Ships } }`);
+
+async function links(o: Parameters<typeof system>[0]) {
+  const { model, errors } = await parseString(system(o));
+  const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
+  const ui = printStructural(sys.members.find((m): m is Ui => isUi(m as never)) as Ui);
+  return { errors, ui };
+}
+
+describe("scaffolded links", () => {
+  it("name the pages on the reference pair", async () => {
+    const { errors, ui } = await links({});
+    expect(errors).toEqual([]);
+    expect(ui).not.toMatch(/\bto: "/);
+    for (const link of [
+      "Home()",
+      "Orders.List()",
+      "Orders.New()",
+      "Orders.Detail(row.id)",
+      "WorkflowsIndex()",
+      "ShipWorkflow()",
+      "ShipInstancesList()",
+      "ShipInstanceDetail(i.order)",
+    ])
+      expect(ui, link).toContain(`to: ${link}`);
+    expect(ui).toContain("page Detail(id: Order id)");
+  });
+
+  it("keep paths on a frozen host", async () => {
+    const { errors, ui } = await links({ design: "mantine" });
+    expect(errors).toEqual([]);
+    expect(ui).toContain('to: "/orders"');
+    expect(ui).toContain("page Detail {");
+  });
+
+  it("lead Home to the author's landing page, and nowhere without one", async () => {
+    const own = await links({ body: 'page Start { route: "/" body: Text { "x" } }' });
+    expect(own.errors).toEqual([]);
+    expect(own.ui).toContain('Anchor("Home", to: Start())');
+    const none = await links({ header: "has pages(of: [SalesApi])" });
+    expect(none.errors).toEqual([]);
+    expect(none.ui).toContain('Breadcrumbs(Text("Home")');
+  });
+});
+
+describe("a path string in `to:`", () => {
+  const found = async (to: string, design?: string) =>
+    (
+      await validate(
+        system({
+          design,
+          body: `page Desk { route: "/desk" body: Stack { Anchor { "x", to: ${to} } } }`,
+        }),
+      )
+    ).diagnostics
+      .filter((d) => d.code === "loom.link-path-string")
+      .map((d) => d.message);
+
+  it("is refused, with the typed link to the page of that route", async () => {
+    expect(await found('"/orders"')).toEqual([expect.stringContaining("`to: Orders.List()`")]);
+    expect(await found('"/orders/" + "o1"')).toEqual([
+      expect.stringContaining('`to: Orders.Detail("o1")`'),
+    ]);
+    expect(await found('"/zork"')).toEqual([expect.stringContaining("Name the page it opens")]);
+    expect(await found('"zork"')).toHaveLength(1);
+  });
+
+  it("leaves an anchor, an absolute URL and a typed link alone", async () => {
+    for (const to of ['"#top"', '"https://a.example/x"', '"mailto:a@b.example"', "Orders.List()"])
+      expect(await found(to), to).toEqual([]);
+  });
+
+  it("stays on a frozen host", async () => {
+    expect(await found('"/orders"', "mantine")).toEqual([]);
+  });
+});

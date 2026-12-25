@@ -88,6 +88,10 @@ function pageRouteHasParam(route: string | undefined): boolean {
  *  the author is telling them to rename something they did not write. */
 const UNNAMED_CALLEE = "<expr>";
 
+/** View effects that run once when called.  A body is rendered any number of
+ *  times, so there they have no moment to run. */
+const RENDER_EFFECTS: ReadonlySet<string> = new Set(["navigate", "toast"]);
+
 /** Names a free call in a render-tree position may legitimately carry. */
 
 export interface CallableNames {
@@ -107,10 +111,35 @@ export function checkUnknownPageElements(
 ): void {
   const flagged = new Set<string>();
   for (const root of walkerRenderedExprs(host)) {
+    // What runs on an event and not on render: a command's `then:`, a form's
+    // `onResult:` arms, and a handler lambda (`loom.effect-in-lambda`'s, or a
+    // callback an extern component runs).
+    const onEvent = new Set<ExprIR>();
+    walkExprDeep(root, (e) => {
+      const handlers =
+        e.kind === "lambda"
+          ? [e]
+          : e.kind === "call"
+            ? ["then", "onResult"].flatMap((slot) => namedArg(e, slot) ?? [])
+            : [];
+      for (const h of handlers) walkExprDeep(h, (inner) => onEvent.add(inner));
+    });
     walkExprDeep(root, (e) => {
       if (e.kind !== "call" || e.callKind !== "free") return;
       const name = e.name;
       if (flagged.has(name)) return;
+      // `signOut()` outside an action is `loom.action-sign-out`'s.
+      if (RENDER_EFFECTS.has(name) && !onEvent.has(e)) {
+        flagged.add(name);
+        diags.push({
+          severity: "error",
+          code: "loom.ui-effect-in-body",
+          message: diagMessage("loom.ui-effect-in-body", { name }),
+          source: where,
+          origin: host.origin,
+        });
+        return;
+      }
       if (
         isWalkerPrimitive(name) ||
         names.components.has(name) ||

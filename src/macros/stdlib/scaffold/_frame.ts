@@ -34,7 +34,6 @@ import {
   isMacroArgRef,
   isPage,
   isPageMenuMeta,
-  isRequiresProp,
   isStore,
   isSystem,
   isUiFunction,
@@ -55,7 +54,6 @@ import { isWalkerPrimitive } from "../../../util/walker-primitive-names.js";
 import type { Expression, MacroFacts, Ui } from "../../api/index.js";
 import {
   builderCall,
-  callChain,
   callStmt,
   component,
   frameClause,
@@ -67,6 +65,7 @@ import {
   stringLit,
 } from "../../api/index.js";
 import { homePages } from "./_home.js";
+import { pageLink } from "./_links.js";
 import { contextHeading, menuSection } from "./_pages.js";
 
 const SESSION_MENU = "SessionMenu";
@@ -90,7 +89,7 @@ export function defaultFrame(
   const own = [...ui.members, ...added];
   // `has home` runs after the pages it links, so its pages are not there yet.
   const home = headerCalls(ui.header).some((c) => c.name === "home");
-  const pages = sitePages([own, home ? homePages(own, opts.facts) : []]);
+  const pages = sitePages([own, home ? homePages(ui, own, opts.facts) : []]);
   const signsOut = uiHosts(ui).every((d) => d.auth === "ui");
   const sections = navSections(ui, pages);
   const end = [
@@ -152,12 +151,9 @@ function sessionMenu(): UiMember {
 function brand(ui: Ui, pages: readonly SitePage[]): Expression {
   const system = projectNodes(ui).find(isSystem);
   const name = stringLit(humanize(system?.name ?? ui.name));
-  const landing = pages.find((p) => pageRoute(p.page) === "/" && opens(p));
+  const landing = pages.find((p) => pageRoute(p.page) === "/" && opens(p) && nameable(ui, p));
   return landing
-    ? builderCall("Anchor", [
-        { value: name },
-        { name: "to", value: nameable(ui, landing) ? pageLink(landing) : stringLit("/") },
-      ])
+    ? builderCall("Anchor", [{ value: name }, { name: "to", value: pageLink(landing.path) }])
     : builderCall("Text", [{ value: name }]);
 }
 
@@ -256,10 +252,11 @@ function navSections(ui: Ui, pages: readonly SitePage[]): Expression[] {
     const p = left.get(path);
     if (!p) return [];
     left.delete(path);
-    if (!nameable(ui, p)) return routeLink(p, label, testid);
+    // `loom.page-unlinked` reports a page no typed link can name.
+    if (!nameable(ui, p)) return [];
     return [
       builderCall("NavLink", [
-        { value: pageLink(p) },
+        { value: pageLink(p.path) },
         ...(label ? [{ name: "label", value: label }] : []),
         { name: "testid", value: stringLit(testid) },
       ]),
@@ -343,26 +340,4 @@ function nameable(ui: Ui, { path }: SitePage): boolean {
         !ui.members.some((m) => (isComponent(m) || isUiFunction(m)) && m.name === head)
     : !ui.members.some((m) => isStore(m) && m.name === head) &&
         !apisInScope(ui).some((a) => a.name === head);
-}
-
-/** The link to a page no typed link can name: by its route.  It carries no
- *  gate, so a gated page gets none and `loom.page-unlinked` reports it. */
-function routeLink(p: SitePage, label: Expression | undefined, testid: string): Expression[] {
-  if (p.page.props.some(isRequiresProp)) return [];
-  const title = constantPageTitle(p.page) ?? humanize(p.path[p.path.length - 1]!);
-  return [
-    builderCall("Anchor", [
-      { value: label ?? stringLit(title) },
-      { name: "to", value: stringLit(pageRoute(p.page)!) },
-      { name: "testid", value: stringLit(testid) },
-    ]),
-  ];
-}
-
-function pageLink({ path }: SitePage): Expression {
-  const [head, ...rest] = path as [string, ...string[]];
-  if (rest.length === 0) return callChain(head, []);
-  const last = rest.pop()!;
-  const area = rest.reduce<Expression>((e, seg) => memberAccess(e, seg), nameRefExpr(head));
-  return memberAccess(area, last, { call: true, args: [] });
 }
