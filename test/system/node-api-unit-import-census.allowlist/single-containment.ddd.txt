@@ -1,3 +1,1 @@
-single-containment.ddd d/a/order.routes.ts repository shop/order.repository
-single-containment.ddd d/a/routes.ts host-schema host/schema
 single-containment.ddd d/a/routes.ts repository shop/order.repository

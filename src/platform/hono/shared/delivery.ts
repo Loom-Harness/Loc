@@ -5,7 +5,7 @@
 import { jsGlobal } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { authModule, NODE_MODULES } from "../../../generator/typescript/layout.js";
-import { T } from "../../../generator/typescript/ts-symbols.js";
+import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { lines } from "../../../util/code-builder.js";
 import type { WorkPlan } from "./ambient-work.js";
 
@@ -14,8 +14,6 @@ export function renderDelivery(plan: WorkPlan): string {
     "// Auto-generated.",
     "// Where the events of a `work` go: to the app's dispatcher.",
     `import type { Delivery, Raised } from "${NODE_MODULES.work}";`,
-    plan.signIn &&
-      `import { currentEventOrigin, type EventOrigin, runAsEventOrigin${plan.crossTenant ? ", runAsRaised" : ""} } from "${authModule("middleware")}";`,
     "",
     "/** The part of an event dispatcher a `work` uses. */",
     "export interface Dispatcher<E> {",
@@ -28,10 +26,10 @@ export function renderDelivery(plan: WorkPlan): string {
           "/** Run `body` in the frame of `origin`: the ambient one when it is in the same",
           " *  tenant, so what a request causes stays in the request's log. */",
           "function within<T>(origin: unknown, body: () => Promise<T>): Promise<T> {",
-          "  const raisedIn = origin as EventOrigin | null;",
-          "  const here = currentEventOrigin()?.tenant ?? null;",
+          `  const raisedIn = origin as ${TT.EventOrigin} | null;`,
+          `  const here = ${T.currentEventOrigin}()?.tenant ?? null;`,
           "  if (raisedIn === null || (raisedIn.tenant ?? null) === here) return body();",
-          "  return runAsEventOrigin(raisedIn, body);",
+          `  return ${T.runAsEventOrigin}(raisedIn, body);`,
           "}",
         ]
       : ["const within = <T>(_origin: unknown, body: () => Promise<T>): Promise<T> => body();"]),
@@ -55,7 +53,7 @@ export function renderDelivery(plan: WorkPlan): string {
     `      if (on) ${renderHonoStoreLogCall("eventDispatched", "event_type: event.type, aggregate: on.aggregate, id: on.id", T.requestLog)}`,
     "      return within(origin, () =>",
     plan.crossTenant
-      ? "        runAsRaised(event, () => events.dispatch(event as E)),"
+      ? `        ${T.runAsRaised}(event, () => events.dispatch(event as E)),`
       : "        events.dispatch(event as E),",
     "      );",
     "    },",
@@ -73,12 +71,11 @@ export function renderDelivery(plan: WorkPlan): string {
 
 /** `host/reactions.ts`: opens the `work` of one reaction. */
 export function renderReactions(plan: WorkPlan): string {
-  const origin = plan.signIn ? "currentEventOrigin()" : "null";
+  const origin = plan.signIn ? `${T.currentEventOrigin}()` : "null";
   return `${lines(
     "// Auto-generated.",
     "// A reaction to a delivered event starts here: its `work` runs for the system, in the",
     "// tenant the event was raised in.",
-    plan.signIn && `import { currentEventOrigin } from "${authModule("middleware")}";`,
     `import { reactionTo, type StoreCaller } from "${authModule("callers")}";`,
     `import { deliveryOf, type Dispatcher } from "${NODE_MODULES.delivery}";`,
     `import type { Db } from "${NODE_MODULES.store}";`,

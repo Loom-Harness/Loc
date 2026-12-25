@@ -1,3 +1,1 @@
-workflow-primitive-params.ddd d/wallet-api/account.routes.ts repository wallet/account.repository
-workflow-primitive-params.ddd d/wallet-api/routes.ts host-schema host/schema
 workflow-primitive-params.ddd d/wallet-api/routes.ts repository wallet/account.repository

@@ -238,7 +238,11 @@ export interface StoreScopes {
   readonly findings: readonly string[];
 }
 
-export function storeScopes(calls: NodeCalls): StoreScopes {
+/** `unscoped`: the functions the model lets read past the scope. */
+export function storeScopes(
+  calls: NodeCalls,
+  unscoped: ReadonlySet<string> = new Set(),
+): StoreScopes {
   const opened = new Set<string>();
   const findings = new Set<string>();
   const scoped = new Map<Body, number>();
@@ -260,6 +264,7 @@ export function storeScopes(calls: NodeCalls): StoreScopes {
     }
     scoped.set(body, index);
     const from = derivedFrom(body.node.parameters[index]!, body, calls);
+    if (unscoped.has(body.label)) continue;
     for (const q of queries) {
       const chain = chainOf(q.at);
       if (!uses(chain, from, calls) && !readsUnownedInstances(chain) && !narrowed(q))

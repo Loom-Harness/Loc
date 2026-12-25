@@ -1,5 +1,2 @@
-rate-limited.ddd d/desk-api/note.routes.ts repository desk/note.repository
-rate-limited.ddd d/desk-api/report.routes.ts repository desk/report.repository
-rate-limited.ddd d/desk-api/routes.ts host-schema host/schema
 rate-limited.ddd d/desk-api/routes.ts repository desk/note.repository
 rate-limited.ddd d/desk-api/routes.ts repository desk/report.repository

@@ -126,8 +126,7 @@ import {
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { blankTsLiterals } from "../../../util/ts-scan.js";
-import { WORK } from "./body-frame.js";
+import { currentUserLine, names, WORK } from "./body-frame.js";
 import { requiredParam, wireToDomainExpr, zodFor } from "./routes-builder.js";
 import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
 
@@ -696,14 +695,13 @@ function emitQueryProjectionRoute(
     const gateText = gate ? gateExpr(gate, `${TS.requestWork}(__c)`) : "";
     // The reader: the declared parameters arrive as one record.
     const there = database === undefined ? WORK : `${WORK}.on(${JSON.stringify(database)})`;
-    const code = blankTsLiterals(body.join("\n"));
     const read = [...body.map((l) => (l.startsWith("  ") ? l.slice(2) : l)), "  return projected;"];
     const handle = usingMikro
       ? `${ref(tsNamed(NODE_MODULES.callerFilters, "managerFor"))}(${TS.sqlOf}<${TT.EntityManager}>(__handle), ${WORK}.caller)`
       : `${TS.sqlOf}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(__handle)`;
     const reader = [
       `export async function ${paged ? queryProjectionPageReaderName(p) : queryProjectionReaderName(p)}(`,
-      `  ${new RegExp(`\\b(?:${WORK}|db|currentUser)\\b`).test(code) ? WORK : "_work"}: ${STORE_WORK},`,
+      `  ${[WORK, "db", "currentUser"].some((n) => names(body, n)) ? WORK : "_work"}: ${STORE_WORK},`,
       ...(params.length > 0
         ? [`  args: ${refType(tsNamed(NODE_MODULES.queryProjections, `${T}Args`))},`]
         : []),
@@ -711,9 +709,9 @@ function emitQueryProjectionRoute(
         ? ["  { page, pageSize }: { readonly page: number; readonly pageSize: number },"]
         : []),
       `) {`,
-      ...(/\bcurrentUser\b/.test(code) ? [`  const currentUser = ${WORK}.caller.user;`] : []),
+      ...currentUserLine(body, "  "),
       ...(params.length > 0 ? [`  const { ${params.map((q) => q.name).join(", ")} } = args;`] : []),
-      ...(/\bdb\b/.test(code)
+      ...(names(body, "db")
         ? [
             `  return ${there}.run(async (__handle) => {`,
             `    const db = ${handle};`,

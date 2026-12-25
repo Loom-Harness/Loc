@@ -1,5 +1,2 @@
-saga.ddd d/fulfillment-api/order.routes.ts repository fulfillment/order.repository
-saga.ddd d/fulfillment-api/routes.ts host-schema host/schema
 saga.ddd d/fulfillment-api/routes.ts repository fulfillment/order.repository
 saga.ddd d/fulfillment-api/routes.ts repository fulfillment/shipment.repository
-saga.ddd d/fulfillment-api/shipment.routes.ts repository fulfillment/shipment.repository

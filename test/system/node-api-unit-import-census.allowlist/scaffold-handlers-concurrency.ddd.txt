@@ -1,3 +1,1 @@
-scaffold-handlers-concurrency.ddd d/notes-api/note.routes.ts repository notes/note.repository
-scaffold-handlers-concurrency.ddd d/notes-api/routes.ts host-schema host/schema
 scaffold-handlers-concurrency.ddd d/notes-api/routes.ts repository notes/note.repository

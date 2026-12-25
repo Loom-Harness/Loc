@@ -491,9 +491,6 @@ export function renderHttpIndex(
   // Abstract bases (aggregate-inheritance.md) own only the shared TPH table —
   // no domain module, repository, or routes — so they're never mounted here.
   const aggregates = ctx.aggregates.filter((a) => !a.isAbstract);
-  const aggregateImports = aggregates.map(
-    (a) => `import { ${lowerFirst(a.name)}Routes } from "${routesModule(a.name)}";`,
-  );
   // Polymorphic base reads (aggregate-inheritance.md) — the paged
   // `GET /api/<bases>` of each abstract base whose read is routed, on either
   // persistence adapter.
@@ -502,7 +499,7 @@ export function renderHttpIndex(
   const baseRoutes = routedBases.map(baseRoutesMount);
   const aggregateRoutes = aggregates.map(
     (a) =>
-      `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${lowerFirst(a.name)}Routes());`,
+      `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${ref(tsNamed(routesModule(a.name), `${lowerFirst(a.name)}Routes`))}());`,
   );
   // Extern operations (extern (b)) re-home to aggregate-owned hooks
   // implemented by a scaffold-once subclass — a missing implementation is a
@@ -799,7 +796,6 @@ export function renderHttpIndex(
       `import { ${rootLadderErrorClasses.join(", ")} } from "${NODE_MODULES.errors}";`,
       baseLoggerImport,
       ...authImport,
-      ...aggregateImports,
       ...baseImports,
       tsImportSlot(NODE_MODULES.workflows),
       tsImportSlot(NODE_MODULES.realtime),

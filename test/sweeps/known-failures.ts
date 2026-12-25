@@ -45,14 +45,14 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#7927",
     what: "two contexts' projections share a name",
     error:
-      /(?:query-projections|host\/services|a\/routes)\.ts:\d+ TS(?:2300|2308|2323|2352|2393|2451) /,
+      /(?:query-projections(?:\.store)?|host\/services|a\/routes)\.ts:\d+ TS(?:2300|2308|2323|2352|2393|2451) /,
     cells: ["contexts/projection.*"],
   },
   {
     issue: "#7927",
     what: "the same: one `sameWire` and one `readQuerySame` serve both contexts' rows",
     error:
-      /host\/query-projections\.ts:\d+ TS2345 .*(?:type 'StoredLeft' is not assignable to parameter of type 'Right'|Handler<Env, "\/same")/s,
+      /host\/query-projections(?:\.store)?\.ts:\d+ TS2345 .*(?:type 'StoredLeft' is not assignable to parameter of type 'Right'|Handler<Env, "\/same")/s,
     cells: ["contexts/projection.{same,different}"],
   },
 

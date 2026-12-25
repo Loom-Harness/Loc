@@ -20,6 +20,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Logger",
     "ProblemParams",
     "RequestContext",
+    // Where a `work` sends its events (`platform/delivery.ts`): binds no model name.
+    "Dispatcher",
     // The outbox's store (`platform/outbox.store.ts`) binds no model name.
     "OutboxFailure",
     "OutboxIsolation",
@@ -209,7 +211,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Omit",
     "OpenAPIHono",
     "Option",
-    "OrmTransactionContext",
     "Page",
     "Parameters",
     "Partial",

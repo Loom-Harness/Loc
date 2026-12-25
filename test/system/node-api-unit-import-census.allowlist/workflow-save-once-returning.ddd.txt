@@ -1,3 +1,1 @@
-workflow-save-once-returning.ddd d/store-api/bin.routes.ts repository store/bin.repository
-workflow-save-once-returning.ddd d/store-api/routes.ts host-schema host/schema
 workflow-save-once-returning.ddd d/store-api/routes.ts repository store/bin.repository

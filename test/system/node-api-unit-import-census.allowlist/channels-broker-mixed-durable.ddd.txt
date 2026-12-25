@@ -1,7 +1,3 @@
-channels-broker-mixed-durable.ddd d/orders-api/deadLetter.routes.ts repository orders/deadLetter.repository
-channels-broker-mixed-durable.ddd d/orders-api/note.routes.ts repository orders/note.repository
-channels-broker-mixed-durable.ddd d/orders-api/order.routes.ts repository orders/order.repository
-channels-broker-mixed-durable.ddd d/orders-api/routes.ts host-schema host/schema
 channels-broker-mixed-durable.ddd d/orders-api/routes.ts repository orders/deadLetter.repository
 channels-broker-mixed-durable.ddd d/orders-api/routes.ts repository orders/note.repository
 channels-broker-mixed-durable.ddd d/orders-api/routes.ts repository orders/order.repository

@@ -125,10 +125,11 @@ const REPOSITORY = "d/sales/order.repository.ts";
 const WIRE = "d/sales/order.wire.ts";
 const QUERY_PROJECTIONS = "d/host/query-projections.store.ts";
 const FOLDS = "d/host/projections.ts";
+/** The reader the list route calls. */
+const FOLD_PAGE = "function readShipmentsPage(";
 const FOLD_STORE = "d/host/projections.store.ts";
 
 const inBody = (act: string) => `export async function dispatch${act}Order(`;
-/** Where the reader of every row and the reader of one page open the store. */
 
 // ── who refuses ─────────────────────────────────────────────────────────────
 
@@ -447,13 +448,20 @@ const ROWS: readonly Row[] = [
   {
     undo: "a store opened without a work",
     on: "node",
-    edits: [{ file: FOLDS, from: "openShipments(work)", to: "openShipments()" }],
+    edits: [{ file: FOLDS, after: FOLD_PAGE, from: "openShipments(work)", to: "openShipments()" }],
     refusedBy: ["tsc", "census"],
   },
   {
     undo: "a store opened with a work that is cast",
     on: "node",
-    edits: [{ file: FOLDS, from: "openShipments(work)", to: "openShipments(null as never)" }],
+    edits: [
+      {
+        file: FOLDS,
+        after: FOLD_PAGE,
+        from: "openShipments(work)",
+        to: "openShipments(null as never)",
+      },
+    ],
     refusedBy: ["census"],
   },
   {
@@ -462,6 +470,7 @@ const ROWS: readonly Row[] = [
     edits: [
       {
         file: FOLDS,
+        after: FOLD_PAGE,
         from: "openShipments(work)",
         to: 'openShipments(work.as(systemScope("all")))',
       },

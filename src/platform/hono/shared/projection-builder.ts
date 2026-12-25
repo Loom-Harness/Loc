@@ -658,7 +658,7 @@ export const projectionRowWire = (
   `${ref(tsNamed(NODE_MODULES.projections, projectionWireName(p)))}(${row}${projectionRowMasks(p).length > 0 ? `, ${WORK}` : ""})`;
 
 /** `<p>Wire` — a row as the projection's wire object. */
-export function projectionWireName(p: { name: string }): string {
+function projectionWireName(p: { name: string }): string {
   return `${N.stem(p.name)}Wire`;
 }
 

@@ -9,6 +9,7 @@
 import { openOnWork, repositoryRef } from "../../../generator/typescript/open-repository.js";
 import { handedRepoRef } from "../../../generator/typescript/repository-port-builder.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
+import { namesIsolation } from "../../../ir/plan/workflow-transaction.js";
 import type {
   CommandHandlerIR,
   IsolationLevel,
@@ -20,7 +21,8 @@ import { pgIsolationLevel } from "./command-entry.js";
 /** The variable a body holds its `work` in. */
 export const WORK = "__work";
 
-const names = (lines: readonly string[], name: string): boolean =>
+/** Whether `lines` name `name`, outside a string or a comment. */
+export const names = (lines: readonly string[], name: string): boolean =>
   new RegExp(`\\b${name}\\b`).test(blankTsLiterals(lines.join("\n")));
 
 /** The user of a body's caller, bound where `lines` name one.  Nobody has no user,
@@ -44,10 +46,7 @@ export type OpenedAt = IsolationLevel | { readonly unlessOpen: IsolationLevel } 
 export const sentHandlerLevel = (
   handler: CommandHandlerIR | QueryHandlerIR,
   level: IsolationLevel | undefined,
-): OpenedAt =>
-  level === undefined || ("isolation" in handler && handler.isolation !== undefined)
-    ? level
-    : { unlessOpen: level };
+): OpenedAt => (level === undefined || namesIsolation(handler) ? level : { unlessOpen: level });
 
 const openedAt = (level: OpenedAt): string => {
   if (level === undefined) return "";
