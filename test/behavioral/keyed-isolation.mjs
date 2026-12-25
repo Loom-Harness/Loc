@@ -93,7 +93,7 @@ export async function booted(databaseUrl, persistence, source, { dir, name, extr
     write?.(deployable);
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deployable, stdio: "pipe" });
     const url = await freshDatabase(databaseUrl, `${name}_${persistence}`);
-    const env = { ...process.env, DATABASE_URL: url, DEV_AUTH: "1", SCRAPE_TOKEN: "scrape" };
+    const env = { ...process.env, DATABASE_URL: url, DEV_AUTH: "1", SCRAPE_TOKEN: "scrape", LOG_LEVEL: "info" };
     for (const variable of extra)
       env[variable] = await freshDatabase(databaseUrl, `${name}_${persistence}_${variable.toLowerCase()}`);
     const port = await probePort();

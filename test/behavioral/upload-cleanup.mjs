@@ -95,7 +95,7 @@ async function runOn(persistence) {
 
     const urls = DATABASES.map((n) => Object.assign(new URL(ADMIN_URL), { pathname: `/${n}` }).toString());
     const files = join(genDir, "uploads");
-    const env = { ...process.env, DEV_AUTH: "1", PORT: String(PORT), UPLOADS_DIR: files, FILES_DIR: files, DATABASE_URL: urls[0], DATABASE_URL_SECOND: urls[1] };
+    const env = { ...process.env, DEV_AUTH: "1", LOG_LEVEL: "info", PORT: String(PORT), UPLOADS_DIR: files, FILES_DIR: files, DATABASE_URL: urls[0], DATABASE_URL_SECOND: urls[1] };
     const base = `http://127.0.0.1:${PORT}`;
     const start = async () => {
       server = spawn("npm", ["run", "dev"], { cwd, env, stdio: "pipe", detached: true });
