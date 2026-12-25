@@ -10,7 +10,6 @@ import { type DefinitionParams, LocationLink } from "vscode-languageserver";
 import { builtinCapabilities } from "../../macros/prelude.js";
 import {
   isCapability,
-  isImplementsDecl,
   isMacroCall,
   isMemberSuffix,
   isPostfixChain,
@@ -19,14 +18,13 @@ import {
 import { envForNode, stepIntoNode, suffixType, typeOf } from "../type-system.js";
 import { plainDeclarationAt, USE_SITE_TYPES } from "./name-refs.js";
 
-/** The capability name a CST token names — the `is <name>` header item or a
- *  capability application a macro emitted — or undefined.  Capability refs
+/** The capability name a CST token names — the `is <name>` header item — or
+ *  undefined.  Capability refs
  *  resolve by name through the expander inventory, not a Langium cross-reference,
  *  so go-to-definition needs this explicit bridge. */
 function capabilityNameAt(cst: CstNode): string | undefined {
   const ast = cst.astNode;
   if (ast && isMacroCall(ast) && cst.text === ast.name) return ast.name;
-  if (ast && isImplementsDecl(ast) && ast.cap && cst.text === ast.cap) return ast.cap;
   return undefined;
 }
 

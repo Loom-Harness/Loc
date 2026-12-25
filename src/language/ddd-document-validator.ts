@@ -66,6 +66,7 @@ import {
   ruleParserOf,
   sourceTextOf,
 } from "./parse-errors.js";
+import { removedSpelling } from "./removed-spellings.js";
 import { storageConfigKey } from "./storage-config-key.js";
 
 /** The unresolved `Ok` written as a match arm's variant. */
@@ -135,6 +136,24 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
     );
   }
 
+  /** A character the language has no token for, in a spelling it dropped
+   *  (`payload P = A | B`), names the replacement like a parse error does. */
+  protected override processLexingErrors(
+    parseResult: ParseResult,
+    diagnostics: Diagnostic[],
+    options: ValidationOptions,
+  ): void {
+    const before = diagnostics.length;
+    super.processLexingErrors(parseResult, diagnostics, options);
+    const text = sourceTextOf(parseResult);
+    if (!text) return;
+    parseResult.lexerErrors.forEach((e, i) => {
+      const diagnostic = diagnostics[before + i];
+      const removed = removedSpelling(e.offset, text);
+      if (diagnostic && removed) rewrite(diagnostic, text, removed);
+    });
+  }
+
   /** A match arm `Ok => …` names no declaration: it is the success arm of an
    *  operation that answers nothing, so its unresolved name is not an error.
    *  Whether the subject is such an operation is checked on the IR. */
@@ -165,6 +184,7 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
     const text = sourceTextOf(parseResult);
     if (!text) return;
     const refined =
+      removedSpelling(first.token.startOffset, text) ??
       refineParseErrorOffset(first, text, ruleParserOf(this.coreServices)) ??
       storageConfigKey(first, text) ??
       channelTenantClause(first, text) ??
@@ -174,12 +194,7 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
       declaredFind(first, text) ??
       misplacedDeclaration(first, text);
     if (!refined) return;
-    const start = offsetToPosition(text, refined.offset);
-    diagnostic.range = {
-      start,
-      end: { line: start.line, character: start.character + refined.length },
-    };
-    diagnostic.message = refined.message;
+    rewrite(diagnostic, text, refined);
   }
 }
 
@@ -201,6 +216,22 @@ function versionMismatchDiagnostic(document: LangiumDocument, scanned: ScannedVe
     source: "loom",
     data: { code: "loom.version-mismatch" },
   };
+}
+
+/** Put a rewritten failure's position and words on the diagnostic Langium built,
+ *  which keeps its `data` (what tells a host the later phases were skipped). */
+function rewrite(
+  diagnostic: Diagnostic,
+  text: string,
+  to: { offset: number; length: number; message: string; code?: string },
+): void {
+  const start = offsetToPosition(text, to.offset);
+  diagnostic.range = {
+    start,
+    end: { line: start.line, character: start.character + to.length },
+  };
+  diagnostic.message = to.message;
+  if (to.code) diagnostic.code = to.code;
 }
 
 /** Line/character for an absolute offset.  The refinement walk works in

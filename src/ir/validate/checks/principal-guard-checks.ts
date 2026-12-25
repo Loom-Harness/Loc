@@ -102,10 +102,11 @@ export function validateStampSupport(sys: SystemIR, diags: LoomDiagnostic[]): vo
         // The `tenantOwned` capability's own `tenantId` stamp is
         // not a lifecycle stamp on an event-sourced aggregate: it stamps the
         // stream's tenant METADATA when the stream is created (see
-        // `stream-tenancy.ts`).  Every other stamp would mutate folded state.
+        // `stream-tenancy.ts`).  Every other stamp would mutate folded state;
+        // one a capability brought is `loom.capability-event-sourced`'s.
         const lifecycleStamps = stamps
           .flatMap((r) => r.assignments)
-          .filter((a) => !isTenancyStampAssignment(enriched, a));
+          .filter((a) => !a.capability && !isTenancyStampAssignment(enriched, a));
         if (enriched.persistedAs === "eventLog" && lifecycleStamps.length > 0) {
           diags.push({
             severity: "error",

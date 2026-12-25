@@ -43,13 +43,13 @@ import {
   type EventDecl,
   isAggregate,
   isApi,
+  isAppliedCapability,
   isBoundedContext,
   isCapability,
   isCriterion,
   isDeployable,
   isEventDecl,
   isFrameClause,
-  isImplementsDecl,
   isMemberSuffix,
   isNameRef,
   isObserveDecl,
@@ -146,7 +146,7 @@ const buildCapabilityRef: BuildRef = (_node, _property, _refNode, refText) =>
   ({ $refText: refText }) as never;
 
 // Side-table mechanism removed: capabilities are now first-class
-// AST members (FilterDecl / StampDecl / ImplementsDecl) spliced into
+// AST members (FilterDecl / StampDecl / AppliedCapability) spliced into
 // the host's `members[]` array, indistinguishable from user-written
 // ones.  Lowering reads structurally — see `lowerAggregate` and
 // `lowerContext` in `src/ir/lower/lower.ts`.
@@ -546,7 +546,6 @@ function isLateCall(call: MacroCall): boolean {
  *  records it on every event of the context (`expandCapability`). */
 function checkEventHeader(ev: EventDecl, doc: LangiumDocument, inv: Inventory): void {
   for (const { word, call } of wordedCalls(ev.header)) {
-    if (word === "with") continue;
     const name = call.name ?? "";
     const at = { severity: "error", node: call, property: "name" } as const;
     if (word === "has") {
@@ -622,20 +621,14 @@ function expandHost(
     }
   }
   // A capability application a macro emitted on its host (`applyCapability`, an
-  // `ImplementsDecl` member with no source text) — the same application as an
-  // `is <Cap>` item (typed-capabilities.md); `implements <Cap>` written in
-  // source parses to the same member and is refused by the removed-forms
-  // check.  Snapshot the member list because aggregate-scope expansion splices
+  // `AppliedCapability` member with no source text) — the same application as an
+  // `is <Cap>` item (typed-capabilities.md).  Snapshot the member list because aggregate-scope expansion splices
   // into it.  Only the aggregate / context hosts carry these members (an api /
   // ui does not).
   if (kind === "aggregate" || kind === "context") {
     const members = [...((host as { members?: AstNode[] }).members ?? [])];
     for (const m of members) {
-      if (!isImplementsDecl(m) || !m.cap) continue;
-      if (m.cap === REGISTRY_MARKER && m.$cstNode) {
-        refuseAuthoredRegistryMarker(host, m, "cap", doc);
-        continue;
-      }
+      if (!isAppliedCapability(m) || !m.cap) continue;
       const capDecl = inv.Capability.get(m.cap);
       if (capDecl) {
         expandCapability(capDecl, host, kind, m, doc, buildRef, inv);
@@ -663,7 +656,7 @@ const REGISTRY_MARKER = "tenantRegistry";
  *  application is refused and not applied, so the block's is the only one. */
 function writeRegistryMarker(agg: Aggregate): void {
   const marker = {
-    $type: "ImplementsDecl",
+    $type: "AppliedCapability",
     cap: REGISTRY_MARKER,
     $container: agg,
     $containerProperty: "members",
@@ -1130,7 +1123,7 @@ function expandOneCall(
 
   // Every item returned from `expand()` is now a regular AST
   // member — including capability nodes (FilterDecl / StampDecl /
-  // ImplementsDecl), which the factories produce as real members
+  // AppliedCapability), which the factories produce as real members
   // rather than tagged pseudo-members.  Flatten one level so
   // helper factories that return arrays (e.g. `contextStamp` emits
   // one node per event, returned as a tuple) can be spread or
@@ -1222,7 +1215,7 @@ function expandCapability(
   host: Aggregate | Ui | import("../language/generated/ast.js").BoundedContext | Api,
   hostKind: "aggregate" | "ui" | "context" | "api",
   // The AST node the application was written at (a `with` MacroCall or an
-  // `implements` ImplementsDecl) — used only as the diagnostic anchor.
+  // `AppliedCapability`) — used only as the diagnostic anchor.
   at: AstNode,
   doc: LangiumDocument,
   buildRef: BuildRef,
@@ -1450,7 +1443,7 @@ function spliceMembers(
   host: Aggregate | Ui | import("../language/generated/ast.js").BoundedContext | Api,
   hostKind: "aggregate" | "ui" | "context" | "api",
   members: unknown[],
-  // Diagnostic anchor: a `with` MacroCall or an `implements` ImplementsDecl.
+  // Diagnostic anchor: a header `MacroCall` or an `AppliedCapability`.
   call: AstNode,
   doc: LangiumDocument,
 ): void {
@@ -1966,6 +1959,7 @@ function factsOf(host: AstNode, inv: Inventory): MacroFacts {
     userIdType: inv.userIdType,
     userFields: inv.userFields,
     roles: [...inv.Role.keys()],
+    apis: [...inv.Api.values()].filter(isApi),
     servedLive: (context: string) => servedLive(inv, context),
   });
 }

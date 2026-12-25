@@ -1,10 +1,10 @@
-// D-DECL-HEADER: the `with` header and `implements` are removed forms.
+// Gate for D-DECL-HEADER and D-TIME-AS-EVENT (docs/decisions).
+// A spelling the language dropped is refused on the keyword the author wrote,
+// with its replacement named (`loom.removed-*`).
+
 import { describe, expect, it } from "vitest";
 import type { LspDiagnostic as Diagnostic } from "../../_helpers/diagnostics.js";
 import { parseString } from "../../_helpers/parse.js";
-
-// Window 1A: a spelling the language dropped still parses, so the error lands on
-// the keyword the author wrote and names its replacement (`loom.removed-*`).
 
 const codes = (d: Diagnostic[]): string[] => d.map((x) => String(x.code ?? "")).filter(Boolean);
 
@@ -124,6 +124,23 @@ describe("removed forms", () => {
       );
       expect(codes(unit.diagnostics)).not.toContain("loom.removed-resource-knob");
     });
+  });
+
+  it.each(['in: "Europe/Paris"', "overlap: allow"])("a timer's `%s` is refused", async (clause) => {
+    const src = (c: string): string => `
+      system S {
+        subdomain M { context C {
+          aggregate Order { code: string }
+          event Tick { at: datetime }
+        } }
+        timerSource nightly { for: Tick, cron: "0 2 * * *"${c} }
+      }
+    `;
+    const old = await parseString(src(`, ${clause}`));
+    const hit = old.diagnostics.find((d) => d.code === "loom.removed-timer-clause");
+    expect(hit?.message).toContain(`no \`${clause.split(":")[0]}:\` clause`);
+    const next = await parseString(src(""));
+    expect(codes(next.diagnostics)).not.toContain("loom.removed-timer-clause");
   });
 
   const uiSrc = (ui: string, system = ""): string => `

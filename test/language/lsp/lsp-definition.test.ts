@@ -52,7 +52,7 @@ describe("DefinitionProvider — built-in cross references", () => {
     await expectDef({
       text: `
         context Sales {
-          valueobject <|Cost|> {
+          valueObject <|Cost|> {
             amount: decimal
             currency: string
           }
@@ -73,20 +73,6 @@ describe("DefinitionProvider — built-in cross references", () => {
           aggregate Order {
             status: <|>Status
           }
-        }`,
-      index: 0,
-      rangeIndex: 0,
-    });
-  });
-
-  it("repository ... for X jumps to the Aggregate", async () => {
-    await expectDef({
-      text: `
-        context Sales {
-          aggregate <|Order|> {
-            customerId: string
-          }
-          repository Orders for <|>Order { }
         }`,
       index: 0,
       rangeIndex: 0,

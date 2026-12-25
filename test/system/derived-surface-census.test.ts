@@ -22,13 +22,14 @@ const HOMES = ["src/ir/util/derived-operations.ts", "src/ir/util/operation-shape
 const READERS = [
   "src/generator/_api/explicit-route-mount.ts",
   "src/generator/typescript/base-reader-builder.ts",
-  "src/ir/lower/lower.ts",
   "src/ir/plan/bodyless-routes.ts",
   "src/ir/plan/contract-components.ts",
   "src/ir/plan/entry-surface.ts",
   "src/ir/plan/repo-polymorphic.ts",
+  // The last derived reader: api e2e tests against a backend that serves no api
+  // are checked against the derived list.  Tests that name the api refuse those
+  // models, and delete this entry with the list.
   "src/ir/validate/checks/e2e-route-checks.ts",
-  "src/platform/hono/shared/adapters/api-client.ts",
   "src/system/e2e-render.ts",
   // Hands `frozenContractOperations` to a frozen ui's contract only.
   "src/system/index.ts",

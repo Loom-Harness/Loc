@@ -255,13 +255,12 @@ export function unappliedCapabilityFilters(proj: ProjectionIR, agg: EnrichedAggr
     agg.rowScopeSplit?.read && (q?.bypassAll || bypassed.has(TENANT_OWNED_CAPABILITY))
       ? [`the 'allow … when' rules on '${agg.name}'`]
       : [];
-  if (q?.bypassAll) return reach;
   const origins = agg.contextFilterOrigins ?? [];
   const out: string[] = [];
   const seen = new Set<string>();
   (agg.contextFilters ?? []).forEach((_pred, i) => {
     const origin = origins[i];
-    if (origin !== undefined && bypassed.has(origin)) return;
+    if (origin !== undefined && (q?.bypassAll || bypassed.has(origin))) return;
     const label = origin === undefined ? `a 'filter' on '${agg.name}'` : `'${origin}'`;
     if (seen.has(label)) return;
     seen.add(label);

@@ -30,7 +30,7 @@ const SRC = (
     user { id: guid  role: string }
     subdomain Sales {
       context Shop has handlers {
-        aggregate Order ${opts.audited ? "audited " : ""}${opts.orderWith ?? "has crud"} { code: string }
+        aggregate Order ${opts.audited ? "is changeAudited " : ""}${opts.orderWith ?? "has crud"} { code: string }
         aggregate Note has crud { text: string }
         criterion ByCode(code: string) of Order = this.code == code
         ${opts.policy === false ? "" : `policy { read Order requires ${GATE} }`}

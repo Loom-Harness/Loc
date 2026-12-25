@@ -259,19 +259,6 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(codes(errors)).not.toContain("loom.abstract-aggregate-contains");
   });
 
-  it("refuses a hand-written repository for an abstract base (loom.removed-repository)", async () => {
-    const { errors } = await parse(`
-      context T {
-        abstract aggregate Party { name: string }
-        aggregate Customer extends Party { creditLimit: decimal }
-        repository Parties for Party { }
-      }
-    
-language Domain { term Party { plural: Parties } term Customer { plural: Customers } }
-`);
-    expect(codes(errors)).toContain("loom.removed-repository");
-  });
-
   it("derives ownTable for an eventLog concrete of a sharedTable base — no entry, no error", async () => {
     // An event stream has no row to share with the base, so the concrete's
     // `ownTable` is derived rather than written (a binding entry naming an

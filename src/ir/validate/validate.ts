@@ -24,6 +24,7 @@ import {
 } from "./checks/body-stmt-vocabulary.js";
 import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
+import { validateCapabilitiesOnEventSourced } from "./checks/capability-event-sourced-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
 import { validateContextRootNames } from "./checks/context-root-name-checks.js";
 import { validateContractNames } from "./checks/contract-name-checks.js";
@@ -605,6 +606,7 @@ function validateLoomModelIn(
     validateNamedLifecycleDropped(c, diags);
     validateUnmappedErrorStatuses(c, diags);
     validateReservedStructuralErrorNames(c, diags);
+    validateCapabilitiesOnEventSourced(c, diags);
     validateSavePreconditions(c, loom, diags);
     validateAppendOnlyWrites(c, diags);
     validateObservers(c, loom, systemOfContext.get(c), diags);

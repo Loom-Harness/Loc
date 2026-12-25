@@ -1,3 +1,5 @@
 {
-  "test/behavioral/frame-ui.ddd :: ir-differs": {"n": 34, "why": "(the gated Console and Audit pages and the footer Nav add six) UI builder calls (Frame / Nav / NavSection / NavLink / Anchor / Text and the MainNav component call) lower to a component record rec:<Primitive> where the pass types a slot, in the page and component bodies and the `frame:` regions: the page-body IR representation"}
+  "test/behavioral/frame-ui.ddd :: ir-differs": {"n": 40, "why": "(the gated Console and Audit pages and the footer Nav add six) UI builder calls (Frame / Nav / NavSection / NavLink / Anchor / Text and the MainNav component call) lower to a component record rec:<Primitive> where the pass types a slot, in the page and component bodies and the `frame:` regions: the page-body IR representation; the Share component and the Buttons and Texts around it add six"},
+  "test/behavioral/frame-ui.ddd :: nobody-knows": {"n": 1, "why": "a component calling its `action(T)` parameter (`onShare(channel)`): the pass has no type for the call", "issue": "#8560"},
+  "test/behavioral/frame-ui.ddd :: unknown{unresolved-name}": {"n": 1, "why": "a component calling its `action(T)` parameter (`onShare(channel)`): the pass has no type for the call", "issue": "#8560"}
 }

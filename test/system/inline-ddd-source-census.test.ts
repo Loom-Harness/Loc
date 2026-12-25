@@ -62,6 +62,40 @@ const DELIBERATELY_UNPARSEABLE: readonly { file: string; contains?: string; why:
     why: "every fixture puts a declaration in the wrong scope — the parse error's rewrite is the subject",
   },
   {
+    file: "test/cli/codemod-binding-layout.test.ts",
+    why: "the codemod rewrites header and scalar layout clauses, which no longer parse; its inputs are written in them",
+  },
+  {
+    file: "test/language/parsing/tenancy.test.ts",
+    contains: "crossTenant",
+    why: "writes a spelling the language dropped, which no longer parses — its refusal is the subject",
+  },
+  {
+    file: "test/language/validation/resource-layout.test.ts",
+    contains: "use: pg, shape: document }",
+    why: "writes a spelling the language dropped, which no longer parses — its refusal is the subject",
+  },
+  {
+    file: "test/language/validation/tenancy.test.ts",
+    contains: "tenancy by user.orgId",
+    why: "writes a spelling the language dropped, which no longer parses — its refusal is the subject",
+  },
+  {
+    file: "test/system/diagnostic-firing-census.test.ts",
+    contains: "as tenant o {",
+    why: "writes a spelling the language dropped, which no longer parses — its refusal is the subject",
+  },
+  {
+    file: "test/system/diagnostic-firing-census.test.ts",
+    contains: "tenancy by user.tenantId of Org",
+    why: "writes a spelling the language dropped, which no longer parses — its refusal is the subject",
+  },
+  {
+    file: "test/system/diagnostic-firing-census.test.ts",
+    contains: "channel Live: C.Lifecycle",
+    why: "writes a spelling the language dropped, which no longer parses — its refusal is the subject",
+  },
+  {
     file: "test/language/parsing/channel-tenant-clause.test.ts",
     why: "every fixture writes a `tenant:` key where none parses — the parse error's rewrite is the subject",
   },

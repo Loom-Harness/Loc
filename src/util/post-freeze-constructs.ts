@@ -147,6 +147,10 @@ const SORTED = [
    *  carries the tenant in the query, which the route reads
    *  (\`src/ir/plan/link-tenant.ts\`). */
   "param:linkTenant@route",
+  /** A level rule that narrows (`own`, `when`, `where`) on an aggregate with no
+   *  tenant: its floor is every row, so the caller's reach is a filter of its
+   *  own (`AggregateIR.reachSlot`). */
+  "policy:levelWithoutTenant@context",
   /** The registry rung (`allow [write] on <Registry> when …`): the callers
    *  its `when` admits reach every tenant's registry row, an arm of the row scope
    *  that stands without the tenant floor (`src/ir/util/row-scope.ts`). */

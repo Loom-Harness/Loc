@@ -43,8 +43,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `stamp` block writes.  An aggregate's `activeUniqueKey` is absent on every
   // aggregate but the system's membership table.  An aggregate's
   // `rowScopeSplit` is absent where no level rule narrows its rows, and each of
-  // its two halves where none narrows that access.
-  "aggregate.ts": 30,
+  // its two halves where none narrows that access.  Its `reachSlot` is absent
+  // where the reach has a tenant floor to sit on, or no rule narrows a read.
+  "aggregate.ts": 31,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -132,11 +133,11 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // tenancy registry, the tenancy block's two bindings (a block may bind
   // neither, and a system may declare no block) and the membership entry's
   // `inviteTtl:` (absent = the default lifetime) and `founderRole:` (absent =
-  // a founded tenant invites nobody), a timer's inert clauses, and a storage's instance /
+  // a founded tenant invites nobody), and a storage's instance /
   // connection (absent = derived by the orchestrator), the system's
   // `adapters` (absent when it declares none) and an adapter's `use:` storage
   // (absent when it reaches no `restApi`).
-  "system.ts": 33,
+  "system.ts": 31,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.  A promise's `sweepNotRun` is absent wherever the

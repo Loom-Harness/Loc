@@ -183,6 +183,15 @@ export const R = {
   streamDenyByFixture:
     "`policy deny` over an event stream, decided on the folded row for every caller; the fixture's " +
     "own `test e2e` asserts the 404 and the empty list",
+  /** COVERED (by the fixture).  A `policy` level rule on data with no tenant
+   *  opens rows by the caller's role and id.  The harness's two identities have
+   *  neither a role the fixture declares nor a row of their own, so the
+   *  fixture's `test e2e` names its own callers and asserts what each one is
+   *  refused (404 or an empty list). */
+  levelRuleByFixture:
+    "`policy` level rule on data with no tenant, decided by the caller's role and id: the " +
+    "fixture's own `test e2e` drives the refused callers (404, an empty list) and the " +
+    "admitted ones",
   /** COVERED (by the fixture).  The gate reads the call's own arguments, not
    *  who is calling: a second principal is refused or admitted exactly as the
    *  first.  The fixture's own `test e2e` drives the refused (403) and the
