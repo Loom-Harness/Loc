@@ -536,6 +536,13 @@ get-quote-handler-impl.ts: error TS2339: Property 'save' does not exist on type 
 `ctx.repositories` is all a hand-written body reads from. A projection's rows or a
 workflow's instances are read by a handler written in the model.
 
+Who the caller is cannot be changed either: `ctx.currentUser`, and the lists in it, are
+read-only, and an assignment past the compiler fails with a 500.
+
+```
+put-handler-impl.ts: error TS2540: Cannot assign to 'role' because it is a read-only property.
+```
+
 To adapt a body written before this:
 
 ```ts

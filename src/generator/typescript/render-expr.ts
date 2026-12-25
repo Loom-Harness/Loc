@@ -191,13 +191,15 @@ export function ownListOf(text: string, e: ExprIR, type: TypeIR): string {
 export const readOnlyListType = (rendered: string, type: TypeIR): string =>
   listKind(type) === undefined ? rendered : `readonly ${rendered}`;
 
-/** The list `e` reads off something it may not change (a value object, a part, a row held
- *  read-only): one that is there, or one that may be absent. */
+/** The list `e` reads off something it may not change (the caller, a value object, a part, a
+ *  row held read-only): one that is there, or one that may be absent. */
 function heldList(e: ExprIR, ctx: TsRenderContext): "list" | "optional" | undefined {
   let type: TypeIR | undefined;
   if (e.kind === "member") {
     const { receiverType } = e;
+    const from = unparen(e.receiver);
     const held =
+      (from.kind === "ref" && from.refKind === "current-user") ||
       receiverType.kind === "valueobject" ||
       (receiverType.kind === "entity" &&
         (receiverType.declKind === "part" || ctx.readOnlyRows?.has(receiverType.name)));
