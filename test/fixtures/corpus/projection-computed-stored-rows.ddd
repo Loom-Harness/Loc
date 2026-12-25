@@ -71,33 +71,33 @@ system ComputedStoredRows {
   }
 
   test e2e "a select computes on the domain values of a stored row" against d {
-    let p = api.parcels.create({ name: "Crate" })
-    api.parcels.weigh(p, { rate: 1.5, due: money("2.50"), fee: { amount: "7.25", code: "HVY" } })
-    let first = api.quotes.list().first()
+    let p = ShopApi.createParcel(name: "Crate")
+    ShopApi.weighParcel(id: p.id, rate: 1.5, due: money("2.50"), fee: { amount: "7.25", code: "HVY" })
+    let first = ShopApi.listQuotes().items.first()
     expect(first.parcel).toBe(p.id)
     expect(first.code).toBe("HVY")
     expect(first.charged).toBe("7.2500")
     expect(first.twice).toBe("5.0000")
     expect(first.half).toBe(3)
     expect(first.dear).toBe(false)
-    let bill = api.bills.list().first()
+    let bill = ShopApi.listBills().items.first()
     expect(bill.code).toBe("HVY")
     expect(bill.twice).toBe("5.0000")
   }
 
   test e2e "a cleared value object leaves none of its columns behind" against d {
-    let p = api.parcels.create({ name: "Case" })
-    api.parcels.weigh(p, { rate: 1, due: money("6"), fee: { amount: "1", code: "OLD" } })
-    expect(api.tariff.byKey(p).fee.code).toBe("OLD")
-    api.parcels.weigh(p, { rate: 1, due: money("6"), fee: null })
-    expect(api.tariff.byKey(p).fee).toBe(null)
-    expect(api.tariff.list().count()).toBeGreaterThanOrEqual(1)
-    expect(api.billing.instance(p).due).toBe("6.0000")
-    expect(api.billing.instances().count()).toBeGreaterThanOrEqual(1)
-    api.parcels.update(p, { name: "Box" })
-    expect(api.parcels.getById(p).name).toBe("Box")
-    expect(api.parcels.all().total).toBeGreaterThanOrEqual(1)
-    api.parcels.destroy(p)
+    let p = ShopApi.createParcel(name: "Case")
+    ShopApi.weighParcel(id: p.id, rate: 1, due: money("6"), fee: { amount: "1", code: "OLD" })
+    expect(ShopApi.getTariff(key: p.id).fee.code).toBe("OLD")
+    ShopApi.weighParcel(id: p.id, rate: 1, due: money("6"), fee: null)
+    expect(ShopApi.getTariff(key: p.id).fee).toBe(null)
+    expect(ShopApi.listTariff().items.count()).toBeGreaterThanOrEqual(1)
+    expect(ShopApi.getBillingInstance(id: p.id).due).toBe("6.0000")
+    expect(ShopApi.listBillingInstances().items.count()).toBeGreaterThanOrEqual(1)
+    ShopApi.updateParcel(id: p.id, name: "Box")
+    expect(ShopApi.getParcelById(id: p.id).name).toBe("Box")
+    expect(ShopApi.listParcels().total).toBeGreaterThanOrEqual(1)
+    ShopApi.destroyParcel(id: p.id)
   }
 }
 

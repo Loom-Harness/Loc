@@ -50,6 +50,7 @@ import * as e2e from "./messages/e2e.js";
 import * as eventing from "./messages/eventing.js";
 import * as frame from "./messages/frame.js";
 import * as frontends from "./messages/frontends.js";
+import * as gateway from "./messages/gateway.js";
 import * as hosted from "./messages/hosted.js";
 import * as intrinsics from "./messages/intrinsics.js";
 import * as lifecycle from "./messages/lifecycle.js";
@@ -115,6 +116,7 @@ export const MESSAGE_FAMILIES = {
   intrinsics,
   ui,
   frame,
+  gateway,
   page,
   requirements,
   testing,
@@ -155,6 +157,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...intrinsics.messages,
   ...ui.messages,
   ...frame.messages,
+  ...gateway.messages,
   ...page.messages,
   ...requirements.messages,
   ...testing.messages,

@@ -1,0 +1,4 @@
+{
+  "test/ir/e2e-payload-contract.test.ts#40cdd5df40 :: nobody-knows": {"n": 2, "why": "a page calling a file-level component (`TaskActions`): the pass does not resolve file-level components", "issue": "#6138"},
+  "test/ir/e2e-payload-contract.test.ts#40cdd5df40 :: unknown{unresolved-member}": {"n": 2, "why": "re-keyed after the window-1A merge"}
+}

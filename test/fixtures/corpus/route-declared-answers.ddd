@@ -54,27 +54,27 @@ system RouteDeclaredAnswers {
   }
 
   test e2e "a union result answers its declared 201 and an omitted field takes its default" against d {
-    let made = api.sales.publisher({ title: "a" })
+    let made = ShopApi.publisher(title: "a")
     expect(made.type).toBe("Published")
     expect(made.rank).toBe(3)
-    expect(made.tone).toBe("Calm")
-    expect(api.sales.publisher({ title: "b", rank: 9, tone: "Loud" }).rank).toBe(9)
+    expect(made.tone).toBe(Calm)
+    expect(ShopApi.publisher(title: "b", rank: 9, tone: Loud).rank).toBe(9)
 
-    let quoted = api.sales.quoting({ offset: 5 })
+    let quoted = ShopApi.quoting(offset: 5)
     expect(quoted.total).toBe(25)
     expect(quoted.tones.length).toBe(1)
     expect(quoted.prices.length).toBe(1)
     expect(quoted.open).toBe(true)
     expect(quoted.note).toBe("none")
-    expect(api.sales.quoting({ limit: 1, open: false }).open).toBe(false)
+    expect(ShopApi.quoting(limit: 1, open: false).open).toBe(false)
 
-    let low = api.articles.create({ title: "low", rank: 1 })
-    let high = api.articles.create({ title: "high", rank: 5 })
-    expect(api.articles.getById(low).rank).toBe(1)
-    expect(api.articles.getById(high).rank).toBe(5)
-    expect(api.sales.rankedArticles({ }).items.length).toBe(1)
-    expect(api.sales.rankedArticles({ least: 1 }).items.length).toBe(2)
-    expect(api.articles.all().items.length).toBe(2)
+    let low = ShopApi.createArticle(title: "low", rank: 1)
+    let high = ShopApi.createArticle(title: "high", rank: 5)
+    expect(ShopApi.getArticleById(id: low.id).rank).toBe(1)
+    expect(ShopApi.getArticleById(id: high.id).rank).toBe(5)
+    expect(ShopApi.rankedArticles().items.length).toBe(1)
+    expect(ShopApi.rankedArticles(least: 1).items.length).toBe(2)
+    expect(ShopApi.listArticles().items.length).toBe(2)
   }
 }
 

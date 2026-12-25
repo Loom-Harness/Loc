@@ -1860,9 +1860,9 @@ the conforming backends, and the fix that established it.
   append lost the `(stream_id, version)` race.
 - **Trigger.** `concurrency-conflict.ddd`: read a note, update it with
   `If-Match` set to the version read, then update again with that same — now
-  stale — version. The e2e call spells it `api.notes.update(n, body, { ifMatch:
-  read.version })`; the third argument sends `If-Match: "<v>"`, and any other
-  shape is refused (`loom.e2e-call-options`) rather than dropped.
+  stale — version. The e2e call spells it `NotesApi.updateNote(id: n.id, …,
+  ifMatch: read.version)`, which sends `If-Match: "<v>"`; on an operation whose
+  route reads no such header it is refused (`loom.e2e-call-argument`).
 - **The ruling (M-T6.91).** Node's sentence is canonical, the same call RS-27
   made for the 404-by-id: it names *what* conflicted. When ruled, node raised
   `ConcurrencyError(aggregate, id)` while .NET (EF and Dapper), java, python and
@@ -2057,7 +2057,7 @@ the conforming backends, and the fix that established it.
   backend's real renderer) plus **behavioral** (`wire-golden/intrinsics.json`).
 
 ### RS-45 · An audit entry's `actor` is the principal's declared `user` shape — by declared name, nothing else — or null
-- **Guarantee.** The `actor` an `audited` command records — and its entity
+- **Guarantee.** The `actor` a change-audited aggregate's command records — and its entity
   history (`GET /<aggregates>/{id}/history`) serves — is the request principal
   projected onto the system's declared `user { … }` fields, keyed by the
   declared names: exactly the body `/api/auth/me` answers. No undeclared claim,
@@ -2065,7 +2065,7 @@ the conforming backends, and the fix that established it.
   casing. `null` when no principal is bound, which is always the case on a
   deployable with no auth.
 - **Trigger.** `test/fixtures/corpus/field-mask.ddd` — `auth: required`,
-  `user { id, role, permissions }`, an aggregate-wide `audited` aggregate;
+  `user { id, role, permissions }`, a change-audited aggregate;
   create, the audited `promote`, the crud update, then the history read as
   the dev-stub principal, whose injected claims carry two keys the `user` block
   does not declare (`tenantId`, `orgId`). The auth-less null actor is

@@ -478,9 +478,11 @@ function emitPage(p: PageSpec): string {
     `    page ${p.name} {\n` + `      route: "${p.route}"\n` + `      title: "${p.title}"\n`;
   const body =
     p.kind === "board"
-      ? `      body: Stack {\n` +
+      ? `      state { pageNum: int = 1 }\n` +
+        `      body: Stack {\n` +
         `        Heading { "${p.title}", level: 2 },\n` +
-        `        QueryView { of: A.list${p.agg}(), data: rows => Table { rows: rows, Column { "Id", r => r.id } } }\n` +
+        `        QueryView { of: A.list${p.agg}(page: pageNum, pageSize: 20), paged: true,\n` +
+        `          data: rows => Table { rows: rows.items, page: pageNum, serverPaged: true, totalPages: rows.totalPages, Column { "Id", r => r.id } } }\n` +
         `      }\n`
       : p.kind === "new"
         ? `      body: Card { "${p.title}", CreateForm { A.create${p.agg} } }\n`

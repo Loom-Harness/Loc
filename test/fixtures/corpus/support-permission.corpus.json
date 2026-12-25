@@ -13,7 +13,6 @@
   "apiCaller": {
     "//": "The fixture's subject is the registry rung asked by permission; the membership surface, the registry's other crud routes and the access-record reads are driven by `tenant-membership`, `effective-permissions` and `access-record`.",
     "uncalled": {
-      "route:GET /api/projections/my_org": "autoFindAll",
       "route:GET /api/orgs/search": "declaredFind",
       "route:POST /api/member_erasures": "create",
       "route:GET /api/member_erasures/{id}": "getById",
@@ -32,7 +31,8 @@
       "route:DELETE /api/orders/{id}": "destroy",
       "route:GET /api/workflows/member_erase_everywhere/instances": "autoFindAll",
       "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
-      "route:GET /api/me/memberships": "autoFindAll"
+      "route:GET /api/me/memberships": "autoFindAll",
+      "route:GET /api/projections/my_org": "unwritten"
     }
   },
   "authzGate": {

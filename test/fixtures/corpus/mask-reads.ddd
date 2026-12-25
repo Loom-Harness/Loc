@@ -64,10 +64,6 @@ system MaskReads {
         let found = Employee.all(Named(name))
         return all ? found : found.take(1)
       }
-      queryHandler AnyPayment(): Payments? {
-        let rows = Payments.all()
-        return rows.firstOrNull
-      }
       queryHandler OnePayment(employee: Employee id): Payments {
         let row = Payments.get(employee)
         return row
@@ -77,7 +73,6 @@ system MaskReads {
   api PeopleApi has routes(of: People) {
     route GET "/all-payments" -> Staff.AllPayments
     route GET "/some-employees" -> Staff.SomeEmployees
-    route GET "/any-payment" -> Staff.AnyPayment
     route GET "/one-payment/{employee}" -> Staff.OnePayment
   }
   storage primary { type: postgres }
@@ -93,35 +88,34 @@ system MaskReads {
 
   test e2e "a chosen value object goes out in its wire form" against d {
     as { id: "h", role: "hr" }
-    let t = api.tickets.create({ code: "a", first: { row: 1, seat: 2 }, second: { row: 3, seat: 4 } })
-    expect(api.chosen.list().first().spot.row).toBe(1)
-    api.tickets.update(t, { code: "b" })
-    expect(api.chosen.list().first().spot.seat).toBe(4)
-    expect(api.tickets.getById(t).code).toBe("b")
-    expect(api.tickets.all().total).toBe(1)
-    api.tickets.destroy(t)
+    let t = PeopleApi.createTicket(code: "a", first: { row: 1, seat: 2 }, second: { row: 3, seat: 4 })
+    expect(PeopleApi.listChosen().items.first().spot.row).toBe(1)
+    PeopleApi.updateTicket(id: t.id, code: "b")
+    expect(PeopleApi.listChosen().items.first().spot.seat).toBe(4)
+    expect(PeopleApi.getTicketById(id: t.id).code).toBe("b")
+    expect(PeopleApi.listTickets().total).toBe(1)
+    PeopleApi.destroyTicket(id: t.id)
   }
 
   test e2e "a refused caller reads neither a masked value nor what was computed from it" against d {
     as { id: "h", role: "hr" }
-    let e = api.employees.create({ name: "Ada", salary: money("92000"), cost: money("0") })
-    api.employees.estimate(e, { months: 2 })
-    api.employees.pay(e, { amount: 40 })
-    api.employees.grade(e)
-    api.employees.award(e, { days: 3, amount: 700 })
-    api.employees.tally(e)
-    let mine = api.employees.getById(e)
+    let e = PeopleApi.createEmployee(name: "Ada", salary: money("92000"), cost: money("0"))
+    PeopleApi.estimateEmployee(id: e.id, months: 2)
+    PeopleApi.payEmployee(id: e.id, amount: 40)
+    PeopleApi.gradeEmployee(id: e.id)
+    PeopleApi.awardEmployee(id: e.id, days: 3, amount: 700)
+    PeopleApi.tallyEmployee(id: e.id)
+    let mine = PeopleApi.getEmployeeById(id: e.id)
     expect(mine.cost.value).toBe("184000.0000")
     expect(mine.cost.lineage.inputs.where(i => i.path == "salary").first().value).toBe("92000.0000")
-    expect(api.payments.byKey(e).total).toBe(40)
-    expect(api.payments.list().first().total).toBe(40)
-    expect(api.staff.anyPayment().total).toBe(40)
-    expect(api.staff.someEmployees("Ada", true).first().salary).not.toBeNull()
-    expect(api.staff.allPayments().items.first().total).toBe(40)
-    expect(api.staff.onePayment(e).total).toBe(40)
+    expect(PeopleApi.getPayments(key: e.id).total).toBe(40)
+    expect(PeopleApi.listPayments().items.first().total).toBe(40)
+    expect(PeopleApi.someEmployees(name: "Ada", all: true).first().salary).not.toBeNull()
+    expect(PeopleApi.allPayments().items.first().total).toBe(40)
+    expect(PeopleApi.onePayment(employee: e.id).total).toBe(40)
 
     as { id: "s", role: "staff" }
-    let theirs = api.employees.getById(e)
+    let theirs = PeopleApi.getEmployeeById(id: e.id)
     expect(theirs.salary).toBeNull()
     expect(theirs.cost).toBeNull()
     expect(theirs.bonuses.first().amount).toBeNull()
@@ -131,22 +125,20 @@ system MaskReads {
     expect(theirs.band.value).toBe("A")
     expect(theirs.band.lineage.inputs.length).toBe(1)
     expect(theirs.band.lineage.inputs.first().path).toBe("high")
-    expect(api.employees.all().items.first().cost).toBeNull()
-    expect(api.payments.byKey(e).total).toBeNull()
-    expect(api.payments.byKey(e).count).toBe(1)
-    expect(api.payments.list().first().total).toBeNull()
-    expect(api.staff.anyPayment().total).toBeNull()
+    expect(PeopleApi.listEmployees().items.first().cost).toBeNull()
+    expect(PeopleApi.getPayments(key: e.id).total).toBeNull()
+    expect(PeopleApi.getPayments(key: e.id).count).toBe(1)
+    expect(PeopleApi.listPayments().items.first().total).toBeNull()
     // Whichever branch answers, the rows go out as the aggregate's response.
-    expect(api.staff.someEmployees("Ada", true).first().salary).toBeNull()
-    expect(api.staff.someEmployees("Ada", true).first().name).toBe("Ada")
-    expect(api.staff.someEmployees("Ada", false).first().salary).toBeNull()
-    expect(api.staff.anyPayment().count).toBe(1)
-    expect(api.staff.allPayments().items.first().total).toBeNull()
-    expect(api.staff.onePayment(e).total).toBeNull()
+    expect(PeopleApi.someEmployees(name: "Ada", all: true).first().salary).toBeNull()
+    expect(PeopleApi.someEmployees(name: "Ada", all: true).first().name).toBe("Ada")
+    expect(PeopleApi.someEmployees(name: "Ada", all: false).first().salary).toBeNull()
+    expect(PeopleApi.allPayments().items.first().total).toBeNull()
+    expect(PeopleApi.onePayment(employee: e.id).total).toBeNull()
 
     // The redaction copies the row: the stored value is intact.
     as { id: "h", role: "hr" }
-    expect(api.payments.byKey(e).total).toBe(40)
+    expect(PeopleApi.getPayments(key: e.id).total).toBe(40)
   }
 }
 

@@ -56,7 +56,7 @@ const STALE: readonly (readonly [RegExp, string])[] = [
 
 describe("the fix a diagnostic suggests", () => {
   it("has models to try", () => {
-    expect(cases.length).toBeGreaterThanOrEqual(53);
+    expect(cases.length).toBeGreaterThanOrEqual(51);
   });
 
   it.each(cases)("$key: the message gives the advice, and following it works", async (c) => {

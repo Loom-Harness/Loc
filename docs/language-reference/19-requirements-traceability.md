@@ -231,8 +231,8 @@ type Targetable = Subdomain | BoundedContext | Aggregate | EntityPart | ValueObj
                 | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
                 | DomainService | DomainServiceOperation | Channel | ChannelSource | Storage | Resource
                 | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl | StepStmt
-                | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction | Layout
-                | LayoutNamedSlot | Capability | UserField;
+                | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction
+                | Capability | UserField;
 ```
 
 Both `entitles` and `covers` take **qualified cross-references** to any named declaration of the model — a subdomain, a context, an aggregate, a field, a named invariant or precondition, a policy, a handler, a projection, a workflow, a deployable, a page. They resolve through Loom's qualified-name index, so they are real symbols (go-to-definition, find-references, rename, edit-time validation) — not magic strings. A rename rewrites the one segment of each qualified reference that spells the renamed declaration. The qualified name is the path of named ancestors and **omits the enclosing `system`** (a reference reads the same regardless of which system ships the symbol); what sits directly in `system` — deployables, apis, uis, storage — resolves by its bare name (`apiNode`), a page by its ui and area (`Admin.Home`). `LooseName` segments mean a symbol whose name is a reserved word — e.g. a `deployable api { … }` — is still addressable.

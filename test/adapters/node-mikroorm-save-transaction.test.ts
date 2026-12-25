@@ -20,7 +20,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 function sys(shape: string): string {
   return `
   system S {
-    subdomain D { context C {
+    subdomain D { context C has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         total: int
         tags: Tag id[]

@@ -1,14 +1,16 @@
-// A `create` call with a second argument that is no options record.
+// The detail page of no row.
 system S {
   subdomain D { context C has handlers {
-    aggregate Widget has crud { code: string }
+    aggregate Order has crud { code: string  operation close() { } }
   } }
+  api A has routes(of: D)
+  ui W has scaffold(subdomains: [D], api: [A]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4103, serves: none
-}
-  test e2e "t" against d {
-    let w = api.widgets.create({ code: "a" }, 7)
+  deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable w { platform: web, design: shadcn, targets: d, ui: W { A: d }, port: 4001 }
+  test e2e "t" against w {
+    let o = ui.orders.getById()
   }
 }
-language Domain { term Widget { plural: Widgets } }
+language Domain { term Order { plural: Orders } }

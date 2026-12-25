@@ -605,7 +605,7 @@ const __frameworkProbesRun = async (dispatch, opts = {}) => {
   }
   await __emptyCommandBodyProbes(dispatch);
   await __twoWriterProbe(dispatch);
-  if (opts.files?.collection) await __fileRoundTripProbe(origin, opts.files, (opts.filesBase ?? "") + "/files");
+  if (opts.files?.collection) await __fileRoundTripProbe(origin, { ...opts.files, files: (opts.filesBase ?? "") + "/files" });
 };
 
 // ── the stored-file probe ──────────────────────────────────────────────────
@@ -619,7 +619,7 @@ const __frameworkProbesRun = async (dispatch, opts = {}) => {
 // \`target\` names the routes (registers.mjs \`FILE_ROUND_TRIPS\`).  Off the
 // recorder: a minted key is random, and the subject is what comes back, not
 // how a stranger's golden spells it.
-const __fileRoundTripProbe = async (origin, target, files) => {
+const __fileRoundTripProbe = async (origin, target) => {
   const problems = [];
   const send = async (method, path, body, contentType = "application/json") => {
     const headers = { ...__authHeaders, ...(body === undefined ? {} : { "content-type": contentType }) };
@@ -630,7 +630,7 @@ const __fileRoundTripProbe = async (origin, target, files) => {
     return { status: r?.response?.status ?? 0, text, json };
   };
   const upload = async (content) => {
-    const r = await send("POST", files,
+    const r = await send("POST", target.files,
       '--loomb\\r\\nContent-Disposition: form-data; name="file"; filename="spec.txt"\\r\\nContent-Type: text/plain\\r\\n\\r\\n' + content + "\\r\\n--loomb--\\r\\n",
       "multipart/form-data; boundary=loomb");
     if (r.status !== 201 || typeof r.json?.key !== "string") problems.push("upload answered " + r.status + " " + r.text);
@@ -653,7 +653,7 @@ const __fileRoundTripProbe = async (origin, target, files) => {
     ]) {
       if (!same(row?.[target.field], ref)) problems.push(when + ": read " + where + " answered " + r.status + " " + r.text);
     }
-    const bytes = await send("GET", files + "/" + ref.key);
+    const bytes = await send("GET", target.files + "/" + ref.key);
     if (bytes.status !== 200 || bytes.text !== content) problems.push(when + ": the bytes answered " + bytes.status + " " + bytes.text);
   };
   const first = await upload("first file");

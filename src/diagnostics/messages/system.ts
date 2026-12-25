@@ -25,7 +25,6 @@ export const segments = [
   "storage",
   "capability",
   "cache",
-  "gateway",
 ] as const;
 
 /** The parameters of a diagnostic about one entry of a binding's layout map. */
@@ -33,9 +32,7 @@ type LayoutEntryParams = { name: unknown; clause: unknown; aggregate: unknown };
 
 export const messages = {
   "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
-    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` and drops its result.  A write's ` +
-    `result is matched, so the page says what happens on each outcome: ` +
-    `\`match await ${p.api}.${p.operation}(…) { … }\`, with \`Ok => …\` for one that returns nothing.`,
+    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` and drops its result.  A write's result is matched, so the page says what happens on each outcome: \`match await ${p.api}.${p.operation}(…) { … }\` for an operation, with \`Ok => …\` for one that returns nothing; a create or a delete goes through \`CreateForm\` / \`DestroyForm\`.`,
   "loom.api-use-not-a-call": (p: { name: unknown }) =>
     `\`use ${p.name} = …\` names a call on an api operation, \`<Api>.<operation>(args)\`, ` +
     `as in \`use order = SalesApi.getOrderById(id: id)\`; its parts read as ` +
@@ -234,46 +231,6 @@ export const messages = {
     reason: unknown;
     avail: unknown;
   }) => `'${p.name}: ${p.value}' on deployable '${p.dName}' ${p.reason}. ${p.avail}`,
-  "loom.gateway-gathers-misplaced": (p: { name: unknown; platform: unknown; gateways: unknown }) =>
-    `'gathers:' on deployable '${p.name}' (platform '${p.platform}') is only valid on a gateway deployable (${p.gateways}).`,
-  "loom.gateway-gathers-missing": (p: { name: unknown }) =>
-    `Gateway deployable '${p.name}' gathers nothing.  List the web deployables it serves: 'gathers: [ web at "/" ]'.`,
-  "loom.gateway-clause-invalid": (p: { name: unknown; clause: unknown }) =>
-    `Gateway deployable '${p.name}' declares '${p.clause}:', but a gateway hosts no context, ui, api or data source of its own; it only serves the web deployables its 'gathers:' lists.  Move '${p.clause}:' to the deployable that owns it.`,
-  "loom.gateway-path-invalid#leading-slash": (p: { name: unknown; path: unknown }) =>
-    `Gateway '${p.name}' serves a part at '${p.path}', which does not start with '/'.  Write it as '/${p.path}'.`,
-  "loom.gateway-path-invalid#trailing-slash": (p: { name: unknown; path: unknown }) =>
-    `Gateway '${p.name}' serves a part at '${p.path}', which ends in '/'.  Only the root path '/' ends in a slash; drop the trailing one.`,
-  "loom.gateway-path-invalid#segment": (p: { name: unknown; path: unknown; segment: unknown }) =>
-    `Gateway '${p.name}' serves a part at '${p.path}', whose segment '${p.segment}' is not a plain path segment.  A segment is letters, digits, '-', '_', '.' or '~', and is neither empty, '.' nor '..'.`,
-  "loom.gateway-path-invalid#reserved": (p: { name: unknown; path: unknown; prefix: unknown }) =>
-    `Gateway '${p.name}' serves a part at '${p.path}', under '${p.prefix}', which the gateway keeps for itself: '/api' routes to its parts' backend and '/_gateway' is its own probe and apps list.  Pick another path.`,
-  "loom.gateway-path-duplicate": (p: {
-    name: unknown;
-    path: unknown;
-    first: unknown;
-    second: unknown;
-  }) =>
-    `Gateway '${p.name}' serves both '${p.first}' and '${p.second}' at '${p.path}'.  Give each part its own path.`,
-  "loom.gateway-part-duplicate": (p: { name: unknown; part: unknown }) =>
-    `Gateway '${p.name}' lists '${p.part}' more than once in 'gathers:'.  A deployable is served under one path.`,
-  "loom.gateway-apps-misplaced": (p: { name: unknown; platform: unknown; gateways: unknown }) =>
-    `'apps { … }' on deployable '${p.name}' (platform '${p.platform}') is only valid on a gateway deployable (${p.gateways}): the list of apps belongs to the front door that serves them.`,
-  "loom.gateway-app-not-gathered": (p: { name: unknown; part: unknown }) =>
-    `Gateway '${p.name}' lists app '${p.part}', which its 'gathers:' does not serve.  Gather it ('${p.part} at "/…"') or drop it from 'apps'.`,
-  "loom.gateway-app-duplicate": (p: { name: unknown; part: unknown }) =>
-    `Gateway '${p.name}' lists app '${p.part}' more than once in 'apps'.  List each app once.`,
-  "loom.gateway-part-not-web": (p: {
-    name: unknown;
-    part: unknown;
-    platform: unknown;
-    frontends: unknown;
-  }) =>
-    `Gateway '${p.name}' gathers '${p.part}' (platform '${p.platform}'), which is not a web frontend.  A gateway serves frontend deployables (${p.frontends}); a backend is reached through the frontends that target it.`,
-  "loom.gateway-targets-mixed": (p: { name: unknown; targets: unknown }) =>
-    `Gateway '${p.name}' gathers parts that target different backends (${p.targets}).  Every part of a gateway targets the same backend, so one session and one '/api' serve them all.`,
-  "loom.gateway-part-shared": (p: { part: unknown; gateways: unknown }) =>
-    `Deployable '${p.part}' is gathered by more than one gateway (${p.gateways}).  A web deployable sits behind one front door.`,
   "loom.targets-misplaced": (p: { frontends: unknown }) =>
     `'targets:' is only valid on a frontend deployable (${p.frontends}).`,
   "loom.platform-unknown": (p: { raw: unknown; name: unknown; menu: unknown }) =>
@@ -586,6 +543,14 @@ export const messages = {
   "loom.capability-shadowed-by-macro#planned": (p: { name: unknown }) =>
     `capability '${p.name}' takes the name of a stdlib macro planned after version 1, and 'has ${p.name}' ` +
     `will run the macro once it ships.  Rename it.`,
+  "loom.capability-event-sourced": (p: {
+    aggregate: unknown;
+    capability: unknown;
+    member: unknown;
+  }) =>
+    `Capability '${p.capability}' brings '${p.member}', which needs a stored row, and aggregate '${p.aggregate}' ` +
+    `is event-sourced (\`persistedAs: eventLog\`): it has only its event stream.  Apply '${p.capability}' to the ` +
+    `aggregates that store a row instead of to '${p.aggregate}' or to its whole context.`,
   "loom.capability-host-invalid": (p: { name: unknown; hostKind: unknown }) =>
     `Capability '${p.name}' can only be applied to an aggregate or context (got '${p.hostKind}').  ` +
     "A capability is a pure mixin over domain state, not a UI or API concern.",

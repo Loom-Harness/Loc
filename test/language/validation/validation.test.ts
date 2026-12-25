@@ -80,17 +80,18 @@ language Domain { term A { plural: As } }
       system S {
         subdomain M {
           context C has handlers {
-            aggregate Account is optimisticallyConcurrent {
+            aggregate Account is optimisticallyConcurrent, has crud {
               balance: int
               invariant balance >= 0
               derived display: string = "acct"
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        api CApi has routes(of: M)
+        deployable api { platform: node, contexts: [C], port: 3000   serves: CApi
 }
         test e2e "negative balance is rejected" against api {
-          expect(api.accounts.create({ balance: -1 })).toThrow("400")
+          expect(CApi.createAccount(balance: -1)).toThrow("400")
         }
       }
     
@@ -1460,81 +1461,44 @@ describe("Loom IR validation (post-lowering)", async () => {
     return toLoomModel((await parseString(src)).model);
   }
 
-  it("rejects api.<unknown> in test e2e", async () => {
-    const loom = await loomFrom(`
+  const tested = (body: string) => `
       system S {
-        subdomain M { context T has handlers { aggregate Order is optimisticallyConcurrent { x: int } } }
-        deployable api { platform: node, contexts: [T], port: 3000   serves: none
-}
-        test e2e "missing aggregate" against api {
-          let _ = api.unknown.create({})
-        }
-      }
-    
-language Domain { term Order { plural: Orders } }
-`);
-    const diags = validateLoomModel(loom);
-    expect(
-      diags.some(
-        (d) => d.severity === "error" && /unknown aggregate 'api\.unknown'/.test(d.message),
-      ),
-    ).toBe(true);
-  });
-
-  it("rejects api.<known>.<unknownVerb> in test e2e", async () => {
-    const loom = await loomFrom(`
-      system S {
-        subdomain M { context T has handlers { aggregate Order is optimisticallyConcurrent { x: int } } }
-        deployable api { platform: node, contexts: [T], port: 3000   serves: none
-}
-        test e2e "bad verb" against api {
-          let _ = api.orders.frobnicate({})
-        }
-      }
-    
-language Domain { term Order { plural: Orders } }
-`);
-    const diags = validateLoomModel(loom);
-    // The verb is still rejected — by the ROUTING answer, which is the one that
-    // names the fix.  It used to be rejected TWICE (`loom.e2e-unknown-method`
-    // from `test-checks.ts` as well), one mistake described twice with two
-    // near-identical "available" lists; `test-checks.ts` now defers to this.
-    expect(
-      diags.some(
-        (d) =>
-          d.severity === "error" &&
-          d.code === "loom.e2e-unrouted-verb" &&
-          d.message.includes("api.orders.frobnicate"),
-      ),
-    ).toBe(true);
-    expect(diags.filter((d) => d.code === "loom.e2e-unknown-method")).toEqual([]);
-  });
-
-  it("accepts well-formed api e2e tests with no diagnostics", async () => {
-    const loom = await loomFrom(`
-      system S {
-        // \`has crud\` is what makes this well-formed, not decoration: the
-        // body calls \`api.orders.create\`, and without a canonical create no
-        // backend mounts \`POST /api/orders\` (\`loom.e2e-unrouted-verb\`).
         subdomain M { context T has handlers { aggregate Order has crud { customerId: string } } }
+        api TApi has routes(of: M)
         storage pg { type: postgres }
         resource tState { for: T, kind: state, use: pg }
         deployable api {
-          platform: node, contexts: [T], dataSources: [tState], port: 3000
+          platform: node, contexts: [T], dataSources: [tState], serves: TApi, port: 3000
         }
-        test e2e "good" against api {
-          let o = api.orders.create({ customerId: "c-1" })
-          let read = api.orders.getById(o)
-          let listed = api.orders.all({})
-          expect read.customerId == "c-1"
+        test e2e "t" against api {
+          ${body}
         }
       }
-    
 language Domain { term Order { plural: Orders } }
-`);
-    const diags = validateLoomModel(loom);
-    const errors = diags.filter((d) => d.severity === "error");
-    expect(errors).toEqual([]);
+`;
+  const errorCodes = async (body: string) =>
+    validateLoomModel(await loomFrom(tested(body)))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.code);
+
+  it("rejects a call on an operation the api does not route", async () => {
+    expect(await errorCodes(`let _ = TApi.frobnicateOrder()`)).toEqual([
+      "loom.e2e-unknown-operation",
+    ]);
+  });
+
+  it("rejects a call on a name that is no api", async () => {
+    expect(await errorCodes(`let _ = NopeApi.createOrder()`)).toEqual(["loom.e2e-unresolved-ref"]);
+  });
+
+  it("accepts well-formed api e2e tests with no diagnostics", async () => {
+    expect(
+      await errorCodes(`
+          let o = TApi.createOrder(customerId: "c-1")
+          let read = TApi.getOrderById(id: o.id)
+          let listed = TApi.listOrders()
+          expect read.customerId == "c-1"`),
+    ).toEqual([]);
   });
 
   it("rejects a mutation statement in a test e2e body", async () => {
@@ -1744,7 +1708,7 @@ language Domain { term Order { plural: Orders } }
       system S {
         subdomain Customers { context C { aggregate Customer is optimisticallyConcurrent { name: string  derived display: string = name } } }
         subdomain Sales {
-          context T {
+          context T has handlers {
             aggregate Order is optimisticallyConcurrent {
               customerId: Customer id
             }

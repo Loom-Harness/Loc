@@ -6,7 +6,7 @@
   ],
   "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`read:producerPolicy@projection`)",
   "apiCaller": {
-    "//": "The projection reads are not lifted to derived operations; the registry's reads are unreachable for the harness principal.",
+    "//": "The registry's reads are unreachable for the harness principal.",
     "uncalled": {
       "route:GET /api/orgs/{id}": "getById",
       "route:GET /api/orgs": "autoFindAll"

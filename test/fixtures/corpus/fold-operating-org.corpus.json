@@ -12,7 +12,6 @@
   ],
   "apiCaller": {
     "uncalled": {
-      "route:GET /api/projections/my_org": "autoFindAll",
       "route:POST /api/member_erasures": "create",
       "route:GET /api/member_erasures/{id}": "getById",
       "route:GET /api/member_erasures": "autoFindAll",
@@ -29,7 +28,8 @@
       "route:GET /api/workflows/member_erase_everywhere/instances": "autoFindAll",
       "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
       "route:GET /api/me/memberships": "autoFindAll",
-      "route:GET /api/plans/{id}": "getById"
+      "route:GET /api/plans/{id}": "getById",
+      "route:GET /api/projections/my_org": "unwritten"
     }
   },
   "authzGate": {

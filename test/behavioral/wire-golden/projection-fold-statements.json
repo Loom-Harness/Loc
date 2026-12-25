@@ -89,7 +89,7 @@
       "method": "GET",
       "path": "/api/boards/{id}/entries",
       "status": 200,
-      "body": 161
+      "body": 160
     },
     {
       "seq": 7,

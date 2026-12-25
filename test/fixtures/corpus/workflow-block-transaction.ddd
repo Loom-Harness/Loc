@@ -108,50 +108,50 @@ system WorkflowBlockTransaction {
   }
 
   test e2e "a workflow block commits together or not at all" against d {
-    let a = api.accounts.create({ name: "ann", bal: 10 })
+    let a = BankApi.createAccount(name: "ann", bal: 10)
 
     // The second send is refused: the first, the state row and the event go too.
-    expect(api.pair.run({ acct: a.id, first: 5, second: -1 })).toThrow(422)
-    expect(api.accounts.getById(a).bal).toBe(10)
-    expect(api.pair.instances().count()).toBe(0)
-    expect(api.entries.all().items.length).toBe(0)
-    api.pair.run({ acct: a.id, first: 5, second: 6 })
-    expect(api.accounts.getById(a).bal).toBe(21)
-    expect(api.pair.instance(a.id).steps).toBe(2)
-    expect(api.entries.all().items.length).toBe(1)
-    expect(api.audit.instances().count()).toBe(1)
-    api.audit.instance(a.id)
+    expect(BankApi.startPair(acct: a.id, first: 5, second: -1)).toThrow(422)
+    expect(BankApi.getAccountById(id: a.id).bal).toBe(10)
+    expect(BankApi.listPairInstances().items.count()).toBe(0)
+    expect(BankApi.listEntries().items.length).toBe(0)
+    BankApi.startPair(acct: a.id, first: 5, second: 6)
+    expect(BankApi.getAccountById(id: a.id).bal).toBe(21)
+    expect(BankApi.getPairInstance(id: a.id).steps).toBe(2)
+    expect(BankApi.listEntries().items.length).toBe(1)
+    expect(BankApi.listAuditInstances().items.count()).toBe(1)
+    BankApi.getAuditInstance(id: a.id)
 
     // An error answered before the send, after it, and a success.
-    expect(api.settle.run({ target: a.id, n: 0 })).toThrow(409)
-    expect(api.settle.run({ target: a.id, n: 500 })).toThrow(409)
-    expect(api.accounts.getById(a).bal).toBe(21)
-    expect(api.settle.run({ target: a.id, n: 9 }).value).toBe(30)
-    expect(api.accounts.getById(a).bal).toBe(30)
+    expect(BankApi.startSettle(target: a.id, n: 0)).toThrow(409)
+    expect(BankApi.startSettle(target: a.id, n: 500)).toThrow(409)
+    expect(BankApi.getAccountById(id: a.id).bal).toBe(21)
+    expect(BankApi.startSettle(target: a.id, n: 9).value).toBe(30)
+    expect(BankApi.getAccountById(id: a.id).bal).toBe(30)
 
     // A `T or E` answer of a body that writes nothing, and one that writes at its end.
-    expect(api.quote.run({ n: 0 })).toThrow(409)
-    expect(api.quote.run({ n: 4 }).value).toBe(8)
-    expect(api.open.run({ opened: a.id, n: 0 })).toThrow(409)
-    expect(api.open.instances().count()).toBe(0)
-    expect(api.open.run({ opened: a.id, n: 3 }).value).toBe(3)
-    expect(api.open.instance(a.id).n).toBe(3)
+    expect(BankApi.startQuote(n: 0)).toThrow(409)
+    expect(BankApi.startQuote(n: 4).value).toBe(8)
+    expect(BankApi.startOpen(opened: a.id, n: 0)).toThrow(409)
+    expect(BankApi.listOpenInstances().items.count()).toBe(0)
+    expect(BankApi.startOpen(opened: a.id, n: 3).value).toBe(3)
+    expect(BankApi.getOpenInstance(id: a.id).n).toBe(3)
 
     // A handler at its own level, alone and in a workflow at the same level.
-    expect(api.ledger.reserve({ acct: a.id, n: 1 })).toBe(31)
-    expect(api.transfer.run({ target: a.id, n: 1 })).toBe(32)
+    expect(BankApi.reserve(acct: a.id, n: 1)).toBe(31)
+    expect(BankApi.startTransfer(target: a.id, n: 1)).toBe(32)
 
     // The remaining generated routes.
-    expect(api.ledger.credit({ acct: a.id, n: 1 })).toBe(33)
-    api.accounts.credit(a, { n: 1 })
-    api.accounts.update(a, { name: "amy", bal: 1 })
-    expect(api.accounts.all().items.length).toBe(1)
-    let e = api.entries.create({ note: "x" })
-    api.entries.update(e, { note: "y" })
-    expect(api.entries.getById(e).note).toBe("y")
-    api.entries.destroy(e)
-    api.accounts.destroy(a)
-    expect(api.accounts.getById(a)).toThrow(404)
+    expect(BankApi.credit(acct: a.id, n: 1)).toBe(33)
+    BankApi.creditAccount(id: a.id, n: 1)
+    BankApi.updateAccount(id: a.id, name: "amy", bal: 1)
+    expect(BankApi.listAccounts().items.length).toBe(1)
+    let e = BankApi.createEntry(note: "x")
+    BankApi.updateEntry(id: e.id, note: "y")
+    expect(BankApi.getEntryById(id: e.id).note).toBe("y")
+    BankApi.destroyEntry(id: e.id)
+    BankApi.destroyAccount(id: a.id)
+    expect(BankApi.getAccountById(id: a.id)).toThrow(404)
   }
 }
 

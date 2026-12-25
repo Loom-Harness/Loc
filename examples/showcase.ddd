@@ -523,6 +523,7 @@ system DevPlatform {
             use projects = ProjectsApi.listProjects()
             title: "Projects"
             requires currentUser.role == admin
+            state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
             body: Stack {
                 Breadcrumbs {
                     Anchor { "Home", to: "/" },
@@ -533,20 +534,22 @@ system DevPlatform {
                     Button { "New project", to: "/projects/new", testid: "projects-create" }
                 },
                 QueryView {
-                    of: ProjectsApi.Project.all,
+                    of: ProjectsApi.Project.all(pageNum, 20, sortKey, sortDir),
+                    paged: true,
                     loading: Skeleton { count: 5 },
                     error: Alert { "Couldn't load projects" },
                     empty: Empty { "No projects yet." },
                     data: rows => Paper {
                         Table {
-                            rows: rows,
+                            rows: rows.items,
+                            page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
                             striped: true,
                             highlight: true,
                             rowTestid: r => "projects-row-" + r.id,
-                            Column { "ID", o => IdLink { o.id, of: Project } },
-                            Column { "Name", o => Text { o.name } },
-                            Column { "Visibility", o => EnumBadge { o.visibility } },
-                            Column { "Created", o => DateDisplay { o.createdAt } }
+                            Column { "ID", o => IdLink { o.id, of: Project }, sortable: true, field: "id" },
+                            Column { "Name", o => Text { o.name }, sortable: true, field: "name" },
+                            Column { "Visibility", o => EnumBadge { o.visibility }, sortable: true, field: "visibility" },
+                            Column { "Created", o => DateDisplay { o.createdAt }, sortable: true, field: "createdAt" }
                         },
                         padding: "none"
                     },
@@ -687,7 +690,8 @@ system DevPlatform {
         page ProjectsBrowse {
             route: "/projects/browse"
             title: "Browse projects"
-            body: Stack { Heading { "Projects", level: 2 }, QueryView { of: ProjectsApi.Project.all, loading: Skeleton { count: 5 }, error: Alert { "Couldn't load projects" }, empty: Empty { "No rows." }, data: rows => Paper { Table { Column { "Name", o => Text { o.name } }, Column { "Description", o => Text { o.description } }, Column { "Visibility", o => EnumBadge { o.visibility } }, Column { "Active", o => Text { o.active ? "Yes" : "No" } }, Column { "Sequence", o => Text { o.sequence } }, Column { "External Id", o => Text { o.externalId } }, Column { "Budget", o => Text { o.budget } }, Column { "Created At", o => DateDisplay { o.createdAt } }, rows: rows, striped: true, highlight: true, sticky: true, keyExpr: "idx" } } }, testid: "projects-browse" }
+            state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
+            body: Stack { Heading { "Projects", level: 2 }, QueryView { of: ProjectsApi.Project.all(pageNum, 20, sortKey, sortDir), paged: true, loading: Skeleton { count: 5 }, error: Alert { "Couldn't load projects" }, empty: Empty { "No rows." }, data: rows => Paper { Table { Column { "Name", o => Text { o.name }, sortable: true, field: "name" }, Column { "Description", o => Text { o.description } }, Column { "Visibility", o => EnumBadge { o.visibility }, sortable: true, field: "visibility" }, Column { "Active", o => Text { o.active ? "Yes" : "No" } }, Column { "Sequence", o => Text { o.sequence }, sortable: true, field: "sequence" }, Column { "External Id", o => Text { o.externalId } }, Column { "Budget", o => Text { o.budget }, sortable: true, field: "budget" }, Column { "Created At", o => DateDisplay { o.createdAt }, sortable: true, field: "createdAt" }, rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages, striped: true, highlight: true, sticky: true, keyExpr: "idx" } } }, testid: "projects-browse" }
         }
 
         // Build lookup — the way into `BuildDesk`: this ui reads no builds, so
@@ -843,14 +847,14 @@ system DevPlatform {
     // End-to-end tests.
     // -----------------------------------------------------------------
     test e2e "create a project then read it back" against api verifies TC-002 {
-        let p = api.projects.create({ name: "Atlas", visibility: "Public", active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z" })
-        let read = api.projects.getById(p)
+        let p = ProjectsApi.createProject(name: "Atlas", visibility: Public, active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z")
+        let read = ProjectsApi.getProjectById(id: p.id)
         expect(read.name).toBe("Atlas")
     }
 
     test e2e "create and read a build" against api {
-        let b = api.builds.create({ commitSha: "abc1234", buildState: "Passed", total: 0, startedAt: "2024-01-01T00:00:00Z" })
-        let read = api.builds.getById(b)
+        let b = DeliveryApi.createBuild(commitSha: "abc1234", buildState: Passed, total: 0, startedAt: "2024-01-01T00:00:00Z")
+        let read = DeliveryApi.getBuildById(id: b.id)
         expect(read.commitSha).toBe("abc1234")
     }
 
@@ -864,9 +868,9 @@ system DevPlatform {
 
     // Operation route: `promote` runs its body (`total := total + 1`) + emits.
     test e2e "promoting a passing build increments its total" against api {
-        let b = api.builds.create({ commitSha: "deadbee", buildState: "Passed", total: 0, startedAt: "2024-01-01T00:00:00Z" })
-        api.builds.promote(b, { env: "production" })
-        let read = api.builds.getById(b)
+        let b = DeliveryApi.createBuild(commitSha: "deadbee", buildState: Passed, total: 0, startedAt: "2024-01-01T00:00:00Z")
+        DeliveryApi.promoteBuild(id: b.id, env: "production")
+        let read = DeliveryApi.getBuildById(id: b.id)
         expect(read.total).toBe(1)
     }
 
@@ -875,31 +879,31 @@ system DevPlatform {
     // `unique (name)` on Project means reusing "Atlas" would collide (23505 →
     // 409) once both tests actually persist under auth.
     test e2e "renaming a project updates its name" against api {
-        let p = api.projects.create({ name: "Nebula", visibility: "Public", active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z" })
-        api.projects.rename(p, { newName: "Orion" })
-        let read = api.projects.getById(p)
+        let p = ProjectsApi.createProject(name: "Nebula", visibility: Public, active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z")
+        ProjectsApi.renameProject(id: p.id, newName: "Orion")
+        let read = ProjectsApi.getProjectById(id: p.id)
         expect(read.name).toBe("Orion")
     }
 
     // Find route (nullable single): `byName` returns the created project.
     test e2e "finding a project by name returns it" against api {
-        let p = api.projects.create({ name: "Findable", visibility: "Public", active: true, sequence: 2, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z" })
-        let found = api.catalog.getProjectByName({ name: "Findable" })
+        let p = ProjectsApi.createProject(name: "Findable", visibility: Public, active: true, sequence: 2, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z")
+        let found = ProjectsApi.getProjectByName(name: "Findable")
         expect(found.name).toBe("Findable")
     }
 
     // Find route (nullable single): `bySha` on the Delivery module.
     test e2e "finding a build by commit sha returns it" against api {
-        let b = api.builds.create({ commitSha: "sha9999", buildState: "Queued", total: 0, startedAt: "2024-01-01T00:00:00Z" })
-        let found = api.builds.getBuildBySha({ commitSha: "sha9999" })
+        let b = DeliveryApi.createBuild(commitSha: "sha9999", buildState: Queued, total: 0, startedAt: "2024-01-01T00:00:00Z")
+        let found = DeliveryApi.getBuildBySha(commitSha: "sha9999")
         expect(found.commitSha).toBe("sha9999")
     }
 
     // Find route on Accounts — the only behavioural coverage of that module
     // beyond its negative-path checks below.
     test e2e "finding an engineer by handle returns it" against api {
-        let e = api.engineers.create({ handle: "linus", email: "linus@example.com", level: 7, onCall: true })
-        let found = api.people.getEngineerByHandle({ handle: "linus" })
+        let e = AccountsApi.createEngineer(handle: "linus", email: "linus@example.com", level: 7, onCall: true)
+        let found = AccountsApi.getEngineerByHandle(handle: "linus")
         expect(found.handle).toBe("linus")
     }
 
@@ -925,7 +929,7 @@ system DevPlatform {
 
     // 422 — invariant `name.length > 0` (Catalog.Project) must reject.
     test e2e "creating a project with an empty name is rejected" against api {
-        expect(api.projects.create({ name: "", visibility: "Public", active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z" })).toThrow(422)
+        expect(ProjectsApi.createProject(name: "", visibility: Public, active: true, sequence: 1, externalId: "00000000-0000-0000-0000-000000000000", budget: 100.0, createdAt: "2024-01-01T00:00:00Z")).toThrow(422)
     }
 
     // 409 — the `unique (name)` domain invariant: a second create with the same
@@ -934,18 +938,18 @@ system DevPlatform {
     // gate).  Guards the drizzle-wraps-the-driver-error regression where Hono
     // read `err.code` (undefined under DrizzleQueryError) and 500'd instead.
     test e2e "creating a project with a duplicate name is rejected" against api {
-        api.projects.create({ name: "DupeGuard", visibility: "Public", active: true, sequence: 9, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z" })
-        expect(api.projects.create({ name: "DupeGuard", visibility: "Public", active: true, sequence: 9, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z" })).toThrow(409)
+        ProjectsApi.createProject(name: "DupeGuard", visibility: Public, active: true, sequence: 9, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z")
+        expect(ProjectsApi.createProject(name: "DupeGuard", visibility: Public, active: true, sequence: 9, externalId: "00000000-0000-0000-0000-000000000000", budget: 0.0, createdAt: "2024-01-01T00:00:00Z")).toThrow(409)
     }
 
     // 422 — invariant `commitSha.length > 0` (Builds.Build) must reject.
     test e2e "creating a build with an empty commitSha is rejected" against api {
-        expect(api.builds.create({ commitSha: "", buildState: "Passed", total: 0, startedAt: "2024-01-01T00:00:00Z" })).toThrow(422)
+        expect(DeliveryApi.createBuild(commitSha: "", buildState: Passed, total: 0, startedAt: "2024-01-01T00:00:00Z")).toThrow(422)
     }
 
     // 404 — reading an id that was never created must error, not 200.
     test e2e "reading a non-existent project is rejected" against api {
-        expect(api.projects.getById("ffffffff-ffff-ffff-ffff-ffffffffffff")).toThrow(404)
+        expect(ProjectsApi.getProjectById(id: "ffffffff-ffff-ffff-ffff-ffffffffffff")).toThrow(404)
     }
 
     // 422 — inline field `check` constraints (People.Engineer) lower to
@@ -957,12 +961,12 @@ system DevPlatform {
 
     // level out of range: `check level >= 1 && level <= 10`.
     test e2e "registering an engineer with an out-of-range level is rejected" against api {
-        expect(api.engineers.create({ handle: "ada", email: "ada@example.com", level: 0, onCall: false })).toThrow(422)
+        expect(AccountsApi.createEngineer(handle: "ada", email: "ada@example.com", level: 0, onCall: false)).toThrow(422)
     }
 
     // malformed email: `check email.matches("^[^@]+@[^@]+\\.[^@]+$")`.
     test e2e "registering an engineer with a malformed email is rejected" against api {
-        expect(api.engineers.create({ handle: "grace", email: "not-an-email", level: 5, onCall: false })).toThrow(422)
+        expect(AccountsApi.createEngineer(handle: "grace", email: "not-an-email", level: 5, onCall: false)).toThrow(422)
     }
 }
 

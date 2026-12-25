@@ -214,7 +214,8 @@ describe("loom.page-primitive-extra-children — what it must NOT flag", () => {
           route: "/x"
           body: QueryView {
             of: A.Customer.all,
-            data: rows => Table { rows: rows, Column { "Name", o => Text { o.name } } }
+            paged: true,
+            data: rows => Table { rows: rows.items, Column { "Name", o => Text { o.name } } }
           }
         }
       `),

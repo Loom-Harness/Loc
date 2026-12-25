@@ -320,9 +320,8 @@ system AC {
       `domainService Reader { operation read(o: Orders.Order id): string { return ${TYPED}.code } }`,
     ],
     [
-      "QueryHandlerIR.returnValue",
-      `queryHandler Peek(o: Orders.Order id): string { return ${TYPED}.code }`,
-      `route GET "/peek/{o}" -> Shipping.Peek`,
+      "CreateIR.returnValue",
+      `workflow w { create(o: Orders.Order id): string { return ${TYPED}.code } }`,
     ],
   ];
   for (const [site, body, api] of REFUSED) {
@@ -336,6 +335,25 @@ system AC {
       expect(hits[0]!.message).toContain(`(${policy.what})`);
     });
   }
+
+  it("legal: a handler's answer, which its route awaits and imports the client for", async () => {
+    const [body, api] = [
+      `queryHandler Peek(o: Orders.Order id): string { return ${TYPED}.code }
+       commandHandler Take(o: Orders.Order id): string { return ${TYPED}.code }`,
+      `route GET "/peek/{o}" -> Shipping.Peek  route POST "/take/{o}" -> Shipping.Take`,
+    ];
+    expect(await placement(body, api)).toEqual([]);
+    const files = await generateSystemFiles(src(body, api));
+    const callers = [...files].filter(
+      ([p, t]) =>
+        p.startsWith("shipping_svc/") && !p.includes("/resources/") && t.includes("orders$"),
+    );
+    expect(callers.length).toBeGreaterThan(0);
+    for (const [p, t] of callers) {
+      expect(t.match(/await orders\$getOrderById\(o\)/g), p).toHaveLength(2);
+      expect(t, p).toMatch(/^import \{[^}]*orders\$getOrderById[^}]*\} from/m);
+    }
+  });
 
   it("legal: a workflow body and a handler body", async () => {
     expect(

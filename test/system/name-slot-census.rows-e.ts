@@ -111,9 +111,6 @@ export const ROWS_E: Record<string, SlotRow> = {
     declares:
       "the term being defined; a dictionary may name a word no declaration uses, so nothing to resolve",
   },
-  "Layout.name": {
-    declares: "names the Layout it declares; a declaration introduces a name, nothing to resolve",
-  },
   "LetStmt.name": {
     declares: "names the LetStmt it declares; a declaration introduces a name, nothing to resolve",
   },
@@ -169,10 +166,6 @@ export const ROWS_E: Record<string, SlotRow> = {
   "QueryHandler.name": {
     declares:
       "names the QueryHandler it declares; a declaration introduces a name, nothing to resolve",
-  },
-  "Repository.name": {
-    declares:
-      "names the Repository it declares; a declaration introduces a name, nothing to resolve",
   },
   "Requirement.name": {
     declares:
@@ -235,23 +228,6 @@ export const ROWS_E: Record<string, SlotRow> = {
     declares:
       "names the page-local handle it declares; a declaration introduces a name, nothing to resolve",
   },
-  "UiApiParam.name": {
-    declares:
-      "names the UiApiParam it declares; a declaration introduces a name, nothing to resolve",
-  },
-  "UiApiParam.api": {
-    free: "a removed form, refused whole by loom.removed-ui-api-param; the api is only quoted in the message",
-  },
-  "UiChannelParam.channel": {
-    free: "a removed form, refused whole by loom.removed-ui-channel; the name is never read",
-  },
-  "UiChannelParam.context": {
-    free: "a removed form, refused whole by loom.removed-ui-channel; the context is only quoted in the message",
-  },
-  "UiChannelParam.name": {
-    declares:
-      "names the UiChannelParam it declares; a declaration introduces a name, nothing to resolve",
-  },
   "UiFunction.name": {
     declares:
       "names the UiFunction it declares; a declaration introduces a name, nothing to resolve",
@@ -277,7 +253,7 @@ export const ROWS_E: Record<string, SlotRow> = {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
-  test e2e "t" against d { wait 1d  let n = api.notes.create({ text: "a" }) }
+  test e2e "t" against d { wait 1d  let n = A.createNote(text: "a") }
 }
 language D { term Note { plural: Notes } }`,
       "wait",

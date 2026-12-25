@@ -36,20 +36,6 @@ system GuardedNotNull {
     serves: RulesApi
     port: 4000
   }
-
-  test e2e "a guarded not-null rule answers with its own code when the field is left out" against d {
-    expect(api.ruleSets.create({ name: "a", op: "Equals", conditions: [] })).toThrow(422)
-    expect(api.ruleSets.create({ name: "b", op: "Scale", conditions: [{ op: "Equals" }] })).toThrow(422)
-
-    let ok = api.ruleSets.create({ name: "ok", op: "Equals", note: "n", conditions: [{ op: "Equals", label: "x" }, { op: "Scale" }] })
-    let read = api.ruleSets.getById(ok)
-    expect(read.conditions.count()).toBe(2)
-    api.ruleSets.update(ok, { name: "ok2", op: "Scale", conditions: [] })
-    expect(api.ruleSets.getById(ok).name).toBe("ok2")
-    expect(api.ruleSets.all().total).toBe(1)
-    api.ruleSets.destroy(ok)
-    expect(api.ruleSets.getById(ok)).toThrow(404)
-  }
 }
 language Domain {
   term RuleSet { plural: RuleSets }

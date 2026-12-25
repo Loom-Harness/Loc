@@ -27,7 +27,7 @@ HttpMethod: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 HandlerRef: context=[BoundedContext:ID] '.' handler=ID
 ```
 
-An `api` is a contract over a *subdomain*: `has routes(of: Sales)` prints the routes for the operation/query/create/destroy declarations inside that subdomain's aggregates, and `has handlers` on each context prints the handlers and contract records they dispatch to. The block is optional; the bare `api OrdersApi has routes(of: Sales)` form is a whole-subdomain api. A backend deployable exposes a contract with `serves: OrdersApi`. An api needs a surface: a `with` macro (`has routes(of: Sales)`) or explicit `route` lines. An api with neither is refused with **`loom.api-no-surface`**. The older `api X from <Subdomain>` form is refused with **`loom.api-from-removed`**.
+An `api` is a contract over a *subdomain*: `has routes(of: Sales)` prints the routes for the operation/query/create/destroy declarations inside that subdomain's aggregates, and `has handlers` on each context prints the handlers and contract records they dispatch to. The block is optional; the bare `api OrdersApi has routes(of: Sales)` form is a whole-subdomain api. A backend deployable exposes a contract with `serves: OrdersApi`. An api needs a surface: a `has` macro (`has routes(of: Sales)`) or explicit `route` lines. An api with neither is refused with **`loom.api-no-surface`**. The older `api X from <Subdomain>` form is refused with **`loom.api-from-removed`**.
 
 ```ddd
 api OrdersApi has routes(of: Sales) {
@@ -186,7 +186,7 @@ route POST "/workflows/ship" send Ordering.StartShip
 
 A workflow whose `create` takes one declared `command` record (`create(c: FileClaim)`) is started the same way: `route POST "/workflows/claim_handling" send Claims.FileClaim`. The body is the record itself, flat: its fields, with no `c` key around them.
 
-A route at any other path to a record a workflow `create` catches starts that workflow: the route builds the record, runs the create through the record's `dispatch<Record>` (the same entry a workflow `send` of the record runs), and answers the create's declared result at 200 (an expected failure at its error status), else 204.  A `test e2e` call names the route after the workflow (`api.ledger.tab(…)`).  The reference backend renders it; a frozen backend refuses it (`loom.target-frozen-unsupported`).
+A route at any other path to a record a workflow `create` catches starts that workflow: the route builds the record, runs the create through the record's `dispatch<Record>` (the same entry a workflow `send` of the record runs), and answers the create's declared result at 200 (an expected failure at its error status), else 204.  A `test e2e` calls the route by its operation (`LedgerApi.startTab(…)`).  The reference backend renders it; a frozen backend refuses it (`loom.target-frozen-unsupported`).
 
 ```ddd
 command OpenTab { acct: Account id, n: int }
@@ -653,7 +653,7 @@ ChannelRetention: ephemeral | log | work
 A `channel` (declared *inside a context*) is the **publisher contract**: which events it `carries:`, the `delivery:` semantics (`broadcast` fan-out vs `queue` competing-consumers), the `retention:` profile (`ephemeral` / `log` / `work`; required, with no default — `loom.channel-retention-missing` — because it decides whether the carried events' listeners are durable: an event carried only by `ephemeral` channels has at-most-once listeners, server-side ones included, and `work` / `log` keep them durable), and an optional partition `key:` (which must be a field of *every* carried event — `loom.channel-key-missing-field`). A `channelSource` (system-level) is its **physical binding** — the messaging twin of `resource`, mapping the channel `for:` to a `storage` that realises it.
 
 ```ddd
-context Orders {
+context Orders has handlers {
   event OrderPlaced { orderId: string, total: money }
   event OrderShipped { orderId: string }
   channel Lifecycle {
@@ -754,4 +754,4 @@ channels:
       wiredBy: ["ordersSvc", "shipSvc"]
 ```
 
-A UI subscribes to a context's broadcast channel with a `channel <Handle>: <Context>.<Channel>` parameter on its `ui` block (`UiChannelParam`); the frontend then refetches through its authorised reads when an event arrives. See [`../resources.md`](../resources.md) for the broader infra model.
+A UI listens to a context's published event with an `on <Context>.<Event>(e) { … }` handler (`UiNotification`); its reads refetch when the event arrives. The older `channel <Handle>: …` parameter is refused with `loom.removed-ui-channel`. See [`../resources.md`](../resources.md) for the broader infra model.

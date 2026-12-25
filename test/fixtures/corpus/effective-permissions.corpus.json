@@ -61,7 +61,6 @@
   "apiCaller": {
     "//": "The fixture's subject is which permissions a member holds; the registry's crud surface, the list reads and the member operations the scenarios do not need are driven by `tenant-membership`.",
     "uncalled": {
-      "route:GET /api/projections/my_org": "autoFindAll",
       "route:GET /api/orgs/search": "declaredFind",
       "route:GET /api/member_erasures/{id}": "getById",
       "route:GET /api/member_erasures": "autoFindAll",
@@ -77,7 +76,8 @@
       "route:POST /api/orders/{id}/update": "crudishUpdate",
       "route:DELETE /api/orders/{id}": "destroy",
       "route:POST /api/members/{id}/change_role": "domainOp",
-      "route:POST /api/members/{id}/revoke": "domainOp"
+      "route:POST /api/members/{id}/revoke": "domainOp",
+      "route:GET /api/projections/my_org": "unwritten"
     }
   },
   "typing": {

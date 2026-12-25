@@ -517,13 +517,12 @@ The workflow body draws from a narrowed statement set — distinct from an aggre
 
 A `commandHandler` / `queryHandler` body draws from the same set, minus own-state assignment: a handler has no state of its own, so `x := …` there is `loom.handler-unrecognised-statement` — change an aggregate through one of its operations (`let o = Order.get(id)` then `o.close()`).
 
-A `queryHandler` body also reads a workflow's running instances: `W.instances()` binds every instance, `W.instance(k)` the one keyed by `k` (its correlation field), with the instance route's 404 when there is none. The handler calls the same reader the `GET /workflows/<w>/instances[/{id}]` routes call, and the workflow's instance gate (`workflow W requires …`) runs first. The read is refused in a `commandHandler` or a workflow body (`loom.instance-read-placement`) and on a workflow that keeps no instance rows (`loom.instance-read-unobservable`).
+A `queryHandler` body also reads a workflow's running instances: `W.instance(k)` binds the one keyed by `k` (its correlation field), with the instance route's 404 when there is none. The handler calls the same reader the `GET /workflows/<w>/instances[/{id}]` routes call, and the workflow's instance gate (`workflow W requires …`) runs first. The read is refused in a `commandHandler` or a workflow body (`loom.instance-read-placement`) and on a workflow that keeps no instance rows (`loom.instance-read-unobservable`).
 
 ```ddd
 queryHandler FulfillmentAttempts(orderId: Order id): int {
-  let all = OrderFulfillment.instances()
   let one = OrderFulfillment.instance(orderId)
-  return one.attempts * 10 + all.count
+  return one.attempts * 10
 }
 ```
 
@@ -531,28 +530,24 @@ queryHandler FulfillmentAttempts(orderId: Order id): int {
 == node
 ```ts
 // <api>/routes.ts — readers exported from host/workflows.ts
-const all = await readOrderFulfillmentInstances(db);
 const one = await readOrderFulfillmentInstance(db, orderId);
 if (!one) throw new AggregateNotFoundError(`OrderFulfillment ${orderId} not found`);
 ```
 == dotnet
 ```csharp
 // <Context>/Application/Handlers/FulfillmentAttemptsHandler.cs
-var all = await global::D.Infrastructure.Persistence.FulfillmentWorkflowInstanceReads.ListOrderFulfillmentInstancesAsync(_instanceDb);
 var one = await global::D.Infrastructure.Persistence.FulfillmentWorkflowInstanceReads.GetOrderFulfillmentInstanceAsync(_instanceDb, command.OrderId.Value);
 if (one is null) throw new AggregateNotFoundException($"OrderFulfillment {command.OrderId.Value} not found");
 ```
 == java
 ```java
 // <context>/application/FulfillmentAttemptsHandler.java — injects FulfillmentWorkflowInstanceReads
-var all = workflowInstanceReads.listOrderFulfillmentInstances();
 var one = workflowInstanceReads.findOrderFulfillmentInstance(orderId.value())
     .orElseThrow(() -> new AggregateNotFoundException("OrderFulfillment " + orderId.value() + " not found"));
 ```
 == python
 ```python
 # app/<context>/service.py — readers from app/host/workflows_routes.py
-all = await read_order_fulfillment_instances(session)
 one = await read_order_fulfillment_instance(session, str(order_id))
 if one is None:
     raise AggregateNotFoundError(f"OrderFulfillment {order_id} not found")
@@ -560,8 +555,7 @@ if one is None:
 == elixir
 ```elixir
 # lib/d/fulfillment/handlers/fulfillment_attempts.ex — readers in D.Fulfillment.WorkflowInstanceReads
-with {:ok, all} <- {:ok, Context.WorkflowInstanceReads.order_fulfillment_instances()},
-     {:ok, one} <- (case Context.WorkflowInstanceReads.order_fulfillment_instance(order_id) do
+with {:ok, one} <- (case Context.WorkflowInstanceReads.order_fulfillment_instance(order_id) do
        nil -> {:error, {:not_found, "OrderFulfillment #{order_id} not found"}}
        row -> {:ok, row}
      end) do
@@ -582,11 +576,11 @@ queryHandler Fulfillments(): OrderFulfillmentInstance paged {
 { "items": [{ "orderId": "…", "attempts": 1 }], "page": 2, "pageSize": 20, "total": 21, "totalPages": 2 }
 ```
 
-`P.all()` and `P(args).all()` below page the same way, after the projection's `where` and `group by`. A handler that returns either read as a list (`: T[]`) is refused (`loom.instance-read-unpaged`, `loom.projection-read-unpaged`), because the list grows with the data; in a context a frozen backend or a frozen ui serves, which has no page read, it returns the list.
+`P.all()` and `P(args).all()` below page the same way, after the projection's `where` and `group by`. These two reads bring every row, so they stand nowhere else: a handler that returns the list (`: T[]`), or counts, filters or picks from it, is refused (`loom.instance-read-unpaged`, `loom.projection-read-unpaged`). For one row read `W.instance(k)` or `P.get(k)`; for a count or a sum declare a projection the database computes (`projection Totals { open: int  from OrderFulfillment as f  select open = count() }`) and read it with `Totals.get()`. In a context a frozen backend or a frozen ui serves, which has no page read, a handler may return the list or compute from it.
 
-A `queryHandler` body reads a folded projection's rows too: `P.all()` binds every row, `P.get(k)` the row keyed by `k`, with the read route's 404 when there is none. The handler calls the reader the `GET /projections/<p>[/{key}]` routes call, so the projection's `requires` gate runs first and a tenant-scoped fold's read scope applies. A handler may return the rows as the projection itself (`: P` or `: P paged`); they go out as the projection's wire shape, the one its read routes serve. The read is refused in a `commandHandler` or a workflow body (`loom.projection-read-placement`). A projection's required field reads as its declared type: the fold seeds every new row.
+A `queryHandler` body reads a folded projection's rows too: `P.get(k)` binds the row keyed by `k`, with the read route's 404 when there is none. The handler calls the reader the `GET /projections/<p>[/{key}]` routes call, so the projection's `requires` gate runs first and a tenant-scoped fold's read scope applies. A handler may return the rows as the projection itself (`: P` or `: P paged`); they go out as the projection's wire shape, the one its read routes serve. The read is refused in a `commandHandler` or a workflow body (`loom.projection-read-placement`). A projection's required field reads as its declared type: the fold seeds every new row.
 
-A query-time projection (computed per read, no `on(e)` folds) is read the same way on the reference backend (`platform: node`): `P.all()` binds the rows of one that answers rows, `P.get()` the one row of a whole-table aggregation, and `P(args).all()` / `P(args).get()` a parameterised one, its arguments typed against the declared parameters (a `string`, `int`, `long`, `bool` or `X id`). The handler calls the reader the derived `GET /projections/<p>` route calls. A read that does not fit the projection (a key, the wrong arity, `all()` over a one-row aggregation) is `loom.projection-read-shape`. A frozen backend refuses the read in a hand-written handler (`loom.target-frozen-unsupported`) and omits the handlers `handlers` writes, serving the slot through its derived route.
+A query-time projection (computed per read, no `on(e)` folds) is read the same way on the reference backend (`platform: node`): `P.all()` answers a page of one that answers rows, `P.get()` binds the one row of a whole-table aggregation, and `P(args).all()` / `P(args).get()` a parameterised one, its arguments typed against the declared parameters (a `string`, `int`, `long`, `bool` or `X id`). The handler calls the reader the derived `GET /projections/<p>` route calls. A read that does not fit the projection (a key, the wrong arity, `all()` over a one-row aggregation) is `loom.projection-read-shape`. A frozen backend refuses the read in a hand-written handler (`loom.target-frozen-unsupported`) and omits the handlers `handlers` writes, serving the slot through its derived route.
 
 ```ddd
 projection Cheap { from Item where cost < 10 }
@@ -992,7 +986,6 @@ What follows from having no instance:
 TimerSource: 'timerSource' name=LooseName '{'
     ('for' ':' event=[EventDecl:ID] ','?)
     ('cron' ':' cron=STRING ','?)? ('every' ':' every=DURATION ','?)?
-    ('in' ':' timezone=STRING ','?)? ('overlap' ':' overlap?='allow' ','?)?
 '}'
 ```
 
@@ -1019,7 +1012,7 @@ Gates (`src/language/validators/timer.ts` for the cadence, `src/ir/validate/chec
 | `loom.timer-event-shape` | the `for:` event is also emitted by domain logic (**error** — a tick must be infrastructure-emitted only), or it has no `at: datetime` field (**warning** — the reactor can't read the fire time). |
 | `loom.timer-needs-state` | the owning deployable's platform binds no relational state, or no database-backed deployable owns the event's context. Single-fire across replicas needs a Postgres-backed ledger. |
 | `loom.timer-source-unbound` | no workflow reacts to the event (**warning**) — the timer fires into the void. |
-| `loom.reserved-not-emitted` | `in: "<tz>"` or `overlap: allow` is written (**error**). Both parse, but no emitter reads either — cron is evaluated in the container's clock, an `every:` timer skips a poll while its previous run is still going, and a `cron:` timer's overlap behaviour is its job runner's — so the model is refused rather than built with a clause it would ignore. |
+| `loom.removed-timer-clause` | an `in:` or `overlap:` clause is written: a timer has neither, and a `cron:` is read in UTC |
 
 Every timer fires once per period across the replicas of its owning deployable and across deployables that share its storage ([D-TIMER-SINGLE-FIRE](../decisions/D-TIMER-SINGLE-FIRE.md)).
 

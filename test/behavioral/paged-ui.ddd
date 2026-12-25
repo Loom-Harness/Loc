@@ -30,11 +30,13 @@ system PagedUiSystem {
   ui Web {
     page WidgetList {
       route: "/widgets"
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
       body: QueryView {
-        of: CatalogApi.Widget.all,
-        data: rows => Table { rows: rows,
-          Column { "Name", o => Text { o.name } },
-          Column { "Rank", o => Text { o.rank } }
+        of: CatalogApi.listWidgets(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir),
+        paged: true,
+        data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+          Column { "Name", o => Text { o.name }, sortable: true, field: "name" },
+          Column { "Rank", o => Text { o.rank }, sortable: true, field: "rank" }
         }
       }
     }
@@ -49,7 +51,7 @@ system PagedUiSystem {
   }
   deployable web {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     ui: Web { CatalogApi: api }
     port: 3001

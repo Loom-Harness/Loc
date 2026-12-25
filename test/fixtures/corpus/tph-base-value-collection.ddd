@@ -24,32 +24,32 @@ system TphBaseLines {
   }
 
   test e2e "each concrete keeps the base's value list in its own child table" against d {
-    let c = api.customers.create({ name: "Acme", rating: 3, tags: [{ label: "a", weight: 2 }, { label: "b", weight: 1 }] })
-    let s = api.sponsors.create({ name: "Bolt", budget: 9, tags: [{ label: "z", weight: 7 }] })
-    let customer = api.customers.getById(c)
+    let c = PartiesApi.createCustomer(name: "Acme", rating: 3, tags: [{ label: "a", weight: 2 }, { label: "b", weight: 1 }])
+    let s = PartiesApi.createSponsor(name: "Bolt", budget: 9, tags: [{ label: "z", weight: 7 }])
+    let customer = PartiesApi.getCustomerById(id: c.id)
     expect(customer.tags.length).toBe(2)
     expect(customer.tags.first().label).toBe("a")
-    expect(api.sponsors.getById(s).tags.first().weight).toBe(7)
+    expect(PartiesApi.getSponsorById(id: s.id).tags.first().weight).toBe(7)
 
-    api.customers.update(c, { tags: [{ label: "c", weight: 5 }] })
-    let updated = api.customers.getById(c)
+    PartiesApi.updateCustomer(id: c.id, tags: [{ label: "c", weight: 5 }])
+    let updated = PartiesApi.getCustomerById(id: c.id)
     expect(updated.tags.length).toBe(1)
     expect(updated.tags.first().label).toBe("c")
-    expect(api.sponsors.getById(s).tags.length).toBe(1)
+    expect(PartiesApi.getSponsorById(id: s.id).tags.length).toBe(1)
 
-    expect(api.customers.all().items.first().tags.length).toBe(1)
-    expect(api.sponsors.all().items.first().tags.length).toBe(1)
+    expect(PartiesApi.listCustomers().items.first().tags.length).toBe(1)
+    expect(PartiesApi.listSponsors().items.first().tags.length).toBe(1)
     // The base reads both rows.
-    let parties = api.parties.all().items.sortBy(p => p.name)
+    let parties = PartiesApi.listParties().items.sortBy(p => p.name)
     expect(parties.map(p => p.name).join("|")).toBe("Acme|Bolt")
     expect(parties.first().tags.length).toBe(1)
-    expect(api.parties.getById(s).name).toBe("Bolt")
+    expect(PartiesApi.getPartyById(id: s.id).name).toBe("Bolt")
 
-    api.sponsors.update(s, { budget: 10 })
-    expect(api.sponsors.getById(s).tags.length).toBe(1)
-    api.sponsors.destroy(s)
-    api.customers.destroy(c)
-    expect(api.customers.getById(c)).toThrow(404)
+    PartiesApi.updateSponsor(id: s.id, budget: 10)
+    expect(PartiesApi.getSponsorById(id: s.id).tags.length).toBe(1)
+    PartiesApi.destroySponsor(id: s.id)
+    PartiesApi.destroyCustomer(id: c.id)
+    expect(PartiesApi.getCustomerById(id: c.id)).toThrow(404)
   }
 }
 

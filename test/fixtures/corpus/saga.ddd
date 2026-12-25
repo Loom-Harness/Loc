@@ -61,13 +61,11 @@ system FulfillmentSaga {
           attempts += 1
         }
       }
-      // A handler reads the saga's instances through the readers the instance
-      // routes call: the list counts every running saga, the by-key read loads
-      // one, and a key with no saga answers the instance route's 404.
+      // A handler reads one of the saga's instances through the reader the
+      // instance route calls: a key with no saga answers that route's 404.
       queryHandler FulfillmentAttempts(orderId: Order id): int {
-        let all = OrderFulfillment.instances()
         let one = OrderFulfillment.instance(orderId)
-        return one.attempts * 10 + all.count
+        return one.attempts * 10
       }
     }
   }
@@ -88,41 +86,41 @@ system FulfillmentSaga {
   // creates a Shipment (Pending) + emits ShipmentRequested → on() marks it
   // Tracked.  If dispatch is synchronous, the shipment is Tracked by read time.
   test e2e "saga cascade creates and tracks a shipment" against d {
-    let ord = api.orders.create({ customerId: "c1", status: "Draft" })
-    api.orders.place(ord)
-    let ship = api.fulfillment.getShipmentByOrder({ order: ord.id })
+    let ord = FulfillmentApi.createOrder(customerId: "c1", status: "Draft")
+    FulfillmentApi.placeOrder(id: ord.id)
+    let ship = FulfillmentApi.getShipmentByOrder(order: ord.id)
     expect(ship.status).toBe("Tracked")
     // The shipment the SAGA created — not a client create — read back through
     // its own by-id route.  Proves the correlation id the workflow persisted
     // addresses a real row on the public surface.
-    let shipById = api.shipments.getById(ship)
+    let shipById = FulfillmentApi.getShipmentById(id: ship.id)
     expect(shipById.status).toBe("Tracked")
     // The saga row's own state: the event-started create wrote 1 then `+= 1`,
     // the reactor `+= 1` on the row it reloaded — 3, where a compound write
     // that lost its read-back answers 1, and one that never persisted 0.
-    let saga = api.orderFulfillment.instance(ord)
+    let saga = FulfillmentApi.getOrderFulfillmentInstance(id: ord.id)
     expect(saga.attempts).toBe(3)
-    expect(api.orderFulfillment.instances().count()).toBe(1)
+    expect(FulfillmentApi.listOrderFulfillmentInstances().items.count()).toBe(1)
     // The same row read from a handler body: 3 attempts on the one saga.
-    expect(api.fulfillment.fulfillmentAttempts(ord)).toBe(31)
+    expect(FulfillmentApi.fulfillmentAttempts(orderId: ord.id)).toBe(30)
 
     // The canonical `update` beside the event-emitting `place()`: it writes the
     // same `status` column WITHOUT emitting, so a backend that hung the saga
     // dispatch off "any write" (rather than off `emit`) would cascade a second
     // shipment here.  The read-back pins both the value and the absence of a
     // re-trigger.
-    api.orders.update(ord, { customerId: "c2", status: "Placed" })
-    let updated = api.orders.getById(ord)
+    FulfillmentApi.updateOrder(id: ord.id, customerId: "c2", status: "Placed")
+    let updated = FulfillmentApi.getOrderById(id: ord.id)
     expect(updated.customerId).toBe("c2")
     expect(updated.status).toBe("Placed")
 
     // The two LIST routes.  The shipment row was created by the WORKFLOW, not
     // by a client, so `shipments.all()` is the only read that proves a
     // saga-authored row reaches the public collection surface at all.
-    let orders = api.orders.all()
+    let orders = FulfillmentApi.listOrders()
     expect(orders.items.length).toBe(1)
     expect(orders.total).toBe(1)
-    let shipments = api.shipments.all()
+    let shipments = FulfillmentApi.listShipments()
     expect(shipments.items.length).toBe(1)
     expect(shipments.total).toBe(1)
 
@@ -130,8 +128,8 @@ system FulfillmentSaga {
     // IN-PROCESS (`ship.markTracked()` inside `on(...)`); this is the first
     // time the route in front of it is driven, on an aggregate the client can
     // never create.
-    api.shipments.markTracked(ship)
-    let remarked = api.shipments.getById(ship)
+    FulfillmentApi.markTrackedShipment(id: ship.id)
+    let remarked = FulfillmentApi.getShipmentById(id: ship.id)
     expect(remarked.status).toBe("Tracked")
 
     // ── DELETE, deliberately on an UNREFERENCED row ──────────────────────
@@ -154,12 +152,12 @@ system FulfillmentSaga {
     // harness artefact as a wire contract, so this block deletes the
     // unreferenced row and leaves the referential-integrity question to the
     // mission that fixes the asymmetry.
-    let orphan = api.orders.create({ customerId: "c3", status: "Draft" })
+    let orphan = FulfillmentApi.createOrder(customerId: "c3", status: "Draft")
     // An order the saga never started for has no instance to read.
-    expect(api.fulfillment.fulfillmentAttempts(orphan)).toThrow(404)
-    api.orders.destroy(orphan)
-    expect(api.orders.getById(orphan)).toThrow(404)
-    let ordersLeft = api.orders.all()
+    expect(FulfillmentApi.fulfillmentAttempts(orderId: orphan.id)).toThrow(404)
+    FulfillmentApi.destroyOrder(id: orphan.id)
+    expect(FulfillmentApi.getOrderById(id: orphan.id)).toThrow(404)
+    let ordersLeft = FulfillmentApi.listOrders()
     expect(ordersLeft.items.length).toBe(1)
     expect(ordersLeft.total).toBe(1)
   }

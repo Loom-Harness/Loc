@@ -63,6 +63,7 @@ interface Probe {
 }
 
 const ROWS = "QueryView { of: ShopApi.Customer.all, data: rows =>";
+const PAGE = "QueryView { of: ShopApi.Customer.all, paged: true, data: rows =>";
 
 const PROBES: Readonly<Record<string, Probe>> = {
   Stack: { body: `Stack { Text { "stackChild" } }`, witness: "stackChild" },
@@ -161,11 +162,11 @@ const PROBES: Readonly<Record<string, Probe>> = {
   Badge: { body: `Badge { "badgeText" }`, witness: "badgeText" },
   Divider: { body: `Divider { label: "dividerLbl" }`, witness: "dividerLbl" },
   Table: {
-    body: `${ROWS} Table { rows: rows, Column { "NameHeader", o => Text { o.name } } } }`,
+    body: `${PAGE} Table { rows: rows.items, Column { "NameHeader", o => Text { o.name } } } }`,
     witness: "NameHeader",
   },
   Column: {
-    body: `${ROWS} Table { rows: rows, Column { "ColA", o => Text { o.name } }, Column { "ColB", o => EnumBadge { o.tier } } } }`,
+    body: `${PAGE} Table { rows: rows.items, Column { "ColA", o => Text { o.name } }, Column { "ColB", o => EnumBadge { o.tier } } } }`,
     witness: "ColB",
   },
   DataGrid: {
@@ -219,7 +220,7 @@ const PROBES: Readonly<Record<string, Probe>> = {
   // (`component P(c: Customer) { Action { c.op } }`) is driven by
   // `react/walker-action.test.ts` and the operation-button gates.
   Action: {
-    body: `${ROWS} Table { rows: rows, Column { "Act", o => Action { o.activate } } } }`,
+    body: `${PAGE} Table { rows: rows.items, Column { "Act", o => Action { o.activate } } } }`,
     witness: "Activate",
   },
   For: { body: `${ROWS} For { each: rows, o => Text { o.name } } }` },

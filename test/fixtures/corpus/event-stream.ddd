@@ -66,12 +66,12 @@ system EventStream {
   }
 
   test e2e "the event stream pages a row's stored events oldest first" against d {
-    let a = api.accounts.create({ owner: "alice" })
-    api.accounts.deposit(a, { amount: 100 })
-    api.accounts.withdraw(a, { amount: 30 })
-    api.accounts.deposit(a, { amount: 5 })
+    let a = BankingApi.openAccount(owner: "alice")
+    BankingApi.depositAccount(id: a.id, amount: 100)
+    BankingApi.withdrawAccount(id: a.id, amount: 30)
+    BankingApi.depositAccount(id: a.id, amount: 5)
 
-    let stream = api.banking.accountEvents(a)
+    let stream = BankingApi.accountEvents(id: a.id)
     expect(stream.total).toBe(4)
     expect(stream.page).toBe(1)
     expect(stream.totalPages).toBe(1)
@@ -93,27 +93,27 @@ system EventStream {
     expect(last.version).toBe(4)
 
     // A command refused at the domain floor appends nothing.
-    expect(api.accounts.withdraw(a, { amount: 1000 })).toThrow(422)
-    expect(api.banking.accountEvents(a).total).toBe(4)
+    expect(BankingApi.withdrawAccount(id: a.id, amount: 1000)).toThrow(422)
+    expect(BankingApi.accountEvents(id: a.id).total).toBe(4)
 
     // Each row has its own stream, numbered from 1.
-    let b = api.accounts.create({ owner: "bob" })
-    let other = api.banking.accountEvents(b)
+    let b = BankingApi.openAccount(owner: "bob")
+    let other = BankingApi.accountEvents(id: b.id)
     expect(other.total).toBe(1)
     expect(other.items.first().version).toBe(1)
-    expect(api.banking.accountEvents(a).total).toBe(4)
+    expect(BankingApi.accountEvents(id: a.id).total).toBe(4)
 
     // A caller with `manage` reads a masked event field in clear.
-    let c = api.cards.create({ label: "gold", pin: "1234" })
-    let issued = api.banking.cardEvents(c).items.first()
+    let c = BankingApi.issueCard(label: "gold", pin: "1234")
+    let issued = BankingApi.cardEvents(id: c.id).items.first()
     expect(issued.type).toBe("Issued")
     expect(issued.pin).toBe("1234")
-    expect(api.cards.getById(c).label).toBe("gold")
+    expect(BankingApi.getCardById(id: c.id).label).toBe("gold")
 
     // The derived reads the fold answers.
-    expect(api.accounts.getById(a).balance).toBe(75)
-    expect(api.accounts.all().length).toBe(2)
-    expect(api.cards.all().length).toBe(1)
+    expect(BankingApi.getAccountById(id: a.id).balance).toBe(75)
+    expect(BankingApi.listAccounts().length).toBe(2)
+    expect(BankingApi.listCards().length).toBe(1)
   }
 }
 

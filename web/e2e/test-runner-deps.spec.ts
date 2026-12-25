@@ -19,7 +19,7 @@ import {
 
 const MODEL = `system Shop {
   subdomain Core {
-    context Projects {
+    context Projects has handlers {
       aggregate Project has crud {
         name: string
         budget: int
@@ -30,7 +30,7 @@ const MODEL = `system Shop {
       }
     }
   }
-  test e2e "create a project" against api { let p = api.projects.create({ name: "A", budget: 2 })  let r = api.projects.getById(p)  expect(r.name).toBe("A") }
+  test e2e "create a project" against api { let p = AApi.createProject(name: "A", budget: 2)  let r = AApi.getProjectById(id: p.id)  expect(r.name).toBe("A") }
   ui WebApp has scaffold(subdomains: [Core]) { }
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }

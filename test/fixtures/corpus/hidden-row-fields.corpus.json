@@ -10,17 +10,5 @@
     "python",
     "vanilla"
   ],
-  "note": "a frozen target serves every field of these rows and refuses the model",
-  "typing": {
-    "ir-differs": {
-      "n": 1,
-      "why": "the bare `null` in `rows.count > 0 ? rows : null`: the pass types it never?, the IR's untyped null literal carries the string placeholder"
-    }
-  },
-  "apiCaller": {
-    "unattributed": [
-      "api.fit.run (no such aggregate)",
-      "api.fitLog.run (no such aggregate)"
-    ]
-  }
+  "note": "a frozen target serves every field of these rows and refuses the model"
 }

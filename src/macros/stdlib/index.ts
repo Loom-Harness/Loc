@@ -12,6 +12,7 @@ import disclosuresRoute from "./scaffold/disclosuresRoute.macro.js";
 import getHandler from "./scaffold/getHandler.macro.js";
 import getRoute from "./scaffold/getRoute.macro.js";
 import handlers from "./scaffold/handlers.macro.js";
+import home from "./scaffold/home.macro.js";
 import pagedHandler from "./scaffold/pagedHandler.macro.js";
 import pagedRoute from "./scaffold/pagedRoute.macro.js";
 import pages from "./scaffold/pages.macro.js";
@@ -55,6 +56,7 @@ const SHIPPED: readonly MacroDefinition[] = [
   scaffold,
   // The live target's pages, built from the apis a ui calls.
   pages,
+  home,
   // Explicit application/transport scaffolds (unfoldable-api-derivation.md, A3):
   // `handlers` (context) emits the commandHandlers; `routes` (api)
   // emits the routes that bind to them.

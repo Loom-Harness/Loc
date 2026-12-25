@@ -84,10 +84,7 @@
       "route:POST /api/reports/{id}/update": "crudishUpdate",
       "route:POST /api/trips/{id}/update": "crudishUpdate",
       "route:POST /api/visits/{id}/update": "crudishUpdate"
-    },
-    "unattributed": [
-      "api.filing.run (no such aggregate)"
-    ]
+    }
   },
   "authzGate": {
     "create POST /api/cards": "sharedTenancyIdentity",

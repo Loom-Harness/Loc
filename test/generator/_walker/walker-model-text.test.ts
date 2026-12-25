@@ -50,7 +50,8 @@ const TWO_PAGES = `
         Heading { plural(Product) },
         QueryView {
           of: ShopApi.Product.all,
-          data: rows => Table { Column { label(Product.status), p => EnumBadge { p.status } }, rows: rows }
+          paged: true,
+          data: rows => Table { Column { label(Product.status), p => EnumBadge { p.status } }, rows: rows.items }
         }
       }
     }`;

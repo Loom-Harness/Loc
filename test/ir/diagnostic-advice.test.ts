@@ -92,10 +92,6 @@ describe("a declared `find`", () => {
 
   it.each([
     ["in an aggregate", `context Ops { aggregate Order { ref: string\n ${find}\n } }`],
-    [
-      "in a repository block",
-      `context Ops { aggregate Order { ref: string }\n repository Orders for Order {\n ${find}\n } }`,
-    ],
   ])("%s says there is none and what reads instead", async (_label, source) => {
     const [d] = await diagnose(source);
     expect(d!.message).toContain("There is no `find` declaration");

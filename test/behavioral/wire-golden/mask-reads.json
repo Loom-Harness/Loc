@@ -260,17 +260,6 @@
     {
       "seq": 16,
       "method": "GET",
-      "path": "/api/any-payment",
-      "status": 200,
-      "body": {
-        "count": 1,
-        "employee": "<uuid>",
-        "total": 40
-      }
-    },
-    {
-      "seq": 17,
-      "method": "GET",
       "path": "/api/some-employees?all=true&name=Ada",
       "status": 200,
       "body": [
@@ -345,7 +334,7 @@
       ]
     },
     {
-      "seq": 18,
+      "seq": 17,
       "method": "GET",
       "path": "/api/all-payments",
       "status": 200,
@@ -364,7 +353,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 18,
       "method": "GET",
       "path": "/api/one-payment/{id}",
       "status": 200,
@@ -375,7 +364,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 19,
       "method": "GET",
       "path": "/api/employees/{id}",
       "status": 200,
@@ -429,7 +418,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 20,
       "method": "GET",
       "path": "/api/employees",
       "status": 200,
@@ -491,6 +480,17 @@
       }
     },
     {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/projections/payments/{id}",
+      "status": 200,
+      "body": {
+        "count": 1,
+        "employee": "<uuid>",
+        "total": null
+      }
+    },
+    {
       "seq": 22,
       "method": "GET",
       "path": "/api/projections/payments/{id}",
@@ -503,17 +503,6 @@
     },
     {
       "seq": 23,
-      "method": "GET",
-      "path": "/api/projections/payments/{id}",
-      "status": 200,
-      "body": {
-        "count": 1,
-        "employee": "<uuid>",
-        "total": null
-      }
-    },
-    {
-      "seq": 24,
       "method": "GET",
       "path": "/api/projections/payments",
       "status": 200,
@@ -532,130 +521,119 @@
       }
     },
     {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/some-employees?all=true&name=Ada",
+      "status": 200,
+      "body": [
+        {
+          "band": {
+            "lineage": {
+              "computedValue": "A",
+              "inputs": [
+                {
+                  "path": "high",
+                  "value": true
+                }
+              ],
+              "snapshotId": "<volatile:key>",
+              "target": {
+                "field": "band",
+                "type": "Employee"
+              }
+            },
+            "value": "A"
+          },
+          "bonuses": [
+            {
+              "amount": null,
+              "days": 3,
+              "id": "<volatile:key>"
+            }
+          ],
+          "cost": null,
+          "id": "<volatile:key>",
+          "name": "Ada",
+          "off": {
+            "lineage": {
+              "computedValue": 3,
+              "inputs": [
+                {
+                  "path": "days",
+                  "value": 3
+                }
+              ],
+              "snapshotId": "<volatile:key>",
+              "target": {
+                "field": "off",
+                "type": "Employee"
+              }
+            },
+            "value": 3
+          },
+          "rowVersion": 6,
+          "salary": null
+        }
+      ]
+    },
+    {
       "seq": 25,
       "method": "GET",
-      "path": "/api/any-payment",
+      "path": "/api/some-employees?all=true&name=Ada",
       "status": 200,
-      "body": {
-        "count": 1,
-        "employee": "<uuid>",
-        "total": null
-      }
+      "body": [
+        {
+          "band": {
+            "lineage": {
+              "computedValue": "A",
+              "inputs": [
+                {
+                  "path": "high",
+                  "value": true
+                }
+              ],
+              "snapshotId": "<volatile:key>",
+              "target": {
+                "field": "band",
+                "type": "Employee"
+              }
+            },
+            "value": "A"
+          },
+          "bonuses": [
+            {
+              "amount": null,
+              "days": 3,
+              "id": "<volatile:key>"
+            }
+          ],
+          "cost": null,
+          "id": "<volatile:key>",
+          "name": "Ada",
+          "off": {
+            "lineage": {
+              "computedValue": 3,
+              "inputs": [
+                {
+                  "path": "days",
+                  "value": 3
+                }
+              ],
+              "snapshotId": "<volatile:key>",
+              "target": {
+                "field": "off",
+                "type": "Employee"
+              }
+            },
+            "value": 3
+          },
+          "rowVersion": 6,
+          "salary": null
+        }
+      ]
     },
     {
       "seq": 26,
-      "method": "GET",
-      "path": "/api/some-employees?all=true&name=Ada",
-      "status": 200,
-      "body": [
-        {
-          "band": {
-            "lineage": {
-              "computedValue": "A",
-              "inputs": [
-                {
-                  "path": "high",
-                  "value": true
-                }
-              ],
-              "snapshotId": "<volatile:key>",
-              "target": {
-                "field": "band",
-                "type": "Employee"
-              }
-            },
-            "value": "A"
-          },
-          "bonuses": [
-            {
-              "amount": null,
-              "days": 3,
-              "id": "<volatile:key>"
-            }
-          ],
-          "cost": null,
-          "id": "<volatile:key>",
-          "name": "Ada",
-          "off": {
-            "lineage": {
-              "computedValue": 3,
-              "inputs": [
-                {
-                  "path": "days",
-                  "value": 3
-                }
-              ],
-              "snapshotId": "<volatile:key>",
-              "target": {
-                "field": "off",
-                "type": "Employee"
-              }
-            },
-            "value": 3
-          },
-          "rowVersion": 6,
-          "salary": null
-        }
-      ]
-    },
-    {
-      "seq": 27,
-      "method": "GET",
-      "path": "/api/some-employees?all=true&name=Ada",
-      "status": 200,
-      "body": [
-        {
-          "band": {
-            "lineage": {
-              "computedValue": "A",
-              "inputs": [
-                {
-                  "path": "high",
-                  "value": true
-                }
-              ],
-              "snapshotId": "<volatile:key>",
-              "target": {
-                "field": "band",
-                "type": "Employee"
-              }
-            },
-            "value": "A"
-          },
-          "bonuses": [
-            {
-              "amount": null,
-              "days": 3,
-              "id": "<volatile:key>"
-            }
-          ],
-          "cost": null,
-          "id": "<volatile:key>",
-          "name": "Ada",
-          "off": {
-            "lineage": {
-              "computedValue": 3,
-              "inputs": [
-                {
-                  "path": "days",
-                  "value": 3
-                }
-              ],
-              "snapshotId": "<volatile:key>",
-              "target": {
-                "field": "off",
-                "type": "Employee"
-              }
-            },
-            "value": 3
-          },
-          "rowVersion": 6,
-          "salary": null
-        }
-      ]
-    },
-    {
-      "seq": 28,
       "method": "GET",
       "path": "/api/some-employees?all=false&name=Ada",
       "status": 200,
@@ -711,18 +689,7 @@
       ]
     },
     {
-      "seq": 29,
-      "method": "GET",
-      "path": "/api/any-payment",
-      "status": 200,
-      "body": {
-        "count": 1,
-        "employee": "<uuid>",
-        "total": null
-      }
-    },
-    {
-      "seq": 30,
+      "seq": 27,
       "method": "GET",
       "path": "/api/all-payments",
       "status": 200,
@@ -741,7 +708,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 28,
       "method": "GET",
       "path": "/api/one-payment/{id}",
       "status": 200,
@@ -752,7 +719,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 29,
       "method": "GET",
       "path": "/api/projections/payments/{id}",
       "status": 200,
@@ -763,7 +730,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 30,
       "method": "PATCH",
       "path": "/api/tickets",
       "status": 405,
@@ -777,7 +744,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 31,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -791,7 +758,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 32,
       "method": "POST",
       "path": "/api/tickets",
       "status": 400,
@@ -805,7 +772,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 33,
       "method": "GET",
       "path": "/api/projections/payments/{id}",
       "status": 404,
@@ -819,7 +786,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 34,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -829,58 +796,58 @@
       }
     },
     {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/employees/{id}/grade",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Employee {id} not found",
+        "instance": "/api/employees/{id}/grade",
+        "params": {
+          "type": "Staff.Employee"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/employees/{id}/grade",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Employee {id} not found",
+        "instance": "/api/employees/{id}/grade",
+        "params": {
+          "type": "Staff.Employee"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/employees/{id}/grade",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Employee {id} not found",
+        "instance": "/api/employees/{id}/grade",
+        "params": {
+          "type": "Staff.Employee"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
       "seq": 38,
-      "method": "POST",
-      "path": "/api/employees/{id}/grade",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Employee {id} not found",
-        "instance": "/api/employees/{id}/grade",
-        "params": {
-          "type": "Staff.Employee"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 39,
-      "method": "POST",
-      "path": "/api/employees/{id}/grade",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Employee {id} not found",
-        "instance": "/api/employees/{id}/grade",
-        "params": {
-          "type": "Staff.Employee"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 40,
-      "method": "POST",
-      "path": "/api/employees/{id}/grade",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Employee {id} not found",
-        "instance": "/api/employees/{id}/grade",
-        "params": {
-          "type": "Staff.Employee"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 41,
       "method": "POST",
       "path": "/api/tickets/{id}/update",
       "status": 404,
@@ -897,7 +864,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 39,
       "method": "POST",
       "path": "/api/employees",
       "status": 201,
@@ -906,7 +873,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 40,
       "method": "POST",
       "path": "/api/employees/{id}/estimate",
       "status": 403,
@@ -920,7 +887,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 41,
       "method": "POST",
       "path": "/api/employees/{id}/estimate",
       "status": 403,

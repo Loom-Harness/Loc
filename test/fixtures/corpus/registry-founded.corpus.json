@@ -12,7 +12,6 @@
   ],
   "apiCaller": {
     "uncalled": {
-      "route:GET /api/projections/my_org": "autoFindAll",
       "route:POST /api/member_erasures": "create",
       "route:GET /api/member_erasures/{id}": "getById",
       "route:GET /api/member_erasures": "autoFindAll",
@@ -35,7 +34,8 @@
       "route:GET /api/invite_logs/{id}": "getById",
       "route:POST /api/invite_logs": "create",
       "route:POST /api/invite_logs/{id}/update": "crudishUpdate",
-      "route:DELETE /api/invite_logs/{id}": "destroy"
+      "route:DELETE /api/invite_logs/{id}": "destroy",
+      "route:GET /api/projections/my_org": "unwritten"
     }
   },
   "authzGate": {

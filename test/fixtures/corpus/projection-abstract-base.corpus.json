@@ -155,9 +155,6 @@
       "route:GET /api/shops": "autoFindAll",
       "route:GET /api/drivers": "autoFindAll",
       "route:GET /api/dispatchers": "autoFindAll",
-      "getUnitById": "getById",
-      "allUnit": "autoFindAll",
-      "allCrew": "autoFindAll",
       "route:GET /api/owners/{id}": "getById",
       "route:POST /api/owners/{id}/update": "crudishUpdate",
       "route:DELETE /api/owners/{id}": "destroy",
@@ -179,7 +176,11 @@
       "route:GET /api/owners": "autoFindAll",
       "route:GET /api/leases": "autoFindAll",
       "route:GET /api/organizations/{id}": "noCreateRoute",
-      "route:GET /api/organizations": "autoFindAll"
+      "route:GET /api/organizations": "autoFindAll",
+      "route:GET /api/crews": "autoFindAll",
+      "route:GET /api/crews/{id}": "unwritten",
+      "route:GET /api/units": "autoFindAll",
+      "route:GET /api/units/{id}": "getById"
     }
   },
   "authzGate": {

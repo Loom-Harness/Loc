@@ -191,8 +191,6 @@ const CODE_REF_KIND: Record<Targetable["$type"], CodeRefKind> = {
   Component: "component",
   ActionDecl: "action",
   UiFunction: "uiFunction",
-  Layout: "layout",
-  LayoutNamedSlot: "layoutSlot",
   Capability: "capability",
   UserField: "userField",
 };

@@ -29,13 +29,13 @@ system Billder {
 
   subdomain Billing {
     tenancy using Organization                  // the registry
-    context Catalog {                              // shared data: no marker
+    context Catalog has handlers {                              // shared data: no marker
       aggregate Plan is optimisticallyConcurrent { code: string  monthlyPrice: decimal }
     }
-    context Invoicing has multitenancy {           // tenant data
+    context Invoicing has multitenancy, handlers {           // tenant data
       aggregate Invoice is optimisticallyConcurrent { number: string  amountDue: decimal }
     }
-    context Accounts {
+    context Accounts has handlers {
       // The registry — named by `tenancy using`, no tenancy marker.  `has crud` is not
       // decoration: the signup bootstrap two sections down turns on `POST
       // /tenants` existing, and an aggregate with no `create` emits a
@@ -971,13 +971,13 @@ has one tenancy (`loom.tenancy-join-missing`).
 ```ddd
 subdomain Clinics {
   tenancy using Clinic
-  context ClinicDirectory { aggregate Clinic has crud { name: string } }
-  context Visits has multitenancy(Clinic) { aggregate Visit { patient: string } }
+  context ClinicDirectory has handlers { aggregate Clinic has crud { name: string } }
+  context Visits has multitenancy(Clinic), handlers { aggregate Visit { patient: string } }
 }
 subdomain Labs {
   tenancy using Lab
-  context LabDirectory { aggregate Lab has crud { name: string } }
-  context Samples has multitenancy(Lab) { aggregate Sample { code: string } }
+  context LabDirectory has handlers { aggregate Lab has crud { name: string } }
+  context Samples has multitenancy(Lab), handlers { aggregate Sample { code: string } }
 }
 subdomain Reference {                              // no tenancy: shared by both
   context Geo { aggregate Country { code: string } }
@@ -1031,20 +1031,20 @@ deployable of shared contexts takes no tenant line
 ```ddd
 subdomain Clinics {
   tenancy using Clinic
-  context ClinicDirectory {
+  context ClinicDirectory has handlers {
     aggregate Clinic has crud { name: string }
     seed default raw { Clinic north { id: "00000000-0000-4000-8000-00000000c001", name: "North" } }
   }
 }
 subdomain Labs {
   tenancy using Lab
-  context LabDirectory {
+  context LabDirectory has handlers {
     aggregate Lab has crud { name: string }
     seed default raw { Lab delta { id: "00000000-0000-4000-8000-00000000ab01", name: "Delta" } }
   }
 }
-test e2e "a visit" against clinics { in { tenant: north }  let v = api.visits.create({ patient: "Eve" }) }
-test e2e "a sample" against labs { in { tenant: delta }  let s = api.samples.create({ code: "S-9" }) }
+test e2e "a visit" against clinics { in { tenant: north }  let v = ClinicApi.createVisit(patient: "Eve") }
+test e2e "a sample" against labs { in { tenant: delta }  let s = LabApi.createSample(code: "S-9") }
 ```
 ```ts
 // e2e/Health.e2e.test.ts
@@ -1116,7 +1116,7 @@ them a tenant has no closed state, and nothing is checked.
 ```ddd
 subdomain Core {
   tenancy using Organization
-  context Accounts {
+  context Accounts has handlers {
     aggregate Organization is softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
       name: string
       create(name: string) { name := name }
@@ -1530,6 +1530,9 @@ context Books {
 | `deny write on X` | `X` stays readable; every mutation (update, delete, operation) answers the op route's 404. |
 | `deny on X` | no read and no write of `X` at all. |
 
+`own` and `local` rules work on an aggregate with no tenant too, where the floor
+is every row: see [rules without a tenant](auth.md#rules-without-a-tenant).
+
 A read rule never widens the write scope: every mutation loads its row through
 the read scope AND the write scope, so a shared row stays read-only until a
 write rule admits it.
@@ -1556,7 +1559,7 @@ share grants write, every `create` of its record requires write access to the
 shared row, so a read grantee cannot write itself a write share:
 
 ```ddd
-context Catalog {
+context Catalog has handlers {
   aggregate Category is tenantOwned, optimisticallyConcurrent has crud { name: string }
   aggregate CategoryShare is tenantOwned, optimisticallyConcurrent has crud(updateOnly: true) {
     category: Category id

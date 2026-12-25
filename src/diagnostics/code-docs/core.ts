@@ -51,7 +51,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.unresolved-lvalue-head": "06-behavior-and-statements.md#assignment-----",
   "loom.duplicate-let": "06-behavior-and-statements.md#let--emit",
   "loom.unresolved-type": "04-type-system.md#every-value-has-a-type",
-  "loom.duplicate-repository": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
 
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
   "loom.duplicate-permission": "17-auth.md#permissions--a-typed-catalogue-with-implies",

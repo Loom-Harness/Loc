@@ -452,7 +452,7 @@ What the reader gets from any single declaration:
 | Read this... | ...and you know |
 |---|---|
 | `subdomain Sales { ... }` | a logical grouping; the domain lives in its `context` children |
-| `context Orders { aggregate Customer { ... } }` | the domain — pure, persistence-agnostic |
+| `context Orders has handlers { aggregate Customer { ... } }` | the domain — pure, persistence-agnostic |
 | `api SalesApi has routes(of: a), routes(of: Sales)` | the contract — derived subdomain |
 | `storage primarySql { type: postgres }` | a typed physical store |
 | `resource ordersState { for: Orders, kind: state, use: primarySql }` | which context's data of which kind lands where |

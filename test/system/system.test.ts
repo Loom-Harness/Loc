@@ -315,17 +315,15 @@ describe("system / module / deployable", () => {
     expect(e2e).toMatch(/api: process\.env\.E2E_API_BASE/);
     const onNode = (await acmeOnNode()).get("e2e/Acme.e2e.test.ts")!;
     expect(onNode).toMatch(/catalog_web: process\.env\.E2E_CATALOG_WEB_BASE/);
-    // POST /products with a JSON body for `api.products.create({...})`.
+    // POST /products with a JSON body for `CatalogApi.createProduct(...)`.
     expect(e2e).toMatch(/post\(`\$\{base\}\/api\/products`, \{ sku: "WIDGET-1"/);
-    // GET /api/products/{id} for `api.products.getById(p)` (auto-`.id`).
+    // GET /api/products/{id} for `CatalogApi.getProductById(id: p.id)`.
     expect(e2e).toMatch(/get\(`\$\{base\}\/api\/products\/\$\{p\.id\}`\)/);
     // POST /api/orders/{id}/add_line for the operation call with body.
     expect(e2e).toMatch(/post\(`\$\{base\}\/api\/orders\/\$\{ord\.id\}\/add_line`,/);
     // GET /api/orders/by_customer/{customerId} — the routed queryHandler, its
     // param substituted into the path token.
-    expect(e2e).toMatch(
-      /route\("GET", `\$\{base\}\/api\/orders\/by_customer\/\$\{encodeURIComponent/,
-    );
+    expect(e2e).toMatch(/get\(`\$\{base\}\/api\/orders\/by_customer\/\$\{/);
   });
 
   it("lowers `test e2e ... against <react>` to a Playwright spec via page objects", async () => {

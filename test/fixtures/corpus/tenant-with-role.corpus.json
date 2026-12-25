@@ -13,7 +13,6 @@
   "apiCaller": {
     "//": "The fixture's subject is the role inside a `with` block, driven through its three handlers.  The CRUD and membership surface around it is driven by the tenancy fixtures.",
     "uncalled": {
-      "route:GET /api/projections/my_org": "autoFindAll",
       "route:GET /api/orgs/{id}": "tenantRegistryRow",
       "route:POST /api/orgs": "tenantRegistryRow",
       "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
@@ -36,7 +35,8 @@
       "route:GET /api/member_erasures": "autoFindAll",
       "route:GET /api/workflows/member_erase_everywhere/instances": "autoFindAll",
       "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
-      "route:GET /api/me/memberships": "autoFindAll"
+      "route:GET /api/me/memberships": "autoFindAll",
+      "route:GET /api/projections/my_org": "unwritten"
     }
   },
   "authzGate": {

@@ -52,10 +52,11 @@ system VoEq {
       body: Stack {
         QueryView {
           of: OpsApi.Parcel.all,
+          paged: true,
           data: rows => Table {${voColumns}
             Column { "E", o => Text { o.shipTo.zip == o.billTo.zip ? "zipsame" : "zipdiff" } },
             Column { "F", o => Text { o.alt == null ? "noalt" : "hasalt" } },
-            rows: rows
+            rows: rows.items
           }
         }
       }

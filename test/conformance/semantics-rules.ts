@@ -977,7 +977,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     // so only a route-scoped assertion can pin it.
     conforms: ["node", "dotnet", "java", "python", "elixir"],
     provenance: [
-      'found 2026-08-04 by the api-caller-census drain: adding `api.orders.destroy(id)` + `expect(api.orders.getById(id)).toThrow(404)` to corpus/core-domain made the python leg diverge from the node golden at $.detail — golden "not_found" vs python "Order <uuid> not found"',
+      'found 2026-08-04 by the api-caller-census drain: adding a destroy followed by a by-id read that expects 404 to corpus/core-domain made the python leg diverge from the node golden at $.detail — golden "not_found" vs python "Order <uuid> not found"',
       "fixed (node): the getById and history routes raise `new AggregateNotFoundError(`<Agg> ${id} not found`)` — the message `repo.getById` would have thrown — src/platform/hono/shared/routes-builder.ts",
       "fixed (dotnet): the getById action throws AggregateNotFoundException instead of returning `NotFound()`, so it routes through DomainExceptionFilter like every other .NET 404 (which also puts it back inside RS-22) — src/generator/dotnet/emit/api.ts",
       'THIRD offender found 2026-08-04 by the behavioural-java leg on PR #2429 (NOT by the emitter survey, which had cleared java by reading the repository): core-domain #9 GET /api/orders/{id} — golden {…RFC-9457…} vs java "" (404, empty body)',
@@ -1677,7 +1677,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     targets: ["elixir"],
     provenance: [
       "M-T6.91 (#3858), found by #3224's `transactional-workflow-event-rollback` golden",
-      "the witness is test/fixtures/corpus/concurrency-conflict.ddd, whose golden is test/behavioral/wire-golden/concurrency-conflict.json — a stale `If-Match` driven through the e2e call's `{ ifMatch: v }` third argument (loom.e2e-call-options)",
+      "the witness is test/fixtures/corpus/concurrency-conflict.ddd, whose golden is test/behavioral/wire-golden/concurrency-conflict.json — a stale `If-Match` driven through the e2e call's `ifMatch` argument",
     ],
     observedBy: ["wire", "emitted-text"],
     gates: [

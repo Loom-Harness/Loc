@@ -74,30 +74,30 @@ system WorkflowReadsOwnWrites {
   }
 
   test e2e "a workflow body reads the rows it has already changed" against d {
-    let o = api.orders.create({ code: "a", qty: 0 })
-    api.readTwice.run({ o: o.id })
-    expect(api.orders.getById(o).qty).toBe(2)
+    let o = ShopApi.createOrder(code: "a", qty: 0)
+    ShopApi.startReadTwice(o: o.id)
+    expect(ShopApi.getOrderById(id: o.id).qty).toBe(2)
 
-    let n = api.notes.create({ n: 0 })
-    api.readNoteTwice.run({ id: n.id })
-    expect(api.notes.getById(n).n).toBe(2)
+    let n = ShopApi.createNote(n: 0)
+    ShopApi.startReadNoteTwice(id: n.id)
+    expect(ShopApi.getNoteById(id: n.id).n).toBe(2)
 
-    api.touchThenList.run({ o: o.id, code: "a" })
-    expect(api.orders.getById(o).qty).toBe(4)
+    ShopApi.startTouchThenList(o: o.id, code: "a")
+    expect(ShopApi.getOrderById(id: o.id).qty).toBe(4)
 
-    api.createThenRead.run({ code: "c" })
-    expect(api.orders.all().total).toBe(2)
+    ShopApi.startCreateThenRead(code: "c")
+    expect(ShopApi.listOrders().total).toBe(2)
 
     // The remaining derived routes.
-    api.orders.touch(o, {})
-    expect(api.orders.boom(o, {})).toThrow(422)
-    api.orders.update(o, { code: "a", qty: 9 })
-    expect(api.orders.getById(o).qty).toBe(9)
-    api.notes.touch(n, {})
-    api.notes.update(n, { n: 7 })
-    expect(api.notes.all().total).toBe(1)
-    api.orders.destroy(o)
-    api.notes.destroy(n)
+    ShopApi.touchOrder(id: o.id)
+    expect(ShopApi.boomOrder(id: o.id)).toThrow(422)
+    ShopApi.updateOrder(id: o.id, code: "a", qty: 9)
+    expect(ShopApi.getOrderById(id: o.id).qty).toBe(9)
+    ShopApi.touchNote(id: n.id)
+    ShopApi.updateNote(id: n.id, n: 7)
+    expect(ShopApi.listNotes().total).toBe(1)
+    ShopApi.destroyOrder(id: o.id)
+    ShopApi.destroyNote(id: n.id)
   }
 }
 

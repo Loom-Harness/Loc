@@ -13,7 +13,7 @@ Everything below was generated from one scratch system (`system Shop` — one `O
 ```ddd
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent { reference: string, total: money }
     }
   }
@@ -42,7 +42,7 @@ A `subdomain` is a **logical grouping** with no code of its own — it clusters 
 
 ```ddd
 subdomain Sales {
-  context Orders {
+  context Orders has handlers {
     enum Status { Pending, Shipped }
     aggregate Order is optimisticallyConcurrent {
       reference: string
@@ -67,7 +67,7 @@ subdomain Sales {
     aggregate Customer is optimisticallyConcurrent, has crud { name: string }
     published event CustomerJoined { customer: Customer id }
   }
-  context Orders {
+  context Orders has handlers {
     aggregate Order is optimisticallyConcurrent, has crud { customer: Customers.Customer id  total: int }
     projection OrdersWithName {
       total: int
@@ -100,7 +100,7 @@ A declaration inside a context is internal to it. Another context may use only t
 
 ```ddd
 subdomain Sales {
-  context Orders {
+  context Orders has handlers {
     published enum Priority { Low, High }
     enum Stage { Draft, Placed }                       // internal
     published event OrderPlaced { order: Order id  priority: Priority }
@@ -800,7 +800,7 @@ system Shop {
     context Accounts {
       aggregate Org is optimisticallyConcurrent { name: string }               // the registry
     }
-    context Orders has multitenancy {
+    context Orders has multitenancy, handlers {
       aggregate Order is optimisticallyConcurrent { reference: string }        // tenant data
     }
     context Catalog {

@@ -34,16 +34,16 @@ describe("codemod-binding-layout", () => {
     const before = `
 system S {
   subdomain M { context C {
-    aggregate Cart shape: document, with crud { name: string }
+    aggregate Cart shape: document, has crud { name: string }
     aggregate Wish shape: embedded { label: string  contains items: Item[]  entity Item { sku: string } }
-    aggregate Plain with crud { name: string }
+    aggregate Plain has crud { name: string }
   } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
 }`;
     const { out, notes } = transformSource(before);
     expect(notes).toEqual([]);
-    expect(out).toContain("aggregate Cart with crud {");
+    expect(out).toContain("aggregate Cart has crud {");
     expect(out).toContain(
       "resource cState { for: C, kind: state, use: pg, shape: { Cart: document, Wish: embedded } }",
     );
@@ -60,7 +60,7 @@ system S {
 system S {
   subdomain M { context C {
     abstract aggregate Asset inheritanceUsing: ownTable { label: string }
-    aggregate Machine extends Asset inheritanceUsing: ownTable with crud { serial: string }
+    aggregate Machine extends Asset inheritanceUsing: ownTable has crud { serial: string }
   } }
   storage pg { type: postgres }
   resource cState {
@@ -72,7 +72,7 @@ system S {
     const { out, notes } = transformSource(before);
     expect(notes).toEqual([]);
     expect(out).toContain("abstract aggregate Asset {");
-    expect(out).toContain("aggregate Machine extends Asset with crud {");
+    expect(out).toContain("aggregate Machine extends Asset has crud {");
     expect(out).toContain("inheritanceUsing: { Asset: ownTable, Machine: ownTable }");
     const after = await layoutOf(out);
     expect(after.codes.filter((c) => REMOVED.includes(c))).toEqual([]);
@@ -83,8 +83,8 @@ system S {
     const before = `
 system S {
   subdomain M { context C {
-    aggregate A with crud { x: int }
-    aggregate B with crud { y: int }
+    aggregate A has crud { x: int }
+    aggregate B has crud { y: int }
   } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg, shape: document }
@@ -99,7 +99,7 @@ system S {
   it("adds a storage and a binding to a source that has none", async () => {
     const before = `
 context C {
-  aggregate Doc shape: document, with crud { title: string }
+  aggregate Doc shape: document, has crud { title: string }
 }`;
     const { out, notes } = transformSource(before);
     expect(notes).toEqual([]);
@@ -138,7 +138,7 @@ system S {
       const deploy = path.join(dir, "deploy.ddd");
       fs.writeFileSync(
         model,
-        "subdomain M { context C { aggregate Cart shape: document with crud { name: string } } }\n",
+        "subdomain M { context C { aggregate Cart shape: document has crud { name: string } } }\n",
       );
       fs.writeFileSync(
         deploy,

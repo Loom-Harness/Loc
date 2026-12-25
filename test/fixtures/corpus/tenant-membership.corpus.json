@@ -11,9 +11,8 @@
     "vanilla"
   ],
   "apiCaller": {
-    "//": "The fixture's subject is the erase-everywhere fan-out and the masked profile; the CRUD surface `crud` derives around the registry, and the list and by-id reads the scenarios do not need, are driven elsewhere.  `erase` runs only through the workflow's `as tenant` scope. `api.members.history(...)` reads the entity-history endpoint over `audit_records`, a machinery read `deriveContextOperations` does not lift; its resolved actors are held by the wire golden and asserted in `test/behavioral/history-actors.mjs`.  The shared `Doc` is the subject of the membership-share scenario only: its list, update and destroy and the share's reads and revoke are driven by the shareable fixtures.",
+    "//": "The fixture's subject is the erase-everywhere fan-out and the masked profile; the CRUD surface `crud` derives around the registry, and the list and by-id reads the scenarios do not need, are driven elsewhere.  `erase` runs only through the workflow's `as tenant` scope. `listMemberHistory` reads the entity-history endpoint over `audit_records`, a machinery read `deriveContextOperations` does not lift; its resolved actors are held by the wire golden and asserted in `test/behavioral/history-actors.mjs`.  The shared `Doc` is the subject of the membership-share scenario only: its list, update and destroy and the share's reads and revoke are driven by the shareable fixtures.",
     "uncalled": {
-      "route:GET /api/projections/my_org": "autoFindAll",
       "route:GET /api/orgs/search": "declaredFind",
       "route:GET /api/orgs/{id}": "getById",
       "route:POST /api/orgs": "create",
@@ -25,7 +24,8 @@
       "route:POST /api/docs/{id}/update": "crudishUpdate",
       "route:GET /api/doc_shares/{id}": "getById",
       "route:GET /api/doc_shares": "autoFindAll",
-      "route:POST /api/doc_shares/{id}/revoke": "domainOp"
+      "route:POST /api/doc_shares/{id}/revoke": "domainOp",
+      "route:GET /api/projections/my_org": "unwritten"
     }
   },
   "authzGate": {

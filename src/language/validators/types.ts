@@ -1550,7 +1550,6 @@ const UNADDRESSABLE_FROM_RULE: ReadonlyMap<string, string> = new Map([
   ["System", "system"],
   ["Solution", "solution"],
   ["Requirement", "requirement"],
-  ["Layout", "layout"],
   ["Migration", "migration"],
 ]);
 

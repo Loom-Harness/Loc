@@ -94,6 +94,7 @@ export const RESOURCE_OP_SITES: Readonly<Record<string, ResourceOpSitePolicy>> =
   "WorkflowIR.instanceReadGate": refused("a workflow instance read gate"),
   "CreateIR.correlation": refused("a workflow correlation"),
   "OnIR.correlation": refused("a workflow correlation"),
+  "CreateIR.returnValue": refused("a workflow `return` value"),
   "CommandHandlerIR.returnValue": refused("a handler `return` value"),
   "QueryHandlerIR.returnValue": refused("a handler `return` value"),
   "FindIR.filter": refused("a repository find filter"),
@@ -115,6 +116,14 @@ export const RESOURCE_OP_SITES: Readonly<Record<string, ResourceOpSitePolicy>> =
   "TestIR.statements": refused("a `test` body"),
   "TestStmtIR.expr": refused("a `test` body"),
 };
+
+/** Where a typed call of an in-system api renders and a raw verb does not: a
+ *  handler's route awaits its answer and imports the api's client.  A workflow
+ *  `create`'s answer has no such import, so both are refused there. */
+const TYPED_CALL_SITES: ReadonlySet<string> = new Set([
+  "CommandHandlerIR.returnValue",
+  "QueryHandlerIR.returnValue",
+]);
 
 /** The policy for one site — REFUSED when the table does not name it. */
 export function resourceOpSitePolicy(site: string): ResourceOpSitePolicy {
@@ -225,7 +234,8 @@ export function validateResourceOpPlacement(
     const key = `${location}\0${called.resourceName}.${called.verb}`;
     if (seen.has(key)) return;
     seen.add(key);
-    const policy = resourceOpSitePolicy(site);
+    const typedCallRenders = !called.raw && TYPED_CALL_SITES.has(site);
+    const policy = typedCallRenders ? LEGAL : resourceOpSitePolicy(site);
     if (policy.verdict === "refused") {
       diags.push({
         severity: "error",
@@ -323,7 +333,8 @@ function checkCreateAnswerMember(
 
 /** The outbound resource call `e` is: a raw verb (`salesFiles.get(k)`), or a
  *  typed call of an in-system api (`orders.getOrderById(id)`).  Both render
- *  through the resource's client, so both are held to the same positions. */
+ *  through the resource's client, so both are held to the same positions, a
+ *  handler's answer aside (`TYPED_CALL_SITES`). */
 function outboundCallOf(
   e: ExprIR,
 ): { resourceName: string; verb: string; raw?: RawResourceOp } | undefined {

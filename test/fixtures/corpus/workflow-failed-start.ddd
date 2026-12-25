@@ -31,21 +31,21 @@ system WorkflowFailedStart {
   }
 
   test e2e "a failed start leaves no workflow instance" against d {
-    let c = api.customers.create({ name: "ada" })
-    expect(api.onboarding.run({ customer: c.id, ready: false })).toThrow(422)
-    expect(api.onboarding.instance(c)).toThrow(404)
+    let c = CrmApi.createCustomer(name: "ada")
+    expect(CrmApi.startOnboarding(customer: c.id, ready: false)).toThrow(422)
+    expect(CrmApi.getOnboardingInstance(id: c.id)).toThrow(404)
 
-    api.onboarding.run({ customer: c.id, ready: true })
-    let started = api.onboarding.instance(c)
+    CrmApi.startOnboarding(customer: c.id, ready: true)
+    let started = CrmApi.getOnboardingInstance(id: c.id)
     expect(started.step).toBe(1)
-    expect(api.onboarding.instances().count()).toBe(1)
+    expect(CrmApi.listOnboardingInstances().items.count()).toBe(1)
 
     // The remaining CRUD routes.
-    api.customers.update(c, { name: "grace" })
-    expect(api.customers.getById(c).name).toBe("grace")
-    expect(api.customers.all().total).toBe(1)
-    api.customers.destroy(c)
-    expect(api.customers.getById(c)).toThrow(404)
+    CrmApi.updateCustomer(id: c.id, name: "grace")
+    expect(CrmApi.getCustomerById(id: c.id).name).toBe("grace")
+    expect(CrmApi.listCustomers().total).toBe(1)
+    CrmApi.destroyCustomer(id: c.id)
+    expect(CrmApi.getCustomerById(id: c.id)).toThrow(404)
   }
 }
 

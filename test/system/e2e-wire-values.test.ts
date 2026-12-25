@@ -32,7 +32,7 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const SYS = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: money
@@ -40,15 +40,16 @@ system Shop {
       }
     }
   }
+  api OrdersApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000   serves: none
+  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000   serves: OrdersApi
 }
 
   test e2e "wire forms" against d {
-    let o = api.orders.create({ code: "C1", total: money("10.00"), placedAt: "2026-08-01T09:00:00Z" })
-    expect(api.orders.getById(o).code).toBe("C1")
-    let read = api.orders.getById(o)
+    let o = OrdersApi.createOrder(code: "C1", total: money("10.00"), placedAt: "2026-08-01T09:00:00Z")
+    expect(OrdersApi.getOrderById(id: o.id).code).toBe("C1")
+    let read = OrdersApi.getOrderById(id: o.id)
     expect(decimal(read.total)).toBe(10)
     expect(string(read.placedAt).contains("2026-08-01")).toBe(true)
   }

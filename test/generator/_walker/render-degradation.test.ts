@@ -503,7 +503,7 @@ describe("frontend render degradation — the emitted page must not give up", ()
     bindUiApis(`
     system MisplacedSub {
       subdomain S {
-        context C {
+        context C has handlers {
           aggregate Thing { name: string }
         }
       }

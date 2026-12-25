@@ -30,16 +30,16 @@ system GuidInput {
 
   test e2e "a guid input that is not a uuid is refused" against d {
     let who = "00000000-0000-4000-8000-000000000001"
-    let s = api.shares.create({ grantee: who })
-    expect(api.shares.create({ grantee: "zqzgqxsqcrhl" })).toThrow(422)
-    expect(api.shares.create({ grantee: who, reviewer: "nope" })).toThrow(422)
-    expect(api.shares.update(s, { grantee: "nope" })).toThrow(422)
-    api.shares.update(s, { grantee: who, reviewer: who })
-    expect(api.shares.getById(s).reviewer).toBe(who)
-    expect(api.shares.all().total).toBe(1)
-    expect(api.core.sharesOf(who).count()).toBe(1)
-    expect(api.core.sharesOf("zqzgqxsqcrhl")).toThrow(422)
-    api.shares.destroy(s)
+    let s = CoreApi.createShare(grantee: who)
+    expect(CoreApi.createShare(grantee: "zqzgqxsqcrhl")).toThrow(422)
+    expect(CoreApi.createShare(grantee: who, reviewer: "nope")).toThrow(422)
+    expect(CoreApi.updateShare(id: s.id, grantee: "nope")).toThrow(422)
+    CoreApi.updateShare(id: s.id, grantee: who, reviewer: who)
+    expect(CoreApi.getShareById(id: s.id).reviewer).toBe(who)
+    expect(CoreApi.listShares().total).toBe(1)
+    expect(CoreApi.sharesOf(g: who).count()).toBe(1)
+    expect(CoreApi.sharesOf(g: "zqzgqxsqcrhl")).toThrow(422)
+    CoreApi.destroyShare(id: s.id)
   }
 }
 

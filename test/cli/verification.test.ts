@@ -14,7 +14,7 @@ const SOURCE = `
 
   system Shop {
     subdomain Identity {
-      context Auth {
+      context Auth has handlers {
         aggregate LoginSession {
           operation start() {}
           test "valid credentials are accepted" verifies TC-001 { expect(1 + 1).toBe(2) }
@@ -97,7 +97,7 @@ describe("computeVerification", () => {
       requirement R1 { type: UserStory  title: "a" }
       requirement R2 { type: UserStory  title: "b" }
       system S {
-        subdomain M { context C {
+        subdomain M { context C has handlers {
           aggregate Alpha { operation go() {}  test "create works" verifies T1 { expect(1 + 1).toBe(2) } }
           aggregate Beta  { operation go() {}  test "create works" verifies T2 { expect(1 + 1).toBe(2) } }
         } }
@@ -120,7 +120,7 @@ describe("computeVerification", () => {
       requirement R1 { type: UserStory  title: "a" }
       requirement R2 { type: UserStory  title: "b" }
       system S {
-        subdomain M { context C {
+        subdomain M { context C has handlers {
           aggregate Alpha { operation go() {}  test "create works" verifies T1 { expect(1 + 1).toBe(2) } }
           aggregate Beta  { operation go() {}  test "create works" verifies T2 { expect(1 + 1).toBe(2) } }
         } }

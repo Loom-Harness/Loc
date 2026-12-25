@@ -1,38 +1,15 @@
-// The e2e suite must only call routes the SAME compilation emits — Wave 4 F-003.
+// The e2e suite must only call routes the SAME compilation emits.
 //
-// The "no drift between layers" claim failing inside one `generate system` run,
-// on the README's own Quick Example:
-//
-//   $ node bin/cli.js generate system <readme-quick-example> -o out
-//   0 error(s), 0 warning(s)
-//
-//   the node backend's routes, in full:
-//     GET /api/orders   GET /api/orders/{id}
-//     POST /api/orders/{id}/add_line   POST /api/orders/{id}/confirm
-//     GET /api/products   GET /api/products/{id}
-//
-//   out/e2e/Acme.e2e.test.ts, from that same run:
-//     const prod = await __post(`${base}/api/products`, …);
-//     const ord  = await __post(`${base}/api/orders`, …);
-//
-//   against the booted stack: 3 failed / 3,
-//   `POST http://localhost:3000/api/products → 405 Method Not Allowed`.
-//
-// The source declares no `create` and no `crud` on those aggregates, so no
-// POST route is emitted — correct, and documented (`emitsRestCreate`).  The
-// hole was that `checkMagicCall` (`test-checks.ts`) waved the two lifecycle
-// verbs through by NAME without ever asking whether a route existed:
-//
-//     if (method === "create" || method === "getById") return;
-//
-// `validateE2ERouteContract` (`checks/e2e-route-checks.ts`) asks the routing
-// question instead, and asks it of `deriveAggregateOperations` — the derivation
-// all five backend route builders render from — so the gate cannot drift from
-// the emitters.
+// A `test e2e` calls an operation of an api by name, and the operations are the
+// routes the apis of the tested deployable write (`e2eOperations`,
+// `src/ir/plan/e2e-calls.ts`).  A model whose aggregate declares no `create`
+// routes none, so a test that creates one is refused instead of shipped as a
+// POST that answers 405.
 //
 // NON-VACUITY is load-bearing here: a gate that refused every `create` would
-// pass the positive cases below and break every shipped model.  The `crud`
-// control is what separates "the route is missing" from "the verb is create".
+// pass the negative cases below and break every shipped model.  The `crud`
+// control is what separates "the route is missing" from "the operation is
+// create".
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -41,19 +18,13 @@ import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
-/** A system whose `Order` carries whatever `orderDecl` spells, plus an e2e
- *  body.  Every `create({…})` below supplies BOTH `code` and `qty`: they are
- *  required create input, and a NON-VACUITY control that asserts "zero
- *  diagnostics" over a body the route would answer 422 to is not proving what
- *  it says — it was proving the route exists while sending a payload the route
- *  rejects.  The payload half of `e2e-route-checks.ts` is what surfaced it.  `Order` deliberately has an operation so the non-`create` verbs have
- *  something real to resolve against; `repo` supplies the repository (and any
- *  declared finds) the find/list verbs need. */
+/** A system whose `Order` carries whatever `orderDecl` spells, plus an e2e body.
+ *  It writes two apis over the subdomain and serves the first. */
 const sys = (orderDecl: string, body: string, opts: { extra?: string; repo?: string } = {}) =>
   bindUiApis(`
   system S {
     subdomain D {
-      context Sales {
+      context Sales has handlers {
         aggregate ${orderDecl} {
           code: string
           qty: int
@@ -63,6 +34,8 @@ const sys = (orderDecl: string, body: string, opts: { extra?: string; repo?: str
         ${opts.repo ?? ""}
       }
     }
+    api SalesApi has routes(of: D)
+    api OtherApi has routes(of: D)
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
     deployable d {
@@ -70,7 +43,7 @@ const sys = (orderDecl: string, body: string, opts: { extra?: string; repo?: str
       contexts: [Sales]
       dataSources: [st]
       port: 4000
-    serves: none
+    serves: SalesApi
     }
     test e2e "t" against d {
       ${body}
@@ -104,31 +77,26 @@ async function messagesFor(
 
 describe("e2e route contract — `create`", () => {
   it("refuses `create` on an aggregate that declares none (the README defect)", async () => {
-    expect(await codesFor("Order", `let o = api.orders.create({ code: "c", qty: 1 })`)).toContain(
-      "loom.e2e-unrouted-verb",
+    expect(await codesFor("Order", `let o = SalesApi.createOrder(code: "c", qty: 1)`)).toContain(
+      "loom.e2e-unknown-operation",
     );
   });
 
-  it("names the aggregate, the verb and the fix", async () => {
-    const [msg] = await messagesFor("Order", `let o = api.orders.create({ code: "c", qty: 1 })`);
-    expect(msg).toContain("api.orders.create");
-    expect(msg).toContain("'Order'");
-    expect(msg).toContain("has crud");
-    expect(msg).toContain("create(...)");
-    // The wire consequence, so the reader can connect the diagnostic to the
-    // 405 they would otherwise have hit at runtime.
-    expect(msg).toContain("POST /api/orders");
+  it("names the call, the api and what it does answer", async () => {
+    const [msg] = await messagesFor("Order", `let o = SalesApi.createOrder(code: "c", qty: 1)`);
+    expect(msg).toContain("SalesApi.createOrder");
+    expect(msg).toContain("'SalesApi' answers: getOrderById, bumpOrder, listOrders");
   });
 
   it("NON-VACUITY: the same model `has crud` produces zero diagnostics", async () => {
     expect(
-      await codesFor("Order has crud", `let o = api.orders.create({ code: "c", qty: 1 })`),
+      await codesFor("Order has crud", `let o = SalesApi.createOrder(code: "c", qty: 1)`),
     ).toEqual([]);
   });
 
   it("NON-VACUITY: an explicit canonical create also satisfies it", async () => {
     expect(
-      await codesFor("Order", `let o = api.orders.create({ code: "c", qty: 1 })`, {
+      await codesFor("Order", `let o = SalesApi.createOrder(code: "c", qty: 1)`, {
         extra: `create(code: string, qty: int) { code := code  qty := qty }`,
       }),
     ).toEqual([]);
@@ -137,25 +105,24 @@ describe("e2e route contract — `create`", () => {
 
 describe("e2e route contract — `destroy`", () => {
   it("refuses `destroy` when no canonical destroy is declared", async () => {
-    // Exactly ONE diagnostic, and it is the ROUTING one.  `test-checks.ts` used
-    // to flag this as an unknown METHOD as well — two errors for one mistake —
-    // and now defers to the answer that names the fix (`routeContractWillReport`).
-    expect(await codesFor("Order", `api.orders.destroy("x")`)).toEqual(["loom.e2e-unrouted-verb"]);
+    expect(await codesFor("Order", `SalesApi.destroyOrder(id: "x")`)).toEqual([
+      "loom.e2e-unknown-operation",
+    ]);
   });
 
   it("NON-VACUITY: `has crud` gives it a DELETE route", async () => {
-    expect(await codesFor("Order has crud", `api.orders.destroy("x")`)).toEqual([]);
+    expect(await codesFor("Order has crud", `SalesApi.destroyOrder(id: "x")`)).toEqual([]);
   });
 });
 
 describe("e2e route contract — the rest of the verb table stays reachable", () => {
   it("`getById` is always routed", async () => {
-    expect(await codesFor("Order has crud", `let r = api.orders.getById("x")`)).toEqual([]);
+    expect(await codesFor("Order has crud", `let r = SalesApi.getOrderById(id: "x")`)).toEqual([]);
   });
 
   it("`all` resolves to the bare-collection list route", async () => {
     expect(
-      await codesFor("Order has crud", `let xs = api.orders.all()`, {
+      await codesFor("Order has crud", `let xs = SalesApi.listOrders()`, {
         repo: "",
       }),
     ).toEqual([]);
@@ -165,17 +132,38 @@ describe("e2e route contract — the rest of the verb table stays reachable", ()
     expect(
       await codesFor(
         "Order has crud",
-        `api.orders.bump(api.orders.create({ code: "c", qty: 1 }), { by: 1 })`,
+        `SalesApi.bumpOrder(id: SalesApi.createOrder(code: "c", qty: 1), by: 1)`,
       ),
     ).toEqual([]);
   });
 });
 
-describe("e2e route contract — it does not fire on what it cannot route-check", () => {
-  it("stays silent on an unresolved aggregate slug (that is a different diagnostic)", async () => {
-    const codes = await codesFor("Order has crud", `api.nope.create({ code: "c" })`);
-    expect(codes).toContain("loom.e2e-unknown-aggregate");
-    expect(codes).not.toContain("loom.e2e-unrouted-verb");
+describe("e2e route contract — the api a call names", () => {
+  it("refuses an api the tested deployable does not serve", async () => {
+    const body = `let o = OtherApi.createOrder(code: "c", qty: 1)`;
+    expect(await codesFor("Order has crud", body)).toEqual(["loom.e2e-api-unserved"]);
+    const [msg] = await messagesFor("Order has crud", body);
+    expect(msg).toContain("'OtherApi', which 'd' does not serve (it serves SalesApi)");
+  });
+
+  it("refuses the `api.<name>.<verb>(…)` form and names the operations instead", async () => {
+    const body = `let o = api.orders.create({ code: "c", qty: 1 })`;
+    expect(await codesFor("Order has crud", body)).toEqual(["loom.e2e-old-call"]);
+    const [msg] = await messagesFor("Order has crud", body);
+    expect(msg).toContain("api.orders.create");
+    expect(msg).toContain("SalesApi.createOrder, SalesApi.bumpOrder");
+  });
+
+  it("refuses it written on `api` alone, also under a collection op's name", async () => {
+    for (const call of [`api.echo({ text: "hi" })`, "api.sum({ a: 1, b: 2 })"]) {
+      expect(await codesFor("Order has crud", call)).toEqual(["loom.e2e-old-call"]);
+    }
+  });
+
+  it("reports a name that is no api as unresolved", async () => {
+    expect(await codesFor("Order has crud", `NopeApi.createOrder(code: "c")`)).toEqual([
+      "loom.e2e-unresolved-ref",
+    ]);
   });
 });
 
@@ -246,11 +234,20 @@ describe("e2e route contract — the ui page-object vocabulary", () => {
     ).toEqual([]);
   });
 
-  it("refuses a find verb — the harness drives no page object for one", async () => {
-    // `test-checks.ts` accepts a find for EITHER magic id; the ui renderer then
-    // throws at phase ⑨ ("unknown method"), which is a crash rather than a
-    // diagnostic.  This turns it into one.
+  it("refuses a list read — the harness drives no page object for one", async () => {
     const codes = await uiCodesFor("Order has crud", `let xs = ui.orders.all()`);
     expect(codes).toContain("loom.e2e-unrouted-verb");
+  });
+
+  it("refuses a call on an api: the block runs in a browser", async () => {
+    expect(await uiCodesFor("Order has crud", `let o = DApi.createOrder(code: "c")`)).toEqual([
+      "loom.e2e-api-unserved",
+    ]);
+  });
+
+  it("refuses a one-level call, which no page object has", async () => {
+    expect(await uiCodesFor("Order has crud", `ui.bump()`)).toEqual([
+      "loom.e2e-unaddressable-call",
+    ]);
   });
 });

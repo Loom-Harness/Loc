@@ -30,15 +30,15 @@ system EventsourcedWorkflowCommandStart {
   }
 
   test e2e "a command-started event-sourced workflow folds what its create emits" against d {
-    let item = api.items.create({ code: "a" })
-    api.tally.run({ itemId: item.id, n: 4, place: { row: 2, shelf: "b" }, cost: "5" })
-    expect(api.tally.instances().count()).toBe(1)
-    let tally = api.tally.instance(item)
+    let item = ShopApi.createItem(code: "a")
+    ShopApi.startTally(itemId: item.id, n: 4, place: { row: 2, shelf: "b" }, cost: "5")
+    expect(ShopApi.listTallyInstances().items.count()).toBe(1)
+    let tally = ShopApi.getTallyInstance(id: item.id)
     expect(tally.total).toBe(4)
     expect(tally.place.shelf).toBe("b")
     expect(tally.cost).toBe("5.0000")
-    expect(api.items.getById(item).code).toBe("a")
-    expect(api.items.all().items.length).toBe(1)
+    expect(ShopApi.getItemById(id: item.id).code).toBe("a")
+    expect(ShopApi.listItems().items.length).toBe(1)
   }
 }
 

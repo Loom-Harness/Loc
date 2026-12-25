@@ -7,9 +7,6 @@ system S {
     aggregate Acct is tenantOwned has crud { owner: string }
     aggregate Plan has crud { code: string  acct: Acct id }
     event PlanSold { plan: Plan id  acct: Acct id }
-    repository Accts for Acct { }
-    repository Plans for Plan { }
-    repository Orgs for Org { }
     policy { write Org requires currentUser.isSystem }
   } }
   api Api has routes(of: D)

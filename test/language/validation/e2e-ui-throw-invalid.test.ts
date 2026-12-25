@@ -31,7 +31,7 @@ const CODE = "loom.e2e-ui-throw-invalid";
 const system = (target: string, body: string): string => `
   system S {
     subdomain D {
-      context C {
+      context C has handlers {
         aggregate Technician is optimisticallyConcurrent, has crud {
           name: string
           skill: string
@@ -42,11 +42,11 @@ const system = (target: string, body: string): string => `
     }
 
     ui WebApp has scaffold(subdomains: [D]) { }
+    api TechApi has routes(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
 
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
-}
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: TechApi }
     deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 
     test e2e "probe" against ${target} {
@@ -61,7 +61,7 @@ ${body}
 const fullstack = (body: string): string => `
   system S {
     subdomain D {
-      context C {
+      context C has handlers {
         aggregate Technician is optimisticallyConcurrent, has crud {
           name: string
           skill: string
@@ -72,6 +72,7 @@ const fullstack = (body: string): string => `
     }
 
     ui WebApp has scaffold(subdomains: [D]) { }
+    api TechApi has routes(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
 
@@ -82,8 +83,8 @@ const fullstack = (body: string): string => `
       dataSources: [cState]
       ui: WebApp
       port: 4000
-      serves: none
-}
+      serves: TechApi
+    }
 
     test e2e "probe" against app {
 ${body}
@@ -138,9 +139,9 @@ describe("toThrow in a ui e2e body — rejected, never silently weakened", () =>
   it("leaves toThrow(<status>) alone in an api e2e body", async () => {
     const src = system(
       "api",
-      `      let t = api.technicians.create({ name: "Ada", skill: "HVAC" })
-      api.technicians.destroy(t)
-      expect(api.technicians.getById(t)).toThrow(404)`,
+      `      let t = TechApi.createTechnician(name: "Ada", skill: "HVAC")
+      TechApi.destroyTechnician(id: t.id)
+      expect(TechApi.getTechnicianById(id: t.id)).toThrow(404)`,
     );
     const { diagnostics, errors } = await parseString(src);
     expect(diagnostics.some((d) => d.code === CODE)).toBe(false);
@@ -150,10 +151,7 @@ describe("toThrow in a ui e2e body — rejected, never silently weakened", () =>
   it("leaves a bare toThrow() alone in an api e2e body", async () => {
     expect(
       await hasCode(
-        system(
-          "api",
-          `      expect(api.technicians.create({ name: "", skill: "HVAC" })).toThrow()`,
-        ),
+        system("api", `      expect(TechApi.createTechnician(name: "", skill: "HVAC")).toThrow()`),
       ),
     ).toBe(false);
   });
@@ -162,7 +160,7 @@ describe("toThrow in a ui e2e body — rejected, never silently weakened", () =>
     const src = `
       system S {
         subdomain D {
-          context C {
+          context C has handlers {
             aggregate Technician is optimisticallyConcurrent {
               name: string
               invariant name.length > 0
@@ -194,9 +192,9 @@ describe("toThrow in a ui e2e body — rejected, never silently weakened", () =>
 
   it("leaves toThrow(<status>) alone in an api-rooted fullstack body", async () => {
     const src = fullstack(
-      `      let t = api.technicians.create({ name: "Ada", skill: "HVAC" })
-      api.technicians.destroy(t)
-      expect(api.technicians.getById(t)).toThrow(404)`,
+      `      let t = TechApi.createTechnician(name: "Ada", skill: "HVAC")
+      TechApi.destroyTechnician(id: t.id)
+      expect(TechApi.getTechnicianById(id: t.id)).toThrow(404)`,
     );
     const { diagnostics, errors } = await parseString(src);
     expect(diagnostics.some((d) => d.code === CODE)).toBe(false);

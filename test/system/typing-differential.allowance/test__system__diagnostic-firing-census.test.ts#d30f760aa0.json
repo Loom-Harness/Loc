@@ -1,3 +1,0 @@
-{
-  "test/system/diagnostic-firing-census.test.ts#d30f760aa0 :: ir-differs": {"n": 1, "why": "a scaffold-synthesised page member chain (no source text): the pass types it never, lowering keeps the string placeholder"}
-}

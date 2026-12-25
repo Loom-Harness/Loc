@@ -168,7 +168,7 @@ describe("fix-hints", () => {
 
   it("web-deployable-missing-ui: appends `ui: <Name>` (single ui, round-trip clean)", async () => {
     const SYS = `system S {
-  context Sales { aggregate Order is optimisticallyConcurrent { total: int } }
+  context Sales has handlers { aggregate Order is optimisticallyConcurrent { total: int } }
   ui Web has scaffold(subdomains: [Sales]) {}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
@@ -238,7 +238,7 @@ describe("fix-hints", () => {
 
   it("deployable-missing-ui: offers a `choose` when several ui blocks exist", async () => {
     const SYS = `system S {
-  context Sales { aggregate Order is optimisticallyConcurrent { total: int } }
+  context Sales has handlers { aggregate Order is optimisticallyConcurrent { total: int } }
   ui Web has scaffold(subdomains: [Sales]) {}
   ui Admin has scaffold(subdomains: [Sales]) {}
   storage primary { type: postgres }

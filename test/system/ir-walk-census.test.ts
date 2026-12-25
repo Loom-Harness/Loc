@@ -766,6 +766,10 @@ const TYPE_PREDICATE = {
 } as const;
 
 const WAIVERS: Record<string, Waiver> = {
+  "src/ir/validate/checks/e2e-call-checks.ts#checkValue": {
+    standing:
+      "walks an argument by its declared TYPE, down a list literal and a value object's literal; a value of another shape is not known at compile time and is not judged",
+  },
   "src/generator/_walker/shared/store-reads.ts#expr": {
     standing:
       "a visitor `walkExprDeep` calls on every node: it reads the names four kinds bind or use and descends into nothing itself",

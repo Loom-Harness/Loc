@@ -160,8 +160,8 @@ system Probe {
   }
 
   test e2e "absence spellings" against d {
-    let t = api.tickets.create({ title: "Ship it" })
-    let read = api.tickets.getById(t)
+    let t = WorkApi.createTicket(title: "Ship it")
+    let read = WorkApi.getTicketById(id: t.id)
     expect(read.estimate).toBeNull()
     expect(read.estimate).toBeAbsent()
     expect(read.title).toContain("Ship")
