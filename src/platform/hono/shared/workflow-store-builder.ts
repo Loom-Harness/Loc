@@ -340,7 +340,6 @@ function rowStore(
   args: WorkflowStoreArgs,
 ): string[] {
   const { usingMikro } = args;
-  const _type = N.type(wf.name);
   const state = stateTypeName(wf);
   const table = `schema.${tsTableConst(wf.name)}`;
   const rowClass = mikroWorkflowRowClass(wf);

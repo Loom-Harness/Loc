@@ -240,19 +240,8 @@ function censusOf(app: App, files: ReadonlyMap<string, string>): string[] {
   ];
 }
 
-/** The serializer then takes the marked row too. */
 const closed = (files: ReadonlyMap<string, string>): Files =>
-  new Map(files)
-    .set(REPOSITORY, CLOSED_REPOSITORY)
-    .set(
-      WIRE,
-      files
-        .get(WIRE)!
-        .replace(
-          'import type { Order } from "./order";',
-          'import type { LoadedOrder as Order } from "./order.gates";',
-        ),
-    );
+  new Map(files).set(REPOSITORY, CLOSED_REPOSITORY);
 
 /** Who refuses `undone`, and what each says. */
 function refusers(
