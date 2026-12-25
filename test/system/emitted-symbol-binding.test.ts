@@ -75,7 +75,7 @@ import { generateSystemFiles, loadExample } from "../_helpers/index.js";
  *  drizzle's `ne`, which is not in the always-seeded `eq/and/inArray` set. */
 const PROJECTION_NE = `
 system BindNe {
-  context C {
+  context C has handlers {
     enum Status { Open, Closed }
     aggregate Ticket {
       status: Status
@@ -103,7 +103,7 @@ system BindNe {
  *  explicitly assumed it would never name. */
 const MONEY_DEFAULT = `
 system BindMoney {
-  context C {
+  context C has handlers {
     aggregate Item is optimisticallyConcurrent, has crud {
       label:  string
       weight: money = money("0.00")
@@ -123,7 +123,7 @@ system BindMoney {
  *  now find in the body on its own). */
 const COMBINED = `
 system BindBoth {
-  context C has pagedHandler(of: OpenPage) {
+  context C has pagedHandler(of: OpenPage), handlers {
     enum Status { Open, Closed }
     aggregate Ticket has crud {
       status: Status
@@ -160,7 +160,7 @@ system BindBoth {
  *  not show in the other. */
 const PROJECTION_NE_EMBEDDED = `
 system BindNeEmbedded {
-  context C {
+  context C has handlers {
     enum Status { Open, Closed }
     aggregate Ticket {
       status: Status

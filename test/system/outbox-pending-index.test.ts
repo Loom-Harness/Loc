@@ -10,7 +10,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const source = (platform: string) => `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order has crud {
         customerId: string
         status: string

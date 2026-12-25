@@ -6,7 +6,7 @@ import {
 
 const SRC = `system S {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order is optimisticallyConcurrent {
       }
     }

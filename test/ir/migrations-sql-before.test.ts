@@ -23,7 +23,7 @@ function src(opts: { unique?: string; migration?: string; extra?: string; softDe
   return `
 system Bank {
   subdomain Banking {
-    context Accounts {
+    context Accounts has handlers {
       aggregate Account${opts.softDelete ? " is softDeletable" : ""} {
         number: string
         holder: string

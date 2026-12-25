@@ -20,7 +20,7 @@ const model = (
 ): string => `
 system Bank {
   subdomain Money {
-    context Ledger {
+    context Ledger has handlers {
       enum Channel { online, desk }
       valueObject Note { text: string }
       ${opts.extra ?? ""}

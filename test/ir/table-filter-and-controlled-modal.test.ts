@@ -7,12 +7,7 @@
 //     * on HEEx, whose `renderTable` override handles rows / testid /
 //       sort / page and lets `filter:` fall through into nothing;
 //     * on any SERVER-PAGED table, where `table.ts` gates it off because the
-//       rows are one server window.  That is the common case, not the exotic
-//       one: `auto-paged-table.ts` rewrites the simplest hand-written
-//       `QueryView { of: X.all, data: rows => Table { rows: rows, filter: q } }`
-//       into the server-paged shape, so the natural spelling loses its filter
-//       while `ddd parse` reports `0 error(s), 0 warning(s)` and the bound
-//       state field is left as a dead `useState`.
+//       rows are one server window.
 //
 // `loom.modal-controlled-op-form-unsupported` (F2-CFE-12)
 //   `Modal { open: <stateBool>, OperationForm { … } }` collapses the WHOLE
@@ -101,19 +96,21 @@ async function codes(source: string): Promise<string[]> {
   return validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code ?? "");
 }
 
-/** The hand-written paged table the auto-paged rewrite upgrades to server mode. */
+/** A server-paged table with a client-side filter. */
 const FILTERED_TABLE = `
     page Listing {
       route: "/l"
-      state { q: string = "" }
+      state { q: string = "" pageNum: int = 1 }
       body: QueryView {
-        of: A.Item.all,
-        data: rows => Table { rows: rows, filter: q, Column { "Name", o => Text { o.name } } }
+        of: A.Item.all(pageNum, 20),
+        paged: true,
+        data: rows => Table { rows: rows.items, page: pageNum, serverPaged: true,
+          totalPages: rows.totalPages, filter: q, Column { "Name", o => Text { o.name } } }
       }
     }`;
 
 describe("loom.table-filter-server-paged", () => {
-  it("flags the natural hand-written paged table on every JSX/Dart frontend", async () => {
+  it("flags a server-paged table on every JSX/Dart frontend", async () => {
     for (const fw of Object.keys(HOST)) {
       expect(
         await codes(jsSystem(fw, FILTERED_TABLE)),

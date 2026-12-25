@@ -10,7 +10,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const source = (platform: string) => `
 system F7 {
   subdomain Core {
-    context Books {
+    context Books has handlers {
       abstract aggregate Asset { label: string }
       aggregate Car extends Asset {
         wheels: int

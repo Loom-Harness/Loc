@@ -10,7 +10,7 @@ import { parseRawOk, parseString } from "../_helpers/parse.js";
 const valid = `
 system Sys {
   subdomain Sales {
-    context Sales {
+    context Sales has handlers {
       aggregate Order is optimisticallyConcurrent { name: string }
     }
   }

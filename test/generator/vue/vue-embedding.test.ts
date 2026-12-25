@@ -13,7 +13,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const src = (platform: string, extra = "") => `
 system Sys {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order { name: string  derived display: string = name }
     }
   }

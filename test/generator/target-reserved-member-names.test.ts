@@ -132,7 +132,7 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
       // field name (`from`) never reaches the python emitter.
       const report = await validate(
         withPlurals(
-          bindUiApis(`system P { subdomain S { context C { aggregate A is optimisticallyConcurrent { ${k}: int } } }
+          bindUiApis(`system P { subdomain S { context C has handlers { aggregate A is optimisticallyConcurrent { ${k}: int } } }
           storage pg { type: postgres }  resource st { for: C, kind: state, use: pg }
           deployable d { platform: python contexts: [C] dataSources: [st] serves: none port: 3000 } }`),
         ),
@@ -143,7 +143,7 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
     const src = bindUiApis(`
       system KwTable {
         subdomain S {
-          context C {
+          context C has handlers {
             valueObject V { ${accepted.map((k) => `${k}: int`).join("\n")} }
             aggregate A has crud {
               ${accepted.map((k) => `${k}: int`).join("\n")}
@@ -177,7 +177,7 @@ describe("python: a keyword-named repository read by a handler", () => {
       withPlurals(`
       system KwRepo {
         subdomain S {
-          context C {
+          context C has handlers {
             aggregate A is optimisticallyConcurrent, has crud { n: int }
             criterion ByN(n: int) of A = this.n == n
             queryHandler ListByN(n: int): A[] {
@@ -308,7 +308,7 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
     bindUiApis(`
     system Plain {
       subdomain S {
-        context C {
+        context C has handlers {
           aggregate Note has crud {
             title: string
             invariant title != ""
@@ -528,7 +528,7 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
       withPlurals(`
       system Plain {
         subdomain S {
-          context C {
+          context C has handlers {
             aggregate Note is optimisticallyConcurrent, has crud {
               title: string
               operation retitle(next: string) {

@@ -13,7 +13,7 @@ const ctx = (body: string) => `
     user { id: string  role: string  permissions: string[] }
     subdomain Sales {
       permissions { approve, manage }
-      context Orders {
+      context Orders has handlers {
         enum OrderStatus { Draft, Approved }
         aggregate Order {
           amount: money
@@ -97,11 +97,11 @@ describe("validator — a policy function called from another context", () => {
       roles { admin root }
       user { id: string  role: string }
       subdomain Sales {
-        context Orders {
+        context Orders has handlers {
           policy IsAdmin(): bool = currentUser.role == admin
           aggregate Order { n: int  operation bump() requires IsAdmin() { n := n + 1 } }
         }
-        context Billing {
+        context Billing has handlers {
           ${localDecl}
           aggregate Invoice { n: int  operation bump() requires ${call} { n := n + 1 } }
         }

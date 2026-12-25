@@ -20,7 +20,7 @@ const source = (header: string, observers: string) => `
 system S {
   user { id: string  role: string }
   subdomain Shop {
-    context Orders {
+    context Orders has handlers {
       aggregate Order ${header} {
         title: string${observers}
       }

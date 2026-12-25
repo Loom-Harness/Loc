@@ -14,7 +14,7 @@ const source = (o: { limit?: string; platform?: string; two?: boolean } = {}) =>
 system S {
   user { id: string }
   subdomain M {
-    ${o.two ? "context Other { aggregate Thing has crud { label: string } }" : ""}
+    ${o.two ? "context Other has handlers { aggregate Thing has crud { label: string } }" : ""}
     context C {
       command Go { k: string }
       command Run { k: string }

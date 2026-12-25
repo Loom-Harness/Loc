@@ -9,7 +9,7 @@ import { generateBackendFromSource } from "../../_helpers/generate.js";
 const SOURCE = `
 system R {
   subdomain S {
-    context C {
+    context C has handlers {
       error Gone { code: string }
       aggregate Order is optimisticallyConcurrent, has crud {
         stock: int

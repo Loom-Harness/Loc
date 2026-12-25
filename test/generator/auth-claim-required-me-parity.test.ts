@@ -40,7 +40,7 @@ system Desk {
     }
   }
   subdomain Support {
-    context Agents {
+    context Agents has handlers {
       aggregate Agent has crud {
         name: string
       }

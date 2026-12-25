@@ -1,0 +1,73 @@
+// The words no other booted fixture writes, each used for what it does: the PUT
+// and PATCH verbs of a route, `urlStyle: literal`, a `token` field, a capability
+// that points at its own host (`Self id`), and an aggregate whose plural is a
+// word the api reads after a dot (`api.requires`).
+system SurfaceWords {
+  capability nested { parent: Self id? }
+  subdomain Work {
+    context Work has handlers {
+      aggregate Folder is nested, optimisticallyConcurrent has crud {
+        name: string
+      }
+      aggregate Need is optimisticallyConcurrent has crud {
+        label: string
+        revision: int token
+      }
+      command RenameFolder { folder: Folder id  name: string }
+      commandHandler RenameFolder(cmd: RenameFolder) {
+        let f = Folder.get(cmd.folder)
+        f.update(cmd.name, f.parent)
+      }
+      command MoveFolder { folder: Folder id  parent: Folder id }
+      commandHandler MoveFolder(cmd: MoveFolder) {
+        let f = Folder.get(cmd.folder)
+        f.update(f.name, cmd.parent)
+      }
+    }
+  }
+  api WorkApi has routes(of: Work) {
+    urlStyle: literal
+    route PUT "/folders/{folder}/name" send Work.RenameFolder
+    route PATCH "/folders/{folder}/parent" send Work.MoveFolder
+  }
+  storage pg { type: postgres }
+  resource st { for: Work, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Work], dataSources: [st], serves: WorkApi, port: 4000 }
+
+  test e2e "a folder points at its parent, and PUT and PATCH change one thing each" against d {
+    let top = WorkApi.createFolder(name: "top")
+    let inner = WorkApi.createFolder(name: "inner", parent: top.id)
+    expect(WorkApi.getFolderById(id: inner.id).parent).toBe(top.id)
+    WorkApi.renameFolder(folder: inner.id, name: "renamed")
+    let renamed = WorkApi.getFolderById(id: inner.id)
+    expect(renamed.name).toBe("renamed")
+    expect(renamed.parent).toBe(top.id)
+    let other = WorkApi.createFolder(name: "other")
+    WorkApi.moveFolder(folder: inner.id, parent: other.id)
+    let moved = WorkApi.getFolderById(id: inner.id)
+    expect(moved.name).toBe("renamed")
+    expect(moved.parent).toBe(other.id)
+  }
+
+  test e2e "an aggregate whose plural is a keyword answers under it" against d {
+    let n = WorkApi.createNeed(label: "a desk")
+    expect(WorkApi.getNeedById(id: n.id).revision).toBe(0)
+    WorkApi.updateNeed(id: n.id, label: "a chair")
+    expect(WorkApi.getNeedById(id: n.id).label).toBe("a chair")
+    expect(WorkApi.listRequires().total).toBe(1)
+    WorkApi.destroyNeed(id: n.id)
+    expect(WorkApi.getNeedById(id: n.id)).toThrow(404)
+  }
+
+  test e2e "a folder's own routes" against d {
+    let f = WorkApi.createFolder(name: "a")
+    WorkApi.updateFolder(id: f.id, name: "b")
+    expect(WorkApi.listFolders().total).toBe(4)
+    WorkApi.destroyFolder(id: f.id)
+    expect(WorkApi.getFolderById(id: f.id)).toThrow(404)
+  }
+}
+language Domain {
+  term Folder { plural: Folders }
+  term Need { plural: Requires }
+}

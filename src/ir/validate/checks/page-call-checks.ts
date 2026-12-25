@@ -17,7 +17,8 @@ import {
 } from "../../plan/page-calls.js";
 import type { DeclaredSystemIR, ExprIR, TypeIR } from "../../types/loom-ir.js";
 import { listReadCallName } from "../../util/api-surface.js";
-import { pageRouteOperationsOf } from "../../util/route-operations.js";
+import { pageRouteOperationsOf, routeOperationsOf } from "../../util/route-operations.js";
+import { apisServedBy } from "../../util/routed-handler.js";
 import { walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 

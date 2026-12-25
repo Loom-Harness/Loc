@@ -14,7 +14,7 @@ enum Region { North, South }
 error Overdrawn { reason: string }
 system S {
   subdomain Catalog {
-    context Products {
+    context Products has handlers {
       enum Tier { Basic, Premium }
       valueObject Dimensions { width: int  height: int }
       aggregate Product has crud { name: string  price: Cost  tier: Tier }
@@ -31,7 +31,7 @@ system S {
       }
     }
   }
-  context Loose {
+  context Loose has handlers {
     aggregate Note has crud { text: string }
   }
   deployable api { platform: node contexts: [Orders, Products, Loose] port: 3000  serves: none }

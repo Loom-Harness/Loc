@@ -6,20 +6,29 @@
 // declaration that was written and the position it was written in, with the
 // table's code, instead of "Unknown type".
 
-import type { ValidationAcceptor } from "langium";
+import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
+import { isInferredContainment } from "../containment.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import {
+  type EventDecl,
+  isAggregate,
+  isBoundedContext,
+  isContainment,
   isCriterion,
+  isEntityPart,
   isEventDecl,
   isNamedType,
   isPayloadDecl,
   isPrimitiveType,
+  isProperty,
   isRetrieval,
   isTypeAtom,
   isTypeRef,
   type Model,
+  type NamedType,
+  type PayloadDecl,
 } from "../generated/ast.js";
 import {
   admittedPositionsText,
@@ -41,6 +50,7 @@ export function checkTransportTypePositions(model: Model, accept: ValidationAcce
     const position = namedTypePosition(node);
     const rule = positionRule(form, position);
     if (rule.verdict !== "refused") continue;
+    if (nestsPartResponse(node, target)) continue;
     if (named) {
       accept(
         "error",
@@ -66,6 +76,30 @@ export function checkTransportTypePositions(model: Model, accept: ValidationAcce
       { node, property: "target", code: rule.code },
     );
   }
+}
+
+/** `lines: LineResponse[]` in `response OrderResponse`: the record of an
+ *  aggregate or part nests the record of a part it contains, under the
+ *  containment's name (`loom.payload-response-field` holds the field to it). */
+function nestsPartResponse(node: NamedType, target: EventDecl | PayloadDecl): boolean {
+  if (!isPayloadDecl(target) || target.kind !== "response") return false;
+  const field = AstUtils.getContainerOfType(node, isProperty);
+  const record = field?.$container;
+  if (!isPayloadDecl(record) || record.kind !== "response") return false;
+  const ctx = AstUtils.getContainerOfType(record, isBoundedContext);
+  const owners = (ctx?.members ?? [])
+    .filter(isAggregate)
+    .flatMap((a) => [a, ...a.members.filter(isEntityPart)]);
+  const owner = owners.find((o) => `${o.name}Response` === record.name);
+  return (owner?.members ?? []).some((m) =>
+    isContainment(m)
+      ? m.name === field?.name && `${m.partType.$refText}Response` === target.name
+      : isProperty(m) &&
+        m.name === field?.name &&
+        isInferredContainment(m) &&
+        isNamedType(m.type.base) &&
+        `${m.type.base.target.$refText}Response` === target.name,
+  );
 }
 
 function article(word: string): string {

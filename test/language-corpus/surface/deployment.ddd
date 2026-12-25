@@ -10,24 +10,32 @@ system Fleet {
       plate: string
       create(plate: string)
     }
+    response TruckResponse { plate: string, rowVersion: int }
+    command CreateTruck { plate: string }
   }
   context Depot {
     aggregate Bay is optimisticallyConcurrent {
       label: string
       create(label: string)
     }
+    response BayResponse { label: string, rowVersion: int }
+    command CreateBay { label: string }
   }
   context Yard {
     aggregate Slot is optimisticallyConcurrent {
       label: string
       create(label: string)
     }
+    response SlotResponse { label: string, rowVersion: int }
+    command CreateSlot { label: string }
   }
   context Dock {
     aggregate Berth is optimisticallyConcurrent {
       label: string
       create(label: string)
     }
+    response BerthResponse { label: string, rowVersion: int }
+    command CreateBerth { label: string }
   }
 
   storage primarySql { type: postgres }

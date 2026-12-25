@@ -1069,8 +1069,6 @@ function lowerSystem(
         cadence: ts.cron
           ? { kind: "cron", cron: ts.cron }
           : { kind: "every", everyMs: parseDurationMs(ts.every ?? "") },
-        ...(ts.timezone ? { timezone: ts.timezone } : {}),
-        ...(ts.overlap ? { overlap: true } : {}),
       }),
     );
   const adapters = members.filter(isAdapter).map((a) => lowerAdapter(a, { locals: new Map() }));

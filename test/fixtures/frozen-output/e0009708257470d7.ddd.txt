@@ -1,7 +1,7 @@
 
 system S {
   subdomain Work {
-    context Work {
+    context Work has handlers {
       aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         done: bool

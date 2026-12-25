@@ -191,6 +191,8 @@ export interface MacroFacts {
   memberships?: ReadonlySet<string>;
   /** The registry of every tenancy the project declares, for such a macro. */
   registries?: ReadonlySet<string>;
+  /** The project's api declarations, in declaration order. */
+  apis?: readonly Api[];
 }
 
 /** A macro registered with the compiler.  Stdlib ships these

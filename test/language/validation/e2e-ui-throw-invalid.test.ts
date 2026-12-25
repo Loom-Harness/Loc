@@ -160,7 +160,7 @@ describe("toThrow in a ui e2e body — rejected, never silently weakened", () =>
     const src = `
       system S {
         subdomain D {
-          context C {
+          context C has handlers {
             aggregate Technician is optimisticallyConcurrent {
               name: string
               invariant name.length > 0

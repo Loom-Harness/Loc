@@ -40,6 +40,10 @@ system R {
         send CreateTransfer { reference: reference, source: src }
       }
     }
+    response AcctResponse { name: string, balance: money, rowVersion: int }
+    response TransferResponse { reference: string, source: Acct id, rowVersion: int }
+    response NoteResponse { text: string, rowVersion: int }
+    response LedgerResponse { who: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, shape: { Note: document } }

@@ -9,7 +9,7 @@
 // ════════════════════════════════════════════════════════════════════
 subdomain Finance {
 
-  context Billing {
+  context Billing has handlers {
 
     enum InvoiceStatus { Draft, Issued, Paid, Void }
     enum PaymentMethod { Card, BankTransfer, Cash, Cheque }
@@ -110,7 +110,7 @@ subdomain Finance {
     criterion PaymentsByInvoice(invoiceRef: string) of Payment = this.invoiceRef == invoiceRef
   }
 
-  context Ledger {
+  context Ledger has handlers {
 
     enum AccountKind { Asset, Liability, Equity, Revenue, Expense }
 

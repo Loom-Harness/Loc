@@ -35,6 +35,8 @@ import type { JsonFixHint } from "../diagnostics/contract.js";
 import {
   type Aggregate,
   isAggregate,
+  isBoundedContext,
+  isBuilderCall,
   isDeployable,
   isMacroArgRefList,
   isMacroCall,
@@ -52,6 +54,7 @@ import {
   type Ui,
   type Workflow,
 } from "./generated/ast.js";
+import { applyPagedForm, pagedFormEdits, unpagedTable } from "./paged-table.js";
 import { addressOf, isAddressable } from "./print/outline.js";
 import { apisRouting, scaffoldedContexts } from "./scaffold-api.js";
 import { uiClauseFor } from "./ui-apis.js";
@@ -478,6 +481,24 @@ const PROVIDERS: Record<string, FixHintProvider> = {
   // enclosing node (page, component, ui) can be a patch target.  It becomes
   // provideable when the address space grows a page/ui arm — not before.
 
+  // A hosted context with no response records → `has handlers` on its header,
+  // which writes them.
+  "loom.hosted-context-without-records": (_d, _doc, node) => {
+    const cst = node.$cstNode;
+    if (!isBoundedContext(node) || !cst) return undefined;
+    const items = node.header?.items ?? [];
+    const last = items[items.length - 1];
+    const word = last && [...items].reverse().find((i) => i.word)?.word;
+    const end = node.header?.$cstNode?.end;
+    const at =
+      end !== undefined
+        ? end - cst.offset
+        : cst.text.slice(0, cst.text.indexOf("{")).trimEnd().length;
+    const clause = !last ? " has handlers" : word === "has" ? ", handlers" : ", has handlers";
+    const source = cst.text.slice(0, at) + clause + cst.text.slice(at);
+    return replaceNode(node, source, "Write the records and their handlers: `has handlers`.");
+  },
+
   // `Field { value: draft }` → `Field { bind: draft }`.  A bindable input binds
   // to page state through `bind:`; `value:` is the React habit, and the walker
   // silently drops it — the input renders uncontrolled and no state wires up.
@@ -496,6 +517,18 @@ const PROVIDERS: Record<string, FixHintProvider> = {
     if (r.text.slice(r.start, r.end) !== "value") return undefined;
     const source = `${r.text.slice(0, r.start)}bind${r.text.slice(r.end)}`;
     return replaceNode(host, source, "Bind to page state — write 'bind:'.");
+  },
+
+  // `Table { rows: rows, … }` over a paged read → the paged form (page state,
+  // the read fed by it, the pager's props), written into the page or component.
+  "loom.table-paged-read": (_d, _doc, node) => {
+    const table = AstUtils.getContainerOfType(node, isBuilderCall);
+    const site = table && unpagedTable(table);
+    const edits = site && pagedFormEdits(site);
+    const host = enclosingMember(node);
+    if (!edits || !host?.$cstNode) return undefined;
+    const source = applyPagedForm(host.$cstNode.text, host.$cstNode.offset, edits);
+    return replaceNode(host, source, "Page the table: every row can be reached.");
   },
 
   // A bare name that resolves to nothing, where the validator already computed

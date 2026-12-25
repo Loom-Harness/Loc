@@ -31,7 +31,7 @@ ModelMember:
     // The deployment-shape members are also admissible at file top level and
     // compose into the project's single `system`, so deployment can live in
     // its own file.
-    | Deployable | Storage | Resource | ChannelSource | Ui | ThemeBlock | UserBlock | AuthBlock | Api | Layout | TestE2E
+    | Deployable | Storage | Resource | ChannelSource | Ui | ThemeBlock | UserBlock | AuthBlock | Api | TestE2E
     // A unit `test` hoisted all the way to the file root (or a dedicated
     // `tests/*.ddd`).  Requires a `for <Aggregate>` head naming its home.
     | TestBlock
@@ -142,7 +142,7 @@ SqlStep:
 type MigrationStepOwner = Aggregate | EnumDecl;
 
 ColumnStep:
-    owner=[MigrationStepOwner:ID] '.' field=Name ('->' renamedTo=Name | (legacyEquals?='=' | ':=') value=Expression);
+    owner=[MigrationStepOwner:ID] '.' field=Name ('->' renamedTo=Name | ':=' value=Expression);
 
 // A table step renames and/or moves the table(s) of an aggregate, workflow or
 // projection, keeping their rows:
@@ -162,7 +162,7 @@ TableRename:
     | (fromTable=ID '->' to=ID);
 
 SystemMember:
-    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | ServicePrincipal | RolesBlock | AuthBlock | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Layout | Capability | FunctionDecl | I18nBlock | Adapter;
+    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | ServicePrincipal | RolesBlock | AuthBlock | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Capability | FunctionDecl | I18nBlock | Adapter;
 
 // System-level i18n settings.  `source` names the language the `.ddd` text is
 // written in (a BCP-47 tag); it defaults to `en` when the block is absent.  At
@@ -288,20 +288,6 @@ SessionMode returns string:
 
 Enforcement returns string:
     Word;
-
-// System-level tenancy declaration.  Sibling to `user { … }` and
-// `auth { … }`: names WHICH user claim partitions the data
-// (`user.tenantId`) and WHICH aggregate is the tenant registry
-// (`of Organization`).  The `user.` prefix is fixed surface syntax; both
-// bindings are real cross-references — `claim` resolves against the
-// system's `user { … }` fields (a targeted `ddd-scope.ts` arm exposes
-// them in this position only) and `registry` against the globally
-// exported aggregates, so a bad name is a linking error, not a themed
-// validator code.  At most one per system (validator enforces).
-//
-//   tenancy by user.tenantId of Organization
-TenancyDecl:
-    'tenancy' 'by' 'user' '.' claim=[UserField:LooseName] 'of' registry=[Aggregate:ID];
 
 // E2E test against a running deployable.  The body reuses the per-
 // aggregate TestStatement vocabulary (let / expect / bare-call), but
@@ -519,9 +505,7 @@ type ResourceTarget = Storage | Api;
 // `kind:` / `use:` are required by the validator; declared as optional in the
 // grammar so missing-field diagnostics are friendlier than a hard parse
 // error.  Per-kind config keys (schema, ttl, …) are validated against the
-// resolved storage's `type`.  `ttl` is a duration; a unitless `ttl`, `every`
-// and `retain` (the dropped snapshot-policy knobs) still parse as `legacy…` so
-// the error lands on the keyword the author wrote.
+// resolved storage's `type`.  `ttl` is a duration (`60s`).
 Resource:
     'resource' name=LooseName '{'
         (
@@ -531,12 +515,10 @@ Resource:
           | ('schema'         ':' schema=STRING ','?)
           | ('tablePrefix'    ':' tablePrefix=STRING ','?)
           | ('keyPrefix'      ':' keyPrefix=STRING ','?)
-          | ('ttl'            ':' (ttl=DURATION | legacyTtl=INT) ','?)
-          | ('every'          ':' legacyEvery=INT ','?)
-          | ('retain'         ':' legacyRetain=INT ','?)
+          | ('ttl'            ':' ttl=DURATION ','?)
           | ('isolationLevel' ':' isolationLevel=IsolationLevel ','?)
           | ('readonly'       ':' readonly?='true' ','?)
-          | ('shape'          ':' ('{' (shapes+=ShapeEntry (',' shapes+=ShapeEntry)* ','?)? '}' | legacyShape=SavingShape) ','?)
+          | ('shape'          ':' '{' (shapes+=ShapeEntry (',' shapes+=ShapeEntry)* ','?)? '}' ','?)
           | ('inheritanceUsing' ':' '{' (layouts+=LayoutEntry (',' layouts+=LayoutEntry)* ','?)? '}' ','?)
           | ('index' ':' ('[' indexes+=IndexSpec (',' indexes+=IndexSpec)* ','? ']' | indexes+=IndexSpec) ','?)
           | ('config' ':' '{' (config+=ConfigEntry (',' config+=ConfigEntry)* ','?)? '}' ','?)
@@ -650,7 +632,7 @@ UiName returns string:
     ID | 'web';
 
 UiMember:
-    UiApiParam | UiChannelParam | UiNotification | UiReadModelUpdate | UiFunction | Page | Component | Store | Area | MenuBlock | FrameClause | SubframeClause;
+    UiNotification | UiReadModelUpdate | UiFunction | Page | Component | Store | Area | FrameClause | SubframeClause;
 
 // The frame around every routed page below its scope: on a ui, the frame of
 // all its pages; on an area, the frame of the pages inside it, replacing the
@@ -710,8 +692,7 @@ AreaMember:
 //
 // First-class API contract.  Its surface comes from a `has` macro such as
 // `routes(of: <Subdomain>)`, or from explicit `route` lines; an api with
-// neither is refused (`loom.api-no-surface`).  `from <Subdomain>` still parses
-// so the validator can refuse it with the rewrite (`loom.api-from-removed`).
+// neither is refused (`loom.api-no-surface`).
 //
 //   api SalesApi has routes(of: Sales)
 //
@@ -719,7 +700,7 @@ AreaMember:
 // it by name; a deployable that `serves:` it must host the contexts it serves
 // (`loom.serves-context-unhosted`).
 Api:
-    'api' name=ID header=DeclHeader? ('from' source=[Subdomain:ID])?
+    'api' name=ID header=DeclHeader?
         ('{'
             (
                 ('urlStyle' ':' urlStyle=('literal' | 'resource') ','?)
@@ -848,22 +829,6 @@ ConnectionSource:
     | {infer SecretConnectionSource}  'secret'  '(' secret=ID ')'
     | {infer LiteralConnectionSource} 'literal' '(' literal=STRING ')';
 
-// ---- removed: the ui api parameter ------------------------------------
-//
-// A page names an api of its system directly (`SalesApi.listOrders(…)`).  The
-// old `api Sales: SalesApi` member still parses, so `loom.removed-ui-api-param`
-// can name the replacement.
-UiApiParam:
-    'api' name=ID ':' api=ID;
-
-// ---- removed: the ui channel parameter --------------------------------
-//
-// A ui listens to published events directly (`on Sales.OrderPlaced(e)`).
-// The old `channel Orders: Sales.Lifecycle` member still parses, so
-// `loom.removed-ui-channel` can name the replacement.
-UiChannelParam:
-    'channel' name=ID ':' context=LooseName '.' channel=LooseName;
-
 // Frontend logic escape hatch:
 //
 //   function initials(name: string): string extern from "./helpers/initials"
@@ -912,9 +877,26 @@ Page:
         (props+=PageProp ','?)*
     '}';
 
-PageProp:
-      RouteProp | TitleProp | RequiresProp | StateBlock | DerivedProp | UseProp | ActionDecl | BodyProp | PageMenuMeta
-    | LayoutProp | DescriptionProp | OgImageProp | CanonicalProp;
+// A page's properties, and the navigation facts (`section`, `label`, `order`,
+// `hidden`) the scaffold macros attach to a page they write.  No source spells
+// them: a ui's navigation is its frame's `nav:`.
+type PageProp =
+    RouteProp | TitleProp | RequiresProp | StateBlock | DerivedProp | UseProp | ActionDecl | BodyProp
+  | DescriptionProp | OgImageProp | CanonicalProp
+  | PageMenuMeta;
+
+interface PageMenuMeta {
+    entries: MenuMetaEntry[]
+}
+
+interface MenuMetaEntry {
+    name: string
+    value: Expression
+}
+
+PageProp returns PageProp:
+      RouteProp | TitleProp | RequiresProp | StateBlock | DerivedProp | UseProp | ActionDecl | BodyProp
+    | DescriptionProp | OgImageProp | CanonicalProp;
 
 // Named, typed page/component event handler — `action next() { … }`.
 // Names today's anonymous handler lambda: a declared identity + a typed
@@ -965,42 +947,6 @@ OgImageProp:
 CanonicalProp:
     'canonical' ':' value=STRING;
 
-// The removed `layout:` page property.  It still parses so the validator can
-// refuse it with the replacement (`loom.removed-layout`); `frame:` is the one
-// shell mechanism.
-LayoutProp:
-    legacySpelling?='layout' ':' value=LooseName;
-
-// The removed system-level `layout <Name> { … }` declaration — parsed only so
-// the validator can refuse it (`loom.removed-layout`).
-Layout:
-    legacySpelling?='layout' name=ID '{'
-        slots+=LayoutSlot+
-    '}';
-
-LayoutSlot:
-    LayoutNamedSlot | LayoutMainSlot;
-
-LayoutNamedSlot:
-    name=Word '{' body=Expression '}';
-
-LayoutMainSlot:
-    {infer LayoutMainSlot} 'main';
-
-
-// Per-page sidebar metadata for the generated default shell: `section`
-// (string), `label` (string), `order` (int), `hidden` (bool).  The scaffold
-// macros synthesise it without `legacySpelling`; the written `menu { … }`
-// spelling is removed and refused (`loom.removed-menu`), `frame:` carries a
-// ui's navigation.
-PageMenuMeta:
-    legacySpelling?='menu' '{'
-        (entries+=MenuMetaEntry (','? entries+=MenuMetaEntry)* ','?)?
-    '}';
-
-MenuMetaEntry:
-    name=LooseName ':' value=Expression;
-
 // ---- component ----------------------------------------------------------
 
 // A `component` is normally a typed function from params to a walked
@@ -1040,46 +986,18 @@ StateField:
     name=Name ':' type=TypeRef ('=' init=Expression)?;
 
 // State-field names accept the soft keywords introduced by the
-// capability source surface (`filter`, `stamp`, `implements`) so
+// capability source surface (`filter`, `stamp`) so
 // existing pages with state fields named `filter`/`stamp`/etc.
 // still parse.  The keywords only have structural meaning inside
 // aggregate / context member positions; everywhere else they remain
 // admissible identifiers.
-
-// ---- menu ---------------------------------------------------------------
-
-// The removed `ui`-level `menu { … }` sidebar block — parsed only so the
-// validator can refuse it (`loom.removed-menu`).
-MenuBlock:
-    legacySpelling?='menu' '{'
-        sections+=MenuSection*
-    '}';
-
-MenuSection:
-    'section' label=STRING '{'
-        (links+=MenuLink (','? links+=MenuLink)* ','?)?
-    '}';
-
-// Page links use a real Langium cross-reference now that scaffold
-// expansion runs at the AST level.  Synthesised pages are real `Page` AST
-// nodes by the time the linker runs, so `[Page:ID]` resolves through
-// Langium's standard machinery — IDE affordances (autocomplete, go-to-def,
-// find-refs, rename) follow.
-MenuLink:
-      'link' page=[Page:QualifiedPageName] ('{' (props+=MenuLinkProp (','? props+=MenuLinkProp)* ','?)? '}')?
-    | 'link' externalLabel=STRING '->' externalUrl=STRING;
-
-// Same approach as MenuMetaEntry — `LooseName` + validator-side
-// check of the allowed key names (`label`, `order`).
-MenuLinkProp:
-    name=LooseName ':' value=Expression;
 
 // ---------------------------------------------------------------------------
 // Traceability — Requirement / Solution / TestCase.
 //
 // Three analytical artefacts that sit *above* the domain model and
 // reference it one-directionally: the generated code stays clean (no
-// `implements` back-links).  `Requirement` is one generalised box with
+// `implements`-style back-links).  `Requirement` is one generalised box with
 // a `type` discriminator (UserStory / UseCase / AcceptanceCriteria /
 // BusinessReq) and an optional `parent` for hierarchy.  `Solution`
 // records the design rationale ("talkback") for a requirement and
@@ -1109,8 +1027,7 @@ Requirement:
         (props+=RequirementProp ','?)*
     '}';
 
-// Permissive key/value prop-bag — the same pattern `ThemeProp` and
-// `PageMenuMeta` use.  We deliberately do NOT promote the keys
+// Permissive key/value prop-bag — the same pattern `ThemeProp` uses.  We deliberately do NOT promote the keys
 // (`type`, `status`, `rationale`, …) or the enum-like values
 // (`UserStory`, `Draft`, …) to grammar keywords: doing so would steal
 // extremely common domain identifiers (`status` alone appears in scores
@@ -1189,8 +1106,8 @@ type Targetable =
   | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
   | DomainService | DomainServiceOperation | PortDecl | PortOperation | Adapter | Channel | ChannelSource | Storage | Resource
   | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl
-  | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction | Layout
-  | LayoutNamedSlot | Capability | UserField;
+  | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction
+  | Capability | UserField;
 
 // ---------------------------------------------------------------------------
 // Top-level
@@ -1207,9 +1124,28 @@ BoundedContext:
 ContextName returns string:
     ID | 'permissions';
 
-ContextMember:
-    EnumDecl | ValueObject | Aggregate | EventDecl | PayloadDecl | Repository | Workflow
-    | Seed | Criterion | Retrieval | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | ImplementsDecl | Channel | DomainService | PortDecl
+// A context's members, and the repository node the macro layer splices in for
+// each aggregate (no source text; an aggregate is read through its own name).
+type ContextMember =
+    EnumDecl | ValueObject | Aggregate | EventDecl | PayloadDecl | Workflow
+  | Seed | Criterion | Retrieval | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | Channel | DomainService | PortDecl
+  | Projection | PolicyDecl | CommandHandler | QueryHandler | TestBlock
+  | Repository | AppliedCapability;
+
+interface Repository {
+    name: string
+    aggregate: @Aggregate
+}
+
+// `is <cap>` as a macro applies it to its host (`applyCapability`): a member
+// with no source text, printed by `unfold` as an `is` item of the header.
+interface AppliedCapability {
+    cap: string
+}
+
+ContextMember returns ContextMember:
+    EnumDecl | ValueObject | Aggregate | EventDecl | PayloadDecl | Workflow
+    | Seed | Criterion | Retrieval | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | Channel | DomainService | PortDecl
     | Projection | PolicyDecl | CommandHandler | QueryHandler
     // A unit `test` hoisted out of its aggregate, sitting beside it in the
     // context.  Requires a `for <Aggregate>` head naming its home.
@@ -1260,7 +1196,7 @@ EnumValue:
     name=Name;
 
 ValueObject:
-    (published?='published')? (legacySpelling?='valueobject' | 'valueObject') name=ID '{'
+    (published?='published')? 'valueObject' name=ID '{'
         (members+=ValueObjectMember (','? members+=ValueObjectMember)* ','?)?
     '}';
 
@@ -1279,61 +1215,18 @@ ValueObjectMember:
 Aggregate:
     // The aggregate id is always a `guid` — Loom mints it.
     //
-    // M-T5.17 (finding #1) — Phase 2 cutover: the enum-axis modifiers are COLON
-    // clauses (`persistedAs: eventLog`), matching every other enum-value pick in
-    // Loom (`type:`, `kind:`, `platform:`).  The legacy paren form was removed
-    // (corpus codemodded).  They are ORDER-INDEPENDENT (a distinct keyword leads
-    // each, so the interleaving `(…)*` group is unambiguous), which also kills
-    // the old silent reorder-is-a-parse-error papercut.
-    //
-    // M-T5.17 AMENDMENT — header modifiers sort by MEANING, not by value type.
-    // The original cutover split them on whether the value was a boolean or an
-    // enum, which put `crossTenant` in the prefix slot.  That slot reads as
-    // access/nature territory (`private operation`, `abstract`), and
-    // `crossTenant` is neither: it is per-aggregate participation in a
-    // compiler-owned facility (the `tenancy by` policy) — the same category as
-    // `persistedAs:`.  The three regions are now:
+    // Header modifiers sort by MEANING, not by value type:
     //
     //   prefix          what the declaration IS, at the type level  → `abstract`
-    //   header region   how it PARTICIPATES                         → `crossTenant`,
-    //                   (after the name, order-independent)           `audited`,
-    //                                                                 `persistedAs:`
+    //   header region   how it PARTICIPATES, order-independent      → `persistedAs:`,
+    //                                                                 `rateLimited`
     //   `is` / `has`    what is MIXED IN                            → capabilities, macros
     //
-    // `abstract` stays prefix — it is what the aggregate is, and `abstract
-    // aggregate` reads the way every OO language spells it.  `crossTenant` is a
-    // bare boolean inside the interleaved group, so it inherits that group's
-    // order-independence:
-    //
-    //   aggregate Plan crossTenant { … }
-    //   aggregate Invoice crossTenant is stamped { … }
-    //   aggregate Invoice persistedAs: eventLog crossTenant { … }
-    //
-    // `crossTenant` itself declares shared-reference data that opts out of the
-    // tenant filter under a `tenancy by` system (multi-tenancy Phase 1a); it is
-    // a stance MARKER — it attaches no field, filter, or stamp.
-    //
-    // `audited` is the aggregate-wide form of the per-command `audited` flag:
-    // every PUBLIC command action (operation, canonical create, canonical
-    // destroy) records an `audit_records` row.  Private operations are never
-    // audited — they are not part of the API surface, so an internal/high-churn
-    // command opts out by being `private`, not by a negation keyword.  It is the
-    // same category as `crossTenant`: per-aggregate participation in a
-    // compiler-owned facility, attaching nothing to the aggregate's own row.
-    //
-    // Default-ON matters here: an audit trail's only value is completeness, and
-    // opt-in-per-command means forgetting is SILENT — a history view showing 3
-    // of 7 changes reads as authoritative while lying by omission.  The
-    // aggregate form makes coverage a single declared fact.  It is fully
-    // RESOLVED during lowering (the member flags are set), so no downstream
-    // consumer needs to know the aggregate-level form exists.
+    // Enum-valued modifiers are colon clauses (`persistedAs: eventLog`), like
+    // every other enum pick in the language (`type:`, `kind:`, `platform:`).
     (isAbstract?='abstract')? 'aggregate' name=ID ('extends' superType=[Aggregate:ID])?
         (
             ('persistedAs' ':' persistedAs=TruthKind ','?)
-          | ('shape' ':' legacyShape=SavingShape ','?)
-          | ('inheritanceUsing' ':' legacyInheritanceUsing=InheritanceLayout ','?)
-          | (crossTenant?='crossTenant' ','?)
-          | (audited?='audited' ','?)
           | (limits+=RateLimit ','?)
         )*
         header=DeclHeader? '{'
@@ -1386,20 +1279,18 @@ SavingShape returns string:
 // level (see the macro expander) before linking, so synthesised members
 // participate in scope resolution and validation as if user-written.
 //
-// An `event` header takes `is` items only.  The old `with` word still parses
-// (`legacyWith`) so the error lands on the keyword the author wrote.
+// An `event` header takes `is` items only.
 DeclHeader:
     items+=WordedItem ((',' items+=BareItem) | (','? items+=WordedItem))*;
 
 interface HeaderItem {
     word?: 'is' | 'has'
-    legacyWith: boolean
     call: MacroCall
 }
 
 // One header item, written under its own word.
 WordedItem returns HeaderItem:
-    (word='is' | word='has' | legacyWith?='with') call=MacroCall;
+    (word='is' | word='has') call=MacroCall;
 
 // A bare name after a comma: it continues the word of the item before it.
 BareItem returns HeaderItem:
@@ -1450,15 +1341,19 @@ MacroArgValue:
     | {infer MacroArgRef} ref=ID
     | {infer MacroArgRefList} '[' (refs+=ID (',' refs+=ID)* ','?)? ']';
 
-AggregateMember:
+type AggregateMember =
     Containment | DerivedProp | Invariant | Unique | FunctionDecl | Operation | Create | Destroy | EntityPart | TestBlock | Property
-    | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | ImplementsDecl | Apply;
+  | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | Apply
+  | AppliedCapability;
+
+AggregateMember returns AggregateMember:
+    Containment | DerivedProp | Invariant | Unique | FunctionDecl | Operation | Create | Destroy | EntityPart | TestBlock | Property
+    | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | Apply;
 
 // ---- capability source surface ----------------------------------
 //
 // `filter` / `stamp` are first-class aggregate/context members lowering to
-// `AggregateIR.contextFilters` / `.contextStamps`; `implements <Cap>` is the
-// typed capability application.  A `capability` declaration's body is built
+// `AggregateIR.contextFilters` / `.contextStamps`.  A `capability` declaration's body is built
 // from these same node types, and the expander splices them into a host's
 // members[] — anything a capability contributes, a user can hand-write.
 //
@@ -1563,8 +1458,6 @@ PolicyDecl:
 // aggregate only (`loom.policy-rung-not-registry`).  `when` is required
 // (`loom.cross-tenant-rung-ungated`); the grammar leaves it optional so the
 // missing gate reads as that error, not a parse error.
-// `crossTenant` after `allow` is not part of the language; it still parses so
-// it reads as `loom.removed-cross-tenant`, not a parse error.
 // `allow [read|write] on <Aggregate> as <row> where <row predicate>` — a SHARE
 // RULE (`read`, the default, is an identifier the validator pins, as on the
 // gate rule below): it shows the rows its predicate admits whatever the
@@ -1612,7 +1505,7 @@ PolicyReadRule:
         ( 'as' binding=ID ('when' when=Expression)? 'where' row=Expression
         | ('when' when=Expression)? )
     | effect='allow' verb=PolicyShareVerb 'on' target=PolicyTargetName ('when' when=Expression)?
-    | effect='allow' (crossTenant?='crossTenant')? (verb=PolicyVerb | verb=PolicyGateVerb)? 'on' target=PolicyTargetName
+    | effect='allow' (verb=PolicyVerb | verb=PolicyGateVerb)? 'on' target=PolicyTargetName
         ( 'as' binding=ID 'where' row=Expression
         | ('when' when=Expression)? )
     | effect='deny' (verb=PolicyVerb)? 'on' target=PolicyTargetName
@@ -1645,16 +1538,6 @@ PolicyVerb returns string:
 // (the floor AND `createdBy == currentUser.id`).
 ReadLevel returns string:
     'local' | 'own';
-
-// `implements <Cap>` is a removed spelling of `is <Cap>` (`legacy` parse only,
-// refused by `loom.removed-implements`).  A macro that needs a capability on its
-// host emits the same member without source text.  The expander splices the
-// referenced capability's fields + filter + stamp into the host aggregate (or,
-// at context scope, every aggregate in the context), resolved by its
-// document-wide capability inventory like an `is` item (see `Capability`
-// below), not a Langium cross-reference.
-ImplementsDecl:
-    'implements' cap=ID;
 
 // ---- typed capability declaration -------------------------------
 //
@@ -1774,12 +1657,8 @@ EntityPartMember:
 
 // `published` opens a context's event, enum, value object or record to other
 // contexts; without it the declaration is internal to its context.
-//
-// `event X crossTenant { … }` — a cross-tenant event: it carries no tenant,
-// and a reaction to it is a tenant-less body.  An event without the word is a
-// tenant event (tenancy.md).
 EventDecl:
-    (published?='published')? 'event' name=ID (crossTenant?='crossTenant')? header=DeclHeader? '{'
+    (published?='published')? 'event' name=ID header=DeclHeader? '{'
         (fields+=Property (','? fields+=Property)* ','?)?
     '}';
 
@@ -1822,16 +1701,13 @@ ChannelSource:
 // unlike channelSource's validator-resolved bare name) that the timer fires on a
 // wall-clock cadence; workflows react with the EXISTING `on(e)` / `create(e) by`
 // triggers — zero new workflow grammar.  EXACTLY ONE of `cron:` / `every:` sets
-// the cadence (`loom.timer-cadence`).  `in:` (timezone) and `overlap: allow`
-// parse in Phase 1 but are inert (deferred).
+// the cadence (`loom.timer-cadence`).  A `cron:` is read in UTC.
 TimerSource:
     'timerSource' name=LooseName '{'
         (
             ('for'     ':' event=[EventDecl:ID] ','?)
           | ('cron'    ':' cron=STRING ','?)
           | ('every'   ':' every=DURATION ','?)
-          | ('in'      ':' timezone=STRING ','?)
-          | ('overlap' ':' overlap?='allow' ','?)
         )*
     '}';
 
@@ -1844,25 +1720,16 @@ TimerSource:
 // Two forms:
 //   1. Record:  `payload X { a: int  b: string }` — the flat-field shape.
 //   2. Named union:  `payload Foo = A or B or C` — a discriminated union whose
-//      variants are type references (each an atom, no inline `or` needed —
-//      `|` is the separator).  Identity is by name; the anonymous `A or B`
+//      variants are type references (each an atom, separated by `or`).  Identity is by name; the anonymous `A or B`
 //      form (in any type position) lowers to the same union IR shape.
 PayloadDecl:
     (published?='published')? kind=PayloadKind name=ID (
-        '=' variants+=TypeAtom ((legacyBar?='|' | 'or') variants+=TypeAtom)*
+        '=' variants+=TypeAtom ('or' variants+=TypeAtom)*
       | '{' (fields+=RecordField (','? fields+=RecordField)* ','?)? '}'
     );
 
 PayloadKind returns string:
     'payload' | 'command' | 'query' | 'response' | 'error';
-
-// A repository declares no reads of its own: every read is the repository
-// contract (`all`, `findById` / `getById`, `findBy` / `getBy` over a declared
-// `unique (…)` key, `find` / `findAll` / `run` over a `criterion`).  The body
-// is optional and, when written, empty.  A leftover `find` inside it is a
-// parse error naming those replacements (`parse-errors.ts`).
-Repository:
-    'repository' name=ID 'for' aggregate=[Aggregate:ID] ('{' '}')?;
 
 // Selective capability-filter bypass.  A trailing clause on a read (view /
 // inline `Repo.findAll` / `Repo.find`) that lets it skip a capability's contributed
@@ -1882,7 +1749,7 @@ fragment IgnoringClause:
 // call) but the validator restricts mutation forms (`:=`, `+=`, `-=`)
 // to operation bodies only.
 Workflow:
-    'workflow' name=ID (legacyEventSourced?='eventSourced' | 'persistedAs' ':' eventSourced?='eventLog')?
+    'workflow' name=ID ('persistedAs' ':' eventSourced?='eventLog')?
         (transactional?='transactional' ('(' isolation=IsolationLevel ')')?)?
     // The instance-READ gate, on the declaration header like every other gate
     // in the language (`operation … requires`, `projection … requires`).  It guards `GET /workflows/<wf>/instances` and
@@ -2150,7 +2017,7 @@ Retrieval:
     (
         '=' where=Expression
       | '{' (
-            ('where' (legacyColon?=':')? where=Expression ','?)
+            ('where' where=Expression ','?)
           | ('sort'  ':' ('[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']' | sort+=SortItem) ','?)
           | ('loads' ':' ('[' (loads+=LoadPath (',' loads+=LoadPath)* ','?)? ']' | loads+=LoadPath) ','?)
         )* '}'
@@ -2227,7 +2094,7 @@ PortOperation:
 // Statement body ONLY (no `= Expression` shorthand — deferred).
 // Reuses the existing `Parameter` / `TypeRef` / `Statement` rules; the
 // `TypeRef` already parses `or`-unions (`Money or CouponExpired`).  Does
-// NOT carry `private` / `extern` / `audited` / `when` — those are
+// NOT carry `private` / `extern` / `when` — those are
 // aggregate-operation-only.
 DomainServiceOperation:
     CallableLeadModifiers 'operation' name=Name '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
@@ -2392,7 +2259,7 @@ Unique:
 //
 // Fifteen grammar rules mean "a named body of statements runs here", and each
 // one used to pick its OWN arbitrary subset of the modifier/clause surface —
-// so `audited` was legal on an aggregate `operation` and a PARSE ERROR on a
+// so `extern` was legal on an aggregate `operation` and a PARSE ERROR on a
 // `domainService` operation, with nothing to tell the author why.  The three
 // fragments below are that surface, stated ONCE; every callable site includes
 // them, so the grammar ACCEPTS the whole set everywhere.
@@ -2406,8 +2273,8 @@ Unique:
 // unchanged (byte-identical across all eleven targets).
 //
 // Position follows the aggregate `Operation` spelling, which is the one every
-// other site is a fork of: `private` leads; the modifiers `extern` / `audited`
-// sit after the whole signature (parameter list, then return type); the gates
+// other site is a fork of: `private` leads; the modifier `extern`
+// sits after the whole signature (parameter list, then return type); the gates
 // `requires` / `when` follow, before the body.  `extern` is written in that one
 // place at every callable, as it sits before `from` on a ui `function` /
 // `component`.
@@ -2416,7 +2283,7 @@ fragment CallableLeadModifiers:
     (private?='private')?;
 
 fragment CallableSigModifiers:
-    (extern?='extern')? (audited?='audited')?;
+    (extern?='extern')?;
 
 // A callable's gates live in its header (D-HEADER-GATES): one `requires` clause
 // per gate, in the order they run, then the `when` state gate.  Each clause
@@ -2521,7 +2388,7 @@ Parameter:
 //
 // SOFT BY DEFAULT.  Hand-picked batches (D4, `slot`, `route`/`type`/…) kept
 // losing the race against agents naming domain fields `event`, `theme`,
-// `layout`, `channel`, `document`, `node`, … so the reserved-keyword sweep
+// `channel`, `document`, `node`, … so the reserved-keyword sweep
 // turned the rule around: every word keyword joins this set unless it is on the
 // short list of words that must stay hard — and a NEW keyword belongs here too
 // unless it is one of those.  The hard list, and why:
@@ -2543,7 +2410,7 @@ Parameter:
 //     same token, so a MALFORMED member (`create { }`) stops reporting its real
 //     error and reports a no-viable-alternative on the head instead.
 //
-// `enum` `import` `extends` `static` `system` `repository` `aggregate` were
+// `enum` `import` `extends` `static` `system` `aggregate` were
 // held hard until every backend escaped / renamed a field, param or local
 // spelled that way (the target-reserved-name fleet, D-TARGET-RESERVED-NAMES);
 // they are soft now, like the rest.
@@ -2573,59 +2440,48 @@ Name returns string:
 // repository `all(…)` sort slot on `PostfixSuffix`, never an ordinary named
 // argument whose value is a list (`[code]` would parse both ways).
 SoftKeywordsExceptSort returns string:
-      'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'aggregates' | 'allow'  | 'app' | 'apps' | 'at' | 'attachment'
-      | 'api' | 'area' | 'asc' | 'audience' | 'audited' | 'auth' | 'bind'
+      'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'allow'  | 'app' | 'apps' | 'at' | 'attachment'
+      | 'api' | 'area' | 'asc' | 'audience' | 'auth'
       | 'body' | 'bytes'  | 'by'  | 'can' | 'canonical' | 'capability' | 'carries' | 'channel'
       | 'channels' | 'channelSource' | 'check' | 'claims' | 'clientId' | 'clientSecret'
       | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts'
-       | 'covers' | 'criterion' | 'cron' | 'crossTenant'
+       | 'covers' | 'criterion' | 'cron'
       | 'dataSources' | 'date' | 'delivery' | 'deny'  | 'deployable' | 'desc' | 'description'
       | 'design'  | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'exposed'
        | 'enforcement' | 'entitles' | 'env'  | 'error' | 'event'
-      | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
+      | 'eventLog' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
       | 'flutter'  | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus'
-      | 'i18n' | 'immutable' | 'implements' | 'implies' | 'index' | 'inheritanceUsing' | 'instance'
+      | 'i18n' | 'immutable' | 'implies' | 'index' | 'inheritanceUsing' | 'instance'
       | 'internal' | 'is' | 'isolation' | 'isolationLevel' | 'issuer' | 'java' | 'join'  | 'key' | 'keyed'
-      | 'keyPrefix' | 'kind' | 'label' | 'language' | 'layout' | 'link' | 'literal' | 'loads' | 'local' 
-       | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock'
-      | 'modules' | 'money' | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
-      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'or' | 'origins' | 'overlap' | 'own'  | 'paged' | 'parent'
+      | 'keyPrefix' | 'kind' | 'label' | 'language' | 'literal' | 'loads' | 'local' 
+ | 'managed' | 'mask' | 'migration' | 'mock'
+ | 'money' | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
+      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'or' | 'origins' | 'own'  | 'paged' | 'parent'
       | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence'  | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw'  
       | 'readonly'     | 'reply'
-       | 'requirement' | 'resource' | 'response' | 'retain' | 'retention'
-      | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select'
+       | 'requirement' | 'resource' | 'response' | 'retention'
+      | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'seed' | 'select'
       | 'send' | 'sensitive' | 'sensitivity'  | 'serves' | 'service' | 'sessions' | 'share'
       | 'shape'   | 'slot' 
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
       | 'subdomain'  | 'tablePrefix' | 'targets' | 'term' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
       | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'updated' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user' | 'using'
-      | 'valueobject' | 'valueObject' | 'verifies' | 'views'   | 'workflow' | 'workflows' | 'write'
-      | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web'
+ | 'valueObject' | 'verifies'   | 'workflow' | 'write'
+      | 'enum' | 'import' | 'extends' | 'system' | 'aggregate' | 'web'
       | 'step' | 'undo' | 'final' | 'version';
 
 // LooseName — admissible identifiers in name positions that need to
 // accept Loom keywords as ordinary names.  Used by `Parameter.name`
 // (so `id` works as a route-param name on pages — `page Detail(id:
-// Id<Order>)` — the IdRef magic-identifier doesn't shadow it),
-// `MenuMetaEntry.name` (so `section: "Sales"` admits the same
-// keyword `MenuSection` reserves), `MenuLinkProp.name` (likewise),
+// Id<Order>)` — the IdRef magic-identifier doesn't shadow it)
 // and `CallArg.name` (so `Form(state: foo)` is legal even though
 // `state` is reserved by `StateBlock`).  Adding a token here does
 // NOT make it parseable as a NameRef in expression position — that
-// remains `Name`.  Validators enforce semantic constraints
-// (e.g. only specific names are valid for menu metadata).
+// remains `Name`.
 LooseName returns string:
     Name | 'id';
-
-// A dotted page reference for `menu { link <Area>.<Page> }` — lets a menu link
-// disambiguate role-named scaffold pages (`List` / `New` / `Detail`) by their
-// area, e.g. `link Orders.List`.  A single segment (`link Home`) still parses
-// and resolves by bare name.  The area-qualified name is exported by
-// `DddScopeComputation` (see ddd-scope.ts).
-QualifiedPageName returns string:
-    LooseName ('.' LooseName)*;
 
 // ---------------------------------------------------------------------------
 // Type references
@@ -2749,18 +2605,8 @@ Statement:
   // anywhere else and a `step` everywhere.
   | SendStmt
   | StepStmt
-  | AsTenantStmt
   | WithStmt
   | AssignOrCallStmt;
-
-// `as tenant o { … }` — the removed spelling of `with currentTenant
-// = o.tenantId { … }`.  It still parses so the error lands on the keyword the
-// author wrote (`validators/removed-forms.ts`).  No other statement starts with
-// `as`; `tenant` is soft (a field may still be named `tenant`).
-AsTenantStmt:
-    legacyAsTenant?='as' 'tenant' row=ForIterable '{'
-        body+=Statement*
-    '}';
 
 // `with <provider> = <value> { … }` — reconfigures one provider for the block:
 // `currentTenant = x` runs the body in tenant `x` (filters, stamps,

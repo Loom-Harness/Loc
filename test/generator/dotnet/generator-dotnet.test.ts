@@ -1630,7 +1630,7 @@ describe(".NET generator", () => {
         withPlurals(`
         system S {
           subdomain D {
-            context Roster {
+            context Roster has handlers {
               aggregate Pokemon is optimisticallyConcurrent, has crud { species: string }
               aggregate Trainer is optimisticallyConcurrent, has crud {
                 name: string

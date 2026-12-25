@@ -21,7 +21,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 const sys = (aggregates: string, migration = "") => `
 system Shop {
   subdomain Sales {
-    context Hr {
+    context Hr has handlers {
 ${aggregates}
     }
   }
@@ -104,7 +104,7 @@ describe("an optional sibling with a `??` fallback fills a required column", () 
   const contracts = (fields: string, migration = "") => `
 system Shop {
   subdomain Sales {
-    context Legal {
+    context Legal has handlers {
       aggregate Contract { ${fields} }
     }
   }

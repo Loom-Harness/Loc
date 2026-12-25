@@ -128,7 +128,7 @@ describe("enrichment — idempotency", () => {
   const SYSTEM_SRC = `
     system Shop {
       subdomain Sales {
-        context Orders {
+        context Orders has handlers {
           aggregate Order is optimisticallyConcurrent {
             customerId: string
             total: int

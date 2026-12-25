@@ -341,7 +341,7 @@ system Clin {
   user { id: string  role: string }
   subdomain Care {
   sensitivity { phi }
-  context Clinic {
+  context Clinic has handlers {
   aggregate Visit is optimisticallyConcurrent {
     notes: string
     operation note(text: string) { notes := text  emit VisitNoted { visit: id, notes: text, ref: text } }

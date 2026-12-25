@@ -10,7 +10,7 @@ system S {
   user { id: string  tenantId: string }
   subdomain M {
     tenancy using Org
-    context C {
+    context C has handlers {
       aggregate Org is optimisticallyConcurrent, has crud { name: string }
       aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { title: string }
       policy { write Org requires currentUser.isSystem }

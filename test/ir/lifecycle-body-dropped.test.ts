@@ -33,7 +33,7 @@ system P {
   user { role: string }
   auth { oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain D {
-    context Orders {
+    context Orders has handlers {
       enum Priority { low  high }
       valueObject Cost { amount: decimal  currency: string }
 ${agg}
@@ -55,7 +55,7 @@ system P {
   user { role: string }
   auth { oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain D {
-    context Orders {
+    context Orders has handlers {
       enum Priority { low  high }
       valueObject Cost { amount: decimal  currency: string }
 ${agg}

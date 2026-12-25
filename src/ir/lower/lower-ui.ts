@@ -463,9 +463,7 @@ function lowerPage(
     } else if (prop.$type === "StateBlock") {
       for (const f of prop.fields) state.push(lowerStateField(f, env));
     } else if (prop.$type === "PageMenuMeta") {
-      // Only the scaffold macros synthesise it; the written spelling is refused
-      // (`loom.removed-menu`) and ignored here.
-      if (prop.legacySpelling) continue;
+      // Only the scaffold macros synthesise it; no source spells it.
       menuMeta = {
         entries: prop.entries.map((e) => ({
           name: e.name,

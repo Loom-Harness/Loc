@@ -27,7 +27,7 @@ describe("deployable field order-independence", () => {
   it("parses deployable clauses in a scrambled order", async () => {
     const { model, errors } = await parse(`
       system S {
-        subdomain Core { context C {
+        subdomain Core { context C has handlers {
           aggregate Thing is optimisticallyConcurrent, has crud { title: string }
         } }
         api CoreApi has routes(of: Core)
@@ -72,7 +72,7 @@ describe("deployable field order-independence", () => {
   it("still parses the canonical order the printer emits", async () => {
     const { errors } = await parse(`
       system S {
-        subdomain Core { context C {
+        subdomain Core { context C has handlers {
           aggregate Thing is optimisticallyConcurrent, has crud { title: string }
         } }
         api CoreApi has routes(of: Core)

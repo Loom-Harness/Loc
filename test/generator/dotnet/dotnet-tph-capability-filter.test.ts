@@ -57,7 +57,7 @@ async function emit(body: string): Promise<{
 const model = (criterionBody: string, platform = "dotnet"): string => `
   system Acme {
     subdomain Registry {
-      context Fleet {
+      context Fleet has handlers {
         criterion Live of Car = ${criterionBody}
         abstract aggregate Vehicle { name: string  retired: bool }
         aggregate Car extends Vehicle { doors: int  filter Live }
@@ -129,7 +129,7 @@ describe(".NET TPH × capability filter", () => {
     const { files, diags } = await emit(`
       system Acme {
         subdomain Registry {
-          context Fleet {
+          context Fleet has handlers {
             abstract aggregate Vehicle is softDeletable, optimisticallyConcurrent { name: string }
             aggregate Car extends Vehicle is optimisticallyConcurrent, has crud { doors: int }
           }
@@ -157,7 +157,7 @@ describe(".NET TPH × capability filter", () => {
     const { files, diags } = await emit(`
       system Acme {
         subdomain Registry {
-          context Fleet {
+          context Fleet has handlers {
             abstract aggregate Vehicle is optimisticallyConcurrent { name: string }
             aggregate Car extends Vehicle is softDeletable, optimisticallyConcurrent has crud { doors: int }
             aggregate Truck extends Vehicle is optimisticallyConcurrent, has crud { payloadKg: int }
@@ -197,7 +197,7 @@ describe(".NET TPH × capability filter", () => {
       system Acme {
         user { id: guid  tenantId: string }
         subdomain Registry {
-          context Fleet {
+          context Fleet has handlers {
             abstract aggregate Vehicle is optimisticallyConcurrent { name: string  ownerId: string }
             aggregate Car extends Vehicle is optimisticallyConcurrent { doors: int  filter this.ownerId == currentUser.tenantId }
             aggregate Truck extends Vehicle is optimisticallyConcurrent { payloadKg: int  filter this.ownerId == currentUser.tenantId }
@@ -234,8 +234,8 @@ describe(".NET TPH × capability filter", () => {
         user { id: guid  tenantId: string }
         subdomain Registry {
           tenancy using Org
-          context Accounts { aggregate Org is optimisticallyConcurrent { title: string } }
-          context Fleet {
+          context Accounts has handlers { aggregate Org is optimisticallyConcurrent { title: string } }
+          context Fleet has handlers {
             abstract aggregate Vehicle is tenantOwned, optimisticallyConcurrent { name: string }
             aggregate Car extends Vehicle is tenantOwned, optimisticallyConcurrent { doors: int }
             aggregate Truck extends Vehicle is optimisticallyConcurrent { payloadKg: int }

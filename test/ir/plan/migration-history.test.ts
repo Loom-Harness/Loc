@@ -20,13 +20,13 @@ import { systemsOf, theSystem } from "../../_helpers/system-view.js";
 const SRC = `
 system S {
   subdomain Core {
-    context Sales {
+    context Sales has handlers {
       aggregate Order is changeAudited, optimisticallyConcurrent, has crud { ref: string  operation confirm() { } }
     }
-    context Billing {
+    context Billing has handlers {
       aggregate Invoice is optimisticallyConcurrent, has crud { total: int provenanced }
     }
-    context Plain {
+    context Plain has handlers {
       aggregate Note is optimisticallyConcurrent, has crud { text: string }
     }
   }
@@ -130,11 +130,11 @@ describe("chainHistories — a chain that moves a table in applies after its sou
 describe("loom.migration-move-cycle", () => {
   const model = (where: { note: "A" | "B" }, move?: string) => `
 system S {
-  subdomain One { context A {
+  subdomain One { context A has handlers {
     aggregate Keep has crud { name: string }
     ${where.note === "A" ? "aggregate Note has crud { text: string }\n   " : ""}
   } }
-  subdomain Two { context B {
+  subdomain Two { context B has handlers {
     aggregate Shelf has crud { name: string }
     ${where.note === "B" ? "aggregate Note has crud { text: string }\n   " : ""}
   } }
@@ -187,10 +187,10 @@ describe("history:multiSchema@deployable on a frozen backend", () => {
   const twoAudited = (platform: string, contexts: string) => `
 system S {
   subdomain Core {
-    context Sales {
+    context Sales has handlers {
       aggregate Order is changeAudited, has crud { ref: string  operation confirm() { } }
     }
-    context Billing {
+    context Billing has handlers {
       aggregate Invoice is changeAudited, has crud { total: int  operation settle() { } }
     }
   }

@@ -24,7 +24,7 @@ system S {
 }`;
 
 const body = (perm: string) => `
-    context Customers {
+    context Customers has handlers {
       aggregate Customer has crud {
         name: string
         email: string mask unless currentUser.permissions.contains(${perm}.seePII)

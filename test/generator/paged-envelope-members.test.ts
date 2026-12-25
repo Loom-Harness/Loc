@@ -29,10 +29,11 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 const hostFor = (framework: string): string =>
   framework === "feliz" || framework === "flutter" ? framework : "web";
 
-/** A list page reading `rows.total` beside a `Table` over the same binding.
+/** A list page reading `rows.total` beside its rows, over the same binding.
  *  `explicitPaged` picks the two modes apart: with the flag the binding is the
  *  envelope (the scaffold's shape, `rows: rows.items`); without it the binding
- *  is auto-unwrapped to the row array (the hand-written shape, `rows: rows`). */
+ *  is unwrapped to the row array, which a `For` iterates (a `Table` declares its
+ *  pager, so it binds the envelope). */
 const sys = (framework: string, explicitPaged: boolean): string =>
   bindUiApis(`
 system S {
@@ -52,7 +53,11 @@ system S {
         data: rows => Stack {
           Text { rows.page }, Text { rows.pageSize },
           Text { rows.total }, Text { rows.totalPages },
-          Table { rows: rows${explicitPaged ? ".items" : ""}, Column { "Name", o => Text { o.name } } }
+          ${
+            explicitPaged
+              ? 'Table { rows: rows.items, Column { "Name", o => Text { o.name } } }'
+              : "For { each: rows, o => Text { o.name } }"
+          }
         }
       }
     }

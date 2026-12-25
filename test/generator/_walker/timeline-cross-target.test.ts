@@ -25,7 +25,7 @@ const selfHosted = (frontend: string): boolean =>
 const timelineSystem = (frontend: string): string => `
   system TimelineDemo {
     subdomain Ordering {
-      context Ordering {
+      context Ordering has handlers {
         aggregate Order is changeAudited has crud {
           reference: string
           quantity: int

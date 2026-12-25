@@ -450,7 +450,7 @@ system Claims {
   auth { provider: keycloak  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")${audience} }${extraAuth} }
   subdomain Desk {
     permissions { manageAgents  payClaims }
-    context A {
+    context A has handlers {
       policy Staff(): bool = currentUser.id != ""
       aggregate Agent has crud(requires: Staff) { name: string }
       policy { read Agent requires true }
@@ -521,7 +521,10 @@ describe("bundled dev Keycloak realm — usable under denyByDefault (D8)", () =>
     const realm = await realmFor(
       claimsSystem(
         "id: string  permissions: string[]  since: datetime  limit: decimal  budget: money  big: long  org: guid  tier: Tier  agents: Agent id[]  seats: int[]  label: string",
-      ).replace("context A {", "context A {\n      enum Tier { Gold, Silver }"),
+      ).replace(
+        "context A has handlers {",
+        "context A has handlers {\n      enum Tier { Gold, Silver }",
+      ),
     );
     for (const username of ["demo", "demo-admin"]) {
       const attrs = realm.users.find((u) => u.username === username)!.attributes!;

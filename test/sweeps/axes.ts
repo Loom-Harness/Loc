@@ -460,7 +460,7 @@ const PAGE_SLOTS: Readonly<Record<string, (x: string) => string>> = {
   forEach: (x) => `body: QueryView { of: A.listHs(), data: rows => For { each: rows, r => ${x} } }`,
   slotParam: (x) => `body: Stack { Framed { inside: ${x} } }`,
   column: (x) =>
-    `body: QueryView { of: A.listHs(), data: rows => Table { rows: rows, Column { "N", r => ${x} } } }`,
+    `body: QueryView { of: A.listHs(), paged: true, data: rows => Table { rows: rows.items, Column { "N", r => ${x} } } }`,
   keyValue: (x) => `body: KeyValueRow { "k", ${x} }`,
 };
 

@@ -28,7 +28,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SRC = (platform: string) => `
 system Sys {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Order {
         name: string
         invariant name.length > 0

@@ -17,7 +17,7 @@ const provider = new DddNodeKindProvider();
 
 const MODEL = `system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       enum Status { Open }
       aggregate Order is optimisticallyConcurrent {
         total: int

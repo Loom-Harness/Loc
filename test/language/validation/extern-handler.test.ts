@@ -14,7 +14,7 @@ import { parseString } from "../../_helpers/parse.js";
 const wrap = (handlers: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering {
+      context Ordering has handlers {
         aggregate Order { code: string }
         ${handlers}
       }

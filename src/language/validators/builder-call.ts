@@ -33,6 +33,7 @@ import type {
 import {
   isAggregate,
   isBoundedContext,
+  isBuilderCall,
   isCallSuffix,
   isComponent,
   isContainment,
@@ -47,6 +48,7 @@ import {
   isUi,
   isValueObject,
 } from "../generated/ast.js";
+import { unpagedTable } from "../paged-table.js";
 import {
   containmentType,
   envForNode,
@@ -90,6 +92,28 @@ export function checkBindableInputArgs(model: Model, accept: ValidationAcceptor)
         });
       }
     }
+  }
+}
+
+/** `loom.table-paged-read` — a `Table` over a read that answers one page, with
+ *  no pager: the rows after the first page cannot be reached.  The fix hint
+ *  writes the paged form. */
+export function checkUnpagedTables(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isBuilderCall(node)) continue;
+    const site = unpagedTable(node);
+    if (!site) continue;
+    const read = site.read.$cstNode?.text ?? "";
+    if (node.entries.some((e) => e.name === "filter"))
+      accept("error", diagMessage("loom.table-paged-read#filter", { read }), {
+        node: site.rows,
+        code: "loom.table-paged-read",
+      });
+    else
+      accept("error", diagMessage("loom.table-paged-read", { read, rows: site.data.param }), {
+        node: site.rows,
+        code: "loom.table-paged-read",
+      });
   }
 }
 

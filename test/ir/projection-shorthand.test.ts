@@ -22,7 +22,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const wrap = (body: string, platform = "node"): string => `
 system S {
-  subdomain D { context C {
+  subdomain D { context C has handlers {
     aggregate Order { total: int  status: string  operation place() { emit OrderPlaced { order: id, total: 1 } } }
     event OrderPlaced { order: Order id  total: int }
     projection OrderTotals keyed by orderId {

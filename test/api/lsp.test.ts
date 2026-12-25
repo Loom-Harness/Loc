@@ -20,7 +20,7 @@ const BARE = `context Sales {
 // A react deployable with no `ui:` binding and TWO system-scope `ui { … }`
 // blocks — `missingUiFix`'s ambiguous path, which yields `kind: "choose"`.
 const CHOOSE = `system Shop {
-  context Orders {
+  context Orders has handlers {
     aggregate Order is optimisticallyConcurrent { name: string }
   }
   storage primary { type: postgres }

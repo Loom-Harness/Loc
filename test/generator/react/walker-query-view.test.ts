@@ -59,20 +59,17 @@ describe("QueryView macro", () => {
     const files = await buildAndGenerate(
       ordersListBody(`QueryView {
         of:      SalesApi.Order.all,
+        paged:   true,
         loading: Skeleton { count: 5 },
         error:   Alert { "Couldn't load" },
         empty:   Empty { "No orders yet." },
-        data:    rows => Table { rows: rows, Column { "ID", o => o.id } }
+        data:    rows => Table { rows: rows.items, Column { "ID", o => o.id } }
       }`),
     );
     const tsx = files.get("web/src/pages/orders-list.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/import \{ useOrderList \} from "\.\.\/api\/order"/);
-    // `.all` is paged, and a bare `Table` over a paged read is auto-upgraded to
-    // server paging — so the hook carries the page/sort bag the pager drives.
-    expect(tsx).toMatch(
-      /const orders = useOrderList\(\{ page: pageNum, pageSize: \d+, sort: sortKey, dir: sortDir \}\)/,
-    );
+    expect(tsx).toContain("const orders = useOrderList()");
     expect(tsx).toMatch(/\{ orders\.isLoading && \(/);
     expect(tsx).toMatch(/\{ orders\.isError && \(/);
     expect(tsx).toMatch(/\{ orders\.data && orders\.data\.items\.length === 0 && \(/);
@@ -99,18 +96,19 @@ describe("QueryView macro", () => {
     const files = await buildAndGenerate(
       ordersListBody(`QueryView {
         of:      SalesApi.Order.all,
+        paged:   true,
         loading: Skeleton {},
         error:   Alert { "err" },
         empty:   Empty { "none" },
         data:    rows => Table {
-          rows: rows,
+          rows: rows.items,
           Column { "ID",     o => o.id },
           Column { "Status", o => Badge { o.status } }
         }
       }`),
     );
     const tsx = files.get("web/src/pages/orders-list.tsx")!;
-    // `rows` in `Table { rows: rows, ... }` resolves to `orders.data`.
+    // `rows` in `Table { rows: rows.items, ... }` resolves to `orders.data`.
     expect(tsx).toMatch(
       /orders\.data && orders\.data\.items\.length > 0 && \([\s\S]*orders\.data\.items\.map\(\(row\) => \(/,
     );
@@ -144,7 +142,7 @@ describe("QueryView macro", () => {
   // `.all` is `paged<T>` by default (M-T2.6), so its `.data` is the envelope
   // `{items, page, pageSize, total, totalPages}`.  A hand-written QueryView is
   // AUTO-paged: the `data:` binding unwraps to `.items` so the body's
-  // `Table { rows: rows }` keeps iterating records — which used to put every
+  // `For { each: rows }` keeps iterating records — which used to put every
   // metadata member one level too deep (`.data.items.total`: `undefined` at
   // runtime, TS2339 at build).  The rows and the metadata come off different
   // levels of the same envelope, and both have to be right at once.
@@ -157,7 +155,7 @@ describe("QueryView macro", () => {
         empty:   Empty { "none" },
         data:    rows => Stack {
           Text { rows.total },
-          Table { rows: rows, Column { "ID", o => o.id } }
+          For { each: rows, o => Text { o.id } }
         }
       }`),
     );
@@ -165,7 +163,7 @@ describe("QueryView macro", () => {
     expect(tsx).toContain("{orders.data.total}");
     expect(tsx).not.toContain("orders.data.items.total");
     // The unwrap the metadata read is threading around is still in force.
-    expect(tsx).toMatch(/orders\.data\.items\.map\(\(row\) => \(/);
+    expect(tsx).toMatch(/orders\.data\.items\.map\(\(o, oIdx\) => \(/);
   });
 
   // `rows.page` is absent on purpose: `page` is a reserved keyword, so the

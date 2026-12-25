@@ -46,9 +46,10 @@ import {
   type DeclHeader,
   type HeaderItem,
   isAggregate,
+  isAppliedCapability,
   isBoundedContext,
   isCapability,
-  isImplementsDecl,
+  isRepository,
   type MacroCall,
   type Model,
   type Page,
@@ -172,9 +173,11 @@ function unfoldMacroIn(document: LangiumDocument, call: MacroCall): UnfoldResult
     additionsByTarget.set(target, list);
   };
   for (const [dest, nodes] of byDest) {
-    const members = nodes.filter((n) => !isImplementsDecl(n));
+    // A repository has no source spelling: the expander supplies it again for
+    // the aggregate beside it.
+    const members = nodes.filter((n) => !isAppliedCapability(n) && !isRepository(n));
     for (const n of nodes)
-      if (isImplementsDecl(n) && n.cap) addItem(dest, { word: "is", text: n.cap });
+      if (isAppliedCapability(n) && n.cap) addItem(dest, { word: "is", text: n.cap });
     if (members.length === 0) byDest.delete(dest);
     else byDest.set(dest, members);
   }
@@ -536,7 +539,7 @@ function buildHeaderEdit(
     const cst = (c as { $cstNode?: { offset: number; end: number } }).$cstNode;
     if (!cst) continue;
     items.push({
-      word: word === "with" ? (lookupMacro(c.name) ? "has" : "is") : word,
+      word,
       text: text.slice(cst.offset, cst.end),
     });
   }

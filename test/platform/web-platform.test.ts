@@ -9,7 +9,7 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const system = (uiFramework: string, platform = "web"): string => `
   system S {
-    subdomain M { context C { aggregate A { x: int } } }
+    subdomain M { context C has handlers { aggregate A { x: int } } }
     ui Web { ${uiFramework} }
     deployable api { platform: node, contexts: [C], port: 3000, serves: none }
     deployable web { platform: ${platform}${designClauseFor(platform === "web" ? uiFramework.replace(/framework:\s*/, "") || "react" : platform)}, targets: api, ui: Web }
@@ -71,7 +71,7 @@ describe("D-WEB-PLATFORM", () => {
   it("a ui may be named `web`", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain M { context C { aggregate A is optimisticallyConcurrent { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         ui web { }
         deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
@@ -84,7 +84,7 @@ describe("D-WEB-PLATFORM", () => {
   it("a deployable carries no `framework:` clause — the ui owns it", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A { x: int } } }
         ui W { }
         deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable site { platform: web design: mantine, framework: vue, targets: api, ui: W }

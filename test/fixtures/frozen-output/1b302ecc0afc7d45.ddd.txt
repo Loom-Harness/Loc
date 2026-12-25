@@ -14,6 +14,8 @@ system Acme {
       }
       published event OrderPlaced { order: Order id, at: datetime, total: money }
       channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
+      response OrderResponse { customerId: string, status: string, total: money, rowVersion: int }
+      command CreateOrder { customerId: string, status: string, total: money }
     }
   }
   subdomain Fulfilment {
@@ -34,6 +36,7 @@ system Acme {
           send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
+      response ShipmentResponse { orderRef: Orders.Order id, status: string, rowVersion: int }
     }
   }
   storage primary { type: postgres }

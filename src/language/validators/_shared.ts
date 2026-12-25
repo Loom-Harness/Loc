@@ -335,8 +335,6 @@ export function pagePropDisplayName(typeName: string): string {
       return "body";
     case "PageMenuMeta":
       return "menu";
-    case "LayoutProp":
-      return "layout";
     case "DescriptionProp":
       return "description";
     case "OgImageProp":

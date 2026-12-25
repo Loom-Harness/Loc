@@ -192,6 +192,7 @@ system Sweep {
           }
         }
       }
+      response StockItemResponse { warehouseId: string, counted: bool, rowVersion: int }
     }
   }
   storage pg { type: postgres }

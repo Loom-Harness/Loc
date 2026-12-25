@@ -51,7 +51,7 @@ const waived = (path: string, name: string): boolean =>
 /** A value object holding a cross-aggregate reference. */
 const VO_WITH_ID = `
 system ScopeVo {
-  context V {
+  context V has handlers {
     aggregate Ship is optimisticallyConcurrent { name: string  derived display: string = name }
     valueObject Berth {
       ship: Ship id
@@ -70,7 +70,7 @@ system ScopeVo {
 const USER_ID_CLAIM = `
 system ScopeClaim {
   user { id: string  role: string  memberId: Member id? }
-  context V {
+  context V has handlers {
     aggregate Member is optimisticallyConcurrent { name: string  derived display: string = name }
   }
   storage primary { type: postgres }
@@ -83,7 +83,7 @@ system ScopeClaim {
 /** A workflow whose persisted state field is an enum. */
 const ENUM_STATED_WORKFLOW = `
 system ScopeWf {
-  context V {
+  context V has handlers {
     enum ClaimState { Filed, Approved }
     event Submitted { doc: Doc id }
     aggregate Doc is optimisticallyConcurrent {

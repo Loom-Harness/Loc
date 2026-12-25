@@ -35,7 +35,7 @@ system Shop {
   }
 
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       valueObject Address {
         street: string${sep}
         city: string${sep}
@@ -89,7 +89,7 @@ describe("G4 — comma separators between block members", () => {
     const src = `
 system S {
   user { id: string, role: string, }
-  subdomain D { context C {
+  subdomain D { context C has handlers {
     valueObject Money2 { amount: int, currency: string, }
     aggregate Thing is optimisticallyConcurrent {
       name: string,
@@ -110,7 +110,7 @@ system S {
     // by hand must not be a parse error.
     const src = `
 system S {
-  subdomain D { context C {
+  subdomain D { context C has handlers {
     aggregate Thing is optimisticallyConcurrent {
       a: string, b: int
       c: string, d: int

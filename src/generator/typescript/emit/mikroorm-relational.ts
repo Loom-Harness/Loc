@@ -82,6 +82,7 @@ import {
   insertStampEntries,
   stampImportLine,
   stampInsertCall,
+  stampsOnUpdate,
   stampUpdateCall,
   stampUpsertCall,
   updateStampEntries,

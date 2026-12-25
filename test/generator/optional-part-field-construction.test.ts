@@ -37,7 +37,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: "node" | "python") => `
   system OptGap {
     subdomain S {
-      context C {
+      context C has handlers {
         aggregate Tag { label: string  derived display: string = label }
         aggregate Note {
           title: string

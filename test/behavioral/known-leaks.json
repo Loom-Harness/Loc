@@ -87,6 +87,16 @@
       "why": "the handler reads `ignoring tenantOwned`, and the `admin` rule admits every row"
     },
     {
+      "app": "row-rules-without-tenant-history/d",
+      "finding": "row read Order GET /api/audit_entries",
+      "why": "`read AuditEntry` grants the whole trail (docs/audit.md); the history of a row still follows the row's rules"
+    },
+    {
+      "app": "row-rules-without-tenant-history/d",
+      "finding": "row read Order GET /api/audit_entries/{id}",
+      "why": "`read AuditEntry` grants the whole trail (docs/audit.md); the history of a row still follows the row's rules"
+    },
+    {
       "app": "registry-founded/d",
       "finding": "mask read Member.email GET /api/foundings",
       "why": "the founding row names the owner the create request gave; the founder's invite stores the same words as their email"

@@ -28,7 +28,7 @@ function src(shape: string, persistence = ""): string {
   return `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-    subdomain D { context C {
+    subdomain D { context C has handlers {
       aggregate Order is softDeletable { total: int  status: string }
       criterion OrdersRecent of Order = this.total > 0
       criterion OrdersNormal of Order = this.total > 0

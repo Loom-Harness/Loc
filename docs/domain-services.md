@@ -56,7 +56,7 @@ context Pricing {
 - Cross-aggregate parameters are **plain aggregate names** (`cart: Cart`)
   — a different grammar position from a containment partType, so the
   `X id` cross-aggregate restriction is untouched.
-- No `private` / `extern` / `audited` / `when` modifiers (aggregate-op-only).
+- No `private` / `extern` / `when` modifiers (aggregate-op-only).
 
 ## Calling one — the orchestrator load-protocol
 

@@ -23,7 +23,7 @@ const shop = (fields: string) => `system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none }
-  subdomain Selling { context Sales {
+  subdomain Selling { context Sales has handlers {
     aggregate Order has crud { ${fields} }
   } }
 }

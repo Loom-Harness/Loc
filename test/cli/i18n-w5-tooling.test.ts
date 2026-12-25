@@ -105,8 +105,8 @@ describe("ddd i18n sync - renames reach the overrides and the stale sidecar", ()
       bindUiApis(`
       system S {
         subdomain M {
-          context Sales { aggregate ${name} { qty: int  invariant qtyBound: qty >= 0 } }
-          context Billing { aggregate ${name} { qty: int  invariant qtyBound: qty >= 0 } }
+          context Sales has handlers { aggregate ${name} { qty: int  invariant qtyBound: qty >= 0 } }
+          context Billing has handlers { aggregate ${name} { qty: int  invariant qtyBound: qty >= 0 } }
         }
         storage pg { type: postgres }
         resource stSales { for: Sales, kind: state, use: pg }
@@ -191,7 +191,7 @@ describe("ddd i18n extract - action bodies", () => {
   const plain = (action: string) =>
     bindUiApis(`
     system S {
-      subdomain M { context Sales { aggregate Order has crud { qty: int } } }
+      subdomain M { context Sales has handlers { aggregate Order has crud { qty: int } } }
       ui WebApp {
         page Hello {
           route: "/hello"

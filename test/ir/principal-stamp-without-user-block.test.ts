@@ -32,7 +32,7 @@ const BACKENDS = ["node", "dotnet", "java", "python", "elixir"] as const;
 const noAuth = (platform: string): string => `
 system X {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate Foo is timestamped, attributed has crud {
         name: string
         derived display: string = name
@@ -101,7 +101,7 @@ describe("F-046 — a capability-injected principal stamp reaches the gate", () 
     const shadowed = `
 system X {
   subdomain S {
-    context C {
+    context C has handlers {
       aggregate Foo is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name

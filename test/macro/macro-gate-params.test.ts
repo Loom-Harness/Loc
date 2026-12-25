@@ -30,7 +30,7 @@ system S {
   user { id: string }
   auth { provider: keycloak  enforcement: denyByDefault  oidc { issuer: env("I")  clientId: env("C")  audience: env("A") } }
   subdomain D {
-    context C {
+    context C has handlers {
       aggregate Note has crud { text: string }
       policy { read Note requires true }
     }

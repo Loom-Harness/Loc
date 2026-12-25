@@ -1,4 +1,4 @@
-system S { subdomain M { context C {
+system S { subdomain M { context C has handlers {
   aggregate Order is changeAudited { code: string }
 } }
 storage pg { type: postgres }

@@ -1,0 +1,4 @@
+{
+  "test/language/parsing/parsing.test.ts#965fb74753 :: nobody-knows": {"n": 1, "why": "a page calling a file-level component (`TaskActions`): the pass does not resolve file-level components", "issue": "#6138"},
+  "test/language/parsing/parsing.test.ts#965fb74753 :: unknown{no-rule}": {"n": 1, "why": "the fixture's twelve `seed default raw` rows and the `page: { offset, limit }` literal of the tenantMembership erase-everywhere read: the pass has no rule for either", "issue": "#6425"}
+}

@@ -1074,23 +1074,26 @@ end
 
 ## `QueryView` — async data branching
 
-`QueryView { of:, loading:, error:, forbidden:, empty:, data: rows => … }` reads a query — `<api>.<Agg>.all`, `.byId(id)`, `.history(id)` on a change-audited aggregate, a declared `find` (including the paged find `pagedHandler` synthesizes — `findAllBy<Criterion>` / `page<Retrieval>` — which a JSX frontend can read only when an api its backend serves routes it, e.g. via `pagedRoute`; otherwise `loom.ui-read-unresolved#unrouted`), or a projection — and renders one of four arms by state. That list is CLOSED: an `of:` naming anything else is refused with `loom.ui-read-unresolved`, which names what the aggregate does expose. (It is an error on every target because the failure was not: the JSX clients imported a hook that was never emitted, while Phoenix LiveView substituted the unfiltered `list_<agg>s()` and rendered every row silently.) `single: true` marks a one-record read (derived anyway from `byId` / a `T?` find); `paged: true` binds the **envelope** instead of the rows (§9.2 of [page-metamodel.md](../page-metamodel.md)). Because `.all` is paged by default, the simplest table over it is rewritten at the macro layer into the scaffold's server-paged shape — `pageNum` / `sortKey` / `sortDir` state, the args threaded into the hook, sortable headers, a pager — so `unfold` ejects real source:
+`QueryView { of:, loading:, error:, forbidden:, empty:, data: rows => … }` reads a query — `<api>.<Agg>.all`, `.byId(id)`, `.history(id)` on a change-audited aggregate, a declared `find` (including the paged find `pagedHandler` synthesizes — `findAllBy<Criterion>` / `page<Retrieval>` — which a JSX frontend can read only when an api its backend serves routes it, e.g. via `pagedRoute`; otherwise `loom.ui-read-unresolved#unrouted`), or a projection — and renders one of four arms by state. That list is CLOSED: an `of:` naming anything else is refused with `loom.ui-read-unresolved`, which names what the aggregate does expose. (It is an error on every target because the failure was not: the JSX clients imported a hook that was never emitted, while Phoenix LiveView substituted the unfiltered `list_<agg>s()` and rendered every row silently.) `single: true` marks a one-record read (derived anyway from `byId` / a `T?` find); `paged: true` binds the **envelope** instead of the rows (§9.2 of [page-metamodel.md](../page-metamodel.md)). A list read answers one page, so a `Table` over it declares its pager: page state, the state passed to the read, and the page count the server returned. A `Table` that binds the rows and declares no pager is refused (`loom.table-paged-read`), because the rows after the first page could not be reached; the quick fix writes the form below, and `node scripts/codemod-paged-table.mjs <files…>` applies it to whole files:
 
 ```ddd
 page Products {
   route: "/products"
+  state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
   body: QueryView {
-    of: Shop.Product.all,
+    of: Shop.Product.all(pageNum, 20, sortKey, sortDir),
+    paged: true,
     loading: Skeleton { count: 5 },
     error: Alert { "Couldn't load products" },
     empty: Empty { "No products yet." },
     data: rows => Paper { Table {
-      rows: rows, striped: true,
-      Column { "ID", o => IdLink { o.id, of: Product } },
-      Column { "Name", o => Text { o.name } },
-      Column { "Visibility", o => EnumBadge { o.visibility } },
-      Column { "Price", o => Money { o.price, currency: "USD" } },
-      Column { "Created", o => DateDisplay { o.createdAt } }
+      rows: rows.items, striped: true,
+      page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
+      Column { "ID", o => IdLink { o.id, of: Product }, sortable: true, field: "id" },
+      Column { "Name", o => Text { o.name }, sortable: true, field: "name" },
+      Column { "Visibility", o => EnumBadge { o.visibility }, sortable: true, field: "visibility" },
+      Column { "Price", o => Money { o.price, currency: "USD" }, sortable: true, field: "price" },
+      Column { "Created", o => DateDisplay { o.createdAt }, sortable: true, field: "createdAt" }
     } }
   }
 }
@@ -1244,7 +1247,7 @@ It renders on React with the `shadcn` pack; any other ui framework or design pac
 
 ## `Table`, `Column` and `DataGrid`
 
-`Table { rows:, …Column }` is the portable grid: single-column sort (`Column { …, sortable: true, field: "name" }`), server or client paging (`page:` / `pageSize:` / `serverPaged:` / `totalPages:`), and one client-side substring `filter: <stateField>`. The filter renders on the six `walkBody` frontends only (`loom.table-filter-unsupported` on Phoenix) and only on a client-paged table — on a server-paged one it would narrow the current page rather than the result set (`loom.table-filter-server-paged`); note the auto-paged rewrite above makes a bare `Table { rows: rows, filter: q }` over `.all` server-paged.
+`Table { rows:, …Column }` is the portable grid: single-column sort (`Column { …, sortable: true, field: "name" }`), server or client paging (`page:` / `pageSize:` / `serverPaged:` / `totalPages:`), and one client-side substring `filter: <stateField>`. The filter renders on the six `walkBody` frontends only (`loom.table-filter-unsupported` on Phoenix) and only on a client-paged table — on a server-paged one it would narrow the current page rather than the result set (`loom.table-filter-server-paged`); a `Table { rows: rows, filter: q }` over a list read has no pager and is `loom.table-paged-read`.
 
 `DataGrid` swaps the hand-rolled controls for a TanStack Table row model — multi-column sort, per-column filters, column visibility, client pagination, optional row selection — and is emitted as a hoisted child component (`<CustomersGrid rows={…} />`):
 
@@ -1516,6 +1519,7 @@ Where a target cannot render a primitive the compiler says so — a `loom.*` err
 |---|---|
 | `loom.target-unsupported#datagrid` | `DataGrid` on `phoenixLiveView` or `flutter` |
 | `loom.table-filter-unsupported` | `Table { filter: }` on `phoenixLiveView` |
+| `loom.table-paged-read` | a `Table` over a read that answers one page, with no pager (any target) |
 | `loom.table-filter-server-paged` | `filter:` on a `serverPaged: true` table (any target) |
 | `loom.modal-controlled-op-form-unsupported` | `Modal { open: …, OperationForm { … } }` on react / vue / svelte / flutter |
 | `loom.target-unsupported#chart` | `Chart` on a frontend with no chart renderer — none of the seven today |

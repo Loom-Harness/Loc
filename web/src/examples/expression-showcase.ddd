@@ -243,12 +243,14 @@ system ExpressionShowcase {
     // ---- list/table lambdas + api reads ----------------------------------
     page ProductList {
       route: "/products"
-      body: QueryView { of: CatalogApi.Product.all, data: rows => Table {
-        Column { "Name", p => p.name },
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
+      body: QueryView { of: CatalogApi.Product.all(pageNum, 20, sortKey, sortDir), paged: true, data: rows => Table {
+        Column { "Name", p => p.name, sortable: true, field: "name" },
         Column { "Shout", p => p.shoutName },
         Column { "Sku head", p => p.skuHead },
         Column { "Qty", p => string(p.quantity) },
-        rows: rows
+        rows: rows.items,
+        page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages
       } }
     }
 

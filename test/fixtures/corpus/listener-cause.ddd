@@ -1,0 +1,142 @@
+// `with currentUser = cause { … }` in a listener (docs/target-language.md
+// section 8, "Run as cause"): who the cause is in the tenant is read again at
+// delivery, not taken from the time the event was raised.
+//
+//   * a member's cause runs with the grants of the role they hold now;
+//   * a member who has left, or whose role no longer grants the command, does
+//     nothing: the delivery fails and parks as a dead letter;
+//   * a support person's cause, admitted by the registry rung, runs with their
+//     token permissions and no role.
+//
+// `FileThenLeave` ends the membership in the request that raises the event, so
+// the delivery always finds a cause who has left.
+//
+// The deployable platform is substituted per leg.
+system ListenerCause {
+  roles {
+    admin grants [membersManage, ordersArchive]
+    clerk grants [ordersRead]
+  }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+
+  subdomain Shop {
+    tenancy using Org { membership using Member(manage: membersManage) }
+    permissions { membersManage  ordersArchive  ordersRead }
+    sensitivity { pii }
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud {
+        name: string
+      }
+
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org support { id: "00000000-0000-4000-8000-0000000000c3", name: "Support" }
+      }
+
+      policy {
+        allow on Org when currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
+        read AccessRecord requires currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
+        write Org requires currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
+      }
+    }
+    context Sales has handlers, multitenancy {
+      aggregate Member is optimisticallyConcurrent { }
+
+      aggregate Order is optimisticallyConcurrent has crud {
+        title: string
+        archived: bool immutable = false
+
+        operation file() { emit Filed { order: id } }
+        operation archive() requires currentUser.permissions.contains(ordersArchive) {
+          archived := true
+        }
+      }
+
+      event Filed { order: Order id }
+      channel Filing { carries: [Filed]  retention: log }
+
+      command CloseFiled { order: Order id }
+      commandHandler CloseTheFiled(cmd: CloseFiled): int {
+        let o = Order.get(cmd.order)
+        o.archive()
+        return 1
+      }
+      workflow ArchiveFiled {
+        order: Order id
+        create(e: Filed) by e.order {
+          with currentUser = cause { send CloseFiled { order: e.order } }
+        }
+      }
+
+      workflow FileThenLeave {
+        create(order: Order id, member: Member id) {
+          send FileOrder { id: order }
+          send LeaveMember { id: member }
+        }
+      }
+
+      seed default raw {
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "cleo", role: "clerk", name: "Cleo", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "lee", role: "admin", name: "Lee", status: "active" }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource state { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, state]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a member's cause runs with the grants of their role" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
+    let o = ShopApi.createOrder(title: "Chair")
+    ShopApi.fileOrder(id: o.id)
+    settle
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
+  }
+
+  test e2e "a cause whose role does not grant the command parks the delivery" against d {
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["shop.ordersArchive"] }
+    let o = ShopApi.createOrder(title: "Lamp")
+    ShopApi.fileOrder(id: o.id)
+    expect(settle).toPark()
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(false)
+  }
+
+  test e2e "a cause who has left the tenant since parks the delivery" against d {
+    as { id: "lee", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["shop.ordersArchive"] }
+    let o = ShopApi.createOrder(title: "Desk")
+    ShopApi.startFileThenLeave(order: o.id, member: "00000000-0000-4000-8000-000000000003")
+    expect(settle).toPark()
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(false)
+  }
+
+  test e2e "a support person's cause runs with their token permissions and no role" against d {
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000c3", permissions: ["shop.ordersArchive"] }
+    in { tenant: acme, reason: "ticket 42" }
+    let o = ShopApi.createOrder(title: "Shelf")
+    ShopApi.fileOrder(id: o.id)
+    settle
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Order { plural: Orders }
+  term ArchiveFiled { plural: ArchiveFileds }
+  term FileThenLeave { plural: FileThenLeaves }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+}

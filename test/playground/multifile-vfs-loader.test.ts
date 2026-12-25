@@ -59,7 +59,7 @@ describe("playground project loader (VFS-backed)", () => {
         }
       `,
       "/workspace/orders.ddd": `
-        context Orders {
+        context Orders has handlers {
           aggregate Order {
             total: Cost
           }

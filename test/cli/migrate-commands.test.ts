@@ -243,7 +243,7 @@ describe("ddd migrate rebase", { timeout: 120_000 }, () => {
         .replace(
           "  api SalesApi has routes(of: Sales)",
           invoice
-            ? "  subdomain Billing { context Billing { aggregate Invoice has crud { total: int } } }\n  api SalesApi has routes(of: Sales)"
+            ? "  subdomain Billing { context Billing has handlers { aggregate Invoice has crud { total: int } } }\n  api SalesApi has routes(of: Sales)"
             : "  api SalesApi has routes(of: Sales)",
         )
         .replace(

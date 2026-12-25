@@ -29,7 +29,7 @@ import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const shop = (platform: string, v2: boolean, backfill = "Order.priority := 1") => `system Market {
-  subdomain Commerce { context Store {
+  subdomain Commerce { context Store has handlers {
     enum OrderStatus { Open, Paid }
     aggregate Order has crud {
       ref: string  status: OrderStatus  qty: int ${v2 ? "priority: int" : ""}

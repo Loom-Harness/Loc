@@ -29,7 +29,7 @@ system Desk {
     customerId: Customer id?
   }
   subdomain S {
-    context T {
+    context T has handlers {
       enum Tier { Gold, Basic }
       aggregate Customer has crud { name: string }
       aggregate Ticket has crud {

@@ -83,17 +83,46 @@ describe("lifecycle-stamp backend support gate", () => {
     const loom = await buildLoomModel(
       src(platform).replace(
         "aggregate Order is timestamped, attributed { code: string }",
-        "aggregate Order persistedAs: eventLog is timestamped, attributed { code: string }",
+        "aggregate Order persistedAs: eventLog { code: string  at: datetime?  stamp onCreate { at := now() } }",
       ),
     );
     const errors = validateLoomModel(loom).filter(
       (d) => d.code === "loom.stamp-on-event-sourced-invalid",
     );
-    expect(
-      errors.length,
-      `expected a loom.stamp-on-event-sourced-invalid diagnostic on ${platform}`,
-    ).toBeGreaterThan(0);
+    expect(errors, platform).toHaveLength(1);
     expect(errors[0]!.message).toContain("folded from its event stream");
+  });
+
+  // Written on the context, so the aggregate's own header does not show it: the
+  // message names the capability, the field it brings and the aggregate.  One
+  // error per capability, and no second one from the deployable's checks.
+  it.each([
+    ["timestamped", "createdAt"],
+    ["softDeletable", "isDeleted"],
+    ["optimisticallyConcurrent", "rowVersion"],
+    ["counted", "edits"],
+  ])("refuses a context's `%s` on an event-sourced aggregate, naming `%s`", async (cap, member) => {
+    const loom = await buildLoomModel(
+      src("node")
+        .replace("context Shop has", `context Shop is ${cap} has`)
+        .replace(
+          "aggregate Order is timestamped, attributed { code: string }",
+          `event Opened { code: string }
+           aggregate Order persistedAs: eventLog {
+             code: string
+             create(code: string) { emit Opened { code: code } }
+             apply(e: Opened) { code := e.code }
+           }`,
+        )
+        .replace("kind: state", "kind: eventLog")
+        .replace(
+          "subdomain D",
+          "capability counted { edits: int = 0  stamp onUpdate { edits := edits + 1 } }\n    subdomain D",
+        ),
+    );
+    const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
+    expect(errors.map((d) => d.code)).toEqual(["loom.capability-event-sourced"]);
+    for (const name of [cap, member, "Order"]) expect(errors[0]!.message).toContain(`'${name}'`);
   });
 
   // `is tenantOwned` on an event-sourced aggregate: the capability's

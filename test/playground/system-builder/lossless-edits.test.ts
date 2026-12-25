@@ -42,7 +42,7 @@ const prim = (name: PrimitiveName): TypeSpec => ({
 // clause, and a named invariant.
 const SRC = `system Shop {
 
-  context Sales {
+  context Sales has handlers {
 
     // ── Order — the sales root ──────────────────────────────
     aggregate Order is optimisticallyConcurrent {
@@ -58,9 +58,7 @@ const SRC = `system Shop {
     }
 
     // Reads over the order book.
-    repository Orders for Order {
-      /* the whole book */
-    }
+    /* the whole book */
     // one customer's own orders
     criterion OrdersByCustomer(customerId: Customer id) of Order = this.customerId == customerId
     criterion OrdersDrafts(forCustomer: Customer id) of Order = this.customerId == forCustomer

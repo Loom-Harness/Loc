@@ -19,7 +19,7 @@ const model = (testBody: string, where: "context" | "aggregate" = "context") => 
   const test = `test "t" {\n${testBody}\n}`;
   return `system Cl {
   subdomain Core {
-    context Claims {
+    context Claims has handlers {
       aggregate Owner has crud { name: string }
       aggregate Claim has crud {
         target: string

@@ -15,6 +15,7 @@ export {
   checkFactoryCreateFieldTypes,
   checkFileUploadBinding,
   checkRecordTypeCalls,
+  checkUnpagedTables,
 } from "./builder-call.js";
 export { checkBypassPlacement } from "./bypass-placement.js";
 export { checkCallStatements } from "./call-statement.js";
@@ -45,6 +46,7 @@ export {
 export { checkFrames } from "./frame.js";
 export { checkGenericCarriers, checkSelfType } from "./generics.js";
 export { checkHandlerBodies } from "./handlers.js";
+export { checkHostedRecords } from "./hosted-records.js";
 export { checkUserVisibleConcat } from "./i18n-strings.js";
 export { checkInheritance } from "./inheritance.js";
 export { checkLetAnnotations } from "./let-annotation.js";

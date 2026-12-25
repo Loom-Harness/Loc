@@ -31,10 +31,10 @@ import { type PositionTable, renderAt, renderElementAt } from "../_type/position
 import { drizzleImportLine } from "./drizzle-imports.js";
 import {
   aggregateIsAudited,
-  documentUpdateStamps,
   stampDocumentUpdateData,
   stampImportLine,
   stampInsertCall,
+  stampsOnUpdate,
 } from "./emit/audit-stamp.js";
 import { storedValueObject } from "./emit/value-objects.js";
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
@@ -121,9 +121,7 @@ export function buildDocumentRepositoryFile(
   // Lifecycle stamps land on the doc payload at INSERT — see the save()
   // comment below for why only the insert branch stamps.
   const audited = aggregateIsAudited(agg);
-  const updateData = documentUpdateStamps(agg)
-    ? `data: ${stampDocumentUpdateData(agg, "data")}`
-    : "data";
+  const updateData = stampsOnUpdate(agg) ? `data: ${stampDocumentUpdateData(agg, "data")}` : "data";
   const emitsDelete = !!canonicalDestroy(agg);
   // Root rehydrate call — a versioned root takes the authoritative `version`
   // COLUMN (`<rowVar>.version`), not the stale blob copy (see entityFromDocFn).
@@ -345,7 +343,7 @@ export function buildDocumentRepositoryFile(
     // `getById` command load, so key off the emitted body too (F2-ADP-5).
     (usesPrincipalFilter || /\brequireCurrentUser\(/.test(bodyScan)) &&
       `import { requireCurrentUser } from "${authModule("middleware")}";`,
-    audited && stampImportLine(agg, { update: documentUpdateStamps(agg) }),
+    audited && stampImportLine(agg, { update: stampsOnUpdate(agg) }),
     `import { requestLog } from "${obsModule("als")}";`,
     "",
     `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,

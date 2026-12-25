@@ -181,7 +181,7 @@ system SalesSystem {
 }
 
 // The existing source, unchanged:
-context Sales {
+context Sales has handlers {
   aggregate Order is optimisticallyConcurrent {
     total: int
   }
@@ -324,6 +324,30 @@ node scripts/codemod-binding-layout.mjs models/ examples/ docs/  # rewrite in pl
 ```
 
 It handles `.ddd`, `.ddd.txt`, the string and template literals of `.ts` / `.js` / `.mjs` files, and the fenced blocks of `.md` files. Each header clause is removed and added to the `kind: state` binding of the aggregate's context. Give it the whole project (every `.ddd` file at once): a clause whose binding is in another of the given files is added to that file's binding. A file with no binding for the context anywhere gets a `storage` and a `resource`, unless it imports other files: its binding may sit in a file that was not given, so the clause stays and the codemod names the context. A clause on an aggregate that sits in no context stays too, and the exit code is 2 whenever a clause was left. The generated output of a rewritten model is byte-identical.
+
+### Paging hand-written tables: `scripts/codemod-paged-table.mjs`
+
+A `Table` over a paged read with no pager is an error (`loom.table-paged-read`). The codemod applies the diagnostic's own quick fix until none is left:
+
+```bash
+npm run build
+node scripts/codemod-paged-table.mjs --dry-run models/*.ddd   # list the files it would change
+node scripts/codemod-paged-table.mjs models/*.ddd
+```
+
+It handles `.ddd`, `.ddd.txt`, the template literals of `.ts` / `.mjs` files that hold no `${…}`, and the fenced blocks of `.md` files. A table with `filter:` has no paged form and is reported, with exit code 2.
+
+### Writing the records of hosted contexts: `scripts/codemod-hosted-records.mjs`
+
+A context a deployable hosts declares a response record for every aggregate and part, or it is an error (`loom.hosted-context-without-records`). The codemod adds `has handlers` to such a context, or the records themselves:
+
+```bash
+npm run build
+node scripts/codemod-hosted-records.mjs models/*.ddd             # has handlers
+node scripts/codemod-hosted-records.mjs --records models/*.ddd   # the records by hand; generated output stays the same
+```
+
+A context that already uses a name `has handlers` would take gets the records in both modes. It handles the same files as the paging codemod above, one file at a time: in a project whose deployable sits in another file, use the editor's quick fix on the context.
 
 ---
 

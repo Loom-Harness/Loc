@@ -28,6 +28,7 @@ import { anchors as e2e } from "./code-docs/e2e.js";
 import { anchors as eventing } from "./code-docs/eventing.js";
 import { anchors as frame } from "./code-docs/frame.js";
 import { anchors as frontends } from "./code-docs/frontends.js";
+import { anchors as gateway } from "./code-docs/gateway.js";
 import { anchors as hosted } from "./code-docs/hosted.js";
 import { anchors as intrinsics } from "./code-docs/intrinsics.js";
 import { anchors as mask } from "./code-docs/mask.js";
@@ -108,6 +109,7 @@ export const CODE_DOCS_FAMILIES = {
   intrinsics,
   ui,
   frame,
+  gateway,
   page,
   requirements,
   testing,
@@ -159,6 +161,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...intrinsics,
   ...ui,
   ...frame,
+  ...gateway,
   ...page,
   ...requirements,
   ...testing,

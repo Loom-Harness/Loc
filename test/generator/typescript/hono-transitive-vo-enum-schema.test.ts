@@ -25,7 +25,7 @@ const SRC = `
 
   system Sys {
     subdomain Sales {
-      context Sales {
+      context Sales has handlers {
         aggregate Customer {
           name: string
           shipTo: Address

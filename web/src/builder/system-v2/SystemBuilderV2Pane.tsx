@@ -77,7 +77,7 @@ import {
   setStorageType,
   storageType,
 } from "../system/infra-props";
-import { currentTarget, isRebindKind, rebindReference, rebindTargets, targetKindOf } from "../system/rebind";
+import { currentTarget, isRebindKind, rebindReference, rebindTargets } from "../system/rebind";
 import { seedExpr } from "../system/expr-model";
 import {
   editExprSlot,
@@ -153,7 +153,6 @@ const KIND_COLOR: Record<ViewKind, string> = {
   workflow: "var(--mantine-color-orange-8)",
   valueobject: "var(--mantine-color-cyan-7)",
   event: "var(--mantine-color-grape-7)",
-  repository: "var(--mantine-color-indigo-7)",
   invariant: "var(--mantine-color-yellow-8)",
   function: "var(--mantine-color-yellow-8)",
   derived: "var(--mantine-color-cyan-7)",
@@ -351,7 +350,6 @@ const AST_TYPE_BY_VIEW: Partial<Record<ViewKind, string>> = {
   workflow: "Workflow",
   valueobject: "ValueObject",
   event: "EventDecl",
-  repository: "Repository",
   api: "Api",
   storage: "Storage",
   ui: "Ui",
@@ -1201,10 +1199,8 @@ function Inner({ ctx, path, setPath, onOverview }: {
         ];
       }
 
-      // A repository's `for <Aggregate>` / an api's `from <Subdomain>` — the
-      // single cross-reference each carries, as a closed pick.  Behind the
-      // node's own toggle: a repository IS drillable, and an always-open
-      // select would sit under the pointer where the drill click lands.
+      // An api's `routes(of: <Subdomain>)` — the one name it carries, as a
+      // closed pick, behind the node's own toggle.
       let detailsLabel: ConstructNodeData["detailsLabel"];
       if (isRebindKind(n.kind) && astNode) {
         const owner = n.name;
@@ -1212,8 +1208,8 @@ function Inner({ ctx, path, setPath, onOverview }: {
         detailsLabel = "rebind";
         selects = [
           {
-            label: targetKindOf(kind) === "subdomain" ? "from" : "for",
-            data: rebindTargets(parsed.ast, kind),
+            label: "routes of",
+            data: rebindTargets(parsed.ast),
             value: currentTarget(astNode, kind),
             searchable: true,
             testid: "c4system-v2-rebind",

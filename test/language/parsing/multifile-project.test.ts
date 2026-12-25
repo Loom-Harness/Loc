@@ -51,7 +51,7 @@ describe("multi-file project loader", () => {
       `,
       "orders.ddd": `
         import "./shared/money.ddd"
-        context Orders {
+        context Orders has handlers {
           aggregate Order is optimisticallyConcurrent {
             total: Cost
           }
@@ -104,7 +104,7 @@ describe("multi-file project loader", () => {
       "main.ddd": `
         import "./components.ddd"
         system X {
-          subdomain M { context C { } }
+          subdomain M { context C has handlers { } }
           ui Web {
             page Home {
               route: "/"
@@ -150,7 +150,7 @@ describe("multi-file project loader", () => {
         enum CurrencyCode { USD, EUR }
       `,
       "catalog.ddd": `
-        context Catalog {
+        context Catalog has handlers {
           aggregate Product {
             price: Cost
             currency: CurrencyCode

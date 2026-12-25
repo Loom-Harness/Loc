@@ -6,7 +6,7 @@ import { diff } from "../../src/api/evolve.js";
 
 const model = (extra: string, blocks: string) => `system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       enum Status { Active, Retired }
       aggregate Product { sku: string  status: Status ${extra} }
     }
