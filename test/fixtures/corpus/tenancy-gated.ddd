@@ -148,7 +148,7 @@ system TenantGated {
     expect(patched.amountDue).toBe(250)
     // The gated operation, as the granting principal (`role: "agent"`).
     let wo = BillingApi.createInvoice(number: "WO-1", amountDue: 40)
-    BillingApi.writeOffInvoice(id: wo.id)
+    BillingApi.writeOff(id: wo.id)
     expect(BillingApi.getInvoiceById(id: wo.id).amountDue).toBe(0)
     BillingApi.destroyInvoice(id: wo.id)
 

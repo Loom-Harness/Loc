@@ -55,7 +55,7 @@ system Shop {
     httpStatus CreateOrder -> 201
     route GET "/orders/{id}" send Ordering.GetOrderById
     route POST "/orders" send Ordering.CreateOrder
-    route POST "/orders/{id}/set_note" send Ordering.SetNoteOrder
+    route POST "/orders/{id}/set_note" send Ordering.SetNote
     route POST "/orders/{id}/reprice" send Ordering.RepriceOrder
     route POST "/orders/{id}/cancel" send Ordering.CancelOrder
     route DELETE "/orders/{id}" send Ordering.DestroyOrder
@@ -103,7 +103,7 @@ describe("java — scaffolded handlers consume command/query record params", () 
     // and the id rides the path.
     expect(ctrl).toContain("@Valid @RequestBody SetNoteOrderRequest body");
     expect(ctrl).toContain(
-      "orderingMessageRouter.dispatch(new SetNoteOrder(new OrderId(id), body.note()), IfMatch.expectedVersion(ifMatch));",
+      "orderingMessageRouter.dispatch(new SetNote(new OrderId(id), body.note()), IfMatch.expectedVersion(ifMatch));",
     );
     // getById projects the entity to its wire DTO at the boundary.
     expect(ctrl).toContain("return ResponseEntity.ok(OrderResponse.from(result));");
