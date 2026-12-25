@@ -17,6 +17,7 @@ import type { JsonDiagnostic } from "../diagnostics/contract.js";
 import type { EnrichedLoomModel, TestOutcome, VerificationIR } from "../ir/types/loom-ir.js";
 import { e2eBaseEnvVar } from "../system/e2e-render.js";
 import type { SystemEmission } from "../system/index.js";
+import { inLanguageOf } from "../util/naming.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { attributeResults, computeVerification } from "../verify/verification.js";
 import { loadMigratableSource } from "./evolve.js";
@@ -97,6 +98,14 @@ export function planTestRun(
   emission: SystemEmission,
   input: RunTestsInput = {},
 ): TestRunPlan {
+  return inLanguageOf(loom, () => planOf(loom, emission, input));
+}
+
+function planOf(
+  loom: EnrichedLoomModel,
+  emission: SystemEmission,
+  input: RunTestsInput,
+): TestRunPlan {
   const files = new Map(emission.files);
   const given = new Map((input.implementations ?? []).map((f) => [f.path, f.content]));
   const missing: string[] = [];
@@ -159,13 +168,29 @@ function apiRefusal(
   return `${root} uses services outside the process: ${[...outside].sort().join(", ")}`;
 }
 
+/** What the host knows about the run as a whole. */
+interface RunFacts {
+  durationMs: number;
+  error?: string;
+  diagnostics?: JsonDiagnostic[];
+}
+
 /** Fold what ran into the report, adding a `skip` for every declared test no
  *  outcome is attributed to. */
 export function buildRunReport(
   loom: EnrichedLoomModel,
   plan: TestRunPlan | undefined,
   ran: readonly TestRunResult[],
-  run: { durationMs: number; error?: string; diagnostics?: JsonDiagnostic[] },
+  run: RunFacts,
+): RunTestsReport {
+  return inLanguageOf(loom, () => reportOf(loom, plan, ran, run));
+}
+
+function reportOf(
+  loom: EnrichedLoomModel,
+  plan: TestRunPlan | undefined,
+  ran: readonly TestRunResult[],
+  run: RunFacts,
 ): RunTestsReport {
   const index = loom.traceability;
   const serviceSlugs = loom.systems.flatMap((s) => s.deployables.map((d) => serviceSlug(d.name)));
