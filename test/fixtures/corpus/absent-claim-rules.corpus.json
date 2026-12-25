@@ -1,0 +1,286 @@
+{
+  "title": "an absent claim is unknown in every authorization predicate, and a grant admits only on true",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends read an absent claim as a value unequal to every other (#8557).",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8557",
+        "expect": "error",
+        "match": "CS0019",
+        "reason": "frozen backend: a gate that orders two strings does not compile, so the leg never reaches the absent-claim tests"
+      },
+      "dapper": {
+        "issue": "#8557",
+        "expect": "error",
+        "match": "CS0019",
+        "reason": "frozen backend: a gate that orders two strings does not compile, so the leg never reaches the absent-claim tests"
+      },
+      "java": {
+        "issue": "#8557",
+        "expect": "error",
+        "match": "bad operand types for binary operator '<'",
+        "reason": "frozen backend: a gate that orders two strings does not compile, so the leg never reaches the absent-claim tests"
+      },
+      "python": {
+        "issue": "#8557",
+        "expect": "fail",
+        "tests": {
+          "a gate refuses a caller without the claim": "expected the call to reject, but it resolved",
+          "a negated gate refuses a caller without the claim": "expected the call to reject, but it resolved",
+          "nor does a comparison, a membership test, a function or a choice": "500 Internal Server Error",
+          "a read gate refuses a caller without the claim": "expected the call to reject, but it resolved",
+          "a rule's `when` admits no caller without the claim": "expected 1 to be 0",
+          "a rule on the row shows nothing to a caller without the claim": "expected 1 to be 0",
+          "nor does one that runs in memory": "expected 1 to be 0",
+          "a create and a delete refuse a caller without the claim": "expected the call to reject, but it resolved",
+          "a gate on a query and on a workflow refuse a caller without the claim": "expected the call to reject, but it resolved",
+          "a mask hides the field from a caller without the claim": "expected 500 to be null"
+        },
+        "reason": "frozen backend: a negated test on an absent claim admits the caller"
+      },
+      "elixir": {
+        "issue": "#8557",
+        "expect": "fail",
+        "tests": {
+          "a gate refuses a caller without the claim": "expected the call to reject, but it resolved",
+          "a negated gate refuses a caller without the claim": "expected the call to reject, but it resolved",
+          "nor does a comparison, a membership test, a function or a choice": "expected the call to reject, but it resolved",
+          "a read gate refuses a caller without the claim": "expected the call to reject, but it resolved",
+          "a rule's `when` admits no caller without the claim": "expected 1 to be 0",
+          "a rule on the row shows nothing to a caller without the claim": "expected 1 to be 0",
+          "nor does one that runs in memory": "expected 1 to be 0",
+          "a create and a delete refuse a caller without the claim": "expected the call to reject, but it resolved",
+          "a gate on a query and on a workflow refuse a caller without the claim": "expected the call to reject, but it resolved",
+          "a mask hides the field from a caller without the claim": "expected 500 to be null"
+        },
+        "reason": "frozen backend: a negated test on an absent claim admits the caller"
+      }
+    }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:DELETE /api/cards/{id}": "destroy",
+      "route:DELETE /api/leads/{id}": "destroy",
+      "route:DELETE /api/orders/{id}": "destroy",
+      "route:DELETE /api/reports/{id}": "destroy",
+      "route:DELETE /api/trips/{id}": "destroy",
+      "route:DELETE /api/visits/{id}": "destroy",
+      "route:GET /api/cards": "autoFindAll",
+      "route:GET /api/leads/{id}": "getById",
+      "route:GET /api/orders": "autoFindAll",
+      "route:GET /api/orgs": "autoFindAll",
+      "route:GET /api/orgs/{id}": "getById",
+      "route:GET /api/passes": "autoFindAll",
+      "route:GET /api/passes/{id}": "getById",
+      "route:GET /api/trips/{id}": "getById",
+      "route:GET /api/visits/{id}": "getById",
+      "route:POST /api/leads/{id}/update": "crudishUpdate",
+      "route:POST /api/orders/{id}/mark": "domainOp",
+      "route:POST /api/orders/{id}/update": "crudishUpdate",
+      "route:POST /api/reports/{id}/update": "crudishUpdate",
+      "route:POST /api/trips/{id}/update": "crudishUpdate",
+      "route:POST /api/visits/{id}/update": "crudishUpdate"
+    },
+    "unattributed": [
+      "api.filing.run (no such aggregate)",
+      "api.leadNames.list (no such aggregate)"
+    ]
+  },
+  "authzGate": {
+    "create POST /api/cards": "sharedTenancyIdentity",
+    "create POST /api/leads": "sharedTenancyIdentity",
+    "create POST /api/orders": "sharedTenancyIdentity",
+    "create POST /api/reports": "sharedTenancyIdentity",
+    "create POST /api/trips": "sharedTenancyIdentity",
+    "create POST /api/visits": "sharedTenancyIdentity",
+    "destroy DELETE /api/cards/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/leads/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orders/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/reports/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/trips/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/visits/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/cards/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/leads/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/reports/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/trips/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/visits/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/cards": "sharedTenancyIdentity",
+    "explicitHandler GET /api/cards/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/leads": "sharedTenancyIdentity",
+    "explicitHandler GET /api/leads/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/passes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/passes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/trips": "sharedTenancyIdentity",
+    "explicitHandler GET /api/trips/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/visits": "sharedTenancyIdentity",
+    "explicitHandler GET /api/visits/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/leads/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/ask": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/mark": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/reports/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/trips/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/visits/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/cards": "maskIsNotAStatus",
+    "find GET /api/leads": "sharedTenancyIdentity",
+    "find GET /api/orders": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/passes": "sharedTenancyIdentity",
+    "find GET /api/trips": "sharedTenancyIdentity",
+    "find GET /api/visits": "sharedTenancyIdentity",
+    "getById GET /api/cards/{id}": "maskIsNotAStatus",
+    "getById GET /api/leads/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orders/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/passes/{id}": "sharedTenancyIdentity",
+    "getById GET /api/trips/{id}": "sharedTenancyIdentity",
+    "getById GET /api/visits/{id}": "sharedTenancyIdentity",
+    "operation POST /api/leads/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/ask": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/mark": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/reports/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/trips/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/visits/{id}/update": "sharedTenancyIdentity"
+  },
+  "authzLadder": {
+    "//": "Neither harness principal carries `desk`, and neither role is in the catalogue, so every gate on them refuses both.  The admitted side is the fixture's own `test e2e`.",
+    "seed": {
+      "path": "/api/orders",
+      "body": {
+        "note": "ladder"
+      }
+    },
+    "gated": [
+      {
+        "label": "the gate of `close`",
+        "method": "POST",
+        "path": "/api/orders/{id}/close",
+        "body": {}
+      },
+      {
+        "label": "the gate of `reopen`",
+        "method": "POST",
+        "path": "/api/orders/{id}/reopen",
+        "body": {}
+      },
+      {
+        "label": "the gate of `rank`",
+        "method": "POST",
+        "path": "/api/orders/{id}/rank",
+        "body": {}
+      },
+      {
+        "label": "the gate of `steer`",
+        "method": "POST",
+        "path": "/api/orders/{id}/steer",
+        "body": {}
+      },
+      {
+        "label": "the gate of `file`",
+        "method": "POST",
+        "path": "/api/orders/{id}/file",
+        "body": {}
+      },
+      {
+        "label": "the gate of `pick`",
+        "method": "POST",
+        "path": "/api/orders/{id}/pick",
+        "body": {}
+      },
+      {
+        "label": "the gate of `sign`",
+        "method": "POST",
+        "path": "/api/orders/{id}/sign",
+        "body": {}
+      },
+      {
+        "label": "the gate of `either`",
+        "method": "POST",
+        "path": "/api/orders/{id}/either",
+        "body": {}
+      },
+      {
+        "label": "a gate on a local, before the row is looked up",
+        "method": "POST",
+        "path": "/api/orders/stamp",
+        "body": {
+          "order": "00000000-0000-4000-8000-0000000000ff"
+        }
+      },
+      {
+        "label": "the gate of a create",
+        "method": "POST",
+        "path": "/api/passes",
+        "body": {
+          "name": "x"
+        }
+      },
+      {
+        "label": "the gate of a delete, before the row is looked up",
+        "method": "DELETE",
+        "path": "/api/passes/00000000-0000-4000-8000-0000000000ff"
+      },
+      {
+        "label": "the read gate of a list",
+        "method": "GET",
+        "path": "/api/reports"
+      },
+      {
+        "label": "the read gate of one row",
+        "method": "GET",
+        "path": "/api/reports/00000000-0000-4000-8000-0000000000ff"
+      },
+      {
+        "label": "the gate of a query",
+        "method": "GET",
+        "path": "/api/projections/lead_names"
+      },
+      {
+        "label": "the gate of a workflow start",
+        "method": "POST",
+        "path": "/api/workflows/filing",
+        "body": {
+          "title": "x"
+        }
+      },
+      {
+        "label": "a field the caller cannot read, sent in an update",
+        "method": "POST",
+        "path": "/api/cards/{id}/update",
+        "body": {
+          "limit": 3
+        },
+        "seed": {
+          "path": "/api/cards",
+          "body": {
+            "name": "x",
+            "limit": 1
+          }
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 403
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "a bare `null` literal in `currentUser.desk == null`: the pass types it never?, the IR's untyped null literal carries the string placeholder",
+      "issue": "#8478"
+    }
+  }
+}

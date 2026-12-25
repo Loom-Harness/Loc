@@ -33,6 +33,7 @@ const EVENT_STREAM_READS: readonly string[] = [
   "Order.<byId>",
 ];
 export const UNLOCATED_READ_PINS: Readonly<Record<string, readonly string[]>> = {
+  "corpus/absent-claim-stream × node": ["Entry.all", "Entry.<byId>"],
   "corpus/es-tenant-bypass × node": EVENT_STREAM_READS,
   "corpus/es-tenant-bypass × java": EVENT_STREAM_READS,
   "corpus/es-tenant-bypass × python": EVENT_STREAM_READS,
