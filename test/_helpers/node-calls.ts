@@ -241,7 +241,7 @@ export function nodeCalls(files: ReadonlyMap<string, string>, root: string): Nod
         return;
       }
     }
-    if (ts.isIdentifier(node)) into.names.push(node);
+    if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) into.names.push(node);
     else ts.forEachChild(node, (c) => visit(c, into, file));
   };
   const modules = new Map<string, Body>();
