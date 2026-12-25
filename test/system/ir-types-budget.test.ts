@@ -64,7 +64,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `joinsTenancy` with its registry (absent on a context that writes no
   // `has multitenancy`, or names none), and a context's own `readObservers`
   // (absent when it declares none).
-  "context.ts": 35,
+  "context.ts": 34,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -101,7 +101,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `OperationIR.rateLimit`: present only under a `rateLimited(…)` clause.
   "members.ts": 16,
   // `Masked.maskUnless`: absent on every field that declares no `mask unless`.
-  "lowered.ts": 1,
+  // An event's `capabilities` is absent when it carries none.
+  "lowered.ts": 2,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's

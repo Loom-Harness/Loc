@@ -1,6 +1,7 @@
 // The members a node carries that only `src/ir/` may read.
 //
-// `FieldIR`, `WireField`, `AggregateIR`, `UniqueKeyIR` and `OperationIR` are the types everything outside
+// `FieldIR`, `WireField`, `AggregateIR`, `UniqueKeyIR`,
+// `OperationIR` and `EventIR` are the types everything outside
 // `src/ir/` holds.  They do not name the members declared here, so a generator
 // that reads one does not compile: what it needs is the answer of a function
 // in `src/ir/`.  The object is the same one; the doors here are the only way
@@ -12,6 +13,7 @@
 // naming the full type is enough to read it.
 
 import type { AggregateIR, SavePreconditionIR } from "./aggregate.js";
+import type { EventIR } from "./context.js";
 import type { ExprIR } from "./expr.js";
 import type { FieldIR, OperationIR, UniqueKeyIR, WireField } from "./members.js";
 
@@ -70,3 +72,14 @@ export interface LoweredOperationIR extends OperationIR {
 /** Required, so this casts, as `loweredAggregate` does: lowering returns the
  *  full type and enrichment spreads it. */
 export const loweredOperation = (op: OperationIR): LoweredOperationIR => op as LoweredOperationIR;
+
+/** An event as lowering builds it. */
+export interface LoweredEventIR extends EventIR {
+  /** The capabilities the event carries: its own `is <Cap>` items and every
+   *  capability applied to its context (`has multitenancy` applies
+   *  `tenantOwned`).  Under `tenancy by`, `tenantOwned` gives the event a tenant
+   *  (`eventOrg`). */
+  capabilities?: string[];
+}
+
+export const loweredEvent = (e: EventIR): LoweredEventIR => e;
