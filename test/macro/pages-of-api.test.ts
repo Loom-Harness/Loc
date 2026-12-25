@@ -150,7 +150,10 @@ describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
     const { model } = await parseString(audited);
     const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
     const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
-    const unfolded = audited.replace(PAGES, printed.replace(" has pages(of: [SalesApi])", ""));
+    const unfolded = audited.replace(
+      PAGES,
+      printed.replace(" has pages(of: [SalesApi]), home", ""),
+    );
     expect(unfolded).not.toContain("pages(of:");
     const before = pagesOf(await generateSystemFiles(audited));
     const after = pagesOf(await generateSystemFiles(unfolded));
