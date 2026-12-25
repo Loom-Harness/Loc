@@ -47,7 +47,7 @@ describe("a reserved name in any declaration position", () => {
     ),
     "an aggregate named like a planned macro": inContext("aggregate tree { n: int }"),
     "a criterion named like a planned type": inContext(
-      "aggregate A { n: int }  criterion map of A = this.n > 1",
+      "aggregate A { n: int }  criterion map() of A = n > 1",
     ),
     "a component named like a planned type":
       'system S { ui Web { framework: react  component Recurrence() { body: Text { "c" } } } }',
