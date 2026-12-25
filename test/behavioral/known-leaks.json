@@ -14,7 +14,7 @@
     {
       "app": "observe-gated/d",
       "finding": "gate write Line DELETE /api/orders/{id}",
-      "why": "the order's observer books the line, and the system principal is judged by the line's create gate (docs/decisions/D-GATED-WRITES.md)"
+      "why": "an observer's append is the model's own act: the author wrote the `observe`, and had to write `isSystem` into the line's create gate for it to compile (docs/decisions/D-GATED-WRITES.md)"
     },
     {
       "app": "registry-rung/d",
