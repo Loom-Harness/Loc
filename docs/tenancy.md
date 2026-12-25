@@ -1314,7 +1314,8 @@ An `emit` inside `with currentTenant = x { … }` raises its event in
 tenant `x` on behalf of the tenant the block was entered from. When the two tenants
 differ, the emit crosses tenants, and it passes only while they are partners:
 `x` holds a partner row naming the sending tenant, as the rows stand inside the
-emitting transaction. Between tenants that are not partners the emit is refused
+emitting transaction. A tenancy with no `partnership using` entry has no partner
+rows, so there such an emit is an error (`loom.cross-tenant-emit-unpartnered`). Between tenants that are not partners the emit is refused
 (403) and the body's work rolls back. A block entered from no tenant (a timer
 tick, a reaction to a shared event) sends from no tenant, so nothing is checked.
 
