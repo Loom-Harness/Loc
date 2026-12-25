@@ -23,6 +23,7 @@
 //
 // `run.mjs` and `run-mikroorm.mjs` run them after the corpus.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -47,7 +48,7 @@ export const fakeBank = (): Sales$Bank => ({
 
 /** What both entries share: requests as a tenant's user, and waiting. */
 const SHARED = `
-const claims = (tenant) => Buffer.from(JSON.stringify({ id: "u-" + tenant, tenantId: tenant, role: "admin", permissions: [] })).toString("base64");
+const claims = (tenant) => bearer({ id: "u-" + tenant, tenantId: tenant, role: "admin", permissions: [] });
 const until = async (pred) => {
   for (let i = 0; i < 600; i += 1) {
     if (await pred()) return;
@@ -58,7 +59,7 @@ const until = async (pred) => {
 const caller = (app) => async (tenant, path, body, key) => {
   const r = await app.fetch(new Request("http://x/api" + path, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-dev-claims": claims(tenant), ...(key ? { "idempotency-key": key } : {}) },
+    headers: { "content-type": "application/json", authorization: claims(tenant), ...(key ? { "idempotency-key": key } : {}) },
     body: JSON.stringify(body),
   }));
   const text = await r.text();
@@ -76,6 +77,7 @@ const delivered = (q) => async () => {
 const PGLITE = (dir) => ({
   imports: `
 ${MIGRATOR_IMPORT}
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(dir, "host/schema.ts"))};`,
@@ -120,7 +122,7 @@ export async function run() {
       calls.push({ ref: JSON.parse(init.body).ref, key: new Headers(init.headers).get("idempotency-key") });
       return new Response(JSON.stringify({ id: crypto.randomUUID() }), { status: 201, headers: { "content-type": "application/json" } });
     };
-    const booted = await bootApp(db, { verifier: "dev-stub" });
+    const booted = await bootApp(db);
     stop = booted.stop;
     const call = caller(booted.app);
     const keysOf = (...refs) => calls.filter((c) => refs.includes(c.ref)).map((c) => c.key);
@@ -184,6 +186,7 @@ export async function run() {
 function sendsEntry(dir, [main, ledger]) {
   return `
 ${MIGRATOR_IMPORT}
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(dir, "host/schema.ts"))};
@@ -201,7 +204,7 @@ export async function run() {
     ${applyMigrationsStmt(dir, "mainPg", main)}
     ${applyMigrationsStmt(dir, "ledgerPg", ledger)}
     const ledgerDb = drizzle(ledgerPg, { schema });
-    const booted = await bootApp(drizzle(mainPg, { schema }), { verifier: "dev-stub", databases: { ${J(ledger)}: ledgerDb } });
+    const booted = await bootApp(drizzle(mainPg, { schema }), { databases: { ${J(ledger)}: ledgerDb } });
     stop = booted.stop;
     const call = caller(booted.app);
     const q = async (text) => (await mainPg.query(text)).rows;
@@ -312,6 +315,7 @@ export async function runEffectKeyOwnerChecksOnMikroorm({ databaseUrl }) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = process.argv.includes("--mikroorm")
     ? await runEffectKeyOwnerChecksOnMikroorm({ databaseUrl: process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/app" })
     : await runEffectKeyOwnerChecks();

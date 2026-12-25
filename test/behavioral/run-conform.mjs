@@ -22,6 +22,7 @@ import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MIGRATOR_IMPORT, applyMigrationsStmt, databasesOfDeployable } from "./emitted-schema.mjs";
+import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
 import { NO_CRON, cases, generateHere } from "./generated-app.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
@@ -37,20 +38,6 @@ const { setDeclaredPlurals } = await OUT("util/naming.js");
 const JOBS = Number(process.env.LOOM_CONFORM_JOBS ?? 4);
 const WORK = mkdtempSync(join(HERE, ".conform-"));
 const known = JSON.parse(readFileSync(join(HERE, "known-conform.json"), "utf8"));
-
-/** The gate's issuer is the only sign-in it has, so a model that signs in
- *  through the dev stub gets an `auth { oidc … }` block. */
-const AUTH = `
-  auth {
-    enforcement: opt
-    oidc {
-      issuer: env("OIDC_ISSUER")
-      clientId: env("OIDC_CLIENT_ID")
-    }
-  }
-`;
-const withIssuer = (text) =>
-  /\bauth\s*:\s*required/.test(text) && !/\boidc\s*\{/.test(text) ? text.replace(/\n(?=  subdomain )/, `\n${AUTH}`) : text;
 
 const freePort = () =>
   new Promise((done) => {
@@ -71,11 +58,11 @@ async function conformCase(c) {
   const gen = join(work, "gen");
   mkdirSync(gen, { recursive: true });
   const text = readFileSync(c.path, "utf8");
-  const own = withIssuer(text.replaceAll("__PLATFORM__", "node"));
+  const own = withAuthBlock(text.replaceAll("__PLATFORM__", "node"));
   let src = c.path;
   if (own !== text) {
     // A copy beside its imports would be needed, and the source tree is not ours.
-    if (/^\s*import\s+"/m.test(text)) return [{ skipped: "several files, and no issuer of its own" }];
+    if (/^\s*import\s+"/m.test(text)) return [{ skipped: "several files, and no auth block of its own" }];
     src = join(work, "model.ddd");
     writeCaseSource(src, own, localesBeside(c.path));
   }
@@ -106,12 +93,12 @@ async function conformCase(c) {
           harnessContract: 1,
           deployable: d.name,
           // What the model itself asks of a token.
-          issuer: { ...literal("clientId", parsed.loom), ...literal("audience", parsed.loom) },
+          issuer: { audience: "conform-api", ...literal("clientId", parsed.loom), ...literal("audience", parsed.loom) },
           baseUrl: `http://127.0.0.1:${port}`,
           server: {
             command: `exec node ${JSON.stringify(bundle)}`,
             cwd: work,
-            env: { ...fakes.env, PORT: String(port), OIDC_ISSUER: "{issuer}", OIDC_CLIENT_ID: "{clientId}", OIDC_CLIENT_SECRET: "conform", SECURE_TRANSPORT: "false", SCRAPE_TOKEN: "conform", LOG_LEVEL: "silent" },
+            env: { ...fakes.env, PORT: String(port), OIDC_ISSUER: "{issuer}", OIDC_CLIENT_ID: "{clientId}", OIDC_AUDIENCE: "{audience}", OIDC_CLIENT_SECRET: "conform", SECURE_TRANSPORT: "false", SCRAPE_TOKEN: "conform", LOG_LEVEL: "silent" },
             readyPath: "/ready",
             readyTimeoutMs: 60_000,
           },

@@ -5,6 +5,7 @@
 system ListenerOnly {
   roles { support }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Desk {
     tenancy using Org

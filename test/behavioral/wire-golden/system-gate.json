@@ -52,7 +52,7 @@
     {
       "seq": 4,
       "method": "GET",
-      "path": "/api/workflows/trace_refused/instances",
+      "path": "/api/workflows/mark_card/instances",
       "status": 200,
       "body": {
         "items": [],
@@ -64,6 +64,33 @@
     },
     {
       "seq": 5,
+      "method": "GET",
+      "path": "/api/workflows/mark_card/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "MarkCard {id} not found",
+        "instance": "/api/workflows/mark_card/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/workflows/trace_refused/instances",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 7,
       "method": "GET",
       "path": "/api/workflows/trace_refused/instances/{id}",
       "status": 404,
@@ -77,7 +104,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 8,
       "method": "GET",
       "path": "/api/workflows/trace_both/instances",
       "status": 200,
@@ -90,7 +117,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 9,
       "method": "GET",
       "path": "/api/workflows/trace_both/instances/{id}",
       "status": 404,
@@ -104,7 +131,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 10,
       "method": "GET",
       "path": "/api/workflows/trace_admitted/instances",
       "status": 200,
@@ -121,7 +148,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 11,
       "method": "GET",
       "path": "/api/workflows/trace_admitted/instances/{id}",
       "status": 200,
@@ -130,14 +157,14 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 12,
       "method": "POST",
       "path": "/api/cards/{id}/mark",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 11,
+      "seq": 13,
       "method": "GET",
       "path": "/api/cards/{id}",
       "status": 200,
@@ -149,7 +176,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 14,
       "method": "POST",
       "path": "/api/cards/{id}/mark",
       "status": 403,
@@ -163,7 +190,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 15,
       "method": "PATCH",
       "path": "/api/cards",
       "status": 405,
@@ -177,7 +204,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 16,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -191,7 +218,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 17,
       "method": "POST",
       "path": "/api/cards",
       "status": 400,
@@ -205,7 +232,21 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/workflows/mark_card/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "MarkCard {id} not found",
+        "instance": "/api/workflows/mark_card/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
       "method": "GET",
       "path": "/api/workflows/trace_refused/instances/{id}",
       "status": 404,
@@ -219,7 +260,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 20,
       "method": "GET",
       "path": "/api/workflows/trace_both/instances/{id}",
       "status": 404,
@@ -233,7 +274,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 21,
       "method": "GET",
       "path": "/api/workflows/trace_admitted/instances/{id}",
       "status": 404,
@@ -247,18 +288,34 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "permissions": [],
+        "permissions": [
+          "ops.manage"
+        ],
         "tenantId": "<volatile:key>"
       }
     },
     {
-      "seq": 20,
+      "seq": 24,
       "method": "POST",
       "path": "/api/cards/{id}/file",
       "status": 404,
@@ -275,7 +332,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 25,
       "method": "POST",
       "path": "/api/cards/{id}/file",
       "status": 404,
@@ -292,7 +349,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 26,
       "method": "POST",
       "path": "/api/cards/{id}/file",
       "status": 404,

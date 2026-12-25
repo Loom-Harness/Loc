@@ -8,15 +8,17 @@
 //
 // `run-mikroorm.mjs` runs it after the corpus.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { devClaims, reportChecks, runOnMikroApp } from "./mikro-app.mjs";
+import { bearer } from "../support/bearer.mjs";
+import { reportChecks, runOnMikroApp } from "./mikro-app.mjs";
 
 const MODEL = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "corpus", "workflow-instance-tenancy.ddd");
 
 export const runMikroInstanceFreshnessChecks = (databaseUrl, port) =>
   runOnMikroApp({ model: MODEL, databaseUrl, port }, async ({ check, q, ok }) => {
-    const alice = devClaims({ id: "alice", tenantId: "acme", role: "clerk", permissions: [] });
+    const alice = bearer({ id: "alice", tenantId: "acme", role: "clerk", permissions: [] });
     const quote = (await ok(alice, "POST", "/api/quotes", { code: "a-1" })).id;
     const plan = (await ok(alice, "POST", "/api/plans", { code: "basic" })).id;
     const seats = async () => (await q("select seats from sales.reservations where plan_id = $1", [plan])).map((r) => r.seats);
@@ -37,6 +39,7 @@ export const runMikroInstanceFreshnessChecks = (databaseUrl, port) =>
   });
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const url = process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/app";
   process.exit(reportChecks(await runMikroInstanceFreshnessChecks(url, 8125)) ? 0 : 1);
 }

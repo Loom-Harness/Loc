@@ -58,8 +58,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
+import { bearer, startTestIssuer } from "../support/bearer.mjs";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
@@ -166,11 +168,9 @@ function dockerRun(
     "/src",
     ...PROXY_ENV,
     ...extra,
-    // The system declares no `auth { oidc }`, so its authenticated routes run
-    // on the generated dev stub, which answers only when DEV_AUTH=1 (401
-    // otherwise).  A container sees only the env passed with `-e`.
-    "-e",
-    "DEV_AUTH=1",
+    // The issuer the callers' tokens are signed by.  A container sees only the
+    // env passed with `-e`.
+    ...["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_AUDIENCE"].flatMap((name) => ["-e", name]),
     ...Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]),
     image,
     "sh",
@@ -312,7 +312,7 @@ if (ENABLED && !(CALLER in CALLERS)) {
 // that is the whole point of the binding.
 const FIXTURE = `
 system Acme {
-  // Both deployables require auth (the dev-stub verifier): a typed call
+  // Both deployables sign their callers in: a typed call
   // forwards the caller's credential, and the callee's \`auditable\` stamp
   // records whose it was.
   user { id: string }
@@ -431,6 +431,16 @@ async function waitFor(check: () => Promise<boolean>, ms: number, what: string):
 const ready = (port: number) => async (): Promise<boolean> =>
   (await fetch(`http://localhost:${port}/ready`)).ok;
 
+/** A request of a signed-in caller; a test that sends its own token keeps it. */
+const signedIn = (url: string, init: RequestInit = {}): Promise<Response> =>
+  fetch(url, {
+    ...init,
+    headers: {
+      authorization: bearer({ id: "tester" }),
+      ...(init.headers as Record<string, string>),
+    },
+  });
+
 describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALLER})`, () => {
   let dir: string;
   const apps: ChildProcess[] = [];
@@ -444,7 +454,8 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "loom-api-call-e2e-"));
-    writeFileSync(join(dir, "sys.ddd"), withPlurals(FIXTURE));
+    writeFileSync(join(dir, "sys.ddd"), withAuthBlock(withPlurals(FIXTURE)));
+    await startTestIssuer();
     sh(`node ${join(process.cwd(), "bin/cli.js")} generate system sys.ddd -o out`, dir);
 
     const pgOverride = process.env.LOOM_API_CALL_PG_URL;
@@ -575,7 +586,7 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
   // assertion that proved nothing.  Asserting the envelope shape first keeps
   // the failure loud if the wire contract ever changes.
   const shipments = async (): Promise<{ orderCode: string; status: string }[]> => {
-    const res = await fetch(`http://localhost:${SHIPPING_PORT}/api/shipments`);
+    const res = await signedIn(`http://localhost:${SHIPPING_PORT}/api/shipments`);
     expect(res.ok, `list failed:\n${tail("shipping_svc")}`).toBe(true);
     const body = (await res.json()) as { items?: { orderCode: string; status: string }[] };
     expect(
@@ -589,7 +600,7 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
     // A code the CALLER's database never sees — it is POSTed to the callee
     // only, so the caller can learn it exclusively through the typed call.
     const code = `ORD-${Date.now()}`;
-    const created = await fetch(`http://localhost:${ORDERS_PORT}/api/orders`, {
+    const created = await signedIn(`http://localhost:${ORDERS_PORT}/api/orders`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ code, status: "Draft" }),
@@ -599,7 +610,7 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
     expect(id).toBeTruthy();
 
     // Drive the caller's workflow, which issues the typed in-system call.
-    const ran = await fetch(`http://localhost:${SHIPPING_PORT}/api/workflows/fulfil`, {
+    const ran = await signedIn(`http://localhost:${SHIPPING_PORT}/api/workflows/fulfil`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ orderId: id }),
@@ -628,7 +639,7 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
     // never once exercised: "the typed call saved a row in the other service"
     // was true by construction and unobserved.
     const code = `NEW-${Date.now()}`;
-    const ran = await fetch(`http://localhost:${SHIPPING_PORT}/api/workflows/place_order`, {
+    const ran = await signedIn(`http://localhost:${SHIPPING_PORT}/api/workflows/place_order`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ code }),
@@ -637,7 +648,7 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
 
     // Ask the CALLEE.  A row here can only exist because the caller's typed
     // POST created it — the caller never touches this database.
-    const found = await fetch(
+    const found = await signedIn(
       `http://localhost:${ORDERS_PORT}/api/orders/by_code?code=${encodeURIComponent(code)}`,
     );
     expect(found.status, `callee has no order ${code}:\n${tail("orders_svc")}`).toBe(200);
@@ -655,22 +666,20 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
   }, 120_000);
 
   it("forwards the caller's credential, so the callee acts as the same principal", async () => {
-    // The caller is told who it is through the dev-stub claims header.  The
+    // The caller is told who it is by a signed token.  The
     // callee's \`auditable\` stamp records the principal it authenticated, so
     // \`createdBy\` is the forwarded id only when the typed client copied the
-    // caller's credential.  A client that sends none gets the dev stub's
-    // default principal instead.
+    // caller's credential.  A client that sends none is refused by the callee.
     const who = `caller-${Date.now()}`;
-    const claims = Buffer.from(JSON.stringify({ id: who })).toString("base64");
     const code = `AUTH-${Date.now()}`;
-    const ran = await fetch(`http://localhost:${SHIPPING_PORT}/api/workflows/place_order`, {
+    const ran = await signedIn(`http://localhost:${SHIPPING_PORT}/api/workflows/place_order`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-dev-claims": claims },
+      headers: { "content-type": "application/json", authorization: bearer({ id: who }) },
       body: JSON.stringify({ code }),
     });
     expect(ran.ok, `placeOrder failed:\n${tail("shipping_svc")}`).toBe(true);
 
-    const found = await fetch(
+    const found = await signedIn(
       `http://localhost:${ORDERS_PORT}/api/orders/by_code?code=${encodeURIComponent(code)}`,
     );
     expect(found.status, `callee has no order ${code}:\n${tail("orders_svc")}`).toBe(200);
@@ -685,7 +694,7 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
     // caller writes `listing.total` into its own row, so a client that issued
     // the request and discarded the body cannot produce a numeric status here.
     const label = `CENSUS-${Date.now()}`;
-    const ran = await fetch(`http://localhost:${SHIPPING_PORT}/api/workflows/census`, {
+    const ran = await signedIn(`http://localhost:${SHIPPING_PORT}/api/workflows/census`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ label }),
@@ -706,7 +715,7 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
     // A well-formed but unknown id: the callee answers 404, and the client
     // must raise instead of persisting a Shipment built from an absent body.
     const before = await shipments();
-    const ran = await fetch(`http://localhost:${SHIPPING_PORT}/api/workflows/fulfil`, {
+    const ran = await signedIn(`http://localhost:${SHIPPING_PORT}/api/workflows/fulfil`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ orderId: "01860d1e-0000-7000-8000-000000000000" }),

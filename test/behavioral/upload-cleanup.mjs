@@ -23,6 +23,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import pg from "pg";
+import { startMockIssuer } from "./oidc-mock.mjs";
+import { bearer } from "../support/bearer.mjs";
 import { stopServer, waitForPortFree } from "./proc.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -95,7 +97,7 @@ async function runOn(persistence) {
 
     const urls = DATABASES.map((n) => Object.assign(new URL(ADMIN_URL), { pathname: `/${n}` }).toString());
     const files = join(genDir, "uploads");
-    const env = { ...process.env, DEV_AUTH: "1", PORT: String(PORT), UPLOADS_DIR: files, FILES_DIR: files, DATABASE_URL: urls[0], DATABASE_URL_SECOND: urls[1] };
+    const env = { ...process.env, PORT: String(PORT), UPLOADS_DIR: files, FILES_DIR: files, DATABASE_URL: urls[0], DATABASE_URL_SECOND: urls[1] };
     const base = `http://127.0.0.1:${PORT}`;
     const start = async () => {
       server = spawn("npm", ["run", "dev"], { cwd, env, stdio: "pipe", detached: true });
@@ -115,7 +117,7 @@ async function runOn(persistence) {
     }
     const [first, second, holder] = clients;
 
-    const claimsOf = (id) => ({ "x-dev-claims": Buffer.from(J({ id })).toString("base64") });
+    const claimsOf = (id) => ({ authorization: bearer({ id }) });
     const claims = claimsOf("ann");
     const send = async (method, path, body) => {
       const res = await fetch(base + path, { method, headers: { ...claims, "content-type": "application/json" }, body: J(body) });
@@ -362,6 +364,7 @@ export async function runUploadCleanupChecks(only = ["drizzle", "mikroorm"]) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const only = process.argv.slice(2);
   const checks = await runUploadCleanupChecks(only.length > 0 ? only : undefined);
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${typeof c.detail === "string" ? c.detail : J(c.detail)}`}`);

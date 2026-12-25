@@ -292,28 +292,30 @@
       "seq": 27,
       "method": "GET",
       "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/auth/me",
       "status": 200,
       "body": {
         "email": null,
         "emailVerified": null,
         "id": "<volatile:key>",
-        "permissions": [],
+        "permissions": [
+          "ops.manage"
+        ],
         "role": null,
         "tenantId": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 28,
-      "method": "POST",
-      "path": "/api/orders/{id}/file",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating tenant",
-        "instance": "/api/orders/{id}/file",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
       }
     },
     {
@@ -332,6 +334,20 @@
     },
     {
       "seq": 30,
+      "method": "POST",
+      "path": "/api/orders/{id}/file",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "the caller has no active membership in the operating tenant",
+        "instance": "/api/orders/{id}/file",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
       "method": "POST",
       "path": "/api/orders/{id}/file",
       "status": 403,

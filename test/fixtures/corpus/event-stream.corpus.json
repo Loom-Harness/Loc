@@ -63,7 +63,7 @@
         "method": "GET",
         "path": "/api/accounts/00000000-0000-0000-0000-000000000000/events",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 404
         }
@@ -80,18 +80,17 @@
         "method": "GET",
         "path": "/api/cards/{id}/events",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "authorized": 200
         }
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 403,
       "authorized": 200
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   },
   "behavioural": {
     "xfail": {

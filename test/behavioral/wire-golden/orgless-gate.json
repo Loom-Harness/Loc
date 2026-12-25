@@ -235,29 +235,28 @@
       "seq": 18,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "permissions": [],
-        "role": "admin",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 19,
-      "method": "POST",
-      "path": "/api/plans/{id}/retire",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Plan {id} not found",
-        "instance": "/api/plans/{id}/retire",
-        "params": {
-          "type": "Catalog.Plan"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage"
+        ],
+        "role": "agent",
+        "tenantId": "<volatile:key>"
       }
     },
     {
@@ -297,6 +296,23 @@
     {
       "seq": 22,
       "method": "POST",
+      "path": "/api/plans/{id}/retire",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}/retire",
+        "params": {
+          "type": "Catalog.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
       "path": "/api/plans/{id}/update",
       "status": 404,
       "body": {
@@ -312,7 +328,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 24,
       "method": "POST",
       "path": "/api/plans",
       "status": 201,
@@ -321,7 +337,21 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/plans",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/plans",
+        "instance": "/api/plans",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
       "method": "POST",
       "path": "/api/plans",
       "status": 403,
@@ -335,7 +365,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 27,
       "method": "POST",
       "path": "/api/plans",
       "status": 201,
@@ -344,7 +374,21 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/plans/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/plans/{id}/update",
+        "instance": "/api/plans/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
       "method": "POST",
       "path": "/api/plans/{id}/update",
       "status": 403,
@@ -358,14 +402,28 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 30,
       "method": "POST",
       "path": "/api/plans/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 28,
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/plans/{id}/retire",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/plans/{id}/retire",
+        "instance": "/api/plans/{id}/retire",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
       "method": "POST",
       "path": "/api/plans/{id}/retire",
       "status": 403,
@@ -379,14 +437,28 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 33,
       "method": "POST",
       "path": "/api/plans/{id}/retire",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 30,
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/workflows/retirements/instances",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/workflows/retirements/instances",
+        "instance": "/api/workflows/retirements/instances",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
       "method": "GET",
       "path": "/api/workflows/retirements/instances",
       "status": 403,
@@ -400,7 +472,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 36,
       "method": "GET",
       "path": "/api/workflows/retirements/instances",
       "status": 200,
@@ -420,7 +492,21 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/workflows/retirements/instances/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/workflows/retirements/instances/{id}",
+        "instance": "/api/workflows/retirements/instances/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
       "method": "GET",
       "path": "/api/workflows/retirements/instances/{id}",
       "status": 403,
@@ -434,7 +520,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 39,
       "method": "GET",
       "path": "/api/workflows/retirements/instances/{id}",
       "status": 200,
@@ -443,7 +529,21 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 40,
+      "method": "DELETE",
+      "path": "/api/plans/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/plans/{id}",
+        "instance": "/api/plans/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
       "method": "DELETE",
       "path": "/api/plans/{id}",
       "status": 403,
@@ -457,7 +557,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 42,
       "method": "DELETE",
       "path": "/api/plans/{id}",
       "status": 204,

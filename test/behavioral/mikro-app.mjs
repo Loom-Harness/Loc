@@ -12,9 +12,6 @@ import { stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-/** An `x-dev-claims` header value. */
-export const devClaims = (claims) => Buffer.from(JSON.stringify(claims)).toString("base64");
-
 /** Generate the model at `model` with its node deployable `d` on MikroORM, boot it
  *  and hand `body` the ways in; returns the checks `body` made.  The schemas of
  *  the database are dropped first. */
@@ -54,7 +51,7 @@ export async function runOnMikroApp({ model, databaseUrl, port }, body) {
     const send = async (who, method, path, payload) => {
       const r = await fetch(`http://127.0.0.1:${port}${path}`, {
         method,
-        headers: { "content-type": "application/json", "x-dev-claims": who },
+        headers: { "content-type": "application/json", authorization: who },
         body: payload === undefined ? undefined : JSON.stringify(payload),
       });
       const text = await r.text();

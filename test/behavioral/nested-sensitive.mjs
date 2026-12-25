@@ -17,6 +17,7 @@
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -32,13 +33,14 @@ const J = JSON.stringify;
 function entrySource(dir) {
   return `
 ${MIGRATOR_IMPORT}
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(dir, "host/schema.ts"))};
 import { bootApp } from ${J(join(dir, "host/boot.ts"))};
 
 const ORG = "a0000000-0000-4000-8000-000000000001";
-const claims = (id, role) => Buffer.from(JSON.stringify({ id, tenantId: ORG, role })).toString("base64");
+const claims = (id, role) => bearer({ id, tenantId: ORG, role });
 /** Every tagged value is one of these; a number counts only whole, since a
  *  random id holds any digits. */
 const MARK = /MARK-|\\b77\\d{4}\\b/;
@@ -52,10 +54,10 @@ export async function run() {
   try {
     const db = drizzle(pg, { schema });
     ${applyMigrationsStmt(dir, "pg")}
-    booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
+    booted = await bootApp(db, { infra: "in-process" });
     const call = (who, method, path, body) => booted.app.fetch(new Request("http://x" + path, {
       method,
-      headers: { "content-type": "application/json", "x-dev-claims": who },
+      headers: { "content-type": "application/json", authorization: who },
       body: body === undefined ? undefined : JSON.stringify(body),
     }));
     const send = async (...args) => {
@@ -130,6 +132,7 @@ export async function runNestedSensitiveChecks() {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runNestedSensitiveChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;
