@@ -14,13 +14,13 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { isGrammarKeyword } from "../../../language/soft-keywords.js";
+import { frozenUiTarget } from "../../../platform/frozen-ui.js";
 import { backendPlatformNames, factsFor } from "../../../platform/metadata.js";
 import {
   frameworkFacts,
   PACK_FAMILY_FACTS,
   uiFrameworkNames,
 } from "../../../platform/target-facts.js";
-import { parseBuiltinDesignRef } from "../../../util/builtin-formats.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { upperFirst } from "../../../util/naming.js";
 import {
@@ -1440,15 +1440,6 @@ function liveBackends(): string {
   return backendPlatformNames()
     .filter((p) => factsFor(p)?.frozen === false)
     .join(", ");
-}
-
-/** The frozen target a ui renders through, or `undefined` when it is live:
- *  its framework, else its built-in design pack. */
-function frozenUiTarget(fw: string, d: DeployableIR): string | undefined {
-  if (frameworkFacts(fw)?.frozen) return `ui framework ${fw}`;
-  const family = d.design ? parseBuiltinDesignRef(d.design)?.family : undefined;
-  if (family && PACK_FAMILY_FACTS[family]?.frozen) return `design pack ${family}`;
-  return undefined;
 }
 
 function refuse(

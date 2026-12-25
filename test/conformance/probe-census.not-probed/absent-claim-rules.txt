@@ -1,0 +1,6 @@
+d: concurrency on GET /api/orgs/{id} :: no create operation for Org, so the gate cannot seed one
+d: requires on POST /api/orders/stamp :: a gate is outside what the generator evaluates: desk != "north"
+d: requires on POST /api/orders/{id}/steer :: a gate is outside what the generator evaluates: !<list>.contains(currentUser.desk)
+d: tenancy-floor on GET /api/orgs :: no create operation for Org, so the gate cannot seed one
+d: tenancy-floor on GET /api/orgs/{id} :: no create operation for Org, so the gate cannot seed one
+d: tenancy-floor on POST /api/orders/{id}/steer :: a gate is outside what the generator evaluates: !<list>.contains(currentUser.desk)
