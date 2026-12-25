@@ -248,7 +248,6 @@ export function routeBody(at: {
             undefined,
             sent === undefined ? undefined : { name: sent, read: readsLocal(h, sent) },
           ),
-          hostPrincipal,
           routeCrossOrg,
           handleOf,
           undefined,

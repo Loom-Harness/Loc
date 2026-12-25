@@ -556,7 +556,6 @@ function routeWrites(r: RouteFacts): string[] {
         r.receiver,
         writeScopeContext(wf.statements, ctx),
         sends,
-        true,
         r.crossOrg,
         handleOf,
         undefined,

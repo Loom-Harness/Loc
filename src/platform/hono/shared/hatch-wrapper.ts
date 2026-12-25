@@ -109,7 +109,6 @@ export function renderHatchWrapper(
           "this",
           undefined,
           undefined,
-          true,
           undefined,
           undefined,
           undefined,

@@ -588,7 +588,7 @@ export function renderHttpIndex(
   // `/projections` prefix (Hono merges routers by prefix); reads through the
   // aggregate repositories, so it takes `(db, events)` unlike the folded one.
   const queryProjectionMount = hasQueryProjections
-    ? `  app.route("${API_BASE_PATH}/projections", ${T.queryProjectionsRoutes}(db, events));`
+    ? `  app.route("${API_BASE_PATH}/projections", ${T.queryProjectionsRoutes}());`
     : null;
   // Explicit-route routers (unfoldable-api-derivation.md, A2) — one per served
   // api with resolvable `route` bindings.  Byte-identical when none.

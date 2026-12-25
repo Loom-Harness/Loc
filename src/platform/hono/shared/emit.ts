@@ -1961,7 +1961,10 @@ export function generateTypeScriptForContexts(
       (p) => databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
       portSources,
     );
-    if (built) out.set(NODE_FILES.queryProjections, built.readers);
+    if (built) {
+      out.set(NODE_FILES.queryProjections, built.routes);
+      out.set(NODE_FILES.queryProjectionStore, built.readers);
+    }
     if (built?.wires) out.set(NODE_FILES.queryProjectionWires, built.wires);
   }
   // Explicit transport layer (unfoldable-api-derivation.md, A2): one router

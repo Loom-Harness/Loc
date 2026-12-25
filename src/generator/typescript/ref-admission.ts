@@ -342,7 +342,7 @@ export function refPortLines(
               `      });`,
             ]),
         `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
-        `      if (${fresh}.length > 0 && !(await ${readPortRef(producer.name)}.${admitsMethod(target)}(${fresh}))) throw ${REFUSE}();`,
+        `      if (${fresh}.length > 0 && !(await ${readPortRef(producer.name)}.${admitsMethod(target)}(this.work, ${fresh}))) throw ${REFUSE}();`,
         `    }`,
       ];
     });

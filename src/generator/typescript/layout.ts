@@ -54,6 +54,7 @@ export const NODE_FILES = {
   workflowWires: "host/workflows.wire.ts",
   projectionStore: "host/projections.store.ts",
   queryProjections: "host/query-projections.ts",
+  queryProjectionStore: "host/query-projections.store.ts",
   queryProjectionWires: "host/query-projections.wire.ts",
   channels: "host/channels.ts",
   realtime: "host/realtime.ts",

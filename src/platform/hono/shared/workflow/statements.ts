@@ -158,10 +158,6 @@ export function honoWorkflowStmtTarget(
   writeScope?: WriteScopeContext,
   /** Present on a body that sends or steps: how its steps are rendered. */
   sends?: SendRendering,
-  /** False in a deployable that resolves no caller (`requiresSignIn`): the
-   *  principal module is not emitted there, so a query-time projection reader
-   *  is handed no principal. */
-  principal = true,
   /** The body's emits that raise their event across tenants (`crossOrgEmits`). */
   crossOrg: ReadonlySet<WorkflowStmtIR> = NO_CROSS_ORG,
   /** The variable each repository is held in (`repoHandles`). */
@@ -694,15 +690,13 @@ export function honoWorkflowStmtTarget(
       );
       if (queryTime) {
         const reader = ref(
-          tsNamed(NODE_MODULES.queryProjections, queryProjectionReaderName(queryTime)),
+          tsNamed(NODE_MODULES.queryProjectionStore, queryProjectionReaderName(queryTime)),
         );
         const entries = (st.args ?? []).map(
           (a, i) => `${queryTime.params[i]!.name}: ${renderArg(a)}`,
         );
         const args = entries.length > 0 ? [`{ ${entries.join(", ")} }`] : [];
-        return [
-          `${indent}const ${name} = await ${reader}(${[...queryReads, ...args, principal ? "currentUser" : "undefined"].join(", ")});`,
-        ];
+        return [`${indent}const ${name} = await ${reader}(${[readsWork, ...args].join(", ")});`];
       }
       if (st.read.op === "all") {
         const reader = ref(tsNamed(NODE_MODULES.projections, projectionRowsReaderName(p)));

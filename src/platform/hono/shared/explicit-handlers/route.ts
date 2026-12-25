@@ -193,7 +193,6 @@ function emitPagedRunHandler(
         "this",
         undefined,
         undefined,
-        true,
         undefined,
         undefined,
         undefined,

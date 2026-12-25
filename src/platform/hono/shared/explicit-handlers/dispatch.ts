@@ -267,7 +267,6 @@ export function entryHandlerBody(
           "this",
           undefined,
           bodySends(h.statements, stores, records),
-          principal,
           crossOrg,
           handleOf,
           REFUSED,

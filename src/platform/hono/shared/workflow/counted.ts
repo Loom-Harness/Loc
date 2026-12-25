@@ -83,7 +83,6 @@ export function countedEntryLines(
     "this",
     undefined,
     undefined,
-    env.principal,
     env.crossOrg,
     handleOf,
     undefined,
