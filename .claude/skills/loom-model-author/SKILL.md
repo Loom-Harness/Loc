@@ -123,6 +123,34 @@ competing requests together, and check the stored result, not only the status co
 In the workflow-engine spike 49 of 50 runs hung under simultaneous requests without the
 capability, and none with it (`spikes/workflow-engine/FINDINGS.md`).
 
+## One rule, one transaction
+
+An `emit` plus a reaction commits in two transactions: the second one runs later and is
+retried until it succeeds. Two `send`s in one workflow block commit together.
+
+| The follow-up | Write |
+| --- | --- |
+| Belongs to the same rule, in the same database (a task is done, its run moves on) | One workflow that `send`s both commands |
+| Is another context's or module's business (an order is placed, a report updates) | `emit` and a reaction: a failure there does not refuse the order |
+| Calls something outside (mail, payment, a worker) | `emit` and a reaction that makes the call |
+
+```ddd
+workflow Finish {
+  create(task: Task id) {
+    let t = Task.get(task)
+    send TaskDoneRun { id: t.run }   // the shared row first, in every workflow
+    send FinishTask { id: task }
+  }
+}
+```
+
+- The choice changes behaviour. In one transaction a failing follow-up refuses the whole
+  request, and a lost version race reaches the caller as a 409. A reaction is retried.
+- **Change shared rows in the same order everywhere.** If finishing changes the task and
+  then its run, while cancelling changes the run and then its tasks, two requests can
+  wait for each other and the database refuses one (a deadlock). No diagnostic says so.
+  Pick one order, usually the row that most workflows share first, and keep it.
+
 ## When to stop
 
 Stop and report when the remaining refusals are all known or new gaps with
