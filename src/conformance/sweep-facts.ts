@@ -8,7 +8,6 @@
 // exactly what the sweep looks for.  So this module may not import
 // `src/ir/plan/` (`test/conformance/sweep.test.ts` holds it to that).
 
-import { aggregatesAskedByScopes } from "../ir/plan/row-scope.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -27,6 +26,7 @@ import type {
 } from "../ir/types/loom-ir.js";
 import { fieldMask } from "../ir/util/mask-of.js";
 import { declaredRoleGrants } from "../ir/util/role-names.js";
+import { aggregatesAskedByScopes } from "../ir/util/scope-asks.js";
 import {
   classifyTenantStance,
   eventOrg,

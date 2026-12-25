@@ -28,7 +28,6 @@ import { loweredAggregate } from "../types/lowered.js";
 import { exprUsesCurrentUser } from "../types/queries.js";
 import type { AggPool } from "../util/inheritance.js";
 import { isDenyFilter } from "../util/tenant-stance.js";
-import { walkExprDeep } from "../util/walk.js";
 
 export {
   type GuardedReadRestriction,
@@ -116,22 +115,4 @@ export function handWrittenRowFilters(agg: AggregateIR): ExprIR[] {
   return stored.contextFilters.filter(
     (_, i) => stored.contextFilterOrigins[i] === undefined && i !== stored.reachSlot,
   );
-}
-
-/** The aggregates a row filter or a row rule of `contexts` asks about through
- *  `exists`: their rows decide whose rows a caller has. */
-export function aggregatesAskedByScopes(contexts: readonly BoundedContextIR[]): Set<string> {
-  const asked = new Set<string>();
-  for (const c of contexts) {
-    const scopes = [
-      ...c.aggregates.flatMap((a) => loweredAggregate(a).contextFilters ?? []),
-      ...c.policyRowRules.map((r) => r.where),
-      ...[...c.policyReadLevels, ...c.policyWriteLevels].map((l) => l.where),
-    ];
-    for (const s of scopes)
-      walkExprDeep(s, (e) => {
-        if (e.kind === "exists") asked.add(e.aggregate);
-      });
-  }
-  return asked;
 }

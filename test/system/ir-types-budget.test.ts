@@ -45,7 +45,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `rowScopeSplit` is absent where no level rule narrows its rows, and each of
   // its two halves where none narrows that access.  Its `reachSlot` is absent
   // where the reach has a tenant floor to sit on, or no rule narrows a read.
-  "aggregate.ts": 31,
+  "aggregate.ts": 30,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -107,8 +107,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `declaredPublished` mark on an event, enum, value object and record when
   // the declaration is internal to its context.  A resource binding's
   // `keyPrefix` and `ttl` are absent when not declared.  A system's `roles`
-  // is absent when it declares no catalogue.
-  "lowered.ts": 6,
+  // is absent when it declares no catalogue.  An aggregate's
+  // `writeScopeFilter` is absent where nothing narrows its writes beyond its
+  // reads.
+  "lowered.ts": 7,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
