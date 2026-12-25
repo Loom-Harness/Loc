@@ -156,7 +156,9 @@ const spa =
   (ui: string): string =>
     `    deployable feCell { platform: ${platform}${designClauseFor(platform)} targets: ${UIS[ui]!.api} ui: ${ui}Cell port: 3900 auth: ui }`;
 
-/** A `web` cell rendering `framework`. */
+/** A `web` cell rendering `framework`.  A ui renders in exactly one framework
+ *  and the showcase's own uis render React, so a non-React cell binds a copy
+ *  of the ui (`<Ui>Cell`) that names the framework. */
 const web =
   (framework: string) =>
   (ui: string): string => {

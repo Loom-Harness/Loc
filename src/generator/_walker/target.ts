@@ -403,6 +403,8 @@ export interface ChartDataSpec {
   /** The already-rendered `of:` projection read — a JSX query-hook variable, a
    *  Feliz `Remote<'T list>` Model field, a Flutter provider read. */
   queryExpr: string;
+  /** The rows of a JSX query hook, `[]` until they arrive. */
+  rowsExpr: string;
   /** Row field the category axis keys on (`x: r => r.status` → `"status"`). */
   dataKey: string;
   /** Row field the series plots (`y: r => r.revenue` → `"revenue"`). */

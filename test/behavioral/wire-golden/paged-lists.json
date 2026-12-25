@@ -1418,6 +1418,457 @@
         "total": 3,
         "totalPages": 2
       }
+    },
+    {
+      "seq": 79,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 80,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "a",
+            "id": "<volatile:key>",
+            "shop": "<uuid>",
+            "total": 10
+          },
+          {
+            "code": "b",
+            "id": "<volatile:key>",
+            "shop": "<uuid>",
+            "total": 20
+          },
+          {
+            "code": "a",
+            "id": "<volatile:key>",
+            "shop": "<uuid>",
+            "total": 30
+          },
+          {
+            "code": "z",
+            "id": "<volatile:key>",
+            "shop": "<uuid>",
+            "total": 500
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 81,
+      "method": "GET",
+      "path": "/api/workflows/shipping/instances",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/shipping/instances",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 82,
+      "method": "GET",
+      "path": "/api/workflows/shipping/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "order": "<uuid>",
+            "worth": 10
+          },
+          {
+            "order": "<uuid>",
+            "worth": 20
+          },
+          {
+            "order": "<uuid>",
+            "worth": 30
+          },
+          {
+            "order": "<uuid>",
+            "worth": 500
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 83,
+      "method": "GET",
+      "path": "/api/workflows/audit/instances",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/audit/instances",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 84,
+      "method": "GET",
+      "path": "/api/workflows/audit/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "order": "<uuid>",
+            "seen": 10
+          },
+          {
+            "order": "<uuid>",
+            "seen": 20
+          },
+          {
+            "order": "<uuid>",
+            "seen": 30
+          },
+          {
+            "order": "<uuid>",
+            "seen": 500
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 85,
+      "method": "GET",
+      "path": "/api/projections/placements",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/placements",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 86,
+      "method": "GET",
+      "path": "/api/projections/placements",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "order": "<uuid>",
+            "worth": 10
+          },
+          {
+            "order": "<uuid>",
+            "worth": 20
+          },
+          {
+            "order": "<uuid>",
+            "worth": 30
+          },
+          {
+            "order": "<uuid>",
+            "worth": 500
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 87,
+      "method": "GET",
+      "path": "/api/projections/cheap_orders",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/cheap_orders",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 88,
+      "method": "GET",
+      "path": "/api/projections/cheap_orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "a",
+            "id": "<volatile:key>",
+            "shop": "<uuid>",
+            "total": 10
+          },
+          {
+            "code": "b",
+            "id": "<volatile:key>",
+            "shop": "<uuid>",
+            "total": 20
+          },
+          {
+            "code": "a",
+            "id": "<volatile:key>",
+            "shop": "<uuid>",
+            "total": 30
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 89,
+      "method": "GET",
+      "path": "/api/projections/orders_by_code",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/orders_by_code",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 90,
+      "method": "GET",
+      "path": "/api/projections/orders_by_code",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "a",
+            "sold": 2
+          },
+          {
+            "code": "b",
+            "sold": 1
+          },
+          {
+            "code": "z",
+            "sold": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 91,
+      "method": "GET",
+      "path": "/api/projections/shop_orders",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/shop_orders",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 92,
+      "method": "GET",
+      "path": "/api/projections/shop_orders",
+      "status": 200,
+      "body": [
+        {
+          "code": "a",
+          "shopName": "North"
+        },
+        {
+          "code": "b",
+          "shopName": "North"
+        },
+        {
+          "code": "a",
+          "shopName": "North"
+        },
+        {
+          "code": "z",
+          "shopName": "North"
+        }
+      ]
+    },
+    {
+      "seq": 93,
+      "method": "GET",
+      "path": "/api/projections/orders_under?max=25",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/orders_under",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 94,
+      "method": "GET",
+      "path": "/api/projections/orders_under?max=25",
+      "status": 200,
+      "body": [
+        {
+          "code": "a"
+        },
+        {
+          "code": "b"
+        }
+      ]
+    },
+    {
+      "seq": 95,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 96,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}",
+        "params": {
+          "type": "Selling.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 97,
+      "method": "GET",
+      "path": "/api/workflows/shipping/instances/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/shipping/instances/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 98,
+      "method": "GET",
+      "path": "/api/workflows/shipping/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Shipping {id} not found",
+        "instance": "/api/workflows/shipping/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 99,
+      "method": "GET",
+      "path": "/api/workflows/audit/instances/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/audit/instances/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 100,
+      "method": "GET",
+      "path": "/api/workflows/audit/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Audit {id} not found",
+        "instance": "/api/workflows/audit/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 101,
+      "method": "GET",
+      "path": "/api/projections/placements/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/projections/placements/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 102,
+      "method": "GET",
+      "path": "/api/projections/placements/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Placements {id} not found",
+        "instance": "/api/projections/placements/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
     }
   ]
 }

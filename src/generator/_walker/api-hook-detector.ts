@@ -121,10 +121,10 @@ export function tryDetectApiHook(
     };
     if (op.kind === "route") {
       // An explicit GET route a page reads: its slots in the route's parameter order.
-      const args = op.params.flatMap((p) => {
-        const a = argOf(p.name);
-        return a ? [a] : [];
-      });
+      // One left out before a named one is `null`, so the later ones keep their place.
+      const given = op.params.map((p) => argOf(p.name));
+      while (given.length > 0 && given.at(-1) === undefined) given.pop();
+      const args = given.map((a) => a ?? lit("null", "null"));
       return { aggregateName: op.operationId, operation: "read", args, kind: "route" };
     }
     if (

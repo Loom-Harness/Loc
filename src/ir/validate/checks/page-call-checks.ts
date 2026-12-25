@@ -8,7 +8,6 @@
 // binding (`loom.ui-binding-*`), which every api a ui names must have.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { descriptorFor } from "../../../platform/metadata.js";
 import {
   formArmForeignReads,
   formResultSitesOf,
