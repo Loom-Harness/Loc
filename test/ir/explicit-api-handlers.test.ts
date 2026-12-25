@@ -4,7 +4,7 @@
 //     QueryHandlerIR on BoundedContextIR.
 //   - `route <METHOD> <PATH> -> <Ctx>.<Handler>` lowers to RouteIR on ApiIR.
 //   - three layering gates: loom.query-handler-saves,
-//     loom.command-handler-multi-aggregate, loom.route-handler-unresolved.
+//     loom.command-handler-multi-aggregate, loom.route-send-record.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -217,12 +217,12 @@ describe("explicit api handlers — lowering", () => {
       {
         method: "POST",
         path: "/orders/{orderId}/cancellations",
-        binding: { kind: "handler", context: "Ordering", handler: "CancelOrder" },
+        binding: { kind: "send", context: "Ordering", record: "CancelOrder", binds: [], reply: [] },
       },
       {
         method: "GET",
         path: "/orders/{orderId}",
-        binding: { kind: "handler", context: "Ordering", handler: "GetOrder" },
+        binding: { kind: "send", context: "Ordering", record: "GetOrder", binds: [], reply: [] },
       },
     ]);
   });
@@ -311,9 +311,9 @@ describe("explicit api handlers — layering gates", () => {
     expect(codes).toContain("loom.command-handler-multi-aggregate");
   });
 
-  it("loom.route-handler-unresolved — a route to a non-existent handler", async () => {
+  it("loom.route-send-record — a route sending a record nothing declares", async () => {
     const codes = await codesFor(OK_CMD, `route GET "/nope" send Ordering.NoSuchHandler`);
-    expect(codes).toContain("loom.route-handler-unresolved");
+    expect(codes).toContain("loom.route-send-record");
   });
 
   it("loom.read-context-repo-write — a GET route bound to a mutating commandHandler", async () => {

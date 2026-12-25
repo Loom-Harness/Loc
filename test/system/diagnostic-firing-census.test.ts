@@ -4645,11 +4645,10 @@ system S {
   subdomain M { context C has handlers {
     aggregate P has crud { name: string }
     event Renamed { p: P id }
-    query OnRenamed { e: Renamed }
-    queryHandler OnRenamed(q: OnRenamed): string extern;
+    workflow Rename { create(e: Renamed, note: string) { precondition note != "" } }
   } }
   api A has routes(of: M) {
-    route POST "/e" send C.OnRenamed
+    route POST "/e" send C.StartRename
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

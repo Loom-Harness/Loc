@@ -575,9 +575,9 @@ changes an aggregate; a workflow gets them through the handlers it sends to.
   for the generated shapes.
 
   ```ddd
-  commandHandler Pay(request: Pay) {
-    let a = Account.get(request.cmd.id)
-    let r = a.withdraw(request.cmd.amt)      // int or Insufficient
+  commandHandler Pay(cmd: Pay) {
+    let a = Account.get(cmd.id)
+    let r = a.withdraw(cmd.amt)      // int or Insufficient
     match r {
       int left => { }
       Insufficient e => { notFound }

@@ -770,9 +770,9 @@ operation update(title: string, note: string?) {
   patch(title, note)
 }
 // written by `has handlers`: load and call
-commandHandler UpdateMemo(request: UpdateMemo) {
-  let memo = Memo.get(request.cmd.id)
-  memo.update(request.cmd)
+commandHandler UpdateMemo(cmd: UpdateMemo) {
+  let memo = Memo.get(cmd.id)
+  memo.update(cmd)
 }
 ```
 

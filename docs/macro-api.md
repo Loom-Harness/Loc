@@ -52,7 +52,7 @@ The four host kinds:
 | `"aggregate"` | `Aggregate` | `AggregateMember[]` — properties, operations, invariants, capability declarations. |
 | `"context"` | `BoundedContext` | `ContextMember[]` — aggregates, repositories, workflows, views, capability declarations, value objects, enums. |
 | `"ui"` | `Ui` | `UiMember[]` — pages, components, menu blocks, helper imports. |
-| `"api"` | `Api` | `Route[]` — `route <METHOD> <path> -> Context.Handler` / `send Context.Record` bindings, spliced into the api's `routes[]` (`routes`, `pagedRoute`). |
+| `"api"` | `Api` | `Route[]` — `route <METHOD> <path> send Context.Record` bindings, spliced into the api's `routes[]` (`routes`, `pagedRoute`). |
 
 The expander rejects a macro applied at the wrong target with a
 validator error pointing at the `has` item.
@@ -175,9 +175,7 @@ Used by the context- and api-target scaffold macros.
 | `queryHandler(name, params, returnType, body)` | A `queryHandler` context member; the return type is required. |
 | `payload(name, fields)` / `command(name, fields)` / `query(name, fields)` / `response(name, fields)` | The `payload` / `command` / `query` / `response` record kinds. |
 | `singletonProjection(name, source, alias, members, selects, opts?)` | A keyless query-time `projection` returning one row (`opts.where`, `groupBys`, `gate`). |
-| `handlerRef(context, handler)` | A `Context.Handler` reference, the target of a route. |
-| `route(method, path, target)` | A `route <METHOD> <path> -> Context.Handler` api member (`path` unquoted). |
-| `sendRoute(method, path, context, record)` | A `route <METHOD> <path> send Context.Record` api member: the request carries the record, whose one handler catches it. |
+| `sendRoute(method, path, context, record)` | A `route <METHOD> <path> send Context.Record` api member (`path` unquoted): the request carries the record, whose one handler catches it. |
 | `apiReadFields(agg)` / `apiReadFieldsOf(members, …)` | The response field list of an aggregate / entity part, with no `id` row. |
 
 ### `ui-factories.ts` — UI-side AST nodes

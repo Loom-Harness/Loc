@@ -133,9 +133,10 @@ export function sendRoutes(text, report = () => {}) {
       continue;
     }
     const params = parts(inner);
-    const only = /^\w+\s*:\s*(\w+)$/.exec(params.length === 1 ? params[0] : "")?.[1];
-    // Named like its handler, it is the record, declared in a file beside.
-    if (only && (only === upperFirst(name) || declares("command|query", only))) {
+    const only = /^\w+\s*:\s*([A-Z]\w*)$/.exec(params.length === 1 ? params[0] : "")?.[1];
+    // Named like its handler, or read as `cmd`, it is a record declared elsewhere.
+    const byName = only === upperFirst(name) || /^(cmd|q|query)\b/.test(params[0] ?? "");
+    if (only && (byName || declares("command|query", only))) {
       recordOf.set(name, only);
       continue;
     }

@@ -435,9 +435,8 @@ A service principal is a named non-human actor. `user Janitor { role: janitor }`
 roles { janitor grants [ordersArchive] }
 user Janitor { role: janitor }
 // …
-command SweepAsJanitor { cmd: SweepJanitor }
-commandHandler SweepAsJanitor(request: SweepAsJanitor): int {
-  with currentUser = Janitor { let o = Order.get(request.cmd.order)  o.archive() }
+commandHandler SweepAsJanitor(cmd: SweepJanitor): int {
+  with currentUser = Janitor { let o = Order.get(cmd.order)  o.archive() }
   return 1
 }
 ```
@@ -732,7 +731,7 @@ The gate rides the **declaration header** — the write-side twin of the policy
 `read X requires` gate — on an `operation`, `create`, `destroy`,
 `commandHandler`, `queryHandler` and workflow `create`.  One clause per gate, in
 the order they run (`requires a requires b`); an `extern` handler writes them
-after `extern` (`command H { cmd: C }  commandHandler H(cmd: H) extern requires g;`):
+after `extern` (`commandHandler H(cmd: C) extern requires g;`):
 
 ```ddd
 // header form — reads as part of the signature

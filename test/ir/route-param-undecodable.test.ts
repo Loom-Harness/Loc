@@ -21,13 +21,16 @@ system S {
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
 }`;
 
-const handler = (type: string) => `queryHandler On(e: ${type}): string extern;`;
-const POST = `route POST "/on" send C.On`;
+// A handler takes one request record, whose fields hold no other record, so the
+// whole records a route reads are a workflow create's parameters.
+const handler = (type: string) =>
+  `workflow On { create(e: ${type}, note: string) { precondition note != "" } }`;
+const POST = `route POST "/on" send C.StartOn`;
 
 async function refusals(src: string): Promise<string[]> {
   const report = await validate(src);
   return report.diagnostics
-    .filter((d) => d.severity === "error")
+    .filter((d) => d.severity === "error" && d.code !== "loom.workflow-create-event-param")
     .map((d) => `${d.code}: ${d.message}`);
 }
 
@@ -78,8 +81,8 @@ describe("loom.route-param-undecodable", () => {
   });
 
   it.each([
-    ["the query string", `route GET "/on" send C.On`, "query"],
-    ["the path", `route POST "/on/{e}" send C.On`, "path"],
+    ["the query string", `route GET "/on" send C.StartOn`, "query"],
+    ["the path", `route POST "/on/{e}" send C.StartOn`, "path"],
   ])("refuses a record on %s", async (_what, route, from) => {
     const got = await refusals(sys(handler("Rename"), route));
     expect(got).toHaveLength(1);

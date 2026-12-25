@@ -261,7 +261,7 @@ end
 ```
 ::: end
 
-The impl file's path is deterministic and stable, so a rename never orphans your code. The bodied handler forms are covered in [Behavior & statements](06-behavior-and-statements.md#handler-bodies--commandhandler--queryhandler) (declaration surface: [Domain modeling](03-domain-modeling.md#commandhandler--queryhandler)); the `route … -> Ctx.Handler` binding is in [APIs, storage, resources & channels](14-apis-storage-resources-channels.md).
+The impl file's path is deterministic and stable, so a rename never orphans your code. The bodied handler forms are covered in [Behavior & statements](06-behavior-and-statements.md#handler-bodies--commandhandler--queryhandler) (declaration surface: [Domain modeling](03-domain-modeling.md#commandhandler--queryhandler)); the `route … send Ctx.Record` binding is in [APIs, storage, resources & channels](14-apis-storage-resources-channels.md).
 
 ## `extern` component
 

@@ -347,12 +347,11 @@ aggregate Order is optimisticallyConcurrent {
   unique (key)
   create(key: string, customer: string) { }
 }
-command Place { cmd: PlaceOrder }
-commandHandler Place(request: Place): Order id {
-  if let existing = Order.findBy(key: request.cmd.key) {
+commandHandler Place(cmd: PlaceOrder): Order id {
+  if let existing = Order.findBy(key: cmd.key) {
     return existing.id
   } else {
-    let placed = Order.create(key: request.cmd.key, customer: request.cmd.customer)
+    let placed = Order.create(key: cmd.key, customer: cmd.customer)
     return placed.id
   }
 }
@@ -753,9 +752,9 @@ precondition job.skill == "" || tech.skills.contains(asset.requiredSkill)
 An operation that answers its `error` variant leaves no trace (D-FAILURE-MODEL), so a command handler that binds such a call's result — `let r = a.withdraw(amt)` over `withdraw(amt: int): int or Insufficient` — holds a **tentative** change to `a`. It must `match r` in the same body; each arm that is not an `error` variant saves `a` at its end (publishing what it drained, as every save does), and an `error` arm saves nothing for it, so the change and its events are dropped. A result with no `error` variant (`let n = a.deposit(1)` over `: int`) is saved at the body's exit, like the call statement.
 
 ```ddd
-commandHandler Pay(request: Pay) {
-  let a = Account.get(request.cmd.id)
-  let r = a.withdraw(request.cmd.amt)
+commandHandler Pay(cmd: Pay) {
+  let a = Account.get(cmd.id)
+  let r = a.withdraw(cmd.amt)
   match r {
     int left => { }
     Insufficient e => { notFound }
@@ -1198,9 +1197,8 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
 
   ```ddd
   context Sales {
-    query QuoteForHandler { q: QuoteFor }
-    queryHandler QuoteForHandler(request: QuoteForHandler): Quote {
-      let p = send Catalog.ProductInfo { product: request.q.product }
+    queryHandler QuoteForHandler(q: QuoteFor): Quote {
+      let p = send Catalog.ProductInfo { product: q.product }
       return Quote { name: p.name, price: p.price }
     }
   }
@@ -1220,8 +1218,7 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
 `rateLimited(n, per: <duration>, by: <key>)` in the header of a `commandHandler`, `queryHandler` or workflow command `create` admits `n` calls per window for one value of `by:`, and answers 429 with `Retry-After` past it. It comes after the `requires` gates. A hand-written (`extern`) handler takes it too: the generated wrapper counts.
 
 ```ddd
-command ImportOrders { cmd: Import }
-commandHandler ImportOrders(cmd: ImportOrders)
+commandHandler ImportOrders(cmd: Import)
     requires currentUser.role == manager
     rateLimited(5, per: hours(1), by: currentUser.id) {
   …

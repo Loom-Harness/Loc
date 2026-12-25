@@ -1147,10 +1147,9 @@ Two diagnostics follow from the rule:
 roles { clerk grants [ordersRead]  janitor grants [ordersArchive] }
 user Janitor { role: janitor }
 
-command SweepAsJanitor { cmd: SweepJanitor }
-commandHandler SweepAsJanitor(request: SweepAsJanitor): int {
+commandHandler SweepAsJanitor(cmd: SweepJanitor): int {
   with currentUser = Janitor {
-    let o = Order.get(request.cmd.order)
+    let o = Order.get(cmd.order)
     o.archive()          // requires currentUser.permissions.contains(ordersArchive)
   }
   return 1
@@ -1224,9 +1223,8 @@ policy {
 `with currentTenant = <tenant id> { … }` runs its body in another tenant, in any workflow or handler body — a request frame included. Inside the block filters, stamps, gates, masks, nested calls and sends read the new tenant; the caller stays the caller (nothing becomes the system principal); a block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; an event the block raises in the named tenant on behalf of another tenant reaches it carrying only the system and the sending tenant, never the user. With a membership aggregate, `currentUser.role` inside the block is the caller's membership role in the named tenant, or absent when they are no member there. The value is a tenant id (`o.id` of a registry row, `o.tenantId` of a tenant-owned row, a string or an id field). `with currentUser = …` runs a block as another principal ([Service principals](#service-principals)).
 
 ```ddd
-command RemindOrgHandler { cmd: RemindOrg }
-commandHandler RemindOrgHandler(request: RemindOrgHandler): int {
-  with currentTenant = request.cmd.tenant { let reminder = Reminder.create(invoice: "x", note: request.cmd.note) }
+commandHandler RemindOrgHandler(cmd: RemindOrg): int {
+  with currentTenant = cmd.tenant { let reminder = Reminder.create(invoice: "x", note: cmd.note) }
   return 1
 }
 ```

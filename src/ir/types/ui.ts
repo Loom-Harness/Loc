@@ -173,17 +173,16 @@ export interface ApiIR {
    *  Empty when the api declares none. */
   routeStatuses: Record<string, number>;
   /** Explicit transport bindings declared via `route <METHOD> <PATH> send
-   *  <Context>.<Record>` (or `-> <Context>.<Handler>`) in the api block, written
+   *  <Context>.<Record>` in the api block, written
    *  by hand or expanded from a `with` macro.  Every backend mounts them on each deployable that serves
    *  the api.  Empty when the api declares none. */
   routes: RouteIR[];
 }
 
 /** A single explicit transport binding (unfoldable-api-derivation.md,
- *  Layer 4): `route <METHOD> <PATH> send <Context>.<Record>`, or the older
- *  `route <METHOD> <PATH> -> <Context>.<Handler>`.  The handler a route
+ *  Layer 4): `route <METHOD> <PATH> send <Context>.<Record>`.  The handler a route
  *  reaches is never stored: `routeHandler` (`src/ir/plan/route-handler.ts`)
- *  answers it, through `handlerFor` for a sent record. */
+ *  answers it, through `handlerFor`. */
 export interface RouteIR {
   /** The macro that wrote this route (`routes`); absent for one the
    *  author wrote. */
@@ -197,7 +196,8 @@ export interface RouteIR {
 }
 
 /** A route's dispatch: the request record it sends (whose one handler catches
- *  it), or — in the `->` form the model rewrite removes — a handler by name. */
+ *  it).  No declared route has the `handler` form: the node backend builds one to
+ *  render a handler's dispatch entry, which is reached by no route. */
 export type RouteBindingIR =
   | {
       kind: "send";
