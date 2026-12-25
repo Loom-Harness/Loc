@@ -61,7 +61,7 @@ export interface AnswerEnv {
 }
 
 /** `quoteWire`: the serializer of the record or value object `name`. */
-function recordWireName(name: string): string {
+export function recordWireName(name: string): string {
   return `${DOMAIN_NAMES.ts.stem(name)}Wire`;
 }
 
@@ -179,11 +179,14 @@ function responseOwner(t: TypeIR, ctx: BoundedContextIR): TypeIR | undefined {
 }
 
 /** One arm of a union, read off the tagged value `expr` holds in memory: a
- *  scalar sits under `value`, a record's fields beside `type`. */
+ *  record's fields sit beside `type`, anything else under `value` (a row keeps
+ *  its class there). */
 function taggedArmWire(v: TypeIR, expr: string, env: AnswerEnv): string {
   return answerArm(
     v,
-    v.kind === "entity" || v.kind === "valueobject" ? expr : `${expr}.value`,
+    v.kind === "valueobject" || (v.kind === "entity" && isPayloadDeclKind(v.declKind))
+      ? expr
+      : `${expr}.value`,
     env,
   );
 }
@@ -304,10 +307,12 @@ export function recordWireFunction(
   name: string,
   fields: readonly Member[],
   ctx: BoundedContextIR,
+  /** The value's type, where it has a declared one. */
+  type = `{ ${recordMembers(fields, ctx).join("; ")} }`,
 ): string {
   return wireFunction(
     name,
-    `{ ${recordMembers(fields, ctx).join("; ")} }`,
+    type,
     `{ ${fields.map((f) => `${f.name}: ${memberWire(f, ctx)}`).join(", ")} }`,
   );
 }

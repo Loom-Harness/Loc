@@ -83,7 +83,7 @@ export const LETTUCE_CORE_VERSION = "6.5.5.RELEASE";
  *  frameworks); wiring-gated into build.gradle.kts by the orchestrator. */
 export const AMQP_CLIENT_VERSION = "5.25.0";
 
-/** tenant.apache.kafka:kafka-clients (Apache 2.0) — the plain Kafka driver
+/** org.apache.kafka:kafka-clients (Apache 2.0) — the plain Kafka driver
  *  (design §6a; the Lettuce/amqp-client plain-driver choice). */
 export const KAFKA_CLIENTS_VERSION = "3.9.1";
 

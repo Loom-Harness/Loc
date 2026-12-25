@@ -1,6 +1,6 @@
 // `workflowWritePoint` is the one point where a workflow's command body
-// writes: its state row, every aggregate change and its durable emits' outbox
-// rows commit there together, and nothing is written before it.  Pinned on
+// writes: its state row and its durable emits' outbox rows commit there
+// together, and nothing is written before it.  Pinned on
 // corpus workflows that reach each shape: a body that sends commands (opened at
 // the first send), a `transactional` twin (held), a body that asks a query first (opened at the command), and a durable `emit` (its outbox row in the write).
 
@@ -34,15 +34,15 @@ const kinds = (p: { steps: readonly { kind: string }[] } | undefined) =>
 describe("workflowWritePoint", () => {
   it("opens the transaction at the first send, inside a branch too; the transactional twin holds it from the start", async () => {
     const p = await pointsOf("workflow-end-commit");
-    expect(p["Shop.BumpThenFail"]).toMatchObject({ transaction: "from-send", stages: false });
-    expect(p["Shop.BumpThenFailAtomically"]).toMatchObject({ transaction: "held", stages: false });
+    expect(p["Shop.BumpThenFail"]).toMatchObject({ transaction: "from-send" });
+    expect(p["Shop.BumpThenFailAtomically"]).toMatchObject({ transaction: "held" });
     for (const name of ["Shop.BumpThenFail", "Shop.BumpThenFailAtomically"])
       expect(kinds(p[name])).toEqual(["commit", "aggregate-events-flush"]);
   });
 
   it("a transactional body that only sends holds its transaction; one that asks a query first opens it at the command", async () => {
     const p = await pointsOf("workflow-send");
-    expect(p["Ledger.SendFails"]).toMatchObject({ transaction: "held", stages: false });
+    expect(p["Ledger.SendFails"]).toMatchObject({ transaction: "held" });
     expect(kinds(p["Ledger.TxOk"])).toEqual(["commit", "aggregate-events-flush"]);
     expect(p["Ledger.Doubled"]).toMatchObject({ transaction: "from-send", opensAt: 1 });
   });
@@ -70,7 +70,7 @@ describe("workflowWritePoint", () => {
     }
   });
 
-  it("is the legacy post-body plus the staged writes for a held body", async () => {
+  it("is the legacy post-body for a held body", async () => {
     for (const fixture of [
       "workflow-end-commit",
       "workflow-expected-failure",

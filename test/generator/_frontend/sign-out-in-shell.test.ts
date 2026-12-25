@@ -44,13 +44,21 @@ interface Case {
 }
 
 const CASES: Case[] = [
-  ...["mantine", "mui", "chakra", "shadcn"].map((design) => ({
+  ...["mantine", "mui", "chakra"].map((design) => ({
     framework: "react",
     design,
     shell: "web/src/App.tsx",
     gate: "web/src/auth/AuthGate.tsx",
     handler: "onClick={signOut}",
   })),
+  // The scaffold writes this ui's frame, and the control in a component of it.
+  {
+    framework: "react",
+    design: "shadcn",
+    shell: "web/src/components/SessionMenu.tsx",
+    gate: "web/src/auth/AuthGate.tsx",
+    handler: "onClick={leave}",
+  },
   ...["vuetify", "shadcnVue"].map((design) => ({
     framework: "vue",
     design,
@@ -96,7 +104,9 @@ describe("auth: ui — Sign out lives in the app shell, not over the page", () =
 
   it.each(CASES)("$framework/$design without auth: ui has no sign-out", async (c) => {
     const files = await generateSystemFiles(SYSTEM(c.framework, c.design, false));
-    const shell = file(files, c.shell);
+    const shell = c.shell.includes("/components/")
+      ? file(files, "web/src/App.tsx")
+      : file(files, c.shell);
     expect(shell).not.toContain("sign-out");
     expect(shell).not.toContain("signOut");
     expect(files.has(c.gate)).toBe(false);

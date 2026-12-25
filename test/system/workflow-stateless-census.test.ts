@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
 
-const EMITTERS = ["src/platform/hono/shared/workflow-builder.ts"];
+const EMITTERS = ["src/platform/hono/shared/workflow/reactors.ts"];
 
 describe("stateless-workflow census", () => {
   it("no reactor emitter derives 'persisted?' from the correlation field", () => {

@@ -51,6 +51,7 @@ export {
   deliversLocally,
   type EventRoute,
   eventRoute,
+  fansOutToReplicas,
   listenerDurableEvents,
 } from "./channel-plan.js";
 export {
@@ -92,6 +93,7 @@ export {
   inboxPurgeSql,
   workflowClaims,
   workflowConsumerKey,
+  workflowStartKey,
   workflowsDedupe,
 } from "./consumer-inbox.js";
 export { hasDurableEvents, raisesDurableEvents } from "./context-events.js";
@@ -271,6 +273,7 @@ export {
   refScopeOf,
   type ScopedReference,
   scopedReferences,
+  subtypeReferences,
 } from "./ref-scope.js";
 export {
   bodyReachesDelete,
@@ -360,7 +363,6 @@ export {
   handlerNeedsCurrentUser,
   workflowNeedsCurrentUser,
 } from "./workflow-needs.js";
-export { ownCopyAggregates } from "./workflow-own-reads.js";
 export {
   type DeferredCreate,
   deferredCreates,
@@ -433,8 +435,6 @@ export {
   workflowTransactionBodies,
 } from "./workflow-transaction.js";
 export {
-  bodyWritesBeforeEnd,
   type WritePoint,
-  type WritePointStep,
   workflowWritePoint,
 } from "./workflow-write-point.js";

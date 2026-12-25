@@ -24,7 +24,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../types/projection.js";
-import { aggregateHasFileField } from "../util/file-field.js";
+import { type FileHolderContext, holdsFiles } from "../util/file-field.js";
 import { projectionSourceAggregate, projectionSourceContext } from "../util/projection-source.js";
 import type { RowAccess } from "../util/row-scope.js";
 import { declaringContext } from "./gathered-read.js";
@@ -156,10 +156,12 @@ export function bodyTargets<C extends Ctx>(
 
 /** The aggregates a file download is read through: every hosted aggregate
  *  holding a `File` field. */
-export function fileHolderTargets(contexts: readonly Ctx[]): RowScopeTarget[] {
+export function fileHolderTargets(
+  contexts: readonly (Ctx & FileHolderContext)[],
+): RowScopeTarget[] {
   return contexts.flatMap((c) =>
     c.aggregates
-      .filter((a) => !a.isAbstract && aggregateHasFileField(a))
+      .filter((a) => !a.isAbstract && holdsFiles(a, c))
       .map((a) => aggregate(c.name, a.name, "read", "fileHolder")),
   );
 }

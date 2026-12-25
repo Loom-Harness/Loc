@@ -229,13 +229,25 @@ language D { term Order { plural: Orders } }
     expect(page).not.toContain("currentUser");
   });
 
-  it("is hidden from a caller the delete's `requires` refuses", async () => {
-    const src = app("(requires: Managers)").replace(
+  const gated = (): string =>
+    app("(requires: Managers)").replace(
       "context Sales has handlers {",
       "context Sales has handlers {\n      policy Managers(): bool = currentUser.role == manager",
     );
-    expect(await detail(src)).toMatch(
-      /currentUser\.role === "manager"\)?\s*\?[\s\S]*orders-destroy/,
+
+  it("is hidden from a caller the delete's `requires` refuses", async () => {
+    expect(await detail(gated())).toMatch(
+      /currentUser\.role === "manager"\)?\s*\?\s*\(?\s*<Button[^\n]*orders-destroy/,
     );
+  });
+
+  // The list page's "New" link is the create's trigger: same gate.
+  it("hides the list's New link from a caller the create's `requires` refuses", async () => {
+    const list = async (src: string): Promise<string> =>
+      find(await generateSystemFiles(src), "web/src/pages/orders/list.tsx");
+    expect(await list(gated())).toMatch(
+      /currentUser\.role === "manager"\)?\s*\?\s*\(?\s*<Button[^\n]*orders-list-create/,
+    );
+    expect(await list(app(""))).not.toContain("currentUser");
   });
 });

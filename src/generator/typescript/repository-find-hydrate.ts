@@ -177,10 +177,21 @@ export function hydrateFieldExpr(
   rowVar: string,
   ctx: BoundedContextIR,
   forceNonNull = false,
-  /** How a value object's class is written where the read lands. */
+  /** How a value object's class, or an enum, is written where the read lands. */
   typeName: (name: string) => string = (name) => name,
 ): string {
   return hydrateValueExpr(f.name, f.type, rowVar, ctx, f.optional, forceNonNull, false, typeName);
+}
+
+/** A value-object field rebuilt from the leaf columns `row` holds for it, for a
+ *  reader outside a repository (a projection fold). */
+export function hydrateValueObjectColumns(
+  field: string,
+  type: TypeIR,
+  row: string,
+  ctx: BoundedContextIR,
+): string {
+  return hydrateValueExpr(field, type, row, ctx, type.kind === "optional", true);
 }
 
 /** Where a stored value is read back from. */
@@ -252,7 +263,7 @@ const COLUMN_READ: PositionTable<"columnRead", ColumnRead, string, ((v: string) 
       // A VO subfield's pgEnum column already carries the literal-union type,
       // and repositories don't import enum names for VO subfields — casting
       // would reference an unimported type name (tsc TS2304).
-      enum: (t, cx) => (cx.voSubfield ? cx.col : `${cx.col} as ${t.name}`),
+      enum: (t, cx) => (cx.voSubfield ? cx.col : `${cx.col} as ${cx.typeName(t.name)}`),
       valueobject: (t, cx) => hydrateValueObject(t.name, cx),
     },
     element: {
@@ -268,7 +279,8 @@ const COLUMN_READ: PositionTable<"columnRead", ColumnRead, string, ((v: string) 
       money: () => (v) => numericEncode(TS_NUMERIC, "money", "repo-read", v),
       // `jsonb().array()`: each item is `unknown`, as the plain column is.
       File: (t) => (v) => `${v} as ${renderTsType(t)}`,
-      id: sameElement,
+      // A list column of ids is `text().array()`: its items are plain strings.
+      id: (t) => (v) => `${T.Ids}.${t.targetName}Id(${v})`,
       enum: sameElement,
       valueobject: sameElement,
     },

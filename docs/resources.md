@@ -441,19 +441,6 @@ touches those objects. The key is not a secret.
 Any other download answers 404, also where the row itself would answer 403: several
 rows can hold one key, and a 404 tells nothing about any of them.
 
-A download answers the stored bytes under the media type recorded at the upload.
-`answerBytes` (`platform/wire.ts`) sets every header, the same for each file:
-
-| Header | Value | Why |
-|---|---|---|
-| `Content-Type` | the recorded type; `application/octet-stream` when that is not a media type | the request has no say in it |
-| `Content-Disposition` | `inline` for images (not SVG), audio, video, PDF and plain text; `attachment` for the rest | the uploader chose the type: an HTML page or an SVG opened from the app's own address would run its scripts there |
-| `X-Content-Type-Options` | `nosniff` | a browser must not guess another type |
-| `Cache-Control` | `private, no-store` | who may read a file changes with the row that holds it |
-
-An `<img>` shows an SVG all the same: the disposition counts only when the address
-itself is opened.
-
 A row holds a key when one of the places it declares a `File` stores it: a
 field, a list, a value object, a contained part. A key written into a text field
 holds nothing, so it changes nobody's access. An event-sourced aggregate holds
@@ -469,6 +456,19 @@ large table, use a contained part with one `File` each.
 The save is where a new key is checked, before anything is written. A field keeps
 the keys it already stores, whoever saves the row; a key moved to another field is
 a new one there.
+
+A download answers the stored bytes, and its headers follow one rule for every file
+(`answerBytes` in `platform/wire.ts`):
+
+| Header | Value |
+|---|---|
+| `Content-Type` | the media type recorded at the upload; `application/octet-stream` when that is not one |
+| `Content-Disposition` | `inline` for images (not SVG), audio, video, PDF and plain text; `attachment` for the rest |
+| `X-Content-Type-Options` | `nosniff` |
+| `Cache-Control` | `private, no-store`: who may read a file changes with the row that holds it |
+
+An `<img>` shows an SVG all the same: the disposition counts only when the address
+itself is opened.
 
 A client names a file by its `key` alone. The save writes the file's address, type
 and size from the upload, or from the row that already holds it, and ignores
@@ -754,10 +754,12 @@ listener failure.
 
 - **It carries an effect key.** A mutating call (`POST`, `PUT`, `PATCH`,
   `DELETE`) sends `Idempotency-Key: <base>:<operation>:<position>`, where the
-  position counts the body's calls from 0. The base is the id of the message
-  that started the reaction, else the `Idempotency-Key` the workflow's own
-  request carried, else a fresh id for the one execution. A body run again
-  under the same base sends the same keys in the same order.
+  position counts the body's calls from 0. The base is a digest of the id of
+  the message that started the reaction and the handler it runs, else of the
+  `Idempotency-Key` the workflow's own request carried, its caller and the
+  workflow, else a fresh id for the one execution. A body run again for the
+  same message, or for the same caller's request, sends the same keys in the
+  same order; two reactions to one event, or two callers, never share one.
 - **The callee answers each key once.** A deployable another deployable calls
   keeps a `__idempotency_key` table in its deployable migration chain, keyed by
   the caller's principal and the key. The same key with the same request
