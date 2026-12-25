@@ -123,11 +123,13 @@ export function servesDerivedRoute(
   },
   method: string,
   path: string,
+  /** No route can be written for this read, so every target keeps deriving it. */
+  unwritable = false,
 ): boolean {
   if (ctx.derivedSurface === "unmounted") return false;
   const slot = routeSlot(method, path);
   const starts = ctx.derivedSurface?.writtenStarts;
-  if (starts !== undefined) return starts.includes(slot);
+  if (starts !== undefined && !unwritable) return starts.includes(slot);
   return !(ctx.explicitRouteSlots ?? []).includes(slot);
 }
 
@@ -151,4 +153,13 @@ function standsForWorkflowStart(
     workflows: ctx.workflows,
   };
   return startedWorkflow(route, bus) !== undefined;
+}
+
+/** A query-time projection declared `keyed by`: a body cannot read it, so no
+ *  handler and no route can be written for it. */
+export function isUnwritableProjectionRead(p: {
+  correlationField?: unknown;
+  query?: unknown;
+}): boolean {
+  return p.correlationField !== undefined && p.query !== undefined;
 }
