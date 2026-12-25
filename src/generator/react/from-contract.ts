@@ -306,7 +306,13 @@ export function generateReactFromContract(
   const emitCtx = {
     pageNames: pageCtx,
     valueObjects: valueObjectIndexOfContract(contract, contextNames),
-    workflowPageObject: workflowPageObjectsOfContract(contract, contextNames),
+    workflowPageObject: workflowPageObjectsOfContract(
+      contract,
+      contextNames,
+      livePack
+        ? new Map(ui.pages.flatMap((p) => (p.route ? [[p.name, p.route] as const] : [])))
+        : undefined,
+    ),
     pack,
     topLevelComponents: contractUi.components,
     authUi,
