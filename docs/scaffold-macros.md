@@ -116,15 +116,19 @@ left out when the backend reads the tenant from the path. A page whose name a pr
 already has is linked by its route; when it is gated it gets no link and `loom.page-unlinked` names it.
 Another target keeps its generated shell.
 
-### `pages(of: [Api])` — pages built from the apis a ui calls
+### `pages(of: [Api])` and `home` — pages built from the apis a ui calls
 
 On the React/shadcn ui, `pages(of: [...])` takes apis. Every aggregate an api routes (the contexts of the
 subdomain its `has routes(of: S)` names, plus the context of each explicit route) gets its `area` with
-List, New and Detail, and the ui gets one Home. The reads are the api's operations, so `unfold` prints
+List, New and Detail. `home` writes the landing page at `/`: a card per list page of the ui, a row of
+totals per aggregate whose context `has dashboard`, and the workflows index when the ui has a page that
+starts a workflow. It reads the pages the ui has, so it stays the same after `pages` is unfolded, and a
+ui that routes its own page at `/` keeps that page. Without `home` and without such a page, `/` shows the
+"not found" page. The reads are the api's operations, so `unfold` prints
 them as calls the reach check sees:
 
 ```ddd
-ui Web has pages(of: [SalesApi]) { framework: react }
+ui Web has pages(of: [SalesApi]), home { framework: react }
 ```
 
 ```ddd

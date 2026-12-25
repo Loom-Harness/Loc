@@ -65,6 +65,7 @@ import {
   originOf,
   stringLit,
 } from "../../api/index.js";
+import { homePages } from "./_home.js";
 import { contextHeading, menuSection, uiHosts, uiReadsThroughApis } from "./_pages.js";
 
 const SESSION_MENU = "SessionMenu";
@@ -86,7 +87,10 @@ export function defaultFrame(
   if (!uiReadsThroughApis(ui)) return [];
   if (ui.members.some((m) => isFrameClause(m) && !originOf(m))) return [];
   dropMenuMeta(added);
-  const pages = sitePages([ui.members, added]);
+  const own = [...ui.members, ...added];
+  // `has home` runs after the pages it links, so its pages are not there yet.
+  const home = headerCalls(ui.header).some((c) => c.name === "home");
+  const pages = sitePages([own, home ? homePages(ui, own, opts.facts) : []]);
   const signsOut = uiHosts(ui).every((d) => d.auth === "ui");
   const sections = navSections(ui, pages);
   const end = [

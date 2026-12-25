@@ -113,7 +113,11 @@ async function wholeDrops(split: boolean): Promise<{ violations: string[]; shape
             ignoring: { bypassCaps: [TENANT_OWNED_CAPABILITY] },
             split,
           });
-          if (!read.restrictions.some((r) => r.kind === "tenancy")) {
+          // Outside tenancy the reach is a restriction of its own.
+          const kept = read.restrictions.some(
+            (r) => r.kind === "tenancy" || (r.slot !== undefined && r.slot === agg.reachSlot),
+          );
+          if (!kept) {
             violations.push(`${ddd} → ${ctx.name}.${agg.name}`);
           }
         }

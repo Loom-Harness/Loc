@@ -127,7 +127,7 @@ export function twoTenancies(
     const [api, backend, port] =
       n === "Clinic" ? ["ClinicApi", "clinics", 5000] : ["LabApi", "labs", 5001];
     return `
-  ui ${n}Ui has pages(of: [${api}]) { framework: react }
+  ui ${n}Ui has pages(of: [${api}]), home { framework: react }
   deployable ${backend}Web { platform: web  targets: ${backend}  ui: ${n}Ui  design: shadcn  auth: ui  port: ${port} }`;
   };
   const webs = web ? names.map(webOf).join("") : "";

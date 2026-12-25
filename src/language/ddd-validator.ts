@@ -218,7 +218,6 @@ const FOLDABLE_TOP_LEVEL: ReadonlySet<string> = new Set([
   "Api",
   "Storage",
   "Resource",
-  "Layout",
   "Subdomain",
 ]);
 
@@ -763,21 +762,8 @@ export class DddValidator {
       } else {
         apiNamesSeen.set(api.name, api);
       }
-      // `from <Subdomain>` is not part of the language: a whole-subdomain
-      // api is `has routes(of: S)`.  The keyword still parses so the
-      // refusal can name the rewrite.
-      if (api.source && mine.has(api)) {
-        accept(
-          "error",
-          diagMessage("loom.api-from-removed", {
-            name: api.name,
-            sub: api.source.$refText,
-          }),
-          { node: api, property: "source", code: "loom.api-from-removed" },
-        );
-      }
       // An api with neither a `has` macro nor a route serves nothing.
-      if (mine.has(api) && !api.source && !api.header && api.routes.length === 0) {
+      if (mine.has(api) && !api.header && api.routes.length === 0) {
         accept("error", diagMessage("loom.api-no-surface", { name: api.name }), {
           node: api,
           property: "name",

@@ -111,7 +111,7 @@ describe("elixir/vanilla generator — first-boot seeding", () => {
       `insert!("default", "Account", Api1.Bank.create_account(%{"owner" => "seeded-alice"}))`,
     );
     expect(seeds).not.toContain("AccountRepository.insert(");
-    // No unused repository alias for an aggregate the domain path never
+    // No unused aggregate the domain path never
     // touches through its repository (mix compile --warnings-as-errors).
     expect(seeds).not.toContain("alias Api1.Bank.AccountRepository");
   });

@@ -1692,7 +1692,7 @@ unions and unrelated members elided.  The grammar file is the authority.
 // 1. `ui` is BOTH a SystemMember and a root-level ModelMember
 SystemMember:
     Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | AuthBlock
-  | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource
+  | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource
   | TimerSource | Capability | FunctionDecl;
 
 // 2. Deployable's ui binding — sugar or compose, plus `hosts:`
@@ -1711,12 +1711,11 @@ Framework returns string:
     'react' | 'svelte' | 'vue' | 'angular' | 'feliz' | 'flutter' | 'phoenixLiveView';
 
 UiMember:
-    UiApiParam | UiChannelParam | UiNotification | UiFunction
+    UiApiParam | UiNotification | UiReadModelUpdate | UiFunction
   | Page | Component | Store | Area | FrameClause | SubframeClause;
 
 UiApiParam:     'api' name=ID ':' apiRef=[Api:ID];
-UiChannelParam: 'channel' name=ID ':' context=[BoundedContext:ID] '.' channel=[Channel:ID];
-UiNotification: 'on' param=[UiChannelParam:ID] '.' event=[EventDecl:ID]
+UiNotification: 'on' context=[BoundedContext:ID] '.' event=[EventDecl:ID]
                     '(' bind=ID ')' '{' body+=AssignOrCallStmt* '}';
 UiFunction:     'function' name=ID '(' params? ')' ':' returnType=TypeRef
                     'extern' 'from' externPath=STRING;
