@@ -57,7 +57,27 @@ app.get("/go", (c) =>
   }),
 );
 
+app.get("/line", (c) =>
+  answerReplyBody(c, wire({ note: c.req.query("note") ?? "", text: "x" }), 200, {
+    field: "text",
+    mediaType: "text/plain",
+    bytes: false,
+    headers: [["note", "x-note"]],
+  }),
+);
+
 describe("node kit: the reply writer", () => {
+  it.each([
+    "a\r\nset-cookie: s=1",
+    "a\nb",
+    "a\rb",
+  ])("answers 500, and no header, for the line break in %j", async (note) => {
+    const res = await app.request(`/line?note=${encodeURIComponent(note)}`);
+    expect(res.status).toBe(500);
+    expect(res.headers.has("x-note")).toBe(false);
+    expect(res.headers.has("set-cookie")).toBe(false);
+  });
+
   it("sends a bound field as a header, and the fields left over as the body", async () => {
     const res = await app.request("/json");
     expect(res.headers.get("x-total-count")).toBe("3");

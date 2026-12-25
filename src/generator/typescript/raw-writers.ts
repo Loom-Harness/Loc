@@ -7,6 +7,11 @@
 // `tsc` holds the same line inside a route: the context `serve()` hands a handler
 // has no `json`.  It cannot hold it where hono hands out its whole context (an error
 // handler, a middleware) or for a bare `new Response`; this rule reads those too.
+//
+// It reads text, so it follows a context only by the name it is bound to: one put in
+// another variable (`const k = c; k.json(row)`) or taken apart (`const { json } = c`)
+// passes.  No emitter writes that; a new way to receive a context needs a row in
+// `BINDERS`.
 
 import { blankTsLiterals } from "../../util/ts-scan.js";
 import { NODE_FILES } from "./layout.js";

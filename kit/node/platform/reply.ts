@@ -28,7 +28,8 @@ const sender = (c: AnswerContext): Context => c as unknown as Context;
 
 /** The headers `spec` takes from the record.  The file name is quoted with the
  *  characters a quoted string cannot carry replaced, and also sent percent-encoded
- *  (RFC 6266). */
+ *  (RFC 6266).  A line break in any other header's value never leaves: the platform's
+ *  `Headers` throws on it, and the request answers 500. */
 function headersOf<B>(body: B, spec: Laid<B>): Record<string, string> {
   const headers: Record<string, string> = {};
   for (const [field, header] of spec.headers) {
@@ -65,7 +66,8 @@ export function answerReply<
   return sender(c).json(rest as never, status, headersOf(body, spec)) as never;
 }
 
-/** One field is the whole body, in its own media type.  `bytes`: it holds base64. */
+/** One field is the whole body.  `bytes`: it holds base64.  The media type is the
+ *  model's (`content: raw body "text/csv"`), never a value of the request. */
 export function answerReplyBody<B extends Wire<object>>(
   c: AnswerContext,
   body: B,

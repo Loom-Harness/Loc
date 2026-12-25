@@ -64,7 +64,9 @@ describe("raw response writers are refused as the module is written", () => {
       'app.get("/e", (c) =>\n  streamSSE(c, async (stream) => {\n    await stream.writeSSE({ data: JSON.stringify(row) });\n  }));',
     ],
   ])("%s", (_, text) => {
-    expect(write("host/workflows.ts", text)).toThrow(/writes a response with /);
+    expect(write("host/workflows.ts", text)).toThrow(
+      /^internal: host\/workflows\.ts writes a response with /,
+    );
   });
 
   it.each([
