@@ -431,6 +431,8 @@ export function homePage(
     // principals the gate admits.
     body: scaffoldHome(counts, siteLinks(ui), kpis, {
       aggregates: aggregates
+        // An abstract base has no pages, so no typed link can open its list.
+        .filter((agg) => !(agg.isAbstract && uiReadsThroughApis(ui)))
         .filter((agg) => !listReadGateForAggregate(agg))
         .map((agg) => ({
           aggregate: agg.name,
