@@ -93,6 +93,7 @@ export const NODE_FILES = {
   rateLimitStore: "platform/rate-limit.store.ts",
   timerStore: "platform/timers.store.ts",
   orgStore: "platform/orgs.store.ts",
+  everyTenant: "platform/every-tenant.ts",
   membershipStore: "platform/memberships.store.ts",
   partnerStore: "platform/partners.store.ts",
   purgeStore: "platform/purge.store.ts",

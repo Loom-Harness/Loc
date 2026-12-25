@@ -8,9 +8,13 @@
 // reads the registry instead, and hands the body one thing per tenant, its id:
 //
 //   - every tenant that is not closed, in id order;
-//   - page by page, by key and not by offset, because the work of one tenant is
-//     committed before the next page is read;
-//   - each page is read outside any transaction the body opens.
+//   - page by page, by key and not by offset, because the body runs between two
+//     pages;
+//   - through the handle the body holds.  A reaction is one transaction
+//     (`workflow-transaction.ts`), so its loop is too: a tenant whose work
+//     fails rolls every tenant's back, and the tick is redelivered or parked as
+//     a whole.  A job that must isolate its tenants raises an event per tenant
+//     instead, whose listener runs once per tenant.
 //
 // So the loop's row has an `id` and nothing else, and only a deployable that
 // hosts the registry can run it.

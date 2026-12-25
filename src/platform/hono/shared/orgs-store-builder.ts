@@ -23,7 +23,7 @@ import {
 import { registryTableSql } from "../../../generator/_persistence/registry-table.js";
 import { tsTableConst } from "../../../generator/_symbols/plan.js";
 import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
-import { barrel, repositoryModule } from "../../../generator/typescript/layout.js";
+import { barrel, NODE_MODULES, repositoryModule } from "../../../generator/typescript/layout.js";
 import { openRepository } from "../../../generator/typescript/open-repository.js";
 import { drizzleScopeFnName } from "../../../generator/typescript/repository-find-predicate.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -80,9 +80,32 @@ function closedSql(plan: ClosableRegistry): string {
     : `"${snake(plan.closedField)}"`;
 }
 
-/** Page by key, not by offset: the work done in one tenant is committed before
- *  the next page is read.  Only the id leaves the store.  Pass a handle that is
- *  in no transaction of the loop's body. */
+/** `platform/every-tenant.ts`: the tenants of `for o in Org.all()`
+ *  (`src/ir/plan/tenant-loop.ts`).  It makes its own system scope, as
+ *  `claimDelivery` does, so the reaction that loops opens none.  `database` names
+ *  the registry's database on a deployable with several: the reaction's
+ *  transaction may be on another. */
+export function renderEveryTenant(database: string | undefined): string {
+  const on =
+    database === undefined
+      ? "handle"
+      : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
+  return lines(
+    "// Auto-generated — the tenants a job works through, one after another.",
+    "",
+    "/** The id of every tenant that is not closed, read beside a body that holds",
+    " *  `handle`. */",
+    `export function everyTenant(handle: ${TT.Db}): AsyncGenerator<{ id: string }> {`,
+    `  return ${T.openOrgs}(${on}, ${T.systemScope}("a job for every tenant")).openTenants();`,
+    "}",
+    "",
+  );
+}
+
+/** Page by key, not by offset: the loop's body runs between two pages, on the
+ *  same connection when it shares the handle, so no cursor stays open and a
+ *  tenant closed or founded meanwhile moves no page.  Only the id leaves the
+ *  store. */
 function openTenants(
   sys: SystemIR,
   closable: ClosableRegistry | undefined,

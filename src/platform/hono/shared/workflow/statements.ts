@@ -538,6 +538,12 @@ export function honoWorkflowStmtTarget(
         `${indent}}`,
       ];
     },
+    forEachTenant: (st, indent, bodyLines) => [
+      `${indent}for await (const ${DOMAIN_NAMES.ts.binding(st.var)} of ${T.everyTenant}(${handle})) {`,
+      ...bodyLines,
+      ...blockSaves(`${indent}  `, st.savesPerIteration),
+      `${indent}}`,
+    ],
     ifLet: (st, indent, thenLines, elseLines) => {
       // `if let o = Repo.find(<Criterion>) { … } else { … }` → run the shared
       // `findAllBy<Criterion>` retrieval with `limit: 1`, take the first row (or

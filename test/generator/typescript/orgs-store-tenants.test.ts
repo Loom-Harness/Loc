@@ -6,7 +6,10 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import { closableRegistry } from "../../../src/ir/plan/closed-org.js";
-import { renderOrgsStore } from "../../../src/platform/hono/shared/orgs-store-builder.js";
+import {
+  renderEveryTenant,
+  renderOrgsStore,
+} from "../../../src/platform/hono/shared/orgs-store-builder.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 import { theSystem } from "../../_helpers/system-view.js";
 
@@ -98,5 +101,36 @@ describe.each([
 
   it("finds no tenant in an empty registry", async () => {
     expect((await store(true, usingMikro, [])).ids).toEqual([]);
+  });
+});
+
+/** What `everyTenant(handle)` reads through, run as emitted. */
+function handleRead(database: string | undefined): unknown {
+  const js = ts
+    .transpile(spellMarkers(renderEveryTenant(database)), {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.ESNext,
+    })
+    .replaceAll("export function", "function");
+  const everyTenant = new Function(
+    "openOrgs",
+    "systemScope",
+    "readingOn",
+    `${js}\nreturn everyTenant;`,
+  )(
+    (db: unknown) => ({ openTenants: () => db }),
+    () => ({}),
+    (name: string, handle: unknown) => ({ name, handle }),
+  );
+  return everyTenant("the body's handle");
+}
+
+describe("the handle the tenants are read through", () => {
+  it("is the body's own on a deployable with one database", () => {
+    expect(handleRead(undefined)).toBe("the body's handle");
+  });
+
+  it("is the registry's database on a deployable with several", () => {
+    expect(handleRead("directory")).toEqual({ name: "directory", handle: "the body's handle" });
   });
 });

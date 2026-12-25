@@ -127,6 +127,8 @@ const TS_SYM = {
   projectionsRoutes: tsNamed(NODE_MODULES.projections, "projectionsRoutes"),
   projectionTee: tsNamed(NODE_MODULES.projections, "projectionTee"),
   claimDelivery: tsNamed(NODE_MODULES.claimDelivery, "claimDelivery"),
+  everyTenant: tsNamed(NODE_MODULES.everyTenant, "everyTenant"),
+  openOrgs: tsNamed(NODE_MODULES.orgStore, "openOrgs"),
   openInbox: tsNamed(NODE_MODULES.inboxStore, "openInbox"),
   callerDigest: tsNamed(NODE_MODULES.effectKeys, "callerDigest"),
   requestKeyBase: tsNamed(NODE_MODULES.effectKeys, "requestKeyBase"),

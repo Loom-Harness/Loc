@@ -1279,7 +1279,7 @@ workflow nightly {
 }
 ```
 
-A job for every tenant loops over the registry itself, `for o in Org.all()`. The platform reads the open tenants (a closed one is skipped) page by page, so the registry may sit in another context of the same deployable, and `o` has its `id` and nothing else:
+A job for every tenant loops over the registry itself, `for o in Org.all()`. The platform reads the open tenants (a closed one is skipped) page by page, so the registry may sit in another context of the same deployable, and `o` has its `id` and nothing else. The loop is part of the reaction's one transaction ([A job for every tenant](../tenancy.md#a-job-for-every-tenant)):
 
 ```ddd
 workflow closeDay {

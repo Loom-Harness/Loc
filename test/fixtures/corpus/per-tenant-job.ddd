@@ -24,8 +24,8 @@ system PerTenantJob {
         }
       }
       seed default raw {
-        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
-        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme", isDeleted: false }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex", isDeleted: false }
         Org initech { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech", isDeleted: true }
       }
       policy { write Org requires currentUser.permissions.contains(found) }
@@ -41,12 +41,9 @@ system PerTenantJob {
       }
     }
     context Night has handlers {
-      aggregate Run is optimisticallyConcurrent { label: string }
-      event NightTick { run: Run id  at: datetime }
-      channel Ticks { carries: [NightTick]  retention: ephemeral }
-      workflow Nightly {
-        run: Run id
-        create(t: NightTick) by t.run {
+      event NightTick { at: datetime }
+      workflow nightly {
+        on(t: NightTick) {
           for o in Org.all() {
             with currentTenant = o.id { send Ledger.CloseDay { day: t.at } }
           }
@@ -70,6 +67,8 @@ system PerTenantJob {
     tenant: user.tenantId
   }
 
+  // The closed tenant's skip shows here too: entering it is refused, and one
+  // refusal rolls the whole tick back, every other tenant's closing with it.
   test e2e "the job runs once in every open tenant" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] }
     let before = api.closings.all().total
@@ -83,6 +82,4 @@ system PerTenantJob {
 language Domain {
   term Org { plural: Orgs }
   term Closing { plural: Closings }
-  term Run { plural: Runs }
-  term Nightly { plural: Nightlies }
 }
