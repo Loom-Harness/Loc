@@ -1774,7 +1774,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/platform/hono/shared/explicit-handlers/answer-schema.ts#rowZod": {
     invariant:
-      "`rowZod` receives the entity kinds that are not payload records, and the switch renders each of them (an aggregate, a part, a workflow, a projection).",
+      "`rowZod` receives the entity kinds that are not payload records, and the switch renders each of them but an event, whose answer stops earlier, where the contract document is composed (#8645).",
   },
   "src/platform/hono/shared/explicit-handlers/dispatch-files.ts#contextDispatchBlocks": {
     invariant:
