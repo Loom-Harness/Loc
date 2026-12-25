@@ -138,7 +138,9 @@ class Work<out Caller> extends Handed<Caller> {
     if (within.db === undefined)
       return Promise.reject(new Error("this app has several databases: say which database with `work.on(…)`"));
     const units = [...standing(within)];
-    const call: Promise<T> = body(within.db).finally(() => units.forEach((u) => u.calls.delete(call)));
+    const call: Promise<T> = body(within.db).finally(() => {
+      for (const u of units) u.calls.delete(call);
+    });
     for (const u of units) u.calls.add(call);
     return call;
   }
@@ -254,7 +256,10 @@ class Work<out Caller> extends Handed<Caller> {
     const db = this.#connections instanceof Map ? this.#connections.get(name) : undefined;
     if (db === undefined) throw new Error(`no database '${name}'`);
     let there = within.others.get(name);
-    if (there === undefined) within.others.set(name, (there = unit(name, db, undefined, within)));
+    if (there === undefined) {
+      there = unit(name, db, undefined, within);
+      within.others.set(name, there);
+    }
     return new Work(this.#connections, this.caller, this.#delivery, there);
   }
 
