@@ -39,7 +39,7 @@ describe("the path of an api route", () => {
     expect((await errors(own)).map((e) => e.split(":")[0])).toEqual(["loom.route-path-builtin"]);
     expect(await errors(own, "")).toEqual([]);
     expect((await errors('route GET "/health" send C.Total')).join()).toContain(
-      "serves `GET /health` itself, beside its apis",
+      "`GET /health` is reserved for a built-in route of deployable 'd'",
     );
     expect(await errors('route GET "/healthy" send C.Total')).toEqual([]);
   });

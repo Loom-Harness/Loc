@@ -870,8 +870,8 @@ function routeTarget(route: RouteIR, contexts: ReadonlyMap<string, BoundedContex
 
 /** `loom.route-path-builtin`: a route of a served api at a path the deployable
  *  serves itself.  Under the api's base (the session routes, the live stream, the
- *  file store) it is never reached; beside it (`/health`) two routes would answer
- *  to one name. */
+ *  file store) it is never reached; the names beside it (`/health`)
+ *  are reserved. */
 export function validateRouteBuiltinPaths(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const all = sys.subdomains.flatMap((sd) => sd.contexts);
   for (const d of sys.deployables) {
@@ -887,17 +887,13 @@ export function validateRouteBuiltinPaths(sys: SystemIR, diags: LoomDiagnostic[]
       for (const route of api.routes) {
         const under = builtin.has(mountKey({ ...route, path: `${API_BASE_PATH}${route.path}` }));
         if (!under && !builtin.has(mountKey(route))) continue;
+        const at = { method: route.method, path: route.path, deployable: d.name };
         diags.push({
           severity: "error",
           code: "loom.route-path-builtin",
-          message: diagMessage(
-            under ? "loom.route-path-builtin" : "loom.route-path-builtin#beside",
-            {
-              method: route.method,
-              path: route.path,
-              deployable: d.name,
-            },
-          ),
+          message: under
+            ? diagMessage("loom.route-path-builtin", at)
+            : diagMessage("loom.route-path-builtin#beside", at),
           source: `${sys.name}/${api.name}`,
         });
       }

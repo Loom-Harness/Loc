@@ -38,7 +38,7 @@ describe("a page route", () => {
 
   it("sets every parameter of the page, and each one once", async () => {
     expect(await routeFindings(page("P(id: string, tab: string)", "/p/:id"))).toEqual([
-      "loom.page-route-params: Page 'P' takes 'tab', which its route \"/p/:id\" never sets. Put `:tab` in the route or remove the parameter.",
+      "loom.page-route-params: Page 'P' takes 'tab', which its route \"/p/:id\" never sets. Put each in the route, written `:name`, or remove the parameter.",
     ]);
     expect((await routeFindings(page("P(id: string)", "/p/:id/:id"))).length).toBe(1);
     expect(await routeFindings(page("P(id: string, tab: string)", "/p/:id/:tab"))).toEqual([]);

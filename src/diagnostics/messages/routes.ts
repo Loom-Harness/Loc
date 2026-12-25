@@ -20,7 +20,7 @@ export const messages = {
   "loom.route-path-builtin": (p: { method: unknown; path: unknown; deployable: unknown }) =>
     `deployable '${p.deployable}' serves \`${p.method} /api${p.path}\` itself, so \`route ${p.method} "${p.path}"\` is never reached. Give the route another path.`,
   "loom.route-path-builtin#beside": (p: { method: unknown; path: unknown; deployable: unknown }) =>
-    `deployable '${p.deployable}' serves \`${p.method} ${p.path}\` itself, beside its apis. Give \`route ${p.method} "${p.path}"\` another path.`,
+    `\`${p.method} ${p.path}\` is reserved for a built-in route of deployable '${p.deployable}'. Give the route another path.`,
   "loom.route-get-command": (p: { name: unknown; path: unknown; command: unknown }) =>
     `api '${p.name}' sends the command '${p.command}' on \`GET ${p.path}\`, and a GET may be repeated or prefetched. Use POST, or make it a query.`,
   "loom.route-operation-duplicate": (p: {

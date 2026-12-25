@@ -18,6 +18,8 @@ function respelled(route: string): string {
   return colons.startsWith("/") ? colons : `/${colons}`;
 }
 
+const quoted = (names: readonly string[]): string => names.map((n) => `'${n}'`).join(", ");
+
 function checkPage(page: Page, accept: ValidationAcceptor): void {
   const route = pageRoute(page);
   if (route === undefined) return;
@@ -45,7 +47,7 @@ function checkPage(page: Page, accept: ValidationAcceptor): void {
   if (unset.length > 0)
     accept(
       "error",
-      diagMessage("loom.page-route-params#unset", { page: page.name, route, names: unset }),
+      diagMessage("loom.page-route-params#unset", { page: page.name, route, names: quoted(unset) }),
       {
         ...at,
         code: "loom.page-route-params",
@@ -58,7 +60,8 @@ function checkPage(page: Page, accept: ValidationAcceptor): void {
       diagMessage("loom.page-route-params#undeclared", {
         page: page.name,
         route,
-        names: undeclared,
+        names: quoted(undeclared),
+        params: undeclared.map((n) => `${n}: …`).join(", "),
       }),
       { ...at, code: "loom.page-route-params" },
     );

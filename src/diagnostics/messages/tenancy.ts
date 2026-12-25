@@ -560,13 +560,8 @@ export const messages = {
     `declaration, or drop 'is tenantOwned'.`,
   "loom.tenancy-registry-event-sourced-unsupported": (p: { name: unknown }) =>
     `aggregate '${p.name}' is the tenancy registry and is \`persistedAs: eventLog\`: an event-stream read is not scoped to the caller's tenant, so it would answer every tenant's registry entry to any signed-in caller.  Store the registry as state (drop \`persistedAs: eventLog\` and the \`apply\` blocks).`,
-  "loom.tenant-owned-partial-hierarchy": (p: {
-    base: unknown;
-    owned: string[];
-    shared: string[];
-  }) =>
-    `Of the subtypes of '${p.base}', ${p.owned.map((n) => `'${n}'`).join(", ")} ${p.owned.length > 1 ? "are" : "is"} 'tenantOwned' and ` +
-    `${p.shared.map((n) => `'${n}'`).join(", ")} ${p.shared.length > 1 ? "are" : "is"} not, so a read of '${p.base}' would mix tenant data with shared data. ` +
+  "loom.tenant-owned-partial-hierarchy": (p: { base: unknown; owned: unknown; shared: unknown }) =>
+    `Of the subtypes of '${p.base}', ${p.owned} 'tenantOwned' and ${p.shared} not, so a read of '${p.base}' would mix tenant data with shared data. ` +
     `Write 'is tenantOwned' on '${p.base}', or on no subtype.`,
   "loom.tenancy-registry-marked": (p: { name: unknown; owned: unknown }) =>
     `aggregate '${p.name}' is the tenancy registry (named in ` +

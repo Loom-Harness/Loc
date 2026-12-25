@@ -81,6 +81,15 @@ describe("gateway — not in version 1", () => {
     ]);
   });
 
+  it("nor is the `Apps {}` that lists its apps, on any frontend", async () => {
+    for (const ui of ["Back", "Ops", "Mob"]) {
+      const at = sys(PARTS).replace(new RegExp(`(ui ${ui} \\{.*body: Stack \\{)`), "$1 Apps {},");
+      expect(await messagesOf(at, AFTER_V1), ui).toEqual([
+        "`Apps {}` lists the apps of a gateway, which is not part of version 1. Remove it, or link the other app by its URL.",
+      ]);
+    }
+  });
+
   it("its web deployables are not", async () => {
     expect(await messagesOf(sys(PARTS), AFTER_V1)).toEqual([]);
   });

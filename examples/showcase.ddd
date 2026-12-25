@@ -758,9 +758,6 @@ system DevPlatform {
             body: Stack {
                 Heading { "Build board", level: 2 },
                 Text { "Build status overview" },
-                // The apps behind the same front door; without one it renders
-                // nothing.
-                Apps {},
                 testid: "builds-board"
             }
         }

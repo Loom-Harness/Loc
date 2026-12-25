@@ -46,6 +46,7 @@ export {
   checkSubscriptionNameClashes,
 } from "./foreign-names.js";
 export { checkFrames } from "./frame.js";
+export { checkAppsPrimitive } from "./gateway.js";
 export { checkGenericCarriers, checkSelfType } from "./generics.js";
 export { checkHandlerBodies } from "./handlers.js";
 export { checkHostedRecords } from "./hosted-records.js";

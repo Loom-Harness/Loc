@@ -11,7 +11,16 @@ export function gatewayExample(): string {
   );
   const end = model.indexOf("\n}\n\nlanguage Domain");
   if (end < 0) throw new Error("the example's system no longer ends before `language Domain`");
-  return `${model.slice(0, end)}
+  // Each gathered ui lists the gateway's apps on a page of its own.
+  const system = ["Backoffice", "Ops"].reduce(
+    (text, ui) => {
+      const at = text.indexOf("{", text.indexOf(`ui ${ui} `)) + 1;
+      return `${text.slice(0, at)}
+    page Launcher { route: "/apps" title: "Apps" body: Stack { Apps {} } }${text.slice(at)}`;
+    },
+    model.slice(0, end),
+  );
+  return `${system}
   deployable site {
     platform: gateway
     port: 8080

@@ -731,9 +731,6 @@ system DevPlatform {
             body: Stack {
                 Heading { "Build board", level: 2 },
                 Text { "Build status overview" },
-                // The apps the `site` gateway serves beside this one, fetched
-                // from the gateway at run time.
-                Apps {},
                 testid: "builds-board"
             }
         }

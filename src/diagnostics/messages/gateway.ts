@@ -12,6 +12,8 @@ export const segments = ["gateway"] as const;
 export const messages = {
   "loom.gateway-after-v1": (p: { name: unknown }) =>
     `Deployable '${p.name}' is a gateway, which is not part of version 1. Remove it and give each web deployable its own port.`,
+  "loom.gateway-after-v1#apps": (_p: Record<string, never>) =>
+    "`Apps {}` lists the apps of a gateway, which is not part of version 1. Remove it, or link the other app by its URL.",
   "loom.gateway-gathers-misplaced": (p: { name: unknown; platform: unknown; gateways: unknown }) =>
     `'gathers:' on deployable '${p.name}' (platform '${p.platform}') is only valid on a gateway deployable (${p.gateways}).`,
   "loom.gateway-gathers-missing": (p: { name: unknown }) =>

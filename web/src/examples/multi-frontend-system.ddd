@@ -32,20 +32,10 @@ system MultiFrontend {
   }
 
   ui Backoffice has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
-    page Launcher {
-      route: "/apps"
-      title: "Apps"
-      body: Stack { Apps {}, Text { "The apps behind this front door." } }
-    }
   }
 
   ui Ops has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
     framework: angular
-    page Launcher {
-      route: "/apps"
-      title: "Apps"
-      body: Stack { Apps {} }
-    }
   }
 
   ui Shop has scaffold(subdomains: [Catalog], api: [CatalogApi]) {

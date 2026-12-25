@@ -924,6 +924,8 @@ function checkPartlyOwnedHierarchies(ctx: BoundedContextIR, diags: LoomDiagnosti
       if (up === base) return true;
     return false;
   };
+  const named = (names: string[]): string =>
+    `${names.map((n) => `'${n}'`).join(", ")} ${names.length > 1 ? "are" : "is"}`;
   for (const base of ctx.aggregates) {
     if (!base.isAbstract || base.extendsAggregate) continue;
     const concretes = ctx.aggregates.filter((a) => !a.isAbstract && isUnder(a, base.name));
@@ -935,8 +937,8 @@ function checkPartlyOwnedHierarchies(ctx: BoundedContextIR, diags: LoomDiagnosti
       code: "loom.tenant-owned-partial-hierarchy",
       message: diagMessage("loom.tenant-owned-partial-hierarchy", {
         base: base.name,
-        owned,
-        shared,
+        owned: named(owned),
+        shared: named(shared),
       }),
       source: `${ctx.name}/${base.name}`,
       origin: base.origin,

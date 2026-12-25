@@ -12,7 +12,8 @@ import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { factsFor, gatewayPlatformNames } from "../../platform/metadata.js";
 import { API_BASE_PATH, GATEWAY_BASE_PATH } from "../../util/api-base.js";
-import type { Deployable, GatheredPart } from "../generated/ast.js";
+import { type Deployable, type GatheredPart, isBuilderCall, type Model } from "../generated/ast.js";
+import { modelContents } from "./model-contents.js";
 
 /** True when the deployable's platform gathers web deployables. */
 export function isGatewayPlatform(platform: string | undefined): boolean {
@@ -209,4 +210,15 @@ function checkGatheredPath(d: Deployable, part: GatheredPart, accept: Validation
       { node: part, property: "path", code: "loom.gateway-path-invalid" },
     );
   }
+}
+
+/** `Apps {}` lists the apps of a gateway, so it is refused with it. */
+export function checkAppsPrimitive(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model))
+    if (isBuilderCall(node) && node.type === "Apps")
+      accept("error", diagMessage("loom.gateway-after-v1#apps", {}), {
+        node,
+        property: "type",
+        code: "loom.gateway-after-v1",
+      });
 }
