@@ -102,7 +102,7 @@ system Gw {
     aggregate Product has crud { sku: string }
   } }
   api CatalogApi has routes(of: Catalog)
-  ui Back has pages(of: [CatalogApi]), home { }
+  ui Back { page Home { route: "/" body: Text { "Back office" } } }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: none }

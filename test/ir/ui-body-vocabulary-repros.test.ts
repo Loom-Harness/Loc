@@ -75,7 +75,13 @@ system Demo {
 const NESTED =
   'match await A.Order.reserve() { Order o => { match await A.Order.reserve() { Order p => { draftName := p.customerId } else => { draftName := "b" } } } else => { draftName := "u" } }';
 
-const CASES: readonly { site: string; src: string; code: string }[] = [
+const CASES: readonly {
+  site: string;
+  src: string;
+  code: string;
+  /** Other refusals the same source earns. */
+  also?: string[];
+}[] = [
   {
     site: "_walker/walker-core.ts#emitExpr$4",
     src: onePage("react", "body: Stack { Text { this.s } }"),
@@ -114,6 +120,7 @@ const CASES: readonly { site: string; src: string; code: string }[] = [
     site: "feliz/update-emit.ts#renderUpdateStmt$2",
     src: awaitPage("feliz", NESTED),
     code: "loom.ui-body-feature-unsupported",
+    also: ["loom.ui-call-api-shaped"],
   },
   {
     site: "flutter/riverpod-emit.ts#renderNotifierStmt",
@@ -128,6 +135,7 @@ const CASES: readonly { site: string; src: string; code: string }[] = [
     site: "flutter/riverpod-emit.ts#renderNotifierStmt$2",
     src: awaitPage("flutter", NESTED),
     code: "loom.ui-body-feature-unsupported",
+    also: ["loom.ui-call-api-shaped"],
   },
 ];
 
@@ -136,7 +144,7 @@ describe("frontend-body register repros — each is refused at `ddd parse`", () 
     it(`${c.site} → ${c.code}`, async () => {
       const report = await validate(c.src);
       const errors = report.diagnostics.filter((d) => d.severity === "error");
-      expect(errors.map((d) => d.code)).toEqual([c.code]);
+      expect(errors.map((d) => d.code)).toEqual([c.code, ...(c.also ?? [])]);
     });
   }
 

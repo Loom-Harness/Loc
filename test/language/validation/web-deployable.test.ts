@@ -39,7 +39,7 @@ describe("validator: web deployable", () => {
     expect(errors, errors.join("\n")).toEqual([]);
   });
 
-  it("accepts a scaffold-populated `ui:` binding", async () => {
+  it("accepts a macro-populated `ui:` binding", async () => {
     const { errors } = await parseString(`
       system S {
         subdomain M {
@@ -49,8 +49,7 @@ describe("validator: web deployable", () => {
         }
         api MApi has routes(of: M)
         ui WebApp has pages(of: [MApi]), home { }
-        deployable api { platform: node, contexts: [C], port: 3000, serves: none
-}
+        deployable api { platform: node, contexts: [C], port: 3000, serves: MApi }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
       }
     `);
@@ -63,7 +62,7 @@ describe("validator: web deployable", () => {
     );
     expect(
       errors.some(
-        (e) => /Web deployable 'web' must declare a 'ui:' binding/.test(e) && /scaffold/.test(e),
+        (e) => /Web deployable 'web' must declare a 'ui:' binding/.test(e) && /has pages\(of: /.test(e),
       ),
       errors.join("\n"),
     ).toBe(true);

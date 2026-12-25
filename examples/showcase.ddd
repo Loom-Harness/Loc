@@ -736,7 +736,7 @@ system DevPlatform {
                 MultilineField { "Notes", bind: notes },
                 SelectField { "Visibility", bind: vis, options: ["Private", "Public"] },
                 DestroyForm { ProjectsApi.destroyProject },
-                WorkflowForm { ProjectsApi.startregisterProject },
+                WorkflowForm { ProjectsApi.startRegisterProject },
                 QueryView {
                     of: ProjectsApi.listProjects(),
                     single: true,

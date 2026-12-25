@@ -1,4 +1,4 @@
-// Scaffolded-form semantics, one model on every frontend (#5212).
+// Scaffolded-form semantics, rendered on React.
 //
 // `Policy` carries one field of every form-field kind the shared form model
 // (`src/generator/_frontend/form-spec.ts`) classifies: scalars, money, date and
@@ -188,7 +188,7 @@ system FormSpecUi {
   }
   api CoverApi has routes(of: Cover)
 
-  ui WebApp has scaffold(subdomains: [Cover], api: [CoverApi]) {
+  ui WebApp has pages(of: [CoverApi]), home {
     __FRAMEWORK__
     // A refused `Action` or `DestroyForm` shows the server's message in a
     // toast and leaves the page as it was.
@@ -196,12 +196,12 @@ system FormSpecUi {
       route: "/lock-desk/:id"
       title: "Lock desk"
       body: QueryView {
-        of: CoverApi.Lock.byId(id),
+        of: CoverApi.getLockById(id: id),
         single: true,
         data: lock => Stack {
           Text { lock.label, testid: "lock-label" },
           Action { lock.bump },
-          DestroyForm { of: Lock }
+          DestroyForm { CoverApi.destroyLock }
         }
       }
     }

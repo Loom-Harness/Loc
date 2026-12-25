@@ -215,7 +215,7 @@ describe("fix-hints", () => {
   subdomain D { context Sales has handlers { aggregate Order has crud { total: int } } }
   api SalesApi has routes(of: D)
   api AdminApi has routes(of: D)
-  ui Web { page P { route: "/" body: Stack { Text { SalesApi.Order.all.isLoading }, Text { AdminApi.Order.all.isLoading } } } }
+  ui Web { page P { route: "/" body: Stack { Text { SalesApi.listOrder().isLoading }, Text { AdminApi.listOrder().isLoading } } } }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [st] serves: [SalesApi, AdminApi] port: 3000 }

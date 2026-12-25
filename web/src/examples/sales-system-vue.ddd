@@ -127,7 +127,7 @@ system SalesSystem {
 
   ui WebApp {
     framework: vue
-    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
+    page Home { route: "/" body: Heading { "Sales", level: 1 } }
   }
 
   storage primary { type: postgres }
@@ -171,16 +171,6 @@ system SalesSystem {
     expect(read.lines.length).toBe(1)
   }
 
-  test e2e "place and confirm an order through the UI" against webApp verifies TC-003 {
-    let prod = ui.products.create({ sku: "UI-WIDGET", price: { amount: money("5.00"), currency: "USD" } })
-    let cust = ui.customers.create({ name: "UI Buyer", email: "ui@buyer.test" })
-    let ord = ui.orders.create({ customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
-    ui.orders.addLine(ord, { productId: prod.id, qty: 2 })
-    ui.orders.confirm(ord)
-    let read = ui.orders.getById(ord)
-    expect(read.status).toBe("Confirmed")
-    expect(read.lines.length).toBe(1)
-  }
 }
 
 solution SOL-001 for US-001 {

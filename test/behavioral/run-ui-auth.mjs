@@ -7,8 +7,7 @@
 // `generated-{feliz,flutter}-build.yml`.  Neither proves the gate WORKS: that
 // the app's own `/auth/me` probe reaches a backend and decodes the principal,
 // that a `requires` page renders its body for one role and the Forbidden view
-// for another, that the Approve button tracks the role the backend itself
-// enforces.  The JSX frontends' runtime smoke (`test/e2e/auth-gate-ui-e2e`)
+// for another, and that the menu shows each role its own links.  The JSX frontends' runtime smoke (`test/e2e/auth-gate-ui-e2e`)
 // mocks `/auth/me` with no backend at all, and never ran on these two.
 //
 // This leg runs run-ui.mjs's topology — generate → build the frontend with its
@@ -18,8 +17,7 @@
 // DEV-STUB verifier registered.  The principal is chosen per browser context by
 // the `x-dev-claims` header, the behavioural tier's `DEV_CLAIMS`
 // mechanism (`cases.mjs`): every request the app makes carries it, so `/auth/me`
-// answers that principal from the real backend and the backend's own `requires`
-// on `approve` judges the same one the button mirrors.  Nothing is mocked on
+// answers that principal from the real backend.  Nothing is mocked on
 // the authenticated paths.  The one mock is the ANONYMOUS probe: the dev stub
 // authenticates every request by design, so "no session" is a `/auth/me` 401
 // fulfilled in the browser — the branch that renders the sign-in prompt.
@@ -27,8 +25,8 @@
 // Per frontend, the assertion surface differs the way run-ui-flutter.mjs
 // already established: Feliz renders DOM (roles and text), Flutter renders to a
 // canvas and is read through its semantics tree (accessible text).  Both render
-// the default navigation (Feliz's navbar, Flutter's drawer) with its per-link gates, so all four sites (session,
-// page guard, action, menu) are asserted on both.
+// the default navigation (Feliz's navbar, Flutter's drawer) with its per-link gates, so all three sites (session,
+// page guard, menu) are asserted on both.
 //
 // Usage:  npm ci (in this dir, once) ; node run-ui-auth.mjs [feliz] [flutter]
 //         (default: both)  FLUTTER=/path/to/flutter — SDK override
@@ -99,12 +97,10 @@ function build(fw, frontendDir) {
  *  semantics tree on and read the accessible text (innerText + aria-labels),
  *  polling until `until(text)` holds or the budget runs out — the chrome paints
  *  before the session probe resolves, so a single early sample proves nothing. */
-async function pageText(page, fw, until, { enable = true } = {}) {
+async function pageText(page, fw, until) {
   const deadline = Date.now() + 30_000;
   let text = "";
-  // Enabling is once per page: the engine removes the placeholder when the
-  // semantics tree comes on, so a second wait for it can only time out.
-  if (fw === "flutter" && enable) {
+  if (fw === "flutter") {
     await page.waitForFunction(() => !!document.querySelector("flt-semantics-placeholder"), null, {
       timeout: 120_000,
       polling: 250,
@@ -154,14 +150,12 @@ async function visit(browser, origin, fw, principal, path, until) {
  *  the branch it names AND that the app's session probe reached the backend
  *  (so a leg that silently fell back to the sign-in prompt cannot pass a
  *  "hidden" assertion by rendering nothing at all). */
-function probes(fw, jobId) {
+function probes(fw) {
   // An AUTHENTICATED probe must see the app itself: the probe answered 200 AND
   // the gate let the principal in.  The second half is not redundant — a
   // claims decoder that cannot read the answer (a wrong wire key) leaves the
   // app on the sign-in prompt behind a perfectly good 200, and every "X is
-  // hidden" assertion then passes on an empty page (measured: the seeded
-  // wrong-key mutation left the viewer's hidden-Approve probe green until this
-  // check existed).
+  // hidden" assertion then passes on an empty page.
   const sawSession = (v) => [
     ...(v.api.some((a) => a.path === "/api/auth/me" && a.status === 200)
       ? []
@@ -212,29 +206,6 @@ function probes(fw, jobId) {
         ...sawSession(v),
         ...(/Forbidden/.test(v.text) ? [] : ["'Forbidden' not rendered"]),
         ...(/Super Area/.test(v.text) ? ["'Super Area' leaked to admin"] : []),
-      ],
-    },
-    {
-      name: "action gate: admin sees Approve on the job page",
-      principal: PRINCIPAL.admin,
-      path: `/jobs/${jobId}`,
-      until: (t) => /Approve/.test(t),
-      check: (v) => [...sawSession(v), ...(/Approve/.test(v.text) ? [] : ["no Approve button"])],
-    },
-    {
-      name: "action gate: a viewer does not see Approve on the job page",
-      principal: PRINCIPAL.viewer,
-      path: `/jobs/${jobId}`,
-      // Hidden is only meaningful once the page has READ the job — wait for the
-      // app's own byId read, not for text that must never appear.
-      until: () => true,
-      settle: (v) => v.api.some((a) => a.path === `/api/jobs/${jobId}` && a.status === 200),
-      check: (v) => [
-        ...sawSession(v),
-        ...(v.api.some((a) => a.path === `/api/jobs/${jobId}` && a.status === 200)
-          ? []
-          : [`the job page never read /api/jobs/${jobId}`]),
-        ...(/Approve/.test(v.text) ? ["Approve shown to a viewer"] : []),
       ],
     },
       {
@@ -297,32 +268,6 @@ async function runFrontend(fw) {
     const origin = `http://127.0.0.1:${server.port}`;
     process.stdout.write(`    stack on :${server.port}\n`);
 
-    // The row the gated job page reads, created as admin over the same origin.
-    const created = await fetch(`${origin}/api/jobs`, {
-      method: "POST",
-      headers: { "content-type": "application/json", ...claimsHeader(PRINCIPAL.admin) },
-      body: JSON.stringify({ title: "Gate me", status: "new" }),
-    });
-    const createdText = await created.text();
-    if (created.status >= 300) throw new Error(`seed POST /api/jobs -> ${created.status}: ${createdText}`);
-    const jobId = JSON.parse(createdText).id;
-
-    // The backend half of the action gate, which the button mirrors: a viewer's
-    // approve is refused by the SERVER, an admin's lands.  Without this the
-    // button probes could pass against a backend that enforces nothing.
-    const approve = (p) =>
-      fetch(`${origin}/api/jobs/${jobId}/approve`, {
-        method: "POST",
-        headers: { "content-type": "application/json", ...claimsHeader(p) },
-        body: "{}",
-      }).then((r) => r.status);
-    const viewerStatus = await approve(PRINCIPAL.viewer);
-    results.push({
-      name: "backend: a viewer's approve is refused (403) — the gate the button mirrors is real",
-      status: viewerStatus === 403 ? "pass" : "fail",
-      error: viewerStatus === 403 ? "" : `expected 403, got ${viewerStatus}`,
-    });
-
     execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], {
       cwd: HERE,
       stdio: "pipe",
@@ -334,16 +279,10 @@ async function runFrontend(fw) {
         : {}),
       ...chromiumLaunchOptions(chromium.executablePath()),
     });
-    for (const p of probes(fw, jobId)) {
+    for (const p of probes(fw)) {
       let v;
       try {
         v = await visit(browser, origin, fw, p.principal, p.path, p.until);
-        if (p.settle) {
-          const deadline = Date.now() + 30_000;
-          while (!p.settle(v) && Date.now() < deadline) await v.page.waitForTimeout(250);
-          await v.page.waitForTimeout(500);
-          v.text = await pageText(v.page, fw, () => true, { enable: false });
-        }
         if (p.links) {
           // Feliz: DOM anchors.  Flutter: semantics nodes the engine marks as
           // links, whose name may ride `aria-label` rather than inner text.
@@ -366,42 +305,6 @@ async function runFrontend(fw) {
       }
     }
 
-    // And the admin's click goes through: the button is wired to the backend,
-    // not merely drawn.  Last, because it changes the row the probes read.
-    {
-      const name = "action gate: admin's Approve click reaches the backend and approves the job";
-      let v;
-      try {
-        v = await visit(browser, origin, fw, PRINCIPAL.admin, `/jobs/${jobId}`, (t) =>
-          /Approve/.test(t),
-        );
-        if (fw === "flutter") {
-          await v.page.locator("flt-semantics[role=button]", { hasText: "Approve" }).first().click();
-        } else {
-          await v.page.getByRole("button", { name: "Approve" }).click();
-        }
-        const deadline = Date.now() + 15_000;
-        while (
-          !v.api.some((a) => a.method === "POST" && a.path === `/api/jobs/${jobId}/approve`) &&
-          Date.now() < deadline
-        ) {
-          await v.page.waitForTimeout(250);
-        }
-        const post = v.api.find((a) => a.method === "POST" && a.path === `/api/jobs/${jobId}/approve`);
-        const row = await fetch(`${origin}/api/jobs/${jobId}`, {
-          headers: claimsHeader(PRINCIPAL.admin),
-        }).then((r) => r.json());
-        const why = [];
-        if (!post) why.push("the click issued no approve POST");
-        else if (post.status >= 300) why.push(`approve POST -> ${post.status}`);
-        if (row.status !== "approved") why.push(`job status is ${JSON.stringify(row.status)}`);
-        results.push({ name, status: why.length ? "fail" : "pass", error: why.join("; ") });
-      } catch (err) {
-        results.push({ name, status: "fail", error: String(err?.message ?? err) });
-      } finally {
-        await v?.context.close().catch(() => {});
-      }
-    }
     return { results };
   } finally {
     if (browser) await browser.close().catch(() => {});

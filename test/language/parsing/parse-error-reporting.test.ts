@@ -230,8 +230,8 @@ describe("F10 — no ComputedScopes warning on an unresolved reference", () => {
     // gate written against it would pass with the fix reverted.
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-f10-"));
     const file = path.join(dir, "main.ddd");
-    // `str` is not a type.  The `scaffold` macro's ref-list argument
-    // (`subdomains: [Sub]`) is resolved by the expander at
+    // `str` is not a type.  The `pages` macro's ref-list argument
+    // (`of: [SubApi]`) is resolved by the expander at
     // `DocumentState.IndexedContent` — before scope computation — so a
     // document carrying ANY unresolved reference makes the linker warn, once
     // per probe.

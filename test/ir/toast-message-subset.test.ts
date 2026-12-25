@@ -58,7 +58,8 @@ system RtShop {
   storage primary { type: postgres }
   resource st { for: Fulfillment, kind: state, use: primary }
   api FulfillmentApi has routes(of: Shipping)
-  ui WebApp has pages(of: [FulfillmentApi]), home {
+  ui WebApp {
+    page Home { route: "/" body: Text { "Orders" } }
     on Fulfillment.OrderPlaced(e) { ${toast} }
   }
   deployable backend {

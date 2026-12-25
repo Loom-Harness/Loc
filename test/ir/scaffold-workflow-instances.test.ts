@@ -1,12 +1,12 @@
-// Scaffold + expansion for observable workflow instances
-// (workflow-instance-visibility.md): a correlation-bearing workflow covered by
-// `scaffold` gets read-only `<Wf>InstancesList` / `<Wf>InstanceDetail` pages,
-// whose bodies expand to QueryView trees over `<Wf>.instances.all` /
-// `<Wf>.instances.byId(id)`.
+// The pages of observable workflow instances (workflow-instance-visibility.md):
+// a correlation-bearing workflow an api routes gets read-only
+// `<Wf>InstancesList` / `<Wf>InstanceDetail` pages, which read the api's
+// instance operations.
 
 import { describe, expect, it } from "vitest";
 import type { ExprIR, PageIR } from "../../src/ir/types/loom-ir.js";
 import { classifyPage, type PageNameCtx } from "../../src/ir/util/page-kind.js";
+import { walkExprDeep } from "../../src/ir/util/walk.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -39,28 +39,16 @@ function uiPages(loom: Awaited<ReturnType<typeof buildLoomModel>>): PageIR[] {
   throw new Error("ui App not found");
 }
 
-/** Whether any node in the tree is a member access named `instances`
- *  (the `<Wf>.instances` root the instance hooks key off). */
-function hasInstancesMember(expr: ExprIR | undefined): boolean {
-  if (!expr) return false;
-  switch (expr.kind) {
-    case "member":
-      if (expr.member === "instances") return true;
-      return hasInstancesMember(expr.receiver);
-    case "method-call":
-      return hasInstancesMember(expr.receiver) || expr.args.some(hasInstancesMember);
-    case "call":
-      return expr.args.some(hasInstancesMember);
-    case "lambda":
-      return hasInstancesMember(expr.body);
-    case "binary":
-      return hasInstancesMember(expr.left) || hasInstancesMember(expr.right);
-    default:
-      return false;
-  }
+/** The api operations a page body calls. */
+function operationsCalled(expr: ExprIR | undefined): string[] {
+  const out: string[] = [];
+  walkExprDeep(expr, (e) => {
+    if (e.kind === "call" && e.callKind === "page-api-op") out.push(e.name);
+  });
+  return out;
 }
 
-describe("scaffold — observable workflow instance pages", () => {
+describe("pages(of:) — observable workflow instance pages", () => {
   it("synthesises InstancesList + InstanceDetail pages with conventional routes", async () => {
     const loom = await buildLoomModel(SRC);
     const pages = uiPages(loom);
@@ -106,6 +94,7 @@ describe("scaffold — observable workflow instance pages", () => {
             }
           }
         }
+        api SalesApi has routes(of: Sales)
         ui App has pages(of: [SalesApi]), home { }
       }
     
@@ -118,24 +107,22 @@ language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfi
     expect(names).toContain("FulfillmentWorkflow");
   });
 
-  it("expands the bodies to QueryView trees over `<Wf>.instances.*`", async () => {
+  it("reads the instances through the api operations that route them", async () => {
     const loom = await buildLoomModel(SRC);
     const pages = uiPages(loom);
     const list = pages.find((p) => p.name === "FulfillmentInstancesList")!;
     const detail = pages.find((p) => p.name === "FulfillmentInstanceDetail")!;
-    // No raw scaffold sentinel survives lowering; the `instances` member chain
-    // the detector/hooks key off is present in both expanded bodies.
-    expect(hasInstancesMember(list.body)).toBe(true);
-    expect(hasInstancesMember(detail.body)).toBe(true);
+    expect(operationsCalled(list.body)).toEqual(["listFulfillmentInstances"]);
+    expect(operationsCalled(detail.body)).toEqual(["getFulfillmentInstance"]);
     expect(list.emitPath).toBe("src/pages/workflows/fulfillment/instances.tsx");
     expect(detail.emitPath).toBe("src/pages/workflows/fulfillment/instance_detail.tsx");
   });
 });
 
-describe("the scaffolded pages inherit the gate their route is guarded by", () => {
+describe("the written pages inherit the gate their route is guarded by", () => {
   // The workflow HEADER gate guards `GET /workflows/<wf>/instances[/{id}]`
   // (M-T3.15 §A2) — the exact routes these pages read.  Without propagation
-  // the scaffold emits an UNGATED page over a gated route: the client fires
+  // the macro emits an UNGATED page over a gated route: the client fires
   // the read and eats a 403 instead of rendering its own denial, and any
   // menu-derived nav link to it (which reads the PAGE's gate, not the
   // route's) stays visible to a principal the backend refuses.
@@ -154,6 +141,7 @@ describe("the scaffolded pages inherit the gate their route is guarded by", () =
           }
         }
       }
+      api SalesApi has routes(of: Sales)
       ui App has pages(of: [SalesApi]), home { }
     }
   
@@ -223,7 +211,7 @@ language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfi
     }
   });
 
-  it("leaves an UNGATED scaffold ungated", async () => {
+  it("leaves an UNGATED workflow ungated", async () => {
     const loom = await buildLoomModel(SRC);
     for (const p of uiPages(loom)) expect(p.requires).toBeUndefined();
   });

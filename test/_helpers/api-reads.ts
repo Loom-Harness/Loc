@@ -22,7 +22,7 @@ function apiForms(src: string, api: string): string {
     )
     .replace(
       /\b(WorkflowForm)(\s*[({]\s*)runs:\s*(\w+)/g,
-      (_m, form: string, open: string, wf: string) => `${form}${open}${api}.start${wf}`,
+      (_m, form: string, open: string, wf: string) => `${form}${open}${api}.start${upper(wf)}`,
     )
     .replace(
       /\b(OperationForm)(\s*[({]\s*)of:\s*(\w+),\s*op:\s*(\w+)/g,

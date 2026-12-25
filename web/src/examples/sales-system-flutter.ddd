@@ -151,7 +151,7 @@ system SalesSystem {
   }
 
   ui WebApp {
-    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
+    page Home { route: "/" body: Heading { "Sales", level: 1 } }
   }
 
   storage primary { type: postgres }

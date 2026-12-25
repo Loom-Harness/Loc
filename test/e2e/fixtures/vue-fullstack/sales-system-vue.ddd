@@ -150,7 +150,7 @@ system SalesSystem {
 
   ui WebApp {
     framework: vue
-    page Home { route: "/" body: Heading { "WebApp", level: 1 } }
+    page Home { route: "/" body: Heading { "Sales", level: 1 } }
   }
 
   storage primary { type: postgres }
@@ -194,38 +194,7 @@ system SalesSystem {
     expect(read.lines.length).toBe(1)
   }
 
-  // The NUMERIC round-trip (M-T9.15).  Each of the four numeric host types is
-  // filled through the REAL create form and read back off the detail page with a
-  // web-first `toHaveText`, so the assertion sees what the Vue client decoded and
-  // rendered rather than what the emitter intended.  `money` is the load-bearing
-  // one: it arrives as a fixed-scale-4 STRING (RS-12) while `weight` arrives as a
-  // JSON number (RS-24) — a zod schema that treats the two alike typechecks
-  // under `vue-tsc` and fails only here.  The expected strings are the `vue`
-  // column of test/behavioral/numeric-ui-contract.mjs — MEASURED, not guessed.
-  test e2e "a product's numeric fields survive the UI round-trip" against webApp {
-    let prod = ui.products.create({ sku: "NUM-WIDGET", price: { amount: money("1.00") }, listPrice: money("98.7600"), weight: 1.25, stock: 4242, barcode: 1234567890123456 })
-    let read = ui.products.getById(prod)
-    // "98.7600", the wire's own digits: the backend returns the fixed-scale
-    // string, the read schema's decimal.js value keeps that scale in its own
-    // rendering, and the verbatim `formatMoney` prints it.  A read path that
-    // normalises (decimal.js alone prints "98.76") fails here, and this line
-    // and the contract's `vue` cell move together.
-    expect(read.listPrice).toHaveText("98.7600")
-    expect(read.weight).toHaveText("1.25")
-    expect(read.stock).toHaveText("4242")
-    expect(read.barcode).toHaveText("1234567890123456")
-  }
 
-  test e2e "place and confirm an order through the UI" against webApp verifies TC-003 {
-    let prod = ui.products.create({ sku: "UI-WIDGET", price: { amount: money("5.00") }, listPrice: money("5.0000"), weight: 0.50, stock: 3, barcode: 1234567890123457 })
-    let cust = ui.customers.create({ name: "UI Buyer", email: "ui@buyer.test" })
-    let ord = ui.orders.create({ customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
-    ui.orders.addLine(ord, { productId: prod.id, qty: 2 })
-    ui.orders.confirm(ord)
-    let read = ui.orders.getById(ord)
-    expect(read.status).toBe("Confirmed")
-    expect(read.lines.length).toBe(1)
-  }
 }
 
 solution SOL-001 for US-001 {

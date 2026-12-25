@@ -32,9 +32,7 @@ describe("validator: self-hosting frontend deployables require `ui:`", () => {
       }
     `);
     expect(
-      errors.some(
-        (e) => /Feliz deployable 'web' must declare a 'ui:' binding/.test(e) && /scaffold/.test(e),
-      ),
+      errors.some((e) => /Feliz deployable 'web' must declare a 'ui:' binding/.test(e)),
       errors.join("\n"),
     ).toBe(true);
   });
@@ -48,10 +46,7 @@ describe("validator: self-hosting frontend deployables require `ui:`", () => {
       }
     `);
     expect(
-      errors.some(
-        (e) =>
-          /Flutter deployable 'web' must declare a 'ui:' binding/.test(e) && /scaffold/.test(e),
-      ),
+      errors.some((e) => /Flutter deployable 'web' must declare a 'ui:' binding/.test(e)),
       errors.join("\n"),
     ).toBe(true);
   });

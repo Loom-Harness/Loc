@@ -404,7 +404,7 @@ system S {
   }
 }`);
 
-  it.each(["decl", "routes", "list"])("renames a subdomain from the %s site", async (spot) => {
+  it.each(["decl", "routes"])("renames a subdomain from the %s site", async (spot) => {
     const result = await renameAt(
       source((s) => (s === spot ? "<|>" : "")),
       "Selling",
@@ -420,6 +420,6 @@ system S {
       position: doc.textDocument.positionAt(text.indexOf("Sales {")),
       context: { includeDeclaration: true },
     });
-    expect(refs.map((r) => doc.textDocument.getText(r.range))).toEqual(["Sales", "Sales", "Sales"]);
+    expect(refs.map((r) => doc.textDocument.getText(r.range))).toEqual(["Sales", "Sales"]);
   });
 });
