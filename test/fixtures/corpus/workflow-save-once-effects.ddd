@@ -80,46 +80,46 @@ system WorkflowSaveOnceEffects {
   }
 
   test e2e "a handler saves a row once and delivers what each call's tail owes" against d {
-    let c = api.counters.create({ label: "main", n: 0, total: 0 })
-    api.counters.create({ label: "other", n: 0, total: 0 })
-    let before = api.counters.getById(c)
+    let c = ShopApi.createCounter(label: "main", n: 0, total: 0)
+    ShopApi.createCounter(label: "other", n: 0, total: 0)
+    let before = ShopApi.getCounterById(id: c.id)
 
-    api.shop.bumpAll({ c: c.id })
+    ShopApi.bumpAll(c: c.id)
 
-    let after = api.counters.getById(c)
+    let after = ShopApi.getCounterById(id: c.id)
     expect(after.n).toBe(112)
     expect(after.total.value).toBe(336)
     // One save, one version step, for six calls.
     expect(after.rowVersion).toBe(before.rowVersion + 1)
     // Both events reached the reactor, each with the count of its own call.
-    let tallies = api.tallies.all()
+    let tallies = ShopApi.listTallies()
     expect(tallies.total).toBe(2)
-    expect(api.recordBump.instances().count()).toBe(1)
-    api.recordBump.instance(c)
+    expect(ShopApi.listRecordBumpInstances().items.count()).toBe(1)
+    ShopApi.getRecordBumpInstance(id: c.id)
 
     // The rest of the derived surface, so every route the fixture serves has
     // a caller.  Each operation route writes on its own.
-    api.counters.bump(c, {})
-    api.counters.add(c, { by: 1 })
-    api.counters.reprice(c, { per: 1 })
-    let direct = api.counters.getById(c)
+    ShopApi.bumpCounter(id: c.id)
+    ShopApi.addCounter(id: c.id, by: 1)
+    ShopApi.repriceCounter(id: c.id, per: 1)
+    let direct = ShopApi.getCounterById(id: c.id)
     expect(direct.n).toBe(114)
     expect(direct.rowVersion).toBe(after.rowVersion + 3)
-    api.counters.update(c, { label: "main", n: 0, total: 0 })
-    let extra = api.tallies.create({ counter: c.id, n: 0 })
-    let read = api.tallies.getById(extra)
+    ShopApi.updateCounter(id: c.id, label: "main", n: 0, total: 0)
+    let extra = ShopApi.createTally(counter: c.id, n: 0)
+    let read = ShopApi.getTallyById(id: extra.id)
     expect(read.n).toBe(0)
-    api.tallies.update(extra, { counter: c.id, n: 5 })
-    api.tallies.destroy(extra)
-    let spare = api.counters.create({ label: "spare", n: 0, total: 0 })
-    api.counters.destroy(spare)
-    expect(api.counters.all().total).toBe(2)
+    ShopApi.updateTally(id: extra.id, counter: c.id, n: 5)
+    ShopApi.destroyTally(id: extra.id)
+    let spare = ShopApi.createCounter(label: "spare", n: 0, total: 0)
+    ShopApi.destroyCounter(id: spare.id)
+    expect(ShopApi.listCounters().total).toBe(2)
   }
 
   test e2e "the handler's one save leaves one audit entry, after the create's" against d {
-    let c = api.counters.create({ label: "main", n: 0, total: 0 })
-    api.shop.bumpAll({ c: c.id })
-    let trail = api.counters.history(c)
+    let c = ShopApi.createCounter(label: "main", n: 0, total: 0)
+    ShopApi.bumpAll(c: c.id)
+    let trail = ShopApi.getCounterHistory(id: c.id)
     expect(trail.total).toBe(2)
   }
 }

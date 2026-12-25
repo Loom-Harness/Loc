@@ -52,37 +52,37 @@ system TenantSourceRung {
   test e2e "a member enters by the membership, giving no reason" against d {
     as { id: "ann", tenantId: "none" }
     in { tenant: acme }
-    let n = api.notes.create({ text: "hello" })
-    expect(api.notes.getById(n).text).toBe("hello")
+    let n = PeopleApi.createNote(text: "hello")
+    expect(PeopleApi.getNoteById(id: n.id).text).toBe("hello")
     in { tenant: globex }
-    expect(api.notes.create({ text: "nope" })).toThrow(403)
+    expect(PeopleApi.createNote(text: "nope")).toThrow(403)
   }
 
   test e2e "a rung caller who is a member of nothing enters with a reason" against d {
     as { id: "sam", tenantId: "support" }
     in { tenant: acme, reason: "ticket 42" }
-    let n = api.notes.create({ text: "from support" })
-    expect(api.notes.getById(n).text).toBe("from support")
+    let n = PeopleApi.createNote(text: "from support")
+    expect(PeopleApi.getNoteById(id: n.id).text).toBe("from support")
     in { tenant: acme }
-    expect(api.notes.getById(n)).toThrow(400)
+    expect(PeopleApi.getNoteById(id: n.id)).toThrow(400)
   }
 
   test e2e "an invited person enters with a verified e-mail, and not without one" against d {
     as { id: "ivy", tenantId: "none", email: "ivy@example.com", emailVerified: false }
     in { tenant: acme }
-    expect(api.notes.create({ text: "too early" })).toThrow(403)
+    expect(PeopleApi.createNote(text: "too early")).toThrow(403)
     as { id: "ivy", tenantId: "none", email: "ivy@example.com", emailVerified: true }
     in { tenant: acme }
-    let n = api.notes.create({ text: "first note" })
-    expect(api.notes.getById(n).text).toBe("first note")
+    let n = PeopleApi.createNote(text: "first note")
+    expect(PeopleApi.getNoteById(id: n.id).text).toBe("first note")
   }
 
   test e2e "a caller with neither enters no tenant, with a reason or without" against d {
     as { id: "eve", tenantId: "none" }
     in { tenant: acme }
-    expect(api.notes.create({ text: "nope" })).toThrow(403)
+    expect(PeopleApi.createNote(text: "nope")).toThrow(403)
     in { tenant: acme, reason: "ticket 43" }
-    expect(api.notes.create({ text: "nope" })).toThrow(403)
+    expect(PeopleApi.createNote(text: "nope")).toThrow(403)
   }
 }
 

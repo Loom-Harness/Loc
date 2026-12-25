@@ -50,10 +50,10 @@ describe("one name rule", () => {
         "node",
         "operation history() { }\n operation all() { }",
         `test e2e "t" against d {
-          let c = api.docs.create({ title: "x" })
-          api.docs.history(c)
-          api.docs.all(c)
-          let rows = api.docs.all()
+          let c = A.createDoc(title: "x")
+          A.historyDoc(id: c.id)
+          A.allDoc(id: c.id)
+          let rows = A.listDocs()
           expect(rows.total).toBe(1)
         }`,
       ),
@@ -61,6 +61,6 @@ describe("one name rule", () => {
     const spec = [...files].find(([path]) => path.startsWith("e2e/") && path.endsWith(".test.ts"));
     expect(spec?.[1]).toMatch(/post\(`[^`]*\/history`/);
     expect(spec?.[1]).toMatch(/post\(`[^`]*\/all`/);
-    expect(spec?.[1]).toMatch(/getQuery\(`[^`]*\/docs`/);
+    expect(spec?.[1]).toMatch(/get\(`[^`]*\/docs`/);
   });
 });

@@ -53,12 +53,18 @@
       "method": "GET",
       "path": "/api/projections/order_lines",
       "status": 200,
-      "body": [
-        {
-          "code": "#A2",
-          "tag": "t-A2!"
-        }
-      ]
+      "body": {
+        "items": [
+          {
+            "code": "#A2",
+            "tag": "t-A2!"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
     },
     {
       "seq": 5,

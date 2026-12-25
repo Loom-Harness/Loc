@@ -70,8 +70,8 @@ system MacroShop {
 
   // api e2e — crud create + read-back proves the generated write+read routes.
   test e2e "crud create emits a working POST + GET round-trip" against d {
-    let p = api.products.create({ name: "Widget", price: 9.99 })
-    let read = api.products.getById(p)
+    let p = CatalogApi.createProduct(name: "Widget", price: 9.99)
+    let read = CatalogApi.getProductById(id: p.id)
     expect(read.name).toBe("Widget")
 
     // The `update` third of the crud triple, which had no caller — the
@@ -79,8 +79,8 @@ system MacroShop {
     // destroy lifecycle from the field declarations, and only the create half
     // was ever driven.  `POST /api/products/{id}/update` (204, no body) writes
     // both synthesised params.
-    api.products.update(p, { name: "Widget-2", price: 19.99 })
-    let updated = api.products.getById(p)
+    CatalogApi.updateProduct(id: p.id, name: "Widget-2", price: 19.99)
+    let updated = CatalogApi.getProductById(id: p.id)
     expect(updated.name).toBe("Widget-2")
     expect(updated.price).toBe(19.99)
 
@@ -88,12 +88,12 @@ system MacroShop {
     // synthesises (`DELETE /api/products/{id}`, 204), and the collection root
     // that shows the row leaving.  `Product` is the control for `Item` below —
     // same macro family, opposite deletion story.
-    let listed = api.products.all()
+    let listed = CatalogApi.listProducts()
     expect(listed.items.length).toBe(1)
     expect(listed.total).toBe(1)
-    api.products.destroy(p)
-    expect(api.products.getById(p)).toThrow(404)
-    let empty = api.products.all()
+    CatalogApi.destroyProduct(id: p.id)
+    expect(CatalogApi.getProductById(id: p.id)).toThrow(404)
+    let empty = CatalogApi.listProducts()
     expect(empty.items.length).toBe(0)
     expect(empty.total).toBe(0)
   }
@@ -111,25 +111,25 @@ system MacroShop {
   // operations but dropped the capability's filter passes every compile gate,
   // answers 204 to `softDelete()`, and then keeps serving the row.
   test e2e "softDelete hides the row from every read, and restore cannot reach it" against d {
-    let it = api.items.create({ label: "L1" })
-    let read = api.items.getById(it)
+    let it = CatalogApi.createItem(label: "L1")
+    let read = CatalogApi.getItemById(id: it.id)
     expect(read.label).toBe("L1")
-    let listed = api.items.all()
+    let listed = CatalogApi.listItems()
     expect(listed.items.length).toBe(1)
     expect(listed.total).toBe(1)
 
     // The `update` the macro DOES emit under `updateOnly:` — driven here so the
     // one operation crud contributes to this aggregate has a caller on the
     // same row the lifecycle then removes.
-    api.items.update(it, { label: "L2" })
-    let renamed = api.items.getById(it)
+    CatalogApi.updateItem(id: it.id, label: "L2")
+    let renamed = CatalogApi.getItemById(id: it.id)
     expect(renamed.label).toBe("L2")
 
     // SOFT DELETE.  The row stays in the table; every read must stop seeing it,
     // including the count beside the page.
-    api.items.softDelete(it)
-    expect(api.items.getById(it)).toThrow(404)
-    let hidden = api.items.all()
+    CatalogApi.softDeleteItem(id: it.id)
+    expect(CatalogApi.getItemById(id: it.id)).toThrow(404)
+    let hidden = CatalogApi.listItems()
     expect(hidden.items.length).toBe(0)
     expect(hidden.total).toBe(0)
 
@@ -159,13 +159,13 @@ system MacroShop {
     // should scope an operation's load at all, and `softDeletable` and
     // `tenantOwned` want opposite answers from the same mechanism.  Reported
     // for disposition rather than fixed in a coverage change.
-    expect(api.items.restore(it)).toThrow(404)
+    expect(CatalogApi.restoreItem(id: it.id)).toThrow(404)
     // WANTED, once the filter/load interaction is decided:
-    //   api.items.restore(it)
-    //   let restored = api.items.getById(it)
+    //   CatalogApi.restoreItem(id: it.id)
+    //   let restored = CatalogApi.getItemById(id: it.id)
     //   expect(restored.label).toBe("L2")
-    expect(api.items.getById(it)).toThrow(404)
-    let stillHidden = api.items.all()
+    expect(CatalogApi.getItemById(id: it.id)).toThrow(404)
+    let stillHidden = CatalogApi.listItems()
     expect(stillHidden.items.length).toBe(0)
     expect(stillHidden.total).toBe(0)
   }

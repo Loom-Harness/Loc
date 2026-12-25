@@ -186,6 +186,22 @@
     {
       "seq": 14,
       "method": "POST",
+      "path": "/api/workflows/settling",
+      "status": 200,
+      "body": {
+        "at": "<timestamp>",
+        "fee": {
+          "amount": "1.5000",
+          "since": "<timestamp>"
+        },
+        "left": "8.5000",
+        "note": null,
+        "type": "Receipt"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
       "path": "/api/accounts",
       "status": 201,
       "body": {
@@ -193,7 +209,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 16,
       "method": "POST",
       "path": "/api/workflows/hold",
       "status": 200,
@@ -208,7 +224,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
       "method": "GET",
       "path": "/api/workflows/hold/instances/{id}",
       "status": 200,
@@ -222,7 +238,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "GET",
       "path": "/api/workflows/hold/instances",
       "status": 200,
@@ -252,21 +268,21 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 19,
       "method": "POST",
       "path": "/api/accounts/{id}/charge",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "POST",
       "path": "/api/accounts/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 20,
+      "seq": 21,
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
@@ -310,14 +326,14 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 22,
       "method": "DELETE",
       "path": "/api/accounts/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 22,
+      "seq": 23,
       "method": "PATCH",
       "path": "/api/accounts",
       "status": 405,
@@ -331,7 +347,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 24,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -345,7 +361,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 25,
       "method": "POST",
       "path": "/api/accounts",
       "status": 400,
@@ -359,7 +375,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 26,
       "method": "GET",
       "path": "/api/workflows/hold/instances/{id}",
       "status": 404,
@@ -373,7 +389,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 27,
       "method": "POST",
       "path": "/api/accounts/{id}/charge",
       "status": 422,

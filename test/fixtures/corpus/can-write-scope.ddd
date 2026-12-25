@@ -48,27 +48,27 @@ system CanWriteScope {
 
   test e2e "a permission query answers no where the write answers not found" against d {
     as { id: "ann", tenantId: "acme", role: "admin" }
-    let c = api.cases.create({ title: "Leak" })
-    expect(api.cases.canRemarkCase({ id: c.id }).allowed).toBe(true)
-    expect(api.cases.doorsOf(c).remark).toBe(true)
-    expect(api.cases.doorsOf(c).close).toBe(true)
+    let c = CareApi.createCase(title: "Leak")
+    expect(CareApi.canRemarkCase(id: c.id).allowed).toBe(true)
+    expect(CareApi.doorsOf(id: c.id).remark).toBe(true)
+    expect(CareApi.doorsOf(id: c.id).close).toBe(true)
 
     as { id: "bea", tenantId: "acme", role: "auditor" }
-    expect(api.cases.getById(c).title).toBe("Leak")
-    expect(api.cases.canRemarkCase({ id: c.id }).allowed).toBe(false)
-    expect(api.cases.doorsOf(c).remark).toBe(false)
-    expect(api.cases.doorsOf(c).close).toBe(false)
-    expect(api.cases.remark(c, { text: "Drip" })).toThrow(404)
+    expect(CareApi.getCaseById(id: c.id).title).toBe("Leak")
+    expect(CareApi.canRemarkCase(id: c.id).allowed).toBe(false)
+    expect(CareApi.doorsOf(id: c.id).remark).toBe(false)
+    expect(CareApi.doorsOf(id: c.id).close).toBe(false)
+    expect(CareApi.remarkCase(id: c.id, text: "Drip")).toThrow(404)
 
     // The gate still counts for a caller who may write the row.
     as { id: "ann", tenantId: "acme", role: "admin" }
-    api.cases.close(c)
-    expect(api.cases.canRemarkCase({ id: c.id }).allowed).toBe(false)
-    expect(api.cases.doorsOf(c).close).toBe(true)
+    CareApi.closeCase(id: c.id)
+    expect(CareApi.canRemarkCase(id: c.id).allowed).toBe(false)
+    expect(CareApi.doorsOf(id: c.id).close).toBe(true)
 
     // A row the caller cannot read stays not found.
     as { id: "cy", tenantId: "globex", role: "admin" }
-    expect(api.cases.canRemarkCase({ id: c.id })).toThrow(404)
+    expect(CareApi.canRemarkCase(id: c.id)).toThrow(404)
   }
 }
 

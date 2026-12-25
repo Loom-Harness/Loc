@@ -10,13 +10,5 @@
     "python",
     "vanilla"
   ],
-  "note": "The frozen backends refuse a route that starts a workflow with `loom.target-frozen-unsupported` (`route:workflowStart@api`).",
-  "apiCaller": {
-    "//": "The workflow routes the fixture runs; not-lifted workflow-route class.",
-    "unattributed": [
-      "api.hold.run (no such aggregate)",
-      "api.pay.run (no such aggregate)",
-      "api.pick.run (no such aggregate)"
-    ]
-  }
+  "note": "The frozen backends refuse a route that starts a workflow with `loom.target-frozen-unsupported` (`route:workflowStart@api`)."
 }

@@ -17,10 +17,7 @@
       "route:POST /api/jobs/{id}/update": "crudishUpdate",
       "route:DELETE /api/jobs/{id}": "destroy",
       "route:GET /api/jobs": "autoFindAll"
-    },
-    "unattributed": [
-      "api.jobReaders.list (no such aggregate)"
-    ]
+    }
   },
   "behavioural": {
     "xfail": {
