@@ -6,6 +6,7 @@ hatch-result-values.ddd d/money-api/routes.ts handler-impl ledger/forgets-handle
 hatch-result-values.ddd d/money-api/routes.ts handler-impl ledger/maybe-quote-handler-impl
 hatch-result-values.ddd d/money-api/routes.ts handler-impl ledger/paying-row-handler-impl
 hatch-result-values.ddd d/money-api/routes.ts handler-impl ledger/priced-handler-impl
+hatch-result-values.ddd d/money-api/routes.ts handler-impl ledger/quote-list-handler-impl
 hatch-result-values.ddd d/money-api/routes.ts handler-impl ledger/quote-or-handler-impl
 hatch-result-values.ddd d/money-api/routes.ts handler-impl ledger/quote-page-handler-impl
 hatch-result-values.ddd d/money-api/routes.ts handler-impl ledger/quoted-handler-impl

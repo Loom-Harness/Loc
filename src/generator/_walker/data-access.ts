@@ -23,7 +23,9 @@
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type { ExprIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
+import { upperFirst } from "../../util/naming.js";
 import { type DetectedApiCall, tryDetectApiHook } from "./api-hook-detector.js";
+import { wholeListLocal } from "./js-target-helpers.js";
 import type { DataBinding } from "./target.js";
 import type { WalkContext } from "./walker-core.js";
 
@@ -66,6 +68,9 @@ export interface BindOptions {
   /** Bind the operation's per-call hook (`use<Op><Agg>At()`): it takes no id at the hoist, and the
    *  invocation names the record (`mutateAsync({ id, input })`). */
   perCall?: boolean;
+  /** Bind the list's read of every page (`use<Agg>Options()`), whose `data` is
+   *  the bare array of all rows. */
+  everyRow?: boolean;
 }
 
 /** Bind `access` for this body through the target and record the binding.
@@ -78,18 +83,25 @@ export function bindAccess(
   opts: BindOptions = {},
 ): DataBinding {
   const bound = ctx.target.bindDataAccess(moneyTypedArgs(access, ctx), renderArg, ctx);
-  const binding = opts.perCall
+  const binding = opts.everyRow
     ? {
         ...bound,
-        varName: `${bound.varName}At`,
-        hookName: `${bound.hookName}At`,
+        varName: wholeListLocal(access.aggregateName),
+        hookName: `use${upperFirst(access.aggregateName)}Options`,
         argsRendered: [] as string[],
       }
-    : opts.bindingArgs !== undefined
-      ? { ...bound, argsRendered: opts.bindingArgs }
-      : opts.shapeFindArgs === false
-        ? bound
-        : shapeFindArgs(access, bound, ctx);
+    : opts.perCall
+      ? {
+          ...bound,
+          varName: `${bound.varName}At`,
+          hookName: `${bound.hookName}At`,
+          argsRendered: [] as string[],
+        }
+      : opts.bindingArgs !== undefined
+        ? { ...bound, argsRendered: opts.bindingArgs }
+        : opts.shapeFindArgs === false
+          ? bound
+          : shapeFindArgs(access, bound, ctx);
   recordBinding(binding, ctx);
   return binding;
 }

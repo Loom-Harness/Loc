@@ -349,6 +349,23 @@ function declaredIn(t: Token, s: Scan): Scope | undefined {
   return { from: s.groups[list]!.start, to: bodyEnd(s, body, s.groups[list]!.parent, /[,;]/) };
 }
 
+// An author's binding that wears a name an emitter also writes by hand — `db`,
+// `events` — is emitted as `authorLocal(name)`.  `spellLocals` settles it: the
+// name itself where its scope holds no other use of the word, numbered
+// (`events2`) where the emitter's own parameter, local or import is read there.
+// The emitter's side keeps its name, so no emitter has to know which names the
+// model wrote.
+
+/** The number that marks an author's binding apart from an emitter's counter. */
+const AUTHOR = 99;
+const AUTHOR_LOCAL = new RegExp(`__([A-Za-z]\\w*?)__${AUTHOR}`, "g");
+
+/** The reserved spelling of an author's binding called `name`. */
+export const authorLocal = (name: string): string => `__${name}__${AUTHOR}`;
+
+/** `text` with each author's spelling read as the name the model wrote. */
+const authored = (text: string): string => text.replace(AUTHOR_LOCAL, "$1");
+
 /** A name the build tool substitutes (`__APP_BASENAME__`) is not one. */
 export const RESERVED_LOCAL = /^_{2,}[A-Za-z]\w*(?<!_)$/;
 
@@ -450,9 +467,13 @@ export function respell(src: string): Spelling {
     const scope = declaredIn(t, s);
     return scope ? [{ name: t.name, scope, word: "" }] : [];
   });
-  if (declarations.length === 0) return { reserved: src, text: src, edits: [] };
   const inside = (at: number, scope: Scope): boolean => at >= scope.from && at <= scope.to;
-  for (const [n, d] of declarations.entries()) {
+  // The model's names are settled first, so an emitter's temporary of the same
+  // word is the one that is numbered.
+  const authorsFirst = [...declarations].sort(
+    (a, b) => Number(authored(b.name) !== b.name) - Number(authored(a.name) !== a.name),
+  );
+  for (const [n, d] of authorsFirst.entries()) {
     const taken = new Set<string>();
     for (
       let i = firstAt(s.tokens, d.scope.from);
@@ -461,7 +482,7 @@ export function respell(src: string): Spelling {
     )
       if (use(s.tokens[i]!) === "name" || use(s.tokens[i]!) === "shorthand")
         taken.add(s.tokens[i]!.name);
-    for (const other of declarations.slice(0, n))
+    for (const other of authorsFirst.slice(0, n))
       if (inside(other.scope.from, d.scope) || inside(d.scope.from, other.scope))
         taken.add(other.word);
     const word = wordFor(d.name);
@@ -477,7 +498,10 @@ export function respell(src: string): Spelling {
       .filter((d) => d.name === t.name && inside(t.start, d.scope))
       .sort((a, b) => b.scope.from - a.scope.from)[0];
     if (!owner) continue;
-    const text = use(t) === "shorthand" ? `${t.name}: ${owner.word}` : owner.word;
+    // `{ x }` reads the binding under the key the model wrote.
+    const key = authored(t.name);
+    const text =
+      use(t) !== "shorthand" || key === owner.word ? owner.word : `${key}: ${owner.word}`;
     edits.push({ start: t.start, end: t.start + t.name.length, text });
   }
   // A comment that names a local follows it.
@@ -488,6 +512,12 @@ export function respell(src: string): Spelling {
       const start = from + m.index;
       edits.push({ start, end: start + m[0].length, text: owner.word });
     }
+  // What no declaration in the module owns is read under the name as written:
+  // a key or a member, a string, and a binding another emitter declares plain.
+  const edited = new Set(edits.map((e) => e.start));
+  for (const m of src.matchAll(AUTHOR_LOCAL))
+    if (!edited.has(m.index))
+      edits.push({ start: m.index, end: m.index + m[0].length, text: m[1]! });
   edits.sort((a, b) => a.start - b.start);
   let out = "";
   let at = 0;

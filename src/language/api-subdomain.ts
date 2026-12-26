@@ -4,7 +4,14 @@
 
 import { projectNodes } from "./composed-roots.js";
 import { headerCalls } from "./decl-header.js";
-import { type Api, isMacroArgRef, isSubdomain, type Subdomain } from "./generated/ast.js";
+import {
+  type Api,
+  type BoundedContext,
+  isBoundedContext,
+  isMacroArgRef,
+  isSubdomain,
+  type Subdomain,
+} from "./generated/ast.js";
 
 /** The name of the subdomain `api` covers whole, or `undefined`. */
 export function apiCoveredSubdomainName(api: Api): string | undefined {
@@ -20,4 +27,19 @@ export function apiCoveredSubdomain(api: Api): Subdomain | undefined {
   return projectNodes(api)
     .filter(isSubdomain)
     .find((s) => s.name === name);
+}
+
+/** The contexts an api routes: the subdomain its `has routes(of: S)` names, plus the context of
+ *  every explicit route it declares.  The routes' contexts are matched by name: scoping reads this
+ *  before the routes are linked. */
+export function apiContexts(api: Api): BoundedContext[] {
+  const out: BoundedContext[] = [...(apiCoveredSubdomain(api)?.contexts ?? [])];
+  const named = new Set(
+    (api.routes ?? []).map((r) => (r.target ?? r.sends)?.context?.$refText).filter(Boolean),
+  );
+  if (named.size === 0) return out;
+  for (const node of projectNodes(api)) {
+    if (isBoundedContext(node) && named.has(node.name) && !out.includes(node)) out.push(node);
+  }
+  return out;
 }

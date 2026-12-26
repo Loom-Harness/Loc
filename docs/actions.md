@@ -146,7 +146,7 @@ action cancel(o: Order) {
 ```ddd
 action place() {
   match await SalesApi.createOrder(code: code) {
-    Order id o => { made := o }
+    Order id o => { navigate(OrderDetail(o)) }
     else => { message := "Not placed" }
   }
 }
@@ -168,7 +168,7 @@ const place = useAction(async () => {
   }
   if (answer) {
     const o = answer.value.id;
-    setMade(o);
+    navigate(("/orders/" + String(o)));
   } else {
     setMessage("Not placed");
   }

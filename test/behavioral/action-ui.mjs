@@ -157,6 +157,13 @@ export async function actionProbe(page, origin) {
       if (name !== `by ${control}`) throw new Error(`'${made}' names a record called ${name}`);
     });
   }
+  await check("a create opens the page of the new record", async () => {
+    await writes("opened");
+    await at("open").click();
+    await page.waitForURL(/\/claim\//, { timeout: 5000 });
+    const made = new URL(page.url()).pathname.split("/").pop();
+    if (made === id || (await nameOf(made)) !== "opened") throw new Error(`the page is ${page.url()}`);
+  });
   await check("a refused create runs `else`", async () => {
     await writes();
     await page.route(/\/api\/seats$/, UNNAMED[0][1]);

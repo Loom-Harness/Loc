@@ -407,7 +407,7 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
       withApi(
         `action go() { toast("x") }`,
         ``,
-        `body: Stack { Table { rows: Order.all(), Column { "Code", o => Text { o.code } } } }`,
+        `body: Stack { Table { rows: Order.all(1, 50), Column { "Code", o => Text { o.code } } } }`,
       ),
     );
     expect(diags).not.toContain("loom.effect-in-lambda");

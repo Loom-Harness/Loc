@@ -50,7 +50,7 @@ describe("Table polish props", () => {
   it("striped: true adds `striped` to the <Table> opening tag", async () => {
     const files = await buildAndGenerate(
       ordersTableBody(
-        `Table { rows: SalesApi.Order.all, striped: true, Column { "ID", o => o.id } }`,
+        `Table { rows: SalesApi.Order.all(1, 50), striped: true, Column { "ID", o => o.id } }`,
       ),
     );
     const tsx = files.get("web/src/pages/orders-list.tsx")!;
@@ -62,7 +62,7 @@ describe("Table polish props", () => {
   it("highlight: true adds `highlightOnHover`", async () => {
     const files = await buildAndGenerate(
       ordersTableBody(
-        `Table { rows: SalesApi.Order.all, highlight: true, Column { "ID", o => o.id } }`,
+        `Table { rows: SalesApi.Order.all(1, 50), highlight: true, Column { "ID", o => o.id } }`,
       ),
     );
     const tsx = files.get("web/src/pages/orders-list.tsx")!;
@@ -72,7 +72,7 @@ describe("Table polish props", () => {
   it("sticky: true adds `stickyHeader`", async () => {
     const files = await buildAndGenerate(
       ordersTableBody(
-        `Table { rows: SalesApi.Order.all, sticky: true, Column { "ID", o => o.id } }`,
+        `Table { rows: SalesApi.Order.all(1, 50), sticky: true, Column { "ID", o => o.id } }`,
       ),
     );
     const tsx = files.get("web/src/pages/orders-list.tsx")!;
@@ -82,7 +82,7 @@ describe("Table polish props", () => {
   it("all three style toggles combine without losing ordering", async () => {
     const files = await buildAndGenerate(
       ordersTableBody(
-        `Table { rows: SalesApi.Order.all, striped: true, highlight: true, sticky: true, Column { "ID", o => o.id } }`,
+        `Table { rows: SalesApi.Order.all(1, 50), striped: true, highlight: true, sticky: true, Column { "ID", o => o.id } }`,
       ),
     );
     const tsx = files.get("web/src/pages/orders-list.tsx")!;
@@ -93,7 +93,7 @@ describe("Table polish props", () => {
     const files = await buildAndGenerate(
       ordersTableBody(
         `Table {
-          rows: SalesApi.Order.all,
+          rows: SalesApi.Order.all(1, 50),
           rowTestid: r => "orders-row-" + r.id,
           Column { "ID", o => o.id }
         }`,
@@ -109,7 +109,7 @@ describe("Table polish props", () => {
     const files = await buildAndGenerate(
       ordersTableBody(
         `Table {
-          rows: SalesApi.Order.all,
+          rows: SalesApi.Order.all(1, 50),
           rowTestid: r => "orders-row-" + r.id,
           onRowClick: openRow,
           Column { "ID", o => o.id }
@@ -124,7 +124,7 @@ describe("Table polish props", () => {
 
   it("Table without style props still emits the baseline shape", async () => {
     const files = await buildAndGenerate(
-      ordersTableBody(`Table { rows: SalesApi.Order.all, Column { "ID", o => o.id } }`),
+      ordersTableBody(`Table { rows: SalesApi.Order.all(1, 50), Column { "ID", o => o.id } }`),
     );
     const tsx = files.get("web/src/pages/orders-list.tsx")!;
     // No extra style props on <Table>; just the open tag.

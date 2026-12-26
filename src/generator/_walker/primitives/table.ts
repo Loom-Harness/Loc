@@ -29,6 +29,8 @@ import {
   slugify,
   stringNamed,
 } from "../shared/args.js";
+import { choosesElements } from "../shared/cell-body.js";
+import { viewOverDirectRead } from "../shared/direct-read.js";
 import { cellRowAggregate, extendRowScope, isMoneyField } from "../shared/row-field-type.js";
 import type { ClientPagingResult, ClientPagingSpec, PagerChrome, StateRef } from "../target.js";
 import type { WalkContext } from "../walker-core.js";
@@ -42,6 +44,7 @@ import {
   testidAttr,
   walk,
 } from "../walker-core.js";
+import { emitQueryView } from "./controls.js";
 
 /** `t()` returns a `string`, so the interpolation seam is told so — the two
  *  targets that read `exprType` then skip the redundant coercion around an
@@ -74,6 +77,8 @@ export function emitTable(
   const override = ctx.target.renderTable?.(call, ctx, depth);
   if (override != null) return override;
   const rowsArg = namedArgValue(call, "rows");
+  const view = viewOverDirectRead(call, rowsArg, ctx);
+  if (view) return emitQueryView(view, ctx, depth);
   let rowsExpr = rowsArg ? emitExpr(rowsArg, ctx) : "[]";
   // The bound rows expression before any sort/slice wrapping.  Sort and slice
   // both preserve nothing about it except count (sort reorders, slice narrows),
@@ -411,7 +416,7 @@ function emitColumn(
     const childCtx: WalkContext = extendRowScope(ctx, accessorArg.param, rowVar, rowAggregate);
     const body = accessorArg.body;
     if (body) {
-      if (body.kind === "call") {
+      if (body.kind === "call" || choosesElements(body, childCtx)) {
         // A cell renders exactly ONE value into the row — never a sequence.
         cellJsx = walk(body, childCtx, depth, "value");
       } else if (body.kind === "literal" && body.lit === "string") {

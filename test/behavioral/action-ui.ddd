@@ -110,6 +110,9 @@ system ActionUi {
           else => { said := "not made" }
         }
       }
+      action open() {
+        match await DeskApi.createSeat(name: word) { Seat id s => { navigate(Claim(s)) } }
+      }
       action add() {
         match await DeskApi.addSeat(name: word) { Seat id s => { said := `added {string(s)}` } }
       }
@@ -149,6 +152,7 @@ system ActionUi {
       body: Stack {
         Field { "Word", bind: word, testid: "word" },
         Button { "Create", onClick: create, testid: "create" },
+        Button { "Open", onClick: open, testid: "open" },
         Button { "Add", onClick: add, testid: "add" },
         Button { "Count", onClick: count, testid: "count" },
         Button { "Rename", onClick: rename, testid: "rename" },

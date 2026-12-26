@@ -70,6 +70,7 @@ import * as roles from "./messages/roles.js";
 import * as routes from "./messages/routes.js";
 import * as sensitivity from "./messages/sensitivity.js";
 import * as snapshot from "./messages/snapshot.js";
+import * as store from "./messages/store.js";
 import * as system from "./messages/system.js";
 import * as tenancy from "./messages/tenancy.js";
 import * as testing from "./messages/testing.js";
@@ -109,6 +110,7 @@ export const MESSAGE_FAMILIES = {
   migration,
   sensitivity,
   snapshot,
+  store,
   routes,
   system,
   backends,
@@ -150,6 +152,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...migration.messages,
   ...sensitivity.messages,
   ...snapshot.messages,
+  ...store.messages,
   ...routes.messages,
   ...system.messages,
   ...backends.messages,

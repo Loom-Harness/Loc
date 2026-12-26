@@ -107,6 +107,7 @@ import {
   pagedRunSortColumns,
   pagedRunSortDefault,
   pagesInReadOrder,
+  writtenPageControls,
 } from "../ir/util/paged-run.js";
 import { wholeTableAggregates } from "../ir/util/projection-aggregate.js";
 import { responseWireFor } from "../ir/util/response-wire.js";
@@ -159,6 +160,12 @@ const INT32 = { minimum: -2147483648, maximum: 2147483647 };
 const UUID_PATTERN =
   "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";
 const UUID: Schema = { type: "string", format: "uuid", pattern: UUID_PATTERN };
+/** An id a live backend answers; a frozen one publishes a plain string. */
+const answeredId = (used: Used): Schema =>
+  used.uuidGuids ? { type: "string", format: "uuid" } : { type: "string" };
+/** A read row's key: an id, or the text of any other key type. */
+const rowKey = (t: TypeIR, used: Used): Schema =>
+  t.kind === "id" ? answeredId(used) : { type: "string" };
 const FILE_REF: Schema = {
   type: "object",
   properties: {
@@ -240,7 +247,7 @@ function schemaFor(t: TypeIR, dir: Direction, used: Used): Schema {
     case "primitive":
       return primitiveSchema(info.primitive as string, dir, used);
     case "id":
-      return dir === "response" ? { type: "string" } : UUID;
+      return dir === "response" ? answeredId(used) : UUID;
     case "enum":
       used.enums.add(info.base);
       return ref(info.base);
@@ -285,7 +292,7 @@ function primitiveSchema(name: string, dir: Direction, used: Used): Schema {
     case "date":
       return response ? { type: "string" } : { type: "string", format: "date" };
     case "guid":
-      return used.uuidGuids && !response ? UUID : { type: "string" };
+      return response ? answeredId(used) : used.uuidGuids ? UUID : { type: "string" };
     case "json":
       return {};
     case "File":
@@ -351,7 +358,7 @@ function unionSchema(members: readonly UnionMember[], used: Used): Schema {
         required.push("value");
       } else if (m.shape === "record") {
         for (const f of m.fields) {
-          const s: Schema = f.isId ? { type: "string" } : schemaFor(f.type, "response", used);
+          const s: Schema = f.isId ? answeredId(used) : schemaFor(f.type, "response", used);
           properties[f.name] = f.masked ? nullableAnswer(s, used.live) : s;
           if (!f.optional && !f.masked && f.type.kind !== "optional") required.push(f.name);
         }
@@ -377,7 +384,7 @@ interface Used {
    *  backend's reference is unchanged. */
   live: boolean;
   /** The deployable's server refuses a `guid` input that is no uuid, and says
-   *  `format: uuid` for it (a frozen backend does neither). */
+   *  `format: uuid` for it and for every id it answers (a frozen backend does neither). */
   uuidGuids: boolean;
 }
 
@@ -522,7 +529,7 @@ function successResponse(op: ApiOperationIR, doc: Document): Record<string, Sche
     const name = SCHEMA_NAMES.createResponse(op.aggregate);
     publish(doc, name, {
       type: "object",
-      properties: { id: { type: "string" } },
+      properties: { id: answeredId(doc.used) },
       required: ["id"],
     });
     return { 201: { description: "Created", content: json(ref(name)) } };
@@ -791,6 +798,12 @@ function explicitRoutes(
           ).filter((p) => !ownOrder || (p.name !== "sort" && p.name !== "dir")),
         );
       }
+      const controls = new Set(writtenPageControls(h, ctx).map((c) => c.name));
+      parameters.push(
+        ...pagingParameters({ type: "string", default: "" }, doc.used.live).filter((p) =>
+          controls.has(p.name as string),
+        ),
+      );
       const operation: Schema = { tags: [api.name], operationId: camelId(opHandler(h.name)) };
       if (parameters.length > 0) operation.parameters = parameters;
       const body = paged ? [] : slots.filter((s) => s.source === "body");
@@ -884,7 +897,7 @@ function explicitRoutes(
         const name = SCHEMA_NAMES.createResponse(success.idOf);
         publish(doc, name, {
           type: "object",
-          properties: { id: { type: "string" } },
+          properties: { id: answeredId(doc.used) },
           required: ["id"],
         });
         delete responses[200];
@@ -1097,7 +1110,7 @@ function rowSchema(fields: readonly WireField[], doc: Document): Schema {
   const required: string[] = [];
   for (const f of fields) {
     properties[f.name] =
-      f.source === "id" ? { type: "string" } : schemaFor(f.type, "response", doc.used);
+      f.source === "id" ? rowKey(f.type, doc.used) : schemaFor(f.type, "response", doc.used);
     if (f.source === "id") required.push(f.name);
   }
   return { type: "object", properties, required };
@@ -1160,7 +1173,7 @@ function queryRowSchema(p: ProjectionIR, doc: Document): Schema {
       inner.kind === "enum" ? doc.used.ctx.enums.find((x) => x.name === inner.name) : undefined;
     const s: Schema =
       f.source === "id"
-        ? { type: "string" }
+        ? rowKey(f.type, doc.used)
         : e
           ? { type: "string", enum: [...e.values] }
           : schemaFor(f.type, "response", doc.used);
@@ -1180,7 +1193,7 @@ function instanceSchemas(wf: WorkflowIR, doc: Document): void {
   const required: string[] = [];
   for (const f of rows) {
     properties[f.name] =
-      f.source === "id" ? { type: "string" } : schemaFor(f.type, "response", doc.used);
+      f.source === "id" ? rowKey(f.type, doc.used) : schemaFor(f.type, "response", doc.used);
     if (f.source === "id" || (!f.optional && f.type.kind !== "optional")) required.push(f.name);
   }
   publish(doc, SCHEMA_NAMES.instanceResponse(wf.name), { type: "object", properties, required });

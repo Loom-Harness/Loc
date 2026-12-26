@@ -298,11 +298,11 @@ export type ExprIR =
     | {
         kind: "paren";
         inner: ExprIR;
-        /** Set on the parenthesised conjunction a permission query `can o.op()`
-         *  lowers to: the aggregate and operation whose gates it answers.  The
-         *  gates are inlined, so this is the one place the query's target
-         *  survives lowering (`src/ir/util/handler-action.ts` reads it). */
-        can?: { readonly aggName: string; readonly op: string };
+        /** The conjunction of gates a permission query `can o.op()` lowers to:
+         *  the one place the query's target survives lowering.  `row` is the local
+         *  holding the row, absent for a lambda's parameter: the operation loads
+         *  that row through the write scope, which no gate states. */
+        can?: { readonly aggName: string; readonly op: string; readonly row?: string };
         /** Written `exposed(…)`: the author accepts that a masked value inside
          *  leaves by this exit.  Read by the label flow only
          *  (`src/ir/enrich/mask-flow.ts`); every target renders the grouping. */

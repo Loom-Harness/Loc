@@ -40,6 +40,22 @@ system PagedUiSystem {
         }
       }
     }
+    // A grid sorts, filters and pages in the browser: its view reads every
+    // page of the list, so a row past the first page is found and counted.
+    page WidgetGrid {
+      route: "/widget-grid"
+      body: QueryView {
+        of: CatalogApi.listWidgets(),
+        error: Alert { "The list could not be read" },
+        data: rows => Stack {
+          Text { rows.total, testid: "grid-total" },
+          DataGrid { rows: rows, pageSize: 25, testid: "widget-grid",
+            Column { "Name", o => o.name, sortable: true, filterable: true },
+            Column { "Rank", o => o.rank, sortable: true }
+          }
+        }
+      }
+    }
   }
 
   deployable api {

@@ -48,7 +48,7 @@ import {
   isUi,
   isValueObject,
 } from "../generated/ast.js";
-import { unpagedTable } from "../paged-table.js";
+import { unpagedDirectRead, unpagedTable } from "../paged-table.js";
 import {
   containmentType,
   envForNode,
@@ -101,6 +101,13 @@ export function checkBindableInputArgs(model: Model, accept: ValidationAcceptor)
 export function checkUnpagedTables(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!isBuilderCall(node)) continue;
+    const direct = unpagedDirectRead(node);
+    if (direct)
+      accept(
+        "error",
+        diagMessage("loom.table-paged-read#direct", { read: direct.$cstNode?.text ?? "" }),
+        { node: direct, code: "loom.table-paged-read" },
+      );
     const site = unpagedTable(node);
     if (!site) continue;
     const read = site.read.$cstNode?.text ?? "";

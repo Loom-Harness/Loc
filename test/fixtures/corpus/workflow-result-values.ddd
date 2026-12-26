@@ -26,6 +26,14 @@ system WorkflowResultValues {
         }
       }
 
+      workflow Pick {
+        create(a: Account id, b: Account id, first: bool): Account or Declined {
+          let x = Account.get(a)
+          let y = Account.get(b)
+          return first ? x : y
+        }
+      }
+
       workflow Hold transactional {
         holdOf: Account id
         amount: money
@@ -87,6 +95,13 @@ system WorkflowResultValues {
     expect(MoneyApi.startHold(account: a.id, amt: "99.5")).toThrow(409)
   }
 
+  test e2e "a workflow answers the account its condition picks" against d {
+    let a = MoneyApi.createAccount(owner: "Eve", balance: "1")
+    let b = MoneyApi.createAccount(owner: "Fay", balance: "2")
+    expect(MoneyApi.startPick(a: a.id, b: b.id, first: true).owner).toBe("Eve")
+    expect(MoneyApi.startPick(a: a.id, b: b.id, first: false).owner).toBe("Fay")
+  }
+
   test e2e "a route that starts a workflow answers its result" against d {
     let a = MoneyApi.createAccount(owner: "Cy", balance: "10")
     let paid = MoneyApi.settling(account: a.id, amt: "2.5", at: "2026-01-02T03:04:05Z")
@@ -113,4 +128,4 @@ system WorkflowResultValues {
   }
 }
 
-language Domain { term Account { plural: Accounts }  term Hold { plural: Holds }  term Pay { plural: Pays }  term Settling { plural: Settlings } }
+language Domain { term Account { plural: Accounts }  term Hold { plural: Holds }  term Pay { plural: Pays }  term Pick { plural: Picks }  term Settling { plural: Settlings } }

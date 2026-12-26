@@ -6,6 +6,7 @@
 // macros and the top-level composer share one source of truth.
 
 import { AstUtils } from "langium";
+import { apiContexts } from "../../../language/api-subdomain.js";
 import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import {
@@ -19,7 +20,7 @@ import {
   isSubdomain,
   type Projection,
 } from "../../../language/generated/ast.js";
-import { apiContexts, apisRouting } from "../../../language/scaffold-api.js";
+import { apisRouting } from "../../../language/scaffold-api.js";
 import { apisOfUi } from "../../../language/ui-apis.js";
 import { uiReadsThroughApis } from "../../../language/ui-hosts.js";
 import { isMoneyTypeRef } from "../../../util/money-algebra.js";

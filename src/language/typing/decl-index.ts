@@ -35,6 +35,7 @@ import type {
   EntityPart,
   EnumDecl,
   EventDecl,
+  ForStmt,
   FunctionDecl,
   Model,
   PayloadDecl,
@@ -83,7 +84,13 @@ import {
 import { languageOf } from "../language-terms.js";
 import { localDeclarations } from "../local-decl.js";
 import { routeContextRef, routeHandlerName, routeStartCreate } from "../route-target.js";
-import { boundAggregate, type TenancyDecl, tenancyAt, tenancyDecls } from "../tenancy-scope.js";
+import {
+  boundAggregate,
+  type TenancyDecl,
+  tenancyAt,
+  tenancyDecls,
+  tenantLoopRegistry,
+} from "../tenancy-scope.js";
 
 export interface DeclKinds {
   aggregate: Aggregate;
@@ -415,6 +422,11 @@ export class DeclIndex {
       this.membershipEntries.size > 0 ||
       (this.composedIndex?.hasTenantMembership(from) ?? false)
     );
+  }
+
+  /** The registry a `for` lists every tenant of (`for o in Org.all()`). */
+  tenantLoopRegistry(loop: ForStmt): Aggregate | undefined {
+    return tenantLoopRegistry(loop, this.tenancies);
   }
 
   /** The ambient resource handles serving `ctx` (`resource X { for: ctx }`). */

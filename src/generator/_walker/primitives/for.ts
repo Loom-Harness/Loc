@@ -10,10 +10,12 @@
 import type { ExprIR } from "../../../ir/types/loom-ir.js";
 import { giveUp } from "../give-up.js";
 import { lambdaArg, namedArgValue, positionalArgs } from "../shared/args.js";
+import { viewOverDirectRead } from "../shared/direct-read.js";
 import { cellRowAggregate, extendRowScope } from "../shared/row-field-type.js";
 import type { ChildSlot } from "../target.js";
 import type { WalkContext } from "../walker-core.js";
 import { emitExpr, enterScope, propagateChildFlags, targetIdent, walk } from "../walker-core.js";
+import { emitQueryView } from "./controls.js";
 
 /** `For { each: <coll>, empty?: <markup>, <item> => <markup> }`.
  *
@@ -57,6 +59,8 @@ export function emitFor(
       `For: missing 'each:' collection expression (e.g. For { each: orders, o => … })`,
     );
   }
+  const view = viewOverDirectRead(call, collArg, ctx);
+  if (view) return emitQueryView(view, ctx, depth);
   // Item renderer: first positional lambda, else a `render:` named lambda.
   const itemLam =
     positionals.find((a): a is ExprIR & { kind: "lambda" } => a.kind === "lambda") ??

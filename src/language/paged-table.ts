@@ -123,6 +123,31 @@ export function unpagedTable(table: BuilderCall): UnpagedTable | undefined {
   return { table, rows, view, of, read, data, aggregate };
 }
 
+/** The list read `table` takes its rows from directly, with no page and no
+ *  pager (`Table { rows: SalesApi.listOrders(), … }`): it shows the first page
+ *  only, as the same read in a `QueryView` does.  No `data:` binding holds the
+ *  page count, so there is no paged form to write in place. */
+export function unpagedDirectRead(table: BuilderCall): PostfixChain | undefined {
+  if (table.type !== "Table") return undefined;
+  if (entry(table, "page") || entry(table, "serverPaged")) return undefined;
+  const rows = entry(table, "rows");
+  const read = rows && argumentlessRead(rows.value);
+  if (!read) return undefined;
+  const typing = typingFor(read);
+  const type = typing.synthAt(read);
+  const row =
+    type?.kind === "generic" && type.ctor === "paged"
+      ? type.arg
+      : type?.kind === "array" && type.pagedMeta
+        ? type.element
+        : undefined;
+  if (row?.kind !== "record" || row.shape.of !== "aggregate") return undefined;
+  const last = read.suffixes[read.suffixes.length - 1];
+  if (!implicitAllPaged(row.shape.ref) || !isMemberSuffix(last)) return undefined;
+  const lists = last.member === "all" || last.member === typing.index.listCall(row.shape.ref.name);
+  return lists ? read : undefined;
+}
+
 /** The page or component whose `state` a paged table writes. */
 function stateHost(node: AstNode): Page | Component | undefined {
   return (
