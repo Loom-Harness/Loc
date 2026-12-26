@@ -26,6 +26,7 @@ import {
   manifestDefects,
   type PackDefect,
   type PackInspection,
+  unwrittenPrimitives,
 } from "./pack-defects.js";
 
 /** Names of the repo-root template directories that supply
@@ -269,6 +270,7 @@ export function inspectPackDir(
     format: isKnownPackFormat(read.manifest.format ?? "tsx")
       ? (read.manifest.format ?? "tsx")
       : undefined,
+    unwritten: unwrittenPrimitives(read.manifest),
     defects: [
       ...read.defects,
       ...manifestDefects(read.manifest, read.sources, read.sharedSources, options).filter(

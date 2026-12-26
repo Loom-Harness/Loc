@@ -60,6 +60,13 @@ export function hasPermissionQuery(op: Operation): boolean {
   return !op.private && op.when !== undefined && gateReadParams(op).size === 0;
 }
 
+/** True when the api's scaffold writes `op`'s permission query, which a page may
+ *  ask: the query answers from the row alone, so a gate that reads other rows
+ *  leaves the operation without one and its submit decides. */
+export function hasWrittenPermissionQuery(op: Operation): boolean {
+  return hasPermissionQuery(op) && !gatesReadRepository(op);
+}
+
 /** True when one of `op`'s gates (its `requires` gates and its `when`) holds an
  *  `exists` quantifier: the operation's own HTTP handler reads the quantified
  *  repository to evaluate it, so no other body may call the operation.  The AST

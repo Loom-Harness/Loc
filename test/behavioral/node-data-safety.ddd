@@ -1,6 +1,8 @@
 // Node behaviour that the frozen backends are not rendered: an `X id[]` as a
 // set, a fold reading the column it writes, a reactor saving a parent before
-// the rows under it (bound under the names the emitter writes itself), and `has crud` on a subtype writing inherited fields.
+// the rows under it (bound under the names the emitter writes itself), `has crud` on a subtype writing inherited fields,
+// a `match` on a named union, a projection without fields read through a handler, and an operation whose `when` looks up
+// other rows (it has no permission query).
 system NodeDataSafety {
   subdomain Core {
     context Core has handlers {
@@ -12,6 +14,26 @@ system NodeDataSafety {
         other: string?
         derived edge: bool = [Start, Join].contains(kind)
         derived after: bool = note > other
+        operation pair() when exists Stage as s where s.other == this.other && s.id != this.id { note := "paired" }
+      }
+      // --- shorthand-projection-rows ---
+      projection Listed { from Stage as s where s.note == "listed" }
+      queryHandler ListedStages(): Listed paged { let rows = Listed.all()  return rows }
+      // --- named-union-match ---
+      payload Raise { by: int }
+      payload Lower { to: int }
+      payload Change = Raise or Lower
+      aggregate Dial is optimisticallyConcurrent {
+        at: int
+        create(at: int) { }
+        operation turn(to: int) { at := to }
+      }
+      commandHandler Adjust(dial: Dial id, change: Change) {
+        let d = Dial.get(dial)
+        match change { Raise r => { d.turn(d.at + r.by) }  Lower l => { d.turn(l.to) } }
+      }
+      queryHandler Preview(change: Change): int {
+        return match change { Raise r => r.by, Lower l => 0 - l.to }
       }
       // --- ref-collection-set ---
       aggregate Profile is optimisticallyConcurrent, has crud {
@@ -96,7 +118,11 @@ system NodeDataSafety {
     }
   }
 
-  api CoreApi has routes(of: Core)
+  api CoreApi has routes(of: Core) {
+    route GET "/listed_stages" -> Core.ListedStages
+    route POST "/adjust" -> Core.Adjust
+    route POST "/preview" -> Core.Preview
+  }
   storage primary { type: postgres }
   resource coreState { for: Core, kind: state, use: primary, inheritanceUsing: { Unit: sharedTable } }
   deployable d {
@@ -114,6 +140,33 @@ system NodeDataSafety {
     let b = CoreApi.createStage(kind: Action, note: "b")
     expect(CoreApi.getStageById(id: b.id).edge).toBe(false)
     expect(CoreApi.getStageById(id: b.id).after).toBe(false)
+  }
+  test e2e "a handler answers the rows of a projection without fields" against d {
+    CoreApi.createStage(kind: Start, note: "left out")
+    let kept = CoreApi.createStage(kind: Join, note: "listed")
+    expect(CoreApi.listListed().total).toBe(1)
+    let page = CoreApi.listedStages()
+    expect(page.total).toBe(1)
+    expect(page.items.first().id).toBe(kept.id)
+    expect(page.items.first().note).toBe("listed")
+  }
+  test e2e "an operation gated by other rows is decided when it is called" against d {
+    let one = CoreApi.createStage(kind: Join, note: "1", other: "pair")
+    expect(CoreApi.pairStage(id: one.id)).toThrow(409)
+    CoreApi.createStage(kind: Join, note: "2", other: "pair")
+    CoreApi.pairStage(id: one.id)
+    expect(CoreApi.getStageById(id: one.id).note).toBe("paired")
+  }
+  test e2e "a match takes the arm of a named union's variant" against d {
+    let dial = CoreApi.createDial(at: 5)
+    CoreApi.adjust(dial: dial.id, change: { type: "Raise", by: 3 })
+    expect(CoreApi.getDialById(id: dial.id).at).toBe(8)
+    CoreApi.adjust(dial: dial.id, change: { type: "Lower", to: 2 })
+    expect(CoreApi.getDialById(id: dial.id).at).toBe(2)
+    CoreApi.turnDial(id: dial.id, to: 4)
+    expect(CoreApi.listDials().items.first().at).toBe(4)
+    expect(CoreApi.preview(change: { type: "Raise", by: 3 })).toBe(3)
+    expect(CoreApi.preview(change: { type: "Lower", to: 2 })).toBe(0 - 2)
   }
   test e2e "appending a held member leaves the set unchanged" against d {
     let ann = CoreApi.createProfile(handle: "ann")
@@ -186,4 +239,5 @@ language Domain {
   term Source { plural: Sources }
   term Last { plural: Lasts }
   term Stage { plural: Stages }
+  term Dial { plural: Dials }
 }

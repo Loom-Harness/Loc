@@ -37,6 +37,10 @@ export interface PackDefect {
 export interface PackInspection {
   format?: PackFormat;
   defects: PackDefect[];
+  /** Primitive templates a pack made from a frozen one may leave out
+   *  (`POST_FREEZE_PRIMITIVES`) and this one does: a defect only for a ui that
+   *  renders through one of them. */
+  unwritten?: readonly string[];
 }
 
 /** Look a `design:` value up and report what is wrong with the pack it

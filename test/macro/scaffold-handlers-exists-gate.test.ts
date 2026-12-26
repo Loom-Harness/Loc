@@ -1,7 +1,7 @@
 // `handlers` over an operation gated by a repository-reading `exists`:
 // no `can<Op><Agg>` permission-query handler is minted for it, because a handler
-// body answers from the row alone, which an `exists` gate does not.  The
-// derived `can_<op>` probe keeps serving it.
+// body answers from the row alone, which an `exists` gate does not.  On node such
+// an operation has no permission query, and its submit decides.
 
 import { readFileSync } from "node:fs";
 import { AstUtils } from "langium";

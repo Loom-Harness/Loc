@@ -20,7 +20,10 @@ import * as path from "node:path";
 import { URI } from "langium";
 import { NodeFileSystem } from "langium/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { parseProject } from "../../src/cli/project.js";
+import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
+import { generateSystemsFromLoom } from "../../src/system/index.js";
 import { diagText } from "../_helpers/diagnostics.js";
 
 const UNKNOWN_SUBDOMAIN = /references unknown Subdomain/;
@@ -118,5 +121,46 @@ describe("cross-file scaffold ref-list resolution", () => {
     // The component's file lands later: the page must re-validate and clear.
     await open("lib.ddd", `component Banner { body: Text { "hi" } }\n`);
     expect(errors("main.ddd", UNKNOWN_BUILDER)).toEqual([]);
+  });
+});
+
+describe("a ui in a file of its own", () => {
+  const UI = "ui Web has pages(of: [SalesApi]), home { framework: react }";
+  const model = (ui: string) => `system Shop {
+  subdomain Sales { context Orders has handlers {
+    aggregate Item has crud { name: string }
+    event Asked { sku: string }
+    workflow Restock { sku: string  create(sku: string) { emit Asked { sku: sku } } }
+  } }
+  api SalesApi has routes(of: Sales)
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
+  ${ui}
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web { SalesApi: api }, port: 3001 }
+}`;
+
+  it("generates the app it does beside its deployable", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-xfile-ui-"));
+    try {
+      const generate = async (name: string, main: string, ui?: string) => {
+        const at = path.join(dir, name);
+        fs.mkdirSync(at);
+        if (ui) fs.writeFileSync(path.join(at, "ui.ddd"), ui);
+        fs.writeFileSync(path.join(at, "main.ddd"), main);
+        const project = await parseProject(path.join(at, "main.ddd"));
+        expect(project.diagnostics.filter((d) => d.includes(" error: "))).toEqual([]);
+        const errors = validateLoomModel(project.loom).filter((d) => d.severity === "error");
+        expect(errors).toEqual([]);
+        return generateSystemsFromLoom(project.loom).files;
+      };
+      const one = await generate("one", model(UI));
+      const split = await generate("split", `import "./ui.ddd"\n${model("")}`, UI);
+      const pages = [...one].filter(([p]) => p.startsWith("web/src/"));
+      expect(pages.length).toBeGreaterThan(10);
+      expect([...split].filter(([p]) => p.startsWith("web/src/"))).toEqual(pages);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
