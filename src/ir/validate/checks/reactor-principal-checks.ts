@@ -57,7 +57,11 @@ import { bodyGatePlan, callGates, createLadder, ladderGates } from "../../plan/g
 import { observerAppendTargets } from "../../plan/observers.js";
 import { claimOutsideCopy } from "../../plan/principal-copy.js";
 import { declaredReadObservers, readObserverAppendTargets } from "../../plan/read-observers.js";
-import { type ForeignReference, foreignReferences } from "../../plan/ref-scope.js";
+import {
+  type ForeignReference,
+  foreignReferences,
+  writtenReferences,
+} from "../../plan/ref-scope.js";
 import { sentBody } from "../../plan/route-handler.js";
 import { workflowBodyReads } from "../../plan/tenant-scope.js";
 import {
@@ -66,7 +70,6 @@ import {
   type DeclaredSystemIR,
   type ExprIR,
   exprUsesCurrentUser,
-  type StmtIR,
   type SystemIR,
   type WorkflowStmtIR,
 } from "../../types/loom-ir.js";
@@ -192,43 +195,6 @@ export function reactorReach(sys: DeclaredSystemIR | undefined): ReactorReach {
           );
         }),
   };
-}
-
-/** Whether a supplied value is certainly there: a value that can be absent
- *  leaves an optional reference empty, and an empty one is not checked. */
-function certainlyPresent(value: ExprIR): boolean {
-  if (value.kind === "literal") return value.lit !== "null";
-  if (value.kind === "member") return value.memberType.kind !== "optional";
-  if (value.kind === "ref") return value.type?.kind !== "optional";
-  return true;
-}
-
-/** The references of `agg` that `s` writes with a value: a create's fields, or
- *  the fields an operation it calls assigns.  Root fields only, and not a list,
- *  which may be empty. */
-function writtenReferences(
-  s: WorkflowStmtIR,
-  agg: AggregateIR,
-  refs: readonly ForeignReference[],
-): ForeignReference[] {
-  const values = new Map<string, ExprIR>();
-  const assigned = (body: readonly StmtIR[]): void => {
-    for (const st of body) {
-      if (st.kind === "assign" && st.target.segments.length === 1)
-        values.set(st.target.segments[0]!, st.value);
-    }
-  };
-  if (s.kind === "factory-let") {
-    assigned(canonicalCreate(agg)?.statements ?? []);
-    for (const f of s.fields) values.set(f.name, f.value);
-  } else if (s.kind === "op-call") {
-    assigned(agg.operations.find((o) => o.name === s.op)?.statements ?? []);
-  }
-  return refs.filter((r) => {
-    const value = values.get(r.field);
-    if (value === undefined || r.via.length > 0 || r.collection) return false;
-    return !r.optional || certainlyPresent(value);
-  });
 }
 
 export function validateSeedGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
