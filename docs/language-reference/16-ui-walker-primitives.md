@@ -583,6 +583,8 @@ Html.span [ prop.className "tabular-nums"; prop.text ("EUR" + " " + string ("12.
 <span class="badge badge-enum">Public</span>
 ```
 
+`EnumBadge { x, color: "green" }` passes the color to the pack.  The `shadcn` Badge has variants, not colors: `red` is its `destructive` variant, the other common color names are classes on an outlined badge, and a name the pack does not know is a plain outlined badge.
+
 Flutter follows the same verbatim contract (`Money.display` in the generated `lib/money.dart`, on the wire string — no float hop). `Money { x, currency: "EUR", format: "locale" }` (or the bare word `format: locale`) opts into the active locale's spelling of the same digits — `1 234,50 €` in fr — on React / Vue / Svelte / Angular (`Intl.NumberFormat` fed the decimal string), Feliz (the same call through `emitJsExpr`) and Flutter (the digits spliced into `intl`'s pattern). A Phoenix LiveView ui using it is refused: `loom.target-unsupported#money-locale-format`.
 
 `Money { m }` over a `Money` value shows `m.amount` prefixed with the code `m.currency` (`format: "locale"` uses `m.currency` too), and a dash when the value is absent. Frozen targets refuse it (`loom.target-frozen-unsupported`).
