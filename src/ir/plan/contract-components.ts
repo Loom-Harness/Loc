@@ -31,6 +31,16 @@ export interface ContractComponent {
   readonly what: string;
 }
 
+/** The events `t` answers: itself, or what its carriers and variants hold. */
+function answeredEvents(t: TypeIR | undefined): string[] {
+  if (!t) return [];
+  if (t.kind === "optional") return answeredEvents(t.inner);
+  if (t.kind === "array") return answeredEvents(t.element);
+  if (t.kind === "genericInstance") return answeredEvents(t.arg);
+  if (t.kind === "union") return t.variants.flatMap(answeredEvents);
+  return t.kind === "entity" && t.declKind === "event" ? [t.name] : [];
+}
+
 /** Every component a contract over `ctx` — a deployable's merged contexts —
  *  can publish beside the model's own value objects and enums. */
 export function contractComponents(ctx: EnrichedBoundedContextIR): ContractComponent[] {
@@ -95,5 +105,11 @@ export function contractComponents(ctx: EnrichedBoundedContextIR): ContractCompo
   for (const op of contextOperations(ctx)) result(op.responseType);
   for (const h of [...ctx.commandHandlers, ...ctx.queryHandlers]) result(h.returnType);
   for (const wf of ctx.workflows) for (const c of wf.creates ?? []) result(c.returnType);
+  // An event a handler answers is published as its record.  A response record
+  // is listed above from its declaration; an event is listed only when a result
+  // names it, so an event nobody answers takes no component name.
+  for (const h of [...ctx.commandHandlers, ...ctx.queryHandlers])
+    for (const name of answeredEvents(h.returnType))
+      add(COMPONENT_NAMES.response(name), `the wire form of event '${name}'`);
   return [...out.values()];
 }
