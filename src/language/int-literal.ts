@@ -1,15 +1,16 @@
 // The digits of an integer literal.
 //
-// The `INT` terminal answers a JS `number`, exact only to 2^53−1, so a literal
-// is read off its source text: a `long` is int64.
+// A `long` is int64, and a JS `number` is exact only to 2^53−1.  The value
+// converter (`DddValueConverter`) therefore holds a literal past it as a
+// `bigint` in the `number`-typed `value`, which a macro's copy of the node keeps
+// too.  Read the value here, never off the node.
 
 import { LONG_MAX, LONG_MIN, SAFE_INTEGER_MAX } from "../util/numeric-range.js";
 import { type IntLit, isUnaryExpr } from "./generated/ast.js";
 
 /** The value a literal writes. */
 export function intLiteralValue(node: IntLit): bigint {
-  const written = node.$cstNode?.text?.trim();
-  return BigInt(written && /^[0-9]+$/.test(written) ? written : node.value);
+  return BigInt(node.value);
 }
 
 /** Whether a JS `number` cannot hold the literal: it is then a `long`. */

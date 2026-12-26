@@ -44,6 +44,17 @@ describe("an integer literal", () => {
     });
   });
 
+  it("keeps its digits in a copy a macro makes of it", async () => {
+    // `crud` clones the field's default into its create record.
+    const { model } = await parseString(SYSTEM("      floor: long = 9007199254740993"));
+    const record = allContexts(lowerModel(model))[0]!.payloads.find(
+      (p) => p.name === "CreateThing",
+    );
+    expect(record?.fields.find((f) => f.name === "floor")?.default).toMatchObject({
+      value: "9007199254740993",
+    });
+  });
+
   it("is refused past int64, and accepted at both ends of it", async () => {
     expect(await errorsFor("      derived top: long = 9223372036854775807")).toEqual([]);
     expect(await errorsFor("      derived low: long = -9223372036854775808")).toEqual([]);

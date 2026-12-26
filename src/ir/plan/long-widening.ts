@@ -235,6 +235,11 @@ function methodSig(e: Extract<ExprIR, { kind: "method-call" }>, scope: Scope): S
 }
 
 type Node = Record<string, unknown>;
+
+/** The rewrite reads every IR node by its keys; these two are its only steps
+ *  between that record and the node's own type. */
+const typed = <T extends object>(n: Node): T => n as unknown as T;
+const record = (e: object): Node => e as Node;
 type Fields = readonly { readonly name: string; readonly value: ExprIR }[];
 
 /** What a body answers and what its bare calls resolve against. */
@@ -255,16 +260,16 @@ function widenNode(n: Node, at: At, scope: Scope): Node {
   const name = (key: string): string => n[key] as string;
   const branches = (...es: (ExprIR | undefined)[]): Node => {
     const type = joined(es.filter((e) => e !== undefined));
-    return toSlot(n as unknown as ExprIR, type, scope) as unknown as Node;
+    return record(toSlot(typed<ExprIR>(n), type, scope));
   };
   switch (n.kind) {
     case "call": {
       if ("target" in n) return args("args", scope.params(at.owner, name("name")));
-      const call = n as unknown as Extract<ExprIR, { kind: "call" }>;
+      const call = typed<Extract<ExprIR, { kind: "call" }>>(n);
       return args("args", callSig(call, at.owner, scope));
     }
     case "method-call": {
-      const call = n as unknown as Extract<ExprIR, { kind: "method-call" }>;
+      const call = typed<Extract<ExprIR, { kind: "method-call" }>>(n);
       const [input] = call.args;
       if (call.member !== "create" || input?.kind !== "object" || call.receiver.kind !== "ref")
         return args("args", methodSig(call, scope));
@@ -283,12 +288,12 @@ function widenNode(n: Node, at: At, scope: Scope): Node {
       return branches(n.left as ExprIR, n.fallback as ExprIR);
     case "match": {
       if (!holds("variantArms")) return n;
-      const m = n as unknown as Extract<ExprIR, { kind: "match" }>;
+      const m = typed<Extract<ExprIR, { kind: "match" }>>(n);
       return branches(...[...m.arms, ...m.variantArms].map((a) => a.value), m.otherwise);
     }
     case "list": {
       if (!holds("elements")) return n;
-      const list = n as unknown as Extract<ExprIR, { kind: "list" }>;
+      const list = typed<Extract<ExprIR, { kind: "list" }>>(n);
       const element = joined(list.elements);
       return patch(n, {
         elements: mapSame(list.elements, (e) => toSlot(e, element, scope)),
@@ -332,7 +337,7 @@ function declared(n: Node, scope: Scope): Node {
   const type = n.type as TypeIR | undefined;
   const changes: Node = {};
   if (type) {
-    const slot = slotOf(n as unknown as Named);
+    const slot = slotOf(typed<Named>(n));
     for (const key of ["expr", "default", "init"])
       if (n[key]) changes[key] = toSlot(n[key] as ExprIR, slot, scope);
   }

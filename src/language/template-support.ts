@@ -25,7 +25,7 @@
 
 import type { TokenType, TokenVocabulary } from "chevrotain";
 import type { CstNode, Grammar, TokenBuilderOptions, ValueType } from "langium";
-import { DefaultTokenBuilder, DefaultValueConverter, type GrammarAST } from "langium";
+import { DefaultTokenBuilder, DefaultValueConverter, GrammarAST } from "langium";
 import { applySoftKeywordColonGuard } from "./soft-keyword-colon-guard.js";
 
 const INTERPOLATION_MODE = "interpolation";
@@ -266,9 +266,20 @@ export class DddValueConverter extends DefaultValueConverter {
     if (TEMPLATE_TERMINALS.has(rule.name)) {
       return unescapeTemplateSegment(input.slice(1, -1));
     }
-    return super.runConverter(rule, input, cstNode);
+    const value = super.runConverter(rule, input, cstNode);
+    // An integer literal past 2^53 keeps its digits (`src/language/int-literal.ts`).
+    return rule.name === "INT" && !Number.isSafeInteger(value) && isLiteralSlot(cstNode)
+      ? BigInt(input)
+      : value;
   }
 }
+
+/** Whether a token is the `value` of an `IntLit`; every other `INT` slot (a
+ *  port, a status, a maximum) is a plain number. */
+const isLiteralSlot = (cstNode: CstNode): boolean => {
+  const slot = cstNode.grammarSource?.$container;
+  return GrammarAST.isAssignment(slot) && slot.feature === "value";
+};
 
 /** Process `\.` escapes in a template segment.  Mirrors the STRING escape
  *  set and adds the template-specific `` \` `` / `\{` / `\}`. */
