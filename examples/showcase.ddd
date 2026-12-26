@@ -467,7 +467,7 @@ system DevPlatform {
 
                 // ImplementsDecl — explicit capability application.
 
-                invariant handleMustDifferFromEmail: handle != email
+                invariant handleMustDifferFromEmail: handle != exposed(email)
                 private invariant handleMustBeLowercaseStartingWithLetter: handle.matches("^[a-z][a-z0-9_]*$")
                 derived display: string = handle
             }

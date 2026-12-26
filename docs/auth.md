@@ -1535,10 +1535,11 @@ in phase ⑦:
 | --- | --- |
 | a `derived` that reads a masked field (directly, through another derived, or through a `function` it calls) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
 | the `params` of a broken invariant or `precondition` that reads a masked field or derived | on node, the key is left out for a caller the mask refuses (and when there is no caller), whatever the value; the refusal itself is unchanged.  The caller is the one the answer goes to: a rule that breaks inside `with currentUser = Janitor { … }` is judged for the caller of the request, not for `Janitor`.  A refusal raised inside `with currentTenant = x { … }` carries no `params` at all, masked or not: what its rule read may be `x`'s.  A `fail` with a declared error answers the fields the model gives it there too, so a field filled from a row of `x` is the author's disclosure |
-| a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls or answers with, an `exists` over the masked aggregate in any of these (from another aggregate or another context), or a capability `filter` the read, or such an `exists`, runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
+| a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls or answers with, or an `exists` over the masked aggregate in any of these (from another aggregate or another context) | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
 | a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or accept the one answer with `exposed(…)`.  The value is followed through `let`, functions, domain services and called operations |
 | an argument computed from a masked field, passed to an operation, or to the constructor of a value object, whose named rule reads it | refused (`loom.mask-flow`): the rule's refusal would answer it in `params` |
 | an operation that writes a caller-supplied value into a masked field (the generic `update` among them), or anything it chose on such a value | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key.  The value is followed through `let`, functions, another field written first, private operations and the events an event-sourced operation raises, and into the parts the body builds: a part put in the place of another (`main := Line { … }`, a part inside it, a whole list) writes its masked fields, the first time too.  A stored part the caller chose to put there (`main := x > 0 ? spare : main`) writes all of its masked fields.  A part added to a list, or left where it is stored, writes over nothing and is not gated, nor is a constant, which is the author's own write |
+| a predicate that picks the rows of every read: a capability `filter`, and a policy rule's `when` and `where`, an `exists` in one included (`allow local on Memo as m where m.desk == currentUser.desk`) | refused (`loom.mask-flow`), on every target, unless the field is read through `exposed(…)`: `where exposed(m.desk) == currentUser.desk`.  The rows a caller gets tell the value, also when they are compared with the caller's own claim, and a gate would refuse the callers the rule is for.  A rule that holds only for callers the mask admits (`when currentUser.role == hr`, or that test before the field in the `where`) needs none.  A field the compiler picks rows by, the tenant field or the `createdBy` of `allow own`, cannot carry a mask |
 | the `requires` or `when` of an operation, `create` or `destroy` that looks a row up by a masked field: `requires exists Badge as b where b.code == guess` | inherits the mask as a leading `requires` (403): the mask runs first, before the lookup, so a right guess and a wrong one get the same answer.  `exposed(…)` around the lookup, or around the comparison in it, accepts it.  It applies to the whole gate, also where another arm of an "or" would admit the caller.  A rule on the row itself (`requires this.code == guess`) is a refusal, which [may depend on the value](#accepting-that-a-masked-value-leaves--exposed) |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
@@ -1549,7 +1550,7 @@ in phase ⑦:
 | an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  It is accepted when every `emit` of the event writes the field as `exposed(…)`; an event raised only by hand-written `extern` code has no `emit` to mark and stays refused.  Delivery inside one deployable is unaffected |
 | a predicate or a `sort:` over a dead letter's `payload`, when an event of the context has a hidden field | refused (`loom.mask-flow`): the field is `null` in the answer, and the database compares the event as stored.  `payload` is no `?sort=` key either |
 | a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |
-| a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression), or a masked field of a contained part, is `null`.  A join of an aggregate whose capability `filter` compares a masked field is refused (`loom.mask-flow`) |
+| a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression), or a masked field of a contained part, is `null`. |
 | a query-time projection's `from` source, an aggregate or a folded projection | a `select` computed from a masked field — the field, an expression, a `derived` or `function` that reads one, an aggregation, or a value read through a join keyed by one — is `null` for a caller the predicate refuses.  A `where` or a `group by` that reads one is a leading `requires` (403), as on any read.  A query handler that reads the rows gets the same nulls and the same 403; rows it reads inside `with currentUser = …` are computed for that principal, so answering a masked field of one is refused (`loom.mask-flow`).  A field it takes off a row must be declared optional (`loom.projection-select-optional`).  A projection with no `select`, and a source whose capability `filter` compares a masked field, are refused (`loom.mask-flow`).  The frozen backends refuse a masked source |
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
 
@@ -1678,22 +1679,56 @@ A `provenanced` field is served with its lineage, which lists each input, so a
 write into one is refused (`loom.mask-flow`) even under `exposed(…)`: see
 [who can read a lineage](provenance.md#generated-runtime-hono).
 
-**What a mask does not promise: that the value cannot be inferred.**  Whether a
-call is refused, and with which declared error, may depend on a masked value;
-nothing else in an answer may.  A caller who may set `price` finds a masked
-`cost` through `invariant price >= cost` by trying prices, and several declared
-errors over different thresholds of `cost` narrow it faster, one step per call:
+**A refusal a masked value decides.**  A caller who sees whether a call is
+refused can find the value by trying: with `precondition to > cost`, the lowest
+`to` that passes is one above the cost.  So a refusal whose outcome a masked value
+decides, for a caller the mask refuses, is an error (`loom.mask-flow`):
+
+- a `precondition`, a `requires` or a `when` that reads it, directly or through a
+  `derived`, a `function` or a called operation;
+- a declared error, a `fail` or a not-found that a branch on it leads to;
+- the rule of a value object, a new part or a new row built from it;
+- `.first` of rows it selected, and a load by a masked id;
+- the same in a body that runs for this caller: a called operation, a sent
+  command, a `with currentUser = …` block, whose principal's rights do not help;
+- an `invariant` that compares it, for every operation that writes something the
+  invariant reads, a stamped field included, and for every operation where it
+  reads the clock or the caller.  One over the masked field alone (`invariant cost > 0`) needs
+  nothing: writing that field takes the mask already.
+
+Hold the caller to the mask, or accept the refusal with `exposed(…)`:
 
 ```ddd
-operation offer(to: int): int or TooLow or FarTooLow {
-  if to < cost / 2 { fail FarTooLow { asked: to } }   // admitted: a refusal, and `asked` is the caller's own
-  if to < cost { fail TooLow { asked: to } }
-  return to
+price: int
+cost: int mask unless currentUser.role == hr
+invariant aboveCost: price >= exposed(cost)        // accepted: whoever sets `price` can find `cost`
+operation reprice(to: int) requires currentUser.role == hr {
+  precondition to > cost                           // held: only hr gets here
+  price := to
 }
 ```
 
-Refusing such rules would stop every caller the mask refuses from writing the
-row.  Where the value must not be inferable, gate the operation on the mask.
+```ts
+// generated (node) — `exposed` leaves parentheses; the refusal's `params` still name no cost to a caller the mask refuses
+if (!(this._price >= (this._cost))) throw new DomainError("Above cost", /* … */);
+```
+
+A `secret` may decide a refusal without `exposed(…)`: checking a guess against it
+is what it is for.
+
+**What a mask does not promise.**  A masked value can still be inferred from:
+
+- *what a call did.*  `if cost > 100 { emit Review { … } }` or
+  `if cost > 100 { price := 100 }` shows in the event or in the new price, and
+  a rule of the row may refuse what the branch wrote;
+- *hand-written code*: an `extern` operation, a port or a hatch that reads the
+  row can answer or refuse as it likes;
+- *a rule tightened after rows were stored*: a stored row that breaks the new
+  rule refuses every change until it is repaired;
+- *a computation that fails*, such as `10 / (cost - by)` or a number out of
+  range.
+
+Where that matters, gate the operation on the mask.
 
 **Nor that a value stored in one call is held back in the next.**  The write
 gate follows what the caller sent through one call.  A value kept in a clear
@@ -1745,7 +1780,7 @@ on another field has the same shape:
 | Diagnostic | When |
 | --- | --- |
 | `loom.field-mask-not-current-user` | the predicate references the row / a param, not just `currentUser` |
-| `loom.mask-flow` | a value computed from a masked field reaches an answer the caller is not held to, a projection row that does not redact it, or a place its mask does not follow |
+| `loom.mask-flow` | a value computed from a masked field reaches an answer the caller is not held to, a projection row that does not redact it, or a place its mask does not follow; or a `filter` or policy rule picks rows by one |
 | `loom.mask-exposed` (warning) | an `exposed(…)` accepts that a masked value leaves there, or that a read tells whether a read-gated row exists |
 | `loom.mask-exposed-nothing` | an `exposed(…)` accepts nothing |
 | `loom.field-mask-principal-without-auth` | the predicate reads `currentUser` but the hosting deployable has no auth (no `auth: required` + `user {}`) — there is no principal to evaluate it against, so the field could only ever read as null; the mask-side sibling of `loom.guard-principal-without-auth` |
