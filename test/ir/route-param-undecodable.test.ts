@@ -85,6 +85,13 @@ describe("loom.route-param-undecodable", () => {
     expect(got).toHaveLength(1);
     expect(got[0]).toContain(`from the ${from}`);
   });
+
+  it("refuses a list on a path placeholder, and admits it on the query", async () => {
+    const got = await refusals(sys(handler("int[]"), `route GET "/on/{e}" -> C.On`));
+    expect(got).toHaveLength(1);
+    expect(got[0]).toContain("whose placeholder holds one value");
+    expect(await refusals(sys(handler("int[]"), `route GET "/on" -> C.On`))).toEqual([]);
+  });
 });
 
 describe("a path or query value is text", () => {
