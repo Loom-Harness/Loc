@@ -253,6 +253,7 @@ export const JSX_FORM_FIELD_ARMS: FormFieldArms<FormFieldVM, JsxArmCtx> = {
       arrayInput: {
         kind: "ref",
         optionsExpr: idSelectOptionsExpr(idTargetHookVar(target)),
+        hookVar: idTargetHookVar(target),
         hasDisplay: target.display,
       },
     };

@@ -208,7 +208,7 @@ export function emitEnumBadge(
 /** The enum a badge's value reads: the member's resolved type, else — for a
  *  table/grid row binding, whose member types are not resolved — the field's
  *  declared type on the row aggregate. */
-function enumTypeOf(value: ExprIR | undefined, ctx: WalkContext): string | undefined {
+export function enumTypeOf(value: ExprIR | undefined, ctx: WalkContext): string | undefined {
   if (value?.kind !== "member") return undefined;
   const unwrap = (t: TypeIR | undefined): TypeIR | undefined =>
     t?.kind === "optional" ? unwrap(t.inner) : t;

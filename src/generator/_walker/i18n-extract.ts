@@ -26,7 +26,7 @@
 // the emitted `<FormattedMessage id>` must line up with the catalog key.
 // ---------------------------------------------------------------------------
 
-import type { ActionIR, ExprIR, UiIR } from "../../ir/types/loom-ir.js";
+import type { ActionIR, ExprIR, PageIR, UiIR } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import {
   type IcuMessage,
@@ -165,6 +165,17 @@ function collectActions(
   }
 }
 
+/** Collect the texts a page or component keeps under a name: the initial value
+ *  of a `state` field, and a `derived` value. */
+function collectCells(
+  owner: Pick<PageIR, "state" | "derived">,
+  prefix: string,
+  out: MessageEntry[],
+): void {
+  for (const f of owner.state) collectBody(f.init, prefix, out);
+  for (const d of owner.derived) collectBody(d.expr, prefix, out);
+}
+
 /** The catalog entries one expression node contributes (the visitor the body
  *  and action walks share).  `folded` holds the emphasis spans an enclosing
  *  rich `Text` already carries in its own sentence. */
@@ -173,7 +184,12 @@ function collectExpr(e: ExprIR, prefix: string, out: MessageEntry[], folded: Set
   // `label(…)` / `plural(…)` — keyed by model identity, with no page prefix,
   // so every page naming the same fact shares one catalog entry.
   if (e.kind === "modelText") {
-    out.push({ key: e.key, message: e.defaultText, origin: e.origin });
+    out.push({
+      key: e.key,
+      message: e.defaultText,
+      origin: e.origin,
+      ...(e.values ? { icu: true as const } : {}),
+    });
     return;
   }
   if (e.kind !== "call") return;
@@ -261,6 +277,7 @@ export function collectUiMessages(ui: UiIR): MessageEntry[] {
         origin: page.title.origin ?? page.origin,
       });
     }
+    collectCells(page, prefix, out);
     collectBody(page.body, prefix, out);
     collectActions(page.actions, prefix, out);
 
@@ -286,6 +303,7 @@ export function collectUiMessages(ui: UiIR): MessageEntry[] {
   }
 
   for (const component of ui.components) {
+    collectCells(component, componentKeyPrefix(ui, component), out);
     collectBody(component.body, componentKeyPrefix(ui, component), out);
     collectActions(component.actions, componentKeyPrefix(ui, component), out);
   }

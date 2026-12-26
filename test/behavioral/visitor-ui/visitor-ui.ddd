@@ -1,0 +1,134 @@
+// What a visitor of a hand-written page reads when something is missing, down or
+// refused, and in which language (`visitor-ui.mjs`).
+//
+//   - /tasks/:id   a record that does not exist shows `empty:`, one that could
+//                  not be read shows `error:`;
+//   - /assign      an `X id` picker whose options did not load says so;
+//   - /words       every way a text reaches the screen without a slot of its own:
+//                  a conditional, an `error:`, a `toast`, and a state field, a
+//                  derived value, a component parameter and a store field that
+//                  carry one.  The visitor's language is German (`locales/de/`);
+//                  Its toast and a refused delete's share the pack's toaster;
+//   - /levels      a chart names an enum's values as its badge does;
+//   - the gate     `auth: ui` in front of a server that does not answer.
+//
+// `tone` is shown AND compared, so its words are values: they stay as written.
+// React with the `shadcn` pack only: a frozen target keeps what it rendered.
+system VisitorUi {
+  user { id: string  role: string }
+
+  subdomain Work {
+    context Tasks has handlers {
+      enum Level { Low, High }
+      aggregate Person has crud {
+        name: string
+        derived display: string = name
+      }
+      aggregate Task has crud {
+        title: string
+        level: Level
+        owner: Person id
+        derived display: string = title
+      }
+      projection TasksByLevel {
+        level: Level
+        open: int
+        from Task as t
+        group by t.level
+        select level = t.level, open = count()
+      }
+    }
+  }
+  api WorkApi has routes(of: Work)
+  storage primary { type: postgres }
+  resource workState { for: Tasks, kind: state, use: primary }
+
+  ui Web {
+    store Board {
+      state { notice: string }
+      action announce() { notice := "Board announced" }
+    }
+    component Note(caption: string) {
+      body: Text { caption, testid: "note" }
+    }
+    page TaskPage(id: Task id) {
+      route: "/tasks/:id"
+      title: "Task"
+      body: QueryView {
+        of: WorkApi.getTaskById(id: id),
+        single: true,
+        loading: Loader { },
+        error: Alert { "Task could not be read", testid: "task-error" },
+        empty: Text { "No such task", testid: "task-empty" },
+        data: t => Stack {
+          Heading { t.title, testid: "task-title" },
+          DestroyForm { WorkApi.destroyTask }
+        }
+      }
+    }
+    page Assign {
+      route: "/assign"
+      title: "Assign"
+      body: CreateForm { WorkApi.createTask }
+    }
+    page Words {
+      route: "/words"
+      title: "Words"
+      state {
+        open: bool
+        name: string
+        saved: string
+        greeting: string = "Hello there"
+        tone: string = "calm"
+        left: int = 2
+      }
+      derived headline: string = open ? "Shop is open" : "Shop is closed"
+      action save() {
+        saved := `Kept {left} drafts`
+        toast("Saved well")
+        Board.announce()
+      }
+      action flip() { open := !open }
+      body: Stack {
+        Text { open ? "Open now" : "Closed now", testid: "conditional" },
+        Text { headline, testid: "derived" },
+        Text { greeting, testid: "initial" },
+        Text { saved, testid: "state" },
+        Text { Board.notice, testid: "store" },
+        Text { tone, testid: "value" },
+        match { tone == "calm" => Text { "All is calm", testid: "compared" }  else => Text { "Not calm" } },
+        Note { caption: "Mind the gap" },
+        Field { "Name", bind: name, error: name == "" ? "Name is missing" : "", testid: "name" },
+        Button { "Flip", onClick: flip, testid: "flip" },
+        Button { "Save", onClick: save, testid: "save" }
+      }
+    }
+    page Levels {
+      route: "/levels"
+      title: "Levels"
+      body: Chart { of: WorkApi.listTasksByLevel(), kind: "bar", x: r => r.level, y: r => r.open, testid: "levels" }
+    }
+  }
+
+  deployable api {
+    platform: node
+    contexts: [Tasks]
+    dataSources: [workState]
+    serves: WorkApi
+    port: 3000
+    auth: required
+  }
+  deployable web {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: Web { WorkApi: api }
+    port: 3001
+    auth: ui
+  }
+}
+
+language Domain {
+  term Person { plural: People }
+  term Task { plural: Tasks }
+}

@@ -384,8 +384,9 @@ function namedRef(call: ExprIR & { kind: "call" }, name: string): string | undef
 
 /** Every implicit model-text catalog entry a UI's forms and badges render,
  *  read off its page and component bodies against `model`.  Enum values are
- *  catalogued for every enum the model's contexts declare: an `EnumBadge`'s
- *  enum is a property of the row it reads, not of the call. */
+ *  catalogued for every enum the model's contexts declare: the enum of an
+ *  `EnumBadge`, or of a live frontend's `Chart` axis, is a property of the row
+ *  it reads, not of the call. */
 export function implicitModelTextEntries(
   ui: UiIR,
   model: WalkerModel,
@@ -459,7 +460,7 @@ export function implicitModelTextEntries(
           const shown = kind.kind === "money" ? { name: f.name, type: STRING } : f;
           fieldEntries(read.workflow, shown, read.home, model, out, undefined);
         }
-      } else if (e.name === "EnumBadge") {
+      } else if (e.name === "EnumBadge" || (e.name === "Chart" && opts.pickerLabels)) {
         rendersBadge = true;
       }
     });

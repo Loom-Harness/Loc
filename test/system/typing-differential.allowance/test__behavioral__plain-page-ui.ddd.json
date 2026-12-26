@@ -1,0 +1,3 @@
+{
+  "test/behavioral/plain-page-ui.ddd :: ir-differs": {"n": 43, "why": "UI page-body builder calls lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"}
+}

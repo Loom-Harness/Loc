@@ -39,6 +39,9 @@ export function buildRealtimeHandlers(
     ? pack.render("realtime-toast-setup", {}).trim()
     : null;
   const cases = buildRealtimeSwitchCases(ui, pack, "        ", routeReads);
+  const translates = [...(ui.notifications ?? []), ...(ui.readModelListeners ?? [])].some((n) =>
+    n.toasts.some((m) => m.kind === "modelText"),
+  );
   // A `refetch(<Agg>)` handler needs the react-query client — invalidation
   // mirrors the mutation `onSuccess` path.  Toast-only uis skip it.
   const needsQc = reconnects || realtimeNeedsQueryClient(ui);
@@ -53,6 +56,7 @@ export function buildRealtimeHandlers(
     'import { useEffect } from "react";',
     ...(needsQc ? ['import { useQueryClient } from "@tanstack/react-query";'] : []),
     'import { subscribeRealtime } from "../api/realtime";',
+    ...(translates ? ['import { t } from "../i18n";'] : []),
     ...importLines,
     "",
     "export function RealtimeHandlers(): null {",

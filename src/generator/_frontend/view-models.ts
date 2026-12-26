@@ -225,7 +225,7 @@ export interface FormFieldVM {
    *  template.  `enum` carries its values, `ref` its picker's option source. */
   arrayInput?:
     | { kind: "enum"; valuesJson: string }
-    | { kind: "ref"; optionsExpr: string; hasDisplay: boolean }
+    | { kind: "ref"; optionsExpr: string; hookVar: string; hasDisplay: boolean }
     | { kind: "scalar"; element: FormScalarKind };
   /** RHF dotted path (e.g. "customerId", "price.amount"). */
   path: string;

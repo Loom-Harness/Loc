@@ -284,6 +284,7 @@ export function renderCustomLayoutPage(
       derivedNames: new Set(seenDerived),
       storeReserved,
       usedStores: storeUses,
+      ...(cells ? { i18nPrefix } : {}),
       authUi: false,
       usesState: false,
       usesCurrentUser: false,
@@ -316,6 +317,7 @@ export function renderCustomLayoutPage(
       // Store selector locals — a Zustand selector returns a new value when the
       // store cell changes, so the memo must depend on it or it goes stale.
       ...storeReads.map((r) => storeMemberLocal(r.store, r.member, storeReserved)),
+      ...localeDep(d.expr, cells ? i18nPrefix : undefined, imports),
     ].sort();
     derivedLines += `  const ${d.name} = useMemo(() => ${exprStr}, [${[...new Set(deps)].join(", ")}]);\n`;
     seenDerived.add(d.name);
@@ -337,6 +339,7 @@ export function renderCustomLayoutPage(
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,
+      ...(cells ? { i18nPrefix } : {}),
       paramNames,
       usedParams,
       usesNavigate,
@@ -472,6 +475,9 @@ export function renderCustomLayoutPage(
   // block is serialized on the next line.  Which is why the form wiring runs
   // here rather than further down with the rest of the page assembly.
   if (needsPackChromeT(form.moduleScope)) addImportToMap(imports, I18N_MODULE, "t");
+  if (cells && i18nPrefix && state.some((f) => holdsText(f.init))) {
+    addImportToMap(imports, I18N_MODULE, "t");
+  }
   // The forbidden view reads its text through `t` under i18n.
   if (requires && i18nPrefix) addImportToMap(imports, I18N_MODULE, "t");
   // Drain the walked body's react-hook imports (a hoisted DataGrid child needs
@@ -585,7 +591,7 @@ export function renderCustomLayoutPage(
     reactSpecifiers.length > 0 ? `import { ${reactSpecifiers.join(", ")} } from "react";\n` : "";
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
   const stateLines = effectiveUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack, session, cells)}\n`).join("")
+    ? state.map((f) => `  ${renderUseState(f, pack, session, cells, i18nPrefix)}\n`).join("")
     : "";
   // A money-typed `state {}` field renders as `useState<Decimal>(new
   // Decimal("0"))` — pull decimal.js into scope (the dep is added to
@@ -1120,6 +1126,7 @@ export function renderUserComponentFile(
       derivedNames: new Set(seenDerived),
       storeReserved,
       usedStores: storeUses,
+      ...(cells ? { i18nPrefix } : {}),
       authUi: false,
       usesState: false,
       usesCurrentUser: false,
@@ -1152,6 +1159,7 @@ export function renderUserComponentFile(
       // Store selector locals — a Zustand selector returns a new value when the
       // store cell changes, so the memo must depend on it or it goes stale.
       ...storeReads.map((r) => storeMemberLocal(r.store, r.member, storeReserved)),
+      ...localeDep(d.expr, cells ? i18nPrefix : undefined, imports),
     ].sort();
     derivedLines += `  const ${d.name} = useMemo(() => ${exprStr}, [${[...new Set(deps)].join(", ")}]);\n`;
     seenDerived.add(d.name);
@@ -1169,6 +1177,7 @@ export function renderUserComponentFile(
       ...(cells ? { payloadType: (t) => cells.value(t) } : {}),
       imports,
       pack,
+      ...(cells ? { i18nPrefix } : {}),
       paramNames,
       usedParams,
       usesNavigate,
@@ -1263,6 +1272,9 @@ export function renderUserComponentFile(
   // See the page renderer above: a pack fragment's chrome binds `t` in this
   // file, and the import block is rendered on the next line.
   if (needsPackChromeT(form.moduleScope)) addImportToMap(imports, I18N_MODULE, "t");
+  if (cells && i18nPrefix && state.some((f) => holdsText(f.init))) {
+    addImportToMap(imports, I18N_MODULE, "t");
+  }
   const bodyReactSpecifiers = takeReactSpecifiers(imports);
   const packDeclaresDecimal = takeDecimalImport(imports);
   const mantineImport = renderImportLines(imports);
@@ -1374,7 +1386,7 @@ export function renderUserComponentFile(
   if (usesChildren) propLines.push(`  children?: ReactNode;`);
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
   const stateLines = compUsesState
-    ? state.map((f) => `  ${renderUseState(f, pack, session, cells)}\n`).join("")
+    ? state.map((f) => `  ${renderUseState(f, pack, session, cells, i18nPrefix)}\n`).join("")
     : "";
   // A `money` prop types as `Decimal`, and asks for decimal.js through a
   // sentinel rather than an import line — the file binds that name ONCE, with
@@ -1582,16 +1594,37 @@ function renderUseState(
   pack: LoadedPack,
   session: { usesCurrentUser: boolean },
   cells: StateTypes | undefined,
+  i18nPrefix: string | undefined,
 ): string {
   const setter = "set" + field.name[0]!.toUpperCase() + field.name.slice(1);
   const tsType = cells ? cells.cell(field) : stateTypeAsTsString(field.type);
   const init = coerceMoneyStateInit(
     field.type,
     field.init !== undefined
-      ? renderInitExpr(field.init, pack, session)
+      ? renderInitExpr(field.init, pack, session, cells ? i18nPrefix : undefined)
       : zeroValueForType(field.type),
   );
   return `const [${field.name}, ${setter}] = useState<${tsType}>(${init});`;
+}
+
+/** A memo that holds a translated text reads it again after a locale switch. */
+function localeDep(
+  expr: ExprIR,
+  i18nPrefix: string | undefined,
+  imports: Map<string, Set<string>>,
+): readonly string[] {
+  if (i18nPrefix === undefined || !holdsText(expr)) return [];
+  addImportToMap(imports, I18N_MODULE, "getLocale");
+  return ["getLocale()"];
+}
+
+/** Whether an expression reads the translation runtime. */
+function holdsText(expr: ExprIR | undefined): boolean {
+  let found = false;
+  walkExprDeep(expr, (e) => {
+    if (e.kind === "modelText") found = true;
+  });
+  return found;
 }
 
 /** Render a state-field initializer ExprIR as a JS expression
@@ -1602,6 +1635,7 @@ function renderInitExpr(
   expr: ExprIR,
   pack: LoadedPack,
   session: { usesCurrentUser: boolean },
+  i18nPrefix: string | undefined,
 ): string {
   // Empty walker context — init expressions don't see state /
   // params (they evaluate before the hooks run).
@@ -1609,6 +1643,7 @@ function renderInitExpr(
     target: tsxTarget,
     imports: new Map(),
     pack,
+    ...(i18nPrefix !== undefined ? { i18nPrefix } : {}),
     paramNames: new Set(),
     usedParams: new Set(),
     usesNavigate: false,

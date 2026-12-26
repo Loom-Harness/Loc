@@ -31,6 +31,7 @@
 // ---------------------------------------------------------------------------
 
 import type { ActionIR, StateFieldIR, StoreIR, TypeIR } from "../../ir/types/loom-ir.js";
+import { walkStmtExprsDeep } from "../../ir/util/walk.js";
 import { lines } from "../../util/code-builder.js";
 import { upperFirst } from "../../util/naming.js";
 import { storeStorageKey } from "../../util/system-namespace.js";
@@ -140,9 +141,14 @@ function storeActionCtx(
 /** Render one store action as a Zustand action property:
  *  `add: (l) => set((s) => ({ lines: [...s.lines, l] }))`.  A single-statement
  *  body renders inline; a multi-statement body uses a block + `set` per write. */
-function renderStoreAction(action: ActionIR, fieldNames: ReadonlySet<string>): string {
+function renderStoreAction(
+  action: ActionIR,
+  fieldNames: ReadonlySet<string>,
+  i18nPrefix: string | undefined,
+): string {
   const paramNames = new Set(action.params.map((p) => p.name));
   const ctx = storeActionCtx(fieldNames, paramNames);
+  if (i18nPrefix !== undefined) ctx.i18nPrefix = i18nPrefix;
   const param = action.params[0]?.name ?? "";
   const stmts = action.body.map((s) => emitStmt(s, ctx));
   if (stmts.length === 1) {
@@ -151,6 +157,19 @@ function renderStoreAction(action: ActionIR, fieldNames: ReadonlySet<string>): s
     return `${action.name}: (${param}) => ${single}`;
   }
   return `${action.name}: (${param}) => { ${stmts.join(" ")} }`;
+}
+
+/** Whether a store action writes or shows a translated text. */
+function storeHoldsText(store: StoreIR): boolean {
+  let found = false;
+  for (const a of store.actions) {
+    for (const s of a.body) {
+      walkStmtExprsDeep(s, (e) => {
+        if (e.kind === "modelText") found = true;
+      });
+    }
+  }
+  return found;
 }
 
 /** The set of money-typed **top-level** field names — the keys a persisted or
@@ -244,6 +263,9 @@ export function renderZustandStoreModule(
   namespace: string,
   /** The cell types of a live design pack; a frozen one spells its own. */
   cells?: StateTypes,
+  /** The key prefix of the store's texts in an app with a translation runtime
+   *  on a live design pack. */
+  i18nPrefix?: string,
 ): string {
   const fieldNames = new Set(store.state.map((f) => f.name));
   const stateType = upperFirst(store.name) + "State";
@@ -262,8 +284,14 @@ export function renderZustandStoreModule(
   ];
   const revivesMoney = moneyKeys.length > 0;
   const needsDecimal = revivesMoney || cells?.decimal === true;
-  const recordImports = cells?.imports("../").trimEnd() || undefined;
-  const actionEntries = store.actions.map((a) => `  ${renderStoreAction(a, fieldNames)},`);
+  const actionEntries = store.actions.map(
+    (a) => `  ${renderStoreAction(a, fieldNames, i18nPrefix)},`,
+  );
+  const translates = i18nPrefix !== undefined && storeHoldsText(store);
+  const recordImports =
+    [cells?.imports("../").trimEnd(), translates ? 'import { t } from "../i18n";' : undefined]
+      .filter(Boolean)
+      .join("\n") || undefined;
 
   if (store.lifetime === "url") {
     return renderUrlStoreModule(

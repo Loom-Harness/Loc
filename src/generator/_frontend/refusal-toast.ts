@@ -3,10 +3,10 @@
 // button has no form to hold a refusal's message, so the page calls
 // `showRefusalToast(error)` from the rejection handler of its mutation.
 //
-// The toast is plain DOM appended to `document.body`, not a framework component
-// or a design-pack widget: every pack on every framework shows the same visible
-// element (`role="alert"`, test id `refusal-toast`), and no page needs a host
-// element mounted for it.  Its text is the form message the framework's own
+// The toast is plain DOM appended to `document.body` unless the caller hands in
+// the design pack's own toaster (`PackToast`, the live React packs).  Either way
+// it is one visible element (`role="alert"`, test id `refusal-toast`), and no
+// page needs a host element mounted for it.  Its text is the form message the framework's own
 // `classifySubmitFailure` decides; a 422 that carries field errors has no form
 // to place them on, so the body's `detail` / `title` (else its first error) is
 // the text.
@@ -16,16 +16,24 @@ import { REFUSAL_TOAST_TESTID } from "./submit-failure.js";
 /** Where a web frontend emits the module, relative to its source root. */
 export const REFUSAL_TOAST_PATH = "src/lib/refusal-toast.ts";
 
+/** The design pack's own toaster: its import lines, and the statement that shows
+ *  the text the local `message` holds. */
+export interface PackToast {
+  readonly imports: readonly string[];
+  readonly show: string;
+}
+
 /** `lib/refusal-toast.ts`.  `classifierModule` is the sibling module that
  *  exports the framework's `classifySubmitFailure` (`./apply-server-errors`,
  *  `./form`, `./forms.svelte`, `./server-errors`). */
-export function refusalToastTs(classifierModule: string): string {
+export function refusalToastTs(classifierModule: string, packToast?: PackToast): string {
+  const imports = [
+    ...(packToast?.imports ?? []),
+    `import { classifySubmitFailure } from ${JSON.stringify(classifierModule)};`,
+  ].join("\n");
   return `// Auto-generated.  Do not edit by hand.
-import { classifySubmitFailure } from ${JSON.stringify(classifierModule)};
-
-const TOAST_MS = 6000;
-let hideTimer: ReturnType<typeof setTimeout> | undefined;
-
+${imports}
+${packToast ? "" : DOM_TOAST_STATE}
 /** The text of a refusal that carries field errors: a button has no field to
  *  place them on, so the body's own sentence is shown. */
 function bodyMessage(error: unknown): string {
@@ -46,10 +54,30 @@ function bodyMessage(error: unknown): string {
  *  as it was; the rejection is handled here, so it never reaches the app-wide
  *  crash banner. */
 export function showRefusalToast(error: unknown): void {
-  if (typeof document === "undefined") return;
-  const failure = classifySubmitFailure(error);
+${
+  packToast
+    ? ""
+    : `  if (typeof document === "undefined") return;
+`
+}  const failure = classifySubmitFailure(error);
   const message = failure.kind === "form" ? failure.message : bodyMessage(error);
-  for (const stale of Array.from(document.querySelectorAll(${JSON.stringify(`[data-testid="${REFUSAL_TOAST_TESTID}"]`)}))) stale.remove();
+${
+  packToast
+    ? `  ${packToast.show}
+`
+    : DOM_TOAST_SHOW
+}}
+`;
+}
+
+/** The self-mounting toast's module state. */
+const DOM_TOAST_STATE = `
+const TOAST_MS = 6000;
+let hideTimer: ReturnType<typeof setTimeout> | undefined;
+`;
+
+/** The self-mounting toast: one element, replaced by the next refusal. */
+const DOM_TOAST_SHOW = `  for (const stale of Array.from(document.querySelectorAll(${JSON.stringify(`[data-testid="${REFUSAL_TOAST_TESTID}"]`)}))) stale.remove();
   clearTimeout(hideTimer);
   const toast = document.createElement("div");
   toast.setAttribute("role", "alert");
@@ -70,6 +98,4 @@ export function showRefusalToast(error: unknown): void {
   });
   document.body.appendChild(toast);
   hideTimer = setTimeout(() => toast.remove(), TOAST_MS);
-}
 `;
-}

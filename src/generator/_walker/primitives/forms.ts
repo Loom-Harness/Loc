@@ -594,6 +594,13 @@ function blanksEnums(ctx: WalkContext): boolean {
   return isReferencePair(ctx);
 }
 
+const PICKER_FAILURE_TAG = "<ReadFailure ";
+
+/** A picker whose options did not load has nothing to pick, and says why. */
+function pickerFailure(hookVar: string, testId: string): string {
+  return `{ ${hookVar}.isError && (${PICKER_FAILURE_TAG}error={${hookVar}.error} onRetry={() => { void ${hookVar}.refetch(); }} className="text-sm text-destructive" testid="${testId}-failure" />) }`;
+}
+
 function prepareFormFields(
   ctx: WalkContext,
   fields: { name: string; type: TypeIR }[],
@@ -701,8 +708,12 @@ function prepareFormFields(
     arrayInput: arrayInputRendererFor(ctx.target.framework),
     rowBinding: rowBinderFor(ctx.target.framework),
     formControl: ctx.pack.manifest.formControl,
+    ...(isReferencePair(ctx) ? { optionsFailure: pickerFailure } : {}),
   };
   const fieldHtmls = fieldVMs.map((vm) => renderFormField(vm, ctx.pack, fieldChrome));
+  if (fieldHtmls.some((h) => h.includes(PICKER_FAILURE_TAG))) {
+    addImport(ctx, "../lib/read-failure", "ReadFailure");
+  }
   if (fieldHtmls.some((h) => h.includes(`${FIELD_ERROR_TEXT}(`))) {
     addImport(ctx, "../lib/field-error", FIELD_ERROR_TEXT);
   }

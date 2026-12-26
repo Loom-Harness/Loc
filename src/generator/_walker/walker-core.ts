@@ -90,7 +90,7 @@ import {
   renderRouteLink,
 } from "./data-access.js";
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
-import { localizedModelText } from "./i18n-emit.js";
+import { localizedModelTextNode } from "./i18n-emit.js";
 import { storeMemberLocal } from "./js-target-helpers.js";
 import { emitUserComponent } from "./primitives/controls.js";
 import { WALKER_PRIMITIVES } from "./registry.js";
@@ -1111,7 +1111,7 @@ export function walk(
       return emitComponent(expr, ctx, depth, slot);
     case "modelText":
       // `label(…)` / `plural(…)` as a markup child — its translated text.
-      return ctx.target.renderInterpolation(localizedModelText(ctx, expr.key, expr.defaultText), {
+      return ctx.target.renderInterpolation(localizedModelTextNode(ctx, expr), {
         kind: "primitive",
         name: "string",
       });
@@ -2329,7 +2329,7 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
     case "modelText":
       // `label(…)` / `plural(…)` — the identity-keyed translation call, or the
       // English default when the UI has no translation runtime.
-      return localizedModelText(ctx, expr.key, expr.defaultText);
+      return localizedModelTextNode(ctx, expr);
     case "i18nFormat":
       // Transparent i18n wrapper (M-T1.11).  When a body opts into i18n the
       // format is spliced into the ICU message by `icuFromConcat`/`localizedRaw`

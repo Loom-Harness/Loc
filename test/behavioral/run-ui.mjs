@@ -83,6 +83,7 @@ import { orgSwitchProbe } from "./org-switch-ui.mjs";
 import { scaffoldFrameProbe } from "./scaffold-frame-ui.mjs";
 import { plainPageProbe } from "./plain-page-ui.mjs";
 import { signOutProbe } from "./sign-out-ui.mjs";
+import { visitorProbe } from "./visitor-ui.mjs";
 import { judgeMoneyCompare, MONEY_COMPARE_ROUTE } from "./money-compare-ui.mjs";
 import { judgeSortOrder, SORT_ORDER_ROUTE } from "./sort-order-ui.mjs";
 import { judgeStringUnits, STRING_UNITS_ROUTE } from "./string-units-ui.mjs";
@@ -538,6 +539,23 @@ async function uploadTimeUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "visitor"` — what a German visitor reads when a record is
+ *  missing, the server is down or a write is refused (`visitor-ui.mjs`). */
+async function visitorUiProbe(origin) {
+  const name =
+    "visitor probe: a missing record, a server that does not answer, one toaster, and every text translated";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await visitorProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 async function staticTextProbe(origin, probe) {
   const { name } = probe;
   execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], {
@@ -835,6 +853,16 @@ async function runCase(c) {
           await scaffoldFrameUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "scaffold-frame probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "visitor") {
+        results.push(
+          await visitorUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "visitor probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),
