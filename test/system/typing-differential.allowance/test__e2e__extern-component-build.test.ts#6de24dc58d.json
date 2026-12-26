@@ -1,5 +1,3 @@
 {
-  "test/e2e/extern-component-build.test.ts#6de24dc58d :: ir-differs": {"n": 1, "why": "UI page-body builder calls (Heading) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"},
-  "test/e2e/extern-component-build.test.ts#6de24dc58d :: nobody-knows": {"n": 3, "why": "a component firing an `action(T)` parameter (`onQty(qty)`): the pass has no rule for the call", "issue": "#8717"},
-  "test/e2e/extern-component-build.test.ts#6de24dc58d :: unknown{unresolved-name}": {"n": 3, "why": "the same three calls: the pass finds no callable named by the `action(T)` parameter", "issue": "#8717"}
+  "test/e2e/extern-component-build.test.ts#6de24dc58d :: ir-differs": {"n": 1, "why": "UI page-body builder calls (Heading) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"}
 }
