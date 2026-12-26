@@ -242,6 +242,12 @@ export const NUMBER_POSITIONS: readonly NumberPosition[] = [
     admittedBy: "checkSeedRow",
     ctx: "seed default { H { amt: N } }",
   },
+  {
+    what: "an optional field of a seed row",
+    admittedBy: "checkSeedRow",
+    agg: "o: T?",
+    ctx: "seed default { H { amt: 1, o: N } }",
+  },
 ];
 
 /** The model that holds `p`, with `number` where it stands. */
