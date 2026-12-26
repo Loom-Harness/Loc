@@ -533,7 +533,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   },
   {
     code: "loom.audit-store-persistence-unsupported",
-    kind: "scope",
+    kind: "gap",
     site: "src/ir/validate/checks/table-name-checks.ts#validateHostedTableCollisions",
     what:
       "on MikroORM: two contexts of one deployable that both use the audit store — each keeps its " +
