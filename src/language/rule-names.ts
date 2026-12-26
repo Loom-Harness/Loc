@@ -93,12 +93,15 @@ export function ruleContext(n: AstNode): string | undefined {
   return AstUtils.getContainerOfType(n, isBoundedContext)?.name;
 }
 
-/** Every rule in the namespace of `owner` and its `action` (`ruleAction`), in
- *  document order. */
-export function rulesOf(owner: RuleOwner, action: string | undefined): RuleNode[] {
+/** Every rule in the namespace `n` is named in, `n` included, in document
+ *  order. */
+export function rulesBeside(n: AstNode): RuleNode[] {
+  const owner = ruleOwner(n);
+  if (!owner) return [];
+  const action = ruleAction(n);
   const out: RuleNode[] = [];
-  for (const n of AstUtils.streamAllContents(owner)) {
-    if (isRuleNode(n) && ruleOwner(n) === owner && ruleAction(n) === action) out.push(n);
+  for (const r of AstUtils.streamAllContents(owner)) {
+    if (isRuleNode(r) && ruleOwner(r) === owner && ruleAction(r) === action) out.push(r);
   }
   return out;
 }

@@ -44,7 +44,13 @@ import {
   type Subdomain,
   type ValueObject,
 } from "../generated/ast.js";
-import { declaredRuleName, type RuleNode, ruleAction, ruleOwner, rulesOf } from "../rule-names.js";
+import {
+  declaredRuleName,
+  type RuleNode,
+  ruleAction,
+  ruleOwner,
+  rulesBeside,
+} from "../rule-names.js";
 import {
   containmentType,
   type Env,
@@ -359,7 +365,7 @@ export function checkRuleNaming(
   const owner = ruleOwner(node);
   if (declared === undefined || !owner) return;
   const action = ruleAction(node);
-  const first = rulesOf(owner, action).find((r) => declaredRuleName(r) === declared);
+  const first = rulesBeside(node).find((r) => declaredRuleName(r) === declared);
   if (first !== undefined && first !== node) {
     // The name is on `checkName` for a field check, `name` otherwise.
     const at = (
