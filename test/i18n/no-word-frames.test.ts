@@ -150,10 +150,12 @@ describe("i18n: no word-inserting frames", () => {
             .join("\n");
         for (const [base, [file, token]] of Object.entries(tokens)) {
           const declared = manifest.sentenceChrome ?? [];
-          // `operationDone` is the one-word form of the op dialog's sentence.
+          // `operationDone` is the one word for both: after an operation, and
+          // after a workflow form.
           const has =
             declared.includes(base) ||
-            (base === "operationSucceeded" && declared.includes("operationDone"));
+            (["operationSucceeded", "completed"].includes(base) &&
+              declared.includes("operationDone"));
           expect(has, `${family}/${version} ${base}`).toBe(templatesOf(file).includes(token));
         }
       }

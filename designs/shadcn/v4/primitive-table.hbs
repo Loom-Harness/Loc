@@ -1,7 +1,7 @@
 {{#if hasColumns}}<Table{{{testidAttr}}}>
 {{indent}}<TableHeader>
 {{headIndent}}<TableRow>
-{{#each columns}}{{../rowIndent}}<TableHead{{{this.ariaSortAttr}}}>{{{this.header}}}</TableHead>
+{{#each columns}}{{../rowIndent}}<TableHead{{#if this.ariaSortAttr}}{{{this.ariaSortAttr}}}{{/if}}>{{{this.header}}}</TableHead>
 {{/each}}{{headIndent}}</TableRow>
 {{indent}}</TableHeader>
 {{indent}}<TableBody>
