@@ -39,7 +39,7 @@ import {
   resourceModule,
 } from "../../../generator/typescript/layout.js";
 import { openRepository } from "../../../generator/typescript/open-repository.js";
-import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { fileUrlExpr } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { partTableName } from "../../../ir/enrich/storage-names.js";
@@ -314,7 +314,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       `      (${query}).map((r) => String(r.id)),`,
       `    visible: async (db: ${TT.Db}, events: ${events}, id: string) => {`,
       ...(usesUser ? [`      const currentUser = ${T.requireCurrentUser}();`] : []),
-      ...(gate === undefined ? [] : [`      if (!(${renderTsExpr(gate)})) return null;`]),
+      ...(gate === undefined ? [] : [`      if (!(${renderModuleExpr(gate)})) return null;`]),
       `      const repo = ${openRepository(repo, `${handle} as never`, "events")};`,
       `      const row = await repo.findById(${idType}(id));`,
       `      return row ? ${wire} : null;`,
@@ -339,6 +339,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       ...holders.map((h) => tsImportSlot(repositoryModule(h.agg.name))),
       tsImportSlot(barrel("events"), { inlineType: true }),
       `import { requestContext } from "${obsModule("als")}";`,
+      tsImportSlot(barrel("value-objects")),
       tsImportSlot(NODE_MODULES.errors),
       tsImportSlot(NODE_MODULES.wire),
       "",

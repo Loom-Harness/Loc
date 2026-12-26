@@ -1,0 +1,146 @@
+// A list assigned from another one is a list of its own, whichever of the row's lists it
+// came from: a value object's, a part's, an operation's parameter.  Appending to one
+// changes no other.  The lists are stored in a value object and in a part, in each shape.
+system RowLists {
+  subdomain D {
+    context C has handlers {
+      valueObject Labels { name: string  tags: string[]  more: string[]? }
+
+      aggregate Flat has crud {
+        notes: string[]
+        kept: string[]
+        labels: Labels
+        spare: Labels?
+        contains lines: Line[]
+        entity Line { sku: string  tags: string[]  more: string[]?  labels: Labels }
+        operation take() { notes := labels.tags  notes += "taken" }
+        operation keep(tags: string[]) { notes := tags  kept := tags  notes += "kept" }
+        operation line(sku: string) {
+          lines += Line { sku: sku, tags: notes, more: notes, labels: labels }
+          notes += "lined"
+        }
+      }
+
+      // A list chosen by a condition, in each place that answers or takes one.
+      aggregate Chosen has crud {
+        n: int
+        labels: string[]
+        extra: string[]?
+        derived shown: string[]? = n > 1 ? labels : extra
+        function pick(): string[]? = n > 2 ? labels : extra
+        operation swap(flag: bool, xs: string[]?) {
+          extra := flag ? xs : extra
+          labels += "swapped"
+        }
+        operation picked() {
+          extra := pick()
+          labels += "picked"
+        }
+      }
+
+      aggregate Folded has crud {
+        notes: string[]
+        contains lines: Fold[]
+        entity Fold { sku: string  tags: string[]  more: string[]?  labels: Labels }
+        operation line(sku: string) {
+          lines += Fold { sku: sku, tags: notes, labels: Labels { name: "f", tags: notes, more: null } }
+          notes += "lined"
+        }
+      }
+
+      aggregate Whole has crud {
+        notes: string[]
+        labels: Labels
+        contains lines: Leaf[]
+        entity Leaf { sku: string  tags: string[]  more: string[]?  labels: Labels }
+        operation line(sku: string) {
+          lines += Leaf { sku: sku, tags: notes, labels: labels }
+          notes := labels.tags
+          notes += "lined"
+        }
+      }
+    }
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg, shape: { Folded: embedded, Whole: document } }
+  deployable d { platform: __PLATFORM__, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+
+  test e2e "a list taken from a value object, a part or a parameter is its own" against d {
+    let f = A.createFlat(notes: ["n"], kept: [], labels: { name: "l", tags: ["a", "b"], more: null })
+    A.takeFlat(id: f.id)
+    let taken = A.getFlatById(id: f.id)
+    expect(taken.notes.join("|")).toBe("a|b|taken")
+    expect(taken.labels.tags.join("|")).toBe("a|b")
+
+    A.keepFlat(id: f.id, tags: ["p"])
+    let kept = A.getFlatById(id: f.id)
+    expect(kept.notes.join("|")).toBe("p|kept")
+    expect(kept.kept.join("|")).toBe("p")
+
+    A.lineFlat(id: f.id, sku: "s")
+    let lined = A.getFlatById(id: f.id)
+    expect(lined.notes.join("|")).toBe("p|kept|lined")
+    expect(lined.lines.first().tags.join("|")).toBe("p|kept")
+    expect(lined.lines.first().labels.tags.join("|")).toBe("a|b")
+
+    A.updateFlat(id: f.id, notes: ["u"], kept: ["k"], labels: { name: "l", tags: ["c"], more: ["d"] },
+      spare: { name: "s", tags: ["e"], more: null })
+    let updated = A.listFlats().items.first()
+    expect(updated.labels.more.first()).toBe("d")
+    expect(updated.spare.tags.join("|")).toBe("e")
+    expect(updated.lines.first().tags.join("|")).toBe("p|kept")
+    A.destroyFlat(id: f.id)
+  }
+
+  test e2e "a list chosen by a condition is its own as well" against d {
+    let c = A.createChosen(n: 1, labels: ["a"], extra: null)
+    expect(A.getChosenById(id: c.id).shown).toBe(null)
+    A.swapChosen(id: c.id, flag: true, xs: ["x"])
+    expect(A.getChosenById(id: c.id).shown.join("|")).toBe("x")
+    A.swapChosen(id: c.id, flag: false, xs: null)
+    expect(A.getChosenById(id: c.id).extra.join("|")).toBe("x")
+    A.updateChosen(id: c.id, n: 3)
+    expect(A.getChosenById(id: c.id).shown.join("|")).toBe("a|swapped|swapped")
+    A.pickedChosen(id: c.id)
+    let after = A.getChosenById(id: c.id)
+    expect(after.extra.join("|")).toBe("a|swapped|swapped")
+    expect(after.labels.join("|")).toBe("a|swapped|swapped|picked")
+    expect(A.listAllChosen().total).toBe(1)
+    A.destroyChosen(id: c.id)
+  }
+
+  test e2e "so it is in an embedded and in a document row" against d {
+    let e = A.createFolded(notes: ["n"])
+    A.lineFolded(id: e.id, sku: "s")
+    let folded = A.getFoldedById(id: e.id)
+    expect(folded.notes.join("|")).toBe("n|lined")
+    expect(folded.lines.first().labels.tags.join("|")).toBe("n")
+    A.updateFolded(id: e.id, notes: ["u"])
+    let foldedNow = A.listFoldeds().first()
+    expect(foldedNow.notes.join("|")).toBe("u")
+    A.destroyFolded(id: e.id)
+    expect(folded.lines.first().tags.join("|")).toBe("n")
+
+    let w = A.createWhole(notes: ["n"], labels: { name: "l", tags: ["a"], more: ["m"] })
+    A.lineWhole(id: w.id, sku: "s")
+    let whole = A.getWholeById(id: w.id)
+    expect(whole.notes.join("|")).toBe("a|lined")
+    expect(whole.labels.tags.join("|")).toBe("a")
+    expect(whole.lines.first().tags.join("|")).toBe("n")
+    A.updateWhole(id: w.id, notes: ["u"], labels: { name: "l", tags: ["c"], more: null })
+    let wholeNow = A.listWholes().first()
+    expect(wholeNow.labels.tags.join("|")).toBe("c")
+    A.destroyWhole(id: w.id)
+  }
+}
+
+language Domain {
+  term Flat { plural: Flats }
+  term Chosen { plural: AllChosen }
+  term Folded { plural: Foldeds }
+  term Line { plural: Lines }
+  term Fold { plural: Folds }
+  term Leaf { plural: Leaves }
+  term Whole { plural: Wholes }
+}
