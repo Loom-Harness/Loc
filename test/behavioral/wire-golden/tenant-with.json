@@ -966,6 +966,50 @@
     {
       "seq": 46,
       "method": "POST",
+      "path": "/api/chain",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/links",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "above": null,
+            "id": "<volatile:key>",
+            "label": "elsewhere",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/links/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Link {id} not found",
+        "instance": "/api/links/{id}",
+        "params": {
+          "type": "Billing.Link"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "POST",
       "path": "/api/reminders",
       "status": 201,
       "body": {
@@ -973,128 +1017,128 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 50,
       "method": "POST",
       "path": "/api/remind-each",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 48,
-      "method": "GET",
-      "path": "/api/reminders",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "invoice": "own",
-            "note": "settled",
-            "rowVersion": 2
-          },
-          {
-            "id": "<volatile:key>",
-            "invoice": "r",
-            "note": "fresh",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
-            "invoice": "r copy",
-            "note": "fresh",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
-            "invoice": "r",
-            "note": "settled now",
-            "rowVersion": 1
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 4,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 49,
-      "method": "GET",
-      "path": "/api/reminders",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "invoice": "own",
-            "note": "settled",
-            "rowVersion": 2
-          },
-          {
-            "id": "<volatile:key>",
-            "invoice": "r",
-            "note": "fresh",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
-            "invoice": "r copy",
-            "note": "fresh",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
-            "invoice": "r",
-            "note": "settled now",
-            "rowVersion": 1
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 4,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 50,
-      "method": "GET",
-      "path": "/api/reminders",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "id": "<volatile:key>",
-            "invoice": "own",
-            "note": "settled",
-            "rowVersion": 2
-          },
-          {
-            "id": "<volatile:key>",
-            "invoice": "r",
-            "note": "fresh",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
-            "invoice": "r copy",
-            "note": "fresh",
-            "rowVersion": 1
-          },
-          {
-            "id": "<volatile:key>",
-            "invoice": "r",
-            "note": "settled now",
-            "rowVersion": 1
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 4,
-        "totalPages": 1
-      }
-    },
-    {
       "seq": 51,
+      "method": "GET",
+      "path": "/api/reminders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "invoice": "own",
+            "note": "settled",
+            "rowVersion": 2
+          },
+          {
+            "id": "<volatile:key>",
+            "invoice": "r",
+            "note": "fresh",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "invoice": "r copy",
+            "note": "fresh",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "invoice": "r",
+            "note": "settled now",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 52,
+      "method": "GET",
+      "path": "/api/reminders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "invoice": "own",
+            "note": "settled",
+            "rowVersion": 2
+          },
+          {
+            "id": "<volatile:key>",
+            "invoice": "r",
+            "note": "fresh",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "invoice": "r copy",
+            "note": "fresh",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "invoice": "r",
+            "note": "settled now",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/reminders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "invoice": "own",
+            "note": "settled",
+            "rowVersion": 2
+          },
+          {
+            "id": "<volatile:key>",
+            "invoice": "r",
+            "note": "fresh",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "invoice": "r copy",
+            "note": "fresh",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "invoice": "r",
+            "note": "settled now",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 54,
       "method": "GET",
       "path": "/api/reminders/{id}",
       "status": 200,
@@ -1106,14 +1150,14 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 55,
       "method": "POST",
       "path": "/api/remind-each",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 53,
+      "seq": 56,
       "method": "GET",
       "path": "/api/reminders/{id}",
       "status": 200,
@@ -1125,7 +1169,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 57,
       "method": "GET",
       "path": "/api/reminders/{id}",
       "status": 200,
@@ -1137,7 +1181,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 58,
       "method": "POST",
       "path": "/api/reminders/{id}/settle",
       "status": 409,
@@ -1155,7 +1199,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 59,
       "method": "POST",
       "path": "/api/reminders/{id}/settle",
       "status": 404,
@@ -1172,7 +1216,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 60,
       "method": "POST",
       "path": "/api/remind-each",
       "status": 404,
@@ -1186,7 +1230,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 61,
       "method": "POST",
       "path": "/api/remind-in-turn",
       "status": 404,
@@ -1200,14 +1244,14 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 62,
       "method": "POST",
       "path": "/api/remind-each",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 60,
+      "seq": 63,
       "method": "GET",
       "path": "/api/reminders",
       "status": 200,
@@ -1269,7 +1313,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 64,
       "method": "PATCH",
       "path": "/api/invoices",
       "status": 405,
@@ -1283,7 +1327,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 65,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -1297,7 +1341,7 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 66,
       "method": "POST",
       "path": "/api/invoices",
       "status": 400,
@@ -1311,7 +1355,7 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 67,
       "method": "GET",
       "path": "/api/workflows/remind/instances/{id}",
       "status": 404,
@@ -1325,7 +1369,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 68,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -1336,7 +1380,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 69,
       "method": "POST",
       "path": "/api/plans/{id}/reprice",
       "status": 404,
@@ -1353,7 +1397,7 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 70,
       "method": "POST",
       "path": "/api/plans/{id}/reprice",
       "status": 404,
@@ -1370,7 +1414,7 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 71,
       "method": "POST",
       "path": "/api/plans/{id}/reprice",
       "status": 404,
