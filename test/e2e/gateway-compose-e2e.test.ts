@@ -59,6 +59,7 @@ const staticUi = (name: string, framework: string): string => `
     page Products {
       route: "/products"
       body: Stack {
+        Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Products" } },
         Heading { "${SHELF}", level: 1 },
         Button { "New product", to: "/products/new", testid: "products-list-create" }
       }
