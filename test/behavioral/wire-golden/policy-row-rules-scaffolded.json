@@ -1249,15 +1249,29 @@
       "seq": 84,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 85,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 86,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 404,
@@ -1274,15 +1288,6 @@
       }
     },
     {
-      "seq": 86,
-      "method": "POST",
-      "path": "/api/categories",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
       "seq": 87,
       "method": "POST",
       "path": "/api/categories",
@@ -1293,29 +1298,24 @@
     },
     {
       "seq": 88,
-      "method": "GET",
-      "path": "/api/categories/{id}",
-      "status": 200,
+      "method": "POST",
+      "path": "/api/categories",
+      "status": 201,
       "body": {
-        "id": "<volatile:key>",
-        "name": "LADDER-C",
-        "rowVersion": 1
+        "id": "<volatile:key>"
       }
     },
     {
       "seq": 89,
       "method": "GET",
       "path": "/api/categories/{id}",
-      "status": 404,
+      "status": 401,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Category {id} not found",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/categories/{id}",
         "instance": "/api/categories/{id}",
-        "params": {
-          "type": "Catalog.Category"
-        },
-        "status": 404,
-        "title": "Not Found",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
@@ -1332,6 +1332,34 @@
     },
     {
       "seq": 91,
+      "method": "GET",
+      "path": "/api/categories/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Category {id} not found",
+        "instance": "/api/categories/{id}",
+        "params": {
+          "type": "Catalog.Category"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 92,
+      "method": "GET",
+      "path": "/api/categories/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "LADDER-C",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 93,
       "method": "POST",
       "path": "/api/categories",
       "status": 201,
@@ -1340,14 +1368,28 @@
       }
     },
     {
-      "seq": 92,
+      "seq": 94,
+      "method": "POST",
+      "path": "/api/categories/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/categories/{id}/update",
+        "instance": "/api/categories/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 95,
       "method": "POST",
       "path": "/api/categories/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 93,
+      "seq": 96,
       "method": "POST",
       "path": "/api/categories/{id}/update",
       "status": 404,
@@ -1364,14 +1406,14 @@
       }
     },
     {
-      "seq": 94,
+      "seq": 97,
       "method": "POST",
       "path": "/api/categories/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 95,
+      "seq": 98,
       "method": "POST",
       "path": "/api/categories",
       "status": 201,
@@ -1380,7 +1422,21 @@
       }
     },
     {
-      "seq": 96,
+      "seq": 99,
+      "method": "DELETE",
+      "path": "/api/categories/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/categories/{id}",
+        "instance": "/api/categories/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 100,
       "method": "DELETE",
       "path": "/api/categories/{id}",
       "status": 404,
@@ -1397,69 +1453,11 @@
       }
     },
     {
-      "seq": 97,
+      "seq": 101,
       "method": "DELETE",
       "path": "/api/categories/{id}",
       "status": 204,
       "body": ""
-    },
-    {
-      "seq": 98,
-      "method": "POST",
-      "path": "/api/notes",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 99,
-      "method": "GET",
-      "path": "/api/notes/{id}",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Note {id} not found",
-        "instance": "/api/notes/{id}",
-        "params": {
-          "type": "Catalog.Note"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 100,
-      "method": "GET",
-      "path": "/api/notes/{id}",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Note {id} not found",
-        "instance": "/api/notes/{id}",
-        "params": {
-          "type": "Catalog.Note"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 101,
-      "method": "GET",
-      "path": "/api/notes/{id}",
-      "status": 200,
-      "body": {
-        "body": "LADDER-N",
-        "createdAt": "<timestamp>",
-        "createdBy": "admin",
-        "id": "<volatile:key>",
-        "rowVersion": 1,
-        "updatedAt": "<timestamp>",
-        "updatedBy": "admin"
-      }
     },
     {
       "seq": 102,
@@ -1472,30 +1470,27 @@
     },
     {
       "seq": 103,
-      "method": "POST",
-      "path": "/api/notes/{id}/update",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 401,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Note {id} not found",
-        "instance": "/api/notes/{id}/update",
-        "params": {
-          "type": "Catalog.Note"
-        },
-        "status": 404,
-        "title": "Not Found",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/notes/{id}",
+        "instance": "/api/notes/{id}",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
       "seq": 104,
-      "method": "POST",
-      "path": "/api/notes/{id}/update",
+      "method": "GET",
+      "path": "/api/notes/{id}",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Note {id} not found",
-        "instance": "/api/notes/{id}/update",
+        "instance": "/api/notes/{id}",
         "params": {
           "type": "Catalog.Note"
         },
@@ -1506,13 +1501,38 @@
     },
     {
       "seq": 105,
-      "method": "POST",
-      "path": "/api/notes/{id}/update",
-      "status": 204,
-      "body": ""
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}",
+        "params": {
+          "type": "Catalog.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
     },
     {
       "seq": 106,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "body": "LADDER-N",
+        "createdAt": "<timestamp>",
+        "createdBy": "<uuid>",
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "updatedAt": "<timestamp>",
+        "updatedBy": "<uuid>"
+      }
+    },
+    {
+      "seq": 107,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -1521,7 +1541,85 @@
       }
     },
     {
-      "seq": 107,
+      "seq": 108,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/notes/{id}/update",
+        "instance": "/api/notes/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 109,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}/update",
+        "params": {
+          "type": "Catalog.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 110,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}/update",
+        "params": {
+          "type": "Catalog.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 111,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 112,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 113,
+      "method": "DELETE",
+      "path": "/api/notes/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/notes/{id}",
+        "instance": "/api/notes/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 114,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -1538,7 +1636,7 @@
       }
     },
     {
-      "seq": 108,
+      "seq": 115,
       "method": "DELETE",
       "path": "/api/notes/{id}",
       "status": 204,

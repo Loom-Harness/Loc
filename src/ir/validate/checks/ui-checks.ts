@@ -51,6 +51,7 @@ import {
   checkFixedSlotArity,
   checkFrontendCollectionOps,
   checkOperationFormShape,
+  checkPrimitiveArgForms,
   checkPrimitiveNamedArgs,
   checkPrimitiveNamedArgValues,
   checkTableFilterSupport,
@@ -330,6 +331,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkOperationFormShape(page, pageWhere(page), diags);
         checkPrimitiveNamedArgs(page, pageWhere(page), diags);
         checkPrimitiveNamedArgValues(page, pageWhere(page), diags);
+        checkPrimitiveArgForms(page, pageWhere(page), diags);
         checkOfReadResolves(
           page,
           pageWhere(page),
@@ -423,6 +425,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         };
         checkPrimitiveNamedArgs(host, shell.where, diags);
         checkPrimitiveNamedArgValues(host, shell.where, diags);
+        checkPrimitiveArgForms(host, shell.where, diags);
         checkSubPrimitivePlacement(host, shell.where, diags);
       }
       for (const comp of ui.components) {
@@ -500,6 +503,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         }
         checkPrimitiveNamedArgs(comp, `component '${comp.name}'`, diags);
         checkPrimitiveNamedArgValues(comp, `component '${comp.name}'`, diags);
+        checkPrimitiveArgForms(comp, `component '${comp.name}'`, diags);
         checkSubPrimitivePlacement(comp, `component '${comp.name}'`, diags);
         checkDataGridSelection(comp.body, comp.state, `component '${comp.name}'`, diags);
         checkChartArgs(
