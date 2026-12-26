@@ -149,27 +149,31 @@ language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfi
 `;
 
 describe("MikroORM query-time projections", () => {
-  it("emits host/query-projections.ts over the EntityManager", async () => {
+  it("emits host/query-projections.store.ts over the EntityManager", async () => {
     const files = await emit(sys("mikroorm"));
-    const qp = files.get("d/host/query-projections.ts");
-    expect(qp, "host/query-projections.ts was not emitted on the mikroorm adapter").toBeDefined();
+    const qp = files.get("d/host/query-projections.store.ts");
+    expect(
+      qp,
+      "host/query-projections.store.ts was not emitted on the mikroorm adapter",
+    ).toBeDefined();
     const src = qp as string;
     expect(src).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     expect(src).toContain('import { raw } from "@mikro-orm/core";');
     expect(src).toContain('import { OrderRow } from "./entities";');
-    expect(src).toContain("export function queryProjectionsRoutes(\n  db: EntityManager,");
+    // A read answers its caller's rows: the row filters ask the manager for them.
+    expect(src).toContain("const db = managerFor(sqlOf<EntityManager>(handle), work.caller);");
     // No drizzle anywhere: no schema module, no drizzle operators.
     expect(src).not.toContain("drizzle");
     expect(src).not.toContain("./schema");
     // …and the router is mounted, so the routes are reachable.
     const app = files.get("d/host/app.ts") as string;
     expect(app).toContain('import { queryProjectionsRoutes } from "./query-projections";');
-    expect(app).toContain('app.route("/api/projections", queryProjectionsRoutes(db, events));');
+    expect(app).toContain('app.route("/api/projections", queryProjectionsRoutes());');
   });
 
   it("pushes a whole-table aggregation down to SQL, with the filter in the query", async () => {
     const files = await emit(sys("mikroorm"));
-    const src = files.get("d/host/query-projections.ts") as string;
+    const src = files.get("d/host/query-projections.store.ts") as string;
     const wire = files.get("d/host/query-projections.wire.ts") as string;
     expect(src).toContain('const qb = db.createQueryBuilder(OrderRow, "src");');
     expect(src).toContain('raw("count(*) as \\"orders\\"")');
@@ -195,7 +199,7 @@ describe("MikroORM query-time projections", () => {
 
   it("groups in SQL and repeats the computed key across SELECT/GROUP BY/ORDER BY", async () => {
     const files = await emit(sys("mikroorm"));
-    const src = files.get("d/host/query-projections.ts") as string;
+    const src = files.get("d/host/query-projections.store.ts") as string;
     const wire = files.get("d/host/query-projections.wire.ts") as string;
     const trunc = "date_trunc('day', src.\\\"placed_at\\\")";
     // The SAME expression in all three positions — Postgres only accepts the
@@ -217,8 +221,8 @@ describe("MikroORM query-time projections", () => {
     // which the mikro repository emits too — so this route body is identical on
     // both adapters, and the mikro repo really does declare the method.
     const mikro = await emit(sys("mikroorm"));
-    const qp = mikro.get("d/host/query-projections.ts") as string;
-    expect(qp).toContain("const repo = new OrderRepository(ambientWork(db, events));");
+    const qp = mikro.get("d/host/query-projections.store.ts") as string;
+    expect(qp).toContain("const repo = new OrderRepository(work);");
     expect(qp).toContain("const rows = await repo.openOrders();");
     const repo = mikro.get("d/orders/order.repository.ts") as string;
     expect(repo).toContain("async openOrders(");
@@ -231,7 +235,7 @@ describe("MikroORM query-time projections", () => {
     // aggregation branch matches it, so before the fix it fell through to
     // drizzle's `db.select().from(schema.…)`.
     const files = await emit(wfSourced("mikroorm"));
-    const src = files.get("d/host/query-projections.ts") as string;
+    const src = files.get("d/host/query-projections.store.ts") as string;
     // The Row entity, imported and read through the EntityManager.
     expect(src).toContain('import { FulfillmentRow } from "./entities";');
     expect(src).toContain('const rows = await db.find(FulfillmentRow, { stage: "Open" });');
@@ -251,13 +255,15 @@ describe("MikroORM query-time projections", () => {
 
   it("passes an empty FilterQuery when the raw-table projection has no `where`", async () => {
     const src = (await emit(wfSourced("mikroorm", false))).get(
-      "d/host/query-projections.ts",
+      "d/host/query-projections.store.ts",
     ) as string;
     expect(src).toContain("const rows = await db.find(FulfillmentRow, {});");
   });
 
   it("keeps the drizzle raw-table arm byte-identical", async () => {
-    const src = (await emit(wfSourced("drizzle"))).get("d/host/query-projections.ts") as string;
+    const src = (await emit(wfSourced("drizzle"))).get(
+      "d/host/query-projections.store.ts",
+    ) as string;
     expect(src).toContain("await db.select().from(schema.fulfillments)");
     expect(src).toContain('import * as schema from "./schema";');
     expect(src).not.toContain("db.find(");
@@ -265,8 +271,8 @@ describe("MikroORM query-time projections", () => {
 
   it("keeps the drizzle projection routes on drizzle", async () => {
     const files = await emit(sys("drizzle"));
-    const src = files.get("d/host/query-projections.ts") as string;
-    expect(src).toContain("  db: NodePgDatabase<typeof schema>,");
+    const src = files.get("d/host/query-projections.store.ts") as string;
+    expect(src).toContain("const db = sqlOf<NodePgDatabase<typeof schema>>(handle);");
     expect(src).toContain('import * as schema from "./schema";');
     expect(src).toContain("await db.select({");
     expect(src).not.toContain("EntityManager");

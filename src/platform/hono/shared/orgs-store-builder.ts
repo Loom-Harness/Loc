@@ -3,7 +3,7 @@
 //
 //   openOrgs(db, systemScope("…")).stateOf(tenant)        // open, closed or unknown
 //   openOrgs(db, systemScope("…")).recordEntry(…)      // the access record
-//   openOrgs(db, systemScope("…")).openTenants()       // every tenant that is not closed
+//   openOrgs(db, systemScope("…")).openTenants(after)  // the next tenants that are not closed
 //   orgReadable(db, tenant)                               // the caller can read the row
 //
 // `openOrgs` names the table directly: no caller has entered a tenant yet, and
@@ -23,8 +23,8 @@ import {
 import { registryTableSql } from "../../../generator/_persistence/registry-table.js";
 import { tsTableConst } from "../../../generator/_symbols/plan.js";
 import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
-import { barrel, NODE_MODULES, repositoryModule } from "../../../generator/typescript/layout.js";
-import { openRepository } from "../../../generator/typescript/open-repository.js";
+import { barrel, repositoryModule } from "../../../generator/typescript/layout.js";
+import { openRepository, STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import { drizzleScopeFnName } from "../../../generator/typescript/repository-find-predicate.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { AskedRegistry } from "../../../ir/plan/closed-org.js";
@@ -87,26 +87,29 @@ function closedSql(plan: AskedRegistry): string {
  *  the registry's database on a deployable with several: the reaction's
  *  transaction may be on another. */
 export function renderEveryTenant(database: string | undefined): string {
-  const on =
-    database === undefined
-      ? "handle"
-      : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
+  const on = database === undefined ? "work" : `work.on(${JSON.stringify(database)})`;
   return lines(
     "// Auto-generated — the tenants a job works through, one after another.",
     "",
-    "/** The id of every tenant that is not closed, read beside a body that holds",
-    " *  `handle`. */",
-    `export function everyTenant(handle: ${TT.Db}): AsyncGenerator<{ id: string }> {`,
-    `  return ${T.openOrgs}(${on}, ${T.systemScope}("a job for every tenant")).openTenants();`,
+    "/** The id of every tenant that is not closed, in id order, read with the caller's",
+    " *  `work`.  Paged by key, not by offset: the loop's body runs between two pages,",
+    " *  on the same transaction, so no cursor stays open and a tenant closed or",
+    " *  founded meanwhile moves no page. */",
+    `export async function* everyTenant(work: ${STORE_WORK}): AsyncGenerator<{ id: string }> {`,
+    "  let after: string | undefined;",
+    "  for (;;) {",
+    "    const from = after;",
+    `    const page = await ${on}.run((db) => ${T.openOrgs}(db, ${T.systemScope}("a job for every tenant")).openTenants(from));`,
+    "    yield* page;",
+    `    if (page.length < ${TENANT_PAGE}) return;`,
+    "    after = page[page.length - 1]!.id;",
+    "  }",
     "}",
     "",
   );
 }
 
-/** Page by key, not by offset: the loop's body runs between two pages, on the
- *  same connection when it shares the handle, so no cursor stays open and a
- *  tenant closed or founded meanwhile moves no page.  Only the id leaves the
- *  store. */
+/** One page of the tenants that are not closed.  Only the id leaves the store. */
 function openTenants(
   sys: SystemIR,
   asked: AskedRegistry | undefined,
@@ -125,16 +128,11 @@ function openTenants(
       ? `conn.execute(${JSON.stringify(text(after ? "?" : undefined))}${after ? ", [after]" : ""})`
       : `conn.execute(${T.sql}\`${text(after ? "${after}" : undefined)}\`)`;
   return [
-    "    /** The id of every tenant that is not closed, in id order. */",
-    "    async *openTenants(): AsyncGenerator<{ id: string }> {",
-    "      let after: string | null = null;",
-    "      for (;;) {",
-    `        const found: unknown = after === null ? await ${run(false)} : await ${run(true)};`,
-    `        const page = ${usingMikro ? "found as { id: string }[]" : "(found as { rows: { id: string }[] }).rows"};`,
-    "        for (const row of page) yield { id: String(row.id) };",
-    `        if (page.length < ${TENANT_PAGE}) return;`,
-    "        after = String(page[page.length - 1]!.id);",
-    "      }",
+    "    /** The ids of the next tenants that are not closed, in id order, past `after`. */",
+    "    async openTenants(after?: string): Promise<{ id: string }[]> {",
+    `      const found: unknown = after === undefined ? await ${run(false)} : await ${run(true)};`,
+    `      const page = ${usingMikro ? "found as { id: string }[]" : "(found as { rows: { id: string }[] }).rows"};`,
+    "      return page.map((row) => ({ id: String(row.id) }));",
     "    },",
   ];
 }

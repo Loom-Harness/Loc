@@ -74,7 +74,7 @@ describe("the rateLimited counter", () => {
     expect(files.get(STORE)).toContain(`onDatabase(${own.slice("name: ".length)}, sqlOf<`);
     // The handler itself runs on the other one.
     expect(files.get("d/c/dispatch.ts")).toMatch(
-      /const db = onDatabase\("(?!d")\w+", connection\)/,
+      /const work = request\.on\("(?!d")\w+"\)|work = \w+\.on\("(?!d")\w+"\)/,
     );
   });
 });

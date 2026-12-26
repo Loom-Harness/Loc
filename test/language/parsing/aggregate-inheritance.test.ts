@@ -585,9 +585,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(paths.some((p) => /customer/i.test(p))).toBe(true);
     expect(paths.some((p) => /party\.routes/i.test(p))).toBe(true);
     const idx = files.get("api/host/app.ts") ?? "";
-    expect(idx).toMatch(
-      /app\.route\("\/api\/parties", partyRoutes\(new PartyRepository\(ambientWork\(db, events\)\)\)\)/,
-    );
+    expect(idx).toContain('app.route("/api/parties", partyRoutes())');
     // …but on Hono it DOES emit the polymorphic read home: the `Party` union
     // + a read-only `PartyRepository` that delegates to the concrete repos
     // (the `find all Party` reader — covered in detail below).
@@ -857,7 +855,9 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
       /from\(schema\.parties\)[^;]*\.orderBy\(asc\(schema\.parties\.id\)\)\.limit\(pageSize\)\.offset\(offset\)/,
     );
     expect(reader).toMatch(/switch \(root\.kind\)/);
-    expect(reader).toMatch(/case "Customer": return \[Customer\._rehydrate\(/);
+    expect(reader).toMatch(
+      /case "Customer": return \[asLoaded\(this\.#work, Customer\._rehydrate\(/,
+    );
     expect(reader, "no per-subtype read concatenated").not.toMatch(/this\.customerRepo\.all\(\)/);
   });
 

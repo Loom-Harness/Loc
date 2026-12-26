@@ -1,3 +1,1 @@
-projection-fold-row.ddd d/staff-api/employee.routes.ts repository staff/employee.repository
-projection-fold-row.ddd d/staff-api/routes.ts host-schema host/schema
 projection-fold-row.ddd d/staff-api/routes.ts repository staff/employee.repository
