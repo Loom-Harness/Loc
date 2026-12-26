@@ -10,8 +10,10 @@ import { rowsOf, type TsRenderContext } from "../../../../generator/typescript/r
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import type { ListenerOrderKey } from "../../../../ir/plan/delivery.js";
+import { apiCallSteps } from "../../../../ir/plan/effect-key.js";
 import { bodyCallGatesUseCurrentUser } from "../../../../ir/plan/gate-ladder.js";
 import {
+  bodyPorts,
   reposNeeded,
   type SendIR,
   sendPrincipal,
@@ -41,7 +43,12 @@ import { facadeCreate } from "../../../../ir/util/workflow-own-state.js";
 import { writeScopeContext } from "../../../../ir/util/write-scope-guards.js";
 import { noticeType } from "../../../../util/read-model-notice.js";
 import { pgIsolationLevel } from "../command-entry.js";
-import type { SendRendering, SendScope, SentRecord } from "../workflow-send-builder.js";
+import {
+  crossesDatabase,
+  type SendRendering,
+  type SendScope,
+  type SentRecord,
+} from "../workflow-send-builder.js";
 
 /** A log line through the request's store, its accessor imported by use. */
 export const storeLog = (event: LogEventKey, fields: string): string =>
@@ -121,6 +128,24 @@ export function startUsesUser(
     bodyCallGatesUseCurrentUser(wf.statements, ctx, "start") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
     sendsNeedUser(wf.statements, records)
+  );
+}
+
+/** Whether the start's body keys an outside effect, itself or through a start
+ *  it sends; `database` is the one the start runs on. */
+export function startKeys(
+  start: WorkflowStart,
+  database: string | undefined,
+  records: ReadonlyMap<string, SentRecord>,
+): boolean {
+  const { statements } = start.body;
+  return (
+    apiCallSteps(statements).length > 0 ||
+    bodyPorts(statements).some((p) => p.kind === "effect") ||
+    sendsIn(statements).some((s) => {
+      const sent = records.get(`${s.context}.${s.record}`);
+      return sent?.keyed === true || crossesDatabase(sent, database);
+    })
   );
 }
 

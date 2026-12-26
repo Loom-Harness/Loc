@@ -23,6 +23,10 @@ system EffectKeySends {
           return b
         }
       }
+      // A start another workflow sends, which itself writes to Billing.
+      command StartInner { ref: string }
+      workflow Outer { create(ref: string) { send StartInner { ref: ref } } }
+      workflow Inner { create(cmd: StartInner) { send Billing.OpenBill { ref: cmd.ref, amt: 3 } } }
       // Two reactions to one event, each sending the same command.
       workflow First { orderId: Order id  create(e: Placed) by e.order { send Billing.OpenBill { ref: "first", amt: 1 } } }
       workflow Second { orderId: Order id  create(e: Placed) by e.order { send Billing.OpenBill { ref: "second", amt: 2 } } }
@@ -60,6 +64,8 @@ language Domain {
   term Order { plural: Orders }
   term Org { plural: Orgs }
   term OpenOnly { plural: OpenOnlies }
+  term Outer { plural: Outers }
+  term Inner { plural: Inners }
   term First { plural: Firsts }
   term Second { plural: Seconds }
   term Bill { plural: Bills }

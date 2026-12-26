@@ -32,6 +32,22 @@ system EffectKeyOwners {
       workflow AskAgain {
         create(ref: string) { let entry = ledger.createEntry({ ref: ref }) }
       }
+      // A start a `send` reaches: from a workflow and from a route.
+      command StartInner { ref: string }
+      workflow Inner {
+        create(cmd: StartInner) {
+          let entry = ledger.createEntry({ ref: cmd.ref })
+          Bank.pay(ref: cmd.ref)
+        }
+      }
+      workflow Outer {
+        create(ref: string) {
+          send StartInner { ref: "inner-a" }
+          send StartInner { ref: "inner-b" }
+          let entry = ledger.createEntry({ ref: ref })
+          Bank.pay(ref: ref)
+        }
+      }
       // Two reactions to one event, each making the same call.
       workflow First {
         orderId: Order id
@@ -58,6 +74,7 @@ system EffectKeyOwners {
   api ShopApi has routes(of: Shop) {
     route POST "/pay-one" send Sales.PayOne
     route POST "/pay-two" send Sales.PayTwo
+    route POST "/inner" send Sales.StartInner
   }
   api LedgerApi has routes(of: Books)
   storage pg { type: postgres }
@@ -91,6 +108,8 @@ language Domain {
   term Entry { plural: Entries }
   term Ask { plural: Asks }
   term AskAgain { plural: AskAgains }
+  term Inner { plural: Inners }
+  term Outer { plural: Outers }
   term First { plural: Firsts }
   term Second { plural: Seconds }
 }

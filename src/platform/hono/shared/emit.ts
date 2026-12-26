@@ -383,7 +383,12 @@ import {
   renderSendResultStore,
 } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
-import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
+import {
+  buildWorkflowsFile,
+  type SentRecord,
+  startKeys,
+  startUsesUser,
+} from "./workflow-builder.js";
 import { answerRecords, resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
@@ -1641,6 +1646,19 @@ export function generateTypeScriptForContexts(
       const ctx = contexts.find((c) => c.name === start.context)!;
       if (entry.usesUser || !startUsesUser(start, ctx, sentRecords)) continue;
       sentRecords.set(key, { ...entry, usesUser: true });
+      changed = true;
+    }
+  }
+  // A start is keyed when its body keys an outside effect (an api call, a port
+  // effect, a send to another database) or sends a start that does: a send of
+  // it hands over its own effect key.  Settled once no start changes.
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const start of workflowStarts) {
+      const key = `${start.context}.${start.record}`;
+      const entry = sentRecords.get(key)!;
+      if (entry.keyed || !startKeys(start, entry.database, sentRecords)) continue;
+      sentRecords.set(key, { ...entry, keyed: true });
       changed = true;
     }
   }
