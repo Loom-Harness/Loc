@@ -123,6 +123,10 @@ const SORTED = [
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
   "mask:projectionRow@projection",
+  /** A `match` on a value typed by a named union (`payload Change = Add or
+   *  Drop`): a frozen backend names the matched variants after the inline union
+   *  (`matchedType`, `src/ir/lower/lower-types.ts`). */
+  "match:namedUnion@body",
   /** An `Ok => …` match arm in a page: the success arm of an operation that
    *  answers nothing (`awaitsNothing`, `src/ir/plan/awaited-result.ts`). */
   "match:okArm@ui",

@@ -170,6 +170,7 @@ import {
   lowerCandidate,
   lowerType,
   markUnchecked,
+  matchedType,
   SERVED_TYPE,
   USER_SHAPE_NAME,
   withLocal,
@@ -1993,7 +1994,10 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
       // subject (Stage 2) is a call whose type is the op's `or`-union return —
       // resolve it via `passType` so the variant-arm set is available for
       // exhaustiveness checks and backends never re-resolve.
-      const subjectType = subject.kind === "ref" ? subject.type : passType(expr.subject, env);
+      const subjectType = matchedType(
+        subject.kind === "ref" ? subject.type : passType(expr.subject, env),
+        env,
+      );
       // A subject bound to a repository union find carries the absence
       // runtime shape (bare aggregate-or-absent), not the tagged wire —
       // stamp it so backends render a presence check instead of a

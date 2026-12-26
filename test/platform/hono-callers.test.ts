@@ -61,6 +61,7 @@ async function project(fixture: string): Promise<Map<string, string>> {
     reacts: true,
     crossTenant: systemHasCrossOrgEmits(seen),
     principals: usesWithUser(seen) || servicePrincipals(seen).length > 0,
+    sentFromMember: "sentFrom",
   });
   for (const [p, text] of auth) app.set(p, text);
   return app;
@@ -148,6 +149,7 @@ it("the bridge compiles in an app without a sign-in", () => {
     several: false,
     principals: false,
     reacts: true,
+    sentFromMember: "sentFrom",
   });
   app.set(
     "platform/obs/als.ts",

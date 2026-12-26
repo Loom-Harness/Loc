@@ -29,7 +29,11 @@ import { routeHookName } from "../../_frontend/routes-module.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { escapeHtmlAttr } from "../../_walker/a11y-emit.js";
 import type { DetectedApiCall } from "../../_walker/api-hook-detector.js";
-import { jsExprLeaves } from "../../_walker/js-expr-leaves.js";
+import {
+  jsExprLeaves,
+  renderJsAbsentOrdering,
+  renderJsMoneyBinary,
+} from "../../_walker/js-expr-leaves.js";
 import {
   defaultInitForJs,
   escapeJsFamilyText,
@@ -154,10 +158,13 @@ export const tsxTarget: LiveWalkerTarget = {
 
   /** Money is a `Decimal`: its arithmetic goes through the static methods,
    *  which take a `Decimal`, a number or the wire text alike.  Comparisons are
-   *  the shared leaf's. */
+   *  the shared leaf's, and an ordering with an absent side is false for every
+   *  number. */
   exprMoneyBinary(left, right, e) {
     return (
-      renderTsxMoneyArithmetic(left, right, e) ?? jsExprLeaves.exprMoneyBinary!(left, right, e)
+      renderTsxMoneyArithmetic(left, right, e) ??
+      renderJsMoneyBinary(left, right, e) ??
+      renderJsAbsentOrdering(left, right, e)
     );
   },
 

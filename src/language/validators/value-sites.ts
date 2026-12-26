@@ -267,10 +267,7 @@ function checkCallChain(
       });
       return;
     }
-    if (bound && isActionDecl(bound)) {
-      checkCallArgs(bound.params, first.args, env, `Action '${name}'`, first, accept, admit);
-      return;
-    }
+    if (checkFiredAction(name, first.args, env, first, accept, admit)) return;
     const fn =
       freeCallFunction(name, env) ??
       // A page has no context to look a root function up from, and one may be
@@ -354,6 +351,33 @@ function checkCallChain(
     }
     curType = suffixType(s);
   }
+}
+
+/** The arguments of `name(args)` where `name` is a page, component or store
+ *  `action`, or a component's `action` / `action(T)` parameter: such a parameter
+ *  is fired with one `T`, a bare `action` with nothing.  Answers whether `name`
+ *  is either, so the caller stops there. */
+export function checkFiredAction(
+  name: string,
+  args: readonly CallArg[],
+  env: Env,
+  node: AstNode,
+  accept: ValidationAcceptor,
+  admit?: ArgAdmit,
+): boolean {
+  const bound = env.resolve(name);
+  if (!bound) return false;
+  const label = `Action '${name}'`;
+  if (isActionDecl(bound.origin)) {
+    checkCallArgs(bound.origin.params, args, env, label, node, accept, admit);
+    return true;
+  }
+  const type = bound.type.kind === "optional" ? bound.type.inner : bound.type;
+  if (type.kind !== "action") return false;
+  const wanted = type.arg ? 1 : 0;
+  if (args.length !== wanted) reportCount(label, wanted, args.length, node, accept);
+  else if (type.arg) checkArgType(type.arg, args[0]!.value, 0, env, label, accept, admit);
+  return true;
 }
 
 /** What `name` is, when `name(…)` calls something that holds a value or names a

@@ -435,9 +435,9 @@ These do **not** narrow:
 - a ternary branch that calls an `operation`, or any member that is not a scalar intrinsic or a collection operation: it could change the tested field. A bare call of anything else changes nothing (a `function`, a value-object constructor, `minutes(n)`), so `limit != null ? t + minutes(limit) : null` narrows;
 - a `requires`.
 
-### Comparing a nullable `money` or `decimal`
+### Comparing a value that may be absent
 
-A comparison needs no guard. An equality is null-safe (both absent are equal, one absent is unequal). An ordering (`<` `<=` `>` `>=`) with an absent side is **false**, so `!(fee > money("5"))` is **true** when `fee` is absent. Write `fee == null || fee <= money("5")` when absent must mean something else. This holds on every backend and frontend for `money?` and `decimal?` (and a nullable `int?` / `long?` compared with a `decimal`). Guard a nullable `int?` / `long?` compared with an integer explicitly: the backends disagree there.
+A comparison needs no guard. An equality is null-safe (both absent are equal, one absent is unequal). An ordering (`<` `<=` `>` `>=`) with an absent side is **false**, so `!(fee > money("5"))` is **true** when `fee` is absent. Write `fee == null || fee <= money("5")` when absent must mean something else. This holds for every optional number, text and instant on `node` and React. An invariant reads the same way: `invariant n <= 10` on an `int?` refuses a row without `n`, so write `n == null || n <= 10` when it may stay empty.
 
 ```ddd
 fee: money?

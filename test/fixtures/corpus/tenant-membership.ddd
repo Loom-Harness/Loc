@@ -61,6 +61,17 @@ system Mem {
         operation rename(to: string) requires currentUser.role == admin {
           name := to
         }
+
+        // The role an `as` names is the role the test's principal holds.
+        test "the role a test names passes the gate" as { role: admin, email: "ann@acme.test" } {
+          let m = Member.create(email: "bo@acme.test", role: admin)
+          m.rename("Bo")
+          expect(m.name).toBe("Bo")
+        }
+        test "another role is refused" as { role: clerk } {
+          let m = Member.create(email: "bo@acme.test", role: admin)
+          expect(m.rename("Bo")).toThrow()
+        }
       }
 
       aggregate Doc is timestamped, attributed, optimisticallyConcurrent has sharing, crud {
