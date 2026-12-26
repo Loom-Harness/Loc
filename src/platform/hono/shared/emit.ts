@@ -1411,9 +1411,8 @@ export function generateTypeScriptForContexts(
     return owningCtx ? resolveContextSchema(owningCtx, system.sys) : undefined;
   };
   // Per-stream OWNING-context name — maps an event-sourced aggregate / workflow
-  // to the context that declares it, so the merged multi-context schema names
-  // each `<ctx>_events` log after its owner (matching the per-aggregate
-  // repository + migrations), not the merged context name.
+  // to the context that declares it, whose `<ctx>_events` log
+  // holds the stream.
   const resolveStreamContext = (streamName: string): string | undefined =>
     contexts.find(
       (c) =>
@@ -1436,6 +1435,8 @@ export function generateTypeScriptForContexts(
     databases && name !== undefined
       ? contextDatabase(system.sys, system.deployable, name)?.name
       : undefined;
+  /** The tenant registry's database, on a deployable with several. */
+  const registryDatabase = databaseOfContext(registryContextName(system.sys));
   /** Repositories, the bodies of handlers and workflows, the reads of a projection and a
    *  request with a key run on a `work`. */
   const usesWork =
@@ -1519,31 +1520,25 @@ export function generateTypeScriptForContexts(
         c.enums.filter((e) => !isKernelDecl(e)).map((e) => [e.name, c.name] as const),
       ),
     );
-    const ownEnums = new Set(enumOwner.keys());
+    // The enums a column names and no hosted context declares.
+    const platformEnums = new Set<string>();
     const contextSchemas = contexts.map((c) => {
       const text = renderSchema(c, {
         systemTables,
         resolveDataSource,
         resolveWorkflowSchema,
         resolveProjectionSchema,
-        resolveStreamContext,
-        context: {
-          ownEnum: (n) => enumOwner.get(n) === c.name,
-          enumModule: (n) => {
-            const owner = enumOwner.get(n);
-            return owner ? contextModules(owner).schema : NODE_MODULES.platformSchema;
-          },
+        ownEnum: (n) => enumOwner.get(n) === c.name,
+        enumModule: (n) => {
+          const owner = enumOwner.get(n);
+          if (owner) return contextModules(owner).schema;
+          platformEnums.add(n);
+          return NODE_MODULES.platformSchema;
         },
       });
       return { c, text };
     });
-    const sharedEnums = enumPool(merged).filter(
-      (e) =>
-        !ownEnums.has(e.name) &&
-        contextSchemas.some(({ text }) =>
-          new RegExp(`\\b${lowerFirst(e.name)}Values\\b`).test(text),
-        ),
-    );
+    const sharedEnums = enumPool(merged).filter((e) => platformEnums.has(e.name));
     out.set(
       NODE_FILES.platformSchema,
       asModule(
@@ -2067,10 +2062,7 @@ export function generateTypeScriptForContexts(
     );
   }
   if (system && listsTenants) {
-    out.set(
-      NODE_FILES.everyTenant,
-      renderEveryTenant(databaseOfContext(registryContextName(system.sys))),
-    );
+    out.set(NODE_FILES.everyTenant, renderEveryTenant(registryDatabase));
   }
   const membership =
     authRequired && system
@@ -2544,6 +2536,10 @@ export function generateTypeScriptForContexts(
       signIn: authRequired,
       crossTenant: authRequired && systemHasCrossOrgEmits(system.sys),
       several: allDatabases.length > 1,
+      doorReads: [
+        registryDatabase,
+        databaseOfContext(membershipRole(system.sys)?.context.name),
+      ].filter((name) => name !== undefined),
       reacts:
         merged.eventSubscriptions.length > 0 ||
         merged.projections.some((p) => isMaterializedProjection(p) && p.handlers.length > 0),
@@ -3026,6 +3022,7 @@ export function generateTypeScriptForContexts(
       out.get(NODE_FILES.projections) ?? "",
     ),
     orgAdmission: admission,
+    ...(registryDatabase === undefined ? {} : { registryDatabase }),
     dropsClosedOrgs: closable !== undefined,
     ...(databases ? { databases } : {}),
   };
@@ -3618,6 +3615,8 @@ interface ProjectEntryConfig {
   /** What admits a tenant other than the caller's own on this deployable, when it
    *  signs callers in: boot binds the gate's reads to the db. */
   readonly orgAdmission?: OrgAdmission;
+  /** The tenant registry's database, on a deployable with several. */
+  readonly registryDatabase?: string;
   /** A tenant can be closed (`hostedClosableRegistry`): every delivery path runs
    *  behind `dropClosedOrgs`. */
   readonly dropsClosedOrgs: boolean;
@@ -3731,7 +3730,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         `${middleware("registerOrgRegistry")}({`,
         usingMikro
           ? `  canRead: (org) => ${orgsStore("orgReadable")}(db, org),`
-          : `  canRead: (org, handle) => ${orgsStore("orgReadable")}((handle ?? db) as typeof db, org),`,
+          : `  canRead: (org, handle) => ${orgsStore("orgReadable")}(${cfg.registryDatabase === undefined ? "(handle ?? db) as typeof db" : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(cfg.registryDatabase)}, handle)`}, org),`,
         ...(admission.membership
           ? [
               `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(db, ${T.systemScope}("tenant gate")).isActive(user, org),`,
