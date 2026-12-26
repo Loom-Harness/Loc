@@ -41,7 +41,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, fileProbesOf, otherTenantCredentials, resetDatabase, awaitOutboxDrained, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
+import { AUTHZ_LADDERS, declaresE2e, featureCases, fileProbesOf, resetDatabase, awaitOutboxDrained, sharedSystemCases } from "./cases.mjs";
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
 import { reportKeyedIsolation } from "./keyed-isolation.mjs";
 import { reportLateStoreCalls } from "./late-store-calls.mjs";
@@ -61,9 +61,10 @@ import { runSeedRefusedChecksOnPostgres } from "./seed-refused.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
+import { signIns } from "./principals.mjs";
 import { runDbMigrateChecks } from "./db-migrate.mjs";
 
-/** In-process mock OIDC issuer, started when the corpus has an `auth {}` case. */
+/** In-process mock OIDC issuer, started when a case signs callers in. */
 let oidc = null;
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
@@ -228,9 +229,8 @@ async function waitForHealth(base, timeoutMs = 30_000) {
 
 /** The e2e-run entry (bundled by esbuild): loads the emitted api suite and
  *  dispatches each request over real HTTP at the booted Hono/mikroorm server. */
-function entrySource(e2eFile, bearerToken, hasAuth, authzLadder, unauthorizedCreds, otherTenantCreds, fileProbes) {
+function entrySource(e2eFile, caller, authzLadder, fileProbes) {
   const J = JSON.stringify;
-  const bearerEnv = bearerToken ? `, E2E_BEARER_TOKEN: ${J(bearerToken)}` : "";
   return `
 ${recorderPreamble()}
 import { loadApiTests } from ${J(join(REPO, "web/src/testing/run-api-tests.ts"))};
@@ -239,11 +239,11 @@ import { transform as esbuildTransform } from "esbuild";
 import { readFileSync } from "node:fs";
 
 const E2E_FILE = ${J(e2eFile)};
-const DEV_CLAIMS = ${J(DEV_CLAIMS)};
-const BEARER_ENV = { E2E_DEV_CLAIMS: DEV_CLAIMS, TEST_RESET_TOKEN: process.env.TEST_RESET_TOKEN${bearerEnv} };
+const RUNNER_BEARER = ${J(caller.bearer)};
+const BEARER_ENV = { ...${J(caller.env)}, TEST_RESET_TOKEN: process.env.TEST_RESET_TOKEN };
 const AUTHZ_LADDER = ${J(authzLadder ?? null)};
-const UNAUTHORIZED_CREDS = ${J(unauthorizedCreds ?? null)};
-const OTHER_TENANT_CREDS = ${J(otherTenantCreds ?? null)};
+const UNAUTHORIZED_CREDS = ${J(caller.unauthorized)};
+const OTHER_TENANT_CREDS = ${J(caller.otherTenant)};
 const BASE = ${J(BASE)};
 
 export async function run() {
@@ -271,7 +271,7 @@ export async function run() {
   const results = await runTests(cases);
   // RS-9 — appended AFTER the tier so the probes never shift the ordinals the
   // golden aligns on, and so a failing tier is diagnosed on its own requests.
-  await __frameworkProbes(dispatch, { auth: ${J(!!hasAuth)}, files: ${J(fileProbes)}, filesBase: "/api" });
+  await __frameworkProbes(dispatch, { auth: ${J(caller.signsIn)}, files: ${J(fileProbes)}, filesBase: "/api" });
   // M-T9.28 — the authorization ladder, on the cases that declare one.  Runs
   // last and off the RECORDER (see __authzLadder) so it neither shifts wire
   // ordinals nor perturbs the tier it follows.
@@ -340,24 +340,17 @@ async function runCase(c) {
     // exactly as the corpus comment below promises.
     if (!e2eFile) return { results: [], wire: [] };
 
-    // OIDC (`auth {}` block) → the generated verifier validates a real bearer
-    // JWT against the issuer's JWKS.  Point the backend at the in-process mock
-    // issuer (OIDC_ISSUER) + forward its signed token (E2E_BEARER_TOKEN).  A
-    // dev-stub (`auth: required`, no block) needs no env — the generated boot
-    // registers the dev-stub verifier itself; E2E_DEV_CLAIMS drives the header.
-    const isOidc = /\n\s*auth\s*\{/.test(c.source);
-    // Does this case's backend deployable enforce auth (either flavour —
-    // dev stub or OIDC)?  A frontend's `auth: ui` rides its target's.
-    // Drives the anonymous `/api/auth/me` probe — see __frameworkProbes.
-    const hasAuth = /\n\s*auth:\s*required\b/.test(c.source);
+    // Who calls: signed tokens of the in-process issuer, which the backend
+    // checks against its JWKS (principals.mjs).  NO_PROXY keeps that fetch on
+    // the loopback.
+    const caller = await signIns(srcPath, c.source, oidc);
     // Does this deployable mount the /files pair (M-T6.39)?  Drives the
     // file probes — see __frameworkProbes.
     const fileProbes = fileProbesOf(c);
     const oidcEnv =
-      isOidc && oidc
-        ? { OIDC_ISSUER: oidc.issuer, OIDC_CLIENT_ID: "loom-behavioural", NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" }
+      caller.signsIn
+        ? { ...oidc.env, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" }
         : {};
-    const bearerToken = isOidc && oidc ? oidc.token : null;
 
     if (!EXTERNAL_BASE) {
       // Install the generated project's deps (incl. @mikro-orm/*) then boot it.
@@ -401,11 +394,8 @@ async function runCase(c) {
       entry,
       entrySource(
         e2eFile,
-        bearerToken,
-        hasAuth,
+        caller,
         AUTHZ_LADDERS[c.name] ?? null,
-        unauthorizedCredentials(isOidc ? "oidc" : hasAuth ? "devstub" : "none", isOidc && oidc ? oidc.unauthorizedToken : null),
-        otherTenantCredentials(isOidc ? "oidc" : hasAuth ? "devstub" : "none"),
         fileProbes,
       ),
     );
@@ -498,10 +488,8 @@ for (const c of skipped) {
   process.stdout.write(`\n▶ ${c.name}  [mikroorm]\n  ⤼ SKIPPED (tracked gap): ${MIKRO_SKIP[c.name]}\n`);
 }
 
-// Stand up the mock OIDC issuer once if any case carries an `auth {}` block.
-if (active.some((c) => /\n\s*auth\s*\{/.test(c.source))) {
-  oidc = await startMockIssuer();
-}
+// One issuer for the whole run, the hand-written checks included.
+oidc = await startMockIssuer();
 
 // Cross-backend runtime wire differential (M-T9.11).  The persistence adapter
 // must not change the WIRE: this leg is byte-compared against the SAME
@@ -513,7 +501,6 @@ for (const c of active) {
   await loop.run(c, runCase, { header: `mikroorm → ${BASE}`, compareWire: declaresE2e(c.source) });
 }
 
-await oidc?.stop();
 
 // The file-access checks (file-access.mjs): who is answered an uploaded file,
 // which a `test e2e` block cannot upload.

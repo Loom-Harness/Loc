@@ -10,7 +10,7 @@
 //
 //   - MASK.  `salary` is `mask unless currentUser.permissions.contains(
 //     permissions.manage)` — `ops.manage`, which the e2e principal holds
-//     (cases.mjs DEV_CLAIMS) and the ladder's unauthorized principal does not
+//     (principals.mjs `RUNNER_CLAIMS`) and the ladder's unauthorized principal does not
 //     (`ops.none`).  Employee's reads are ungated, so BOTH principals read the
 //     same trail, and the two bodies differ in exactly one way: the privileged
 //     one carries `salary`'s change entries, the unprivileged one has them

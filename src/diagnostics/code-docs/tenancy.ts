@@ -5,6 +5,8 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.tenant-owned-partial-hierarchy":
+    "08-inheritance-and-polymorphism.md#backend-gating--validation",
   "loom.tenancy-crossing": "../tenancy.md#several-tenancies",
   "loom.tenancy-deployable-several": "../tenancy.md#several-tenancies",
   "loom.tenancy-owned-unjoined": "../tenancy.md#several-tenancies",

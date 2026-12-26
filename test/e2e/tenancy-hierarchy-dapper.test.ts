@@ -10,6 +10,7 @@ import {
   freePort,
   startPostgres,
   waitForReady,
+  writeSignedInModel,
 } from "./support/tenancy-isolation-harness.js";
 
 // ---------------------------------------------------------------------------
@@ -55,7 +56,7 @@ describe.skipIf(!ENABLED)(
           "utf8",
         );
         const dddPath = path.join(outDir, "tenancy-hierarchy-dapper.ddd");
-        fs.writeFileSync(
+        await writeSignedInModel(
           dddPath,
           fixture.replace("__PLATFORM__", platformSource("dotnet { persistence: dapper }")),
         );

@@ -8,6 +8,10 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { frameworksSupporting } from "../../../util/target-capabilities.js";
+import {
+  type PrimitiveArgForm,
+  WALKER_PRIMITIVE_ARG_FORMS,
+} from "../../../util/walker-primitive-arg-forms.js";
 import { walkerPrimitiveArgValues } from "../../../util/walker-primitive-arg-values.js";
 import {
   WALKER_PRIMITIVE_NAMED_ARGS,
@@ -668,6 +672,80 @@ export function checkPrimitiveNamedArgValues(
           origin: host.origin,
         });
       }
+    });
+  }
+}
+
+const argFormWords = (f: PrimitiveArgForm): string => {
+  switch (f.form) {
+    case "int":
+      return f.max === undefined
+        ? `a whole number from ${f.min}, written out`
+        : `a whole number from ${f.min} to ${f.max}, written out`;
+    case "bool":
+      return "`true` or `false`, written out";
+    case "string":
+      return "a string, written out";
+    case "state":
+      return "the name of a `state` field";
+    case "cols":
+      return "a whole number from 1, or a list of up to three of them, written out";
+    case "handler":
+      return "an action or a lambda";
+  }
+};
+
+function hasForm(arg: ExprIR, f: PrimitiveArgForm, stateNames: ReadonlySet<string>): boolean {
+  if (f.form === "handler") return arg.kind !== "literal";
+  if (f.form === "cols") {
+    const one = (a: ExprIR): boolean => hasForm(a, { form: "int", min: 1 }, stateNames);
+    return arg.kind === "list"
+      ? arg.elements.length > 0 && arg.elements.length <= 3 && arg.elements.every(one)
+      : one(arg);
+  }
+  if (f.form === "state") return arg.kind === "ref" && stateNames.has(arg.name);
+  if (arg.kind !== "literal" || arg.lit !== f.form) return false;
+  if (f.form !== "int") return true;
+  const n = Number(arg.value);
+  return n >= f.min && (f.max === undefined || n <= f.max);
+}
+
+/** `loom.page-primitive-arg-form`: an argument the emitters read as a literal,
+ *  or as the name of a `state` field, written as anything else.  A bare word in
+ *  a closed vocabulary is `loom.page-primitive-unknown-arg-value`'s. */
+export function checkPrimitiveArgForms(
+  host: PageIR | ComponentIR,
+  where: string,
+  diags: LoomDiagnostic[],
+): void {
+  const stateNames = new Set(host.state.map((s) => s.name));
+  for (const root of walkerRenderedExprs(host)) {
+    walkExprDeep(root, (e) => {
+      if (e.kind !== "call" || e.callKind !== "free") return;
+      const forms = WALKER_PRIMITIVE_ARG_FORMS[e.name];
+      if (!forms) return;
+      e.args.forEach((arg, i) => {
+        const name = e.argNames?.[i];
+        const form = name === undefined ? undefined : forms[name];
+        if (name === undefined || !form || hasForm(arg, form, stateNames)) return;
+        if (
+          arg.kind === "ref" &&
+          arg.refKind === "unknown" &&
+          walkerPrimitiveArgValues(e.name, name)
+        )
+          return;
+        diags.push({
+          severity: "error",
+          code: "loom.page-primitive-arg-form",
+          message: diagMessage("loom.page-primitive-arg-form", {
+            name: e.name,
+            arg: name,
+            form: argFormWords(form),
+          }),
+          source: where,
+          origin: host.origin,
+        });
+      });
     });
   }
 }

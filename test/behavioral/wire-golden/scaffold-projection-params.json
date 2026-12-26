@@ -571,13 +571,27 @@
       "seq": 39,
       "method": "GET",
       "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>"
       }
     },
     {
-      "seq": 40,
+      "seq": 41,
       "method": "POST",
       "path": "/api/runs/{id}/update",
       "status": 404,
