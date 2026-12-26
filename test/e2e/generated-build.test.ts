@@ -179,12 +179,13 @@ describe.skipIf(!ENABLED)(
           );
           const proj = path.join(outDir, "api");
           const routes = readGen(proj, "host/query-projections.ts");
+          const store = readGen(proj, "host/query-projections.store.ts");
           // The aggregation is a SQL query, not a fold over materialised rows —
           // the whole point of the shape.  Pin both halves: the push-down itself,
-          // and the absence of the `SELECT *` + rehydrate path it replaced.
-          expect(routes).toContain("db.select({ orders: count()");
-          expect(routes).toContain("sum(schema.orders.total)");
-          expect(routes).not.toContain("new OrderRepository(");
+          // and that neither the route nor its store reads rows to rehydrate.
+          expect(store).toContain(".select({ orders: count()");
+          expect(store).toContain("sum(schema.orders.total)");
+          expect(routes + store).not.toContain("new OrderRepository(");
           // One row out, so the response is the row — not an array of one.
           expect(routes).toContain("const SalesTotalsResponse = SalesTotalsRow.openapi(");
           await linkDependencies(proj);
