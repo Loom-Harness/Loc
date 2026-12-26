@@ -90,9 +90,9 @@ export const messages = {
     home: unknown;
   }) =>
     `deployable '${p.deployable}' hosts context '${p.context}', which enters a tenant with ` +
-    `\`with currentTenant\`, but not the tenant registry '${p.registry}': it could not tell whether that ` +
+    `\`with currentTenant = … { }\`, but not the tenant registry '${p.registry}': it could not tell whether that ` +
     `tenant exists.  Move '${p.context}' to the deployable that hosts '${p.home}', or, in a listener, ` +
-    `make the event \`tenantOwned\`: the listener then runs in the event's tenant and needs no block.`,
+    `declare the event \`is tenantOwned\`: the listener then runs in the event's tenant and needs no block.`,
   "loom.cross-tenant-emit-unpartnered": (p: { event: unknown; registry: unknown }) =>
     `'${p.event}' is raised in another tenant, which only a partner tenant may do, and the tenancy names no ` +
     `partners: every such emit would be refused.  Write \`partnership using <Aggregate>(manage: …)\` in the ` +
