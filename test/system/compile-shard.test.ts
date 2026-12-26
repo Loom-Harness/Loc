@@ -1,5 +1,6 @@
 // `LOOM_COMPILE_SHARD` splits the node compile legs over CI jobs.  Each project and
 // each sweep cell must be compiled by exactly one job, and no job may be empty.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ownIds } from "../e2e/support/job-shard.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
@@ -61,5 +62,21 @@ describe("compile jobs share out the work exactly once", () => {
     } finally {
       delete process.env.LOOM_COMPILE_SHARD;
     }
+  });
+});
+
+describe("the workflows run every slice", () => {
+  it.each([
+    ["corpus-build.yml", "corpus-tsc"],
+    ["pairwise.yml", "compile-node"],
+  ])("%s `%s`: the matrix is 0..N-1 for the N it passes", (file, id) => {
+    const yml = readFileSync(`.github/workflows/${file}`, "utf8");
+    const job =
+      new RegExp(`\\n {2}${id}:\\n([\\s\\S]*?)(?=\\n {2}[\\w-]+:\\n)`).exec(yml)?.[1] ?? "";
+    const matrix = /shard: \[([\d, ]+)\]/.exec(job)?.[1]?.split(",").map(Number);
+    const passed = /LOOM_COMPILE_SHARD: \$\{\{ matrix\.shard \}\}\/(\d+)/.exec(job)?.[1];
+    expect(Number(passed), `${file} ${id} passes LOOM_COMPILE_SHARD`).toBeGreaterThan(1);
+    expect(matrix).toEqual(Array.from({ length: Number(passed) }, (_, i) => i));
+    expect(job).toContain("fail-fast: false");
   });
 });
