@@ -1,0 +1,79 @@
+// A public booking: an anonymous request raises an event, and its listener,
+// running as the system principal with no tenant, takes the booking into the
+// named tenant (docs/target-language.md).  `Asked` is delivered through the
+// outbox, `Flashed` in process (its channel is `ephemeral`).
+system AnonymousListenerTenancy {
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Desk {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      policy { write Org requires currentUser.isSystem }
+      aggregate Request is optimisticallyConcurrent {
+        org: string
+        who: string
+        create(org: string, who: string) requires true {
+          org := org
+          who := who
+          emit Asked { org: org, who: who }
+          emit Flashed { org: org, who: who }
+        }
+      }
+      published event Asked { org: string, who: string }
+      published event Flashed { org: string, who: string }
+      channel flashes { carries: Flashed  retention: ephemeral }
+      // A listener that stays outside every tenant: only the system may write.
+      aggregate Entry is optimisticallyConcurrent {
+        who: string
+        create(who: string) requires currentUser.isSystem { who := who }
+      }
+      workflow record {
+        on(e: Asked) { send CreateEntry { who: e.who } }
+      }
+      policy {
+        read Request requires true
+        read Entry requires true
+      }
+    }
+    context Bookings has handlers, multitenancy {
+      aggregate Booking is optimisticallyConcurrent has crud { who: string }
+      workflow take {
+        on(e: Directory.Asked) { with currentTenant = e.org { send CreateBooking { who: "queued " + e.who } } }
+        on(e: Directory.Flashed) { with currentTenant = e.org { send CreateBooking { who: "inline " + e.who } } }
+      }
+    }
+  }
+  api DeskApi has routes(of: Desk)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource bookingState { for: Bookings, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Bookings]
+    dataSources: [directoryState, bookingState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a public booking reaches its tenant through both listeners" against d {
+    DeskApi.createRequest(org: "acme", who: "ann")
+    as { id: "ann", tenantId: "acme", role: "clerk" }
+    expect(DeskApi.listEntries().total).toBe(1)
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    let mine = DeskApi.listBookings()
+    expect(mine.items.where(b => b.who == "queued ann").count).toBe(1)
+    expect(mine.items.where(b => b.who == "inline ann").count).toBe(1)
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    expect(DeskApi.listBookings().total).toBe(0)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Request { plural: Requests }
+  term Entry { plural: Entries }
+  term Booking { plural: Bookings }
+}
