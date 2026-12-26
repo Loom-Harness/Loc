@@ -4,6 +4,10 @@ import type {
   StyleAdapter,
 } from "../generator/_adapters/index.js";
 import type { SourceMapRecorder } from "../generator/_trace/sourcemap.js";
+import type {
+  HandWrittenProject,
+  HandWrittenRefusal,
+} from "../generator/typescript/hand-written.js";
 import type { FrontendContract } from "../ir/contract/frontend-contract.js";
 import type {
   ComponentIR,
@@ -315,6 +319,11 @@ export interface PlatformSurface extends PlatformDescriptor {
   /** Default adapter per `persistence:` strategy / `style:`
    *  when the source doesn't pin one.  Present iff `adapters()` is. */
   adapterDefaults?(): PlatformAdapterDefaults;
+
+  /** What the hand-written files of one deployable may not do on this platform, paths
+   *  relative to the deployable's folder.  Absent on a platform that does not judge
+   *  them. */
+  judgeHandWritten?(project: HandWrittenProject): HandWrittenRefusal[];
 
   /** A single VS Code launch configuration object (the shape that goes
    *  into `.vscode/launch.json`'s `configurations[]`) for one deployable
