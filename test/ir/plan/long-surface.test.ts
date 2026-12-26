@@ -47,11 +47,7 @@ describe("a `long` on the wire", () => {
     ],
     ["a value object's field", "valueObject Range { low: long }", "Orders.Range.low"],
     ["an event's field", "event Seen { views: long[] }", "Orders.Seen.views"],
-    [
-      "a find's parameter",
-      `${aggregate("n: int")} repository Videos for Video { find above(least: long): Video[] where this.n > least }`,
-      "Orders.above.least",
-    ],
+    ["a request record's field", "command Bump { by: long }", "Orders.Bump.by"],
   ])("is refused for %s on a frozen backend", async (_, members, source) => {
     for (const platform of FROZEN) {
       const found = await refused(system(members, platform));
@@ -69,8 +65,7 @@ describe("a `long` on the wire", () => {
   });
 
   it("is refused for a literal past 2^53, which a double cannot hold", async () => {
-    const wide = (digits: string) =>
-      aggregate(`operation big() { title := string(${digits}) }`);
+    const wide = (digits: string) => aggregate(`operation big() { title := string(${digits}) }`);
     expect(await refused(system(wide("9007199254740993"), "java"))).toHaveLength(1);
     expect(await refused(system(wide("9007199254740991"), "java"))).toEqual([]);
   });

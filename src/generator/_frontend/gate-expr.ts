@@ -31,6 +31,7 @@ import type { BinOp, ExprIR } from "../../ir/types/loom-ir.js";
 import { isPrincipalIsSystem } from "../../ir/util/system-principal.js";
 import { nullishOperand } from "../_expr/coalesce.js";
 import { groupedOperand, groupedOperands } from "../_expr/grouping.js";
+import { jsLongLiteral, jsLongOperands } from "../_expr/js-long.js";
 
 /** A client-side gate reads `currentUser.isSystem` as `false`: a browser user
  *  is never the system principal (D-REACTOR-SYSTEM-PRINCIPAL), and the session
@@ -80,7 +81,7 @@ export function renderGateExpr(e: ExprIR, userVar: string): string {
       }
       throw new Error(`UI gate: method '.${e.member}' is not supported in a UI gate.`);
     case "binary": {
-      const [l, r] = groupedOperands(e, (x) => renderGateExpr(x, userVar));
+      const [l, r] = jsLongOperands(...groupedOperands(e, (x) => renderGateExpr(x, userVar)), e);
       return `${l} ${JS_BIN_OP[e.op] ?? e.op} ${r}`;
     }
     case "unary":
@@ -121,9 +122,10 @@ function renderLiteral(lit: string, value: string): string {
       return JSON.stringify(value);
     case "bool":
     case "int":
-    case "long":
     case "decimal":
       return value;
+    case "long":
+      return jsLongLiteral(value);
     case "null":
       return "null";
     default:

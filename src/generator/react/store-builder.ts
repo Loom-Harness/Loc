@@ -153,13 +153,18 @@ function renderStoreAction(action: ActionIR, fieldNames: ReadonlySet<string>): s
   return `${action.name}: (${param}) => { ${stmts.join(" ")} }`;
 }
 
-/** The set of money-typed **top-level** field names — the keys a persisted or
- *  URL-synced store must revive back into `Decimal` (JSON/query strings carry
- *  them as plain strings).  Nested money (inside an array/entity) is a
- *  documented v1 limitation of the persisted/URL tiers. */
-function moneyFieldNames(store: StoreIR): string[] {
+/** The **top-level** fields of type `name` (`money`, `long`) — the keys a
+ *  persisted store must revive back into a `Decimal` or a `bigint` (its JSON
+ *  carries both as text).  One nested in an array or an entity is a documented
+ *  v1 limitation of the persisted and URL tiers. */
+function fieldNamesOf(store: StoreIR, name: "money" | "long"): string[] {
   return store.state
-    .filter((f) => f.type.kind === "primitive" && f.type.name === "money")
+    .filter((f) => {
+      const t = f.type.kind === "optional" ? f.type.inner : f.type;
+      return name === "money"
+        ? f.type.kind === "primitive" && f.type.name === "money"
+        : t.kind === "primitive" && t.name === "long";
+    })
     .map((f) => f.name);
 }
 
@@ -177,8 +182,9 @@ function decodeFieldFromParam(field: StateFieldIR): string {
   const zero = initIsTypeZero(field);
   if (t.kind === "primitive") {
     switch (t.name) {
-      case "int":
       case "long":
+        return `/^-?[0-9]+$/.test(p.get(${key}) ?? "") ? BigInt(p.get(${key})!) : ${init}`;
+      case "int":
       case "decimal":
         return `p.has(${key}) && Number.isFinite(Number(p.get(${key}))) ? Number(p.get(${key})) : ${init}`;
       case "money":
@@ -248,7 +254,8 @@ export function renderZustandStoreModule(
   const fieldNames = new Set(store.state.map((f) => f.name));
   const stateType = upperFirst(store.name) + "State";
   const hook = storeHookName(store.name);
-  const moneyKeys = moneyFieldNames(store);
+  const moneyKeys = fieldNamesOf(store, "money");
+  const longKeys = fieldNamesOf(store, "long");
 
   const interfaceLines = [
     ...store.state.map((f) => `  ${f.name}: ${cells?.cell(f) ?? storeFieldTsType(f.type)};`),
@@ -282,15 +289,23 @@ export function renderZustandStoreModule(
 
   if (store.lifetime === "persistLocal" || store.lifetime === "persistSession") {
     const backing = store.lifetime === "persistLocal" ? "localStorage" : "sessionStorage";
-    // Money fields serialise to strings in JSON; a keyed reviver reconstructs
-    // the `Decimal` on load (top-level money fields — nested money is a
-    // documented v1 limitation of the persisted tier).
-    const storageArg = revivesMoney
+    // Money and `long` fields serialise to text in JSON; a keyed reviver
+    // reconstructs the `Decimal` / `bigint` on load.
+    const revived = [
+      [moneyKeys, "new Decimal(value)"],
+      [longKeys, "BigInt(value)"],
+    ] as const;
+    const storageArg = revived.some(([keys]) => keys.length > 0)
       ? [
           `      storage: createJSONStorage(() => ${backing}, {`,
           `        reviver: (key, value) =>`,
-          `          ${JSON.stringify(moneyKeys)}.includes(key) && typeof value === "string"`,
-          `            ? new Decimal(value)`,
+          `          ${revived
+            .filter(([keys]) => keys.length > 0)
+            .map(
+              ([keys, read]) =>
+                `${JSON.stringify(keys)}.includes(key) && typeof value === "string"\n            ? ${read}`,
+            )
+            .join("\n            : ")}`,
           `            : value,`,
           `      }),`,
         ]

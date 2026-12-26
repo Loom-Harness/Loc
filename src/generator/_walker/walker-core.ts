@@ -1531,8 +1531,9 @@ function wireTsOfActionParam(action: ActionIR): string | undefined {
     case "guid":
       return "string";
     case "int":
-    case "long":
       return "number";
+    case "long":
+      return "bigint";
     case "bool":
       return "boolean";
     default:

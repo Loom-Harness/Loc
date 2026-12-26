@@ -16,6 +16,7 @@
 // applies) and the deployable's port.
 
 import { claimShapes, UUID_PATTERN } from "../../../../generator/_auth/claim-decode.js";
+import { isLong } from "../../../../generator/_expr/js-long.js";
 import { referencedDeleteAnswer } from "../../../../ir/plan/referenced-delete.js";
 import type { TypeIR } from "../../../../ir/types/loom-ir.js";
 import {
@@ -260,7 +261,7 @@ serve({ fetch: app.fetch, port: config.port }, (info) => {
 function claimType(t: TypeIR): string {
   switch (t.kind) {
     case "primitive":
-      if (["int", "long", "decimal", "money"].includes(t.name)) return "number";
+      if (["int", "decimal", "money"].includes(t.name)) return "number";
       if (t.name === "bool") return "boolean";
       return "string";
     case "id":
@@ -277,6 +278,9 @@ function claimType(t: TypeIR): string {
 
 /** The check a claim value of type `t` passes, over the expression `v`. */
 function claimCheck(t: TypeIR, uuid: boolean, v: string): string {
+  // The number form is accepted while a double still holds it exactly.
+  if (isLong(t))
+    return `(typeof ${v} === "string" ? /^-?[0-9]+$/.test(${v}) : Number.isSafeInteger(${v}))`;
   const ts = claimType(t);
   if (uuid) return `(typeof ${v} === "string" && UUID.test(${v}))`;
   if (ts === "unknown") return `${v} !== undefined`;
@@ -303,17 +307,19 @@ function authTs(input: SkeletonShellInput): string {
     const bare = s.field.type.kind === "optional" ? s.field.type.inner : s.field.type;
     const element = bare.kind === "array" ? bare.element : bare;
     const uuid = s.format === "uuid";
+    // A 64-bit integer is held as its decimal digits, the form the wire has.
+    const held = isLong(element) ? `String(${raw})` : raw;
     reads.push(`  const ${raw} = claimAt(p, ${JSON.stringify(s.path)});`);
     if (s.list) {
       reads.push(
-        `  const ${s.field.name} = Array.isArray(${raw}) ? ${raw}.filter((x: unknown) => ${claimCheck(element, uuid, "x")}) : [];`,
+        `  const ${s.field.name} = Array.isArray(${raw}) ? ${raw}.filter((x: unknown) => ${claimCheck(element, uuid, "x")})${isLong(element) ? ".map(String)" : ""} : [];`,
       );
     } else if (s.optional) {
-      reads.push(`  const ${s.field.name} = ${claimCheck(element, uuid, raw)} ? ${raw} : null;`);
+      reads.push(`  const ${s.field.name} = ${claimCheck(element, uuid, raw)} ? ${held} : null;`);
     } else {
       reads.push(
         `  if (!(${claimCheck(element, uuid, raw)})) return null;`,
-        `  const ${s.field.name} = ${raw};`,
+        `  const ${s.field.name} = ${held};`,
       );
     }
   }

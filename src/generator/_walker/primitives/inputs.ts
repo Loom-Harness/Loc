@@ -4,6 +4,7 @@
 // helpers are private to this module.
 
 import type { ExprIR } from "../../../ir/types/loom-ir.js";
+import { isLong } from "../../_expr/js-long.js";
 import {
   localizedChromeAttr,
   localizedPositionalAttr,
@@ -177,13 +178,16 @@ export function emitNumberField(
   // NumberField("Label", bind: <int|decimal state>) — controlled
   // number input.  Setter is wrapped with `typeof v === "number"
   // ? v : 0` so binding stays type-safe across the
-  // string-or-number onChange union.
+  // string-or-number onChange union.  A `long` cell holds a `bigint`, which a
+  // number input would round, so its pack writes a text input of digits.
   void depth;
   const { labelAttr, labelText, labelValue } = inputLabelForms(call, ctx);
   const bind = stateBindArg(call, "bind", ctx);
   const setter = bind !== undefined ? "set" + bind[0]!.toUpperCase() + bind.slice(1) : undefined;
   const error = inputErrorExpr(call, ctx);
+  const cell = call.args[(call.argNames ?? []).indexOf("bind")];
   return renderPrimitive(ctx, "primitive-number-field", {
+    ...(bind !== undefined && cell?.kind === "ref" && isLong(cell.type) ? { holdsLong: true } : {}),
     ...inputChangeHandler(bind, "number", ctx),
     labelAttr,
     labelText,

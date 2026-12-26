@@ -179,7 +179,7 @@ function fix(value: unknown, t: TypeSpec, slot: Slot): unknown {
     case "int":
       return typeof value === "number" ? Math.abs(Math.trunc(value)) % 1000 : value;
     case "long":
-      return typeof value === "number" ? Math.abs(Math.trunc(value)) % 100_000 : value;
+      return String(hash32(slot.field + String(slot.index)) % 100_000);
     case "decimal":
       return typeof value === "number" ? Math.round((Math.abs(value) % 10_000) * 100) / 100 : value;
     case "money":

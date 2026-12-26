@@ -79,9 +79,10 @@ export function defaultInitForJs(type: TypeIR): string {
   if (type.kind === "primitive") {
     switch (type.name) {
       case "int":
-      case "long":
       case "decimal":
         return "0";
+      case "long":
+        return "0n";
       case "money":
         return 'new Decimal("0")';
       case "bool":

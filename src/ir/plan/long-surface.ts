@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import { SAFE_INTEGER_MAX } from "../../util/numeric-range.js";
-import type { BoundedContextIR, TypeIR, UiIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, TypeIR, UiIR, UserIR } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
 import { forEachContextExpr, forEachUiExpr } from "../util/model-exprs.js";
 import { holdsLong } from "./long-widening.js";
@@ -26,8 +26,7 @@ interface Typed {
   readonly origin?: OriginRef;
 }
 
-const holdsLongType = (t: TypeIR | undefined): boolean =>
-  t !== undefined && holdsLong(t);
+const holdsLongType = (t: TypeIR | undefined): boolean => t !== undefined && holdsLong(t);
 
 const typed = (owner: string, rows: readonly Typed[]): LongUse[] =>
   rows
@@ -92,6 +91,11 @@ export function longUsesOfUi(ui: UiIR): LongUse[] {
     if (isWideLiteral(expr)) uses.push({ where: source, origin: expr.origin });
   });
   return firstPerMember(uses);
+}
+
+/** The `long` claims of the signed-in user, which the session probe answers. */
+export function longClaimsOf(user: UserIR | undefined): LongUse[] {
+  return typed("user", user?.fields ?? []);
 }
 
 /** Whether an integer literal is past what a double holds exactly. */

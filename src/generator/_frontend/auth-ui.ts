@@ -22,7 +22,9 @@
 // api client + config, whose relative paths are identical across React, Vue,
 // and Svelte).
 
+import type { TypeIR } from "../../ir/types/loom-ir.js";
 import { RETURN_TO_PARAM, SIGN_IN_FAILED_PARAM } from "../../util/return-to.js";
+import { isLong } from "../_expr/js-long.js";
 import { authGateMessage, chromeKey } from "../_walker/i18n-chrome.js";
 
 /** The `t(key, default)` call a session-view string reads under i18n.  The key
@@ -57,7 +59,36 @@ export function forbiddenTexts(
     : { title: authGateMessage("forbiddenTitle"), body: authGateMessage("forbiddenBody") };
 }
 
-/** `src/auth/session.ts` — session probe + sign-in/out redirects. */
+/** The claims that hold a `long`, or a list of them. */
+export function longClaimNames(
+  fields: readonly { readonly name: string; readonly type: TypeIR }[],
+): string[] {
+  const element = (t: TypeIR): TypeIR =>
+    t.kind === "optional" ? element(t.inner) : t.kind === "array" ? element(t.element) : t;
+  return fields.filter((f) => isLong(element(f.type))).map((f) => f.name);
+}
+
+/** `src/auth/session.ts` — session probe + sign-in/out redirects.  The claims
+ *  in `longClaims` arrive as decimal digits and are read into a `bigint`. */
+export function authSessionTs(longClaims: readonly string[]): string {
+  if (longClaims.length === 0) return AUTH_SESSION_TS;
+  return AUTH_SESSION_TS.replace(
+    "/** Probe the current session.",
+    `/** The claims a 64-bit integer travels in, as its decimal digits. */
+const LONG_CLAIMS: readonly string[] = ${JSON.stringify(longClaims)};
+
+function readLongs(me: SessionUser): SessionUser {
+  const read = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(read) : typeof v === "string" ? BigInt(v) : v;
+  return Object.fromEntries(
+    Object.entries(me).map(([k, v]) => [k, LONG_CLAIMS.includes(k) ? read(v) : v]),
+  );
+}
+
+/** Probe the current session.`,
+  ).replace("? (me as SessionUser) : null", "? readLongs(me as SessionUser) : null");
+}
+
 export const AUTH_SESSION_TS = `// Auto-generated.
 import { ApiError, api } from "../api/client";
 import { API_BASE_URL } from "../api/config";

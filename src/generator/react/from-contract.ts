@@ -28,7 +28,7 @@ import {
 } from "../../util/system-namespace.js";
 import { contractAggregate, frontendAggregatesOfContract } from "../_frontend/aggregate-model.js";
 import { buildApiModule } from "../_frontend/api-module.js";
-import { AUTH_SESSION_TS, authGateTsx } from "../_frontend/auth-ui.js";
+import { authGateTsx, authSessionTs, longClaimNames } from "../_frontend/auth-ui.js";
 import { HIGHLIGHT_MODULE_VITE_TS } from "../_frontend/code-highlight.js";
 import { valueObjectIndexOfContract } from "../_frontend/component-prop-type.js";
 import {
@@ -458,7 +458,7 @@ export function generateReactFromContract(
     `export const DEFAULT_API_BASE = ${JSON.stringify(apiBaseUrl)};\n`,
   );
   if (authUi) {
-    out.set("src/auth/session.ts", AUTH_SESSION_TS);
+    out.set("src/auth/session.ts", authSessionTs(longClaimNames(contract.ui.user?.fields ?? [])));
     out.set("src/auth/AuthGate.tsx", authGateTsx(i18nEnabled, orgSwitch !== undefined));
   }
   // Realtime SSE client (channels.md Part I): when the targeted backend

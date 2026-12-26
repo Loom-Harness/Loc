@@ -55,7 +55,7 @@ import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { ignoresStamps } from "../../plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { linkOnlyRoutes } from "../../plan/link-tenant.js";
-import { type LongUse, longUsesOf, longUsesOfUi } from "../../plan/long-surface.js";
+import { type LongUse, longClaimsOf, longUsesOf, longUsesOfUi } from "../../plan/long-surface.js";
 import { projectionRowMasks } from "../../plan/mask-points.js";
 import { contextsOf } from "../../plan/mask-stores.js";
 import { membershipRole } from "../../plan/membership-role.js";
@@ -1528,6 +1528,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           .flatMap(longUsesOf),
       ].map(longConstruct);
     },
+    system: (sys) => longClaimsOf(sys.user).map(longConstruct),
   },
   "type:structuralRecord@body": {
     label: "a record answered where another record with the same fields is named",
