@@ -248,7 +248,7 @@ export function generateReactFromContract(
     const finds = clientFinds(contract, agg.name, host.serves);
     out.set(
       `src/api/${lowerFirst(agg.name)}.ts`,
-      buildApiModule(contractAggregate(contract, agg.name, finds), {
+      buildApiModule(contractAggregate(contract, agg.name, finds, "routed"), {
         finds,
         history: servesHistory(contract, agg.name),
         operations: contract.wire.operations,
@@ -293,7 +293,7 @@ export function generateReactFromContract(
   pack.setChromeI18n(i18nEnabled);
   const packChrome = packChromeCatalog(pack.manifest, { ownFrame: replacesShell(ui) });
   const formScope = {
-    model: walkerModelOfContract(contract, contextNames, "contexts"),
+    model: walkerModelOfContract(contract, contextNames, "contexts", "routed"),
     sentences: pack.manifest.sentenceChrome ?? [],
     implicitModelText: tsxTarget.modelTextImplicitSites === true,
     pickerLabels: livePack ? ("all" as const) : undefined,
@@ -319,8 +319,8 @@ export function generateReactFromContract(
     sourcemap: options.sourcemap,
     ...(options.sourceOrigins ? { sourceOrigins: options.sourceOrigins } : {}),
     i18nEnabled,
-    walkerModel: walkerModelOfContract(contract, contextNames),
-    frontendAggregate: frontendAggregatesOfContract(contract),
+    walkerModel: walkerModelOfContract(contract, contextNames, "aggregates", "routed"),
+    frontendAggregate: frontendAggregatesOfContract(contract, "routed"),
   };
   if (i18nEnabled) {
     // The source-language catalog, then every TRANSLATED catalog `ddd i18n`

@@ -1647,7 +1647,11 @@ export function gateFacts(model: LoomModel): GateFact[] {
                 key: `operation ${agg.name}.${op.name}`,
                 ...gateDetail(g),
                 anchors: [op.name],
-                owner: agg.name,
+                // A handler named by the operation alone (`ChangeRole`) says
+                // which aggregate by being unambiguous, not by spelling it.
+                ...(routedHandlers.has(`${ctx.name}.${upperFirst(op.name)}`)
+                  ? {}
+                  : { owner: agg.name }),
               });
             }
           }

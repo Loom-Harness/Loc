@@ -221,10 +221,10 @@ system MoneyNullable {
     BillingApi.chargeInvoice(id: paid.id)
 
     // A negative fee is refused by value, not by term order.
-    expect(BillingApi.setFeeInvoice(id: free.id, x: money("-5"))).toThrow(422)
+    expect(BillingApi.setFee(id: free.id, x: money("-5"))).toThrow(422)
     // `fee != x` with both absent: equal, so refused.
-    expect(BillingApi.setFeeInvoice(id: free.id, x: null)).toThrow(422)
-    BillingApi.setFeeInvoice(id: free.id, x: money("2.50"))
+    expect(BillingApi.setFee(id: free.id, x: null)).toThrow(422)
+    BillingApi.setFee(id: free.id, x: money("2.50"))
     let charged = BillingApi.getInvoiceById(id: free.id)
     expect(charged.hasFee).toBe(true)
     expect(charged.subtotalIsFee).toBe(false)
@@ -271,10 +271,10 @@ system MoneyNullable {
     // A negative amount is refused by value, not by term order.
     expect(BillingApi.spendLedger(id: l.id, amount: money("-5"))).toThrow(422)
     // `x != limit` with `20.0` against `20.00`: equal by value, so refused.
-    expect(BillingApi.setLimitLedger(id: l.id, x: money("20.0"))).toThrow(422)
+    expect(BillingApi.setLimit(id: l.id, x: money("20.0"))).toThrow(422)
     // `x >= balance` with an absent `x`: false, so refused.
-    expect(BillingApi.setLimitLedger(id: l.id, x: null)).toThrow(422)
-    BillingApi.setLimitLedger(id: l.id, x: money("25"))
+    expect(BillingApi.setLimit(id: l.id, x: null)).toThrow(422)
+    BillingApi.setLimit(id: l.id, x: money("25"))
     // The new limit is stored as money, not as the raw request text: the read
     // (and this fixture's wire golden) sees the canonical scale.
     let limited = BillingApi.getLedgerById(id: l.id)

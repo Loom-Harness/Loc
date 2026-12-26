@@ -135,7 +135,7 @@ export async function connectNoticeBackplane(transport: ChannelTransport, subjec
     deliverNotice(envelope.type, envelope.data as { key: string; tenant?: string });
   });
   forward = (type, row) =>
-    transport.publish(subject, { type, data: row } as unknown as LoomEventEnvelope);
+    transport.publish(subject, { type, data: row } as unknown as EventEnvelope);
 }
 
 ${deliver}${doc}export function publishNotice(type: string, row: { key: string; tenant?: string } | undefined): void {
@@ -155,7 +155,7 @@ ${deliver}${doc}export function publishNotice(type: string, row: { key: string; 
   return backplane
     ? announced.replace(
         eventsImport,
-        `import type { ChannelTransport, LoomEventEnvelope } from "${NODE_MODULES.channels}";\n${eventsImport}`,
+        `import type { ChannelTransport, EventEnvelope } from "${NODE_MODULES.channels}";\n${eventsImport}`,
       )
     : announced;
 }

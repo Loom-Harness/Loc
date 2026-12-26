@@ -71,7 +71,7 @@ system Parties {
 
     // Free adjacents: the subtype's own domain op reads-modifies-writes the
     // field the update just set, and the declared find keys on a BASE column.
-    PartiesApi.raiseLimitCustomer(id: c.id, by: 50)
+    PartiesApi.raiseLimit(id: c.id, by: 50)
     let raised = PartiesApi.getCustomerById(id: c.id)
     expect(raised.creditLimit).toBe(300)
     let found = PartiesApi.getCustomerByEmail(email: "a@x.com")

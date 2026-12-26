@@ -87,8 +87,8 @@ system AcronymNames {
     expect(readLog.status).toBe(200)
 
     let sku = CatalogApi.createProductSKU(code: "P-1", qty: 1, aliases: [])
-    CatalogApi.addVariantProductSKU(id: sku.id, label: "red")
-    CatalogApi.addAliasProductSKU(id: sku.id, a: alias.id)
+    CatalogApi.addVariant(id: sku.id, label: "red")
+    CatalogApi.addAlias(id: sku.id, a: alias.id)
     let read = CatalogApi.getProductSKUById(id: sku.id)
     expect(read.code).toBe("P-1")
     expect(read.variants.length).toBe(1)
