@@ -39,7 +39,7 @@ Corpus effect: 98 of 432 fixtures are refused on every frozen backend (38 of 74 
 
 Older refusals are few: 2–5 rows per target in `src/diagnostics/unsupported-register.ts`, plus 2–4 capability cells per frontend (no `Dropdown` on Vue, Svelte, Feliz, Flutter, LiveView; no `DataGrid` on Flutter and LiveView). The frozen packs lack the five frame templates.
 
-Two items named in the brief do not exist on `main` as described: `long` is an integer on the wire, not a string (Money is the string), and there is no page-level "public" construct, only anonymous routes (`requires true`).
+Two items named in the brief are decided but not on `main` yet: `long` as a string on the wire (#4707; `main` still sends an integer) and public pages (#7423; `main` has only anonymous routes, `requires true`). Both add to the gap when they land: frozen targets will refuse them or keep the old wire.
 
 ### What changed on node and never reached the others
 
