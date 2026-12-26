@@ -123,12 +123,8 @@ describe("the `from` source", () => {
     expect(r.query?.rowMasks?.map((m) => m.field)).toEqual(["a"]);
   });
 
-  it("is refused where the rows are the source's own, or its filter compares the field", async () => {
+  it("is refused where the rows are the source's own", async () => {
     expect((await hits("projection R { name: string  from Emp as e }"))[0]).toMatch(
-      /^loom\.mask-flow .*pay/,
-    );
-    const members = "filter this.pay > 10";
-    expect((await hits(from("e.name", "string"), { members }))[0]).toMatch(
       /^loom\.mask-flow .*pay/,
     );
   });
@@ -243,13 +239,6 @@ describe("a joined aggregate", () => {
   it("nulls a `select` of a contained part's masked field", async () => {
     expect(await row(join("e.slips.sum(s => s.cost)"))).toEqual(NULLED);
     expect(await row(join("e.name", "string"))).toEqual(CLEAR);
-  });
-
-  it("is refused when its capability filter compares a masked field", async () => {
-    const members = "filter this.pay > 10";
-    expect((await hits(join("e.name", "string"), { members }))[0]).toMatch(
-      /^loom\.mask-flow .*pay/,
-    );
   });
 
   it("masks the functions that read a masked member, and no other", async () => {

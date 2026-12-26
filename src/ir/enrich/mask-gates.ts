@@ -4,10 +4,9 @@
 // Three things a caller does would tell them a hidden value, or change it,
 // with no value of the field in the answer:
 //
-//   - a read whose `where`, whose `sort:`, or a capability filter it runs under
-//     depends on the field answers it by which rows come back, and in what
-//     order (`applyMaskReadGates`), a query-time projection's `where` and
-//     `group by` included;
+//   - a read whose `where` or `sort:` depends on the field answers it by which
+//     rows come back, and in what order (`applyMaskReadGates`), a query-time
+//     projection's `where` and `group by` included;
 //   - an operation, create or destroy whose `requires` or `when` looks a row up
 //     with an `exists` over the field answers the lookup by whether it is
 //     refused (`withLookupGates`);
@@ -22,6 +21,10 @@
 // Each inherits the mask predicate as a `requires`.  The predicate reads only
 // `currentUser` (`loom.field-mask-not-current-user`), never the row or what the
 // caller sent, so a right guess and a wrong one get the same answer.
+//
+// The predicates that pick the rows of every read, a capability filter and a
+// policy rule, are the author's: one that compares a masked field is refused
+// where it is written (`src/ir/plan/row-predicate-masks.ts`).
 //
 // What a value was computed from is the label flow's answer (`mask-flow.ts`).
 
@@ -46,9 +49,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { loweredAggregate } from "../types/lowered.js";
 import { fieldMask } from "../util/mask-of.js";
-import { TENANT_OWNED_CAPABILITY } from "../util/tenant-stance.js";
 import {
   walkExprChildren,
   walkExprDeep,
@@ -74,52 +75,10 @@ import {
 } from "./mask-members.js";
 import { applyHandlerProjectionReadGates } from "./policy-read-gates.js";
 import { type ProjectionReadMasks, projectionReadMasks } from "./projection-read-masks.js";
-import { ignoringDrops } from "./read-scope.js";
-
-/** A read's `ignoring` stance — which capability query-filters it skips. */
-interface BypassStance {
-  bypassAll?: boolean;
-  bypassCaps?: readonly string[];
-}
-
-/** The capability query-filters a read of `agg` runs under: every
- *  `contextFilters` entry, minus the ones its `ignoring` stance bypasses. */
-function carriedFilters(agg: AggregateIR, stance: BypassStance | undefined): ExprIR[] {
-  // The caller's reach is what no `ignoring` drops (`rowScopeSplit`).
-  const reach = agg.rowScopeSplit?.read?.reach;
-  const kept = loweredAggregate(agg).contextFilters.filter(
-    (_, i) => !ignoringDrops(loweredAggregate(agg).contextFilterOrigins[i], stance),
-  );
-  return reach && ignoringDrops(TENANT_OWNED_CAPABILITY, stance) ? [...kept, reach] : kept;
-}
 
 /** The rows a predicate can reach, by aggregate name: its own context's, and
  *  through an `exists` those of any other context of the system. */
 type Rows = ReadonlyMap<string, AggregateIR>;
-
-/** Every predicate `e` runs per row of `agg`, with the aggregate whose row is
- *  its `this`: itself, and the capability filters of each aggregate an
- *  `exists` in it reads. */
-function predicatesRun(
-  agg: AggregateIR,
-  e: ExprIR,
-  rows: Rows,
-  entered: Set<string>,
-): { over: AggregateIR; pred: ExprIR }[] {
-  const out = [{ over: agg, pred: e }];
-  walkExprDeep(e, (n) => {
-    if (n.kind !== "exists" || entered.has(n.aggregate)) return;
-    entered.add(n.aggregate);
-    const read = rows.get(n.aggregate);
-    if (!read) return;
-    const scope = carriedFilters(read, { bypassCaps: n.ignoring });
-    const writable = n.forWrite ? loweredAggregate(read).writeScopeFilter : undefined;
-    for (const f of writable ? [...scope, writable] : scope) {
-      out.push(...predicatesRun(read, f, rows, entered));
-    }
-  });
-  return out;
-}
 
 /** The label scope of a predicate over `agg`: a name it reads off another
  *  aggregate's row, or a contained part of one, is resolved in `rows`. */
@@ -163,23 +122,17 @@ function sortedMember(agg: AggregateIR, term: SortTermIR): string {
 
 /** The predicate a read of `agg` must inherit, or undefined: the conjunction
  *  of the mask predicates of every masked member its `where` (a find /
- *  criterion / retrieval predicate), a capability filter it runs under, or its
- *  `sort:` reads.  Ordering by a hidden value discloses it through row order as
- *  surely as filtering on it does. */
+ *  criterion / retrieval predicate) or its `sort:` reads.  Ordering by a hidden
+ *  value discloses it through row order as surely as filtering on it does.  A
+ *  predicate every read runs under compares none unless it says so
+ *  (`src/ir/plan/row-predicate-masks.ts`). */
 function readMaskOf(
   agg: AggregateIR,
   rows: Rows,
   where: ExprIR | undefined,
-  stance: BypassStance | undefined,
   sort?: readonly SortTermIR[],
 ): ExprIR | undefined {
-  const read: ExprIR[] = [];
-  for (const pred of [where, ...carriedFilters(agg, stance)]) {
-    if (!pred) continue;
-    for (const run of predicatesRun(agg, pred, rows, new Set())) {
-      read.push(...labelOf(run.pred, rowScope(run.over, rows)).values());
-    }
-  }
+  const read: ExprIR[] = [...labelOf(where, rowScope(agg, rows)).values()];
   const masks = allMaskPredicates(agg);
   for (const term of sort ?? []) {
     const mask = masks.get(sortedMember(agg, term));
@@ -288,9 +241,7 @@ function lookupLabels(
       const inner = lookupLabels(agg, n.inner, rows);
       accept?.(n, new Map(inner.flatMap((l) => [...l])));
     } else if (n.kind === "exists") {
-      for (const run of predicatesRun(agg, n, rows, new Set())) {
-        out.push(labelOf(run.pred, rowScope(run.over, rows), accept));
-      }
+      out.push(labelOf(n, rowScope(agg, rows), accept));
     } else walkExprChildren(n, { expr: visit });
   };
   if (e) visit(e);
@@ -407,7 +358,7 @@ function withFindGates(repos: RepositoryIR[], rows: Rows, gates: ReadGates): Rep
     if (!agg) return r;
     let changed = false;
     const finds = r.finds.map((f: FindIR) => {
-      const mask = readMaskOf(agg, rows, f.filter, f, f.defaultSort);
+      const mask = readMaskOf(agg, rows, f.filter, f.defaultSort);
       // A synthesized find runs a handler's read or a write's own `requires`,
       // and the first carries the gate where it is answered.
       const asked = f.synthesized ? [] : existsReadGates(f.filter, gates).map((g) => g.gate);
@@ -487,14 +438,13 @@ function bodyReadGates(
   const consider = (
     aggName: string,
     where: ExprIR | undefined,
-    stance: BypassStance | undefined,
     sort?: readonly SortTermIR[],
   ): void => {
     const agg = scope.aggregates.get(aggName);
     if (!agg) return;
-    const mask = readMaskOf(agg, scope.aggregates, where, stance, sort);
+    const mask = readMaskOf(agg, scope.aggregates, where, sort);
     if (mask) {
-      const filtered = readMaskOf(agg, scope.aggregates, where, stance) !== undefined;
+      const filtered = readMaskOf(agg, scope.aggregates, where) !== undefined;
       out.push({
         agg: aggName,
         gate: mask,
@@ -516,14 +466,13 @@ function bodyReadGates(
     if (e.kind !== "call") return;
     if (e.callKind === "repo-read" && e.repoRead) {
       const r = e.repoRead;
-      const stance = r.bypassRead ?? r;
-      if (r.synthCriterion) consider(r.aggregate, criterionBody(r.synthCriterion), stance);
+      if (r.synthCriterion) consider(r.aggregate, criterionBody(r.synthCriterion));
       else if (r.retrievalName) {
         const rt = scope.retrievals.get(r.retrievalName);
-        consider(r.aggregate, rt?.where, rt ?? stance, rt?.sort);
+        consider(r.aggregate, rt?.where, rt?.sort);
       } else {
         const f = find(r.repo, r.method);
-        consider(r.aggregate, f?.filter, f ?? stance, f?.defaultSort);
+        consider(r.aggregate, f?.filter, f?.defaultSort);
       }
     } else if (e.callKind === "domain-service" && e.serviceRef) {
       const key = `${e.serviceRef.service}.${e.serviceRef.op}`;
@@ -540,24 +489,22 @@ function bodyReadGates(
     walkWorkflowStmtsDeep(st, (n) => {
       seen = tells(n);
       if (n.kind === "repo-let") {
-        const stance = n.bypassRead;
-        if (n.synthCriterion) consider(n.aggName, criterionBody(n.synthCriterion), stance);
+        if (n.synthCriterion) consider(n.aggName, criterionBody(n.synthCriterion));
         else {
           const f = find(n.repoName, n.method);
-          consider(n.aggName, f?.filter, stance ?? f, f?.defaultSort);
+          consider(n.aggName, f?.filter, f?.defaultSort);
         }
       } else if (n.kind === "repo-run") {
         if (n.synthCriterion) {
-          consider(n.aggName, criterionBody(n.synthCriterion), n, n.synthSort);
+          consider(n.aggName, criterionBody(n.synthCriterion), n.synthSort);
         } else {
           const rt = scope.retrievals.get(n.retrievalName);
-          consider(n.aggName, rt?.where, n.bypassAll || n.bypassCaps ? n : rt, rt?.sort);
+          consider(n.aggName, rt?.where, rt?.sort);
         }
       } else if (n.kind === "if-let" && n.op !== "bound") {
         const f = find(n.repoName, n.findMethod);
-        const stance = n.bypassRead ?? f;
-        consider(n.aggName, criterionBody(n.synthCriterion), stance);
-        consider(n.aggName, f?.filter, stance, f?.defaultSort);
+        consider(n.aggName, criterionBody(n.synthCriterion));
+        consider(n.aggName, f?.filter, f?.defaultSort);
       }
     });
     // A service a statement calls may read the same way.

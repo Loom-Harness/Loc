@@ -190,14 +190,6 @@ describe("mask read gate", () => {
     expect(await gated({ ctx })).toBe(false);
   });
 
-  it("an `exists` runs the filter of the aggregate it reads", async () => {
-    const ctx = `aggregate Q has crud { name: string  boss: P id }
-      criterion Held() of Q = exists P as p where p.id == this.boss
-      queryHandler H(): Q[] { let r = Q.all(Held())  return r }`;
-    expect(await gated({ ctx, agg: "filter this.pay > 10" })).toBe(true);
-    expect(await gated({ ctx, agg: "filter this.draft > 10" })).toBe(false);
-  });
-
   it("an `exists` over another context's aggregate is gated too", async () => {
     const ctx = `aggregate Q has crud { name: string }
       criterion Held(m: int) of Q = exists Far as f where f.name == this.name && f.pay > m

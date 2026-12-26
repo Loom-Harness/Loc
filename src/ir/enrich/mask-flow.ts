@@ -328,6 +328,13 @@ export function labelOf(
   return whole(flowOf(e, { ...alone(scope), ...sinks }));
 }
 
+/** `labelOf` for the caller the condition `e` is decided for: a member read
+ *  where `e` has already found its mask to hold tells them nothing. */
+export function conditionLabel(e: ExprIR, scope: FlowScope, accept: MaskSinks["accept"]): Label {
+  const sinks = { accept, store: () => {} };
+  return whole(flowOf(e, { ...alone(scope), sinks, held: new Set() }));
+}
+
 /** The label of what `fn` answers when it is called with clear arguments. */
 export function functionLabel(fn: FunctionIR, scope: FlowScope): Label {
   return whole(callFunction(alone(scope), fn.name, undefined, fn, [], undefined));

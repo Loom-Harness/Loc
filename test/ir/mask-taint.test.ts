@@ -201,18 +201,6 @@ describe("visibility taint — read sinks", () => {
     expect(gates).toHaveLength(1);
     expect((gates[0] as { expr: ExprIR }).expr).toMatchObject({ kind: "binary", op: "&&" });
   });
-
-  it("a capability filter over a masked field gates every read that runs under it", async () => {
-    const { ctx } = await enriched(sys(`filter this.ssn != ""`));
-    const repo = ctx.repositories.find((r) => r.name === "Ps")!;
-    const all = repo.finds.find((f) => f.name === "all")!;
-    expect(all.requires).toBeDefined();
-    let readsRole = false;
-    walkExprDeep(all.requires, (n) => {
-      if (n.kind === "literal" && n.value === "hr") readsRole = true;
-    });
-    expect(readsRole).toBe(true);
-  });
 });
 
 describe("visibility taint — sort sinks", () => {

@@ -1,9 +1,10 @@
 // What a query-time projection may not read of hidden members.  What it may,
 // `projectionReadMasks` answers for (`src/ir/enrich/projection-read-masks.ts`).
 //
-// Three reads nothing answers for, and `projectionMaskReads` refuses them: a
-// capability filter of a source, whose rows tell what it compared, a row taken
-// whole (no `select`), and a `secret`, which nobody may read.
+// Two reads nothing answers for, and `projectionMaskReads` refuses them: a row
+// taken whole (no `select`), and a `secret`, which nobody may read.  What a
+// source's own filter compares is refused at the filter
+// (`row-predicate-masks.ts`).
 
 import { allMaskPredicates, secretToAll } from "../enrich/mask-members.js";
 import { labels, NO_MEMBERS, type Source } from "../enrich/projection-read-masks.js";
@@ -78,13 +79,13 @@ export function projectionMaskReads(
     const all = secretsOf(src);
     add(role, name, labelsRead(all, allMaskPredicates(all, secretToAll), of), true);
   };
-  const fromSource = (name: string, src: Source, filters: readonly ExprIR[]): void => {
+  const fromSource = (name: string, src: Source): void => {
     // `projectionReadMasks` answers for these; here they only name what an
     // `exposed(…)` waives.
     membersRead(src, exprs ?? []);
     // A select-less row, or one taken as a value, carries every member.
     const whole = !exprs || exprs.some((e) => e.kind === "this");
-    add("from", name, whole ? [...allMaskPredicates(src).keys()] : membersRead(src, filters));
+    add("from", name, whole ? [...allMaskPredicates(src).keys()] : []);
   };
 
   const q = p.query;
@@ -93,7 +94,7 @@ export function projectionMaskReads(
     const fold = home?.projections.find((x) => x.name === q.source);
     if (fold) {
       const rows = { ...NO_MEMBERS, fields: fold.stateFields };
-      fromSource(fold.name, rows, []);
+      fromSource(fold.name, rows);
       addSecrets("from", fold.name, rows, secretExprs);
     }
   }
@@ -105,12 +106,11 @@ export function projectionMaskReads(
   for (const s of gatheredRead(p, host, { contexts })) {
     const agg = s.aggregate;
     if (s.role === "from") {
-      fromSource(agg.name, agg, loweredAggregate(agg).contextFilters);
+      fromSource(agg.name, agg);
       addSecrets("from", agg.name, agg, [...secretExprs, ...loweredAggregate(agg).contextFilters]);
       continue;
     }
     membersRead({ ...NO_MEMBERS, parts: agg.parts }, exprs ?? []);
-    add("join", agg.name, membersRead(agg, loweredAggregate(agg).contextFilters));
     addSecrets("join", agg.name, agg, [...secretExprs, ...loweredAggregate(agg).contextFilters]);
   }
   return { reads, waived };

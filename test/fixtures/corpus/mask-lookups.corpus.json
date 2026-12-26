@@ -1,8 +1,14 @@
 {
-  "title": "The mask's gate on a lookup by a `mask unless` field: an `exists` in the `requires` or `when` of an operation, a create or a destroy",
+  "title": "The mask's gate on a lookup by a `mask unless` field: an `exists` in the `requires` or `when` of an operation, a create or a destroy; and a row rule that reads one through `exposed(…)`",
   "doc": "auth",
   "backends": [
     "node"
   ],
-  "note": "Node only: the frozen backends carry the same gate from the shared IR, and no leg boots this fixture on them."
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "Node only: a row rule on data with no tenant is a post-freeze construct (`policy:levelWithoutTenant@context`)."
 }

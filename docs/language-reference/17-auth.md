@@ -1043,7 +1043,7 @@ wire = if current_user != nil and (Enum.member?(current_user.permissions, "suppo
 ```
 ::: end
 
-A mask follows the value, not only the field: copying a masked value into a result, a stored field, an event or a message is refused (`loom.mask-flow`) unless the expression is written `exposed(…)`, which warns on every build ([domain modeling](03-domain-modeling.md#what-internal-and-secret-promise)).
+A mask follows the value, not only the field: copying a masked value into a result, a stored field, an event or a message is refused (`loom.mask-flow`) unless the expression is written `exposed(…)`, which warns on every build ([domain modeling](03-domain-modeling.md#what-internal-and-secret-promise)). So is a capability `filter` or a policy rule that picks rows by a masked field: `allow local on Memo as m where exposed(m.desk) == currentUser.desk`.
 
 Two more gates guard the read paths a mask cannot reach: `loom.mask-flow` (a query-time projection reading a masked member of its source, or of a contained part of an aggregate it joins, would answer the field in clear), and `loom.field-mask-unsupported` (a backend hosting the aggregate does not emit read redaction yet — it names the backends, so the gate is honest rather than silent).
 

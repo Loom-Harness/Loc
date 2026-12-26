@@ -60,6 +60,7 @@ import {
   validateBrokerEventMasks,
   validateExposures,
   validateHiddenRowFields,
+  validateMaskedRowPredicates,
   validateMaskedRowReads,
   validateMaskSinks,
   validateMigrationMasks,
@@ -627,6 +628,7 @@ function validateLoomModelIn(
     validateProvenancedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateFieldMask(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateMaskSinks(c, diags);
+    validateMaskedRowPredicates(c, systemOfContext.get(c), diags);
     validateSecretFilters(c, systemOfContext.get(c), diags);
     validateProjectionMaskReads(c, systemOfContext.get(c), diags);
     validateMaskedRowReads(c, diags);
