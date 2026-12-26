@@ -65,8 +65,8 @@ system ReplacedPartGates {
     let j = A.createJob(name: "K")
     A.priceJob(id: j.id, cost: 100)
     as { id: "s", role: "staff" }
-    A.addStepJob(id: j.id, cost: 1)
-    A.alsoStepJob(id: j.id, cost: 2)
+    A.addStep(id: j.id, cost: 1)
+    A.alsoStep(id: j.id, cost: 2)
     A.clearJob(id: j.id)
     as { id: "a", role: "agent" }
     let after = A.getJobById(id: j.id)
