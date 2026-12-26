@@ -1,3 +1,1 @@
-reserved-words.ddd d/sales-api/routes.ts host-schema host/schema
 reserved-words.ddd d/sales-api/routes.ts repository orders/ticket.repository
-reserved-words.ddd d/sales-api/ticket.routes.ts repository orders/ticket.repository

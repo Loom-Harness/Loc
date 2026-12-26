@@ -1,5 +1,2 @@
-anonymous-listener.ddd d/desk-api/entry.routes.ts repository front/entry.repository
-anonymous-listener.ddd d/desk-api/request.routes.ts repository front/request.repository
-anonymous-listener.ddd d/desk-api/routes.ts host-schema host/schema
 anonymous-listener.ddd d/desk-api/routes.ts repository front/entry.repository
 anonymous-listener.ddd d/desk-api/routes.ts repository front/request.repository

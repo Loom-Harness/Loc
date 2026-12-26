@@ -1,3 +1,1 @@
-validation-messages.ddd d/catalog-api/product.routes.ts repository catalog/product.repository
-validation-messages.ddd d/catalog-api/routes.ts host-schema host/schema
 validation-messages.ddd d/catalog-api/routes.ts repository catalog/product.repository

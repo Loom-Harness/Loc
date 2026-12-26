@@ -1,5 +1,2 @@
-context-named-like-app.ddd claims/claims-api/clm.routes.ts repository claims/clm.repository
-context-named-like-app.ddd claims/claims-api/ledger.routes.ts repository claims/ledger.repository
-context-named-like-app.ddd claims/claims-api/routes.ts host-schema host/schema
 context-named-like-app.ddd claims/claims-api/routes.ts repository claims/clm.repository
 context-named-like-app.ddd claims/claims-api/routes.ts repository claims/ledger.repository

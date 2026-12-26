@@ -1,5 +1,2 @@
-block-bindings.ddd d/desk-api/note.routes.ts repository desk/note.repository
-block-bindings.ddd d/desk-api/org.routes.ts repository directory/org.repository
-block-bindings.ddd d/desk-api/routes.ts host-schema host/schema
 block-bindings.ddd d/desk-api/routes.ts repository desk/note.repository
 block-bindings.ddd d/desk-api/routes.ts repository directory/org.repository

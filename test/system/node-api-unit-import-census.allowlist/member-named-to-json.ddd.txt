@@ -1,5 +1,2 @@
-member-named-to-json.ddd d/claims-api/claim.routes.ts repository claiming/claim.repository
-member-named-to-json.ddd d/claims-api/note.routes.ts repository claiming/note.repository
-member-named-to-json.ddd d/claims-api/routes.ts host-schema host/schema
 member-named-to-json.ddd d/claims-api/routes.ts repository claiming/claim.repository
 member-named-to-json.ddd d/claims-api/routes.ts repository claiming/note.repository

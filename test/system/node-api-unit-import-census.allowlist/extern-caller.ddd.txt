@@ -1,5 +1,2 @@
-extern-caller.ddd d/post-api/org.routes.ts repository directory/org.repository
-extern-caller.ddd d/post-api/parcel.routes.ts repository post/parcel.repository
-extern-caller.ddd d/post-api/routes.ts host-schema host/schema
 extern-caller.ddd d/post-api/routes.ts repository directory/org.repository
 extern-caller.ddd d/post-api/routes.ts repository post/parcel.repository

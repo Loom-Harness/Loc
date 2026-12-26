@@ -1,3 +1,1 @@
-value-object-answer.ddd d/offers-api/offer.routes.ts repository offers/offer.repository
-value-object-answer.ddd d/offers-api/routes.ts host-schema host/schema
 value-object-answer.ddd d/offers-api/routes.ts repository offers/offer.repository

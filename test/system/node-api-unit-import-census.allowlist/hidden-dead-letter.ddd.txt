@@ -1,5 +1,2 @@
-hidden-dead-letter.ddd d/halls-api/deadLetter.routes.ts repository halls/deadLetter.repository
-hidden-dead-letter.ddd d/halls-api/note.routes.ts repository halls/note.repository
-hidden-dead-letter.ddd d/halls-api/routes.ts host-schema host/schema
 hidden-dead-letter.ddd d/halls-api/routes.ts repository halls/deadLetter.repository
 hidden-dead-letter.ddd d/halls-api/routes.ts repository halls/note.repository

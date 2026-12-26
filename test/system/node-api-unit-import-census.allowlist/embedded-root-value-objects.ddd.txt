@@ -1,2 +1,0 @@
-embedded-root-value-objects.ddd d/shop-api/parcel.routes.ts repository sales/parcel.repository
-embedded-root-value-objects.ddd d/shop-api/routes.ts host-schema host/schema

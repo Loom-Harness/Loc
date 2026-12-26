@@ -1,5 +1,2 @@
-event-stream.ddd d/banking-api/account.routes.ts repository banking/account.repository
-event-stream.ddd d/banking-api/card.routes.ts repository banking/card.repository
-event-stream.ddd d/banking-api/routes.ts host-schema host/schema
 event-stream.ddd d/banking-api/routes.ts repository banking/account.repository
 event-stream.ddd d/banking-api/routes.ts repository banking/card.repository

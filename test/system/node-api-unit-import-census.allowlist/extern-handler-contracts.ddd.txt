@@ -1,5 +1,3 @@
-extern-handler-contracts.ddd d/sales-api/order.routes.ts repository sales/order.repository
 extern-handler-contracts.ddd d/sales-api/routes.ts handler-impl sales/as-paged-handler-impl
 extern-handler-contracts.ddd d/sales-api/routes.ts handler-impl sales/as-paged-payload-handler-impl
-extern-handler-contracts.ddd d/sales-api/routes.ts host-schema host/schema
 extern-handler-contracts.ddd d/sales-api/routes.ts repository sales/order.repository

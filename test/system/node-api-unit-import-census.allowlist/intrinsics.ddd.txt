@@ -1,3 +1,1 @@
-intrinsics.ddd d/catalog-api/product.routes.ts repository catalog/product.repository
-intrinsics.ddd d/catalog-api/routes.ts host-schema host/schema
 intrinsics.ddd d/catalog-api/routes.ts repository catalog/product.repository

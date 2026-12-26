@@ -1,5 +1,2 @@
-tenancy-claim-name.ddd d/billing-api/invoice.routes.ts repository billing/invoice.repository
-tenancy-claim-name.ddd d/billing-api/organization.routes.ts repository accounts/organization.repository
-tenancy-claim-name.ddd d/billing-api/routes.ts host-schema host/schema
 tenancy-claim-name.ddd d/billing-api/routes.ts repository accounts/organization.repository
 tenancy-claim-name.ddd d/billing-api/routes.ts repository billing/invoice.repository

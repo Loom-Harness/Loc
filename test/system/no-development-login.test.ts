@@ -39,8 +39,8 @@ system Shop {
   api OrdersApi has routes(of: Sales)
   storage pg { type: postgres }
   resource state { for: Orders, kind: state, use: pg }
-  ui Web has scaffold(subdomains: [Sales], api: [OrdersApi]) { }
-  deployable shop { platform: ${platform}  contexts: [Orders]  dataSources: [state]  serves: OrdersApi  port: 4000  auth: required${platform === "elixir" ? "  ui: Web { OrdersApi: shop }  design: coreComponents" : ""} }
+  ui Web { page Home { route: "/" body: Heading { "Shop" } } }
+  deployable shop { platform: ${platform}  contexts: [Orders]  dataSources: [state]  serves: OrdersApi  port: 4000  auth: required${platform === "elixir" ? "  ui: Web  design: coreComponents" : ""} }
   test e2e "a clerk reads" against shop {
     as { id: "ann", role: "clerk" }
     expect(OrdersApi.listOrders().total).toBe(0)

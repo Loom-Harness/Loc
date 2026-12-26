@@ -1,5 +1,2 @@
-query-conditions.ddd d/shop-api/line.routes.ts repository shop/line.repository
-query-conditions.ddd d/shop-api/order.routes.ts repository shop/order.repository
-query-conditions.ddd d/shop-api/routes.ts host-schema host/schema
 query-conditions.ddd d/shop-api/routes.ts repository shop/line.repository
 query-conditions.ddd d/shop-api/routes.ts repository shop/order.repository

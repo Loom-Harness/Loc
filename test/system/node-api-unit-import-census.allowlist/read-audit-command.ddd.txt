@@ -1,5 +1,2 @@
-read-audit-command.ddd d/vault-api/box.routes.ts repository vault/box.repository
-read-audit-command.ddd d/vault-api/opened.routes.ts repository vault/opened.repository
-read-audit-command.ddd d/vault-api/routes.ts host-schema host/schema
 read-audit-command.ddd d/vault-api/routes.ts repository vault/box.repository
 read-audit-command.ddd d/vault-api/routes.ts repository vault/opened.repository

@@ -1,2 +1,0 @@
-document-collection-read.ddd d/shop-api/order.routes.ts repository shop/order.repository
-document-collection-read.ddd d/shop-api/routes.ts host-schema host/schema

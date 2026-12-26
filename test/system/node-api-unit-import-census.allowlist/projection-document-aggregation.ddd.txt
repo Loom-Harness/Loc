@@ -1,2 +1,0 @@
-projection-document-aggregation.ddd d/cms-api/article.routes.ts repository cms/article.repository
-projection-document-aggregation.ddd d/cms-api/routes.ts host-schema host/schema

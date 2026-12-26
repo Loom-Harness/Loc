@@ -1,5 +1,2 @@
-factory-param-local-collision.ddd d/work-api/point.routes.ts repository work/point.repository
-factory-param-local-collision.ddd d/work-api/routes.ts host-schema host/schema
 factory-param-local-collision.ddd d/work-api/routes.ts repository work/point.repository
 factory-param-local-collision.ddd d/work-api/routes.ts repository work/tally.repository
-factory-param-local-collision.ddd d/work-api/tally.routes.ts repository work/tally.repository

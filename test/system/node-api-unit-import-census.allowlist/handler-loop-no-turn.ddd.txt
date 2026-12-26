@@ -1,3 +1,1 @@
-handler-loop-no-turn.ddd d/stock-api/bin.routes.ts repository stock/bin.repository
-handler-loop-no-turn.ddd d/stock-api/routes.ts host-schema host/schema
 handler-loop-no-turn.ddd d/stock-api/routes.ts repository stock/bin.repository

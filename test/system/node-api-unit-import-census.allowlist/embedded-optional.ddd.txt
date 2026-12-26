@@ -1,2 +1,0 @@
-embedded-optional.ddd d/shop-api/order.routes.ts repository shop/order.repository
-embedded-optional.ddd d/shop-api/routes.ts host-schema host/schema
