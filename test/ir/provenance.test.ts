@@ -243,7 +243,7 @@ describe("provenanced — TypeScript emission", () => {
   it("persists the co-located column and the history table in the schema", async () => {
     const files = await generateSystemFiles(SYSTEM(""));
     const schema = nodeFile(files, "api/db/schema.ts")!;
-    expect(schema).toMatch(/^ {2}jsonb,$/m);
+    expect(schema).toMatch(/import \{[^}]*\bjsonb,[^}]*\} from "drizzle-orm\/pg-core";/);
     expect(schema).toContain('totalProvenance: jsonb("total_provenance").$type<');
     // In the context's schema, behind the per-aggregate lookup the writers use.
     expect(schema).toContain(
