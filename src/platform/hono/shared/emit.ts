@@ -180,7 +180,7 @@ import {
   renderReadScopesFile,
   wantsReadScope,
 } from "../../../generator/typescript/read-scopes-builder.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { buildRepositoryFile } from "../../../generator/typescript/repository-builder.js";
 import { buildDocumentRepositoryFile } from "../../../generator/typescript/repository-document-builder.js";
 import { buildEmbeddedRepositoryFile } from "../../../generator/typescript/repository-embedded-builder.js";
@@ -1627,7 +1627,7 @@ export function generateTypeScriptForContexts(
             ...resultRevival(answer.type, answerContexts),
           }
         : answer.kind === "instance-id"
-          ? { resultTs: renderTsType(answer.type) }
+          ? { resultTs: renderModuleType(answer.type) }
           : {}),
     });
   }

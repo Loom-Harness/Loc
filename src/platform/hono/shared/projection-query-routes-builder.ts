@@ -69,10 +69,10 @@ import {
   servedSourceRowLines,
 } from "../../../generator/typescript/read-record.js";
 import { absent, present } from "../../../generator/typescript/record-wire.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import {
   domainTypeRef,
   renderModuleExpr,
+  renderModuleType,
 } from "../../../generator/typescript/render-module-expr.js";
 import {
   hydrateFieldExpr,
@@ -1532,7 +1532,7 @@ function groupedRowType(
 /** What a grouping column holds: an enum, an id and a `numeric` are text. */
 function groupKeyStoredType(t: TypeIR): string {
   if (t.kind !== "primitive" || t.name === "money" || t.name === "decimal") return "string";
-  return renderTsType(t);
+  return renderModuleType(t);
 }
 
 /** The row a stored-row serializer computes on, in domain form. */

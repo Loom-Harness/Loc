@@ -9,10 +9,16 @@
 //                      `{ type: "Order"; value: ReadOnlyOrder } | { type: "OutOfStock"; sku: string }`
 //
 // The types are `answerWire`'s arguments, and `answerWire` is what refuses one that
-// is not.  A model type's name is written bare: `spellModelTypes` imports it.
+// is not.
 
 import { readOnlyRow } from "../../../generator/typescript/gates-builder.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import {
+  aggregateBaseModule,
+  aggregateModule,
+  barrel,
+  contextModules,
+} from "../../../generator/typescript/layout.js";
+import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { genericShape } from "../../../ir/stdlib/generics.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
 import {
@@ -22,6 +28,32 @@ import {
 } from "../../../ir/types/loom-ir.js";
 import { normalizeHandlerReturn } from "../../../ir/util/handler-contracts.js";
 import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
+
+/** The module that declares the entity-shaped model type `name`: an aggregate, a part,
+ *  an event, or a record of the context, which has no domain class on this backend. */
+function entityModule(name: string, ctx: BoundedContextIR): string {
+  if (ctx.aggregates.some((a) => a.name === name)) return aggregateModule(name);
+  const root = ctx.aggregates.find((a) => a.parts.some((p) => p.name === name));
+  // A part is declared in its root's module: the generated base of an `extern` root.
+  if (root) {
+    return root.operations.some((o) => o.extern)
+      ? aggregateBaseModule(root.name)
+      : aggregateModule(root.name);
+  }
+  if (ctx.events.some((e) => e.name === name)) return barrel("events");
+  if ([...ctx.payloads, ...ctx.projections].some((r) => r.name === name))
+    return contextModules(ctx.name).recordTypes;
+  throw new Error(`a hand-written handler's contract names '${name}', which no module declares`);
+}
+
+/** `t` as a hand-written body's contract types it: every model type's name is a
+ *  reference to the module that declares it. */
+export const modelType = (t: TypeIR, ctx: BoundedContextIR): string =>
+  renderModuleType(
+    t,
+    () => barrel("value-objects"),
+    (name) => entityModule(name, ctx),
+  );
 
 export function hatchResultTs(t: TypeIR, ctx: BoundedContextIR): string {
   switch (t.kind) {
@@ -43,7 +75,7 @@ export function hatchResultTs(t: TypeIR, ctx: BoundedContextIR): string {
       const own = normalizeHandlerReturn(t, ctx) ?? t;
       const agg =
         own.kind === "entity" ? ctx.aggregates.find((a) => a.name === own.name) : undefined;
-      return agg ? readOnlyRow(agg, ctx) : renderTsType(own);
+      return agg ? readOnlyRow(agg, ctx) : modelType(own, ctx);
     }
     case "primitive":
     case "id":
@@ -52,7 +84,7 @@ export function hatchResultTs(t: TypeIR, ctx: BoundedContextIR): string {
     case "none":
     case "slot":
     case "action":
-      return renderTsType(t);
+      return modelType(t, ctx);
     default: {
       const unreachable: never = t;
       return unreachable;
@@ -76,6 +108,6 @@ function armTs(v: TypeIR, ctx: BoundedContextIR): string {
         ? ctx.payloads.find((p) => p.name === v.name)?.fields
         : undefined;
   return fields
-    ? `{ ${[tag, ...fields.map((f) => `${f.name}: ${renderTsType(f.type)}${f.optional && f.type.kind !== "optional" ? " | null" : ""}`)].join("; ")} }`
+    ? `{ ${[tag, ...fields.map((f) => `${f.name}: ${modelType(f.type, ctx)}${f.optional && f.type.kind !== "optional" ? " | null" : ""}`)].join("; ")} }`
     : `{ ${tag}; value: ${hatchResultTs(v, ctx)} }`;
 }

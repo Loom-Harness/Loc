@@ -30,6 +30,7 @@ import { markLoaded } from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
 import { renderTsType } from "./render-expr.js";
+import { domainTypeRef } from "./render-module-expr.js";
 import { T } from "./ts-symbols.js";
 
 export function hydrateRootExpr(
@@ -192,7 +193,16 @@ export function hydrateValueObjectColumns(
   row: string,
   ctx: BoundedContextIR,
 ): string {
-  return hydrateValueExpr(field, type, row, ctx, type.kind === "optional", true);
+  return hydrateValueExpr(
+    field,
+    type,
+    row,
+    ctx,
+    type.kind === "optional",
+    true,
+    false,
+    domainTypeRef,
+  );
 }
 
 /** Where a stored value is read back from. */

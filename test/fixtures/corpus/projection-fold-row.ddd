@@ -1,7 +1,8 @@
 // The row of a folded projection, holding each kind of stored value: a masked
 // money, a decimal, a date, an enum and a value object kept as columns, one of
 // them a decimal.  Every kind leaves the list and the by-key read in its declared
-// form, and the masked one only for a caller who may see it.
+// form, and the masked one only for a caller who may see it.  A fold reads the value
+// object back from its columns.
 system FoldRow {
   roles { agent clerk }
   user { id: string  role: string }
@@ -26,7 +27,8 @@ system FoldRow {
         n: int
         tags: string[]
         ok: bool
-        on(p: Paid) { pay := p.pay  rate := p.rate  at := p.at  tier := Gold  home := p.home  n := n + 1  ok := true }
+        moved: bool
+        on(p: Paid) { pay := p.pay  rate := p.rate  at := p.at  tier := Gold  moved := home != null && home.street != p.home.street  home := p.home  n := n + 1  ok := true }
       }
     }
   }
@@ -52,6 +54,7 @@ system FoldRow {
     expect(b.home.since).toBe("2026-01-01T10:00:00Z")
     expect(b.home.rate).toBe(0.5)
     expect(b.n).toBe(1)
+    expect(b.moved).toBe(false)
     as { id: "b", role: "clerk" }
     expect(StaffApi.getOverview(key: e.id).pay).toBeNull()
     expect(StaffApi.listOverview().items.first().pay).toBeNull()
@@ -59,6 +62,8 @@ system FoldRow {
     expect(StaffApi.getOverview(key: "00000000-0000-4000-8000-000000000000")).toThrow(404)
     StaffApi.updateEmployee(id: e.id, name: "Ada L.", tier: Silver, home: { street: "Side", since: "2026-02-01T10:00:00Z", fee: money("3.00"), rate: 0.25 })
     expect(StaffApi.getEmployeeById(id: e.id).name).toBe("Ada L.")
+    StaffApi.placeEmployee(id: e.id)
+    expect(StaffApi.getOverview(key: e.id).moved).toBe(true)
     expect(StaffApi.listEmployees().total).toBe(1)
     StaffApi.destroyEmployee(id: e.id)
     expect(StaffApi.getEmployeeById(id: e.id)).toThrow(404)

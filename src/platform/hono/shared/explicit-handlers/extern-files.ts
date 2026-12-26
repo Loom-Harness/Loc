@@ -16,10 +16,8 @@ import {
   hatchCtxName,
   hatchRequestName,
   hatchResultName,
-  modelTypeModules,
   recordDecls,
   renderHatchContract,
-  spellModelTypes,
 } from "../hatch-wrapper.js";
 import { externImplFilePath, externImplFn, type Handler, handlerKebab } from "./shared.js";
 
@@ -33,7 +31,6 @@ function renderExternHandlerContract(
   hatchHost: HatchHost | undefined,
 ): string {
   const contract = renderHatchContract(h, handlerHatch(h, ctx, hatchHost)!, ctx);
-  const spell = (text: string): string => spellModelTypes(text, modelTypeModules(ctx));
   return `// Auto-generated.  Do not edit by hand.
 // The types of the hand-written body of \`${ctx.name}.${h.name}\`
 // (\`${handlerKebab(h.name)}-handler-impl.ts\`).
@@ -41,9 +38,9 @@ ${tsImportSlot(barrel("ids"))}
 
 ${contract.decl}
 
-export type ${hatchRequestName(h)} = ${spell(contract.requestType)};
+export type ${hatchRequestName(h)} = ${contract.requestType};
 
-export type ${hatchResultName(h)} = ${spell(h.returnType ? hatchResultTs(h.returnType, ctx) : "void")};
+export type ${hatchResultName(h)} = ${h.returnType ? hatchResultTs(h.returnType, ctx) : "void"};
 `;
 }
 
@@ -54,24 +51,18 @@ function renderRecordTypes(
   contracts: readonly string[],
 ): string | undefined {
   const decls = recordDecls(ctx);
-  const modules = modelTypeModules(ctx);
   const own = contextModules(ctx.name).recordTypes;
   const named = new Set<string>();
   const visit = (text: string): void => {
     for (const [name, decl] of decls) {
       if (named.has(name) || !text.includes(refType(tsNamed(own, name)))) continue;
       named.add(name);
-      visit(spellModelTypes(decl.slice(decl.indexOf(name) + name.length), modules));
+      visit(decl);
     }
   };
   for (const c of contracts) visit(c);
   if (named.size === 0) return undefined;
-  const body = [...decls]
-    .filter(([name]) => named.has(name))
-    .map(([name, decl]) => {
-      const at = decl.indexOf(name) + name.length;
-      return decl.slice(0, at) + spellModelTypes(decl.slice(at), modules);
-    });
+  const body = [...decls].filter(([name]) => named.has(name)).map(([, decl]) => decl);
   return `// Auto-generated.  Do not edit by hand.
 // The plain object shapes of the records this context's hand-written handler
 // bodies take and answer: a record has no domain class on this backend.

@@ -35,8 +35,13 @@ const DECLARED_BY_USE = [
 const PARTS = [
   "src/platform/hono/shared/auth-emit.ts",
   "src/platform/hono/shared/body-acts.ts",
+  "src/platform/hono/shared/emit.ts",
   "src/platform/hono/shared/explicit-handlers",
   "src/platform/hono/shared/files-store-builder.ts",
+  "src/platform/hono/shared/hatch-result.ts",
+  "src/platform/hono/shared/hatch-wrapper.ts",
+  "src/platform/hono/shared/projection-builder.ts",
+  "src/platform/hono/shared/projection-query-routes-builder.ts",
   "src/platform/hono/shared/projection-store-builder.ts",
   "src/platform/hono/shared/realtime-builder.ts",
   "src/platform/hono/shared/workflow",

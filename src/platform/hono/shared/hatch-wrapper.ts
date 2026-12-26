@@ -9,21 +9,12 @@
 // span named by the hatch's owner key.  It also spells the types of the body's
 // arguments and result, which the generated contract modules declare.
 
-import { CLOSE, OPEN } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
-import {
-  aggregateBaseModule,
-  aggregateModule,
-  authModule,
-  barrel,
-  contextModules,
-  resourceModule,
-} from "../../../generator/typescript/layout.js";
+import { authModule, resourceModule } from "../../../generator/typescript/layout.js";
 import { openOnWork, repositoryRef } from "../../../generator/typescript/open-repository.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import {
   handedRepoRef,
   repoPortRef,
@@ -41,9 +32,8 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import type { EntryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
-import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { refusalAnswers } from "./handler-answer.js";
-import { hatchResultTs } from "./hatch-result.js";
+import { hatchResultTs, modelType } from "./hatch-result.js";
 import { txWrapperCall } from "./routes-builder.js";
 import { honoWorkflowStmtTarget, transactionOpts } from "./workflow-builder.js";
 
@@ -289,8 +279,7 @@ function callLines(
 }
 
 /** The `<Handler>Ctx` interface the contract module declares, and the type
- *  the request takes.  The repositories, events and ports import through their
- *  symbols; the request's model types are spelled bare (`spellModelTypes`). */
+ *  the request takes. */
 export function renderHatchContract(
   h: Handler,
   hatch: HandlerHatch,
@@ -328,11 +317,11 @@ export function renderHatchContract(
   if (hatch.request.kind === "record") {
     const rec = requestRecordFor(hatch.request.param.type, ctx);
     const fields = [...(rec?.fields ?? []), ...hatch.request.controls].map(
-      (f) => `${f.name}: ${renderTsType(f.type)}`,
+      (f) => `${f.name}: ${modelType(f.type, ctx)}`,
     );
     requestType = `{ ${fields.join("; ")} }`;
   } else {
-    const fields = hatch.request.params.map((p) => `${p.name}: ${renderTsType(p.type)}`);
+    const fields = hatch.request.params.map((p) => `${p.name}: ${modelType(p.type, ctx)}`);
     requestType = fields.length === 0 ? "Record<string, never>" : `{ ${fields.join("; ")} }`;
   }
   return { decl, requestType };
@@ -346,7 +335,7 @@ export function recordDecls(ctx: BoundedContextIR): Map<string, string> {
   const shape = (name: string, fields: readonly { name: string; type: TypeIR }[]): string =>
     fields.length === 0
       ? `export type ${name} = Record<string, unknown>;`
-      : `export interface ${name} { ${fields.map((f) => `${f.name}: ${renderTsType(f.type)}`).join("; ")} }`;
+      : `export interface ${name} { ${fields.map((f) => `${f.name}: ${modelType(f.type, ctx)}`).join("; ")} }`;
   for (const pl of ctx.payloads ?? []) {
     decls.set(
       pl.name,
@@ -357,40 +346,6 @@ export function recordDecls(ctx: BoundedContextIR): Map<string, string> {
   }
   for (const p of ctx.projections) decls.set(p.name, shape(p.name, p.stateFields));
   return decls;
-}
-
-/** The module declaring each model type a contract may spell, by type name. */
-export function modelTypeModules(ctx: BoundedContextIR): Map<string, string> {
-  const modules = new Map<string, string>();
-  for (const name of recordDecls(ctx).keys())
-    modules.set(name, contextModules(ctx.name).recordTypes);
-  for (const e of ctx.events) modules.set(e.name, barrel("events"));
-  for (const d of [...valueObjectPool(ctx), ...enumPool(ctx)])
-    modules.set(d.name, barrel("value-objects"));
-  for (const a of ctx.aggregates) {
-    modules.set(a.name, aggregateModule(a.name));
-    // A part is declared in its root's module: the generated base of an
-    // `extern` root.
-    const home = a.operations.some((o) => o.extern)
-      ? aggregateBaseModule(a.name)
-      : aggregateModule(a.name);
-    for (const p of a.parts) modules.set(p.name, home);
-  }
-  return modules;
-}
-
-/** `text` with every model type name in type position spelled through its
- *  symbol, so the module's imports derive from what it names.  String literals
- *  (a union's tags), import markers and member names are left alone. */
-export function spellModelTypes(text: string, modules: ReadonlyMap<string, string>): string {
-  if (modules.size === 0) return text;
-  const skip = `"(?:\\\\.|[^"\\\\])*"|${OPEN}[^${CLOSE}]*${CLOSE}`;
-  const names = [...modules.keys()].join("|");
-  return text.replace(
-    new RegExp(`(${skip})|(?<![.\\w$])(${names})(?![\\w$]|\\??:)`, "g"),
-    (whole, skipped: string | undefined, name: string) =>
-      skipped === undefined ? refType(tsNamed(modules.get(name)!, name)) : whole,
-  );
 }
 
 /** The contract's `ports` (each operation without its trailing effect options,

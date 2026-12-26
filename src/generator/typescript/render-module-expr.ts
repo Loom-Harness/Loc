@@ -50,11 +50,17 @@ export function renderModuleExpr(e: ExprIR, ctx: TsRenderContext = { thisName: "
 }
 
 /** `renderTsType` for such a module: a value object or an enum is a reference
- *  in a type position. */
-export function renderModuleType(t: TypeIR, home: DomainTypeHome = inBarrel): string {
-  return renderTsType(t, (kind, name) =>
-    kind === "entity" ? name : refType(tsNamed(home(name), name)),
-  );
+ *  in a type position, and so is an aggregate, a part, an event or a record where
+ *  `entityHome` says which module declares it. */
+export function renderModuleType(
+  t: TypeIR,
+  home: DomainTypeHome = inBarrel,
+  entityHome?: DomainTypeHome,
+): string {
+  return renderTsType(t, (kind, name) => {
+    const module = kind === "entity" ? entityHome?.(name) : home(name);
+    return module === undefined ? name : refType(tsNamed(module, name));
+  });
 }
 
 /** `renderModuleType` for a body, which holds an aggregate read-only and imports no
