@@ -38,7 +38,7 @@ system EmbeddedRootValues {
     expect(read.via).toBeNull()
 
     // A write of a part's JSON leaves the root's columns alone.
-    ShopApi.addStopParcel(id: p.id, sku: "A")
+    ShopApi.addStop(id: p.id, sku: "A")
     let stopped = ShopApi.getParcelById(id: p.id)
     expect(stopped.stops.length).toBe(1)
     expect(stopped.origin.geo.lat).toBe(1.5)
