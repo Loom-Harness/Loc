@@ -138,6 +138,7 @@ export {
   withStmt,
   workflowCreate,
   workflowDecl,
+  workflowOn,
   workflowsIn,
   writableCreateFields,
   writableUpdateFields,

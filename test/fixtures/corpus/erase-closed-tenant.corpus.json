@@ -1,0 +1,7 @@
+{
+  "title": "erasing a person reaches each tenant on its own: a closed one parks alone and a retry finishes it",
+  "doc": "auth",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
+  "note": "`membership using` emits one event per membership's tenant, so one tenant that cannot be entered does not stop the erasure in the others."
+}

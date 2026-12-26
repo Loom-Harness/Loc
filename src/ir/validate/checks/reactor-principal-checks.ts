@@ -43,7 +43,10 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { membershipEraseWorkflow } from "../../../util/principal.js";
+import {
+  membershipEraseInTenantWorkflow,
+  membershipEraseWorkflow,
+} from "../../../util/principal.js";
 import { bodyGatePlan, callGates, createLadder, ladderGates } from "../../plan/gate-ladder.js";
 import { observerAppendTargets } from "../../plan/observers.js";
 import { claimOutsideCopy } from "../../plan/principal-copy.js";
@@ -206,7 +209,11 @@ export function validateReactorGates(
       const report = (where: string, source: string, sent = false): void => {
         if (reported.has(where)) return;
         reported.add(where);
-        if (membership && wf.name === membershipEraseWorkflow(membership)) {
+        if (
+          membership &&
+          (wf.name === membershipEraseWorkflow(membership) ||
+            wf.name === membershipEraseInTenantWorkflow(membership))
+        ) {
           diags.push({
             severity: "error",
             code: "loom.tenant-membership-erase-gate",
