@@ -1,0 +1,13 @@
+{
+  "chrome.completed.BookAsGuest": "Gebucht",
+  "chrome.loading": "Lädt",
+  "chrome.next": "Weiter",
+  "chrome.opNotAllowed": "Derzeit nicht möglich",
+  "chrome.pageOf": "Seite {page} von {pages}",
+  "chrome.prev": "Zurück",
+  "chrome.routeLoading": "Lädt",
+  "chrome.selectPlaceholder": "Auswählen…",
+  "chrome.signIn": "Anmelden",
+  "chrome.unreachable": "Server nicht erreichbar. Bitte erneut versuchen.",
+  "field.missing": "Pflichtfeld"
+}

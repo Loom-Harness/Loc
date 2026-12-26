@@ -1,0 +1,8 @@
+{
+  "Booking.rule.emailLooksRight": "E-Mail ist ungültig",
+  "Booking.rule.someSeats": "1 bis 6 Plätze",
+  "BookingStatus.value.Cancelled": "Storniert",
+  "BookingStatus.value.Confirmed": "Bestätigt",
+  "BookingStatus.value.Declined": "Abgelehnt",
+  "BookingStatus.value.Pending": "Offen"
+}

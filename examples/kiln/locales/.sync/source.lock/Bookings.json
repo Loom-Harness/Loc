@@ -1,0 +1,9 @@
+{
+  "Booking.rule.emailLooksRight": "Email looks right",
+  "Booking.rule.reasonGiven": "Reason given",
+  "Booking.rule.someSeats": "Some seats",
+  "BookingStatus.value.Cancelled": "Cancelled",
+  "BookingStatus.value.Confirmed": "Confirmed",
+  "BookingStatus.value.Declined": "Declined",
+  "BookingStatus.value.Pending": "Pending"
+}

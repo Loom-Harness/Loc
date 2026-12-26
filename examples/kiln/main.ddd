@@ -1,0 +1,665 @@
+// Kiln — workshops of a ceramics studio: browse, book, approve.
+version 0
+
+system Kiln {
+  roles { customer staff manager }
+  user { id: string  role: string  email: string  name: string? }
+  auth {
+    provider: keycloak
+    oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") }
+  }
+
+  subdomain Workshops {
+    context Catalog has handlers, pagedHandler(of: UpcomingListings, requires: Anyone) {
+      policy Anyone(): bool = true
+      policy IsStaff(): bool = currentUser.role == staff || currentUser.role == manager
+      policy IsManager(): bool = currentUser.role == manager
+      policy SignedIn(): bool = currentUser.id != ""
+
+      enum Craft { Throwing, Glazing, Handbuilding, Sculpture }
+      enum ListingStatus { Draft, Open, Closed }
+      error SoldOut { left: int }
+      error NotOpen { reason: string }
+      response Receipt { title: string, seats: int, total: money }
+
+      published event ListingChanged { listing: Listing id, title: string, left: int }
+      published event SeatsTaken { listing: Listing id, title: string, guestName: string, email: string, owner: string?, seats: int, note: string?, total: money }
+      channel Live { carries: ListingChanged  delivery: broadcast  retention: ephemeral }
+
+      // The public face of a workshop: anyone may read it, so it holds nothing private.
+      aggregate Listing is optimisticallyConcurrent {
+        title: string
+        summary: string
+        craft: Craft
+        startsAt: datetime
+        price: money
+        capacity: int
+        taken: int = 0
+        status: ListingStatus = Draft
+        photo: File?
+        derived left: int = capacity - taken
+        derived display: string = title
+        invariant titleGiven: title.length >= 3
+        invariant roomForAll: capacity >= 1 && capacity <= 40
+        invariant notOverbooked: taken <= capacity
+        invariant fairPrice: price >= 0
+
+        create(title: string, summary: string, craft: Craft, startsAt: datetime, price: money, capacity: int, photo: File?) requires IsStaff() {
+          precondition inFuture: startsAt > now()
+        }
+        operation edit(title: string, summary: string, price: money, capacity: int) requires IsStaff() when status != Closed {
+          title := title
+          summary := summary
+          price := price
+          capacity := capacity
+        }
+        operation setPhoto(photo: File?) requires IsStaff() { photo := photo }
+        operation open() requires IsStaff() when status == Draft {
+          status := Open
+          emit ListingChanged { listing: id, title: title, left: left }
+        }
+        operation close() requires IsManager() when status == Open {
+          status := Closed
+          emit ListingChanged { listing: id, title: title, left: left }
+        }
+        operation book(guestName: string, email: string, seats: int, note: string?): Listing or SoldOut or NotOpen requires true {
+          precondition nameGiven: guestName.trim().length > 1
+          precondition emailLooksRight: email.contains("@")
+          precondition someSeats: seats >= 1 && seats <= 6
+          if status != Open { fail NotOpen { reason: "Booking for this workshop is closed." } }
+          if left < seats { fail SoldOut { left: left } }
+          taken := taken + seats
+          emit SeatsTaken { owner: null, listing: id, title: title, guestName: guestName, email: email, seats: seats, note: note, total: price * seats }
+          emit ListingChanged { listing: id, title: title, left: left }
+          return this
+        }
+        operation bookAsMember(seats: int, note: string?): Listing or SoldOut or NotOpen requires SignedIn() {
+          precondition memberSeats: seats >= 1 && seats <= 6
+          if status != Open { fail NotOpen { reason: "Booking for this workshop is closed." } }
+          if left < seats { fail SoldOut { left: left } }
+          taken := taken + seats
+          emit SeatsTaken { listing: id, title: title, guestName: currentUser.name ?? currentUser.email, email: currentUser.email, owner: currentUser.id, seats: seats, note: note, total: price * seats }
+          emit ListingChanged { listing: id, title: title, left: left }
+          return this
+        }
+        operation release(seats: int) requires currentUser.isSystem {
+          taken := taken - seats
+          emit ListingChanged { listing: id, title: title, left: left }
+        }
+      }
+
+      policy { read Listing requires true }
+
+      criterion Upcoming(q: string) of Listing = this.status == Open && this.title.contains(q) && this.startsAt >= now()
+      retrieval UpcomingListings(q: string) of Listing { where Upcoming(q)  sort: [startsAt asc] }
+
+      // The quick-booking form. The limit counts by e-mail, which only a workflow or a
+      // hand-written handler can read; `Listing.book` cannot carry it.
+      workflow BookAsGuest {
+        create(listing: Listing id, guestName: string, email: string, seats: int, note: string?): Receipt or SoldOut or NotOpen
+            requires true rateLimited(3, per: hours(1), by: email) {
+          let r = send BookListing { id: listing, guestName: guestName, email: email, seats: seats, note: note }
+          match r {
+            Listing l => { return Receipt { title: l.title, seats: seats, total: l.price * seats } }
+            SoldOut e => { fail e }
+            NotOpen e => { fail e }
+          }
+        }
+      }
+      // A signed-in customer books by name and e-mail of the session.
+      workflow BookForMe {
+        create(listing: Listing id, seats: int, note: string?): Receipt or SoldOut or NotOpen requires SignedIn() {
+          let r = send BookAsMember { id: listing, seats: seats, note: note }
+          match r {
+            Listing l => { return Receipt { title: l.title, seats: seats, total: l.price * seats } }
+            SoldOut e => { fail e }
+            NotOpen e => { fail e }
+          }
+        }
+      }
+      // Seats go back when a booking is cancelled or declined.
+      workflow GiveSeatsBack {
+        on(e: Bookings.SeatsFreed) { send ReleaseListing { id: e.listing, seats: e.seats } }
+      }
+
+      test "a workshop cannot be overbooked" for Listing {
+        let l = Listing.create(title: "Bowls", summary: "s", craft: Throwing, startsAt: now() + days(3), price: 40.0, capacity: 2)
+        expect(l.left).toBe(2)
+        expect(l.capacity).toBe(2)
+      }
+    }
+  }
+
+  subdomain Sales {
+    context Bookings has handlers, pagedHandler(of: BookingsByStatus, requires: IsStaff) {
+      policy IsStaff(): bool = currentUser.role == staff || currentUser.role == manager
+      policy SignedIn(): bool = currentUser.id != ""
+
+      published enum BookingStatus { Pending, Confirmed, Declined, Cancelled }
+      error TooLate { reason: string }
+      published event BookingDecided { booking: Booking id, title: string, status: BookingStatus }
+      published event SeatsFreed { listing: Catalog.Listing id, seats: int }
+      channel Live { carries: BookingDecided  delivery: broadcast  retention: ephemeral }
+
+      aggregate Booking is timestamped, attributed, optimisticallyConcurrent {
+        listing: Catalog.Listing id
+        listingTitle: string
+        guestName: string
+        email: string
+        owner: string?
+        seats: int
+        note: string?
+        status: BookingStatus = Pending
+        answer: string?
+        total: money
+        derived display: string = guestName
+        invariant someSeats: seats >= 1 && seats <= 6
+        invariant emailLooksRight: email.contains("@")
+
+        create(listing: Catalog.Listing id, listingTitle: string, guestName: string, email: string, owner: string?, seats: int, note: string?, total: money) requires true { }
+        operation confirm(): Booking or TooLate requires IsStaff() {
+          if status != Pending { fail TooLate { reason: "This booking was already answered." } }
+          status := Confirmed
+          emit BookingDecided { booking: id, title: listingTitle, status: Confirmed }
+          return this
+        }
+        operation decline(reason: string): Booking or TooLate requires IsStaff() {
+          precondition reasonGiven: reason.trim().length > 0
+          if status != Pending { fail TooLate { reason: "This booking was already answered." } }
+          status := Declined
+          answer := reason
+          emit BookingDecided { booking: id, title: listingTitle, status: Declined }
+          emit SeatsFreed { listing: listing, seats: seats }
+          return this
+        }
+        operation cancel(): Booking or TooLate requires owner == currentUser.id || IsStaff() {
+          if status == Declined || status == Cancelled { fail TooLate { reason: "This booking is already closed." } }
+          status := Cancelled
+          emit SeatsFreed { listing: listing, seats: seats }
+          return this
+        }
+      }
+
+      policy {
+        read Booking requires SignedIn()
+        allow local on Booking as b when currentUser.role == customer where b.owner == currentUser.id
+        allow local on Booking when currentUser.role == staff
+        allow local on Booking when currentUser.role == manager
+      }
+
+      criterion WithStatus(s: BookingStatus) of Booking = this.status == s
+      retrieval BookingsByStatus(s: BookingStatus) of Booking { where WithStatus(s)  sort: [createdAt desc] }
+
+      // The booking itself is written by the system, for guests and members alike.
+      workflow RecordBooking {
+        on(e: Catalog.SeatsTaken) {
+          send CreateBooking { listing: e.listing, listingTitle: e.title, guestName: e.guestName, email: e.email, owner: e.owner, seats: e.seats, note: e.note, total: e.total }
+        }
+      }
+
+      projection BookingsPerStatus requires IsStaff() {
+        status: BookingStatus  bookings: int  seats: int  revenue: money
+        from Booking as b
+        group by b.status
+        select status = b.status, bookings = count(), seats = sum(b.seats), revenue = sum(b.total)
+      }
+      projection BookingTotals requires IsStaff() {
+        bookings: int  revenue: money
+        from Booking as b
+        select bookings = count(), revenue = sum(b.total)
+      }
+    }
+  }
+
+  api CatalogApi has routes(of: Workshops), pagedRoute(of: UpcomingListings) {
+    httpStatus SoldOut -> 409
+    httpStatus NotOpen -> 409
+  }
+  // Written out, not `has routes`: only `RecordBooking` may create a booking, so
+  // `CreateBooking` has no route.
+  api BookingApi {
+    httpStatus TooLate -> 409
+    route GET  "/bookings"                    -> Bookings.ListBookings
+    route GET  "/bookings/by_status"          send Bookings.ListBookingByBookingsByStatus
+    route GET  "/bookings/{id}"               send Bookings.GetBookingById
+    route POST "/bookings/{id}/confirm"       send Bookings.ConfirmBooking
+    route POST "/bookings/{id}/decline"       send Bookings.DeclineBooking
+    route POST "/bookings/{id}/cancel"        send Bookings.CancelBooking
+    route GET  "/reports/bookings_per_status" -> Bookings.ListBookingsPerStatus
+    route GET  "/reports/booking_totals"      -> Bookings.GetBookingTotals
+  }
+
+  theme { primary: "#9a3412"  neutral: "#57534e" }
+
+  // ── The public site: no sign-in ──────────────────────────────────────────
+  ui Site {
+    store Finder persist: url {
+      state { q: string = ""  pageNum: int = 1 }
+      action search(text: string) { q := text  pageNum := 1 }
+      action clear() { q := ""  pageNum := 1 }
+    }
+
+    frame: Frame {
+      banner: { start: Anchor { "Kiln", to: Home() }, end: Language {} },
+      nav: SiteNav {},
+      footer: Text { "Kiln, 12 Potter Lane" },
+      notFound: Stack { Heading { "This page does not exist", level: 1 }, Anchor { "All workshops", to: Browse() } }
+    }
+
+    on Catalog.ListingChanged(e) { refetch(Listing) }
+
+    component Language() { body: LocaleSwitcher {} }
+    component SiteNav() { body: Nav { NavLink { Home() }, NavLink { Browse() }, NavLink { QuickBook() } } }
+
+    component SeatsLeft(listing: Listing) {
+      body: match {
+        listing.status != Open => Badge { "Closed" }
+        listing.left == 0 => Badge { "Sold out" }
+        listing.left <= 3 => Badge { `Only {listing.left} left` }
+        else => Text { `{listing.left} seats left` }
+      }
+    }
+
+    component ListingCard(listing: Listing) {
+      body: Card {
+        Stack {
+          Heading { listing.title, level: 2, size: "md" },
+          Group { EnumBadge { listing.craft }, DateDisplay { listing.startsAt }, Money { listing.price, currency: "EUR", format: "locale" } },
+          Text { listing.summary },
+          SeatsLeft { listing: listing },
+          Anchor { "See details", to: Workshop(listing.id) }
+        }
+      }
+    }
+
+    page Home {
+      route: "/"
+      title: "Workshops at Kiln"
+      description: "Pottery workshops for beginners and makers."
+      body: Stack {
+        Heading { "Make something with your hands", level: 1 },
+        Text { "Small groups, ", Bold { "all tools included" }, ", no experience needed." },
+        Button { "Browse workshops", to: Browse(), variant: "primary" },
+        Section {
+          Heading { "Coming up", level: 2 },
+          QueryView {
+            of: CatalogApi.listListingByUpcomingListings(q: "", page: 1, pageSize: 3),
+            loading: Skeleton { count: 3 },
+            error: Alert { "We could not load the workshops.", color: "red" },
+            empty: Empty { "No workshops are planned right now." },
+            data: rows => Grid { For { each: rows, l => ListingCard { listing: l } } }
+          }
+        }
+      }
+    }
+
+    page Browse {
+      route: "/workshops"
+      title: "All workshops"
+      state { text: string = ""  pageNum: int = 1 }
+      action find() { Finder.search(text)  pageNum := 1 }
+      action reset() { text := ""  Finder.clear()  pageNum := 1 }
+      body: Stack {
+        Heading { "All workshops", level: 1 },
+        Toolbar {
+          Field { "Search by title", bind: text },
+          Button { "Search", onClick: find, variant: "primary" },
+          Button { "Clear", onClick: reset, variant: "ghost" },
+          label: "Search"
+        },
+        QueryView {
+          of: CatalogApi.listListingByUpcomingListings(q: Finder.q, page: pageNum, pageSize: 5),
+          paged: true,
+          loading: Skeleton { count: 5 },
+          error: Alert { "We could not load the workshops.", color: "red" },
+          empty: Empty { "No workshop matches your search." },
+          data: found => Stack {
+            Text { `{found.total} workshops` },
+            Table {
+              rows: found.items, page: pageNum, serverPaged: true, totalPages: found.totalPages,
+              Column { "Workshop", l => Anchor { l.title, to: Workshop(l.id) } },
+              Column { "Craft", l => EnumBadge { l.craft } },
+              Column { "Starts", l => DateDisplay { l.startsAt } },
+              Column { "Price", l => Money { l.price, currency: "EUR", format: "locale" } },
+              Column { "Seats", l => SeatsLeft { listing: l } }
+            }
+          }
+        }
+      }
+    }
+
+    page Workshop(id: Listing id) {
+      route: "/workshops/:id"
+      title: "Workshop"
+      state { guestName: string = ""  email: string = ""  seats: int = 1  note: string = ""  message: string = "" }
+      derived nameOk: bool = guestName.trim().length > 1
+      derived emailOk: bool = email.contains("@")
+      derived seatsOk: bool = seats >= 1 && seats <= 6
+      derived formOk: bool = nameOk && emailOk && seatsOk
+      action book() {
+        message := ""
+        match await CatalogApi.bookListing(id: id, guestName: guestName, email: email, seats: seats, note: note) {
+          Listing l => { navigate(Booked()) }
+          SoldOut s => { message := `Only {s.left} seats are left.` }
+          NotOpen n => { message := n.reason }
+        }
+      }
+      body: QueryView {
+        of: CatalogApi.getListingById(id: id), single: true,
+        loading: Loader {},
+        error: Alert { "We could not load this workshop.", color: "red" },
+        empty: Empty { "This workshop does not exist." },
+        data: l => Stack {
+          Breadcrumbs { Anchor { "All workshops", to: Browse() }, Text { l.title } },
+          Heading { l.title, level: 1 },
+          Group { EnumBadge { l.craft }, DateDisplay { l.startsAt }, Money { l.price, currency: "EUR", format: "locale" }, SeatsLeft { listing: l } },
+          Text { l.summary },
+          match {
+            l.status == Open && l.left > 0 => Card {
+              Heading { "Book as a guest", level: 2 },
+              Field { "Your name", bind: guestName, error: guestName != "" && !nameOk ? "Please tell us your name." : "" },
+              Field { "E-mail", bind: email, error: email != "" && !emailOk ? "Please enter a valid e-mail address." : "" },
+              NumberField { "Seats", bind: seats, error: !seatsOk ? "Between 1 and 6 seats." : "" },
+              MultilineField { "Anything we should know?", bind: note },
+              match { message != "" => Alert { message, title: "Not booked", color: "red" } else => Divider {} },
+              Button { "Book now", onClick: book, disabled: !formOk, variant: "primary" }
+            }
+            else => Alert { "Booking for this workshop is closed.", color: "yellow" }
+          }
+        }
+      }
+    }
+
+    page QuickBook {
+      route: "/book"
+      title: "Quick booking"
+      body: Stack {
+        Heading { "Quick booking", level: 1 },
+        Text { "Pick a workshop and leave your name. We confirm by e-mail." },
+        Card { WorkflowForm { CatalogApi.startBookAsGuest } }
+      }
+    }
+
+    page Booked {
+      route: "/booked"
+      title: "Thank you"
+      body: Stack {
+        Heading { "Thank you!", level: 1 },
+        Text { "We received your request." },
+        Text { "We will confirm it by e-mail." },
+        Anchor { "Back to all workshops", to: Browse() }
+      }
+    }
+  }
+
+  // ── Customers and staff: signed in ───────────────────────────────────────
+  ui Desk {
+    frame: Frame {
+      banner: { start: Anchor { "Kiln desk", to: MyBookings() }, end: Group { Language {}, Account {} } },
+      nav: DeskNav {},
+      notFound: Empty { "This page does not exist." }
+    }
+
+    on Catalog.ListingChanged(e) { refetch(Listing) }
+    on Bookings.BookingDecided(e) { toast("A booking was answered")  refetch(Booking) }
+
+    component Language() { body: LocaleSwitcher {} }
+    component Account() {
+      action leave() { signOut() }
+      body: Dropdown { trigger: Text { currentUser.email }, label: "Account", Button { "Sign out", onClick: leave, variant: "ghost" } }
+    }
+    component DeskNav() {
+      body: Nav {
+        NavSection { "My studio", NavLink { MyBookings() }, NavLink { NewBooking() } },
+        NavSection { "Back office", NavLink { Office.Approvals() }, NavLink { Office.Agenda() }, NavLink { Office.Listings() }, NavLink { Office.Reports() } }
+      }
+    }
+    component StatusBadge(status: BookingStatus) {
+      body: match {
+        status == Pending => Badge { "Waiting for the studio" }
+        status == Confirmed => Badge { "Confirmed" }
+        status == Declined => Badge { "Declined" }
+        else => Badge { "Cancelled" }
+      }
+    }
+
+    page MyBookings {
+      route: "/"
+      title: "My bookings"
+      state { pageNum: int = 1  sortKey: string = ""  sortDir: string = "asc"  asking: bool = false  chosen: Booking id  message: string = "" }
+      action ask(id: Booking id) { chosen := id  message := ""  asking := true }
+      action keep() { asking := false }
+      action cancel() {
+        match await BookingApi.cancelBooking(id: chosen) {
+          Booking b => { asking := false  toast("Your booking is cancelled.") }
+          else => { message := "This booking is already closed." }
+        }
+      }
+      body: Stack {
+        Heading { "My bookings", level: 1 },
+        QueryView {
+          of: BookingApi.listBookings(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), paged: true,
+          loading: Skeleton { count: 4 },
+          error: Alert { "Your bookings could not be loaded.", color: "red" },
+          empty: Empty { "You have no bookings yet." },
+          data: mine => Table {
+            rows: mine.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: mine.totalPages,
+            Column { "Workshop", b => Text { b.listingTitle }, sortable: true, field: "listingTitle" },
+            Column { "Seats", b => Text { b.seats }, sortable: true, field: "seats" },
+            Column { "Total", b => Money { b.total, currency: "EUR", format: "locale" } },
+            Column { "Status", b => StatusBadge { status: b.status } },
+            Column { "", b => Button { "Cancel booking", onClick: ask(b.id), disabled: b.status == Cancelled, variant: "secondary" } }
+          }
+        },
+        Modal {
+          Text { "Your seats go back to the workshop." },
+          match { message != "" => Alert { message, color: "red" } else => Text { "This cannot be undone." } },
+          Group { Button { "Cancel it", onClick: cancel, variant: "primary" }, Button { "Keep it", onClick: keep } },
+          title: "Cancel this booking?", open: asking
+        }
+      }
+    }
+
+    page NewBooking {
+      route: "/book"
+      title: "Book a workshop"
+      body: Stack {
+        Heading { "Book a workshop", level: 1 },
+        Card { WorkflowForm { CatalogApi.startBookForMe } }
+      }
+    }
+
+    area Office {
+      page Approvals {
+        route: "/office/bookings"
+        title: "Approvals"
+        requires currentUser.role == staff || currentUser.role == manager
+        state { pageNum: int = 1  wanted: BookingStatus = Pending }
+        action show(s: BookingStatus) { wanted := s  pageNum := 1 }
+        action accept(id: Booking id) {
+          match await BookingApi.confirmBooking(id: id) { Booking b => { toast("Booking confirmed") } else => { toast("Someone already answered this booking") } }
+        }
+        body: Stack {
+          Heading { "Approvals", level: 1 },
+          Toolbar {
+            Button { "Pending", onClick: show(Pending) }, Button { "Confirmed", onClick: show(Confirmed) }, Button { "Declined", onClick: show(Declined) },
+            label: "Show bookings that are"
+          },
+          QueryView {
+            of: BookingApi.listBookingByBookingsByStatus(s: wanted, page: pageNum, pageSize: 10), paged: true,
+            loading: Skeleton { count: 5 }, error: Alert { "Bookings could not be loaded.", color: "red" }, empty: Empty { "Nothing here." },
+            data: found => Table {
+              rows: found.items, page: pageNum, serverPaged: true, totalPages: found.totalPages,
+              Column { "Guest", b => Anchor { b.guestName, to: Office.BookingDetail(b.id) } },
+              Column { "Workshop", b => Anchor { b.listingTitle, to: Office.ListingDetail(b.listing) } },
+              Column { "Seats", b => Text { b.seats } },
+              Column { "Asked", b => DateDisplay { b.createdAt } },
+              Column { "", b => Button { "Confirm", onClick: accept(b.id), disabled: b.status != Pending } }
+            }
+          }
+        }
+      }
+
+      page BookingDetail(id: Booking id) {
+        route: "/office/bookings/:id"
+        title: "Booking"
+        requires currentUser.role == staff || currentUser.role == manager
+        use booking = BookingApi.getBookingById(id: id)
+        body: QueryView {
+          of: BookingApi.getBookingById(id: id), single: true,
+          loading: Loader {}, error: Alert { "This booking could not be loaded.", color: "red" }, empty: Empty { "No such booking." },
+          data: b => Stack {
+            Breadcrumbs { Anchor { "Approvals", to: Office.Approvals() }, Text { b.guestName } },
+            Heading { `Booking of {b.guestName}`, level: 1 },
+            Tabs {
+              Tab { "Booking", KeyValueRow { "Workshop", b.listingTitle }, KeyValueRow { "Seats", b.seats }, KeyValueRow { "Total", Money { b.total, currency: "EUR" } }, KeyValueRow { "Status", StatusBadge { status: b.status } } },
+              Tab { "Contact", KeyValueRow { "E-mail", b.email }, KeyValueRow { "Note", b.note ?? "—" }, KeyValueRow { "Our answer", b.answer ?? "—" } }
+            },
+            Toolbar {
+              Modal { trigger: Button { "Decline…", disabled: b.status != Pending }, title: "Decline this booking", OperationForm { BookingApi.declineBooking, onResult: r => match r { Booking b => toast("Booking declined") else => toast("This booking was already answered") } } },
+              label: "Answer"
+            }
+          }
+        }
+      }
+
+      page Agenda {
+        route: "/office/agenda"
+        title: "Agenda"
+        requires currentUser.role == staff || currentUser.role == manager
+        state { pageNum: int = 1 }
+        action later() { pageNum += 1 }
+        action today() { pageNum := 1 }
+        body: Stack {
+          Heading { "Agenda", level: 1 },
+          Toolbar { Button { "Today", onClick: today }, Button { "Later", onClick: later }, label: "Period" },
+          QueryView {
+            of: CatalogApi.listListingByUpcomingListings(q: "", page: pageNum, pageSize: 10),
+            error: Alert { "The agenda could not be loaded.", color: "red" }, empty: Empty { "Nothing planned from here on." },
+            data: rows => For { each: rows, l => Card { Group { DateDisplay { l.startsAt }, Bold { l.title }, Text { `{l.taken} of {l.capacity} taken` } } } }
+          }
+        }
+      }
+
+      page Listings {
+        route: "/office/listings"
+        title: "Workshops"
+        requires currentUser.role == staff || currentUser.role == manager
+        state { pageNum: int = 1  sortKey: string = "startsAt"  sortDir: string = "desc" }
+        body: Stack {
+          Toolbar { Heading { "Workshops", level: 1 }, Button { "Plan a workshop", to: Office.NewListing(), variant: "primary" }, label: "Workshops" },
+          QueryView {
+            of: CatalogApi.listListings(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), paged: true,
+            loading: Skeleton { count: 5 }, error: Alert { "Workshops could not be loaded.", color: "red" }, empty: Empty { "No workshops yet." },
+            data: found => Table {
+              rows: found.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: found.totalPages,
+              Column { "Title", l => Anchor { l.title, to: Office.ListingDetail(l.id) }, sortable: true, field: "title" },
+              Column { "Starts", l => DateDisplay { l.startsAt }, sortable: true, field: "startsAt" },
+              Column { "Status", l => EnumBadge { l.status }, sortable: true, field: "status" },
+              Column { "Taken", l => Text { `{l.taken} / {l.capacity}` } }
+            }
+          }
+        }
+      }
+
+      page NewListing {
+        route: "/office/listings/new"
+        title: "Plan a workshop"
+        requires currentUser.role == staff || currentUser.role == manager
+        body: Stack { Heading { "Plan a workshop", level: 1 }, Card { CreateForm { CatalogApi.createListing, then: navigate(Office.Listings()) } } }
+      }
+
+      page ListingDetail(id: Listing id) {
+        route: "/office/listings/:id"
+        title: "Workshop"
+        requires currentUser.role == staff || currentUser.role == manager
+        state { picture: File }
+        action publish() { match await CatalogApi.openListing(id: id) { Ok => { toast("Open for booking") } else => { toast("This workshop cannot be opened") } } }
+        action shut() { match await CatalogApi.closeListing(id: id) { Ok => { toast("Booking closed") } else => { toast("This workshop cannot be closed") } } }
+        action savePicture() {
+          match await CatalogApi.setPhoto(id: id, photo: picture) { Ok => { toast("Picture saved") } else => { toast("The picture was refused") } }
+        }
+        body: QueryView {
+          of: CatalogApi.getListingById(id: id), single: true,
+          loading: Loader {}, error: Alert { "This workshop could not be loaded.", color: "red" }, empty: Empty { "No such workshop." },
+          data: l => Stack {
+            Heading { l.title, level: 1 },
+            Group { EnumBadge { l.status }, DateDisplay { l.startsAt }, Text { `{l.taken} of {l.capacity} seats taken` } },
+            Toolbar {
+              Button { "Open for booking", onClick: publish, disabled: !(can CatalogApi.openListing(id: id)), variant: "primary" },
+              Button { "Close booking", onClick: shut, disabled: !(can CatalogApi.closeListing(id: id)) },
+              Modal { trigger: Button { "Edit…" }, title: "Edit workshop", OperationForm { CatalogApi.editListing } },
+              label: "Workshop actions"
+            },
+            Card { FileLink { l.photo }, FileUpload { "Picture", bind: picture }, Button { "Save picture", onClick: savePicture, disabled: picture == null } }
+          }
+        }
+      }
+
+      page Reports {
+        route: "/office/reports"
+        title: "Reports"
+        requires currentUser.role == staff || currentUser.role == manager
+        body: Stack {
+          Heading { "Reports", level: 1 },
+          QueryView { of: BookingApi.getBookingTotals(), error: Alert { "Reports could not be loaded.", color: "red" },
+            data: t => Grid { Stat { "Bookings", t.bookings }, Stat { "Revenue", Money { t.revenue, currency: "EUR", format: "locale" } } } },
+          Card { Heading { "Bookings per status", level: 2 }, Chart { kind: "bar", of: BookingApi.listBookingsPerStatus(), x: r => r.status, y: r => r.bookings } }
+        }
+      }
+    }
+  }
+
+  test e2e "a guest books, staff confirms, the last seat is refused" against api as { role: "staff" } {
+    let w = CatalogApi.createListing(title: "Throwing bowls", summary: "Two bowls each.", craft: Throwing, startsAt: "2031-05-02T10:00:00Z", price: "40.00", capacity: 3)
+    expect(CatalogApi.bookListing(id: w.id, guestName: "Ann Lee", email: "ann@example.com", seats: 1)).toThrow(409)
+    CatalogApi.openListing(id: w.id)
+    CatalogApi.bookListing(id: w.id, guestName: "Ann Lee", email: "ann@example.com", seats: 2)
+    expect(CatalogApi.bookListing(id: w.id, guestName: "Bo Ray", email: "bo@example.com", seats: 2)).toThrow(409)
+    settle
+    let waiting = BookingApi.listBookingByBookingsByStatus(s: Pending)
+    expect(waiting.total).toBe(1)
+    BookingApi.confirmBooking(id: waiting.items.first.id)
+    expect(BookingApi.getBookingById(id: waiting.items.first.id).status).toBe(Confirmed)
+    expect(CatalogApi.getListingById(id: w.id).left).toBe(1)
+  }
+  test e2e "a customer sees their own bookings only, and cancelling frees the seats" against api as { role: "staff" } {
+    let w = CatalogApi.createListing(title: "Glaze day", summary: "Bring a pot.", craft: Glazing, startsAt: "2031-06-02T10:00:00Z", price: "25.00", capacity: 4)
+    CatalogApi.openListing(id: w.id)
+    CatalogApi.bookListing(id: w.id, guestName: "Someone else", email: "x@example.com", seats: 1)
+    as { role: "customer" }
+    CatalogApi.startBookForMe(listing: w.id, seats: 2)
+    settle
+    let mine = BookingApi.listBookings()
+    expect(mine.total).toBe(1)
+    BookingApi.cancelBooking(id: mine.items.first.id)
+    settle
+    expect(CatalogApi.getListingById(id: w.id).left).toBe(3)
+    expect(CatalogApi.closeListing(id: w.id)).toThrow(403)
+  }
+  test e2e "the quick booking takes three requests an hour for one address" against api as { role: "staff" } {
+    let w = CatalogApi.createListing(title: "Clay basics", summary: "First steps.", craft: Handbuilding, startsAt: "2031-07-02T10:00:00Z", price: "25.00", capacity: 20)
+    CatalogApi.openListing(id: w.id)
+    CatalogApi.startBookAsGuest(listing: w.id, guestName: "Cy Low", email: "cy@example.com", seats: 1)
+    CatalogApi.startBookAsGuest(listing: w.id, guestName: "Cy Low", email: "cy@example.com", seats: 1)
+    CatalogApi.startBookAsGuest(listing: w.id, guestName: "Cy Low", email: "cy@example.com", seats: 1)
+    expect(CatalogApi.startBookAsGuest(listing: w.id, guestName: "Cy Low", email: "cy@example.com", seats: 1)).toThrow(429)
+  }
+
+  storage primary { type: postgres }
+  storage files { type: localDisk }
+  resource catalogState { for: Catalog, kind: state, use: primary, index: [Listing.status, Listing.startsAt] }
+  resource bookingState { for: Bookings, kind: state, use: primary, index: [Booking.status, Booking.owner] }
+  resource studioFiles { for: Catalog, kind: objectStore, use: files }
+  deployable api {
+    platform: node, contexts: [Catalog, Bookings], dataSources: [catalogState, bookingState, studioFiles],
+    serves: [CatalogApi, BookingApi], auth: required, port: 3000
+  }
+  deployable site { platform: web, targets: api, ui: Site { CatalogApi: api }, design: shadcn, port: 3001 }
+  deployable desk { platform: web, targets: api, ui: Desk { CatalogApi: api, BookingApi: api }, design: shadcn, port: 3002, auth: ui }
+}
+
+language Domain {
+  term Listing { plural: Listings }
+  term Booking { plural: Bookings }
+}
