@@ -11,6 +11,7 @@ import {
   localizedText,
   registerI18nImport,
 } from "../i18n-emit.js";
+import { isReferencePair } from "../reference-pair.js";
 import { renderPrimitive } from "../render-primitive.js";
 import { namedArgValue, positionalArgs } from "../shared/args.js";
 import type { InputControl } from "../target.js";
@@ -60,6 +61,21 @@ function inputErrorExpr(call: ExprIR & { kind: "call" }, ctx: WalkContext): stri
   const arg = namedArgValue(call, "error");
   if (!arg) return undefined;
   return emitExpr(arg, ctx);
+}
+
+/** The id of an input's message element, for the input's `aria-describedby`:
+ *  derived from the state field it binds, which its page or component owns.
+ *  Only the reference pack reads it on every input; an input with no `error:`,
+ *  or no bound field, has none. */
+function inputErrorId(
+  bind: string | undefined,
+  error: string | undefined,
+  ctx: WalkContext,
+): { errorId?: string | undefined } {
+  if (!isReferencePair(ctx)) return {};
+  return {
+    errorId: bind !== undefined && error !== undefined ? `app-field-${bind}-error` : undefined,
+  };
 }
 
 /** The write-back a target whose handler bodies live outside the view binds
@@ -127,6 +143,8 @@ export function emitField(
   return renderPrimitive(ctx, "primitive-field", {
     ...inputChangeHandler(bind, "text", ctx),
     fieldId,
+    // Read by the packs guarded on `hasA11yIds`; `inputErrorId` below narrows it
+    // for the reference pack.
     errorId: fieldId !== undefined ? `${fieldId}-error` : undefined,
     // Templates guard the aria attrs on this: an id alone is not enough,
     // `aria-describedby` must point at an element that EXISTS, and the error
@@ -140,6 +158,7 @@ export function emitField(
     hasBind: bind !== undefined,
     error,
     hasError: error !== undefined,
+    ...inputErrorId(bind, error, ctx),
     testidAttr: testidAttr(call, ctx),
   });
 }
@@ -165,6 +184,7 @@ export function emitToggle(
     hasBind: bind !== undefined,
     error,
     hasError: error !== undefined,
+    ...inputErrorId(bind, error, ctx),
     testidAttr: testidAttr(call, ctx),
   });
 }
@@ -193,6 +213,7 @@ export function emitNumberField(
     hasBind: bind !== undefined,
     error,
     hasError: error !== undefined,
+    ...inputErrorId(bind, error, ctx),
     testidAttr: testidAttr(call, ctx),
   });
 }
@@ -219,6 +240,7 @@ export function emitMultilineField(
     hasBind: bind !== undefined,
     error,
     hasError: error !== undefined,
+    ...inputErrorId(bind, error, ctx),
     testidAttr: testidAttr(call, ctx),
   });
 }
@@ -249,6 +271,7 @@ export function emitSelectField(
     hasBind: bind !== undefined,
     error,
     hasError: error !== undefined,
+    ...inputErrorId(bind, error, ctx),
     optionsExpr,
     // The picker's empty-state text (M-T1.11).  Renders into the PAGE, so the
     // `t` it resolves against goes on the page's import map — unlike the
@@ -297,6 +320,7 @@ export function emitFileUpload(
     hasBind: bind !== undefined,
     error,
     hasError: error !== undefined,
+    ...inputErrorId(bind, error, ctx),
     testidAttr: testidAttr(call, ctx),
   });
 }
@@ -323,6 +347,7 @@ export function emitPasswordField(
     hasBind: bind !== undefined,
     error,
     hasError: error !== undefined,
+    ...inputErrorId(bind, error, ctx),
     testidAttr: testidAttr(call, ctx),
   });
 }

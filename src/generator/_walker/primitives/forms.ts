@@ -32,7 +32,6 @@ import { clientPrefilled, formFieldSpec, operationFormSpec } from "../../_fronte
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { instancePageRoute } from "../../_frontend/workflow-landing.js";
-import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
 import {
@@ -40,6 +39,7 @@ import {
   operationToastName,
   opGateReasonName,
   sentenceChromeName,
+  workflowToastName,
 } from "../i18n-chrome.js";
 import {
   localizedNamedAttr,
@@ -55,9 +55,11 @@ import {
   formFieldModelTextTokens,
   opModelText,
   paramLabelOwner,
+  workflowRunDefault,
   workflowRunModelText,
 } from "../model-text-sites.js";
 import { opGateFor, opRequiresClientGate } from "../op-gate.js";
+import { isReferencePair } from "../reference-pair.js";
 import { renderFormField } from "../render-form-field.js";
 import {
   addImport,
@@ -592,11 +594,6 @@ function blanksEnums(ctx: WalkContext): boolean {
   return isReferencePair(ctx);
 }
 
-/** Whether the walk renders React on a live pack. */
-function isReferencePair(ctx: WalkContext): boolean {
-  return ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
-}
-
 function prepareFormFields(
   ctx: WalkContext,
   fields: { name: string; type: TypeIR }[],
@@ -1071,11 +1068,16 @@ function emitFormRuns(
       : "await run.mutateAsync(values);",
     successMessage:
       onSubmitJs === null
-        ? localizedPageChromeValue(ctx, sentenceChromeName("completed", workflow.name))
+        ? localizedPageChromeValue(
+            ctx,
+            workflowToastName(ctx.pack.manifest.sentenceChrome, workflow.name),
+          )
         : "",
     redirectStmt,
     submitPendingExpr: "run.isPending",
-    submitLabel: workflowRunModelText(ctx, home, workflow.name) ?? "Run",
+    submitLabel:
+      workflowRunModelText(ctx, home, workflow.name) ??
+      workflowRunDefault(workflow.name, isReferencePair(ctx)),
   });
 }
 

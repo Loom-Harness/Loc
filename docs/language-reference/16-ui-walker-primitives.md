@@ -24,11 +24,11 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Group | Primitive | Positional slots | Named args | Notes |
 |---|---|---|---|---|
 | Layout | `Stack`, `Group`, `Empty`, `Tabs`, `Breadcrumbs`, `KeyValueRow` | container (`Empty`: 1 — message; `KeyValueRow`: 2 — label, value) | — | `Tabs` owns `Tab { <label>, …children }` |
-| Layout | `Grid` | container | `cols` | |
+| Layout | `Grid` | container | `cols` | on React with `shadcn`: without `cols` one column on a phone, two on a tablet, three on a desktop; the items of a `For` are cells of the grid |
 | Layout | `Container` | container | `size` | |
 | Layout | `Card` | container | `variant`, `shadow` | |
 | Layout | `Paper` | container | `padding` | |
-| Layout | `Toolbar` | container | `label` | `role="toolbar"` + accessible name |
+| Layout | `Toolbar` | container | `label` | `role="toolbar"` + accessible name; on React with `shadcn` it wraps, and one of controls alone keeps them together instead of spreading them |
 | Layout | `Section` | container | `id` | `<section id>` — anchor target, `region` landmark |
 | Layout | `Sticky` | container | `top` | `position: sticky` wrapper |
 | Layout | `Divider` | 0 | `label` | `role="separator"` |

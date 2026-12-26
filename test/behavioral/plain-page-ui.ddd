@@ -1,0 +1,127 @@
+// A page written with no layout of its own must look finished and be operable
+// (`plain-page-ui.mjs`, measured on the built app at 1280 and 390 px).
+//
+// Look: a `For` in a `Grid` fills the grid's columns, and a phone gets one
+// column; a `Card` pads and spaces what is in it; a `Toolbar` of controls keeps
+// them together and wraps; a `Badge` and a `Button` in a `Stack` are as wide as
+// their text; the pager is made of buttons.
+//
+// Use: an input names its error, a file input its label, a sorted header its
+// order; a dialog opened by page state gives the focus back; a menu button's
+// name contains the text it shows.
+//
+// Words: a generated form names what its button does, and says of a picker with
+// nothing chosen that it is required.
+// React with the `shadcn` pack only: a frozen target keeps what it rendered.
+system PlainPageUi {
+  subdomain Catalog {
+    context Shop has handlers {
+      aggregate Item has crud {
+        title: string
+        derived display: string = title
+      }
+      workflow HoldItem {
+        create(item: Item id, guest: string) {
+          let found = Item.get(item)
+        }
+      }
+    }
+  }
+  api ShopApi has routes(of: Catalog)
+  storage primary { type: postgres }
+  resource shopState { for: Shop, kind: state, use: primary }
+
+  ui Web {
+    page Cards {
+      route: "/"
+      title: "Cards"
+      state { name: string  mail: string }
+      action go() { name := "" }
+      body: Stack {
+        Heading { "Cards", level: 1 },
+        QueryView {
+          of: ShopApi.listItems(page: 1, pageSize: 3),
+          data: rows => Grid {
+            For { each: rows, i => Card { Stack { Heading { i.title, level: 2 }, Badge { "Only 1 left", testid: "badge" } }, testid: "cell" } },
+            testid: "grid"
+          }
+        },
+        Card {
+          Heading { "Book as a guest", level: 2, testid: "card-first" },
+          Field { "Your name", bind: name, testid: "name" },
+          Field { "E-mail", bind: mail, testid: "mail" },
+          Button { "Book now", onClick: go, testid: "card-button" },
+          testid: "card"
+        },
+        Toolbar {
+          Button { "Pending bookings", onClick: go, testid: "bar-1" },
+          Button { "Confirmed bookings", onClick: go, testid: "bar-2" },
+          Button { "Declined bookings", onClick: go, testid: "bar-3" },
+          testid: "bar"
+        },
+        Toolbar { Heading { "Title side", level: 2, testid: "split-1" }, Button { "New", onClick: go, testid: "split-2" }, testid: "split" },
+        Button { "Alone", onClick: go, testid: "stack-button" }
+      }
+    }
+    page Hold {
+      route: "/hold"
+      title: "Hold"
+      body: Card { WorkflowForm { ShopApi.startHoldItem } }
+    }
+    page Use {
+      route: "/use"
+      title: "Use"
+      state {
+        mail: string
+        pic: File
+        asking: bool
+        pageNum: int = 1
+        sortKey: string = ""
+        sortDir: string = ""
+      }
+      action ask() { asking := true }
+      action close() { asking := false }
+      body: Stack {
+        Heading { "Use", level: 1 },
+        Field { "E-mail", bind: mail, error: mail.contains("@") ? "" : "Please enter a valid address", testid: "mail" },
+        FileUpload { "Picture", bind: pic, testid: "pic" },
+        Button { "Cancel booking", onClick: ask, testid: "ask" },
+        Modal { Text { "It cannot be undone" }, Button { "Keep it", onClick: close }, title: "Cancel this booking?", open: asking, testid: "dialog" },
+        Dropdown { trigger: Text { "ann@example.com" }, label: "Account", Button { "Sign out", onClick: close }, testid: "menu" },
+        Tabs { Tab { "First", Text { "One" } }, Tab { "Second", Text { "Two" } } },
+        QueryView {
+          of: ShopApi.listItems(page: pageNum, pageSize: 2, sortKey: sortKey, sortDir: sortDir),
+          paged: true,
+          data: rows => Table {
+            rows: rows.items,
+            serverPaged: true,
+            page: pageNum,
+            totalPages: rows.totalPages,
+            sortKey: sortKey,
+            sortDir: sortDir,
+            Column { "Title", i => i.title, sortable: true, field: "title" }
+          }
+        }
+      }
+    }
+  }
+
+  deployable api {
+    platform: node
+    contexts: [Shop]
+    dataSources: [shopState]
+    serves: ShopApi
+    port: 3000
+  }
+  deployable web {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: Web { ShopApi: api }
+    port: 3001
+  }
+}
+
+language Domain {
+  term Item { plural: Items }
+}

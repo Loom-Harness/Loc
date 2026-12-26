@@ -75,6 +75,7 @@
     "primitive-tabs": "primitive-tabs.hbs",
     "components-ui-tabs": "components-ui-tabs.hbs",
     "primitive-table": "primitive-table.hbs",
+    "primitive-pager": "primitive-pager.hbs",
     "primitive-chart": "primitive-chart.hbs",
     "primitive-data-grid": "primitive-data-grid.hbs",
     "primitive-money": "primitive-money.hbs",
@@ -106,7 +107,7 @@
     "field-input-file": "field-input-file.hbs",
     "primitive-file-upload": "primitive-file-upload.hbs"
   },
-  "sentenceChrome": ["addItem", "operationDone", "created", "completed", "opUnavailable"],
+  "sentenceChrome": ["addItem", "operationDone", "created", "opUnavailable"],
   "crashPanel": true,
   "chrome": {
     "signOut": "Sign out",
@@ -120,6 +121,12 @@
   },
   "imports": {
     "primitive-button": [
+      {
+        "from": "@/components/ui/button",
+        "named": ["Button"]
+      }
+    ],
+    "primitive-pager": [
       {
         "from": "@/components/ui/button",
         "named": ["Button"]

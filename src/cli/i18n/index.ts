@@ -91,6 +91,9 @@ export async function runI18nExtract(
   console.log(`Extracted ${Object.keys(catalog).length} message(s) → ${relPath(target)}`);
 }
 
+/** The key of a named rule's message, `<Ctx>.<Type>.rule.<name>`. */
+const RULE_KEY = /\.rule\.[^.]+$/;
+
 const NO_STATE = { review: new Map<string, Record<string, ReviewEntry>>(), stale: new Map() };
 
 /** `ddd i18n init <file> <locale>` — scaffold a locale's files + the lock.
@@ -484,6 +487,14 @@ export async function runI18nCheck(
   const sourceHasIssues = Object.values(source).some(
     (m) => validateTranslation(m, m, sourceLocale).length > 0,
   );
+  // Not a finding: the text is only the rule's name, which says what holds.
+  const byName = Object.keys(source).filter((k) => RULE_KEY.test(k) && !(k in overrides));
+  if (byName.length > 0) {
+    console.log(
+      `  ${byName.length} rule(s) whose message is their name; say what is wrong in ${relPath(path.join(localesDir(file, options), sourceLocale))}/:`,
+    );
+    for (const k of byName.sort()) console.log(`      ${k}: ${JSON.stringify(source[k])}`);
+  }
   if (tree.locales.length === 0 && staleOverrides.length === 0 && !sourceHasIssues) {
     console.log("No locale files to check.");
     // A tree with neither translations nor source overrides verifies nothing,

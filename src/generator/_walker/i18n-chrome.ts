@@ -515,6 +515,13 @@ export function operationToastName(sentences: readonly string[] | undefined, op:
     : sentenceChromeName("operationSucceeded", op);
 }
 
+/** The chrome name of the toast after a workflow form, by the same rule. */
+export function workflowToastName(sentences: readonly string[] | undefined, wf: string): string {
+  return sentences?.includes("operationDone")
+    ? "operationDone"
+    : sentenceChromeName("completed", wf);
+}
+
 /** The chrome name of the reason on a disabled `when`-gated trigger. */
 export function opGateReasonName(sentences: readonly string[] | undefined): string {
   return sentences?.includes("opUnavailable") ? "opUnavailable" : "opNotAllowed";

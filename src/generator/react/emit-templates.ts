@@ -8,6 +8,7 @@
 import { PROBLEM_KEY_TS, submitFailureTs } from "../_frontend/error-codes.js";
 import { MONEY_SCHEMA_TS } from "../_frontend/money-schema.js";
 import { LIVE_STATUS_PROBLEM_CODE } from "../_frontend/submit-failure.js";
+import { sourceText } from "../_i18n/source-text.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
 
 // Shared `moneySchema` helper for React projects — emitted to
@@ -172,7 +173,15 @@ export function FormFailure({ error, testid }: { error?: { message?: string }; t
  *  the field error it becomes.  The stock resolver keeps only zod's own issue
  *  code, so without this a client-side rule could only render the English
  *  its schema was built with. */
-export const REACT_LIB_ZOD_RESOLVER_TS = `// Auto-generated.  Do not edit by hand.
+export const REACT_LIB_ZOD_RESOLVER_TS = zodResolverTs(false);
+
+/** The same for a live design pack: a required input left blank reads as
+ *  missing, whatever its schema says about an empty text (a picker with nothing
+ *  chosen is no id, an enum select no member). */
+export const REACT_LIB_ZOD_RESOLVER_BLANKS_TS = zodResolverTs(true);
+
+function zodResolverTs(blanks: boolean): string {
+  return `// Auto-generated.  Do not edit by hand.
 import { zodResolver as baseZodResolver } from "@hookform/resolvers/zod";
 
 interface ProblemIssue {
@@ -180,7 +189,17 @@ interface ProblemIssue {
   params?: { ${TS_RUNTIME.issueCode}?: string; ${TS_RUNTIME.issueValues}?: Record<string, unknown> };
 }
 
-/** The stock zodResolver, plus each issue's catalog code (\`messageCode\`)
+${
+  blanks
+    ? `function isBlank(values: unknown, path: PropertyKey[]): boolean {
+  let value: any = values;
+  for (const segment of path) value = value?.[segment as string];
+  return value === "" || value === null || value === undefined;
+}
+
+`
+    : ""
+}/** The stock zodResolver, plus each issue's catalog code (\`messageCode\`)
  *  and a field limit's bound (\`messageValues\`) on its field error, so the
  *  error localizes when the form RENDERS
  *  (\`fieldErrorText\`) rather than when the schema was built. */
@@ -191,12 +210,17 @@ export const zodResolver = ((schema: any, schemaOptions?: any, resolverOptions?:
     if (Object.keys(result.errors).length === 0) return result;
     const parsed = await schema.safeParseAsync(values);
     for (const issue of (parsed.error?.issues ?? []) as ProblemIssue[]) {
-      const code = issue.params?.${TS_RUNTIME.issueCode};
+      const code = issue.params?.${TS_RUNTIME.issueCode}${blanks ? ` ?? (isBlank(values, issue.path) ? "field.missing" : undefined)` : ""};
       if (!code) continue;
       let node: any = result.errors;
       for (const segment of issue.path) node = node?.[segment as string];
       if (node && typeof node === "object" && node.messageCode === undefined) {
-        node.messageCode = code;
+        node.messageCode = code;${
+          blanks
+            ? `
+        if (code === "field.missing") node.message = ${JSON.stringify(sourceText("field.missing", "Required"))};`
+            : ""
+        }
         if (issue.params?.${TS_RUNTIME.issueValues}) node.messageValues = issue.params.${TS_RUNTIME.issueValues};
       }
     }
@@ -204,6 +228,7 @@ export const zodResolver = ((schema: any, schemaOptions?: any, resolverOptions?:
   };
 }) as typeof baseZodResolver;
 `;
+}
 
 /** `src/lib/field-error.ts` — the render-time field-error localizer every
  *  React form's error slot calls (`fieldErrorText(errors.foo)`). */

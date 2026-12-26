@@ -212,6 +212,9 @@ export interface SortableHeaderSpec {
   sortKey: StateRef;
   /** Page-state field holding the active direction (`"asc"` / `"desc"`). */
   sortDir: StateRef;
+  /** The header cell states the order itself (`aria-sort`), so the arrow is kept
+   *  out of the button's name. */
+  quietArrow?: boolean;
 }
 
 /** What a target needs to sort a `Table`'s rows client-side (the

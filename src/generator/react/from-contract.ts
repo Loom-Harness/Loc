@@ -86,6 +86,7 @@ import {
   REACT_LIB_FORM_FAILURE_TSX,
   REACT_LIB_SCHEMAS_MONEY_TS,
   REACT_LIB_STRICT_FIELD_MAP_TS,
+  REACT_LIB_ZOD_RESOLVER_BLANKS_TS,
   REACT_LIB_ZOD_RESOLVER_TS,
   reactLibApplyServerErrorsTs,
   reactLibFieldErrorTs,
@@ -533,7 +534,10 @@ export function generateReactFromContract(
   out.set("src/lib/form-failure.tsx", REACT_LIB_FORM_FAILURE_TSX);
   out.set(REFUSAL_TOAST_PATH, refusalToastTs("./apply-server-errors"));
   out.set("src/lib/field-error.ts", reactLibFieldErrorTs(i18nEnabled));
-  out.set("src/lib/zod-resolver.ts", REACT_LIB_ZOD_RESOLVER_TS);
+  out.set(
+    "src/lib/zod-resolver.ts",
+    livePack ? REACT_LIB_ZOD_RESOLVER_BLANKS_TS : REACT_LIB_ZOD_RESOLVER_TS,
+  );
   // Theme — every generated app gets a tasteful baseline (indigo
   // primary, medium radius, Inter font) so the bare-Mantine
   // "construction site" look is gone by default.  System-level

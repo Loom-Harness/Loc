@@ -1,0 +1,5 @@
+<div className="mt-3 flex flex-wrap items-center justify-end gap-2 text-sm" data-testid="pager">
+{{indent}}<Button type="button" variant="outline" size="sm" disabled={ {{{page}}} <= 1 } onClick={() => { {{{previousJs}}} }}>{{{chrome.prevText}}}</Button>
+{{indent}}<span className="text-muted-foreground">{{{countText}}}</span>
+{{indent}}<Button type="button" variant="outline" size="sm" disabled={ {{{page}}} >= {{{pages}}} } onClick={() => { {{{nextJs}}} }}>{{{chrome.nextText}}}</Button>
+{{closeIndent}}</div>

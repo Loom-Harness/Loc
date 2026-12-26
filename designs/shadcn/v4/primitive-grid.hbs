@@ -1,6 +1,6 @@
-{{#if hasChildren}}<div className="grid gap-4 {{#if hasResponsiveCols}}grid-cols-{{colsMobile}} md:grid-cols-{{colsTablet}} lg:grid-cols-{{colsDesktop}}{{else}}grid-cols-3{{/if}}"{{{testidAttr}}}{{{styleAttr}}}>
-{{colIndent}}{{#each children}}<div>
+{{#if hasChildren}}<div className="grid gap-4 {{#if hasResponsiveCols}}grid-cols-{{colsMobile}} md:grid-cols-{{colsTablet}} lg:grid-cols-{{colsDesktop}}{{else}}grid-cols-1 sm:grid-cols-2 lg:grid-cols-3{{/if}}"{{{testidAttr}}}{{{styleAttr}}}>
+{{colIndent}}{{#each children}}<div{{#if (lookup ../listCells @index)}} className="contents"{{/if}}>
 {{../childIndent}}{{{this}}}
 {{../colIndent}}</div>{{#unless @last}}
 {{../colIndent}}{{/unless}}{{/each}}
-{{closeIndent}}</div>{{else}}<div className="grid gap-4 {{#if hasResponsiveCols}}grid-cols-{{colsMobile}} md:grid-cols-{{colsTablet}} lg:grid-cols-{{colsDesktop}}{{else}}grid-cols-3{{/if}}"{{{testidAttr}}}{{{styleAttr}}} />{{/if}}
+{{closeIndent}}</div>{{else}}<div className="grid gap-4 {{#if hasResponsiveCols}}grid-cols-{{colsMobile}} md:grid-cols-{{colsTablet}} lg:grid-cols-{{colsDesktop}}{{else}}grid-cols-1 sm:grid-cols-2 lg:grid-cols-3{{/if}}"{{{testidAttr}}}{{{styleAttr}}} />{{/if}}
