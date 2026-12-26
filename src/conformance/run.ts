@@ -8,6 +8,7 @@
 // `docs/harness-contract.md`).
 
 import type { Caller, Check, Probe, ProbeSet, ProbeStep, ProbeTier } from "./probes.js";
+import { fillRunText } from "./run-text.js";
 
 /** Who mints the tokens the probes present: the gate's own issuer. */
 export interface TokenMinter {
@@ -284,7 +285,7 @@ function pointerOf(json: unknown, ptr: string): unknown {
 }
 
 function fillString(s: string, vars: Record<string, string>): string {
-  return s.replace(/\{\{([^}]+)\}\}/g, (m, k: string) => vars[k] ?? m);
+  return fillRunText(s, vars.run ?? "").replace(/\{\{([^}]+)\}\}/g, (m, k: string) => vars[k] ?? m);
 }
 
 /** A whole-string placeholder takes the variable's value (a number saved from

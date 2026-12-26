@@ -154,6 +154,23 @@ describe("the gate", () => {
     expect(renderGateReport(r).split("\n")[0]).toBe("FAIL P-1 Visibility law");
   });
 
+  // A length rule bounds the text, so the row carries a fixed-length one.
+  it("fails a leak of a row whose text has a fixed length", async () => {
+    const name = "{{text:12:row-name}}";
+    const [seed, attack] = PROBE.steps;
+    const fixed: Probe = {
+      ...PROBE,
+      steps: [
+        { ...seed!, body: { name } },
+        { ...attack!, expect: [{ kind: "absent", values: [name] }] },
+      ],
+    };
+    const verdict = async (leak: boolean) =>
+      (await runProbe(SET, fixed, env(fakeServer({ leak })))).verdict;
+    expect(await verdict(false)).toBe("pass");
+    expect(await verdict(true)).toBe("fail");
+  });
+
   it("fails the contract tier on an answer the document does not allow", async () => {
     const r = await runGate({ set: SET, openapi: DOC, env: env(fakeServer({ intIds: true })) });
     expect(r.tiers.contract.failed).toBeGreaterThan(0);

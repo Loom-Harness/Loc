@@ -1,6 +1,2 @@
-d: concurrency on DELETE /api/memos/{id} :: no values found that keep Memo's invariants
-d: concurrency on GET /api/memos/{id} :: no values found that keep Memo's invariants
-d: concurrency on POST /api/memos/{id}/update :: no values found that keep Memo's invariants
-d: invariant on POST /api/memos :: no values found that keep Memo's invariants
-d: invariant on POST /api/memos/{id}/update :: no values found that keep Memo's invariants
-d: merge-patch on POST /api/memos/{id}/update :: no values found that keep Memo's invariants
+d: invariant on POST /api/memos :: no value breaks invariant: Memo.pagesCannotNegative (pages >= 0) alone
+d: invariant on POST /api/memos/{id}/update :: no value breaks invariant: Memo.pagesCannotNegative (pages >= 0) alone

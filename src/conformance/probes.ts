@@ -66,12 +66,14 @@ import {
 } from "../util/principal.js";
 import {
   holds,
+  lengthsRead,
   mentionedLiterals,
   rowFieldsRead,
   solve,
   userFieldsRead,
   type Want,
 } from "./eval.js";
+import { isMarker, runText, sentLength } from "./run-text.js";
 
 // ── The probe language ──────────────────────────────────────────────────────
 
@@ -1044,7 +1046,6 @@ class Generator {
         throw new NotDerivable(`no sample value for ${aggregate}.${field}`);
       }
       body[field] = value;
-      if (typeof value === "string" && value.includes("{{run}}")) markers.push(value);
     }
     // Keep every invariant the row is checked against, and every filter on
     // what the body sets: a row its own aggregate hides can be read by nobody.
@@ -1056,6 +1057,11 @@ class Generator {
       body,
       this.keepInvariants(aggregate, [...invariants, ...filters], body, props, types),
     );
+    // The values as sent: a rule may have asked for another one than the sample.
+    // A reference is no marker of the row that holds it.
+    for (const value of Object.values(body)) {
+      if (typeof value === "string" && isMarker(value)) markers.push(value);
+    }
     if (aggregate === this.membership?.aggregate.name) {
       // An invite: the e-mail is optional on the wire and required by the rule.
       const address = `invite-${name}-{{run}}@probe.example`;
@@ -1115,7 +1121,7 @@ class Generator {
     row: Json,
   ): unknown[] {
     const raw = isMoney(types.get(field)) ? { type: "number" } : props[field]!;
-    return numericCandidates(this.a.openapi, raw, exprs, field, row[field]);
+    return fieldCandidates(this.a.openapi, raw, exprs, field, row[field]);
   }
 
   // ── families ──
@@ -2032,10 +2038,23 @@ class Generator {
       const t = bare(types.get(k)!);
       return t.kind === "primitive" && t.name === "string";
     };
-    const changed = scalar.find(isText) ?? scalar.find((k) => typeof s.body[k] === "number");
+    // Another text the aggregate's rules admit.
+    const rules = this.rulesOf(entry).saves.find((x) => x.aggregate === owner.agg.name);
+    const nextText = (k: string): string | undefined => {
+      const now = s.body[k] as string;
+      const same = sentLength(now);
+      const tries = [`${now}-2`, ...(same === undefined ? [] : [runText(same, `${k}-next`)])];
+      return tries.find((v) => {
+        const row = amounts({ ...s.body, [k]: v }, types);
+        return (rules?.invariants ?? []).every((i) => holds(i.expr, { row }) !== false);
+      });
+    };
+    const changed =
+      scalar.find((k) => isText(k) && nextText(k) !== undefined) ??
+      scalar.find((k) => typeof s.body[k] === "number");
     const kept = scalar.find((k) => k !== changed);
     if (!changed || !kept) return;
-    const next = isText(changed) ? `${s.body[changed]}-2` : s.body[changed];
+    const next = isText(changed) ? nextText(changed) : s.body[changed];
     this.push({
       rule: {
         kind: "merge-patch",
@@ -2669,7 +2688,7 @@ function isPlain(t: TypeIR | undefined): boolean {
  *  the value as JSON. */
 function tellingTexts(value: unknown): string[] {
   if (typeof value === "string") return [value];
-  const own = leaves(value).filter((v) => typeof v === "string" && v.includes("{{run}}"));
+  const own = leaves(value).filter((v) => typeof v === "string" && isMarker(v));
   return own.length > 0 ? (own as string[]) : [JSON.stringify(value)];
 }
 
@@ -2753,9 +2772,13 @@ function sampleValue(doc: OpenApiDoc, raw: Json, marker: string): unknown {
   }
 }
 
-/** Candidates for a numeric field an invariant reads: the literals around it
+/** The longest text a probe sends to break a length rule. */
+const LONGEST_TEXT = 100_000;
+
+/** Candidates for a field an invariant reads: texts around the lengths a rule
+ *  compares it with, or for a number the literals around it
  *  and a spread of values, inside the schema's bounds. */
-function numericCandidates(
+function fieldCandidates(
   doc: OpenApiDoc,
   raw: Json,
   exprs: readonly ExprIR[],
@@ -2764,6 +2787,17 @@ function numericCandidates(
 ): unknown[] {
   const s = resolveSchema(doc, raw) ?? {};
   const type = Array.isArray(s.type) ? (s.type as string[]).find((t) => t !== "null") : s.type;
+  const lengths = exprs.flatMap((e) => lengthsRead(e).get(field) ?? []);
+  if (type === "string" && !s.format && exprs.some((e) => lengthsRead(e).has(field))) {
+    const salt = (typeof current === "string" && current.replace(/\{\{.*?\}\}/g, "")) || field;
+    const texts = [24, ...lengths.flatMap((n) => [n, n - 1, n + 1]), 0]
+      .filter((n) => n >= 0 && n <= LONGEST_TEXT)
+      .map((n) => runText(n, salt));
+    return dedupe([
+      ...texts,
+      ...exprs.flatMap((e) => mentionedLiterals(e).byField.get(field) ?? []),
+    ]);
+  }
   const lits = exprs.flatMap((e) => mentionedLiterals(e).byField.get(field) ?? []);
   if (type === "integer" || type === "number") {
     const nums = lits.filter((l): l is number => typeof l === "number");

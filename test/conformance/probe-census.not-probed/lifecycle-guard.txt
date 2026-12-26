@@ -1,8 +1,3 @@
-d: concurrency on DELETE /api/shipments/{id} :: no values found that keep Shipment's invariants
 d: concurrency on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
-d: concurrency on GET /api/shipments/{id} :: no values found that keep Shipment's invariants
-d: concurrency on POST /api/shipments/{id}/restock :: no values found that keep Shipment's invariants
-d: invariant on POST /api/shipments :: no values found that keep Shipment's invariants
 d: requires on DELETE /api/shipments/{id} :: a gate is outside what the generator evaluates: currentUser.permissions.contains("ops.manage") && quantity == 0
 d: requires on GET /api/audit_entries/{id} :: no create operation for AuditEntry, so the gate cannot seed one
-d: requires on POST /api/shipments :: no values found that keep Shipment's invariants

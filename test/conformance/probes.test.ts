@@ -15,6 +15,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Probe, ProbeSet } from "../../src/conformance/probes.js";
+import { fillRunText, isMarker, runText } from "../../src/conformance/run-text.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { loadFixture, loadSource, probesOf } from "./_load.js";
 import { exitGateSource } from "./exit-model.js";
@@ -668,5 +669,55 @@ describe("what a probe expects of a server that is right", () => {
       { kind: "absent", values: [street, door] },
       { kind: "present", values: [street] },
     ]);
+  });
+});
+
+// The one rule of the tenant starter's `Project` bounds a length.
+describe("a row whose text a rule bounds by length", () => {
+  const withRule = (rule: string) =>
+    exitGateSource().replace(
+      "aggregate Note is tenantOwned, optimisticallyConcurrent has crud {",
+      `$& label: string  invariant ${rule}`,
+    );
+  const TENANT_NOTE = "tenancy: Note tenantOwned under `tenant: user.tenantId`";
+  const noteEntries = [
+    "GET /api/notes/{id}",
+    "GET /api/notes",
+    "POST /api/notes/{id}/update",
+    "DELETE /api/notes/{id}",
+  ];
+
+  it.each([
+    ["label.length > 0", (n: number) => n > 0],
+    ["label.trim().length > 0", (n: number) => n > 0],
+    ["label.length <= 5", (n: number) => n <= 5],
+    ["label.length == 10", (n: number) => n === 10],
+    ["label.length >= 3 && label.length < 6", (n: number) => n >= 3 && n < 6],
+  ])("is created, and its tenant probed: %s", async (rule, kept) => {
+    const set = probesOf(await loadSource(withRule(rule)));
+    for (const entry of noteEntries) expect(has(set, TENANT_NOTE, entry), entry).toBeDefined();
+    const labels = (role: string) =>
+      set.probes
+        .filter((p) => p.rule.kind === "invariant" && p.rule.statement.includes("label"))
+        .flatMap((p) => p.steps.filter((s) => s.role === role))
+        .flatMap((s) => {
+          const label = (s.body as { label?: string } | undefined)?.label;
+          return label === undefined ? [] : [[...fillRunText(label, "ab12cdp001")].length];
+        });
+    expect(labels("setup").length).toBeGreaterThan(0);
+    expect(labels("setup").every(kept)).toBe(true);
+    // The value that breaks the rule does break it.
+    expect(labels("attack").length).toBeGreaterThan(0);
+    expect(labels("attack").some(kept)).toBe(false);
+  });
+
+  it("sends a text of the run's own, one per row", () => {
+    const text = runText(12, "row-label");
+    expect(fillRunText(text, "ab12cdp001")).toMatch(/^[a-z0-9]{12}$/);
+    expect(fillRunText(text, "ab12cdp001")).toBe(fillRunText(text, "ab12cdp001"));
+    expect(fillRunText(text, "ab12cdp001")).not.toBe(fillRunText(text, "ab12cdp002"));
+    expect(fillRunText(text, "r")).not.toBe(fillRunText(runText(12, "mine-label"), "r"));
+    // Too short to tell a leak from chance.
+    expect([isMarker(text), isMarker(runText(3, "row-label"))]).toEqual([true, false]);
   });
 });

@@ -12,6 +12,7 @@
 
 import type { ExprIR } from "../ir/types/loom-ir.js";
 import { walkExprDeep } from "../ir/util/walk.js";
+import { sentLength } from "./run-text.js";
 
 /** Thrown for a node the evaluator has no arm for. */
 class Undecidable extends Error {}
@@ -73,6 +74,11 @@ function evalExpr(e: ExprIR, env: EvalEnv): unknown {
     case "member": {
       const recv = evalExpr(e.receiver, env);
       if (recv === null || recv === undefined) return null;
+      if (typeof recv === "string" && e.member === "length") {
+        const length = sentLength(recv);
+        if (length === undefined) throw new Undecidable("the length of a text the run fills in");
+        return length;
+      }
       if (typeof recv !== "object") throw new Undecidable(`.${e.member} of a scalar`);
       if (e.receiver.kind === "ref" && e.receiver.refKind === "row" && !(e.member in recv)) {
         throw new Undecidable(`a row without its ${e.member}`);
@@ -104,6 +110,10 @@ function evalExpr(e: ExprIR, env: EvalEnv): unknown {
         if (Array.isArray(recv)) return recv.some((x) => x === arg);
         if (typeof recv === "string" && typeof arg === "string") return recv.includes(arg);
         if (recv === null) return false;
+      }
+      if (e.member === "trim" && e.args.length === 0) {
+        const recv = evalExpr(e.receiver, env);
+        if (recv === null || typeof recv === "string") return recv?.trim() ?? null;
       }
       throw new Undecidable(`.${e.member}(…)`);
     }
@@ -229,6 +239,36 @@ export function mentionedLiterals(e: ExprIR): {
     }
   });
   return { values, byField };
+}
+
+/** The numbers a predicate compares the length of a text field with, by field.
+ *  A field is in it as soon as its length is read. */
+export function lengthsRead(e: ExprIR): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  const measured = (x: ExprIR): string | undefined => {
+    if (x.kind === "paren") return measured(x.inner);
+    if (x.kind !== "member" || x.member !== "length") return undefined;
+    let of = x.receiver;
+    while (of.kind === "paren" || (of.kind === "method-call" && of.member === "trim")) {
+      of = of.kind === "paren" ? of.inner : of.receiver;
+    }
+    return fieldName(of);
+  };
+  walkExprDeep(e, (n) => {
+    const own = measured(n);
+    if (own && !out.has(own)) out.set(own, []);
+    if (n.kind !== "binary") return;
+    for (const [side, other] of [
+      [n.left, n.right],
+      [n.right, n.left],
+    ] as const) {
+      const name = measured(side);
+      if (name && other.kind === "literal" && other.lit === "int") {
+        out.set(name, [...(out.get(name) ?? []), Number(other.value)]);
+      }
+    }
+  });
+  return out;
 }
 
 /** `currentUser.f` → `f`, `this.f` / a field reference → `f`. */
