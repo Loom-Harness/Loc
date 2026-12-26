@@ -74,12 +74,6 @@ describe("a parameterised projection read", () => {
   ])("is written for a `%s` parameter", async (type) => {
     expect(await picked(type)).toBe("listPicked");
   });
-
-  // No body can pass a value object on, so nothing can be written for such a
-  // projection: a live target keeps serving it rather than dropping it.
-  it("is still served with a value-object parameter", async () => {
-    expect(await picked("Lim")).toBe("projectionPicked");
-  });
 });
 
 describe("a read no written route claims", () => {

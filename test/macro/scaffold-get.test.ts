@@ -198,7 +198,11 @@ describe("getHandler — the aggregate's read gate", () => {
         "policy Staff(): bool = true",
         "policy Staff(): bool = true\n        policy { read Order requires currentUser.role == agent }",
       )
-      .replace("port: 5001 }", "port: 5001, auth: required }");
+      .replace("port: 5001 }", "port: 5001, auth: required }")
+      .replace(
+        "role: string }",
+        "role: string }\n    auth { provider: keycloak  enforcement: opt }",
+      );
 
   it("leaves the read gate to enrichment: only `requires:` is spliced", async () => {
     const printed = printStructural((await parsed(GATED("node"))).ctx);

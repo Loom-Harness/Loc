@@ -100,6 +100,40 @@ describe("auth block — parsing & lowering", () => {
     expect(auth.oidc.issuer).toEqual({ kind: "literal", value: "https://idp.internal" });
   });
 
+  const fromEnv = (env: string) => ({ kind: "env", env });
+
+  it("reads what a provider's block leaves out from the environment", async () => {
+    const { model, errors, warningCodes } = await parseModel(system("auth { provider: keycloak }"));
+    expect(errors).toEqual([]);
+    expect(warningCodes).not.toContain("loom.auth-oidc-no-audience");
+    const auth = lowerModel(model).systems[0]!.auth!;
+    expect(auth.oidc).toMatchObject({
+      issuer: fromEnv("OIDC_ISSUER"),
+      clientId: fromEnv("OIDC_CLIENT_ID"),
+      audience: fromEnv("OIDC_AUDIENCE"),
+    });
+    expect(auth.enforcement).toBe("denyByDefault");
+  });
+
+  it("keeps a hosted provider's own issuer, and every value the model writes", async () => {
+    const hosted = await parseModel(system("auth { provider: google }"));
+    expect(hosted.errors).toEqual([]);
+    expect(lowerModel(hosted.model).systems[0]!.auth!.oidc).toMatchObject({
+      issuer: { kind: "literal", value: "https://accounts.google.com" },
+      clientId: fromEnv("OIDC_CLIENT_ID"),
+    });
+    const partial = await parseModel(
+      system(`auth { provider: keycloak, oidc { clientId: "desk" } }`),
+    );
+    expect(partial.errors).toEqual([]);
+    // A written block says nothing of an audience, so the check stays optional.
+    expect(partial.warningCodes).toContain("loom.auth-oidc-no-audience");
+    const oidc = lowerModel(partial.model).systems[0]!.auth!.oidc;
+    expect(oidc.issuer).toEqual(fromEnv("OIDC_ISSUER"));
+    expect(oidc.clientId).toEqual({ kind: "literal", value: "desk" });
+    expect(oidc.audience).toBeUndefined();
+  });
+
   it("lowers `auth: ui` on a deployable to ui mode", async () => {
     // (React `ui:`/`targets:` diagnostics are orthogonal — lowering runs
     // regardless; this asserts the `auth: ui` mode itself lowers.)
@@ -129,16 +163,14 @@ describe("auth block — validation", () => {
     expect(errors.some((e) => e.includes("unknown auth provider 'facebook'"))).toBe(true);
   });
 
-  it("requires an issuer for a self-hosted provider", async () => {
-    const { errors } = await parseModel(
-      system(`auth { provider: keycloak, oidc { clientId: env("C") } }`),
-    );
-    expect(errors.some((e) => e.includes("self-hosted") && e.includes("issuer"))).toBe(true);
-  });
-
-  it("requires a clientId", async () => {
-    const { errors } = await parseModel(system(`auth { provider: google }`));
-    expect(errors.some((e) => e.includes("clientId"))).toBe(true);
+  it("without a provider, asks for the issuer and the client, naming the short form", async () => {
+    for (const block of ["auth { }", "auth { enforcement: opt }", "auth { oidc { } }"]) {
+      const { errors } = await parseModel(system(block));
+      expect(errors, block).toHaveLength(2);
+      expect(errors[0]).toContain("auth { provider: keycloak }");
+      expect(errors[0]).toContain("OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_AUDIENCE");
+      expect(errors[1]).toContain("clientId");
+    }
   });
 
   // CR1-b / P0-4.  `audience:` is optional, but its default is UNSAFE: with no

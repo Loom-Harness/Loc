@@ -779,29 +779,28 @@
       "seq": 61,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "permissions": [],
-        "role": "admin",
-        "tenantId": "<volatile:key>"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 62,
-      "method": "POST",
-      "path": "/api/quotes/{id}/ping",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Quote {id} not found",
-        "instance": "/api/quotes/{id}/ping",
-        "params": {
-          "type": "Sales.Quote"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage"
+        ],
+        "role": "agent",
+        "tenantId": "<volatile:key>"
       }
     },
     {
@@ -841,6 +840,23 @@
     {
       "seq": 65,
       "method": "POST",
+      "path": "/api/quotes/{id}/ping",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Quote {id} not found",
+        "instance": "/api/quotes/{id}/ping",
+        "params": {
+          "type": "Sales.Quote"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 66,
+      "method": "POST",
       "path": "/api/quotes/{id}/book",
       "status": 422,
       "body": {
@@ -860,7 +876,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 67,
       "method": "POST",
       "path": "/api/plans",
       "status": 201,
@@ -869,7 +885,21 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 68,
+      "method": "GET",
+      "path": "/api/workflows/listing/instances",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/workflows/listing/instances",
+        "instance": "/api/workflows/listing/instances",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 69,
       "method": "GET",
       "path": "/api/workflows/listing/instances",
       "status": 403,
@@ -883,7 +913,7 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 70,
       "method": "GET",
       "path": "/api/workflows/listing/instances",
       "status": 200,
@@ -900,7 +930,21 @@
       }
     },
     {
-      "seq": 69,
+      "seq": 71,
+      "method": "GET",
+      "path": "/api/workflows/shelf/instances",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/workflows/shelf/instances",
+        "instance": "/api/workflows/shelf/instances",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 72,
       "method": "GET",
       "path": "/api/workflows/shelf/instances",
       "status": 403,
@@ -914,7 +958,7 @@
       }
     },
     {
-      "seq": 70,
+      "seq": 73,
       "method": "GET",
       "path": "/api/workflows/shelf/instances",
       "status": 200,
@@ -932,7 +976,21 @@
       }
     },
     {
-      "seq": 71,
+      "seq": 74,
+      "method": "GET",
+      "path": "/api/workflows/listing/instances/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/workflows/listing/instances/{id}",
+        "instance": "/api/workflows/listing/instances/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 75,
       "method": "GET",
       "path": "/api/workflows/listing/instances/{id}",
       "status": 403,
@@ -946,7 +1004,7 @@
       }
     },
     {
-      "seq": 72,
+      "seq": 76,
       "method": "GET",
       "path": "/api/workflows/listing/instances/{id}",
       "status": 404,
@@ -960,7 +1018,21 @@
       }
     },
     {
-      "seq": 73,
+      "seq": 77,
+      "method": "GET",
+      "path": "/api/workflows/shelf/instances/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/workflows/shelf/instances/{id}",
+        "instance": "/api/workflows/shelf/instances/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 78,
       "method": "GET",
       "path": "/api/workflows/shelf/instances/{id}",
       "status": 403,
@@ -974,7 +1046,7 @@
       }
     },
     {
-      "seq": 74,
+      "seq": 79,
       "method": "GET",
       "path": "/api/workflows/shelf/instances/{id}",
       "status": 404,
