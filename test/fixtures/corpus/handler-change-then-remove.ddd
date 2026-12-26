@@ -9,6 +9,7 @@
 //   - created, then removed                                    (Probe)
 //   - changed by an operation that can refuse, removed in the arm of its answer
 //                                                              (Settle)
+//   - changed and saved, then a `fail` before the removal      (CloseEmpty)
 system ChangeThenRemove {
   subdomain Banking {
     context Accounts has handlers {
@@ -59,6 +60,12 @@ system ChangeThenRemove {
         let a = Account.get(accountId)
         if gone { Account.remove(a) } else { a.rename("kept") }
       }
+      commandHandler CloseEmpty(accountId: Account id): int or Refused {
+        let a = Account.get(accountId)
+        a.rename("closed empty")
+        if a.note == "" { Account.remove(a) } else { fail Refused { reason: "the account is in use" } }
+        return 1
+      }
       commandHandler CloseAll(name: string) {
         let all = Account.all(Named(name), page: { offset: 0, limit: 100 })
         for a in all {
@@ -87,6 +94,7 @@ system ChangeThenRemove {
     route POST "/accounts/{accountId}/close-if" -> Accounts.CloseIf
     route POST "/accounts/{accountId}/close-in" -> Accounts.CloseIn
     route POST "/accounts/{accountId}/close-or" -> Accounts.CloseOr
+    route POST "/accounts/{accountId}/close-empty" -> Accounts.CloseEmpty
     route POST "/sweeps" -> Accounts.CloseAll
     route POST "/probes" -> Accounts.Probe
     route POST "/accounts/{accountId}/settle-up" -> Accounts.Settle
@@ -167,6 +175,17 @@ system ChangeThenRemove {
     let kept = BankApi.createAccount(name: "b", note: "")
     expect(BankApi.settle(accountId: kept.id, by: "nobody")).toThrow(422)
     expect(BankApi.getAccountById(id: kept.id).note).toBe("")
+  }
+
+  test e2e "a `fail` in place of the removal keeps the row as it was" against d {
+    let gone = BankApi.createAccount(name: "a", note: "")
+    BankApi.closeEmpty(accountId: gone.id)
+    expect(BankApi.getAccountById(id: gone.id)).toThrow(404)
+    expect(BankApi.getRenames(key: gone.id).last).toBe("closed empty")
+    let kept = BankApi.createAccount(name: "b", note: "in use")
+    expect(BankApi.closeEmpty(accountId: kept.id)).toThrow(422)
+    expect(BankApi.getAccountById(id: kept.id).name).toBe("b")
+    expect(BankApi.getRenames(key: kept.id)).toThrow(404)
   }
 
   // The derived routes of the same aggregate, so each route has a caller.
