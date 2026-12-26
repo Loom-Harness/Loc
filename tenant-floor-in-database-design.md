@@ -37,6 +37,26 @@ CREATE POLICY loom_floor ON billing.invoices
 await tx.execute(sql`select set_config('loom.tenant', ${caller.operatingTenant}, true)`);
 ```
 
+## Naming
+
+The column is `tenant_id`, the name mature multi-tenant systems use. The language field is `tenant: <Registry> id`.
+
+That choice points at a wider inconsistency. Generated schemas today name an author's reference by the bare field (`invoice`, `plan`, `doc`, `user`, `erasure`), while every reference the generator adds itself ends in `_id` (`tenant_id`, `order_id` on part and join tables, `target_id`, `subject_id`, `command_id`, `correlation_id`). The bare form also produces a column called `"user"`, a reserved word in Postgres that must be quoted in every query.
+
+Rails, Django, Ecto, Entity Framework and JPA all name a foreign-key column `<name>_id`. The recommendation is to follow them for every reference, in the same landing that already re-mints every schema:
+
+| | Language (unchanged style) | Column today | Column aligned |
+|---|---|---|---|
+| Author's reference | `invoice: Invoice id` | `invoice` | `invoice_id` |
+| Author's reference written with the suffix | `customerId: Customer id` | `customer_id` | `customer_id` |
+| The caller's id on a membership or share | `user` | `"user"` | `user_id` |
+| The tenant | `tenant: Org id` | `tenant_id` (text) | `tenant_id` (the registry's id type) |
+| Outbox, uploads | | `tenant` | `tenant_id` |
+
+Rule: a column that holds the id of another row is the field's name in snake case, without a trailing `Id`, plus `_id`. The language keeps naming a reference for the thing it points to, as Django and Prisma do. The wire is not changed by this design.
+
+To verify in landing 1: whether the frozen backends take column names from the shared derivation (then this flows through mechanically, proved by their wire goldens) or spell them themselves (then the aligned names are a capability of the live backend, like the rest of the aligned schema).
+
 ## Part 1: align the schema
 
 | Today | Aligned | Why |
@@ -44,7 +64,6 @@ await tx.execute(sql`select set_config('loom.tenant', ${caller.operatingTenant},
 | `tenant_id TEXT`, from the prelude field `tenantId: string`; compared with the registry's `uuid` id through casts (`orgs.id::text = m.tenant_id`, `lower(tenant_id::text) = lower($1::text)`) | `tenant_id` has the type of the registry's id. A tenant-owned aggregate needs a tenancy (`loom.tenant-owned-without-tenancy`) and every tenant source carries the tenant id, so the value is always a registry id. | One type, no casts; a malformed tenant claim is refused at sign-in instead of matching nothing |
 | Part, value-collection and join tables have no tenant column | They carry `tenant_id`, stamped from the owner, with a composite foreign key `(tenant_id, owner_id)` to the owner's `(tenant_id, id)` | The database itself guarantees a child row is in its owner's tenant |
 | Document-shaped aggregates keep the tenant inside the JSON and are filtered in the app after the read | A `tenant_id` column beside `data`; the JSON does not repeat it | Filtered in SQL like every other shape |
-| Outbox and uploads call the column `tenant` | `tenant_id` everywhere | One name |
 | Workflow instances use `''` for "no tenant" and `'?'` for "unknown" | `NULL` means "belongs to no tenant", everywhere. The key becomes a unique index with `NULLS NOT DISTINCT`. Adding tenancy to a table with rows needs a backfill in the migration, or the change is refused as breaking for data. | No sentinel values; an unknown tenant cannot exist |
 | Folded projections read `tenant_id IN ('', tenant)` | `tenant_id IS NULL OR tenant_id = tenant` | Same rule as above |
 | The idempotency store keeps response bodies with no tenant column | It carries `tenant_id` | It holds tenant data, and the purge job can then remove it |
@@ -116,7 +135,7 @@ Three landings, each one train and one entry in the merge queue. The pull-reques
 
 | Landing | Content | Pieces inside | Who |
 |---|---|---|---|
-| 1. Schema | The name and type of the tenant column, the column on child and document tables, `NULL` for no tenant, the idempotency store, the simpler purge | 30–45 | One lead session for the prelude, the migrations builder and the repository builders; the rewrite of the 149 models, the goldens and the docs is mechanical and suits a smaller model |
+| 1. Schema | Reference columns named `<name>_id`, the type of the tenant column, the column on child and document tables, `NULL` for no tenant, the idempotency store, the simpler purge | 30–45 | One lead session for the prelude, the migrations builder and the repository builders; the rewrite of the 149 models, the goldens and the docs is mechanical and suits a smaller model |
 | 2. Transactions and connections | One unit of work per request, writes carry the tenant, platform role and pool, `ignoring` reads on it, MikroORM on the runtime role, boot guard | 18–32 | Design-heavy; continues the architecture trains |
 | 3. Policies | Manifest, migrator step, readiness check, the test runs, documentation, promise P-1's second proof | 12–18 | Mostly mechanical once 1 and 2 are in |
 
@@ -130,4 +149,4 @@ Three to four weeks for one lane; confidence medium-low. Landings 1 and 2 change
 2. The semantic change for `ignoring tenantOwned` reads.
 3. Whether A to D enter `version 1`.
 4. The registry stays with the app (recommended).
-5. The name: this study writes `tenant_id`. Recommended instead: the field `tenant: <Registry> id` and the column `tenant`, like every other reference (`invoice`, `plan`, `category`, `user` are bare column names today) and like the decided rule that one word, tenant, names the concept. A share row's grantee-tenant column is called `tenant` today and needs another name (`grantee`). 149 corpus models write `tenantId`; before `version 1` they are rewritten in the same change.
+5. Whether every reference column takes the `_id` form in landing 1 (recommended), or only the tenant column.
