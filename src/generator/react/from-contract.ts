@@ -108,7 +108,7 @@ import {
   withTenantHeaders,
 } from "./org-switch.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
-import { publicPagesAuthGateTsx, withVisitorReads } from "./public-pages.js";
+import { publicPagesAuthGateTsx } from "./public-pages.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
 import { StateTypes } from "./state-type.js";
@@ -447,8 +447,7 @@ export function generateReactFromContract(
   // `page { requires … }` gate).  Drives the session client + route guard emits.
   // A frozen pack keeps the client it was frozen with.
   const kitSource = kitFile("react", "src/api/client.ts");
-  const keyed = livePack ? withAttemptKeys(kitSource) : kitSource;
-  const kitClient = reach ? withVisitorReads(keyed) : keyed;
+  const kitClient = livePack ? withAttemptKeys(kitSource) : kitSource;
   out.set("src/api/client.ts", orgSwitch ? withTenantHeaders(kitClient) : kitClient);
   out.set(
     "src/api/client.params.ts",

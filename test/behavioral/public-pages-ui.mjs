@@ -155,11 +155,33 @@ export async function publicPagesProbe(browser, origin) {
   await check("an ended session leaves the public page up, as nobody, with its data", async () => {
     await page.goto(`${origin}/`);
     await page.getByText(/^hello (?!visitor)./).waitFor();
+    await page.getByRole("link", { name: "Notices", exact: true }).click();
+    await page.getByTestId("notices-list").getByText("fair on sunday", { exact: true }).waitFor();
+    await page.goBack();
+    await page.getByText(/^hello (?!visitor)./).waitFor();
     await expire();
+    // The page asks again as nobody: the dead cookie is gone from the request.
+    const again = page.waitForResponse(
+      async (r) =>
+        new URL(r.url()).pathname === "/api/notices" &&
+        r.status() === 200 &&
+        !/session=/.test((await r.request().allHeaders()).cookie ?? ""),
+    );
     await readAgain(page);
+    await again;
     await shown(page, "hello visitor").waitFor();
     await shown(page, "fair on sunday").waitFor();
     await page.getByTestId("sign-in").waitFor();
+  });
+  await check("what the ended session had read is not shown to the visitor", async () => {
+    // No answer comes for the list, so rows on it would be the ones read before.
+    const unanswered = (route) => new Promise(() => void route);
+    await page.route("**/api/notices*", unanswered);
+    await page.getByRole("link", { name: "Notices", exact: true }).click();
+    await page.getByTestId("notices-list").waitFor();
+    await page.waitForTimeout(1000);
+    await gone(page, "fair on sunday");
+    await page.unroute("**/api/notices*", unanswered);
   });
   await check("a dead session cookie does not keep a visitor off a public page", async () => {
     await expire();

@@ -3,9 +3,7 @@
 //   - `src/auth/AuthGate.tsx`  asks for sign-in before a closed page only, and
 //                              keeps a public page up for a visitor;
 //   - the `currentUser` binding of a file a visitor can have on screen, which is
-//     null while nobody is signed in;
-//   - `src/api/client.ts`      the kit client, which goes on reading as a visitor
-//                              once the session is over (`withVisitorReads`).
+//     null while nobody is signed in
 //
 // A ui without a public page has none of them: its gate stands around the app.
 
@@ -168,57 +166,4 @@ const primaryButton: CSSProperties = {
   cursor: "pointer",
 };
 `;
-}
-
-/** The kit client of a ui with public pages: a read the api refused because the
- *  session is over is made once more, now by a visitor, and the api decides
- *  whether a visitor may.  A write is not: its caller meant it as the user who
- *  was signed in.  Each anchor must be present: a kit edit that moves one fails
- *  generation here. */
-export function withVisitorReads(client: string): string {
-  const edits: ReadonlyArray<readonly [string, string]> = [
-    [
-      '    ...(HAS_AUTH_UI ? { credentials: "include" as const } : {}),\n    headers: {\n      "content-type"',
-      '    credentials: init?.credentials ?? "include",\n    headers: {\n      "content-type"',
-    ],
-    [
-      "let refreshInFlight: Promise<boolean> | null = null;\n",
-      "let refreshInFlight: Promise<boolean> | null = null;\n// The last renewal was refused, so the browser holds no session any more.\nlet sessionOver = false;\n",
-    ],
-    [
-      "      .then(() => true)\n",
-      "      .then(() => {\n        sessionOver = false;\n        return true;\n      })\n",
-    ],
-    [
-      "        if (err instanceof ApiError && err.status === 401) for (const l of endListeners) l();\n",
-      "        sessionOver = err instanceof ApiError && err.status === 401;\n        if (sessionOver) for (const l of endListeners) l();\n",
-    ],
-    [
-      `      path !== "/auth/refresh" &&
-      (await refreshSession())
-    ) {
-      return rawFetch(path, init);
-    }
-`,
-      `      path !== "/auth/refresh"
-    ) {
-      if (await refreshSession()) return rawFetch(path, init);
-      // A public page reads on as a visitor.  A write is not repeated: it was
-      // meant as the user who was signed in.
-      const reads = (init?.method ?? "GET") === "GET";
-      if (sessionOver && reads && path !== "/auth/me") {
-        return rawFetch(path, { ...init, credentials: "omit" });
-      }
-    }
-`,
-    ],
-  ];
-  let out = client;
-  for (const [anchor, text] of edits) {
-    if (!out.includes(anchor)) {
-      throw new Error(`internal: the api client kit lost its anchor ${JSON.stringify(anchor)}`);
-    }
-    out = out.replace(anchor, () => text);
-  }
-  return out;
 }
