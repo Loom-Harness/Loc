@@ -127,7 +127,7 @@ describe("a `with currentTenant` block runs only where the registry can be asked
     const hits = await firing(REMOTE, source({ registry, bill, second: beside("Bill", "b1") }));
     expect(hits.map((d) => [d.severity, d.source])).toEqual([["error", "S/other"]]);
     expect(hits[0]!.message).toContain("Move 'Bill' to the deployable that hosts 'Dir'");
-    expect(hits[0]!.message).toContain("make the event `tenantOwned`");
+    expect(hits[0]!.message).toContain("declare the event `is tenantOwned`");
   });
 
   it("admits it beside the registry, and the split without a block", async () => {
