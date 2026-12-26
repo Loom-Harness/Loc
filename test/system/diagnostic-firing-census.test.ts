@@ -2764,16 +2764,13 @@ system P {
       return xs.count
     }`),
 
-  // An integer literal the `INT` terminal cannot hold: `9007199254740993`
-  // reaches the AST as `…92`, so the value the author wrote is already gone
-  // before any emitter runs (M-T5.23).  The fixture writes it in a `derived`
-  // body — the position where it survived all the way into emitted source.
+  // An integer literal past int64, in a `derived` body.
   "loom.integer-literal-imprecise": `
 system S {
   subdomain D { context C has handlers {
     aggregate Thing has crud {
       name: string
-      derived big: long = 9007199254740993
+      derived big: long = 9223372036854775808
     }
   } }
   api Api has routes(of: D)

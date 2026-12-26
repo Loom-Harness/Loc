@@ -1945,6 +1945,7 @@ the conforming backends, and the fix that established it.
   | a `money` string outside node's grammar `^-?[0-9]+(\.[0-9]+)?$` — `"1.2.3"`, `"twelve"`, **`"12,50"`** | `Invalid decimal: "12,50"` |
   | a `money` string whose integer part overflows `NUMERIC(19,4)` | `Money out of range: "…"` |
   | an `int` literal outside int32 — `3000000000`, `-3000000000` | `Integer out of range` |
+  | a `long`, sent as its decimal digits, outside int64 — `"9223372036854775808"` | `Integer out of range` |
 
   The money grammar admits no grouping, no exponent, no leading `+` and no
   surrounding whitespace, so `"12,50"` is never 1250 and never 12.5.
@@ -1974,8 +1975,8 @@ the conforming backends, and the fix that established it.
   answers it at the converted `$.n` path. .NET's money parse is gated by
   `WireFormatException.IsMoneyGrammar`, a hand loop of node's regex, before a
   `TryParse` whose style admits only what the grammar does.
-- **Not part of the guarantee (named).** `long` keeps its ruled ceiling
-  (`D-LONG-AVG-DEFAULTS`: node refuses past 2^53−1, the others carry int64); a
+- **Not part of the guarantee (named).** `long` crosses the wire on node only
+  (`D-LONG-AVG-DEFAULTS`: the frozen backends refuse it at generation); a
   fractional value for an `int` is refused on every backend but its message is
   each framework's.
 - **Conforms.** node, dotnet, dapper, java, python, elixir, mikroorm.
@@ -2245,9 +2246,8 @@ the conforming backends, and the fix that established it.
   `ApiExceptionAdvice`; .NET renders `checked(...)`, mapped from
   `OverflowException` by `DomainExceptionFilter`. EF-query and Ecto-query
   filter renderings are unchecked (the database evaluates them).
-- **Not part of the guarantee (named).** `long` keeps its ruled node ceiling
-  (`D-LONG-AVG-DEFAULTS`): node refuses a `long` result past 2^53−1, the other
-  four past int64. The refusal carries no `errors[]` pointer.
+- **Not part of the guarantee (named).** The refusal carries no `errors[]`
+  pointer.
 - **Conforms.** node, dotnet, java, python, elixir.
 - **Provenance.** #3585 (owner ruling 2026-11-03). Tier: **static** —
   `test/generator/_expr/checked-int.test.ts`.

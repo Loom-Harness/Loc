@@ -86,7 +86,7 @@ it.
 | 6 | `D-WRITE-TX` | state + outbox + audit + provenance in one tx; dispatch after commit |
 | 7 | `D-CROSSTENANT-ACK` | `policy { deny on X }` is the acknowledgment; `allow global` stays refused |
 | 8 | `D-READ-SURFACE-ORDER` | re-verify, then projection masking, then the two small gates, then system reads |
-| 9 | `D-LONG-AVG-DEFAULTS` | declared 2^53 ceiling for `long`; projection `avg` over money retypes to `money` |
+| 9 | `D-LONG-AVG-DEFAULTS` | `long` is int64, a decimal string on the wire; projection `avg` over money retypes to `money` |
 | 10 | `D-DAPPER-ALTER` | build the ALTER path in phase ⑨; the widened refusal lands first |
 | 11 | `D-PROJECTION-IMPLICIT-SUB` | an `on(Event)` subscribes in-process with or without a channel |
 | 12 | `D-FIRST-ON-EMPTY` | `first` is partial and fails on empty; `firstOrNull` is total; **RS-36** minted — APPLIED (packet 2n) |

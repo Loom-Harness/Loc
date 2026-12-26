@@ -172,7 +172,7 @@ aggregate Box    has crud   // no plural declared: listBox, GET /box
 - Parsing is strict: `toInt()`, `toLong()`, `toDecimal()` and `toDate()` accept the plain format only, dates in ISO form.
 - `ParseError` is a built-in record with `input`, `expected` and `reason`; `expected` (`int`, `long`, `decimal`, `date`) and `reason` (`empty`, `malformed`, `outOfRange`) are built-in enums, so a `match` on them is checked for completeness.
 - Formatting methods are `padStart`, `padEnd`, `date.format(pattern)` and `decimal.format(places)`. A translation format code (a backtick string) in domain code is refused.
-- `money` travels as a decimal string, and a `long` beyond ±2^53 is refused where a JSON number would lose it.
+- `money` travels as a decimal string. A `long` is int64: a `bigint` in memory on node and its decimal digits in JSON (`{ "views": "120" }`), in both directions; `int` stays a JSON number. A field's declared type decides its form, so a `count` or a sum declared `int` is a number and one declared `long` is a string. A frozen target refuses a `long` on its wire.
 - Time zones come after `version 1`; a pre-filled `date` is the browser's local date.
 - The `bytes(max: N)` limit applies wherever the value persists: stored fields and outbox rows.
 - The reserved-names list holds only names the generated code binds: one curated table, refused by one `loom.*` code identically on every target. Names of the ambient platform (`Entity`, `Table`, `Query`, `Sort`, .NET's `File`, `Timer`, `Action`) stay legal; the generators import only what they use and qualify the rest. `aggregate User` is legal.

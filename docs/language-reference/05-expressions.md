@@ -921,7 +921,7 @@ The rules are one set, written once as the service's Loom operations, so every b
 | --- | --- |
 | `""` | `Empty` |
 | anything but the exact form — surrounding space, `+`, grouping (`1,5`), an exponent (`1e3`), `.5`, `5.`, a date not `yyyy-MM-dd` | `Malformed` |
-| int outside −2147483648…2147483647; long outside ±9007199254740991 (the largest integer every backend holds exactly); a decimal with more than 28 significant digits; a date that is no calendar day (`2026-02-29`, `2026-04-31`) or before year 1 | `OutOfRange` |
+| int outside −2147483648…2147483647; long outside int64 (−9223372036854775808…9223372036854775807); a decimal with more than 28 significant digits; a date that is no calendar day (`2026-02-29`, `2026-04-31`) or before year 1 | `OutOfRange` |
 
 Leading zeros are allowed and do not count toward a limit (`"007"` is 7), and `"-0"` is 0. A parse method on a nullable receiver needs the usual guard (`loom.nullable-receiver`); called with arguments, or outside a context (a page, an e2e body), it is `loom.intrinsic-parse`.
 

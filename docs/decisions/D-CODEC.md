@@ -16,14 +16,16 @@ per storable primitive, and `codecOf` resolves a declared type (optional,
 collection, id, enum, value object) onto it:
 
 - **Wire** (`WireEncoding`): `money` is a fixed-scale-4 decimal string with
-  the RS-42 grammar; `decimal` is a float64 number; `int` / `long` are integers
-  inside int32 / ±(2^53−1); `datetime` is ISO-8601 UTC at millisecond precision
+  the RS-42 grammar; `decimal` is a float64 number; `int` is an integer
+  inside int32; `long` is a string of decimal digits inside int64 (a frozen
+  target's in-body `long` keeps the number form, and it refuses one on its wire); `datetime` is ISO-8601 UTC at millisecond precision
   with no fraction on a whole second, truncated at ingress; `date` is
   `YYYY-MM-DD`.
 - **Column** (`ColumnType`): `money` is `NUMERIC(19,4)`, `decimal` is
   unbounded, `datetime` is `timestamptz`, `File` is a JSONB reference. The
   migrations builder reads it.
-- **Memory** (`MemoryHint`): what the in-memory value must hold exactly, and
+- **Memory** (`MemoryHint`): what the in-memory value must hold exactly (a
+  `long` is a `bigint` on node and in React), and
   whether arithmetic is exact decimal.
 - **Lineage** (`LineageEncoding`): every scalar is written in its wire
   encoding — `money` the RS-12 string (#3527), `decimal` the RS-24 number,

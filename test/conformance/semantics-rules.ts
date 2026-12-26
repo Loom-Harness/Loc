@@ -1904,7 +1904,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     conforms: ["node", "dotnet", "java", "python", "elixir"],
     provenance: [
       "#3585 (owner ruling 2026-11-03)",
-      "gated statically by test/generator/_expr/checked-int.test.ts; `long` keeps its ruled node ceiling of 2^53-1 (D-LONG-AVG-DEFAULTS) so a long result past it is refused on node only",
+      "gated statically by test/generator/_expr/checked-int.test.ts; both types' range is their declared one, int32 and int64 (D-LONG-AVG-DEFAULTS)",
     ],
     observedBy: ["wire", "emitted-text"],
     gates: [

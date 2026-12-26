@@ -12,6 +12,7 @@ import {
   instantWire,
   integerWire,
   lineageUsesWire,
+  longWire,
   MONEY_PRECISION,
   MONEY_SCALE,
   moneyIntegerDigits,
@@ -54,12 +55,21 @@ describe("scalar codecs — the cross-backend contract", () => {
     expect(c.memory).toEqual({ holds: "float64", exactArithmetic: true });
   });
 
-  it("int is int32 and long the 2^53−1 ceiling, both refused with one sentence (RS-42, D-LONG-AVG-DEFAULTS)", () => {
+  it("int is an int32 number and long an int64 string, both refused with one sentence (RS-42, D-LONG-AVG-DEFAULTS)", () => {
     expect(integerWire("int")).toMatchObject({ min: -2147483648, max: 2147483647 });
-    expect(integerWire("long")).toMatchObject({
-      min: -9007199254740991,
-      max: 9007199254740991,
+    expect(longWire()).toMatchObject({
+      form: "integer-text",
+      json: "string",
+      min: -9223372036854775808n,
+      max: 9223372036854775807n,
+      rangeMessage: "Integer out of range",
     });
+    const digits = new RegExp(longWire().grammar);
+    for (const ok of ["0", "-7", "9223372036854775807"]) expect(digits.test(ok), ok).toBe(true);
+    for (const bad of ["", "+1", "1.0", "1e3", " 1", "1,000"])
+      expect(digits.test(bad), bad).toBe(false);
+    // The number form a frozen target's in-body `long` keeps.
+    expect(integerWire("long")).toMatchObject({ min: -9007199254740991, max: 9007199254740991 });
     expect(integerWire("int").rangeMessage).toBe("Integer out of range");
     expect(scalarCodec("int").column).toEqual({ kind: "int" });
     expect(scalarCodec("long").column).toEqual({ kind: "bigint" });

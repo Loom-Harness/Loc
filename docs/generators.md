@@ -497,7 +497,7 @@ Form-input emission walks the field type:
 
 | Type | Mantine component | Notes |
 | --- | --- | --- |
-| `int` / `long` | `<NumberInput allowDecimal={false}>` | |
+| `int` | `<NumberInput allowDecimal={false}>` | A `long` renders on the `shadcn` pack only, as a text input of digits. |
 | `decimal` | `<NumberInput decimalScale={2} fixedDecimalScale>` | |
 | `money` | `<TextInput inputMode="decimal">` | Precise-decimal field — value is a `Decimal` from `decimal.js`; number-mode inputs lose precision via `1e10` notation. |
 | `string` / `guid` | `<TextInput>` | |

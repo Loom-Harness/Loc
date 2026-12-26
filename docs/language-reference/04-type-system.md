@@ -169,7 +169,7 @@ The four numeric types follow one cross-cutting contract (`docs/conformance-sema
 | Type | Column | JSON wire | Domain representation — node / dotnet / java / python / elixir |
 |---|---|---|---|
 | `int` | `INTEGER` | integer | `number` / `int` / `int` / `int` / integer |
-| `long` | `BIGINT` | integer | JS `number` (`bigint(…, { mode: "number" })`) / `long` / `long` / `int` / integer |
+| `long` | `BIGINT` | **string** of decimal digits (`"120"`) | `bigint` (`bigint(…, { mode: "bigint" })`) / — ; a frozen backend refuses a `long` on the wire |
 | `decimal` | `DECIMAL` | **number** (float64, lossy by design) | `number` / `System.Decimal` (→ `double` on the response) / `BigDecimal` (→ `double` on the response) / `float` (column `Decimal`) / `%Decimal{}` (→ `Decimal.to_float` on the response) |
 | `money` | `DECIMAL(19, 4)` | **string**, always 4 decimals (`"12.5000"`) | decimal.js `Decimal` / `decimal` / `BigDecimal` / `Decimal` / `%Decimal{}` |
 
@@ -184,33 +184,51 @@ field must carry the aggregation's own type; a mismatch is
 the DECLARED type is what every backend's coercion and the response schema are
 built from.
 
-**The `long` ceiling.** `long` persists as `BIGINT`, but its DECLARED contract is
-the **safe-integer range ±(2^53−1)** — the range every backend carries exactly,
-which the node backend's JS `number` representation is what bounds
-(`D-LONG-AVG-DEFAULTS`, `src/util/numeric-range.ts`). Enforced in two places, so
-a value outside it is refused rather than silently rounded:
+**`long` is int64.** Its range is −9223372036854775808…9223372036854775807, more
+than a JSON number holds exactly (±(2^53−1)), so it travels as its decimal
+digits (`D-LONG-AVG-DEFAULTS`, `longWire` in `src/ir/util/codec.ts`):
 
-- **at compile time** — an integer literal past the ceiling is
-  `loom.integer-literal-imprecise`. The `INT` terminal returns a JS `number`, so
-  `9007199254740993` was already `…92` before any emitter ran, and every target
-  emitted the rounded value;
-- **at the wire boundary** — the node request schema bounds an inbound `long`
-  (enforced, deliberately not published: .NET/java/elixir carry int64 and
-  publish the plain integer, and a node-only bound in the OpenAPI would make one
-  `.ddd` publish two contracts).
+```ddd
+aggregate Video has crud { title: string  views: long }
+```
 
-An integral **aggregate** (`sum(o.qty)`, `count()`) is range-checked the same
-way on every backend — `sum(int)` and `count(*)` are bigints in SQL, so the
-result routinely exceeds the declared row field's range, and a value that does
-not fit now fails the read on all five instead of wrapping (java), rounding
-(node) or shipping out of contract (elixir). Declare the row field `long` when a
-total can outgrow int32; that widening is admitted by
-`loom.projection-aggregate-type-mismatch`.
+::: tabs backend
+== node
+```ts
+// media/schema.ts
+views: bigint("views", { mode: "bigint" }).notNull(),
+// media-api/video.routes.ts — digits in, a bigint in the handler
+views: longSchema,
+// GET /api/videos/{id}
+{ "id": "…", "title": "Intro", "views": "9007199254740993" }
+```
+::: end
 
-Past the ceiling the four non-node backends still ACCEPT an inbound value and
-store it exactly, so a value written through java and read back through node
-rounds; lifting node's representation (BigInt / string wire) is the named
-follow-up if the ceiling ever pinches.
+- **The document** says `{ "type": "string", "format": "int64" }`, so moving a
+  field between `int` and `long` is a breaking change `ddd diff` reports.
+- **A request** that sends a JSON number for a `long`, or text that is no
+  integer, is a 422 at the field; so is an integer outside int64
+  (`Integer out of range`). Path and query parameters are read by the same rule.
+- **An integer literal** past ±(2^53−1) is a `long`; one past int64 is
+  `loom.integer-literal-imprecise`.
+- **Arithmetic** is exact and refuses a result outside int64
+  ([RS-48](../conformance-semantics.md)).
+- **React** (`shadcn`) holds a `bigint`, and a form field for one is a text input
+  of digits.
+- **A claim** of type `long` is read from a string of digits or from a JSON
+  number of at most 2^53−1, the forms identity providers write.
+- **A frozen target** holds and writes a JSON number, so a `long` that reaches
+  its wire (a field, a record, a parameter, a claim, page state) is
+  `loom.target-frozen-unsupported`. Inside one body, such as
+  `(b - a).toDays()`, a `long` works on every target.
+
+`File.size` is part of the fixed `FileRef` record and stays a JSON number.
+
+An integral **aggregate** (`sum(o.qty)`, `count()`) is a bigint in SQL. Its row
+field's declared type decides its range and its form: an `int` field is a JSON
+number and fails the read when the total outgrows int32, a `long` field is a
+string over int64. Declaring `long` for a total over `int` is the widening
+`loom.projection-aggregate-type-mismatch` admits.
 
 **Widening.** `int → long → decimal` is implicit (`isAssignable` in `type-system.ts`); `money` is a closed type that never joins the chain. Integral division widens to `decimal` (`5 / 2` is `2.5` on every backend, so `derived half: int = a / b` is a type error — declare it `decimal` or use `a.divTrunc(b)`); `+ - * %` stay int-preserving. Money arithmetic admits only `money ± money`, `money × {int|long|decimal}` (commutative) and `money ÷ {int|long|decimal}` — `total + rate` with `rate: decimal` is rejected (*Allowed for money: money ± money, money × {int|long|decimal}, money ÷ {int|long|decimal}*). Bare numeric literals promote to the typed position they sit in (`subtotal >= 0` with `subtotal: money`). The operator surface is [Expressions](05-expressions.md#arithmetic--widening).
 
