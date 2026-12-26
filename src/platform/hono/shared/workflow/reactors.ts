@@ -183,8 +183,6 @@ export function emitHandlerFn(
    *  construct as the workflow's command-route body (a reactor/starter body
    *  belongs to the same workflow). */
   opFragments?: OpFragment[],
-  /** `persistence: mikroorm` — the `db` handle is the EntityManager. */
-  usingMikro = false,
   records: ReadonlyMap<string, SentRecord> = new Map(),
   /** The level the reaction's transaction pins (`bodyIsolation`). */
   isolation?: IsolationLevel,
@@ -233,7 +231,7 @@ export function emitHandlerFn(
       `workflow: "${wf.name}", event_type: "${eventName}", key: __key`,
     );
     const legacy = "await __run.predatesTenants(__key)";
-    const fresh = allocateLiteral(wf, ctx, { usingMikro });
+    const fresh = allocateLiteral(wf, ctx);
     const stateType = workflowStateType(wf);
     if (trigger === "create") {
       // Load-or-allocate: a starter creates the instance if its key is new.

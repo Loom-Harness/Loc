@@ -40,12 +40,10 @@ system M {
   subdomain Ops {
     context Orders has handlers {
       aggregate Sweep { runId: string firedAt: datetime }
-      event SweepTick { sweep: Sweep id, at: datetime }
+      event SweepTick { at: datetime }
       channel Ticks { carries: SweepTick  retention: ephemeral }
       workflow SweepRun {
-        sweep: Sweep id
-        firedAt: datetime
-        create(t: SweepTick) by t.sweep { firedAt := t.at }
+        on(t: SweepTick) { let fired = t.at }
       }
     }
   }
@@ -189,13 +187,20 @@ system M {
   subdomain Ops {
     context Orders has handlers {
       aggregate Sweep is optimisticallyConcurrent { runId: string firedAt: datetime }
-      event SweepTick { sweep: Sweep id, at: datetime }
+      event SweepTick { at: datetime }
+      event SweepDue  { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       channel Ticks { carries: SweepTick  retention: ephemeral }
+      criterion EverySweep of Sweep = true
+      workflow SweepRead {
+        on(t: SweepTick) {
+          for s in Sweep.all(EverySweep, page: { offset: 0, limit: 100 }) { emit SweepDue { sweep: s.id, at: t.at } }
+        }
+      }
       workflow SweepRun persistedAs: eventLog {
         sweep: Sweep id
         firedAt: datetime
-        create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }
+        create(t: SweepDue) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }
         apply(r: SweepRan) { firedAt := r.at }
       }
     }

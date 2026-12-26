@@ -34,11 +34,9 @@
 // `dispatch<Record>` entry.  A scaffolded read declares `<Agg>Response` and its
 // body answers the entity; `normalizeHandlerReturn` maps the one to the other.
 //
-// 200-body typing: a handler that returns a SINGLE aggregate/entity types its 200
-// as that entity's `<Agg>Response`, imported from the aggregate's own routes file
-// (registered there once, so the spec keeps one `$ref`).  A plain scalar or a
-// declared record types its 200 too (`declaredAnswer`).  Any other return keeps
-// a loose schema.
+// 200-body typing: every answer declares the schema of its type (`answerZod`).  An
+// aggregate or part is its `<Entity>Response`, imported from the aggregate's own
+// routes file (registered there once, so the spec keeps one `$ref`).
 // ---------------------------------------------------------------------------
 
 import {

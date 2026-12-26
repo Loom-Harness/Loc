@@ -9,7 +9,7 @@ d: requires on POST /api/budgets/{id}/keep :: a gate is outside what the generat
 d: requires on POST /api/budgets/{id}/label :: a gate is outside what the generator evaluates: currentUser.role == "hr" && few(labels)
 d: requires on POST /api/budgets/{id}/spend :: a gate is outside what the generator evaluates: currentUser.role == "hr" && amount > 0
 d: requires on POST /api/budgets/{id}/update :: no claim values satisfy currentUser.role == "clerk" and currentUser.role == "hr"
-d: requires on POST /api/workflows/both :: no claim values satisfy currentUser.role == "hr" and currentUser.id == "carl"
+d: requires on POST /api/workflows/both :: no claim values satisfy currentUser.role == "hr" || (currentUser.isSystem && title == "standing") and currentUser.id == "carl"
 d: tenancy-floor on POST /api/budgets/{id}/keep :: a gate is outside what the generator evaluates: currentUser.role == "hr" && extras == null
 d: tenancy-floor on POST /api/budgets/{id}/label :: a gate is outside what the generator evaluates: currentUser.role == "hr" && few(labels)
 d: tenancy-floor on POST /api/budgets/{id}/spend :: a gate is outside what the generator evaluates: currentUser.role == "hr" && amount > 0

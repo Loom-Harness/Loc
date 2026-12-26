@@ -4,14 +4,16 @@
 // Reading any of these rows takes the `hr` role, so a file one of them holds is
 // answered to `hr` only; a file no row holds is answered to its uploader in any
 // role.  That difference tells whether the store found the holder.  `Emb` and
-// `Led` are shared data, which no role of a tenant may gate, so there a claim does.
+// `Led` are shared data, which no role of a tenant may gate, so there a claim does.  The gate
+// of `Led` names an enum, which the store then imports.
 system FileAccess {
   roles { hr staff }
-  user { id: string  tenantId: string  role: string  cleared: bool }
+  user { id: string  tenantId: string  role: string  cleared: bool  standing: Standing? }
   subdomain Core {
     tenancy using Org
     context Work has handlers {
       aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      enum Standing { trusted unknown }
       valueObject Attach { note: string  file: File }
 
       // One table per part and per list of values.
@@ -62,6 +64,17 @@ system FileAccess {
           send CreateEmb { title: "second", body: f }
         }
       }
+      // An event no save sends: a workflow, a handler and a hand-written handler
+      // each raise it themselves.
+      event Kept is tenantOwned { rel: Rel id  file: File }
+      workflow keep { create(rel: Rel id, file: File) { emit Kept { rel: rel, file: file } } }
+      commandHandler KeepIt(rel: Rel id, file: File) { emit Kept { rel: rel, file: file } }
+      commandHandler KeepByHand(rel: Rel id, file: File) extern;
+      projection KeptFile keyed by rel {
+        rel: Rel id
+        file: File?
+        on(e: Kept) { file := e.file }
+      }
       projection LedProof keyed by led {
         led: Led id
         proof: File?
@@ -72,11 +85,14 @@ system FileAccess {
         read Rel requires currentUser.role == hr
         read Doc requires currentUser.role == hr
         read Emb requires currentUser.cleared
-        read Led requires currentUser.cleared
+        read Led requires currentUser.cleared || currentUser.standing == trusted
       }
     }
   }
-  api WorkApi has routes(of: Core)
+  api WorkApi has routes(of: Core) {
+    route POST "/keep_it" -> Work.KeepIt
+    route POST "/keep_by_hand" -> Work.KeepByHand
+  }
   storage pg { type: postgres }
   storage uploads { type: localDisk }
   resource state { for: Work, kind: state, use: pg, shape: { Doc: document, Emb: embedded } }
@@ -105,4 +121,6 @@ language Domain {
   term DocPage { plural: DocPages }
   term EmbPage { plural: EmbPages }
   term holdTwice { plural: holdTwices }
+  term keep { plural: keeps }
+  term KeptFile { plural: KeptFiles }
 }

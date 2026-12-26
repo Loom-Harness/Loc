@@ -155,7 +155,7 @@ export const messages = {
   // declines to render a construct.  They are unusual in this catalog:
   // today they are attached at the EMISSION site (`giveUp()` in
   // `src/generator/_walker/give-up.ts` renders the code into the
-  // `loom:unrendered [<code>] …` comment) rather than raised as a
+  // `unrendered: [<code>] …` comment) rather than raised as a
   // diagnostic, because codegen has no diagnostic channel.  The wording
   // still lives here, for the one reason the catalog exists: the text a
   // user reads about a `loom.*` code must have exactly one home, whichever
@@ -469,6 +469,13 @@ export const messages = {
     `${p.owner}: an event-sourced workflow can't assign its own state directly ('${p.segments}').  Change state by emitting an event with a matching 'apply' clause.`,
   "loom.workflow-send-placement#handler": (p: { handler: unknown; what: unknown }) =>
     `handler '${p.handler}': \`${p.what}\` — only a workflow sends a command.  A handler changes its aggregates itself (it may send a \`query\`); to run another handler's write, start a workflow (emit an event, or route a command to a workflow \`create\`).`,
+  "loom.workflow-send-placement#reaction": (p: {
+    owner: unknown;
+    record: unknown;
+    workflow: unknown;
+  }) =>
+    `${p.owner}: 'send ${p.record}' starts workflow '${p.workflow}', and a reaction starts a workflow by event only. ` +
+    `'emit' an event here, and give '${p.workflow}' a 'create(e: <Event>) by e.<key>' that takes it.`,
   "loom.workflow-send-placement#outside": (p: { owner: unknown }) =>
     `a \`send\` sits in ${p.owner}, but only a workflow body or a handler sends.  Move it into a workflow's \`create\` or \`on\` body, or a handler (queries only).`,
   "loom.workflow-send-record#unknown": (p: { owner: unknown; record: unknown; context: unknown }) =>

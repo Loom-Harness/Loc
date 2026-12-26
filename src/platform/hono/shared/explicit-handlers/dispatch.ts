@@ -318,7 +318,7 @@ export function entryHandlerBody(
         }
         const value =
           leaf.arm.kind === "aggregate"
-            ? savedRow(leaf.arm.name, rendered, repoVarByAgg.get(leaf.arm.name)!)
+            ? savedRow(leaf.arm.name, leaf.value, rendered, repoVarByAgg.get(leaf.arm.name)!)
             : rendered;
         const arm = answeredArm(leaf, h, value, ctx);
         return [

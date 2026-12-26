@@ -61,6 +61,8 @@ interface Unit {
   db: Db | undefined;
   /** Undefined outside a transaction; its isolation level, or null for the default. */
   readonly level: string | null | undefined;
+  /** The transaction that took its place (`countsBefore`). */
+  turned?: Unit;
   /** The unit this one runs beside: on another database, or apart. */
   readonly beside: Unit | undefined;
   readonly others: Map<string, Unit>;
@@ -76,6 +78,8 @@ interface Entry {
   readonly id: object;
   /** The innermost open transaction: only what stands in it takes a call. */
   open: Unit | undefined;
+  /** Opens the transaction of a request that is still to count its caller. */
+  begin?: () => Promise<void>;
 }
 
 interface Apart {
@@ -122,8 +126,11 @@ class Handed<out Caller> {
 
 /** `within`, and every unit it runs beside: when one of them has ended, so has it. */
 function* standing(within: Unit): Generator<Unit> {
-  for (let u: Unit | undefined = within; u; u = u.beside) yield u;
+  for (let u: Unit | undefined = now(within); u; u = u.beside && now(u.beside)) yield u;
 }
+
+/** `u`, or the transaction that took its place. */
+const now = (u: Unit): Unit => u.turned ?? u;
 
 /** A store, a gated function or the `emit` of a hand-written body was used after the work
  *  it was opened for ended.  Its stack names which. */
@@ -135,9 +142,8 @@ export class LateStoreCall extends Error {
 
 class Work<out Caller> extends Handed<Caller> {
   readonly #connections: Connections;
-  /** Where its body stands: `#unit`, or a unit beside it that asked for its database. */
-  readonly #at: Unit;
-  readonly #unit: Unit;
+  readonly #stands: Unit;
+  readonly #within: Unit;
   readonly #delivery: Delivery;
 
   constructor(
@@ -149,10 +155,19 @@ class Work<out Caller> extends Handed<Caller> {
     asked?: () => Caller,
   ) {
     super(caller, asked);
-    this.#at = at;
+    this.#stands = at;
     this.#connections = connections;
     this.#delivery = delivery;
-    this.#unit = within;
+    this.#within = within;
+  }
+
+  get #unit(): Unit {
+    return now(this.#within);
+  }
+
+  /** Where its body stands: `#unit`, or a unit beside it that asked for its database. */
+  get #at(): Unit {
+    return now(this.#stands);
   }
 
   /** `work` itself, when this class made it: what inherits from one, or wraps one, does
@@ -165,6 +180,26 @@ class Work<out Caller> extends Handed<Caller> {
   static entry(work: Work<unknown>, late: string): object {
     if ([work.#unit, ...standing(work.#at)].some((u) => u.ended)) throw new LateStoreCall(late);
     return work.#unit.entry.id;
+  }
+
+  /** `work` on a unit of its own, and `turn`, which puts the transaction of another in
+   *  the place of that unit: whoever holds the first then works in the second. */
+  static turning<Caller>(work: Work<Caller>): {
+    readonly first: Work<Caller>;
+    readonly turn: (transaction: Work<Caller>) => void;
+  } {
+    const { entry, database, db, beside } = work.#unit;
+    const own = unit(entry, database, db, undefined, beside);
+    return {
+      first: new Work(work.#connections, work.caller, work.#delivery, own),
+      turn: (transaction) => {
+        own.turned = transaction.#unit;
+      },
+    };
+  }
+
+  static entered(work: Work<unknown>): Entry {
+    return work.#unit.entry;
   }
 
   /** Run one store call.  Only a store has a use for the handle: it is opaque
@@ -411,6 +446,50 @@ export async function withWork<Caller, T>(
   }
 }
 
+/** Run a `route` that counts its caller before it writes (`counted`), around which
+ *  `transact` opens the request's transaction.
+ *
+ *  The route starts on a `work` outside any transaction.  Once it has counted,
+ *  `transact` opens the transaction and the same `work` stands in it.  A count taken
+ *  inside would be lost on a rollback and would lock its counter row for the whole
+ *  request; one on a second connection beside the transaction can exhaust the pool.  A
+ *  route that ends without counting has its answer stored in a transaction all the
+ *  same. */
+export async function countsBefore<Caller>(
+  work: Work<Caller>,
+  transact: (route: (work: Work<Caller>) => Promise<void>) => Promise<void>,
+  route: (work: Work<Caller>) => Promise<void>,
+): Promise<void> {
+  const { first, turn } = Work.turning(work);
+  const entry = Work.entered(work);
+  let done: Promise<void> | undefined;
+  let opened: Promise<void> | undefined;
+  entry.begin = () =>
+    (opened ??= new Promise<void>((ready, failed) => {
+      done = transact((inner) => {
+        turn(inner);
+        ready();
+        return routed;
+      });
+      done.catch(failed);
+    }));
+  const routed = route(first);
+  // The route's failure is the transaction's to report.
+  await routed.catch(() => {});
+  entry.begin = undefined;
+  await (done ?? transact((inner) => {
+    turn(inner);
+    return routed;
+  }));
+}
+
+/** Take a route's `count` ahead of the request's transaction when one is waiting for
+ *  it, and as it stands otherwise. */
+export async function counted(work: Handed<unknown>, count: () => Promise<void>): Promise<void> {
+  await count();
+  await Work.entered(own(work)).begin?.();
+}
+
 /** Let every running call finish inside the transaction, where it still can, then
  *  end the unit.  Left running it would go on after the commit or the rollback, on a
  *  connection that is back in the pool.  True when there was one. */
@@ -440,8 +519,7 @@ function begin<T>(db: Db, level: string | undefined, body: (tx: Db) => Promise<T
   ) as Promise<T>;
 }
 
-/** The `work` of code that no entry hands one to yet.  It goes with the last such
- *  caller (#7878, step 10).
+/** The `work` of code that no entry hands one to.
  *
  *  Nothing bounds it, so it never ends, and every call is a unit of its own: two
  *  transactions side by side on one are two transactions.  `caller` is asked at each

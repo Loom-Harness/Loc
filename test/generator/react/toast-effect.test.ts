@@ -116,7 +116,7 @@ describe("React `toast()` effect", () => {
     // The extern conformance shim owns the name; what must not happen is the
     // built-in effect module landing in its place.
     const mod = files.get("web/src/lib/_extern/toast.ts")!;
-    expect(mod).toContain("AUTO-GENERATED shim");
+    expect(mod).toContain("export const toast: ToastFn = _impl;");
     expect(mod).not.toContain("export function toast(message: unknown): void {");
   });
 });

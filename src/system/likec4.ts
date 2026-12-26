@@ -60,7 +60,7 @@ export function buildC4Model(sys: DeclaredSystemIR): string {
   }
 
   return lines(
-    `// Loom architecture model (LikeC4) — generated from the IR, do not edit by hand.`,
+    `// Architecture model (LikeC4) — generated from the IR, do not edit by hand.`,
     `// System: ${sys.name}`,
     ``,
     `specification {`,
@@ -72,7 +72,7 @@ export function buildC4Model(sys: DeclaredSystemIR): string {
     ``,
     `model {`,
     `  ${sysId} = system ${quote(sys.name)} {`,
-    `    description 'Loom-generated system'`,
+    `    description 'Generated system'`,
     containers,
     hasBackend ? `    db = database 'PostgreSQL'` : null,
     rels.length > 0 ? `` : null,

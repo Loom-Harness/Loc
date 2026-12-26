@@ -110,7 +110,7 @@ describe("node per-row wire encoder — RS-12 (money) / RS-24 (decimal)", () => 
 
     const routes = get("/invoice.routes.ts");
     const start = routes.indexOf("export const InvoiceResponse = z.object({");
-    responseSchema = routes.slice(start, routes.indexOf("})", start));
+    responseSchema = routes.slice(start, routes.indexOf(`}).openapi("`, start));
   });
 
   /** What the client actually receives: the encoder's output through JSON. */
@@ -156,11 +156,13 @@ describe("node per-row wire encoder — RS-12 (money) / RS-24 (decimal)", () => 
     // The contract half: a change that moved BOTH the encoder and the schema to
     // a string decimal would still pass the value tests above — RS-24 says it
     // must not.
-    expect(responseSchema).toContain("amount: z.string(),");
+    expect(responseSchema).toContain('amount: z.string().openapi({ format: "decimal" }),');
     expect(responseSchema).toContain("taxRate: z.number(),");
-    expect(responseSchema).toContain("discount: z.string().nullish(),");
+    expect(responseSchema).toContain(
+      'discount: z.string().openapi({ format: "decimal" }).nullish(),',
+    );
     expect(responseSchema).toContain("surcharge: z.number().nullish(),");
-    expect(responseSchema).toContain("fees: z.array(z.string()),");
+    expect(responseSchema).toContain('fees: z.array(z.string().openapi({ format: "decimal" })),');
     expect(responseSchema).toContain("rates: z.array(z.number()),");
   });
 });

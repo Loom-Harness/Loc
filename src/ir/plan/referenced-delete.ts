@@ -3,7 +3,7 @@
 // A cross-aggregate `X id` column is a foreign key emitted `ON DELETE RESTRICT`
 // (`src/system/migrations-builder.ts`), so deleting a row another row still
 // names fails at the database.  A request that asked for that delete is
-// refused as `ReferencedInUse` — 409 by default, remappable through
+// refused as `Referenced` — 409 by default, remappable through
 // `httpStatus` — saying "<Agg> is still referenced and cannot be deleted.".
 //
 // Two request doors delete a row: the derived destroy route
@@ -28,7 +28,7 @@ import { sentHandler } from "./route-handler.js";
 
 /** The refusal a still-referenced delete answers at the request door. */
 export interface ReferencedDeleteAnswer {
-  /** The resolved `ReferencedInUse` status (409 unless `httpStatus` remaps it). */
+  /** The resolved `Referenced` status (409 unless `httpStatus` remaps it). */
   readonly status: number;
   readonly title: string;
   /** The problem `code` a client localizes the refusal by. */

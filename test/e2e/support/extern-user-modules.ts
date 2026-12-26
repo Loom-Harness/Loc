@@ -48,9 +48,9 @@ export function writeExternUserModules(outDir: string): number {
     // module path (relative to the shim directory) → the extern names it must export
     const byModule = new Map<string, string[]>();
     for (const file of fs.readdirSync(libDir)) {
-      if (!file.endsWith(".ts")) continue;
+      // Every module here is a shim or the signature beside it.
+      if (!file.endsWith(".ts") || file.endsWith(".signature.ts")) continue;
       const text = fs.readFileSync(path.join(libDir, file), "utf8");
-      if (!text.includes("AUTO-GENERATED shim")) continue;
       const m = shimImport.exec(text);
       if (!m) {
         // The shim's import line changed shape.  Silence here would let the

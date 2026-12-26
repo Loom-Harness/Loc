@@ -3,6 +3,7 @@
 // opt-in emission on and extract the tool-named names from the tree.  Runs on a
 // census worker thread, so its input and output are plain data.
 
+import { type CommentLeak, leaksInTree, referenceFolders } from "./comment-leak-scan.js";
 import { generateSystemFiles } from "./generate.js";
 import { type ToolNameHit, toolNamesInTree } from "./tool-name-scan.js";
 
@@ -16,7 +17,13 @@ export interface Case {
 }
 
 /** `null` for a source that does not generate standalone. */
-export type CaseNames = Map<string, ToolNameHit> | null;
+export type CaseNames = {
+  readonly names: Map<string, ToolNameHit>;
+  /** The comment-leak half (`comment-leak-scan.ts`), read off the same tree. */
+  readonly leaks: CommentLeak[];
+  readonly backends: number;
+  readonly apps: number;
+} | null;
 
 export async function toolNamesOfCase(c: Case): Promise<CaseNames> {
   let files: Map<string, string>;
@@ -27,5 +34,11 @@ export async function toolNamesOfCase(c: Case): Promise<CaseNames> {
     // fixture, a multi-file import graph) is ddd-source-census's business.
     return null;
   }
-  return toolNamesInTree(files, c.source);
+  const { backends, apps } = referenceFolders(files);
+  return {
+    names: toolNamesInTree(files, c.source),
+    leaks: leaksInTree(files, c.source),
+    backends: backends.length,
+    apps: apps.length,
+  };
 }

@@ -1,6 +1,6 @@
 # 22. Macros & the `has` clause
 
-A macro is a compile-time `has <Macro>(...)` clause that splices AST into its host declaration **before** lowering — it expands to ordinary `.ddd` you could have written by hand. The most instructive "output" of a macro is therefore the **expanded source**, not the target language: every macro has a source-equivalent, and the `unfold` refactor ejects it verbatim. This chapter covers the `has` invocation and its argument forms, the thirteen stdlib macros, the built-in *capabilities* they compose with, the `defineMacro` authoring surface, the macro validation gates, and `unfold`.
+A macro is a compile-time `has <Macro>(...)` clause that splices AST into its host declaration **before** lowering — it expands to ordinary `.ddd` you could have written by hand. The most instructive "output" of a macro is therefore the **expanded source**, not the target language: every macro has a source-equivalent, and the `unfold` refactor ejects it verbatim. This chapter covers the `has` invocation and its argument forms, the stdlib macros, the built-in *capabilities* they compose with, the `defineMacro` authoring surface, the macro validation gates, and `unfold`.
 
 > **Grammar:** `DeclHeader`, `MacroCall`, `MacroArg`, `MacroArgName`, `MacroArgValue` · **Pipeline:** macro expansion is phase ② (AST→AST), before scope/link · **Validators:** `loom.unknown-macro`, `loom.macro-word-mismatch`, `loom.removed-with-header`, `loom.macro-target-mismatch`, `loom.macro-arg-*`, `loom.macro-threw`, `loom.macro-escapes-host`, `loom.macro-non-ast-result`, `loom.capability-host-invalid` · **Source:** [`src/macros/`](../../src/macros/) · **Docs:** [`../scaffold-macros.md`](../scaffold-macros.md), [`../macro-api.md`](../macro-api.md)
 
@@ -33,13 +33,13 @@ A macro arg is `name: value`. The grammar admits five value shapes (`MacroArgVal
 | string | `"…"` | `of: "Order"` | project-local macros |
 | bool | `true` / `false` | `updateOnly: true` | `crud` |
 | int | `42` | `depth: 2` | project-local macros |
-| ref | bare `ID` | `of: Sales` | `scaffoldSubdomain(of:)` |
-| ref-list | `[ID, ID, …]` | `subdomains: [Sales]` | `scaffold(subdomains:)` |
+| ref | bare `ID` | `of: Sales` | `routes(of:)` |
+| ref-list | `[ID, ID, …]` | `of: [SalesApi]` | `pages(of:)` |
 
 Ref / ref-list values are **bare identifiers**, not Langium cross-references — macro expansion runs before linking, so the expander resolves them against a document-wide inventory it builds itself (`MacroArgValue` in [`ddd.langium`](../../src/language/ddd.langium)). A macro declares each param's `kind` and, optionally, a `default`. A param is **optional** when it has a `default`, is a `refList` (it defaults to `[]`), or is a `ref` marked `optional`; anything else is required and its absence raises `loom.macro-arg-missing`. The stdlib only exercises bool / ref / ref-list; string and int are grammar-supported for project-local macros.
 
 ```ddd
-ui WebApp has scaffold(subdomains: [Sales], aggregates: [Product]) { }
+ui WebApp has pages(of: [SalesApi, CatalogApi]), home { }
 //                      └─ ref-list ───────┘  └─ ref-list ───────┘
 aggregate Order has crud(updateOnly: true) { reference: string }
 //                           └─ bool ────────┘
@@ -52,7 +52,7 @@ The macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), registered 
 | Macro | Target | Params | Emits |
 |---|---|---|---|
 | `crud` | `aggregate` | `updateOnly: bool = false` | `update(...)` + canonical `create(...)` + `destroy {}` |
-| `softDelete` | `aggregate` | — | `softDelete()` / `restore()` operations |
+| `softDelete` | `aggregate` | — | `softDelete()` / `restore()` operations, and `is softDeletable` when missing |
 | `softDelete` | `context` | — | `is softDeletable` + `has softDelete` on every child aggregate |
 | `dashboard` | `context` | — | one singleton query-time `projection` per aggregate (row count + a sum per numeric/money field, and a per-day series when a date field exists) |
 | `handlers` | `context` | — | the contract records (`command`/`query`/`response`) + a `commandHandler`/`queryHandler` per operation, create, find and get-by-id read, a `can<Op><Agg>` permission query per operation whose gates read no parameter, and an unrouted `List<Aggs>` paged handler per single-table relational aggregate |
@@ -61,10 +61,10 @@ The macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), registered 
 | `routes` | `api` | `of: Subdomain` | one `route` per handler `handlers` emits for the subdomain |
 | `pagedRoute` | `api` | `of: Criterion \| Retrieval` | the `GET …/projections/<read>` route binding to `pagedHandler`'s handler |
 | `getRoute` | `api` | `of: Criterion \| Aggregate`, `key?: string` | the `GET /<aggs>/<read>` route binding to `getHandler`'s handler — the URL a declared find of that name had |
-| `pages` | `ui` | `of: [Api, …]` (apis only) | List / New / Detail pages for every aggregate the apis route, reading through the apis' operations, and the ui's `frame:` |
-| `home` | `ui` | — | the Home page at `/`, linking the ui's list pages, and the workflows index |
+| `pages` | `ui` | `of:` (a list of apis) | List / New / Detail pages per routed aggregate (one `area` each), the start form and instance pages per workflow, the ui's `frame:` |
+| `home` | `ui` | (none) | the Home page at `/`, and WorkflowsIndex when a page starts a workflow |
 | `sharing` | `aggregate` | `partners?: Aggregate` | the share aggregate, its events and policies (needs a tenancy) |
-| `scaffold` | `ui` | `subdomains:`, `contexts:`, `aggregates:`, `workflows:` (all ref-lists) | Home / WorkflowsIndex singletons + delegates to the composers below |
+| `scaffold` (frozen uis only, with the four below) | `ui` | `subdomains:`, `contexts:`, `aggregates:`, `workflows:` (all ref-lists) | Home / WorkflowsIndex singletons + delegates to the composers below |
 | `scaffoldSubdomain` | `ui` | `of: Subdomain` | one `scaffoldContext` per context in the subdomain |
 | `scaffoldContext` | `ui` | `of: BoundedContext` | one `scaffoldAggregate` / `scaffoldWorkflow` per member |
 | `scaffoldAggregate` | `ui` | `of: Aggregate` | List / New / Detail pages for the aggregate (one `area`) |
@@ -162,19 +162,19 @@ const UpdateProductRequest = z.object({
 
 ## `softDelete` / `softDeletable`
 
-Soft delete is split deliberately: the **state + read filter** ship as the built-in `capability softDeletable` (`isDeleted: bool`, `deletedAt: datetime?`, and `filter !this.isDeleted`); the `softDelete` **macro** adds only the two **operations**. A capability is a pure mixin, so compose them — `is softDeletable, has softDelete`.
+Soft delete is split deliberately: the **state + read filter** ship as the built-in `capability softDeletable` (`isDeleted: bool`, `deletedAt: datetime?`, and `filter !this.isDeleted`); the `softDelete` **macro** adds the two **operations**, and applies the capability when the aggregate, its context or its base does not have it. `is softDeletable has softDelete` writes the pair out and generates the same.
 
 ::: tabs macro
 == written
 ```ddd
 context Sales {
-  aggregate Order is softDeletable, optimisticallyConcurrent has softDelete { reference: string }
+  aggregate Order is optimisticallyConcurrent has softDelete { reference: string }
 }
 ```
 == expanded (unfolding `softDelete` only)
 ```ddd
 context Sales {
-  aggregate Order is softDeletable, optimisticallyConcurrent {   // the capability stays — unfold ejects one call
+  aggregate Order is optimisticallyConcurrent, softDeletable {   // the macro wrote the missing capability
     reference: string
 
     operation softDelete() {
@@ -232,9 +232,23 @@ context Billing is softDeletable {   // ← fans the capability to every aggrega
 ```
 ::: end
 
-## `scaffold` family — UI
+## `pages(of: [Api])` and `home` — UI
 
-The UI scaffold family synthesises pages from a domain. It is composable end to end: the top-level `scaffold` (target `ui`) fans out to per-element composers, which fan out to leaves. `scaffoldAggregate` / `scaffoldWorkflow` are the **leaves**; everything above delegates via `invokeMacro`. An `abstract aggregate` base is skipped by the leaf (it owns no table/routes — only its concrete `extends` subtypes get pages), and a workflow that is event-triggered-only gets no form page (it has no command route to bind).
+`has pages(of: [SalesApi]), home` builds a ui's pages from the apis it calls: every aggregate an api routes gets its `area` with List, New and Detail, and every workflow the form that starts it and the pages of its instances, where the api routes them. The pages read and write through the api's operations.
+
+```ddd
+ui WebApp has pages(of: [SalesApi]), home { }
+```
+```tsx
+// src/pages/orders/list.tsx (excerpt)
+const orders = useOrderList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
+```
+
+An api with explicit routes gives only the workflow pages it lists. `home` reads the pages the ui has, so it stays the same when `pages` is unfolded. On React with `shadcn` these are the only macros that build pages: `has scaffold(…)` is `loom.removed-scaffold`, and its quick fix writes the new line.
+
+## `scaffold` family — frozen uis
+
+A ui a frozen target renders calls no api, so it keeps the macros that build pages from the domain. The UI scaffold family synthesises pages from a domain. It is composable end to end: the top-level `scaffold` (target `ui`) fans out to per-element composers, which fan out to leaves. `scaffoldAggregate` / `scaffoldWorkflow` are the **leaves**; everything above delegates via `invokeMacro`. An `abstract aggregate` base is skipped by the leaf (it owns no table/routes — only its concrete `extends` subtypes get pages), and a workflow that is event-triggered-only gets no form page (it has no command route to bind).
 
 Unfold is **one level only** — `scaffold(subdomains: [Sales])` does not flatten to pages; it reveals the next composer down plus the singleton pages emitted directly. Drill into a single `scaffoldAggregate` to materialise just its pages as source while leaving the rest of the UI under the macro.
 

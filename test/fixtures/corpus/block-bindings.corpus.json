@@ -1,0 +1,46 @@
+{
+  "title": "blocks side by side that bind one name (`with` blocks, `if` and `match` arms, loops) each act on and store their own row",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/orgs": "autoFindAll",
+      "route:GET /api/orgs/{id}": "getById",
+      "route:POST /api/orgs": "create",
+      "route:POST /api/notes/{id}/try_mark": "domainOp"
+    }
+  },
+  "authzGate": {
+    "//": "The two harness identities share a tenant.  The fixture's own `test e2e` arms refuse a clerk the create, the operation and the handler, and show another tenant none of the notes.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/notes": "tenancyProvenByFixture",
+    "getById GET /api/notes/{id}": "tenancyProvenByFixture",
+    "destroy DELETE /api/notes/{id}": "tenancyProvenByFixture",
+    "operation POST /api/notes/{id}/mark": "tenancyProvenByFixture",
+    "operation POST /api/notes/{id}/try_mark": "tenancyProvenByFixture",
+    "find GET /api/notes": "tenancyProvenByFixture",
+    "explicitHandler POST /api/either": "tenancyProvenByFixture",
+    "explicitHandler POST /api/arms": "tenancyProvenByFixture",
+    "explicitHandler POST /api/loops": "tenancyProvenByFixture",
+    "explicitHandler POST /api/after": "tenancyProvenByFixture",
+    "explicitHandler POST /api/hidden": "tenancyProvenByFixture",
+    "explicitHandler POST /api/remove": "tenancyProvenByFixture",
+    "explicitHandler GET /api/notes/{id}": "tenancyProvenByFixture",
+    "explicitHandler POST /api/notes/{id}/mark": "tenancyProvenByFixture",
+    "explicitHandler POST /api/notes/{id}/try_mark": "tenancyProvenByFixture",
+    "explicitHandler DELETE /api/notes/{id}": "tenancyProvenByFixture",
+    "explicitHandler GET /api/notes": "tenancyProvenByFixture"
+  }
+}

@@ -257,7 +257,7 @@ describe.skipIf(!ENABLED)(
           );
           const proj = path.join(outDir, "api");
           const repo = readGen(proj, "product.repository.ts");
-          expect(repo).toContain("async getBySku(sku: string): Promise<StoredProduct>");
+          expect(repo).toContain("async getBySku(sku: string): Promise<LoadedProduct>");
           expect(repo).toContain("async findByRegionAndName(region: string, name: string)");
           await linkDependencies(proj);
           await sh("npx tsc --noEmit", { cwd: proj, timeout: STEP_TIMEOUT });

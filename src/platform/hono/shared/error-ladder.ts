@@ -17,6 +17,7 @@ import {
   PG_UNIQUE_VIOLATION,
 } from "../../../generator/_persistence/pg-sqlstate.js";
 import { databaseUnavailableArmLines } from "../../../generator/typescript/database-unavailable-arm.js";
+import { indexRowTooLargeArm } from "../../../generator/typescript/index-row-arm.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
@@ -261,6 +262,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
     `      return problem(${internal}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
   );
   lines.push(`    }`);
+  lines.push(...indexRowTooLargeArm(named));
   // A fault the framework raised itself (a malformed JSON body at 400) is a
   // client fault, not a server one.
   lines.push(`    if (err instanceof ${T.HTTPException}) {`);

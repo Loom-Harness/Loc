@@ -26,7 +26,7 @@ system EmbOpt {
 
   test e2e "embedded aggregate with an unset optional single containment round-trips" against d {
     let o = ShopApi.createOrder(customer: "acme")
-    ShopApi.addLineOrder(id: o.id, sku: "A1", qty: 3)
+    ShopApi.addLine(id: o.id, sku: "A1", qty: 3)
     let read = ShopApi.getOrderById(id: o.id)
     expect(read.customer).toBe("acme")
     expect(read.lines.length).toBe(1)

@@ -34,7 +34,7 @@ system ExternCaller {
           with currentTenant = cmd.org { send HoldParcel { parcel: cmd.parcel, how: "ship" } }
         }
       }
-      commandHandler Put(item: string, how: string): Parcel id requires currentUser.id != "" extern;
+      commandHandler Put(item: string, how: string): Parcel id extern requires currentUser.id != "";
     }
   }
   api PostApi has routes(of: Core) {

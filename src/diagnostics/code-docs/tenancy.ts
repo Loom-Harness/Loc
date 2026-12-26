@@ -59,6 +59,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.share-host-bypass": "17-auth.md#sharing--shareable",
   "loom.share-create-ungated": "17-auth.md#sharing--shareable",
   "loom.tenantless-tenant-work": "17-auth.md#tenant-less-bodies",
+  "loom.tenant-loop-placement": "17-auth.md#tenant-less-bodies",
+  "loom.tenant-loop-field": "17-auth.md#tenant-less-bodies",
   "loom.with-provider": "17-auth.md#the-with-statement",
   "loom.with-placement": "17-auth.md#the-with-statement",
   "loom.with-operation": "17-auth.md#the-with-statement",

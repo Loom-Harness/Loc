@@ -324,6 +324,7 @@ function routeHead(r: RouteFacts): string[] {
       { kind: "workflowStart", owner: { workflow: wf.name } },
       "    ",
       r.level,
+      facadeCreate(wf)?.rateLimit !== undefined,
     ),
   );
   out.push(`    request: {`);
@@ -505,10 +506,7 @@ function routeWrites(r: RouteFacts): string[] {
   if (inTx) head.push(openTransaction("    "));
   head.push(...stores.open(repos, bodyInd));
   if (corrParam) {
-    const fresh = allocateLiteral(wf, ctx, {
-      keyExpr: corrParam.name,
-      usingMikro: r.usingMikro,
-    });
+    const fresh = allocateLiteral(wf, ctx, { keyExpr: corrParam.name });
     head.push(
       `${bodyInd}const state: ${workflowStateType(wf)} = (await ${run}.load(${corrParam.name})) ?? ${fresh};`,
     );

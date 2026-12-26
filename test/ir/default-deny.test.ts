@@ -352,7 +352,7 @@ describe("default-deny — route-bound explicit handlers", () => {
   it("tells an ungated `extern` handler where its gate goes", async () => {
     const errs = await denyErrors(handlerSys({ gate: "", extern: true }));
     const msg = errs.find((m) => m.includes("CancelOrder"))!;
-    expect(msg).toContain("`requires <expr> extern;`");
+    expect(msg).toContain("`extern requires <expr>;`");
   });
 
   it("accepts an `extern` handler whose gates-only body declares a gate", async () => {

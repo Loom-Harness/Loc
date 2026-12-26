@@ -219,12 +219,12 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     // the SAME wire constraints as create, mirroring the server DTO, so the
     // client form validates an update as strictly as a create.  The contract
     // carries the rules that read only this operation's body.
-    const opName = upperFirst(op.opName ?? "");
+    const base = publicOps.find((p) => p.name === op.opName)?.baseName ?? "";
     const body = op.params.filter((p) => p.location === "body");
     const optional = new Set(op.optionalParams ?? []);
     lines.push(
       ...emitObjectWithRefines(
-        `${opName}${agg.name}Request`,
+        `${base}Request`,
         body.map((p) => ({
           name: p.name,
           optional: optional.has(p.name) || isOptionalRequest(p.type),
@@ -238,11 +238,9 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
         new Set(body.map((p) => p.name)),
       ),
     );
-    lines.push(
-      `export type ${opName}${agg.name}Request = z.infer<typeof ${opName}${agg.name}Request>;`,
-    );
+    lines.push(`export type ${base}Request = z.infer<typeof ${base}Request>;`);
     if (body.some((p) => formStateDiffers(p.type, agg.scope))) {
-      lines.push(...dualTypeAliases(`${opName}${agg.name}`));
+      lines.push(...dualTypeAliases(base));
     }
   }
   lines.push("");
@@ -346,7 +344,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   let emittedUnionResponse = false;
   for (const op of agg.operations) {
     if (!op.union) continue;
-    lines.push(...emitOperationUnionResponse(op.name, agg.name, op.union, agg.errorRecord));
+    lines.push(...emitOperationUnionResponse(op.baseName, op.union, agg.errorRecord));
     emittedUnionResponse = true;
   }
   // Only separate the union-response block from the Hooks section when one was
@@ -476,15 +474,13 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
       // caller that does not hold the id where the hook is hoisted (an action's parameter).
       const hookId = perCall ? "vars.id" : ID;
       const fnId = perCall ? "id" : ID;
-      lines.push(
-        `export function use${upperFirst(op.name)}${agg.name}${perCall ? "At()" : `(${idParam})`} {`,
-      );
+      lines.push(`export function use${op.baseName}${perCall ? "At()" : `(${idParam})`} {`);
       lines.push(`  const queryClient = useQueryClient();`);
       lines.push(`  return useMutation({`);
       lines.push(
         perCall
-          ? `    mutationFn: async ({ id, input }: { id: string; input: ${upperFirst(op.name)}${agg.name}Request }) => {`
-          : `    mutationFn: async (input: ${upperFirst(op.name)}${agg.name}Request) => {`,
+          ? `    mutationFn: async ({ id, input }: { id: string; input: ${op.baseName}Request }) => {`
+          : `    mutationFn: async (input: ${op.baseName}Request) => {`,
       );
       // F-023 — the optimistic-concurrency precondition.  The version comes from
       // the by-id query cache, which is the row the user is LOOKING AT: the same
@@ -505,7 +501,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
         lines.push(
           `      const response = await api.post(\`/${tag}/\${pathSegment(${fnId})}/${opSnake}\`, input${occArg});`,
         );
-        lines.push(`      return ${upperFirst(op.name)}${agg.name}Response.parse(response);`);
+        lines.push(`      return ${op.baseName}Response.parse(response);`);
       } else {
         lines.push(
           `      await api.post(\`/${tag}/\${pathSegment(${fnId})}/${opSnake}\`, input${occArg});`,
@@ -530,7 +526,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
       // A page's `can <Api>.<write>(id)` passes the route id, which is absent
       // until the route matches; `enabled` holds the query until it is there.
       const probeIdParam = isVueQuery ? idParam : "id: string | undefined";
-      lines.push(`export function useCan${upperFirst(op.name)}${agg.name}(${probeIdParam}) {`);
+      lines.push(`export function useCan${op.baseName}(${probeIdParam}) {`);
       lines.push(`  return useQuery({`);
       // Vue: reactive options, so a getter id re-keys (and enables) the
       // probe once the record it reads has loaded.
@@ -673,12 +669,12 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
  *  it exists so the arm binding + reification cast typecheck).  Emitted after
  *  the aggregate's response schemas so `<Agg>Response.extend(…)` resolves. */
 export function emitOperationUnionResponse(
-  opName: string,
-  aggName: string,
+  /** The operation's base name. */
+  base: string,
   variants: readonly TypeIR[],
   errorRecord: FrontendAggregate["errorRecord"],
 ): string[] {
-  const name = `${upperFirst(opName)}${aggName}Response`;
+  const name = `${base}Response`;
   const member = (v: TypeIR): string => {
     const tag = variantTag(v);
     const literal = `type: z.literal(${JSON.stringify(tag)})`;

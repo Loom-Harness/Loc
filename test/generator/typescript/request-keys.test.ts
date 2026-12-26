@@ -130,7 +130,11 @@ async function load(): Promise<Middleware> {
     "hono/factory": { createMiddleware: (m: Middleware) => m },
     "hono/route": { matchedRoutes: () => [] },
     "hono/utils/handler": { findTargetHandler: () => undefined },
-    "../platform/route-isolation": { declaredIsolation: () => level },
+    "../platform/route-isolation": {
+      declaredIsolation: () => level,
+      declaresCount: () => false,
+    },
+    "../platform/work": { countsBefore: () => undefined },
     "../platform/auth/callers": { holdWork: () => {}, requestWork: () => work },
     "../platform/effect-keys": run("d/platform/effect-keys.ts", { "node:crypto": crypto }),
     "../platform/problem-details": { frameworkProblemFields: () => ({}) },

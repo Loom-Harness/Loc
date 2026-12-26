@@ -425,7 +425,7 @@ subdomain Sales {
 
     // The signature is the contract; the impl is yours.  The body, when
     // there is one, holds only the `requires` gates checked before it runs.
-    commandHandler PlaceOrder(code: string): Order id requires code != "" extern;
+    commandHandler PlaceOrder(code: string): Order id extern requires code != "";
     queryHandler   GetQuote(sku: string): string extern;   // external read-projection
   }
 }
@@ -663,6 +663,23 @@ A row that belongs to a tenant is changed and stored by a caller of that tenant 
 handler a workflow runs twice, the second time inside `with currentTenant = …`, gets a
 500 with `this row belongs to another tenant than the one the caller works in` for a row
 it kept from its first call.
+
+A query handler that answers `T paged` builds the page itself, so its request also
+carries what the caller asked for: `page` and `pageSize` (bounded and defaulted as on
+a generated paged route), `sort` (any text, `""` by default) and `dir` (`"asc"`,
+`"desc"` or `""`). The route parses and publishes them as query parameters, and the
+page goes out as the body returned it. A field of one of those names that the handler
+or its record declares is the author's own. Only `platform: node` renders it; the
+frozen backends refuse such a handler (`loom.target-frozen-unsupported`).
+
+```ddd
+query QuotesUpTo { most: int }
+queryHandler QuoteList(q: QuotesUpTo): Quote paged extern;
+```
+
+```ts
+export type QuoteListRequest = { most: number; page: number; pageSize: number; sort: string; dir: string };
+```
 
 Use it when the *whole* handler is an outbound call (a payment gateway, a quote
 service, an external search) rather than a DSL-expressible load→mutate→save. For

@@ -51,12 +51,12 @@ function unwrapType(t: TypeIR): TypeIR {
 
 /** True when hard-deleting one of these aggregates can trip a Postgres
  *  `foreign_key_violation` (SQLSTATE 23503) — i.e. the project needs the
- *  still-referenced → `ReferencedInUse` (409 by default) arm.
+ *  still-referenced → `Referenced` (409 by default) arm.
  *
  *  A cross-aggregate `X id` field becomes a FK column with `ON DELETE RESTRICT`
  *  (`src/system/migrations-builder.ts`), so deleting a row another aggregate
  *  still points at fails at the database.  Every backend answers that with the
- *  resolved `ReferencedInUse` status instead of leaking a 500 — except java,
+ *  resolved `Referenced` status instead of leaking a 500 — except java,
  *  which gated its whole `DataIntegrityViolationException` advice on
  *  `unique (...)` keys, so a model with a reference and no unique key answered
  *  500 where the other four answered 409.  This predicate is that arm's own
