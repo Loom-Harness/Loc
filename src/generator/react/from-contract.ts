@@ -541,7 +541,7 @@ export function generateReactFromContract(
   // via the per-action FieldMap instance the form walker passes in.
   // See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/frontend-acl.md.
   out.set("src/lib/strict-field-map.ts", REACT_LIB_STRICT_FIELD_MAP_TS);
-  out.set("src/lib/apply-server-errors.ts", reactLibApplyServerErrorsTs(i18nEnabled));
+  out.set("src/lib/apply-server-errors.ts", reactLibApplyServerErrorsTs(i18nEnabled, livePack));
   out.set("src/lib/form-failure.tsx", REACT_LIB_FORM_FAILURE_TSX);
   if (livePack) out.set(READ_FAILURE_PATH, reactLibReadFailureTsx(i18nEnabled));
   out.set(REFUSAL_TOAST_PATH, reactRefusalToast(pack, livePack));

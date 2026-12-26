@@ -34,15 +34,10 @@ export function isServerFailure(error: unknown): boolean {
   return status === undefined || status >= 500;
 }
 
-/** The sentence for a failed read.  A proxy answers 502 or 504 for a server it
- *  cannot reach. */
+/** The sentence for a failed read: a refused submit's, by the same rule. */
 function readFailureText(error: unknown): string {
-  const status = statusOf(error);
-  if (status !== undefined && status !== 502 && status !== 504) {
-    const failure = classifySubmitFailure(error);
-    if (failure.kind === "form") return failure.message;
-  }
-  return ${chromeText("unreachable", i18n)};
+  const failure = classifySubmitFailure(error);
+  return failure.kind === "form" ? failure.message : ${chromeText("unreachable", i18n)};
 }
 
 /** A failed read, said in words, with a way to ask again. */

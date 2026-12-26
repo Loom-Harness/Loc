@@ -7,7 +7,7 @@
 
 import { PROBLEM_KEY_TS, submitFailureTs } from "../_frontend/error-codes.js";
 import { MONEY_SCHEMA_TS } from "../_frontend/money-schema.js";
-import { LIVE_STATUS_PROBLEM_CODE } from "../_frontend/submit-failure.js";
+import { LIVE_STATUS_PROBLEM_CODE, PROXY_OUTAGE_STATUSES } from "../_frontend/submit-failure.js";
 import { sourceText } from "../_i18n/source-text.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
 
@@ -67,7 +67,7 @@ export type StrictFieldMap<TPayload, TFormState> = {
  * `t` is the app's catalog lookup; without it the English `detail` /
  * `message` the server sent is shown as-is.
  */
-export function reactLibApplyServerErrorsTs(i18n: boolean): string {
+export function reactLibApplyServerErrorsTs(i18n: boolean, live = false): string {
   const tImport = i18n ? 'import { t } from "../i18n";\n' : "";
   const tLocal = i18n
     ? ""
@@ -113,7 +113,7 @@ export function localizeProblem(code: string, fallback: string, params?: Record<
   }
 }
 
-${submitFailureTs(i18n, LIVE_STATUS_PROBLEM_CODE)}
+${submitFailureTs(i18n, LIVE_STATUS_PROBLEM_CODE, live ? PROXY_OUTAGE_STATUSES : [])}
 /** Show what a failed submit answered: each field error under its field, or
  *  ONE message on the form (\`FormFailure\`); nothing is shown outside it. */
 export function applyServerErrors<TPayload, TFormState extends FieldValues>({

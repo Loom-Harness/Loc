@@ -118,6 +118,8 @@ export function issueCatalogParams(issue: { params?: Record<string, unknown> }):
 export function submitFailureTs(
   i18n: boolean,
   statusCodes: Readonly<Record<number, string>> = STATUS_PROBLEM_CODE,
+  /** The statuses that mean a proxy found no server. */
+  outages: readonly number[] = [],
 ): string {
   const unreachableEnglish = FORM_CHROME[chromeKey(UNREACHABLE_CHROME)] ?? "";
   const unreachable = i18n
@@ -187,7 +189,16 @@ export function classifySubmitFailure(error: unknown): SubmitFailure {
     errors?: unknown;
   };
   if (failure.status === 422 && Array.isArray(problem.errors) && problem.errors.length > 0) return { kind: "fields" };
-  const code = typeof problem.code === "string" && problem.code ? problem.code : (STATUS_PROBLEM_CODE[failure.status] ?? FALLBACK_PROBLEM_CODE);
+${
+  outages.length > 0
+    ? `  // A proxy answers these for a server it cannot reach; a server that answers
+  // one itself names its problem.
+  if (${JSON.stringify(outages)}.includes(failure.status) && !problem.code) {
+    return { kind: "form", message: ${unreachable} };
+  }
+`
+    : ""
+}  const code = typeof problem.code === "string" && problem.code ? problem.code : (STATUS_PROBLEM_CODE[failure.status] ?? FALLBACK_PROBLEM_CODE);
   const english =
     (typeof problem.detail === "string" && problem.detail) ||
     (typeof problem.title === "string" && problem.title) ||

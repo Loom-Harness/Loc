@@ -98,6 +98,17 @@ export async function visitorProbe(browser, origin) {
   await byId("tasks-new-input-owner").click({ timeout: 5_000 });
   await byId(`tasks-new-input-owner-option-${owner.id}`).waitFor({ timeout: 5_000 }).catch(() => why.push("the retried picker has no options"));
 
+  // A submit the proxy answers for a stopped server.
+  const noServer = await answers("**/api/tasks", 502);
+  await byId("tasks-new-input-title").fill("Late");
+  await byId(`tasks-new-input-owner-option-${owner.id}`).click();
+  await byId("tasks-new-input-level").click();
+  await page.getByRole("option").first().click();
+  await byId("tasks-new-submit").click();
+  await page.getByRole("alert").getByText("Der Server ist nicht erreichbar.").waitFor({ timeout: 5_000 }).catch(() => why.push("a submit to a stopped server does not say that it is unreachable"));
+  if (noServer.seen.length !== 1) why.push(`the stopped server was asked ${noServer.seen.length} times, want 1`);
+  await noServer.restore();
+
   // The texts without a slot of their own.
   await page.goto(`${origin}/words`);
   await reads("conditional", "Jetzt geschlossen", "a conditional");
