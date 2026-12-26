@@ -37,7 +37,10 @@ const RECORDED = [
   /^test\/system\/typing-differential\.(allowance|legacy)\//,
 ];
 /** The codemods a model written before a merged branch may still need. */
-const CODEMODS = ["codemod-auth-block.mjs"];
+const CODEMODS = [
+  { script: "codemod-auth-block.mjs", files: null },
+  { script: "codemod-send-routes.mjs", files: "*.ddd" },
+];
 
 const started = Date.now();
 const say = (text) =>
@@ -61,6 +64,11 @@ function run(cwd, command, args, env = {}) {
 /** Steps 2 to 6 of the README, in the checkout at `root`. */
 function takeCut(root, major) {
   const version = `${major}.0.0`;
+  const pinned = new RegExp(`^  ${major}: "[0-9a-f]{64}",$`, "m");
+  if (pinned.test(readFileSync(join(root, GATE), "utf8")))
+    throw new Error(`version ${major} is cut already: a snapshot never changes`);
+  // What a cut that stopped left behind.
+  rmSync(join(root, `test/language-corpus/v${major}`), { recursive: true, force: true });
   run(root, "npm", [
     "version",
     version,
@@ -195,23 +203,17 @@ function rehearse(dir, continued, refs) {
 
   run(root, "npm", ["run", "langium:generate"]);
   run(root, "npx", ["tsc", "-b"]);
-  for (const codemod of CODEMODS)
-    if (existsSync(join(root, "scripts", codemod)))
-      say(
-        run(root, "node", [`scripts/${codemod}`])
-          .trim()
-          .split("\n")
-          .at(-1),
-      );
-  takeCut(
-    root,
-    1 +
-      Number(
-        /TOOLCHAIN_VERSION = "(\d+)/.exec(
-          readFileSync(join(root, "src/util/toolchain-version.ts"), "utf8"),
-        )[1],
-      ),
-  );
+  for (const { script, files } of CODEMODS) {
+    if (!existsSync(join(root, "scripts", script))) continue;
+    const named = files ? git("ls-files", files).split("\n").filter(Boolean) : [];
+    const said = run(root, "node", [`scripts/${script}`, ...named])
+      .trim()
+      .split("\n");
+    say(`${script}: ${said.at(-1) || "nothing to do"}`);
+  }
+  // Read off the merged tree, not the files: a cut that stopped has moved them.
+  const before = git("show", "HEAD:src/util/toolchain-version.ts");
+  takeCut(root, 1 + Number(/TOOLCHAIN_VERSION = "(\d+)/.exec(before)[1]));
   git("add", "-A");
   git("commit", "-q", "-m", "Rehearsal: the version cut");
   say(run(root, "node", ["scripts/test-typecheck.mjs"]).trim().split("\n").at(-1));
