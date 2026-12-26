@@ -134,5 +134,12 @@
         "reason": "Elixir refuses the operation on a document aggregate"
       }
     }
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 4,
+      "why": "bare `null` literals: the pass types them never?, the IR's untyped null literal carries the string placeholder",
+      "issue": "#8478"
+    }
   }
 }
