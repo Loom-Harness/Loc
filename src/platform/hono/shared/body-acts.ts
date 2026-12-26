@@ -45,6 +45,14 @@ type Create = Extract<WorkflowStmtIR, { kind: "factory-let" }>;
 type Call = Extract<WorkflowStmtIR, { kind: "op-call" }>;
 type Remove = Extract<WorkflowStmtIR, { kind: "repo-delete" }>;
 
+/** The name `st` binds in the `i`th of its bodies (`nestedSaveScopes`): it hides a row
+ *  of the same name there, and only there. */
+function boundBy(st: WorkflowStmtIR, i: number): string | undefined {
+  if (st.kind === "for-each") return st.var;
+  if (st.kind === "if-let") return i === 0 ? st.var : undefined;
+  return st.kind === "variant-match" ? st.arms[i]?.binding : undefined;
+}
+
 /** What the body around the acts knows. */
 export interface ActEnv {
   readonly ctx: BoundedContextIR;
@@ -90,7 +98,7 @@ export interface BodyActs {
   call(st: Call, args: readonly string[], indent: string): string[];
   remove(st: Remove, row: string, indent: string): string[];
   /** The save `entry` with what `at` says it persists. */
-  save(entry: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[];
+  save(entry: SaveEntry, at: AnnouncingSave, indent: string): string[];
 }
 
 export function bodyActs(env: ActEnv): BodyActs {
@@ -142,13 +150,19 @@ export function bodyActs(env: ActEnv): BodyActs {
         const create = visible.get(st.target);
         if (create) createOf.set(st, create);
       }
-      for (const nested of nestedSaveScopes(st)) collect(nested.body, visible);
+      nestedSaveScopes(st).forEach((nested, i) => {
+        const inside = new Map(visible);
+        const own = boundBy(st, i);
+        if (own !== undefined) inside.delete(own);
+        collect(nested.body, inside);
+      });
     }
   };
   collect(statements, new Map());
-  /** The create of the row `name` that the save `at` first stores. */
-  const inserted = (at: AnnouncingSave | undefined, name: string): Create | undefined =>
-    at?.writes.find((w): w is Create => w.kind === "factory-let" && w.name === name);
+  /** The create of the row `name` that the save `at` first stores.  A create is always
+   *  among the writes of the save that stores its row (`announcementPlan`). */
+  const inserted = (at: AnnouncingSave, name: string): Create | undefined =>
+    at.writes.find((w): w is Create => w.kind === "factory-let" && w.name === name);
 
   /** The variable that holds the row an act returned, for the acts a save names: the
    *  last one it persists.  When that one stands in a block the save is outside of, it
@@ -322,9 +336,9 @@ export function bodyActs(env: ActEnv): BodyActs {
     save: (entry, at, indent) => {
       const repo = env.handleOf(entry.repoName);
       const own = N.binding(entry.name);
-      const last = [...(at?.writes ?? [])].reverse().find((w) => w.kind === "op-call");
+      const last = [...at.writes].reverse().find((w) => w.kind === "op-call");
       const held = last ? results.get(last as Call) : undefined;
-      const maybe = at !== undefined && shared.has(at);
+      const maybe = shared.has(at);
       const create = inserted(at, entry.name);
       if (create) {
         const row = held === undefined ? own : maybe ? `${held} ?? ${own}` : held;

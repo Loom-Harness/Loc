@@ -355,8 +355,7 @@ function begin<T>(db: Db, level: string | undefined, body: (tx: Db) => Promise<T
   ) as Promise<T>;
 }
 
-/** The `work` of code that no entry hands one to yet.  It goes with the last such
- *  caller (#7878, step 10).
+/** The `work` of code that no entry hands one to.
  *
  *  Nothing bounds it, so it never ends, and every call is a unit of its own: two
  *  transactions side by side on one are two transactions.  `caller` is asked at each

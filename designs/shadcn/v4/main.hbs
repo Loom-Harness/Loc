@@ -24,11 +24,9 @@ const queryClient: QueryClient = new QueryClient({
 });
 
 // Optional basename hook the host page can set before the bundle
-// runs.  When present (e.g. the Loom playground iframe served at
-// `<deploy>/<sandbox>/` injects `window.__APP_BASENAME__`
-// = `/<deploy>/<sandbox>`), routes resolve relative to it
-// so links like `/customers` push state inside the iframe scope.
-// Plain deploys leave it undefined and the router defaults to `/`.
+// runs.  With it, routes resolve under that sub-path, so the app can be
+// served from one (in an iframe, for example).  Without it the router
+// defaults to `/`.
 const basename =
   (typeof window !== "undefined"
     ? (window as { __APP_BASENAME__?: string }).__APP_BASENAME__
