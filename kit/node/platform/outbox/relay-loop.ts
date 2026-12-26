@@ -1,9 +1,9 @@
-// The outbox relay's schedule, shared by the drizzle and mikro relays: the
+// The outbox relay's schedule: the
 // default knobs, the capped exponential backoff, and the self-rescheduling pass
 // loop.  A pass reports whether it succeeded; a failed pass (database or broker
 // unreachable) backs the next one off, a clean pass resets the delay.
 
-/** The relay's defaults, mirroring the shared relay policy every backend reads. */
+/** The relay's defaults. */
 export const RELAY = {
   intervalMs: 500,
   maxAttempts: 5,
