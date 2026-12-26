@@ -20,16 +20,6 @@ export function bodyZod(t: TypeIR, ctx: BoundedContextIR): string {
     : zodFor(t).replace("z.unknown()", ref(tsLocal(recordSchemaName(name))));
 }
 
-/** The field types a record's schema names: its own, or each union arm's. */
-export function recordFieldSeeds(record: PayloadIR, ctx: BoundedContextIR): TypeIR[] {
-  if (!record.variants) return record.fields.map((f) => f.type);
-  return record.variants.flatMap((v) => {
-    const arm = variantRecord(v, ctx);
-    if (arm) return arm.map((f) => f.type);
-    return v.kind === "none" ? [] : [v];
-  });
-}
-
 /** The fields of a record-shaped union variant, undefined for a scalar. */
 function variantRecord(
   v: TypeIR,
