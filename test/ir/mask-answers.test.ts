@@ -347,6 +347,14 @@ describe("a copy of a computed value", () => {
     ["a hidden value put in", copied("name: e.badge", "d.name", "string"), 1],
     ["the field beside it", copied('name: "y"', "d.name", "string"), 0],
     ["the hidden field replaced", copied("pay: 0", "d", "Card"), 0],
+    [
+      "one of two clear ones a hidden value chose",
+      query(
+        "string",
+        'let k = Card { pay: 1, name: "k" }  let j = Card { pay: 2, name: "j" }  let d = (e.pay > 5 ? k : j) with { pay: 3 }  return d.name',
+      ),
+      1,
+    ],
     ["one a function built", query("int", "return (e.made(e.pay) with { m: 0 }).n"), 1],
     [
       "one a function built, without it",
