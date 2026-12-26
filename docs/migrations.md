@@ -575,7 +575,8 @@ so its schema names the target where it now is:
 ```ddd
 context A has handlers { aggregate Ord has crud { cust: B.Cust id } }   // was: cust: Cust id
 context B has handlers { aggregate Cust has crud { name: string } }
-
+```
+```ddd
 migration "split" { A.Cust -> B.Cust }
 ```
 ```sql
@@ -587,8 +588,8 @@ ALTER TABLE "a"."custs" SET SCHEMA "b";
 ```
 
 <!-- gate: `test/system/migration-context-split.test.ts`, `test/e2e/migration-evolution.test.ts` -->
- A move can only find tables that a chain of
-the current model records, so keep the source context in the model until the
+
+A move can only find tables that a chain of the current model records, so keep the source context in the model until the
 move is recorded.
 
 Without the step, a rename or a move is a drop + create, and the destructive
