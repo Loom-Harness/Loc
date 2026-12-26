@@ -40,6 +40,7 @@ const RECORDED = [
 const CODEMODS = [
   { script: "codemod-auth-block.mjs", files: null },
   { script: "codemod-send-routes.mjs", files: "*.ddd" },
+  { script: "codemod-model-roots.mjs", files: null },
 ];
 
 const started = Date.now();
@@ -216,6 +217,7 @@ function rehearse(dir, continued, refs) {
       .split("\n");
     say(`${script}: ${said.at(-1) || "nothing to do"}`);
   }
+  run(root, "npx", ["biome", "check", "--write", "test"]);
   // Read off the merged tree, not the files: a cut that stopped has moved them.
   const before = git("show", "HEAD:src/util/toolchain-version.ts");
   takeCut(root, 1 + Number(/TOOLCHAIN_VERSION = "(\d+)/.exec(before)[1]));
