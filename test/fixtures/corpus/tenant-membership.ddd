@@ -44,7 +44,7 @@ system Mem {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      // The tenants the memberships are in: a block enters only one the registry holds.
+      // The tenants the erasure enters, each for its own row.
       seed default raw {
         Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
         Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
@@ -77,8 +77,9 @@ system Mem {
         Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "00000000-0000-0000-0000-000000000001", role: "admin", name: "Admin", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000004", tenantId: "00000000-0000-4000-8000-0000000000c3", user: "00000000-0000-0000-0000-000000000001", role: "admin", name: "Admin", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "anon", role: "viewer", name: "Anon", status: "active" }
-        // The behavioural harness signs in to a tenant called "acme".
+        // The ladder's callers work in `acme`, which the registry does not hold.
         Member { id: "00000000-0000-4000-8000-000000000005", tenantId: "acme", user: "00000000-0000-0000-0000-000000000001", role: "admin", name: "Admin", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000006", tenantId: "acme", user: "anon", role: "viewer", name: "Anon", status: "active" }
       }
 
       policy {
