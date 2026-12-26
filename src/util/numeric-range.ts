@@ -42,8 +42,3 @@ export const LONG_MAX = 2n ** 63n - 1n;
  *  by this range. */
 export const SAFE_INTEGER_MAX = 9007199254740991;
 export const SAFE_INTEGER_MIN = -9007199254740991;
-
-/** Whether a JS `number` holds `value` exactly as an integer. */
-export function isExactInteger(value: number): boolean {
-  return Number.isInteger(value) && value >= SAFE_INTEGER_MIN && value <= SAFE_INTEGER_MAX;
-}

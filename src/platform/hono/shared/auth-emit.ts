@@ -9,7 +9,7 @@ import {
   nodeDevClaimFields,
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
-import { longClaimNames } from "../../../generator/_frontend/auth-ui.js";
+import { longClaimNames } from "../../../generator/_expr/js-long.js";
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";

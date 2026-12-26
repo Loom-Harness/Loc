@@ -24,7 +24,6 @@ describe("java wire-policy census — ingress", () => {
 
   it.each([
     ["int", "Integer"],
-    ["long", "Integer"],
     ["decimal", "Float"],
     ["money", "Textual"],
     ["string", "Textual"],

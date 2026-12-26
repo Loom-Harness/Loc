@@ -123,10 +123,10 @@ export function javaErrorVariantLines(opts: {
 
 /** The Jackson `LogicalType` that deserializes a request field of each wire
  *  primitive.  A primitive absent here is bound by a dedicated deserializer
- *  (uuid, dates, json, File) that has no scalar coercion to switch off. */
+ *  (uuid, dates, json, File) that has no scalar coercion to switch off, or, a
+ *  `long`, never bound: it is refused on this backend's wire. */
 const JACKSON_LOGICAL_TYPE: Partial<Record<WirePrimitive, string>> = {
   int: "Integer",
-  long: "Integer",
   decimal: "Float",
   money: "Textual",
   string: "Textual",
@@ -152,7 +152,7 @@ function rejectedShapes(json: IngressJsonType): string[] {
 
 /** One `withCoercionConfig` group per Jackson logical type: the shapes to
  *  `Fail`, in a stable order.  A logical type shared by two primitives
- *  (`Integer`: int/long; `Textual`: string/money) must agree on the shapes. */
+ *  (`Textual`: string/money) must agree on the shapes. */
 export function javaIngressCoercions(): { logical: string; reject: string[] }[] {
   const out = new Map<string, string[]>();
   for (const p of Object.keys(JACKSON_LOGICAL_TYPE) as WirePrimitive[]) {

@@ -355,17 +355,15 @@ export type ExprIR =
      * backends can dispatch the right emit form per (from, target)
      * pair (TS `String(x)` vs `x.toString()`, .NET `(decimal)x` vs
      * `x` no-op, Phoenix `to_string(x)` vs `Decimal.to_string(x)`).
-     * Populated by lowering — may be `undefined` if the source's type
-     * couldn't be inferred (broken upstream; validator will already be
-     * reporting it).
+     * Populated by lowering — `undefined` where it couldn't be inferred (the
+     * validator reports it).  `optional`: an absent value stays absent (only
+     * an implicit widening, `src/ir/plan/long-widening.ts`, carries it).
      */
     | {
         kind: "convert";
         target: PrimitiveName;
         from: PrimitiveName | undefined;
         value: ExprIR;
-        /** The value may be absent, and stays absent.  Only an implicit
-         *  widening (`src/ir/plan/long-widening.ts`) carries it. */
         optional?: true;
       }
     /**

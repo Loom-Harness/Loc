@@ -22,9 +22,7 @@
 // api client + config, whose relative paths are identical across React, Vue,
 // and Svelte).
 
-import type { TypeIR } from "../../ir/types/loom-ir.js";
 import { RETURN_TO_PARAM, SIGN_IN_FAILED_PARAM } from "../../util/return-to.js";
-import { isLong } from "../_expr/js-long.js";
 import { authGateMessage, chromeKey } from "../_walker/i18n-chrome.js";
 
 /** The `t(key, default)` call a session-view string reads under i18n.  The key
@@ -57,15 +55,6 @@ export function forbiddenTexts(
   return i18n
     ? { title: wrap(sessionT("forbiddenTitle")), body: wrap(sessionT("forbiddenBody")) }
     : { title: authGateMessage("forbiddenTitle"), body: authGateMessage("forbiddenBody") };
-}
-
-/** The claims that hold a `long`, or a list of them. */
-export function longClaimNames(
-  fields: readonly { readonly name: string; readonly type: TypeIR }[],
-): string[] {
-  const element = (t: TypeIR): TypeIR =>
-    t.kind === "optional" ? element(t.inner) : t.kind === "array" ? element(t.element) : t;
-  return fields.filter((f) => isLong(element(f.type))).map((f) => f.name);
 }
 
 /** `src/auth/session.ts` — session probe + sign-in/out redirects.  The claims

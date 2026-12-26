@@ -97,7 +97,7 @@ export const isLongSum = (e: Extract<ExprIR, { kind: "method-call" }> | undefine
   isLong(summed(e));
 
 /** A sum of `long`s, folded from `0n`. */
-export const jsLongSum = (recv: string, args: readonly string[]): string =>
+const jsLongSum = (recv: string, args: readonly string[]): string =>
   args.length === 1
     ? `${recv}.reduce((acc, x) => acc + (${args[0]})(x), 0n)`
     : `${recv}.reduce((acc, x) => acc + x, 0n)`;
@@ -108,4 +108,13 @@ export function withLongSums(base: JsCollectionRenderers): JsCollectionRenderers
     ...base,
     sum: (recv, args, e) => (isLongSum(e) ? jsLongSum(recv, args) : base.sum!(recv, args, e)),
   };
+}
+
+/** The claims that hold a `long`, or a list of them. */
+export function longClaimNames(
+  fields: readonly { readonly name: string; readonly type: TypeIR }[],
+): string[] {
+  const element = (t: TypeIR): TypeIR =>
+    t.kind === "optional" ? element(t.inner) : t.kind === "array" ? element(t.element) : t;
+  return fields.filter((f) => isLong(element(f.type))).map((f) => f.name);
 }

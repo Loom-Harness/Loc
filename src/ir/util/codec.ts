@@ -60,7 +60,7 @@ export const MONEY_WIRE_GRAMMAR = "^-?[0-9]+(\\.[0-9]+)?$";
 
 /** The grammar a `long` wire string must match: ASCII digits with an optional
  *  leading `-`.  An answer is canonical (no leading zero). */
-export const LONG_WIRE_GRAMMAR = "^-?[0-9]+$";
+const LONG_WIRE_GRAMMAR = "^-?[0-9]+$";
 
 // ---------------------------------------------------------------------------
 // The scalar codec

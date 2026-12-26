@@ -26,9 +26,10 @@ import {
   projectPackageName,
   systemNamespace,
 } from "../../util/system-namespace.js";
+import { longClaimNames } from "../_expr/js-long.js";
 import { contractAggregate, frontendAggregatesOfContract } from "../_frontend/aggregate-model.js";
 import { buildApiModule } from "../_frontend/api-module.js";
-import { authGateTsx, authSessionTs, longClaimNames } from "../_frontend/auth-ui.js";
+import { authGateTsx, authSessionTs } from "../_frontend/auth-ui.js";
 import { HIGHLIGHT_MODULE_VITE_TS } from "../_frontend/code-highlight.js";
 import { valueObjectIndexOfContract } from "../_frontend/component-prop-type.js";
 import {
