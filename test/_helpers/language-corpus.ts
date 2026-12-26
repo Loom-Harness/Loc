@@ -318,10 +318,14 @@ export async function takeSnapshot(): Promise<{
   const reach = emptyReach();
   for (const rel of corpusRoots(REPO_ROOT)) {
     const loaded = await loadModel(path.join(REPO_ROOT, rel));
-    if (loaded.outOfV1 || !loaded.loom || loaded.errors.length > 0) {
+    if (loaded.outOfV1) {
       skipped.push(rel);
       continue;
     }
+    // A shipped model that does not validate would be missing from the snapshot
+    // for good, and only a word no other model reaches would show it.
+    if (!loaded.loom || loaded.errors.length > 0)
+      throw new Error(`${rel} does not validate:\n  ${loaded.errors.join("\n  ")}`);
     for (const model of loaded.models) {
       addReach(reach, model);
       const src = BOOTED_FIXTURES.includes(rel)
