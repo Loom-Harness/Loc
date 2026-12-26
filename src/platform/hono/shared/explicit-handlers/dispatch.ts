@@ -34,6 +34,7 @@ import type {
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
 import { type EntryResult, entryErrorTags } from "../../../../ir/util/entry-result.js";
+import { bodyCreatesNeedCurrentUser } from "../../../../ir/util/op-gates.js";
 import { workflowEmits } from "../../../../ir/util/walk.js";
 import { repositoryName } from "../../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
@@ -61,7 +62,7 @@ import {
 } from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
 import { maskBind } from "./responses.js";
-import { type Handler, handlerEntry } from "./shared.js";
+import { boundUser, type Handler, handlerEntry } from "./shared.js";
 
 /** What a concurrency-aware route shares with its dispatch: the request's
  *  `If-Match` going in, the loaded row's version coming back for the `ETag`. */
@@ -183,8 +184,14 @@ export function dispatchFunction(
   // gate over `currentUser.<claim>` type-checks), with a mask's
   // `currentUser ?? null` still seeing an absent one.
   if (usesUser) {
+    const user = boundUser(
+      h,
+      bodyCreatesNeedCurrentUser(h.statements, ctx) || h.statements.some((s) => s.kind === "send"),
+    );
     body.unshift(
-      `  const currentUser = __currentUser as import("${authModule("user-types")}").User;`,
+      user.orNull === ""
+        ? `  const currentUser = __currentUser as ${user.type};`
+        : `  const currentUser = (__currentUser${user.orNull}) as ${user.type};`,
     );
   }
   return {

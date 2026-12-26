@@ -22,6 +22,7 @@
 // ---------------------------------------------------------------------------
 
 import { exactNavRoutes, navSectionGates } from "../../../ir/plan/nav-link-gate.js";
+import { gateForVisitors } from "../../../ir/plan/public-pages.js";
 import type { ExprIR } from "../../../ir/types/loom-ir.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { renderGateExpr } from "../../_frontend/gate-expr.js";
@@ -163,7 +164,8 @@ export function emitNavSection(
   );
   if (!gates) return section;
   ctx.usesCurrentUser = true;
-  const conditions = [...new Set(gates.map((g) => `(${renderGateExpr(g, "currentUser")})`))];
+  const shown = ctx.visitors ? gates.map(gateForVisitors) : gates;
+  const conditions = [...new Set(shown.map((g) => `(${renderGateExpr(g, "currentUser")})`))];
   return ctx.target.renderConditionalChild(conditions.join(" || "), section, "null", depth);
 }
 
@@ -200,7 +202,7 @@ export function emitNavLink(
   if (!gate) return link;
   ctx.usesCurrentUser = true;
   return ctx.target.renderConditionalChild(
-    renderGateExpr(gate, "currentUser"),
+    renderGateExpr(ctx.visitors ? gateForVisitors(gate) : gate, "currentUser"),
     link,
     "null",
     depth,

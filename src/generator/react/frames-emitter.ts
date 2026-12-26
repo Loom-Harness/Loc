@@ -10,6 +10,7 @@
 // (`subframesOfPage`).
 
 import { externFrameOwner, frameForm, frameKey, subframeKey } from "../../ir/plan/page-frame.js";
+import type { VisitorReach } from "../../ir/plan/public-pages.js";
 import type { ComponentIR, ExprIR, FrameIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
 import { emissionSink } from "../../util/emission-sink.js";
 import { hatchStub } from "../../util/hatch.js";
@@ -28,6 +29,7 @@ import { storeHookName } from "../_walker/js-target-helpers.js";
 import { namedArgValue } from "../_walker/shared/args.js";
 import { walkBodyToTsx } from "./body-walker.js";
 import { hostKey, type SubframedRoutes } from "./pages-emitter.js";
+import { currentUserBinding } from "./public-pages.js";
 import type { ImportVM } from "./templating/view-models.js";
 import { renderStoreWiring } from "./walker/page-shell.js";
 
@@ -49,6 +51,7 @@ function walkSlot(
   userComponents: ReadonlyMap<string, readonly ParamIR[]>,
   i18nPrefix: string | undefined,
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
+  visitors = false,
 ): WalkedSlot {
   const {
     tsx,
@@ -75,6 +78,8 @@ function walkSlot(
     false,
     i18nPrefix,
     navGates,
+    undefined,
+    visitors,
   );
   return {
     jsx: tsx,
@@ -98,6 +103,8 @@ export interface WalkedFrame {
   usesNavigate: boolean;
   /** A gated `NavLink` reads the session user the layout binds. */
   usesCurrentUser: boolean;
+  /** It wraps a public page, so nobody may be signed in. */
+  visitors: boolean;
   imports: Map<string, Set<string>>;
   usedUserComponents: Set<string>;
   /** The layout's store selector bindings, one `const` line each. */
@@ -110,6 +117,7 @@ export function walkFrames(
   topLevelComponents: readonly ComponentIR[],
   i18nEnabled: boolean,
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
+  reach?: VisitorReach,
 ): WalkedFrame[] {
   const userComponents = new Map<string, readonly ParamIR[]>();
   for (const c of topLevelComponents) userComponents.set(c.name, c.params);
@@ -120,7 +128,16 @@ export function walkFrames(
     if (form === "markup") {
       const prefix = i18nEnabled ? frameKeyPrefix(ui, frame) : undefined;
       walked.push(
-        walkMarkup(frameKey(frame), frame.markup!, pack, userComponents, prefix, "Frame", navGates),
+        walkMarkup(
+          frameKey(frame),
+          frame.markup!,
+          pack,
+          userComponents,
+          prefix,
+          "Frame",
+          navGates,
+          reach?.frames.has(frameKey(frame)) ?? false,
+        ),
       );
     } else if (form === "extern") {
       walked.push(externFrameLayout(frame));
@@ -163,6 +180,7 @@ function externFrameLayout(frame: FrameIR): WalkedFrame {
     usesNavigate: false,
     // The wrapper reads the session itself and hands it over as a prop.
     usesCurrentUser: false,
+    visitors: false,
     imports: new Map([[externFrameWrapperFromPages(wrapper), new Set([wrapper])]]),
     usedUserComponents: new Set(),
     storeDecls: "",
@@ -174,14 +192,26 @@ function externFrameLayout(frame: FrameIR): WalkedFrame {
  *  hand-written module (a hatch: `ddd scaffold` writes it once). */
 export function emitExternFrames(
   ui: UiIR,
-  opts: { authUi: boolean; i18nEnabled: boolean; sourceLocale: string; routerPackage: string },
+  opts: {
+    authUi: boolean;
+    i18nEnabled: boolean;
+    sourceLocale: string;
+    routerPackage: string;
+    reach?: VisitorReach;
+  },
 ): Map<string, string> {
   const out = emissionSink("generator/react/frames-emitter");
   const externs = (ui.frames ?? []).filter((f) => frameForm(f) === "extern");
   if (externs.length === 0) return out;
   out.set(externFramePropsPath(), renderFrameProps(opts.authUi));
   for (const frame of externs) {
-    out.set(externFrameWrapperPath(externWrapperName(frame)), renderFrameWrapper(frame, opts));
+    out.set(
+      externFrameWrapperPath(externWrapperName(frame)),
+      renderFrameWrapper(frame, {
+        ...opts,
+        visitors: opts.reach?.frames.has(frameKey(frame)) ?? false,
+      }),
+    );
     out.set(
       externTsxUserFile(frame.externPath!),
       hatchStub(renderFrameStub(frame.externPath!), externFrameOwner(ui, frame)),
@@ -220,19 +250,26 @@ export interface FrameProps {
 
 function renderFrameWrapper(
   frame: FrameIR,
-  opts: { authUi: boolean; i18nEnabled: boolean; sourceLocale: string; routerPackage: string },
+  opts: {
+    authUi: boolean;
+    i18nEnabled: boolean;
+    sourceLocale: string;
+    routerPackage: string;
+    visitors: boolean;
+  },
 ): string {
+  const { hook } = currentUserBinding(opts.visitors);
   const wrapper = externWrapperName(frame);
   const imports = [
     `import type { ReactNode } from "react";`,
     `import { useLocation } from "${opts.routerPackage}";`,
-    ...(opts.authUi ? [`import { useSession } from "../../auth/AuthGate";`] : []),
+    ...(opts.authUi ? [`import { ${hook} } from "../../auth/AuthGate";`] : []),
     ...(opts.i18nEnabled ? [`import { useLocale } from "../../lib/locale-switcher";`] : []),
     `import UserFrame from "${externFrameUserSpecifier(frame.externPath!)}";`,
   ];
   const body = [
     "  const { pathname } = useLocation();",
-    ...(opts.authUi ? ["  const session = useSession();"] : []),
+    ...(opts.authUi ? [`  const session = ${hook}();`] : []),
     `  const locale = ${opts.i18nEnabled ? "useLocale()" : JSON.stringify(opts.sourceLocale)};`,
   ];
   return `// Auto-generated — hands the hand-written frame of \`frame: extern from "${frame.externPath}"\`
@@ -275,6 +312,7 @@ export function walkSubframes(
   topLevelComponents: readonly ComponentIR[],
   i18nEnabled: boolean,
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
+  reach?: VisitorReach,
 ): WalkedFrame[] {
   const userComponents = new Map<string, readonly ParamIR[]>();
   for (const c of topLevelComponents) userComponents.set(c.name, c.params);
@@ -288,6 +326,7 @@ export function walkSubframes(
       i18nEnabled ? subframeKeyPrefix(ui, sub) : undefined,
       "Subframe",
       navGates,
+      reach?.subframes.has(subframeKey(sub)) ?? false,
     ),
   );
 }
@@ -300,11 +339,12 @@ function walkMarkup(
   prefix: string | undefined,
   kind: "Frame" | "Subframe",
   navGates: ReadonlyMap<string, ExprIR>,
+  visitors: boolean,
 ): WalkedFrame {
-  const body = walkSlot(markup, pack, userComponents, prefix, navGates);
+  const body = walkSlot(markup, pack, userComponents, prefix, navGates, visitors);
   const notFound = markup.kind === "call" ? namedArgValue(markup, "notFound") : undefined;
   const notFoundSlot = notFound
-    ? walkSlot(notFound, pack, userComponents, prefix, navGates)
+    ? walkSlot(notFound, pack, userComponents, prefix, navGates, visitors)
     : undefined;
   const imports = new Map(body.imports);
   const usedUserComponents = new Set(body.usedUserComponents);
@@ -327,6 +367,7 @@ function walkMarkup(
     // The not-found element mounts in `App`, outside the layout that binds the
     // session, so it renders ungated.
     usesCurrentUser: body.usesCurrentUser,
+    visitors,
     imports,
     usedUserComponents,
     storeDecls: stores.decls,

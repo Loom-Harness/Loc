@@ -104,7 +104,7 @@ import { pagedRowRead, pagingControls, returnedListRead } from "../../util/paged
 import { hasParamTerm } from "../../util/param-term.js";
 import { routedPagedRun } from "../../util/routed-handler.js";
 import { tenancySlot } from "../../util/row-scope.js";
-import { uiSignOutHosts } from "../../util/sign-out-effect.js";
+import { type SessionEffect, sessionEffectHosts } from "../../util/session-effects.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -154,6 +154,16 @@ export interface PostFreezeRow {
   readonly ui?: (ui: UiIR, sys: SystemIR, d: DeployableIR) => ConstructUse[];
   readonly system?: (sys: DeclaredSystemIR) => ConstructUse[];
 }
+
+const sessionEffectRow = (effect: SessionEffect): PostFreezeRow => ({
+  label: `the \`${effect}()\` effect`,
+  ui: (ui) =>
+    sessionEffectHosts(ui, effect).map((h) => ({
+      what: `${h.where} (\`${effect}()\`)`,
+      source: ui.name,
+      origin: h.origin,
+    })),
+});
 
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
  *  construct cannot be listed without its detector. */
@@ -483,15 +493,8 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         );
     },
   },
-  "effect:signOut@action": {
-    label: "the `signOut()` effect",
-    ui: (ui) =>
-      uiSignOutHosts(ui).map((h) => ({
-        what: `${h.where} (\`signOut()\`)`,
-        source: ui.name,
-        origin: h.origin,
-      })),
-  },
+  "effect:signIn@action": sessionEffectRow("signIn"),
+  "effect:signOut@action": sessionEffectRow("signOut"),
   "expr:existsCrossContext@query": {
     label: "an `exists` over another context's aggregate",
     backend: (ctx) =>

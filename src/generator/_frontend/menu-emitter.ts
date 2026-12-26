@@ -14,6 +14,7 @@
 
 import { navLinkGate } from "../../ir/plan/nav-link-gate.js";
 import { replacesShell } from "../../ir/plan/page-frame.js";
+import { gateForVisitors } from "../../ir/plan/public-pages.js";
 import type { BoundedContextIR, PageIR, UiIR } from "../../ir/types/loom-ir.js";
 import { areaQualifiedName, classifyPage, type PageNameCtx } from "../../ir/util/page-kind.js";
 import {
@@ -57,6 +58,9 @@ export interface DeriveSidebarOptions {
    *  {@link navPageNameFallbacks}) opt in: elsewhere the key would resolve to
    *  nothing. */
   readonly nameLabelKeys?: boolean;
+  /** The menu can be on screen with nobody signed in: a public page renders in
+   *  the shell (`visitorReach`, `src/ir/plan/public-pages.ts`). */
+  readonly visitors?: boolean;
 }
 
 /** A page's nav label when nothing authored names it: the page name, with the
@@ -220,7 +224,7 @@ export function deriveSidebarFromUi(
           testId: tIdAndActive.testId,
           activeArgs: tIdAndActive.activeArgs,
           // Hide the nav link when the page's `requires` gate fails (auth: ui).
-          ...requiresJsField(p, authUi),
+          ...requiresJsField(p, authUi, opts?.visitors),
         };
       }),
     },
@@ -279,9 +283,15 @@ function adoptPageMenuMeta(defaults: readonly NavSectionVM[], ui: UiIR): NavSect
 
 /** The runtime condition a sidebar entry for `page` renders behind, as the
  *  entry's `requiresJs` field (absent when the link is always shown). */
-export function requiresJsField(page: PageIR, authUi: boolean): { requiresJs?: string } {
+export function requiresJsField(
+  page: PageIR,
+  authUi: boolean,
+  /** The menu can be on screen with nobody signed in. */
+  visitors = false,
+): { requiresJs?: string } {
   const gate = navLinkGate(page, authUi);
-  return gate ? { requiresJs: renderGateExpr(gate, "currentUser") } : {};
+  if (!gate) return {};
+  return { requiresJs: renderGateExpr(visitors ? gateForVisitors(gate) : gate, "currentUser") };
 }
 
 /** The pages whose nav link falls back to the page NAME under

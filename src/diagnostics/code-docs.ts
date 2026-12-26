@@ -18,6 +18,7 @@
 // browser playground, so it must stay Node-free.
 // ---------------------------------------------------------------------------
 
+import { anchors as action } from "./code-docs/action.js";
 import { anchors as appendOnly } from "./code-docs/append-only.js";
 import { anchors as auth } from "./code-docs/auth.js";
 import { anchors as backends } from "./code-docs/backends.js";
@@ -112,6 +113,7 @@ export const CODE_DOCS_FAMILIES = {
   ui,
   frame,
   gateway,
+  action,
   page,
   requirements,
   testing,
@@ -165,6 +167,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...ui,
   ...frame,
   ...gateway,
+  ...action,
   ...page,
   ...requirements,
   ...testing,

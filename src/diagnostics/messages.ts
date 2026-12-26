@@ -40,6 +40,7 @@
 // ---------------------------------------------------------------------------
 
 import type { MessageEntry } from "./messages/_shared.js";
+import * as action from "./messages/action.js";
 import * as appendOnly from "./messages/append-only.js";
 import * as auth from "./messages/auth.js";
 import * as backends from "./messages/backends.js";
@@ -119,6 +120,7 @@ export const MESSAGE_FAMILIES = {
   ui,
   frame,
   gateway,
+  action,
   page,
   requirements,
   testing,
@@ -161,6 +163,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...ui.messages,
   ...frame.messages,
   ...gateway.messages,
+  ...action.messages,
   ...page.messages,
   ...requirements.messages,
   ...testing.messages,

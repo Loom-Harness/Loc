@@ -56,9 +56,12 @@ const SORTED = [
   /** A default on a stored event's field: a logged payload lacking the field
    *  reads it on replay (`src/ir/plan/stored-events.ts`). */
   "default:storedEvent@replay",
+  /** The `signIn()` effect in a page or component `action` body: it starts the
+   *  sign-in and returns to the page (`src/ir/util/session-effects.ts`). */
+  "effect:signIn@action",
   /** The `signOut()` effect in a page or component `action` body: it ends the
    *  session of a ui behind `auth: ui` through the generated session module
-   *  (`src/ir/util/sign-out-effect.ts`). */
+   *  (`src/ir/util/session-effects.ts`). */
   "effect:signOut@action",
   /** `exists <Agg>` over an aggregate of another context on the same database:
    *  the subquery and the in-app gate read that context's rows inside its read

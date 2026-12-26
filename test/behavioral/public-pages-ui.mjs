@@ -1,0 +1,175 @@
+// The public-pages probe — `public-pages-ui.ddd` on the BUILT app, in a browser.
+//
+// What the generated text cannot show: that a visitor gets the public pages and
+// their frame with no sign-in, that a closed page asks for it on its own address
+// and is the page the sign-in comes back to, and that a session ending under a
+// public page leaves the page up, read again as nobody.  run-ui.mjs calls it for a
+// case with `textProbe: "public-pages"`, with the emulated provider's `demo` user.
+
+const shown = (page, text) => page.getByText(text, { exact: true }).first();
+
+async function gone(page, text) {
+  const n = await page.getByText(text, { exact: true }).count();
+  if (n !== 0) throw new Error(`'${text}' is on the page`);
+}
+
+/** Every check of the probe, on pages of one browser; returns the failures. */
+export async function publicPagesProbe(browser, origin) {
+  const why = [];
+  const check = async (label, fn) => {
+    try {
+      await fn();
+    } catch (err) {
+      const at = await page.evaluate(() => `${location.pathname}: ${document.body.innerText.slice(0, 120)}`).catch(() => "");
+      why.push(`${label}: ${String(err?.message ?? err).split("\n")[0]} [${at.replaceAll("\n", " / ")}]`);
+    }
+  };
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
+  page.on("pageerror", (e) => why.push(`pageerror: ${e.message}`));
+  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+  const signOut = page.getByTestId("sign-out");
+  const closedAt = async (path, body) => {
+    // The sign-in screen stands alone: no frame around it, nothing of the page.
+    await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
+    if ((await page.getByRole("banner").count()) !== 0) throw new Error("the frame is up");
+    await gone(page, body);
+    const at = new URL(page.url()).pathname;
+    if (at !== path) throw new Error(`the address is ${at}`);
+  };
+  const login = async () => {
+    await signIn.click();
+    await page.locator("#username").fill("demo");
+    await page.locator("#password").fill("demo");
+    await page.locator("#kc-login").click();
+    await page.waitForURL((u) => u.origin === new URL(origin).origin);
+  };
+
+  const created = await fetch(`${origin}/api/notices`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ title: "fair on sunday" }),
+  });
+  if (created.status >= 300) why.push(`a visitor's create of a public row answers ${created.status}`);
+
+  // ---- signed out ---------------------------------------------------------
+  await check("signed out: the public page shows, with its data and its frame", async () => {
+    await page.goto(`${origin}/`);
+    await shown(page, "hello visitor").waitFor();
+    await shown(page, "fair on sunday").waitFor();
+    await page.getByRole("banner").getByTestId("sign-in").waitFor();
+  });
+  await check("signed out: a component of a public page knows nobody is there", () =>
+    shown(page, "greeting for nobody").waitFor(),
+  );
+  await check("signed out: the menu hides a link whose gate nobody passes, and keeps the others", async () => {
+    const nav = page.getByRole("navigation").first();
+    await nav.getByRole("link", { name: "Desk", exact: true }).waitFor();
+    if ((await nav.getByRole("link", { name: "Boss", exact: true }).count()) !== 0) {
+      throw new Error("the Boss link shows");
+    }
+  });
+  await check("signed out: the scaffolded list of a public read shows too", async () => {
+    await page.goto(`${origin}/notices`);
+    await shown(page, "fair on sunday").waitFor();
+  });
+  await check("signed out: a public page in an area's own frame", async () => {
+    await page.goto(`${origin}/kiosk`);
+    await shown(page, "kiosk stand").waitFor();
+    await shown(page, "kiosk open").waitFor();
+  });
+  for (const [path, body] of [
+    ["/kiosk/till", "kiosk till"],
+    ["/tasks", "Tasks"],
+    ["/boss", "boss room"],
+    ["/notices/new", "New notice"],
+    ["/no-such-page", "Page not found"],
+  ]) {
+    await check(`signed out: ${path} asks for sign-in`, async () => {
+      await page.goto(`${origin}${path}`);
+      await closedAt(path, body);
+    });
+  }
+
+  // ---- a closed page and back ---------------------------------------------
+  await check("a link from the public page to a closed one asks for sign-in there", async () => {
+    await page.goto(`${origin}/`);
+    await page.getByRole("link", { name: "Desk", exact: true }).click();
+    await closedAt("/desk", "desk of");
+  });
+  await check("signing in comes back to that page", async () => {
+    await login();
+    await page.getByText(/^desk of ./).waitFor();
+    const at = new URL(page.url()).pathname;
+    if (at !== "/desk") throw new Error(`the address is ${at}`);
+  });
+
+  // ---- signed in ----------------------------------------------------------
+  await check("signed in: the public page and its component know the user", async () => {
+    await page.goto(`${origin}/`);
+    await page.getByText(/^hello (?!visitor)./).waitFor();
+    await page.getByText(/^greeting for (?!nobody)./).waitFor();
+    await signOut.waitFor();
+  });
+  await check("signed in: the area's frame knows the user", async () => {
+    await page.goto(`${origin}/kiosk`);
+    await shown(page, "kiosk staff").waitFor();
+  });
+
+  // ---- the session ends ---------------------------------------------------
+  const expire = async () => {
+    const at = new URL(origin).hostname;
+    const cookies = await context.cookies();
+    await context.clearCookies({ name: "refresh" });
+    for (const c of cookies.filter((x) => x.name === "session")) {
+      await context.addCookies([{ ...c, domain: at, value: "expired.token.value" }]);
+    }
+  };
+  await check("an ended session leaves the public page up, as nobody, with its data", async () => {
+    await page.goto(`${origin}/`);
+    await page.getByText(/^hello (?!visitor)./).waitFor();
+    await expire();
+    // A read is fresh for 5 seconds; coming back to the tab re-reads a stale one.
+    await page.waitForTimeout(5500);
+    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+    await shown(page, "hello visitor").waitFor();
+    await shown(page, "fair on sunday").waitFor();
+    await page.getByTestId("sign-in").waitFor();
+  });
+  await check("a dead session cookie does not keep a visitor off a public page", async () => {
+    await expire();
+    await context.addCookies([
+      { name: "session", value: "expired.token.value", url: origin, httpOnly: true, sameSite: "Lax" },
+    ]);
+    await page.goto(`${origin}/`);
+    await shown(page, "hello visitor").waitFor();
+    await shown(page, "fair on sunday").waitFor();
+  });
+  await check("the closed page asks for sign-in again", async () => {
+    await page.getByRole("link", { name: "Desk", exact: true }).click();
+    await closedAt("/desk", "desk of");
+  });
+
+  // ---- sign-in and sign-out from the frame's own button ---------------------
+  await check("signIn() on a public page comes back to it, signed in", async () => {
+    await page.goto(`${origin}/kiosk`);
+    await page.goto(`${origin}/`);
+    await page.getByTestId("sign-in").click();
+    // The provider still knows the user, or asks again.
+    const form = page.locator("#username");
+    await Promise.race([form.waitFor(), page.getByText(/^hello (?!visitor)./).waitFor()]);
+    if (await form.isVisible()) {
+      await form.fill("demo");
+      await page.locator("#password").fill("demo");
+      await page.locator("#kc-login").click();
+    }
+    await page.getByText(/^hello (?!visitor)./).waitFor();
+  });
+  await check("signing out lands on the public page, as nobody", async () => {
+    await signOut.click();
+    await shown(page, "hello visitor").waitFor();
+  });
+  await context.close();
+  return why;
+}

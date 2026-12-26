@@ -81,6 +81,7 @@ import { instanceViewProbe } from "./instance-view-ui.mjs";
 import { stateTypesProbe } from "./state-types-ui.mjs";
 import { orgSwitchProbe } from "./org-switch-ui.mjs";
 import { scaffoldFrameProbe } from "./scaffold-frame-ui.mjs";
+import { publicPagesProbe } from "./public-pages-ui.mjs";
 import { signOutProbe } from "./sign-out-ui.mjs";
 import { judgeMoneyCompare, MONEY_COMPARE_ROUTE } from "./money-compare-ui.mjs";
 import { judgeSortOrder, SORT_ORDER_ROUTE } from "./sort-order-ui.mjs";
@@ -506,6 +507,22 @@ async function signOutUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "public-pages"` — the pages of an `auth: ui` app that show without
+ *  sign-in, behind the emulated provider's login (`public-pages-ui.mjs`). */
+async function publicPagesUiProbe(origin) {
+  const name = "public-pages probe: public pages show to a visitor, closed ones ask for sign-in";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  let why;
+  try {
+    why = await publicPagesProbe(browser, origin);
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 async function uploadTimeUiProbe(origin) {
   const name =
     "upload-time probe: a picked file is stored and downloaded, and a typed time keeps its zone";
@@ -718,6 +735,8 @@ async function runCase(c) {
       Object.assign(process.env, issuer.env, {
         OIDC_REDIRECT_URI: `http://127.0.0.1:${port}/api/auth/callback`,
         OIDC_POST_LOGIN_REDIRECT: `http://127.0.0.1:${port}/`,
+        // The app names the page to come back to by its full address.
+        OIDC_RETURN_ORIGINS: `http://127.0.0.1:${port}`,
         // Plain-http origin: the session cookies must not be `Secure`.
         SECURE_TRANSPORT: "off",
       });
@@ -818,6 +837,16 @@ async function runCase(c) {
           await signOutUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "sign-out probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "public-pages") {
+        results.push(
+          await publicPagesUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "public-pages probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

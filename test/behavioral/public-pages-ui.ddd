@@ -1,0 +1,85 @@
+// Public pages beside signed-in ones, on the built app behind the OIDC login.
+//
+// `requires true` on a page of a ui with `auth: ui` shows it without sign-in;
+// every other page asks for it.  `public-pages-ui.mjs` opens the app as a
+// visitor, signs in from a closed page through the emulated provider, lets the
+// session end under a public page and signs out again.
+//
+//   - `Home` and the scaffolded list of `Notice` (`read Notice requires true`,
+//     whose gate the scaffold puts on the page) are public;
+//   - `Desk` has no gate and `Boss` has one: both need sign-in;
+//   - the scaffolded frame wraps all of them, so its menu and its session button
+//     are on screen for a visitor too; `area Kiosk` has a frame of its own.
+//
+// React with the `shadcn` pack only: every frozen target refuses a public page.
+system PublicPagesUi {
+  roles { agent }
+  user { id: string  role: string }
+  auth {
+    oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
+    sessions: cookie
+    claims: { role: "realm_access.roles" }
+  }
+  subdomain Town {
+    context Board has handlers {
+      aggregate Notice is optimisticallyConcurrent, has crud {
+        title: string
+        derived display: string = title
+      }
+      aggregate Task is optimisticallyConcurrent, has crud {
+        title: string
+        derived display: string = title
+      }
+      policy {
+        read Notice requires true
+        write Notice requires true
+        read Task requires currentUser.id != ""
+        write Task requires currentUser.id != ""
+      }
+    }
+  }
+  api BoardApi has routes(of: Town)
+  storage primary { type: postgres }
+  resource boardState { for: Board, kind: state, use: primary }
+  ui Site has pages(of: [BoardApi]) {
+    page Home { route: "/" title: "Home" requires true body: Stack {
+      currentUser != null ? Text { `hello {currentUser.id}` } : Text { "hello visitor" },
+      Greeting {},
+      QueryView { of: BoardApi.listNotices(), data: rows => For { rows, n => Text { n.title } } }
+    } }
+    component Greeting() {
+      body: match {
+        currentUser == null => Text { "greeting for nobody" }
+        else => Text { `greeting for {currentUser.id}` }
+      }
+    }
+    page Desk { route: "/desk" title: "Desk" body: Text { `desk of {currentUser.id}` } }
+    page Boss { route: "/boss" title: "Boss" requires currentUser.role == agent body: Text { "boss room" } }
+    area Kiosk {
+      frame: Frame { banner: { start: Text { currentUser != null ? "kiosk staff" : "kiosk open" } } }
+      page Stand { route: "/kiosk" title: "Stand" requires true body: Text { "kiosk stand" } }
+      page Till { route: "/kiosk/till" title: "Till" body: Text { "kiosk till" } }
+    }
+  }
+  deployable api {
+    platform: node
+    contexts: [Board]
+    dataSources: [boardState]
+    serves: BoardApi
+    port: 3000
+    auth: required
+  }
+  deployable web {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: Site { BoardApi: api }
+    port: 3001
+    auth: ui
+  }
+}
+
+language Domain {
+  term Notice { plural: Notices }
+  term Task { plural: Tasks }
+}

@@ -22,12 +22,31 @@ import type {
   SystemIR,
 } from "../../../../ir/types/loom-ir.js";
 import { commandedOperation, handlerAction } from "../../../../ir/util/handler-action.js";
+import { handlesVisitors } from "../../../../ir/util/principal-presence.js";
 import { snake } from "../../../../util/naming.js";
 
 /** A route handler body's binding of the request principal. */
 export const CURRENT_USER_BIND = `    const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
 
 export type Handler = CommandHandlerIR | QueryHandlerIR;
+
+/** The type a body's `currentUser` is bound as.  A body that tests it
+ *  (`handlesVisitors`) reads null for nobody; where the body hands it on as the
+ *  writer of a row it keeps the caller's type, and the model's own check stands
+ *  behind the test. */
+export function boundUser(h: Handler, passesOn: boolean): { type: string; orNull: string } {
+  const user = `import("${authModule("user-types")}").User`;
+  if (h.extern || !handlesVisitors(h)) return { type: user, orNull: "" };
+  return { type: passesOn ? user : `${user} | null`, orNull: " ?? null" };
+}
+
+/** The `currentUser` binding of `h`'s route body. */
+export function handlerUserBind(h: Handler, passesOn: boolean): string {
+  const { type, orNull } = boundUser(h, passesOn);
+  if (orNull === "") return CURRENT_USER_BIND;
+  const read = `(__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`;
+  return `    const currentUser = (${read}${orNull}) as ${type};`;
+}
 
 // --- Extern handler (bodyless) — scaffold-once user impl file --------------
 // An `extern` commandHandler / queryHandler has NO DSL body: the route

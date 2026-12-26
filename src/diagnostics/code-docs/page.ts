@@ -8,9 +8,6 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.store-init-not-constant":
     "15-ui-pages-structure.md#store--shared-client-state-with-a-lifetime",
-  "loom.action-sign-out": "../actions.md#signout",
-  "loom.action-out-of-position": "15-ui-pages-structure.md#state--derived--action",
-
   // --- src/language/validators/ui.ts (M-T9.56 drain) -----------------------
   "loom.theme-property-unknown": "02-systems-and-topology.md#theme",
   "loom.theme-property-duplicate": "02-systems-and-topology.md#theme",

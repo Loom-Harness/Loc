@@ -28,12 +28,14 @@ import {
   type BoundedContext,
   isAggregate,
   isArea,
+  isBoolLit,
   isBoundedContext,
   isComponent,
   isFrameClause,
   isMacroArgRef,
   isPage,
   isPageMenuMeta,
+  isRequiresProp,
   isStore,
   isSystem,
   isUiFunction,
@@ -53,6 +55,7 @@ import { routeSegmentFor } from "../../../util/storage-names.js";
 import { isWalkerPrimitive } from "../../../util/walker-primitive-names.js";
 import type { Expression, MacroFacts, Ui } from "../../api/index.js";
 import {
+  binaryExpr,
   builderCall,
   callStmt,
   component,
@@ -60,9 +63,11 @@ import {
   memberAccess,
   modelTextExpr,
   nameRefExpr,
+  nullLit,
   objectLit,
   originOf,
   stringLit,
+  ternaryExpr,
 } from "../../api/index.js";
 import { homePages } from "./_home.js";
 import { pageLink } from "./_links.js";
@@ -120,7 +125,7 @@ export function defaultFrame(
         : []),
     ]),
   );
-  return signsOut ? [sessionMenu(), frame] : [frame];
+  return signsOut ? [sessionMenu(pages.some(isPublic)), frame] : [frame];
 }
 
 /** The menu entries the scaffolded pages carry for the generated shell's
@@ -134,17 +139,35 @@ export function dropMenuMeta(members: readonly unknown[]): void {
 
 const child = (value: Expression): { value: Expression } => ({ value });
 
-/** `component SessionMenu() { action leave() { signOut() }  body: Button … }`. */
-function sessionMenu(): UiMember {
+/** Shows without sign-in: the page twin of `isPublicPage`
+ *  (`src/ir/plan/public-pages.ts`), before lowering. */
+function isPublic({ page }: SitePage): boolean {
+  const gate = page.props.find(isRequiresProp)?.expr;
+  return gate !== undefined && isBoolLit(gate) && gate.value === "true";
+}
+
+/** `component SessionMenu() { action leave() { signOut() }  body: Button … }`.
+ *  With a public page around it nobody may be signed in, and it offers the
+ *  sign-in then. */
+function sessionMenu(visitors: boolean): UiMember {
+  const button = (text: string, onClick: string, testid: string): Expression =>
+    builderCall("Button", [
+      { value: stringLit(text) },
+      { name: "onClick", value: nameRefExpr(onClick) },
+      { name: "variant", value: stringLit("secondary") },
+      { name: "testid", value: stringLit(testid) },
+    ]);
+  const leave = { name: "leave", stmts: [callStmt(["signOut"])] };
+  const signOut = button("Sign out", "leave", "sign-out");
+  if (!visitors) return component({ name: SESSION_MENU, actions: [leave], body: signOut });
   return component({
     name: SESSION_MENU,
-    actions: [{ name: "leave", stmts: [callStmt(["signOut"])] }],
-    body: builderCall("Button", [
-      { value: stringLit("Sign out") },
-      { name: "onClick", value: nameRefExpr("leave") },
-      { name: "variant", value: stringLit("secondary") },
-      { name: "testid", value: stringLit("sign-out") },
-    ]),
+    actions: [leave, { name: "enter", stmts: [callStmt(["signIn"])] }],
+    body: ternaryExpr(
+      binaryExpr(nameRefExpr("currentUser"), "==", nullLit()),
+      button("Sign in", "enter", "sign-in"),
+      signOut,
+    ),
   });
 }
 

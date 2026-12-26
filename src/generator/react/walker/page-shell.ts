@@ -15,7 +15,7 @@ import type {
   UiApiParamIR,
 } from "../../../ir/types/loom-ir.js";
 import { typeUsesMoney } from "../../../ir/types/loom-ir.js";
-import { actionsSignOut } from "../../../ir/util/sign-out-effect.js";
+import { sessionEffectsOf } from "../../../ir/util/session-effects.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import {
   escapeTsIdent,
@@ -74,6 +74,7 @@ import type {
 } from "../body-walker.js";
 import { emitExpr, walkBodyToTsx } from "../body-walker.js";
 import { idTargetHookVar } from "../form-helpers.js";
+import { currentUserBinding } from "../public-pages.js";
 import { ABSENT, StateTypes, stateType } from "../state-type.js";
 import { usesToastEffect } from "../toast-runtime.js";
 import { renderApiHookImports, renderImportLines, takeReactSpecifiers } from "./import-lines.js";
@@ -204,6 +205,9 @@ export function renderCustomLayoutPage(
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
   /** Declared value objects by name — a cell of one is spelled from its fields. */
   valueObjects: ReadonlyMap<string, PropValueObject> = new Map(),
+  /** The page shows without sign-in (`isPublicPage`), so its `currentUser` may be
+   *  null. */
+  visitors = false,
 ): string {
   const paramNames = new Set(params.map((p) => p.name));
   const cells = isBuiltinFrozenPack(pack.manifest.name)
@@ -249,6 +253,7 @@ export function renderCustomLayoutPage(
     i18nPrefix,
     navGates,
     storeReserved,
+    visitors,
   );
   // Page-derived bindings → hoisted `useMemo` computeds, in declaration
   // order (a derived may reference state, params, and EARLIER derived).
@@ -625,6 +630,7 @@ export function renderCustomLayoutPage(
     session.usesCurrentUser,
     srcImportPrefix,
     i18nPrefix !== undefined,
+    visitors,
   );
   const store = renderStoreWiring(storeUses, srcImportPrefix, storeReserved);
   // `toast(<msg>)` from an `action` body / an `Action { then: … }` slot renders
@@ -633,11 +639,7 @@ export function renderCustomLayoutPage(
   const toastImport = usesToastEffect(body, actions, externFunctions)
     ? `import { toast } from "${srcImportPrefix}lib/toast";\n`
     : "";
-  // `signOut()` in an `action` body renders as a bare call into the session
-  // module the \`auth: ui\` shell already emits.
-  const signOutImport = actionsSignOut(actions)
-    ? `import { signOut } from "${srcImportPrefix}auth/session";\n`
-    : "";
+  const sessionEffectImport = renderSessionEffectImport(actions, srcImportPrefix);
   // Module-scope declarations a primitive hoisted out of the body (DataGrid's
   // generated child component + its column defs).  They sit between the
   // imports and the page component: a hook-bearing component cannot be
@@ -654,7 +656,16 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
 }
 `;
   return `// Auto-generated.  Do not edit by hand.
-${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${mantineImport}${apiHookImports}${cells?.imports(srcImportPrefix) ?? ""}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`;
+${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${mantineImport}${apiHookImports}${cells?.imports(srcImportPrefix) ?? ""}${actionWiring.imports}${store.imports}${toastImport}${sessionEffectImport}${userComponentImports}${externFunctionImports}${belowImports}`;
+}
+
+/** `signOut()` and `signIn()` in an `action` body render as bare calls into the
+ *  session module the `auth: ui` shell emits. */
+function renderSessionEffectImport(actions: readonly ActionIR[], srcImportPrefix: string): string {
+  const called = [...sessionEffectsOf(actions)].sort();
+  return called.length === 0
+    ? ""
+    : `import { ${called.join(", ")} } from "${srcImportPrefix}auth/session";\n`;
 }
 
 /** The page file's decimal.js import.
@@ -703,13 +714,14 @@ function renderPageGate(
   usesCurrentUser: boolean,
   srcImportPrefix: string,
   i18n = false,
+  visitors = false,
 ): { import: string; binding: string; guard: string } {
   if (!requires && !usesCurrentUser) return { import: "", binding: "", guard: "" };
   // Dynamic JWT claims → the session user is loosely typed; the cast keeps
   // chained claim access (`currentUser.tenant.tier`) and membership (`.includes`)
   // clean under the generated project's `strict` tsconfig.  `any` (not
   // `unknown`) because an `unknown` claim can't be indexed/called past one hop.
-  const binding = `  const currentUser = useSession().user as Record<string, any>;`;
+  const user = currentUserBinding(visitors);
   // The Forbidden short-circuit only fires for a page-level `requires`.
   const text = forbiddenTexts(i18n, (call) => `{${call}}`);
   const forbidden = requires
@@ -725,8 +737,8 @@ function renderPageGate(
       ].join("\n")
     : "";
   return {
-    import: `import { useSession } from "${srcImportPrefix}auth/AuthGate";\n`,
-    binding: `${binding}\n`,
+    import: `import { ${user.hook} } from "${srcImportPrefix}auth/AuthGate";\n`,
+    binding: user.line,
     guard: forbidden ? `${forbidden}\n` : "",
   };
 }
@@ -1050,6 +1062,8 @@ export function renderUserComponentFile(
   /** Menu-link gates by route (`navLinkGates`): a `NavLink` to a gated page
    *  renders behind the gate, which binds `currentUser` like an action gate. */
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
+  /** A public page renders the component, so its `currentUser` may be null. */
+  visitors = false,
 ): string {
   const paramNames = new Set(params.map((p) => p.name));
   const cells = isBuiltinFrozenPack(pack.manifest.name)
@@ -1095,6 +1109,7 @@ export function renderUserComponentFile(
     i18nPrefix,
     navGates,
     storeReserved,
+    visitors,
   );
   // Component-derived bindings → hoisted `useMemo` computeds (same as the
   // page shell). Body refs resolve to the bare const via `derivedNames`.
@@ -1401,7 +1416,7 @@ export function renderUserComponentFile(
   // never has a page-level `requires`, so this is binding-only — no
   // Forbidden short-circuit.  Components sit one hop from `src/`, so the
   // `useSession` shim resolves via `../`.
-  const gate = renderPageGate(undefined, session.usesCurrentUser, "../");
+  const gate = renderPageGate(undefined, session.usesCurrentUser, "../", false, visitors);
   // Suppress used-prop warnings — params declared but unused at
   // walker-emit time (e.g. typed pass-through to a child component
   // not yet wired) shouldn't trigger TS lint noise.  We reference
@@ -1412,9 +1427,7 @@ export function renderUserComponentFile(
   const toastImport = usesToastEffect(body, actions, externFunctions)
     ? `import { toast } from "../lib/toast";\n`
     : "";
-  const signOutImport = actionsSignOut(actions)
-    ? `import { signOut } from "../auth/session";\n`
-    : "";
+  const sessionEffectImport = renderSessionEffectImport(actions, "../");
   // Module-scope hoists (DataGrid's child component) — same contract as the
   // page shell above; a user `component` can host a DataGrid too.
   const moduleDecls = (hoistedModuleDecls ?? []).join("\n");
@@ -1430,7 +1443,7 @@ ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${
 }
 `;
   return `// Auto-generated.  Do not edit by hand.
-${gate.import}${reactImport}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${reactTypesImport}${reactRouterImport}${mantineImport}${apiHookImports}${dtoImportLines}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`;
+${gate.import}${reactImport}${decimalImportFor(belowImports, moneyProp ? DECIMAL_DEFAULT_IMPORT : decimalFallback)}${reactTypesImport}${reactRouterImport}${mantineImport}${apiHookImports}${dtoImportLines}${actionWiring.imports}${store.imports}${toastImport}${sessionEffectImport}${userComponentImports}${externFunctionImports}${belowImports}`;
 }
 
 /** An optional parameter that holds a value, as opposed to markup or a callback,

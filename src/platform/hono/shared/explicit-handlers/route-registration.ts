@@ -54,7 +54,7 @@ import {
   wireKey,
 } from "./request.js";
 import { type RouteAnswers, routeResponses } from "./route-answers.js";
-import { CURRENT_USER_BIND, type Handler, handlerEntryKey } from "./shared.js";
+import { CURRENT_USER_BIND, type Handler, handlerEntryKey, handlerUserBind } from "./shared.js";
 
 /** One wire slot of a route: a scalar param, or a field of a request record.
  *  `wire` is the name its binding gives it (`routedWireName`), else its own.
@@ -442,14 +442,10 @@ export function requestLocals(at: {
   // A body that reads `currentUser` (a `requires` gate — `getHandler` splices
   // the aggregate's read gate in — or an expression) needs it bound, exactly as
   // the workflow and aggregate routes bind it.
-  if (
-    !starts &&
-    hostPrincipal &&
-    (handlerNeedsCurrentUser(h, ctx) ||
-      (!h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx)) ||
-      sendsNeedUser(h.statements, records)) &&
-    !principalAtDoor
-  )
-    out.push(CURRENT_USER_BIND);
+  const passesOn =
+    (!h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx)) ||
+    sendsNeedUser(h.statements, records);
+  if (!starts && hostPrincipal && (handlerNeedsCurrentUser(h, ctx) || passesOn) && !principalAtDoor)
+    out.push(handlerUserBind(h, passesOn));
   return { lines: out, paramExprs, principalAtDoor };
 }
