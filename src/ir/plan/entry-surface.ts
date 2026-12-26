@@ -67,6 +67,7 @@ import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { commandStarts, workflowRunPath } from "../util/workflow-command-route.js";
+import { admitsAnonymous } from "./anonymous-gates.js";
 import { withoutBaseReadRoutes } from "./base-reads.js";
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
@@ -654,17 +655,7 @@ export interface EntrySurfaceArgs {
   readonly sys: SystemIR;
 }
 
-/** A route whose every gate is `requires true` answers an anonymous caller:
- *  it is the one spelling that opts a route out of sign-in on an
- *  `auth: required` deployable (row 353).  Such a caller has no principal and
- *  no tenant, so the route reads and writes no tenant-owned rows (row 430,
- *  `loom.requires-true-tenant-data`). */
-export function admitsAnonymous(gates: readonly ExprIR[]): boolean {
-  return (
-    gates.length > 0 &&
-    gates.every((g) => g.kind === "literal" && g.lit === "bool" && g.value === "true")
-  );
-}
+export { admitsAnonymous };
 
 /** Does the route hand its handler the request's own credential: the
  *  `Authorization` or `Cookie` header, or the raw body a signature covers?  Its

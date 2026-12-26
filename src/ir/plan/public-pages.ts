@@ -9,7 +9,7 @@
 import { type ExprIR, exprUsesCurrentUser, type PageIR, type UiIR } from "../types/loom-ir.js";
 import { allHostBodies } from "../util/bodies.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
-import { admitsAnonymous } from "./entry-surface.js";
+import { admitsAnonymous } from "./anonymous-gates.js";
 import { frameKey, frameOfPage, subframeKey, subframesOfPage } from "./page-frame.js";
 
 /** The page shows without sign-in on a ui that has one. */

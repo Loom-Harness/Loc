@@ -12,8 +12,9 @@
 import { noticeType } from "../../util/read-model-notice.js";
 import type { BoundedContextIR, ExprIR, SystemIR } from "../types/loom-ir.js";
 import { realtimeEventTypes } from "../util/channels.js";
-import { classifyTenantStance, eventOrg } from "../util/tenant-stance.js";
-import { admitsAnonymous } from "./entry-surface.js";
+import { realtimeRoomPlan } from "../util/realtime-rooms.js";
+import { classifyTenantStance } from "../util/tenant-stance.js";
+import { admitsAnonymous } from "./anonymous-gates.js";
 import {
   noticeGates,
   readModelNotices,
@@ -42,9 +43,11 @@ export function visitorStreamTypes(
       })
       .map((agg) => agg.name),
   );
+  // A tenant's event goes to its room, which a visitor never joins.
+  const { tenantEventTypes } = realtimeRoomPlan(ctx, sys);
   for (const type of realtimeEventTypes(ctx)) {
     const event = ctx.events.find((e) => e.name === type);
-    if (!event || eventOrg(sys, event) !== "none") continue;
+    if (!event || tenantEventTypes.has(type)) continue;
     const sources = [
       ...ctx.aggregates
         .filter((a) => raisedBy(a).has(type))

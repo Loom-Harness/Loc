@@ -1,0 +1,21 @@
+system S {
+  user { id: string  role: string }
+  subdomain D {
+    context C has handlers {
+      aggregate Listing {
+        title: string
+        create() { }
+        operation retitle() { emit Retitled { listing: id, title: title } }
+      }
+      policy { read Listing requires true }
+      published event Retitled { listing: Listing id  title: string }
+      channel L { carries: Retitled  delivery: broadcast  retention: ephemeral }
+    }
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  ui Web { on C.Retitled(e) { toast(e.title) } }
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
+  deployable web { platform: web  design: shadcn  targets: api  ui: Web { A: api }  port: 4001 }
+}
