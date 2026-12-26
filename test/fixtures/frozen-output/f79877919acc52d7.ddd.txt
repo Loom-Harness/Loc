@@ -22,7 +22,7 @@ system Docs {
       title: "Browse"
       state { chosen: string = "" }
       body: Stack {
-        Field("Visibility", bind: chosen),
+        Field { "Visibility", bind: chosen },
         match {
           chosen != "" => QueryView {
             of: LibApi.Topic.all,

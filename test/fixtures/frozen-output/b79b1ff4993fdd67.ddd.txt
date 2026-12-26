@@ -45,15 +45,15 @@ system Shop {
         QueryView {
           of: SalesApi.SalesByStatus,
           empty: Text { "No rows" },
-          data: rows => Table(
-            Column("Status", r => r.status),
-            Column("Orders", r => r.orderCount),
-            rows: rows)
+          data: rows => Table {
+            Column { "Status", r => r.status },
+            Column { "Orders", r => r.orderCount },
+            rows: rows }
         },
         QueryView {
           of: SalesApi.BigOrders,
           empty: Text { "No big orders" },
-          data: rows => Table(Column("Code", r => r.code), rows: rows)
+          data: rows => Table { Column { "Code", r => r.code }, rows: rows }
         }
       }
     }

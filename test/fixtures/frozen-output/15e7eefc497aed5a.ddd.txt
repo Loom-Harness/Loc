@@ -21,10 +21,10 @@ system Shop {
   ui App has scaffold(subdomains: [Sales]) {
     page Sorted { route: "/sorted"
       state { sortKey: string = ""  sortDir: string = "asc"  q: string = "" }
-      body: QueryView { of: ShopApi.Product.all, data: rows => Table(
-        Column(sortKey, p => p.default, sortable: true),
-        Column(sortKey, p => p.class, sortable: true),
-        rows: rows, sortKey: sortKey, sortDir: sortDir, filter: q) } }
+      body: QueryView { of: ShopApi.Product.all, paged: true, data: rows => Table {
+        Column { sortKey, p => p.default, sortable: true },
+        Column { sortKey, p => p.class, sortable: true },
+        rows: rows.items, sortKey: sortKey, sortDir: sortDir, filter: q } } }
     page Dash { route: "/dash"
       body: Stack { Chart { kind: "bar", of: ShopApi.ByClass, x: r => r.class, y: r => r.default } } }
   }

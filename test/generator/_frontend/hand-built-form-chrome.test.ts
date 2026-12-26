@@ -37,7 +37,7 @@ system Shop {
     framework: ${framework}
     page NewOrder {
       route: "/orders/new"
-      body: Stack { ${literals ? 'Heading { "New order", level: 1 },' : ""} CreateForm(of: Order), WorkflowForm { runs: placeOrder } }
+      body: Stack { ${literals ? 'Heading { "New order", level: 1 },' : ""} CreateForm { of: Order }, WorkflowForm { runs: placeOrder } }
     }
     page Blank { route: "/blank" }
   }

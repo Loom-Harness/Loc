@@ -182,7 +182,7 @@ const SHORTHAND = SRC.replace(
   `        QueryView {
           of: SalesApi.BigOrders,
           empty: Text { "No big orders" },
-          data: rows => Table(Column("Code", o => o.code), rows: rows)
+          data: rows => Table { Column { "Code", o => o.code }, rows: rows }
         },
         QueryView {
           of: SalesApi.SalesTotals,`,

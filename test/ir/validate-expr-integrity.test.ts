@@ -52,7 +52,7 @@ const FIXTURE = `system Mini {
   ui Admin {
     page Landing {
       route: "/"
-      body: Heading("Hello")
+      body: Heading { "Hello" }
     }
   }
   deployable api {

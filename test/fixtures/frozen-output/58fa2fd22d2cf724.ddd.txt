@@ -10,14 +10,14 @@ system Shop {
     framework: flutter
     page List {
       route: "/products"
-      state { sortKey: string = ""  sortDir: string = "asc" }
+      state { sortKey: string = ""  sortDir: string = "asc"  pageNum: int = 1 }
       body: QueryView { of: ShopApi.Product.all,
         loading: Text { "…" }, error: Text { "e" }, empty: Text { "none" },
-        data: rows => Table(
-          Column("Name", p => p.name, sortable: true),
-          Column("Price", p => p.price, sortable: true),
-          Column("Rate", p => p.rate, sortable: true),
-          rows: rows, sortKey: sortKey, sortDir: sortDir) }
+        data: rows => Table {
+          Column { "Name", p => p.name, sortable: true },
+          Column { "Price", p => p.price, sortable: true },
+          Column { "Rate", p => p.rate, sortable: true },
+          rows: rows, sortKey: sortKey, sortDir: sortDir, page: pageNum } }
     }
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }

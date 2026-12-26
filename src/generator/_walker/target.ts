@@ -663,6 +663,8 @@ export interface VariantMatchSpec {
   /** The operation answers nothing: the `Ok` arm's statements, run when the
    *  write succeeds, and `elseBody` when it is refused.  No result is read. */
   okBody?: readonly string[];
+  /** The ui takes new rendering: an arm runs only for the failure it names. */
+  live?: boolean;
 }
 
 /** The binding a target makes for one data access a body performs, produced by

@@ -171,7 +171,7 @@ describe("pack-chrome i18n — loader aria-label", () => {
     // translatable: the extractor yields `chrome.loading`, the runtime ships, and
     // the spinner aria binds through t().  Chrome + emission stay in lockstep.
     const files = await generateSystemFiles(
-      forReferencePair(SYSTEM("react", "shadcn", `Stack { Text { status }, Loader() }`)),
+      forReferencePair(SYSTEM("react", "shadcn", `Stack { Text { status }, Loader {} }`)),
     );
     const page = pageOf(files, "home.tsx");
     expect(page).toContain(`aria-label={t("chrome.loading", "Loading")}`);
@@ -197,7 +197,7 @@ describe("pack-chrome i18n — loader aria-label", () => {
     // carries, or a locale-less app would render one thing and the catalog
     // would document another.
     const files = await generateSystemFiles(
-      forReferencePair(SYSTEM("react", "shadcn", `Stack { Heading { "Welcome" }, Loader() }`)),
+      forReferencePair(SYSTEM("react", "shadcn", `Stack { Heading { "Welcome" }, Loader {} }`)),
     );
     const catalog = catalogOf(files);
     const chromeKeys = Object.keys(catalog).filter((k) => k.startsWith("chrome."));
@@ -677,12 +677,12 @@ const PAGED_TABLE = (frontend: string, design: string, extra = "") =>
       page X {
         route: "/x"
         state { pageNum: int = 1 colHeader: string = "Name" }
-        body: Stack { ${extra}QueryView { of: SalesApi.Customer.all, data: rows => Table(
-          Column(colHeader, o => o.name),
+        body: Stack { ${extra}QueryView { of: SalesApi.Customer.all, data: rows => Table {
+          Column { colHeader, o => o.name },
           rows: rows,
           page: pageNum,
           pageSize: 5
-        ) } }
+        } } }
       }
     }
     deployable api {

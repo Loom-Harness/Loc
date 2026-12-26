@@ -61,10 +61,10 @@ system Shop {
     // page and ddd generate system still reported success.
     page Listing {
       route: "/listing"
-      body: QueryView(
+      body: QueryView {
         of: ShopApi.Product.all,
-        data: rows => Table(Column("Sku", o => o.sku), rows: rows)
-      )
+        paged: true, data: rows => Table { Column { "Sku", o => o.sku }, rows: rows.items }
+      }
     }
   }
   storage loomDb { type: postgres }

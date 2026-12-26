@@ -34,17 +34,17 @@ system DestroyDemo {
       }
       body: Stack {
         Heading { "Widget" },
-        Field("Name", bind: draft),
-        NumberField("Count", bind: count),
-        PasswordField("Secret", bind: pw),
-        MultilineField("Notes", bind: notes),
-        SelectField("Region", bind: region, options: ["EU", "US"]),
-        Toggle("Active", bind: active),
+        Field { "Name", bind: draft },
+        NumberField { "Count", bind: count },
+        PasswordField { "Secret", bind: pw },
+        MultilineField { "Notes", bind: notes },
+        SelectField { "Region", bind: region, options: ["EU", "US"] },
+        Toggle { "Active", bind: active },
         Tabs {
-          Tab("Overview", Text { "the overview" }),
-          Tab("Settings", Stack { Text { "the settings" } })
+          Tab { "Overview", Text { "the overview" } },
+          Tab { "Settings", Stack { Text { "the settings" } } }
         },
-        DestroyForm(of: Widget)
+        DestroyForm { of: Widget }
       }
     }
   }

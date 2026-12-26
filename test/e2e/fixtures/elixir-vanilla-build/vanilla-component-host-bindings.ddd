@@ -51,7 +51,7 @@ system ComponentHostBindings {
         Modal { OperationForm { customer.rename }, trigger: Button { "Rename" }, title: "Rename" },
         FileUpload { "Avatar", bind: avatar },
         WorkflowForm { runs: Signup },
-        Slot()
+        Slot {}
       }
     }
 

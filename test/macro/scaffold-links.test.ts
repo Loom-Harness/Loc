@@ -72,10 +72,10 @@ describe("scaffolded links", () => {
   it("lead Home to the author's landing page, and nowhere without one", async () => {
     const own = await links({ body: 'page Start { route: "/" body: Text { "x" } }' });
     expect(own.errors).toEqual([]);
-    expect(own.ui).toContain('Anchor("Home", to: Start())');
+    expect(own.ui).toContain('Anchor { "Home", to: Start() }');
     const none = await links({ header: "has pages(of: [SalesApi])" });
     expect(none.errors).toEqual([]);
-    expect(none.ui).toContain('Breadcrumbs(Text("Home")');
+    expect(none.ui).toContain('Breadcrumbs { Text { "Home" }');
   });
 });
 

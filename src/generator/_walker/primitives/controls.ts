@@ -33,11 +33,13 @@ import {
   enterScope,
   extendLambdaParams,
   handlerLocal,
+  isReferencePair,
   navArgValue,
   navAttrFragment,
   propagateChildFlags,
   STANDARD_AGG_OPS,
   styleAttr,
+  targetIdent,
   testidAttr,
   tryRenderNavigateCall,
   underRouteBase,
@@ -179,6 +181,9 @@ export function emitButton(
   // injection so the local hook var is available at page-top).
   const disabled = anyNamedArgExpr(call, "disabled", ctx);
   const loading = anyNamedArgExpr(call, "loading", ctx);
+  // The control of an action that awaits waits with it.
+  const busy =
+    onClickAction && !onClickAction.storeName ? busyExpr(onClickAction.actionName, ctx) : undefined;
   // Variant + icon slot.  `variant: "primary" | "secondary"
   // | "ghost"` maps to each pack's idiomatic rank ("filled" / "outline"
   // / "subtle" on Mantine, "default" / "outline" / "ghost" on shadcn).
@@ -206,8 +211,7 @@ export function emitButton(
     closeIndent: "  ".repeat(depth),
     onClick: onClickHandler,
     hasOnClick: onClickHandler !== undefined,
-    disabled,
-    hasDisabled: disabled !== undefined,
+    ...busyControl(busy, disabled),
     loading,
     hasLoading: loading !== undefined,
     variant,
@@ -227,6 +231,32 @@ export function emitButton(
   });
   const gate = createLinkGate(call, ctx);
   return gate === null ? button : ctx.target.renderConditionalChild(gate, button, "null", depth);
+}
+
+/** Whether a run of the action a control starts is under way: the page's own
+ *  awaiting actions, or the caller's when the action is a component's param. */
+function busyExpr(actionName: string, ctx: WalkContext): string | undefined {
+  if (!isReferencePair(ctx)) return undefined;
+  if (ctx.paramNames.has(actionName)) return `${targetIdent(ctx, actionName)}?.busy`;
+  const awaited = ctx.awaiting?.get(actionName) ?? [];
+  return awaited.length > 0
+    ? awaited.map((name) => `${targetIdent(ctx, name)}.busy`).join(" || ")
+    : undefined;
+}
+
+/** The template values of a control that is disabled and marked `aria-busy`
+ *  while `busy` holds, beside its own `disabled`. */
+export function busyControl(
+  busy: string | undefined,
+  disabled: string | undefined,
+): {
+  disabled: string | undefined;
+  hasDisabled: boolean;
+  busy: string | undefined;
+  hasBusy: boolean;
+} {
+  const both = busy && disabled ? `(${disabled}) || ${busy}` : (busy ?? disabled);
+  return { disabled: both, hasDisabled: both !== undefined, busy, hasBusy: busy !== undefined };
 }
 
 /** The client gate of a list page's "New <agg>" link: a caller the create's
@@ -347,8 +377,7 @@ export function emitAction(
     label: actionButtonLabel(ctx, agg, op.name),
     onClick,
     hasOnClick: true,
-    disabled: gate?.disabledExpr,
-    hasDisabled: gate !== undefined,
+    ...busyControl(isReferencePair(ctx) ? `${localVar}.isPending` : undefined, gate?.disabledExpr),
     loading: `${localVar}.isPending`,
     hasLoading: true,
     testidAttr: testidAttr(call, ctx),
@@ -407,8 +436,7 @@ function emitRowAction(
         label,
         onClick: `() => void ${local}.mutateAsync({}).then(() => onDone?.(), showRefusalToast)`,
         hasOnClick: true,
-        disabled: undefined,
-        hasDisabled: false,
+        ...busyControl(isReferencePair(ctx) ? `${local}.isPending` : undefined, undefined),
         loading: `${local}.isPending`,
         hasLoading: true,
         testidAttr: " data-testid={testid}",

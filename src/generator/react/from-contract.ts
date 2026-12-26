@@ -505,6 +505,9 @@ export function generateReactFromContract(
   // (per pack) mounts the boundary and the api client logs through the
   // logger.  Output flows through console.* so the playground App-log
   // stream and Playwright console capture pick it up.
+  if (livePack) {
+    out.set("src/platform/use-action.ts", kitFile("react", "src/platform/use-action.ts"));
+  }
   out.set("src/logger.ts", kitFile("react", "src/logger.ts"));
   // The ROOT boundary sits OUTSIDE App.tsx, so it can't reuse the app-shell's
   // chrome tokens — it takes its own `chrome.rootErrorTitle` (its raw string

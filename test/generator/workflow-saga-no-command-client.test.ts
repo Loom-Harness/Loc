@@ -40,7 +40,7 @@ const SYS = (opts: {
   } }
     ui W has scaffold(subdomains: [S]) {
       ${WEB_FRAMEWORKS.has(opts.target) ? `framework: ${opts.target}` : ""}
-      ${opts.page ? 'page Rp { route: "/rp" body: Card(WorkflowForm(runs: replicatePolicies)) }' : ""}
+      ${opts.page ? 'page Rp { route: "/rp" body: Card { WorkflowForm { runs: replicatePolicies } } }' : ""}
     }
     storage primary { type: postgres }
     resource a { for: A, kind: state, use: primary }

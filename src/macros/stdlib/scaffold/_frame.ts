@@ -50,7 +50,6 @@ import { humanize, plural, snake } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { MEMBERSHIP_FEED_HANDLER } from "../../../util/principal.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { isWalkerPrimitive } from "../../../util/walker-primitive-names.js";
 import type { Expression, MacroFacts, Ui } from "../../api/index.js";
 import {
   builderCall,
@@ -332,13 +331,12 @@ function opens({ page }: SitePage): boolean {
   return !!route && !route.includes(":") && (page.params ?? []).length === 0;
 }
 
-/** Whether a typed link can name the page: the ui, or the primitive library,
- *  gives its name no other meaning (`resolvePageLink`, `src/language/page-link.ts`). */
+/** Whether a typed link can name the page: the ui gives its name no other
+ *  meaning (`resolvePageLink`, `src/language/page-link.ts`). */
 function nameable(ui: Ui, { path }: SitePage): boolean {
   const head = path[0]!;
   return path.length === 1
-    ? !isWalkerPrimitive(head) &&
-        !ui.members.some((m) => (isComponent(m) || isUiFunction(m)) && m.name === head)
+    ? !ui.members.some((m) => (isComponent(m) || isUiFunction(m)) && m.name === head)
     : !ui.members.some((m) => isStore(m) && m.name === head) &&
         !apisInScope(ui).some((a) => a.name === head);
 }

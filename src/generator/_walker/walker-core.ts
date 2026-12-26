@@ -73,6 +73,7 @@ import { WALKER_LAYOUT_PRIMITIVES } from "../../util/walker-primitive-names.js";
 import { apiReadMemberType } from "../_frontend/optional-member.js";
 import { isValueObjectEquality } from "../_frontend/value-equals.js";
 import type { LoadedPack } from "../_packs/loader.js";
+import { isBuiltinFrozenPack } from "../_packs/pack-defects.js";
 import {
   PROVENANCE_LINEAGE_FIELD,
   PROVENANCE_VALUE_FIELD,
@@ -330,38 +331,12 @@ export interface WalkResult {
 
 /** Component names the React walker accepts as the TOP-LEVEL `body:`
  *  of a page or component.  Used by `isWalkableLayoutBody` to fast-
- *  fail dispatch when a body is neither a scaffold archetype nor a
- *  layout primitive — those pages stay silent.  Exported so the
+ *  fail dispatch when a body is no page element: it renders no page, which
+ *  `src/system/give-up-report.ts` reports.  Exported so the
  *  conformance completeness guard
  *  (`test/conformance/showcase-completeness.test.ts`) can assert the
- *  showcase fixture exercises every walker primitive.
- *
- *  Note: this is a STRICT SUBSET of the registry's layout-group TSX
- *  renderers — `Action` and `For` are child primitives, not meaningful
- *  as top-level page bodies (Action is a button child of a Toolbar; For
- *  renders as JSX children).  Kept as a hand-list so editing one
- *  primitive in the registry doesn't accidentally promote it to
- *  page-body-eligible.  The completeness test
- *  (`test/language/walker-stdlib-completeness.test.ts`) pins the
- *  language-side admissibility sets against the registry; this set
- *  is a different concern (page-body eligibility) and stays here as
- *  a filtered view of `WALKER_LAYOUT_PRIMITIVES` — the exclusion list
- *  below is the load-bearing piece, not the included names. */
-const NON_PAGE_BODY_LAYOUT_PRIMITIVES: ReadonlySet<string> = new Set<string>([
-  // Action — single-button operation invocation; child of Toolbar, not
-  // a page body root.
-  "Action",
-  // For — list-comprehension; renders as JSX children, not a page body.
-  "For",
-  // (MultilineField / SelectField are NOT here: they are real controlled
-  // inputs, page-body-eligible exactly like Field / Toggle.  `Switch` is not in
-  // the stdlib at all — page-metamodel.md subsumes it under `match`, and Toggle
-  // is the bool input.)
-]);
-
-export const STDLIB_LAYOUT_COMPONENTS: ReadonlySet<string> = new Set(
-  [...WALKER_LAYOUT_PRIMITIVES].filter((n) => !NON_PAGE_BODY_LAYOUT_PRIMITIVES.has(n)),
-);
+ *  showcase fixture exercises every walker primitive. */
+export const STDLIB_LAYOUT_COMPONENTS: ReadonlySet<string> = WALKER_LAYOUT_PRIMITIVES;
 
 export function isWalkableLayoutBody(
   body: ExprIR | undefined,
@@ -498,6 +473,8 @@ export function walkBody(
   navGates: ReadonlyMap<string, ExprIR> = new Map(),
   /** See `WalkEnv.storeReserved`. */
   storeReserved: ReadonlySet<string> | undefined = undefined,
+  /** See `WalkEnv.awaiting`. */
+  awaiting: ReadonlyMap<string, string[]> = new Map(),
 ): WalkResult {
   const apiParamNames = new Map<string, string>();
   for (const p of apiParams) apiParamNames.set(p.name, p.apiName);
@@ -511,6 +488,7 @@ export function walkBody(
     paramTypes,
     pageRoutes,
     navGates,
+    awaiting,
     authUi,
     i18nPrefix,
     usedParams: new Set(),
@@ -646,6 +624,8 @@ export interface WalkEnv {
   routeBase?: string;
   paramNames: ReadonlySet<string>;
   stateNames: ReadonlySet<string>;
+  /** The page's actions and what a run of each awaits (`awaitingActions`). */
+  awaiting?: ReadonlyMap<string, string[]>;
   /** Page/component `derived` binding names.  A body ref to one resolves
    *  to the hoisted computed (read with the same per-framework idiom as a
    *  state read — React bare, Vue `.value` in handler, Angular `()`); the
@@ -1576,12 +1556,39 @@ export function renderActionHandlers(
         : baseCtx.target.framework === "react"
           ? wireTsOfActionParam(action)
           : undefined;
+    const typedParam = `${param ?? ""}${param && paramTs ? `: ${paramTs}` : ""}`;
+    if (isAsync && isReferencePair(baseCtx)) {
+      addPageImport(baseCtx, "../platform/use-action", "useAction");
+      out.push(
+        `const ${action.name} = useAction(async (${typedParam}) => { ${bodyStmts.join(" ")} });`,
+      );
+      continue;
+    }
     out.push(
       baseCtx.target.renderNamedHandler?.(action.name, param, bodyStmts, { async: isAsync }) ??
-        `const ${action.name} = ${asyncKw}(${param ?? ""}${param && paramTs ? `: ${paramTs}` : ""}) => { ${bodyStmts.join(" ")} };`,
+        `const ${action.name} = ${asyncKw}(${typedParam}) => { ${bodyStmts.join(" ")} };`,
     );
   }
   return out.join("\n");
+}
+
+/** Whether the walk renders React on a live pack. */
+export function isReferencePair(ctx: WalkContext): boolean {
+  // A store module is rendered without a pack.
+  const pack = ctx.pack.manifest?.name;
+  return ctx.target.framework === "react" && pack !== undefined && !isBuiltinFrozenPack(pack);
+}
+
+/** action → the awaiting actions a run of it starts, itself or through a
+ *  sibling it calls: what the control bound to it waits for. */
+export function awaitingActions(actions: readonly ActionIR[]): ReadonlyMap<string, string[]> {
+  const awaiting = new Set(actions.filter((a) => a.body.some(stmtIsAwaited)).map((a) => a.name));
+  return new Map(
+    actions.map((a) => [
+      a.name,
+      [...closeUsedActions(actions, new Set([a.name]))].filter((n) => awaiting.has(n)),
+    ]),
+  );
 }
 
 /** True when a statement — or a nested arm / `else` body — contains an awaited
@@ -2706,8 +2713,10 @@ function emitVariantMatch(
   if (errorVariants.length > 0) noteAccessErrorType(ctx, addPageImport);
   const elseBody = stmt.elseBody?.map((s) => emitStmt(s, ctx));
   const okArm = arms.find((_, i) => stmt.arms[i]!.ok);
+  const live = isReferencePair(ctx);
   // A refusal reaches the `else` as an `ApiError`.
-  if (okArm && elseBody) noteAccessErrorType(ctx, addPageImport);
+  if (okArm && elseBody && !live) noteAccessErrorType(ctx, addPageImport);
+  if (live && !elseBody) addPageImport(ctx, "../lib/refusal-toast", "showRefusalToast");
 
   return ctx.target.renderVariantMatch({
     mutationVar,
@@ -2717,6 +2726,7 @@ function emitVariantMatch(
     errorVariants,
     elseBody,
     ...(okArm ? { okBody: okArm.body } : {}),
+    ...(live ? { live } : {}),
   });
 }
 

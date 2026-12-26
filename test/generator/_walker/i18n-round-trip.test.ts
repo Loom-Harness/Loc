@@ -127,7 +127,7 @@ const PROBE_BODY = `Stack {
             Column { "SlotColumnHeader", o => Text { o.name }, sortable: true, field: "name" } }
         },
         Table { rows: picked, filter: tableQuery, Column { "SlotColumnHeader", n => Text { n } } },
-        Loader()__GRID____DROPDOWN____NAV__
+        Loader {}__GRID____DROPDOWN____NAV__
       }`;
 
 /** A sortable, filterable, selectable `DataGrid` — its pager, filter, sort and
@@ -854,7 +854,7 @@ system Helpdesk {
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: ${t.framework}
-    page Secret { route: "/secret" requires currentUser.role == agent body: Stack { ${heading} Divider() } }
+    page Secret { route: "/secret" requires currentUser.role == agent body: Stack { ${heading} Divider {} } }
   }
   deployable web { platform: ${t.platform} design: "${t.pack}" targets: api ui: WebApp port: 3001 auth: ui }
 }`);

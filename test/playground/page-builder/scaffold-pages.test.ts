@@ -40,7 +40,7 @@ const HAND_WRITTEN = `system Shop {
   ui WebApp {
     page Landing {
       route: "/"
-      body: Stack { Heading("Hi") }
+      body: Stack { Heading { "Hi" } }
     }
   }
 }

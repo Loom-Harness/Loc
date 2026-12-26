@@ -57,7 +57,11 @@ import {
   takeDecimalImport,
 } from "../../_walker/render-primitive.js";
 import { collectStoreReads, storeReservedNames } from "../../_walker/shared/store-reads.js";
-import { renderActionHandlers, renderActionMutationArg } from "../../_walker/walker-core.js";
+import {
+  awaitingActions,
+  renderActionHandlers,
+  renderActionMutationArg,
+} from "../../_walker/walker-core.js";
 import {
   emptyWalkerModel,
   operationNameSuffix,
@@ -249,6 +253,7 @@ export function renderCustomLayoutPage(
     i18nPrefix,
     navGates,
     storeReserved,
+    awaitingActions(actions),
   );
   // Page-derived bindings → hoisted `useMemo` computeds, in declaration
   // order (a derived may reference state, params, and EARLIER derived).
@@ -1095,6 +1100,7 @@ export function renderUserComponentFile(
     i18nPrefix,
     navGates,
     storeReserved,
+    awaitingActions(actions),
   );
   // Component-derived bindings → hoisted `useMemo` computeds (same as the
   // page shell). Body refs resolve to the bare const via `derivedNames`.
@@ -1343,11 +1349,16 @@ export function renderUserComponentFile(
     // maps by the same wire-DTO rule as a data param.
     const action = actionShape(p.type);
     if (action) {
+      const args = (arg: string | undefined): string => {
+        if (!cells) return arg ? `(arg: ${arg}) => void` : "() => void";
+        dtoImports.set("ActionHandler", "../platform/use-action");
+        return arg ? `ActionHandler<[arg: ${arg}]>` : "ActionHandler";
+      };
       if (action.arg?.kind === "entity" && aggregatesByName.has(action.arg.name)) {
         dtoImports.set(`${action.arg.name}Response`, `../api/${lowerFirst(action.arg.name)}`);
-        return `(arg: ${action.arg.name}Response) => void`;
+        return args(`${action.arg.name}Response`);
       }
-      return action.arg ? "(arg: string) => void" : "() => void";
+      return args(action.arg ? "string" : undefined);
     }
     // Component props carry their DECLARED type — NOT `typeRefAsTsString`,
     // whose `string` answer is right for a ROUTE param (React Router hands

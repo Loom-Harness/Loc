@@ -1,0 +1,3 @@
+{
+  "test/language/print/print-block-layout.test.ts#626433307f :: ir-differs": {"n": 1, "why": "a page element written with braces lowers to a record rec:<Element> where the pass types it a slot, the page-body IR representation"}
+}

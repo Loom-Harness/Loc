@@ -1,0 +1,85 @@
+// What a page `action` that awaits does, on the built app (`action-ui.mjs`,
+// `textProbe: "action"`): an arm of `match await` runs only for the failure it
+// names, `else` runs for every other one, a failure nothing covers shows a
+// message, and an action that awaits is not started twice.
+system ActionUi {
+  subdomain Core {
+    context Desk has handlers {
+      error Gone { why: string }
+      error Full { left: int }
+      aggregate Seat has crud {
+        name: string
+        claims: int managed = 0
+        operation claim(mode: string): Seat or Gone or Full {
+          if mode == "gone" { fail Gone { why: "seat withdrawn" } }
+          if mode == "full" { fail Full { left: 2 } }
+          claims := claims + 1
+          return this
+        }
+        operation release() { claims := 0 }
+        operation close() { claims := 0 }
+      }
+    }
+  }
+  api DeskApi has routes(of: Core) {
+    httpStatus Gone -> 410
+    httpStatus Full -> 409
+  }
+  ui WebApp {
+    component Panel(onGo: action) { body: Button { "Panel claim", onClick: onGo, testid: "panel" } }
+    page Claim(id: Seat id) {
+      route: "/claim/:id"
+      state { mode: string = "ok", said: string = "nothing", runs: int = 0 }
+      action named() {
+        match await DeskApi.claimSeat(id: id, mode: mode) {
+          Seat s => { said := `seat {s.name}` }
+          Gone g => { said := `gone {g.why}` }
+          Full f => { said := `full {f.left}` }
+        }
+        runs += 1
+      }
+      action caught() {
+        match await DeskApi.claimSeat(id: id, mode: mode) {
+          Seat s => { said := `seat {s.name}` }
+          Gone g => { said := `gone {g.why}` }
+          else => { said := "something else" }
+        }
+      }
+      action bare() {
+        match await DeskApi.claimSeat(id: id, mode: mode) {
+          Seat s => { said := `seat {s.name}` }
+          else => { said := "refused" }
+        }
+      }
+      action release() {
+        match await DeskApi.releaseSeat(id: id) { Ok => { said := "released" } }
+      }
+      action through() { caught() }
+      body: Stack {
+        Field { "Mode", bind: mode, testid: "mode" },
+        Button { "Named", onClick: named, testid: "named" },
+        Button { "Caught", onClick: caught, testid: "caught" },
+        Button { "Bare", onClick: bare, testid: "bare" },
+        Button { "Release", onClick: release, testid: "release" },
+        Button { "Through", onClick: through, testid: "through" },
+        Panel { onGo: caught },
+        QueryView {
+          of: DeskApi.getSeatById(id: id),
+          single: true,
+          data: s => Action { s.close, testid: "action" }
+        },
+        Text { said, testid: "said" },
+        Text { string(runs), testid: "runs" }
+      }
+    }
+    page Home { route: "/" body: Text { "desk" } }
+  }
+
+  storage primary { type: postgres }
+  resource deskState { for: Desk, kind: state, use: primary }
+
+  deployable api { platform: node, contexts: [Desk], dataSources: [deskState], serves: DeskApi, port: 3000 }
+  deployable web { platform: web, targets: api, ui: WebApp { DeskApi: api }, port: 3001, design: shadcn }
+}
+
+language Domain { term Seat { plural: Seats } }

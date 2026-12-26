@@ -98,7 +98,7 @@ describe("currentTenant — surface (loom.tenant-context-surface)", () => {
       "  api BooksApi has routes(of: Core)",
       `  ui Web {
     page Home {
-      body: Text(currentTenant)
+      body: Text { currentTenant }
     }
   }
   api BooksApi has routes(of: Core)`,

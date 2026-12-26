@@ -39,6 +39,7 @@ import {
   renderJsMatch,
   renderJsNavigate,
   renderJsVariantMatch,
+  renderLiveVariantMatch,
   storeHookName,
   upperFirstName,
 } from "../../_walker/js-target-helpers.js";
@@ -613,6 +614,6 @@ export const tsxTarget: LiveWalkerTarget = {
       : // Degenerate: no detected remote op (walker-core still delegates so the
         // statement is never dropped) — leave a typed placeholder await.
         `Promise.reject(new Error("no remote op for variant-match"))`;
-    return renderJsVariantMatch(spec, mutate);
+    return spec.live ? renderLiveVariantMatch(spec, mutate) : renderJsVariantMatch(spec, mutate);
   },
 };

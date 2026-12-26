@@ -7,11 +7,11 @@
       storage pg { type: postgres }
       ui WebApp {
         framework: svelte
-        page X { route: "/x"  state { picked: string[] }  body: Stack(
-  Text("count"),
-  QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
-    Column("Name", o => o.name, sortable: true),
-    rows: rows, selection: picked, testid: "sel-grid") }) }
+        page X { route: "/x"  state { picked: string[] }  body: Stack {
+  Text { "count" },
+  QueryView { of: SalesApi.Customer.all, data: rows => DataGrid {
+    Column { "Name", o => o.name, sortable: true },
+    rows: rows, selection: picked, testid: "sel-grid" } } } }
       }
       resource ordersState { for: Orders, kind: state, use: pg }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }

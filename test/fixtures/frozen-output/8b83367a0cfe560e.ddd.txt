@@ -8,7 +8,7 @@
       page Things {
         route: "/things"
         state { rows: Thing[] = SalesApi.Thing.all }
-        body: Table(Column("Label", t => "Order total"), rows: rows)
+        body: Table { Column { "Label", t => "Order total" }, rows: rows }
       }
     }
     storage primary { type: postgres }

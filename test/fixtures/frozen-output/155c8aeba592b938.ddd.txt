@@ -15,7 +15,7 @@ system Shop {
       title: "Browse"
       state { chosen: string = "" }
       body: Stack {
-        Field("Name", bind: chosen),
+        Field { "Name", bind: chosen },
         match {
           chosen != "" => QueryView {
             of: ShopApi.Topic.all,

@@ -1,0 +1,3 @@
+{
+  "test/language/fix-hints.test.ts#c3f857ff57 :: ir-differs": {"n": 2, "why": "a page element written with braces lowers to a record rec:<Element> where the pass types it a slot, the page-body IR representation"}
+}

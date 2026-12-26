@@ -16,9 +16,9 @@ system Shop {
   ui App {
     page Sorted { route: "/sorted"
       state { q: string = "" }
-      body: QueryView { of: ShopApi.Product.all, data: rows => Table(
-        Column("D", p => p.default), Column("C", p => p.class), Column("L", p => p.label),
-        rows: rows, filter: q) } }
+      body: QueryView { of: ShopApi.Product.all, paged: true, data: rows => Table {
+        Column { "D", p => p.default }, Column { "C", p => p.class }, Column { "L", p => p.label },
+        rows: rows.items, filter: q } } }
     page Dash { route: "/dash"
       body: Stack { Chart { kind: "bar", of: ShopApi.ByLabel, x: r => r.label, y: r => r.default } } }
   }

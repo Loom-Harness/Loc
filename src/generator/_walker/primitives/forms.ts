@@ -32,7 +32,6 @@ import { clientPrefilled, formFieldSpec, operationFormSpec } from "../../_fronte
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { instancePageRoute } from "../../_frontend/workflow-landing.js";
-import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
 import {
@@ -79,13 +78,14 @@ import {
   emitStmt,
   extendLambdaParams,
   handlerLocal,
+  isReferencePair,
   propagateChildFlags,
   testidAttr,
   walk,
 } from "../walker-core.js";
 import type { WalkerAggregate, WalkerHome } from "../walker-model.js";
 import { operationNameSuffix } from "../walker-model.js";
-import { emitActionThen } from "./controls.js";
+import { busyControl, emitActionThen } from "./controls.js";
 import { selectPlaceholderAttr } from "./inputs.js";
 
 /** `CreateForm(of: <Agg>)` — the create-form primitive.  Delegates to
@@ -257,8 +257,7 @@ export function emitDestroyForm(
     label: localizedPageChromeText(ctx, sentenceChromeName("deleteEntity", agg.name)),
     onClick,
     hasOnClick: true,
-    disabled: undefined,
-    hasDisabled: false,
+    ...busyControl(isReferencePair(ctx) ? `${localVar}.isPending` : undefined, undefined),
     loading: `${localVar}.isPending`,
     hasLoading: true,
     testidAttr: ` data-testid="${testidNamespace}"`,
@@ -590,11 +589,6 @@ interface FieldArraySpec {
  *  frontend and pack; a frozen one keeps its pre-selected first value). */
 function blanksEnums(ctx: WalkContext): boolean {
   return isReferencePair(ctx);
-}
-
-/** Whether the walk renders React on a live pack. */
-function isReferencePair(ctx: WalkContext): boolean {
-  return ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
 }
 
 function prepareFormFields(

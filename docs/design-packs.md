@@ -460,7 +460,7 @@ currency?, decimals?)`:
   (`moneyText(value, currency, decimals, localized, getLocale())`); the locale
   comes from the pack's own locale adapter.
 
-All three knobs are user-declared `Money(…)` arguments; there is no
+All three knobs are user-declared `Money { … }` arguments; there is no
 pack-manifest knob.  A new pack that hand-rolls its own money formatter fails
 `test/generator/_packs/money-display-cross-pack.test.ts`, which bans `"USD"`,
 `style: "currency"` and `Number(` on the money path across every pack at once.
@@ -553,7 +553,7 @@ helper, but supplied per render by the walker because its output is
 framework-shaped.  `primitive-anchor` has one:
 
 - `navAttr "<attr>"` — the whole link attribute (leading space included) for
-  the `Anchor(to:)` destination.  The PACK picks the attribute name (`to` on a
+  the `Anchor { to: }` destination.  The PACK picks the attribute name (`to` on a
   React `RouterLink`, `href` on a plain `<a>`, `routerLink` on Angular); the
   walker picks the spelling, so a literal path renders `to="/orders"` while a
   computed one (`to: "/greet/" + who`) renders the framework's bound form

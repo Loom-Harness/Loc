@@ -42,7 +42,7 @@ system MoneyForm {
   ui Web has scaffold(subdomains: [Ops], api: [OpsApi]) {
     page Issue {
       route: "/issue"
-      body: WorkflowForm(runs: IssueInvoice)
+      body: WorkflowForm { runs: IssueInvoice }
     }
   }
   storage primary { type: postgres }

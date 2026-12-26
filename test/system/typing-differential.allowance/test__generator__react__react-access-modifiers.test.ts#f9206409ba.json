@@ -1,0 +1,3 @@
+{
+  "test/generator/react/react-access-modifiers.test.ts#f9206409ba :: ir-differs": {"n": 1, "why": "a page element written with braces lowers to a record rec:<Element> where the pass types it a slot, the page-body IR representation"}
+}

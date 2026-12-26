@@ -24,7 +24,11 @@ import {
   NON_RUNNING_GIVE_UPS,
   partitionGiveUps,
 } from "../../src/system/give-up-report.js";
-import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/generate.js";
+import {
+  generateSystemFiles,
+  generateSystemFilesUnchecked,
+  pageReports,
+} from "../_helpers/generate.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
 /** `ui Web has scaffold(subdomains: [A, B])` where the target backend hosts
@@ -58,6 +62,73 @@ const generateUnserved = () => generateSystemFilesUnchecked(withPlurals(UNSERVED
 
 /** The same system with the ui scaffolding only what the backend hosts. */
 const SERVED = UNSERVED.replace("scaffold(subdomains: [A, B])", "scaffold(subdomains: [A])");
+
+/** A ui whose page `M` has `body`, over a list the page declares. */
+const page = (body: string, design = "shadcn", extra = "") => `system S {
+  subdomain D { context C has handlers {
+    aggregate Customer has crud { name: string  operation activate() { name := "on" } }
+  } }
+  api A has routes(of: D)
+  ui W {
+    page M { route: "/" state { rows: Customer[] = [] } body: ${body} }${extra}
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable w { platform: web targets: d ui: W design: ${design} port: 3000 }
+}
+language Domain { term Customer { plural: Customers } }`;
+
+/** A form per row of a list: its hook would need the row, which exists only in the loop. */
+const HOLE = page("For { each: rows, o => OperationForm { o.activate } }");
+
+describe("a page of a live ui that is not complete", () => {
+  it("is an error on React with the shadcn pack, a warning on a frozen pack", async () => {
+    const live = await pageReports(HOLE);
+    expect(live.errors.map((e) => [e.code, e.path])).toEqual([
+      ["loom.page-ref-unreachable", "w/src/pages/m.tsx"],
+    ]);
+    expect(live.warnings).toEqual([]);
+    const frozen = await pageReports(HOLE.replace("design: shadcn", "design: mantine"));
+    expect(frozen.errors).toEqual([]);
+    expect(frozen.warnings).toHaveLength(1);
+  });
+
+  it("is an error in the shared test helper too, as in the CLI", async () => {
+    await expect(generateSystemFiles(HOLE)).rejects.toThrow("page error(s)");
+  });
+
+  it("is reported when its body is no page element and it gets no file", async () => {
+    const { errors } = await pageReports(page(`"hi"`));
+    expect(errors).toEqual([
+      {
+        code: "loom.unknown-page-element",
+        path: "w/src/pages/m.tsx",
+        line: 1,
+        text: expect.stringContaining("the body of page `M`"),
+        live: true,
+      },
+    ]);
+  });
+
+  it("reports nothing for a page without a body, and none for a complete one", async () => {
+    const { errors, warnings } = await pageReports(
+      page(`Text { "x" }`, "shadcn", ` page Bare { route: "/bare" }`),
+    );
+    expect([...errors, ...warnings]).toEqual([]);
+  });
+});
+
+describe("a list the page declares", () => {
+  it.each([
+    ["a `For` as the whole body", `For { each: rows, o => Action { o.activate } }`],
+    ["a table cell", `Table { rows: rows, Column { "Act", o => Action { o.activate } } }`],
+    ["a grid cell", `DataGrid { rows: rows, Column { "Act", o => Action { o.activate } } }`],
+  ])("knows its rows' aggregate in %s", async (_name, body) => {
+    const files = await generateSystemFiles(page(body));
+    expect(files.get("w/src/pages/m.tsx")).toContain("useActivateCustomer");
+  });
+});
 
 describe("a walker give-up becomes a reported diagnostic", () => {
   it("the unserved-subdomain scaffold is reported, not silent", async () => {

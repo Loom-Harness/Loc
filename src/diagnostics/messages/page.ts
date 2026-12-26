@@ -60,10 +60,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.design-pack-ignored": (p: { design: unknown; name: unknown; platform: unknown }) =>
     `Design pack '${p.design}' set on deployable '${p.name}' (platform '${p.platform}' has no UI mount) — value is ignored at generation.`,
-  // Same code, different reason.  The bare entry above is the no-UI-mount case;
-  // Flutter DOES mount a UI, so that wording would be false for it — but the
-  // outcome is the same one the user needs to hear (the value is dropped), so
-  // it stays one code and splits only the message.
+  // The bare entry above is for a deployable without a ui.  Flutter mounts one,
+  // and drops the value all the same.
   "loom.design-pack-ignored#flutter": (p: { design: unknown; name: unknown }) =>
     `Design '${p.design}' on Flutter deployable '${p.name}' has no effect. ` +
     `Flutter has no design-pack menu — it renders Material 3 widgets ` +
@@ -157,13 +155,11 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.action-out-of-position": (p: { where: unknown }) =>
     `'action' is only valid on a component's parameter list; found on ${p.where}.`,
   "loom.action-nested-marker": (p: { argBase: unknown }) =>
     `'action(${p.argBase})' is not allowed — the callback argument must be a data type (primitive, aggregate, value object, …), not another UI marker.`,
 
-  // --- the M-T9.56 drain of `ui.ts` ---------------------------------------
   // The `theme { … }` block: an unknown key, a repeated key, and the three
   // per-value menus (hex colour / radius / colorScheme).  Each menu is DERIVED
   // from the same set the check tests against, never re-typed here.
@@ -338,10 +334,18 @@ export const messages = {
     `all and leaves a \`unrendered:\` comment in its place.  The page still compiles; ` +
     `the region is simply empty on React, Vue, Svelte, Angular, Feliz, Flutter and Phoenix ` +
     `alike.  Supply the argument.`,
+  "loom.page-primitive-arg-missing#needs": (p: { name: unknown; arg: unknown }) =>
+    `\`${p.name}\` needs ${p.arg}.`,
   "loom.page-primitive-arg-invalid": (p: { name: unknown; expected: unknown }) =>
     `\`${p.name}\` has an argument the body walker cannot read: it expects ${p.expected}.  ` +
     `Any other shape is unreadable by every frontend emitter, so the primitive is replaced ` +
     `by a \`unrendered:\` comment and the region comes out empty on every target.`,
+  "loom.page-primitive-arg-invalid#icon-name": (p: { icon: unknown }) =>
+    `There is no icon \`${p.icon}\`. Pass your own with \`svg:\`.`,
+  "loom.page-primitive-arg-invalid#single-list":
+    "`single: true` shows one record, and this read answers a list. Read one record by id.",
+  "loom.page-element-parentheses": (p: { braces: unknown }) =>
+    `A page element is written with braces: \`${p.braces}\`.`,
   "loom.page-ref-unreachable": (p: { name: unknown; what: unknown }) =>
     `\`${p.name}\` names ${p.what}, so the body walker has no wire contract to generate ` +
     `against and the primitive degrades to a \`unrendered:\` comment on every frontend.  ` +
@@ -448,6 +452,9 @@ export const messages = {
     `The route "${p.route}" sets '${p.name}' twice. Rename one.`,
   "loom.page-primitive-arg-form": (p: { name: unknown; arg: unknown; form: unknown }) =>
     `\`${p.name}\` reads \`${p.arg}:\` as ${p.form}. Any other value is dropped.`,
+  "loom.page-primitive-arg-form#icon": (p: { arg: unknown }) =>
+    `\`Icon\` reads \`${p.arg}:\` as a string, written out. To let the caller choose the icon, ` +
+    `take it as a \`slot\`: \`component Row(icon: slot)\`, \`Row { icon: Icon { name: "check" } }\`.`,
   "loom.page-primitive-unknown-arg-value#bare-word": (p: Record<string, unknown>) =>
     `\`${p.name} { ${p.arg}: ${p.value} }\` is a bare word, which renders as the default. ` +
     `Write it as a string: one of ${p.known}.`,
@@ -545,7 +552,7 @@ export const messages = {
     `\`Action(${p.name}.${p.opName})\` targets operation '${p.aggName}.${p.opName}', ` +
     `which takes ${p.length} parameter(s) (${p.params}). ` +
     `\`Action\` renders a one-shot button that submits no parameters, so they would be silently dropped. ` +
-    `Use \`OperationForm(of: ${p.aggName}, op: ${p.opName})\` — it renders the parameter inputs.`,
+    `Use \`OperationForm { of: ${p.aggName}, op: ${p.opName} }\` — it renders the parameter inputs.`,
   "loom.action-payload-mismatch#call-arguments": (p: { reason: unknown }) => `${p.reason}.`,
   "loom.action-payload-mismatch#supplies-a-payload-value": (p: {
     where: unknown;
