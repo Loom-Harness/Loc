@@ -1,7 +1,7 @@
 {
   "//": "Gate for D-LONG-AVG-DEFAULTS (docs/decisions).",
   "title": "`long` is int64 — a `bigint` in memory and its decimal digits in JSON: values past 2^53 cross every boundary (body, path, query, filter, sort, sum, event log, document, relayed event, seed) digit for digit, and one outside int64 is refused 422",
-  "doc": "language-reference/04-type-system",
+  "doc": "language",
   "backends": [
     "node"
   ],
