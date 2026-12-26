@@ -1,5 +1,5 @@
 {
-  "title": "Effective permissions with membership \u2014 inside a tenant where the caller is a member, `currentUser.permissions` is the membership role's catalogue grants, and the token's permissions do not apply there",
+  "title": "Effective permissions with membership — inside a tenant where the caller is a member, `currentUser.permissions` is the membership role's catalogue grants, and the token's permissions do not apply there",
   "doc": "auth",
   "backends": [
     "node"
@@ -87,8 +87,8 @@
       "issue": "#8478"
     },
     "unknown{no-rule}": {
-      "n": 1,
-      "why": "the 1 seed rows: the pass has no rule for a seed row",
+      "n": 2,
+      "why": "the 2 seed rows: the pass has no rule for a seed row",
       "issue": "#6425"
     }
   }

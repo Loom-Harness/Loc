@@ -205,7 +205,7 @@ import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
 import { declaredBytesAllowance } from "../../../ir/plan/body-limit.js";
-import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
+import { hostedAskedRegistry, hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { callsOtherSystems } from "../../../ir/plan/database-unavailable.js";
@@ -341,7 +341,7 @@ import { emitPortsRuntime, portKitSource } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { emitWorkFiles } from "./ambient-work.js";
 import { actorIdField, emitAuthFiles } from "./auth-emit.js";
-import { bindClosedOrgsLine, renderClosedOrgDelivery } from "./closed-org-builder.js";
+import { bindTenantStatesLine, renderClosedOrgDelivery } from "./closed-org-builder.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
 import { renderEffectKeys } from "./effect-key-builder.js";
@@ -1938,6 +1938,11 @@ export function generateTypeScriptForContexts(
     authRequired && system
       ? hostedClosableRegistry(system.sys, system.deployable.contextNames)
       : undefined;
+  // This deployable asks its registry whether a tenant may be entered.
+  const askedRegistry =
+    authRequired && system
+      ? hostedAskedRegistry(system.sys, system.deployable.contextNames)
+      : undefined;
   // The model's tests seat members, and this deployable keeps the memberships.
   const membershipSeats =
     authRequired && !!system && servesSeatMember(system.sys, system.deployable.contextNames);
@@ -1994,9 +1999,10 @@ export function generateTypeScriptForContexts(
         authRequired && system && systemHasCrossOrgEmits(system.sys)
           ? hostedPartnerLink(system.sys, system.deployable.contextNames)
           : undefined,
-      ...(closable && system
+      ...(askedRegistry
         ? {
-            bindClosedOrgs: bindClosedOrgsLine(databaseOfContext(closable.context.name)),
+            bindTenantStates: bindTenantStatesLine(databaseOfContext(askedRegistry.context.name)),
+            closableTenants: closable !== undefined,
           }
         : {}),
     }),
@@ -2096,10 +2102,16 @@ export function generateTypeScriptForContexts(
       : undefined;
   // A job hosted here enters every tenant in turn.
   const listsTenants = !!system && readsEveryTenant(system.sys, system.deployable.contextNames);
-  if (system && (closable || admission || listsTenants)) {
+  if (system && (askedRegistry || admission || listsTenants)) {
     writeStore(
       NODE_FILES.orgStore,
-      renderOrgsStore({ sys: system.sys, usingMikro, closable, admission, listsTenants }),
+      renderOrgsStore({
+        sys: system.sys,
+        usingMikro,
+        asked: askedRegistry,
+        admission,
+        listsTenants,
+      }),
     );
   }
   if (system && listsTenants) {
