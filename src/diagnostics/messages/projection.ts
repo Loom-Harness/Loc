@@ -14,6 +14,13 @@ export const segments = ["projection", "query", "read", "paged", "instance"] as 
 export const messages = {
   "loom.projection-row-ruled-source": (p: { name: unknown; event: unknown }) =>
     `folded projection '${p.name}' folds '${p.event}', whose source has a row rule: the projection's rows carry no rule, so a user the source excludes would read them. Use a query-time projection (\`from … select\`), which reads under the source's rules.`,
+  "loom.query-answer-misuse#member": (p: { name: unknown; member: unknown }) =>
+    `a sent query answers '${p.name}Response', a record without '${p.member}': it carries the fields the ` +
+    `response declares, and none of the functions of '${p.name}'. Read a field it carries, or use ` +
+    `'${p.member}' in the query's handler and answer the result.`,
+  "loom.query-answer-misuse#argument": (p: { name: unknown; callee: unknown }) =>
+    `'${p.callee}' takes a '${p.name}', and a sent query answers '${p.name}Response', a record with neither its ` +
+    `functions nor its hidden fields. Call '${p.callee}' in the query's handler and answer its result.`,
   "loom.query-send-cycle#context": (p: { path: unknown }) =>
     `query sends form a cycle between contexts: ${p.path}.  A query send must end: break the cycle, so the contexts read one way.`,
   "loom.query-send-cycle#handler": (p: { path: unknown }) =>
