@@ -1,0 +1,141 @@
+{
+  "title": "A refusal raised inside a block that runs as a service principal is answered without the values its rule read",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "//": "`relay` answers every caller with the same 422, one without a token included; the golden holds what is in it: no `params`, although the block read the order.  Every other route answers 403 to a caller who may not read the order.",
+    "seed": {
+      "path": "/api/orders",
+      "body": {
+        "total": 901
+      }
+    },
+    "gated": [
+      {
+        "label": "public relay, refused in the block",
+        "method": "POST",
+        "path": "/api/orders/{id}/relay",
+        "body": {
+          "limit": 5
+        },
+        "arms": {
+          "anonymous": 422,
+          "unauthorized": 422,
+          "authorized": 422
+        }
+      },
+      {
+        "label": "read by id",
+        "method": "GET",
+        "path": "/api/orders/{id}",
+        "arms": {
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "list",
+        "method": "GET",
+        "path": "/api/orders",
+        "arms": {
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "create",
+        "method": "POST",
+        "path": "/api/orders",
+        "body": {
+          "total": 1
+        },
+        "arms": {
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "handler of the caller",
+        "method": "POST",
+        "path": "/api/orders/{id}/close-here",
+        "body": {
+          "limit": 5
+        },
+        "arms": {
+          "unauthorized": 403,
+          "authorized": 422
+        }
+      },
+      {
+        "label": "operation in the block",
+        "method": "POST",
+        "path": "/api/orders/{id}/close-as",
+        "body": {
+          "limit": 5
+        },
+        "arms": {
+          "unauthorized": 403,
+          "authorized": 422
+        }
+      },
+      {
+        "label": "value object in the block",
+        "method": "POST",
+        "path": "/api/orders/{id}/cap-as",
+        "body": {},
+        "arms": {
+          "unauthorized": 403,
+          "authorized": 422
+        }
+      },
+      {
+        "label": "precondition in the block",
+        "method": "POST",
+        "path": "/api/orders/{id}/few-as",
+        "body": {},
+        "arms": {
+          "unauthorized": 403,
+          "authorized": 422
+        }
+      },
+      {
+        "label": "around the block",
+        "method": "POST",
+        "path": "/api/orders/{id}/close-around",
+        "body": {
+          "before": 5,
+          "after": 5
+        },
+        "arms": {
+          "unauthorized": 403,
+          "authorized": 422
+        }
+      },
+      {
+        "label": "operation",
+        "method": "POST",
+        "path": "/api/orders/{id}/close",
+        "body": {
+          "limit": 5
+        },
+        "arms": {
+          "unauthorized": 403,
+          "authorized": 422
+        }
+      }
+    ]
+  },
+  "authzGate": {
+    "//": "The ladder drives it as all three callers.",
+    "workflow POST /api/workflows/relay": "admitsEveryCaller",
+    "explicitHandler POST /api/orders/{id}/relay": "admitsEveryCaller"
+  }
+}
