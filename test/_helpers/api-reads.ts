@@ -11,22 +11,23 @@ const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** The list operation's paging arguments, in the order `.all(…)` takes them. */
 const PAGE_ARGS = ["page", "pageSize", "sortKey", "sortDir"];
 
-/** A form names the api's write instead of the aggregate. */
-function apiForms(src: string, api: string): string {
+/** A form names the api's write instead of the aggregate; `apiOf` is the api that routes it. */
+function apiForms(src: string, apiOf: (declaration: string) => string): string {
   return src
     .replace(
       /\b(CreateForm|DestroyForm)(\s*[({]\s*)of:\s*(\w+)/g,
       (_m, form: string, open: string, agg: string) =>
-        `${form}${open}${api}.${form === "CreateForm" ? "create" : "destroy"}${agg}`,
+        `${form}${open}${apiOf(agg)}.${form === "CreateForm" ? "create" : "destroy"}${agg}`,
     )
     .replace(
       /\b(WorkflowForm)(\s*[({]\s*)runs:\s*(\w+)/g,
-      (_m, form: string, open: string, wf: string) => `${form}${open}${api}.start${wf}`,
+      (_m, form: string, open: string, wf: string) =>
+        `${form}${open}${apiOf(wf)}.start${upper(wf)}`,
     )
     .replace(
       /\b(OperationForm)(\s*[({]\s*)of:\s*(\w+),\s*op:\s*(\w+)/g,
       (_m, form: string, open: string, agg: string, op: string) =>
-        `${form}${open}${api}.${op}${agg}`,
+        `${form}${open}${apiOf(agg)}.${op}${agg}`,
     );
 }
 
@@ -38,7 +39,18 @@ export function apiReads(src: string, whole: string = src): string {
   const named = apis.filter((a) => new RegExp(`(?<![\\w.])${a}\\.`).test(src));
   const first = named[0] ?? declared[0];
   if (first === undefined) return src;
-  let out = apiForms(src, first);
+  // The api over the subdomain that declares a form's aggregate or workflow.
+  const apiOf = (declaration: string): string => {
+    for (const m of whole.matchAll(/\bapi\s+(\w+)\s+has\s+routes\(of:\s*(\w+)\)/g)) {
+      const at = new RegExp(`\\b(?:subdomain|context)\\s+${m[2]}\\b[^{]*\\{`).exec(whole);
+      if (!at) continue;
+      const open = at.index + at[0].length - 1;
+      const body = whole.slice(open, blockEnd(whole, open));
+      if (new RegExp(`\\b(?:aggregate|workflow)\\s+${declaration}\\b`).test(body)) return m[1]!;
+    }
+    return first;
+  };
+  let out = apiForms(src, apiOf);
   const projections = [...whole.matchAll(/^\s*projection\s+(\w+)\s*\{/gm)].map((m) => m[1]);
   for (const api of named) {
     out = out
