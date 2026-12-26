@@ -174,7 +174,9 @@ describe.skipIf(!ENABLED)("extern component end-to-end (LOOM_REACT_BUILD)", () =
       fs.mkdirSync(path.dirname(widgetPath), { recursive: true });
       fs.writeFileSync(widgetPath, QTY_WIDGET);
       installGeneratedProject(projectDir, { timeout: 240_000 });
-      execSync(`npx tsc --noEmit`, { cwd: projectDir, stdio: "inherit", timeout: 90_000 });
+      expect(() =>
+        execSync(`npx tsc --noEmit`, { cwd: projectDir, stdio: "inherit", timeout: 90_000 }),
+      ).not.toThrow();
     } finally {
       fs.rmSync(outDir, { recursive: true, force: true });
     }
