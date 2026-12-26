@@ -289,7 +289,9 @@ describe("generated manifests pin every dependency to an exact version", () => {
       [...manifests.keys()].some((k) => k.endsWith(".fsproj")),
       "no .fsproj reached the sweep",
     ).toBe(true);
-  }, 900_000);
+    // The sweep generates the whole corpus: 7 to 11 min on a runner, and longer
+    // beside another census that does the same.
+  }, 1_800_000);
 
   it("no range specifier in any manifest", async () => {
     const { violations } = await sweep();
