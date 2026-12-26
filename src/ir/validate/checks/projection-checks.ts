@@ -175,9 +175,7 @@ function validateSharedFields(
           message: diagMessage("loom.projection-shared-field#read", {
             name: proj.name,
             field: p.field,
-            param: p.handler.param,
             event: p.handler.event,
-            reader: p.readsShared ? "tenant" : "shared",
             writer: p.readsShared ? "shared" : "tenant",
           }),
           ...at,

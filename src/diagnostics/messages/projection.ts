@@ -411,17 +411,14 @@ export const messages = {
     `is stored once for every tenant.  Give each its own field, and combine them where you read the row.`,
   "loom.projection-shared-field#read": (p: {
     name: unknown;
-    param: unknown;
     event: unknown;
     field: unknown;
-    reader: unknown;
     writer: unknown;
   }) =>
-    `projection '${p.name}' on(${p.param}: ${p.event}) is a ${p.reader} event and reads '${p.field}', which only ` +
-    `${p.writer} events write; the two are stored apart.  Combine them where you read the row.`,
+    `projection '${p.name}' reads '${p.field}' in its fold of '${p.event}', and only ${p.writer} events write ` +
+    `it; '${p.event}' is not one, and the two are stored apart.  Combine them where you read the row.`,
   "loom.projection-shared-field#start": (p: { name: unknown; field: unknown }) =>
-    `projection '${p.name}' field '${p.field}' is filled by shared events, and its default is read at each ` +
-    `read, from the clock or the caller.  Give it a constant default, or make it optional.`,
+    `projection '${p.name}' field '${p.field}' is filled by shared events, so its default must be a constant: \`now()\` or a caller's claim would answer differently at each read.`,
   "loom.projection-field-no-start": (p: { name: unknown; field: unknown; type: unknown }) =>
     `projection '${p.name}' field '${p.field}' is required, but a new row has no ` +
     `value to start it at: '${p.type}' has no zero and the field declares no ` +
