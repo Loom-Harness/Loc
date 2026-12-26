@@ -890,20 +890,31 @@ workflow sweepRun {
 }
 ```
 
-### Writing to a row read across tenants
+### Writing to a row inside a tenant block
+
+A block writes the rows of the tenant it enters. Its gates ask the caller's role in
+that tenant, so a tenant-owned row the block did not read or create itself must be of
+that tenant too, whether it was read in the caller's own tenant, created there, or
+read with `ignoring`. Otherwise the request answers 403, and nothing the body wrote is
+kept (node). The block saves what it changes at its own end, in its tenant.
+
+```ddd
+let note = Note.get(cmd.note)                               // a note of the caller's tenant
+with currentTenant = cmd.org { note.stamp(cmd.text) }       // 403 when `cmd.org` is another tenant
+```
 
 `ignoring tenantOwned` (and `ignoring *`) widens a read. It admits no write: a
-row it answered is changed, saved or removed only inside a
-`with currentTenant = … { … }` block, in any workflow or handler body
-— timers and tenant-less listeners included (`loom.cross-tenant-write`). The
-block saves what it changes at its own end, in its tenant. At run time the row
-must be of the block's tenant: a block that names another tenant answers 403 and
-writes nothing of that row (node).
+row it answered is changed or removed only inside such a block, in any workflow or
+handler body — timers and tenant-less listeners included (`loom.cross-tenant-write`).
 
-Both halves follow the row, not the name of the read: through another `let`, an
+Both rules follow the row, not the name of the read: through another `let`, an
 `if let` or `match` over a local, a loop, and what a domain service reads or
-gives back. A row no name holds (`Jobs.remove(js.first)`) is refused inside a
-block too, since its tenant cannot be checked; bind it first.
+gives back. Inside a block, a row from outside it that no name holds
+(`Jobs.remove(js.first)`) is refused with the same code, since its tenant cannot be
+checked; bind it first. A name bound in a block does not outlive it.
+
+The caller's membership role is read once when the request is admitted, and once at
+each block; a change to the membership counts from the next request or block.
 
 ```ddd
 let js = Job.all(ByCode("x")) ignoring tenantOwned

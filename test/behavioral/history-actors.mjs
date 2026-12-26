@@ -224,9 +224,9 @@ export async function run() {
     const moved = await send(admin, "POST", "/api/change-elsewhere", { account: acct, tenant: A2, first: "changed here", then: "changed there" });
     const { rows: entries } = await pglite.query(
       "select tenant_id, operating_tenant, after->>'label' as label from people.audit_entries where after->>'label' in ('changed here', 'changed there') order by at");
-    check("tenant block: a row the caller changed ahead of the block is written in the caller's tenant first, each change under the tenant it ran in",
-      moved.status < 300 && entries.length === 2 && entries.every((e) => e.tenant_id === A1) &&
-        entries[0].label === "changed here" && entries[0].operating_tenant === A1 && entries[1].operating_tenant === A2, { status: moved.status, body: moved.body, entries });
+    const [{ label: kept }] = await q("select label from people.accounts where id = '" + acct + "'");
+    check("tenant block: a row of the caller's tenant is not changed in another one, and the change made ahead of the block goes with it",
+      moved.status === 403 && entries.length === 0 && kept !== "changed here" && kept !== "changed there", { status: moved.status, body: moved.body, entries, kept });
 
     // Neither Olga nor Tess is a member of A1.  Olga, working in B1, opens an
     // account in A1; Tess, switched into A1, changes it as the cause.
