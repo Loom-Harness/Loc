@@ -46,7 +46,8 @@ the read written `exposed(…)`; otherwise it is refused at compile time (owner,
 value-object rules, invariants, and a row not found by a masked key. A caller who
 sees the outcome finds the value by trying. What can still be inferred is listed
 under [what a mask does not promise](../auth.md#where-a-masked-value-flows--the-visibility-taint):
-the effects of a branch, hand-written code, and a computation that fails.
+the effects of a branch, hand-written code, a rule tightened after rows were
+stored, and a computation that fails.
 
 ```ddd
 invariant aboveCost: price >= exposed(cost)   // without `exposed`: loom.mask-flow

@@ -124,9 +124,24 @@ export interface RuleSinks {
   /** An operation called for another principal than the caller, with the gates
    *  the caller itself has passed. */
   forOther: (owner: string, op: string, held: ReadonlySet<string>) => void;
+  /** A record sent for another principal than the caller, or on a branch a
+   *  hidden value chose: its handler refuses for the caller too. */
+  sent: (context: string, record: string, from: SentFrom) => void;
   /** A new row or part of `owner` built from values the caller may not read, by
    *  field; `through` as in `Refusal`. */
   built: (owner: string, carried: ReadonlyMap<string, Label>, through: string) => void;
+}
+
+/** What a sent record's handler starts with. */
+export interface SentFrom {
+  /** The gates the caller itself has passed. */
+  held: ReadonlySet<string>;
+  /** The handler runs for another principal than the caller. */
+  other: boolean;
+  /** What chose that it runs. */
+  decidedBy: Label;
+  /** The record, by field. */
+  fields: ReadonlyMap<string, Label>;
 }
 
 /** The entity `t` names, through any optional. */
@@ -402,7 +417,9 @@ function build(f: Frame, owner: string, fields: readonly { name: string; value: 
   const carried = new Map<string, Label>();
   for (const x of fields) {
     const v = flowOf(x.value, f);
-    store(f, { exit: "newRow", owner, field: x.name }, v);
+    const row = x.value.kind === "call" && x.value.callKind === "free" && x.value.stdlibSnapshot;
+    const to = { exit: "newRow", owner, field: x.name } as const;
+    store(f, row ? { ...to, snapshot: true } : to, v);
     if (whole(v).size > 0) carried.set(x.name, whole(v));
   }
   if (carried.size > 0) f.rules?.built(owner, carried, throughOf(f));
@@ -927,12 +944,7 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
         }
         break;
       case "append":
-        for (const x of s.args) {
-          const whole =
-            x.value.kind === "call" && x.value.callKind === "free" && x.value.stdlibSnapshot;
-          const to = { exit: "newRow", owner: s.aggName, field: x.name } as const;
-          store(f, whole ? { ...to, snapshot: true } : to, flowOf(x.value, f));
-        }
+        build(f, s.aggName, s.args);
         break;
       default: {
         const unhandled: never = s;
@@ -1026,13 +1038,22 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         if (s.result) bind(s.result.name, result);
         break;
       }
-      case "send":
+      case "send": {
+        const fields = new Map<string, Label>();
         for (const x of s.fields) {
           const to = { exit: "send", owner: s.record, field: x.name } as const;
-          store(f, to, flowOf(x.value, f), x.value);
+          const v = flowOf(x.value, f);
+          store(f, to, v, x.value);
+          fields.set(x.name, whole(v));
+        }
+        const decidedBy = union(f.decidedBy, f.passed ?? NONE);
+        if (f.judgesOther || decidedBy.size > 0) {
+          const [held, other] = [f.held ?? new Set<string>(), f.judgesOther === true];
+          f.rules?.sent(s.context, s.record, { held, other, decidedBy, fields });
         }
         if (s.result) bind(s.result.name, args(s.fields.map((x) => x.value)));
         break;
+      }
       case "resource-call":
       case "domain-service-call":
         flowOf(s.call, f);
@@ -1173,6 +1194,7 @@ export type RefusingBody =
         statements: readonly WorkflowStmtIR[];
         returnValue?: ExprIR;
         returnTags?: readonly ReturnTag[];
+        params?: readonly ParamIR[];
       };
     };
 
@@ -1187,23 +1209,33 @@ export interface Refusal {
 
 /** What `body`'s refusals are decided by that its caller may not read: whoever
  *  sees whether a call is refused finds out about it by trying.  `accept` is
- *  told of each `exposed(…)`, `rules` of what an entity's rules can refuse. */
+ *  told of each `exposed(…)`, `rules` of what an entity's rules can refuse.
+ *  `from` is what reached the body, where that was no request of its own. */
 export function refusalLabels(
   body: RefusingBody,
   scope: BodyScope,
   accept: MaskSinks["accept"],
   rules: RuleSinks,
+  from?: SentFrom,
 ): Refusal[] {
   const found = new Map<string, Label>();
+  const locals = new Map<string, Flow>();
+  // A handler that catches a record takes it as its one parameter, or field by field.
+  for (const p of (from && "unit" in body && body.unit.params) || []) {
+    const field = from?.fields.get(p.name);
+    const fields = new Map([...(from?.fields ?? [])].map(([k, own]) => [k, { own }] as const));
+    locals.set(p.name, field ? { own: field } : { own: NONE, fields });
+  }
   const f: Frame = {
     scope,
     body: scope,
     owner: "operation" in body ? body.owner : undefined,
-    locals: new Map(),
+    locals,
     entered: new Set(),
-    decidedBy: NONE,
+    decidedBy: from?.decidedBy ?? NONE,
     parts: new Map(),
-    held: new Set(),
+    held: from?.held ?? new Set(),
+    ...(from?.other ? { judgesOther: true } : {}),
     sinks: { accept, store: () => {} },
     rules,
     refuse: (l, through) => {

@@ -230,8 +230,12 @@ export function validateSecretFilters(
 }
 
 /** A refusal a masked value decides, which tells it to whoever tries. */
-export function validateMaskedRefusals(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  for (const { unit, via, rule } of maskedRefusals(ctx).found) {
+export function validateMaskedRefusals(
+  ctx: BoundedContextIR,
+  sys: SystemIR | undefined,
+  diags: LoomDiagnostic[],
+): void {
+  for (const { unit, via, rule } of maskedRefusals(ctx, contextsOf(sys, ctx)).found) {
     diags.push({
       severity: "error",
       code: "loom.mask-flow",

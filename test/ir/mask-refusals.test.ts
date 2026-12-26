@@ -18,14 +18,16 @@ interface Shape {
   /** Members of the part `Line`, whose `floor` is masked. */
   line?: string;
   ctx?: string;
+  /** Capabilities of `P`, each followed by a comma. */
+  caps?: string;
 }
 
-const model = ({ members = "", line = "", ctx = "" }: Shape) => `system S {
+const model = ({ members = "", line = "", ctx = "", caps = "" }: Shape) => `system S {
   roles { hr staff }
   user { id: guid  role: string }
   subdomain Core { context Work has handlers {
     aggregate Boss { name: string }
-    aggregate P is optimisticallyConcurrent, has crud {
+    aggregate P is ${caps}optimisticallyConcurrent, has crud {
       name: string
       price: int
       cost: int mask unless ${HR}
@@ -240,5 +242,77 @@ describe("a rule of the entity that a masked value decides", () => {
       `${rule}  operation reset(to: int) ${gate} { price := to  cost := 1 }`;
     const own = (all: string[]) => all.filter((m) => m.includes("'P.reset'"));
     expect(own((await findings({ members: op("") })).refused)).toEqual([]);
+  });
+
+  it("counts one again where it calls a private operation, which may write it", async () => {
+    const members = `${rule}  private operation put() { cost := cost + 1 }
+      operation reset(to: int) { price := to  cost := 1  put() }`;
+    expect((await findings({ members })).refused).toContain(
+      broken("P.reset", "P.cost", "price >= cost"),
+    );
+  });
+
+  it.each<[string, string, string]>([
+    ["the clock", "due: datetime? mask unless HR", "now() < due when due != null"],
+    ["the caller", "due: datetime? mask unless HR", "due != null when currentUser.role == staff"],
+  ])("is refused for every operation where it reads %s", async (_, field, invariant) => {
+    const members = `${field.replace("HR", HR)}  invariant ${invariant}
+      operation rename(to: string) { name := to }`;
+    const { refused: found } = await findings({ members });
+    expect(found.some((m) => m.startsWith("'P.rename' can break") && m.includes("'P.due'"))).toBe(
+      true,
+    );
+  });
+
+  it("is refused for every operation where it reads a stamped field", async () => {
+    const shape = {
+      caps: "timestamped, ",
+      members: `due: datetime? mask unless ${HR}  invariant updatedAt < due when due != null
+        operation rename(to: string) { name := to }`,
+    };
+    const { refused: found } = await findings(shape);
+    expect(found.some((m) => m.startsWith("'P.rename' can break"))).toBe(true);
+  });
+
+  it("is refused for a row an observer appends", async () => {
+    const shape = {
+      ctx: `aggregate Trail is appendOnly { top: int  low: int mask unless ${HR}  invariant top >= low }`,
+      members: `observe onUpdate { Trail.create(top: this.price, low: this.cost) }
+        operation reprice(to: int) { price := to }
+        operation settle(to: int) requires ${HR} { price := to }`,
+    };
+    const { refused: found } = await findings(shape);
+    expect(found).toContain(broken("P.reprice", "P.cost", "top >= low"));
+    expect(found.join()).not.toContain("'P.settle'");
+  });
+});
+
+describe("a command a body sends", () => {
+  const members = `operation raise(v: int) requires ${HR} { precondition v > cost  price := v }`;
+  const shape = (body: string, header = "") => ({
+    members,
+    ctx: `command In { p: P id  v: int }
+      commandHandler Inn(cmd: In) { let x = P.get(cmd.p)  x.raise(cmd.v) }
+      command Go { p: P id  to: int }
+      workflow Going transactional { create(cmd: Go) ${header} { ${body} } }`,
+  });
+
+  it("is refused where it runs as another principal", async () => {
+    const send = "with currentUser = cause { send In { p: cmd.p, v: cmd.to } }";
+    expect((await findings(shape(send))).refused).toEqual([refused("Going", "P.cost")]);
+    expect(await findings(shape(send, `requires ${HR}`))).toEqual(NOTHING);
+  });
+
+  it("is its handler's to answer for where it runs as the caller", async () => {
+    expect(await findings(shape("send In { p: cmd.p, v: cmd.to }"))).toEqual(NOTHING);
+  });
+
+  it("is refused where a masked value chose to send it", async () => {
+    const body = "let x = P.get(cmd.p)  if x.cost > cmd.to { send No { n: 1 } }";
+    const always = shape(body);
+    always.ctx +=
+      "  command No { n: int }  commandHandler Never(cmd: No) { precondition cmd.n > 1 }";
+    // The record is told of apart: it carries the choice to its handler.
+    expect((await findings(always)).refused).toContain(refused("Going", "P.cost"));
   });
 });

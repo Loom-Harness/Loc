@@ -519,7 +519,7 @@ export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exp
   for (const [e, members] of [
     ...exposedLookups(ctx, contextsOf(sys, ctx)),
     ...maskedRowPredicates(ctx, contextsOf(sys, ctx), sys).waived,
-    ...maskedRefusals(ctx).waived,
+    ...maskedRefusals(ctx, contextsOf(sys, ctx)).waived,
   ]) {
     waives.set(e, [...new Set([...(waives.get(e) ?? []), ...members])]);
   }

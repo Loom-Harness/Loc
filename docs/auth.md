@@ -1688,8 +1688,11 @@ decides, for a caller the mask refuses, is an error (`loom.mask-flow`):
 - a declared error, a `fail` or a not-found that a branch on it leads to;
 - the rule of a value object, a new part or a new row built from it;
 - `.first` of rows it selected, and a load by a masked id;
+- the same in a body that runs for this caller: a called operation, a sent
+  command, a `with currentUser = …` block, whose principal's rights do not help;
 - an `invariant` that compares it, for every operation that writes something the
-  invariant reads.  One over the masked field alone (`invariant cost > 0`) needs
+  invariant reads, a stamped field included, and for every operation where it
+  reads the clock or the caller.  One over the masked field alone (`invariant cost > 0`) needs
   nothing: writing that field takes the mask already.
 
 Hold the caller to the mask, or accept the refusal with `exposed(…)`:
@@ -1719,6 +1722,8 @@ is what it is for.
   a rule of the row may refuse what the branch wrote;
 - *hand-written code*: an `extern` operation, a port or a hatch that reads the
   row can answer or refuse as it likes;
+- *a rule tightened after rows were stored*: a stored row that breaks the new
+  rule refuses every change until it is repaired;
 - *a computation that fails*, such as `10 / (cost - by)` or a number out of
   range.
 
