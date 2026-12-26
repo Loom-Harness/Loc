@@ -61,7 +61,7 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 | Formatters | `Timeline` | 1 — entries | `of` | the `history(id)` audit trail |
 | Data | `QueryView` | 0 | `of`, `loading`, `error`, `forbidden`, `empty`, `data`, `single`, `paged` | reads an api/projection query |
 | Data | `InstanceView` | 0 | `of` | the state fields of one workflow instance; React with `shadcn` only |
-| Data | `Table` | container (`Column` children) | `rows`, `keyExpr`, `onRowClick`, `rowTestid`, `pageSize`, `striped`, `highlight`, `sticky`, `serverPaged`, `totalPages`, `sortKey`, `sortDir`, `page`, `filter` | |
+| Data | `Table` | container (`Column` children) | `rows`, `key`, `onRowClick`, `rowTestid`, `pageSize`, `striped`, `highlight`, `sticky`, `serverPaged`, `totalPages`, `sortKey`, `sortDir`, `page`, `filter` | |
 | Data | `DataGrid` | container (`Column` children) | `rows`, `multiSort`, `columnVisibility`, `pageSize`, `selection` | TanStack Table; not on HEEx / Flutter |
 | Data | `Column` (sub) | 2 — header, cell accessor | `field`, `sortable`, `filterable` | only inside `Table` / `DataGrid` |
 | Data | `Chart` | 0 | `of`, `kind`, `x`, `y` | grouped projection → `"line"` / `"bar"` |
@@ -1261,6 +1261,18 @@ It renders on React with the `shadcn` pack; any other ui framework or design pac
 `Table { rows:, …Column }` is the portable grid: single-column sort (`Column { …, sortable: true, field: "name" }`), server or client paging (`page:` / `pageSize:` / `serverPaged:` / `totalPages:`), and one client-side substring `filter: <stateField>`. The filter renders on the six `walkBody` frontends only (`loom.table-filter-unsupported` on Phoenix) and only on a client-paged table — on a server-paged one it would narrow the current page rather than the result set (`loom.table-filter-server-paged`); a `Table { rows: rows, filter: q }` over a list read has no pager and is `loom.table-paged-read`.
 
 On React, `rows:` (and the `each:` of a `For`) also takes a read itself: `Table { rows: SalesApi.listOrders(page: p, pageSize: 10), … }` is that table inside `QueryView { of: SalesApi.listOrders(page: p, pageSize: 10), data: rows => … }`. Write the `QueryView` to say what shows while the read loads, fails or finds nothing. A list read that passes no page is `loom.table-paged-read` here too.
+
+`key: r => r.item` names what tells one row from another: a string, a whole number, an enum value or an id read off the row (`loom.table-key-invalid` otherwise). Without it a row keys on its `id`, and a row that has none (a projection's, a value object's) on its position:
+
+```ddd
+Table { rows: rows, key: r => r.code, Column { "Code", r => Text { r.code } } }
+```
+
+```tsx
+<TableRow key={ row.code }>
+```
+
+The older `keyExpr: "row.code"` is refused with `loom.removed-table-key-expr`.
 
 The search box of a client-side `Table` matches every field of the row on React, Vue, Svelte and Angular, with no override; Feliz and Flutter search the displayed columns. For a server-paged table, declare a query with a text parameter.
 

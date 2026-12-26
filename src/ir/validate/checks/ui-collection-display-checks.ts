@@ -563,6 +563,19 @@ export function checkPrimitiveNamedArgs(
         const key = `${e.name}.${argName}`;
         if (flagged.has(key)) continue;
         flagged.add(key);
+        if (key === "Table.keyExpr") {
+          const value = namedArg(e, argName);
+          diags.push({
+            severity: "error",
+            code: "loom.removed-table-key-expr",
+            message: diagMessage("loom.removed-table-key-expr", {
+              key: value?.kind === "literal" ? value.value : "",
+            }),
+            source: where,
+            origin: host.origin,
+          });
+          continue;
+        }
         diags.push({
           severity: "error",
           code: "loom.page-primitive-unknown-arg",

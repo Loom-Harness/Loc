@@ -134,6 +134,7 @@ import {
   checkStoreActionCallArgs,
   checkStringPlaceholders,
   checkSubscriptionNameClashes,
+  checkTableKeys,
   checkTemplateHoles,
   checkTenancyDecls,
   checkTenantContextSurface,
@@ -536,6 +537,7 @@ export class DddValidator {
     guard("page-links", model, () => checkPageLinks(model, accept));
     // A `Table` over a paged read that shows no pager (loom.table-paged-read).
     guard("unpaged-tables", model, () => checkUnpagedTables(model, accept));
+    guard("table-keys", model, () => checkTableKeys(model, accept));
     guard("use-handles", model, () => checkUseHandles(model, accept));
     guard("frames", model, () => checkFrames(model, accept));
     guard("let-rebindings", model, () => checkLetRebindings(model, accept));

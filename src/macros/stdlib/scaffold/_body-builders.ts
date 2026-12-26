@@ -638,15 +638,11 @@ export function scaffoldInstanceList(
     { name: "striped", value: boolLit(true) },
     { name: "highlight", value: boolLit(true) },
     { name: "sticky", value: boolLit(true) },
-    // ES-workflow instances carry no `id` (they're keyed by the
-    // correlation field, the stream key), so the Table's default
-    // `row.id` React key would not type-check.  Key on the correlation
-    // field — unique per instance and already the row testid — falling
-    // back to the row index if a workflow somehow lacks one.
-    {
-      name: "keyExpr",
-      value: stringLit(corrName ? `row.${corrName}` : "idx"),
-    },
+    // ES-workflow instances carry no `id`: the correlation field is the stream
+    // key, unique per instance and already the row testid.
+    ...(corrName
+      ? [{ name: "key", value: lambda("row", memberAccess(nameRefExpr("row"), corrName)) }]
+      : []),
     {
       name: "rowTestid",
       value: lambda(
@@ -1240,7 +1236,6 @@ function collectionDetail(
     })),
     { name: "rows", value: items() },
     { name: "striped", value: boolLit(true) },
-    { name: "keyExpr", value: stringLit("idx") },
   ]);
   const heading = callExpr("Heading", [
     { value: labelOf(aggName, name) },
@@ -1286,7 +1281,6 @@ function relatedCard(
       { name: "rows", value: memberAccess(nameRefExpr(cellVar), c.name) },
       { name: "striped", value: boolLit(true) },
       { name: "highlight", value: boolLit(true) },
-      { name: "keyExpr", value: stringLit("idx") },
     ]);
     return callExpr("Card", [
       { value: callExpr("Stack", [{ value: heading }, { value: table }]) },

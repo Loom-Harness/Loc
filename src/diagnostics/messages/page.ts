@@ -333,6 +333,9 @@ export const messages = {
     `the first page cannot be reached.  Write the paged form: declare page state, pass it to the ` +
     `read, add \`paged: true\` to the \`QueryView\`, and give the table ` +
     `\`rows: ${p.rows}.items, page: pageNum, serverPaged: true, totalPages: ${p.rows}.totalPages\`.`,
+  "loom.table-key-invalid": (p: { got: unknown }) =>
+    `\`key:\` tells one row from another, so it is a lambda that reads a string, a whole number, ` +
+    `an enum value or an id off the row (\`key: r => r.code\`); this one is ${p.got}.`,
   "loom.table-paged-read#direct": (p: { read: unknown }) =>
     `\`${p.read}\` answers one page of rows, and this \`Table\` has no pager, so the rows after ` +
     `the first page cannot be reached.  Read it in a \`QueryView\` and page the table there: ` +

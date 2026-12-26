@@ -137,6 +137,18 @@ export function valueObjectRowKey(expr: ExprIR, ctx: WalkContext): string | unde
     : undefined;
 }
 
+/** Does `expr` read an array of plain values off a record (`product.breaks`,
+ *  `ticket.tags`)?  Its elements carry no `id`. */
+export function readsPlainArray(expr: ExprIR, ctx: WalkContext): boolean {
+  if (expr.kind !== "member") return false;
+  const owner = recordAggregate(expr.receiver, ctx);
+  const t = owner?.fields.find((f) => f.name === expr.member)?.type;
+  const arr = t?.kind === "optional" ? t.inner : t;
+  if (arr?.kind !== "array") return false;
+  const el = arr.element.kind === "optional" ? arr.element.inner : arr.element;
+  return el.kind !== "entity";
+}
+
 /** The element value object of `<aggregate>.<field>: V[]`, as a row shape. */
 function valueObjectRowShape(
   aggName: string,

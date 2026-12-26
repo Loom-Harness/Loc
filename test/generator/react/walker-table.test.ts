@@ -83,36 +83,6 @@ describe("Table primitive", () => {
     expect(tsx).toMatch(/<Table\.Td>\{row\.customerId\}<\/Table\.Td>/);
   });
 
-  it("declares the `idx` lambda param only when keyExpr references it", async () => {
-    const files = await buildAndGenerate(`
-      system S {
-        api SalesApi has routes(of: Sales)
-        subdomain Sales {
-          context C has handlers {
-            aggregate Order is optimisticallyConcurrent { customerId: string }
-          }
-        }
-        ui WebApp {
-          page Orders {
-            route: "/orders"
-            body:  Table {
-              rows:  SalesApi.Order.all(1, 50),
-              keyExpr: "idx",
-              Column { "Customer", o => o.customerId }
-            }
-          }
-        }
-        storage loomDb { type: postgres }
-        resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
-      }
-    `);
-    const tsx = files.get("web/src/pages/orders.tsx")!;
-    expect(tsx).toMatch(/\.map\(\(row, idx\) => \(/);
-    expect(tsx).toMatch(/<Table\.Tr key=\{ idx \}>/);
-  });
-
   it("primitive-call accessor body (Badge) emits JSX in the cell", async () => {
     const files = await buildAndGenerate(`
       system S {
