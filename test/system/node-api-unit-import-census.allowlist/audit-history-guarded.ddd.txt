@@ -4,9 +4,7 @@ audit-history-guarded.ddd d/ops-api/employee.routes.ts host-schema host/schema
 audit-history-guarded.ddd d/ops-api/employee.routes.ts repository staff/employee.repository
 audit-history-guarded.ddd d/ops-api/payslip.routes.ts host-schema host/schema
 audit-history-guarded.ddd d/ops-api/payslip.routes.ts repository staff/payslip.repository
-audit-history-guarded.ddd d/ops-api/routes.ts host-repository-ports host/repository-ports
 audit-history-guarded.ddd d/ops-api/routes.ts host-schema host/schema
-audit-history-guarded.ddd d/ops-api/routes.ts other staff/employee.gates
 audit-history-guarded.ddd d/ops-api/routes.ts repository staff/auditEntry.repository
 audit-history-guarded.ddd d/ops-api/routes.ts repository staff/desk.repository
 audit-history-guarded.ddd d/ops-api/routes.ts repository staff/employee.repository

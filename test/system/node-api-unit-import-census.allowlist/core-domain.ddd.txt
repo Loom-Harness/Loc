@@ -1,4 +1,3 @@
 core-domain.ddd d/orders-api/order.routes.ts repository orders/order.repository
-core-domain.ddd d/orders-api/routes.ts host-repository-ports host/repository-ports
 core-domain.ddd d/orders-api/routes.ts host-schema host/schema
 core-domain.ddd d/orders-api/routes.ts repository orders/order.repository

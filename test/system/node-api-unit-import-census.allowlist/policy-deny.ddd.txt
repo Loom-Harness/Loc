@@ -2,7 +2,6 @@ policy-deny.ddd d/vault-api/account.routes.ts repository vault/account.repositor
 policy-deny.ddd d/vault-api/ledger.routes.ts repository vault/ledger.repository
 policy-deny.ddd d/vault-api/note.routes.ts repository notes/note.repository
 policy-deny.ddd d/vault-api/org.routes.ts repository directory/org.repository
-policy-deny.ddd d/vault-api/routes.ts host-repository-ports host/repository-ports
 policy-deny.ddd d/vault-api/routes.ts host-schema host/schema
 policy-deny.ddd d/vault-api/routes.ts repository directory/org.repository
 policy-deny.ddd d/vault-api/routes.ts repository notes/note.repository
