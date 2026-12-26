@@ -3,6 +3,7 @@ read-audit.ddd d/care-api/box.routes.ts repository vault/box.repository
 read-audit.ddd d/care-api/opened.routes.ts repository vault/opened.repository
 read-audit.ddd d/care-api/patient.routes.ts repository wards/patient.repository
 read-audit.ddd d/care-api/referral.routes.ts repository wards/referral.repository
+read-audit.ddd d/care-api/routes.ts host-repository-ports host/repository-ports
 read-audit.ddd d/care-api/routes.ts host-schema host/schema
 read-audit.ddd d/care-api/routes.ts repository vault/box.repository
 read-audit.ddd d/care-api/routes.ts repository vault/opened.repository

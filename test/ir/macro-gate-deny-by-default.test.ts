@@ -129,13 +129,16 @@ describe("the spliced gate reaches the generated routes", () => {
   const cases = [
     {
       platform: "node",
-      file: "api/projects/dispatch.ts",
-      gate: 'if (!((!currentUser.isSystem) && (currentUser.role === "manager"))) throw new ForbiddenError("Forbidden: Manager()");',
-      markers: ["dispatchCreateProject", "dispatchUpdateProject", "dispatchDestroyProject"],
+      file: "api/projects/project.gates.ts",
+      // The update and the destroy check once more before they load the row.
+      gates: 5,
+      gate: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "manager")) as boolean)) throw new ForbiddenError("Forbidden: Manager()");',
+      markers: ["function newProject", "function updateProject", "function destroyProject"],
     },
     {
       platform: "java",
       file: "api/src/main/java/com/loom/api/features/projects/ProjectService.java",
+      gates: 3,
       gate: 'throw new ForbiddenException("Forbidden: Manager()")',
       markers: ["createProject", "public void update(", "destroyProject"],
     },
@@ -154,7 +157,7 @@ describe("the spliced gate reaches the generated routes", () => {
       expect(src, `${c.file} not emitted; got ${[...files.keys()].join(", ")}`).toBeDefined();
       // One gate per emitted command — not one shared, not one missing.
       const hits = src!.split(c.gate).length - 1;
-      expect(hits).toBe(3);
+      expect(hits).toBe(c.gates);
       // …and each of the three commands is actually present in that file, so
       // the count above is over the members under test.
       for (const m of c.markers) expect(src).toContain(m);
@@ -165,7 +168,7 @@ describe("the spliced gate reaches the generated routes", () => {
     const files = await generateSystemFiles(
       starter({ crud: "has crud(requires: Manager)", policy: MANAGER }),
     );
-    const src = files.get("api/projects/dispatch.ts")!;
+    const src = files.get("api/projects/project.gates.ts")!;
     // `<expr>` is `cstText`'s placeholder for a node that was never parsed.
     expect(src).not.toContain("Forbidden: <expr>");
     expect(src).toContain('ForbiddenError("Forbidden: Manager()")');
@@ -240,12 +243,13 @@ system Demo {
     const source = softDeleteStarter("is softDeletable, has softDelete(requires: Manager)");
     expect(await denyErrors(source)).toEqual([]);
     const files = await generateSystemFiles(source);
-    const src = files.get("api/projects/dispatch.ts")!;
+    const src = files.get("api/projects/project.gates.ts")!;
     const hits =
       src.split(
-        'if (!((!currentUser.isSystem) && (currentUser.role === "manager"))) throw new ForbiddenError',
+        'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "manager")) as boolean)) throw new ForbiddenError',
       ).length - 1;
-    expect(hits).toBe(2);
+    // Each checks once before the load and once at the act.
+    expect(hits).toBe(4);
   });
 
   it("softDelete forwards the gate to every aggregate in the context", async () => {

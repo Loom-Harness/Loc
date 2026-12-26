@@ -1,0 +1,52 @@
+{
+  "//": "Gate for D-GATED-WRITES (docs/decisions).",
+  "title": "an observer's row is created by the system principal, which its create gate judges, and names the user of the write",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends refuse an `observe` member with `loom.target-frozen-unsupported`.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "seed": {
+      "path": "/api/orders",
+      "body": {
+        "title": "authz ladder probe",
+        "qty": 1
+      }
+    },
+    "gated": [
+      {
+        "label": "a create the observer's rows go through as well",
+        "method": "POST",
+        "path": "/api/lines",
+        "body": {
+          "note": "authz ladder probe",
+          "qty": 1
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 201
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
+  }
+}

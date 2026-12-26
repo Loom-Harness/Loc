@@ -50,6 +50,44 @@ export interface LoweredAggregateIR extends AggregateIR {
    * propagated from the enclosing context — inherited first, then own.  Read
    * through `src/ir/plan/save-preconditions.ts`, never directly by a target. */
   savePreconditions: SavePreconditionIR[];
+  // The four stored row-filter members.  `src/ir/plan/row-scope.ts` and
+  // `src/ir/enrich/read-scope.ts` turn them into what a target renders.
+  /** Filter predicates contributed by `filter <expr>` declarations
+   * (hand-written or macro-emitted) on the aggregate, plus any
+   * propagated from the enclosing context.  Each entry is a lowered
+   * Loom expression evaluated against a lambda-bound row in the
+   * query layer.  Backends install them via their query-filter API
+   * (.NET: per-capability `HasQueryFilter` loops in OnModelCreating;
+   * Drizzle: query wrapper; Ecto: base query helper).
+   *
+   * Composes additively — N filters become N conjunctively-applied
+   * predicates at the storage layer. */
+  contextFilters: ExprIR[];
+  /** Per-`contextFilters` entry: set when that filter expression is
+   * *exactly* one named `criterion` reference — index-aligned with
+   * `contextFilters`, `undefined` for composed/anonymous predicates.
+   * Mirrors `FindIR.criterionRef` (the predicate itself stays inlined in
+   * `contextFilters`, so non-reifying consumers are unaffected).  Backends
+   * that reify capability filters consume this — the Hono repository calls
+   * the module-level `<name>Criterion` predicate fn instead of re-inlining
+   * the body (reified-criteria.md, the anonymous-`filter` row). */
+  contextFilterRefs: ({ name: string; args: ExprIR[] } | undefined)[];
+  /** Per-`contextFilters` entry: the name of the capability that contributed
+   * the filter (e.g. `softDeletable`), or `undefined` for a hand-written /
+   * context-level bare filter — index-aligned with `contextFilters`, set by the
+   * expander on the spliced `FilterDecl` and threaded through lowering.  This is
+   * the provenance the `ignoring <Cap>` bypass surface resolves against: a
+   * backend maps a bypassed capability name to the predicate(s) it owns.
+   * `contextFilterRefs` and this array always have exactly one slot per
+   * `contextFilters` entry; every writer that appends a filter appends both. */
+  contextFilterOrigins: (string | undefined)[];
+  /** The WRITE-scope predicate an INSTANCE mutation's command load must
+   *  satisfy, on top of the read filter the load already reuses on every
+   *  backend.  Set by enrichment for a `policy { deny write on X }` carve-out
+   *  (the always-false `buildDenyFilter` sentinel), a policy-composed write
+   *  scope, and the registry's member read (a write keeps the operating tenant's
+   *  row); `undefined` keeps the mutation seam identical to a read. */
+  writeScopeFilter?: ExprIR;
 }
 
 /** The member is required, so the narrow type is not assignable to the full

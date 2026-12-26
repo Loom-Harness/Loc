@@ -57,6 +57,7 @@ import type {
   SystemIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
 import { isTphConcrete } from "../util/inheritance.js";
 import { declaringContext } from "../util/projection-source.js";
 import { byIdRouteFind } from "../util/read-gates.js";
@@ -98,7 +99,10 @@ export interface ScopedReference {
   scope: RefScope;
 }
 
-type Stance = Pick<AggregateIR, "name" | "capabilities" | "contextFilterOrigins" | "reachSlot">;
+type Stance = Pick<
+  LoweredAggregateIR,
+  "name" | "capabilities" | "contextFilterOrigins" | "reachSlot"
+>;
 
 /** The scope a reference to `target` resolves in when written from `source`,
  *  read off the target alone: a `tenantOwned` target resolves in the row's
@@ -148,7 +152,10 @@ export function scopedReferences(
         collection: ref.collection,
         optional: ref.optional,
         unchecked: ref.unchecked,
-        scope: target && !ref.unchecked ? refScopeOf(agg, target, local !== undefined) : "global",
+        scope:
+          target && !ref.unchecked
+            ? refScopeOf(loweredAggregate(agg), loweredAggregate(target), local !== undefined)
+            : "global",
       });
     }
   };

@@ -1,0 +1,62 @@
+// An operation on a row loaded outside a loop runs once per turn, and the row is
+// stored once, after the loop.  A loop that takes no turn changed nothing, so
+// nothing is stored and the row keeps its version.
+system HandlerLoopNoTurn {
+  subdomain Stock {
+    context Stock has handlers {
+      aggregate Bin is optimisticallyConcurrent, has crud {
+        aisle: string
+        name: string
+        operation note(more: string) { name := name + more }
+      }
+      criterion InAisle(a: string) of Bin = aisle == a
+
+      // Adds the name of every bin in the aisle to this one's.
+      commandHandler TallyAisle(b: Bin id, aisle: string) {
+        let bin = Bin.get(b)
+        let rows = Bin.all(InAisle(aisle), sort: [name asc], page: { offset: 0, limit: 100 })
+        for i in rows {
+          bin.note(i.name)
+        }
+      }
+    }
+  }
+
+  api StockApi has routes(of: Stock) {
+    route POST "/bins/{b}/tally" -> Stock.TallyAisle
+  }
+  storage pg { type: postgres }
+  resource stockState { for: Stock, kind: state, use: pg, index: [Bin.aisle] }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Stock]
+    dataSources: [stockState]
+    serves: StockApi
+    port: 4000
+  }
+
+  test e2e "a loop that takes no turn leaves the outer row and its version alone" against d {
+    let b = StockApi.createBin(aisle: "one", name: "n")
+    StockApi.tallyAisle(b: b.id, aisle: "two")
+    let still = StockApi.getBinById(id: b.id)
+    expect(still.name).toBe("n")
+    expect(still.rowVersion).toBe(1)
+
+    // Two turns change it twice and store it once.
+    let x = StockApi.createBin(aisle: "two", name: "x")
+    StockApi.createBin(aisle: "two", name: "y")
+    StockApi.tallyAisle(b: b.id, aisle: "two")
+    let tallied = StockApi.getBinById(id: b.id)
+    expect(tallied.name).toBe("nxy")
+    expect(tallied.rowVersion).toBe(2)
+
+    // The remaining routes.
+    StockApi.noteBin(id: x.id, more: "!")
+    StockApi.updateBin(id: x.id, name: "z")
+    expect(StockApi.listBins().total).toBe(3)
+    StockApi.destroyBin(id: x.id)
+    expect(StockApi.getBinById(id: x.id)).toThrow(404)
+  }
+}
+
+language Domain { term Bin { plural: Bins } }
