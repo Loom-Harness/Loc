@@ -224,8 +224,9 @@ export async function run() {
     const moved = await send(admin, "POST", "/api/change-elsewhere", { account: acct, tenant: A2, first: "changed here", then: "changed there" });
     const { rows: entries } = await pglite.query(
       "select tenant_id, operating_tenant, after->>'label' as label from people.audit_entries where after->>'label' in ('changed here', 'changed there') order by at");
-    check("tenant block: a row of the caller's tenant is not changed inside another tenant's block, and nothing of the request stays",
-      moved.status >= 400 && entries.length === 0, { status: moved.status, body: moved.body, entries });
+    const [{ label: kept }] = await q("select label from people.accounts where id = '" + acct + "'");
+    check("tenant block: a row of the caller's tenant is not changed in another one, and the change made ahead of the block goes with it",
+      moved.status === 403 && entries.length === 0 && kept !== "changed here" && kept !== "changed there", { status: moved.status, body: moved.body, entries, kept });
 
     // Neither Olga nor Tess is a member of A1.  Olga, working in B1, opens an
     // account in A1; Tess, switched into A1, changes it as the cause.
