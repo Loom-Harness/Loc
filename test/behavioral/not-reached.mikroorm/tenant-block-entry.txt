@@ -1,0 +1,7 @@
+d GET /api/dead_letters (refused)
+d GET /api/dead_letters/{id} (refused)
+d GET /api/workflows/take/instances/{id} (no row)
+d POST /api/dead_letters/{id}/discard (refused)
+d POST /api/dead_letters/{id}/retry (refused)
+d POST /api/file-in (refused)
+d POST /api/workflows/folding (no row)
