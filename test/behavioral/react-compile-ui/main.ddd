@@ -24,6 +24,25 @@ system ReactCompileUi {
   resource ordersState { for: Orders, kind: state, use: primary }
 
   ui Web {
+    page Start {
+      route: "/"
+      body: Anchor { "Done", to: Done("kiln", 2), testid: "route-link" }
+    }
+    page Seats(what: string, seats: int, price: money, open: bool, at: datetime) {
+      route: "/seats/:what/:seats/:price/:open/:at"
+      body: Stack {
+        Text { `{seats} seats in {what}`, testid: "route-text" },
+        Text { seats + 1, testid: "route-next" },
+        Text { what.toUpper(), testid: "route-upper" },
+        Text { string(price * 2), testid: "route-price" },
+        Text { open ? "open" : "closed", testid: "route-open" },
+        Text { string(at + days(1)), testid: "route-at" }
+      }
+    }
+    page Done(what: string, seats: int) {
+      route: "/done/:what/:seats"
+      body: Stack { Text { `{seats} seats in {what}`, testid: "done-text" }, Text { seats + 1, testid: "done-next" } }
+    }
     component Total(price: money, count: int) {
       state { extra: money = 1.5  off: money? = null }
       body: Stack {

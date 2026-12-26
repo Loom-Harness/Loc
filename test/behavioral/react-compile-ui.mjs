@@ -71,5 +71,27 @@ export async function reactCompileProbe(page, origin) {
   await typed("money-off", "");
   await say("money-discount", "no discount", "emptied");
 
+  // Route parameters have their declared types; text that does not parse is
+  // the not-found region.
+  await page.goto(`${origin}/`);
+  await page.getByTestId("route-link").click();
+  await say("done-text", "2 seats in kiln", "route");
+  await say("done-next", "3", "route");
+  await page.goto(`${origin}/seats/kiln/2/1.25/true/2031-05-02T10:00:00Z`);
+  await say("route-next", "3", "route");
+  await say("route-upper", "KILN", "route");
+  await say("route-price", "2.5", "route");
+  await say("route-open", "open", "route");
+  await say("route-at", "2031-05-03T10:00:00.000Z", "route");
+  for (const bad of ["x/1.25/true/2031-05-02", "2/abc/true/2031-05-02", "2/1.25/yes/2031-05-02"]) {
+    await page.goto(`${origin}/seats/kiln/${bad}`);
+    const shown = await page
+      .getByTestId("not-found")
+      .waitFor({ timeout: 15000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!shown) why.push(`route: /seats/kiln/${bad} shows no not-found region`);
+  }
+
   return why;
 }

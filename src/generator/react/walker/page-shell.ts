@@ -15,6 +15,7 @@ import type {
   UiApiParamIR,
 } from "../../../ir/types/loom-ir.js";
 import { typeUsesMoney } from "../../../ir/types/loom-ir.js";
+import { enumPool } from "../../../ir/util/reachable-types.js";
 import { actionsSignOut } from "../../../ir/util/sign-out-effect.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import {
@@ -75,6 +76,7 @@ import type {
 } from "../body-walker.js";
 import { emitExpr, walkBodyToTsx } from "../body-walker.js";
 import { idTargetHookVar } from "../form-helpers.js";
+import { routeParamPlan } from "../route-params.js";
 import { ABSENT, StateTypes, stateType } from "../state-type.js";
 import { usesToastEffect } from "../toast-runtime.js";
 import { renderApiHookImports, renderImportLines, takeReactSpecifiers } from "./import-lines.js";
@@ -609,12 +611,22 @@ export function renderCustomLayoutPage(
   const usedSet = new Set([...usedParams]);
   if (effectiveUsesRouteId) usedSet.add("id");
   const used = [...usedSet].sort();
+  // A frozen pack reads every parameter as it arrives.
+  const route = routeParamPlan(
+    cells ? params : [],
+    usedSet,
+    (name) => model.homes.flatMap((h) => enumPool(h)).find((e) => e.name === name)?.values,
+  );
   const paramsLine =
     used.length > 0
-      ? `  const { ${used.join(", ")} } = useParams${paramsType}();\n`
+      ? `  const { ${used.map((n) => route.entries.get(n) ?? n).join(", ")} } = useParams${paramsType}();\n${route.decls}`
       : needsUseParams
         ? `  useParams${paramsType}();\n`
         : "";
+  const routeImport =
+    route.imports.length > 0
+      ? `import { ${route.imports.join(", ")} } from "${srcImportPrefix}lib/route-params";\n`
+      : "";
   const navigateLine =
     usesNavigate || usesNavigateForActions || form.usesNavigate
       ? `  const navigate = useNavigate();\n`
@@ -652,13 +664,13 @@ export function renderCustomLayoutPage(
   // import can be decided by scanning it — see `decimalImportFor`.
   const belowImports = `${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
 export default function ${pageName}() {
-${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedLines}${apiHookDecls}${actionWiring.decls}${form.decls}${actionLines}${titleEffect}${gate.guard}  return (
+${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedLines}${apiHookDecls}${actionWiring.decls}${form.decls}${actionLines}${titleEffect}${route.guard}${gate.guard}  return (
     ${indentJsx(tsx, "    ")}
   );
 }
 `;
   return `// Auto-generated.  Do not edit by hand.
-${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${mantineImport}${apiHookImports}${cells?.imports(srcImportPrefix) ?? ""}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${belowImports}`;
+${gate.import}${reactImport}${decimalImportFor(belowImports, decimalImport)}${reactRouterImport}${mantineImport}${apiHookImports}${cells?.imports(srcImportPrefix) ?? ""}${actionWiring.imports}${store.imports}${toastImport}${signOutImport}${userComponentImports}${externFunctionImports}${routeImport}${belowImports}`;
 }
 
 /** The page file's decimal.js import.
