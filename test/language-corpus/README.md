@@ -44,7 +44,8 @@ Each step reads the one before it, so the order matters.
    every `.ddd` root and every whole program in the docs. It can run again at
    any time; `--check` lists what still needs it.
 4. Re-record what a model's line numbers reach:
-   `npx vitest run -u test/cli/json-report.test.ts`.
+   `npx vitest run test/cli/json-report.test.ts -u` (the flag last: before the file
+   it takes the name as its value and runs the whole suite).
 5. `npm run test:language-cut` writes `v<LANGUAGE_VERSION>/` and prints the
    manifest digest.
 6. Pin the digest in `FROZEN_MANIFESTS` in the gate.
