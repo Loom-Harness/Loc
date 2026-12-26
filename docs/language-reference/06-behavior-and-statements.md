@@ -1034,7 +1034,7 @@ await db.transaction(async (tx) => {
 `match SUBJECT { Variant [b] => stmt | { stmts }, …, else => … }` (`MatchStmt` / `VariantStmtArm`) is the **statement** twin of the variant-match expression: its arms run statements rather than yield a value, and each arm may bind the narrowed variant. It lowers to the `variant-match` statement and is legal in two families of body:
 
 - **Backend bodies** — an aggregate `operation`, `create` or `destroy`, a domain-service operation, a workflow `create` / `on`, and a `commandHandler` / `queryHandler`. The subject is a value the body already holds — a union-typed `let` (an `or`-returning operation or domain-service call, a remote api call) or a `T?` (a param, a field, a `find…` read) — and must be a name or a member read, not a call (`loom.match-subject-not-simple`; bind the call with `let` first). A `T?` subject is a presence check: the `T` arm runs when there is a value (its binding *is* the narrowed value) and `else` when there is none.
-- **A page / component / store `action`** — `match await <api>.<Agg>.<op>(…)` over the remote operation's result (below).
+- **A page / component `action`** — `match await <Api>.<operation>(…)` over the remote operation's result (below).
 
 It is refused (`loom.variant-match-placement`, phase ④) in the **pure** bodies — an event-sourced `apply` fold, a projection `on` fold and a `function` — which have no statement form of it: a fold is a straight-line state transition and a function computes a value, so the value form `let x = match r { … }` is the one that fits there ([D-FOR-IN-DOMAIN](../decisions/D-FOR-IN-DOMAIN.md)). Every variant of an `or`-union must be covered or an `else` supplied (`loom.match-non-exhaustive`).
 

@@ -88,7 +88,9 @@ export const UI_BODY_FEATURE_RENDERERS: Readonly<Record<UiBodyFeature, ReadonlyS
   "action-ref-value": new Set([...JS_FRONTENDS, "feliz", "flutter", "phoenixLiveView"]),
   // Feliz projects one top-level effect per action; Flutter intercepts top-level ones.
   "nested-async-effect": new Set([...JS_FRONTENDS, "phoenixLiveView"]),
-  "store-async-effect": new Set([...JS_FRONTENDS, "phoenixLiveView"]),
+  // A store action has no mutation to call and is not async.  LiveView refuses
+  // the statement itself (`loom.ui-body-statement-kind`).
+  "store-async-effect": new Set(["phoenixLiveView"]),
   // Feliz projects the effect and drops the action's other statements.
   "async-effect-with-siblings": new Set([...JS_FRONTENDS, "flutter", "phoenixLiveView"]),
   // No frontend has a regex arm: the JS walkers and Dart emit `s.matches(…)`

@@ -202,7 +202,7 @@ function staticOn(framework) {
     ["  ui WebApp {\n", `  ui WebApp {\n    framework: ${framework}\n`],
     ["design: shadcn", `design: ${DESIGN[framework]}`],
     ["ui: WebApp { BillingApi: api }", "ui: WebApp"],
-    [/    page Invoice \{[\s\S]*?\n    \}\n/, ""],
+    [/    page Invoice(?:\([^)]*\))? \{[\s\S]*?\n    \}\n/, ""],
     [/    page Invoices \{[\s\S]*?\n    \}\n/, ""],
   ];
   return swaps.reduce((src, [from, to]) => {

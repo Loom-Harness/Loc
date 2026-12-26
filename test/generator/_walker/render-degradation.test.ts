@@ -365,9 +365,9 @@ const SELF_HOSTED_DEPLOYABLE = (platform: string): string => `  deployable web_a
 const API_MEMBERS: readonly RegExp[] = [
   / {4}component RecentProducts\(title: string\) \{\n[\s\S]*?\n {4}\}\n/,
   /,\n +RecentProducts \{ title: "Recent" \}/,
-  / {4}page ProductList \{\n[\s\S]*?\n {4}\}\n/,
-  / {4}page ProductHistory \{\n[\s\S]*?\n {4}\}\n/,
-  / {4}page ProductDetail \{\n[\s\S]*?\n {4}\}\n/,
+  / {4}page ProductList(?:\([^)]*\))? \{\n[\s\S]*?\n {4}\}\n/,
+  / {4}page ProductHistory(?:\([^)]*\))? \{\n[\s\S]*?\n {4}\}\n/,
+  / {4}page ProductDetail(?:\([^)]*\))? \{\n[\s\S]*?\n {4}\}\n/,
 ];
 
 /** The fixture for a frozen frontend: no api read, and the list's and the
