@@ -90,18 +90,20 @@ export function handlerAnnouncer(
     return at.writes.flatMap((w) => (held.get(w) ?? []).flatMap((l) => l(indent)));
   };
 
-  /** Nothing where `at` is undefined: the plan also saves a row that a domain service
-   *  was handed after its last save, and a service cannot change a row here. */
-  const saveLines = (e: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[] =>
-    at === undefined
-      ? []
-      : [
-          ...acts.save(e, at, indent),
-          ...announce(at, indent),
-          ...(lineage(e)
-            ? [`${indent}await ${history(e.aggName)}.lineage(${DOMAIN_NAMES.ts.binding(e.name)});`]
-            : []),
-        ];
+  const saveLines = (e: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[] => {
+    if (at === undefined) {
+      // A service is handed read-only rows here, so it changed nothing.
+      if (plan.handedOnly(e)) return [];
+      throw new Error(`internal: a body saves '${e.name}', which no statement wrote`);
+    }
+    return [
+      ...acts.save(e, at, indent),
+      ...announce(at, indent),
+      ...(lineage(e)
+        ? [`${indent}await ${history(e.aggName)}.lineage(${DOMAIN_NAMES.ts.binding(e.name)});`]
+        : []),
+    ];
+  };
 
   /** `lines`, a block's rendered body, then the saves the block owes. */
   const saved = (
