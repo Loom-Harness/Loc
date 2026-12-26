@@ -4,13 +4,12 @@
 // and `mock` stays an ordinary identifier everywhere else.
 
 import { EmptyFileSystem } from "langium";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Deployable, Model, System } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { mockSystem } from "../_helpers/mock-system.js";
+import { parseHelper, validate } from "../_helpers/versioned.js";
 
 async function errors(src: string): Promise<string[]> {
   return (await validate(src)).diagnostics

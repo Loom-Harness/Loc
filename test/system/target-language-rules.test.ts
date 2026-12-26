@@ -30,9 +30,9 @@
 import * as fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { githubHeadingSlug } from "../../src/diagnostics/code-docs.js";
 import { codeOfMessageKey, DIAGNOSTIC_MESSAGES } from "../../src/diagnostics/messages.js";
+import { validate } from "../_helpers/versioned.js";
 import { UNCOVERED } from "./diagnostic-firing-census.data.js";
 
 const at = (p: string): string => fileURLToPath(new URL(`../../${p}`, import.meta.url));

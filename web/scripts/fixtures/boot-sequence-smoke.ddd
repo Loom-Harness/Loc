@@ -7,7 +7,7 @@
 // silently inert in the preview even with one deployable.  This fixture boots
 // the one sequence both hosts share and needs both to fire:
 //
-//   - `Listings` is bound to a redis `channelSource`, so `ProductAnnounced`
+//   - `Listings` is bound to a rabbitmq `channelSource`, so `ProductAnnounced`
 //     leaves through the publish tee and reaches the co-located `Notify`
 //     workflow only through the consumer loop — in the browser, the in-process
 //     broker `bootApp({ infra: "in-process" })` swaps in.
@@ -43,8 +43,7 @@ system BootSmoke {
       event ProductAnnounced { product: Product id, sku: string }
       event Pulsed { at: datetime }
 
-      channel Listings { carries: ProductAnnounced  retention: ephemeral }
-      channel Pulses { carries: Pulsed  retention: ephemeral }
+      channel Listings { carries: ProductAnnounced  delivery: queue  retention: work }
 
       workflow Notify {
         product: Product id
@@ -64,7 +63,7 @@ system BootSmoke {
   api SalesApi has routes(of: Catalog)
 
   storage primarySql { type: postgres }
-  storage bus { type: redis }
+  storage bus { type: rabbitmq }
   resource salesState { for: Sales, kind: state, use: primarySql }
   channelSource listingsBus { for: Listings, use: bus }
 

@@ -10,7 +10,7 @@ import { diagText } from "../../_helpers/diagnostics.js";
 // — a regression to the old fixed-order sequence would fail here.
 
 async function parse(src: string): Promise<{ model: Model; errors: string[] }> {
-  const { parseHelper } = await import("langium/test");
+  const { parseHelper } = await import("../../_helpers/versioned.js");
   const services = createDddServices(NodeFileSystem);
   const helper = parseHelper(services.Ddd);
   const doc = await helper(src, { validation: true });

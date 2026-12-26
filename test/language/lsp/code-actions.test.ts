@@ -10,10 +10,10 @@
 // ---------------------------------------------------------------------------
 
 import { NodeFileSystem } from "langium/node";
-import { validationHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import type { CodeAction, Diagnostic, TextEdit } from "vscode-languageserver";
 import { createDddServices } from "../../../src/language/ddd-module.js";
+import { asRoot, validationHelper } from "../../_helpers/versioned.js";
 
 const services = createDddServices(NodeFileSystem);
 const validate = validationHelper(services.Ddd);
@@ -60,11 +60,11 @@ function applyEdits(
 
 describe("DddCodeActionProvider quick fixes (via the fix-hint registry)", () => {
   it("fixes a bare cross-aggregate reference to `X id`", async () => {
-    const before = `context Sales {
+    const before = asRoot(`context Sales {
   aggregate Order { customer: Customer }
   aggregate Customer { name: string }
 }
-`;
+`);
     const { actions, apply } = await quickFixes(before);
     const fix = actions.find((a) => a.diagnostics?.[0]?.code === "loom.bare-aggregate-in-type");
     expect(
@@ -73,11 +73,7 @@ describe("DddCodeActionProvider quick fixes (via the fix-hint registry)", () => 
     ).toBeDefined();
     expect(fix?.isPreferred).toBe(true);
     // The RESULTING SOURCE, not merely the presence of an action.
-    expect(apply(fix!)).toBe(`context Sales {
-  aggregate Order { customer: Customer id }
-  aggregate Customer { name: string }
-}
-`);
+    expect(apply(fix!)).toBe(before.replace("customer: Customer }", "customer: Customer id }"));
   });
 
   it("fixes a bare collection reference to `X id[]`", async () => {

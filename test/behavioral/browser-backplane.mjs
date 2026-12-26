@@ -10,6 +10,10 @@
 //                                                               event it streams
 //                                                               (`streamedFromBroker`)
 //
+//   two channels    a durable channel beside the broadcast one: still one
+//                   frame                                       → one path
+//                                                               streams an event
+//
 //   notices         the fold of an event no channel carries runs on one
 //                   replica; its completion notice reaches the browsers of
 //                   both exactly once                          → `noticeBackplane`
@@ -20,7 +24,7 @@
 
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -151,7 +155,20 @@ async function run(a, b, model) {
 export async function runBrowserBackplaneChecks() {
   const redis = await checksFor({ file: "browser-backplane.ddd", notices: true, counted: true });
   const kafka = await checksFor({ file: "browser-backplane-kafka.ddd", notices: false, counted: false });
-  return [...redis, ...kafka.map((c) => ({ ...c, name: "kafka: " + c.name }))];
+  // The documented pair: a `retention: work` channel keeps the server listeners
+  // durable beside the `broadcast` one that feeds the browsers.  (A deployable
+  // cannot bind both: `loom.channel-duplicate-carrier`.)
+  const pair = await checksFor({ file: "browser-backplane.ddd", notices: true, counted: true, edit: withDurableChannel });
+  const channels = pair.map((c) => ({ ...c, name: "durable beside broadcast: " + c.name }));
+  return [...redis, ...kafka.map((c) => ({ ...c, name: "kafka: " + c.name })), ...channels];
+}
+
+/** `browser-backplane.ddd` with an unbound durable channel carrying the event
+ *  the browsers read. */
+function withDurableChannel(src) {
+  const at = "      channel Live {";
+  if (!src.includes(at)) throw new Error("browser-backplane.ddd no longer holds " + at);
+  return src.replace(at, "      channel Work { carries: OrderPlaced  delivery: queue  retention: work }\n" + at);
 }
 
 async function checksFor(model) {
@@ -159,7 +176,11 @@ async function checksFor(model) {
   const workDir = join(HERE, ".work", "browser-backplane");
   mkdirSync(workDir, { recursive: true });
   try {
-    const src = join(HERE, model.file);
+    let src = join(HERE, model.file);
+    if (model.edit) {
+      src = join(genDir, "model.ddd");
+      writeFileSync(src, model.edit(readFileSync(join(HERE, model.file), "utf8")));
+    }
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const deplDir = join(genDir, "d");
     const entry = join(workDir, "replica.mts");

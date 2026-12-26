@@ -13,7 +13,7 @@ import {
   sourceSpanFor,
 } from "../../web/src/build/correspondence.js";
 import { onBackend } from "../_helpers/backend-system.js";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { asRoot, generateSystemFiles } from "../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
 // Source ↔ output correspondence — the headless gate for M-T8.20 slice 3.
@@ -48,7 +48,7 @@ async function fixture(file: string, platform?: "node"): Promise<Fixture> {
   const shipped = readFileSync(file, "utf-8");
   // `onBackend` only rewrites the deployable's `platform:` clause, below every
   // declaration these tests hover, so lines and offsets above it are shared.
-  const source = platform ? onBackend(shipped, "api", platform) : shipped;
+  const source = asRoot(platform ? onBackend(shipped, "api", platform) : shipped);
   // Through the shared helper, so the fixture is gated on phases ①/④/⑦ —
   // asserting on output no `ddd generate` could produce would prove nothing.
   const files = await generateSystemFiles(source, { sourcemap: true });

@@ -10,7 +10,6 @@
 
 import { AstUtils } from "langium";
 import { NodeFileSystem } from "langium/node";
-import { validationHelper } from "langium/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CodeAction, Position, TextEdit } from "vscode-languageserver";
 import { createDddServices } from "../../src/language/ddd-module.js";
@@ -29,6 +28,7 @@ import { loadStdlibMacros } from "../../src/macros/stdlib/index.js";
 import { CAPABILITIES_TAG } from "../../src/util/capability-tag.js";
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { validationHelper } from "../_helpers/versioned.js";
 
 loadStdlibMacros();
 

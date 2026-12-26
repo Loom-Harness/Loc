@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
+import { asRoot } from "../_helpers/versioned.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { installPlaywrightChromium } from "./support/playwright-install.js";
 
@@ -97,7 +98,7 @@ describe.skipIf(!ENABLED)("generated vue project runs (vite preview + Playwright
   it(`${EXAMPLE} × ${PACK}`, { timeout: 900_000 }, async () => {
     const work = fs.mkdtempSync(path.join(os.tmpdir(), "loom-vue-e2e-"));
     const src = fs.readFileSync(path.join(repoRoot, EXAMPLE), "utf-8");
-    fs.writeFileSync(path.join(work, "main.ddd"), injectDesign(src, PACK));
+    fs.writeFileSync(path.join(work, "main.ddd"), asRoot(injectDesign(src, PACK)));
     run(
       `node ${cli} scaffold ${work}/main.ddd -o ${work}/out && node ${cli} generate system ${work}/main.ddd -o ${work}/out`,
       repoRoot,

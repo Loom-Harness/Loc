@@ -23,8 +23,7 @@ system Reaping {
       event SweepTick { at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
 
-      // The dispatcher is channel-routed, so the tick is carried like any event.
-      channel Ticks { carries: SweepTick  retention: ephemeral }
+      // No channel carries the tick: the reaction is durable (the outbox).
 
       // A stateless reaction listens keylessly and picks what it works on.
       criterion EverySweep of Sweep = true

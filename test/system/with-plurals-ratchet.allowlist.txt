@@ -179,7 +179,7 @@ i18n/model-text-dedupe-census.test.ts
 ir/api-caller-census.test.ts
 ir/api-surface-statuses.test.ts
 ir/applier-impure-read.test.ts
-ir/authz-emitted-census.test.ts
+ir/authz-emitted-census-gate.ts
 ir/authz-gate-census.test.ts
 ir/base-read.test.ts
 ir/collection-op-lambda-element-type.test.ts

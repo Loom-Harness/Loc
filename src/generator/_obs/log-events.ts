@@ -311,6 +311,14 @@ export const LogEvents = {
     level: "warn",
     fields: ["tenant_context", "status"],
   },
+  /** A `with` block named a tenant that has no registry row.  Answered 403 before
+   *  the body runs in it, in the words a closed tenant gets: only this line says
+   *  which it was. */
+  orgUnknownDenied: {
+    event: "org_unknown_denied",
+    level: "warn",
+    fields: ["tenant_context", "status"],
+  },
   /** Delivery dropped an event raised in a tenant that is closed: no listener,
    *  fold, stream or channel gets it, and it is not retried. */
   deliveryDropped: {

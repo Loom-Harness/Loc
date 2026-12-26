@@ -302,6 +302,7 @@ describe("a refusal in a tenant block", async () => {
     throw new DomainError("too dear", "invariant", "Sales.dear", "", { price: "5000.00" });
   };
   const work = workOf(m.principalScope({ id: "ann", tenantId: "acme" }, "acme"));
+  m.ambient.bindTenantStates(async () => "open");
   const params = (run: Promise<unknown>): Promise<unknown> =>
     run.then(
       () => "ran",
