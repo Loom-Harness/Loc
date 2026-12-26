@@ -212,7 +212,7 @@ export function renderIdempotencyModule(
     `          ${T.holdWork}(c, outer);`,
     `        }`,
     `        const res = c.res;`,
-    `        if (res.status >= 500) throw undo;`,
+    `        if (res.status >= 500 || ${T.wasRefused}(c)) throw undo;`,
     `        const body = res.body === null ? null : await res.clone().text();`,
     `        const contentType = res.headers.get("content-type");`,
     `        takenOver = !(await work.run((db) => ${ref(tsNamed(NODE_MODULES.idempotencyStore, "openRequestKeys"))}(db, ${store("systemScope")}("request keys")).answer(scope, key, token, res.status, contentType, body)));`,

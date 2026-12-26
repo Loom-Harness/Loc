@@ -1,7 +1,7 @@
 // Advisories that show a transaction boundary the source does not:
 // `loom.effect-in-transaction` (a call with an outside effect inside a
-// database transaction — a command handler, a `transactional` workflow's
-// command create, a reaction), `loom.effect-in-query` (the same call in a
+// database transaction or before the one a body opens where it writes — a command
+// handler, a workflow's command create, a reaction), `loom.effect-in-query` (the same call in a
 // query handler), both from the read/effect flag on each resource verb and the
 // method of a remote api call.  The first rides the `Suggestions:` channel and
 // never fails a build; the second is an error.  A workflow body writes once, at its end, so a
@@ -104,7 +104,38 @@ system S {
     ]);
   });
 
-  it("stays quiet on a non-transactional workflow's create", async () => {
+  it("names an effect before the commit of a create that opens its transaction late", async () => {
+    // Ahead of the send that opens the transaction, and after it.
+    const sent = await hints(
+      resourceSys(`workflow Bill {
+        create(email: string) {
+          let doc = files.get(email)
+          files.put(email, "x")
+          send CreateInvoice { email: email }
+          mail.send(email, "Hi", "Body")
+        }
+      }`),
+      CODE,
+    );
+    expect(sent.map((h) => h.message)).toEqual([
+      expect.stringContaining("'files.put(…)' in workflow 'Bill' create causes an outside effect"),
+      expect.stringContaining("'mail.send(…)' in workflow 'Bill' create causes an outside effect"),
+    ]);
+    expect(sent.every((h) => h.message.includes("before the workflow commits"))).toBe(true);
+    // The one write is the outbox row of a durable event.
+    const channel = (retention: string, delivery: string) =>
+      resourceSys(`channel Pings { carries: Pinged  delivery: ${delivery}  retention: ${retention} }
+      workflow Tell {
+        create(invoice: Invoice id, email: string) {
+          mail.send(email, "Hi", "Body")
+          emit Pinged { invoice: invoice, email: email }
+        }
+      }`);
+    expect(await hints(channel("work", "queue"), CODE)).toHaveLength(1);
+    expect(await hints(channel("ephemeral", "broadcast"), CODE)).toEqual([]);
+  });
+
+  it("stays quiet on a workflow that commits nothing", async () => {
     expect(
       await hints(
         resourceSys(`workflow Notify { create(email: string) { mail.send(email, "Hi", "Body") } }`),

@@ -5,7 +5,7 @@
 //
 //   level        the handler's writes run at `serializable` inside the key's
 //                transaction                        → the level the route declares
-//   refused      one of the two is refused and answers 500, its key unused
+//   refused      one of the two is refused and answers 409, its key unused
 //   retried      the same key then runs again and applies once
 //   replayed     the winner's key replays without running
 //   alone, sent  a level a handler has from its data source holds when it commits by
@@ -145,7 +145,7 @@ function limitMikroPool(deployable, max) {
   writeFileSync(config, source.replace(find, `${find}\n  pool: { min: 0, max: ${max} },`));
 }
 
-const idOf = (res) => JSON.parse(res.body).id;
+export const idOf = (res) => JSON.parse(res.body).id;
 
 /** Two keyed requests at once on a `serializable` handler. */
 const checkIsolation = (databaseUrl, persistence) =>
@@ -163,7 +163,7 @@ const checkIsolation = (databaseUrl, persistence) =>
 
     const [a, b] = await Promise.all([reserve("a"), reserve("b")]);
     const statuses = [a.status, b.status].sort();
-    check("refused: one of two concurrent serializable requests answers 500", statuses[0] === 200 && statuses[1] === 500 && (await balance()) === 1, { a, b, log: log() });
+    check("refused: one of two concurrent serializable requests answers 409", statuses[0] === 200 && statuses[1] === 409 && (await balance()) === 1, { a, b, log: log() });
     const [winner, loser] = a.status === 200 ? ["a", "b"] : ["b", "a"];
     const won = a.status === 200 ? a : b;
     const retried = await reserve(loser);

@@ -28,6 +28,7 @@ import {
 import { gatesReadParam, type HoistedGate } from "../../../ir/plan/gate-ladder.js";
 import { lookupOp } from "../../../ir/plan/operation-lookup.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
+import { firstStored, type PlacedSave } from "../../../ir/plan/save-order.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
 import { nestedSaveScopes, type SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
@@ -89,6 +90,8 @@ export interface BodyActs extends BodyStores {
   remove(st: Remove, row: string, indent: string): string[];
   /** The save `entry` with what `at` says it persists. */
   save(entry: SaveEntry, at: AnnouncingSave, indent: string): string[];
+  /** The saves of several loaded rows of one type, written together. */
+  saveAll(saves: readonly PlacedSave[], indent: string): string[];
 }
 
 /** The acts of a body that is only `gates`, on the `work` it is handed. */
@@ -143,11 +146,6 @@ export function bodyActs(env: ActEnv): BodyActs {
     }
   };
   collect(statements, new Map());
-  /** The create of the row `name` that the save `at` first stores.  A create is always
-   *  among the writes of the save that stores its row (`announcementPlan`). */
-  const inserted = (at: AnnouncingSave, name: string): Create | undefined =>
-    at.writes.find((w): w is Create => w.kind === "factory-let" && w.name === name);
-
   /** The variable that holds the row an act returned, for the acts a save names: the
    *  last one it persists.  When that one stands in a block the save is outside of, it
    *  may not have run, so all of the save's acts share a variable declared ahead. */
@@ -165,7 +163,7 @@ export function bodyActs(env: ActEnv): BodyActs {
     const n = names(last.aggName);
     shared.set(at, {
       name,
-      type: type(last.aggName, inserted(at, last.target) ? n.fresh : n.changed),
+      type: type(last.aggName, firstStored(at, last.target) ? n.fresh : n.changed),
     });
     for (const st of acts) results.set(st, name);
   }
@@ -173,7 +171,7 @@ export function bodyActs(env: ActEnv): BodyActs {
    *  the stored one. */
   const stored = new Map<Create, string>();
   const changesStored = (st: Call): boolean =>
-    plan.savesOf(st).some((s) => !inserted(s, st.target));
+    plan.savesOf(st).some((s) => !firstStored(s, st.target));
   for (const st of calls) {
     const create = createOf.get(st);
     if (create && !stored.has(create) && changesStored(st))
@@ -307,23 +305,40 @@ export function bodyActs(env: ActEnv): BodyActs {
         indent,
       ),
 
+    // A row whose operation may not have run is `undefined`, and `saveAll` skips it.
+    saveAll: (saves, indent) => [
+      `${indent}await ${env.handleOf(saves[0]!.save.repoName)}.saveAll([${saves
+        .map(({ save, at }) => changedRow(save, heldFor(at)))
+        .join(", ")}]);`,
+    ],
+
     save: (entry, at, indent) => {
       const repo = env.handleOf(entry.repoName);
       const own = N.binding(entry.name);
-      const last = [...at.writes].reverse().find((w) => w.kind === "op-call");
-      const held = last ? results.get(last as Call) : undefined;
+      const held = heldFor(at);
       const maybe = shared.has(at);
-      const create = inserted(at, entry.name);
+      const create = firstStored(at, entry.name);
       if (create) {
         const row = held === undefined ? own : maybe ? `${held} ?? ${own}` : held;
         const keep = stored.get(create);
         return [`${indent}${keep ? `const ${keep} = ` : ""}await ${repo}.insert(${row});`];
       }
-      if (held === undefined)
-        throw new Error(`internal: a body saves '${entry.name}', which no operation changed`);
-      return [`${indent}${maybe ? `if (${held}) ` : ""}await ${repo}.save(${held});`];
+      const row = changedRow(entry, held);
+      return [`${indent}${maybe ? `if (${row}) ` : ""}await ${repo}.save(${row});`];
     },
   };
+
+  /** The variable that holds the row the last operation `at` persists returned. */
+  function heldFor(at: AnnouncingSave): string | undefined {
+    const last = [...at.writes].reverse().find((w): w is Call => w.kind === "op-call");
+    return last && results.get(last);
+  }
+
+  function changedRow(entry: SaveEntry, held: string | undefined): string {
+    if (held === undefined)
+      throw new Error(`internal: a body saves '${entry.name}', which no operation changed`);
+    return held;
+  }
 
   /** The function that holds the row-independent gates of `call`, and which. */
   function callEntryGates(call: HoistedGate["call"]): {

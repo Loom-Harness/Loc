@@ -2799,8 +2799,14 @@ export function generateTypeScriptForContexts(
     out.set(NODE_FILES.routeIsolation, kitFile("node", NODE_FILES.routeIsolation));
 
   // The write-only marks ship where a schema has such a member, the reply writer
-  // where a route has a `reply { … }` block, and `serve()` where there is a route.
-  for (const file of [NODE_FILES.writeOnly, NODE_FILES.reply, NODE_FILES.route]) {
+  // where a route has a `reply { … }` block, `serve()` where there is a route, and the
+  // refused commit's answer where an `app.onError` gives it.
+  for (const file of [
+    NODE_FILES.writeOnly,
+    NODE_FILES.reply,
+    NODE_FILES.route,
+    NODE_FILES.refusedCommit,
+  ]) {
     const module = `/${file.replace(/\.ts$/, "")}"`;
     if ([...out.values()].some((text) => text.includes(module)))
       out.set(file, kitFile("node", file));

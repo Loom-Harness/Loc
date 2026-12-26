@@ -56,6 +56,9 @@ describe("runtime kit census", () => {
       // The isolation levels ship with a project that keeps request keys or
       // declares a route's level; its verbatim-copy check is below.
       if (f === "platform/route-isolation.ts") continue;
+      // The answer to a refused transaction ships with every project; its
+      // verbatim-copy check is below.
+      if (f === "platform/refused-commit.ts") continue;
       // The recorded reads ship with a model that observes a read; its
       // verbatim-copy check is in test/generator/typescript/read-record.test.ts.
       if (f === "platform/recording-reads.ts") continue;
@@ -113,6 +116,13 @@ describe("runtime kit census", () => {
     );
     expect(files.get("d/platform/route-isolation.ts")).toBe(
       readFileSync(join(root, "platform/route-isolation.ts"), "utf8"),
+    );
+    // The finalizer writes the project-root imports relative to the file.
+    expect(files.get("d/platform/refused-commit.ts")).toBe(
+      readFileSync(join(root, "platform/refused-commit.ts"), "utf8").replaceAll(
+        "~/platform/",
+        "./",
+      ),
     );
     expect(files.get("d/platform/batch.ts")).toBe(
       readFileSync(join(root, "platform/batch.ts"), "utf8"),
