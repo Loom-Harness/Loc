@@ -228,7 +228,7 @@ system Shop {
   resource orgs { for: Orgs, kind: state, use: pg }
   deployable api { platform: node, serves: none, contexts: [Sales, Orgs], dataSources: [st, orgs], tenant: user.tenantId, auth: required, port: 3000 }
 }`;
-  const FILLED = "Board := from Order as o select org = o.org, total = o.total";
+  const FILLED = "Tally := from Order as o select org = o.org, total = o.total";
 
   /** What `migrate add` records for `src` after `before`, and what it says. */
   const step = async (before: string, src: string) => {
@@ -251,29 +251,29 @@ system Shop {
   };
 
   it("creates both tables, fills the tenants' one and says what the other misses", async () => {
-    const r = await step(shared(), shared({ name: "Board", step: FILLED }));
-    expect(r.created.sort()).toEqual(["board", "board_shared"]);
+    const r = await step(shared(), shared({ name: "Tally", step: FILLED }));
+    expect(r.created.sort()).toEqual(["tally", "tally_shared"]);
     expect(r.sql).toEqual([
-      'INSERT INTO "sales"."board" ("org", "total", "tenant_id") SELECT "org", "total", "tenant_id" FROM "sales"."order"',
+      'INSERT INTO "sales"."tally" ("org", "total", "tenant_id") SELECT "org", "total", "tenant_id" FROM "sales"."order"',
     ]);
     expect(r.said).toHaveLength(1);
-    expect(r.said[0]).toContain("field(s) 'label' of projection 'Board' are filled by shared");
+    expect(r.said[0]).toContain("field(s) 'label' of projection 'Tally' are filled by shared");
   });
 
   it("says nothing when the projection starts empty on purpose", async () => {
-    const r = await step(shared(), shared({ name: "Board", step: "Board empty" }));
-    expect(r.created.sort()).toEqual(["board", "board_shared"]);
+    const r = await step(shared(), shared({ name: "Tally", step: "Tally empty" }));
+    expect(r.created.sort()).toEqual(["tally", "tally_shared"]);
     expect([r.sql, r.said]).toEqual([[], []]);
   });
 
   it("adds the shared table to a fold that holds rows already, and says so", async () => {
-    const r = await step(shared({ name: "Board", events: "" }), shared({ name: "Board" }));
-    expect(r.created).toEqual(["board_shared"]);
+    const r = await step(shared({ name: "Tally", events: "" }), shared({ name: "Tally" }));
+    expect(r.created).toEqual(["tally_shared"]);
     expect(r.said).toHaveLength(1);
   });
 
   it("refuses a fill that names a field its shared events fill", async () => {
-    const src = shared({ name: "Board", step: `${FILLED}, label = o.total` });
+    const src = shared({ name: "Tally", step: `${FILLED}, label = o.total` });
     const said = validateLoomModel(await buildLoomModel(src))
       .filter((d) => d.code === "loom.projection-fill-invalid")
       .map((d) => d.message);
@@ -281,10 +281,10 @@ system Shop {
   });
 
   it("renames both tables, and only the one that exists", async () => {
-    const to = shared({ name: "Totals", step: "Board -> Totals" });
-    const both = await step(shared({ name: "Board" }), to);
-    expect(both.renamed.sort()).toEqual(["board -> totals", "board_shared -> totals_shared"]);
-    const one = await step(shared({ name: "Board", events: "" }), to);
-    expect([one.renamed, one.created]).toEqual([["board -> totals"], ["totals_shared"]]);
+    const to = shared({ name: "Totals", step: "Tally -> Totals" });
+    const both = await step(shared({ name: "Tally" }), to);
+    expect(both.renamed.sort()).toEqual(["tally -> totals", "tally_shared -> totals_shared"]);
+    const one = await step(shared({ name: "Tally", events: "" }), to);
+    expect([one.renamed, one.created]).toEqual([["tally -> totals"], ["totals_shared"]]);
   });
 });
