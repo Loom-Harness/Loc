@@ -1,0 +1,111 @@
+// Who broke an aggregate's `invariant` decides what it answers.
+//
+// A create, and an update that stores what the request carried, refuse the
+// caller's input: 422, also for a rule the request schema cannot judge — a
+// money bound, a `private` rule, a rule over a derived field, and a two-field
+// rule when the patch carries one of the fields.
+//
+// An operation whose body leaves the row in a forbidden state is a bug in the
+// model: 500, the row untouched, and nothing about the rule in the answer.  A
+// part is only ever built by a body, so its rule answers the same way, and so
+// does an operation a command handler calls.
+//
+// A returned `error` discards what the body wrote, so no rule judges the state
+// it leaves: `spend` answers its declared error, not the broken rule.  Nothing
+// it wrote is kept, and the event it raised first reaches no listener.
+system InvariantAnswer {
+  subdomain Shop {
+    context Carts has handlers {
+      error Overspent { short: int }
+
+      aggregate Cart is optimisticallyConcurrent, has crud {
+        goods: int
+        freight: int
+        fee: money
+        derived total: int = goods + freight
+        contains lines: Line[]
+        entity Line {
+          qty: int
+          invariant lineHasGoods: qty > 0
+        }
+        invariant totalCap: total <= 100
+        invariant feeNotNegative: fee >= 0.00
+        invariant goodsNotNegative: goods >= 0
+        private invariant freightCap: freight < 50
+
+        operation take(n: int) { goods := goods - n }
+        operation takeAndRead(n: int): int { goods := goods - n  return goods }
+        operation addLine(n: int) { lines += Line { qty: n } }
+        operation spend(n: int): int or Overspent {
+          goods := goods - n
+          emit Spent { cart: this.id }
+          if goods < 0 { fail Overspent { short: n } }
+          return goods
+        }
+      }
+
+      event Spent { cart: Cart id }
+      projection Spends keyed by cart {
+        cart: Cart id
+        times: int
+        on(e: Spent) { times := times + 1 }
+      }
+
+      command TakeAll { cart: Cart id }
+      commandHandler TakeAllHandler(cmd: TakeAll) {
+        let c = Cart.get(cmd.cart)
+        c.take(1000)
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    httpStatus Overspent -> 409
+    route POST "/take-all" -> Carts.TakeAllHandler
+  }
+  storage primary { type: postgres }
+  resource cartsState { for: Carts, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Carts]
+    dataSources: [cartsState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "input that breaks a rule is refused, a body that breaks one is a bug" against d {
+    // The caller's own values.
+    expect(ShopApi.createCart(goods: 1, freight: 1, fee: "-5.00")).toThrow(422)
+    expect(ShopApi.createCart(goods: 1, freight: 60, fee: "1.00")).toThrow(422)
+    expect(ShopApi.createCart(goods: 90, freight: 40, fee: "1.00")).toThrow(422)
+    let c = ShopApi.createCart(goods: 10, freight: 40, fee: "1.00")
+    expect(ShopApi.updateCart(id: c.id, goods: 90)).toThrow(422)
+    ShopApi.updateCart(id: c.id, goods: 12)
+
+    // The model's own arithmetic.
+    expect(ShopApi.takeCart(id: c.id, n: 20)).toThrow(500)
+    expect(ShopApi.takeAndRead(id: c.id, n: 20)).toThrow(500)
+    expect(ShopApi.addLine(id: c.id, n: 0)).toThrow(500)
+    expect(ShopApi.takeAllHandler(cart: c.id)).toThrow(500)
+    // The declared error, not the rule the discarded state breaks.
+    expect(ShopApi.spendCart(id: c.id, n: 20)).toThrow(409)
+
+    let kept = ShopApi.getCartById(id: c.id)
+    expect(kept.goods).toBe(12)
+    expect(kept.lines.length).toBe(0)
+    expect(ShopApi.getSpends(key: c.id)).toThrow(404)
+
+    ShopApi.takeCart(id: c.id, n: 1)
+    expect(ShopApi.takeAndRead(id: c.id, n: 1)).toBe(10)
+    ShopApi.addLine(id: c.id, n: 2)
+    ShopApi.spendCart(id: c.id, n: 3)
+    expect(ShopApi.getSpends(key: c.id).times).toBe(1)
+    expect(ShopApi.listSpends().total).toBe(1)
+    expect(ShopApi.getCartById(id: c.id).goods).toBe(7)
+    expect(ShopApi.listCarts().total).toBe(1)
+    ShopApi.destroyCart(id: c.id)
+  }
+}
+
+language Domain {
+  term Cart { plural: Carts }
+}

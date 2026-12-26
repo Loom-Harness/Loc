@@ -89,10 +89,7 @@ import {
   wireProjectionValue,
 } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
-import {
-  isUnwritableProjectionRead,
-  servesDerivedRoute,
-} from "../../../ir/plan/derived-surface.js";
+import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import {
   type GatheredRecord,
   gatheredRecord,
@@ -493,7 +490,7 @@ export function buildQueryProjectionsFile(
   for (const p of projections) {
     // Mounted only where the deployable serves it (`servesDerivedRoute`).
     const path = `${API_BASE_PATH}/projections/${snake(p.name)}`;
-    if (!servesDerivedRoute(ctx, "get", path, isUnwritableProjectionRead(p))) continue;
+    if (!servesDerivedRoute(ctx, "get", path)) continue;
     lines.push(...routeParts.get(p.name)!.route.map((l) => `  ${l}`));
     lines.push("");
   }
