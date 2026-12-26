@@ -12,6 +12,7 @@ import {
   freePort,
   startPostgres,
   waitForReady,
+  writeSignedInModel,
 } from "./support/tenancy-isolation-harness.js";
 
 // ---------------------------------------------------------------------------
@@ -53,7 +54,7 @@ describe.skipIf(!ENABLED)(
           "utf8",
         );
         const dddPath = path.join(outDir, "tenancy-owned-node.ddd");
-        fs.writeFileSync(dddPath, fixture.replace("__PLATFORM__", platformSource("node")));
+        await writeSignedInModel(dddPath, fixture.replace("__PLATFORM__", platformSource("node")));
         execSync(
           `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,
           {

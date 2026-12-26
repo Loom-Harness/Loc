@@ -766,12 +766,14 @@
             {
               "aggregate": "Order",
               "rule": "lines.count > 0",
-              "code": "Orders.Order.rule.confirmedOrderMustHaveLines"
+              "code": "Orders.Order.rule.confirmedOrderMustHaveLines",
+              "brokenByBody": 500
             },
             {
               "aggregate": "Order",
               "rule": "customerId check customerId.trim().length > 0",
-              "code": "Orders.Order.rule.customerIdIsRequired"
+              "code": "Orders.Order.rule.customerIdIsRequired",
+              "brokenByBody": 500
             }
           ],
           "preconditions": [
@@ -856,12 +858,14 @@
             {
               "aggregate": "Order",
               "rule": "lines.count > 0",
-              "code": "Orders.Order.rule.confirmedOrderMustHaveLines"
+              "code": "Orders.Order.rule.confirmedOrderMustHaveLines",
+              "brokenByBody": 500
             },
             {
               "aggregate": "Order",
               "rule": "customerId check customerId.trim().length > 0",
-              "code": "Orders.Order.rule.customerIdIsRequired"
+              "code": "Orders.Order.rule.customerIdIsRequired",
+              "brokenByBody": 500
             }
           ],
           "preconditions": [
@@ -1475,12 +1479,14 @@
             {
               "aggregate": "Order",
               "rule": "lines.count > 0",
-              "code": "Orders.Order.rule.confirmedOrderMustHaveLines"
+              "code": "Orders.Order.rule.confirmedOrderMustHaveLines",
+              "brokenByBody": 500
             },
             {
               "aggregate": "Order",
               "rule": "customerId check customerId.trim().length > 0",
-              "code": "Orders.Order.rule.customerIdIsRequired"
+              "code": "Orders.Order.rule.customerIdIsRequired",
+              "brokenByBody": 500
             }
           ],
           "references": [

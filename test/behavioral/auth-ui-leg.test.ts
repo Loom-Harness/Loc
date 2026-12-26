@@ -3,9 +3,8 @@
 //
 // The leg is heavy (a Fable or Flutter SDK build plus a browser) and runs
 // outside `npm test`, so what can rot between its runs is its SUBJECT, not its
-// code: a fixture that loses a `requires`, gains an `auth { oidc }` block (so the
-// backend stops registering the dev stub the leg authenticates through), or
-// drops a gated page, keeps the leg green while it proves less.  This file is the
+// code: a fixture that loses a `requires`, loses its `auth { … }` block (so the
+// backend verifies no caller), or drops a gated page, keeps the leg green while it proves less.  This file is the
 // ratchet on the fixture, read off the lowered IR rather than a regex, plus the
 // runner's own contract with it (the three principals it drives are the three
 // roles the gates name).
@@ -13,8 +12,8 @@
 // MUTATION-PROVEN (file copy, restored and md5-verified, wave C3 3b):
 //   - deleting `requires currentUser.role == admin` from page Admin fails
 //     "every gate site the leg asserts is declared" naming Admin;
-//   - adding an `auth { provider: keycloak … }` block fails "the backend
-//     authenticates through its dev stub";
+//   - deleting the `auth { provider: keycloak … }` block fails "the backend
+//     verifies the leg's signed tokens";
 //   - renaming the runner's `viewer` principal role to `admin` fails "the
 //     runner's principals are the roles the gates name".
 
@@ -51,12 +50,9 @@ describe("runtime auth-UI leg — the fixture it drives", () => {
     expect(read(FIXTURE).match(/^\s+platform: feliz$/gm)).toHaveLength(1);
   });
 
-  it("the backend authenticates through its dev stub (no `auth { }` block)", async () => {
+  it("the backend verifies the leg's signed tokens", async () => {
     const sys = await system();
-    expect(
-      sys.auth,
-      "an `auth { oidc }` block makes the backend register the OIDC verifier instead of the dev stub, and the leg's `x-dev-claims` principals stop meaning anything",
-    ).toBeUndefined();
+    expect(sys.auth?.oidc.issuer).toEqual({ kind: "env", env: "OIDC_ISSUER" });
     expect(sys.user?.fields.map((f) => f.name).sort()).toEqual(["id", "role"]);
   });
 

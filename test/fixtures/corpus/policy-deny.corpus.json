@@ -61,7 +61,7 @@
         "method": "GET",
         "path": "/api/accounts/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "authorized": 200
         }
@@ -104,7 +104,7 @@
         "method": "GET",
         "path": "/api/ledgers/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 200,
           "otherTenant": 404,
           "authorized": 200
@@ -124,7 +124,7 @@
           "label": "LADDER-L2B"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 204,
           "otherTenant": 404,
           "authorized": 204
@@ -142,7 +142,7 @@
         "path": "/api/ledgers/{id}",
         "note": "same-tenant caller has no requires to fail - its DELETE would succeed and make the cross-tenant 404 after it meaningless",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": null,
           "otherTenant": 404,
           "authorized": 204
@@ -150,11 +150,10 @@
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 404,
       "authorized": 404
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   },
   "apiCaller": {
     "//": "`policy-deny` declares `tenancy by user.tenantId of Org`, so `Org` is a third TENANT REGISTRY and its five routes join the ten above under the same one cause — not a deny question at all (the deny stances themselves are fully driven: read-denied with and without a tenant floor, write-denied, and the undenied control).  Asserting the 404s these routes DO answer would pin the harness artefact rather than the feature, and would have to be inverted by the same harness fix that drains the other ten.",

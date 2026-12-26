@@ -211,6 +211,8 @@ const TS_SYM = {
   HTTPException: tsNamed("hono/http-exception", "HTTPException"),
   OpenAPIHono: tsNamed("@hono/zod-openapi", "OpenAPIHono"),
   DomainError: tsNamed(NODE_MODULES.errors, "DomainError"),
+  assertKept: tsNamed(NODE_MODULES.errors, "assertKept"),
+  InvariantError: tsNamed(NODE_MODULES.errors, "InvariantError"),
   storedMoney: tsNamed(NODE_MODULES.storedNumbers, "storedMoney"),
   storedDecimal: tsNamed(NODE_MODULES.storedNumbers, "storedDecimal"),
   finite: tsNamed(NODE_MODULES.storedNumbers, "finite"),
