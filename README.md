@@ -195,7 +195,7 @@ cd out && docker compose up -d --build
 
 The first command writes a runnable multi-project tree +
 `docker-compose.yml` + healthchecks + generated migrations + e2e suite;
-the second starts everything on ports 3000 / 8080 / 4000 / 3001.
+the second starts the API on port 3000 and the React app on port 3001.
 
 **Every REST route the backends serve is mounted under `/api`**, named by
 the aggregate's snake_cased plural — so it is
@@ -210,8 +210,8 @@ node, [to the scrape token only](docs/observability.md)).
 node bin/cli.js new <name> [--platform node|dotnet|elixir|java|python] [--template blank|crud]  # scaffold a starter project
 node bin/cli.js parse <file.ddd>                       # parse + validate, exit non-zero on errors
 node bin/cli.js generate system <file.ddd> -o <out>    # full multi-deployable tree + docker-compose.yml
-node bin/cli.js snapshot        <file.ddd> -o <out>    # capture immutable .loom/snapshots/<ts>-<guid>.loomsnap.json (provenance rule snapshot)
-node bin/cli.js verify          <file.ddd> --results <results.json>  # join existing test-results onto the requirements graph → .loom/verification.{json,md} (gates the exit code; does NOT run the suites)
+node bin/cli.js snapshot        <file.ddd> -o <out>    # capture immutable provenance/<ts>-<guid>.json (provenance rule snapshot)
+node bin/cli.js verify          <file.ddd> --results <results.json>  # join existing test-results onto the requirements graph → verification/verification.{json,md} (gates the exit code; does NOT run the suites)
 node bin/cli.js verify  <file.ddd> --from-vitest <report.json>  # …reading `vitest run --reporter=json` directly
 node bin/cli.js migrate add <name> <file.ddd>          # record schema changes in migrations/ (also `migrate status|remove|rebase`)
 node bin/cli.js diff    <file.ddd> [--git <ref>]       # classify model changes: compatible / breaking-for-clients / breaking-for-data
@@ -265,7 +265,7 @@ app booting in a sandboxed iframe, in-browser test runner.  Same
 **Built-in traceability.** Declare `requirement`, `solution`, and
 `testCase` alongside your domain.  Executable tests link back to test
 cases; `ddd verify` rolls results into per-requirement
-Definition-of-Done verdicts in `.loom/verification.{md,json}`.  No
+Definition-of-Done verdicts in `verification/verification.{md,json}`.  No
 separate Jira/CI/git triangulation.
 
 **LLM-safe by construction.** One source of truth across frontend,
@@ -295,7 +295,7 @@ test runs against whichever runtime you point it at.
 | [`roster.ddd`](examples/roster.ddd) | `X id[]` association collections and the join tables generated for them. |
 | [`sales-ui.ddd`](examples/sales-ui.ddd) | **Historical prototype &mdash; does not parse.** The page-metamodel discussion's target syntax; several names in it were never shipped or were retired. Kept as the design record (its own header says so); read [`docs/page-metamodel.md`](docs/page-metamodel.md) for the shipping page DSL. |
 | [`acme.ddd`](examples/acme.ddd) | Full system mode &mdash; multi-deployable, OpenAPI parity-checked.  See the [annotated walkthrough](examples/acme.md). |
-| [`acme-order-explicit.ddd`](examples/acme-order-explicit.ddd) | Hand-written equivalent of `scaffold aggregates: Order`; asserted byte-equivalent in CI. |
+| [`acme-order-explicit.ddd`](examples/acme-order-explicit.ddd) | The `Order` pages of `acme.ddd` written by hand; asserted byte-equivalent in CI. |
 | [`showcase.ddd`](examples/showcase.ddd) | Multi-pack design showcase; exercised by the design-pack matrix in CI. |
 | [`event-sourcing.ddd`](examples/event-sourcing.ddd) | An event-sourced ledger aggregate: `apply` folds over an append-only event stream. |
 | [`timers.ddd`](examples/timers.ddd) | `timerSource` &mdash; time as an event source feeding workflows. |
@@ -325,7 +325,7 @@ src/
     _expr/ _type/ _workflow/   # shared dispatchers + per-backend leaf tables
     _obs/          # observability catalog + per-backend log renderers
   platform/        # PlatformSurface registry + version pinning; Hono: shared emitter in platform/hono/shared, registered node@v5 in platform/hono/v5
-  system/          # multi-deployable orchestrator + docker-compose + .loom/ artifact bundle
+  system/          # multi-deployable orchestrator + docker-compose + the derived docs/ and contracts/ artifacts
   verify/          # ddd verify rollup (joins test results onto traceability)
   mcp/ dap-server/ # MCP + DAP stdio-server cores (Node-only islands over src/tools + src/dap)
   cli/             # bin entry point
@@ -394,8 +394,8 @@ Per-feature references &mdash; [`auth.md`](docs/auth.md),
 [`verify.md`](docs/verify.md),
 [`debugging.md`](docs/debugging.md) &mdash; plus
 [`macro-api.md`](docs/macro-api.md) for the macro authoring surface,
-[`loom-artifacts.md`](docs/loom-artifacts.md) for the `.loom/`
-derived-artifact directory, and
+[`loom-artifacts.md`](docs/loom-artifacts.md) for the derived
+artifacts, and
 [`license-faq.md`](docs/license-faq.md) for usage terms.
 
 Work state &mdash; the roadmap, open gaps, who is on what &mdash; lives in
@@ -409,8 +409,10 @@ non-trivial changes.
 
 ## Maturity & known limitations
 
-Loom is **pre-1.0** (`0.1.0`), not yet published to npm.  Read this before
-adopting it:
+Loom is **pre-1.0** (`0.1.0`), not yet published to npm.  What 1.0 promises,
+supports and leaves out is in the [release notes](docs/release-notes-v1.md);
+a model written before it follows the [upgrade page](docs/upgrading-to-v1.md).
+Read this before adopting it:
 
 - **The language is still moving.** Surface syntax changes between
   releases (removed clauses stop parsing, and every
@@ -420,8 +422,9 @@ adopting it:
   catches what the validators know about, but a model can still be
   misgenerated on some targets.  Treat `generate` **plus the target
   toolchain's own build** (and the generated e2e suite) as the real gate.
-- **Targets are not equally mature.** The Hono (`node`) backend with the
-  React frontend is the most-exercised path.  Compare open bugs per
+- **One pair is supported.** The Hono (`node`) backend with the React
+  frontend and the `shadcn` pack.  Every other backend, frontend and design
+  pack is frozen and experimental.  Compare open bugs per
   target: [node](https://github.com/Loom-Harness/Loc/issues?q=is%3Aissue+is%3Aopen+label%3Abug+label%3Aarea%3Anode) ·
   [dotnet](https://github.com/Loom-Harness/Loc/issues?q=is%3Aissue+is%3Aopen+label%3Abug+label%3Aarea%3Adotnet) ·
   [elixir](https://github.com/Loom-Harness/Loc/issues?q=is%3Aissue+is%3Aopen+label%3Abug+label%3Aarea%3Aelixir) ·

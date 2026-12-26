@@ -83,7 +83,7 @@ aggregate Stock is timestamped, attributed {
 | Construct | Notes | When |
 | --- | --- | --- |
 | `aggregate`, entity parts, `valueObject`, `enum`, `event` | Parts are contained and saved with their aggregate. Cross-aggregate links are `X id` (and `X id[]` for a join table). The keyword is `valueObject`, with a capital. | today, changing |
-| `invariant [name:] expr [when …]` | Checked after every operation. On a value object it is input validation (422); on an aggregate a violation is a bug (500). | today |
+| `invariant [name:] expr [when …]` | Checked after every operation. On a value object it is input validation (422); on an aggregate a violation is a bug (500; node answers 422 today). | today, changing |
 | `operation`, `when` gate, `precondition [name:] expr`, `emit` | `requires` 403, then `when` 409, then `precondition` 422. | today |
 | `precondition onUpdate \| onDelete <expr> else <Error>` | A save-time guard compared against the stored row (`persisted.<field>`). The `else` names a field-less error. It may list several join points (`precondition onUpdate, onDelete … else E`), as `stamp` and `observe` do. On a `persistedAs: eventLog` aggregate it is an error. | today |
 | `unique (a, b)` | A database unique index; 409 on conflict. The one cross-row guarantee in the language. On tenant-owned data it is unique inside the tenant (`tenant_id` leads the index); the rare global case is written `unique (sku) ignoring tenantOwned`. | today |
@@ -177,6 +177,11 @@ aggregate Box    has crud   // no plural declared: listBox, GET /box
 - The `bytes(max: N)` limit applies wherever the value persists: stored fields and outbox rows.
 - The reserved-names list holds only names the generated code binds: one curated table, refused by one `loom.*` code identically on every target. Names of the ambient platform (`Entity`, `Table`, `Query`, `Sort`, .NET's `File`, `Timer`, `Action`) stay legal; the generators import only what they use and qualify the rest. `aggregate User` is legal.
 - A slot that can point at only one declaration kind is a real reference, resolved and checked by the linker (`channelSource { for: OrderFeed }`), not a free name.
+- Coming: a value object is immutable. An operation that writes into one (`addr.street := s`, `addr.tags += t`) is refused, and the message names the replacement, which runs the invariant: `addr := Addr { street: s, tags: addr.tags }`.
+- Coming: `list + item` is an expression that adds exactly one item and answers a new list. There is no list-plus-list, no `list - item` and no method form: removing is `.where(x => x != t)`. Frozen targets refuse it.
+- Coming: `x with { field: value }` answers a copy of a value object or a payload record with those fields replaced, and there is no `.copy(…)`.
+- Coming: writing a contained part's own field (`bill.city := t`) is refused in `version 1`. A part change that keeps the part's id comes after `version 1`.
+- Coming: two declarations of one kind and name in one scope are refused, and so is a value object as a projection parameter.
 
 ## 3. Commands, queries, routes and the wire
 
@@ -251,6 +256,8 @@ api SalesApi {
 - Every backend applies create defaults when the create runs; there is no `prepare` route, and form pre-fill is the ui's job (section 9).
 - The request-dedupe table's rows are kept for a retention period and then purged.
 - A frozen target refuses a union result it cannot render.
+- Coming: an api route that does not start with `/`, or that takes a built-in path (`/health`, `/auth/me`), is refused. So is a `GET` route that sends a command (a `POST` may send a query).
+- Coming: an error record maps to one status between 400 and 599; a status outside that range, or a second `httpStatus` line for the same record, is refused.
 
 ## 4. Workflows
 
@@ -590,6 +597,9 @@ Deliberately not part of the design: a `crossTenant` word, a tenant tree (a `par
 - Access records are grouped per actor, reason and UTC day.
 - A per-tenant job is one timer listener that reads the registry as the system principal and enters each tenant with `with currentTenant = o.id { … }`; the system principal reads the registry.
 - Offboarding a tenant is a soft delete of its registry row: the tenant closes and the registry refuses entry to it. Purging its rows and purging audit entries past a retention period are two generated operator jobs, run as the owner role and not as routes; the retention of outbox rows, dead letters and logs is deployment configuration.
+- Coming: a predicate that picks rows (`where`, `when`, `own`, `shareable`, an `exists` inside a rule, a capability `filter`) reads a masked field only through `exposed(…)`; otherwise it is an error, unless the rule holds only for callers the mask admits. A mask on a field a generated predicate reads (the tenancy field, the owner field of `own`) is refused at the mask.
+- Coming: in a system with a tenant registry, `with currentTenant = x { … }` answers 403 and stores nothing when `x` names no registry row, for every caller, the system principal included.
+- Coming: in `version 1` that block is refused in a deployable that does not host the registry; the message names both fixes (put the context in the hosting deployable, or make the event `tenantOwned`, so the listener runs in the event's tenant without a block).
 
 ## 9. UI language
 
@@ -714,6 +724,11 @@ The reference with every argument is [`language-reference/16-ui-walker-primitive
 - Signed out under `auth: ui`, sign-in stands outside the frame; after signing in the user returns to the page asked for.
 - After `version 1`, with the gateway: `Apps {}` sits in the frame as visible source the scaffold writes and the author may move; outside a gateway it renders nothing. `LocaleSwitcher {}` and `OrgSwitch {}` are built-in primitives, and the app root stays generated with no provider surface.
 - One pack mechanism serves every target: a registered name, a token mapping and primitive renderers in the target's language. An unknown or mismatched `design:` is an error everywhere. Default fonts are system fonts; a named `fontFamily` is bundled or refused.
+- Coming: a built-in page element is written with braces only (`Button { "x", disabled: 3 }`); the spelling with parentheses is refused, and the message shows the braces form.
+- Coming: on React with the `shadcn` pack, a page `generate system` cannot render completely is an error, not a comment with a warning.
+- Coming: a wrong page is a `.ddd` error from `parse`; a valid page React cannot render yet is a renderer bug, not a new refusal.
+- Coming: a page route that does not start with `/`, or whose `:id` parameters do not match the page's parameters, is refused, and so is a built-in page element given an argument of the wrong type or value (`Heading { "x", level: 9 }`).
+- In `version 1` the frozen UI targets (Vue, Svelte, Angular, Feliz, Flutter, LiveView) and the frozen React packs (Mantine, Chakra, MUI) render no data pages.
 
 ## 10. Integration: hand-written code, ports, resources
 
@@ -774,6 +789,7 @@ What the wrapper cannot enforce is documented only: a hand-written body that fil
 - `port Payments { … }` declares a port; `port: 3000` on a deployable is a different position and does not clash.
 - `ddd eject <file> <unit>` writes the hand-written file from the generated body in the `(record, ctx)` form, rewrites the unit to `extern`, and refuses when the file exists; it arrives with `generate --merge`, after `version 1`.
 - Regeneration tooling needs no per-language work: plain git and explicit commands, no hidden state.
+- `ddd generate system` reads a hand-written handler file only to refuse a forbidden import or cast, never to decide what to generate.
 
 ## 11. Evolution: schema, contracts, compatibility
 
@@ -789,6 +805,7 @@ Schema change is tooling, not language: the model says what the data is now, and
 | Changed event or workflow shape | A new name; the old one stays declared. No `v2`, no upcasters. | today |
 | Published records and events across deployables | No check: a separately deployed consumer breaking is reported by no tool. An accepted, stated downside. | today |
 | The language surface | Every model root carries `version 1` (`version 0` until the cut, when one scripted sweep sets it); the line is an error to omit wherever a model is a root (CLI, LSP, playground, API), stands only in the root file (a file no other file imports), first, before every import, and is read by a token pre-scan, so a mismatch is the only diagnostic. Each way to get the line wrong has its own code: `loom.version-mismatch`, `loom.version-missing`, `loom.version-misplaced`, `loom.version-repeated`, `loom.version-not-root`; `version` stays a soft keyword, so `x.version` and a `version` field still parse. The language version is the toolchain's semver major: toolchain 1.x.y compiles `version 1`. A breaking change is a model that stops validating, or a reference contract `ddd diff` classes `breaking-for-clients` or a schema it classes `breaking-for-data`; a runtime change that aligns with the reference document is a bug fix. From `version 1` a breaking change is a clean break: every shipped model is rewritten in the same change, the major is bumped and a change list is published; there is no deprecation registry and no `ddd upgrade`. A new validator check that refuses a model the reference already calls invalid (a dangling name, an unsafe shape) is a bug fix, shipped in a minor; only a refusal of something the reference allows bumps the major. The census of silently accepted slots at zero gaps and the exposure and validator sweep are done before the cut. Within a major, `loom.*` codes are stable (a rename keeps the old code as an alias; message text is free), and on node a minor never changes an extern, adapter or fake signature. `ddd diff` against a baseline of an older language version refuses with `loom.version-mismatch`; `/info` reports the language version; the migration chain does not record it; the skeleton's `model/` sources carry it. A frozen corpus of the shipped models plus one surface fixture set reaches every grammar rule, keyword and stdlib name, and holds no construct outside `version 1`. Each cut snapshots it with every model's reference contracts and schema (`test/language-corpus/v<N>/`, immutable); from then on a change under which a frozen model stops validating, or under which `ddd diff` classes its contract `breaking-for-clients` or its schema `breaking-for-data`, fails the build unless the major moves and `docs/versions/<N>.md` names every frozen model the change reaches. Before a version's cut, every corpus model must validate and the surface the corpus does not reach is a ratcheted register, empty at the cut. `docs/language-reference/` is the one canonical reference. | today, changing |
+| The release promise | After `version 1`, a 1.x release may refuse a model an earlier 1.x accepted only if that model's generated app never built. Everything else that validates under `version 1` keeps validating. | coming |
 
 ## 12. Testing, tooling and artifacts
 
