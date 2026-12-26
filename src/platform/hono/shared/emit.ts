@@ -220,7 +220,7 @@ import {
   type OrgAdmission,
   orgAdmission,
 } from "../../../ir/plan/org-admission.js";
-import { entersTenant, recordsOverrides } from "../../../ir/plan/override-record.js";
+import { readsForAnother, recordsOverrides } from "../../../ir/plan/override-record.js";
 import { withPageMethodNames } from "../../../ir/plan/query-method.js";
 import { keepsRateLimits } from "../../../ir/plan/rate-limit.js";
 import {
@@ -532,13 +532,14 @@ function domainErrorTs(domainFloorCodes: boolean): string {
 `;
 }
 
-/** `withoutParams`: a refusal that leaves a `with currentTenant` block.  The rule sits in
- *  code that routes and blocks share, where nobody can tell a value the request sent from
- *  one read in the tenant entered, so none of them is answered. */
+/** `withoutParams`: a refusal that leaves a block of another tenant or of a service
+ *  principal.  The rule sits in code that routes and blocks share, where nobody can tell a
+ *  value the request sent from one the block read, so none of them is answered. */
 function withoutParamsTs(domainFloorCodes: boolean): string {
   const error = domainFloorCodes ? "DomainError" : "ValueObjectInvariantError";
-  return `/** \`err\`, a refusal raised in a tenant the caller entered for one block: it is answered
- *  without the values its rule read, which may be that tenant's. */
+  return `/** \`err\`, a refusal raised in a block that works in another tenant or as a service
+ *  principal: it is answered without the values its rule read, which the caller may not
+ *  be allowed to read. */
 export function withoutParams(err: unknown): unknown {
   if (err instanceof ${error}) (err as { params: ${error}["params"] }).params = undefined;
   return err;
@@ -1366,9 +1367,9 @@ export function generateTypeScriptForContexts(
   // carriage rides on a named aggregate rule the same way.
   const emitVoInvariant = hasValueObjectInvariants(merged);
   const emitDomainFloorCodes = nodeHasDomainFloorMessages(merged);
-  // A rule may refuse with `params` inside a `with currentTenant` block.
+  // A rule may refuse with `params` inside a block that reads what its caller may not.
   const refusesInBlocks =
-    (emitVoInvariant || emitDomainFloorCodes) && contexts.some((c) => entersTenant(c));
+    (emitVoInvariant || emitDomainFloorCodes) && contexts.some((c) => readsForAnother(c));
   out.set(NODE_FILES.problemParamsType, kitFile("node", NODE_FILES.problemParamsType));
   out.set(
     NODE_FILES.errors,

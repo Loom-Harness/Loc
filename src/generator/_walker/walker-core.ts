@@ -795,6 +795,9 @@ export interface Sink {
    *  separate map keeps LIST bindings from being mistaken for record ones by
    *  the `OperationForm`/`Action` resolution that reads `paramTypes`.) */
   listRowAggregates?: ReadonlyMap<string, string>;
+  /** `data:` params bound to the rows of a list-shaped projection: plain
+   *  records of the `select`, with no `id` of their own. */
+  projectionRows?: ReadonlySet<string>;
   /** Set by `emitTabs` to the first `Tabs`' default value — drives the shell's
    *  controlled tab-state declaration (Vue). Optional; only the tabs path writes it. */
   tabsDefault?: string;
@@ -2661,10 +2664,12 @@ function emitVariantMatch(
       params.length === 0
         ? "{}"
         : `{ ${params
-            .map(
-              (p, i) =>
-                `${p.name}: ${detected.args[i] ? emitExpr(detected.args[i]!, ctx) : "undefined"}`,
-            )
+            .map((p, i) => {
+              const arg = detected.args[i];
+              if (!arg) return `${p.name}: undefined`;
+              const value = emitExpr(arg, ctx);
+              return `${p.name}: ${ctx.target.renderRequestArgument?.(value, arg, p.type, ctx) ?? value}`;
+            })
             .join(", ")} }`;
     mutateArgs = perCall ? `{ id: ${routeId}, input: ${requestArgs} }` : requestArgs;
     if (agg && op && !stmt.arms.some((a) => a.ok)) {

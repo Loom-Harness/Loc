@@ -133,7 +133,7 @@ export function emitAuthFiles(
   /** Also write `platform/auth/callers.ts`, for a project whose entries hand their
    *  body a `work`. */
   callers = false,
-  /** A rule may refuse with `params` inside a `with currentTenant` block. */
+  /** A rule may refuse with `params` inside a block of another tenant or of a service principal. */
   refusesInBlocks = false,
 ): void {
   if (!sys.user) return;
@@ -679,7 +679,7 @@ function renderMiddleware(
   asksRegistry: boolean,
   linkPaths: readonly string[],
   membershipFeed: readonly string[],
-  /** A rule may refuse with `params` inside a `with currentTenant` block. */
+  /** A rule may refuse with `params` inside a block of another tenant or of a service principal. */
   refusesInBlocks: boolean,
   /** `callers.ts` shares the role tables and helpers. */
   shared = false,
@@ -1558,6 +1558,7 @@ function renderSystemPrincipal(
       grants,
       principals,
       plan.registry ? { tenantClaim } : undefined,
+      refusesInBlocks,
       shared,
     ),
     ...(crossOrg ? renderCrossOrgEmit(closable) : []),
@@ -2436,6 +2437,8 @@ function renderRunAsPrincipal(
   /** Present when this deployable hosts the registry: a cause with no live
    *  membership is re-checked against its read rules. */
   registry: { tenantClaim: string | undefined } | undefined,
+  /** A rule may refuse with `params` inside a block of another tenant or of a service principal. */
+  refusesInBlocks: boolean,
   shared: boolean,
 ): string[] {
   if (!principals.used && principals.list.length === 0) return [];
@@ -2538,9 +2541,13 @@ function renderRunAsPrincipal(
     '    spanId: "",',
     "    log: baseLogger,",
     "  };",
-    "  // A refusal in the block is answered to the caller, not to the principal it runs as.",
-    "  const answersTo = ctx?.answersTo ?? { user: ctx?.currentUser };",
-    "  return requestContextStore.run({ ...frame, currentUser: next, answersTo, actorId: id }, () => fn(next));",
+    ...(refusesInBlocks
+      ? [
+          "  // What a rule read as a service principal stays in the block, whoever the answer goes to.",
+          `  const body = async (): Promise<T> => { try { return await fn(next); } catch (err) { throw principal === "cause" ? err : ${T.withoutParams}(err); } };`,
+        ]
+      : ["  const body = (): Promise<T> => fn(next);"]),
+    "  return requestContextStore.run({ ...frame, currentUser: next, actorId: id }, body);",
     "}",
     ...(recheck ? renderCauseRecheck(user, registry) : []),
   ];
