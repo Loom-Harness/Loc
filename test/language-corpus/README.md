@@ -35,24 +35,22 @@ The corpus that decides whether a language change is breaking. The gate is
 
 ## Taking a cut
 
-Each step reads the one before it, so the order matters.
+First empty `census-gaps.json` by adding surface fixtures, then:
 
-1. Empty `census-gaps.json` by adding surface fixtures.
-2. Move the major of the package version and of `TOOLCHAIN_VERSION`
-   (`src/util/toolchain-version.ts`); the language version follows it.
-3. `npx tsc -b && node scripts/sweep-version-line.mjs` writes the new number into
-   every `.ddd` root and every whole program in the docs. It can run again at
-   any time; `--check` lists what still needs it.
-4. Re-record what a model's line numbers reach:
-   `npx vitest run test/cli/json-report.test.ts -u` (the flag last: before the file
-   it takes the name as its value and runs the whole suite).
-5. `npm run test:language-cut` writes `v<LANGUAGE_VERSION>/` and prints the
-   manifest digest.
-6. Pin the digest in `FROZEN_MANIFESTS` in the gate.
+```bash
+npm run build && node scripts/version-cut.mjs <major>
+```
 
-The prose that states the current number is in
-`docs/language-reference/01-lexical-structure.md` and `docs/observability.md`
-(the `/info` example).
+It moves the major of the package version and of `TOOLCHAIN_VERSION`
+(`src/util/toolchain-version.ts`), which the language version follows; sweeps the
+new number into every `.ddd` root and every whole program in the docs
+(`scripts/sweep-version-line.mjs`, which can run again at any time; `--check`
+lists what still needs it); re-records what a model's line numbers reach; writes
+`v<N>/` (`npm run test:language-cut`); pins the manifest's digest in
+`FROZEN_MANIFESTS`; and runs the gate. It stops at the first step that fails.
+
+`node scripts/version-cut.mjs --rehearse <dir> <ref>…` does the same in a local
+worktree of `main` with branches that have not landed yet, and pushes nothing.
 
 ## A breaking change after a cut
 
