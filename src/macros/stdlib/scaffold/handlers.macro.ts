@@ -1,4 +1,5 @@
 import { isPatchOperation } from "../../../language/patch-stmt.js";
+import { CAN_RESULT } from "../../../util/builtin-type-names.js";
 import { EVENT_STREAM_VERB, eventStreamUnionName } from "../../../util/event-stream.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
 import type { BoundedContext } from "../../api/index.js";
@@ -20,7 +21,6 @@ import {
   namedType,
   nameRef,
   param,
-  payload,
   primType,
   query,
   queryHandler,
@@ -29,7 +29,6 @@ import {
 } from "../../api/index.js";
 import { contractRecords, idField } from "./_contracts-shared.js";
 import {
-  CAN_RESULT,
   canHandlerName,
   canRecordName,
   carriesError,
@@ -98,9 +97,8 @@ import { operationBaseName } from "./_operation-names.js";
  *
  * A permission query answers whether an operation would run now (its gates,
  * in ladder order).  It is scaffolded for every public operation with a `when`
- * guard none of whose gates reads a parameter; `payload CanResult { allowed: bool }`
- * is spliced once per context that serves one, unless the context declares
- * its own.
+ * guard none of whose gates reads a parameter, and answers the built-in
+ * `CanResult { allowed: bool }`.
  * The list handler pages every row through the aggregate's own list read (the
  * one the derived `GET /<aggs>` runs); `routes` does not route it, since
  * that derived route still serves the list.
@@ -352,13 +350,8 @@ export default defineMacro({
         ],
       ),
     ]);
-    const canRecord =
-      cans.length > 0 && !taken.has(CAN_RESULT)
-        ? [payload(CAN_RESULT, [field("allowed", primType("bool"))])]
-        : [];
     return [
       ...contractRecords(ctx, taken),
-      ...canRecord,
       ...canRecords,
       ...historyRecords,
       ...projectionRecords,

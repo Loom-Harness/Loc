@@ -1,0 +1,311 @@
+{
+  "case": "builtin-records-two-contexts",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/leads",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/leads/{id}/can_close",
+      "status": 200,
+      "body": {
+        "allowed": true
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/items/{id}/can_sell",
+      "status": 200,
+      "body": {
+        "allowed": true
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/leads/{id}/close",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/leads/{id}/can_close",
+      "status": 200,
+      "body": {
+        "allowed": false
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/items/{id}/can_sell",
+      "status": 200,
+      "body": {
+        "allowed": true
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/items/{id}/sell",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/items/{id}/can_sell",
+      "status": 200,
+      "body": {
+        "allowed": false
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/leads",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "price": {
+              "amount": "2.5000",
+              "currency": "EUR"
+            },
+            "rowVersion": 2,
+            "state": "Closed",
+            "title": "a"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/items",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "label": "b",
+            "price": {
+              "amount": "4.0000",
+              "currency": "USD"
+            },
+            "rowVersion": 2,
+            "state": "Sold"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/count-lead",
+      "status": 200,
+      "body": {
+        "type": "int",
+        "value": 12
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/count-item",
+      "status": 200,
+      "body": {
+        "type": "int",
+        "value": 7
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/count-lead",
+      "status": 400,
+      "body": {
+        "code": "Sales.ParseError.message",
+        "detail": "Parse Error",
+        "expected": "Int",
+        "input": "x",
+        "instance": "/api/count-lead",
+        "params": {
+          "expected": "Int",
+          "input": "x",
+          "reason": "Malformed"
+        },
+        "reason": "Malformed",
+        "status": 400,
+        "title": "Parse Error",
+        "type": "/errors/parse-error"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/count-item",
+      "status": 400,
+      "body": {
+        "code": "Stock.ParseError.message",
+        "detail": "Parse Error",
+        "expected": "Int",
+        "input": "x",
+        "instance": "/api/count-item",
+        "params": {
+          "expected": "Int",
+          "input": "x",
+          "reason": "Malformed"
+        },
+        "reason": "Malformed",
+        "status": 400,
+        "title": "Parse Error",
+        "type": "/errors/parse-error"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/sales-queue",
+      "status": 200,
+      "body": {
+        "consumers": 0,
+        "depth": 0
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/stock-queue",
+      "status": 200,
+      "body": {
+        "consumers": 0,
+        "depth": 0
+      }
+    },
+    {
+      "seq": 17,
+      "method": "PATCH",
+      "path": "/api/leads",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/leads",
+        "instance": "/api/leads",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/leads",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/leads",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/leads/{id}/close",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Lead {id} not found",
+        "instance": "/api/leads/{id}/close",
+        "params": {
+          "type": "Sales.Lead"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/leads/{id}/close",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Lead {id} not found",
+        "instance": "/api/leads/{id}/close",
+        "params": {
+          "type": "Sales.Lead"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/leads/{id}/close",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Lead {id} not found",
+        "instance": "/api/leads/{id}/close",
+        "params": {
+          "type": "Sales.Lead"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ],
+  "effects": {
+    "broker": []
+  }
+}

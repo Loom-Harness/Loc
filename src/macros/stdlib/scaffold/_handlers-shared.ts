@@ -261,7 +261,6 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
     claim(canHandlerName(operationBaseName(op.name, agg)), target);
     claim(canRecordName(operationBaseName(op.name, agg)), target);
   }
-  if (queries.length > 0) claim(CAN_RESULT, "the answer of the permission queries");
   for (const { agg } of historyReadTargets(ctx)) {
     const target = `the history read of ${agg.name}`;
     claim(historyHandlerName(agg.name), target);
@@ -355,10 +354,6 @@ export function unpagedListTargets(
   const paged = new Set(listReadTargets(ctx).map(({ agg }) => agg));
   return partitionAggregates(ctx).served.filter(({ agg }) => !paged.has(agg));
 }
-
-/** The record every permission-query handler answers: `CanResult { allowed:
- *  bool }`, so the wire is `{allowed}` on every backend. */
-export const CAN_RESULT = "CanResult";
 
 /** One public operation whose permission query the scaffold serves: an op with
  *  a `when` guard whose gates read no parameter (`hasPermissionQuery`, the AST

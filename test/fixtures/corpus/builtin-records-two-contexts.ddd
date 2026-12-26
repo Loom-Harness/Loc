@@ -1,0 +1,89 @@
+// Two contexts of one deployable use every built-in record: a permission query
+// (`CanResult`), a queue's counters (`QueueStats`), an amount with its currency
+// (`Money`), text parsing (`ParseError`) and a paged list.  A built-in is one
+// declaration however many contexts see it, on the wire and in the project.
+system BuiltinRecordsTwoContexts {
+  subdomain Shop {
+    context Sales has handlers {
+      enum LeadState { Open, Closed }
+      aggregate Lead is optimisticallyConcurrent has crud {
+        title: string
+        price: Money
+        state: LeadState managed = Open
+        operation close() when state == Open { state := Closed }
+      }
+      command CountLead { text: string }
+      commandHandler CountingLead(cmd: CountLead): int or ParseError {
+        let parsed = cmd.text.toInt()
+        match parsed { int v => { return v }  ParseError e => { fail e } }
+      }
+      queryHandler SalesQueue(): QueueStats {
+        let s = salesJobs.stats()
+        return s
+      }
+    }
+    context Stock has handlers {
+      enum ItemState { Fresh, Sold }
+      aggregate Item is optimisticallyConcurrent has crud {
+        label: string
+        price: Money
+        state: ItemState managed = Fresh
+        operation sell() when state == Fresh { state := Sold }
+      }
+      command CountItem { text: string }
+      commandHandler CountingItem(cmd: CountItem): int or ParseError {
+        let parsed = cmd.text.toInt()
+        match parsed { int v => { return v }  ParseError e => { fail e } }
+      }
+      queryHandler StockQueue(): QueueStats {
+        let s = stockJobs.stats()
+        return s
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route POST "/count-lead" send Sales.CountLead
+    route POST "/count-item" send Stock.CountItem
+    route GET "/sales-queue" -> Sales.SalesQueue
+    route GET "/stock-queue" -> Stock.StockQueue
+  }
+  storage primary { type: postgres }
+  storage mq { type: rabbitmq }
+  resource salesState { for: Sales, kind: state, use: primary }
+  resource stockState { for: Stock, kind: state, use: primary }
+  resource salesJobs { for: Sales, kind: queue, use: mq }
+  resource stockJobs { for: Stock, kind: queue, use: mq }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales, Stock]
+    dataSources: [salesState, stockState, salesJobs, stockJobs]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "both contexts answer the built-in records" against d {
+    let lead = ShopApi.createLead(title: "a", price: { amount: money("2.50"), currency: EUR })
+    let item = ShopApi.createItem(label: "b", price: { amount: money("4.00"), currency: USD })
+    expect(ShopApi.canCloseLead(id: lead.id).allowed).toBe(true)
+    expect(ShopApi.canSellItem(id: item.id).allowed).toBe(true)
+    ShopApi.closeLead(id: lead.id)
+    expect(ShopApi.canCloseLead(id: lead.id).allowed).toBe(false)
+    expect(ShopApi.canSellItem(id: item.id).allowed).toBe(true)
+    ShopApi.sellItem(id: item.id)
+    expect(ShopApi.canSellItem(id: item.id).allowed).toBe(false)
+
+    expect(ShopApi.listLeads().items.first().price.currency).toBe(EUR)
+    expect(ShopApi.listItems().items.first().price.currency).toBe(USD)
+    expect(ShopApi.countingLead(text: "12").value).toBe(12)
+    expect(ShopApi.countingItem(text: "7").value).toBe(7)
+    expect(ShopApi.countingLead(text: "x")).toThrow()
+    expect(ShopApi.countingItem(text: "x")).toThrow()
+    expect(ShopApi.salesQueue().depth).toBe(0)
+    expect(ShopApi.stockQueue().depth).toBe(0)
+  }
+}
+
+language Domain {
+  term Lead { plural: Leads }
+  term Item { plural: Items }
+}

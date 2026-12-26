@@ -33,7 +33,7 @@
 // Each op ends with an internal `unchecked*` conversion, which only ever sees
 // text the checks above accepted.  The names are reserved built-in names
 // (`src/util/builtin-type-names.ts`): an authored declaration of any of them is
-// refused with `loom.parse-error#reserved-name`, so a built-in never competes
+// refused with `loom.parse-error#built-in-name`, so a built-in never competes
 // with a user declaration.
 
 import { type AstNode, AstUtils } from "langium";

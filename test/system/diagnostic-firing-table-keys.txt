@@ -365,7 +365,6 @@ loom.provenanced-backend-unsupported
 loom.provenanced-part-field
 loom.published-carries-internal
 loom.published-root-level
-loom.queue-stats-name-reserved
 loom.reactor-gate-unsatisfiable
 loom.reactor-without-starter
 loom.removed-aggregate-layout-header

@@ -326,6 +326,17 @@ system S {
     expect(codes(await irDiagnostics(shared))).toEqual([]);
   });
 
+  it("lets two hosted contexts answer permission queries, except on a frozen backend", async () => {
+    const gated = (a: string) => `      aggregate Agg${a} has crud {
+        open: bool = true
+        operation close() when open { open := false }
+      }`;
+    expect(codes(await irDiagnostics(sharing(gated, "node", "")))).toEqual([]);
+    const ds = codes(await irDiagnostics(sharing(gated, "dotnet", "")));
+    expect(ds).toHaveLength(1);
+    expect(ds[0].message).toContain("both answer permission queries");
+  });
+
   it("refuses text parsing in two hosted contexts by naming the parse service, not its types", async () => {
     const parse = (a: string) => `      aggregate Agg${a} has crud {
         n: int?

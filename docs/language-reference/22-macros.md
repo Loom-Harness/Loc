@@ -402,7 +402,7 @@ if (handlerResult.type === "Unsettled") throw rollback;   // 409 problem+json, n
 ```
 ::: end
 
-An operation with a `when` guard whose gates read no parameter gets a **permission query**: a `queryHandler can<Op><Agg>` that answers whether the operation would run now, through [`can`](05-expressions.md#can--the-permission-query), as the record `payload CanResult { allowed: bool }`. The record is spliced once per context that has one, unless the context declares its own `CanResult`. `routes` sends its record `Can<Op><Agg> { id }` at `GET /<aggs>/{id}/can_<op>`, the slot a UI asks before it enables the operation's button. An operation whose gate reads a parameter has no permission query, since there is nothing to ask before its arguments exist: its button stays enabled and its submit answers 403 or 409 itself.
+An operation with a `when` guard whose gates read no parameter gets a **permission query**: a `queryHandler can<Op><Agg>` that answers whether the operation would run now, through [`can`](05-expressions.md#can--the-permission-query), as the built-in record `CanResult { allowed: bool }`. The record is one declaration however many contexts answer it, and its name is reserved. `routes` sends its record `Can<Op><Agg> { id }` at `GET /<aggs>/{id}/can_<op>`, the slot a UI asks before it enables the operation's button. An operation whose gate reads a parameter has no permission query, since there is nothing to ask before its arguments exist: its button stays enabled and its submit answers 403 or 409 itself.
 
 ::: tabs macro
 == written
@@ -418,8 +418,6 @@ context Support has handlers {
 ```
 == expanded
 ```ddd
-payload CanResult { allowed: bool }
-
 query CanCloseTicket { id: Ticket id }
 
 queryHandler canCloseTicket(query: CanCloseTicket): CanResult {
@@ -554,7 +552,7 @@ Every macro diagnostic is raised by the expander in phase ②, so it points at y
 | `loom.macro-escapes-host` | an emitted node targets a destination outside the host's subtree — a macro may only modify its host or its descendants |
 | `loom.capability-host-invalid` | a capability name in an `is` item on a `ui` or `api` host |
 | `loom.hosted-context-without-records` | error — a deployable hosts the context, and an aggregate or part of it has no `response` record; write `has handlers`, or the records |
-| `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `OrderResponse`, `ListOrders`, `canShipOrder`, `CanResult`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
+| `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `OrderResponse`, `ListOrders`, `canShipOrder`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
 | `loom.scaffold-unexpanded` | an unresolved scaffold primitive survives into IR validation |
 
 ```ddd

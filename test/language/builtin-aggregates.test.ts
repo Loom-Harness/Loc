@@ -139,7 +139,7 @@ describe("built-in aggregates", () => {
     for (const name of ["DeadLetter", "DeadLetters", "DeadLetterResponse"]) {
       const { diagnostics } = await parseString(`context X { valueObject ${name} { v: int } }`);
       expect(diagnostics.map((d) => d.message).join("\n"), name).toMatch(
-        /is a Loom keyword|reserved/,
+        /is a declaration Loom provides/,
       );
     }
   });

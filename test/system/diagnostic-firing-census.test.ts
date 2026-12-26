@@ -4083,27 +4083,6 @@ system P {
   "loom.published-root-level": `
 published enum CurrencyCode { EUR, USD }
 system P { context Orders has handlers { aggregate Order has crud { c: CurrencyCode } } }`,
-  // A context calling `stats()` that declares its own `QueueStats`.
-  "loom.queue-stats-name-reserved": `
-system S {
-  user { id: string  role: string }
-  subdomain D {
-    context C has handlers {
-      aggregate N has crud { t: string }
-      payload QueueStats { depth: int }
-      queryHandler Depth(): int {
-        let s = jobs.stats()
-        return 1
-      }
-    }
-  }
-  api A has routes(of: D)
-  storage pg { type: postgres }
-  storage mq { type: rabbitmq }
-  resource st { for: C, kind: state, use: pg }
-  resource jobs { for: C, kind: queue, use: mq }
-  deployable d { platform: node, contexts: [C], dataSources: [st, jobs], serves: A, port: 4000 }
-}`,
   "loom.reactor-gate-unsatisfiable": `
 system ReactorGate {
   user { id: guid  permissions: string[] }

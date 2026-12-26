@@ -11,6 +11,12 @@
 //   LoomMoney        enum Currency { <ISO 4217> }, valueObject Money
 //                    — seen by a context that names either
 //                    (`builtin-money.ts`)
+//   LoomPermissionQueries  payload CanResult { allowed: bool }
+//                    — seen by a context that names it
+//                    (`builtin-permission-query.ts`)
+//   LoomQueueStats   payload QueueStats { depth: int, consumers: int }
+//                    — seen by a context that calls a queue's `stats()`
+//                    (`builtin-queue-stats.ts`)
 //   LoomDeadLetters  aggregate DeadLetter, repository DeadLetters,
 //                    response DeadLetterResponse — seen by a context that
 //                    declares a durable channel; tenant-owned under a
@@ -31,7 +37,7 @@
 // into that context's IR after its own members, so every backend renders them
 // through its ordinary emission.  Their names are reserved built-in names
 // (`src/util/builtin-type-names.ts`): an authored declaration of any of them is
-// refused with `loom.parse-error#reserved-name`, so a built-in never competes
+// refused with `loom.parse-error#built-in-name`, so a built-in never competes
 // with a user declaration.
 
 import { type AstNode, AstUtils, type LangiumDocument, URI } from "langium";
@@ -54,6 +60,8 @@ import {
 } from "./builtin-dead-letters.js";
 import { moneyMembers, namesMoney } from "./builtin-money.js";
 import { callsParseMethod, parseMembers, wire } from "./builtin-parse.js";
+import { namesCanResult, permissionQueryMembers } from "./builtin-permission-query.js";
+import { callsQueueStats, queueStatsMembers } from "./builtin-queue-stats.js";
 import { headerCalls } from "./decl-header.js";
 import {
   type BoundedContext,
@@ -103,6 +111,18 @@ const SPECS: readonly LibrarySpec[] = [
     document: builtinDocument("money.ddd"),
     members: moneyMembers,
     usedBy: namesMoney,
+  },
+  {
+    name: "LoomPermissionQueries",
+    document: builtinDocument("permission-queries.ddd"),
+    members: permissionQueryMembers,
+    usedBy: namesCanResult,
+  },
+  {
+    name: "LoomQueueStats",
+    document: builtinDocument("queue-stats.ddd"),
+    members: queueStatsMembers,
+    usedBy: callsQueueStats,
   },
   {
     name: "LoomDeadLetters",
@@ -177,6 +197,12 @@ function librariesSeenFrom(ctx: BoundedContext | undefined): readonly Library[] 
     usedLibraries.set(ctx, used);
   }
   return used;
+}
+
+/** Decide again which libraries `ctx` uses: a macro may have written the first
+ *  use of one into it. */
+export function redecideBuiltins(ctx: BoundedContext): void {
+  usedLibraries.delete(ctx);
 }
 
 /** The built-in declarations `ctx` sees from the libraries it uses (none for a

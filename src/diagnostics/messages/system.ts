@@ -481,9 +481,6 @@ export const messages = {
     listName: unknown;
   }) =>
     `${p.location}: '${p.resourceName}.${p.verb}(...)' — api '${p.apiName}' has no operation '${p.verb}'.  The list read is \`${p.resourceName}.${p.listName}()\`.`,
-  "loom.queue-stats-name-reserved": (p: { context: unknown }) =>
-    `context '${p.context}' calls a queue's \`stats()\`, whose answer is the built-in record ` +
-    `'QueueStats' (\`{ depth, consumers }\`), so no declaration there may take the name. Rename the declaration.`,
   "loom.resource-read-gate-placement": (p: { workflow: unknown; resource: unknown }) =>
     `workflow '${p.workflow}' reads '${p.resource}', which \`policy { read ${p.resource} requires … }\` ` +
     `gates; a gated resource is read from a queryHandler or commandHandler, where the gate runs ` +

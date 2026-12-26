@@ -73,7 +73,6 @@ export { checkPolicyFns } from "./policy-fn.js";
 export { checkPortOperationKinds } from "./port.js";
 export { checkPrimitiveTargets } from "./primitive-target.js";
 export { checkForeignInternal, checkPublished } from "./published.js";
-export { checkQueueStatsName } from "./queue-stats.js";
 export { checkRateLimits } from "./rate-limit.js";
 export { checkRemovedForms } from "./removed-forms.js";
 export { checkRemovedScaffold } from "./removed-scaffold.js";

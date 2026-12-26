@@ -1,7 +1,7 @@
 // `handlers` serves a permission query for every public operation
 // whose gates read no parameter:
 //
-//   payload CanResult { allowed: bool }
+//   (`CanResult { allowed: bool }` is a built-in record)
 //   query CanCloseTicketQuery { id: Ticket id }
 //   queryHandler canCloseTicket(query: CanCloseTicketQuery): CanResult {
 //     let o = Tickets.get(query.id)

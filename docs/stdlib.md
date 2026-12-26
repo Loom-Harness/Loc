@@ -198,12 +198,14 @@ page expression compare the fields you mean instead.
 
 The names Loom ships as built-in types and declarations are reserved by the
 language: an authored declaration with one of them is refused with
-`loom.parse-error#reserved-name`, so no model can shadow a built-in.
+`loom.parse-error#built-in-name`, so no model can shadow a built-in.
 
 - Built-in types: `File`, `AuditEntry`, `bytes`, `ParseError`.
 - Built-in declarations: `ParseTarget`, `ParseFailure`, `TextParser` (the text parse service, seen by a
-  context that parses text) and `ShareGranteeKind` (`enum { Org, User }`,
-  a share's grantee kind, seen by a context holding an aggregate `has sharing`).
+  context that parses text), `ShareGranteeKind` (`enum { Org, User }`,
+  a share's grantee kind, seen by a context holding an aggregate `has sharing`),
+  `CanResult` (`payload { allowed: bool }`, what a permission query answers) and
+  `QueueStats` (`payload { depth: int, consumers: int }`, what a queue's `stats()` answers).
 - Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse`, `AuditEntry`, `AuditEntries`, `AuditEntryResponse`, `AuditKind`, `AccessRecord`, `AccessRecords`, `AccessRecordResponse` (each aggregate, its
   repository and its response record; see below).
 - Money: `Money`, `Currency` (see below).

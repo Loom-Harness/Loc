@@ -31,6 +31,7 @@ import type { AstNode, LangiumDocument } from "langium";
 import { AstUtils, DocumentState } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
 import { diagMessage } from "../diagnostics/messages.js";
+import { redecideBuiltins } from "../language/builtin-libraries.js";
 import { composedFor } from "../language/composed-roots.js";
 import { callWord, headerCalls, hostHeader, wordedCalls } from "../language/decl-header.js";
 import {
@@ -122,7 +123,6 @@ import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
 import { eventStreamUnions } from "./stdlib/event-stream-union.js";
-import { queueStatsRecords } from "./stdlib/queue-stats-record.js";
 import { writeRegistrySearch } from "./stdlib/registry-search.js";
 import { setNamingScope } from "./stdlib/scaffold/_operation-names.js";
 import { tenancyFacts } from "./tenancy-facts.js";
@@ -423,6 +423,7 @@ function expandModel(
     else if (isApi(node)) expandHost(node, "api", doc, inv, buildRef);
     else if (isEventDecl(node)) checkEventHeader(node, doc, inv);
   }
+  redecideContextBuiltins(model);
   return () => expandLate(model, doc, inv);
 }
 
@@ -456,8 +457,6 @@ function expandLate(model: Model, doc: LangiumDocument, inv: Inventory): void {
     if (kind === "context" && !hasSyntaxErrors(doc)) {
       const unions = eventStreamUnions(node as BoundedContext);
       if (unions.length > 0) spliceIntoTarget(node, unions);
-      const stats = queueStatsRecords(node as BoundedContext);
-      if (stats.length > 0) spliceIntoTarget(node, stats);
     }
   }
   // Aggregates a macro spliced in (siblings) are read through their own name too.
@@ -465,7 +464,13 @@ function expandLate(model: Model, doc: LangiumDocument, inv: Inventory): void {
     spliceAggregateRepositories(model);
     rewriteAggregateReads(model);
   }
+  redecideContextBuiltins(model);
   void isSystem; // imported for symmetry with future system-level macros
+}
+
+function redecideContextBuiltins(model: Model): void {
+  for (const node of AstUtils.streamAllContents(model))
+    if (isBoundedContext(node)) redecideBuiltins(node);
 }
 
 /** Give every aggregate that has none its repository node. */

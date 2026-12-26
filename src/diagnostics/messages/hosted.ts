@@ -59,6 +59,17 @@ export const messages = {
     `\`toDate()\`), and both are hosted by deployable '${p.deployable}'. Each brings its own copy of the built-in ` +
     `parse service, and a deployable's generated project cannot hold two. Parse in only one of them, or host the ` +
     `contexts on separate deployables.`,
+  "loom.hosted-type-name-collision#permission-query": (p: {
+    ctxName: unknown;
+    first: unknown;
+    deployable: unknown;
+    platform: unknown;
+    name: unknown;
+  }) =>
+    `contexts '${p.first}' and '${p.ctxName}' both answer permission queries (an operation with a \`when\` gate ` +
+    `under \`has handlers\`), and deployable '${p.deployable}' (frozen platform '${p.platform}') hosts both: its ` +
+    `generated project would declare the built-in record '${p.name}' once per context. Host the contexts on ` +
+    `separate deployables.`,
   "loom.hosted-type-name-collision#workflow-param-record": (p: {
     kind: unknown;
     name: unknown;

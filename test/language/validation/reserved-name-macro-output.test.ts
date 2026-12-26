@@ -5,7 +5,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { MacroDefinition } from "../../../src/macros/api/define.js";
-import { aggregate, create, eventDecl, payload } from "../../../src/macros/api/factories.js";
+import { aggregate, create, eventDecl } from "../../../src/macros/api/factories.js";
 import { _unregisterMacroForTests, registerMacro } from "../../../src/macros/registry.js";
 import { loadStdlibMacros } from "../../../src/macros/stdlib/index.js";
 import { parseString } from "../../_helpers/parse.js";
@@ -30,7 +30,6 @@ function macro(name: string, target: "aggregate" | "context", emit: () => unknow
 const VERB_CREATE = macro("loomTestVerbCreate", "aggregate", () => create([], [], { name: "get" }));
 const BUILTIN_NAME = macro("loomTestBuiltinName", "context", () => aggregate("DeadLetter", []));
 const STREAM_NAME = macro("loomTestStreamName", "context", () => eventDecl("LedgerEvent", []));
-const STATS_NAME = macro("loomTestStatsName", "context", () => payload("QueueStats", []));
 
 const context = (header: string, members: string): string => `
   system S {
@@ -57,11 +56,6 @@ const cases: [string, string, string][] = [
          create open() { emit Opened { n: 1 } }
          apply(e: Opened) { n := e.n } }`,
     ),
-  ],
-  [
-    "the queue-stats record name",
-    "loom.queue-stats-name-reserved",
-    context(`has ${STATS_NAME}`, "queryHandler Depth(): int { let s = jobs.stats()  return 1 }"),
   ],
 ];
 

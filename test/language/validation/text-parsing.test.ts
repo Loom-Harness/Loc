@@ -94,7 +94,7 @@ describe("text parse methods", () => {
     it(`reserve the built-in name in \`${decl.split(" {")[0]}\``, async () => {
       const found = await diags(wrap("", decl), "loom.parse-error");
       expect(found).toHaveLength(1);
-      expect(found[0]).toContain("is a Loom keyword");
+      expect(found[0]).toContain("is a declaration Loom provides");
     });
   }
 

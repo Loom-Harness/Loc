@@ -1,6 +1,6 @@
 // The names Loom ships as built-in types and declarations.  The language
 // itself reserves them: an authored declaration with one of these names fails
-// with `loom.parse-error#reserved-name`, so no author can shadow a built-in and
+// with `loom.parse-error#built-in-name`, so no author can shadow a built-in and
 // no feature mints its own reserved-name check.  The toolchain's built-in
 // libraries (`src/language/builtin-libraries.ts`) declare them; they live
 // outside every user model, so the refusal never sees them.
@@ -15,7 +15,9 @@
 // which are soft keywords meaningful only as the arms of a `match` on a
 // `send` — an author may still declare a type with those names.
 //
-// Pure data, zero dependencies.
+// Pure data, zero dependencies beyond the name constants.
+
+import { QUEUE_STATS_TYPE } from "./queue-stats.js";
 
 /** Built-in names that stand in a type position (`f: File`,
  *  `int or ParseError`).  The ones the grammar spells as keywords of
@@ -53,6 +55,15 @@ export const SHARING_DECLARATION_NAMES = [SHARE_GRANTEE_KIND] as const;
 export const MONEY = "Money";
 export const CURRENCY = "Currency";
 export const MONEY_DECLARATION_NAMES = [MONEY, CURRENCY] as const;
+
+/** The record a permission query answers, `{ allowed: bool }` — seen by a
+ *  context that names it. */
+export const CAN_RESULT = "CanResult";
+export const PERMISSION_QUERY_DECLARATION_NAMES = [CAN_RESULT] as const;
+
+/** The record a queue's `stats()` answers (`src/util/queue-stats.ts`) — seen by a
+ *  context that calls it. */
+export const QUEUE_STATS_DECLARATION_NAMES = [QUEUE_STATS_TYPE] as const;
 
 /** A value object or enum the money library lowers into every context that
  *  names it.  Each copy is the same declaration, so no one context owns it and
@@ -106,6 +117,8 @@ const BUILTIN_DECLARATION_NAMES = [
   ...PARSE_DECLARATION_NAMES,
   ...SHARING_DECLARATION_NAMES,
   ...MONEY_DECLARATION_NAMES,
+  ...PERMISSION_QUERY_DECLARATION_NAMES,
+  ...QUEUE_STATS_DECLARATION_NAMES,
   ...BUILTIN_AGGREGATE_DECLARATION_NAMES,
 ] as const;
 

@@ -112,7 +112,7 @@ describe("built-in AuditEntry", () => {
     for (const name of ["AuditEntries", "AuditEntryResponse", "AuditKind"]) {
       const { diagnostics } = await parseString(`context X { valueObject ${name} { v: int } }`);
       expect(diagnostics.map((d) => d.message).join("\n"), name).toMatch(
-        /is a Loom keyword|reserved/,
+        /is a declaration Loom provides/,
       );
     }
   });
