@@ -14,16 +14,28 @@ system HandlerReadSources {
         name: string
         price: Price
         cost: money mask unless currentUser.role == manager
-        operation sell() { emit Sold { product: id, total: price.amount, at: price.since, rate: 0.5 } }
+        operation sell() { emit Sold { product: id, total: price.amount, at: price.since, rate: 0.5, split: [price.amount, price.amount], shares: [0.25, 0.75], mark: price } }
       }
-      event Sold { product: Product id, total: money, at: datetime, rate: decimal }
+      event Sold { product: Product id, total: money, at: datetime, rate: decimal, split: money[], shares: decimal[], bonus: money?, mark: Price }
       channel Sales { carries: Sold  delivery: broadcast  retention: ephemeral }
       projection Takings keyed by product {
         product: Product id
         total: money
         rate: decimal
         at: datetime?
-        on(s: Sold) { total := total + s.total  rate := s.rate  at := s.at }
+        // Lists of amounts and of decimals, an optional amount the event leaves
+        // out or the fold clears, and an optional value object.
+        split: money[]
+        shares: decimal[]
+        history: money[]
+        bonus: money?
+        tip: money?
+        mark: Price?
+        on(s: Sold) {
+          total := total + s.total  rate := s.rate  at := s.at
+          split := s.split  shares := s.shares  history += s.total
+          bonus := s.bonus  tip := null  mark := s.mark
+        }
       }
       workflow Payout {
         product: Product id
@@ -48,6 +60,17 @@ system HandlerReadSources {
         let r = Takings.get(q.product)
         return Sum { total: r.total, twice: r.total + r.total, rate: r.rate, at: r.at }
       }
+      payload Parts { split: money[], shares: decimal[], history: money[], bonus: money?, marked: money }
+      query PartsOf { product: Product id }
+      queryHandler PartsOfHandler(q: PartsOf): Parts {
+        let r = Takings.get(q.product)
+        return Parts { split: r.split, shares: r.shares, history: r.history, bonus: r.bonus,
+                       marked: r.mark == null ? money("0") : r.mark.amount }
+      }
+      // A GET request's list is one repeated key, a single value a list of one.
+      query Tags { words: string[], sizes: int[] }
+      queryHandler TagsHandler(q: Tags): int { return q.words.count * 100 + q.sizes.sum(n => n) }
+      queryHandler AmountsHandler(amounts: money[], ids: Product id[]): int { return amounts.count * 10 + ids.count }
       query TotalOf { product: Product id }
       queryHandler TotalOfHandler(q: TotalOf): money { let r = Takings.get(q.product)  return r.total }
       query TotalAgain { product: Product id }
@@ -61,6 +84,9 @@ system HandlerReadSources {
     route GET "/catalog/full-again/{product}" -> Catalog.FullAgainHandler
     route GET "/catalog/tag/{product}" -> Catalog.TagOfHandler
     route GET "/catalog/takings/{product}" -> Catalog.TakingsOfHandler
+    route GET "/catalog/parts/{product}" -> Catalog.PartsOfHandler
+    route GET "/catalog/tags" -> Catalog.TagsHandler
+    route GET "/catalog/amounts" -> Catalog.AmountsHandler
     route GET "/catalog/total/{product}" -> Catalog.TotalOfHandler
     route GET "/catalog/total-again/{product}" -> Catalog.TotalAgainHandler
     route GET "/catalog/due/{product}" -> Catalog.DueOfHandler
@@ -108,6 +134,26 @@ system HandlerReadSources {
     expect(ShopApi.totalOfHandler(product: p.id)).toBe("9.0000")
     expect(ShopApi.totalAgainHandler(product: p.id)).toBe("9.0000")
     expect(ShopApi.dueOfHandler(product: p.id)).toBe("9.0000")
+    let parts = ShopApi.partsOfHandler(product: p.id)
+    expect(parts.split.length).toBe(2)
+    expect(parts.split.first()).toBe("4.5000")
+    expect(parts.shares.first()).toBe(0.25)
+    expect(parts.history.length).toBe(2)
+    expect(parts.bonus).toBe(null)
+    expect(parts.marked).toBe("4.5000")
+    let board = ShopApi.getTakings(key: p.id)
+    expect(board.split.first()).toBe("4.5000")
+    expect(board.tip).toBe(null)
+    expect(board.bonus).toBe(null)
+    expect(board.mark.amount).toBe("4.5000")
+  }
+
+  test e2e "a list in a GET request arrives as a list, however long" against d {
+    as { id: "m", role: "manager" }
+    expect(ShopApi.tagsHandler(words: ["a", "b"], sizes: [3, 4])).toBe(207)
+    expect(ShopApi.tagsHandler(words: ["a"], sizes: [5])).toBe(105)
+    let p = ShopApi.createProduct(name: "Jar", price: { amount: "1", since: "2026-01-02T03:04:05Z" }, cost: "1")
+    expect(ShopApi.amountsHandler(amounts: ["1.5", "2"], ids: [p.id])).toBe(21)
   }
 
   test e2e "the reads a handler answers from show the same values" against d {

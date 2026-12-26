@@ -137,7 +137,7 @@ describe("node: a shared event-sourced stream stays unscoped", async () => {
     const repo = file(files, "db/repositories/ledger-repository.ts");
     expect(repo).not.toContain("StreamScope");
     expect(repo).not.toContain("_adoptStreamTenant");
-    expect(repo).toContain("private async _loadAll(): Promise<StoredLedger[]>");
+    expect(repo).toContain("private async _loadAll(): Promise<LoadedLedger[]>");
     expect(file(files, "db/schema.ts")).not.toContain("tenant_id");
   });
 });

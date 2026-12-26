@@ -1270,11 +1270,27 @@ workflow nightly {
 }
 ```
 
+A job for every tenant loops over the registry itself, `for o in Org.all()`. The platform reads the open tenants (a closed one is skipped) page by page, so the registry may sit in another context of the same deployable, and `o` has its `id` and nothing else. The loop is part of the reaction's one transaction ([A job for every tenant](../tenancy.md#a-job-for-every-tenant)):
+
+```ddd
+workflow closeDay {
+  run: NightRun id
+  create(t: NightTick) by t.run {
+    for o in Org.all() {
+      with currentTenant = o.id { send Ledger.CloseDay { day: t.at } }
+    }
+  }
+}
+```
+
 A shared event is raised only by its timer, an operation of a shared aggregate, or a reaction to another shared event; no ui listens to one. A timer's tick is always shared: a timer fires with no tenant.
 
 | Situation | Diagnostic |
 | --- | --- |
 | A tenant-less body creates a tenant-owned row, raises a tenant event or sends a command that is not limited to shared data outside a `with currentTenant` block (`#create` / `#emit` / `#send`), or — reacting to a shared event — reads a tenant-owned aggregate without `ignoring tenantOwned` (`#read`) | `loom.tenantless-tenant-work` |
+| `for o in Org.all()` in a body that runs in a caller's tenant | `loom.tenant-loop-placement` |
+| The body of `for o in Org.all()` reads anything but `o.id` | `loom.tenant-loop-field` |
+| A deployable runs `for o in Org.all()` without hosting the registry | `loom.tenancy-registry-remote-unsupported` |
 | `as tenant o { … }` (removed; write the `with` form) | `loom.removed-as-tenant` |
 | A `timerSource`'s `for:` event carries a tenant (a timer fires with none: declare the tick tenant-less) | `loom.timer-event-tenant` |
 | A shared (tenant-less) event raised from a tenant's request or reaction | `loom.cross-tenant-event-raised` |

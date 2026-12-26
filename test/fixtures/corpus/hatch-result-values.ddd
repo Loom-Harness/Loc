@@ -3,7 +3,8 @@
 // without a fraction, a value object as its fields without the `secret` one, an
 // absent optional as null, a declared error's fields encoded, and a projection row
 // with its masked field withheld.  The bodies live under
-// `hatches/hatch-result-values/node/`.
+// `hatches/hatch-result-values/node/`.  A body that answers a page is handed the
+// paging controls beside its own request.
 system HatchResultValues {
   roles { hr staff }
   user { id: string  role: string }
@@ -24,12 +25,16 @@ system HatchResultValues {
       queryHandler Quotes(n: int): Quote[] extern;
       queryHandler MaybeQuote(n: int): Quote? extern;
       queryHandler QuotePage(n: int): Quote paged extern;
+      query QuotesUpTo { most: int }
+      queryHandler QuoteList(q: QuotesUpTo): Quote paged extern;
       queryHandler Priced(n: int): money extern;
       queryHandler Dated(n: int): datetime extern;
       queryHandler Fees(n: int): Fee[] extern;
       queryHandler QuoteOr(n: int): Quote or Declined extern;
       queryHandler AmountOr(n: int): money or Declined extern;
       commandHandler Forgets(owner: string): Account extern;
+      // Its body writes around the types; the store takes no row a gate has not passed.
+      commandHandler Slips(account: Account id, owner: string): Account id extern;
       queryHandler PayingRow(account: Account id): Paying extern;
     }
   }
@@ -39,12 +44,14 @@ system HatchResultValues {
     route GET "/quotes/{n}" -> Ledger.Quotes
     route GET "/maybe/{n}" -> Ledger.MaybeQuote
     route GET "/page/{n}" -> Ledger.QuotePage
+    route GET "/up-to/{most}" send Ledger.QuotesUpTo
     route GET "/priced/{n}" -> Ledger.Priced
     route GET "/dated/{n}" -> Ledger.Dated
     route GET "/fees/{n}" -> Ledger.Fees
     route GET "/quote-or/{n}" -> Ledger.QuoteOr
     route GET "/amount-or/{n}" -> Ledger.AmountOr
     route POST "/forgets" -> Ledger.Forgets
+    route POST "/slips" -> Ledger.Slips
     route GET "/paying-row/{account}" -> Ledger.PayingRow
   }
   storage primary { type: postgres }
@@ -78,6 +85,22 @@ system HatchResultValues {
     expect(MoneyApi.amountOr(n: 0)).toThrow(409)
   }
 
+  test e2e "a hand-written page is handed the page its caller asked for" against d {
+    as { id: "s", role: "staff" }
+    let first = MoneyApi.quoteList(most: 5)
+    expect(first.page).toBe(1)
+    expect(first.pageSize).toBe(20)
+    expect(first.items.length).toBe(5)
+    let last = MoneyApi.quoteList(most: 5, page: 3, pageSize: 2)
+    expect(last.items.length).toBe(1)
+    expect(last.items.first().total).toBe("5.5000")
+    expect(last.total).toBe(5)
+    expect(last.totalPages).toBe(3)
+    let down = MoneyApi.quoteList(most: 5, pageSize: 1, sortKey: "total", sortDir: "desc")
+    expect(down.items.first().total).toBe("5.5000")
+    expect(MoneyApi.quoteList(most: 5, page: 0)).toThrow(422)
+  }
+
   test e2e "a projection row a hand-written handler builds is masked for its caller" against d {
     as { id: "h", role: "hr" }
     let a = MoneyApi.createAccount(owner: "Ada")
@@ -91,6 +114,13 @@ system HatchResultValues {
     let before = MoneyApi.listAccounts().total
     expect(MoneyApi.forgets(owner: "Lost")).toThrow(500)
     expect(MoneyApi.listAccounts().total).toBe(before)
+  }
+
+  test e2e "a row changed past the gated functions is not stored" against d {
+    as { id: "h", role: "hr" }
+    let a = MoneyApi.createAccount(owner: "Ada")
+    expect(MoneyApi.slips(account: a.id, owner: "Mallory")).toThrow(500)
+    expect(MoneyApi.getAccountById(id: a.id).owner).toBe("Ada")
   }
 
   test e2e "the aggregate and the projection beside them answer as before" against d {

@@ -185,6 +185,11 @@ const NODE_POSITIONS: Readonly<Record<string, (t: string) => Point>> = {
   workflowState: (t) => ({
     body: `event E { h: H id f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} operation go() { emit E { h: id, f: f } } } workflow W { h: H id f: ${t} create(e: E) by e.h { f := e.f } }`,
   }),
+  /** A stored field handed back on: the state row's type must be the type
+   *  the member it goes into takes, the id it is keyed by included. */
+  workflowStateRead: (t) => ({
+    body: `event E { h: H id f: ${t} } event Done { h: H id f: ${t} } aggregate H is optimisticallyConcurrent { f: ${t} operation go() { emit E { h: id, f: f } } } workflow W { h: H id f: ${t} create(e: E) by e.h { f := e.f emit Done { h: h, f: f } } }`,
+  }),
   criterionParam: (t) => ({
     body: `aggregate H is optimisticallyConcurrent { f: ${t} } criterion By(v: ${t}) of H = f == v queryHandler L(v: ${t}): H[] { let r = H.all(By(v)) return r }`,
     routes: 'route GET "/l" -> C.L',
@@ -222,11 +227,15 @@ const STORAGE: Readonly<Record<string, (t: string) => Point>> = {
   document: (t) => ({ body: holder(t), resource: "shape: { H: document }" }),
   embedded: (t) => ({ body: holder(t), resource: "shape: { H: embedded }" }),
   mikroorm: (t) => ({ body: holder(t), platform: "node { persistence: mikroorm }" }),
-  eventLog: (t) => ({
-    body: `event E { h: H id f: ${t} } aggregate H persistedAs: eventLog { f: ${t} create open(v: ${t}) { emit E { h: id, f: v } } apply(e: E) { f := e.f } }`,
+  eventLog: (t) => ({ body: stream(t), eventLog: true }),
+  eventLogMikroorm: (t) => ({
+    body: stream(t),
     eventLog: true,
+    platform: "node { persistence: mikroorm }",
   }),
 };
+const stream = (t: string): string =>
+  `event E { h: H id f: ${t} } aggregate H persistedAs: eventLog { f: ${t} create open(v: ${t}) { emit E { h: id, f: v } } apply(e: E) { f := e.f } destroy { } }`;
 const holder = (t: string): string =>
   `aggregate H is optimisticallyConcurrent has crud { f: ${t} contains lines: Line[] entity Line { label: string } }`;
 

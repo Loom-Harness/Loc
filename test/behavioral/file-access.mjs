@@ -9,6 +9,7 @@
 //                client sends, in every place a row keeps one
 //   attach       every storage shape refuses a key the writer may not read,
 //                and stores nothing
+//   raised       an event a body raises itself is held to the same rules
 //   transaction  the lookup sees the rows its own transaction saved
 //   kept         a row keeps the key it holds through an update by someone else
 //   answer       a download carries the stored bytes under the stored type, opens in
@@ -228,6 +229,32 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
         answers.every((s) => s >= 400 && s < 500) && before === after, { answers });
     }
 
+    const nobodys = { ...spare, key: spare.key.slice(0, -1) + (spare.key.endsWith("0") ? "1" : "0") };
+    for (const [by, path] of [
+      ["a workflow", "/api/workflows/keep"],
+      ["a handler", "/api/keep_it"],
+      ["a hand-written handler", "/api/keep_by_hand"],
+    ]) {
+      const of = await create(ann, "/api/rels", { title: "k", many: [], atts: [] });
+      const raise = (f) => send(ann, "POST", path, { rel: of, file: forged(f) });
+      const keptFile = async () => told("/api/projections/kept_file/" + of, (r) => r.file);
+      const refused = [];
+      for (const f of [await upload(gus), await upload(bo), nobodys]) refused.push((await raise(f)).status);
+      // A delivery takes a moment, so a file that got through would show by now.
+      await new Promise((next) => setTimeout(next, 1000));
+      check("raised: " + by + " sends on no key from another tenant, another uploader or nobody",
+        refused.every((s) => s >= 400 && s < 500) && !(await keptFile()), { refused, kept: await keptFile() });
+      const mine = await upload(ann);
+      const answer = await raise(mine);
+      let seen;
+      for (let i = 0; i < 50 && !seen; i++) {
+        seen = await keptFile();
+        if (!seen) await new Promise((next) => setTimeout(next, 200));
+      }
+      check("raised: " + by + " sends on the server's own facts",
+        answer.status < 300 && ["url", "key", "contentType", "size"].every((k) => seen?.[k] === mine[k]), { answer, mine, seen });
+    }
+
     const twice = async (user) => (await send(user, "POST", "/api/workflows/hold_twice", { f: await upload(ann) })).status;
     const cleared = await twice(ann);
     const embs = async () => (await query("select count(*)::int as n from work.embs")).rows[0].n;
@@ -300,6 +327,14 @@ export async function boot() {
 
 const BUCKET = "file-access";
 
+/** The hand-written body of `KeepByHand`: it raises the event with the file it was sent. */
+const KEEP_BY_HAND = `import type { KeepByHandCtx, KeepByHandRequest } from "./keep-by-hand-handler-contract";
+
+export async function keepByHandImpl(request: KeepByHandRequest, ctx: KeepByHandCtx): Promise<void> {
+  ctx.emit({ type: "Kept", rel: request.rel, file: request.file });
+}
+`;
+
 /** Generate the model into `genDir`, on the named persistence and object store. */
 function generate(genDir, persistence, store = "localDisk") {
   const src = join(genDir, "system.ddd");
@@ -310,6 +345,8 @@ function generate(genDir, persistence, store = "localDisk") {
   writeFileSync(src, persistence === "mikroorm"
     ? model.replace("platform: node", "platform: node { persistence: mikroorm }")
     : model);
+  mkdirSync(join(genDir, "api/work"), { recursive: true });
+  writeFileSync(join(genDir, "api/work/keep-by-hand-handler-impl.ts"), KEEP_BY_HAND);
   execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
   return join(genDir, "api");
 }

@@ -41,6 +41,7 @@ import {
   sourceMethod,
   sourcePageMethod,
 } from "../../../generator/typescript/emit/read-port.js";
+import { readOnlyRow } from "../../../generator/typescript/gates-builder.js";
 import { storedWire } from "../../../generator/typescript/instance-wire.js";
 import {
   aggregateModule,
@@ -156,8 +157,15 @@ import {
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { requiredParam, wireToDomainExpr, zodFor } from "./routes-builder.js";
-import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
+import {
+  RESPONSE_PRIMITIVE,
+  RESPONSE_UUID,
+  requiredParam,
+  responseKeyZod,
+  wireToDomainExpr,
+  zodFor,
+} from "./routes-builder.js";
+import { enumSchemaDecls, valueObjectSchemaDecls, wireSchemaRef } from "./wire-schema-decls.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -404,11 +412,9 @@ export function buildQueryProjectionsFile(
     // computed from a masked field of the source is null for whoever may not
     // see that.
     const joined = nullableSelectFields(p);
-    // A paged route in the api's module declares its rows by it.
-    const shared = pagedReads.has(p.name) ? "export " : "";
-    lines.push(`${shared}const ${queryProjectionRowSchemaName(p)} = z.object({`);
+    lines.push(`export const ${queryProjectionRowSchemaName(p)} = z.object({`);
     for (const f of p.wireShape ?? []) {
-      const z = f.source === "id" ? "z.string()" : zodForRow(f.type, enumValues);
+      const z = f.source === "id" ? responseKeyZod(f.type) : zodForRow(f.type, enumValues);
       lines.push(`  ${f.name}: ${joined.has(f.name) && !isNullishZod(z) ? nullishZod(z) : z},`);
     }
     lines.push(`}).openapi("${T}Row");`);
@@ -1292,7 +1298,7 @@ function emitQueryProjectionRoute(
         ]),
       ].map((m) => JSON.stringify(m));
       const concrete = recorded && port.aggregate.isAbstract ? ` & { ${CONCRETE}: string }` : "";
-      const picked = `Pick<${classType(aux.aggName)}, ${members.join(" | ") || "never"}>`;
+      const picked = `Pick<${rowTypeOf(aux.aggName, ctx)}, ${members.join(" | ") || "never"}>`;
       joinArgs.push(
         {
           name: bindVar,
@@ -1349,7 +1355,7 @@ function emitQueryProjectionRoute(
     }
     joinArgs.push({
       name: bindVar,
-      type: `${classType(aux.aggName)} | undefined`,
+      type: `${rowTypeOf(aux.aggName, ctx)} | undefined`,
       value: bindVar,
     });
     aliasMap.set(join.alias, {
@@ -1395,7 +1401,7 @@ function emitQueryProjectionRoute(
     if (projectionSourceAggregate(p, ctx)?.isAbstract) {
       eachRow(
         rowWire(
-          [{ name: "r", type: classType(source), value: "r" }],
+          [{ name: "r", type: rowTypeOf(source, ctx), value: "r" }],
           (p.wireShape ?? []).map((f): RowField => {
             const at = `r.${f.name}`;
             const value =
@@ -1411,7 +1417,7 @@ function emitQueryProjectionRoute(
     } else if (ownRow("r").length > 0) {
       const name = `${N.stem(p.name)}Wire`;
       wire = [
-        `export function ${name}(r: ${classType(source)}, ${servedRowArg().name}: ${servedRowArg().type}) {`,
+        `export function ${name}(r: ${rowTypeOf(source, ctx)}, ${servedRowArg().name}: ${servedRowArg().type}) {`,
         ...ownRow("r"),
         `  return ${sourceWire("r")};`,
         "}",
@@ -1456,7 +1462,7 @@ function emitQueryProjectionRoute(
         `${a.idAbsent ? `${a.idAbsent} ? undefined : ` : ""}${a.mapVar}.get(${a.idRow} as string)`,
       ]),
     );
-    const row: RowArg = { name: "r", type: classType(source), value: "r" };
+    const row: RowArg = { name: "r", type: rowTypeOf(source, ctx), value: "r" };
     const chained = [...aliasMap.values()].filter((a) => a.idAbsent !== null);
     if (chained.length > 0) {
       // A key read off an earlier join needs that row, and the caller's right to
@@ -1488,7 +1494,14 @@ const PAGE_WINDOW: readonly { name: string; type: TypeIR }[] = ["page", "pageSiz
 }));
 
 /** An aggregate's class, in a type position. */
-const classType = (agg: string): string => refType(tsNamed(aggregateModule(agg), agg));
+/** The row a repository answers: read-only, or for an abstract base the union of its
+ *  concretes' (`buildBaseUnionFile`). */
+const rowTypeOf = (name: string, ctx: BoundedContextIR): string => {
+  const agg = ctx.aggregates.find((a) => a.name === name);
+  return agg && !agg.isAbstract
+    ? readOnlyRow(agg, ctx)
+    : refType(tsNamed(aggregateModule(name), name));
+};
 
 /** The type of one row of a whole-table aggregation, its columns keyed by
  *  `key(field)`.  The driver answers a wide aggregate as text, and NULL over no
@@ -2093,7 +2106,7 @@ function joinIdsSource(idRef: ExprIR, aliasMap: Map<string, JoinAlias>): string 
 }
 
 /** Zod schema for a projection-output field's TS type.  Decimals stay as
- *  `z.number()`, ids emit as `z.string()`, enum values are emitted
+ *  `z.number()`, ids emit as a `uuid` string, enum values are emitted
  *  inline as a string-literal union pulled from `enumValues`. */
 export function zodForRow(t: TypeIR, enumValues: Map<string, string[]>): string {
   switch (t.kind) {
@@ -2104,19 +2117,14 @@ export function zodForRow(t: TypeIR, enumValues: Map<string, string[]>): string 
           throw new Error("zod: a `bytes` field stands only on a request record");
         case "int":
         case "long":
-          return "z.number().int()";
         case "decimal":
-          return "z.number()";
         case "money":
-          return "z.string()";
         case "string":
         case "guid":
-          return "z.string()";
         case "bool":
-          return "z.boolean()";
         case "date":
         case "datetime":
-          return "z.string()";
+          return RESPONSE_PRIMITIVE[t.name];
         case "json":
           return "z.unknown()";
         case "AuditEntry":
@@ -2131,14 +2139,14 @@ export function zodForRow(t: TypeIR, enumValues: Map<string, string[]>): string 
       }
     /* eslint-disable-next-line no-fallthrough */
     case "id":
-      return "z.string()";
+      return RESPONSE_UUID;
     case "enum": {
       const values = enumValues.get(t.name) ?? [];
       const lits = values.map((v) => `"${v}"`).join(", ");
       return values.length > 0 ? `z.enum([${lits}])` : "z.string()";
     }
     case "valueobject":
-      return "z.unknown()";
+      return wireSchemaRef(t.name);
     case "entity":
       return "z.unknown()";
     case "array":

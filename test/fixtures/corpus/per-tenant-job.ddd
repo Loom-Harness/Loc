@@ -1,0 +1,85 @@
+// A job for every tenant: a timer listener that lists the registry and enters
+// each tenant in turn (docs/tenancy.md → "A job for every tenant").
+//
+//   * the registry sits in a context of its own, and the job in another;
+//   * each tenant's work is a command sent inside `with currentTenant = o.id`,
+//     so its row belongs to that tenant and to no other;
+//   * a closed tenant (its registry row soft-deleted) is skipped;
+//   * the platform reads the ids: the job's principal has no tenant and is no
+//     caller, so no repository's read scope applies.
+//
+// The deployable platform is substituted per leg.
+system PerTenantJob {
+  roles { clerk }
+  user { id: string  tenantId: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Books {
+    permissions { found }
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is softDeletable, optimisticallyConcurrent has crud {
+        name: string
+        operation close() requires currentUser.permissions.contains(found) {
+          isDeleted := true
+        }
+      }
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme", isDeleted: false }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex", isDeleted: false }
+        Org initech { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech", isDeleted: true }
+      }
+      policy { write Org requires currentUser.permissions.contains(found) }
+    }
+    context Ledger has handlers, multitenancy {
+      aggregate Closing is optimisticallyConcurrent has crud {
+        day: datetime
+      }
+      published command CloseDay { day: datetime }
+      commandHandler CloseTheDay(cmd: CloseDay): Closing id requires currentUser.isSystem {
+        let c = Closing.create(day: cmd.day)
+        return c.id
+      }
+    }
+    context Night has handlers {
+      event NightTick { at: datetime }
+      workflow nightly {
+        on(t: NightTick) {
+          for o in Org.all() {
+            with currentTenant = o.id { send Ledger.CloseDay { day: t.at } }
+          }
+        }
+      }
+    }
+  }
+  api BooksApi has routes(of: Books)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource ledgerState { for: Ledger, kind: state, use: primary }
+  timerSource nightClock { for: NightTick, cron: "0 0 * * *" }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Ledger, Night]
+    dataSources: [directoryState, ledgerState]
+    serves: BooksApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  // The closed tenant's skip shows here too: entering it is refused, and one
+  // refusal rolls the whole tick back, every other tenant's closing with it.
+  test e2e "the job runs once in every open tenant" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] }
+    let before = BooksApi.listClosings().total
+    advance 25h
+    expect(BooksApi.listClosings().total).toBe(before + 1)
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk", permissions: [] }
+    expect(BooksApi.listClosings().total).toBe(1)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Closing { plural: Closings }
+}

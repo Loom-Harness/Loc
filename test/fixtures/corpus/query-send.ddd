@@ -24,6 +24,21 @@ system QuerySend {
           send StockOrder { product: product, ref: ref, note: p.name }
         }
       }
+      // A sent query may answer the aggregate itself: the binding holds what the
+      // aggregate's read carries, with its instants as instants.
+      // A start whose answer alone reads the caller.
+      workflow Whoami {
+        create(product: Catalog.Product id): string { return currentUser.role }
+      }
+
+      workflow Restock {
+        create(product: Catalog.Product id, ref: string) {
+          let p = send Catalog.ProductRow { product: product }
+          if p.listed != null && p.listed < now() {
+            send StockOrder { product: product, ref: ref, note: p.name }
+          }
+        }
+      }
       command StockOrder { product: Catalog.Product id, ref: string, note: string }
       commandHandler StockOrderHandler(cmd: StockOrder) {
         let o = Order.create(ref: cmd.ref, product: cmd.product, note: cmd.note)
@@ -72,6 +87,7 @@ system QuerySend {
         name: string
         price: int
         cost: int mask unless currentUser.permissions.contains(permissions.unmask)
+        listed: datetime?
       }
 
       published payload ProductView { name: string, price: int }
@@ -79,6 +95,11 @@ system QuerySend {
       // caller of the send as to the caller of the route.
       published query FullInfo { product: Product id }
       queryHandler FullInfoHandler(q: FullInfo): ProductResponse {
+        let p = Product.get(q.product)
+        return p
+      }
+      published query ProductRow { product: Product id }
+      queryHandler ProductRowHandler(q: ProductRow): Product {
         let p = Product.get(q.product)
         return p
       }
@@ -133,6 +154,21 @@ system QuerySend {
     let before = ShopApi.listOrders().total
     ShopApi.startStock(product: p.id, ref: "w-1")
     expect(ShopApi.listOrders().total).toBe(before + 1)
+  }
+
+  test e2e "a workflow reads the aggregate a sent query answers" against d {
+    let old = ShopApi.createProduct(name: "Tea", price: 7, cost: 3, listed: "2020-01-01T00:00:00.000Z")
+    let unlisted = ShopApi.createProduct(name: "Mug", price: 7, cost: 3)
+    let before = ShopApi.listOrders().total
+    ShopApi.startRestock(product: unlisted.id, ref: "w-2")
+    expect(ShopApi.listOrders().total).toBe(before)
+    ShopApi.startRestock(product: old.id, ref: "w-3")
+    expect(ShopApi.listOrders().total).toBe(before + 1)
+  }
+
+  test e2e "a start answers from the caller" against d {
+    let p = ShopApi.createProduct(name: "Tea", price: 7, cost: 3)
+    expect(ShopApi.startWhoami(product: p.id)).toBe("agent")
   }
 
   test e2e "the producer's requires refuses a send as it refuses the route" against d {

@@ -2222,7 +2222,7 @@ export function maskSweep(
           !/=/.test(line.split("(")[0] ?? "")
         )
           continue;
-        const own = `(\\w+): ${esc(fact.aggregate)}\\): unknown \\{$`;
+        const own = `(\\w+): ReadOnly${esc(fact.aggregate)}\\): unknown \\{$`;
         if (new RegExp(`^\\s*toWire\\(${own}`).test(line)) continue;
         // node: the snapshot function's declaration, and the one line of the
         // repository's `toWire` that calls it.

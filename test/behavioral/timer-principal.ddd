@@ -1,0 +1,30 @@
+// Runtime fixture for timer-principal.mjs: a timer's listener has no request, so
+// it runs as the system principal, which a caller-filtered read answers for.
+system TimerPrincipal {
+  user { id: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Chores {
+    context Chores has handlers {
+      aggregate Task has crud { title: string  owner: string  filter this.owner == currentUser.id }
+      aggregate Tally has crud { seen: int }
+      event Fell { at: datetime }
+      channel Nights { carries: Fell  delivery: broadcast  retention: ephemeral }
+      command Note { seen: int }
+      commandHandler DoNote(cmd: Note) { let t = Tally.create(seen: cmd.seen) }
+      criterion Every of Task = this.title != ""
+      workflow nightly {
+        on(e: Fell) { let ts = Task.all(Every)  send Note { seen: ts.count } }
+      }
+    }
+  }
+  api ChoresApi has routes(of: Chores)
+  storage pg { type: postgres }
+  resource choresState { for: Chores, kind: state, use: pg }
+  timerSource night { for: Fell, every: 1s }
+  deployable d { platform: node contexts: [Chores] dataSources: [choresState] serves: ChoresApi auth: required port: 4000 }
+}
+
+language Domain {
+  term Task { plural: Tasks }
+  term Tally { plural: Tallies }
+}

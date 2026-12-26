@@ -8,7 +8,7 @@
 // wrapper's steps, the call shape, and the gate step (exercised through
 // synthetic IR — a handler cannot declare a gate yet).
 
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
@@ -62,9 +62,14 @@ describe("node hand-written handler wrapper", () => {
     // The call is `(request, ctx)`: the record local, then the context object
     // whose repositories sit on the transaction handle and its deferred dispatcher.
     expect(dispatch).toContain("await placeOrderImpl(cmd, ctx)");
-    expect(dispatch).toContain("orders: new OrderRepository(ambientWork(tx, deferredEvents))");
-    // The query holds no transaction: its repositories sit on the request handle.
-    expect(dispatch).toContain("orders: new OrderRepository(ambientWork(db, events))");
+    const work = (over: string, member: string): RegExp =>
+      new RegExp(
+        `const (\\w+) = ambientWork\\(${over}\\);\\n[^\\n]*\\n${member} *repositories: \\{ orders: new OrderRepository\\(\\1\\)`,
+      );
+    expect(dispatch).toMatch(work("tx, deferredEvents", " *work(?:: \\1)?,\\n"));
+    // The query holds no transaction: its repositories sit on the request handle, and it
+    // is handed no `work`.
+    expect(dispatch).toMatch(work("db, events", ""));
     const routes = file(files, /\/api\/routes\.ts$/);
     expect(routes).toContain("await dispatchPlace(db, events, cmd");
     // The route imports the dispatch, not the impl of a dispatched handler.
@@ -252,10 +257,12 @@ language Domain { term Order { plural: Orders } }
     const stub = new Set(errorsIn(files, [at]));
     return errorsIn(new Map(files).set(path, text), [at]).filter((e) => !stub.has(e));
   };
-  const body = (name: string, answer: string): string => `import { Order } from "./order";
-import type { ${name}Ctx, ${name}Request, ${name}Result } from "./${name.toLowerCase()}-handler-contract";
+  const body = (
+    name: string,
+    answer: string,
+  ): string => `import type { ${name}Ctx, ${name}Request, ${name}Result } from "./${name.toLowerCase()}-handler-contract";
 export async function ${name.toLowerCase()}Impl(request: ${name}Request, ctx: ${name}Ctx): Promise<${name}Result> {
-  const order: Order = await ctx.repositories.orders.getById(request.id);
+  const order = await ctx.repositories.orders.getById(request.id);
   return ${answer};
 }
 `;
@@ -288,5 +295,97 @@ export async function datedImpl(_request: DatedRequest, _ctx: DatedCtx): Promise
     expect(route.join("\n")).toMatch(
       /TS2322 .*'\{ at: string; \}'.*'Slip'[\s\S]*await datedImpl\(/,
     );
+  });
+});
+
+// The generated types of `ctx`: what a hand-written body can and cannot do with a row.
+describe("a hand-written body changes a row through the gated functions alone", () => {
+  const MODEL = `
+system S {
+  roles { agent lead }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain M { context C has handlers {
+    aggregate Order is optimisticallyConcurrent {
+      code: string
+      tags: string[]
+      create(code: string, tags: string[]) requires currentUser.role == agent { }
+      operation ship(carrier: string) requires currentUser.role == agent { code := carrier }
+      destroy requires currentUser.role == lead { }
+    }
+    commandHandler ByHand(id: Order id) extern;
+    queryHandler Look(id: Order id): string extern;
+  } }
+  api Api has routes(of: M) {
+    route POST "/by-hand/{id}" -> C.ByHand
+    route GET "/look/{id}" -> C.Look
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000, auth: required }
+}
+language Domain { term Order { plural: Orders } }
+`;
+  let files: Map<string, string>;
+  beforeAll(async () => {
+    files = await generateSystemFiles(MODEL);
+  });
+  const errorsOf = (handler: "ByHand" | "Look", lines: string): string => {
+    const kebab = handler === "ByHand" ? "by-hand" : "look";
+    const fn = handler === "ByHand" ? "byHand" : "look";
+    const path = `api/c/${kebab}-handler-impl.ts`;
+    expect(files.has(path), path).toBe(true);
+    const text = `import { destroyOrder, newOrder, shipOrder } from "./order.gates";
+import type { ${handler}Ctx, ${handler}Request, ${handler}Result } from "./${kebab}-handler-contract";
+export async function ${fn}Impl(request: ${handler}Request, ctx: ${handler}Ctx): Promise<${handler}Result> {
+  const { orders } = ctx.repositories;
+  const order = await orders.getById(request.id);
+  void [destroyOrder, newOrder, shipOrder];
+  ${lines}
+  ${handler === "Look" ? "return order.code;" : ""}
+}
+`;
+    return errorsIn(new Map(files).set(path, text), [path]).join("\n");
+  };
+
+  it.each([
+    ["ships", `await orders.save(await shipOrder(ctx.work, order, "DHL"));`],
+    ["creates", `await orders.insert(await newOrder(ctx.work, { code: "a", tags: [] }));`],
+    ["removes", `await orders.remove(await destroyOrder(ctx.work, order));`],
+    ["reads", `const all = await orders.findManyByIds([order.id]); void all[0]?.code;`],
+  ])("%s", (_what, lines) => {
+    expect(errorsOf("ByHand", lines)).toBe("");
+  });
+
+  it.each([
+    ["the operation on the row", `order.ship("DHL");`, "TS2339"],
+    ["a field", `order.code = "x";`, "TS2540"],
+    ["a list", `order.tags.push("x");`, "TS2339"],
+    ["a loaded row saved", `await orders.save(order);`, "TS2345"],
+    ["a loaded row inserted", `await orders.insert(order);`, "TS2345"],
+    ["a loaded row removed", `await orders.remove(order);`, "TS2345"],
+    ["a made-up row saved", `await orders.save({ ...order });`, "TS2345"],
+    ["an act nobody awaited", `await orders.save(shipOrder(ctx.work, order, "DHL"));`, "TS2345"],
+    [
+      "a new row saved",
+      `await orders.save(await newOrder(ctx.work, { code: "a", tags: [] }));`,
+      "TS2345",
+    ],
+    ["a delete by id", `await orders.delete(order.id);`, "TS2339"],
+    ["another caller", `await shipOrder({ caller: ctx.work.caller }, order, "DHL");`, "TS2345"],
+    ["a transaction of its own", `await ctx.work.transaction(async () => {});`, "TS2339"],
+  ])("refuses %s", (_what, lines, code) => {
+    expect(errorsOf("ByHand", lines)).toContain(code);
+  });
+
+  it("lets a query read", () => {
+    expect(errorsOf("Look", "")).toBe("");
+  });
+
+  it.each([
+    ["act", `await newOrder(ctx.work, { code: "a", tags: [] });`, "'work' does not exist"],
+    ["store", `await orders.save(order);`, "'save' does not exist"],
+  ])("does not let a query %s", (_what, lines, error) => {
+    expect(errorsOf("Look", lines)).toContain(error);
   });
 });

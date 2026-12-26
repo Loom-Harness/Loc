@@ -1,0 +1,76 @@
+// A permission query over a row the caller may read but not write.  An auditor reads
+// every case of the tenant and writes none, so `POST …/remark` answers 404 for it
+// and `can c.remark(…)` answers false, whatever the operation's own gates say.
+// The scaffolded query and a hand-written one answer alike.
+system CanWriteScope {
+  roles { admin auditor }
+  user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Care {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == admin }
+    }
+    context Cases has handlers, multitenancy {
+      aggregate Case has crud {
+        title: string
+        closed: bool managed = false
+        operation remark(text: string) when !closed { title := text }
+        operation close() { closed := true }
+      }
+      policy {
+        allow local on Case when currentUser.role == admin
+        allow write local on Case when currentUser.role == admin
+        allow local on Case when currentUser.role == auditor
+      }
+      payload Doors { remark: bool  close: bool }
+      queryHandler DoorsOf(id: Case id): Doors {
+        let c = Case.get(id)
+        return Doors { remark: can c.remark("x"), close: can c.close() }
+      }
+    }
+  }
+  api CareApi has routes(of: Care) {
+    route GET "/cases/{id}/doors" -> Cases.DoorsOf
+  }
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource casesState { for: Cases, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Cases]
+    dataSources: [directoryState, casesState]
+    serves: CareApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a permission query answers no where the write answers not found" against d {
+    as { id: "ann", tenantId: "acme", role: "admin" }
+    let c = CareApi.createCase(title: "Leak")
+    expect(CareApi.canRemarkCase(id: c.id).allowed).toBe(true)
+    expect(CareApi.doorsOf(id: c.id).remark).toBe(true)
+    expect(CareApi.doorsOf(id: c.id).close).toBe(true)
+
+    as { id: "bea", tenantId: "acme", role: "auditor" }
+    expect(CareApi.getCaseById(id: c.id).title).toBe("Leak")
+    expect(CareApi.canRemarkCase(id: c.id).allowed).toBe(false)
+    expect(CareApi.doorsOf(id: c.id).remark).toBe(false)
+    expect(CareApi.doorsOf(id: c.id).close).toBe(false)
+    expect(CareApi.remarkCase(id: c.id, text: "Drip")).toThrow(404)
+
+    // The gate still counts for a caller who may write the row.
+    as { id: "ann", tenantId: "acme", role: "admin" }
+    CareApi.closeCase(id: c.id)
+    expect(CareApi.canRemarkCase(id: c.id).allowed).toBe(false)
+    expect(CareApi.doorsOf(id: c.id).close).toBe(true)
+
+    // A row the caller cannot read stays not found.
+    as { id: "cy", tenantId: "globex", role: "admin" }
+    expect(CareApi.canRemarkCase(id: c.id)).toThrow(404)
+  }
+}
+
+language Domain { term Case { plural: Cases }  term Org { plural: Orgs } }
