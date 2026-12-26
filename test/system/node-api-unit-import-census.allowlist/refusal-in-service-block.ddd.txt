@@ -1,0 +1,3 @@
+refusal-in-service-block.ddd d/shop-api/order.routes.ts repository shop/order.repository
+refusal-in-service-block.ddd d/shop-api/routes.ts host-schema host/schema
+refusal-in-service-block.ddd d/shop-api/routes.ts repository shop/order.repository
