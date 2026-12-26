@@ -1,0 +1,3 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#7b8da19c98 :: ir-differs": {"n": 2, "why": "the walker calls of the page (DataGrid / Column): a builder call lowers to a component record, the pass types it a slot"}
+}

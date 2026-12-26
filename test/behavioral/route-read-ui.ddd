@@ -92,7 +92,7 @@ system RouteReadUiSystem {
         Field { "Chosen", bind: chosen, testid: "seat-chosen" },
         Button { "By text", onClick: byText, testid: "seat-by-text" },
         Button { "By state", onClick: byState, testid: "seat-by-state" },
-        Table { rows: SeatApi.listSeats(page: 1, pageSize: 50), testid: "seat-table",
+        Table { rows: SeatApi.listSeats(page: 1, pageSize: 50), key: o => o.name, testid: "seat-table",
           Column { "Name", o => Text { o.name } },
           Column { "Where", o => match { o.row == 0 => Badge { "front" }, else => Text { "back" } } },
           Column { "Side", o => o.row > 1 ? Badge { "far" } : Text { "near" } }

@@ -149,3 +149,23 @@ test("a grid whose list fails on a later page says so, and shows no shorter tabl
   await expect(page.getByText("The list could not be read")).toBeVisible();
   await expect(page.getByTestId("widget-grid")).toHaveCount(0);
 });
+
+test("a grid over a paged handler's read holds every row the read finds", async ({ page }) => {
+  await page.goto("/ranked-grid");
+  const grid = page.getByTestId("ranked-grid");
+  // Ranks 100 to 999: 900 rows, two pages of the walk.
+  await expect(grid).toContainText("Page 1 of 36");
+  const rank = grid.locator("tbody tr").first().locator("td").nth(1);
+  const sort = grid.getByRole("button", { name: /^Rank/ });
+  await sort.click();
+  await expect(rank).toHaveText(String(TOTAL - 1));
+  await sort.click();
+  await expect(rank).toHaveText("100");
+});
+
+test("a grid over a paged handler's read says so when a later page fails", async ({ page }) => {
+  await page.route(/[?&]page=2(&|$)/, (r) => r.fulfill({ status: 500, body: "{}" }));
+  await page.goto("/ranked-grid");
+  await expect(page.getByText("The ranking could not be read")).toBeVisible();
+  await expect(page.getByTestId("ranked-grid")).toHaveCount(0);
+});

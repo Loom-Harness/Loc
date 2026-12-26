@@ -52,15 +52,9 @@ export const messages = {
     `phoenixLiveView frontend — a LiveView store is a server-side per-process struct ` +
     `with no browser storage, and URL state is owned by the page's \`handle_params\`. ` +
     `Use \`persist: memory\` here; the persistence tiers ship on the SPA frontends.`,
-  // `loom.store-lifetime-target-unsupported` is FIELD-SCOPED ONLY now.  The
-  // platform-wide arm (a frontend whose store emitter ignored `persist:` and
-  // built an in-memory store regardless) is gone with its last entry: the
-  // ladder ships on every frontend — the four JS store builders, feliz
-  // (`generator/feliz/store-persist.ts`) and flutter
-  // (`generator/flutter/store-persist.ts`).  What survives on those last two is
-  // narrower: persistence there crosses an UNTYPED boundary per FIELD, so a
-  // field type with no total conversion in that language's codec still can't
-  // ride it, and would be silently dropped from the stored state.
+  // `loom.store-lifetime-target-unsupported` is about one FIELD: on feliz and
+  // flutter a stored value crosses an untyped boundary per field, so a type with
+  // no total conversion there would be dropped from the stored state.
   "loom.store-lifetime-target-unsupported#field": (p: {
     where: unknown;
     name: unknown;

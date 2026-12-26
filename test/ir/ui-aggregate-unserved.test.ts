@@ -256,7 +256,7 @@ language Domain { term Seat { plural: Seats } }
 
   it("still refuses a form on an operation the api does not route", async () => {
     const page = `page P(id: Seat id) { route: "/p/:id" body: DestroyForm { A.destroySeat } }`;
-    expect(await errors(page)).toEqual(["loom.destroy-form-of-unresolved"]);
+    expect(await errors(page)).toEqual(["loom.api-call-unknown-operation"]);
   });
 
   it("still refuses a form that names the aggregate, which no route is known for", async () => {

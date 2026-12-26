@@ -10,6 +10,8 @@
 // body cannot drift.  One that no module exports is declared here.
 // ---------------------------------------------------------------------------
 
+import { PAGE_WINDOW } from "../../ir/plan/grid-read.js";
+import { PAGED_MAX_PAGE_SIZE } from "../../ir/stdlib/generics.js";
 import type { PageApiSent, TypeIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
@@ -17,7 +19,7 @@ import { upperFirst } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { declareLocals } from "../_imports/ts.js";
 import type { FrontendField } from "./aggregate-model.js";
-import { unionMemberSchema, zodForResponse } from "./api-module.js";
+import { everyPage, unionMemberSchema, zodForResponse } from "./api-module.js";
 import { takeMoneyPropImport } from "./component-prop-type.js";
 
 /** One route a page reads. */
@@ -27,11 +29,20 @@ export interface RouteRead {
   path: string;
   params: readonly { name: string; location: "path" | "query"; wire: string }[];
   returnType: TypeIR;
+  /** A page binds the route's one answer (`use<OperationId>`). */
+  once: boolean;
+  /** A grid binds every row of the paged route (`use<OperationId>Rows`). */
+  everyRow: boolean;
 }
 
 /** The hook a route read binds: `use<OperationId>`. */
 export function routeHookName(operationId: string): string {
   return `use${upperFirst(operationId)}`;
+}
+
+/** The hook that walks the pages of a paged route and holds every row. */
+export function routeRowsHookName(operationId: string): string {
+  return `${routeHookName(operationId)}Rows`;
 }
 
 /** One write a page's `match await` sends that no aggregate module has a hook
@@ -136,13 +147,14 @@ export function buildRoutesApiModule(
   for (const r of reads) {
     const schema = answerSchema(r.returnType, scope);
     names.use(schema, undefined, r.operationId);
-    const signature = r.params
-      .map((p) =>
-        p.location === "path"
-          ? `${p.name}: string | undefined`
-          : `${p.name}?: string | number | boolean | null`,
-      )
-      .join(", ");
+    const signatureOf = (params: RouteRead["params"]): string =>
+      params
+        .map((p) =>
+          p.location === "path"
+            ? `${p.name}: string | undefined`
+            : `${p.name}?: string | number | boolean | null`,
+        )
+        .join(", ");
     const pathParams = r.params.filter((p) => p.location === "path");
     const queryParams = r.params.filter((p) => p.location === "query");
     const template = r.path.slice(API_BASE_PATH.length).replace(/\{([^}]+)\}/g, (_m, w: string) => {
@@ -152,7 +164,41 @@ export function buildRoutesApiModule(
     });
     const enabled =
       pathParams.length > 0 ? pathParams.map((p) => `!!${p.name}`).join(" && ") : "true";
-    body.push(`export function ${routeHookName(r.operationId)}(${signature}) {`);
+    const searchOf = (value: (name: string) => string): string =>
+      `new URLSearchParams([${queryParams
+        .map((p) => `[${JSON.stringify(p.wire)}, ${value(p.name)}] as const`)
+        .join(
+          ", ",
+        )}].flatMap(([k, v]) => (v == null ? [] : [[k, String(v)] as [string, string]]))).toString()`;
+    if (r.everyRow) {
+      const own = r.params.filter((p) => !PAGE_WINDOW.includes(p.name));
+      const window = (name: string): string =>
+        name === "pageSize" ? String(PAGED_MAX_PAGE_SIZE) : name;
+      body.push(
+        `/** Every row the read finds, for a grid: it sorts and filters in the browser. */`,
+        `export function ${routeRowsHookName(r.operationId)}(${signatureOf(own)}) {`,
+        `  return useQuery({`,
+        `    queryKey: [${["route", r.operationId, "rows"]
+          .map((k) => JSON.stringify(k))
+          .concat(own.map((p) => p.name))
+          .join(", ")}],`,
+        `    enabled: ${enabled},`,
+        `    queryFn: async () => {`,
+        `      const envelope = ${schema};`,
+        `      const search = (page: number) => ${searchOf(window)};`,
+        ...everyPage(
+          `z.infer<typeof envelope>["items"]`,
+          "envelope",
+          `${template}?\${search(page)}`,
+        ),
+        `    },`,
+        `  });`,
+        `}`,
+        "",
+      );
+    }
+    if (!r.once) continue;
+    body.push(`export function ${routeHookName(r.operationId)}(${signatureOf(r.params)}) {`);
     body.push(`  return useQuery({`);
     body.push(
       `    queryKey: ["route", ${JSON.stringify(r.operationId)}, ${r.params.map((p) => p.name).join(", ")}],`,
@@ -160,13 +206,7 @@ export function buildRoutesApiModule(
     body.push(`    enabled: ${enabled},`);
     body.push(`    queryFn: async () => {`);
     if (queryParams.length > 0) {
-      body.push(
-        `      const search = new URLSearchParams([${queryParams
-          .map((p) => `[${JSON.stringify(p.wire)}, ${p.name}] as const`)
-          .join(
-            ", ",
-          )}].flatMap(([k, v]) => (v == null ? [] : [[k, String(v)] as [string, string]]))).toString();`,
-      );
+      body.push(`      const search = ${searchOf((name) => name)};`);
       body.push(
         `      const response = await api.get(\`${template}\${search ? \`?\${search}\` : ""}\`);`,
       );

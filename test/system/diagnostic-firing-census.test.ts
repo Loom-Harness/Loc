@@ -1550,6 +1550,23 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
   deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
 }`,
+  // A hand-written handler whose route takes the page from its path: a grid
+  // cannot walk its pages.
+  "loom.datagrid-paged-read": `
+system S {
+  subdomain D { context C has handlers {
+    aggregate Order has crud { name: string qty: int }
+    criterion Big of Order = this.qty > 1
+    query BigPage { page: int? pageSize: int? }
+    queryHandler BigPage(q: BigPage): Order paged extern;
+  } }
+  api Api { route GET "/big/{page}" send C.BigPage }
+  ui App { page M { route: "/m" body: DataGrid { rows: Api.bigPage(), Column { "N", o => o.name } } } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 4000 }
+  deployable web { platform: web targets: api ui: App { Api: api } design: mantine port: 3000 }
+}`,
   "loom.datasource-context-unlisted": topology(
     "deployable api2 { platform: node contexts: [Orders] dataSources: [st, other] port: 3002  serves: none }",
     { secondContext: true },
@@ -4274,6 +4291,26 @@ system S {
     "    } }\n" +
     "}",
 
+  "loom.removed-table-key-expr": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string  price: money }
+  } }
+  api Api has routes(of: Sub)
+  ui WebApp {
+    page Home {
+      route: "/"
+      body: QueryView {
+        of: Api.Thing.all(1, 5),
+        data: rows => Table { rows: rows, keyExpr: "row.name", Column { "Name", o => Text { o.name } } }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { Api: api } port: 3001 }
+}`,
   // The `|` union spelling is the point of this fixture, so keep it as written.
   // The removed system-level tenancy line.
   "loom.removed-tenancy-by": `
@@ -5196,6 +5233,28 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
+}`,
+
+  // A row key is text, a whole number, an enum value or an id: money is none.
+  "loom.table-key-invalid": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string  price: money }
+  } }
+  api Api has routes(of: Sub)
+  ui WebApp {
+    page Home {
+      route: "/"
+      body: QueryView {
+        of: Api.Thing.all(1, 5),
+        data: rows => Table { rows: rows, key: r => r.price, Column { "Name", o => Text { o.name } } }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { Api: api } port: 3001 }
 }`,
 
   // A `Table` binding the rows of a paged read, with no pager: the rows after

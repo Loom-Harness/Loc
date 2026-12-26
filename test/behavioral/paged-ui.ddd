@@ -15,7 +15,8 @@
 
 system PagedUiSystem {
   subdomain Catalog {
-    context Catalog has handlers {
+    context Catalog has handlers, pagedHandler(of: RankedFrom) {
+      criterion RankedFrom(min: int) of Widget = this.rank >= min
       aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         rank: int
@@ -23,7 +24,7 @@ system PagedUiSystem {
     }
   }
 
-  api CatalogApi has routes(of: Catalog)
+  api CatalogApi has routes(of: Catalog), pagedRoute(of: RankedFrom)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
 
@@ -53,6 +54,18 @@ system PagedUiSystem {
             Column { "Name", o => o.name, sortable: true, filterable: true },
             Column { "Rank", o => o.rank, sortable: true }
           }
+        }
+      }
+    }
+    // The same over a paged handler's read, whose own parameter is kept.
+    page RankedGrid {
+      route: "/ranked-grid"
+      body: QueryView {
+        of: CatalogApi.listWidgetByRankedFrom(min: 100),
+        error: Alert { "The ranking could not be read" },
+        data: rows => DataGrid { rows: rows, pageSize: 25, testid: "ranked-grid",
+          Column { "Name", o => o.name, filterable: true },
+          Column { "Rank", o => o.rank, sortable: true }
         }
       }
     }

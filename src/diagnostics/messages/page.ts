@@ -319,6 +319,9 @@ export const messages = {
     `the first page cannot be reached.  Write the paged form: declare page state, pass it to the ` +
     `read, add \`paged: true\` to the \`QueryView\`, and give the table ` +
     `\`rows: ${p.rows}.items, page: pageNum, serverPaged: true, totalPages: ${p.rows}.totalPages\`.`,
+  "loom.table-key-invalid": (p: { got: unknown }) =>
+    `\`key:\` tells one row from another, so it is a lambda that reads a string, a whole number, ` +
+    `an enum value or an id off the row (\`key: r => r.code\`); this one is ${p.got}.`,
   "loom.table-paged-read#direct": (p: { read: unknown }) =>
     `\`${p.read}\` answers one page of rows, and this \`Table\` has no pager, so the rows after ` +
     `the first page cannot be reached.  Read it in a \`QueryView\` and page the table there: ` +
@@ -432,6 +435,11 @@ export const messages = {
     `one: \`aggregate ${p.name} has crud { … }\`, or an explicit \`destroy { }\` member on ` +
     `\`${p.name}\`.  (\`of:\` names the aggregate TYPE, never a record instance or a lambda ` +
     `binding — the record comes from the page's \`:id\` route param.)`,
+  "loom.datagrid-paged-read": (p: { read: unknown }) =>
+    `\`${p.read}\` answers one page of rows and its route takes no \`page\` and \`pageSize\` query ` +
+    `parameters, so this \`DataGrid\` could never load the rest: it would sort and filter the first ` +
+    `page as if it were all.  Let the route take both, or show the rows in a paged \`Table\` ` +
+    `(\`serverPaged: true\`, \`totalPages: rows.totalPages\`).`,
   "loom.datagrid-selection-not-state": (p: { where: unknown; where2: unknown; label: unknown }) =>
     `DataGrid 'selection:' must name a \`string[]\` field declared in this ` +
     `${p.where2}'s \`state { }\` block, but ${p.label} ` +

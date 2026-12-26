@@ -84,6 +84,7 @@ loom.cross-tenant-rung-ungated
 loom.cross-tenant-write
 loom.crud-hard-delete
 loom.current-user-needs-auth-ui
+loom.datagrid-paged-read
 loom.datasource-context-unlisted
 loom.datasource-duplicate
 loom.datasource-multiple-storages
@@ -386,6 +387,7 @@ loom.removed-retrieval-where-colon
 loom.removed-scaffold
 loom.removed-string-permission
 loom.removed-string-role
+loom.removed-table-key-expr
 loom.removed-tenancy-by
 loom.removed-ui-api-param
 loom.removed-timer-clause
@@ -496,6 +498,7 @@ loom.store-lifetime-target-unsupported
 loom.string-dollar-placeholder
 loom.sub-primitive-misplaced
 loom.table-filter-server-paged
+loom.table-key-invalid
 loom.table-paged-read
 loom.target-unsupported
 loom.targets-misplaced

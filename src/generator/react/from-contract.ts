@@ -1,5 +1,6 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
+import { gridRouteRead } from "../../ir/plan/grid-read.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
 import { replacesShell } from "../../ir/plan/page-frame.js";
 import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
@@ -964,12 +965,21 @@ function routeReadsOf(ui: UiIR): RouteRead[] {
     const i = (e.argNames ?? []).indexOf("href");
     if (i >= 0) links.add(e.args[i]!);
   });
+  // The reads a grid takes whole, bound by the hook that walks the pages.
+  const whole = new Set<ExprIR>();
+  forEachUiExpr(ui, ({ expr: e }) => {
+    const read = gridRouteRead(e);
+    if (read) whole.add(read);
+  });
   const reads = new Map<string, RouteRead>();
   forEachUiExpr(ui, ({ expr: e }) => {
     if (e.kind !== "call" || e.callKind !== "page-api-op" || links.has(e)) return;
     const op = e.pageApiOp;
     if (op.kind !== "route" || op.method !== "GET" || !op.responseType) return;
+    const seen = reads.get(op.operationId);
     reads.set(op.operationId, {
+      once: seen?.once === true || !whole.has(e),
+      everyRow: seen?.everyRow === true || whole.has(e),
       operationId: op.operationId,
       path: op.path,
       params: op.params.map((p) => ({
