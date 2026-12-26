@@ -14,7 +14,7 @@ import { classifyPage } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { PACK_FAMILY_FACTS, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
 import { emissionSink } from "../../util/emission-sink.js";
-import { humanize, kebabFile, lowerFirst, snake, upperFirst } from "../../util/naming.js";
+import { humanize, kebabFile, lowerFirst, snake } from "../../util/naming.js";
 import {
   BASELINE_SECURITY_HEADERS,
   HSTS_HEADER,
