@@ -27,14 +27,15 @@ import { build, transform } from "esbuild";
 import { execFileSync, fork } from "node:child_process";
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, fileProbesOf, otherTenantCredentials, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
+import { AUTHZ_LADDERS, declaresE2e, featureCases, fileProbesOf, sharedSystemCases } from "./cases.mjs";
 import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 const { OUTBOX_PENDING_PREDICATE } = await import(new URL("../../out/util/channels.js", import.meta.url).href);
 import { authzLadderTail, makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
+import { signIns } from "./principals.mjs";
 import {
   MIGRATOR_IMPORT,
   SCHEMA_AGREEMENT_IMPORT,
@@ -51,6 +52,7 @@ import { runTenantGateChecks } from "./tenant-gate.mjs";
 import { runTestMemberHookChecks } from "./test-member-hook.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runClosedOrgChecks } from "./closed-org.mjs";
+import { runRouteMatchChecks } from "./route-match.mjs";
 import { runHandlerHistoryChecks } from "./handler-history.mjs";
 import { runCallerCopyRenameChecks } from "./caller-copy-rename.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
@@ -64,6 +66,8 @@ import { runFoldConcurrencyChecks } from "./fold-concurrency.mjs";
 import { runSaveAfterDeleteChecks } from "./save-after-delete.mjs";
 import { runSeedRefusedChecks } from "./seed-refused.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
+import { runEventlogDestroyChecks } from "./eventlog-destroy.mjs";
+import { runTimerPrincipalChecks } from "./timer-principal.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
 import { runSaveOutboxChecks } from "./save-outbox-atomic.mjs";
 import { runReactorEmitChecks } from "./reactor-emits.mjs";
@@ -86,6 +90,8 @@ import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
 // this leg relied on it being on by default, so it now opts in explicitly.
 optInTestReset();
+// The generated `/openapi.json` answers a scrape credential only.
+process.env.SCRAPE_TOKEN ??= "behavioural-scrape";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -144,7 +150,7 @@ function bootOptions(options) {
 }
 
 /** Synthesise the per-case boot+run entry (bundled by esbuild). */
-function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, authMode, bearerToken, unauthorizedToken, authzLadder, seedFile, fileProbes, channelBoot, outboxDrain, inProcessInfra }) {
+function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, caller, authzLadder, seedFile, fileProbes, channelBoot, outboxDrain, inProcessInfra }) {
   // The databases of a deployable that keeps state in several (empty for one).
   const dbNames = databasesOfDeployable(deplDir);
   const extraDbs = dbNames.slice(1).map((name, i) => ({ name, pg: `__pg${i + 1}`, db: `__db${i + 1}` }));
@@ -153,40 +159,12 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
   // (host/index.ts) registers a verifier before serving — but we boot via
   // `createApp` (host/app.ts), which does NOT, so `verifyUserOrThrow` would
   // throw "No user verifier is registered".  Re-register the SAME verifier the
-  // generated boot module would, matched to the auth flavour:
-  //   • devstub — no `auth {}` block: re-register the dev-stub (accept every
-  //     request as a built-in admin; merge base64-`x-dev-claims` over it),
-  //     so the E2E_DEV_CLAIMS principal resolves exactly as it does at runtime.
-  //   • oidc — an `auth {}` block: register the generated OIDC verifier
-  //     unchanged (validates the bearer JWT against the issuer's JWKS).  The
-  //     mock issuer (oidc-mock.mjs) + OIDC_ISSUER env stand in for Keycloak;
-  //     the bearer token is forwarded via E2E_BEARER_TOKEN.  No short-circuit —
-  //     the real JWT path runs.
-  let authImport = "";
-  let authRegister = "";
-  if (authMode === "oidc") {
-    authImport = `import { registerOidcVerifier } from ${J(join(deplDir, "platform", "auth", "oidc.ts"))};`;
-    authRegister = "registerOidcVerifier();";
-  } else if (authMode === "devstub") {
-    // The GENERATED registrar, not a copy of it (#2548).  This used to inline
-    // its own verifier whose identity was a fixed
-    // `{ id, tenantId: "admin" }` — a principal no backend produces: the
-    // generated stub fills the DECLARED `user { … }` shape, so on `auth-simple`
-    // (`user { id  role }`) the harness answered `tenantId` and dropped `role`.
-    // Every `/api/auth/me` this leg records is the oracle for the other four,
-    // so a hand-copied identity means the answer key is fiction.  Importing
-    // `platform/auth/dev-stub.ts` — the module `host/index.ts` itself calls — makes the boot
-    // path the harness takes and the boot path a real deployment takes register
-    // the same thing, the way the OIDC arm above already does.
-    authImport = `import { registerDevStubVerifier } from ${J(join(deplDir, "platform", "auth", "dev-stub.ts"))};`;
-    authRegister = "registerDevStubVerifier(true);";
-  }
-  const bearerEnv = bearerToken ? `, E2E_BEARER_TOKEN: ${J(bearerToken)}` : "";
-  // The authenticated-but-unauthorized credential, in this system's auth
-  // flavour (M-T9.28) — derived by the shared helper all five legs use.
-  const unauthorizedCreds = unauthorizedCredentials(authMode, unauthorizedToken);
-  // The CROSS-TENANT principal (wave-3 row 3.3): granting claims, other tenant.
-  const otherTenantCreds = otherTenantCredentials(authMode);
+  // generated boot module would: it validates each bearer token against the
+  // tier's fake issuer (oidc-mock.mjs) through discovery and JWKS.
+  const authImport = caller.signsIn
+    ? `import { registerOidcVerifier } from ${J(join(deplDir, "platform", "auth", "oidc.ts"))};`
+    : "";
+  const authRegister = caller.signsIn ? "registerOidcVerifier();" : "";
   // FIRST-BOOT SEEDS.  The generated entrypoint (host/index.ts) runs
   // `migrate` → `runSeeds` → `createApp`; booting via `createApp` skipped the
   // middle step, so a system carrying `seed` datasets started with EMPTY tables
@@ -257,13 +235,14 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
 ${recorderPreamble()}
 ${MIGRATOR_IMPORT}
 ${SCHEMA_AGREEMENT_IMPORT}
+import { servedDocumentGaps } from ${J(join(HERE, "served-document.mjs"))};
 import { loadApiTests } from ${J(join(REPO, "web/src/testing/run-api-tests.ts"))};
 import { createHarness, runTests } from ${J(join(REPO, "web/src/testing/harness.ts"))};
 import { computeVerification } from ${J(join(REPO, "src/verify/verification.ts"))};
 ${appImport}
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 ${authImport}
-${authMode === "oidc" ? `import { probeCodeFlow } from ${J(join(REPO, "test/support/oidc-code-flow.mjs"))};` : ""}
+${caller.own ? `import { probeCodeFlow } from ${J(join(REPO, "test/support/oidc-code-flow.mjs"))};` : ""}
 ${seedImport}
 ${registerImport}
 import { drizzle } from "drizzle-orm/pglite";
@@ -273,10 +252,10 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const E2E_FILE = ${J(e2eFile)};
-const DEV_CLAIMS = ${J(DEV_CLAIMS)};
+const RUNNER_BEARER = ${J(caller.bearer)};
 const AUTHZ_LADDER = ${J(authzLadder ?? null)};
-const UNAUTHORIZED_CREDS = ${J(unauthorizedCreds)};
-const OTHER_TENANT_CREDS = ${J(otherTenantCreds)};
+const UNAUTHORIZED_CREDS = ${J(caller.unauthorized)};
+const OTHER_TENANT_CREDS = ${J(caller.otherTenant)};
 const UNIT_FILES = ${J(unitFiles)};
 const TRACE_FILE = ${J(traceFile)};
 const SERVICE_SLUGS = ${J(serviceSlugs)};
@@ -309,11 +288,11 @@ export async function run() {
 
   if (E2E_FILE) {
     const compile = async (ts) => (await esbuildTransform(ts, { loader: "ts", format: "cjs" })).code;
-    const cases = await loadApiTests({ source: readFileSync(E2E_FILE, "utf8"), compile, dispatch, env: { E2E_DEV_CLAIMS: DEV_CLAIMS, TEST_RESET_TOKEN: process.env.TEST_RESET_TOKEN${bearerEnv} } });
+    const cases = await loadApiTests({ source: readFileSync(E2E_FILE, "utf8"), compile, dispatch, env: { ...${J(caller.env)}, TEST_RESET_TOKEN: process.env.TEST_RESET_TOKEN } });
     for (const r of await runTests(cases)) out.push({ tier: "api", ...r });
     // RS-9 — appended AFTER the tier so the probes never shift the ordinals the
     // golden aligns on, and so a failing tier is diagnosed on its own requests.
-    await __frameworkProbes(dispatch, { auth: ${J(authMode !== "none")}, files: ${J(fileProbes)}, filesBase: "/api" });
+    await __frameworkProbes(dispatch, { auth: ${J(caller.signsIn)}, files: ${J(fileProbes)}, filesBase: "/api" });
     // The asserting probes (the two-writer probe) settle like the tier's own tests.
     for (const r of __probeResults) out.push(r);
     // M-T9.28 / M-T9.11 — the authorization ladder, on the cases that declare
@@ -323,9 +302,16 @@ export async function run() {
     ${authzLadderTail("out")}
     // The OIDC authorization-code handshake against the fake issuer — straight
     // into app.fetch, off the recorder, so it adds no wire ordinals.
-    ${authMode === "oidc" ? `for (const r of await probeCodeFlow({ request: (p, init) => app.fetch(new Request("http://localhost:3000" + p, init)), oidc: ${J({ issuer: oidc?.issuer, principals: oidc?.principals, token: oidc?.token, idToken: oidc?.idToken })}, sessionDepth: true })) out.push(r);` : ""}
+    ${caller.own ? `for (const r of await probeCodeFlow({ request: (p, init) => app.fetch(new Request("http://localhost:3000" + p, init)), oidc: ${J({ issuer: oidc?.issuer, principals: oidc?.principals, token: oidc?.token, idToken: oidc?.idToken })}, sessionDepth: true })) out.push(r);` : ""}
   }
 
+  // The document the app serves, held against the reference its model renders.
+  {
+    const __served = await (await app.fetch(new Request("http://localhost:3000/openapi.json", { headers: { authorization: "Bearer " + process.env.SCRAPE_TOKEN } }))).json();
+    const __reference = JSON.parse(readFileSync(${J(join(deplDir, "..", "contracts", `${basename(deplDir)}.openapi.json`))}, "utf8"));
+    const __gaps = servedDocumentGaps(__served, __reference);
+    out.push({ tier: "probe", name: "the served document answers what the reference declares", status: __gaps.length === 0 ? "pass" : "fail", ...(__gaps.length === 0 ? {} : { error: __gaps.join("\\n") }) });
+  }
   const req = createRequire(import.meta.url);
   for (const uf of UNIT_FILES) {
     const built = await esbuildBuild({ entryPoints: [uf], bundle: true, format: "cjs", platform: "node", packages: "external", alias: { vitest: SHIM }, write: false, logLevel: "silent" });
@@ -478,18 +464,7 @@ async function runCase(c) {
     const serviceSlugs = readdirSync(genDir, { withFileTypes: true })
       .filter((e) => e.isDirectory() && !ARTIFACT_DIRS.has(e.name))
       .map((e) => e.name);
-    // Auth flavour drives verifier re-registration (see entrySource):
-    //   • auth/oidc.ts present → OIDC (`auth {}` block): register the real OIDC
-    //     verifier + forward a mock-issuer bearer token.
-    //   • auth/verifier.ts only → dev-stub (`auth: required`, no block).
-    //   • neither → auth-less.
-    const authMode = existsSync(join(deplDir, "platform", "auth", "oidc.ts"))
-      ? "oidc"
-      : existsSync(join(deplDir, "platform", "auth", "verifier.ts"))
-        ? "devstub"
-        : "none";
-    const bearerToken = authMode === "oidc" ? oidc?.token ?? null : null;
-    const unauthorizedToken = authMode === "oidc" ? oidc?.unauthorizedToken ?? null : null;
+    const caller = await signIns(srcPath, c.source, oidc);
     // Does this deployable mount the /files pair (M-T6.39)?  Drives the
     // file probes — see __frameworkProbes.  Same shared source predicate
     // the four cross-backend legs use, so the ORACLE and the legs comparing
@@ -537,7 +512,7 @@ async function runCase(c) {
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, "bundle.mjs");
     writeFileSync(entry, entrySource({
-      deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, authMode, bearerToken, unauthorizedToken,
+      deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, caller,
       authzLadder: AUTHZ_LADDERS[c.name] ?? null,
       seedFile, fileProbes, channelBoot: channelBoot || registryBoot || clockBoot, outboxDrain,
       inProcessInfra: clockBoot,
@@ -620,15 +595,10 @@ if (process.argv.includes("--list")) {
 /** The run-level checks below boot their own systems; the first shard owns them. */
 const runsCheck = (name) => SHARD.index === 0 && (only.length === 0 || only.includes(name));
 
-// Stand up the in-process mock OIDC issuer once if any case carries an
-// `auth {}` (OIDC) block — the `auth:` in `auth: required` is a plain marker
-// (dev-stub), the `auth {` block is the OIDC provider config.  Setting
-// OIDC_ISSUER before any generated `auth/oidc.ts` module is imported is what
-// lets its boot-time `const ISSUER = process.env.OIDC_ISSUER` capture the mock.
-if (corpus.some((c) => /\n\s*auth\s*\{/.test(c.source))) {
-  oidc = await startMockIssuer();
-  Object.assign(process.env, oidc.env, PROBE_RETURN_ENV);
-}
+// One issuer for the whole run.  Its address is in the environment before any
+// generated `auth/oidc.ts` module is imported, which reads it as it loads.
+oidc = await startMockIssuer();
+Object.assign(process.env, PROBE_RETURN_ENV);
 
 // Both tiers gate: `api` (emitted `test e2e`) and `unit` (emitted
 // aggregate `test`). A boot/infra error, or a FAILING requirement in the
@@ -687,7 +657,6 @@ for (const c of corpus) {
   }
 }
 
-await oidc?.stop();
 
 // The delivery relay's runtime checks (delivery-relay.mjs): ordering, unique
 // delivery and rollback on the generated relay, which no `test e2e` block can
@@ -726,6 +695,28 @@ if (runsCheck("consumed-fold")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// `destroy` removes an event-sourced row's stream (eventlog-destroy.mjs).
+if (runsCheck("eventlog-destroy")) {
+  process.stdout.write("\n▶ eventlog-destroy\n");
+  const checks = await runEventlogDestroyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A timer's listener runs as the system principal (timer-principal.mjs).
+if (runsCheck("timer-principal")) {
+  process.stdout.write("\n▶ timer-principal\n");
+  const checks = await runTimerPrincipalChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 if (runsCheck("delivery-relay")) {
   process.stdout.write("\n▶ delivery-relay\n");
   const checks = await runDeliveryChecks();
@@ -733,7 +724,7 @@ if (runsCheck("delivery-relay")) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
   }
-  deliveryFailed = checks.length === 0 || checks.some((c) => !c.ok) ? 1 : 0;
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
 // A publish ahead of the broker connection waits for it (redis-publish-ready.mjs).
@@ -837,6 +828,18 @@ if (runsCheck("test-member-hook")) {
 if (runsCheck("closed-org")) {
   process.stdout.write("\n▶ closed-org\n");
   const checks = await runClosedOrgChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// Which route's rule a request is held to (route-match.mjs), with no token and
+// with one, which a `test e2e` block's one signed-in principal cannot tell.
+if (runsCheck("route-match")) {
+  process.stdout.write("\n▶ route-match\n");
+  const checks = await runRouteMatchChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

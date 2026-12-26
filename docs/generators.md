@@ -103,7 +103,7 @@ which carry no row there.
 | `contains` (collection) | Drizzle table with `parent_id` FK; auto-loaded in repo | EF owned-collection; auto-loaded by tracker | Sub-table on detail; not editable in the create form |
 | `X id[]` (reference collection) | Auto-derived many-to-many **join table** (composite PK enforces set semantics); save diff-syncs join rows, `.contains(param)` lowers to an `inArray` subquery against the join table. The join table is just the composite key — no `ordinal` column; reads come back sorted by target id — see "What the generators don't do" below. | EF Core join entity + `DbSet<JoinEntity>` (composite PK); `GetByIdAsync` loads via the join entity, `SaveAsync` diff-syncs, `.contains(param)` lowers to `_db.<JoinDbSet>.Any(...)`. (Phoenix/Ecto backend: a `many_to_many` association through the `<join>` table + the id-array wire shape projected from the loaded association, set on create/update via `put_assoc`; `.contains` lowers to an `EXISTS` subquery against the join table.) | `X id[]` appears in the wire shape as `string[]`; populated/displayed via the response, but no first-class editor yet |
 | `derived` | Getter that calls into the expression | Computed property that calls into the expression | Read-only field on detail; included in the response Zod schema |
-| `invariant` | Private `_assertInvariants()` called at the end of every mutator | Private `AssertInvariants()` called at the end of every mutator | (enforced server-side; surfaces as 422 in the UI) |
+| `invariant` | Private `_assertInvariants()` called at the end of every mutator | Private `AssertInvariants()` called at the end of every mutator | (enforced server-side; a create or an update surfaces it as 422 in the UI) |
 | `provenanced` property | `domain/provenance.ts` SDK + `recordTrace(...)` after each write; `ddd snapshot` captures rule snapshots to `provenance/*.json` | `Domain/Common/ProvLineage.cs` SDK + inline lineage capture after each write; co-located `<field>_provenance` jsonb column; `provenance_records` flushed in the EF save transaction; current lineage exposed on `<Agg>Response`. **Elixir** emits the same shape — the `<App>.Provenance` SDK (process-dictionary trace buffer + `flush/1`), a co-located `<field>_provenance` jsonb column, inline capture at each named-op write site, and a `provenance_records` flush inside the save `Repo.transaction`. | (n/a — wire shape unaffected) |
 | `function` | Private method on the aggregate / part class | Private expression-bodied member | (server-only) |
 | `operation` | Public method (or private if marked) that enforces preconditions, mutates state, queues events, and re-asserts invariants | Same shape; visibility honoured | Mantine button on the detail page; opens a modal whose form binds to `<Op>Request`; submit calls `use<Op><Agg>()` |
@@ -164,7 +164,8 @@ it; a deployable that serves no api puts them in `api/`.  The routes themselves
 are mounted from each api's `routes.ts`.  The layout is decided in
 one module, `src/generator/typescript/layout.ts`.
 
-- `save(aggregate)` — upsert root, diff-sync each contained collection
+- `insert(row)` and `save(row)` — insert the root of a new row, or update that of a
+  stored one (a save never inserts), diff-sync each contained collection
   (insert new + update existing + delete removed) **and each
   reference-collection join table** (delete removed pairs; upsert
   current pairs carrying their `ordinal` position so reorders persist)

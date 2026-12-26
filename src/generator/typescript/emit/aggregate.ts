@@ -10,6 +10,7 @@ import {
 } from "../../../ir/enrich/wire-projection.js";
 import { aggregateImportedFields } from "../../../ir/plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
+import { invariantBreakIsDefect } from "../../../ir/plan/invariant-answer.js";
 import { unprintedMembers } from "../../../ir/plan/mask-points.js";
 import { type FoldRowZero, foldStart } from "../../../ir/plan/projection-fold.js";
 import { snapshottedAggregates } from "../../../ir/plan/snapshot.js";
@@ -29,8 +30,7 @@ import type {
   StmtIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
-import { aggregateUsesMoney } from "../../../ir/types/loom-ir.js";
-import { isConstantDefault } from "../../../ir/util/constant-default.js";
+import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { disallowedDetail } from "../../../ir/util/denial-detail.js";
 import { readsRepository } from "../../../ir/util/in-app-exists.js";
@@ -43,18 +43,16 @@ import {
   operationBodyUsesCurrentUser,
 } from "../../../ir/util/op-gates.js";
 import { stmtHasProv } from "../../../ir/util/prov-id.js";
-import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
-import { walkExprDeep } from "../../../ir/util/walk.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
-import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { isServerSourcedDefault } from "../../_frontend/server-default.js";
 import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
 import { domainFloorCode, nodeRulePointer } from "../../_i18n/domain-floor.js";
 import { floorRuleText } from "../../_i18n/rule-text.js";
+import { spellMarkers } from "../../_imports/symbol.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { numericEncode } from "../../_numeric/target.js";
 import { provenancedEntries } from "../../_payload/provenanced-wire.js";
@@ -63,24 +61,32 @@ import { constructionSeededFields } from "../../construction-default.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { TS_NUMERIC } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
-import { renderTsExpr, renderTsType } from "../render-expr.js";
-import { domainTypeRef } from "../render-module-expr.js";
+import {
+  ownList,
+  ownListOf,
+  readOnlyListType,
+  renderTsType,
+  type TsRenderContext,
+} from "../render-expr.js";
+import { MODULE_BODY, renderModuleExpr, renderModuleType } from "../render-module-expr.js";
 import {
   declarationSubRegion,
   renderTsStatementChunks,
   renderTsStatements,
   statementExprMarks,
   statementSubRegions,
+  type TraceCtx,
 } from "../render-stmt.js";
-import { refsTsSymbol, T, TT } from "../ts-symbols.js";
+import { T, TT } from "../ts-symbols.js";
 import { tsRuleParams } from "../wire-policy-ts.js";
 import {
+  isBareCurrentUserRef,
   type PrincipalSeed,
   principalSeeds,
   stampReflectLines,
   suppliedStampsSlot,
 } from "./audit-stamp.js";
-import { observerMethodLines, observersUseCurrentUser } from "./observe.js";
+import { observerMethodLines } from "./observe.js";
 import { renderToSnapshot } from "./snapshot.js";
 
 /** One operation body's exact emitted text plus its per-statement
@@ -181,17 +187,6 @@ export function renderAggregate(
    *  (`aggregateCrossOrgEmits`). */
   crossOrg: ReadonlySet<StmtIR> = new Set(),
 ): string {
-  const valueObjectAliases = valueObjectPool(ctx).map((v) => v.name);
-  const enumAliases = enumPool(ctx).map((e) => e.name);
-  const hasProv =
-    emitProvenance &&
-    (agg.operations.some((op) => op.statements.some(stmtHasProv)) ||
-      agg.fields.some((f) => f.provenanced));
-  // Domain-injected trace lines (`value_computed`, `precondition_evaluated`)
-  // resolve the request-scoped logger via `requestLog()` from obs/als —
-  // imported here only when --trace is on, so the default artefact keeps
-  // the domain layer free of any infra import.
-  const hasDomainTrace = emitTrace;
   // Entity parts never carry operations (see `partShape`), so they never
   // contribute op fragments — only the root render call gets `opFragments`.
   const partsRendered = agg.parts.map((p) =>
@@ -206,88 +201,24 @@ export function renderAggregate(
     snapshottedAggregates(ctx).has(agg.name) ? renderToSnapshot(agg, ctx) : undefined,
     crossOrg,
   );
-  // When any aggregate op references `currentUser` we pull the User
-  // type from the auth/ package so the operation's `currentUser:
-  // User` parameter typechecks.  Files emitted under deployables
-  // without `auth: required` don't import this — and operations
-  // can't reference currentUser there because the validator gates it.
-  // Lifecycle stamps do NOT thread the principal into the domain (it is
-  // stamped persist-time in the drizzle save()), and the leading `requires`
-  // gates are hoisted to the calling handler (`src/ir/util/op-gates.ts`), so
-  // only what REMAINS of an operation body can pull the principal in here.
-  // The canonical create body reads it the same way: its factory takes the
-  // principal as a trailing argument (`createUsesUser`).
-  const usesUser =
-    agg.operations.some(operationBodyUsesCurrentUser) ||
-    createBodyUsesCurrentUser(agg) ||
-    observersUseCurrentUser(agg);
-  const usesMoney = aggregateUsesMoney(agg);
-  // Render the body up front so the value-object import can be narrowed
-  // to `import type` when no operation constructs a VO (`new Money(...)`),
-  // and dropped entirely when no VO appears in any type position either.
-  const rawBody =
-    (partsRendered.length > 0 ? partsRendered.map((p) => p + "\n").join("\n") : "") + rootRendered;
-  // Strip string-literal contents so a symbol name that only appears
-  // inside a quoted string (e.g. an error message) doesn't count as a
-  // reference.
-  const body = blankTsLiterals(rawBody);
-  // Per-symbol narrowing: a VO / enum needs a runtime value when the body
-  // uses `new <Vo>(` (value-object construction) or `<Name>.<member>` (enum
-  // value access). Type-only positions (annotation, `as <Name>`) qualify
-  // for `type <Name>` inline. Symbols never referenced are dropped.
-  // An observer's body and a stamp's value write such a use as a reference.
-  const isValueUsed = (n: string): boolean =>
-    new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(body) || body.includes(domainTypeRef(n));
-  const usedVoOrEnum = [...valueObjectAliases, ...enumAliases].filter((n) =>
-    new RegExp(`\\b${n}\\b`).test(body),
-  );
-  const anyValueUsed = usedVoOrEnum.some(isValueUsed);
-  let voEnumImport: string | null = null;
-  if (usedVoOrEnum.length > 0) {
-    if (!anyValueUsed) {
-      voEnumImport = `import type { ${usedVoOrEnum.join(", ")} } from "${barrel("value-objects")}";`;
-    } else {
-      const symbols = usedVoOrEnum.map((n) => (isValueUsed(n) ? n : `type ${n}`));
-      voEnumImport = `import { ${symbols.join(", ")} } from "${barrel("value-objects")}";`;
-    }
-  }
-  // Domain-service namespaces an OPERATION BODY calls (`Rules.clamp(…)`).  The
-  // workflow emitter has always imported these; the aggregate class never did,
-  // so a service call from inside an operation emitted `Cannot find name
-  // 'Rules'` (F2-CB-C8) — the other four backends import at this site.  Same
-  // body-scan narrowing as the VO/enum imports above, so an aggregate that
-  // calls no service keeps a byte-identical header.
-  const servicesReferenced = (ctx.domainServices ?? [])
-    .map((s) => s.name)
-    .filter((n) => new RegExp(`\\b${n}\\.\\w`).test(body))
-    .sort();
-  const serviceImport =
-    servicesReferenced.length > 0
-      ? `import { ${servicesReferenced.join(", ")} } from "${barrel("services")}";`
-      : null;
+  // Every name the classes use from another module is a reference in their
+  // text; the import finalizer fills the slots from it.
   return (
     lines(
       "// Auto-generated.",
-      // A money-free aggregate still names `Decimal` when a body computes a
-      // `decimal` exactly (RS-37 — `new Decimal(a).plus(b).toNumber()`), so the
-      // import also follows a body scan, the same scan the value-object and
-      // domain-service emitters already use.
-      usesMoney || refsTsSymbol(body, "Decimal") ? 'import Decimal from "decimal.js";' : null,
-      `import * as Ids from "${barrel("ids")}";`,
-      voEnumImport,
-      serviceImport,
-      `import type * as Events from "${barrel("events")}";`,
-      // The errors the body throws: each reference is a symbol, so the import
-      // names exactly those the body spells.
+      tsImportSlot("decimal.js"),
+      tsImportSlot(barrel("ids")),
+      tsImportSlot(barrel("value-objects")),
+      tsImportSlot(barrel("services")),
+      tsImportSlot(barrel("events")),
       tsImportSlot(NODE_MODULES.errors, {
-        order: ["DisallowedError", "DomainError", "ForbiddenError"],
+        order: ["DisallowedError", "DomainError", "ForbiddenError", "assertKept"],
       }),
-      hasProv ? `import { type ProvLineage } from "${NODE_MODULES.provenance}";` : null,
-      hasDomainTrace ? `import { requestLog } from "${obsModule("als")}";` : null,
-      refsTsSymbol(body, "requestContext") ? tsImportSlot(obsModule("als")) : null,
-      usesUser || refsTsSymbol(body, "User") ? tsImportSlot(authModule("user-types")) : null,
+      tsImportSlot(NODE_MODULES.provenance),
+      tsImportSlot(obsModule("als")),
+      tsImportSlot(authModule("user-types")),
       "",
-      rawBody,
+      partsRendered.map((p) => `${p}\n`).join("\n") + rootRendered,
     ) + "\n\n"
   );
 }
@@ -419,7 +350,7 @@ function foldStartExpr(f: FieldIR): string | undefined {
     case undefined:
       return undefined;
     case "default":
-      return renderTsExpr(start.expr);
+      return renderModuleExpr(start.expr);
     case "null":
       return "null";
     case "zero":
@@ -436,39 +367,22 @@ const FOLD_ZERO: Readonly<Record<FoldRowZero, () => string>> = {
   list: () => "[]",
 };
 
-/** A default the factory can evaluate with no runtime context: a constant, or
- *  a value object / list built from constants. */
-function isConstantConstruction(root: ExprIR): boolean {
-  let constant = true;
-  walkExprDeep(root, (x) => {
-    if (isConstantDefault(x) || CONSTRUCTION_KINDS.has(x.kind)) return;
-    if (x.kind === "call" && x.callKind === "value-object-ctor") return;
-    constant = false;
-  });
-  return constant;
-}
-
-/** The expression kinds that only assemble their children. */
-const CONSTRUCTION_KINDS: ReadonlySet<ExprIR["kind"]> = new Set([
-  "new",
-  "object",
-  "list",
-  "paren",
-  "unary",
-]);
-
 function isGuid(t: TypeIR): boolean {
   const base = t.kind === "optional" ? t.inner : t;
   return base.kind === "primitive" && base.name === "guid";
 }
 
-export function renderOperationReturnType(returnType: TypeIR, ctx: BoundedContextIR): string {
-  if (returnType.kind !== "union") return renderTsType(returnType);
+export function renderOperationReturnType(
+  returnType: TypeIR,
+  ctx: BoundedContextIR,
+  typeText: (t: TypeIR) => string = renderTsType,
+): string {
+  if (returnType.kind !== "union") return typeText(returnType);
   const members = unionMembers(returnType.variants, ctx).map((m) => {
     if (m.shape === "none") return `{ type: "none" }`;
-    if (m.shape === "scalar") return `{ type: "${m.tag}"; value: ${renderTsType(m.type)} }`;
+    if (m.shape === "scalar") return `{ type: "${m.tag}"; value: ${typeText(m.type)} }`;
     const body = m.fields
-      .map((f) => `${f.name}: ${f.isId ? "string" : renderTsType(f.type)}`)
+      .map((f) => `${f.name}: ${f.isId ? "string" : typeText(f.type)}`)
       .join("; ");
     return `{ type: "${m.tag}"${body ? `; ${body}` : ""} }`;
   });
@@ -485,6 +399,15 @@ function renderEntity(
   crossOrg: ReadonlySet<StmtIR> = new Set(),
 ): string {
   const assertName = invariantHelperName(e);
+  // The check after `op`'s body.  A break there is the model's bug, except
+  // after an update that only stores what the request carried
+  // (`invariantBreakIsDefect`).
+  const assertAfter = (op: OperationIR): string => {
+    const check = `this.${assertName}(${emitTrace ? JSON.stringify(op.name) : ""})`;
+    return e.invariants.length > 0 && invariantBreakIsDefect(op)
+      ? `${T.assertKept}(${JSON.stringify(`${e.name}.${op.name}`)}, () => ${check})`
+      : check;
+  };
   const unprinted = unprintedMembers(
     e,
     ctx.valueObjects,
@@ -543,8 +466,8 @@ function renderEntity(
   const stateFields = [
     `id: ${TT.Ids}.${e.name}Id`,
     parentIdField(isNested),
-    ...e.fields.map((f) => `${f.name}: ${renderTsType(f.type)}`),
-    ...provFields.map((f) => `${tsProvSibling(f.name)}: ProvLineage | null`),
+    ...e.fields.map((f) => `${f.name}: ${renderModuleType(f.type)}`),
+    ...provFields.map((f) => `${tsProvSibling(f.name)}: ${TT.ProvLineage} | null`),
     ...e.contains.map((c) => `${c.name}: ${containsType(c)}`),
   ].filter((s): s is string => s != null);
   const stateLiteral = `{ ${stateFields.join("; ")} }`;
@@ -574,9 +497,9 @@ function renderEntity(
           `id: ${TT.Ids}.${e.name}Id`,
           parentIdField(isNested),
           ...e.fields.map(
-            (f) => `${f.name}${f.type.kind === "optional" ? "?" : ""}: ${renderTsType(f.type)}`,
+            (f) => `${f.name}${f.type.kind === "optional" ? "?" : ""}: ${renderModuleType(f.type)}`,
           ),
-          ...provFields.map((f) => `${tsProvSibling(f.name)}: ProvLineage | null`),
+          ...provFields.map((f) => `${tsProvSibling(f.name)}: ${TT.ProvLineage} | null`),
           ...e.contains.map((c) => `${c.name}?: ${containsType(c)}`),
         ]
           .filter((s): s is string => s != null)
@@ -601,19 +524,21 @@ function renderEntity(
     fieldDecls.push(`  ${fieldVis} _parentId: ${TT.Ids}.${e.parentName ?? e.rootName}Id;`);
   }
   if (e.isRoot) {
-    fieldDecls.push(`  ${fieldVis} _events: Events.DomainEvent[] = [];`);
+    fieldDecls.push(`  ${fieldVis} _events: ${TT.Events}.DomainEvent[] = [];`);
   }
   for (const f of e.fields) {
-    fieldDecls.push(`  ${fieldVis} ${tsBackingSlot(f.name)}: ${renderTsType(f.type)};`);
+    fieldDecls.push(`  ${fieldVis} ${tsBackingSlot(f.name)}: ${renderModuleType(f.type)};`);
   }
   for (const f of provFields) {
-    fieldDecls.push(`  ${fieldVis} ${tsBackingSlot(tsProvSibling(f.name))}: ProvLineage | null;`);
+    fieldDecls.push(
+      `  ${fieldVis} ${tsBackingSlot(tsProvSibling(f.name))}: ${TT.ProvLineage} | null;`,
+    );
   }
   for (const c of e.contains) {
     fieldDecls.push(`  ${fieldVis} ${tsBackingSlot(c.name)}: ${containsType(c)};`);
   }
   if (hasOwnProvWrite) {
-    fieldDecls.push(`  ${fieldVis} _provTraces: ProvLineage[] = [];`);
+    fieldDecls.push(`  ${fieldVis} _provTraces: ${TT.ProvLineage}[] = [];`);
   }
 
   const ctorAssignments: string[] = [];
@@ -629,7 +554,9 @@ function renderEntity(
     );
   }
   for (const f of e.fields) {
-    ctorAssignments.push(`    this.${tsBackingSlot(f.name)} = state.${f.name};`);
+    ctorAssignments.push(
+      `    this.${tsBackingSlot(f.name)} = ${ownList(`state.${f.name}`, f.type)};`,
+    );
   }
   for (const f of provFields) {
     ctorAssignments.push(
@@ -648,9 +575,14 @@ function renderEntity(
   // here, so trace-on passes the sentinel "<init>" so the
   // invariant_evaluated lines for ctor runs are distinguishable from
   // in-operation evaluations.
+  // A root is constructed from a create's input, which the rules refuse; a part
+  // is only ever built by a body, whose break is a bug.
+  const initCheck = `this.${assertName}(${emitTrace ? '"<init>"' : ""})`;
   ctorAssignments.push(
     "    if (!skipInvariants) {",
-    emitTrace ? `      this.${assertName}("<init>");` : `      this.${assertName}();`,
+    e.isRoot || e.invariants.length === 0
+      ? `      ${initCheck};`
+      : `      ${T.assertKept}(${JSON.stringify(e.name)}, () => ${initCheck});`,
     "    }",
   );
 
@@ -662,13 +594,14 @@ function renderEntity(
     );
   }
   for (const f of e.fields) {
+    const type = renderModuleType(f.type);
     getters.push(
-      `  get ${DOMAIN_NAMES.ts.field(f.name)}(): ${renderTsType(f.type)} { return this.${tsBackingSlot(f.name)}; }`,
+      `  get ${DOMAIN_NAMES.ts.field(f.name)}(): ${e.isRoot ? type : readOnlyListType(type, f.type)} { return this.${tsBackingSlot(f.name)}; }`,
     );
   }
   for (const f of provFields) {
     getters.push(
-      `  get ${tsProvSibling(f.name)}(): ProvLineage | null { return this.${tsBackingSlot(tsProvSibling(f.name))}; }`,
+      `  get ${tsProvSibling(f.name)}(): ${TT.ProvLineage} | null { return this.${tsBackingSlot(tsProvSibling(f.name))}; }`,
     );
   }
   for (const c of e.contains) {
@@ -678,7 +611,7 @@ function renderEntity(
   }
   for (const d of e.derived) {
     getters.push(
-      `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${renderTsType(d.type)} { return ${renderTsExpr(d.expr)}; }`,
+      `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${renderModuleType(d.type)} { return ${ownListOf(renderModuleExpr(d.expr), d.expr, d.type)}; }`,
     );
   }
   // `JSON.stringify` would send every stored field, masked and `secret` ones
@@ -702,10 +635,11 @@ function renderEntity(
 
   // An event-sourced root's applier may build a part through a `function`, so
   // both render their part mints fold-aware.
-  const foldCtx = e.isRoot && e.eventSourced ? { thisName: "this", foldPartIds: true } : undefined;
+  const foldCtx: TsRenderContext =
+    e.isRoot && e.eventSourced ? { ...MODULE_BODY, foldPartIds: true } : MODULE_BODY;
   const fns = e.functions.flatMap((fn) => {
     const params = fn.params
-      .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`)
+      .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderModuleType(p.type)}`)
       .join(", ");
     // PUBLIC, like the operations below.  A `function` is not an internal
     // helper the class keeps to itself: the generated code calls it from
@@ -716,11 +650,13 @@ function renderEntity(
     // (`precondition t.hasSkill(…)`).  Emitted `private`, every one of those
     // was a TS2341 on a model that validated `0 error(s)`.  The generator's
     // own `docs/diagrams/domain.mmd` has always rendered the member as `+<fn>()`.
-    const head = `  public ${DOMAIN_NAMES.ts.method(lowerFirst(fn.name))}(${params}): ${renderTsType(fn.returnType)}`;
+    const head = `  public ${DOMAIN_NAMES.ts.method(lowerFirst(fn.name))}(${params}): ${renderModuleType(fn.returnType)}`;
     // Expression form stays the single-line `{ return expr; }` (byte-identical);
     // block form (domain-services.md rev. 4) emits its lowered statements.
     if ("expr" in fn.body) {
-      return [`${head} { return ${renderTsExpr(fn.body.expr, foldCtx)}; }`];
+      return [
+        `${head} { return ${ownListOf(renderModuleExpr(fn.body.expr, foldCtx), fn.body.expr, fn.returnType)}; }`,
+      ];
     }
     return [`${head} {`, renderTsStatements(fn.body.stmts, false, undefined, foldCtx), `  }`];
   });
@@ -738,10 +674,13 @@ function renderEntity(
     externHookLines.push(
       "  /** Raise a domain event from within an `extern` operation hook.  Buffered",
       "   *  like any other emitted event; drained by `pullEvents()`. */",
-      "  protected _raiseEvent(ev: Events.DomainEvent): void { this._events.push(ev); }",
+      `  protected _raiseEvent(ev: ${TT.Events}.DomainEvent): void { this._events.push(ev); }`,
     );
   }
 
+  // A returned `error` variant discards what the body did to the row, so the
+  // state it leaves behind is never kept and no rule judges it.
+  const errorTags = new Set(ctx.payloads.filter((p) => p.kind === "error").map((p) => p.name));
   const ops: string[] = [];
   // True when ANY op references currentUser — drives whether the
   // file imports the User type from auth/.  Per-op signatures still
@@ -759,7 +698,7 @@ function renderEntity(
   // to such an operation (`loom.exists-outside-query#guarded-call`).
   const whenGate = (op: (typeof e.operations)[number]): string | null =>
     op.when && !readsRepository(op.when)
-      ? `    if (!(${renderTsExpr(op.when)})) throw new ${T.DisallowedError}(${JSON.stringify(
+      ? `    if (!(${renderModuleExpr(op.when)})) throw new ${T.DisallowedError}(${JSON.stringify(
           disallowedDetail(op.name, e.name),
         )});`
       : null;
@@ -772,7 +711,7 @@ function renderEntity(
     // post-load, before this method is entered (op-gates.ts).
     const opBody = operationBody(op);
     const baseParams = op.params
-      .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`)
+      .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderModuleType(p.type)}`)
       .join(", ");
     const userParam = usesUser ? `currentUser: ${TT.User}` : "";
     // A merge patch says which provenanced fields it carries; a call that says
@@ -796,18 +735,25 @@ function renderEntity(
       ]
         .filter(Boolean)
         .join(", ");
-      const retType = op.returnType ? renderOperationReturnType(op.returnType, ctx) : "void";
+      const retType = op.returnType
+        ? renderOperationReturnType(op.returnType, ctx, renderModuleType)
+        : "void";
       // Preconditions kept as their own method (parity with the prior shape).
       ops.push(`  ${checkName}(${params}): void {`);
-      const checkBody = renderTsStatements(opBody, emitProvenance, {
-        emitTrace,
-        aggregate: e.name,
-        unprinted,
-        op: op.name,
-        eventSourced: e.eventSourced,
-        domainFloorCodes: ctx,
-        owner: e,
-      });
+      const checkBody = renderTsStatements(
+        opBody,
+        emitProvenance,
+        {
+          emitTrace,
+          aggregate: e.name,
+          unprinted,
+          op: op.name,
+          eventSourced: e.eventSourced,
+          domainFloorCodes: ctx,
+          owner: e,
+        },
+        MODULE_BODY,
+      );
       if (checkBody.length > 0) ops.push(checkBody);
       ops.push("  }");
       ops.push("");
@@ -820,7 +766,7 @@ function renderEntity(
         ops.push(`    return this.${hookName}(${callArgs});`);
       } else {
         ops.push(`    this.${hookName}(${callArgs});`);
-        ops.push(emitTrace ? `    this.${assertName}("${op.name}");` : `    this.${assertName}();`);
+        ops.push(`    ${assertAfter(op)};`);
       }
       ops.push("  }");
       ops.push("");
@@ -842,7 +788,9 @@ function renderEntity(
     // so the method body emits the tagged-wire shape.  A void operation keeps the
     // `void` signature and asserts invariants on the way out; a returning one
     // ends in `return`, so the trailing assert would be unreachable — skip it.
-    const retType = op.returnType ? renderOperationReturnType(op.returnType, ctx) : "void";
+    const retType = op.returnType
+      ? renderOperationReturnType(op.returnType, ctx, renderModuleType)
+      : "void";
     ops.push(
       `  ${visibility} ${DOMAIN_NAMES.ts.method(lowerFirst(op.name))}(${params}): ${retType} {`,
     );
@@ -863,7 +811,7 @@ function renderEntity(
             (m) => m.tag === e.name && m.shape === "record",
           )
         : undefined;
-    const chunks = renderTsStatementChunks(opBody, emitProvenance, {
+    const bodyCtx: TraceCtx = {
       emitTrace,
       aggregate: e.name,
       unprinted,
@@ -874,10 +822,9 @@ function renderEntity(
       ...(crossOrg.size > 0 ? { crossOrg } : {}),
       ...(op.returnType && e.invariants.length > 0
         ? {
-            assertBeforeReturn: emitTrace
-              ? `this.${assertName}("${op.name}")`
-              : `this.${assertName}()`,
+            assertBeforeReturn: assertAfter(op),
             assertReturnType: retType,
+            discardingReturns: errorTags,
           }
         : {}),
       ...(selfArm?.shape === "record"
@@ -894,20 +841,26 @@ function renderEntity(
             }),
           }
         : {}),
-    }).map((chunk, i) => {
-      const s = opBody[i]!;
-      const field = s.kind === "assign" ? s.target.segments[0] : undefined;
-      return field !== undefined && patched.includes(field)
-        ? `    if (__carries.${field} !== false) {\n${chunk}\n    }`
-        : chunk;
-    });
+    };
+    const chunks = renderTsStatementChunks(opBody, emitProvenance, bodyCtx, MODULE_BODY).map(
+      (chunk, i) => {
+        const s = opBody[i]!;
+        const field = s.kind === "assign" ? s.target.segments[0] : undefined;
+        return field !== undefined && patched.includes(field)
+          ? `    if (__carries.${field} !== false) {\n${chunk}\n    }`
+          : chunk;
+      },
+    );
     const body = chunks.join("\n");
     if (opFragments && chunks.length > 0) {
       // Expression-level marks (span-tracking-emission.md)
       // — only computed on this recording path (`opFragments`
       // present); the flag-off run above never re-renders the RHS
       // expressions through the marks-carrying entry.
-      const exprMarks = opBody.map((s, i) => statementExprMarks(s, chunks[i]!));
+      // Marks and regions are offsets, so they are taken from the text as it is
+      // emitted, not from its references.
+      const spelled = chunks.map(spellMarkers);
+      const exprMarks = opBody.map((s, i) => statementExprMarks(s, spelled[i]!));
       opFragments.push({
         fragmentText: body,
         subRegions: [
@@ -915,15 +868,15 @@ function renderEntity(
           // `ddd breakpoints --line <the `operation` header>` resolves
           // through; the per-statement regions below stay narrower in origin
           // terms and keep winning for the lines they cover.
-          ...declarationSubRegion(op.origin, chunks, `${ctx.name}.${e.name}.${op.name}`),
-          ...statementSubRegions(opBody, chunks, `${ctx.name}.${e.name}.${op.name}`, exprMarks),
+          ...declarationSubRegion(op.origin, spelled, `${ctx.name}.${e.name}.${op.name}`),
+          ...statementSubRegions(opBody, spelled, `${ctx.name}.${e.name}.${op.name}`, exprMarks),
         ],
       });
     }
     if (body.length > 0) ops.push(body);
     if (e.builtin) ops.push(`    this._runtimeEffect = ${JSON.stringify(op.name)};`);
     if (!op.returnType) {
-      ops.push(emitTrace ? `    this.${assertName}("${op.name}");` : `    this.${assertName}();`);
+      ops.push(`    ${assertAfter(op)};`);
     }
     ops.push("  }");
     ops.push("");
@@ -943,29 +896,29 @@ function renderEntity(
     // THROUGH the throw — the domain floor then answers the same
     // `errors[]` entry the wire rung carries for the rule.
     const code = domainFloorCode(inv.message);
-    const params = code ? tsRuleParams(inv, renderTsExpr, e, ctx) : undefined;
+    const params = code ? tsRuleParams(inv, renderModuleExpr, e, ctx) : undefined;
     const exprSrc = code
       ? `${text}, "invariant", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer(inv))}${params ? `, ${params}` : ""}`
       : `${text}, "invariant"`;
     if (!emitTrace) {
       const check = inv.guard
-        ? `if ((${renderTsExpr(inv.guard)}) && !(${renderTsExpr(inv.expr)}))`
-        : `if (!(${renderTsExpr(inv.expr)}))`;
+        ? `if ((${renderModuleExpr(inv.guard)}) && !(${renderModuleExpr(inv.expr)}))`
+        : `if (!(${renderModuleExpr(inv.expr)}))`;
       return `    ${check} throw new ${T.DomainError}(${exprSrc});`;
     }
     const ok = `__holds_${i}`;
-    const traceLine = `requestLog().trace({ event: "invariant_evaluated", aggregate: "${e.name}", op: __op, expr: ${JSON.stringify(inv.source)}, passed: ${ok} });`;
+    const traceLine = `${T.requestLog}().trace({ event: "invariant_evaluated", aggregate: "${e.name}", op: __op, expr: ${JSON.stringify(inv.source)}, passed: ${ok} });`;
     if (inv.guard) {
       return [
-        `    if (${renderTsExpr(inv.guard)}) {`,
-        `      const ${ok} = (${renderTsExpr(inv.expr)});`,
+        `    if (${renderModuleExpr(inv.guard)}) {`,
+        `      const ${ok} = (${renderModuleExpr(inv.expr)});`,
         `      ${traceLine}`,
         `      if (!${ok}) throw new ${T.DomainError}(${exprSrc});`,
         `    }`,
       ].join("\n");
     }
     return [
-      `    const ${ok} = (${renderTsExpr(inv.expr)});`,
+      `    const ${ok} = (${renderModuleExpr(inv.expr)});`,
       `    ${traceLine}`,
       `    if (!${ok}) throw new ${T.DomainError}(${exprSrc});`,
     ].join("\n");
@@ -981,16 +934,34 @@ function renderEntity(
   // materializes it.  Returns the TS expression for "what this field becomes
   // when the caller omits it", or undefined when the caller must supply it.
   //
-  // Server-sourced defaults (`now()`, `currentUser.*`) are deliberately NOT
-  // handled here: the wire layer already treats them as server-supplied rather
-  // than as wire defaults (`isServerSourcedDefault` in routes-builder), and
-  // moving them would change a second, unrelated path.
+  // A server-sourced default (`now()`, `currentUser.*`) is evaluated here too:
+  // the request door fills it for a create that arrives over the wire, a
+  // handler that calls the factory itself has no door.
+  let principalUsesUser = false;
+  /** What a field holds before anything wrote it, typed to its slot. */
+  const placeholderInit = (f: FieldIR): string => {
+    const seed = f.optional ? "null" : serverInitSeedExpr(f.type);
+    return seed === "null" && !f.optional
+      ? `(null as unknown as ${renderModuleType(f.type)})`
+      : seed;
+  };
+  /** A principal-read value: absent outside a request, where the field takes
+   *  its placeholder. */
+  const principalValue = (f: FieldIR, actorId: boolean, expr: string): string => {
+    if (actorId) {
+      return `(${T.requestContext}()?.actorId ?? ${placeholderInit(f)}) as ${renderModuleType(f.type)}`;
+    }
+    principalUsesUser = true;
+    return `(currentUser ? ${expr} : undefined) ?? ${placeholderInit(f)}`;
+  };
+  const defaultValue = (f: FieldIR, expr: ExprIR): string =>
+    exprUsesCurrentUser(expr)
+      ? principalValue(f, isBareCurrentUserRef(expr), renderModuleExpr(expr))
+      : renderModuleExpr(expr);
   const factoryDefault = (f: FieldIR): string | undefined => {
     if (isRequiredCreateInput(f)) return undefined;
     const omission = createOmissionValue(f);
-    if (omission.kind === "default") {
-      return isServerSourcedDefault(omission.expr) ? undefined : renderTsExpr(omission.expr);
-    }
+    if (omission.kind === "default") return defaultValue(f, omission.expr);
     if (omission.kind === "false") return "false";
     // A non-nullable collection materializes as the empty array.  Without this
     // arm it would fall to `undefined` and take the `?? null` path below,
@@ -1010,7 +981,7 @@ function renderEntity(
   const defaultSeeds = new Map(
     constructionSeededFields(e.fields, createInputNames).map((f) => [
       f.name,
-      renderTsExpr(f.default),
+      renderModuleExpr(f.default),
     ]),
   );
   // A principal-valued `onCreate` stamp is known before the create body runs,
@@ -1019,26 +990,13 @@ function renderEntity(
   // same value.  Without a create body the seed only matters for a field with
   // no type-correct placeholder of its own (a non-optional `X id`).
   const principalInit = new Map<string, string>();
-  let principalUsesUser = false;
   if (e.isRoot && e.hasCreate && !e.eventSourced) {
     for (const s of e.principalSeeds ?? []) {
       const f = e.fields.find((x) => x.name === s.field);
       if (!f || createInputNames.has(f.name)) continue;
       const placeholder = f.optional ? "null" : serverInitSeedExpr(f.type);
       if (e.createBody.length === 0 && !(placeholder === "null" && !f.optional)) continue;
-      const fallback =
-        placeholder === "null" && !f.optional
-          ? `(null as unknown as ${renderTsType(f.type)})`
-          : placeholder;
-      if (s.actorId) {
-        principalInit.set(
-          f.name,
-          `(${T.requestContext}()?.actorId ?? ${fallback}) as ${renderTsType(f.type)}`,
-        );
-      } else {
-        principalUsesUser = true;
-        principalInit.set(f.name, `(currentUser ? ${s.expr} : undefined) ?? ${fallback}`);
-      }
+      principalInit.set(f.name, principalValue(f, s.actorId, s.expr));
     }
   }
   const importable = new Set(e.importable ?? []);
@@ -1058,9 +1016,10 @@ function renderEntity(
     // A DECLARED default wins — it is a construction rule the server owns.
     const seeded = defaultSeeds.get(f.name);
     if (seeded !== undefined) return seeded;
-    // A constant built from constants (`Decision { code: Pending }`, a list of
-    // literals) is a construction rule too.
-    if (f.default && isConstantConstruction(f.default)) return renderTsExpr(f.default);
+    // Any other default is one too: built from constants, computed, or read
+    // from the clock or the principal.  None of them reads the instance
+    // (`loom.field-default-not-constant`).
+    if (f.default) return defaultValue(f, f.default);
     // Otherwise: an optional field may simply be null; a non-optional one is
     // server-stamped (e.g. a `datetime managed` placement timestamp) and needs
     // a type-correct seed so the all-fields ctor state literal type-checks —
@@ -1079,6 +1038,10 @@ function renderEntity(
   );
   const createBodyArg = (name: string): string => {
     const f = createInputByName.get(name);
+    // A clock or principal default is evaluated once, by the field.
+    if (f?.default && isServerSourcedDefault(f.default)) {
+      return `inst.${DOMAIN_NAMES.ts.field(f.name)}`;
+    }
     if (f) return fieldInit(f);
     // An omitted optional input-only param reads `null` in the body.
     return inputOnlyOptional.has(name) ? `input.${name} ?? null` : `input.${name}`;
@@ -1135,7 +1098,7 @@ function renderEntity(
           factoryHead(
             "create",
             `input: { ${esCreate.params
-              .map((p) => `${p.name}: ${renderTsType(p.type)}`)
+              .map((p) => `${p.name}: ${renderModuleType(p.type)}`)
               .join("; ")} }`,
             e.name,
           ),
@@ -1148,15 +1111,20 @@ function renderEntity(
           `  }`,
           "",
           `  private _init(${esCreate.params
-            .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`)
+            .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderModuleType(p.type)}`)
             .join(", ")}): void {`,
-          renderTsStatements(esCreate.statements, emitProvenance, {
-            emitTrace,
-            aggregate: e.name,
-            unprinted,
-            op: esCreate.name,
-            eventSourced: true,
-          }),
+          renderTsStatements(
+            esCreate.statements,
+            emitProvenance,
+            {
+              emitTrace,
+              aggregate: e.name,
+              unprinted,
+              op: esCreate.name,
+              eventSourced: true,
+            },
+            MODULE_BODY,
+          ),
           `  }`,
         ]
       : [];
@@ -1180,7 +1148,7 @@ function renderEntity(
       : [
           `_imported?: { ${e.fields
             .filter((f) => importable.has(f.name))
-            .map((f) => `${f.name}?: ${renderTsType(f.type)}`)
+            .map((f) => `${f.name}?: ${renderModuleType(f.type)}`)
             .join("; ")} }`,
         ];
   // The instance remembers which columns the caller supplied, so the insert
@@ -1190,6 +1158,9 @@ function renderEntity(
       ? []
       : [`    inst.${suppliedStampsSlot(e.fields)} = Object.keys(input._imported ?? {});`];
   const bindInstance = createBodyName !== undefined || keepImported.length > 0;
+  // Rendered ahead of the factory: a default that reads the principal decides
+  // whether the factory binds one.
+  const initLines = e.fields.map((f) => `      ${f.name}: ${fieldInit(f)},`);
   const createFactory =
     e.isRoot && e.hasCreate && !e.eventSourced
       ? [
@@ -1203,11 +1174,12 @@ function renderEntity(
             `input: { ${[
               ...createInputs.map(
                 (f) =>
-                  `${f.name}${f.optional || factoryDefault(f) !== undefined ? "?" : ""}: ${renderTsType(f.type)}`,
+                  `${f.name}${f.optional || factoryDefault(f) !== undefined ? "?" : ""}: ${renderModuleType(f.type)}`,
               ),
               // An input-only param rides the input into the create body.
               ...e.inputOnlyParams.map(
-                (p) => `${p.name}${p.type.kind === "optional" ? "?" : ""}: ${renderTsType(p.type)}`,
+                (p) =>
+                  `${p.name}${p.type.kind === "optional" ? "?" : ""}: ${renderModuleType(p.type)}`,
               ),
               ...importedInputType,
             ].join("; ")} }${e.createUsesUser ? `, currentUser: ${TT.User}` : ""}`,
@@ -1222,7 +1194,7 @@ function renderEntity(
             : []),
           `    ${bindInstance ? "const inst = " : "return "}${newSelfCallee}({`,
           `      id: ${T.Ids}.new${e.name}Id(),`,
-          ...e.fields.map((f) => `      ${f.name}: ${fieldInit(f)},`),
+          ...initLines,
           ...provFields.map((f) => `      ${tsProvSibling(f.name)}: null,`),
           ...e.contains.map((c) => `      ${c.name}: ${c.collection ? "[]" : "null"},`),
           "    });",
@@ -1245,19 +1217,24 @@ function renderEntity(
                 "",
                 `  private ${createBodyName}(${[
                   ...e.createParams.map(
-                    (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`,
+                    (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderModuleType(p.type)}`,
                   ),
                   ...(e.createUsesUser ? [`currentUser: ${TT.User}`] : []),
                 ].join(", ")}): void {`,
-                renderTsStatements(e.createBody, emitProvenance, {
-                  emitTrace,
-                  aggregate: e.name,
-                  unprinted,
-                  op: "create",
-                  eventSourced: false,
-                  domainFloorCodes: ctx,
-                  owner: e,
-                }),
+                renderTsStatements(
+                  e.createBody,
+                  emitProvenance,
+                  {
+                    emitTrace,
+                    aggregate: e.name,
+                    unprinted,
+                    op: "create",
+                    eventSourced: false,
+                    domainFloorCodes: ctx,
+                    owner: e,
+                  },
+                  MODULE_BODY,
+                ),
                 "  }",
               ]
             : []),
@@ -1268,7 +1245,7 @@ function renderEntity(
   // transaction and inserts one `provenance_records` row per lineage.
   const provDrain = hasOwnProvWrite
     ? [
-        "  drainLineage(): ProvLineage[] {",
+        `  drainLineage(): ${TT.ProvLineage}[] {`,
         "    const out = this._provTraces;",
         "    this._provTraces = [];",
         "    return out;",
@@ -1279,7 +1256,7 @@ function renderEntity(
 
   const pullEvents = e.isRoot
     ? [
-        "  pullEvents(): Events.DomainEvent[] {",
+        `  pullEvents(): ${TT.Events}.DomainEvent[] {`,
         "    const pendingEvents = this._events;",
         "    this._events = [];",
         "    return pendingEvents;",
@@ -1405,18 +1382,18 @@ function renderEntity(
           ...foldPartIdBlock,
           ...applierBodies.flatMap(({ ap, body }) => {
             return [
-              `  private _apply${ap.event}(${DOMAIN_NAMES.ts.binding(ap.param)}: Events.${ap.event}): void {`,
+              `  private _apply${ap.event}(${DOMAIN_NAMES.ts.binding(ap.param)}: ${TT.Events}.${ap.event}): void {`,
               ...(body.length > 0 ? [body] : []),
               "  }",
               "",
             ];
           }),
-          "  private _apply(ev: Events.DomainEvent): void {",
+          `  private _apply(ev: ${TT.Events}.DomainEvent): void {`,
           ...(foldsParts ? ["    this._foldOrdinal = 0;"] : []),
           "    switch (ev.type) {",
           ...(e.appliers ?? []).flatMap((ap) => [
             `      case ${JSON.stringify(ap.event)}:`,
-            `        this._apply${ap.event}(ev as Events.${ap.event});`,
+            `        this._apply${ap.event}(ev as ${TT.Events}.${ap.event});`,
             "        break;",
           ]),
           "    }",
@@ -1424,8 +1401,8 @@ function renderEntity(
           "  }",
           "",
           isExternRoot
-            ? `  static _fromEvents<T extends ${className}>(this: new (state: ${stateLiteral}, skipInvariants?: boolean) => T, id: ${TT.Ids}.${e.name}Id, events: Events.DomainEvent[]): T {`
-            : `  static _fromEvents(id: ${TT.Ids}.${e.name}Id, events: Events.DomainEvent[]): ${e.name} {`,
+            ? `  static _fromEvents<T extends ${className}>(this: new (state: ${stateLiteral}, skipInvariants?: boolean) => T, id: ${TT.Ids}.${e.name}Id, events: ${TT.Events}.DomainEvent[]): T {`
+            : `  static _fromEvents(id: ${TT.Ids}.${e.name}Id, events: ${TT.Events}.DomainEvent[]): ${e.name} {`,
           isExternRoot
             ? `    const inst = new this(${emptyShell("id")}, true);`
             : `    const inst = ${e.name}._rehydrate(${emptyShell("id")});`,

@@ -5,6 +5,7 @@
     { "name": "policy-read-through-service", "ddd": "test/behavioral/policy-read-through-service.ddd", "api": true, "unit": false, "ui": false, "authzLadder": {"seed": {"path": "/api/accounts", "body": {"holder": "ladder"}}, "gated": [{"label": "account list", "method": "GET", "path": "/api/accounts"}, {"label": "account by id", "method": "GET", "path": "/api/accounts/{id}"}, {"label": "service read in the returned expression", "method": "GET", "path": "/api/holder_free/{id}"}, {"label": "service read in a let", "method": "GET", "path": "/api/holder_free_via_let/{id}"}, {"label": "service read in a workflow precondition", "method": "POST", "path": "/api/workflows/open_note", "body": {"holder": "ladder-note"}, "arms": {"unauthorized": 403, "authorized": 204}}], "arms": {"unauthorized": 403, "authorized": 200}} },
     { "name": "node-data-safety", "ddd": "test/behavioral/node-data-safety.ddd", "api": true, "unit": false, "ui": false },
     { "name": "surface-words", "ddd": "test/behavioral/surface-words.ddd", "api": true, "unit": false, "ui": false },
+    { "name": "node-field-defaults", "ddd": "test/behavioral/node-field-defaults.ddd", "api": true, "unit": false, "ui": false },
     { "name": "guid-input", "ddd": "test/behavioral/guid-input.ddd", "api": true, "unit": false, "ui": false },
     {
       "name": "names-as-written",
@@ -180,7 +181,7 @@
       "unit": false,
       "ui": true,
       "textProbe": "frame",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "history-ui",
@@ -197,7 +198,7 @@
       "unit": false,
       "ui": true,
       "textProbe": "org-switch",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "scaffold-frame-ui",
@@ -206,7 +207,7 @@
       "unit": false,
       "ui": true,
       "textProbe": "scaffold-frame",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "instance-view-ui",
@@ -350,7 +351,7 @@
       "unit": false,
       "ui": true,
       "textProbe": "form-spec",
-      "devStub": true,
+      "signedIn": true,
       "themeFont": "Lato"
     },
     {
@@ -362,7 +363,7 @@
       "ui": true,
       "uiTier": "nightly",
       "textProbe": "form-spec",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "form-spec-ui-svelte",
@@ -373,7 +374,7 @@
       "ui": true,
       "uiTier": "nightly",
       "textProbe": "form-spec",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "form-spec-ui-angular",
@@ -384,7 +385,7 @@
       "ui": true,
       "uiTier": "nightly",
       "textProbe": "form-spec",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "form-spec-ui-feliz",
@@ -395,7 +396,7 @@
       "ui": true,
       "uiTier": "nightly",
       "textProbe": "form-spec",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "form-spec-ui-flutter",
@@ -406,7 +407,7 @@
       "ui": false,
       "uiFlutter": true,
       "textProbe": "form-spec",
-      "devStub": true
+      "signedIn": true
     },
     {
       "name": "oidc-login-ui-react",

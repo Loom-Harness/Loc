@@ -10,6 +10,7 @@
 //   - `Charged` rides a durable channel, so the deployable maps the outbox.
 system WorkflowStores {
   user { id: string  tenantId: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     permissions { manage }

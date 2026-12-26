@@ -144,6 +144,72 @@
     },
     {
       "seq": 13,
+      "method": "GET",
+      "path": "/api/catalog/parts/{id}",
+      "status": 200,
+      "body": {
+        "bonus": null,
+        "history": [
+          "4.5000",
+          "4.5000"
+        ],
+        "marked": "4.5000",
+        "shares": [
+          0.25,
+          0.75
+        ],
+        "split": [
+          "4.5000",
+          "4.5000"
+        ]
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/projections/takings/{id}",
+      "status": 200,
+      "body": {
+        "at": "<timestamp>",
+        "bonus": null,
+        "history": [
+          "4.5000",
+          "4.5000"
+        ],
+        "mark": {
+          "amount": "4.5000",
+          "since": "<timestamp>"
+        },
+        "product": "<uuid>",
+        "rate": 0.5,
+        "shares": [
+          0.25,
+          0.75
+        ],
+        "split": [
+          "4.5000",
+          "4.5000"
+        ],
+        "tip": null,
+        "total": "9.0000"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/catalog/tags?sizes=3&sizes=4&words=a&words=b",
+      "status": 200,
+      "body": 207
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/catalog/tags?sizes=5&words=a",
+      "status": 200,
+      "body": 105
+    },
+    {
+      "seq": 17,
       "method": "POST",
       "path": "/api/products",
       "status": 201,
@@ -152,21 +218,37 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/catalog/amounts?amounts=1.5&amounts=2&ids=<uuid>",
+      "status": 200,
+      "body": 21
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/products",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 20,
       "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 21,
       "method": "POST",
       "path": "/api/products/{id}/sell",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 16,
+      "seq": 22,
       "method": "GET",
       "path": "/api/products/{id}",
       "status": 200,
@@ -181,19 +263,36 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 23,
       "method": "GET",
       "path": "/api/projections/takings/{id}",
       "status": 200,
       "body": {
         "at": "<timestamp>",
+        "bonus": null,
+        "history": [
+          "4.5000"
+        ],
+        "mark": {
+          "amount": "4.5000",
+          "since": "<timestamp>"
+        },
         "product": "<uuid>",
         "rate": 0.5,
+        "shares": [
+          0.25,
+          0.75
+        ],
+        "split": [
+          "4.5000",
+          "4.5000"
+        ],
+        "tip": null,
         "total": "4.5000"
       }
     },
     {
-      "seq": 18,
+      "seq": 24,
       "method": "GET",
       "path": "/api/projections/takings",
       "status": 200,
@@ -201,14 +300,49 @@
         "items": [
           {
             "at": "<timestamp>",
+            "bonus": null,
+            "history": [
+              "4.5000",
+              "4.5000"
+            ],
+            "mark": {
+              "amount": "4.5000",
+              "since": "<timestamp>"
+            },
             "product": "<uuid>",
             "rate": 0.5,
+            "shares": [
+              0.25,
+              0.75
+            ],
+            "split": [
+              "4.5000",
+              "4.5000"
+            ],
+            "tip": null,
             "total": "9.0000"
           },
           {
             "at": "<timestamp>",
+            "bonus": null,
+            "history": [
+              "4.5000"
+            ],
+            "mark": {
+              "amount": "4.5000",
+              "since": "<timestamp>"
+            },
             "product": "<uuid>",
             "rate": 0.5,
+            "shares": [
+              0.25,
+              0.75
+            ],
+            "split": [
+              "4.5000",
+              "4.5000"
+            ],
+            "tip": null,
             "total": "4.5000"
           }
         ],
@@ -219,7 +353,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 25,
       "method": "GET",
       "path": "/api/workflows/payout/instances/{id}",
       "status": 200,
@@ -229,7 +363,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 26,
       "method": "GET",
       "path": "/api/workflows/payout/instances",
       "status": 200,
@@ -251,7 +385,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 27,
       "method": "POST",
       "path": "/api/products",
       "status": 201,
@@ -260,14 +394,14 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 28,
       "method": "DELETE",
       "path": "/api/products/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 23,
+      "seq": 29,
       "method": "GET",
       "path": "/api/products",
       "status": 200,
@@ -294,6 +428,15 @@
           {
             "cost": "1.0000",
             "id": "<volatile:key>",
+            "name": "Jar",
+            "price": {
+              "amount": "1.0000",
+              "since": "<timestamp>"
+            }
+          },
+          {
+            "cost": "1.0000",
+            "id": "<volatile:key>",
             "name": "Teapot",
             "price": {
               "amount": "4.5000",
@@ -303,12 +446,12 @@
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 3,
+        "total": 4,
         "totalPages": 1
       }
     },
     {
-      "seq": 24,
+      "seq": 30,
       "method": "PATCH",
       "path": "/api/products",
       "status": 405,
@@ -322,7 +465,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 31,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -336,7 +479,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 32,
       "method": "POST",
       "path": "/api/products",
       "status": 400,
@@ -350,7 +493,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 33,
       "method": "GET",
       "path": "/api/projections/takings/{id}",
       "status": 404,
@@ -364,7 +507,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 34,
       "method": "GET",
       "path": "/api/workflows/payout/instances/{id}",
       "status": 404,
@@ -378,17 +521,31 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "role": "admin"
+        "role": "agent"
       }
     },
     {
-      "seq": 30,
+      "seq": 37,
       "method": "POST",
       "path": "/api/products/{id}/sell",
       "status": 404,
@@ -405,7 +562,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 38,
       "method": "POST",
       "path": "/api/products/{id}/sell",
       "status": 404,
@@ -422,7 +579,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 39,
       "method": "POST",
       "path": "/api/products/{id}/sell",
       "status": 404,
@@ -439,7 +596,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 40,
       "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 404,
@@ -456,7 +613,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 41,
       "method": "POST",
       "path": "/api/products",
       "status": 201,
@@ -465,7 +622,21 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/products/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/products/{id}/update",
+        "instance": "/api/products/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
       "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 403,
@@ -479,7 +650,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 44,
       "method": "POST",
       "path": "/api/products/{id}/update",
       "status": 403,

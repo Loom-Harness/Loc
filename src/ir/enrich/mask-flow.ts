@@ -921,7 +921,8 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         flowOf(s.call, f);
         break;
       case "for-each": {
-        const rows = flowOf(s.iterable, f);
+        // A tenant loop's row is an id the platform read: it carries no value.
+        const rows = s.over === "rows" ? flowOf(s.iterable, f) : CLEAN;
         afterWorkflow(s.body, withLocal(inBranch(f, rows.own), s.var, rows));
         break;
       }

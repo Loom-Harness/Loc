@@ -135,7 +135,12 @@ export function owedRefusals(apps: readonly NodeCalls[], model: LoomModel): Refu
     for (const calls of apps) {
       const live = calls.bodies.filter((b) => calls.reached(b));
       const stores = new Set(calls.bodies.map((b) => b.owner));
-      const hosted = all.filter((c) => c.aggregates.some((a) => stores.has(`${a.name}Repository`)));
+      // A context without an aggregate has no store to know it by: its bodies are.
+      const hosted = all.filter((c) =>
+        c.aggregates.length > 0
+          ? c.aggregates.some((a) => stores.has(`${a.name}Repository`))
+          : bodiesOf(c).some((body) => live.some(body.emittedAs)),
+      );
       for (const o of owingIn(sys, hosted)) {
         const bodies = live.filter(o.emittedAs);
         if (bodies.length === 0) {
@@ -206,7 +211,7 @@ function raises(sys: SystemIR, ctx: BoundedContextIR): Owing[] {
     .filter((agg) => aggregateCrossOrgEmits(sys, agg).size > 0)
     .map((agg) => ({
       name: `${ctx.name}.${agg.name}.save`,
-      emittedAs: (b) => b.owner === `${agg.name}Repository` && b.label === "save",
+      emittedAs: (b) => b.owner === `${agg.name}Repository` && b.label === "#write",
       owes: [
         {
           what: "raises an event for a tenant unasked",

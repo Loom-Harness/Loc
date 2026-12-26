@@ -403,7 +403,7 @@ On `platform: node`, every command a deployable with a database serves is dedupe
 
 A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept at least 24 hours. A running request renews its hold on the key; if its process dies, a retry takes the key over after 30 seconds. A request at `repeatable read` or `serializable` does not renew: one that runs longer than 30 seconds can lose the key to a retry; it is then rolled back, so the change is made once.
 
-On `platform: node` a keyed request and its stored answer commit together: the request runs in one transaction that also writes the answer, so a process that dies leaves both, or neither, and a retry runs once. The transaction runs at the isolation level the handler or workflow declares, and the events the request raised in process go out after the commit. A commit refused at `serializable` or `repeatable read` answers 500 and releases the key, so a retry with the same key runs again. On a deployable that keeps state in several databases, this covers the writes to the database that holds the keys. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
+On `platform: node` a keyed request and its stored answer commit together: the request runs in one transaction that also writes the answer, so a process that dies leaves both, or neither, and a retry runs once. The transaction runs at the isolation level the handler or workflow declares, and the events the request raised in process go out after the commit. A commit refused at `serializable` or `repeatable read` answers 500 and releases the key, so a retry with the same key runs again. A `rateLimited` entry takes its count first, outside that transaction, so a request that fails keeps its count and no counter row stays locked while the body runs. On a deployable that keeps state in several databases, this covers the writes to the database that holds the keys. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
 
 ### Request refusals
 
@@ -418,7 +418,8 @@ A request with defects at two stages answers the earlier one. The body is `appli
 | authorize | no credentials / `requires` | 401 / 403 | Unauthorized / Forbidden | — |
 | load | row absent or outside the read scope | 404 | Not Found | — |
 | state gate | `when` | 409 | Disallowed | — |
-| domain | `precondition`, `invariant`, value object | 422 | Unprocessable Entity | the named rule |
+| domain | `precondition`, value object, an `invariant` a create or an update breaks | 422 | Unprocessable Entity | the named rule |
+| domain | an aggregate `invariant` an operation body breaks | 500 | Internal Server Error | — |
 | persist | stale version, unique key | 409 | Conflict | — |
 | persist | dangling `X id` | 422 | Unprocessable Entity | — |
 

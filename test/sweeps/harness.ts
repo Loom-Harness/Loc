@@ -201,16 +201,26 @@ export function typeErrors(
     worlds.set(world, [...(worlds.get(world) ?? []), p]);
   }
   const checker = checkerFor(kind, projects);
+  /** The compiler itself throws on some programs (`Debug Failure`).  That is one
+   *  project's failure, so the program is split until it is found. */
+  const check = (some: readonly Project[]): void => {
+    try {
+      for (const e of checker.check(some)) {
+        add(e.id, `${e.file}:${e.line} TS${e.code} ${e.message}`);
+      }
+    } catch (e) {
+      checker.newWorld();
+      if (some.length === 1) add(some[0]!.id, `the compiler throws: ${(e as Error).message}`);
+      else for (const p of some) check([p]);
+      checker.newWorld();
+    }
+  };
   for (const p of projects) {
     for (const i of checker.undeclaredImports(p)) add(p.id, `undeclared package: ${i}`);
   }
   for (const world of worlds.values()) {
     checker.newWorld();
-    for (const program of programsOf(world, batch)) {
-      for (const e of checker.check(program)) {
-        add(e.id, `${e.file}:${e.line} TS${e.code} ${e.message}`);
-      }
-    }
+    for (const program of programsOf(world, batch)) check(program);
   }
   return out;
 }

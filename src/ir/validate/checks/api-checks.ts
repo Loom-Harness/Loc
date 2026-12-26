@@ -370,6 +370,12 @@ function isNestedResponse(ctx: BoundedContextIR, name: string): boolean {
   return projects || record.fields.some((f) => unwrapped(f.type).kind === "entity");
 }
 
+/** The value object `t` is, or lists. */
+function valueObjectName(t: TypeIR): string | undefined {
+  const inner = unwrapped(t);
+  return inner.kind === "valueobject" ? inner.name : undefined;
+}
+
 /** `loom.route-param-undecodable` — a route reads a whole record off its JSON
  *  body.  It refuses an event (a public body would forge a fact the system
  *  raises), a union arm no body can rebuild, a response projection or nested
@@ -385,8 +391,6 @@ function validateRouteRecordParams(
   for (const binding of routedParamBindings(route, handler, ctx)) {
     // Field by field: a `command` / `query` record's fields are its slots.
     for (const slot of binding.slots) {
-      const name = wholeRecordName(slot.type, ctx);
-      if (name === undefined) continue;
       const push = (message: string): void => {
         diags.push({
           severity: "error",
@@ -395,6 +399,23 @@ function validateRouteRecordParams(
           source,
         });
       };
+      // A path or query value is text: it cannot carry a value object, alone
+      // or in a list.
+      const valueObject = valueObjectName(slot.type);
+      if (valueObject !== undefined && (slot.source === "path" || slot.source === "query")) {
+        push(
+          diagMessage("loom.route-param-undecodable#value-object", {
+            label,
+            handler: handler.name,
+            param: slot.name,
+            record: valueObject,
+            from: slot.source,
+          }),
+        );
+        continue;
+      }
+      const name = wholeRecordName(slot.type, ctx);
+      if (name === undefined) continue;
       const variants = ctx.payloads.find((p) => p.name === name)?.variants ?? [];
       const event =
         ctx.events.some((e) => e.name === name) ||

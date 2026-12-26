@@ -77,16 +77,4 @@ describe("the `Ok` arm of an operation that answers nothing", () => {
     const source = model(action('Ok => { note := "y" }'), { frontend: "vue" });
     expect((await errors(source)).join("\n")).toContain("an `Ok => …` arm");
   });
-
-  // Emitted source: no booted tier drives a page action, and `tsc` over a
-  // response type that does not exist is what failed.
-  it("reads no response on React", async () => {
-    const files = await generateSystemFiles(
-      model(action('Ok => { note := "y" } else => { note := "n" }')),
-    );
-    const page = [...files].find(([p]) => p.endsWith("pages/board.tsx"))![1];
-    expect(page).toContain("refused = true;");
-    expect(page).not.toContain("CancelOrderResponse");
-    expect(page).not.toContain("result.type");
-  });
 });

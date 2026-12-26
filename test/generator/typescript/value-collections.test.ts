@@ -65,7 +65,7 @@ describe("value-object collection — child-table persistence (Hono)", () => {
       /tx\.delete\(schema\.orderCharges\)\.where\(eq\(schema\.orderCharges\.parentId, order\.id\)\)/,
     );
     expect(repo).toMatch(
-      /tx\.insert\(schema\.orderCharges\)\.values\(\{ parentId: order\.id as string, ordinal: i, amount: String\(e\.amount\), currency: e\.currency \}\)/,
+      /batches\(.*\.map\(\(e, i\) => \(\{ parentId: order\.id as string, ordinal: i, amount: storedDecimal\(e\.amount\), currency: e\.currency \}\)\)\)/,
     );
   });
 });

@@ -169,7 +169,11 @@ import {
   schedulerFile,
 } from "../../../generator/typescript/layout.js";
 import { portRowTypes } from "../../../generator/typescript/marked-rows.js";
-import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import {
+  renderStoredNumbers,
+  storedNumberFunctions,
+  TS_NUMERIC,
+} from "../../../generator/typescript/numeric-codec.js";
 import { renderReadRecorder } from "../../../generator/typescript/read-record.js";
 import {
   type ReadScopeSpec,
@@ -216,7 +220,7 @@ import {
   type OrgAdmission,
   orgAdmission,
 } from "../../../ir/plan/org-admission.js";
-import { recordsOverrides } from "../../../ir/plan/override-record.js";
+import { entersTenant, recordsOverrides } from "../../../ir/plan/override-record.js";
 import { withPageMethodNames } from "../../../ir/plan/query-method.js";
 import { keepsRateLimits } from "../../../ir/plan/rate-limit.js";
 import {
@@ -229,6 +233,7 @@ import { hasReadObservers } from "../../../ir/plan/read-observers.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
+import { readsEveryTenant } from "../../../ir/plan/tenant-loop.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
@@ -259,7 +264,7 @@ import {
 } from "../../../ir/util/aggregate-flags.js";
 import { apiResourceBindings } from "../../../ir/util/api-resource-binding.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
-import { tenantContextPlan } from "../../../ir/util/current-tenant.js";
+import { registryContextName, tenantContextPlan } from "../../../ir/util/current-tenant.js";
 import {
   contextDatabase,
   type DatabaseBinding,
@@ -348,6 +353,7 @@ import {
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
 import { renderFileAddress } from "./file-address.js";
+import { buildFileEvents } from "./file-events-builder.js";
 import { buildFilesStore, buildFilesWire } from "./files-store-builder.js";
 import { answeredParts, answersInstance, contextRecordWires } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
@@ -363,7 +369,7 @@ import {
   renderPurgeStore,
   renderPurgeTenantJob,
 } from "./ops-jobs-builder.js";
-import { renderOrgsStore } from "./orgs-store-builder.js";
+import { renderEveryTenant, renderOrgsStore } from "./orgs-store-builder.js";
 import { renderPartnersStore } from "./partners-store-builder.js";
 import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
@@ -378,7 +384,7 @@ import {
 } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
-import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
+import { answerRecords, resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
 /** The member of the principal naming the tenant it works in: the operating
@@ -436,6 +442,29 @@ const DOMAIN_ERROR_KIND_TS = `/** Which rung of the domain floor refused a call:
  *  carried apart from the message, which a rule's own text replaces. */
 export type DomainErrorKind = "precondition" | "invariant";
 
+`;
+
+/** `InvariantError` and the check that raises it.  It is not a `DomainError`, so
+ *  every router's catch-all answers it: the rule goes to the log, and the 500
+ *  body says nothing about it. */
+const INVARIANT_ERROR_TS = `/** The model's own code left an aggregate in a state its \`invariant\` forbids:
+ *  a bug, answered 500.  The rule it broke is \`cause\`; it is for the log and
+ *  never reaches a response. */
+export class InvariantError extends Error {
+  declare readonly cause: DomainError;
+  constructor(during: string, cause: DomainError) {
+    super(\`\${during} broke an invariant: \${cause.message}\`, { cause });
+    this.name = "InvariantError";
+  }
+}
+/** Run \`check\` on the state \`during\` left behind. */
+export function assertKept(during: string, check: () => void): void {
+  try {
+    check();
+  } catch (err) {
+    throw err instanceof DomainError && err.kind === "invariant" ? new InvariantError(during, err) : err;
+  }
+}
 `;
 
 /** The base `DomainError`.  It carries the refusing rung as `kind`; with the
@@ -503,6 +532,21 @@ function domainErrorTs(domainFloorCodes: boolean): string {
 `;
 }
 
+/** `withoutParams`: a refusal that leaves a `with currentTenant` block.  The rule sits in
+ *  code that routes and blocks share, where nobody can tell a value the request sent from
+ *  one read in the tenant entered, so none of them is answered. */
+function withoutParamsTs(domainFloorCodes: boolean): string {
+  const error = domainFloorCodes ? "DomainError" : "ValueObjectInvariantError";
+  return `/** \`err\`, a refusal raised in a tenant the caller entered for one block: it is answered
+ *  without the values its rule read, which may be that tenant's. */
+export function withoutParams(err: unknown): unknown {
+  if (err instanceof ${error}) (err as { params: ${error}["params"] }).params = undefined;
+  return err;
+}
+
+`;
+}
+
 /** `domainFloorProblem` — the domain-floor `errors[]` answer: a value object's
  *  invariant refused inside a body and, with the code carriage on, a
  *  NAMED invariant / check / precondition tripped at the domain floor.
@@ -544,13 +588,14 @@ function errorsTs(
   emitDomainFloorCodes = false,
   emitSavePrecondition = false,
   emitReferencedInUse = false,
+  emitWithoutParams = false,
 ): string {
   // `message` names the failed gate and feeds the `forbidden` log line every
   // onError arm writes; `detail` is what the 403 BODY says.  The gate is DSL
   // source, so the body never carries it, under any verifier.
   const forbiddenDetailInit = JSON.stringify(CONSTANT_FORBIDDEN_DETAIL);
   return `// Auto-generated.
-${domainErrorTs(emitDomainFloorCodes)}${emitValueObjectInvariant ? valueObjectInvariantErrorTs(emitDomainFloorCodes) : ""}export class AggregateNotFoundError extends Error {
+${domainErrorTs(emitDomainFloorCodes)}${emitValueObjectInvariant ? valueObjectInvariantErrorTs(emitDomainFloorCodes) : ""}${INVARIANT_ERROR_TS}${emitWithoutParams ? withoutParamsTs(emitDomainFloorCodes) : ""}export class AggregateNotFoundError extends Error {
   constructor(message: string) { super(message); this.name = "AggregateNotFoundError"; }
 }
 /** Authorization failure — raised by \`requires\` expressions in
@@ -1321,6 +1366,9 @@ export function generateTypeScriptForContexts(
   // carriage rides on a named aggregate rule the same way.
   const emitVoInvariant = hasValueObjectInvariants(merged);
   const emitDomainFloorCodes = nodeHasDomainFloorMessages(merged);
+  // A rule may refuse with `params` inside a `with currentTenant` block.
+  const refusesInBlocks =
+    (emitVoInvariant || emitDomainFloorCodes) && contexts.some((c) => entersTenant(c));
   out.set(NODE_FILES.problemParamsType, kitFile("node", NODE_FILES.problemParamsType));
   out.set(
     NODE_FILES.errors,
@@ -1334,6 +1382,7 @@ export function generateTypeScriptForContexts(
       // raises the still-referenced refusal; a project where neither deletes
       // stays byte-identical.
       handlersDeleteRows([merged]) || workflowsReachDelete([merged]),
+      refusesInBlocks,
     ),
   );
   // The server never translates a response: every refusal carries the
@@ -1387,9 +1436,8 @@ export function generateTypeScriptForContexts(
     return owningCtx ? resolveContextSchema(owningCtx, system.sys) : undefined;
   };
   // Per-stream OWNING-context name — maps an event-sourced aggregate / workflow
-  // to the context that declares it, so the merged multi-context schema names
-  // each `<ctx>_events` log after its owner (matching the per-aggregate
-  // repository + migrations), not the merged context name.
+  // to the context that declares it, whose `<ctx>_events` log
+  // holds the stream.
   const resolveStreamContext = (streamName: string): string | undefined =>
     contexts.find(
       (c) =>
@@ -1482,31 +1530,25 @@ export function generateTypeScriptForContexts(
         c.enums.filter((e) => !isKernelDecl(e)).map((e) => [e.name, c.name] as const),
       ),
     );
-    const ownEnums = new Set(enumOwner.keys());
+    // The enums a column names and no hosted context declares.
+    const platformEnums = new Set<string>();
     const contextSchemas = contexts.map((c) => {
       const text = renderSchema(c, {
         systemTables,
         resolveDataSource,
         resolveWorkflowSchema,
         resolveProjectionSchema,
-        resolveStreamContext,
-        context: {
-          ownEnum: (n) => enumOwner.get(n) === c.name,
-          enumModule: (n) => {
-            const owner = enumOwner.get(n);
-            return owner ? contextModules(owner).schema : NODE_MODULES.platformSchema;
-          },
+        ownEnum: (n) => enumOwner.get(n) === c.name,
+        enumModule: (n) => {
+          const owner = enumOwner.get(n);
+          if (owner) return contextModules(owner).schema;
+          platformEnums.add(n);
+          return NODE_MODULES.platformSchema;
         },
       });
       return { c, text };
     });
-    const sharedEnums = enumPool(merged).filter(
-      (e) =>
-        !ownEnums.has(e.name) &&
-        contextSchemas.some(({ text }) =>
-          new RegExp(`\\b${lowerFirst(e.name)}Values\\b`).test(text),
-        ),
-    );
+    const sharedEnums = enumPool(merged).filter((e) => platformEnums.has(e.name));
     out.set(
       NODE_FILES.platformSchema,
       asModule(
@@ -1546,6 +1588,8 @@ export function generateTypeScriptForContexts(
     return database === undefined ? {} : { database };
   };
   const sentRecords = new Map<string, SentRecord>();
+  /** The contexts with the records their answers are spelled by. */
+  const answerContexts = contexts.map((c) => ({ ...c, payloads: answerRecords(c) }));
   const recordEntry = (
     ctx: EnrichedBoundedContextIR,
     record: string,
@@ -1561,8 +1605,8 @@ export function generateTypeScriptForContexts(
       fields: payload?.fields ?? [],
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
-      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx) } : {}),
-      ...resultRevival(returnType, contexts),
+      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx, answerRecords(ctx)) } : {}),
+      ...resultRevival(returnType, answerContexts),
     });
   };
   // A handler sends queries, so a dispatch entry's body names other entries,
@@ -1615,8 +1659,8 @@ export function generateTypeScriptForContexts(
       ...databaseOfRecord(start.context),
       ...(answer.kind === "result"
         ? {
-            resultTs: structuralResultTs(answer.type, ctx),
-            ...resultRevival(answer.type, contexts),
+            resultTs: structuralResultTs(answer.type, ctx, answerRecords(ctx)),
+            ...resultRevival(answer.type, answerContexts),
           }
         : answer.kind === "instance-id"
           ? { resultTs: renderTsType(answer.type) }
@@ -1872,6 +1916,8 @@ export function generateTypeScriptForContexts(
       out.set(NODE_FILES.uploadCleanup, renderUploadCleanup(fileUpload));
     }
   }
+  const fileEvents = buildFileEvents(contexts, fileUpload !== undefined);
+  if (fileEvents) writeStore(NODE_FILES.fileEvents, fileEvents);
   // The by-id read cache (`src/ir/plan/cache.ts`): one module per deployable,
   // imported by `host/app.ts` so its eviction wraps every repository.
   const cachedReads = system
@@ -2048,10 +2094,18 @@ export function generateTypeScriptForContexts(
           tenantSourceOf(system.sys, system.deployable),
         )
       : undefined;
-  if (system && (closable || admission)) {
+  // A job hosted here enters every tenant in turn.
+  const listsTenants = !!system && readsEveryTenant(system.sys, system.deployable.contextNames);
+  if (system && (closable || admission || listsTenants)) {
     writeStore(
       NODE_FILES.orgStore,
-      renderOrgsStore({ sys: system.sys, usingMikro, closable, admission }),
+      renderOrgsStore({ sys: system.sys, usingMikro, closable, admission, listsTenants }),
+    );
+  }
+  if (system && listsTenants) {
+    out.set(
+      NODE_FILES.everyTenant,
+      renderEveryTenant(databaseOfContext(registryContextName(system.sys))),
     );
   }
   const membership =
@@ -2435,7 +2489,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "domain-aggregate",
         base.name,
-        buildBaseUnionFile(base, concretes),
+        buildBaseUnionFile(base, concretes, ctx),
         base.origin,
         baseConstruct,
       );
@@ -2484,7 +2538,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "domain-aggregate",
         base.name,
-        buildBaseUnionFile(base, concretes, "ownTable"),
+        buildBaseUnionFile(base, concretes, ctx, "ownTable"),
         base.origin,
         baseConstruct,
       );
@@ -2545,6 +2599,7 @@ export function generateTypeScriptForContexts(
       ],
       membershipFeedRoutes(surface, system.sys),
       usesWork,
+      refusesInBlocks,
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
@@ -2561,6 +2616,10 @@ export function generateTypeScriptForContexts(
         apiClients: apiResourceBindings(system.deployable, system.sys).length > 0,
       }),
   );
+  // The multi-row writes a drizzle save makes.
+  if (system.deployable.persistence !== "mikroorm") {
+    out.set(NODE_FILES.batch, kitFile("node", NODE_FILES.batch));
+  }
   // Persist-time audit-stamp helper (node-persist-time-auditing): emitted once
   // per project when any served aggregate carries lifecycle stamps, so the
   // backend `save()` can stamp the audit columns from the ambient request
@@ -2821,7 +2880,13 @@ export function generateTypeScriptForContexts(
     const eventByName = new Map<string, EventIR>(merged.events.map((e) => [e.name, e]));
     out.set(
       NODE_FILES.scheduler,
-      renderTimerScheduler(ownedTimers, eventByName, systemTables, usesTestClock(system.sys)),
+      renderTimerScheduler(
+        ownedTimers,
+        eventByName,
+        systemTables,
+        usesTestClock(system.sys),
+        authRequired,
+      ),
     );
     writeStore(NODE_FILES.timerStore, renderTimerStore(ownedTimers, usingMikro, systemTables));
     // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
@@ -2869,6 +2934,9 @@ export function generateTypeScriptForContexts(
     ownedTimers.some(
       (ts) => brokerBoundChannelsCarrying(system.sys, system.deployable, ts.event).length > 0,
     );
+
+  const storedNumbers = new Set([...out.values()].flatMap(storedNumberFunctions));
+  if (storedNumbers.size > 0) out.set(NODE_FILES.storedNumbers, renderStoredNumbers(storedNumbers));
 
   // A typed api client reading a callee's money imports the schema helper too.
   const projectUsesMoney =
@@ -3276,7 +3344,7 @@ import { z } from "@hono/zod-openapi";
  * failures both surface as typed Zod issues — invalid input becomes
  * a 400 with the field name attached, not an uncaught throw.
  */
-export const moneySchema = z.string().transform((s: string, ctx: any) => {
+export const moneySchema = z.string().openapi({ format: "decimal" }).transform((s: string, ctx: any) => {
   if (!${TS_MONEY_GRAMMAR}.test(s)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,

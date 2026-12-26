@@ -16,7 +16,8 @@
 //     it, and its entry names it `service:Janitor` with its role.  So does
 //     `SweepLoaded`, whose account is loaded ahead of the Janitor's block.
 //     `SweepChanged` changes the account as the caller first.
-//   - `ChangeElsewhere` changes an account, then again in another tenant.
+//   - `ChangeElsewhere` changes an account, then again inside another tenant's
+//     block, which is refused: the account is not of that tenant.
 //   - `OpenElsewhere` creates an account in another tenant (`with currentTenant`).
 //   - `Overview.announce` raises a shared event, whose reaction opens an account in the
 //     tenant it names.
@@ -27,6 +28,7 @@
 system HistoryActors {
   roles { admin grants [membersManage]  janitor }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[]  staff: bool }
+  auth { provider: keycloak  enforcement: opt }
   user Janitor { role: janitor }
 
   subdomain Core {

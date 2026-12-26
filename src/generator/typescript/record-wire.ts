@@ -35,11 +35,11 @@ import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { lines } from "../../util/code-builder.js";
 import { PROVENANCE_LINEAGE_FIELD, PROVENANCE_VALUE_FIELD } from "../../util/provenance-carrier.js";
 import { ref } from "../_imports/symbol.js";
-import { refType, tsNamed } from "../_imports/ts.js";
+import { tsNamed } from "../_imports/ts.js";
 import { provenancedEntries } from "../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
-import { barrel, NODE_MODULES } from "./layout.js";
-import { renderTsType } from "./render-expr.js";
+import { NODE_MODULES } from "./layout.js";
+import { renderModuleType } from "./render-module-expr.js";
 import { fileUrlExpr, wireProjectionValue } from "./repository-wire-builder.js";
 
 const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
@@ -289,7 +289,7 @@ export function renderRecordWires(
   if (declared.file) {
     const file: TypeIR = { kind: "primitive", name: "File" };
     fns.push(
-      `export function ${FILE_WIRE}(r: ${renderTsType(file)}) {\n  return ${kit("wire")}({ url: ${fileUrlExpr("r")}, key: r.key, contentType: r.contentType, size: r.size });\n}`,
+      `export function ${FILE_WIRE}(r: ${renderModuleType(file)}) {\n  return ${kit("wire")}({ url: ${fileUrlExpr("r")}, key: r.key, contentType: r.contentType, size: r.size });\n}`,
     );
   }
   if (declared.json) {
@@ -337,8 +337,17 @@ export function recordWireFunction(
 }
 
 /** The members of a record's type, its values in their domain form. */
-export function recordMembers(fields: readonly Member[], ctx: BoundedContextIR): string[] {
-  return fields.map((f) => memberType(f, ctx));
+export function recordMembers(
+  fields: readonly Member[],
+  ctx: BoundedContextIR,
+  /** Every key is present on the value: an absent member holds `null`, so it
+   *  is typed without `?` and a `null` test narrows it. */
+  everyKey = false,
+): string[] {
+  return fields.map((f) => {
+    const member = memberType(f, ctx);
+    return everyKey ? member.replace(`${f.name}?:`, `${f.name}:`) : member;
+  });
 }
 
 function memberType(f: Member, ctx: BoundedContextIR): string {
@@ -346,12 +355,9 @@ function memberType(f: Member, ctx: BoundedContextIR): string {
   return absent(f) ? `${f.name}?: ${type} | null` : `${f.name}: ${type}`;
 }
 
-/** `renderTsType`, with every value object and enum named through its import. */
+/** The type of a value in its domain form, a carrier's members included. */
 export function wireType(t: TypeIR, ctx: BoundedContextIR): string {
   switch (t.kind) {
-    case "valueobject":
-    case "enum":
-      return refType(tsNamed(barrel("value-objects"), t.name));
     case "array":
       return `${wireType(t.element, ctx)}[]`;
     case "optional":
@@ -362,7 +368,7 @@ export function wireType(t: TypeIR, ctx: BoundedContextIR): string {
         .map((f) => `${f.name}: ${wireType(f.type, ctx)}`)
         .join("; ")} }`;
     default:
-      return renderTsType(t);
+      return renderModuleType(t);
   }
 }
 

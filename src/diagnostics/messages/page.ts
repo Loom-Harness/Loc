@@ -327,8 +327,10 @@ export const messages = {
     `evaluate rather than degrade it to "always allowed", so this stops generation for all six.`,
 
   // --------------------------------------------------------------------
-  // The give-up codes: a construct the body walker does not render, named in the
-  // `unrendered: [<code>] …` comment (`src/generator/_walker/give-up.ts`).
+  // The body-walker give-up codes: a construct the frontend body walker declines
+  // to render.  They are attached at the emission site (`giveUp()` in
+  // `src/generator/_walker/give-up.ts` writes the code into the
+  // `unrendered: [<code>] …` comment); the wording lives here like every other.
   // --------------------------------------------------------------------
   "loom.page-primitive-arg-missing": (p: { name: unknown; arg: unknown }) =>
     `\`${p.name}\` was written without ${p.arg}, and every frontend reads that ` +

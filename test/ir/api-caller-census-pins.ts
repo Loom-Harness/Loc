@@ -156,7 +156,7 @@ export const R = {
    * currentUser.<claim>` to the registry's context filters, so EVERY read — and
    * every write's load-before-save — is narrowed to the single row whose id IS
    * the principal's claim.  The behavioural harness authenticates with
-   * `tenantId/orgId: "acme"` (`cases.mjs` DEV_CLAIMS), which is not a row id, so
+   * `tenantId/orgId: "acme"` (principals.mjs `RUNNER_CLAIMS`), which is not a row id, so
    * a registry row created through the api can never be read, updated or
    * deleted back: `getById`/`update`/`destroy` 404 and `all` is empty.  `create`
    * itself succeeds (a create applies no read filter) but has nothing
@@ -177,7 +177,7 @@ export const R = {
    *      (`loom.seed-explicit-id-needs-raw`), and `default` is the dataset that
    *      always runs.  That only became viable on all five legs once the node
    *      leg ran the seeder at all, which is why the two classes were coupled;
-   *   3. so the fix is: seed the row, and point `DEV_CLAIMS`' claim at that same
+   *   3. so the fix is: seed the row, and point `RUNNER_CLAIMS`' claim at that same
    *      guid (`cases.mjs`).  It is a SHARED principal, so the change lands on
    *      every fixture at once — `tenancy-filter` asserts the literal `"acme"`
    *      as an explicit user-set field and would move with it, and the
@@ -489,7 +489,15 @@ export const UNCALLED_PINS: Record<string, Record<string, string>> = {
     "route:DELETE /api/notes/{id}": R.destroy,
     "route:GET /api/notes": R.autoFindAll,
   },
+  "broad/node-field-defaults": {
+    "route:POST /api/tickets/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/tickets/{id}": R.destroy,
+    "route:GET /api/tickets": R.autoFindAll,
+  },
   "broad/node-data-safety": {
+    "route:POST /api/stages/{id}/update": R.crudishUpdate,
+    "route:DELETE /api/stages/{id}": R.destroy,
+    "route:GET /api/stages": R.autoFindAll,
     "route:GET /api/profiles/{id}": R.getById,
     "route:POST /api/profiles/{id}/update": R.crudishUpdate,
     "route:DELETE /api/profiles/{id}": R.destroy,

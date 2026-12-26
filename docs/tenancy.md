@@ -890,20 +890,31 @@ workflow sweepRun {
 }
 ```
 
-### Writing to a row read across tenants
+### Writing to a row inside a tenant block
+
+A block writes the rows of the tenant it enters. Its gates ask the caller's role in
+that tenant, so a tenant-owned row the block did not read or create itself must be of
+that tenant too, whether it was read in the caller's own tenant, created there, or
+read with `ignoring`. Otherwise the request answers 403, and nothing the body wrote is
+kept (node). The block saves what it changes at its own end, in its tenant.
+
+```ddd
+let note = Note.get(cmd.note)                               // a note of the caller's tenant
+with currentTenant = cmd.org { note.stamp(cmd.text) }       // 403 when `cmd.org` is another tenant
+```
 
 `ignoring tenantOwned` (and `ignoring *`) widens a read. It admits no write: a
-row it answered is changed, saved or removed only inside a
-`with currentTenant = … { … }` block, in any workflow or handler body
-— timers and tenant-less listeners included (`loom.cross-tenant-write`). The
-block saves what it changes at its own end, in its tenant. At run time the row
-must be of the block's tenant: a block that names another tenant answers 403 and
-writes nothing of that row (node).
+row it answered is changed or removed only inside such a block, in any workflow or
+handler body — timers and tenant-less listeners included (`loom.cross-tenant-write`).
 
-Both halves follow the row, not the name of the read: through another `let`, an
+Both rules follow the row, not the name of the read: through another `let`, an
 `if let` or `match` over a local, a loop, and what a domain service reads or
-gives back. A row no name holds (`Jobs.remove(js.first)`) is refused inside a
-block too, since its tenant cannot be checked; bind it first.
+gives back. Inside a block, a row from outside it that no name holds
+(`Jobs.remove(js.first)`) is refused with the same code, since its tenant cannot be
+checked; bind it first. A name bound in a block does not outlive it.
+
+The caller's membership role is read once when the request is admitted, and once at
+each block; a change to the membership counts from the next request or block.
 
 ```ddd
 let js = Job.all(ByCode("x")) ignoring tenantOwned
@@ -1688,8 +1699,8 @@ no masked field, since no caller's mask applies to a broadcast
 A reaction to a timer tick or a shared event is **tenant-less**: it runs
 as the system principal with no tenant, whichever tenant raised the event (its
 frame, the outbox row and the channel envelope all carry no tenant). It reads
-every registry row, so a per-tenant job iterates the registry, and every
-tenant's rows under `ignoring tenantOwned`, and does tenant work — creates a tenant-owned row,
+every registry row, and every tenant's rows under `ignoring tenantOwned`, and does
+tenant work — creates a tenant-owned row,
 raises a tenant event, sends a command — only inside a tenant scope block
 (`loom.tenantless-tenant-work`). A command whose handler touches shared data
 only, and raises shared events only, does no tenant work, so it may be sent
@@ -1717,9 +1728,63 @@ await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
 });
 ```
 
+### A job for every tenant
+
+A tenant-less body loops over the tenants themselves with `for o in <Registry>.all()`
+and enters each one:
+
+```ddd
+workflow Nightly {
+  run: Run id
+  create(t: NightTick) by t.run {
+    for o in Org.all() {
+      with currentTenant = o.id { send Ledger.CloseDay { day: t.at } }
+    }
+  }
+}
+```
+
+On node:
+
+```ts
+for await (const o of everyTenant(db)) {
+  await runInOrg(o.id, { site: "Directory:2000" }, async (currentUser) => {
+    void currentUser;
+    await dispatchCloseDay(db, events, { day: t.at }, currentUser);
+  }, db);
+}
+```
+
+- The platform reads the ids, page by page, and skips a [closed
+  tenant](#closing-a-tenant). No repository answers the loop, so no policy on the
+  registry applies to it, and the registry may sit in another context of the same
+  deployable.
+- `o` has its `id` and nothing else (`loom.tenant-loop-field`). Load the row
+  inside the block when the job needs more.
+- The loop runs only in a body that has no tenant (`loom.tenant-loop-placement`).
+  A request works in its caller's tenant, so it cannot list the others.
+- The reaction is one transaction: when one tenant's work fails, no tenant's
+  work is kept. To let each tenant succeed or fail on its own, raise an event in
+  the block and do the work in its listener, which runs once per tenant.
+
 ### The `with` statement
 
 `with currentTenant = <tenant id> { … }` runs its body in the named tenant in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner tenants"). The caller stays the caller. A block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; otherwise it is null there, as after a delivery between two tenants. An event the block raises in another tenant reaches it without the user, and inside the block filters, stamps, gates, masks and sends read the named tenant. Each entry writes a `tenant-override` log line; replacing a tenant the frame already has warns (`loom.with-tenant-override`) unless the block only raises events across tenants, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
+
+A refusal raised inside a `with currentTenant` block, by whatever rule, answers its
+status, code and text without `params` (node): the values its rule read may be those of the
+tenant entered, and the caller may be nobody there. A client that fills a message from
+`params` shows it unfilled. A `fail` with a declared error answers the fields the model
+gives it (`fail TooDear { price: p.price }`), so a field filled from a row of the tenant
+entered is the author's disclosure.
+
+```ddd
+with currentTenant = cmd.org { let p = Product.get(cmd.product)  p.raise(cmd.to) }   // precondition above: to > price
+```
+
+```json
+{ "status": 422, "detail": "Above", "code": "Shop.Product.rule.above" }
+```
 
 ## `currentTenant` — the operating scope and its switch gate
 

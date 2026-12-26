@@ -9,6 +9,7 @@
 //                client sends, in every place a row keeps one
 //   attach       every storage shape refuses a key the writer may not read,
 //                and stores nothing
+//   raised       an event a body raises itself is held to the same rules
 //   transaction  the lookup sees the rows its own transaction saved
 //   kept         a row keeps the key it holds through an update by someone else
 //   answer       a download carries the stored bytes under the stored type, opens in
@@ -23,6 +24,8 @@
 // `run.mjs` and `run-mikroorm.mjs` run it after the corpus, so both node
 // behavioural legs gate it.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
+import { bearer } from "../support/bearer.mjs";
 import { build } from "esbuild";
 import { execFileSync, spawn } from "node:child_process";
 import pg from "pg";
@@ -45,7 +48,7 @@ const bo = { id: "bo", tenantId: "acme", role: "hr", cleared: true };
 const gus = { id: "gus", tenantId: "globex", role: "hr", cleared: true };
 
 /** The header naming `user` to the development sign-in. */
-const claims = (user) => ({ "x-dev-claims": Buffer.from(JSON.stringify(user)).toString("base64") });
+const claims = (user) => ({ authorization: bearer(user) });
 
 /** What an upload and its download answer, whatever holds the objects. */
 async function answerChecks({ call, check }) {
@@ -226,6 +229,32 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
         answers.every((s) => s >= 400 && s < 500) && before === after, { answers });
     }
 
+    const nobodys = { ...spare, key: spare.key.slice(0, -1) + (spare.key.endsWith("0") ? "1" : "0") };
+    for (const [by, path] of [
+      ["a workflow", "/api/workflows/keep"],
+      ["a handler", "/api/keep_it"],
+      ["a hand-written handler", "/api/keep_by_hand"],
+    ]) {
+      const of = await create(ann, "/api/rels", { title: "k", many: [], atts: [] });
+      const raise = (f) => send(ann, "POST", path, { rel: of, file: forged(f) });
+      const keptFile = async () => told("/api/projections/kept_file/" + of, (r) => r.file);
+      const refused = [];
+      for (const f of [await upload(gus), await upload(bo), nobodys]) refused.push((await raise(f)).status);
+      // A delivery takes a moment, so a file that got through would show by now.
+      await new Promise((next) => setTimeout(next, 1000));
+      check("raised: " + by + " sends on no key from another tenant, another uploader or nobody",
+        refused.every((s) => s >= 400 && s < 500) && !(await keptFile()), { refused, kept: await keptFile() });
+      const mine = await upload(ann);
+      const answer = await raise(mine);
+      let seen;
+      for (let i = 0; i < 50 && !seen; i++) {
+        seen = await keptFile();
+        if (!seen) await new Promise((next) => setTimeout(next, 200));
+      }
+      check("raised: " + by + " sends on the server's own facts",
+        answer.status < 300 && ["url", "key", "contentType", "size"].every((k) => seen?.[k] === mine[k]), { answer, mine, seen });
+    }
+
     const twice = async (user) => (await send(user, "POST", "/api/workflows/hold_twice", { f: await upload(ann) })).status;
     const cleared = await twice(ann);
     const embs = async () => (await query("select count(*)::int as n from work.embs")).rows[0].n;
@@ -290,13 +319,21 @@ import { bootApp } from ${J(join(dir, "host/boot.ts"))};
 export async function boot() {
   const db = new PGlite();
   ${applyMigrationsStmt(dir, "db")}
-  const { app, stop } = await bootApp(drizzle(db, { schema }), { verifier: "dev-stub", infra: "in-process" });
+  const { app, stop } = await bootApp(drizzle(db, { schema }), { infra: "in-process" });
   return { db, app, stop };
 }
 `;
 }
 
 const BUCKET = "file-access";
+
+/** The hand-written body of `KeepByHand`: it raises the event with the file it was sent. */
+const KEEP_BY_HAND = `import type { KeepByHandCtx, KeepByHandRequest } from "./keep-by-hand-handler-contract";
+
+export async function keepByHandImpl(request: KeepByHandRequest, ctx: KeepByHandCtx): Promise<void> {
+  ctx.emit({ type: "Kept", rel: request.rel, file: request.file });
+}
+`;
 
 /** Generate the model into `genDir`, on the named persistence and object store. */
 function generate(genDir, persistence, store = "localDisk") {
@@ -308,6 +345,8 @@ function generate(genDir, persistence, store = "localDisk") {
   writeFileSync(src, persistence === "mikroorm"
     ? model.replace("platform: node", "platform: node { persistence: mikroorm }")
     : model);
+  mkdirSync(join(genDir, "api/work"), { recursive: true });
+  writeFileSync(join(genDir, "api/work/keep-by-hand-handler-impl.ts"), KEEP_BY_HAND);
   execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
   return join(genDir, "api");
 }
@@ -389,7 +428,7 @@ export async function runFileAccessChecksOnMikroorm({ databaseUrl, port }) {
       cwd: dir,
       stdio: "pipe",
       detached: true,
-      env: { ...process.env, DATABASE_URL: databaseUrl, PORT: String(port), DEV_AUTH: "1", FILES_DIR: join(genDir, "uploads") },
+      env: { ...process.env, DATABASE_URL: databaseUrl, PORT: String(port), FILES_DIR: join(genDir, "uploads") },
     });
     let log = "";
     server.stdout.on("data", (d) => { log += d; });
@@ -412,6 +451,7 @@ export async function runFileAccessChecksOnMikroorm({ databaseUrl, port }) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = process.argv.includes("--mikroorm")
     ? await runFileAccessChecksOnMikroorm({
         databaseUrl: process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/app",

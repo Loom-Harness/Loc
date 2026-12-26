@@ -4,10 +4,16 @@
 // `ShopApi.getProductById(id: id)`).  A model shared across frontends keeps its
 // aggregate-shaped reads for every other target; this is applied only to the reference pair's.
 
+import { BUILTIN_MULTI_WORD_OPERATIONS } from "../../src/macros/stdlib/builtin-operation-names.js";
 import { bindUiApis } from "./bind-ui-apis.js";
 import { livePages } from "./live-pages.js";
 
 const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** An operation's call: a multi-word one goes by itself, as `has handlers` names it
+ *  (`operationBaseName`; no model here has two of one name). */
+const operationCall = (op: string, agg: string): string =>
+  /[a-z0-9][A-Z]|_/.test(op) && !BUILTIN_MULTI_WORD_OPERATIONS.has(op) ? op : `${op}${agg}`;
 
 /** The list operation's paging arguments, in the order `.all(…)` takes them. */
 const PAGE_ARGS = ["page", "pageSize", "sortKey", "sortDir"];
@@ -28,7 +34,7 @@ function apiForms(src: string, apiOf: (declaration: string) => string): string {
     .replace(
       /\b(OperationForm)(\s*[({]\s*)of:\s*(\w+),\s*op:\s*(\w+)/g,
       (_m, form: string, open: string, agg: string, op: string) =>
-        `${form}${open}${apiOf(agg)}.${op}${agg}`,
+        `${form}${open}${apiOf(agg)}.${operationCall(op, agg)}`,
     );
 }
 
@@ -67,7 +73,8 @@ export function apiReads(src: string, whole: string = src): string {
       // An awaited operation with no arguments of its own, on the page's record.
       .replace(
         new RegExp(`\\bmatch\\s+await\\s+${api}\\.(\\w+)\\.(\\w+)\\(\\)`, "g"),
-        (_m, agg: string, op: string) => `match await ${api}.${op}${upper(agg)}(id: id)`,
+        (_m, agg: string, op: string) =>
+          `match await ${api}.${operationCall(op, upper(agg))}(id: id)`,
       )
       .replace(
         new RegExp(`(?<![\\w.])${api}\\.(\\w+)\\.byId\\((\\w+)\\)`, "g"),

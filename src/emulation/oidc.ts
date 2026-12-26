@@ -79,6 +79,9 @@ export interface OidcProviderOptions {
   routes?: OidcRoutes;
   /** Milliseconds since the epoch; the host's clock by default. */
   now?: () => number;
+  /** The realm's private RSA key, for a host that signs tokens itself beside the
+   *  provider; a fresh one by default. */
+  key?: JsonWebKey;
 }
 
 export interface OidcPersona {
@@ -141,13 +144,24 @@ interface SigningKey {
   jwk: JsonWebKey & { kid: string; alg: string; use: string };
 }
 
+/** Both keys carry it, so a foreign signature fails on the key, not the name. */
+const KEY_ID = "loom-playground";
+const RS256 = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
+
+async function importKey(kid: string, jwk: JsonWebKey): Promise<SigningKey> {
+  return {
+    kid,
+    privateKey: await crypto.subtle.importKey("jwk", jwk, RS256, false, ["sign"]),
+    jwk: { kty: jwk.kty, n: jwk.n, e: jwk.e, kid, alg: "RS256", use: "sig" },
+  };
+}
+
 async function generateKey(kid: string): Promise<SigningKey> {
   const pair = (await crypto.subtle.generateKey(
     {
-      name: "RSASSA-PKCS1-v1_5",
+      ...RS256,
       modulusLength: 2048,
       publicExponent: new Uint8Array([1, 0, 1]),
-      hash: "SHA-256",
     },
     true,
     ["sign", "verify"],
@@ -298,10 +312,10 @@ export function createOidcProvider(options: OidcProviderOptions = {}): OidcProvi
   let foreignKey: Promise<SigningKey> | null = null;
   const keyOf = (which: "realm" | "foreign"): Promise<SigningKey> => {
     if (which === "realm") {
-      realmKey ??= generateKey("loom-playground");
+      realmKey ??= options.key ? importKey(KEY_ID, options.key) : generateKey(KEY_ID);
       return realmKey;
     }
-    foreignKey ??= generateKey("loom-playground");
+    foreignKey ??= generateKey(KEY_ID);
     return foreignKey;
   };
 
