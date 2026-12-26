@@ -3,7 +3,7 @@
 //
 // Every backend verifies real JWTs, so without this the emitted suite could only run if
 // the person running it first minted a token by hand and exported
-// `E2E_BEARER_TOKEN` — and for a hosted preset (google / auth0 / …) there was
+// `E2E_BEARER_TOKEN` — and for a hosted preset (auth0 / entra / …) there was
 // no local IdP to mint it from at all.  The stack now bundles a Keycloak realm
 // for every provider, and the suite asks it for a token itself.
 //

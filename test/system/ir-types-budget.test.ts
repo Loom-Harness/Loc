@@ -150,7 +150,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // connection (absent = derived by the orchestrator), the system's
   // `adapters` (absent when it declares none) and an adapter's `use:` storage
   // (absent when it reaches no `restApi`).
-  "system.ts": 30,
+  "system.ts": 29,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.  A promise's `sweepNotRun` is absent wherever the

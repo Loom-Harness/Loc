@@ -2387,7 +2387,7 @@ falling back to the declared value:
 | `audience: env("API_AUD")` | `OIDC_AUDIENCE` if set, else `API_AUD` | the service does not start |
 | `audience: "loom-api"` | `OIDC_AUDIENCE` if set, else `"loom-api"` | only via `OIDC_AUDIENCE=""` → **every token rejected** |
 
-<!-- gate: `test/language/auth-block.test.ts`, `test/generator/auth-audience-empty-parity.test.ts`; every server `ddd conform` judges is shown a token for another audience -->
+<!-- gate: `test/language/auth-block.test.ts`, `test/generator/auth-audience-empty-parity.test.ts`, `test/conformance/probes.test.ts` -->
 <!-- tracked: #6018 — the Elixir OIDC leg runs the audience probe (`test/e2e/support/audience-probe.ts`) the node, .NET, Java and Python legs already run -->
 
 > **The provider has to put the audience in a signed access token.** The sign-in

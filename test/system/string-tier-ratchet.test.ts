@@ -99,7 +99,7 @@ const CEILINGS: Record<string, number> = {
   // records carry inherited / provenanced fields.
   // main: cross-backend pins for unsorted-read id order, hoisted handler
   // reads, widened domain-service reads and document nested VO collections.
-  "(cross-target)": 2200, // cross-backend pins for the dev-login gate, mask read gates, handler event sinks and part value-object collections
+  "(cross-target)": 2100, // cross-backend pins for the dev-login gate, mask read gates, handler event sinks and part value-object collections
   _expr: 200,
   // Pinned one above the measured count (430): the i18n pins that a hand-built
   // form, a session view, a Money cell and the problem-sentence localizer read

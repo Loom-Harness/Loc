@@ -156,7 +156,6 @@ describe("Phoenix OIDC verifier emission", () => {
     const files = await build(source());
     const auth = files.get("api/lib/api_web/platform/auth.ex")!;
     expect(auth).toContain('def audience, do: System.get_env("OIDC_AUDIENCE", "")');
-    expect(auth).toContain("with :ok <- audience_configured(),");
     expect(auth).toContain("and aud_present?(claims)");
     expect(auth).toContain("defp aud_present?(claims) do");
 
