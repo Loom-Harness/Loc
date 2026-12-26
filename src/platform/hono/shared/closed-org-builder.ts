@@ -12,6 +12,8 @@ import { authModule, NODE_MODULES } from "../../../generator/typescript/layout.j
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
+import { membershipAggregateOf } from "../../../ir/util/membership-aggregate.js";
+import { membershipEraseDueEvent } from "../../../util/principal.js";
 
 /** The statement `createApp` binds the middleware's registry read with.
  *  `database` names the registry's database on a deployable with several: the
@@ -31,6 +33,11 @@ export function bindTenantStatesLine(database: string | undefined): string {
 export function renderClosedOrgDelivery(sys: SystemIR): string {
   const orgless = JSON.stringify([...orglessEventNames(sys)].sort());
   const dispatcher = TT.DomainEventDispatcher;
+  // An erasure owed to a closed org is kept, not dropped: its listener's tenant
+  // block refuses it, so it parks until the org is reopened or purged.
+  const member = membershipAggregateOf(sys);
+  const erasure = member && membershipEraseDueEvent(member.aggregate.name);
+  const kept = erasure === undefined ? "" : ` || type === ${JSON.stringify(erasure)}`;
   return [
     `/** The events that carry no tenant, whichever org raised them. */`,
     `const ORGLESS_EVENTS: ReadonlySet<string> = new ${jsGlobal("Set")}(${orgless});`,
@@ -44,7 +51,7 @@ export function renderClosedOrgDelivery(sys: SystemIR): string {
     `    async dispatch(event) {`,
     `      // Read off the plain shape: a model may declare no event at all.`,
     `      const { type } = event as { readonly type: string };`,
-    `      const org = ORGLESS_EVENTS.has(type) ? null : (${T.currentEventOrigin}()?.tenant ?? null);`,
+    `      const org = ORGLESS_EVENTS.has(type)${kept} ? null : (${T.currentEventOrigin}()?.tenant ?? null);`,
     `      if (await ${ref(tsNamed(authModule("middleware"), "orgIsClosed"))}(org, handle)) {`,
     `        ${renderHonoStoreLogCall("deliveryDropped", 'event_type: type, tenant_context: org, reason: "org_closed"', T.requestLog)}`,
     `        ${T.recordDroppedDelivery}("org_closed");`,

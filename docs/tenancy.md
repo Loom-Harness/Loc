@@ -864,6 +864,12 @@ event PlanNoted is tenantOwned { plan: Plan id }   // a tenant event: the raiser
 { "openapi": "3.1.0", "info": { … }, "x-shared-contexts": ["Catalog"], "paths": { … } }
 ```
 
+### Erasing a person across tenants
+
+`membership using` erases a person tenant by tenant: each tenant's erasure is delivered on its own, as an event of that tenant. The request answers as soon as it is stored, so it says the erasure was accepted, not done: the erasure is complete only when no delivery of it is parked, and each tenant's parked delivery is in that tenant's dead-letter list.
+
+A tenant that cannot be entered (closed, or with no registry row) keeps its delivery parked, and nobody can see it while the tenant is closed. When the tenant is reopened its admins see the parked erasure and retry it; when it is purged, the purge job removes the person's rows with the rest. Plan the purge when you close a tenant, and before answering the person look for the log line `erasure_tenant_blocked` (tenant id, delivery id and event name, nothing of the person).
+
 ## Reactors and timers — the system principal's tenant
 
 An event reactor runs as the **system principal** ([D-REACTOR-SYSTEM-PRINCIPAL](decisions/D-REACTOR-SYSTEM-PRINCIPAL.md)), and filters and

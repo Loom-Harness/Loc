@@ -96,6 +96,7 @@ import {
   INVITE_TTL_DAYS,
   INVITE_VERIFIED_CLAIM,
   MEMBERSHIP_FEED_HANDLER,
+  membershipEraseDueEvent,
   membershipEraseInTenantWorkflow,
   membershipEraseWorkflow,
   NOT_BLANK_SHAPE,
@@ -167,7 +168,7 @@ function names(host: string) {
     workflow: membershipEraseWorkflow(host),
     founding: `${host}Founding`,
     eraseOne: `${host}EraseOne`,
-    eraseDue: `${host}EraseDue`,
+    eraseDue: membershipEraseDueEvent(host),
     eraseInTenant: membershipEraseInTenantWorkflow(host),
     inviteFounder: `${host}InviteFounder`,
   };
@@ -479,7 +480,10 @@ export default defineMacro({
         ) as AggregateMember,
       ]),
       eventDecl(n.erased, [field("erasure", idRef(n.erasure)), field("user", userType(uid))]),
-      eventDecl(n.eraseDue, [field("user", userType(uid)), field("tenant", primType("string"))]),
+      // A tenant event, delivered in the tenant its `tenant` field names.
+      eventDecl(n.eraseDue, [field("user", userType(uid)), field("tenant", primType("string"))], {
+        is: ["tenantOwned"],
+      }),
       repositoryDecl(n.repository, host.name),
       criterionDecl(
         n.criterion,

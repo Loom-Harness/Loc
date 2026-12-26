@@ -76,6 +76,11 @@ export const membershipEraseWorkflow = (host: string): string => `${host}EraseEv
 /** The workflow that erases one of those rows inside its own tenant. */
 export const membershipEraseInTenantWorkflow = (host: string): string => `${host}EraseInTenant`;
 
+/** The event that asks for that erasure: its `tenant` field names the tenant
+ *  the event is delivered in, so a delivery that parks is that tenant's dead
+ *  letter.  Derived from the name, so an unfolded membership keeps it. */
+export const membershipEraseDueEvent = (host: string): string => `${host}EraseDue`;
+
 /** The query handler `tenantMembership` emits: the caller's own active
  *  memberships in every tenant, the tenant switcher's "your tenants" source. */
 export const MEMBERSHIP_FEED_HANDLER = "MyMemberships";

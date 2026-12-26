@@ -1,7 +1,101 @@
 {
   "title": "erasing a person reaches each tenant on its own: a closed one parks alone and a retry finishes it",
   "doc": "auth",
-  "backends": ["node"],
-  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
-  "note": "`membership using` emits one event per membership's tenant, so one tenant that cannot be entered does not stop the erasure in the others."
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "`membership using` emits one event per membership's tenant, so one tenant that cannot be entered does not stop the erasure in the others.",
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "issue": "#6867",
+        "expect": "fail",
+        "tests": {
+          "a closed tenant parks its own erasure and the others are erased": "expected 0 to be greater than 0"
+        },
+        "reason": "the MikroORM outbox keeps no delivery rows: its dead letter has no tenant and the erasure's delivery does not park"
+      }
+    }
+  },
+  "apiCaller": {
+    "//": "The fixture drives the erasure across a closed tenant; the rest of the membership and registry surface is driven by `tenant-membership`.",
+    "uncalled": {
+      "route:POST /api/ops/redrive/{id}": "domainOp",
+      "route:GET /api/orgs/search": "declaredFind",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/restore": "domainOp",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/orgs": "autoFindAll",
+      "route:POST /api/members": "create",
+      "route:POST /api/members/{id}/change_role": "domainOp",
+      "route:POST /api/members/{id}/revoke": "domainOp",
+      "route:POST /api/members/{id}/leave": "domainOp",
+      "route:POST /api/members/{id}/erase": "domainOp",
+      "route:GET /api/member_erasures/{id}": "getById",
+      "route:GET /api/members": "autoFindAll",
+      "route:GET /api/member_erasures": "autoFindAll",
+      "route:GET /api/projections/my_org": "unwritten",
+      "route:GET /api/workflows/member_erase_everywhere/instances": "autoFindAll",
+      "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
+      "route:GET /api/me/memberships": "autoFindAll"
+    }
+  },
+  "authzGate": {
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/soft_delete": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/restore": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/members": "sharedTenancyIdentity",
+    "getById GET /api/members/{id}": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/change_role": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/revoke": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/leave": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/erase": "sharedTenancyIdentity",
+    "find GET /api/members": "sharedTenancyIdentity",
+    "create POST /api/member_erasures": "requestDataGate",
+    "getById GET /api/member_erasures/{id}": "closedErasureRead",
+    "find GET /api/member_erasures": "closedErasureRead",
+    "getById GET /api/dead_letters/{id}": "sharedTenancyIdentity",
+    "operation POST /api/dead_letters/{id}/retry": "sharedTenancyIdentity",
+    "operation POST /api/dead_letters/{id}/discard": "sharedTenancyIdentity",
+    "find GET /api/dead_letters": "sharedTenancyIdentity",
+    "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "workflowInstances GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler POST /api/ops/redrive/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/ops/stuck": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/soft_delete": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/restore": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/members/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/change_role": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/revoke": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/leave": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/erase": "sharedTenancyIdentity",
+    "explicitHandler GET /api/dead_letters/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/dead_letters/{id}/retry": "sharedTenancyIdentity",
+    "explicitHandler POST /api/dead_letters/{id}/discard": "sharedTenancyIdentity",
+    "explicitHandler GET /api/members": "sharedTenancyIdentity",
+    "explicitHandler GET /api/member_erasures": "closedErasureRead",
+    "explicitHandler GET /api/dead_letters": "sharedTenancyIdentity",
+    "explicitHandler GET /api/projections/my_org": "signedInGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances": "macroClosedGate",
+    "explicitHandler GET /api/workflows/member_erase_everywhere/instances/{id}": "macroClosedGate",
+    "explicitHandler GET /api/me/memberships": "signedInGate"
+  }
 }

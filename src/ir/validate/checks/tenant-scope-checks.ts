@@ -19,6 +19,7 @@
 //                                   `published`, or that carries a masked field
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { membershipEraseDueEvent } from "../../../util/principal.js";
 import { tenantLoopOverread, tenantLoopsIn, tenantLoopsOf } from "../../plan/tenant-loop.js";
 import {
   isCrossTenantEvent,
@@ -30,6 +31,7 @@ import {
 import type { BoundedContextIR, StmtIR, SystemIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { registryContextName } from "../../util/current-tenant.js";
 import { fieldMask } from "../../util/mask-of.js";
+import { membershipAggregateOf } from "../../util/membership-aggregate.js";
 import { classifyTenantStance, eventOrg, hasTenantOwned } from "../../util/tenant-stance.js";
 import { walkStmtsDeep, walkWorkflowStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -97,6 +99,13 @@ function checkTenantLoops(
   }
 }
 
+/** The membership erasure's event is delivered in the tenant its own field
+ *  names (the node outbox), so it needs no scope around its raise. */
+function namesItsOwnTenant(event: string, sys: SystemIR): boolean {
+  const member = membershipAggregateOf(sys);
+  return member !== undefined && event === membershipEraseDueEvent(member.aggregate.name);
+}
+
 /** Visit a body's statements at any depth, telling each whether it sits
  *  inside an `as tenant` block. */
 function eachStmt(
@@ -147,7 +156,7 @@ function checkTenantlessBody(
           );
         return;
       case "emit":
-        if (!isCrossTenantEvent(s.eventName, ctx, sys))
+        if (!isCrossTenantEvent(s.eventName, ctx, sys) && !namesItsOwnTenant(s.eventName, sys))
           work(
             diagMessage("loom.tenantless-tenant-work#emit", {
               reactor: body.label,

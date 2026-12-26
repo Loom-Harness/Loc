@@ -3,6 +3,7 @@
 import { OUTBOX_RELAY } from "../../../../generator/_channels/delivery-policy.js";
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
+import { LogEvents } from "../../../../generator/_obs/log-events.js";
 import { MIKRO_OUTBOX_ROW_CLASS } from "../../../../generator/typescript/emit/mikroorm.js";
 import { authModule, barrel } from "../../../../generator/typescript/layout.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
@@ -21,12 +22,14 @@ import { orglessEventNames } from "../../../../ir/plan/event-org.js";
 import { bodyIsolation } from "../../../../ir/plan/index.js";
 import type { SystemTables } from "../../../../ir/plan/system-tables.js";
 import type { BoundedContextIR, ExprIR, SystemIR } from "../../../../ir/types/loom-ir.js";
+import { membershipAggregateOf } from "../../../../ir/util/membership-aggregate.js";
 import { walkExprDeep } from "../../../../ir/util/walk.js";
 import {
   OUTBOX_PURGE_INTERVAL_SECONDS,
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
 } from "../../../../util/channels.js";
+import { membershipEraseDueEvent } from "../../../../util/principal.js";
 import { pgIsolationLevel } from "../command-entry.js";
 import { reviveTs } from "../json-revive.js";
 import { OUTBOX, renderExprWithParams, settlingUnit } from "./shared.js";
@@ -146,10 +149,19 @@ export function emitOutboxMachinery(
   // A tenant-less event carries no tenant: its relayed reaction runs tenant-less.
   const orgless = carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set<string>();
   const shared = [...durable].filter((t) => orgless.has(t)).sort();
-  const originOf =
+  const framed =
     shared.length === 0
       ? raised
       : `(${JSON.stringify(shared)}.includes(event.type) ? ${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(${raised}) : ${raised})`;
+  // The erasure of a person is raised tenant by tenant from one tenant-less
+  // reaction: each event is delivered in the tenant its `tenant` field names, so
+  // a delivery that parks is that tenant's dead letter.
+  const member = carriesOrigin && sys !== undefined ? membershipAggregateOf(sys) : undefined;
+  const erasure = member && membershipEraseDueEvent(member.aggregate.name);
+  const originOf =
+    erasure !== undefined && durable.has(erasure)
+      ? `(event.type === ${JSON.stringify(erasure)} ? { causedBy: null, ...${framed}, tenant: event.tenant } : ${framed})`
+      : framed;
   const captured = carriesOrigin
     ? `{ ...event, ${DELIVERY_ENVELOPE.originKey}: ${originOf} }`
     : "event";
@@ -232,7 +244,13 @@ export function emitOutboxMachinery(
   out.push(`}`);
   out.push(``);
   out.push(
-    ...emitDeliveryRelay(tables, carriesOrigin, relayIsolations(delivery, contexts, sys), settles),
+    ...emitDeliveryRelay(
+      tables,
+      carriesOrigin,
+      relayIsolations(delivery, contexts, sys),
+      settles,
+      erasure !== undefined && durable.has(erasure) ? erasure : undefined,
+    ),
   );
   return out;
 }
@@ -366,6 +384,8 @@ function emitDeliveryRelay(
   carriesOrigin: boolean,
   isolations: ReadonlyMap<string, string>,
   settles: boolean,
+  /** The membership erasure's event, when the deployable delivers it. */
+  erasure: string | undefined,
 ): string[] {
   const out: string[] = [];
   out.push(`type OutboxClaim = {`);
@@ -452,6 +472,14 @@ function emitDeliveryRelay(
     `        ${T.baseLogger}.warn({ event: "event_dead_lettered", id: row.id, type: row.type, destination: row.destination, attempts, error });`,
   );
   out.push(`      }`);
+  if (erasure !== undefined) {
+    // The listener's tenant block is the only thing that refuses this delivery.
+    out.push(
+      `      if (dead && row.type === ${JSON.stringify(erasure)} && err instanceof ${T.ForbiddenError}) {`,
+      `        ${T.baseLogger}.${LogEvents.erasureTenantBlocked.level}({ event: "${LogEvents.erasureTenantBlocked.event}", tenant_context: row.payload.tenant, delivery_id: row.id, event_type: row.type });`,
+      `      }`,
+    );
+  }
   out.push(`    }`);
   out.push(`    return undefined;`);
   out.push(`  };`);

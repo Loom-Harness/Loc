@@ -1,6 +1,7 @@
 // Erasing a person goes to each of their tenants on its own (docs/language-reference/
 // 17-auth.md → "Membership").  A tenant that cannot be entered keeps its own delivery
-// parked and leaves the others erased; a retry finishes it once the tenant is open.
+// parked and leaves the others erased.  Reopening a tenant is an operator's act outside the
+// app, so the retry after it is driven by `test/behavioral/erase-closed-tenant.mjs`.
 system EraseClosedTenant {
   roles {
     admin grants [membersManage]
@@ -15,17 +16,6 @@ system EraseClosedTenant {
     context Directory has handlers {
       aggregate Org is softDeletable, optimisticallyConcurrent has softDelete, crud {
         name: string
-        operation reopen() {
-          isDeleted := false
-          deletedAt := null
-        }
-      }
-      // The closed tenant's own callers are refused, so reopening it comes from
-      // outside: a read past the registry's own-row floor.
-      criterion RowNamed(row: string) of Org = name == row
-      commandHandler Reopen(row: string) requires currentUser.permissions.contains(membersManage) {
-        let rows = Org.all(RowNamed(row), page: { offset: 0, limit: 1 }) ignoring *
-        for o in rows { o.reopen() }
       }
       seed default raw {
         Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme", isDeleted: false }
@@ -54,22 +44,19 @@ system EraseClosedTenant {
         read DeadLetter requires currentUser.permissions.contains(membersManage)
         write DeadLetter requires currentUser.permissions.contains(membersManage)
       }
-      criterion ParkedErasure of DeadLetter = type == "MemberEraseDue"
-      // The parked erasure belongs to no tenant, so an operator reads and
-      // retries it past the tenant floor.
-      commandHandler Redrive() requires currentUser.permissions.contains(membersManage) {
-        let parked = DeadLetter.all(ParkedErasure, page: { offset: 0, limit: 100 }) ignoring tenantOwned
-        for d in parked { d.retry() }
+      // A parked erasure is its own tenant's dead letter.
+      commandHandler Redrive(id: DeadLetter id) {
+        let r = DeadLetter.get(id)
+        r.retry()
       }
-      queryHandler Stuck(): DeadLetter[] requires currentUser.permissions.contains(membersManage) {
-        let r = DeadLetter.all(ParkedErasure, page: { offset: 0, limit: 100 }) ignoring tenantOwned
+      queryHandler Stuck(): DeadLetter paged {
+        let r = DeadLetter.all()
         return r
       }
     }
   }
   api CoreApi has routes(of: Core) {
-    route POST "/ops/redrive" -> People.Redrive
-    route POST "/ops/reopen/{row}" -> Directory.Reopen
+    route POST "/ops/redrive/{id}" -> People.Redrive
     route GET "/ops/stuck" -> People.Stuck
   }
   storage primary { type: postgres }
@@ -86,7 +73,6 @@ system EraseClosedTenant {
   }
 
   test e2e "a closed tenant parks its own erasure and the others are erased" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000c3", email: "a@initech.test" }
     CoreApi.softDeleteOrg(id: "00000000-0000-4000-8000-0000000000c3")
     as { id: "fay", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "fay@x.test", emailVerified: true }
@@ -94,26 +80,11 @@ system EraseClosedTenant {
     expect(settle).toPark()
     as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     expect(CoreApi.getMemberById(id: "00000000-0000-4000-8000-000000000011").status).toBe(erased)
+    // The parked one is the closed tenant's: another tenant's admin lists none.
+    expect(CoreApi.stuck().total).toBe(0)
     as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
     expect(CoreApi.getMemberById(id: "00000000-0000-4000-8000-000000000012").status).toBe(erased)
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
-    let parked = CoreApi.stuck()
-    expect(parked.count).toBe(1)
-    CoreApi.reopen(row: "Initech")
-    expect(parked.first().type).toBe("MemberEraseDue")
-    CoreApi.redrive()
-    settle
-    expect(CoreApi.stuck().count).toBe(0)
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000c3", email: "a@initech.test" }
-    let third = CoreApi.getMemberById(id: "00000000-0000-4000-8000-000000000013")
-    expect(third.status).toBe(erased)
-    expect(third.name).toBe("")
-    // A second request finds every row erased already and changes nothing.
-    as { id: "fay", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "fay@x.test", emailVerified: true }
-    CoreApi.createMemberErasure(user: "fay")
-    settle
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000c3", email: "a@initech.test" }
-    expect(CoreApi.getMemberById(id: "00000000-0000-4000-8000-000000000013").status).toBe(erased)
+    expect(CoreApi.stuck().total).toBe(0)
   }
 }
 
