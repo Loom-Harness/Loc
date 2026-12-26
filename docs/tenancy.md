@@ -1967,7 +1967,7 @@ them in every past entry. In a tenancy that binds no membership, or on a
 deployable that does not host its context, nobody can be named and only the
 `pseudonym` arm below applies: another tenant's actor is hidden all the same,
 and every other entry keeps the stored copy, with no `kind` and no `name`.
-The reads of the audit store (`GET /audit_entries`, `AuditEntries.all(…)`) show
+The reads of the audit store (`GET /audit_entries`, `AuditEntry.all(…)`) show
 their `actor` by the same rule, for the tenant each entry belongs to.
 
 ```ddd

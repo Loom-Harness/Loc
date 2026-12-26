@@ -24497,11 +24497,20 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
         "feature": "name",
         "operator": "=",
         "terminal": {
-          "$type": "RuleCall",
-          "rule": {
-            "$ref": "#/rules@209"
-          },
-          "arguments": []
+          "$type": "Alternatives",
+          "elements": [
+            {
+              "$type": "RuleCall",
+              "rule": {
+                "$ref": "#/rules@209"
+              },
+              "arguments": []
+            },
+            {
+              "$type": "Keyword",
+              "value": "AuditEntry"
+            }
+          ]
         }
       },
       "entry": false,
