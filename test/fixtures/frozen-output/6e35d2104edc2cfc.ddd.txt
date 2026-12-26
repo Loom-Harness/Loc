@@ -10,7 +10,7 @@ system S {
         customerId: Customer id
         sku: string
         qty: int
-        seq: long
+        seq: int
         rate: decimal
         price: Cost
         billed: money

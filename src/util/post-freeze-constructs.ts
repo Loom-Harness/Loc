@@ -312,6 +312,10 @@ const SORTED = [
   /** A `bytes(max: N)` field on a request record: the request door reads it
    *  as a raw body or a base64 JSON string and refuses one over its maximum. */
   "type:bytes@record",
+  /** A `long` that crosses the wire (`longUsesOf`, `src/ir/plan/long-surface.ts`):
+   *  a decimal string over the int64 range.  A frozen target holds and writes a
+   *  JSON number, which is a different contract. */
+  "type:long@wire",
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */

@@ -23,10 +23,9 @@
 //     target's text form fails `Malformed` — no surrounding space, no `+`, no
 //     grouping, no exponent, no locale (`" 1"`, `"+1"`, `"1,5"`, `"1e3"`,
 //     `".5"` and `"5."` are all malformed);
-//   - int: `-?[0-9]+` within −2147483648…2147483647; long: within
-//     ±9007199254740991 (the largest integer every backend holds exactly);
-//     decimal: `-?[0-9]+(.[0-9]+)?` with at most 28 significant digits, and
-//     `-0` parses to 0; date: `yyyy-MM-dd`, a real calendar day of year 1 or
+//   - int: `-?[0-9]+` within −2147483648…2147483647; long: the
+//     same text within int64; decimal: `-?[0-9]+(.[0-9]+)?` with at most 28
+//     significant digits, and `-0` parses to 0; date: `yyyy-MM-dd`, a real calendar day of year 1 or
 //     later.  Leading zeros are allowed and do not count toward a limit.
 //     Text outside a range fails `OutOfRange`.
 //
@@ -54,6 +53,7 @@ import {
   primType,
   stringLit,
 } from "../macros/api/index.js";
+import { LONG_MAX, LONG_MIN } from "../util/numeric-range.js";
 import {
   PARSE_ERROR,
   PARSE_FAILURE,
@@ -146,6 +146,22 @@ function parseOperation(m: ParseMethod): DomainServiceOperation {
   });
 }
 
+/** Digit text no larger than `max`, longest form last. */
+function digitsUpTo(max: string): string {
+  const shorter = `[0-9]{1,${max.length - 1}}`;
+  const below = [...max].flatMap((digit, i) => {
+    const low = i === 0 ? 1 : 0;
+    const high = Number(digit) - 1;
+    if (high < low) return [];
+    const rest = max.length - i - 1;
+    return [`${max.slice(0, i)}[${low}-${high}]${rest > 0 ? `[0-9]{${rest}}` : ""}`];
+  });
+  return [shorter, ...below, max].join("|");
+}
+
+/** The text of every int64, leading zeros allowed. */
+const INT64_TEXT = `^(-?0*(${digitsUpTo(String(LONG_MAX))})|-0*${-LONG_MIN})$`;
+
 /** The format and range checks after `Empty`, ending with the conversion. */
 function checks(m: ParseMethod, fail: (reason: string) => ReturnStmt): Statement[] {
   const malformed = (re: string) => ifThen(not(matches(re)), fail("Malformed"));
@@ -169,16 +185,10 @@ function checks(m: ParseMethod, fail: (reason: string) => ReturnStmt): Statement
     case "long":
       return [
         malformed("^-?[0-9]+$"),
-        outOfRange(not(matches("^-?0*[0-9]{1,16}$"))),
-        let_("v", convert()),
-        outOfRange(
-          binaryExpr(
-            binaryExpr(nameRef("v"), ">", intLit(9007199254740991)),
-            "||",
-            binaryExpr(neg(nameRef("v")), ">", intLit(9007199254740991)),
-          ),
-        ),
-        ret(nameRef("v")),
+        // The range is read off the digits: no host compares a number it may
+        // not hold.
+        outOfRange(not(matches(INT64_TEXT))),
+        ret(convert()),
       ];
     case "decimal":
       return [

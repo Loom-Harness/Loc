@@ -760,11 +760,11 @@ Three things are deliberate:
   red — it goes **vacuous**.
 - **The values discriminate.** `stock: 7` would render a bare `7`, which
   the flutter probe's substring match finds inside any UUID on the page.
-  `4242` and the 16-digit barcode cannot. The ≥ 4-character floor is
+  `4242` cannot. The ≥ 4-character floor is
   asserted, not just intended.
-- **`long` stays under 2^53.** Past that the semantics are undecided
-  (M-T5.23 is `blocked(D-LONG-AVG-DEFAULTS)`), and a runtime leg must not
-  encode an open ruling as a pass.
+- **`long` has no row.** It crosses the wire as a decimal string, which the
+  frozen frontends refuse (`loom.target-frozen-unsupported`); the corpus
+  fixture `long-int64` runs it on node.
 
 `money` rendering **diverges between the two frontends** — Flutter formats
 through `NumberFormat.decimalPattern()` and drops the scale, Feliz renders

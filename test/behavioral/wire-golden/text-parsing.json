@@ -27,7 +27,7 @@
         "asDate": null,
         "asDecimal": 123,
         "asInt": 123,
-        "asLong": 123,
+        "asLong": "123",
         "id": "<volatile:key>",
         "rowVersion": 2,
         "text": "123",
@@ -235,7 +235,7 @@
         "asDate": null,
         "asDecimal": 0,
         "asInt": 0,
-        "asLong": 0,
+        "asLong": "0",
         "id": "<volatile:key>",
         "rowVersion": 10,
         "text": "-0",
@@ -261,7 +261,7 @@
         "asDate": null,
         "asDecimal": 2147483647,
         "asInt": 2147483647,
-        "asLong": 2147483647,
+        "asLong": "2147483647",
         "id": "<volatile:key>",
         "rowVersion": 11,
         "text": "00000000002147483647",
@@ -287,7 +287,7 @@
         "asDate": null,
         "asDecimal": 2147483648,
         "asInt": null,
-        "asLong": 2147483648,
+        "asLong": "2147483648",
         "id": "<volatile:key>",
         "rowVersion": 12,
         "text": "2147483648",
@@ -313,7 +313,7 @@
         "asDate": null,
         "asDecimal": -2147483648,
         "asInt": -2147483648,
-        "asLong": -2147483648,
+        "asLong": "-2147483648",
         "id": "<volatile:key>",
         "rowVersion": 13,
         "text": "-2147483648",
@@ -339,7 +339,7 @@
         "asDate": null,
         "asDecimal": -2147483649,
         "asInt": null,
-        "asLong": -2147483649,
+        "asLong": "-2147483649",
         "id": "<volatile:key>",
         "rowVersion": 14,
         "text": "-2147483649",
@@ -365,7 +365,7 @@
         "asDate": null,
         "asDecimal": 9007199254740991,
         "asInt": null,
-        "asLong": 9007199254740991,
+        "asLong": "9007199254740991",
         "id": "<volatile:key>",
         "rowVersion": 15,
         "text": "9007199254740991",
@@ -391,14 +391,14 @@
         "asDate": null,
         "asDecimal": 9007199254740992,
         "asInt": null,
-        "asLong": null,
+        "asLong": "9007199254740993",
         "id": "<volatile:key>",
         "rowVersion": 16,
-        "text": "9007199254740992",
-        "whyDate": "9007199254740992 Malformed",
+        "text": "9007199254740993",
+        "whyDate": "9007199254740993 Malformed",
         "whyDecimal": "",
         "whyInt": "Int:OutOfRange",
-        "whyLong": "OutOfRange"
+        "whyLong": ""
       }
     },
     {
@@ -415,16 +415,16 @@
       "status": 200,
       "body": {
         "asDate": null,
-        "asDecimal": 100000000000000000000,
+        "asDecimal": 9223372036854776000,
         "asInt": null,
-        "asLong": null,
+        "asLong": "9223372036854775807",
         "id": "<volatile:key>",
         "rowVersion": 17,
-        "text": "99999999999999999999",
-        "whyDate": "99999999999999999999 Malformed",
+        "text": "09223372036854775807",
+        "whyDate": "09223372036854775807 Malformed",
         "whyDecimal": "",
         "whyInt": "Int:OutOfRange",
-        "whyLong": "OutOfRange"
+        "whyLong": ""
       }
     },
     {
@@ -441,16 +441,16 @@
       "status": 200,
       "body": {
         "asDate": null,
-        "asDecimal": -2.25,
+        "asDecimal": 9223372036854776000,
         "asInt": null,
         "asLong": null,
         "id": "<volatile:key>",
         "rowVersion": 18,
-        "text": "-2.25",
-        "whyDate": "-2.25 Malformed",
+        "text": "9223372036854775808",
+        "whyDate": "9223372036854775808 Malformed",
         "whyDecimal": "",
-        "whyInt": "Int:Malformed",
-        "whyLong": "Malformed"
+        "whyInt": "Int:OutOfRange",
+        "whyLong": "OutOfRange"
       }
     },
     {
@@ -467,16 +467,16 @@
       "status": 200,
       "body": {
         "asDate": null,
-        "asDecimal": null,
+        "asDecimal": -9223372036854776000,
         "asInt": null,
-        "asLong": null,
+        "asLong": "-9223372036854775808",
         "id": "<volatile:key>",
         "rowVersion": 19,
-        "text": "12345678901234567890123456789",
-        "whyDate": "12345678901234567890123456789 Malformed",
-        "whyDecimal": "OutOfRange",
+        "text": "-9223372036854775808",
+        "whyDate": "-9223372036854775808 Malformed",
+        "whyDecimal": "",
         "whyInt": "Int:OutOfRange",
-        "whyLong": "OutOfRange"
+        "whyLong": ""
       }
     },
     {
@@ -492,17 +492,17 @@
       "path": "/api/readings/{id}",
       "status": 200,
       "body": {
-        "asDate": "2024-02-29",
-        "asDecimal": null,
+        "asDate": null,
+        "asDecimal": -9223372036854776000,
         "asInt": null,
         "asLong": null,
         "id": "<volatile:key>",
         "rowVersion": 20,
-        "text": "2024-02-29",
-        "whyDate": "",
-        "whyDecimal": "Malformed",
-        "whyInt": "Int:Malformed",
-        "whyLong": "Malformed"
+        "text": "-9223372036854775809",
+        "whyDate": "-9223372036854775809 Malformed",
+        "whyDecimal": "",
+        "whyInt": "Int:OutOfRange",
+        "whyLong": "OutOfRange"
       }
     },
     {
@@ -519,16 +519,16 @@
       "status": 200,
       "body": {
         "asDate": null,
-        "asDecimal": null,
+        "asDecimal": 100000000000000000000,
         "asInt": null,
         "asLong": null,
         "id": "<volatile:key>",
         "rowVersion": 21,
-        "text": "2026-02-29",
-        "whyDate": "2026-02-29 OutOfRange",
-        "whyDecimal": "Malformed",
-        "whyInt": "Int:Malformed",
-        "whyLong": "Malformed"
+        "text": "99999999999999999999",
+        "whyDate": "99999999999999999999 Malformed",
+        "whyDecimal": "",
+        "whyInt": "Int:OutOfRange",
+        "whyLong": "OutOfRange"
       }
     },
     {
@@ -545,14 +545,14 @@
       "status": 200,
       "body": {
         "asDate": null,
-        "asDecimal": null,
+        "asDecimal": -2.25,
         "asInt": null,
         "asLong": null,
         "id": "<volatile:key>",
         "rowVersion": 22,
-        "text": "1900-02-29",
-        "whyDate": "1900-02-29 OutOfRange",
-        "whyDecimal": "Malformed",
+        "text": "-2.25",
+        "whyDate": "-2.25 Malformed",
+        "whyDecimal": "",
         "whyInt": "Int:Malformed",
         "whyLong": "Malformed"
       }
@@ -570,17 +570,17 @@
       "path": "/api/readings/{id}",
       "status": 200,
       "body": {
-        "asDate": "2000-02-29",
+        "asDate": null,
         "asDecimal": null,
         "asInt": null,
         "asLong": null,
         "id": "<volatile:key>",
         "rowVersion": 23,
-        "text": "2000-02-29",
-        "whyDate": "",
-        "whyDecimal": "Malformed",
-        "whyInt": "Int:Malformed",
-        "whyLong": "Malformed"
+        "text": "12345678901234567890123456789",
+        "whyDate": "12345678901234567890123456789 Malformed",
+        "whyDecimal": "OutOfRange",
+        "whyInt": "Int:OutOfRange",
+        "whyLong": "OutOfRange"
       }
     },
     {
@@ -596,14 +596,14 @@
       "path": "/api/readings/{id}",
       "status": 200,
       "body": {
-        "asDate": null,
+        "asDate": "2024-02-29",
         "asDecimal": null,
         "asInt": null,
         "asLong": null,
         "id": "<volatile:key>",
         "rowVersion": 24,
-        "text": "2026-04-31",
-        "whyDate": "2026-04-31 OutOfRange",
+        "text": "2024-02-29",
+        "whyDate": "",
         "whyDecimal": "Malformed",
         "whyInt": "Int:Malformed",
         "whyLong": "Malformed"
@@ -628,8 +628,8 @@
         "asLong": null,
         "id": "<volatile:key>",
         "rowVersion": 25,
-        "text": "2026-13-01",
-        "whyDate": "2026-13-01 OutOfRange",
+        "text": "2026-02-29",
+        "whyDate": "2026-02-29 OutOfRange",
         "whyDecimal": "Malformed",
         "whyInt": "Int:Malformed",
         "whyLong": "Malformed"
@@ -654,8 +654,8 @@
         "asLong": null,
         "id": "<volatile:key>",
         "rowVersion": 26,
-        "text": "0000-01-01",
-        "whyDate": "0000-01-01 OutOfRange",
+        "text": "1900-02-29",
+        "whyDate": "1900-02-29 OutOfRange",
         "whyDecimal": "Malformed",
         "whyInt": "Int:Malformed",
         "whyLong": "Malformed"
@@ -674,13 +674,13 @@
       "path": "/api/readings/{id}",
       "status": 200,
       "body": {
-        "asDate": "0001-01-01",
+        "asDate": "2000-02-29",
         "asDecimal": null,
         "asInt": null,
         "asLong": null,
         "id": "<volatile:key>",
         "rowVersion": 27,
-        "text": "0001-01-01",
+        "text": "2000-02-29",
         "whyDate": "",
         "whyDecimal": "Malformed",
         "whyInt": "Int:Malformed",
@@ -706,8 +706,8 @@
         "asLong": null,
         "id": "<volatile:key>",
         "rowVersion": 28,
-        "text": "2026-1-01",
-        "whyDate": "2026-1-01 Malformed",
+        "text": "2026-04-31",
+        "whyDate": "2026-04-31 OutOfRange",
         "whyDecimal": "Malformed",
         "whyInt": "Int:Malformed",
         "whyLong": "Malformed"
@@ -716,7 +716,7 @@
     {
       "seq": 55,
       "method": "POST",
-      "path": "/api/readings/{id}/update",
+      "path": "/api/readings/{id}/read",
       "status": 204,
       "body": ""
     },
@@ -732,6 +732,110 @@
         "asLong": null,
         "id": "<volatile:key>",
         "rowVersion": 29,
+        "text": "2026-13-01",
+        "whyDate": "2026-13-01 OutOfRange",
+        "whyDecimal": "Malformed",
+        "whyInt": "Int:Malformed",
+        "whyLong": "Malformed"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "POST",
+      "path": "/api/readings/{id}/read",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 58,
+      "method": "GET",
+      "path": "/api/readings/{id}",
+      "status": 200,
+      "body": {
+        "asDate": null,
+        "asDecimal": null,
+        "asInt": null,
+        "asLong": null,
+        "id": "<volatile:key>",
+        "rowVersion": 30,
+        "text": "0000-01-01",
+        "whyDate": "0000-01-01 OutOfRange",
+        "whyDecimal": "Malformed",
+        "whyInt": "Int:Malformed",
+        "whyLong": "Malformed"
+      }
+    },
+    {
+      "seq": 59,
+      "method": "POST",
+      "path": "/api/readings/{id}/read",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 60,
+      "method": "GET",
+      "path": "/api/readings/{id}",
+      "status": 200,
+      "body": {
+        "asDate": "0001-01-01",
+        "asDecimal": null,
+        "asInt": null,
+        "asLong": null,
+        "id": "<volatile:key>",
+        "rowVersion": 31,
+        "text": "0001-01-01",
+        "whyDate": "",
+        "whyDecimal": "Malformed",
+        "whyInt": "Int:Malformed",
+        "whyLong": "Malformed"
+      }
+    },
+    {
+      "seq": 61,
+      "method": "POST",
+      "path": "/api/readings/{id}/read",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 62,
+      "method": "GET",
+      "path": "/api/readings/{id}",
+      "status": 200,
+      "body": {
+        "asDate": null,
+        "asDecimal": null,
+        "asInt": null,
+        "asLong": null,
+        "id": "<volatile:key>",
+        "rowVersion": 32,
+        "text": "2026-1-01",
+        "whyDate": "2026-1-01 Malformed",
+        "whyDecimal": "Malformed",
+        "whyInt": "Int:Malformed",
+        "whyLong": "Malformed"
+      }
+    },
+    {
+      "seq": 63,
+      "method": "POST",
+      "path": "/api/readings/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 64,
+      "method": "GET",
+      "path": "/api/readings/{id}",
+      "status": 200,
+      "body": {
+        "asDate": null,
+        "asDecimal": null,
+        "asInt": null,
+        "asLong": null,
+        "id": "<volatile:key>",
+        "rowVersion": 33,
         "text": "7",
         "whyDate": "",
         "whyDecimal": "",
@@ -740,7 +844,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 65,
       "method": "GET",
       "path": "/api/readings",
       "status": 200,
@@ -752,7 +856,7 @@
             "asInt": null,
             "asLong": null,
             "id": "<volatile:key>",
-            "rowVersion": 29,
+            "rowVersion": 33,
             "text": "7",
             "whyDate": "",
             "whyDecimal": "",
@@ -767,14 +871,14 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 66,
       "method": "DELETE",
       "path": "/api/readings/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 59,
+      "seq": 67,
       "method": "GET",
       "path": "/api/readings/{id}",
       "status": 404,
@@ -791,7 +895,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 68,
       "method": "PATCH",
       "path": "/api/readings",
       "status": 405,
@@ -805,7 +909,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 69,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -819,7 +923,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 70,
       "method": "POST",
       "path": "/api/readings",
       "status": 400,
@@ -833,7 +937,7 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 71,
       "method": "POST",
       "path": "/api/readings/{id}/read",
       "status": 422,

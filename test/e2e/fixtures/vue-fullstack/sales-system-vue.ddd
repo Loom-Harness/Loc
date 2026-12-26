@@ -65,19 +65,18 @@ system SalesSystem {
       aggregate Product is optimisticallyConcurrent, has crud {
         sku: string
         price: Money
-        // The NUMERIC surface (M-T9.15, after M-T9.38).  Four host types whose
+        // The NUMERIC surface (M-T9.15, after M-T9.38).  Three host types whose
         // WIRE spellings differ: `money` is a fixed-scale-4 STRING (RS-12),
-        // `decimal` a JSON number (RS-24), `int` and `long` JSON integers.  The
+        // `decimal` a JSON number (RS-24), `int` a JSON integer.  The
         // UI round-trip below fills each through the real create FORM and reads
         // each back off the detail page; run-ui.mjs's list probe (corpus.json
-        // `numericList`) reads the same four back off the LIST.  A decoder that
+        // `numericList`) reads the same three back off the LIST.  A decoder that
         // takes the money STRING as a number, a column that reads the wrong wire
         // key, or a column the emitter dropped typechecks under `vue-tsc` and
         // fails only there.
         listPrice: money
         weight: decimal
         stock: int
-        barcode: long
         invariant sku.length > 0
         derived display: string = sku
       }
@@ -177,13 +176,13 @@ system SalesSystem {
   // `against webApp` (Vue) lowers to Playwright page objects driven against the
   // built Vue bundle wired to the real Hono backend.
   test e2e "create a product and read it back" against api {
-    let p = SalesApi.createProduct(sku: "WIDGET-1", price: { amount: money("9.99"), currency: USD }, listPrice: money("12.5000"), weight: 1.25, stock: 7, barcode: 1234567890123456)
+    let p = SalesApi.createProduct(sku: "WIDGET-1", price: { amount: money("9.99"), currency: USD }, listPrice: money("12.5000"), weight: 1.25, stock: 7)
     let read = SalesApi.getProductById(id: p.id)
     expect(read.sku).toBe("WIDGET-1")
   }
 
   test e2e "create, add a line to, and confirm an order" against api {
-    let prod = SalesApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: USD }, listPrice: money("5.0000"), weight: 0.50, stock: 3, barcode: 1234567890123457)
+    let prod = SalesApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: USD }, listPrice: money("5.0000"), weight: 0.50, stock: 3)
     let cust = SalesApi.createCustomer(name: "Buyer", email: "buyer@acme.test")
     let ord = SalesApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
     SalesApi.addLine(id: ord.id, productId: prod.id, qty: 3)
@@ -202,7 +201,7 @@ system SalesSystem {
   // under `vue-tsc` and fails only here.  The expected strings are the `vue`
   // column of test/behavioral/numeric-ui-contract.mjs — MEASURED, not guessed.
   test e2e "a product's numeric fields survive the UI round-trip" against webApp {
-    let prod = ui.products.create({ sku: "NUM-WIDGET", price: { amount: money("1.00") }, listPrice: money("98.7600"), weight: 1.25, stock: 4242, barcode: 1234567890123456 })
+    let prod = ui.products.create({ sku: "NUM-WIDGET", price: { amount: money("1.00") }, listPrice: money("98.7600"), weight: 1.25, stock: 4242 })
     let read = ui.products.getById(prod)
     // "98.7600", the wire's own digits: the backend returns the fixed-scale
     // string, the read schema's decimal.js value keeps that scale in its own
@@ -212,11 +211,10 @@ system SalesSystem {
     expect(read.listPrice).toHaveText("98.7600")
     expect(read.weight).toHaveText("1.25")
     expect(read.stock).toHaveText("4242")
-    expect(read.barcode).toHaveText("1234567890123456")
   }
 
   test e2e "place and confirm an order through the UI" against webApp verifies TC-003 {
-    let prod = ui.products.create({ sku: "UI-WIDGET", price: { amount: money("5.00") }, listPrice: money("5.0000"), weight: 0.50, stock: 3, barcode: 1234567890123457 })
+    let prod = ui.products.create({ sku: "UI-WIDGET", price: { amount: money("5.00") }, listPrice: money("5.0000"), weight: 0.50, stock: 3 })
     let cust = ui.customers.create({ name: "UI Buyer", email: "ui@buyer.test" })
     let ord = ui.orders.create({ customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
     ui.orders.addLine(ord, { productId: prod.id, qty: 2 })

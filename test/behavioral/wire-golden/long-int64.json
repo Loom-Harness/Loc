@@ -1,0 +1,853 @@
+{
+  "case": "long-int64",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/videos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/videos/{id}",
+      "status": 200,
+      "body": {
+        "capped": "9007199254740993",
+        "floor": "9007199254740993",
+        "halves": "4503599627370496",
+        "id": "<volatile:key>",
+        "label": "seen 9007199254740993",
+        "likes": 3,
+        "marks": [
+          "9007199254740997",
+          "2"
+        ],
+        "ratio": 4503599627370496,
+        "rowVersion": 1,
+        "shares": "9007199254740995",
+        "span": {
+          "high": "9223372036854775807",
+          "low": "9007199254740999"
+        },
+        "title": "A",
+        "total": "9007199254740996",
+        "twice": "18014398509481986",
+        "views": "9007199254740993"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/videos/{id}/views",
+      "status": 200,
+      "body": "9007199254740993"
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/videos/{id}/bump",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/videos/{id}",
+      "status": 200,
+      "body": {
+        "capped": "9007199254740995",
+        "floor": "9007199254740993",
+        "halves": "4503599627370497",
+        "id": "<volatile:key>",
+        "label": "seen 9007199254740995",
+        "likes": 3,
+        "marks": [
+          "9007199254740997",
+          "2"
+        ],
+        "ratio": 4503599627370498,
+        "rowVersion": 2,
+        "shares": "9007199254740995",
+        "span": {
+          "high": "9223372036854775807",
+          "low": "9007199254740999"
+        },
+        "title": "A",
+        "total": "9007199254740998",
+        "twice": "18014398509481990",
+        "views": "9007199254740995"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/videos/{id}/bump_by_likes",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/videos/{id}",
+      "status": 200,
+      "body": {
+        "capped": "9007199254740995",
+        "floor": "9007199254740993",
+        "halves": "4503599627370499",
+        "id": "<volatile:key>",
+        "label": "seen 9007199254740998",
+        "likes": 3,
+        "marks": [
+          "9007199254740997",
+          "2",
+          "3"
+        ],
+        "ratio": 4503599627370499,
+        "rowVersion": 3,
+        "shares": "3",
+        "span": {
+          "high": "9223372036854775807",
+          "low": "9007199254740999"
+        },
+        "title": "A",
+        "total": "9007199254741001",
+        "twice": "18014398509481996",
+        "views": "9007199254740998"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/videos/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/videos/{id}",
+      "status": 200,
+      "body": {
+        "capped": "9007199254740993",
+        "floor": "0",
+        "halves": "4503599627370496",
+        "id": "<volatile:key>",
+        "label": "seen 9007199254740993",
+        "likes": 3,
+        "marks": [],
+        "ratio": 4503599627370496,
+        "rowVersion": 4,
+        "shares": "3",
+        "span": {
+          "high": null,
+          "low": "1"
+        },
+        "title": "A",
+        "total": "9007199254740996",
+        "twice": "18014398509481986",
+        "views": "9007199254740993"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/videos/{id}/cap",
+      "status": 409,
+      "body": {
+        "code": "Media.TooMany.message",
+        "detail": "Too Many",
+        "instance": "/api/videos/{id}/cap",
+        "params": {
+          "views": "9007199254740993"
+        },
+        "status": 409,
+        "title": "Too Many",
+        "type": "/errors/too-many",
+        "views": "9007199254740993"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/videos/{id}/cap",
+      "status": 200,
+      "body": {
+        "capped": "9007199254740993",
+        "floor": "0",
+        "halves": "4503599627370496",
+        "id": "<volatile:key>",
+        "label": "seen 9007199254740993",
+        "likes": 3,
+        "marks": [],
+        "ratio": 4503599627370496,
+        "rowVersion": 5,
+        "shares": "3",
+        "span": {
+          "high": null,
+          "low": "1"
+        },
+        "title": "A",
+        "total": "9007199254740996",
+        "twice": "18014398509481986",
+        "type": "Video",
+        "views": "9007199254740993"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "DELETE",
+      "path": "/api/videos/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/videos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/videos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/videos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/videos?dir=asc&sort=views",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "capped": "9007199254740992",
+            "floor": "9007199254740993",
+            "halves": "4503599627370496",
+            "id": "<volatile:key>",
+            "label": "seen 9007199254740992",
+            "likes": 2,
+            "marks": [],
+            "ratio": 4503599627370496,
+            "rowVersion": 1,
+            "shares": null,
+            "span": {
+              "high": null,
+              "low": "0"
+            },
+            "title": "A",
+            "total": "9007199254740994",
+            "twice": "18014398509481984",
+            "views": "9007199254740992"
+          },
+          {
+            "capped": "9007199254740993",
+            "floor": "9007199254740993",
+            "halves": "4503599627370496",
+            "id": "<volatile:key>",
+            "label": "seen 9007199254740993",
+            "likes": 1,
+            "marks": [],
+            "ratio": 4503599627370496,
+            "rowVersion": 1,
+            "shares": null,
+            "span": {
+              "high": null,
+              "low": "0"
+            },
+            "title": "B",
+            "total": "9007199254740994",
+            "twice": "18014398509481986",
+            "views": "9007199254740993"
+          },
+          {
+            "capped": "9007199254740994",
+            "floor": "9007199254740993",
+            "halves": "4503599627370497",
+            "id": "<volatile:key>",
+            "label": "seen 9007199254740994",
+            "likes": 3,
+            "marks": [],
+            "ratio": 4503599627370497,
+            "rowVersion": 1,
+            "shares": null,
+            "span": {
+              "high": null,
+              "low": "0"
+            },
+            "title": "C",
+            "total": "9007199254740997",
+            "twice": "18014398509481988",
+            "views": "9007199254740994"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/videos?dir=desc&sort=views",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "capped": "9007199254740994",
+            "floor": "9007199254740993",
+            "halves": "4503599627370497",
+            "id": "<volatile:key>",
+            "label": "seen 9007199254740994",
+            "likes": 3,
+            "marks": [],
+            "ratio": 4503599627370497,
+            "rowVersion": 1,
+            "shares": null,
+            "span": {
+              "high": null,
+              "low": "0"
+            },
+            "title": "C",
+            "total": "9007199254740997",
+            "twice": "18014398509481988",
+            "views": "9007199254740994"
+          },
+          {
+            "capped": "9007199254740993",
+            "floor": "9007199254740993",
+            "halves": "4503599627370496",
+            "id": "<volatile:key>",
+            "label": "seen 9007199254740993",
+            "likes": 1,
+            "marks": [],
+            "ratio": 4503599627370496,
+            "rowVersion": 1,
+            "shares": null,
+            "span": {
+              "high": null,
+              "low": "0"
+            },
+            "title": "B",
+            "total": "9007199254740994",
+            "twice": "18014398509481986",
+            "views": "9007199254740993"
+          },
+          {
+            "capped": "9007199254740992",
+            "floor": "9007199254740993",
+            "halves": "4503599627370496",
+            "id": "<volatile:key>",
+            "label": "seen 9007199254740992",
+            "likes": 2,
+            "marks": [],
+            "ratio": 4503599627370496,
+            "rowVersion": 1,
+            "shares": null,
+            "span": {
+              "high": null,
+              "low": "0"
+            },
+            "title": "A",
+            "total": "9007199254740994",
+            "twice": "18014398509481984",
+            "views": "9007199254740992"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/videos/seen/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "capped": "9007199254740993",
+            "floor": "9007199254740993",
+            "halves": "4503599627370496",
+            "id": "<volatile:key>",
+            "label": "seen 9007199254740993",
+            "likes": 1,
+            "marks": [],
+            "ratio": 4503599627370496,
+            "rowVersion": 1,
+            "shares": null,
+            "span": {
+              "high": null,
+              "low": "0"
+            },
+            "title": "B",
+            "total": "9007199254740994",
+            "twice": "18014398509481986",
+            "views": "9007199254740993"
+          },
+          {
+            "capped": "9007199254740994",
+            "floor": "9007199254740993",
+            "halves": "4503599627370497",
+            "id": "<volatile:key>",
+            "label": "seen 9007199254740994",
+            "likes": 3,
+            "marks": [],
+            "ratio": 4503599627370497,
+            "rowVersion": 1,
+            "shares": null,
+            "span": {
+              "high": null,
+              "low": "0"
+            },
+            "title": "C",
+            "total": "9007199254740997",
+            "twice": "18014398509481988",
+            "views": "9007199254740994"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/videos/above?min=9007199254740994",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "capped": "9007199254740994",
+            "floor": "9007199254740993",
+            "halves": "4503599627370497",
+            "id": "<volatile:key>",
+            "label": "seen 9007199254740994",
+            "likes": 3,
+            "marks": [],
+            "ratio": 4503599627370497,
+            "rowVersion": 1,
+            "shares": null,
+            "span": {
+              "high": null,
+              "low": "0"
+            },
+            "title": "C",
+            "total": "9007199254740997",
+            "twice": "18014398509481988",
+            "views": "9007199254740994"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/projections/totals",
+      "status": 200,
+      "body": {
+        "least": "9007199254740992",
+        "likes": "6",
+        "most": "9007199254740994",
+        "videos": 3,
+        "videosLong": "3",
+        "views": "27021597764222979"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/projections/by_views",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "videos": 1,
+            "views": "9007199254740992"
+          },
+          {
+            "videos": 1,
+            "views": "9007199254740993"
+          },
+          {
+            "videos": 1,
+            "views": "9007199254740994"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/videos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/videos/{id}/bump",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/videos/{id}/bump",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/projections/seen_board/{id}",
+      "status": 200,
+      "body": {
+        "extras": "8",
+        "last": "9007199254740995",
+        "sum": "18014398509481988",
+        "video": "<uuid>"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/archives",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "name": "seeded",
+          "ranges": [
+            {
+              "high": null,
+              "low": "9007199254740995"
+            }
+          ],
+          "rowVersion": 1,
+          "size": "9007199254740993"
+        }
+      ]
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/archives",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/archives/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "doc",
+        "ranges": [
+          {
+            "high": "9007199254740995",
+            "low": "9007199254740993"
+          }
+        ],
+        "rowVersion": 1,
+        "size": "9223372036854775807"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/meters",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/meters/{id}/read",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/meters/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "start": "9007199254740993",
+        "value": "9007199254740995"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/meters/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "start": "9007199254740993",
+        "value": "9007199254740995"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/videos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/videos/{id}/bump",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/videos/{id}/bump",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "PATCH",
+      "path": "/api/videos",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/videos",
+        "instance": "/api/videos",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/videos",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/videos",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/projections/seen_board/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "SeenBoard {id} not found",
+        "instance": "/api/projections/seen_board/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/videos/{id}/bump_by_likes",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Video {id} not found",
+        "instance": "/api/videos/{id}/bump_by_likes",
+        "params": {
+          "type": "Media.Video"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/videos/{id}/bump_by_likes",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Video {id} not found",
+        "instance": "/api/videos/{id}/bump_by_likes",
+        "params": {
+          "type": "Media.Video"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/videos/{id}/bump_by_likes",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Video {id} not found",
+        "instance": "/api/videos/{id}/bump_by_likes",
+        "params": {
+          "type": "Media.Video"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/videos/{id}/bump",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "by is required",
+            "pointer": "/by"
+          }
+        ],
+        "instance": "/api/videos/{id}/bump",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

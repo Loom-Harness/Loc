@@ -1,0 +1,243 @@
+// `long` is int64 (D-LONG-AVG-DEFAULTS): a `bigint` in memory and its decimal
+// digits in JSON.  Every value below sits past 2^53, where a JS number rounds,
+// so a boundary that passes one through a double answers another digit.
+//
+// The boundaries: a request and a response field, an optional one, a list, a
+// value object flattened to columns and one stored as JSON, a path and a query
+// parameter, a filter, a sort, an operation, a derived value, the widening of
+// an `int` into a `long` slot, an event log, a document, a relayed event folded
+// into a projection, seeds, and SQL aggregates.
+system LongInt64 {
+  subdomain Media {
+    context Media has handlers {
+      valueObject Range { low: long  high: long? }
+      event VideoSeen { video: Video id, views: long, extra: int }
+      error TooMany { views: long }
+
+      aggregate Video is optimisticallyConcurrent, has crud {
+        title: string
+        likes: int
+        views: long
+        shares: long?
+        marks: long[]
+        span: Range
+        floor: long = 9007199254740993
+        derived twice: long = views * 2
+        derived total: long = views + likes
+        derived capped: long = views.min(9007199254740995)
+        derived halves: long = views.divTrunc(2)
+        derived ratio: decimal = views / 2
+        derived label: string = "seen " + views
+        invariant views >= 0
+        function plus(by: long): long = views + by
+        operation bump(by: long) {
+          precondition by > 0
+          views := views + by
+          emit VideoSeen { video: id, views: views, extra: likes }
+        }
+        operation bumpByLikes() {
+          views := plus(likes)
+          shares := likes
+          marks += likes
+        }
+        operation cap(limit: long): Video or TooMany {
+          if views > limit { fail TooMany { views: views } }
+          return this
+        }
+
+        test "arithmetic keeps every digit, and refuses past int64" {
+          let v = Video.create(title: "t", likes: 2, views: 9007199254740993, marks: [], span: { low: 1 })
+          expect(v.twice).toBe(18014398509481986)
+          expect(v.total).toBe(9007199254740995)
+          expect(v.views).toBeGreaterThan(9007199254740992)
+          let top = Video.create(title: "t", likes: 1, views: 9223372036854775807, marks: [], span: { low: 1 })
+          expect(top.bump(1)).toThrow()
+        }
+      }
+
+      criterion SeenAtLeast(min: long) of Video as v = v.views >= min
+      queryHandler ListSeenAtLeast(min: long): Video paged {
+        let r = Video.all(SeenAtLeast(min))
+        return r
+      }
+      queryHandler ViewsAbove(min: long): Video paged {
+        let r = Video.all(SeenAtLeast(min))
+        return r
+      }
+      queryHandler ViewsOf(videoId: Video id): long {
+        let v = Video.get(videoId)
+        return v.views
+      }
+
+      projection Totals {
+        videos: int
+        videosLong: long
+        views: long
+        likes: long
+        most: long
+        least: long
+        from Video as v
+        select videos = count(), videosLong = count(), views = sum(v.views), likes = sum(v.likes),
+               most = max(v.views), least = min(v.views)
+      }
+
+      projection ByViews {
+        views: long
+        videos: int
+        from Video as v
+        group by v.views
+        select views = v.views, videos = count()
+      }
+
+      channel Seen { carries: [VideoSeen]  delivery: queue  retention: log }
+      projection SeenBoard keyed by video {
+        video: Video id
+        last: long
+        sum: long
+        extras: long
+        on(e: VideoSeen) {
+          last := e.views
+          sum += e.views
+          extras += e.extra
+        }
+      }
+
+      aggregate Archive is optimisticallyConcurrent, has crud {
+        name: string
+        size: long
+        ranges: Range[]
+      }
+
+      seed default {
+        Archive { name: "seeded", size: 9007199254740993, ranges: [Range { low: 9007199254740995 }] }
+      }
+    }
+    context Meters has handlers {
+      event Opened { meter: Meter id, start: long }
+      event Read { meter: Meter id, delta: long }
+      aggregate Meter persistedAs: eventLog {
+        start: long
+        value: long
+        create open(start: long) { emit Opened { meter: id, start: start } }
+        operation read(delta: long) { emit Read { meter: id, delta: delta } }
+        apply(e: Opened) { start := e.start  value := e.start }
+        apply(e: Read) { value += e.delta }
+      }
+    }
+  }
+
+  api MediaApi has routes(of: Media) {
+    route GET "/videos/seen/{min}" -> Media.ListSeenAtLeast
+    route GET "/videos/above" -> Media.ViewsAbove
+    route GET "/videos/{videoId}/views" -> Media.ViewsOf
+    httpStatus TooMany -> 409
+  }
+
+  storage pg { type: postgres }
+  resource mediaState { for: Media, kind: state, use: pg, shape: { Archive: document } }
+  resource meterLog { for: Meters, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Media, Meters]
+    dataSources: [mediaState, meterLog]
+    serves: MediaApi
+    port: 4000
+  }
+
+  test e2e "a long past 2^53 is sent, stored and answered digit for digit" against d {
+    let a = MediaApi.createVideo(title: "A", likes: 3, views: 9007199254740993, shares: 9007199254740995, marks: [9007199254740997, 2], span: { low: 9007199254740999, high: 9223372036854775807 })
+    let r = MediaApi.getVideoById(id: a.id)
+    expect(r.views).toBe(9007199254740993)
+    expect(r.shares).toBe(9007199254740995)
+    expect(r.marks.map(m => string(m)).join(",")).toBe("9007199254740997,2")
+    expect(r.span.low).toBe(9007199254740999)
+    expect(r.span.high).toBe(9223372036854775807)
+    expect(r.floor).toBe(9007199254740993)
+    expect(r.twice).toBe(18014398509481986)
+    expect(r.total).toBe(9007199254740996)
+    expect(r.capped).toBe(9007199254740993)
+    expect(r.halves).toBe(4503599627370496)
+    expect(r.label).toBe("seen 9007199254740993")
+    expect(r.likes).toBe(3)
+    expect(MediaApi.viewsOf(videoId: a.id)).toBe(9007199254740993)
+
+    MediaApi.bumpVideo(id: a.id, by: 2)
+    expect(MediaApi.getVideoById(id: a.id).views).toBe(9007199254740995)
+    MediaApi.bumpByLikes(id: a.id)
+    let after = MediaApi.getVideoById(id: a.id)
+    expect(after.views).toBe(9007199254740998)
+    expect(after.shares).toBe(3)
+    expect(after.marks.map(m => string(m)).join(",")).toBe("9007199254740997,2,3")
+
+    MediaApi.updateVideo(id: a.id, title: "A", likes: 3, views: 9007199254740993, marks: [], span: { low: 1 }, floor: 0)
+    let small = MediaApi.getVideoById(id: a.id)
+    expect(small.views).toBe(9007199254740993)
+    expect(small.floor).toBe(0)
+    expect(MediaApi.capVideo(id: a.id, limit: 9007199254740992)).toThrow(409)
+    expect(MediaApi.capVideo(id: a.id, limit: 9007199254740993).views).toBe(9007199254740993)
+    MediaApi.destroyVideo(id: a.id)
+  }
+
+  test e2e "neighbours past 2^53 filter, sort, group and sum apart" against d {
+    MediaApi.createVideo(title: "B", likes: 1, views: 9007199254740993, marks: [], span: { low: 0 })
+    MediaApi.createVideo(title: "A", likes: 2, views: 9007199254740992, marks: [], span: { low: 0 })
+    MediaApi.createVideo(title: "C", likes: 3, views: 9007199254740994, marks: [], span: { low: 0 })
+
+    let up = MediaApi.listVideos(sortKey: "views", sortDir: "asc")
+    expect(up.items.map(v => v.title).join("")).toBe("ABC")
+    let down = MediaApi.listVideos(sortKey: "views", sortDir: "desc")
+    expect(down.items.map(v => v.title).join("")).toBe("CBA")
+    expect(MediaApi.listSeenAtLeast(min: 9007199254740993).total).toBe(2)
+    expect(MediaApi.viewsAbove(min: 9007199254740994).total).toBe(1)
+
+    let t = MediaApi.getTotals()
+    expect(t.videos).toBe(3)
+    expect(t.videosLong).toBe(3)
+    expect(t.views).toBe(27021597764222979)
+    expect(t.likes).toBe(6)
+    expect(t.most).toBe(9007199254740994)
+    expect(t.least).toBe(9007199254740992)
+    let groups = MediaApi.listByViews()
+    expect(groups.items.map(g => string(g.views)).join(",")).toBe("9007199254740992,9007199254740993,9007199254740994")
+    expect(up.items.sum(v => v.views)).toBe(27021597764222979)
+  }
+
+  test e2e "a relayed event folds a long into a read model" against d {
+    let a = MediaApi.createVideo(title: "F", likes: 4, views: 9007199254740990, marks: [], span: { low: 0 })
+    MediaApi.bumpVideo(id: a.id, by: 3)
+    MediaApi.bumpVideo(id: a.id, by: 2)
+    settle
+    let row = MediaApi.getSeenBoard(key: a.id)
+    expect(row.last).toBe(9007199254740995)
+    expect(row.sum).toBe(18014398509481988)
+    expect(row.extras).toBe(8)
+  }
+
+  test e2e "a document and an event log keep the digits" against d {
+    let seeded = MediaApi.listArchives().where(x => x.name == "seeded").first()
+    expect(seeded.size).toBe(9007199254740993)
+    expect(seeded.ranges.first().low).toBe(9007199254740995)
+    let doc = MediaApi.createArchive(name: "doc", size: 9223372036854775807, ranges: [{ low: 9007199254740993, high: 9007199254740995 }])
+    let read = MediaApi.getArchiveById(id: doc.id)
+    expect(read.size).toBe(9223372036854775807)
+    expect(read.ranges.first().high).toBe(9007199254740995)
+
+    let m = MediaApi.openMeter(start: 9007199254740993)
+    MediaApi.readMeter(id: m.id, delta: 2)
+    expect(MediaApi.getMeterById(id: m.id).start).toBe(9007199254740993)
+    expect(MediaApi.getMeterById(id: m.id).value).toBe(9007199254740995)
+  }
+
+  test e2e "a long outside int64 is refused, before the row and in the domain" against d {
+    let top = MediaApi.createVideo(title: "T", likes: 1, views: 9223372036854775807, marks: [], span: { low: 0 })
+    expect(MediaApi.bumpVideo(id: top.id, by: 1)).toThrow(422)
+  }
+}
+
+language Domain {
+  term Video { plural: Videos }
+  term Archive { plural: Archives }
+  term Meter { plural: Meters }
+  term Range { plural: Ranges }
+  term ByViews { plural: ByViews }
+}

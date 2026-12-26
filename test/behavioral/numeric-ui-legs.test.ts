@@ -7,7 +7,7 @@
 // So the thing that can rot between nightlies is not the legs' code — it is
 // their SUBJECT: delete `listPrice` from a fixture, or change a seeded value
 // without its expectation, and both legs stay GREEN while no longer proving the
-// money/decimal/int/long round-trip they exist for.  That is the §59/§63 shape
+// money/decimal/int round-trip they exist for.  That is the §59/§63 shape
 // (a gate that no longer reaches the thing it names) and this file is the
 // ratchet against it.
 //
@@ -36,8 +36,8 @@
 // a harness probe rather than a `.ddd` assertion — the wiring test below pins
 // the corpus case to the fixture and the probe to the contract.  Mutation-
 // proven the same way (file copy, restored, md5-verified):
-//   - deleting `barcode: long` from the vue fixture fails the vue declaration
-//     row naming barcode/long;
+//   - deleting `stock: int` from the vue fixture fails the vue declaration
+//     row naming stock/int;
 //   - changing the fixture's `toHaveText("98.7600")` to "98.76" fails "the vue
 //     UI round-trip reads every numeric field back" naming listPrice;
 //   - replacing `f[cfg.render]` in run-ui.mjs's list probe with `f.vue` fails
@@ -77,10 +77,10 @@ async function productProperties(rel: string) {
 }
 
 describe("numeric runtime legs — the contract the two self-hosting frontends assert", () => {
-  it("covers the four numeric host types and nothing silently fewer", () => {
+  it("covers the three numeric host types and nothing silently fewer", () => {
     // The denominator: if this table collapses, every assertion below is
     // vacuous, so it is pinned rather than derived from itself.
-    expect(NUMERIC_FIELDS.map((f) => f.host).sort()).toEqual(["decimal", "int", "long", "money"]);
+    expect(NUMERIC_FIELDS.map((f) => f.host).sort()).toEqual(["decimal", "int", "money"]);
   });
 
   for (const [frontend, rel] of Object.entries(FIXTURES)) {

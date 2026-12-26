@@ -7,7 +7,7 @@ system P {
   ui WebApp {
     page Counter {
       route: "/counter"
-      state { impressions: long  hot: bool = false }
+      state { impressions: int  hot: bool = false }
       action evaluate() { hot := impressions > 3 }
       body: Button("go", onClick: evaluate)
     }

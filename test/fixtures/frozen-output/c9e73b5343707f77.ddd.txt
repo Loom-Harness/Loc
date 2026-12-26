@@ -42,7 +42,6 @@ system WfPrimSys {
         create(
           holder: string,
           qty: int,
-          serial: long,
           flag: bool,
           ratio: decimal,
           at: datetime,

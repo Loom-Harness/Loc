@@ -15,7 +15,7 @@
 // table in the FAST suite, so the nightly legs cannot quietly lose their
 // subject.
 //
-// The four rows are four DIFFERENT wire spellings, which is the whole point —
+// The three rows are three DIFFERENT wire spellings, which is the whole point —
 // `money` crosses as a fixed-scale-4 STRING (RS-12) while `decimal` crosses as a
 // JSON number (RS-24), and F1 (the numeric-types audit finding this mission was
 // minted from) was a Dart decoder that treated the first as the second:
@@ -23,14 +23,9 @@
 // read.  Neither `flutter analyze`/`flutter build web` nor `dotnet fable` can see
 // the difference; only a booted app can.
 
-/** `long` stays BELOW 2^53 deliberately.  Past that boundary the semantics are
- *  undecided — M-T5.23 is `blocked(D-LONG-AVG-DEFAULTS)` — and a runtime leg must
- *  not encode an open ruling as a pass.  1234567890123456 is ~1.2e15 against the
- *  ~9.0e15 ceiling, and still far past 2^31, so an int32-width mistake fails. */
-const BARCODE = 1234567890123456;
-
 /**
- * One row per numeric host type.
+ * One row per numeric host type a frozen frontend renders (`long` crosses the
+ * wire on the live targets only: `loom.target-frozen-unsupported`).
  *
  * - `seed` is the value spelled the way the WIRE spells it, POSTed straight to
  *   `/api` by the flutter leg (its read half is where the contract lives) and
@@ -55,7 +50,6 @@ export const NUMERIC_FIELDS = [
   { field: "listPrice", host: "money", wire: "string", seed: "98.7600", flutter: "98.76", feliz: "98.7600", vue: "98.7600" },
   { field: "weight", host: "decimal", wire: "number", seed: 1.25, flutter: "1.25", feliz: "1.25", vue: "1.25" },
   { field: "stock", host: "int", wire: "number", seed: 4242, flutter: "4242", feliz: "4242", vue: "4242" },
-  { field: "barcode", host: "long", wire: "number", seed: BARCODE, flutter: String(BARCODE), feliz: String(BARCODE), vue: String(BARCODE) },
 ];
 
 /** The numeric half of the seeded product row, as a POST body fragment. */

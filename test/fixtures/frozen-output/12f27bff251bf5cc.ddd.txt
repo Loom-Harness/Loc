@@ -13,19 +13,19 @@ system DurationUnits {
       aggregate Stay is optimisticallyConcurrent, has crud {
         checkIn: datetime
         checkOut: datetime
-        derived days: long = (checkOut - checkIn).toDays()
-        derived hours: long = (checkOut - checkIn).toHours()
-        derived minutes: long = (checkOut - checkIn).toMinutes()
-        derived daysBack: long = (checkIn - checkOut).toDays()
-        derived hoursBack: long = (checkIn - checkOut).toHours()
-        derived minutesBack: long = (checkIn - checkOut).toMinutes()
-        derived graceHours: long = (checkOut - checkIn - minutes(90)).toHours()
-        derived extendedDays: long = (checkOut - checkIn + hours(36)).toDays()
+        derived days: string = string((checkOut - checkIn).toDays())
+        derived hours: string = string((checkOut - checkIn).toHours())
+        derived minutes: string = string((checkOut - checkIn).toMinutes())
+        derived daysBack: string = string((checkIn - checkOut).toDays())
+        derived hoursBack: string = string((checkIn - checkOut).toHours())
+        derived minutesBack: string = string((checkIn - checkOut).toMinutes())
+        derived graceHours: string = string((checkOut - checkIn - minutes(90)).toHours())
+        derived extendedDays: string = string((checkOut - checkIn + hours(36)).toDays())
 
         test "a negative span counts toward zero" {
           let s = Stay.create(checkIn: now(), checkOut: now())
-          expect(s.graceHours).toBe(-1)
-          expect(s.extendedDays).toBe(1)
+          expect(s.graceHours).toBe("-1")
+          expect(s.extendedDays).toBe("1")
         }
       }
 
