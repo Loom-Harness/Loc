@@ -151,13 +151,15 @@ function renderValueObject(
   // A serialized value object leaves its `internal` / `secret` fields out, so a
   // body that answers the instance itself discloses what the wire projection
   // does.  Persistence encodes field by field and is not affected.
+  // It also writes the model's name for a field the class spells another way.
   const readable = forApiRead(v.fields);
   const toJson =
-    readable.length === v.fields.length
+    readable.length === v.fields.length &&
+    v.fields.every((f) => DOMAIN_NAMES.ts.field(f.name) === f.name)
       ? []
       : [
           "  toJSON(): Record<string, unknown> {",
-          `    return { ${readable.map((f) => `${DOMAIN_NAMES.ts.field(f.name)}: this.${DOMAIN_NAMES.ts.field(f.name)}`).join(", ")} };`,
+          `    return { ${readable.map((f) => `${f.name}: this.${DOMAIN_NAMES.ts.field(f.name)}`).join(", ")} };`,
           "  }",
           "",
         ];
