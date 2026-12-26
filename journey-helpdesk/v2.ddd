@@ -33,8 +33,6 @@ system Helpdesk {
       event SlaBreached { ticket: Ticket id, priority: Priority }
       event SlaTick { at: datetime }
 
-      channel Ticks { carries: SlaTick  retention: ephemeral }
-
       criterion Overdue(at: datetime) of Ticket = status != Resolved && status != Closed && breached == false
       retrieval OverdueTickets(at: datetime) of Ticket = Overdue(at)
 

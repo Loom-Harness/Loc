@@ -20,6 +20,7 @@ import {
   isRequiredCreateInput,
   omittableCreateInputs,
 } from "../../enrich/wire-projection.js";
+import { ephemeralOnlyEvents } from "../../plan/channel-plan.js";
 import {
   ignoresStamps,
   importedStampFields,
@@ -122,7 +123,7 @@ function eventConsumersOf(wf: WorkflowIR): { event: string; label: string }[] {
 }
 
 // A workflow event consumer whose event is carried by MORE THAN ONE channel in
-// its context has an ambiguous channel binding: the in-process dispatch enrich
+// its context, other than one durable channel beside `ephemeral` ones, has an ambiguous channel binding: the in-process dispatch enrich
 // (`deriveEventSubscriptions`) records the first channel by declaration order.
 // In-process delivery routes by event *type*, so the consumer still fires
 // exactly once today — but once channels bind distinct transports (via
@@ -138,10 +139,12 @@ export function validateEventChannelAmbiguous(
   for (const c of contexts) {
     for (const wf of c.workflows) {
       for (const cons of eventConsumersOf(wf)) {
-        const carriers = c.channels
-          .filter((ch) => ch.carries.includes(cons.event))
-          .map((ch) => ch.name);
-        if (carriers.length > 1) {
+        const carrying = c.channels.filter((ch) => ch.carries.includes(cons.event));
+        const carriers = carrying.map((ch) => ch.name);
+        // One durable channel beside `ephemeral` ones is the documented way to
+        // keep a listener durable while browsers hear the event.
+        const durable = carrying.filter((ch) => ch.retention !== "ephemeral").length;
+        if (carriers.length > 1 && durable !== 1) {
           diags.push({
             severity: "warning",
             code: "loom.reactor-channel-ambiguous",
@@ -159,6 +162,41 @@ export function validateEventChannelAmbiguous(
         }
       }
     }
+  }
+}
+
+/** A server listener of an event only `ephemeral` channels carry runs at most
+ *  once: the model may say so on purpose, but nothing else tells the author
+ *  that a lost delivery, a timer tick included, is lost for good.  A warning,
+ *  never an error. */
+export function validateListenersAtMostOnce(
+  contexts: BoundedContextIR[],
+  diags: LoomDiagnostic[],
+): void {
+  const lossy = ephemeralOnlyEvents(contexts.flatMap((c) => c.channels));
+  if (lossy.size === 0) return;
+  const warn = (
+    source: string,
+    listener: string,
+    event: string,
+    origin?: import("../../types/origin.js").OriginRef,
+  ): void => {
+    if (!lossy.has(event)) return;
+    diags.push({
+      severity: "warning",
+      code: "loom.listener-at-most-once",
+      message: diagMessage("loom.listener-at-most-once", { listener, event }),
+      source,
+      origin,
+    });
+  };
+  for (const c of contexts) {
+    for (const wf of c.workflows)
+      for (const cons of eventConsumersOf(wf))
+        warn(`${c.name}/${wf.name}`, `workflow '${wf.name}' ${cons.label}`, cons.event, wf.origin);
+    for (const p of c.projections)
+      for (const h of p.handlers)
+        warn(`${c.name}/${p.name}`, `projection '${p.name}' on(${h.event})`, h.event, p.origin);
   }
 }
 
