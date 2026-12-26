@@ -151,14 +151,14 @@ describe("resource isolationLevel — end-to-end emit", () => {
           }
         }
         api CApi has routes(of: M)
-        ui Admin has pages(of: [CApi]), home { }
+        ui Admin { page Home { route: "/" body: Heading { "Admin" } } }
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: repeatableRead
         }
         deployable phoenixApp {
           platform: elixir design: coreComponents, contexts: [C], dataSources: [cState],
-          serves: CApi, ui: Admin { CApi: phoenixApp }, port: 4000
+          serves: CApi, ui: Admin, port: 4000
         }
       }
     `);
@@ -199,14 +199,14 @@ describe("resource isolationLevel — end-to-end emit", () => {
           }
         }
         api CApi has routes(of: M)
-        ui Admin has pages(of: [CApi]), home { }
+        ui Admin { page Home { route: "/" body: Heading { "Admin" } } }
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg
         }
         deployable phoenixApp {
           platform: elixir design: coreComponents, contexts: [C], dataSources: [cState],
-          serves: CApi, ui: Admin { CApi: phoenixApp }, port: 4000
+          serves: CApi, ui: Admin, port: 4000
         }
       }
     `);

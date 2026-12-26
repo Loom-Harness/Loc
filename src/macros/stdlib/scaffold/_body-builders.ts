@@ -325,7 +325,7 @@ export function scaffoldWorkflowForm(
     {
       value: callExpr("Breadcrumbs", [
         homeCrumb(links),
-        crumb(stringLit("Workflows"), links.to(["WorkflowsIndex"])),
+        crumb(stringLit("Workflows"), links.workflows()),
         { value: callExpr("Text", [{ value: labelOf(wfName) }]) },
       ]),
     },

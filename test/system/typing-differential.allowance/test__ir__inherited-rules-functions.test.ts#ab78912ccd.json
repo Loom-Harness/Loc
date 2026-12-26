@@ -1,3 +1,0 @@
-{
-  "test/ir/inherited-rules-functions.test.ts#ab78912ccd :: ir-differs": {"n": 11, "why": "a hand-written page body: the walker component (`Text`) is a record to lowering and a slot to the typing pass; plus the frame the scaffold writes: its Frame / Nav / NavSection / NavLink / Anchor / Group builder calls lower to a component record rec:<Primitive> where the pass types a slot"}
-}

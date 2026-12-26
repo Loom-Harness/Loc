@@ -1,5 +1,4 @@
 {
-  "test/system/diagnostic-firing-census.test.ts#0b0932a617 :: ir-differs": 2,
   "test/system/diagnostic-firing-census.test.ts#0b0932a617 :: nobody-knows": 1,
   "test/system/diagnostic-firing-census.test.ts#0b0932a617 :: unknown{contextual-lambda}": 1
 }

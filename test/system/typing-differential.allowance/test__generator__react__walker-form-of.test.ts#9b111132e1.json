@@ -1,3 +1,0 @@
-{
-  "test/generator/react/walker-form-of.test.ts#9b111132e1 :: ir-differs": {"n": 1, "why": "re-keyed: the fixture gained `has handlers` and `routes(of:)` so its frontend has routes to call; a scaffold-synthesised member chain and the spliced records lower differently from the pass"}
-}

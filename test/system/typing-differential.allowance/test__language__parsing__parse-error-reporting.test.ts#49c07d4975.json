@@ -1,5 +1,4 @@
 {
-  "test/language/parsing/parse-error-reporting.test.ts#49c07d4975 :: ir-differs": {"n": 7, "why": "the page's builder calls (the frame, links and pages `pages(of:)` and `home` write, or the ones written here) lower to a component record rec:<Primitive> where the pass types a slot, the page-body IR representation"},
   "test/language/parsing/parse-error-reporting.test.ts#49c07d4975 :: nobody-knows": {"n": 4, "why": "an unknown type written on purpose; `has handlers` copies the field into the context's records"},
   "test/language/parsing/parse-error-reporting.test.ts#49c07d4975 :: unknown{unresolved-type}": {"n": 4, "why": "an unknown type written on purpose; `has handlers` copies the field into the context's records"}
 }

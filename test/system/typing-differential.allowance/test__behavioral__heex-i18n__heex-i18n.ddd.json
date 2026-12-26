@@ -1,3 +1,0 @@
-{
-  "test/behavioral/heex-i18n/heex-i18n.ddd :: ir-differs": {"n": 3, "why": "UI page-body builder calls (Heading / Text / Stack / QueryView) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"}
-}

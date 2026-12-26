@@ -1,3 +1,3 @@
 {
-  "test/generator/python/handler-domain-service-read-port.test.ts#5dce4f08b6 :: ir-differs": {"n": 3, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+  "test/generator/python/handler-domain-service-read-port.test.ts#5dce4f08b6 :: ir-differs": {"n": 3, "why": "`null` literals (the pass types them never?): the IR, which has no type for \"no value\", carries its string placeholder"}
 }

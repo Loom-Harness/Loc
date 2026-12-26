@@ -207,12 +207,6 @@ testCase TC-003 verifies AC-003 {
   ]
 }
 
-test e2e "TC-003: Place and confirm an order end-to-end via the UI" against api verifies TC-003 {
-  // AC-003: An order can be placed and confirmed end-to-end through the UI
-  // TC-003: Place and confirm an order end-to-end via the UI
-  // Write the expect(…) that shows this holds.
-}
-
 language Domain {
   term Customer { plural: Customers }
   term Product { plural: Products }

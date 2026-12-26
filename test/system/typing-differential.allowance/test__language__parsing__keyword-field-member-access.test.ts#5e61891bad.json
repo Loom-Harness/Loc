@@ -1,3 +1,0 @@
-{
-  "test/language/parsing/keyword-field-member-access.test.ts#5e61891bad :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

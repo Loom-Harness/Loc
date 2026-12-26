@@ -513,7 +513,9 @@ describe("loom.user-component-deferred-target", () => {
     }, 120_000);
 
     it(`${label} — a React host renders it, so the gate stays quiet there`, async () => {
-      const codes = await diagCodes(sys(row.ui, "react"));
+      const codes = await diagCodes(
+        sys(row.ui.replace("page Detail {", "page Detail(id: Order id) {"), "react"),
+      );
       expect(codes, `${label}: gated on react, which emits user components for real`).not.toContain(
         CODE,
       );

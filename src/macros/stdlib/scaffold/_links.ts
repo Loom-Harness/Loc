@@ -19,6 +19,8 @@ export interface SiteLinks {
   to(path: readonly string[], args?: Expression[]): LinkTarget;
   /** The landing page, or nothing where there is none. */
   home(): LinkTarget | undefined;
+  /** The index of the workflows, or nothing where there is none. */
+  workflows(): LinkTarget | undefined;
 }
 
 export function siteLinks(ui: Ui): SiteLinks {
@@ -28,6 +30,12 @@ export function siteLinks(ui: Ui): SiteLinks {
     home() {
       const path = landingPage(ui);
       return path && to(path);
+    },
+    workflows() {
+      const own = AstUtils.streamAllContents(ui)
+        .filter(isPage)
+        .find((p) => p.name === "WorkflowsIndex");
+      return own || writesHome(ui) ? to(own ? pathOf(own) : ["WorkflowsIndex"]) : undefined;
     },
   };
 }
@@ -39,9 +47,11 @@ function landingPage(ui: Ui): readonly string[] | undefined {
     .filter(isPage)
     .find((p) => pageRoute(p) === "/");
   if (root) return pathOf(root);
-  const writes = headerCalls(ui.header).some((c) => c.name === "home");
-  return writes ? ["Home"] : undefined;
+  return writesHome(ui) ? ["Home"] : undefined;
 }
+
+/** `has home` writes the landing page and the index of the workflows. */
+const writesHome = (ui: Ui): boolean => headerCalls(ui.header).some((c) => c.name === "home");
 
 function pathOf(page: Page): string[] {
   const out = [page.name];

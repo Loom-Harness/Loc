@@ -1,3 +1,0 @@
-{
-  "test/language/fix-hints.test.ts#39e6bec57c :: ir-differs": {"n": 2, "why": "a layout element in a page body: the pass types it as a slot, the IR as the element record (Anchor, Text)"}
-}

@@ -1,3 +1,3 @@
 {
-  "test/generator/react/walker-op-form-this-relative.test.ts#344a09e3de :: ir-differs": {"n": 7, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+  "test/generator/react/walker-op-form-this-relative.test.ts#344a09e3de :: ir-differs": {"n": 1, "why": "calls that answer nothing, such as an operation, `toast` or `navigate` (never): the IR, which has no type for \"no value\", carries its string placeholder"}
 }

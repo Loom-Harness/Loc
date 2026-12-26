@@ -450,20 +450,11 @@ function recordUnresolved(node: AstNode, cause: string): TypeIR {
 /** The type the single typing pass recorded for `node` — a postfix suffix (the
  *  receiver type AFTER it), an assignment target, or any expression — copied
  *  into the IR.  Lowering infers nothing itself: it reads the pass's answer
- *  and nothing else.  A ui element keeps the IR's representation (design
- *  §D7): the `entity{<primitive>}` marker a builder always carried, and a
- *  `match` the type of its first arm.  A node the pass left `unknown` (or never
- *  reached) is recorded, and the model it sits in fails validation. */
+ *  and nothing else.  A node the pass left `unknown` (or never reached) is
+ *  recorded, and the model it sits in fails validation. */
 export function passType(node: AstNode | undefined, env?: Env): TypeIR {
   if (!node) return UNRESOLVED_PLACEHOLDER;
   const t = passSynth(node, env);
-  if (t?.kind === "slot") {
-    if (isBuilderCall(node)) return { kind: "entity", name: node.type, declKind: "synthetic" };
-    if (isMatchExpr(node)) {
-      const first = node.arms[0]?.value ?? node.varArms[0]?.value ?? node.elseExpr;
-      return first ? passType(first, env) : UNRESOLVED_PLACEHOLDER;
-    }
-  }
   if (!t) return recordUnresolved(node, "unreached");
   // `not-a-value` is a declaration's NAME read where a chain starts
   // (`Orders` in `Orders.getById(…)`): no value, nothing to type.

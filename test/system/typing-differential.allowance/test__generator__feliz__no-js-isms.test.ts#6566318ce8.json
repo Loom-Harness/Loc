@@ -1,3 +1,0 @@
-{
-  "test/generator/feliz/no-js-isms.test.ts#6566318ce8 :: ir-differs": {"n": 3, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

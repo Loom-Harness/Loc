@@ -61,6 +61,19 @@ describe("scaffolded links", () => {
     expect(ui).not.toContain("Open party");
   });
 
+  it("name the workflows index only where `home` or the author writes one", async () => {
+    const bare = await links({ header: "has pages(of: [SalesApi])" });
+    expect(bare.errors).toEqual([]);
+    expect(bare.ui).toContain("page ShipWorkflow");
+    expect(bare.ui).not.toContain("WorkflowsIndex");
+    const own = await links({
+      header: "has pages(of: [SalesApi])",
+      body: 'page WorkflowsIndex { route: "/flows" body: Text { "Flows" } }',
+    });
+    expect(own.errors).toEqual([]);
+    expect(own.ui).toContain("to: WorkflowsIndex()");
+  });
+
   it("lead Home to the author's landing page, and nowhere without one", async () => {
     const own = await links({ body: 'page Start { route: "/" body: Text { "x" } }' });
     expect(own.errors).toEqual([]);

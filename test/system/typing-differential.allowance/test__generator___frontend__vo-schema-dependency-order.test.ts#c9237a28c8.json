@@ -1,3 +1,0 @@
-{
-  "test/generator/_frontend/vo-schema-dependency-order.test.ts#c9237a28c8 :: ir-differs": {"n": 9, "why": "the page's builder calls (the frame, links and pages `pages(of:)` and `home` write, or the ones written here) lower to a component record rec:<Primitive> where the pass types a slot, the page-body IR representation"}
-}

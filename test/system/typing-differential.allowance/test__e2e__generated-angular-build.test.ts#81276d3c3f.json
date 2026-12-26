@@ -1,3 +1,0 @@
-{
-  "test/e2e/generated-angular-build.test.ts#81276d3c3f :: ir-differs": {"n": 9, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

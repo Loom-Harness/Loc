@@ -1,3 +1,0 @@
-{
-  "test/language-corpus/surface/frame.ddd :: ir-differs": {"n": 18, "why": "walker builder calls in frame, subframe and layout slots (`Frame {}`, `Subframe {}`, `Nav {}`, `Text {}`): a builder call lowers to a record, the pass types it a slot"}
-}

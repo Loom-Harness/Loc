@@ -1,5 +1,4 @@
 {
-  "test/language/validation/binary-operand-validator.test.ts#7a4dc8c9cb :: ir-differs": 1,
   "test/language/validation/binary-operand-validator.test.ts#7a4dc8c9cb :: nobody-knows": 1,
   "test/language/validation/binary-operand-validator.test.ts#7a4dc8c9cb :: unknown{ill-typed-operands}": 1
 }

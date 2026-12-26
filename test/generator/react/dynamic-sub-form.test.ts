@@ -111,7 +111,7 @@ system Shop {
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
-    page OrderDetail {
+    page OrderDetail(id: Order id) {
       route: "/orders/:id"
       body: QueryView {
         of: ShopApi.getOrderById(id: id), single: true,

@@ -39,7 +39,7 @@ system OpForm {
   }
   ui App {
     framework: react
-    page Detail {
+    page Detail(id: Item id) {
       route: "/items/:id"
       body: Stack { ${body} }
     }

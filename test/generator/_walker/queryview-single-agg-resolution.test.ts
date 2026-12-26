@@ -29,7 +29,7 @@ system QvSingle {
   }
   ui App {
     framework: react
-    page Kitchen {
+    page Kitchen(id: ${agg} id) {
       route: "/kitchen/:id"
       body: Stack {
         QueryView {

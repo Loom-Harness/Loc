@@ -1,3 +1,0 @@
-{
-  "test/generator/_walker/navigate-action-body.test.ts#e4fde15259 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
-}

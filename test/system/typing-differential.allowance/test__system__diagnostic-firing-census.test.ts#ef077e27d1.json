@@ -1,3 +1,0 @@
-{
-  "test/system/diagnostic-firing-census.test.ts#ef077e27d1 :: ir-differs": {"n": 2, "why": "UI page-body builder calls (`Stack`, `Heading`): the pass types a walker call a slot, lowering a record"}
-}

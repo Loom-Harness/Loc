@@ -1,3 +1,3 @@
 {
-  "web/src/examples/action-showcase.ddd :: ir-differs": {"n": 22, "why": "the page's builder calls (the frame, links and pages `pages(of:)` and `home` write, or the ones written here) lower to a component record rec:<Primitive> where the pass types a slot, the page-body IR representation"}
+  "web/src/examples/action-showcase.ddd :: ir-differs": {"n": 5, "why": "calls that answer nothing, such as an operation, `toast` or `navigate` (never): the IR, which has no type for \"no value\", carries its string placeholder"}
 }

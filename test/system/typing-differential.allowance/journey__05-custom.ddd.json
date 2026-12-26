@@ -1,3 +1,3 @@
 {
-  "journey/05-custom.ddd :: ir-differs": {"n": 77, "why": "hand-written page member chains the pass types differently from lowering; the stage declares the board twice (a React ui and a Vue ui, one framework per ui), so each chain counts once per ui"}
+  "journey/05-custom.ddd :: ir-differs": {"n": 6, "why": "calls that answer nothing, such as an operation, `toast` or `navigate` (never): the IR, which has no type for \"no value\", carries its string placeholder"}
 }

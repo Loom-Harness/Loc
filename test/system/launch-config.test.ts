@@ -79,9 +79,9 @@ system Debug2 {
   api OrdersApi has routes(of: Sales)
   api BillingApi has routes(of: Finance)
   ui SalesUi has pages(of: [OrdersApi]), home { }
-  ui FinanceUi has pages(of: [BillingApi]), home { }
+  ui FinanceUi { page Home { route: "/" body: Heading { "Finance" } } }
   deployable pyApi      { platform: python contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 8000 }
-  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Billing] dataSources: [billingState] ui: FinanceUi { BillingApi: phoenixApi } port: 4000 serves: BillingApi }
+  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Billing] dataSources: [billingState] ui: FinanceUi port: 4000 serves: BillingApi }
   deployable webApp     { platform: web design: shadcn targets: pyApi ui: SalesUi { OrdersApi: pyApi } port: 3001 }
 }
 `;
