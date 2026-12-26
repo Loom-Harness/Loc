@@ -487,8 +487,7 @@ await runCase({
       "the channel subscriber did not create a Notice",
     );
     console.log("# channel: ProductAnnounced reached the co-located subscriber");
-    // `pulse` ticks every second; each tick starts a `Pulse` saga that
-    // creates a Beat.
+    // `pulse` ticks every second; each tick creates a Beat.
     const beats = await waitForRows(
       app,
       `${base}/beats`,

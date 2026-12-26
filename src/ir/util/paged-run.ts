@@ -15,7 +15,7 @@
  *  the emitters can't disagree about the shape.  Lives in `ir/util/` because
  *  enrich, validate and generator consumers all read it. */
 
-import { pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
+import { PAGED_QUERY_PARAMS, pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
 import {
   type BoundedContextIR,
   type ExprIR,
@@ -240,6 +240,16 @@ export function returnedListReadIsPure(
  *  route takes `page` / `pageSize` and no `sort` / `dir`. */
 export function pagesInReadOrder(h: Pick<QueryHandlerIR, "statements" | "returnValue">): boolean {
   return (pagedRowRead(h) ?? returnedListRead(h)) !== undefined;
+}
+
+/** The paging controls the route of a paged handler takes, in wire spelling: all
+ *  four, or `page` / `pageSize` alone for rows that come in the read's order.
+ *  A field of these names in the handler's `query` record IS the control: the
+ *  route parses it once and the paged read takes it. */
+export function pagingControls(
+  h: Pick<QueryHandlerIR, "statements" | "returnValue">,
+): readonly string[] {
+  return pagesInReadOrder(h) ? ["page", "pageSize"] : PAGED_QUERY_PARAMS;
 }
 
 /** The workflow instance lists and projection rows a context's paged handlers

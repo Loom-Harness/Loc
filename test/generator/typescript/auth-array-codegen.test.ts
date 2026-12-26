@@ -70,13 +70,12 @@ describe("hono backend codegen — showcase regressions", () => {
     expect(schema).not.toMatch(/arrays not supported as inline columns/);
   });
 
-  it("a sent command's handler evaluates the op's gate rather than threading a principal", async () => {
+  it("a sent command's handler acts through the op's gated function", async () => {
     const files = await generateSystemFiles(FIXTURE);
-    const handlers = findFile(files, /\/c\/dispatch\.ts$/);
-    expect(handlers).toMatch(
-      /if \(!\(\(!currentUser\.isSystem\) && \(currentUser\.role === "admin"\)\)\) throw new ForbiddenError\(/,
+    expect(findFile(files, /\/c\/item\.gates\.ts$/)).toContain(
+      'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "admin")) as boolean)) throw new ForbiddenError(',
     );
-    expect(handlers).toMatch(/item\.deactivate\(\);/);
+    expect(findFile(files, /\/c\/dispatch\.ts$/)).toContain("await deactivateItem(work, item");
   });
 
   it("a domain test calls the gated op with no synthetic actor — there is no gate left to satisfy", async () => {

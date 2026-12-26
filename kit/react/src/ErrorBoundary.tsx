@@ -1,7 +1,6 @@
 // Top-level error boundary — catches render-time exceptions so one broken
 // component shows a readable fallback instead of a blank screen, and logs the
-// error (surfaced in the playground's "App logs" stream and captured by
-// e2e console capture).
+// error.
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { getLogger } from "./logger";
 import { rootErrorTitle } from "./ErrorBoundary.params";

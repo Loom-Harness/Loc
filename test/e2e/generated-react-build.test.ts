@@ -84,9 +84,8 @@ function stubFrontendExterns(projectDir: string): void {
   // Shim shape: `import { <name> as _impl } from "<relative-path>";`
   const importRe = /import\s*\{\s*(\w+)\s+as\s+_impl\s*\}\s*from\s*"([^"]+)"/;
   for (const ent of fs.readdirSync(libDir)) {
-    if (!ent.endsWith(".ts")) continue;
+    if (!ent.endsWith(".ts") || ent.endsWith(".signature.ts")) continue;
     const shim = fs.readFileSync(path.join(libDir, ent), "utf-8");
-    if (!shim.includes("AUTO-GENERATED shim")) continue;
     const m = importRe.exec(shim);
     if (!m) continue;
     const [, name, spec] = m;

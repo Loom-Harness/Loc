@@ -294,7 +294,7 @@ describe("a masked column of a projection's row", () => {
   // No aggregate here carries a mask: the column's own is enough.
   const context = `aggregate Desk has crud { name: string  operation use() { emit Used { desk: id, n: 1 } } }
     event Used { desk: Desk id  n: int }
-    projection Board keyed by desk { desk: Desk id  uses: int  cost: int mask unless ${HR}
+    projection Overview keyed by desk { desk: Desk id  uses: int  cost: int mask unless ${HR}
       on(u: Used) { uses := uses + 1  cost := cost + u.n } }`;
   const refusals = async (handler: string) => {
     const source = `system S {
@@ -312,23 +312,23 @@ describe("a masked column of a projection's row", () => {
     );
   };
   const one = (type: string, answer: string, gate = "") =>
-    `queryHandler Q(desk: Desk id): ${type} ${gate} { let b = Board.get(desk)  return ${answer} }`;
+    `queryHandler Q(desk: Desk id): ${type} ${gate} { let b = Overview.get(desk)  return ${answer} }`;
 
   it.each([
     ["taken off the row", one("int", "b.cost")],
     ["compared", one("bool", "b.cost > 5")],
     [
       "taken off a list",
-      "queryHandler Q(): int { let rows = Board.all()  return rows.sum(b => b.cost) }",
+      "queryHandler Q(): int { let rows = Overview.all()  return rows.sum(b => b.cost) }",
     ],
   ])("is refused %s", async (_, handler) => {
     expect(await refusals(handler)).toEqual([
-      diagMessage("loom.mask-flow#result", { unit: "Q", via: "Board.cost" }),
+      diagMessage("loom.mask-flow#result", { unit: "Q", via: "Overview.cost" }),
     ]);
   });
 
   it.each([
-    ["the row itself, which its serializer redacts", one("Board", "b")],
+    ["the row itself, which its serializer redacts", one("Overview", "b")],
     ["another column", one("int", "b.uses")],
     ["a caller held to the mask", one("int", "b.cost", `requires ${HR}`)],
   ])("admits %s", async (_, handler) => {

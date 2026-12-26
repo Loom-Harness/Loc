@@ -43,7 +43,7 @@ system RateLimited {
 
       command StampNoteCommand { key: string }
       commandHandler StampNote(cmd: StampNoteCommand): string
-          requires currentUser.role == agent rateLimited(1, per: days(1), by: cmd.key) extern;
+          extern requires currentUser.role == agent rateLimited(1, per: days(1), by: cmd.key);
 
       workflow Submit {
         create(key: string)

@@ -76,7 +76,7 @@ system S {
     const codes = await errorCodes(
       sys(`aggregate Order has crud { code: string }
       event Placed { orderId: Order id }
-      projection Board keyed by orderId {
+      projection Overview keyed by orderId {
         orderId: Order id
         labels: Label[]
         on(e: Placed) { }
@@ -123,8 +123,8 @@ system S {
     const codes = await errorCodes(
       withLayout(
         sys(`valueObject Pin { tags: Tag id[] }
-      valueObject Board { pins: Pin[] }
-      aggregate Order has crud { code: string  board: Board }`),
+      valueObject Overview { pins: Pin[] }
+      aggregate Order has crud { code: string  overview: Overview }`),
         DOC_ORDER,
       ),
     );
@@ -251,7 +251,7 @@ system S {
   subdomain Sd { context C has handlers {
     aggregate Order has crud { code: string }
     event Placed { orderId: Order id }
-    projection Board keyed by orderId {
+    projection Overview keyed by orderId {
       orderId: Order id
       refs: Order id[]
       on(e: Placed) { }
@@ -269,7 +269,7 @@ system S {
 
   it("java maps it through the per-target IdJsonListConverter", async () => {
     const files = await generateSystemFiles(src("java"));
-    for (const entity of ["BoardRow.java", "TrackerState.java"]) {
+    for (const entity of ["OverviewRow.java", "TrackerState.java"]) {
       expect(file(files, entity)).toContain("@Convert(converter = OrderIdJsonListConverter.class)");
     }
     expect(file(files, "OrderIdJsonListConverter.java")).toContain(

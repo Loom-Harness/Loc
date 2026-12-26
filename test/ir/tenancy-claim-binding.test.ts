@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { AggregateIR, ExprIR, LoomModel } from "../../src/ir/types/loom-ir.js";
+import { loweredAggregate } from "../../src/ir/types/lowered.js";
 import { TENANT_OWNED_CAPABILITY } from "../../src/ir/util/tenant-stance.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 
@@ -29,10 +30,10 @@ function findAgg(ir: LoomModel, name: string): AggregateIR {
 
 /** The `tenantOwned`-origin read filter — the flat tenant floor. */
 function floorFilter(agg: AggregateIR): ExprIR {
-  const origins = agg.contextFilterOrigins ?? [];
+  const origins = loweredAggregate(agg).contextFilterOrigins ?? [];
   const i = origins.indexOf(TENANT_OWNED_CAPABILITY);
   expect(i).toBeGreaterThanOrEqual(0);
-  return agg.contextFilters![i]!;
+  return loweredAggregate(agg).contextFilters![i]!;
 }
 
 /** The create stamp assigning the capability's `tenantId` column. */
@@ -89,7 +90,7 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
   it("the registry self-scope reads the DECLARED claim", async () => {
     const ir = await buildLoomModel(src("orgId"));
     // On a live host the slot is `<own> || <system read>`; both read the claim.
-    const registryClaim = findAgg(ir, "Organization").contextFilters![0]!;
+    const registryClaim = loweredAggregate(findAgg(ir, "Organization")).contextFilters![0]!;
     expect(registryClaim).toMatchObject({
       left: { right: { member: "orgId" } },
       right: { right: { left: { member: "orgId" } } },
@@ -146,7 +147,7 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
     // The capability filter anchors on the operating tenant …
     expect(floorFilter(inv)).toMatchObject({ right: { member: "operatingTenant" } });
     // … while the author's own filter still reads `tenantId`.
-    const authored = (inv.contextFilters ?? []).find(
+    const authored = (loweredAggregate(inv).contextFilters ?? []).find(
       (f) => f.kind === "binary" && f.left.kind === "member" && f.left.member === "legacyTenant",
     );
     expect(authored).toMatchObject({ right: { member: "tenantId" } });

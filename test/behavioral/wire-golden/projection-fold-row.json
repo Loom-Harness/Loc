@@ -21,7 +21,7 @@
     {
       "seq": 2,
       "method": "GET",
-      "path": "/api/projections/board/{id}",
+      "path": "/api/projections/overview/{id}",
       "status": 200,
       "body": {
         "at": "<timestamp>",
@@ -43,7 +43,7 @@
     {
       "seq": 3,
       "method": "GET",
-      "path": "/api/projections/board/{id}",
+      "path": "/api/projections/overview/{id}",
       "status": 200,
       "body": {
         "at": "<timestamp>",
@@ -65,7 +65,7 @@
     {
       "seq": 4,
       "method": "GET",
-      "path": "/api/projections/board",
+      "path": "/api/projections/overview",
       "status": 200,
       "body": {
         "items": [
@@ -95,7 +95,7 @@
     {
       "seq": 5,
       "method": "GET",
-      "path": "/api/projections/board",
+      "path": "/api/projections/overview",
       "status": 200,
       "body": {
         "items": [
@@ -125,12 +125,12 @@
     {
       "seq": 6,
       "method": "GET",
-      "path": "/api/projections/board/{id}",
+      "path": "/api/projections/overview/{id}",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Board {id} not found",
-        "instance": "/api/projections/board/{id}",
+        "detail": "Overview {id} not found",
+        "instance": "/api/projections/overview/{id}",
         "status": 404,
         "title": "Not Found",
         "type": "about:blank"
@@ -212,7 +212,7 @@
     {
       "seq": 12,
       "method": "GET",
-      "path": "/api/projections/board",
+      "path": "/api/projections/overview",
       "status": 200,
       "body": {
         "items": [
@@ -284,12 +284,12 @@
     {
       "seq": 16,
       "method": "GET",
-      "path": "/api/projections/board/{id}",
+      "path": "/api/projections/overview/{id}",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Board {id} not found",
-        "instance": "/api/projections/board/{id}",
+        "detail": "Overview {id} not found",
+        "instance": "/api/projections/overview/{id}",
         "status": 404,
         "title": "Not Found",
         "type": "about:blank"

@@ -683,7 +683,7 @@
         "tags": [
           "SalesApi"
         ],
-        "operationId": "addLineOrder",
+        "operationId": "addLine",
         "parameters": [
           {
             "name": "id",

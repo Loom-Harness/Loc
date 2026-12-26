@@ -60,7 +60,7 @@ describe("rateLimited", () => {
 
   it("stands on an extern handler, a query handler and a command create", async () => {
     const { parseErrors, found, ctx } = await check(`
-      commandHandler Ext(c: Go) ${LIMIT} extern;
+      commandHandler Ext(c: Go) extern ${LIMIT};
       queryHandler AskH(q: Ask): string rateLimited(3, per: minutes(2), by: q.k) { return q.k }
       workflow W { create(k: string) rateLimited(1, per: days(1), by: k) { } }`);
     expect(parseErrors).toEqual([]);

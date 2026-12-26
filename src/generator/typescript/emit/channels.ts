@@ -171,7 +171,7 @@ export function renderChannelsModule(
   return (
     lines(
       "// Auto-generated.",
-      "// Broker transport for the deployable's wired channels (channels.md).",
+      "// Broker transport for the channels this app uses.",
       "// CloudEvents 1.0 envelopes between deployables;",
       "// the consumer loop feeds received events into the same in-process",
       "// dispatcher local reactors use.",
@@ -191,8 +191,8 @@ export function renderChannelsModule(
       `import { baseLogger } from "${obsModule("log")}";`,
       hasFanOut ? tsImportSlot(NODE_MODULES.realtime) : null,
       "",
-      "/** CloudEvents 1.0 JSON envelope — the cross-backend wire contract",
-      " * (one pinned shape on every backend).  `id` doubles as the",
+      "/** The CloudEvents 1.0 JSON envelope every service on the broker sends and",
+      " * reads.  `id` doubles as the",
       " * consumer-side idempotency key: relay-published (durable) events carry",
       " * their outbox row id, so saga markers dedup broker redeliveries. */",
       "export interface EventEnvelope {",
@@ -253,7 +253,7 @@ export function renderChannelsModule(
       "",
       "/** In-memory transport: every binding inside this process, no broker.",
       ' * The stand-in `bootApp({ infra: "in-process" })` uses where no broker',
-      " * exists (the browser playground).  A broadcast subscriber gets every",
+      " * exists.  A broadcast subscriber gets every",
       " * envelope; a consumer group gets each envelope once, round-robin across",
       " * its members.  Delivery is asynchronous, as from a broker: the publisher",
       " * never waits on a consumer.  Nothing is retained, replayed or",

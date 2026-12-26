@@ -49,7 +49,7 @@ describe("operation + workflow-create requires gate — cross-backend 403 emissi
   it("node/Hono: ForbiddenError guard before the operation + workflow body", async () => {
     const out = await generate("node");
     expect(out).toContain(
-      'if (!((!currentUser.isSystem) && (currentUser.role === "agent"))) throw new ForbiddenError("Forbidden: currentUser.role == \\"agent\\"");',
+      'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "agent")) as boolean)) throw new ForbiddenError("Forbidden: currentUser.role == \\"agent\\"");',
     );
     expect(out).toContain(
       'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError("Forbidden: currentUser.role == \\"admin\\"");',

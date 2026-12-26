@@ -37,7 +37,6 @@ import type {
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
-import { macroNameOf } from "../../types/origin.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { requestRecordFor } from "../../util/handler-contracts.js";
 import { wholeRecordName } from "../../util/request-record.js";
@@ -797,53 +796,23 @@ export function validateUnservedApis(sys: DeclaredSystemIR, diags: LoomDiagnosti
   }
 }
 
-/** `loom.serves-context-unhosted`: a backend deployable `serves:` an api whose
- *  surface it cannot serve.  The derived surface of `routes(of: <Subdomain>)` is the
- *  hosted contexts' share of it, so a deployable hosting none of the
- *  subdomain's contexts serves nothing of it; an explicit route to a context
- *  the deployable does not host is never mounted.  Hosting some of the
- *  subdomain's contexts is legal: one api may be split across deployables.
- *  IR-level for the same reason as `validateUnservedApis`. */
+/** `loom.serves-context-unhosted`: a backend deployable `serves:` an api with a
+ *  route to a context it does not host, so that route is never mounted.  One api
+ *  belongs to the deployable that hosts every context it reaches; the routes
+ *  `routes(of: S)` wrote count like written ones.  One diagnostic per unhosted
+ *  context: hosting the context is the one fix, however many of its routes the
+ *  api declares.  IR-level for the same reason as `validateUnservedApis`. */
 export function validateServedApiContexts(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
-  const contextsOf = new Map(sys.subdomains.map((sd) => [sd.name, sd.contexts.map((c) => c.name)]));
   for (const d of sys.deployables) {
     if (descriptorFor(d.platform).isFrontend) continue;
     const hosted = new Set(d.contextNames);
-    // A frozen backend serves a `routes(of: S)` api through its derived
-    // surface (`frozen-scaffold.ts`), so it is judged as that surface.
-    const frozen = factsFor(d.platform)?.frozen === true;
     for (const apiName of d.serves) {
-      const declared = sys.apis.find((a) => a.name === apiName);
-      if (!declared) continue;
-      const api = frozen ? withScaffoldedApiDerived(declared) : declared;
-      // The derived surface of `S` is judged whole; routes, one context at a time.
-      const derived = !api.routes.some((r) => macroNameOf(r.origin) === "routes");
-      const fromContexts =
-        derived && api.sourceModule ? contextsOf.get(api.sourceModule) : undefined;
-      if (fromContexts && fromContexts.length > 0 && !fromContexts.some((c) => hosted.has(c))) {
-        diags.push({
-          severity: "error",
-          code: "loom.serves-context-unhosted",
-          message: diagMessage("loom.serves-context-unhosted#from", {
-            name: d.name,
-            apiName: api.name,
-            subdomain: api.sourceModule,
-            contexts: fromContexts.map((c) => `'${c}'`).join(", "),
-          }),
-          source: `${sys.name}/${d.name}`,
-        });
-      }
-      // One diagnostic per unhosted context: hosting the context is the one
-      // fix, however many of its routes the api declares.
-      // A deployable hosting some of `S`'s contexts serves their share of the
-      // routes `routes(of: S)` wrote: one api split across deployables.
-      const ofContexts = contextsOf.get(api.sourceModule) ?? [];
-      const splits = ofContexts.some((c) => hosted.has(c));
+      const api = sys.apis.find((a) => a.name === apiName);
+      if (!api) continue;
       const unhosted = new Map<string, string[]>();
       for (const route of api.routes) {
         const context = routeContext(route);
         if (hosted.has(context)) continue;
-        if (splits && macroNameOf(route.origin) === "routes") continue;
         const labels = unhosted.get(context) ?? [];
         labels.push(`'${route.method} ${route.path}'`);
         unhosted.set(context, labels);
@@ -852,7 +821,7 @@ export function validateServedApiContexts(sys: DeclaredSystemIR, diags: LoomDiag
         diags.push({
           severity: "error",
           code: "loom.serves-context-unhosted",
-          message: diagMessage("loom.serves-context-unhosted#route", {
+          message: diagMessage("loom.serves-context-unhosted", {
             name: d.name,
             apiName: api.name,
             labels: labels.join(", "),

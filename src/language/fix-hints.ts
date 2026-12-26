@@ -536,8 +536,8 @@ const PROVIDERS: Record<string, FixHintProvider> = {
 
   // A leading body `requires` run → header clauses, one per statement, in
   // order (`requires a requires b`): each clause lowers to the same leading
-  // `requires` it was.  Placed before `when` and, on an extern handler whose
-  // body held only its gates, before `extern` (the body becomes `;`).  A
+  // `requires` it was.  Placed before `when`; an extern handler whose body held
+  // only its gates ends in `;` after them.  A
   // `requires` past the leading run has no header spelling that keeps its
   // meaning, so it gets no fix.
   "loom.requires-in-body": (_d, _doc, node) => {
@@ -558,9 +558,7 @@ const PROVIDERS: Record<string, FixHintProvider> = {
     const open = own("{");
     let next: string;
     if (decl.extern && lead === body.length && own("extern") && open) {
-      const at = own("extern")!.offset - base;
-      const brace = text.slice(0, open.offset - base).trimEnd().length;
-      next = `${text.slice(0, at).trimEnd()}${clauses} ${text.slice(at, brace)};`;
+      next = `${text.slice(0, open.offset - base).trimEnd()}${clauses};`;
     } else {
       const at = (own("when") ?? open)?.offset;
       if (at === undefined) return undefined;

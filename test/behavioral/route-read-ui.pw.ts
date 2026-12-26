@@ -53,3 +53,30 @@ test("Home renders the KPI row its route answers", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("ticket-totals")).toContainText(`Tickets${total}`);
 });
+
+test("each submit attempt names itself with its own Idempotency-Key", async ({ page }) => {
+  const keys: (string | undefined)[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && new URL(r.url()).pathname.endsWith("/api/tickets")) {
+      keys.push(r.headers()["idempotency-key"]);
+    }
+  });
+  for (const title of ["Router", "Router"]) {
+    await page.goto("/tickets/new");
+    await page.getByTestId("tickets-new-input-title").fill(title);
+    await page.getByTestId("tickets-new-submit").click();
+    await expect(page).not.toHaveURL(/\/tickets\/new$/);
+  }
+  expect(keys).toHaveLength(2);
+  expect(keys.every((k) => (k?.length ?? 0) >= 16)).toBe(true);
+  expect(keys[0]).not.toBe(keys[1]);
+});
+
+test("an unwritten hand-written component renders a placeholder listing its props", async ({
+  page,
+}) => {
+  await page.goto("/priority");
+  const stub = page.getByTestId("extern-PriorityBadge");
+  await expect(stub).toContainText("PriorityBadge is not written yet.");
+  await expect(stub.locator("li")).toHaveText(["score: int", "label: string?"]);
+});

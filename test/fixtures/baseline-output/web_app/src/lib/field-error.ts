@@ -1,7 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 import { t } from "../i18n";
 
-/** A field error as react-hook-form holds it, plus the catalog code a validation
+/** A field error as react-hook-form holds it, plus the catalog code a
  *  check put on it (`zod-resolver.ts`). */
 interface CodedFieldError {
   type?: string | number;

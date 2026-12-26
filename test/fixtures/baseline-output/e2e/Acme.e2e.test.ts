@@ -7,16 +7,9 @@ const ENDPOINTS: Record<string, string> = {
   web_app: process.env.E2E_WEB_APP_BASE ?? "http://localhost:3001",
 };
 
-// The parsed JSON body of one generated call.  A generated assertion reads
-// DECLARED wire fields straight off it (`read.code`, `page.items[0].total`),
-// and this project has no DTO types to import — the wire schemas live inside
-// the backend project, which the suite deliberately does not depend on (it
-// talks HTTP to a RUNNING service, possibly a different backend than the one
-// the types would come from).  So the JSON boundary is typed once, here, with
-// a name that says what it is.  Typing it `unknown` instead made EVERY emitted
-// assertion a `TS18046: 'x' is of type 'unknown'` error — the emitted `e2e/`
-// project did not type-check for any system, which nothing noticed because
-// nothing compiled it.
+// The parsed JSON body of one call.  Tests read wire fields straight off it
+// (`read.code`, `page.items[0].total`).  It is untyped because the suite talks
+// HTTP to a running service and does not import the backend's types.
 // biome-ignore lint/suspicious/noExplicitAny: the boundary of an untyped JSON wire; narrowing it would require importing the backend's DTOs, which is exactly the coupling this suite avoids.
 type WireBody = any;
 
@@ -24,7 +17,7 @@ type WireBody = any;
 // or the backend rejects it 401 before the assertion's real path
 // (create/validation/not-found) is ever reached.  The harness stays
 // provider-agnostic: it forwards the JWT in `E2E_BEARER_TOKEN`, which the
-// runner mints.  Unset, no header is sent (a system without sign-in needs none).
+// runner supplies.  Unset, no header is sent (a system without sign-in needs none).
 function authHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
   const token = process.env.E2E_BEARER_TOKEN;
@@ -85,20 +78,9 @@ const resetUnavailable = new Set<string>();
 // Whether the "no reset token, shared state" warning has printed.
 let resetTokenWarned = false;
 
-/** Print a warning without ever being the reason a suite fails.
- *
- *  Two hosts, two different gaps, both measured:
- *
- *    • under vitest, `console` output from a PASSING test is swallowed by the
- *      default reporter — and this warning prints exactly when the suite goes
- *      on to pass — so `process.stderr` is tried first;
- *    • under a harness that evaluates this file with a partial `process` shim,
- *      `process.stderr` is UNDEFINED, and reaching for `.write` on it threw
- *      "Cannot read properties of undefined" out of the reset and took 59 cases
- *      down with it.
- *
- *  So: try stderr, fall back to console, and swallow anything either throws.
- *  A diagnostic must never become the fault it was describing. */
+/** Prints a warning, and never fails the suite.  `process.stderr` comes first
+ *  because vitest hides the `console` output of a passing test; a host without
+ *  it gets `console.warn`. */
 function warnOnce(message: string): void {
   try {
     const err = typeof process !== "undefined" ? process.stderr : undefined;

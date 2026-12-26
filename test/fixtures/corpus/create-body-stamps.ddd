@@ -16,12 +16,14 @@ system CreateBodyStamps {
     memberId: Directory.Member id
   }
   auth { provider: keycloak  enforcement: opt }
-  subdomain Club {
-    // Not hosted by the deployable, so the `Directory.Member id` below carries no
-    // foreign key (the runner's principal names no stored member).
+  // Not hosted by the deployable, so a `Directory.Member id` carries no foreign
+  // key (the runner's principal names no stored member).
+  subdomain People {
     context Directory has handlers {
       aggregate Member is optimisticallyConcurrent, has crud { name: string }
     }
+  }
+  subdomain Club {
     context Meetings has handlers {
       enum DecisionCode { Pending, Approved }
       valueObject Decision { code: DecisionCode }

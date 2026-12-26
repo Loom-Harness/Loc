@@ -269,13 +269,16 @@ function renderTestsCore(
 export function renderRejection(
   s: Extract<TestStmtIR, { kind: "expect-throws" }>,
   ctx: BoundedContextIR,
+  /** The statements of the call where it awaits (an integration test's acts). */
+  awaited?: (call: ExprIR) => string,
 ): string {
   const plan = rejectionPlan(s);
-  const call = `() => { ${renderTestExpr(plan.call, ctx)}; }`;
+  const call = awaited
+    ? `async () => { ${awaited(plan.call)} }`
+    : `() => { ${renderTestExpr(plan.call, ctx)}; }`;
   callsHelper("rejection");
-  return plan.accepts === "rung"
-    ? `expectDomainRejection(${call}, ${JSON.stringify(plan.rung)});`
-    : `expectDomainRejection(${call});`;
+  const expected = plan.accepts === "rung" ? `, ${JSON.stringify(plan.rung)}` : "";
+  return `${awaited ? "await " : ""}expectDomainRejection(${call}${expected});`;
 }
 
 /** Which file-local helpers a rendered test body calls. */
@@ -312,10 +315,10 @@ export function collectTestHelperUses(render: () => void): TestHelperUses {
  *  route `requires` gate, `valueOfCall` when it asserts on what a domain call
  *  returns.  The error classes the helpers name are symbols, so the file imports
  *  exactly those. */
-export function domainRejectionPrelude(uses: TestHelperUses): string[] {
+export function domainRejectionPrelude(uses: TestHelperUses, awaits = false): string[] {
   return [
     tsImportSlot(NODE_MODULES.errors),
-    ...(uses.rejection ? ["", ...domainRejectionHelper()] : []),
+    ...(uses.rejection ? ["", ...domainRejectionHelper(awaits)] : []),
     ...(uses.gate ? ["", ...requireGateHelper()] : []),
     ...(uses.value ? ["", ...valueOfCallHelper()] : []),
   ];
@@ -359,7 +362,7 @@ function requireGateHelper(): string[] {
  *  text replaces).  A non-domain error is RETHROWN rather than
  *  reported, so the test fails with the real `ReferenceError` / `TypeError`
  *  and its stack. */
-function domainRejectionHelper(): string[] {
+function domainRejectionHelper(awaits: boolean): string[] {
   const isDomain = DOMAIN_REJECTION_ERRORS.map(
     (n) => `err instanceof ${T[n as keyof typeof T]}`,
   ).join(" || ");
@@ -367,9 +370,11 @@ function domainRejectionHelper(): string[] {
     "/** The call must be REFUSED by the domain floor (a precondition, an invariant, a",
     " *  `when` state gate or a `requires`) — by the named rung when `kind` is given.  Any",
     " *  other error is a defect in the code under test, not a rejection, and is rethrown. */",
-    'function expectDomainRejection(call: () => unknown, kind?: "precondition" | "invariant"): void {',
+    awaits
+      ? 'async function expectDomainRejection(call: () => Promise<unknown>, kind?: "precondition" | "invariant"): Promise<void> {'
+      : 'function expectDomainRejection(call: () => unknown, kind?: "precondition" | "invariant"): void {',
     "  try {",
-    "    call();",
+    `    ${awaits ? "await " : ""}call();`,
     "  } catch (thrown) {",
     "    // An operation that breaks its aggregate's own rule raises it as a defect.",
     `    const err = thrown instanceof ${T.InvariantError} ? thrown.cause : thrown;`,

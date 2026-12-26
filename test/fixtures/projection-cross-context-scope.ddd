@@ -13,7 +13,7 @@
 // Three direct-table reads: whole-table aggregation, grouped aggregation, and
 // the `ignoring` witness that must drop the not-deleted conjunct and keep the
 // tenant one.  A per-row (repository-sourced) cross-context read is not here:
-// node, python and .NET refuse it
+// python and .NET refuse it
 // (`loom.projection-cross-context-source-unsupported`).
 system ProjectionCrossContextScope {
   roles { admin }

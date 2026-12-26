@@ -63,14 +63,14 @@ async function file(platform: string, suffix: string): Promise<string> {
 }
 
 describe("reactor binds the system principal (ruling D1)", () => {
-  it("node: binds `systemPrincipal()` and every emitted symbol is bound", async () => {
+  it("node: runs in the event's frame and every emitted symbol is bound", async () => {
     const files = await generateSystemFiles(system("node", GATE));
     const wf = files.get("api/host/workflows.ts") ?? "";
-    expect(wf).toContain("  const currentUser = systemPrincipal();");
-    expect(wf).toMatch(
-      /import \{[^}]*\bsystemPrincipal\b[^}]*\} from "\.\.\/platform\/auth\/middleware";/,
+    // The reaction runs in its event's frame, whose caller is the system principal.
+    expect(wf).toContain("await runAsEventOrigin(origin, () =>");
+    expect(files.get("api/ord/order.gates.ts") ?? "").toContain(
+      "(work.caller.user.isSystem === true) ||",
     );
-    expect(files.get("api/ord/dispatch.ts") ?? "").toContain("(currentUser.isSystem === true) ||");
     const mw = files.get("api/platform/auth/middleware.ts") ?? "";
     expect(mw).toContain("export function systemPrincipal(): User {");
     expect(mw).toContain("    isSystem: true,");

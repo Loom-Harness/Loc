@@ -8,6 +8,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { rowScopeRestrictions, rowScopeWriteGuard } from "../../src/ir/plan/row-scope.js";
 import type { AggregateIR } from "../../src/ir/types/loom-ir.js";
+import { loweredAggregate } from "../../src/ir/types/lowered.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
@@ -57,8 +58,8 @@ async function codes(source: string): Promise<(string | undefined)[]> {
 describe("a level rule on an aggregate with no tenant", () => {
   it("adds the reach as a filter no `ignoring` drops", async () => {
     const { order: o, pool } = await order("allow own on Order when currentUser.role == buyer");
-    expect(o.contextFilters).toHaveLength(1);
-    expect(o.contextFilterOrigins).toEqual([undefined]);
+    expect(loweredAggregate(o).contextFilters).toHaveLength(1);
+    expect(loweredAggregate(o).contextFilterOrigins).toEqual([undefined]);
     for (const ignoring of [undefined, { bypassAll: true }, { bypassCaps: ["tenantOwned"] }]) {
       const scope = rowScopeRestrictions(o, pool, { ignoring, split: true });
       expect(scope.restrictions.map((r) => r.kind)).toEqual(["filter"]);
@@ -77,8 +78,8 @@ describe("a level rule on an aggregate with no tenant", () => {
 
   it("changes nothing for an unconditional `local`, which is already every row", async () => {
     const { order: o } = await order("allow local on Order allow write local on Order");
-    expect(o.contextFilters).toEqual([]);
-    expect(o.writeScopeFilter).toBeUndefined();
+    expect(loweredAggregate(o).contextFilters).toEqual([]);
+    expect(loweredAggregate(o).writeScopeFilter).toBeUndefined();
   });
 
   it("composes once, however often the model is enriched", async () => {
@@ -88,7 +89,9 @@ describe("a level rule on an aggregate with no tenant", () => {
     const once = enrichLoomModel(lowerModel(model));
     const twice = enrichLoomModel(once as never);
     const filters = (m: typeof once) =>
-      m.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.map((a) => a.contextFilters.length);
+      m.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.map(
+        (a) => loweredAggregate(a).contextFilters.length,
+      );
     expect(filters(twice)).toEqual(filters(once));
   });
 

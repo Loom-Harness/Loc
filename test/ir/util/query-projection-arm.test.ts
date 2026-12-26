@@ -63,6 +63,9 @@ const agg = (over: Partial<EnrichedAggregateIR> = {}): EnrichedAggregateIR =>
     name: "Order",
     persistedAs: "state",
     savingShape: "relational",
+    contextFilters: [],
+    contextFilterRefs: [],
+    contextFilterOrigins: [],
     ...over,
   }) as unknown as EnrichedAggregateIR;
 

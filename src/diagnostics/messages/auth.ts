@@ -263,7 +263,7 @@ export const messages = {
     method: unknown;
     path: unknown;
   }) =>
-    `denyByDefault: extern ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add it to the header, \`requires <expr> extern;\` (use \`requires true\` to allow anonymous access); the generated wrapper checks it before your implementation runs.`,
+    `denyByDefault: extern ${p.kind} '${p.ctx}.${p.handler}' is bound to \`route ${p.method} "${p.path}"\` on an 'auth: required' deployable but declares no \`requires\` gate. Add it to the header, \`extern requires <expr>;\` (use \`requires true\` to allow anonymous access); the generated wrapper checks it before your implementation runs.`,
   // `AuditEntry` is the record a history read answers; it stands only where a
   // query handler returns that read.
   "loom.audit-entry-position": (p: { position: unknown; positions: unknown }) =>

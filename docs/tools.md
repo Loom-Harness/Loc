@@ -376,6 +376,13 @@ node scripts/codemod-binding-layout.mjs models/ examples/ docs/  # rewrite in pl
 
 It handles `.ddd`, `.ddd.txt`, the string and template literals of `.ts` / `.js` / `.mjs` files, and the fenced blocks of `.md` files. Each header clause is removed and added to the `kind: state` binding of the aggregate's context. Give it the whole project (every `.ddd` file at once): a clause whose binding is in another of the given files is added to that file's binding. A file with no binding for the context anywhere gets a `storage` and a `resource`, unless it imports other files: its binding may sit in a file that was not given, so the clause stays and the codemod names the context. A clause on an aggregate that sits in no context stays too, and the exit code is 2 whenever a clause was left. The generated output of a rewritten model is byte-identical.
 
+### `extern` before the gates: `scripts/codemod-extern-first.mjs`
+
+A handler writes `extern` right after its signature and the gates after it
+(`commandHandler H(c: C): R extern requires g;`). `node
+scripts/codemod-extern-first.mjs [--dry-run] <file>…` moves an `extern` written
+after the gates, in `.ddd` files, fenced blocks and template literals.
+
 ### Paging hand-written tables: `scripts/codemod-paged-table.mjs`
 
 A `Table` over a paged read with no pager is an error (`loom.table-paged-read`). The codemod applies the diagnostic's own quick fix until none is left:
@@ -562,6 +569,8 @@ What the merge does with each kind of change:
 `locales/`) have uncommitted changes, because the generated commit names the
 source commit it was rendered from.  Two branches that each regenerated merge
 like any branches; one more `--merge` afterwards joins the two generated lines.
+When both branches add imports at the same line of a generated file, git reports
+a conflict there as it does in any source: keep both sides.
 
 `ddd generate system <file.ddd> -o <out> --check` is the CI step: it exits 1
 when the model at `HEAD` renders a different `<out>/` than the branch's last

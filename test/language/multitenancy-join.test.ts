@@ -4,6 +4,7 @@
 // call, is refused.
 
 import { describe, expect, it } from "vitest";
+import { loweredAggregate } from "../../src/ir/types/lowered.js";
 import { buildLoomModel, generateSystemFiles, parseString } from "../_helpers/index.js";
 
 const system = (join: string, extra = "") => `
@@ -55,7 +56,7 @@ describe("has multitenancy(<Registry>)", () => {
     const invoice = (await buildLoomModel(both)).systems[0]!.subdomains[0]!.contexts[1]!
       .aggregates[0]!;
     expect(invoice.contextStamps).toHaveLength(1);
-    expect(invoice.contextFilters).toHaveLength(1);
+    expect(loweredAggregate(invoice).contextFilters).toHaveLength(1);
     expect(await generateSystemFiles(both)).toEqual(await generateSystemFiles(src));
   });
 

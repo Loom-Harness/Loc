@@ -119,10 +119,20 @@ describe("field mask — IR gates", () => {
       "a join reference",
       "projection R { n: string  from P as p  join Q as q on p.other  select n = q.name }",
     ],
-    ["the whole row (no select)", "projection R { from P as p }"],
     ["a function of the row", "projection R { a: decimal  from P as p  select a = p.pay() }"],
-  ])("refuses a masked source read through %s, naming the field", async (_position, projection) => {
-    const found = (await sourceDiags(projection)).filter((d) => d.code === "loom.mask-flow");
+  ])("admits a masked source read through %s, and hides what it answers", async (_, projection) => {
+    expect(await sourceDiags(projection)).toEqual([]);
+    const { model } = await parseString(sourceSystem(projection), { validate: false });
+    const { query } = enrichLoomModel(
+      lowerModel(model),
+    ).systems[0]!.subdomains[0]!.contexts[0]!.projections.find((p) => p.name === "R")!;
+    expect(query!.rowMasks !== undefined || query!.requires !== undefined).toBe(true);
+  });
+
+  it("refuses a masked source answered whole (no select), naming the field", async () => {
+    const found = (await sourceDiags("projection R { from P as p }")).filter(
+      (d) => d.code === "loom.mask-flow",
+    );
     expect(found).toHaveLength(1);
     expect(found[0]!.message).toMatch(/'(salary|other|doubled)/);
   });
@@ -222,7 +232,7 @@ describe("field mask — IR gates", () => {
     expect(await joinDiags({ partMask: true })).toEqual([]);
   });
 
-  it("refuses a masked aggregate of a sibling context as a projection's `from` source", async () => {
+  it("nulls a masked field of a sibling context's aggregate read as the `from` source", async () => {
     const src = joinSystem({ sibling: true }).replace(
       `from Order as o
         join Crm.Customer as c on o.customerId
@@ -230,8 +240,10 @@ describe("field mask — IR gates", () => {
       "from Crm.Customer as c\n        select orderId = c.id, who = c.name, leaked = c.ssn",
     );
     const { model } = await parseString(src, { validate: false });
-    const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
-    expect(codes).toContain("loom.mask-flow");
+    const loom = enrichLoomModel(lowerModel(model));
+    expect(validateLoomModel(loom).map((d) => d.code)).not.toContain("loom.mask-flow");
+    const read = loom.systems[0]!.subdomains[0]!.contexts.flatMap((c) => c.projections)[0]!;
+    expect(read.query!.rowMasks!.map((m) => m.field)).toEqual(["leaked"]);
   });
 
   // M-T3.15 B0 — the FOLD bypass.  The query-time bound above refuses a
@@ -407,14 +419,15 @@ describe("field mask — projection and workflow state", () => {
     );
   });
 
-  it("refuses a query-time projection over the masked rows", async () => {
+  it("admits a query-time projection over the masked rows on node only", async () => {
     const over = `${masked}
       projection Copy {
         n: int
         from Seen as s
         select n = s.n
       }`;
-    expect(await codes(model(over))).toContain("loom.mask-flow");
+    expect(await codes(model(over))).toEqual([]);
+    expect(await codes(model(over, "dotnet"))).toContain("loom.target-frozen-unsupported");
   });
 
   it("refuses a mask on workflow state", async () => {

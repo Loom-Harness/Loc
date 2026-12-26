@@ -71,7 +71,14 @@ system TenantWith {
       aggregate Reminder is optimisticallyConcurrent has crud {
         invoice: string
         note: string
+        operation settle(): int or Settled {
+          if note == "settled" { fail Settled { invoice: invoice } }
+          note := "settled"
+          return 1
+        }
       }
+      error Settled { invoice: string }
+      criterion NotedOn(subject: string) of Reminder = this.invoice == subject
 
       event InvoiceOpened { number: string }
       event InvoiceQueued { number: string }
@@ -149,10 +156,81 @@ system TenantWith {
         }
         return 1
       }
+      // The loop saves `top` ahead of the rows that name it.  The service it is handed
+      // to afterwards cannot change it, so it is not saved a second time.
+      aggregate Link is optimisticallyConcurrent {
+        label: string
+        above: Link id?
+        create(label: string, above: Link id?) {
+          label := label
+          above := above
+        }
+      }
+      criterion Labelled(text: string) of Link = this.label == text
+      domainService Chains {
+        operation check(l: Link) { precondition l.label.length > 0 }
+      }
+      command Chain { label: string, over: string }
+      commandHandler ChainHandler(cmd: Chain): int {
+        let under = Link.all(Labelled(cmd.over))
+        let top = Link.create(label: cmd.label)
+        for u in under { let copy = Link.create(label: "under " + cmd.label, above: top.id) }
+        Chains.check(top)
+        return 1
+      }
+      // Three blocks bind one name to three rows: two created, one loaded.
+      command RemindInTurn { first: string, second: string, earlier: Reminder id }
+      commandHandler RemindInTurnHandler(cmd: RemindInTurn): int {
+        with currentTenant = cmd.first {
+          let row = Reminder.create(invoice: "in turn", note: "first")
+        }
+        with currentTenant = cmd.second {
+          let row = Reminder.create(invoice: "in turn", note: "second")
+        }
+        with currentTenant = cmd.first {
+          let row = Reminder.get(cmd.earlier)
+          row.update(invoice: "in turn", note: "changed")
+        }
+        return 1
+      }
+      // The same in the arms of an `if`, in a loop's body and in the arms of a `match`.
+      command RemindEach { subject: string, earlier: Reminder id, fresh: bool }
+      commandHandler RemindEachHandler(cmd: RemindEach): int {
+        if cmd.fresh {
+          let row = Reminder.create(invoice: cmd.subject, note: "from if")
+          row.update(invoice: cmd.subject, note: "fresh")
+        } else {
+          let row = Reminder.get(cmd.earlier)
+          row.update(invoice: cmd.subject, note: "again")
+        }
+        let noted = Reminder.all(NotedOn(cmd.subject))
+        for n in noted {
+          if n.note == "again" {
+            let row = Reminder.get(n.id)
+            row.update(invoice: cmd.subject, note: "looped")
+          } else {
+            let row = Reminder.create(invoice: cmd.subject + " copy", note: n.note)
+          }
+        }
+        let last = Reminder.get(cmd.earlier)
+        let settled = last.settle()
+        match settled {
+          int v => { let row = Reminder.create(invoice: cmd.subject, note: "settled now") }
+          Settled e => {
+            let row = Reminder.create(invoice: e.invoice, note: "settled before")
+            row.update(invoice: cmd.subject + " match", note: "settled before")
+          }
+        }
+        return 1
+      }
     }
   }
   api CoreApi has routes(of: Core) {
     route POST "/remind-org" send Billing.RemindOrg
+    route POST "/remind-in-turn" send Billing.RemindInTurn
+    route POST "/remind-each" send Billing.RemindEach
+    route POST "/chain" send Billing.Chain
+    httpStatus Settled -> 409
     route GET "/trail" -> Billing.Trail
     route POST "/post" send Billing.Post
     route POST "/post-as-janitor" send Billing.PostAsJanitor
@@ -264,6 +342,63 @@ system TenantWith {
     expect(mine.where(h => h.text == "filed own").count).toBe(1)
     expect(mine.where(h => h.text == "flashed own").count).toBe(1)
   }
+
+  test e2e "blocks beside each other may bind one name to different rows" against d {
+    as { id: "stan", tenantId: "stark", role: "clerk" }
+    let earlier = CoreApi.createReminder(invoice: "own", note: "earlier")
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    expect(CoreApi.remindInTurnHandler(first: "stark", second: "wayne", earlier: earlier.id)).toBe(1)
+    as { id: "stan", tenantId: "stark", role: "clerk" }
+    let there = CoreApi.listReminders().items.where(r => r.invoice == "in turn")
+    expect(there.count).toBe(2)
+    expect(there.where(r => r.note == "first").count).toBe(1)
+    expect(CoreApi.getReminderById(id: earlier.id).note).toBe("changed")
+    as { id: "wanda", tenantId: "wayne", role: "clerk" }
+    let other = CoreApi.listReminders().items.where(r => r.invoice == "in turn")
+    expect(other.count).toBe(1)
+    expect(other.first().note).toBe("second")
+  }
+
+  test e2e "a created row handed to a service after its save is stored once" against d {
+    as { id: "hank", tenantId: "pym", role: "clerk" }
+    let first = CoreApi.createLink(label: "first")
+    expect(CoreApi.getLinkById(id: first.id).label).toBe("first")
+    expect(CoreApi.chainHandler(label: "second", over: "first")).toBe(1)
+    let links = CoreApi.listLinks().items
+    expect(links.count).toBe(3)
+    let top = links.where(l => l.label == "second").first()
+    expect(links.where(l => l.label == "under second").first().above).toBe(top.id)
+    // Another tenant's caller finds none of these rows to copy.
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    CoreApi.chainHandler(label: "elsewhere", over: "first")
+    expect(CoreApi.listLinks().items.count).toBe(1)
+    expect(CoreApi.getLinkById(id: first.id)).toThrow(404)
+  }
+
+  test e2e "arms and loop bodies may bind one name to different rows too" against d {
+    as { id: "olive", tenantId: "oscorp", role: "clerk" }
+    let row = CoreApi.createReminder(invoice: "own", note: "earlier")
+    CoreApi.remindEachHandler(subject: "r", earlier: row.id, fresh: true)
+    // The branch's row, the loop's copy of it, and the match's.
+    expect(CoreApi.listReminders().items.where(r => r.note == "fresh").count).toBe(2)
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "r copy").count).toBe(1)
+    expect(CoreApi.listReminders().items.where(r => r.note == "settled now").count).toBe(1)
+    expect(CoreApi.getReminderById(id: row.id).note).toBe("settled")
+    CoreApi.remindEachHandler(subject: "r2", earlier: row.id, fresh: false)
+    // The other branch changed the row and the loop changed it again.
+    expect(CoreApi.getReminderById(id: row.id).invoice).toBe("r2")
+    expect(CoreApi.getReminderById(id: row.id).note).toBe("settled")
+    expect(CoreApi.settleReminder(id: row.id)).toThrow(409)
+    // Another tenant's caller reaches none of its rows.
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    expect(CoreApi.settleReminder(id: row.id)).toThrow(404)
+    expect(CoreApi.remindEachHandler(subject: "x", earlier: row.id, fresh: false)).toThrow(404)
+    expect(CoreApi.remindInTurnHandler(first: "globex", second: "globex", earlier: row.id)).toThrow(404)
+    as { id: "olive", tenantId: "oscorp", role: "clerk" }
+    // Settled already: the arm of the error creates its own row.
+    CoreApi.remindEachHandler(subject: "r3", earlier: row.id, fresh: true)
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "r3 match" && r.note == "settled before").count).toBe(1)
+  }
 }
 
 language Domain {
@@ -277,6 +412,7 @@ language Domain {
 language Domain {
   term noteOpened { plural: noteOpeneds }
   term Flyer { plural: Flyers }
+  term Link { plural: Links }
   term Heard { plural: Heards }
   term collect { plural: collects }
   term noteQueued { plural: noteQueueds }

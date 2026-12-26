@@ -10,10 +10,10 @@
 import { camelId, opHandler } from "../../util/openapi-ids.js";
 import { PAGING_CONTROLS } from "../../util/paging-controls.js";
 import { isRequiredCreateInput } from "../enrich/wire-projection.js";
-import type { ExprIR, SystemIR, TypeIR, UiIR } from "../types/loom-ir.js";
+import type { ExprIR, StmtIR, SystemIR, TypeIR, UiIR } from "../types/loom-ir.js";
 import { FORM_OPERAND_KIND, formTarget } from "../util/api-forms.js";
 import { routeReplyPlan } from "../util/routed-handler.js";
-import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
+import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
 import { createRequestFields } from "./create-request.js";
 import { isOrgSwitchCall } from "./org-switch.js";
 import { resolveRoute } from "./route-handler.js";
@@ -42,6 +42,13 @@ export interface PageApiCall {
   readonly linkOperand?: boolean;
   /** `can <Api>.<operation>(…)` where the api routes no probe `can<Operation>`. */
   readonly unroutedProbe?: true;
+  /** The call is the subject of a `match`, so it is sent and its outcome is
+   *  handled. */
+  readonly matched?: true;
+  /** The call is a whole statement, so its result is dropped. */
+  readonly dropped?: true;
+  /** The named `action` whose body holds the call. */
+  readonly action?: string;
 }
 
 /** One `Anchor { href: … }` a ui carries, with where it stands. */
@@ -118,6 +125,13 @@ function scanPageCalls(
         formOperands.add(first);
       }
     };
+    const matched = new Set<ExprIR>();
+    const dropped = new Set<ExprIR>();
+    const markStmt = (st: StmtIR): void => {
+      if (st.kind === "variant-match") matched.add(st.subject);
+      else if (st.kind === "expression") dropped.add(st.expr);
+    };
+    let action: string | undefined;
     const visit = (e: ExprIR): void => {
       if (switchOperands.has(e)) return;
       if (e.kind === "call" && e.callKind === "page-api-op") {
@@ -128,6 +142,9 @@ function scanPageCalls(
           resolved: e,
           ...(e.pageApiOp.bare ? { formOperand: formOperands.has(e) } : {}),
           ...(e.pageApiOp.kind === "route" ? { linkOperand: linkOperands.has(e) } : {}),
+          ...(matched.has(e) ? { matched: true as const } : {}),
+          ...(dropped.has(e) ? { dropped: true as const } : {}),
+          ...(action ? { action } : {}),
         });
       } else if (e.kind === "ref" && e.refKind === "unknown" && e.name.startsWith("can ")) {
         const [api, operation] = e.name.slice(4).split(".");
@@ -143,11 +160,26 @@ function scanPageCalls(
         out.push({ site, api: e.receiver.name, operation: e.member, unresolved: e });
       }
     };
-    if (host.body) walkExprDeep(host.body, markOperands);
+    if (host.body) {
+      walkExprDeep(host.body, markOperands);
+      // A block lambda's statements: its `match` subjects are judged by
+      // `loom.effect-in-lambda`, not as unsent writes.
+      walkExprDeep(host.body, (e) => {
+        if (e.kind !== "lambda") return;
+        for (const st of e.block ?? []) walkStmtsDeep(st, markStmt);
+      });
+    }
     if (host.title) walkExprDeep(host.title, visit);
     for (const f of host.state) if (f.init) walkExprDeep(f.init, visit);
     for (const d of host.derived) walkExprDeep(d.expr, visit);
-    for (const a of host.actions) for (const st of a.body) walkStmtExprsDeep(st, visit);
+    for (const a of host.actions) {
+      action = a.name;
+      for (const st of a.body) {
+        walkStmtsDeep(st, markStmt);
+        walkStmtExprsDeep(st, visit);
+      }
+    }
+    action = undefined;
     if (host.body) walkExprDeep(host.body, visit);
   };
   for (const p of ui.pages) scan(p.route ? `page ${p.name} (${p.route})` : `page ${p.name}`, p);

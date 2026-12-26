@@ -17,10 +17,10 @@ import { snake, upperFirst } from "../../util/naming.js";
 import {
   externFramePropsAlias,
   externFramePropsPath,
-  externFrameUserFile,
   externFrameUserSpecifier,
   externFrameWrapperFromPages,
   externFrameWrapperPath,
+  externTsxUserFile,
 } from "../_frontend/extern-shim.js";
 import { frameKeyPrefix, subframeKeyPrefix } from "../_frontend/frame-key.js";
 import type { LoadedPack } from "../_packs/loader.js";
@@ -183,7 +183,7 @@ export function emitExternFrames(
   for (const frame of externs) {
     out.set(externFrameWrapperPath(externWrapperName(frame)), renderFrameWrapper(frame, opts));
     out.set(
-      externFrameUserFile(frame.externPath!),
+      externTsxUserFile(frame.externPath!),
       hatchStub(renderFrameStub(frame.externPath!), externFrameOwner(ui, frame)),
     );
   }
@@ -201,7 +201,7 @@ export interface FrameSession {
 }
 `
     : "";
-  return `// AUTO-GENERATED — the props of a hand-written \`frame: extern from\` module.
+  return `// Auto-generated — the props of a hand-written \`frame: extern from\` module.
 // Do not edit; overwritten on every generate.
 import type { ReactNode } from "react";
 ${session}
@@ -235,7 +235,7 @@ function renderFrameWrapper(
     ...(opts.authUi ? ["  const session = useSession();"] : []),
     `  const locale = ${opts.i18nEnabled ? "useLocale()" : JSON.stringify(opts.sourceLocale)};`,
   ];
-  return `// AUTO-GENERATED — hands the hand-written frame of \`frame: extern from "${frame.externPath}"\`
+  return `// Auto-generated — hands the hand-written frame of \`frame: extern from "${frame.externPath}"\`
 // its session, locale and path.  Do not edit; overwritten on every generate.
 ${imports.join("\n")}
 

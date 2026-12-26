@@ -52,7 +52,7 @@ const STDLIB_ERROR_STATUS: Readonly<Record<string, number>> = {
   // `appendOnly` aggregate reached by code Loom did not write).
   Immutable: 409,
   Disallowed: 409, // a `when` state-gate rejected the operation
-  ReferencedInUse: 409, // a still-referenced aggregate can't be deleted (FK RESTRICT, PG 23503)
+  Referenced: 409, // a still-referenced aggregate can't be deleted (FK RESTRICT, PG 23503)
 };
 
 /** The blessed structural-conflict error names (expressible-builtins.md §3).
@@ -64,7 +64,7 @@ export const STRUCTURAL_CONFLICT_ERRORS = [
   "UniquenessConflict",
   "ConcurrencyConflict",
   "Disallowed",
-  "ReferencedInUse",
+  "Referenced",
 ] as const;
 
 /** Resolve an error name to its HTTP status at generation time: the api's

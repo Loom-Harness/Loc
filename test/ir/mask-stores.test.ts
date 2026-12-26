@@ -298,7 +298,7 @@ describe("an exit in another deployable, or on a broker", () => {
 
 describe("a migration that copies a masked value", () => {
   const BOARD = `event Paid { emp: Emp id  amount: int ${MASK} }
-    projection Board keyed by emp { emp: Emp id  total: int  held: int ${MASK}
+    projection Overview keyed by emp { emp: Emp id  total: int  held: int ${MASK}
       on(p: Paid) { held := p.amount } }`;
   const run = async (step: string) => {
     const { model: ast, errors } = await parseString(
@@ -310,20 +310,20 @@ describe("a migration that copies a masked value", () => {
       .map((d) => [d.code, d.source, [...d.message.matchAll(/'([^']+)'/g)][2]?.[1]]);
   };
   const fill = (total: string, held: string, where = "") =>
-    `Board := from Emp as e ${where} select emp = e.id, total = ${total}, held = ${held}`;
+    `Overview := from Emp as e ${where} select emp = e.id, total = ${total}, held = ${held}`;
 
   it.each([
     ["a backfill into a clear field", "Emp.note := pay", "Emp.note"],
     ["a backfill that compares it", "Emp.note := pay > 100 ? 1 : 0", "Emp.note"],
-    ["a projection fill into a clear column", fill("e.pay", "e.pay"), "Board.total"],
+    ["a projection fill into a clear column", fill("e.pay", "e.pay"), "Overview.total"],
   ])("%s is refused", async (_, step, target) => {
     expect(await run(step)).toEqual([["loom.mask-flow", "migration/add", target]]);
   });
 
   it("a fill that picks its rows by the masked field tells it in every clear column", async () => {
     expect((await run(fill("e.rate", "e.pay", "where e.pay > 100"))).map((d) => d[2])).toEqual([
-      "Board.emp",
-      "Board.total",
+      "Overview.emp",
+      "Overview.total",
     ]);
   });
 

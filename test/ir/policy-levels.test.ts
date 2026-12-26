@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { loweredAggregate } from "../../src/ir/types/lowered.js";
 import type { LoomDiagnostic } from "../../src/ir/validate/validate.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
@@ -86,8 +87,10 @@ describe("policy levels — lowering", () => {
     );
     const inv = (m: typeof plain) =>
       m.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.find((a) => a.name === "Invoice")!;
-    expect(inv(ruled).contextFilters).toEqual(inv(plain).contextFilters);
-    expect(inv(ruled).writeScopeFilter).toBeUndefined();
+    expect(loweredAggregate(inv(ruled)).contextFilters).toEqual(
+      loweredAggregate(inv(plain)).contextFilters,
+    );
+    expect(loweredAggregate(inv(ruled)).writeScopeFilter).toBeUndefined();
   });
 });
 

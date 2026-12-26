@@ -17,7 +17,7 @@
 //
 //     api A has routes(of: S) {
 //       httpStatus ConcurrencyConflict -> 429   httpStatus Disallowed     -> 423
-//       httpStatus UniquenessConflict  -> 422   httpStatus ReferencedInUse -> 428
+//       httpStatus UniquenessConflict  -> 422   httpStatus Referenced -> 428
 //       httpStatus Forbidden           -> 451   httpStatus NotFound        -> 410
 //     }
 //
@@ -80,7 +80,7 @@ const OVERRIDE = {
   ConcurrencyConflict: 429,
   Disallowed: 423,
   UniquenessConflict: 422,
-  ReferencedInUse: 428,
+  Referenced: 428,
   Forbidden: 451,
   NotFound: 410,
 } as const;
@@ -92,7 +92,7 @@ const DEFAULT: Record<Rung, number> = {
   ConcurrencyConflict: 409,
   Disallowed: 409,
   UniquenessConflict: 409,
-  ReferencedInUse: 409,
+  Referenced: 409,
   Forbidden: 403,
   NotFound: 404,
 };
@@ -110,7 +110,7 @@ const API_BODY = `{ ${Object.entries(OVERRIDE)
  *    `unique (name)`            → UniquenessConflict (23505 / unique_constraint)
  *    `is optimisticallyConcurrent` → ConcurrencyConflict (optimistic lock lost)
  *    `operation … when …`       → Disallowed (state gate)
- *    `destroy` + a referencing  → ReferencedInUse (23503, FK RESTRICT) — `Line`
+ *    `destroy` + a referencing  → Referenced (23503, FK RESTRICT) — `Line`
  *      aggregate                  exists ONLY to make the FK real
  *    `read Item requires …`     → Forbidden on a READ (the arm whose declared
  *                                 status was hardcoded while the operation
@@ -220,7 +220,7 @@ const SITES: Record<Platform, Site[]> = {
       at: /err instanceof ConcurrencyError\)[\s\S]{0,700}?return problem\((\d+),/,
     },
     {
-      rung: "ReferencedInUse",
+      rung: "Referenced",
       what: "the ReferencedInUseError arm of the aggregate router's onError",
       file: "/a/routes.ts",
       at: /err instanceof ReferencedInUseError\)[\s\S]{0,700}?return problem\((\d+),/,
@@ -274,7 +274,7 @@ const SITES: Record<Platform, Site[]> = {
       at: /is Microsoft\.EntityFrameworkCore\.DbUpdateConcurrencyException\)[\s\S]{0,2000}?Problem\(context, (\d+),/,
     },
     {
-      rung: "ReferencedInUse",
+      rung: "Referenced",
       what: "the FK-restrict arm inlined in the destroy action",
       file: "Api/ItemsController.cs",
       at: /Status = (\d+), Detail = "Item is still referenced and cannot be deleted\."/,
@@ -327,7 +327,7 @@ const SITES: Record<Platform, Site[]> = {
       at: /problem\((\d+), "Conflict", detail, "problem\.version-conflict", request\)/,
     },
     {
-      rung: "ReferencedInUse",
+      rung: "Referenced",
       what: "the FK-restrict (23503) arm of the DataIntegrityViolation handler",
       file: "/ApiExceptionAdvice.java",
       at: /problem\((\d+), "[^"]*", referencedDetail\(request\), "problem\.referenced-in-use"/,
@@ -377,7 +377,7 @@ const SITES: Record<Platform, Site[]> = {
       at: /request, (\d+), "Conflict", str\(err\), code=/,
     },
     {
-      rung: "ReferencedInUse",
+      rung: "Referenced",
       what: "the FK-restrict arm inlined in the destroy route",
       file: "/items.py",
       at: /except IntegrityError:[\s\S]{0,500}?\n\s*(\d+),\n\s*"[^"]*",\n\s*"Item is still referenced/,
@@ -422,7 +422,7 @@ const SITES: Record<Platform, Site[]> = {
       at: /defp send_conflict\(conn, detail\) do[\s\S]{0,1200}?send_resp\((\d+), body\)/,
     },
     {
-      rung: "ReferencedInUse",
+      rung: "Referenced",
       what: "the Ecto.ConstraintError rescue in the destroy action",
       file: "/item_controller.ex",
       at: /(\d+),\n\s*"[^"]*",\n\s*"Item is still referenced and cannot be deleted\."/,

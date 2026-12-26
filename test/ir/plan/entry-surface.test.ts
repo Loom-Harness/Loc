@@ -158,7 +158,7 @@ system Unserved {
         order: Order id
         create(p: Placed) by p.order { }
       }
-      projection Board keyed by order {
+      projection Overview keyed by order {
         order: Order id
         placed: int
         on(p: Placed) { placed := placed + 1 }

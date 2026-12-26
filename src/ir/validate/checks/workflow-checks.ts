@@ -1201,9 +1201,8 @@ const idTarget = (t: TypeIR | undefined): string | undefined =>
 //   - rule 19 (`loom.correlation-field-ambiguous`)   — more than one.
 //   - rule 12 (`loom.correlation-type-mismatch`)     — a `by <expr>` yields a
 //     value of a different id type than the correlation field.
-//   - (`loom.correlation-uninferrable`) — a consumer omits `by` but its event
-//     has no field whose name matches the correlation field, so routing can't
-//     be inferred by name-match.
+//   - (`loom.correlation-uninferrable`) — a consumer omits `by`: every event
+//     entry of a stateful workflow names its key.
 //
 // Applying these uniformly to reactors AND event-creates also subsumes rule 24
 // (create-vs-on correlation agreement): both are checked against the same
@@ -1352,28 +1351,19 @@ function validateWorkflowCorrelation(
         });
       }
     } else {
-      // Omitted `by` — route by name-match: the event must carry a field of
-      // the correlation field's name.
-      // Cross-context reactors (M-T4.4): a foreign event consumed through a
-      // wired channel isn't in ctx.events — fall back to the model-wide list.
-      const ev =
-        ctx.events.find((e) => e.name === sub.event) ??
-        allEvents?.find((e) => e.name === sub.event);
-      const hasMatch = ev?.fields.some((f) => f.name === corr.name) ?? false;
-      if (!hasMatch) {
-        diags.push({
-          severity: "error",
-          message: diagMessage("loom.correlation-uninferrable", {
-            name: wf.name,
-            label: sub.label,
-            event: sub.event,
-            corrName: corr.name,
-          }),
-          source: src,
-          origin: wf.origin,
-          code: "loom.correlation-uninferrable",
-        });
-      }
+      // Every event entry of a stateful workflow says which instance it
+      // goes to (ruling 184): a field-name match is not a key.
+      diags.push({
+        severity: "error",
+        message: diagMessage("loom.correlation-uninferrable", {
+          name: wf.name,
+          label: sub.label,
+          corrName: corr.name,
+        }),
+        source: src,
+        origin: wf.origin,
+        code: "loom.correlation-uninferrable",
+      });
     }
   }
 }

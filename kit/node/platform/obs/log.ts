@@ -12,7 +12,7 @@ import { requestContextStore } from "~/platform/obs/als";
  *  Configuration aligned with the project's log envelope
  *  (`{ ts, level, event, request_id, scope_id?, actor_id?, ...fields }`):
  *    - `base: undefined`     — drop pino's default `{ pid, hostname }`
- *                                fields (noisy; orchestrator already records).
+ *                                fields (the container runtime records them).
  *    - `formatters.level`     — emit the level *label* (`"info"`) rather
  *                                than pino's default numeric severity.
  *    - `timestamp`            — emit `"ts":"<ISO>"` rather than pino's
@@ -24,23 +24,12 @@ import { requestContextStore } from "~/platform/obs/als";
  *                                Evaluated per call, so a workflow's child frame
  *                                surfaces its own scope; empty outside a request
  *                                (boot / outbox relay).
- *    - `browser`              — the SAME envelope when this backend is bundled
- *                                for a browser runtime (the playground runs
- *                                it in a worker), where pino resolves its
- *                                `browser` entry instead of the node build.
- *                                That build reads `browser.formatters` — NOT the
- *                                top-level `formatters` above — and, without
- *                                `asObject`, hands `console.*` the raw arguments:
- *                                a child logger's bindings arrive as their OWN
- *                                argument (`console.info({ request_id }, { event,
- *                                … })`) and no `level` is attached at all.  With
- *                                `asObject` + `formatters` the browser build
- *                                merges bindings and payload into ONE object and
- *                                applies the level label; the `log` formatter
- *                                then renames the browser build's epoch-keyed
- *                                `time` to the envelope's ISO `ts` (the
- *                                node-side `timestamp` above is a serialized
- *                                fragment the browser build cannot use). */
+ *    - `browser`              — the same envelope when the app runs in a browser
+ *                                worker.  Pino's browser build ignores the
+ *                                options above and reads its own: `asObject`
+ *                                merges bindings and payload into one object,
+ *                                and the `log` formatter renames its epoch
+ *                                `time` to `ts`. */
 export const baseLogger: Logger = pino({
   level: process.env.LOG_LEVEL ?? "info",
   base: undefined,
@@ -78,25 +67,12 @@ export const baseLogger: Logger = pino({
  *  base logger's `mixin` (read from the ambient frame per line). */
 export type RequestLogger = Logger;
 
-/** What the request-id middleware puts on the Hono context, declared ONCE
- *  for the whole project.
+/** What the request-id middleware puts on the Hono context, declared once so
+ *  that `c.get("log")` and `c.get("requestId")` are typed everywhere.  A
+ *  sub-router's `OpenAPIHono` cannot carry a custom `Variables` type.
  *
- *  A sub-router's `OpenAPIHono` cannot carry a custom `Variables` type
- *  (zod-openapi's internal `Env` constraint rejects one), so every read used
- *  to spell its own escape hatch inline:
- *
- *      (c as unknown as { get(k: "log"): RequestLogger }).get("log").info(…)
- *
- *  — the same 90-character double cast repeated at every log seam and every
- *  `trace_id` read, hundreds of times per generated backend, each one an
- *  independent chance to name the wrong type.  Hono's `ContextVariableMap` is
- *  the supported way to say this globally: augment it once here, and a plain
- *  `c.get("log")` / `c.get("requestId")` is typed everywhere, in generated
- *  code and in anything the user adds beside it.
- *
- *  `workflow` is set by a workflow COMMAND route at entry so the router's
- *  `onError` can name the workflow that failed (`workflow_failed`); it is
- *  absent on every other route, hence optional. */
+ *  `workflow` is set by a workflow route at entry, so the router's `onError`
+ *  can name the workflow that failed; it is absent on every other route. */
 declare module "hono" {
   interface ContextVariableMap {
     log: RequestLogger;

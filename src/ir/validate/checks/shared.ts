@@ -10,6 +10,7 @@ import {
   platformBackendOwnedBy,
 } from "../../../util/target-capabilities.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, TypeIR } from "../../types/loom-ir.js";
+import { listMembership } from "../../util/list-membership.js";
 import { isParamTerm } from "../../util/param-term.js";
 import { principalMembership, principalTerm } from "../../util/principal-term.js";
 import { durationCtorOperand, isDatetimeTypedIR } from "../../util/temporal.js";
@@ -312,6 +313,13 @@ function isColumnRooted(e: ExprIR): boolean {
   return isColumnRef(e);
 }
 
+/** `this.<col>` / `this.<vo>.<sub>` read directly, with nothing computed over
+ *  it. */
+function isPlainColumn(e: ExprIR): boolean {
+  if (e.kind === "paren") return isPlainColumn(e.inner);
+  return e.kind !== "method-call" && isColumnRef(e);
+}
+
 /** A column-rooted expression whose value is the primitive `bool` — the one
  *  shape that is a whole predicate on its own (`where this.active`,
  *  `where this.flags.active`).  A NON-column boolean (a `bool` parameter, a
@@ -382,6 +390,7 @@ const PREDICATE_COMPARE_OPS: ReadonlySet<string> = new Set(["==", "!=", "<", "<=
  *    - a comparison with at least one COLUMN-rooted operand,
  *    - a column-rooted `bool` standing alone (`where this.active`),
  *    - `this.<refColl>.contains(<value>)` membership,
+ *    - `<list parameter>.contains(this.<col>)` membership,
  *    - a bool-returning queryable intrinsic (`where this.path.startsWith(p)`),
  *    - an authorization / tenancy filter sentinel,
  *  combined with `&&` / `||` / `!` / parentheses.  Everything inside those
@@ -431,6 +440,7 @@ export function firstNonQueryablePredicate(
   if (isColumnRootedBool(inner)) return null;
   if (isParamTerm(inner)) return null;
   if (isRowColumn(inner) && isBoolTyped(inner)) return null;
+  if (listMembership(inner)) return firstNonQueryableNode(inner);
   if (inner.kind === "method-call") {
     // `this.<refColl>.contains(x)` membership and a bool-returning queryable
     // intrinsic are both whole predicates; `firstNonQueryableNode` owns the
@@ -687,8 +697,21 @@ export function firstNonQueryableNode(e: ExprIR): string | null {
       // (The `deep` / DENY authorization filter sentinels are NOT `method-call`
       // nodes — they are the discriminated `authz-filter` kind, admitted in its
       // own arm below.)
+      // `ids.contains(this.<col>)` — membership of a column in a list
+      // parameter, `<col> IN (…)`.
+      {
+        const listed = listMembership(e);
+        if (listed) {
+          if (isRowColumn(listed.value) || isPlainColumn(listed.value))
+            return firstNonQueryableNode(listed.value);
+          return (
+            `'${listed.list.name}.contains(…)' on something other than a column — a list ` +
+            `membership is '<column> IN (…)', so it reads 'this.<field>'`
+          );
+        }
+      }
       // Membership over a reference collection — `this.<refColl>.contains(x)`
-      // — is the one collection op we admit: it lowers to an EXISTS-style
+      // — is the one collection op over a column we admit: it lowers to an EXISTS-style
       // subquery against the field's join table.  Everything else
       // (`.count`, `.any`, `.where`, …) still needs richer SQL we don't
       // emit, so stays rejected.

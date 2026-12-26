@@ -129,15 +129,15 @@ describe("loom.projection-cross-context-source-unsupported", () => {
       .replace("platform: java", `platform: ${platformSource(platform)}`);
 
   it("refuses a per-row cross-context read where the source find is synthesised per context", async () => {
-    for (const platform of ["node", "python", "dotnet"]) {
+    for (const platform of ["python", "dotnet"]) {
       const hits = (await diagnose(perRow(platform))).filter((d) => d.code === CODE);
       expect(hits, platform).toHaveLength(1);
       expect(hits[0]!.message).toContain("reads 'Order' row by row from context 'Orders'");
     }
   });
 
-  it("admits it on java and elixir, which resolve the source's home context", async () => {
-    for (const platform of ["java", "elixir"]) {
+  it("admits it on node, java and elixir, which resolve the source's home context", async () => {
+    for (const platform of ["node", "java", "elixir"]) {
       expect(
         (await diagnose(perRow(platform))).filter((d) => d.code === CODE),
         platform,

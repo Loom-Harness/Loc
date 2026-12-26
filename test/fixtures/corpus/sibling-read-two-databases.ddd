@@ -5,7 +5,8 @@
 //
 // No query spans the databases: `OrderCard` reads its orders, then asks the read
 // port of `Customers` for the joined rows and merges them; `VaultCount` and
-// `DossierPages` are computed by the port.  The port applies the gate, the tenant
+// `DossierPages` are computed by the port, and `VaultCode` and `DossierTitle` read
+// their rows through it.  The port applies the gate, the tenant
 // floor, the row rule and the masks inside the producer's own code.
 system SiblingReadTwoDatabases {
   roles { manager }
@@ -114,10 +115,30 @@ system SiblingReadTwoDatabases {
         from Customers.Vault as v
         select n = count()
       }
+
+      projection VaultCode {
+        code: string
+        from Customers.Vault as v
+        select code = v.code
+      }
+
+      projection DossierTitle(min: int) {
+        title: string
+        pages: int
+        from Customers.Dossier as d
+        where d.pages >= min
+        select title = d.title, pages = d.pages
+      }
+      queryHandler LongDossiers(min: int): DossierTitle paged {
+        let r = DossierTitle(min).all()
+        return r
+      }
     }
   }
 
-  api SalesApi has routes(of: Sales)
+  api SalesApi has routes(of: Sales) {
+    route GET "/reports/long_dossiers" -> Orders.LongDossiers
+  }
 
   storage pg { type: postgres }
   storage crm { type: postgres }
@@ -179,10 +200,18 @@ system SiblingReadTwoDatabases {
     expect(SalesApi.listDossierPages(min: 2).items.where(r => r.title == "open").first().pages).toBe(3)
     expect(SalesApi.listDossierPages(min: 1).items.count()).toBe(2)
 
+    // The same rows one by one, the whole list and a page of it.
+    expect(SalesApi.listVaultCode().items.first().code).toBe("V-1")
+    expect(SalesApi.listDossierTitle(min: 1).items.count()).toBe(3)
+    expect(SalesApi.listDossierTitle(min: 7).items.first().title).toBe("closing")
+    expect(SalesApi.longDossiers(min: 2).total).toBe(2)
+
     // The row rule: once sealed, a dossier is out of every read, the join and
     // the group included.
     SalesApi.sealDossier(id: closing.id)
     expect(SalesApi.listDossierPages(min: 1).items.count()).toBe(1)
+    expect(SalesApi.listDossierTitle(min: 7).items.count()).toBe(0)
+    expect(SalesApi.longDossiers(min: 1).total).toBe(2)
     SalesApi.sealDossier(id: open.id)
     expect(SalesApi.getDossierById(id: open.id)).toThrow(404)
     expect(SalesApi.listDossiers(sortKey: "title", sortDir: "asc").total).toBe(1)
@@ -206,6 +235,7 @@ system SiblingReadTwoDatabases {
     expect(lamp2.greeting).toBe("Dear Ada")
     expect(lamp2.vaultCode).toBe(null)
     expect(SalesApi.getVaultCount().n).toBe(0)
+    expect(SalesApi.listVaultCode().items.count()).toBe(0)
   }
 }
 
@@ -218,6 +248,8 @@ language Domain {
   term OrderCard { plural: OrderCards }
   term Referral { plural: Referrals }
   term VaultCount { plural: VaultCounts }
+  term VaultCode { plural: VaultCodes }
+  term DossierTitle { plural: DossierTitles }
 }
 
 language Domain {

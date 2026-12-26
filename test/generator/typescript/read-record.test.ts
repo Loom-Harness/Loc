@@ -48,9 +48,7 @@ describe("read audit on node", () => {
     expect(files.get(KIT)).toBe(readFileSync("kit/node/platform/recording-reads.ts", "utf8"));
     const plain = await generateSystemFiles(model("", "is changeAudited"));
     expect([plain.has(KIT), plain.has(RECORDER)]).toEqual([false, false]);
-    expect([...plain.values()].join("\n")).not.toMatch(
-      /ServedRows|recordingReads|runRead|appendAll/,
-    );
+    expect([...plain.values()].join("\n")).not.toMatch(/ServedRows|recordingReads|runRead/);
   });
 
   it("every call of an observed serializer sits in a recorded read", () => {
@@ -60,7 +58,9 @@ describe("read audit on node", () => {
       for (const line of text.split("\n")) {
         if (!/\b(visit|patient)Wire\(/.test(line)) continue;
         calls++;
-        expect(line, path).toMatch(/recordingReads\(\{ db, events \}, "\w+", async \(served\) => /);
+        expect(line, path).toMatch(
+          /recordingReads\(ambientWork\(db, events\), "\w+", async \(served\) => /,
+        );
       }
     }
     // By id and as a page, for each of the two aggregates.
@@ -80,7 +80,7 @@ describe("read audit on node", () => {
 
   it("audit entries alone go out as one INSERT, with no transaction around it", () => {
     const recorder = files.get(RECORDER)!;
-    expect(recorder).toContain("(ambientWork(db, events)).appendAll(appended)");
+    expect(recorder).toContain("new AuditEntryRepository(work).insertAll(entries)");
     expect(recorder).not.toContain("transaction");
   });
 
@@ -89,7 +89,7 @@ describe("read audit on node", () => {
     const recorder = (await generateSystemFiles(model("", "is readAudited", emits))).get(RECORDER)!;
     expect(recorder).toContain('raised.push({ type: "Seen", shape: served.shape })');
     expect(recorder).toMatch(
-      /transaction\(async \(tx\)[\s\S]*appendAll[\s\S]*recordDurable\?\.\(raised, tx\)/,
+      /transaction\(async \(work\)[\s\S]*insertAll[\s\S]*work\.raise\(raisedBy\(work\.caller, raised\)\)/,
     );
   });
 });

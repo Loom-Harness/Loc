@@ -317,7 +317,7 @@ system Acme {
   // records whose it was.
   user { id: string }
   auth { provider: keycloak  enforcement: opt }
-  subdomain Core {
+  subdomain Ordering {
     // \`getHandler\` + \`getRoute\` serve \`GET /api/orders/by_code?code=\`,
     // the callee-side read the write test below verifies through.
     context Orders has handlers, getHandler(of: ByCode) {
@@ -327,6 +327,8 @@ system Acme {
       }
       criterion ByCode(code: string) of Order = this.code == code
     }
+  }
+  subdomain Fulfilment {
     context Shipping has handlers {
       aggregate Shipment has crud {
         orderCode: string
@@ -357,9 +359,9 @@ system Acme {
       }
     }
   }
-  api OrdersApi has routes(of: Core), getRoute(of: ByCode)
+  api OrdersApi has routes(of: Ordering), getRoute(of: ByCode)
   // The caller serves its own api: a deployable mounts only what it serves.
-  api ShippingApi has routes(of: Core)
+  api ShippingApi has routes(of: Fulfilment)
   storage primary { type: postgres }
   // Two services, two databases: each deployable binds a storage of its own.
   storage shipping { type: postgres }

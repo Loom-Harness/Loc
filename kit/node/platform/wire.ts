@@ -256,11 +256,7 @@ const SHOWN = /^(?:image\/(?!svg)[^;]+|audio\/[^;]+|video\/[^;]+|application\/pd
  *   - a type that can run scripts is saved, not opened: the uploader chose it, and
  *     opened here it would run as this app;
  *   - nothing keeps a copy: the next caller at the same address may not read it,
- *     nor may this one once the row that holds it changes.
- *
- *  No recorded answer holds these headers.  The `answer:` checks of
- *  `test/behavioral/file-access.mjs` do, and for `nosniff`, which the app sets on
- *  every response as well, `test/kit/node-wire.test.ts`. */
+ *     nor may this one once the row that holds it changes. */
 export function answerBytes(c: AnswerContext, file: Released): Response {
   const contentType = MEDIA_TYPE.test(file.contentType)
     ? file.contentType

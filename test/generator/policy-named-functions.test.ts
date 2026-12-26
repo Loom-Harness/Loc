@@ -53,8 +53,8 @@ async function allText(platform: string): Promise<string> {
 describe("named policy functions — per-backend requires enforcement", () => {
   it("node/Hono: inlines the predicate into the 403 gate", async () => {
     const text = await allText("node");
-    expect(text).toContain('(currentUser.permissions).includes("sales.approve")');
-    expect(text).toContain('(currentUser.permissions).includes("sales.manage")');
+    expect(text).toContain('(work.caller.user.permissions).includes("sales.approve")');
+    expect(text).toContain('(work.caller.user.permissions).includes("sales.manage")');
     expect(text).toContain('new Decimal("10000")');
     expect(text).toContain('ForbiddenError("Forbidden: CanApprove(amount)")');
     expect(text).toContain('ForbiddenError("Forbidden: IsManager()")');
