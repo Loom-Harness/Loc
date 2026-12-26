@@ -46,7 +46,7 @@ system AnonymousListener {
 
   test e2e "both listeners of an anonymous request run" against d {
     DeskApi.createRequest(who: "ann")
-    let all = DeskApi.listEntries()
+    let all = DeskApi.listEntries(sortKey: "who", sortDir: "asc")
     expect(all.items.where(e => e.who == "queued ann").count).toBe(1)
     expect(all.items.where(e => e.who == "inline ann").count).toBe(1)
   }
