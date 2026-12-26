@@ -1,3 +1,1 @@
-scaffold-handlers-or-e.ddd d/shop-api/order.routes.ts repository sales/order.repository
-scaffold-handlers-or-e.ddd d/shop-api/routes.ts host-schema host/schema
 scaffold-handlers-or-e.ddd d/shop-api/routes.ts repository sales/order.repository

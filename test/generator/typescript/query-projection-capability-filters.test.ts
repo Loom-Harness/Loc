@@ -91,7 +91,7 @@ async function files(persistence: string): Promise<Map<string, string>> {
 
 async function routes(persistence: string): Promise<string> {
   const f = await files(persistence);
-  const k = [...f.keys()].find((key) => key.endsWith("host/query-projections.ts"));
+  const k = [...f.keys()].find((key) => key.endsWith("host/query-projections.store.ts"));
   expect(k, "host/query-projections.ts not emitted").toBeDefined();
   return f.get(k!)!;
 }
@@ -99,7 +99,7 @@ async function routes(persistence: string): Promise<string> {
 // The two predicates the source aggregate contributes, as its generated scope
 // helper spells them — the aggregation calls the SAME helper the aggregate's own
 // repository calls in the same run, so the two cannot disagree.
-const DRIZZLE_CAPS = "orderScope()";
+const DRIZZLE_CAPS = "orderScope({ by: work.caller })";
 
 describe("node/Hono query-projection aggregations apply the source capability filters", () => {
   it("the WHOLE-TABLE aggregation ANDs the scope helper into the same query as its `where`", async () => {
@@ -128,7 +128,7 @@ describe("node/Hono query-projection aggregations apply the source capability fi
     const r = await routes("node");
     expect(r).toContain(
       "const [row] = await db.select({ total: count() }).from(schema.orders)" +
-        '.where(orderScope({ ignoring: ["softDeletable"] }));',
+        '.where(orderScope({ ignoring: ["softDeletable"], by: work.caller }));',
     );
     // Each conjunct is guarded by ITS capability: naming `softDeletable` cannot drop the tenant one.
     const scope = scopeFn(await files("node"), "orderScope");
@@ -150,7 +150,7 @@ describe("node/Hono query-projection aggregations apply the source capability fi
     // The aggregation and the repository read in the SAME run call the same helper —
     // a divergence here is the leak.
     const repo = [...f.keys()].find((k) => k.endsWith("/order.repository.ts"));
-    expect(f.get(repo!)!).toContain("orderScope({ by: this.work.caller })");
+    expect(f.get(repo!)!).toContain("orderScope({ by: this.#work.caller })");
     expect(r).toContain('import { orderScope } from "./read-scopes";');
     expect(r).not.toContain("requireCurrentUser");
   });

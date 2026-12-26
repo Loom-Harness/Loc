@@ -177,7 +177,7 @@ export function drizzleEventStreamMethod(
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
     `    const rows = await this.#query((__conn) => __conn.select().from(schema.${table}).where(${where}).orderBy(schema.${table}.version).limit(pageSize).offset((page - 1) * pageSize));`,
     ...(masked
-      ? [`    const currentUser: ${TT.User} | null = this.work.caller.user ?? null;`]
+      ? [`    const currentUser: ${TT.User} | null = this.#work.caller.user ?? null;`]
       : []),
     ...answerPageLines(aggName, masked, recorded),
     `  }`,
@@ -198,7 +198,7 @@ export function mikroEventStreamMethod(
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
     `    const rows = await this.#query((em) => em.find(${eventRow}, ${where}, { orderBy: { version: "ASC" }, limit: pageSize, offset: (page - 1) * pageSize }));`,
     ...(masked
-      ? [`    const currentUser: ${TT.User} | null = this.work.caller.user ?? null;`]
+      ? [`    const currentUser: ${TT.User} | null = this.#work.caller.user ?? null;`]
       : []),
     ...answerPageLines(aggName, masked),
     `  }`,

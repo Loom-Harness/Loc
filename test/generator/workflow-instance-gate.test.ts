@@ -107,12 +107,14 @@ describe("workflow instance-read gate", () => {
     const dispatch = await fileEndingWith("node", READ_GATE, "orders/dispatch.ts");
     const list = routes.slice(routes.indexOf('operationId: "listFulfilmentInstances"'));
     expect(list.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
-    expect(list.indexOf("readFulfilmentInstancePage(db, ")).toBeGreaterThan(
+    expect(list.indexOf("readFulfilmentInstancePage(work, ")).toBeGreaterThan(
       list.indexOf(NODE_GUARD),
     );
     const byKey = dispatch.slice(dispatch.indexOf("export async function dispatchGet"));
     expect(byKey.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
-    expect(byKey.indexOf("readFulfilmentInstance(db, ")).toBeGreaterThan(byKey.indexOf(NODE_GUARD));
+    expect(byKey.indexOf("readFulfilmentInstance(work, ")).toBeGreaterThan(
+      byKey.indexOf(NODE_GUARD),
+    );
   });
 
   it("node: an UNGATED workflow emits no instance gate", async () => {

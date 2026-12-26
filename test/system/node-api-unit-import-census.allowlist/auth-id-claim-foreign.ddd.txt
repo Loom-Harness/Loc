@@ -1,6 +1,2 @@
-auth-id-claim-foreign.ddd agents/agents-api/agent.routes.ts repository agents/agent.repository
-auth-id-claim-foreign.ddd agents/agents-api/routes.ts host-schema host/schema
 auth-id-claim-foreign.ddd agents/agents-api/routes.ts repository agents/agent.repository
-auth-id-claim-foreign.ddd payments/billing-api/payment.routes.ts repository billing/payment.repository
-auth-id-claim-foreign.ddd payments/billing-api/routes.ts host-schema host/schema
 auth-id-claim-foreign.ddd payments/billing-api/routes.ts repository billing/payment.repository

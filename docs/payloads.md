@@ -578,12 +578,12 @@ const q = Pricing.quote(code);
 switch (q.type) {
   case "Receipt": {
     const rc = q;
-    await dispatchTouchOrder(tx, deferredEvents, { id: orderId });
+    await dispatchTouchOrder(work, { id: orderId });
     break;
   }
   case "Rejected": {
     const e = q;
-    await dispatchTouchOrder(tx, deferredEvents, { id: orderId });
+    await dispatchTouchOrder(work, { id: orderId });
     break;
   }
 }

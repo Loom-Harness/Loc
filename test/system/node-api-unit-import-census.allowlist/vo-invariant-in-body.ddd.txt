@@ -1,3 +1,1 @@
-vo-invariant-in-body.ddd d/shop-api/order.routes.ts repository orders/order.repository
-vo-invariant-in-body.ddd d/shop-api/routes.ts host-schema host/schema
 vo-invariant-in-body.ddd d/shop-api/routes.ts repository orders/order.repository

@@ -1,5 +1,2 @@
-contained-part-removal.ddd d/carts-api/cart.routes.ts repository carts/cart.repository
-contained-part-removal.ddd d/carts-api/routes.ts host-schema host/schema
 contained-part-removal.ddd d/carts-api/routes.ts repository carts/cart.repository
 contained-part-removal.ddd d/carts-api/routes.ts repository carts/tag.repository
-contained-part-removal.ddd d/carts-api/tag.routes.ts repository carts/tag.repository

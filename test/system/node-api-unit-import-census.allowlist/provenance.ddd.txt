@@ -1,4 +1,1 @@
-provenance.ddd d/ordering-api/order.routes.ts host-schema host/schema
-provenance.ddd d/ordering-api/order.routes.ts repository ordering/order.repository
-provenance.ddd d/ordering-api/routes.ts host-schema host/schema
 provenance.ddd d/ordering-api/routes.ts repository ordering/order.repository

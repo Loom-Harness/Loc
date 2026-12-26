@@ -74,7 +74,7 @@ describe("MikroORM folded-projection read model", () => {
       'import {\n  projectionsRoutes,\n  projectionTee,\n} from "./projections";',
     );
     expect(app).toContain("projectionTee(db, NoopDomainEventDispatcher)");
-    expect(app).toContain('app.route("/api/projections", projectionsRoutes(db));');
+    expect(app).toContain('app.route("/api/projections", projectionsRoutes());');
   });
 
   // Absence, which no booted leg can see: the store is the only reader of the

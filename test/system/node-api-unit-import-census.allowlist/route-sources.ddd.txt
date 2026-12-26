@@ -1,3 +1,1 @@
-route-sources.ddd d/legacy-api/note.routes.ts repository legacy/note.repository
-route-sources.ddd d/legacy-api/routes.ts host-schema host/schema
 route-sources.ddd d/legacy-api/routes.ts repository legacy/note.repository

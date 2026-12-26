@@ -320,7 +320,7 @@ export const PartyResponse = z.discriminatedUnion("type", [CustomerResponse.exte
 
 // <context>/party.repository.ts (TPH): one select over the shared table, each row hydrated by `kind`
 async findAll(): Promise<Party[]> {
-  const rows = await this.db.select().from(schema.party).orderBy(asc(schema.party.id));
+  const rows = await this.#query((db) => db.select().from(schema.party).orderBy(asc(schema.party.id)));
   return this.hydrate(rows);
 }
 // <context>/asset.repository.ts (TPC): read each concrete, merge by id

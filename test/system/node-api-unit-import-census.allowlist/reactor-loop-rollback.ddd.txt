@@ -1,5 +1,2 @@
-reactor-loop-rollback.ddd d/stock-api/bin.routes.ts repository stock/bin.repository
-reactor-loop-rollback.ddd d/stock-api/item.routes.ts repository stock/item.repository
-reactor-loop-rollback.ddd d/stock-api/routes.ts host-schema host/schema
 reactor-loop-rollback.ddd d/stock-api/routes.ts repository stock/bin.repository
 reactor-loop-rollback.ddd d/stock-api/routes.ts repository stock/item.repository

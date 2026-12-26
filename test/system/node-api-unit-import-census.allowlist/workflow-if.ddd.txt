@@ -1,7 +1,4 @@
-workflow-if.ddd d/rank-api/note.routes.ts repository ranks/note.repository
-workflow-if.ddd d/rank-api/prov.routes.ts repository ranks/prov.repository
 workflow-if.ddd d/rank-api/routes.ts host-repository-ports host/repository-ports
-workflow-if.ddd d/rank-api/routes.ts host-schema host/schema
 workflow-if.ddd d/rank-api/routes.ts other ranks/prov.gates
 workflow-if.ddd d/rank-api/routes.ts repository ranks/note.repository
 workflow-if.ddd d/rank-api/routes.ts repository ranks/prov.repository

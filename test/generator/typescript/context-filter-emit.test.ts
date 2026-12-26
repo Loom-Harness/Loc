@@ -216,10 +216,10 @@ describe("typescript generator — principal capability filter (DEBT-01)", () =>
 
     // findById and findManyByIds both AND the aggregate's scope helper in.
     expect(repo).toContain(
-      ".where(and(eq(schema.accounts.id, id), accountScope({ by: this.work.caller })))",
+      ".where(and(eq(schema.accounts.id, id), accountScope({ by: this.#work.caller })))",
     );
     expect(repo).toContain(
-      ".where(and(inArray(schema.accounts.id, ids), accountScope({ by: this.work.caller })))",
+      ".where(and(inArray(schema.accounts.id, ids), accountScope({ by: this.#work.caller })))",
     );
     // The tenancy predicate renders against the caller the read names, inside the helper …
     expect(scopeFn(files, "accountScope")).toContain(

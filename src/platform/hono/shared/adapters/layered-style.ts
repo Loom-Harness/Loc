@@ -34,9 +34,7 @@ import type {
   OperationIR,
   RepositoryIR,
 } from "../../../../ir/types/loom-ir.js";
-import { contextsHaveProvenancedField } from "../../../../ir/util/prov-id.js";
 import { lowerFirst } from "../../../../util/naming.js";
-import { databaseOfContext } from "../databases-builder.js";
 import { buildRoutesFile } from "../routes-builder.js";
 
 function contextOf(ctx: EmitCtx, aggName: string): EnrichedBoundedContextIR | undefined {
@@ -93,18 +91,7 @@ export const layeredStyleAdapter: StyleAdapter = {
     if (!owningCtx) return [];
     const enriched = agg as EnrichedAggregateIR;
     const repo = findRepoFor(owningCtx, agg.name);
-    const emitProvenance = contextsHaveProvenancedField(ctx.contexts);
-    const content = buildRoutesFile(
-      enriched,
-      repo,
-      owningCtx,
-      emitProvenance,
-      // `persistence: mikroorm` → the history flush runs on the EntityManager
-      // (`db.transactional` + `em.insert(<Row>, …)`).  drizzle keeps the false
-      // default, so its routes stay byte-identical.
-      ctx.deployable.persistence === "mikroorm",
-      databaseOfContext(ctx.sys, ctx.deployable, owningCtx.name),
-    );
+    const content = buildRoutesFile(enriched, repo, owningCtx);
     const category: HonoArtifactCategory = "http-routes";
     return [
       {

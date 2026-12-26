@@ -4,7 +4,7 @@
 //
 //   return this.#query(async (em) => { … });          // a read, or a single write
 //
-//   await this.work.transaction(async (work) => {     // a save
+//   await this.#work.transaction(async (work) => {     // a save
 //     await this.#query(async (em) => { … }, work);
 //     await work.raise(raisedBy(work.caller, pendingEvents, …));
 //   });
@@ -41,7 +41,7 @@ export function mikroWorkMembers(database: string | undefined): string[] {
 export function mikroQueryMember(): string[] {
   return [
     "  /** One call to the database, answering the rows its caller may see. */",
-    `  #query<Answer>(body: (em: ${TT.EntityManager}) => Promise<Answer>, work = this.work): Promise<Answer> {`,
+    `  #query<Answer>(body: (em: ${TT.EntityManager}) => Promise<Answer>, work = this.#work): Promise<Answer> {`,
     `    return work.run((db) => body(${ref(tsNamed(NODE_MODULES.callerFilters, "managerFor"))}(${T.sqlOf}<${TT.EntityManager}>(db), work.caller)));`,
     "  }",
   ];
@@ -58,7 +58,7 @@ export function queryLines(body: readonly (string | null | false)[], em = "em"):
 export function deleteLines(root: readonly string[], children: readonly string[]): string[] {
   if (children.length === 0) return queryLines(root);
   return [
-    "    await this.work.transaction((work) =>",
+    "    await this.#work.transaction((work) =>",
     "      this.#query(async (em) => {",
     ...indented(indented([...root, ...children])),
     "      }, work),",
@@ -75,7 +75,7 @@ export function saveTransactionLines(
 ): string[] {
   const tenant = eventsCarryRowTenant(agg) ? "aggregate.tenantId" : "undefined";
   return [
-    "    await this.work.transaction(async (work) => {",
+    "    await this.#work.transaction(async (work) => {",
     "      await this.#query(async (em) => {",
     ...indented(indented(write)),
     "      }, work);",

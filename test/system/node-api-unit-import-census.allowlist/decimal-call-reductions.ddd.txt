@@ -1,5 +1,2 @@
-decimal-call-reductions.ddd d/matching-api/provider.routes.ts repository matching/provider.repository
-decimal-call-reductions.ddd d/matching-api/routes.ts host-schema host/schema
 decimal-call-reductions.ddd d/matching-api/routes.ts repository matching/provider.repository
 decimal-call-reductions.ddd d/matching-api/routes.ts repository matching/scoreCard.repository
-decimal-call-reductions.ddd d/matching-api/scoreCard.routes.ts repository matching/scoreCard.repository

@@ -1,3 +1,1 @@
-criterion-match-all.ddd d/catalog-api/item.routes.ts repository catalog/item.repository
-criterion-match-all.ddd d/catalog-api/routes.ts host-schema host/schema
 criterion-match-all.ddd d/catalog-api/routes.ts repository catalog/item.repository

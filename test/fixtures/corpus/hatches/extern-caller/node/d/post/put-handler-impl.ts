@@ -20,14 +20,14 @@ export async function putImpl(request: PutRequest, ctx: PutCtx): Promise<PutResu
       break;
     case "tenant":
       // @ts-expect-error read-only
-      ctx.currentUser!.operatingTenant = "globex";
+      ctx.currentUser!.operatingTenant = "00000000-0000-4000-8000-0000000000b2";
       break;
     // Past the compiler: neither the caller nor the work it stands on changes.
     case "scope":
-      (ctx.work.caller as { tenant: string | null }).tenant = "globex";
+      (ctx.work.caller as { tenant: string | null }).tenant = "00000000-0000-4000-8000-0000000000b2";
       break;
     case "caller":
-      (ctx.work as { caller: unknown }).caller = { ...ctx.work.caller, tenant: "globex" };
+      (ctx.work as { caller: unknown }).caller = { ...ctx.work.caller, tenant: "00000000-0000-4000-8000-0000000000b2" };
       break;
   }
   const parcel = await newParcel(ctx.work, { item: request.item });

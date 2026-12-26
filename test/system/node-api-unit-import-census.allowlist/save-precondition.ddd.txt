@@ -1,3 +1,1 @@
-save-precondition.ddd d/shop-api/order.routes.ts repository orders/order.repository
-save-precondition.ddd d/shop-api/routes.ts host-schema host/schema
 save-precondition.ddd d/shop-api/routes.ts repository orders/order.repository

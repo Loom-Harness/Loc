@@ -31,7 +31,7 @@ export function scopeFn(files: ReadonlyMap<string, string>, name: string): strin
 /** A generated file with every scope-helper call replaced by the predicate it
  *  stands for: `docScope()` → the helper's conjuncts, `docScope({ ignoring: "*" })`
  *  → the ones `ignoring *` leaves, `docScope({ write: true })` → the `kind` scope.
- *  `docScope({ by: this.work.caller })` compares with that caller, `docScope()` with the
+ *  `docScope({ by: this.#work.caller })` compares with that caller, `docScope()` with the
  *  ambient one.  A test that asks "does this read filter on X?" resolves the call first, so it
  *  asserts the predicate the site APPLIES rather than the spelling it uses. */
 export function inlineDrizzleScope(files: ReadonlyMap<string, string>, text: string): string {
@@ -49,7 +49,7 @@ export function inlineDrizzleScope(files: ReadonlyMap<string, string>, text: str
       const w = /if \(use\.write\) return (.+);/.exec(fn);
       return w ? w[1]! : call;
     }
-    const by = /\bby: ([\w.]+)/.exec(arg ?? "")?.[1];
+    const by = /\bby: ([\w.#]+)/.exec(arg ?? "")?.[1];
     const user = by === undefined ? "requireCurrentUser()" : `userOf(${by})`;
     const terms: string[] = [];
     for (const line of fn.split("\n")) {

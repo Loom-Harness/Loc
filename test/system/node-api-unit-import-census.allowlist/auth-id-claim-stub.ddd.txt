@@ -1,3 +1,1 @@
-auth-id-claim-stub.ddd d/shop-api/customer.routes.ts repository shopping/customer.repository
-auth-id-claim-stub.ddd d/shop-api/routes.ts host-schema host/schema
 auth-id-claim-stub.ddd d/shop-api/routes.ts repository shopping/customer.repository

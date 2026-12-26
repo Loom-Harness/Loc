@@ -1,5 +1,2 @@
-target-reserved-words.ddd d/words-api/keywords.routes.ts repository lexicon/keywords.repository
-target-reserved-words.ddd d/words-api/routes.ts host-schema host/schema
 target-reserved-words.ddd d/words-api/routes.ts repository lexicon/keywords.repository
 target-reserved-words.ddd d/words-api/routes.ts repository lexicon/verbs.repository
-target-reserved-words.ddd d/words-api/verbs.routes.ts repository lexicon/verbs.repository
