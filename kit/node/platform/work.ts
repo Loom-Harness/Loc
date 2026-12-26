@@ -311,22 +311,24 @@ class Work<out Caller> extends Handed<Caller> {
    *  would run it: what it raises goes to `delivery` as soon as it returns, still before
    *  the commit, and a delivery that throws fails this too.  The relay runs a listener
    *  so: its effects, what follows from them and the mark that it ran commit together. */
-  async enter<Other>(
+  async enter<Other, T>(
     caller: Other,
     delivery: Delivery,
-    body: (work: Work<Other>) => Promise<void>,
-  ): Promise<void> {
+    body: (work: Work<Other>) => Promise<T>,
+  ): Promise<T> {
     const { level, raised } = this.#unit;
     if (level === undefined) throw new Error("no transaction is open to enter");
     const before = raised.length;
     const work = new Work(this.#connections, caller, delivery, this.#unit, this.#at);
     let own: Raised[] = [];
+    let answer: T;
     try {
-      await body(work);
+      answer = await body(work);
     } finally {
       own = raised.splice(before);
     }
     await work.#deliver(own);
+    return answer;
   }
 
   /** Run every held write; answers the first failure, unless an error is already the
