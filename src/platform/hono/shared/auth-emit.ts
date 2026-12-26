@@ -23,7 +23,7 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
-import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
+import { hostedAskedRegistry, hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import {
   type EffectivePermissionsPlan,
@@ -171,6 +171,7 @@ export function emitAuthFiles(
       },
       systemHasCrossOrgEmits(sys),
       closable ? orgless : undefined,
+      hostedAskedRegistry(sys, hostedContextNames) !== undefined,
       tenantSource?.kind === "path" ? [] : linkPaths,
       membershipFeed,
       callers,
@@ -677,6 +678,8 @@ function renderMiddleware(
   /** Set when a tenant can be closed and this deployable hosts the registry: the
    *  routes that enter no tenant. */
   closedOrgless: readonly string[] | undefined,
+  /** Set when this deployable asks its registry whether a tenant may be entered. */
+  asksRegistry: boolean,
   linkPaths: readonly string[],
   membershipFeed: readonly string[],
   /** `callers.ts` shares the role tables and helpers. */
@@ -1084,7 +1087,7 @@ export function routeKey(method: string, path: string): string {
   return \`\${method.toUpperCase()} \${path.replace(/:([A-Za-z0-9_]+)/g, "{$1}")}\`;
 }
 
-${tenantContextSeam}${closedOrgless === undefined ? "" : renderClosedOrgSeam(closedOrgless)}
+${tenantContextSeam}${asksRegistry ? renderTenantStateSeam() : ""}${closedOrgless === undefined ? "" : renderClosedOrgSeam(closedOrgless)}
 ${grants ? renderRoleGrantsSeam(grants, shared) : ""}
 /** Hono middleware that decodes the request's JWT into a User, attaches it
  *  to the ambient RequestContext (the one source of truth, readable by
@@ -1206,30 +1209,41 @@ export async function actAsUser(claims: UserClaims): Promise<void> {
       : ""
   }
 }
-${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined, shared)}`;
+${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined, asksRegistry, shared)}`;
 }
 
-/** The closed-tenant section of the middleware module: the read `createApp` binds,
- *  the question every entry into a tenant asks, and the 403. */
+/** The registry read of the middleware module, which `createApp` binds. */
+function renderTenantStateSeam(): string {
+  return `
+/** Where a tenant stands in the registry (\`platform/orgs.store.ts\`), bound to
+ *  the database by \`createApp\`.  Read through \`handle\`, the transaction of the
+ *  body that asks, when there is one. */
+type TenantState = "open" | "closed" | "unknown";
+let tenantStates: ((org: string, handle?: unknown) => Promise<TenantState>) | null = null;
+export function bindTenantStates(f: (org: string, handle?: unknown) => Promise<TenantState>): void {
+  tenantStates = f;
+}
+
+async function tenantState(org: string, handle?: unknown): Promise<TenantState> {
+  if (tenantStates === null) throw new Error("the registry read is not bound");
+  return tenantStates(org, handle);
+}
+`;
+}
+
+/** The closed-tenant section of the middleware module: the question every request
+ *  and delivery into a tenant asks, and the 403. */
 function renderClosedOrgSeam(orgless: readonly string[]): string {
   return `
 /** The routes that enter no tenant, so a caller whose own tenant is closed still
  *  reaches them. */
 const ORGLESS_ENTRY_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(orgless)});
 
-/** The closed-tenant read (\`platform/orgs.store.ts\`), bound to the database
- *  by \`createApp\`. */
-let closedOrgs: ((org: string, handle?: unknown) => Promise<boolean>) | null = null;
-export function bindClosedOrgs(f: (org: string, handle?: unknown) => Promise<boolean>): void {
-  closedOrgs = f;
-}
-
 /** Is \`tenant\` closed: its registry row soft-deleted?  Read through \`handle\`, the
  *  transaction of the body that asks, when there is one.  No tenant is never closed. */
 export async function orgIsClosed(org: string | null, handle?: unknown): Promise<boolean> {
   if (org === null || org === "") return false;
-  if (closedOrgs === null) throw new Error("the closed-org read is not bound");
-  return closedOrgs(org, handle);
+  return (await tenantState(org, handle)) === "closed";
 }
 
 /** RFC 7807 403 for a request into a closed tenant — answered before the principal
@@ -1307,6 +1321,7 @@ function renderSystemPrincipal(
   principals: PrincipalsSeam,
   crossOrg: boolean,
   closable: boolean,
+  asksRegistry: boolean,
   shared: boolean,
 ): string {
   const tenantContext = plan.gate;
@@ -1469,10 +1484,11 @@ function renderSystemPrincipal(
     " *  caller's membership role IN `x` (null when they are no member there).",
     " *  `fn` receives the frame's principal.  The entry writes one structured",
     " *  `tenant-override` log line (provider, value, site, `causedBy`) and says whether",
-    ...(closable
+    ...(asksRegistry
       ? [
           " *  the frame had a tenant before (`fromOrgless` false: it replaced one).",
-          " *  A closed org is not entered (403). */",
+          " *  A tenant that is closed, or has no registry row, is not entered (403, in",
+          " *  the same words: only the log says which it was). */",
         ]
       : [" *  the frame had a tenant before (`fromOrgless` false: it replaced one). */"]),
     "export async function runInOrg<T>(",
@@ -1483,11 +1499,13 @@ function renderSystemPrincipal(
     "  handle?: unknown,",
     "): Promise<T> {",
     "  const target = String(org);",
-    ...(closable
+    ...(asksRegistry
       ? [
-          "  if (await orgIsClosed(target, handle)) {",
-          `    ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: target, status: 403", T.requestLog)}`,
-          `    throw new ${T.ForbiddenError}("Forbidden: the tenant is closed");`,
+          "  const state = await tenantState(target, handle);",
+          `  if (state !== "open") {`,
+          `    if (state === "closed") ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: target, status: 403", T.requestLog)}`,
+          `    else ${renderHonoStoreLogCall("orgUnknownDenied", "tenant_context: target, status: 403", T.requestLog)}`,
+          `    throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered");`,
           "  }",
         ]
       : []),

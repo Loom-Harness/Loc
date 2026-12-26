@@ -2,7 +2,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
 import { backendPlatformNames, descriptorFor, factsFor } from "../../../platform/metadata.js";
 import { foldEventOrgs, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
-import { servesUnseenClosing } from "../../plan/closed-org.js";
+import { entersUnseenTenant, servesUnseenClosing } from "../../plan/closed-org.js";
 import { orglessTenantRefs } from "../../plan/event-org.js";
 import { admitsNobody } from "../../plan/org-admission.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
@@ -568,6 +568,26 @@ function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
         }),
         source,
       });
+    // A `with currentTenant` block asks the registry whether the tenant is there.  A
+    // deployable that takes requests into its tenant data is refused below already.
+    else if (!(t && hostsTenantData(sys, d, true))) {
+      const entering =
+        factsFor(d.platform)?.frozen === false
+          ? entersUnseenTenant(sys, d.contextNames)
+          : undefined;
+      if (entering)
+        diags.push({
+          severity: "error",
+          code: "loom.tenancy-registry-remote-unsupported",
+          message: diagMessage("loom.tenancy-registry-remote-unsupported#block", {
+            deployable: d.name,
+            registry: sys.tenancy!.registryName,
+            context: entering.name,
+            home: registryContextName(sys),
+          }),
+          source,
+        });
+    }
     if (!t) {
       if (sys.tenancy && hostsTenantData(sys, d)) {
         diags.push({

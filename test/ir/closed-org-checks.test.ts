@@ -10,7 +10,12 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const REMOTE = "loom.tenancy-registry-remote-unsupported";
 const FROZEN = "loom.target-frozen-unsupported";
 
-const source = (o: { registry: string; platform?: string; second?: string }): string => `
+const source = (o: {
+  registry: string;
+  platform?: string;
+  second?: string;
+  bill?: string;
+}): string => `
 system S {
   user { id: string  tenantId: string }
   subdomain D {
@@ -19,7 +24,10 @@ system S {
       aggregate Org ${o.registry} has crud(updateOnly: true) { name: string }
       policy { write Org requires currentUser.tenantId == "root" }
     }
-    context Bill has handlers { aggregate Invoice is tenantOwned has crud { number: string } }
+    context Bill has handlers {
+      aggregate Invoice is tenantOwned has crud { number: string }
+      ${o.bill ?? ""}
+    }
     context Shared has handlers { aggregate Plan has crud { code: string } }
   }
   api DirApi has routes(of: D)
@@ -105,5 +113,30 @@ describe("closing a tenant on a frozen backend", () => {
     expect(hits.map((d) => d.source)).toContain("Dir/Org");
     const plain = await firing(FROZEN, source({ registry: "", platform: "java" }));
     expect(plain.map((d) => d.source)).not.toContain("Dir/Org");
+  });
+});
+
+describe("a `with currentTenant` block runs only where the registry can be asked", () => {
+  const bill = `command BillIn { org: string }
+      commandHandler billIn(cmd: BillIn) {
+        with currentTenant = cmd.org { let i = Invoice.create(number: "1") }
+      }`;
+  const registry = "is optimisticallyConcurrent";
+
+  it("refuses the block in a deployable without the registry, and names both ways out", async () => {
+    const hits = await firing(REMOTE, source({ registry, bill, second: beside("Bill", "b1") }));
+    expect(hits.map((d) => [d.severity, d.source])).toEqual([["error", "S/other"]]);
+    expect(hits[0]!.message).toContain("Move 'Bill' to the deployable that hosts 'Dir'");
+    expect(hits[0]!.message).toContain("make the event `tenantOwned`");
+  });
+
+  it("admits it beside the registry, and the split without a block", async () => {
+    expect(await firing(REMOTE, source({ registry, bill }))).toEqual([]);
+    expect(await firing(REMOTE, source({ registry, second: beside("Bill", "b1") }))).toEqual([]);
+  });
+
+  it("says it once when the registry can be closed too", async () => {
+    const both = source({ registry: "is softDeletable", bill, second: beside("Bill", "b1") });
+    expect(await firing(REMOTE, both)).toHaveLength(1);
   });
 });

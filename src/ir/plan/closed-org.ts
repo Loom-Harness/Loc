@@ -1,4 +1,14 @@
-// Closing a tenant (docs/tenancy.md → "Closing a tenant").
+// Which tenants may be entered: the ones that are there and open (docs/tenancy.md →
+// "Closing a tenant" and "Writing to a row inside a tenant block").
+//
+// The two halves apply in different places:
+//
+//   - closed: on every entry (a request, the live stream, a `with` block) and on
+//     delivery;
+//   - not there, no registry row: on the entry of a `with` block only.  A token may
+//     name a tenant the registry never held, and it reads its own empty tenant, but a
+//     block names its tenant in the model's own code, from a value anybody may have
+//     sent.
 //
 // A registry that hides its soft-deleted rows can be closed: such a row is a
 // closed tenant.  That is what `softDeletable` declares, an `isDeleted` flag and the
@@ -11,12 +21,15 @@
 // that serves tenant data without hosting the registry could not tell and would
 // go on serving a closed tenant, so it is refused (`servesUnseenClosing`).
 //
-// A tenant with no registry row is not closed: a tenancy claim may name a tenant the
-// registry never held, and it reads its own empty tenant.  A purge of a closed
-// tenant's rows therefore keeps the registry row, which is what says it is closed.
+// A tenant with no registry row is not closed.  A purge of a closed tenant's rows
+// therefore keeps the registry row, which is what says it is closed.
+//
+// A `with` block asks the registry too, so a deployable that holds one and does not
+// host the registry is refused (`entersUnseenTenant`).
 
 import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../types/loom-ir.js";
 import { classifyTenantStance } from "../util/tenant-stance.js";
+import { entersTenant } from "./override-record.js";
 
 /** The flag of a soft-deleted row. */
 const SOFT_DELETE_FLAG = "isDeleted";
@@ -41,22 +54,70 @@ export interface ClosableRegistry {
   readonly closedField: string;
 }
 
-/** The registry of `sys` when a tenant can be closed, else `undefined`. */
-export function closableRegistry(
-  sys: Pick<SystemIR, "subdomains" | "tenancy">,
-): ClosableRegistry | undefined {
+/** The registry a deployable asks about a tenant. */
+export interface AskedRegistry {
+  readonly aggregate: AggregateIR;
+  readonly context: BoundedContextIR;
+  /** Set when its tenants can be closed. */
+  readonly closedField?: string;
+}
+
+function registryOf(sys: Pick<SystemIR, "subdomains" | "tenancy">): AskedRegistry | undefined {
   const name = sys.tenancy?.registryName;
   if (!name) return undefined;
   for (const sd of sys.subdomains) {
     for (const context of sd.contexts) {
       const aggregate = context.aggregates.find((a) => a.name === name);
-      if (aggregate)
-        return (aggregate.contextFilters ?? []).some(hidesSoftDeleted)
-          ? { aggregate, context, closedField: SOFT_DELETE_FLAG }
-          : undefined;
+      if (!aggregate) continue;
+      const closable = (aggregate.contextFilters ?? []).some(hidesSoftDeleted);
+      return { aggregate, context, ...(closable ? { closedField: SOFT_DELETE_FLAG } : {}) };
     }
   }
   return undefined;
+}
+
+/** The registry of `sys` when a tenant can be closed, else `undefined`. */
+export function closableRegistry(
+  sys: Pick<SystemIR, "subdomains" | "tenancy">,
+): ClosableRegistry | undefined {
+  const registry = registryOf(sys);
+  return registry?.closedField === undefined
+    ? undefined
+    : { ...registry, closedField: registry.closedField };
+}
+
+/** The contexts among `hostedContextNames` whose bodies enter a tenant. */
+function enteringContexts(
+  sys: Pick<SystemIR, "subdomains">,
+  hostedContextNames: readonly string[],
+): BoundedContextIR[] {
+  return sys.subdomains
+    .flatMap((sd) => sd.contexts)
+    .filter((c) => hostedContextNames.includes(c.name) && entersTenant(c));
+}
+
+/** The registry a deployable that hosts it reads: a tenant can be closed, or a
+ *  hosted body enters one. */
+export function hostedAskedRegistry(
+  sys: Pick<SystemIR, "subdomains" | "tenancy">,
+  hostedContextNames: readonly string[],
+): AskedRegistry | undefined {
+  const registry = registryOf(sys);
+  if (!registry || !hostedContextNames.includes(registry.context.name)) return undefined;
+  return registry.closedField !== undefined || enteringContexts(sys, hostedContextNames).length > 0
+    ? registry
+    : undefined;
+}
+
+/** The first context of a deployable whose bodies enter a tenant the deployable
+ *  cannot look up, since it does not host the registry. */
+export function entersUnseenTenant(
+  sys: Pick<SystemIR, "subdomains" | "tenancy">,
+  hostedContextNames: readonly string[],
+): BoundedContextIR | undefined {
+  const registry = registryOf(sys);
+  if (!registry || hostedContextNames.includes(registry.context.name)) return undefined;
+  return enteringContexts(sys, hostedContextNames)[0];
 }
 
 /** {@link closableRegistry} on a deployable that hosts it. */

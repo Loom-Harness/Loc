@@ -420,7 +420,7 @@ export function renderPurgeTenantJob(purge: NonNullable<OpsJobs["tenant"]>): str
     `  await ${withDbs}(async (databases) => {`,
     `    const within = ${scope}("purge a closed tenant");`,
     `    const registry = databases.get(${JSON.stringify(purge.registryDatabase)})!;`,
-    `    if (!(await ${registry}(registry, within).isClosed(tenant))) {`,
+    `    if ((await ${registry}(registry, within).stateOf(tenant)) !== "closed") {`,
     "      throw new Error(`tenant ${tenant} is not closed: only a closed tenant is purged.`);",
     `    }`,
     `    const stores = [...databases].map(([database, db]) => ({ database, rows: ${rows}(db, within, database) }));`,
