@@ -488,10 +488,11 @@ export function renderHttpIndex(
     /** The partner rows a cross-tenant emit's check reads (`hostedPartnerLink`),
      *  bound to this deployable's db.  Absent → byte-identical output. */
     partnerLink?: PartnerLinkPlan;
-    /** A tenant can be closed: the statement binding the middleware's closed-tenant
-     *  read to this deployable's db.  Present → the default dispatcher drops a
-     *  closed tenant's events.  Absent → byte-identical output. */
-    bindClosedOrgs?: string;
+    /** The statement binding the middleware's registry read to this deployable's
+     *  db, where a tenant can be closed or a body enters one. */
+    bindTenantStates?: string;
+    /** A tenant can be closed: the default dispatcher drops its events. */
+    closableTenants?: boolean;
     /** The project ships no migrator module.  Absent → byte-identical. */
     noMigrator?: boolean;
   },
@@ -598,7 +599,7 @@ export function renderHttpIndex(
     : T.NoopDomainEventDispatcher;
   // The projection tee wraps the in-process/Noop base so folds run on every
   // dispatched event before the (workflow) fan-out; realtime + outbox wrap that.
-  const defaultEventsExpr = options.bindClosedOrgs
+  const defaultEventsExpr = options.closableTenants
     ? `${T.dropClosedOrgs}(${layered(inProcessExpr)})`
     : layered(inProcessExpr);
   const workflowMount = hasWorkflows
@@ -930,7 +931,7 @@ export function renderHttpIndex(
       authMount,
       membershipMount,
       partnerMount,
-      options.bindClosedOrgs ?? null,
+      options.bindTenantStates ?? null,
       ...(options.opensWork
         ? [
             "  // One `work` for the request: its caller, the connection, and where its events go.",

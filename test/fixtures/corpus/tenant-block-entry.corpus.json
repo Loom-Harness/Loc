@@ -1,0 +1,59 @@
+{
+  "title": "Closing a tenant: a `softDeletable` registry's soft-deleted row answers 403 for every entry into the tenant, and delivery drops the events still in flight",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The fixture's subject is a closed tenant: the entries refused and the delivery dropped.  The CRUD surface `crud` derives around it is driven elsewhere.",
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
+      "route:POST /api/invoices/{id}/update": "crudishUpdate",
+      "route:DELETE /api/invoices/{id}": "destroy",
+      "route:GET /api/notices/{id}": "getById",
+      "route:POST /api/notices": "create",
+      "route:POST /api/notices/{id}/update": "crudishUpdate",
+      "route:DELETE /api/notices/{id}": "destroy",
+      "route:GET /api/workflows/notify/instances": "autoFindAll",
+      "route:GET /api/workflows/notify/instances/{id}": "getById"
+    }
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the refusals are the e2e body's own 403s in a closed tenant.  `test/behavioral/closed-tenant.mjs` holds the entries a `test e2e` cannot make.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/close": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/ping": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/invoices": "sharedTenancyIdentity",
+    "getById GET /api/invoices/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/invoices/{id}": "sharedTenancyIdentity",
+    "operation POST /api/invoices/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/invoices": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/close": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/ping": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler GET /api/invoices/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/invoices/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/invoices/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/invoices": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 4,
+      "why": "the 4 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

@@ -1,0 +1,154 @@
+// A `with currentTenant` block enters a tenant the registry holds, and no other
+// (docs/tenancy.md → "Writing to a row inside a tenant block").  An id with no
+// registry row answers 403 and stores nothing, for a user and for the system alike.
+//
+//   - `FileIn` enters the tenant a caller names;
+//   - `Found` creates a tenant and enters it in the same body: the row the body has
+//     just written counts;
+//   - `Fold` removes a tenant and then enters it: the row is gone, so the whole body
+//     is refused and the tenant is still there;
+//   - `Hand.pass` raises a shared event, whose listener enters the tenant the event
+//     names as the system.
+//
+// A request is another matter: a token may name a tenant the registry never held, and
+// works in its own empty tenant (`uma`).
+system TenantBlockEntry {
+  roles { admin  clerk }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent {
+        name: string
+        create(name: string) requires currentUser.role == admin { name := name }
+        destroy requires currentUser.role == admin { }
+      }
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+        Org { id: "00000000-0000-4000-8000-0000000000d4", name: "Hooli" }
+      }
+      aggregate Hand is optimisticallyConcurrent has crud {
+        label: string
+        operation pass(org: string) { emit Passed { hand: id, org: org, label: label } }
+      }
+      event Passed { hand: Hand id, org: string, label: string }
+
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string }
+
+      command FileIn { org: string, text: string }
+      commandHandler fileIn(cmd: FileIn): int {
+        with currentTenant = cmd.org { let note = Note.create(text: cmd.text) }
+        return 1
+      }
+      command Found { name: string, text: string }
+      command RaiseOrg { name: string }
+      commandHandler raiseOrg(cmd: RaiseOrg): Org id {
+        let org = Org.create(name: cmd.name)
+        return org.id
+      }
+      command FileNote { text: string }
+      commandHandler fileNote(cmd: FileNote): int {
+        let note = Note.create(text: cmd.text)
+        return 1
+      }
+      workflow founding transactional {
+        create(cmd: Found): Org id {
+          let org = send RaiseOrg { name: cmd.name }
+          with currentTenant = org { send FileNote { text: cmd.text } }
+          return org
+        }
+      }
+      command Fold { org: Org id, text: string }
+      command DropOrg { org: Org id }
+      commandHandler dropOrg(cmd: DropOrg): int {
+        let org = Org.get(cmd.org)
+        Orgs.remove(org)
+        return 1
+      }
+      workflow folding transactional {
+        create(cmd: Fold): int {
+          send DropOrg { org: cmd.org }
+          with currentTenant = cmd.org { send FileNote { text: cmd.text } }
+          return 1
+        }
+      }
+      workflow take {
+        hand: Hand id
+        create(e: Passed) by e.hand {
+          with currentTenant = e.org { send FileNote { text: e.label } }
+        }
+      }
+    }
+  }
+  api CoreApi has routes(of: Core) {
+    route POST "/file-in" send Directory.FileIn
+    route POST "/found" send Directory.Found
+    route POST "/fold" send Directory.Fold
+  }
+  storage primary { type: postgres }
+  resource state { for: Directory, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory]
+    dataSources: [state]
+    serves: CoreApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a block enters a tenant the registry holds, and no other" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    expect(CoreApi.fileIn(org: "00000000-0000-4000-8000-0000000000b2", text: "to globex")).toBe(1)
+    expect(CoreApi.fileIn(org: "nowhere", text: "lost")).toThrow(403)
+    expect(CoreApi.fileIn(org: "00000000-0000-4000-8000-0000000000e5", text: "lost")).toThrow(403)
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    expect(CoreApi.listNotes().items.where(n => n.text == "to globex").count).toBe(1)
+  }
+
+  test e2e "a request still works in a tenant the registry never held, and finds nothing filed there" against d {
+    as { id: "uma", tenantId: "00000000-0000-4000-8000-0000000000e5", role: "clerk" }
+    expect(CoreApi.listNotes().total).toBe(0)
+    let own = CoreApi.createNote(text: "own")
+    expect(CoreApi.getNoteById(id: own.id).text).toBe("own")
+    expect(CoreApi.fileIn(org: "00000000-0000-4000-8000-0000000000e5", text: "by block")).toThrow(403)
+  }
+
+  test e2e "a tenant the body has just created is entered" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
+    let org = CoreApi.found(name: "Initech", text: "first")
+    expect(CoreApi.fileIn(org: org, text: "second")).toBe(1)
+  }
+
+  test e2e "a tenant the body has just removed is not, and stays" against d {
+    as { id: "hal", tenantId: "00000000-0000-4000-8000-0000000000d4", role: "admin" }
+    expect(CoreApi.fold(org: "00000000-0000-4000-8000-0000000000d4", text: "last")).toThrow(403)
+    expect(CoreApi.listNotes().total).toBe(0)
+    expect(CoreApi.getOrgById(id: "00000000-0000-4000-8000-0000000000d4").name).toBe("Hooli")
+  }
+
+  test e2e "the system enters by the same rule" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let there = CoreApi.createHand(label: "handed over")
+    CoreApi.passHand(id: there.id, org: "00000000-0000-4000-8000-0000000000b2")
+    settle
+    let gone = CoreApi.createHand(label: "dropped")
+    CoreApi.passHand(id: gone.id, org: "00000000-0000-4000-8000-0000000000f6")
+    expect(settle).toPark()
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    expect(CoreApi.listNotes().items.where(n => n.text == "handed over").count).toBe(1)
+    as { id: "fay", tenantId: "00000000-0000-4000-8000-0000000000f6", role: "clerk" }
+    expect(CoreApi.listNotes().total).toBe(0)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Hand { plural: Hands }
+  term Note { plural: Notes }
+  term take { plural: takes }
+  term founding { plural: foundings }
+  term folding { plural: foldings }
+}
