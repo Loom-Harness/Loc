@@ -12,7 +12,7 @@
 // are byte-for-byte what `emitExpr` produced inline before the extraction.
 
 import { numericOpPlan } from "../../ir/plan/numeric-op.js";
-import type { BinOp, ExprIR, LiteralKind, PrimitiveName } from "../../ir/types/loom-ir.js";
+import type { BinOp, ExprIR, LiteralKind, PrimitiveName, TypeIR } from "../../ir/types/loom-ir.js";
 import { FRONTEND_RENDERED_COLLECTION_OPS } from "../../ir/util/collection-op-site.js";
 import { nullishOperand } from "../_expr/coalesce.js";
 import { tsCodePointLength } from "../_expr/code-point.js";
@@ -135,6 +135,38 @@ export const jsExprLeaves: ExprLeaves = {
   // `_expr/js-collection-ops.ts`.
   renderCollectionOp: renderJsCollectionOp,
 };
+
+/** An ordering of two numbers, texts or instants where a side may be absent, on
+ *  React: an absent side answers false, as on the backends.  JavaScript reads
+ *  `null` as `0` there (`null < 5` holds), and TypeScript refuses the operand.
+ *  `null` for any other operator, and for money (`renderJsMoneyBinary`). */
+export function renderJsAbsentOrdering(
+  left: string,
+  right: string,
+  e: Extract<ExprIR, { kind: "binary" }>,
+): string | null {
+  if (!(e.op in JS_MONEY_ORDERING)) return null;
+  const l = orderedOperand(e.leftType);
+  const r = orderedOperand(e.rightType);
+  if (!l || !r || !(l.optional || r.optional)) return null;
+  if (l.numeric && r.numeric) {
+    const side = (text: string, o: { optional: boolean }) =>
+      o.optional ? `(${nullishOperand(text)} ?? NaN)` : text;
+    return `(${side(left, l)} ${e.op} ${side(right, r)})`;
+  }
+  return `((left, right) => left != null && right != null && left ${e.op} right)(${left}, ${right})`;
+}
+
+function orderedOperand(
+  t: TypeIR | undefined,
+): { readonly numeric: boolean; readonly optional: boolean } | undefined {
+  const inner = t?.kind === "optional" ? t.inner : t;
+  if (inner?.kind !== "primitive" || inner.name === "money") return undefined;
+  return {
+    numeric: ["int", "long", "decimal"].includes(inner.name),
+    optional: t?.kind === "optional",
+  };
+}
 
 const JS_MONEY_ORDERING: Partial<Record<BinOp, string>> = {
   "<": "lt",

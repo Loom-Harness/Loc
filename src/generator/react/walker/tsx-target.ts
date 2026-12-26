@@ -27,7 +27,11 @@ import { optionalChainedMemberRead } from "../../_frontend/optional-member.js";
 import { routeHookName } from "../../_frontend/routes-module.js";
 import { escapeHtmlAttr } from "../../_walker/a11y-emit.js";
 import type { DetectedApiCall } from "../../_walker/api-hook-detector.js";
-import { jsExprLeaves } from "../../_walker/js-expr-leaves.js";
+import {
+  jsExprLeaves,
+  renderJsAbsentOrdering,
+  renderJsMoneyBinary,
+} from "../../_walker/js-expr-leaves.js";
 import {
   defaultInitForJs,
   escapeJsFamilyText,
@@ -82,6 +86,8 @@ export const tsxTarget: LiveWalkerTarget = {
 
   // --- Expression-syntax leaves (JS) — shared by all JSX-family frontends --
   ...jsExprLeaves,
+  exprMoneyBinary: (left, right, e) =>
+    renderJsMoneyBinary(left, right, e) ?? renderJsAbsentOrdering(left, right, e),
 
   // --- State seam ---------------------------------------------------------
 

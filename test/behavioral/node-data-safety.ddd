@@ -13,7 +13,9 @@ system NodeDataSafety {
         note: string?
         other: string?
         derived edge: bool = [Start, Join].contains(kind)
+        rank: int?
         derived after: bool = note > other
+        derived low: bool = rank < 5
         operation pair() when exists Stage as s where s.other == this.other && s.id != this.id { note := "paired" }
       }
       // --- shorthand-projection-rows ---
@@ -140,6 +142,12 @@ system NodeDataSafety {
     let b = CoreApi.createStage(kind: Action, note: "b")
     expect(CoreApi.getStageById(id: b.id).edge).toBe(false)
     expect(CoreApi.getStageById(id: b.id).after).toBe(false)
+  }
+  test e2e "an absent number orders after nothing" against d {
+    let none = CoreApi.createStage(kind: Start)
+    expect(CoreApi.getStageById(id: none.id).low).toBe(false)
+    let some = CoreApi.createStage(kind: Start, rank: 4)
+    expect(CoreApi.getStageById(id: some.id).low).toBe(true)
   }
   test e2e "a handler answers the rows of a projection without fields" against d {
     CoreApi.createStage(kind: Start, note: "left out")
