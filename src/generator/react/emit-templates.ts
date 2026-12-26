@@ -216,7 +216,7 @@ const t = (_code: string, fallback: string, _params?: Record<string, unknown>): 
 `;
   return `// Auto-generated.  Do not edit by hand.
 ${tSource}
-/** A field error as react-hook-form holds it, plus the catalog code a validation
+/** A field error as react-hook-form holds it, plus the catalog code a
  *  check put on it (\`zod-resolver.ts\`). */
 interface CodedFieldError {
   type?: string | number;

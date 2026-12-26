@@ -1525,7 +1525,7 @@ export function renderExternComponentProps(
     propLines.length > 0
       ? `export interface ${name}Props {\n${propLines.join("\n")}\n}\n`
       : `export type ${name}Props = Record<string, never>;\n`;
-  return `// AUTO-GENERATED — typed props for the extern component '${name}'.
+  return `// Auto-generated — typed props for the extern component '${name}'.
 // Do not edit; overwritten on every generate.  Import this type from your
 // hand-written module (declared via \`component ${name}(...) extern from\`).
 ${reactTypesImport}${dtoImportLines}\n${body}`;
@@ -1542,7 +1542,7 @@ export function renderExternComponentShim(name: string, externPath: string): str
   const props = externComponentPropsSpecifier(name);
   return `// AUTO-GENERATED extern component shim. Re-exports the hand-written module
 // declared via \`component ${name}(...) extern from "${externPath}"\`.
-// The generator owns this shim and '${props}'; you own '${user}'.
+// This file and '${props}' are regenerated; '${user}' is yours to edit.
 export { default } from "${user}";
 export type { ${name}Props } from "${props}";
 `;

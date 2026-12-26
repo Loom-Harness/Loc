@@ -18,6 +18,8 @@
 
 **Enforcement.** `test/system/tool-name-census.test.ts` (the `corpus` project) generates every tracked `.ddd` — a `__PLATFORM__` fixture on all five backends — plus the `ddd new` starter on every backend × design pack, and holds every tool-named name in the output against the shrink-only allowlist `test/system/tool-name-census.allowlist.ts`: a name no row covers fails, and a row nothing reaches fails as stale. `tool-name-census-fast.test.ts` runs a fixed sample in `npm test` and checks new names only. `test/_helpers/tool-name-scan.ts` defines what a name is.
 
+**Comments.** A comment in a generated project says what that app does and why, for the people who run it. It names no ticket or rule id, no file the project does not have, no other backend, and neither the compiler nor its playground. The two censuses read the comments of every Hono backend and every React app on the `shadcn` pack from the trees they already generate (`test/_helpers/comment-leak-scan.ts`); there is no allowlist. A comment the user wrote in the model is theirs and is skipped.
+
 **Dependencies.**
 - Runtime tables are renamed as a clean break: the new names apply, and an existing database gets them dropped and recreated under `--allow-destructive`. No rename path for them is built in `MigrationsIR`.
 - Backend types and helpers move through the symbol plan's per-area lanes; until a lane covers an emitter, that emitter's names stay listed.
