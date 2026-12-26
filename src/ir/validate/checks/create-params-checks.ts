@@ -59,10 +59,12 @@ function nullableBase(t: TypeIR, optionalFlag = false): { base: TypeIR; nullable
   return { base: t, nullable: optionalFlag };
 }
 
-/** Structural type equality, ignoring source spans. */
+/** Structural type equality, ignoring source spans and `unchecked`: that word
+ *  says how the FIELD's reference is stored, and a parameter cannot carry it —
+ *  its type is the `X id` the client sends either way. */
 function sameType(a: TypeIR, b: TypeIR): boolean {
   const strip = (t: TypeIR): string =>
-    JSON.stringify(t, (k, v) => (k === "origin" ? undefined : v));
+    JSON.stringify(t, (k, v) => (k === "origin" || k === "unchecked" ? undefined : v));
   return strip(a) === strip(b);
 }
 
