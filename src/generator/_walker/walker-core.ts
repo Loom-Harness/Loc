@@ -1603,7 +1603,9 @@ export function renderActionHandlers(
 
 /** Whether the walk renders React on a live pack. */
 export function isReferencePair(ctx: WalkContext): boolean {
-  return ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
+  // A store module is rendered without a pack.
+  const pack = ctx.pack.manifest?.name;
+  return ctx.target.framework === "react" && pack !== undefined && !isBuiltinFrozenPack(pack);
 }
 
 /** action → the awaiting actions a run of it starts, itself or through a
