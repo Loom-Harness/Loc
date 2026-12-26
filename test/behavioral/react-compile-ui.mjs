@@ -25,7 +25,7 @@ export async function reactCompileProbe(page, origin) {
     if (got !== want) why.push(`${when}, ${id}: "${got}", want "${want}"`);
   };
 
-  await post(origin, "/tasks", {
+  const task = await post(origin, "/tasks", {
     title: "kiln",
     due: "2031-05-02T10:00:00.000Z",
     price: "12.50",
@@ -103,6 +103,27 @@ export async function reactCompileProbe(page, origin) {
   // The frame banner's language picker, over two shipped locales.
   const pickers = await page.getByTestId("locale-switcher").count();
   if (pickers !== 1) why.push(`frame: ${pickers} language pickers, want 1`);
+
+  // A `File?` state takes an upload and is sent to an operation that takes a
+  // `File`; with nothing chosen the call is refused.
+  await page.goto(`${origin}/attach/${task.id}`);
+  const toast = async (text) => {
+    const shown = await page
+      .getByText(text, { exact: true })
+      .waitFor({ timeout: 15000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!shown) why.push(`attach: no "${text}" toast`);
+  };
+  await page.getByTestId("attach-save").click();
+  await toast("refused");
+  const uploaded = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/files");
+  await page
+    .getByTestId("attach-file")
+    .setInputFiles({ name: "glaze.txt", mimeType: "text/plain", buffer: Buffer.from("cobalt") });
+  await uploaded;
+  await page.getByTestId("attach-save").click();
+  await toast("attached");
 
   return why;
 }

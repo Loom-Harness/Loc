@@ -576,6 +576,15 @@ export const tsxTarget: LiveWalkerTarget = {
     return startsEmpty(e.type) ? `${value}!` : value;
   },
 
+  /** A required `File` or value object read from a cell that may hold nothing
+   *  yet is sent as the cell has it; the server refuses a missing one, and the
+   *  refusal reaches the call's error arm. */
+  renderRequestArgument(value, e, param, ctx) {
+    if (param.kind === "optional" || e.kind !== "ref" || !e.type || !readsCell(e, ctx))
+      return value;
+    return startsEmpty(e.type.kind === "optional" ? e.type.inner : e.type) ? `${value}!` : value;
+  },
+
   // --- Type-default seam --------------------------------------------------
 
   defaultInitFor(type: TypeIR): string {

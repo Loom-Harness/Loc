@@ -2016,6 +2016,10 @@ export interface WalkerTarget {
     ctx: WalkContext,
   ): string | null;
 
+  /** One field of the request an awaited operation sends: the value `e`
+   *  renders as, filling a parameter of type `param`.  Absent → verbatim. */
+  renderRequestArgument?(value: string, e: ExprIR, param: TypeIR, ctx: WalkContext): string;
+
   /** A value handed to an action, an extern function or a component, where the
    *  target types an empty cell apart from the value the callee declares.
    *  Omitted → the value as rendered. */

@@ -2661,10 +2661,12 @@ function emitVariantMatch(
       params.length === 0
         ? "{}"
         : `{ ${params
-            .map(
-              (p, i) =>
-                `${p.name}: ${detected.args[i] ? emitExpr(detected.args[i]!, ctx) : "undefined"}`,
-            )
+            .map((p, i) => {
+              const arg = detected.args[i];
+              if (!arg) return `${p.name}: undefined`;
+              const value = emitExpr(arg, ctx);
+              return `${p.name}: ${ctx.target.renderRequestArgument?.(value, arg, p.type, ctx) ?? value}`;
+            })
             .join(", ")} }`;
     mutateArgs = perCall ? `{ id: ${routeId}, input: ${requestArgs} }` : requestArgs;
     if (agg && op && !stmt.arms.some((a) => a.ok)) {

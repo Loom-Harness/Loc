@@ -11,6 +11,8 @@ system ReactCompileUi {
         due: datetime
         price: money
         n: int
+        doc: File?
+        operation attach(doc: File) { doc := doc }
         derived display: string = title
       }
       criterion DueLater(since: datetime) of Task = due > since
@@ -23,11 +25,25 @@ system ReactCompileUi {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
 
+  storage files { type: localDisk }
+  resource taskFiles { for: Orders, kind: objectStore, use: files }
+
   ui Web {
     frame: Frame { banner: { end: LocaleSwitcher {} } }
     store Desk persist: url {
       state { q: string = "" }
       action search(v: string) { q := v }
+    }
+    page Attach {
+      route: "/attach/:id"
+      state { doc: File? }
+      action save() {
+        match await SalesApi.attachTask(id: id, doc: doc) { Ok => { toast("attached") }  else => { toast("refused") } }
+      }
+      body: Stack {
+        FileUpload { "Doc", bind: doc, testid: "attach-file" },
+        Button { "Save", onClick: save, testid: "attach-save" }
+      }
     }
     page Search {
       route: "/search"
@@ -108,7 +124,7 @@ system ReactCompileUi {
   deployable api {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    dataSources: [ordersState, taskFiles]
     serves: SalesApi
     port: 3000
   }
