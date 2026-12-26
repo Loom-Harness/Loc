@@ -4,5 +4,48 @@
   "backends": [
     "node"
   ],
-  "note": "The names are the locals of node's two adapters; a frozen target has its own."
+  "note": "The names are the locals of node's two adapters; a frozen target has its own.",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8099",
+        "expect": "fail",
+        "tests": {
+          "each member of an embedded aggregate loads what was stored in it": "POST .*/api/sheets → 500"
+        },
+        "reason": "frozen backend: a value-object list on an embedded aggregate fails the insert (frozen-target debt of #8099)"
+      },
+      "python": {
+        "issue": "#8099",
+        "expect": "fail",
+        "tests": {
+          "each member of an embedded aggregate loads what was stored in it": "POST .*/api/sheets → 500"
+        },
+        "reason": "frozen backend: a value-object list on an embedded aggregate fails the insert (frozen-target debt of #8099)"
+      },
+      "elixir": {
+        "issue": "#8099",
+        "expect": "fail",
+        "tests": {
+          "each member of an embedded aggregate loads what was stored in it": "POST .*/api/sheets → 500"
+        },
+        "reason": "frozen backend: a value-object list on an embedded aggregate fails the insert (frozen-target debt of #8099)"
+      },
+      "java": {
+        "issue": "#8784",
+        "expect": "error",
+        "match": "cannot be converted to SheetId",
+        "reason": "frozen backend: a part of an embedded aggregate does not compile here"
+      },
+      "dapper": {
+        "issue": "#8784",
+        "expect": "fail",
+        "tests": {
+          "each member of a table aggregate loads what was stored in it": "POST .*/api/tables/.*/fill → 500",
+          "each member of an embedded aggregate loads what was stored in it": "POST .*/api/sheets → 500"
+        },
+        "reason": "frozen backend: parts named after a local of the repository are not stored (and #8099 for the embedded aggregate)"
+      }
+    }
+  }
 }
