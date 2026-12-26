@@ -187,3 +187,22 @@ Grouped figures assume the waves of work run construct by construct across a gro
 One target alone, at 60 a week: Python 4–6.5 weeks, Java 4.5–7, .NET 5–8, Elixir 7–10, each plus 2–3 weeks of use on a real test app for the last level. Usable alone is about 1 week per backend.
 
 What the calendar column adds: about a week to wire the gate and split the Java and .NET behaviour legs, and 2–3 weeks for the test app, which merge volume cannot compress. What could stretch it: CI. A pull request on a live backend runs a 36–90 minute leg, so the work has to land as trains (one run of the heavy legs per train), as the architecture work on node did.
+
+## 7. Digesting recent work into context for target agents
+
+Most of what was learned on node since the freeze is not in the repository's memory. In that time `experience_gathered.md` (7,120 lines, 160 sections) took 6 commits and `docs/decisions/` gained 7 records, against 216 merged pull requests on node, React and shadcn. The knowledge sits in pull-request bodies (the trains list behaviour changes, what was changed while combining, known gaps and what was tried) and in issue comments.
+
+What to produce:
+
+| Product | Content | How it is made |
+|---|---|---|
+| Porting card per construct (83) and per architecture item | The decision and its `src/ir/plan` module, the node files that render it, the fixtures and probes that prove it, the fixes that followed it, what it depends on | Skeleton by script from `post-freeze-constructs.ts`, the detectors, the `frozenRefused` sidecars and the pull-request file lists; only the "traps" part is written by a digesting session |
+| Bug-class catalogue | Each class from the bug and security trains (52, 43 and 21 fixes in three of them) as a question: "does target X have this?" | Digest of train bodies and their linked issues |
+| State card per target | Expected failures, open issues grouped by root cause, red nightly legs | Script over the gate ledger and the issue list |
+| Order of work | Which constructs come first and what unlocks what | From the cards' dependencies |
+
+Where it lives: lessons in `experience_gathered.md`; the cards as references of a skill (a target-unfreeze skill, proposed through `.claude/skills/PROPOSALS.md`); the per-construct work as sub-issues of one parent issue. Generated parts are regenerated, not hand-kept.
+
+Size: a script (2–3 pull requests), then about 8–10 digesting sessions by theme over one week, 5–10 prose-only pull requests. It costs almost no CI, so it can start before the v1 cut. Test before trusting it: give a fresh agent one card and one construct on one frozen backend, and record what it still had to rediscover.
+
+Expected saving: unknown until the pilot; the target is the "30–50% more bugs than are filed" assumption in section 3.
