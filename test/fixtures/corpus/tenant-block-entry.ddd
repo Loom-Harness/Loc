@@ -101,6 +101,8 @@ system TenantBlockEntry {
   test e2e "a block enters a tenant the registry holds, and no other" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(CoreApi.fileIn(org: "00000000-0000-4000-8000-0000000000b2", text: "to globex")).toBe(1)
+    // It is globex's now: the caller who filed it does not see it.
+    expect(CoreApi.listNotes().items.where(n => n.text == "to globex").count).toBe(0)
     expect(CoreApi.fileIn(org: "nowhere", text: "lost")).toThrow(403)
     expect(CoreApi.fileIn(org: "00000000-0000-4000-8000-0000000000e5", text: "lost")).toThrow(403)
     as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
@@ -119,6 +121,8 @@ system TenantBlockEntry {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
     let org = CoreApi.found(name: "Initech", text: "first")
     expect(CoreApi.fileIn(org: org, text: "second")).toBe(1)
+    // Neither note is the founder's to see.
+    expect(CoreApi.listNotes().items.where(n => n.text == "first" || n.text == "second").count).toBe(0)
   }
 
   test e2e "a tenant the body has just removed is not, and stays" against d {
@@ -133,6 +137,7 @@ system TenantBlockEntry {
     let there = CoreApi.createHand(label: "handed over")
     CoreApi.passHand(id: there.id, org: "00000000-0000-4000-8000-0000000000b2")
     settle
+    expect(CoreApi.listNotes().items.where(n => n.text == "handed over").count).toBe(0)
     let gone = CoreApi.createHand(label: "dropped")
     CoreApi.passHand(id: gone.id, org: "00000000-0000-4000-8000-0000000000f6")
     expect(settle).toPark()

@@ -23,6 +23,7 @@ system RefusalParamsInBlocks {
       // The tenants the callers and the blocks name.
       seed default raw {
         Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
       }
     }
     context Shop has handlers, multitenancy {
@@ -111,6 +112,19 @@ system RefusalParamsInBlocks {
     // The block still does its work.
     expect(ShopApi.asPayroll(product: p.id, to: 950)).toBe(1)
     expect(ShopApi.getProductById(id: p.id).price).toBe(950)
+  }
+
+  test e2e "a clerk of another tenant is answered no masked value of the tenant a block enters" against d {
+    as { id: "hanna", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "hr" }
+    let p = ShopApi.createProduct(name: "Lamp", price: 900, cost: 412)
+
+    as { id: "cat", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    expect(ShopApi.getProductById(id: p.id)).toThrow(404)
+    expect(ShopApi.asPayroll(product: p.id, to: 1)).toThrow(404)
+    expect(ShopApi.there(product: p.id, org: "00000000-0000-4000-8000-0000000000b2", to: 1)).toThrow(404)
+    expect(ShopApi.there(product: p.id, org: "00000000-0000-4000-8000-0000000000a1", to: 1)).toThrow(422)
+    expect(ShopApi.thereAsPayroll(product: p.id, org: "00000000-0000-4000-8000-0000000000a1", to: 1)).toThrow(422)
+    expect(ShopApi.asPayrollThere(product: p.id, org: "00000000-0000-4000-8000-0000000000a1", to: 1)).toThrow(422)
   }
 }
 

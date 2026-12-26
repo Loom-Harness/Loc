@@ -21,16 +21,15 @@
     },
     {
       "seq": 2,
-      "method": "POST",
-      "path": "/api/file-in",
-      "status": 403,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/file-in",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
       }
     },
     {
@@ -49,6 +48,20 @@
     },
     {
       "seq": 4,
+      "method": "POST",
+      "path": "/api/file-in",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/file-in",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 5,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -67,7 +80,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 6,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -77,7 +90,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 7,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -90,7 +103,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 8,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -99,7 +112,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 9,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 200,
@@ -110,7 +123,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "POST",
       "path": "/api/file-in",
       "status": 403,
@@ -124,7 +137,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -134,21 +147,34 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 12,
       "method": "POST",
       "path": "/api/workflows/founding",
       "status": 200,
       "body": "<uuid>"
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "POST",
       "path": "/api/file-in",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 13,
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 15,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -158,7 +184,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 16,
       "method": "POST",
       "path": "/api/workflows/folding",
       "status": 403,
@@ -172,7 +198,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 17,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -185,7 +211,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 18,
       "method": "GET",
       "path": "/api/orgs/{id}",
       "status": 200,
@@ -196,7 +222,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 19,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -206,34 +232,24 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 20,
       "method": "POST",
       "path": "/api/hands",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 19,
-      "method": "POST",
-      "path": "/api/hands/{id}/pass",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 20,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
       }
     },
     {
       "seq": 21,
       "method": "POST",
+      "path": "/api/hands/{id}/pass",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "POST",
       "path": "/__test/settle",
       "status": 200,
       "body": {
@@ -242,7 +258,30 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 23,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 25,
       "method": "POST",
       "path": "/api/hands",
       "status": 201,
@@ -251,14 +290,14 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 26,
       "method": "POST",
       "path": "/api/hands/{id}/pass",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 24,
+      "seq": 27,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -274,7 +313,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 28,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -284,7 +323,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 29,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -308,7 +347,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 30,
       "method": "GET",
       "path": "/api/notes",
       "status": 200,
@@ -321,7 +360,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 31,
       "method": "PATCH",
       "path": "/api/file-in",
       "status": 405,
@@ -335,7 +374,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 32,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -349,7 +388,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 33,
       "method": "POST",
       "path": "/api/file-in",
       "status": 400,
@@ -363,7 +402,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 34,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -374,7 +413,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 35,
       "method": "POST",
       "path": "/api/hands/{id}/pass",
       "status": 422,
