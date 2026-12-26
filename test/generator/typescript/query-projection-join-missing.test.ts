@@ -134,7 +134,7 @@ describe("a join-free query projection", () => {
     );
     const key = [...files.keys()].find((k) => k.endsWith("host/query-projections.wire.ts"));
     const src = files.get(key!)!;
-    expect(src).toContain("export function orderWithCustomerWire(\n  r: Order,\n) {");
+    expect(src).toContain("export function orderWithCustomerWire(\n  r: ReadOnlyOrder,\n) {");
     expect(src).not.toMatch(/\bcustomer: Customer \| undefined/);
   });
 });

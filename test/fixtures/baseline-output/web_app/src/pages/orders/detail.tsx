@@ -1,7 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 import { useState } from "react";
 import { useParams, useNavigate, Link as RouterLink } from "react-router";
-import { AddLineOrderRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest, type AddLineOrderFormState, useAddLineOrder, useConfirmOrder, useUpdateOrder } from "../../api/order";
+import { AddLineRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest, type AddLineFormState, useAddLine, useConfirmOrder, useUpdateOrder } from "../../api/order";
 import { useProductOptions } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
@@ -25,11 +25,11 @@ import { Controller, useForm } from "react-hook-form";
 import { toast as sonnerToast } from "sonner";
 import { useOrderById } from "../../api/order";
 import { useDeleteOrder } from "../../api/order";
-function AddLineOrderDialog({ mutation }: { mutation: ReturnType<typeof useAddLineOrder> }) {
+function AddLineDialog({ mutation }: { mutation: ReturnType<typeof useAddLine> }) {
   const [open, setOpen] = useState(false);
   const products = useProductOptions();
-  const form = useForm<AddLineOrderFormState, unknown, AddLineOrderRequest>({
-    resolver: zodResolver(AddLineOrderRequest),
+  const form = useForm<AddLineFormState, unknown, AddLineRequest>({
+    resolver: zodResolver(AddLineRequest),
     defaultValues: { productId: "", qty: 0 },
   });
   return (
@@ -252,7 +252,7 @@ export default function OrderDetail() {
   const navigate = useNavigate();
   const order = useOrderById(id);
   const deleteOrder = useDeleteOrder();
-  const addLine = useAddLineOrder(id ?? "");
+  const addLine = useAddLine(id ?? "");
   const confirm = useConfirmOrder(id ?? "");
   const update = useUpdateOrder(id ?? "");
   return (
@@ -310,14 +310,14 @@ export default function OrderDetail() {
               </div></CardContent>
             </Card>
             <div className="flex flex-row items-center gap-2">
-              <AddLineOrderDialog mutation={ addLine } />
+              <AddLineDialog mutation={ addLine } />
     
               <ConfirmOrderDialog mutation={ confirm } />
     
               <UpdateOrderDialog mutation={ update } record={ order.data! } />
     
             </div>
-            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Order", "Delete this order?"))) void deleteOrder.mutateAsync(id ?? "").then(() => { navigate("/orders"); }, showRefusalToast); }} data-testid="orders-destroy">{t("chrome.deleteEntity.Order", "Delete Order")}</Button>
+            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Order", "Delete this order?"))) void deleteOrder.mutateAsync(id ?? "").then(() => { navigate("/orders"); }, showRefusalToast); }} disabled={deleteOrder.isPending} data-testid="orders-destroy">{t("chrome.deleteEntity.Order", "Delete Order")}</Button>
           </div>
         ) }
       </>

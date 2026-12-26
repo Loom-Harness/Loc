@@ -34,6 +34,7 @@ import {
 } from "../util/walk.js";
 import { handlerFor } from "./command-bus.js";
 import { anonymousRoutes, type Entry, entrySurface, requiresSignIn } from "./entry-surface.js";
+import { observersOf } from "./observers.js";
 import { type ReadBypass, rowScopeRestrictions } from "./row-scope.js";
 import { serverDefaultedFields } from "./server-default.js";
 import { workflowBodyReads } from "./tenant-scope.js";
@@ -102,7 +103,7 @@ class RouteReads {
   }
 
   private observers(agg: AggregateIR, event: "create" | "update" | "delete"): void {
-    for (const o of agg.observers ?? []) {
+    for (const o of observersOf(agg)) {
       if (!o.events.includes(event) || !this.once(o)) continue;
       const site = `the observe block of '${agg.name}'`;
       if (readsUser(o.guard)) this.note(site);

@@ -5,7 +5,7 @@
 // browser context signed in at the provider's login page as the user named
 // after its role, so the LiveView mounts as it.
 //
-// `/adjusters` declares `requires currentUser.role == adjuster`: the mount admits an
+// `/adjusters` requires the role adjuster or admin: the mount admits an
 // adjuster and sends anybody else to the home page.
 
 import type { Browser, Page } from "@playwright/test";

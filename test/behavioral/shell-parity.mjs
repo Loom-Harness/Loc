@@ -72,10 +72,10 @@ export const WAIVERS = [
   {
     target: "flutter",
     kind: "landmark-diff",
-    observed: "banner\n",
+    observed: "\n",
     issue: "#6668",
     expires: "2027-01-31",
-    reason: "only the page's own actions bar is a banner; no navigation, main or sign-out in the semantics tree",
+    reason: "no banner, navigation, main or sign-out in the semantics tree",
   },
   {
     target: "heex",

@@ -170,7 +170,7 @@ export default function ProductDetail() {
               <UpdateProductDialog mutation={ update } record={ product.data! } />
     
             </div>
-            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) void deleteProduct.mutateAsync(id ?? "").then(() => { navigate("/products"); }, showRefusalToast); }} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>
+            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) void deleteProduct.mutateAsync(id ?? "").then(() => { navigate("/products"); }, showRefusalToast); }} disabled={deleteProduct.isPending} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>
           </div>
         ) }
       </>

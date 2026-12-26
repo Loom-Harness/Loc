@@ -513,6 +513,7 @@
       "path": "/api/auth/me",
       "status": 200,
       "body": {
+        "grade": null,
         "id": "<volatile:key>",
         "role": "agent"
       }
