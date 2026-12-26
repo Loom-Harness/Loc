@@ -480,8 +480,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   const systemNodes = allMembers.filter(isSystem);
   // Every top-level system-scoped declaration across the import graph folds
   // into the project's single system.  The grammar's own union decides which
-  // ones: a hand-kept list that lacks a kind drops a declaration the validator
-  // read (an `auth { … }` block, and with it the sign-in).
+  // ones, so no kind the validator reads there is left out.
   const topLevelSystemMembers = allMembers.filter((m): m is Extract<typeof m, SystemMember> =>
     isSystemMember(m),
   );
