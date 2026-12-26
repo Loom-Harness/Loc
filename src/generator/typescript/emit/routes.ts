@@ -317,9 +317,8 @@ function renderTestResetRoute(
     ? "        await db.getConnection().execute(statement);"
     : `        await db.execute(${T.sql}.raw(statement));`;
   return [
-    "  // Dev-only state reset for the emitted e2e suite — see the note on",
-    "  // `renderTestResetRoute`.  Registered only when an operator opts in by",
-    "  // name AND supplies a shared secret; never inferred from a profile.",
+    "  // Dev-only state reset for the e2e suite.  Registered only when an operator",
+    "  // opts in by name AND supplies a shared secret.",
     `  const testResetToken = process.env.${TEST_RESET_TOKEN_ENV} ?? "";`,
     `  if (process.env.${TEST_RESET_ENV} === "1" && testResetToken === "") {`,
     "    console.warn(",
@@ -1215,9 +1214,7 @@ export function renderHttpIndex(
       `    ${renderHonoBaseLogCall("internalError", `error: message, status: ${wireStatus("internal")}`)}`,
       `    return frameworkProblem(c, ${wireStatus("internal")}, ${JSON.stringify(wireFixedDetail("internal"))});`,
       "  });",
-      "  // OpenAPI 3.1 spec assembled from every sub-router's createRoute()",
-      "  // calls.  Diffed against the .NET-emitted /openapi.json by",
-      "  // the cross-platform contract check.",
+      "  // OpenAPI 3.1 document assembled from every router's createRoute() calls.",
       ...(authRequired
         ? [
             // The middleware authenticates every operation the document
