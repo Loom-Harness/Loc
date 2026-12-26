@@ -172,7 +172,7 @@ system TenantWith {
       command Chain { label: string, over: string }
       commandHandler ChainHandler(cmd: Chain): int {
         let under = Link.all(Labelled(cmd.over))
-        let top = Link.create(label: cmd.label, above: null)
+        let top = Link.create(label: cmd.label)
         for u in under { let copy = Link.create(label: "under " + cmd.label, above: top.id) }
         Chains.check(top)
         return 1
@@ -367,6 +367,11 @@ system TenantWith {
     expect(links.count).toBe(3)
     let top = links.where(l => l.label == "second").first()
     expect(links.where(l => l.label == "under second").first().above).toBe(top.id)
+    // Another tenant's caller finds none of these rows to copy.
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    CoreApi.chainHandler(label: "elsewhere", over: "first")
+    expect(CoreApi.listLinks().items.count).toBe(1)
+    expect(CoreApi.getLinkById(id: first.id)).toThrow(404)
   }
 
   test e2e "arms and loop bodies may bind one name to different rows too" against d {

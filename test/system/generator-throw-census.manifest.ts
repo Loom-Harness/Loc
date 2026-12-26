@@ -1782,7 +1782,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/platform/hono/shared/body-acts.ts#save": {
     invariant:
-      "`saves-at-exit` plans a save only for a row the body created or called an operation on, and either one leaves a result here.",
+      "The caller renders only a save with a write behind it, and a write is the row's create or an operation on it: the create is found among the save's writes, and an operation leaves a result here.",
   },
   "src/platform/hono/shared/explicit-handlers-builder.ts#buildExplicitRoutesFile": {
     invariant:
@@ -1806,6 +1806,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/handler-answer.ts#owned": {
     invariant:
       "a handler's result names an aggregate, a part of one or a projection; a workflow's rows go out through `answersRaw`",
+  },
+  "src/platform/hono/shared/handler-history.ts#saveLines": {
+    invariant:
+      "`parentFirstSaves` saves a row that a statement of the list created or changed since its last save, which `announcementPlan` records as a write of that save, or a created row a domain service was handed since, which `handedOnly` names and this function leaves out.",
   },
   "src/platform/hono/shared/paged-list-route.ts#pagedListCall": {
     invariant:
