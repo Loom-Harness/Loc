@@ -90,8 +90,8 @@ describe("scaffold body-builders — AST → printable source", () => {
 
   it("scaffoldNewForm scaffolds the create-page body", () => {
     const src = printExpr(scaffoldNewForm("Order", links, { api }));
-    expect(src).toContain("Stack(");
-    expect(src).toContain(
+    expect(src).toContain("Stack {");
+    expect(flat(src)).toContain(
       'Breadcrumbs { Anchor { "Home", to: Home() }, Anchor { plural(Order), to: Orders.List() }, Text { "New" } }',
     );
     expect(src).toContain('Heading { "Create order", level: 2 }');
@@ -116,7 +116,7 @@ describe("scaffold body-builders — AST → printable source", () => {
     // page window + sort controls and the view carries `paged: true`. The
     // whole tree is deep enough to wrap onto indented, one-entry-per-line
     // form (print-expr.ts's `wrapArgList`/`printBuilderCall`).
-    expect(src).toContain("QueryView(");
+    expect(src).toContain("QueryView {");
     expect(src).toContain("SalesApi.listOrders(");
     expect(src).toContain("paged: true,");
     expect(src).toContain("loading: Skeleton { count: 5 }");
@@ -340,10 +340,10 @@ describe("scaffoldOperations — per-operation modals", () => {
       const { model } = await parseString(withPlurals(softDeletable));
       const order = findNode(model, "Aggregate", "Order");
       const src = flat(printExpr(scaffoldOperations(order, "data", api)));
-      expect(src).toContain("OperationForm(SalesApi.restoreOrder");
-      expect(src).not.toContain("Action(data.restore");
+      expect(src).toContain("OperationForm { SalesApi.restoreOrder");
+      expect(src).not.toContain("Action { data.restore");
       // …and an ordinary operation is untouched.
-      expect(src).toContain("OperationForm(SalesApi.approveOrder");
+      expect(src).toContain("OperationForm { SalesApi.approveOrder");
     });
 
     it("an operation with parameters is never treated as a record removal", async () => {
@@ -355,8 +355,8 @@ describe("scaffoldOperations — per-operation modals", () => {
       const order = findNode(model, "Aggregate", "Order");
       const src = flat(printExpr(scaffoldOperations(order, "data", api)));
       // It needs its form — an `Action` fires with no arguments.
-      expect(src).toContain("OperationForm(SalesApi.purgeOrder");
-      expect(src).not.toContain("Action(data.purge");
+      expect(src).toContain("OperationForm { SalesApi.purgeOrder");
+      expect(src).not.toContain("Action { data.purge");
     });
   });
 });
@@ -401,8 +401,8 @@ describe("scaffold list/detail — internal & secret fields stay off the page", 
     expect(errors).toEqual([]);
     const widget = findNode(model, "Aggregate", "Widget");
     const src = printExpr(scaffoldDetails(widget, links, { api }));
-    expect(src).toContain("KeyValueRow(label(Widget.name)");
-    expect(flat(src)).toContain("KeyValueRow(label(Widget.deletedAt)");
+    expect(src).toContain("KeyValueRow { label(Widget.name)");
+    expect(flat(src)).toContain("KeyValueRow { label(Widget.deletedAt)");
     expect(src).not.toContain("tenantId");
     expect(src).not.toContain("apiKey");
   });
@@ -433,7 +433,7 @@ describe("scaffold list/detail — the optimistic-concurrency counter stays off 
     // …but not on the page
     expect(scalarColumnsForAggregate(task).map((c) => c.name)).toEqual(["title"]);
     const details = printExpr(scaffoldDetails(task, links, { api }));
-    expect(details).toContain("KeyValueRow(label(Task.title)");
+    expect(details).toContain("KeyValueRow { label(Task.title)");
     expect(details).not.toContain("RowVersion");
     expect(details).not.toContain("rowVersion");
   });
@@ -443,8 +443,8 @@ describe("scaffold list/detail — the optimistic-concurrency counter stays off 
     expect(errors).toEqual([]);
     const release = findNode(model, "Aggregate", "Release");
     expect(scalarColumnsForAggregate(release).map((c) => c.name)).toEqual(["name", "version"]);
-    expect(printExpr(scaffoldDetails(release, links, { api }))).toContain(
-      "KeyValueRow(label(Release.version)",
+    expect(flat(printExpr(scaffoldDetails(release, links, { api })))).toContain(
+      "KeyValueRow { label(Release.version)",
     );
   });
 });
@@ -473,7 +473,7 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
     const order = findNode(model, "Aggregate", "Order");
     const src = printExpr(scaffoldDetails(order, links, { api }));
     // shell: breadcrumbs / heading / by-id query
-    expect(src).toContain(
+    expect(flat(src)).toContain(
       'Breadcrumbs { Anchor { "Home", to: Home() }, Anchor { plural(Order), to: Orders.List() }, Text { "Detail" } }',
     );
     expect(src).toContain('Heading { "Order detail", level: 2 }');

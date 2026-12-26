@@ -16,7 +16,7 @@ import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
-const app = (table: string, state = "", view = "data: rows") =>
+const app = (table: string, state = "") =>
   bindUiApis(`
 system Shop {
   subdomain S {
@@ -42,15 +42,10 @@ system Shop {
 language Domain { term Product { plural: Products } }
 `);
 
-async function appFs(table: string, state = "", view?: string): Promise<string> {
-  const files = await generateSystemFiles(app(table, state, view));
+async function appFs(table: string, state = ""): Promise<string> {
+  const files = await generateSystemFiles(app(table, state));
   return [...files.entries()].find(([p]) => p.endsWith("src/App.fs"))![1];
 }
-
-/** A table over the rows of the page it was handed: without a pager of its own
- *  it reads `rows.items`, or `loom.table-paged-read` refuses it. */
-const pageFs = (table: string): Promise<string> =>
-  appFs(table.replace("rows: rows", "rows: rows.items"), "", "paged: true, data: rows");
 
 const COLS = `Column { "Name", p => p.name, sortable: true }, Column { "Qty", p => p.qty, sortable: true }`;
 
@@ -72,7 +67,7 @@ describe("feliz Table controls", () => {
   });
 
   it("renders a sortable header as a real button, not as header TEXT", async () => {
-    const fs = await pageFs(`Table { ${COLS}, rows: rows, sortKey: sortKey, sortDir: sortDir }`);
+    const fs = await appFs(`Table { ${COLS}, rows: rows, sortKey: sortKey, sortDir: sortDir }`);
     // Markup goes in the cell's children; the string-literal wrap would have
     // emitted the whole button as a label.
     expect(fs).toContain("Html.th [ prop.children [ Html.button [");
@@ -90,7 +85,7 @@ describe("feliz Table controls", () => {
   });
 
   it("sorts through a closed match over the sortable columns, comparing the FIELD", async () => {
-    const fs = await pageFs(`Table { ${COLS}, rows: rows, sortKey: sortKey, sortDir: sortDir }`);
+    const fs = await appFs(`Table { ${COLS}, rows: rows, sortKey: sortKey, sortDir: sortDir }`);
     // One arm per sortable column — an F# record cannot be indexed by the
     // runtime key, and comparing the field (not its string form) is what keeps
     // `qty` ordering numerically.
@@ -106,7 +101,7 @@ describe("feliz Table controls", () => {
   it("a column with no resolvable field contributes no sort arm", async () => {
     // `p => Money(p.qty)` is a call, not a member — there is no single row
     // property behind it, so the column stays a plain header.
-    const fs = await pageFs(
+    const fs = await appFs(
       `Table { Column { "Name", p => p.name, sortable: true }, Column { "Qty", p => Money { p.qty }, sortable: true }, ` +
         `rows: rows, sortKey: sortKey, sortDir: sortDir }`,
     );
@@ -135,7 +130,7 @@ describe("feliz Table controls", () => {
   });
 
   it("filters over the DISPLAYED columns, case-insensitively", async () => {
-    const fs = await pageFs(`Table { ${COLS}, rows: rows, filter: q }`);
+    const fs = await appFs(`Table { ${COLS}, rows: rows, filter: q }`);
     expect(fs).toContain(
       'let needle = (model.Q).Trim().ToLower() in needle = "" || ' +
         "([ string r.name; string r.qty ] |> List.exists (fun v -> v.ToLower().Contains(needle)))",
