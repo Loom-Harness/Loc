@@ -113,7 +113,7 @@ describe("named `action` declarations", () => {
             body: Stack { Text { "pick" } }
           }
           page Console(o: Order id) {
-            route: "/c/:id"
+            route: "/c/:o"
             action confirm() { }
             body: Stack {
               Action { o.confirm },

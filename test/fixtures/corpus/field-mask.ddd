@@ -106,7 +106,7 @@ system MaskedAudit {
   // field back as an unprivileged principal.
   //
   // The behavioral harness authenticates as the dev-stub principal, which
-  // carries no `unmask` permission (`test/behavioral/cases.mjs`'s DEV_CLAIMS).
+  // carries no `unmask` permission (`test/behavioral/principals.mjs`'s RUNNER_CLAIMS).
   // That is exactly the interesting side: the `unless` guard is FALSE, so every
   // read of a masked field must come back redacted while the unmasked fields on
   // the same row keep their values.  (The privileged side needs a principal

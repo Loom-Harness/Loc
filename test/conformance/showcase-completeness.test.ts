@@ -79,6 +79,10 @@ const UNION_SUPERTYPES = new Set<string>([
  * as the first guard runs reveal genuinely uncoverable kinds.
  */
 const ALLOWLIST = new Set<string>([
+  // A gateway is refused in version 1 (`loom.gateway-after-v1`).  Covered by
+  // `test/language/gateway-deployable.test.ts`.
+  "GatewayApp",
+  "GatheredPart",
   // A `frame:` clause is rendered by React with the shadcn pack only; every
   // other frontend is frozen and refuses it (`loom.target-frozen-unsupported`),
   // and `frontend-showcase-render.test.ts` renders this fixture through all of
@@ -316,6 +320,8 @@ function invokedNames(model: Model): Set<string> {
  *  visible comment for now — the `renderTimeline` WalkerTarget seam is where
  *  they fork when they port it.) */
 const SHOWCASE_EXCLUDED_PRIMITIVES: ReadonlySet<string> = new Set([
+  // Lists the apps of a gateway, and is refused with it (`loom.gateway-after-v1`).
+  "Apps",
   "ProvenanceInfo",
   "Timeline",
   // DataGrid — excluded for the same reason as `ProvenanceInfo` above, not the
