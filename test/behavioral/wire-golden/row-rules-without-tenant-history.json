@@ -215,14 +215,28 @@
       "seq": 9,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 10,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 11,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 404,
@@ -239,7 +253,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 12,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -248,7 +262,21 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/audit_entries",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/audit_entries",
+        "instance": "/api/audit_entries",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
       "method": "GET",
       "path": "/api/audit_entries",
       "status": 403,
@@ -262,7 +290,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 15,
       "method": "GET",
       "path": "/api/audit_entries",
       "status": 200,
@@ -359,7 +387,21 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/audit_entries/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/audit_entries/{id}",
+        "instance": "/api/audit_entries/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
       "method": "GET",
       "path": "/api/audit_entries/{id}",
       "status": 403,
@@ -373,7 +415,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 18,
       "method": "GET",
       "path": "/api/audit_entries/{id}",
       "status": 404,
@@ -390,7 +432,21 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/orders/{id}/history",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/orders/{id}/history",
+        "instance": "/api/orders/{id}/history",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 403,
@@ -404,7 +460,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 21,
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 200,

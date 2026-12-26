@@ -6,13 +6,13 @@
 // the per-block semantic rules:
 //   - requires a `user { … }` block (the claim shape it projects into)
 //   - a `provider:` must name a known preset
-//   - self-hosted providers (and a bare `oidc { … }`) need an `issuer`
+//   - without a `provider:`, `oidc { … }` needs an `issuer` and a `clientId`
 //   - OIDC always needs a `clientId`
 //   - every `claims:` entry must target a real `user { … }` field
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { isKnownProvider, KNOWN_PROVIDERS, lookupPreset } from "../../util/auth-providers.js";
+import { isKnownProvider, KNOWN_PROVIDERS } from "../../util/auth-providers.js";
 import { type AuthBlock, isUserBlock, type System } from "../generated/ast.js";
 
 export function checkAuthBlock(
@@ -44,24 +44,16 @@ export function checkAuthBlock(
     );
   }
 
-  // 3. Issuer + clientId resolution.  An explicit `oidc { issuer }`
-  //    always satisfies; otherwise a hosted preset supplies a fixed one.
-  const preset = provider && isKnownProvider(provider) ? lookupPreset(provider) : undefined;
-  const hasExplicitIssuer = auth.oidc?.issuer !== undefined;
-  const hasPresetIssuer = !!preset && preset.issuer !== "";
-  if (!hasExplicitIssuer && !hasPresetIssuer) {
-    accept(
-      "error",
-      diagMessage("loom.auth-missing-issuer", {
-        selfHosted: provider && preset?.requiresIssuer,
-        provider,
-      }),
-      { node: auth, property: "oidc", code: "loom.auth-missing-issuer" },
-    );
+  // 3. Issuer + clientId.  A `provider:` supplies what the model leaves out
+  //    (its own issuer, else the environment); without one both are written.
+  if (provider === undefined && auth.oidc?.issuer === undefined) {
+    accept("error", diagMessage("loom.auth-missing-issuer"), {
+      node: auth,
+      property: "oidc",
+      code: "loom.auth-missing-issuer",
+    });
   }
-
-  // clientId is always required for an OIDC client.
-  if (auth.oidc?.clientId === undefined) {
+  if (provider === undefined && auth.oidc?.clientId === undefined) {
     accept("error", diagMessage("loom.auth-missing-client-id"), {
       node: auth,
       property: "oidc",

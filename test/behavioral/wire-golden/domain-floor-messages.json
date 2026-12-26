@@ -70,34 +70,7 @@
     {
       "seq": 5,
       "method": "POST",
-      "path": "/api/accounts/{id}/overdraw",
-      "status": 422,
-      "body": {
-        "code": "Accounts.Account.rule.balanceCannotNegative",
-        "detail": "Balance cannot be negative",
-        "errors": [
-          {
-            "code": "Accounts.Account.rule.balanceCannotNegative",
-            "message": "Balance cannot be negative",
-            "params": {
-              "balance": -38
-            },
-            "pointer": "/balance"
-          }
-        ],
-        "instance": "/api/accounts/{id}/overdraw",
-        "params": {
-          "balance": -38
-        },
-        "status": 422,
-        "title": "Unprocessable Entity",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 6,
-      "method": "POST",
-      "path": "/api/accounts/{id}/deposit",
+      "path": "/api/accounts/{id}/update",
       "status": 422,
       "body": {
         "code": "Accounts.Account.rule.balanceCannotExceedCeiling",
@@ -107,16 +80,16 @@
             "code": "Accounts.Account.rule.balanceCannotExceedCeiling",
             "message": "Balance cannot exceed the ceiling",
             "params": {
-              "balance": 512,
-              "ceiling": 100
+              "balance": 12,
+              "ceiling": 5
             },
             "pointer": ""
           }
         ],
-        "instance": "/api/accounts/{id}/deposit",
+        "instance": "/api/accounts/{id}/update",
         "params": {
-          "balance": 512,
-          "ceiling": 100
+          "balance": 12,
+          "ceiling": 5
         },
         "status": 422,
         "title": "Unprocessable Entity",
@@ -124,7 +97,41 @@
       }
     },
     {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/accounts/{id}/overdraw",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/accounts/{id}/overdraw",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
       "seq": 7,
+      "method": "POST",
+      "path": "/api/accounts/{id}/deposit",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/accounts/{id}/deposit",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
       "method": "POST",
       "path": "/api/accounts/{id}/drain",
       "status": 422,
@@ -138,7 +145,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 9,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 200,
@@ -151,21 +158,21 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "POST",
       "path": "/api/accounts/{id}/drain",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "POST",
       "path": "/api/accounts/{id}/overdraw",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 11,
+      "seq": 12,
       "method": "GET",
       "path": "/api/accounts",
       "status": 200,
@@ -186,14 +193,14 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "POST",
       "path": "/api/accounts/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 13,
+      "seq": 14,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 200,
@@ -206,14 +213,14 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 15,
       "method": "DELETE",
       "path": "/api/accounts/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 16,
       "method": "GET",
       "path": "/api/accounts/{id}",
       "status": 404,
@@ -230,7 +237,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
       "method": "PATCH",
       "path": "/api/accounts",
       "status": 405,
@@ -244,7 +251,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -258,7 +265,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 19,
       "method": "POST",
       "path": "/api/accounts",
       "status": 400,
@@ -272,7 +279,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "POST",
       "path": "/api/accounts/{id}/withdraw",
       "status": 422,

@@ -602,14 +602,28 @@
       "seq": 52,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 53,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 54,
       "method": "POST",
       "path": "/api/reports/{id}/rename",
       "status": 422,
@@ -630,7 +644,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 55,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -639,7 +653,21 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/desk/import",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/desk/import",
+        "instance": "/api/desk/import",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 57,
       "method": "POST",
       "path": "/api/desk/import",
       "status": 403,
@@ -653,14 +681,28 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 58,
       "method": "POST",
       "path": "/api/desk/import",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 57,
+      "seq": 59,
+      "method": "POST",
+      "path": "/api/desk/stamp",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/desk/stamp",
+        "instance": "/api/desk/stamp",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 60,
       "method": "POST",
       "path": "/api/desk/stamp",
       "status": 403,
@@ -674,14 +716,28 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 61,
       "method": "POST",
       "path": "/api/desk/stamp",
       "status": 200,
       "body": "stamped ladder"
     },
     {
-      "seq": 59,
+      "seq": 62,
+      "method": "POST",
+      "path": "/api/workflows/submit",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/workflows/submit",
+        "instance": "/api/workflows/submit",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 63,
       "method": "POST",
       "path": "/api/workflows/submit",
       "status": 403,
@@ -695,14 +751,28 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 64,
       "method": "POST",
       "path": "/api/workflows/submit",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 61,
+      "seq": 65,
+      "method": "POST",
+      "path": "/api/workflows/bulk",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/workflows/bulk",
+        "instance": "/api/workflows/bulk",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 66,
       "method": "POST",
       "path": "/api/workflows/bulk",
       "status": 403,
@@ -716,14 +786,14 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 67,
       "method": "POST",
       "path": "/api/workflows/bulk",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 63,
+      "seq": 68,
       "method": "POST",
       "path": "/api/reports",
       "status": 201,
@@ -732,7 +802,21 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 69,
+      "method": "POST",
+      "path": "/api/reports/{id}/rename",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/reports/{id}/rename",
+        "instance": "/api/reports/{id}/rename",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 70,
       "method": "POST",
       "path": "/api/reports/{id}/rename",
       "status": 403,
@@ -746,14 +830,14 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 71,
       "method": "POST",
       "path": "/api/reports/{id}/rename",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 66,
+      "seq": 72,
       "method": "POST",
       "path": "/api/reports",
       "status": 201,
@@ -762,7 +846,21 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 73,
+      "method": "POST",
+      "path": "/api/reports/{id}/close",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/reports/{id}/close",
+        "instance": "/api/reports/{id}/close",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 74,
       "method": "POST",
       "path": "/api/reports/{id}/close",
       "status": 403,
@@ -776,7 +874,7 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 75,
       "method": "POST",
       "path": "/api/reports/{id}/close",
       "status": 204,
