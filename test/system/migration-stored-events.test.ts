@@ -123,6 +123,33 @@ describe("the stored-event gate", () => {
     await expect(record(await v1Chain(), gone, "drop", true)).resolves.toBeDefined();
   });
 
+  it("refuses a renamed aggregate whose history no table step takes along", async () => {
+    // No event names the aggregate, so only the stream's own name tells.
+    const plain = "event Deposited { amount: int }";
+    const chain = await record(EMPTY_CHAIN, model(plain), "initial");
+    const renamed = model(plain).replace("aggregate Account", "aggregate Wallet");
+    await expect(record(chain, renamed, "rename")).rejects.toMatchObject({
+      code: "loom.migration-stored-event",
+      message: expect.stringContaining("`Account -> <new name>`"),
+    });
+    const step = `${renamed}\nmigration "wallet" { Account -> Wallet }`;
+    const next = await record(chain, step, "rename");
+    expect(JSON.stringify(next.entries.at(-1))).toContain('"eventStreams":["Wallet"]');
+    // Recorded, the step says nothing any more.
+    await expect(record(next, step, "again")).resolves.toEqual(next);
+  });
+
+  it("does not judge a chain recorded before it kept the streams' names", async () => {
+    const plain = "event Deposited { amount: int }";
+    const chain = await record(EMPTY_CHAIN, model(plain), "initial");
+    const old = JSON.parse(JSON.stringify(chain), (k, v) =>
+      k === "eventStreams" ? undefined : v,
+    ) as MigrationChain;
+    const status = migrationStatus(await buildLoomModel(model(plain)), old);
+    const ledger = status.modules.find((m) => m.module === "Ledger");
+    expect(ledger).toMatchObject({ unrecordedSteps: 0, destructive: false });
+  });
+
   it("records a compatible change with no migration file, then holds later ones to it", async () => {
     const added = `event Deposited { account: Account id, amount: int, note: Note, via: Channel, ref: string?, source: string = "web" }`;
     const before = await v1Chain();

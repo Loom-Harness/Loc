@@ -1,0 +1,57 @@
+{
+  "title": "a listener of an event an anonymous request raised runs as the system principal",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "An anonymous request has no principal to carry on the event. The listener still runs as the system principal, with no tenant, over the outbox and in process.",
+  "apiCaller": {
+    "//": "The fixture drives the listeners of an anonymously raised event; the other CRUD routes are driven by other fixtures.",
+    "uncalled": {
+      "route:GET /api/requests/{id}": "getById",
+      "route:GET /api/entries/{id}": "getById",
+      "route:GET /api/requests": "autoFindAll"
+    }
+  },
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "//": "Only the system principal writes an entry and an organisation: both harness principals are refused, and neither gate reads a row, so each answers before any load.",
+    "seed": {
+      "path": "/api/requests",
+      "body": {
+        "who": "ladder"
+      }
+    },
+    "gated": [
+      {
+        "label": "a caller cannot create an entry",
+        "method": "POST",
+        "path": "/api/entries",
+        "body": {
+          "who": "manual"
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": 401,
+      "unauthorized": 403,
+      "authorized": 403
+    }
+  },
+  "authzGate": {
+    "create POST /api/requests": "admitsEveryCaller",
+    "getById GET /api/requests/{id}": "admitsEveryCaller",
+    "find GET /api/requests": "admitsEveryCaller",
+    "getById GET /api/entries/{id}": "admitsEveryCaller",
+    "find GET /api/entries": "admitsEveryCaller",
+    "explicitHandler GET /api/requests/{id}": "admitsEveryCaller",
+    "explicitHandler GET /api/entries/{id}": "admitsEveryCaller",
+    "explicitHandler GET /api/requests": "admitsEveryCaller",
+    "explicitHandler GET /api/entries": "admitsEveryCaller"
+  }
+}

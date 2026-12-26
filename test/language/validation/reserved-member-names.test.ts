@@ -1,6 +1,6 @@
-// `loom.reserved-member-name` (D-TARGET-RESERVED-NAMES) — `constructor` and
-// `__proto__` are members of every JavaScript object, so no model member may take
-// them.  Refused alike on every platform; names that only look close are admitted.
+// `loom.reserved-member-name` (D-TARGET-RESERVED-NAMES) — `constructor`,
+// `__proto__`, `toString` and their siblings are members of every JavaScript
+// object, so no model member may take them.  Refused alike on every platform; names that only look close are admitted.
 
 import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/index.js";
@@ -44,7 +44,16 @@ const RECORDS: Record<string, (n: string) => string> = {
 };
 
 describe("validator: loom.reserved-member-name", () => {
-  for (const name of ["constructor", "__proto__"]) {
+  for (const name of [
+    "constructor",
+    "__proto__",
+    "toString",
+    "valueOf",
+    "hasOwnProperty",
+    "toLocaleString",
+    "isPrototypeOf",
+    "propertyIsEnumerable",
+  ]) {
     for (const [subject, member] of Object.entries(positions(name)))
       it(`refuses ${subject}`, async () => {
         expect(await refused(model(`    ${member}`))).toEqual([subject]);

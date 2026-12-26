@@ -1,4 +1,9 @@
-// The tables the generated runtime owns — one spelling for every backend.
+// The tables the generated runtime owns, in the frozen backends' spelling.
+//
+// These `_` names do not apply to node: a node deployable keeps its system
+// tables in its own schema under a `__` prefix (`__outbox`, …), which
+// `systemTablesOf` (`src/ir/plan/system-tables.ts`) answers per deployable
+// (`docs/migrations.md` → "System tables").
 //
 // Generated code carries no tool name (docs/decisions/D-NO-TOOL-NAME.md).  A
 // runtime-owned table takes the reserved `_` prefix; a user declaration whose
@@ -8,7 +13,7 @@
 // read the names from here; `test/system/runtime-table-name-census.test.ts`
 // refuses a spelled-out copy anywhere else in `src/`.
 
-/** The runtime tables, by role. */
+/** The runtime tables, by role (the frozen backends' names). */
 export const RUNTIME_TABLES = {
   /** The transactional outbox (one per module carrying a durable channel). */
   outbox: "_outbox",

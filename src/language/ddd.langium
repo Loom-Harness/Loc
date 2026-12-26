@@ -3354,7 +3354,12 @@ IdRef:
 // The `permissions { ... }` block keeps the keyword form because the
 // surrounding `module { ... }` context disambiguates.
 NameRef:
-    name=Name;
+    name=HeadName;
+
+// `AuditEntry` heads a read of the built-in audit store (`AuditEntry.all()`)
+// as any aggregate's name heads its reads; the word is a type keyword.
+HeadName returns string:
+    Name | 'AuditEntry';
 
 
 // ---------------------------------------------------------------------------

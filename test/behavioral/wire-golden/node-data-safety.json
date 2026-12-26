@@ -21,8 +21,10 @@
         "edge": true,
         "id": "<volatile:key>",
         "kind": "Join",
+        "low": false,
         "note": "b",
         "other": "a",
+        "rank": null,
         "rowVersion": 1
       }
     },
@@ -36,8 +38,10 @@
         "edge": true,
         "id": "<volatile:key>",
         "kind": "Join",
+        "low": false,
         "note": "b",
         "other": "a",
+        "rank": null,
         "rowVersion": 1
       }
     },
@@ -60,8 +64,10 @@
         "edge": false,
         "id": "<volatile:key>",
         "kind": "Action",
+        "low": false,
         "note": "b",
         "other": null,
+        "rank": null,
         "rowVersion": 1
       }
     },
@@ -75,13 +81,279 @@
         "edge": false,
         "id": "<volatile:key>",
         "kind": "Action",
+        "low": false,
         "note": "b",
         "other": null,
+        "rank": null,
         "rowVersion": 1
       }
     },
     {
       "seq": 6,
+      "method": "POST",
+      "path": "/api/stages",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/stages/{id}",
+      "status": 200,
+      "body": {
+        "after": false,
+        "edge": true,
+        "id": "<volatile:key>",
+        "kind": "Start",
+        "low": false,
+        "note": null,
+        "other": null,
+        "rank": null,
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/stages",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/stages/{id}",
+      "status": 200,
+      "body": {
+        "after": false,
+        "edge": true,
+        "id": "<volatile:key>",
+        "kind": "Start",
+        "low": true,
+        "note": null,
+        "other": null,
+        "rank": 4,
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/stages",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/stages",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/projections/listed",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "after": false,
+            "edge": true,
+            "id": "<volatile:key>",
+            "kind": "Join",
+            "low": false,
+            "note": "listed",
+            "other": null,
+            "rank": null,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/listed_stages",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "after": false,
+            "edge": true,
+            "id": "<volatile:key>",
+            "kind": "Join",
+            "low": false,
+            "note": "listed",
+            "other": null,
+            "rank": null,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/stages",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/stages/{id}/pair",
+      "status": 409,
+      "body": {
+        "code": "problem.state-gate",
+        "detail": "operation 'pair' is not allowed in the current state of Stage.",
+        "instance": "/api/stages/{id}/pair",
+        "params": {
+          "type": "Core.Stage"
+        },
+        "status": 409,
+        "title": "Disallowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/stages",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/stages/{id}/pair",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/stages/{id}",
+      "status": 200,
+      "body": {
+        "after": true,
+        "edge": true,
+        "id": "<volatile:key>",
+        "kind": "Join",
+        "low": false,
+        "note": "paired",
+        "other": "pair",
+        "rank": null,
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/dials",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/adjust",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/dials/{id}",
+      "status": 200,
+      "body": {
+        "at": 8,
+        "id": "<volatile:key>",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/adjust",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/dials/{id}",
+      "status": 200,
+      "body": {
+        "at": 2,
+        "id": "<volatile:key>",
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/dials/{id}/turn",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/dials",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "at": 4,
+            "id": "<volatile:key>",
+            "rowVersion": 4
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/preview",
+      "status": 200,
+      "body": 3
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/preview",
+      "status": 200,
+      "body": -2
+    },
+    {
+      "seq": 28,
       "method": "POST",
       "path": "/api/profiles",
       "status": 201,
@@ -90,7 +362,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 29,
       "method": "POST",
       "path": "/api/articles",
       "status": 201,
@@ -99,21 +371,21 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 30,
       "method": "POST",
       "path": "/api/articles/{id}/favorite",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 9,
+      "seq": 31,
       "method": "POST",
       "path": "/api/articles/{id}/favorite",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 10,
+      "seq": 32,
       "method": "GET",
       "path": "/api/articles/{id}",
       "status": 200,
@@ -127,7 +399,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 33,
       "method": "POST",
       "path": "/api/profiles",
       "status": 201,
@@ -136,7 +408,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 34,
       "method": "POST",
       "path": "/api/articles",
       "status": 201,
@@ -145,7 +417,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 35,
       "method": "GET",
       "path": "/api/articles/{id}",
       "status": 200,
@@ -159,14 +431,14 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 36,
       "method": "POST",
       "path": "/api/articles/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 37,
       "method": "GET",
       "path": "/api/articles/{id}",
       "status": 200,
@@ -180,7 +452,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 38,
       "method": "POST",
       "path": "/api/accounts",
       "status": 201,
@@ -189,21 +461,21 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 39,
       "method": "POST",
       "path": "/api/accounts/{id}/pay",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 18,
+      "seq": 40,
       "method": "POST",
       "path": "/api/accounts/{id}/pay",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 19,
+      "seq": 41,
       "method": "GET",
       "path": "/api/projections/totals/{id}",
       "status": 200,
@@ -215,7 +487,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 42,
       "method": "POST",
       "path": "/api/accounts",
       "status": 201,
@@ -224,7 +496,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 43,
       "method": "POST",
       "path": "/api/sources",
       "status": 201,
@@ -233,21 +505,21 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 44,
       "method": "POST",
       "path": "/api/sources/{id}/hit",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 23,
+      "seq": 45,
       "method": "POST",
       "path": "/api/sources/{id}/hit",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 24,
+      "seq": 46,
       "method": "GET",
       "path": "/api/projections/last/{id}",
       "status": 200,
@@ -265,7 +537,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 47,
       "method": "POST",
       "path": "/api/seeds",
       "status": 201,
@@ -274,7 +546,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 48,
       "method": "POST",
       "path": "/api/seeds",
       "status": 201,
@@ -283,7 +555,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 49,
       "method": "POST",
       "path": "/api/triggers",
       "status": 201,
@@ -292,14 +564,14 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 50,
       "method": "POST",
       "path": "/api/triggers/{id}/ask",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 29,
+      "seq": 51,
       "method": "GET",
       "path": "/api/batches",
       "status": 200,
@@ -318,7 +590,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 52,
       "method": "GET",
       "path": "/api/lines",
       "status": 200,
@@ -344,7 +616,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 53,
       "method": "POST",
       "path": "/api/flats",
       "status": 201,
@@ -353,14 +625,14 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 54,
       "method": "POST",
       "path": "/api/flats/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 33,
+      "seq": 55,
       "method": "GET",
       "path": "/api/flats/{id}",
       "status": 200,
@@ -373,7 +645,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 56,
       "method": "GET",
       "path": "/api/flats",
       "status": 200,
@@ -394,7 +666,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 57,
       "method": "GET",
       "path": "/api/units/{id}",
       "status": 200,
@@ -408,7 +680,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 58,
       "method": "GET",
       "path": "/api/units",
       "status": 200,
@@ -430,14 +702,14 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 59,
       "method": "DELETE",
       "path": "/api/flats/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 38,
+      "seq": 60,
       "method": "GET",
       "path": "/api/flats/{id}",
       "status": 404,
@@ -454,7 +726,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 61,
       "method": "PATCH",
       "path": "/api/stages",
       "status": 405,
@@ -468,7 +740,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 62,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -482,7 +754,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 63,
       "method": "POST",
       "path": "/api/stages",
       "status": 400,
@@ -496,7 +768,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 64,
       "method": "GET",
       "path": "/api/projections/totals/{id}",
       "status": 404,
@@ -510,7 +782,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 65,
       "method": "GET",
       "path": "/api/projections/last/{id}",
       "status": 404,
@@ -524,16 +796,16 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 66,
       "method": "POST",
-      "path": "/api/triggers/{id}/ask",
+      "path": "/api/stages/{id}/pair",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Trigger {id} not found",
-        "instance": "/api/triggers/{id}/ask",
+        "detail": "Stage {id} not found",
+        "instance": "/api/stages/{id}/pair",
         "params": {
-          "type": "Core.Trigger"
+          "type": "Core.Stage"
         },
         "status": 404,
         "title": "Not Found",
@@ -541,16 +813,16 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 67,
       "method": "POST",
-      "path": "/api/triggers/{id}/ask",
+      "path": "/api/stages/{id}/pair",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Trigger {id} not found",
-        "instance": "/api/triggers/{id}/ask",
+        "detail": "Stage {id} not found",
+        "instance": "/api/stages/{id}/pair",
         "params": {
-          "type": "Core.Trigger"
+          "type": "Core.Stage"
         },
         "status": 404,
         "title": "Not Found",
@@ -558,16 +830,16 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 68,
       "method": "POST",
-      "path": "/api/triggers/{id}/ask",
+      "path": "/api/stages/{id}/pair",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Trigger {id} not found",
-        "instance": "/api/triggers/{id}/ask",
+        "detail": "Stage {id} not found",
+        "instance": "/api/stages/{id}/pair",
         "params": {
-          "type": "Core.Trigger"
+          "type": "Core.Stage"
         },
         "status": 404,
         "title": "Not Found",
@@ -575,9 +847,9 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 69,
       "method": "POST",
-      "path": "/api/articles/{id}/favorite",
+      "path": "/api/dials/{id}/turn",
       "status": 422,
       "body": {
         "code": "problem.field-invalid",
@@ -585,11 +857,11 @@
         "errors": [
           {
             "code": "field.missing",
-            "message": "by is required",
-            "pointer": "/by"
+            "message": "to is required",
+            "pointer": "/to"
           }
         ],
-        "instance": "/api/articles/{id}/favorite",
+        "instance": "/api/dials/{id}/turn",
         "status": 422,
         "title": "Validation failed",
         "type": "about:blank"

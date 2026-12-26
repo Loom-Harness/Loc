@@ -1,0 +1,105 @@
+{
+  "title": "a listener of an event an anonymous request raised runs as the system principal",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "An anonymous request has no principal to carry on the event. The listener still runs as the system principal, with no tenant, over the outbox and in process.",
+  "apiCaller": {
+    "//": "The fixture drives the listeners of an anonymously raised event; the other CRUD routes are driven by other fixtures.",
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "getById",
+      "route:GET /api/requests/{id}": "getById",
+      "route:GET /api/entries/{id}": "getById",
+      "route:GET /api/orgs": "autoFindAll",
+      "route:GET /api/requests": "autoFindAll",
+      "route:GET /api/bookings/{id}": "getById",
+      "route:POST /api/bookings": "create",
+      "route:POST /api/bookings/{id}/update": "crudishUpdate",
+      "route:DELETE /api/bookings/{id}": "destroy"
+    }
+  },
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "//": "Only the system principal writes an entry and an organisation: both harness principals are refused, and neither gate reads a row, so each answers before any load.",
+    "seed": {
+      "path": "/api/requests",
+      "body": {
+        "org": "00000000-0000-4000-8000-0000000000a1",
+        "who": "ladder"
+      }
+    },
+    "gated": [
+      {
+        "label": "a caller cannot create an entry",
+        "method": "POST",
+        "path": "/api/entries",
+        "body": {
+          "who": "manual"
+        }
+      },
+      {
+        "label": "a caller cannot create a tenant",
+        "method": "POST",
+        "path": "/api/orgs",
+        "body": {
+          "name": "manual"
+        }
+      },
+      {
+        "label": "a caller cannot update a tenant",
+        "method": "POST",
+        "path": "/api/orgs/{id}/update",
+        "body": {
+          "name": "renamed"
+        }
+      },
+      {
+        "label": "a caller cannot delete a tenant",
+        "method": "DELETE",
+        "path": "/api/orgs/{id}"
+      }
+    ],
+    "arms": {
+      "anonymous": 401,
+      "unauthorized": 403,
+      "authorized": 403
+    }
+  },
+  "authzGate": {
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/requests": "admitsEveryCaller",
+    "getById GET /api/requests/{id}": "admitsEveryCaller",
+    "find GET /api/requests": "admitsEveryCaller",
+    "getById GET /api/entries/{id}": "admitsEveryCaller",
+    "find GET /api/entries": "admitsEveryCaller",
+    "create POST /api/bookings": "sharedTenancyIdentity",
+    "getById GET /api/bookings/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/bookings/{id}": "sharedTenancyIdentity",
+    "operation POST /api/bookings/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/bookings": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/requests/{id}": "admitsEveryCaller",
+    "explicitHandler GET /api/entries/{id}": "admitsEveryCaller",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/requests": "admitsEveryCaller",
+    "explicitHandler GET /api/entries": "admitsEveryCaller",
+    "explicitHandler GET /api/bookings/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/bookings/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/bookings/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/bookings": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 1,
+      "why": "the seed row (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

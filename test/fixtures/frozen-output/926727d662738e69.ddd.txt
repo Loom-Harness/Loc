@@ -5,7 +5,7 @@ system Shop {
     aggregate Product is optimisticallyConcurrent, has crud {
       label: string
       kind: Kind
-      toString: string
+      hashCode: string
       runtimeType: string
     }
   } }

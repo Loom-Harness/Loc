@@ -27,7 +27,7 @@ system Shop {
     aggregate Product has crud {
       label: string
       kind: Kind
-      toString: string
+      hashCode: string
       runtimeType: string
     }
   } }
@@ -144,9 +144,9 @@ describe("flutter — Dart-reserved names in state / params / locals / binders",
 
   it("respells Object-member wire fields, keeping the JSON key", async () => {
     const models = (await generateSystemFiles(SYS)).get("app/lib/models.dart")!;
-    expect(models).toContain("  final String toString_;");
-    expect(models).toContain("toString_: json['toString'] as String,");
+    expect(models).toContain("  final String hashCode_;");
+    expect(models).toContain("hashCode_: json['hashCode'] as String,");
     expect(models).toContain("'runtimeType': runtimeType_,");
-    expect(models).not.toMatch(/final String toString;/);
+    expect(models).not.toMatch(/final String hashCode;/);
   });
 });

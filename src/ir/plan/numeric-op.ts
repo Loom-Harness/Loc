@@ -12,8 +12,7 @@
 // The rules this module encodes are the language's:
 //   - `docs/language.md` "Comparing a nullable money or decimal": an equality
 //     is null-safe (both absent are equal, one absent is unequal), and an
-//     ordering with an absent side is false — for `money?` / `decimal?`, and a
-//     nullable `int?` / `long?` against a `decimal`.
+//     ordering with an absent side is false, whatever the numeric types.
 //   - RS-37: `decimal` arithmetic is exact.
 //   - The typing pass's `arithmetic` (src/language/typing/elaborate.ts):
 //     `money ± money`, `money × scalar` in either order, `money / scalar`.
@@ -48,8 +47,8 @@ export type NumericOpPlan =
       readonly left: NumericOperand;
       readonly right: NumericOperand;
     }
-  /** `<` `<=` `>` `>=` where a side may be absent and a side is money or
-   *  decimal: an absent side answers false. */
+  /** `<` `<=` `>` `>=` between numbers where a side may be absent: an absent
+   *  side answers false. */
   | {
       readonly kind: "absent-ordering";
       readonly left: NumericOperand;
@@ -137,17 +136,15 @@ export function numericOpPlan(e: BinaryExpr): NumericOpPlan {
   if (left.family === undefined || right.family === undefined) return { kind: "native" };
   const decimalFamily = (o: NumericOperand) => o.family === "money" || o.family === "decimal";
   const comparison = ORDERING.has(e.op) || EQUALITY.has(e.op);
-  if (
-    comparison &&
-    (left.optional || right.optional) &&
-    (decimalFamily(left) || decimalFamily(right))
-  ) {
-    return { kind: ORDERING.has(e.op) ? "absent-ordering" : "absent-equality", left, right };
+  if (left.optional || right.optional) {
+    if (ORDERING.has(e.op)) return { kind: "absent-ordering", left, right };
+    // An equality of integers is null-safe in every host.  Arithmetic ignores
+    // optionality: an operand a null test narrowed keeps its `T?` stamp.
+    if (comparison)
+      return decimalFamily(left) || decimalFamily(right)
+        ? { kind: "absent-equality", left, right }
+        : { kind: "native" };
   }
-  // A comparison with an absent integral side and no money/decimal keeps the
-  // host's own null semantics.  Arithmetic ignores optionality: an operand a
-  // null test narrowed keeps its `T?` stamp.
-  if (comparison && (left.optional || right.optional)) return { kind: "native" };
   if (left.family === "money" || right.family === "money") {
     const lift =
       left.family === "money" && right.family === "money"

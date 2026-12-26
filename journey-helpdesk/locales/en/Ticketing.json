@@ -1,7 +1,7 @@
 {
   "Customer.rule.emailContain": "email must contain @",
-  "Ticket.rule.alreadyTagged": "already tagged",
-  "Ticket.rule.assignTicketBeforeResolving": "assign the ticket before resolving",
-  "Ticket.rule.commentBodyRequired": "comment body is required",
-  "Ticket.rule.subjectRequired": "subject is required"
+  "Ticket.comment.rule.commentBodyRequired": "comment body is required",
+  "Ticket.resolve.rule.assignTicketBeforeResolving": "assign the ticket before resolving",
+  "Ticket.rule.subjectRequired": "subject is required",
+  "Ticket.tag.rule.alreadyTagged": "already tagged"
 }

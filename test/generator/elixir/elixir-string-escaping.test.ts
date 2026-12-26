@@ -50,7 +50,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 // rule's message.
 const HOSTILE_TEXT = new Map([
   ["Catalog.Product.rule.nameNotSafe", "bad #{:erlang.halt()} name"],
-  ["Catalog.Product.rule.restockAmountMin", "at least 1 - #{System.halt(1)}"],
+  ["Catalog.Product.restock.rule.restockAmountMin", "at least 1 - #{System.halt(1)}"],
 ]);
 const HOSTILE_VO_TEXT = new Map([
   ["Catalog.Label.rule.labelLength", "short #{:erlang.halt(1)} label"],

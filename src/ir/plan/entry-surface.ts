@@ -55,7 +55,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../types/projection.js";
-import { type ApiOperationIR, aggregateSegment, servedOperations } from "../util/api-surface.js";
+import { type ApiOperationIR, aggregateSegment } from "../util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../util/channels.js";
 import { commandedOperation, type HandlerAction, handlerAction } from "../util/handler-action.js";
@@ -91,7 +91,7 @@ import {
 } from "./gate-ladder.js";
 import type { EntryMasks, MaskPoint } from "./mask-points.js";
 import { announcedReadModels } from "./read-model-notices.js";
-import { contextOperations } from "./repo-polymorphic.js";
+import { mountedOperations } from "./repo-polymorphic.js";
 import { resolveRoute } from "./route-handler.js";
 import {
   aggregateRouteTargets,
@@ -832,7 +832,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
     // stays: the slot is served, and its masks and row scopes are still owed.
     const mounted = !live || ctx.derivedSurface !== "unmounted";
     // Aggregate routes: every hosted context mounts its derived operations.
-    for (const op of servedOperations(contextOperations(ctx))) {
+    for (const op of mountedOperations(ctx)) {
       const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
       http(op.kind, op.method, op.path, {
         tenancy: agg && tenancyOn ? classifyTenantStance(agg, sys) : "none",

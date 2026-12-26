@@ -12,7 +12,7 @@ import { expectReach } from "../_helpers/census-reach.js";
 
 const ROOT = path.resolve(__dirname, "../..");
 const DERIVATION =
-  /\b(derive(Context|Aggregate|PolymorphicRead)Operations|contextOperations|polymorphicReadOperations|frozenContractOperations)\(/;
+  /\b(derive(Context|Aggregate|PolymorphicRead)Operations|contextOperations|mountedOperations|polymorphicReadOperations|frozenContractOperations)\(/;
 
 /** Frozen emitters keep reading it; they are not this list's subject. */
 const FROZEN = /^src\/generator\/(dotnet|java|python|elixir)\//;

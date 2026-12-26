@@ -16,6 +16,8 @@
 //   op         an operation / create / ...   humanize(member)
 //   value      an enum value                 humanize(member)
 //   rule       a declared rule               sentence(member) — "Name required"
+//              A `precondition` of an aggregate action names the action too:
+//              <Ctx>.<Type>.<action>.rule.<member>.
 //   message    a declared error's message    humanize(Type)
 //
 // The fixed facet segment keeps a member from ever colliding with another
@@ -52,6 +54,9 @@ export interface ModelTextRef {
   readonly type: string;
   readonly facet: ModelTextFacet;
   readonly member?: string;
+  /** The aggregate action a `rule` is a precondition of; `undefined` for a rule
+   *  of the type itself. */
+  readonly action?: string;
 }
 
 /** A resolved identity key with its English default. */
@@ -69,10 +74,11 @@ const MEMBER_FACETS: ReadonlySet<ModelTextFacet> = new Set([
   "rule",
 ]);
 
-/** The catalog key of a model fact: `<Ctx>.<Type>.<facet>[.<member>]`. */
+/** The catalog key of a model fact: `<Ctx>.<Type>[.<action>].<facet>[.<member>]`. */
 export function modelTextKey(ref: ModelTextRef): string {
   const ns = ref.ctx ?? SYSTEM_TEXT_NS;
-  const base = `${ns}.${ref.type}.${ref.facet}`;
+  const type = ref.action === undefined ? ref.type : `${ref.type}.${ref.action}`;
+  const base = `${ns}.${type}.${ref.facet}`;
   if (!MEMBER_FACETS.has(ref.facet)) return base;
   if (ref.member === undefined)
     throw new Error(`model-text-key: facet "${ref.facet}" needs a member`);
@@ -138,8 +144,10 @@ export function modelTextEntry(ref: ModelTextRef): ModelTextEntry {
  *  the same shape check the constructor applies. */
 export function modelTextRefOfKey(key: string): ModelTextRef {
   if (!isModelTextKey(key)) throw new Error(`model-text-key: "${key}" is not an identity key`);
-  const [ns, type, facet, member] = key.split(".") as [string, string, string, string | undefined];
+  const parts = key.split(".");
+  const [ns, type, facet, member] = parts as [string, string, string, string | undefined];
   const ctx = ns === SYSTEM_TEXT_NS ? undefined : ns;
+  if (parts.length === 5) return { ctx, type, facet: "rule", action: facet, member: parts[4]! };
   if (facet === "name") {
     return { ctx, type, facet: key.endsWith(".one") ? "name.one" : "name.other" };
   }
@@ -152,11 +160,13 @@ export function modelTextDefaultOfKey(key: string): string {
 }
 
 /** True when `key` is a model-identity key (as opposed to a page-scoped
- *  content-hash key or a `chrome.*` key) — i.e. its third segment is a facet. */
+ *  content-hash key or a `chrome.*` key) — i.e. its third segment is a facet, or
+ *  names the action of a five-segment `rule` key. */
 export function isModelTextKey(key: string): boolean {
   const parts = key.split(".");
   if (parts.length < 3) return false;
   const facet = parts[2]!;
+  if (parts.length === 5) return parts[3] === "rule";
   if (facet === "name") return parts.length === 4 && (parts[3] === "one" || parts[3] === "other");
   if (facet === "message") return parts.length === 3;
   return MEMBER_FACETS.has(facet as ModelTextFacet) && parts.length === 4;

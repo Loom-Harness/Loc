@@ -24,11 +24,27 @@ export function renderEffectKeys(): string {
   const createHash = ref(tsNamed("node:crypto", "createHash"));
   const randomUUID = ref(tsNamed("node:crypto", "randomUUID"));
   const context = refType(tsNamed(NODE_MODULES.wire, "AnswerContext"));
+  const storage = ref(tsNamed("node:async_hooks", "AsyncLocalStorage"));
   // `kind:<digest of the parts>` as source: the prefix is a literal, the rest a call.
   const base = (kind: KeyedBase): string =>
     `\`${effectKeyBase(kind, { handler: "handler", caller: "callerDigest(c)", id: "id" }, (parts) => `\${digest(JSON.stringify([${parts.join(", ")}]))}`)}\``;
   return lines(
     "// Auto-generated — what the effect keys of a running body start with.",
+    "",
+    `const sent = new ${storage}<string>();`,
+    "",
+    "/** Run a started body under `key`, the effect key of the send that reached it.",
+    " *  The wait opens an async context of its own, so a key scope the body begins",
+    " *  ends with it and leaves the sender's as it was. */",
+    "export async function runSent<T>(key: string, body: () => Promise<T>): Promise<T> {",
+    "  await undefined;",
+    "  return sent.run(key, body);",
+    "}",
+    "",
+    "/** The key of the send that reached the running body. */",
+    "export function sentKeyBase(): string | undefined {",
+    "  return sent.getStore();",
+    "}",
     "",
     "function digest(text: string): string {",
     `  return ${createHash}("sha256").update(text).digest("hex");`,

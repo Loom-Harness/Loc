@@ -87,6 +87,7 @@ import type {
   DeployableIR,
   ExprIR,
   SystemIR,
+  TypeIR,
   UiIR,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
@@ -754,6 +755,36 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/projection/${p.name}`,
           origin: p.origin,
         })),
+  },
+  "match:namedUnion@body": {
+    label: "a `match` on a value of a named union",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      const check = (
+        m: { readonly subject?: ExprIR; readonly subjectType?: TypeIR },
+        source: string,
+      ): void => {
+        const declared = m.subject?.kind === "ref" ? m.subject.type : undefined;
+        if (declared?.kind !== "entity" || m.subjectType?.kind !== "union") return;
+        uses.push({
+          what: `'${source}' (\`match\` on a '${declared.name}')`,
+          source,
+          origin: undefined,
+        });
+      };
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (expr.kind === "match") check(expr, source);
+      });
+      eachContextBody(ctx, {}, (body) => {
+        if (body.form !== "workflow") return;
+        for (const top of body.stmts) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind === "variant-match") check(st, body.source);
+          });
+        }
+      });
+      return uses;
+    },
   },
   "match:okArm@ui": {
     label: "an `Ok => …` arm on an operation that returns nothing",

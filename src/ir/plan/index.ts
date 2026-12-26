@@ -291,6 +291,7 @@ export {
 export { domainFindShape } from "./repo-find-shape.js";
 export {
   contextOperations,
+  mountedOperations,
   type PolymorphicReadGate,
   polymorphicReadGates,
   polymorphicReadMasked,

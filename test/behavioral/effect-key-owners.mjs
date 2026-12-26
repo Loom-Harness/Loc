@@ -169,6 +169,25 @@ export async function run() {
     check("port: another caller's request, and another handler, pay under their own", new Set([own, ...paid("p2"), ...paid("p3")]).size === 3, payments);
     check("port: two workflows on one event pay under two keys", new Set([...paid("first"), ...paid("second")]).size === 2, payments);
 
+    // A start a send reaches keys under its sender's key, the step that sent it.
+    const twiceRun = async (path, body) => {
+      await forget();
+      await call("acme", path, body, "k2");
+      await forget();
+      await call("acme", path, body, "k2");
+    };
+    const both = (ref) => [keysOf(ref), paid(ref)];
+    const repeats = (keys) => keys.length === 2 && keys[0] === keys[1];
+    await twiceRun("/workflows/outer", { ref: "outer" });
+    const sent = [...both("inner-a"), ...both("inner-b")];
+    check("sent: a retried request's sent starts call and pay under the same keys", sent.every(repeats), sent);
+    check("sent: two sends of one record are two keys", new Set(sent.map((k) => k[0])).size === 4, sent);
+    const own2 = both("outer");
+    check("sent: the sender's own call and payment keep the sender's base and first position",
+      own2.every(repeats) && own2[0][0].endsWith(":ledger.createEntry:0") && !own2[0][0].includes("StartInner") && !own2[1][0].includes("StartInner"), own2);
+    await twiceRun("/inner", { ref: "routed" });
+    check("sent: a route that sends the start repeats its keys", both("routed").every(repeats), both("routed"));
+
     calls.push(...payments);
     check("no key shows the client's key or who called", calls.every((c) => !/k1|acme|globex/.test(c.key)), calls);
   } catch (err) {
@@ -230,6 +249,13 @@ export async function run() {
     await until(delivered(q));
     const opened = await bills("first", "second");
     check("reactions: two workflows on one event each open their bill", opened.map((b) => b.ref).join() === "first,second", opened);
+
+    await forget();
+    const outer = () => call("acme", "/workflows/outer", { ref: "n1" }, "k2");
+    await outer();
+    await forget();
+    await outer();
+    check("sent: a sent start's write to another database happens once when the request runs again", (await bills("n1")).length === 1, await bills("n1"));
 
     // purge: \`old\` is a row from before a key named its kind.
     await l("delete from shop.__send_result");

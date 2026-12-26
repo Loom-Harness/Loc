@@ -36,6 +36,7 @@ import { crossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import { apiCallSteps } from "../../../../ir/plan/effect-key.js";
 import { bodyCallGatesUseCurrentUser, bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import {
+  bodyPorts,
   byIdLoadScope,
   commandCreateReturnsSelf,
   type WritePoint,
@@ -418,10 +419,14 @@ function routeEntry(r: RouteFacts): string[] {
   // The body's calls to other deployables, and its sends to another database,
   // are keyed under the request's own key, else this execution
   // (`EFFECT_KEY_BASES`, `SEND_EFFECT_KEY_BASES`).
+  // A start a `send` reaches takes that send's key (`runSent`), so a retry of
+  // the sender repeats this body's keys too.
   const effectKey = dispatch
-    ? `${T.randomUUID}()`
+    ? `${T.sentKeyBase}() ?? ${T.randomUUID}()`
     : requestKeyBase("__c", workflowStartKey(r.sys, ctx, wf.name, r.beside));
   if (apiCallSteps(wf.statements).length > 0) out.push(`    ${T.beginEffectKeys}(${effectKey});`);
+  if (bodyPorts(wf.statements).some((p) => p.kind === "effect"))
+    out.push(`    ${T.beginPortKeys}(${effectKey});`);
   const sends = routeSends(r, r.writePoint.transaction !== "end");
   if (sends) out.push(...sendKeyLines(wf.statements, sends, effectKey, "    "));
   if (r.corrParam || r.streamParam)

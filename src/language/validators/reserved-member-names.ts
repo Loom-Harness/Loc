@@ -7,7 +7,11 @@
 //     as a mistyped one;
 //   - `__proto__`: an object literal's `__proto__` key sets the object's
 //     prototype and declares nothing, so an enum value or a service operation of
-//     the name is missing at run time.
+//     the name is missing at run time;
+//   - `toString`, `valueOf`, `hasOwnProperty`, `toLocaleString`, `isPrototypeOf`,
+//     `propertyIsEnumerable`: as `constructor`, an omitted optional value reads
+//     the inherited function, and MikroORM types a row with a `toString` member
+//     as a primitive key, so its repository does not compile.
 //
 // `prototype` is a member of functions only, and works.  The names are refused
 // on every platform, so a model that validates stays portable.
@@ -34,6 +38,18 @@ import {
 import { isAuthorsDeclaration, isWrittenInSource } from "../macro-origin.js";
 import { modelContents } from "./model-contents.js";
 
+/** The members of `Object.prototype` a model member may not take, besides
+ *  `__proto__`. */
+const OBJECT_MEMBERS: ReadonlySet<string> = new Set([
+  "constructor",
+  "toString",
+  "valueOf",
+  "hasOwnProperty",
+  "toLocaleString",
+  "isPrototypeOf",
+  "propertyIsEnumerable",
+]);
+
 /** The declarations that name a member, by the word the message uses. */
 const MEMBER_KINDS: Readonly<Record<string, string>> = {
   [Property.$type]: "field",
@@ -52,7 +68,7 @@ const MEMBER_KINDS: Readonly<Record<string, string>> = {
 
 function takesObjectMemberName(node: AstNode, name: string): boolean {
   if (name === "__proto__") return true;
-  if (name !== "constructor") return false;
+  if (!OBJECT_MEMBERS.has(name)) return false;
   // An enum value is an own key of its object, and a function's parameter is a
   // local that never crosses the wire.
   if (node.$type === EnumValue.$type) return false;

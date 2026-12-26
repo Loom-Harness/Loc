@@ -282,6 +282,10 @@ export interface SchemaSnapshot {
   /** The shapes of the events the chain's event log holds
    *  (`src/ir/plan/stored-events.ts`).  Absent when it holds none. */
   storedEvents?: StoredEventShape[];
+  /** The streams the chain's event log holds, by `stream_type`: its
+   *  event-sourced aggregates and workflows.  Absent when it holds none, and in
+   *  a snapshot older than the record. */
+  eventStreams?: string[];
   /** What the JSON columns of the chain's tables hold
    *  (`src/system/stored-json.ts`).  Absent when there are none. */
   storedJson?: StoredJsonShape[];

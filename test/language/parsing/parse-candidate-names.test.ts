@@ -37,12 +37,13 @@ describe("parse-error candidates omit name-only keywords", () => {
     // `contains`/`destroy`/`page` (only ever a NameRef here) no longer count
     // toward the hidden tail.  `id` still does — `IdRef` makes it an expression
     // atom of its own — and so do `create`/`ignoring`, which a rule calling
-    // Expression uses as syntax right after one.
+    // Expression uses as syntax right after one.  `AuditEntry` counts as well:
+    // it heads a read of the built-in audit store.
     // The hidden tail counts the LET's right-hand side alternatives — a
     // `send` or an expression (grammar `LetStmt`) — so it is that alternation's
     // first tokens, not the `Expression` rule's own.
     expect(firstError(handler("let x = ?"))).toBe(
-      "Unexpected '?'. Expected one of: 'match', '!', '-', '{', '(' (+18 more).",
+      "Unexpected '?'. Expected one of: 'match', '!', '-', '{', '(' (+19 more).",
     );
   });
 

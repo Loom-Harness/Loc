@@ -387,6 +387,7 @@ export function findByIdMethod(
   emitTrace = false,
   filterPred: string | null = null,
   actorTenant?: string,
+  name = "findById",
 ): string {
   // Inner body of the `db.transaction(async (tx) => { … })` callback.
   // Built at 6-space indent so we can wrap it differently for --trace
@@ -394,7 +395,7 @@ export function findByIdMethod(
   // without duplicating the body across both variants.
   const body = txCallbackBody(agg, ctx, filterPred, actorTenant);
   return lines(
-    `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)} | null> {`,
+    `  async ${name}(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)} | null> {`,
     emitTrace
       ? [
           // Trace-on: wrap the existing call in try/catch + the three
@@ -414,6 +415,27 @@ export function findByIdMethod(
     `  }`,
   );
 }
+
+/** The read of the row an observer sees as it was before a write: by its id alone,
+ *  as the write itself finds it.  The scope of the write's caller can hide it
+ *  (loaded with `ignoring`, or written as another principal), and it is stored
+ *  all the same. */
+export const storedRowRead = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string =>
+  readIsScoped(agg, ctx) ? "#stored" : "findById";
+
+/** The method `storedRowRead` names, where the ordinary read is narrowed. */
+export const storedRowMethod = (
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+  emitTrace: boolean,
+): string | null =>
+  readIsScoped(agg, ctx)
+    ? findByIdMethod(agg, ctx, emitTrace, kindPredicate(agg, ctx) ?? null, undefined, "#stored")
+    : null;
+
+const readIsScoped = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): boolean =>
+  (contextFilterPredicate(agg, ctx, undefined, OWN_CALLER) ?? null) !==
+  (kindPredicate(agg, ctx) ?? null);
 
 /** Inner body of the findById db.transaction callback at 6-space indent.
  *  Extracted so the trace-on variant can re-indent and wrap it with the

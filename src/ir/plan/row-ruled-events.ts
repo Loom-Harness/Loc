@@ -17,6 +17,7 @@ import type {
   BoundedContextIR,
   EventIR,
   ExprIR,
+  PolicyReadGateIR,
   SystemIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
@@ -68,6 +69,31 @@ export function rowRuledEvents(ctx: BoundedContextIR): Map<string, readonly stri
     }
   }
   return out;
+}
+
+/** The gate rows are read under when `event` is raised by read-gated aggregates
+ *  alone (`policy { read X requires … }`), or undefined when anything else in
+ *  `contexts` raises it too, or nothing does. */
+export function gatedRaiser(
+  event: string,
+  contexts: readonly BoundedContextIR[],
+): PolicyReadGateIR | undefined {
+  let gate: PolicyReadGateIR | undefined;
+  for (const ctx of contexts) {
+    const bodies = [...ctx.commandHandlers.map((h) => h.statements)];
+    if (
+      ctx.workflows.some((w) => raisedByWorkflow(w).has(event)) ||
+      bodies.some((b) => workflowEmits(b).some((e) => e.eventName === event))
+    )
+      return undefined;
+    for (const agg of ctx.aggregates) {
+      if (!raisedBy(agg).has(event)) continue;
+      const own = ctx.policyReadGates.find((g) => g.aggregate === agg.name);
+      if (!own) return undefined;
+      gate ??= own;
+    }
+  }
+  return gate;
 }
 
 /** The events a workflow raises, from any of its bodies. */

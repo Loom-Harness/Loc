@@ -78,6 +78,37 @@ export default function OrderCard({ order, caption }: OrderCardProps) {
 }
 `;
 
+const ACTION_SOURCE = `
+system Demo {
+  subdomain M { context Sales has handlers {
+    aggregate Order is optimisticallyConcurrent { customerId: string }
+  } }
+  ui WebApp {
+    component QtyInput(onQty: action(int)) extern from "widgets/qty-input"
+    component QtyPick(onQty: action(int), onFlag: action(bool), onPrice: action(money), qty: int, price: money) {
+      body: Stack(
+        Button("qty", onClick: onQty(qty)),
+        Button("flag", onClick: onFlag(true)),
+        Button("price", onClick: onPrice(price))
+      )
+    }
+    page Home { route: "/" body: Heading { "home" } }
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  api MApi has routes(of: M)
+  deployable api { platform: node, contexts: [Sales], serves: MApi, dataSources: [salesState], port: 3000 }
+  deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
+}
+`;
+
+const QTY_WIDGET = `import type { QtyInputProps } from "../components/_extern/QtyInput.props";
+
+export default function QtyInput({ onQty }: QtyInputProps) {
+  return <button onClick={() => onQty(3)}>three</button>;
+}
+`;
+
 describe.skipIf(!ENABLED)("extern component end-to-end (LOOM_REACT_BUILD)", () => {
   it("a correct hand-written component type-checks; a field-mismatch one fails tsc", () => {
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-extern-tsc-"));
@@ -125,6 +156,30 @@ describe.skipIf(!ENABLED)("extern component end-to-end (LOOM_REACT_BUILD)", () =
       } catch {
         /* ignore */
       }
+    }
+  }, 420_000);
+
+  // A callback takes its declared argument type, in a walked component and in
+  // the extern component's props (the `shadcn` pack renders the call).
+  it("an action(int) / action(bool) / action(money) callback type-checks", () => {
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-action-arg-"));
+    try {
+      const dddPath = path.join(outDir, "demo.ddd");
+      fs.writeFileSync(dddPath, withPlurals(ACTION_SOURCE));
+      execSync(
+        `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,
+        { stdio: "inherit", cwd: repoRoot },
+      );
+      const projectDir = path.join(outDir, "web");
+      const widgetPath = path.join(projectDir, "src", "widgets", "qty-input.tsx");
+      fs.mkdirSync(path.dirname(widgetPath), { recursive: true });
+      fs.writeFileSync(widgetPath, QTY_WIDGET);
+      installGeneratedProject(projectDir, { timeout: 240_000 });
+      expect(() =>
+        execSync(`npx tsc --noEmit`, { cwd: projectDir, stdio: "inherit", timeout: 90_000 }),
+      ).not.toThrow();
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
     }
   }, 420_000);
 

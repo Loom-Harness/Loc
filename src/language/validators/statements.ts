@@ -33,6 +33,7 @@ import {
   isFunctionDecl,
   isIfLetStmt,
   isIfStmt,
+  isLambda,
   isLetStmt,
   isMatchStmt,
   isMemberSuffix,
@@ -73,7 +74,7 @@ import { misfit, notBool } from "./branch-values.js";
 import { resolveRecordDecl } from "./builder-call.js";
 import { modelContents } from "./model-contents.js";
 import { checkPatch, checkRowPatch } from "./patch-calls.js";
-import { type ArgAdmit, admitTestLiteral, checkCallArgs } from "./value-sites.js";
+import { type ArgAdmit, admitTestLiteral, checkCallArgs, checkFiredAction } from "./value-sites.js";
 
 /** An aggregate action whose body reuses operation-body statement
  * rules: today's `operation`, plus the lifecycle `create` / `destroy`
@@ -446,6 +447,9 @@ export function checkStoreActionCallArgs(model: Model, accept: ValidationAccepto
     let argNode: AstNode = node;
     if (isAssignOrCallStmt(node)) {
       const lv = node.target;
+      // `took(5)`: an action of this host, or an `action(T)` parameter.
+      if (lv.call && lv.tail.length === 0)
+        checkFiredAction(lv.head, lv.args, envForNode(lv), lv, accept);
       if (!lv.call || lv.tail.length !== 1) continue;
       head = lv.head;
       action = lv.tail[0];
@@ -492,6 +496,14 @@ function resolveComponent(name: string, node: AstNode, model: Model): Component 
   return undefined;
 }
 
+/** Whether a handler taking `takes` can be called with what the component fires:
+ *  a handler without a parameter ignores the value. */
+function takesFired(takes: Ty | undefined, fires: Ty | undefined): boolean {
+  if (!takes) return true;
+  if (!fires) return false;
+  return isAssignable(fires, takes);
+}
+
 /** Per-prop type check for a page-body COMPONENT invocation
  *  (`Panel(amount: "x")` / `Panel { amount: "x" }`).  A user `component` declares
  *  typed params; without this a `string` into an `int` param would compile the
@@ -500,8 +512,9 @@ function resolveComponent(name: string, node: AstNode, model: Model): Component 
  *  single-suffix `PostfixChain` `CallSuffix`, positional or named) and the brace
  *  builder (`Panel { amount: x }` — a `BuilderCall`, which record constructions
  *  also use, so a name resolving to a value object / part / payload is left to
- *  `checkConstructionArgTypes`).  `slot`/`action`-typed params carry JSX / a
- *  callback, not a value, so they're skipped; optional / defaulted params need no
+ *  `checkConstructionArgTypes`).  A `slot` param carries markup, not a
+ *  value, so it is skipped; an `action(T)` param takes a named action that
+ *  accepts a `T`; optional / defaulted params need no
  *  arg, so only PROVIDED props are checked. */
 export function checkComponentPropTypes(model: Model, accept: ValidationAcceptor): void {
   const checkProps = (
@@ -556,10 +569,27 @@ export function checkComponentPropTypes(model: Model, accept: ValidationAcceptor
         return;
       }
       const expected = paramType(param);
-      // `slot` (JSX child) / `action` (callback) params take no value; a loose
-      // `unknown` param type can't be compared.
-      if (expected.kind === "slot" || expected.kind === "action" || expected.kind === "unknown")
+      const fired = expected.kind === "optional" ? expected.inner : expected;
+      if (fired.kind === "action") {
+        const handler = arg.value ? typeOf(arg.value, envForNode(arg.node)) : undefined;
+        if (
+          handler?.kind === "action" &&
+          !isLambda(arg.value) &&
+          !takesFired(handler.arg, fired.arg)
+        )
+          accept(
+            "error",
+            diagMessage("loom.component-prop-type", {
+              name: param.name,
+              label,
+              expected: typeToString(expected),
+              actual: typeToString(handler),
+            }),
+            { node: arg.node, property: "value", code: "loom.component-prop-type" },
+          );
         return;
+      }
+      if (expected.kind === "slot" || expected.kind === "unknown") return;
       const bad = misfit(
         arg.value,
         envForNode(arg.node),

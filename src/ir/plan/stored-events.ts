@@ -26,6 +26,7 @@ import type {
 } from "../types/migrations-ir.js";
 import { enumPool, valueObjectPool } from "../util/reachable-types.js";
 import { resolveTableStepTarget } from "../util/table-step-target.js";
+import { workflowStreamType } from "./event-log.js";
 
 /** The names of the events `ctx`'s log holds: the ones an event-sourced
  *  aggregate or workflow folds. */
@@ -35,6 +36,41 @@ export function storedEventNames(ctx: BoundedContextIR): string[] {
     ...ctx.workflows.filter((w) => w.eventSourced).map((w) => w.appliers),
   ];
   return [...new Set(appliers.flatMap((as) => as.map((a) => a.event)))].sort();
+}
+
+/** The streams `ctx`'s log holds, as its rows' `stream_type` names them. */
+export function eventStreams(ctx: BoundedContextIR): string[] {
+  return [
+    ...ctx.aggregates.filter((a) => a.persistedAs === "eventLog").map((a) => a.name),
+    ...ctx.workflows.filter((w) => w.eventSourced).map(workflowStreamType),
+  ].sort();
+}
+
+/** The recorded streams of each context whose log no table step carries on and
+ *  no declaration reads: `was` is what the baselines hold.  A context that
+ *  recorded none is not judged. */
+export function orphanedStreams(
+  contexts: readonly BoundedContextIR[],
+  was: ReadonlyMap<string, readonly string[]>,
+  steps: readonly TableRenameIntentIR[],
+): Map<string, string[]> {
+  const carried = (context: string, stream: string): boolean =>
+    steps.some((step) => {
+      if (step.from !== stream) return false;
+      const to = resolveTableStepTarget(contexts, step);
+      return (
+        to.ok &&
+        (step.fromContext ?? to.target.ctx.name) === context &&
+        eventStreams(to.target.ctx).includes(to.target.name)
+      );
+    });
+  return new Map(
+    [...was].map(([context, streams]) => {
+      const ctx = contexts.find((c) => c.name === context);
+      const now = new Set(ctx ? eventStreams(ctx) : []);
+      return [context, streams.filter((s) => !now.has(s) && !carried(context, s))] as const;
+    }),
+  );
 }
 
 /** Whether a default reads the same on every replay: a literal other than
