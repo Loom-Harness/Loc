@@ -8,10 +8,10 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 
-/** Projection `Board` folds `events`; `Glance` reads its rows. */
+/** Projection `Overview` folds `events`; `Glance` reads its rows. */
 const model = (
   events: string,
-  gates = { board: "requires true", glance: "requires true" },
+  gates = { overview: "requires true", glance: "requires true" },
   extra = "",
 ) => `
 system Folds {
@@ -27,7 +27,7 @@ system Folds {
       }
       event Published { plan: Plan id }
       event Paid is tenantOwned { plan: Plan id }
-      projection Board keyed by plan ${gates.board} {
+      projection Overview keyed by plan ${gates.overview} {
         plan: Plan id
         n: int
         ${events}
@@ -35,7 +35,7 @@ system Folds {
       projection Glance ${gates.glance} {
         plan: Plan id
         n: int
-        from Board as b
+        from Overview as b
         select plan = b.plan, n = b.n
       }
       ${extra}
@@ -51,7 +51,7 @@ system Folds {
 }
 language Domain {
   term Org { plural: Orgs } term Plan { plural: Plans } term Bill { plural: Bills }
-  term Board { plural: Boards } term Glance { plural: Glances }
+  term Overview { plural: Overviews } term Glance { plural: Glances }
 }`;
 
 const SHARED = "on(e: Published) { n := n + 1 }";
@@ -67,7 +67,7 @@ async function refused(src: string): Promise<string[]> {
     .sort();
 }
 
-const BOARD = ["GET /api/projections/board", "GET /api/projections/board/{key}"];
+const OVERVIEW = ["GET /api/projections/overview", "GET /api/projections/overview/{key}"];
 const GLANCE = "GET /api/projections/glance";
 
 describe("anonymous routes over a fold's rows", () => {
@@ -76,25 +76,29 @@ describe("anonymous routes over a fold's rows", () => {
   });
 
   it("are both refused when the folded event belongs to a tenant", async () => {
-    expect(await refused(model(OWNED))).toEqual([...BOARD, GLANCE]);
+    expect(await refused(model(OWNED))).toEqual([GLANCE, ...OVERVIEW]);
   });
 
   it("are both refused when only some folded events belong to no tenant", async () => {
-    expect(await refused(model(`${SHARED}\n        ${OWNED}`))).toEqual([...BOARD, GLANCE]);
+    expect(await refused(model(`${SHARED}\n        ${OWNED}`))).toEqual([GLANCE, ...OVERVIEW]);
   });
 
   it("are judged each by its own gate", async () => {
-    expect(await refused(model(OWNED, { board: "", glance: "requires true" }))).toEqual([GLANCE]);
-    expect(await refused(model(OWNED, { board: "requires true", glance: "" }))).toEqual(BOARD);
+    expect(await refused(model(OWNED, { overview: "", glance: "requires true" }))).toEqual([
+      GLANCE,
+    ]);
+    expect(await refused(model(OWNED, { overview: "requires true", glance: "" }))).toEqual(
+      OVERVIEW,
+    );
   });
 
   const PEEK = "GET /api/peek";
-  const signedIn = { board: "", glance: "" };
+  const signedIn = { overview: "", glance: "" };
   const peek = (read: string) =>
     `queryHandler Peek(): int requires true { let r = ${read}  return r.count }`;
 
   it.each([
-    "Board.all()",
+    "Overview.all()",
     "Glance.all()",
   ])("a handler reading `%s` in its body is held to the same rule", async (read) => {
     expect(await refused(model(OWNED, signedIn, peek(read)))).toEqual([PEEK]);

@@ -566,6 +566,9 @@ const PROJECTION_QUERY: Slots<ProjectionQueryIR> = {
       exprBody(e, at, "projection-shape", q, "ProjectionQueryIR.groupBy", g);
     }
   },
+  // Copies of the predicates their fields declare.
+  rowMasks: () => {},
+  joinMasks: () => {},
   joins: (q, at, e) => {
     for (const j of q.joins) {
       const where = { ...at, source: `${at.source}/${j.alias}` };

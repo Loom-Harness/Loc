@@ -390,7 +390,7 @@ export function errorResponsesKwarg(
   guarded = false,
   extra: number[] = [],
   /** Structural-conflict status resolver (M-T3.4a) — threaded so the
-   *  `destroy` FK-restrict declaration (`ReferencedInUse`) moves with the
+   *  `destroy` FK-restrict declaration (`Referenced`) moves with the
    *  `httpStatus` override; omitted ⇒ literal 409 (byte-identical default). */
   resolve?: (name: string) => number,
   /** Body facts the `kind` cannot carry — `readsAggregate` for the workflow
@@ -1021,9 +1021,9 @@ function destroyRoute(
   typeKey: string,
 ): string {
   // The cross-aggregate `X id` FK is ON DELETE RESTRICT — a still-referenced
-  // delete raises IntegrityError → the `ReferencedInUse` structural conflict,
+  // delete raises IntegrityError → the `Referenced` structural conflict,
   // remappable via `httpStatus` (M-T3.4a). Default resolves to 409.
-  const referencedInUse = resolve("ReferencedInUse");
+  const referencedInUse = resolve("Referenced");
   // Audited destroy: snapshot the loaded wire shape, stage the audit row through
   // the repo (same session → commits with the delete), THEN hard-delete.
   // Asymmetry: `before` is the last snapshot, `after` is JSON null (JSON.NULL →

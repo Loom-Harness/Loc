@@ -84,10 +84,10 @@ describe("workflow by-correlation — validation", () => {
     expect(diags).toContain("loom.correlation-type-mismatch");
   });
 
-  it("accepts an omitted `by` when the event has a name-matching field", async () => {
+  it("rejects an omitted `by` even when the event has a name-matching field", async () => {
     // OrderConfirmed has `orderId`, matching the correlation field name.
     const diags = await diagsFor(`on(c: OrderConfirmed) { let x = c.orderId }`);
-    expect(diags).toEqual([]);
+    expect(diags).toContain("loom.correlation-uninferrable");
   });
 
   it("rejects an omitted `by` when no event field name-matches the correlation field", async () => {

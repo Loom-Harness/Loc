@@ -20,7 +20,6 @@
 
 import type { AstNode, ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { PLANNED_TYPE_NAMES } from "../../util/planned-builtin-names.js";
 import { reservedContextName, reservedTypeName } from "../../util/reserved-type-names.js";
 import {
   isAggregate,
@@ -131,14 +130,6 @@ export function checkReservedTypeNames(model: Model, accept: ValidationAcceptor)
     if (keyword === undefined) continue;
     const name = (node as { name?: unknown }).name;
     if (typeof name !== "string") continue;
-    if (PLANNED_TYPE_NAMES.has(name)) {
-      accept("error", diagMessage("loom.reserved-type-name#planned", { keyword, name }), {
-        node,
-        property: "name",
-        code: "loom.reserved-type-name",
-      });
-      continue;
-    }
     const entry = reservedTypeName(name);
     if (!entry) continue;
     accept(

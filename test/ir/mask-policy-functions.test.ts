@@ -57,11 +57,6 @@ describe("a policy function on a masked value", () => {
       `commandHandler H(p: P id): int or Low {
          let e = P.get(p)  if e.name == "" { fail Low { why: Over(e.pay) } }  return 1 }`,
     ],
-    ["a projection's select", "projection R { a: bool  from P as p  select a = Over(p.pay) }"],
-    [
-      "a projection's where",
-      "projection R { a: string  from P as p where Over(p.pay)  select a = p.name }",
-    ],
   ])("is refused in %s", async (_, context) => {
     expect((await built(context)).refused).toEqual(["loom.mask-flow"]);
   });
@@ -71,6 +66,20 @@ describe("a policy function on a masked value", () => {
     ["a projection's select", "projection R { a: bool  from P as p  select a = Own(p.name) }"],
   ])("is admitted in %s when it reads nothing masked", async (_, context) => {
     expect((await built(context)).refused).toEqual([]);
+  });
+
+  it("nulls a projection's `select`, and gates its `where`", async () => {
+    const query = async (projection: string) => {
+      const { ctx, refused } = await built(projection);
+      expect(refused).toEqual([]);
+      return ctx.projections[0]!.query!;
+    };
+    const selected = await query("projection R { a: bool  from P as p  select a = Over(p.pay) }");
+    expect(selected.rowMasks?.map((m) => m.field)).toEqual(["a"]);
+    const filtered = await query(
+      "projection R { a: string  from P as p where Over(p.pay)  select a = p.name }",
+    );
+    expect(filtered.requires).toBeDefined();
   });
 
   it("is admitted in an operation's gate, whose outcome may depend on it", async () => {

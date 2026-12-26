@@ -62,13 +62,7 @@ describe("loom.serves-context-unhosted", () => {
       sys(`deployable be { platform: dotnet, contexts: [Cb], dataSources: [cbState], serves: AApi, port: 3000 }
   deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], serves: none port: 3001 }`),
     );
-    // A frozen backend serves the api through its derived surface, judged as
-    // the subdomain's whole.
-    expect(hits).toHaveLength(1);
-    expect(hits[0]!.severity).toBe("error");
-    expect(hits[0]!.source).toBe("S/be");
-    expect(hits[0]!.message).toContain("derived from subdomain 'A'");
-    expect(hits[0]!.message).toContain("'Ca', 'Ca2'");
+    expect(hits.map((h) => h.source)).toEqual(["S/be", "S/be"]);
   });
 
   it("refuses an explicit route to a context the deployable does not host", async () => {
@@ -83,15 +77,18 @@ describe("loom.serves-context-unhosted", () => {
     expect(hits[0]!.message).toContain("route 'POST /echo/{text}' targets context 'Ca'");
   });
 
-  it("allows splitting a derived api across frozen deployables that each host part of the subdomain", async () => {
-    // A frozen backend serves the derived surface: each deployable serves its
-    // hosted contexts' share of it.
-    expect(
-      await irDiags(
-        sys(`deployable a1 { platform: dotnet, contexts: [Ca], dataSources: [caState], serves: AApi, port: 3000 }
-  deployable a2 { platform: dotnet, contexts: [Ca2, Cb], dataSources: [ca2State, cbState], serves: AApi, port: 3001 }`),
-      ),
-    ).toEqual([]);
+  it.each([
+    "node",
+    "dotnet",
+  ])("refuses one api split across %s deployables that each host part of the subdomain", async (platform) => {
+    const hits = await irDiags(
+      sys(`deployable a1 { platform: ${platform}, contexts: [Ca], dataSources: [caState], serves: AApi, port: 3000 }
+  deployable a2 { platform: ${platform}, contexts: [Ca2, Cb], dataSources: [ca2State, cbState], serves: AApi, port: 3001 }`),
+    );
+    expect(hits.map((h) => `${h.source} ${/context '(\w+)'/.exec(h.message)?.[1]}`)).toEqual([
+      "S/a1 Ca2",
+      "S/a2 Ca",
+    ]);
   });
 
   it("allows a route to a hosted context", async () => {
@@ -134,9 +131,9 @@ describe("loom.serves-context-unhosted — one diagnostic per unhosted context",
     expect(hits[0]!.message).toContain("'DELETE /");
   });
 
-  it("lets a deployable hosting some of the subdomain's contexts serve their share", async () => {
-    // Ca is hosted, Ca2 is not: one api split across deployables is legal.
-    expect(await irDiags(scaffolded("api AApi has routes(of: A)", "Ca", "caState"))).toEqual([]);
+  it("names the one context of the subdomain the deployable does not host", async () => {
+    const hits = await irDiags(scaffolded("api AApi has routes(of: A)", "Ca", "caState"));
+    expect(hits.map((h) => h.message.match(/context '(\w+)'/)![1])).toEqual(["Ca2"]);
   });
 });
 
@@ -174,7 +171,7 @@ describe("loom.serves-route-duplicate", () => {
     expect(hits[0]!.message).toContain("more than once");
   });
 
-  it("NON-VACUITY: distinct apis, and one api split across deployables, are legal", async () => {
+  it("NON-VACUITY: distinct apis are legal", async () => {
     expect(
       await dupes(
         scaffolded(

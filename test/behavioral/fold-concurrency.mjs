@@ -93,7 +93,7 @@ import { createApp } from ${J(join(dir, "host/app.ts"))};
 export async function run() {
   ${open}
   try {
-    const folds = [P.foldKeptIntoBoard, P.foldPackedIntoBoard, P.foldPaidIntoBoard, P.foldSentIntoBoard];
+    const folds = [P.foldKeptIntoOverview, P.foldPackedIntoOverview, P.foldPaidIntoOverview, P.foldSentIntoOverview];
     const orders = Array.from({ length: ${ORDERS} }, () => randomUUID());
     const place = async (order) => {
       const events = folds.map(() => ({ order, price: new Decimal("1.25")${claiming ? ", __eventId: randomUUID()" : ""} }));
@@ -106,7 +106,7 @@ export async function run() {
       await place(order);
     }
     const [sums] = await q(
-      "select count(*)::int as rows, sum(kept)::int as kept, sum(packed)::float8 as packed, sum(paid)::int as paid, sum(sent)::int as sent from shop.boards",
+      "select count(*)::int as rows, sum(kept)::int as kept, sum(packed)::float8 as packed, sum(paid)::int as paid, sum(sent)::int as sent from shop.overviews",
     );
     // The workflows' reactions, the two starts of an instance at once first.
     const events = { dispatch: async () => {} };

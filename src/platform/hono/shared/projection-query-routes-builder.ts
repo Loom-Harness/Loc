@@ -39,6 +39,7 @@ import {
   readPortRef,
   rowsMethod,
   sourceMethod,
+  sourcePageMethod,
 } from "../../../generator/typescript/emit/read-port.js";
 import { storedWire } from "../../../generator/typescript/instance-wire.js";
 import {
@@ -95,6 +96,7 @@ import {
 import {
   type GatheredRecord,
   gatheredRecord,
+  memberKey,
   recordMembers,
 } from "../../../ir/plan/disclosures.js";
 import {
@@ -126,7 +128,7 @@ import {
   queryProjectionUsesCurrentUser,
 } from "../../../ir/types/loom-ir.js";
 import { projectionSourceTable } from "../../../ir/util/inheritance.js";
-import { chainedJoinAlias, joinReadFieldNames } from "../../../ir/util/join-read.js";
+import { chainedJoinAlias, nullableSelectFields } from "../../../ir/util/join-read.js";
 import { declarerIn, mergedFrom } from "../../../ir/util/merge-contexts.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
 import {
@@ -401,8 +403,10 @@ export function buildQueryProjectionsFile(
   for (const p of projections) {
     const T = N.type(p.name);
     // A column read through a join answers null when the joined row is absent
-    // or its field is hidden from the caller (`joinAbsentGuard`).
-    const joined = joinReadFieldNames(p);
+    // or its field is hidden from the caller (`joinAbsentGuard`), and one
+    // computed from a masked field of the source is null for whoever may not
+    // see that.
+    const joined = nullableSelectFields(p);
     // A paged route in the api's module declares its rows by it.
     const shared = pagedReads.has(p.name) ? "export " : "";
     lines.push(`${shared}const ${queryProjectionRowSchemaName(p)} = z.object({`);
@@ -469,8 +473,7 @@ export function buildQueryProjectionsFile(
       usingMikro,
       usesEvents ? "events" : "_events",
       databaseOf(p),
-      // The whole read already gave the port its query.
-      [],
+      portSources,
       true,
     );
     lines.push(...page.reader, "");
@@ -724,22 +727,54 @@ function emitQueryProjectionRoute(
       body.push(...setup);
       return query;
     }
-    portSources.push({ projection: p.name, params, setup, query });
+    // A page is cut from the whole read, which already gave the port its query.
+    if (!paged) portSources.push({ projection: p.name, params, setup, query });
     const args = params.map((q) => wireToDomainExpr(q.name, q.type, ctx)).join(", ");
     return `${readPortRef(fromPort.context)}.${sourceMethod(p.name)}(${args})`;
   };
   let wire: string[] | null = null;
+  // A field computed from a masked member of the source, decided once: a mask
+  // reads the principal alone.
+  const flagOf = new Map<string, string>();
+  const hidden = new Map(
+    (p.query!.rowMasks ?? []).map((m) => {
+      const pred = renderModuleExpr(m.seenWhen, {
+        thisName: "this",
+        principalExpr: "currentUser",
+      });
+      const flag = flagOf.get(pred) ?? `__sees_${m.field}`;
+      flagOf.set(pred, flag);
+      return [m.field, flag] as const;
+    }),
+  );
+  /** Whether the caller is shown `member` of the source row, for the read record:
+   *  where a field computed from it is.  Undefined when one is shown to everyone. */
+  const seesSource = (member: string): string | undefined => {
+    const flags = (recording.record?.columns ?? [])
+      .filter((c) =>
+        c.reads.some((read) => read.alias === undefined && memberKey(read.member) === member),
+      )
+      .map((c) => hidden.get(c.name));
+    if (flags.length === 0 || flags.includes(undefined)) return undefined;
+    const any = [...new Set(flags)].join(" || ");
+    return any.includes(" || ") ? `(${any})` : any;
+  };
   /** Declare the row's serializer and answer the call of it.  `binds` are the
    *  statements its fields read. */
   const rowWire = (
     args: RowArg[],
-    fields: readonly string[],
+    fields: readonly RowField[],
     /** Whether the caller sees each masked member the row reads. */
-    binds: readonly string[] = [],
+    joinBinds: readonly string[] = [],
     /** The statements naming the row to the answer it goes into. */
     served: readonly string[] = [],
     locals: readonly string[] = [],
   ) => {
+    if (hidden.size > 0) readerUsesUser = true;
+    const binds = [
+      ...joinBinds,
+      ...[...flagOf].map(([pred, flag]) => `const ${flag} = currentUser !== null && (${pred});`),
+    ];
     const selects = (p.query!.selects ?? []).filter((sel) => !sel.aggregate);
     const scope: RowArg[] = [
       ...args,
@@ -763,7 +798,10 @@ function emitQueryProjectionRoute(
       ...[...binds, ...locals].map((b) => `  ${b}`),
       ...served,
       `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({`,
-      ...fields.map((f) => `    ${f},`),
+      ...fields.map(([name, value]) => {
+        const sees = hidden.get(name);
+        return `    ${name}: ${sees ? `${sees} ? ${value} : null` : value},`;
+      }),
       `  });`,
       `}`,
     ];
@@ -929,11 +967,13 @@ function emitQueryProjectionRoute(
         [{ name: "r", type: rowType, value: "r" }],
         [
           ...grouped.keys.map(
-            (k) =>
-              `${k.field}: ${coerceGroupKey(k, `r.${snake(k.field)}`, groupKeyOrThrow(k.expr), true)}`,
+            (k): RowField => [
+              k.field,
+              coerceGroupKey(k, `r.${snake(k.field)}`, groupKeyOrThrow(k.expr), true),
+            ],
           ),
           ...grouped.aggregates.map(
-            (sel) => `${sel.field}: ${coerceAggregate(sel, `r.${snake(sel.field)}`)}`,
+            (sel): RowField => [sel.field, coerceAggregate(sel, `r.${snake(sel.field)}`)],
           ),
         ],
       ),
@@ -962,7 +1002,7 @@ function emitQueryProjectionRoute(
     body.push(`    const [row] = await ${query};`);
     const call = rowWire(
       [{ name: "row", type: `${rowType} | undefined`, value: "row" }],
-      aggregates.map((sel) => `${sel.field}: ${coerceAggregate(sel, `row?.${snake(sel.field)}`)}`),
+      aggregates.map((sel) => [sel.field, coerceAggregate(sel, `row?.${snake(sel.field)}`)]),
     );
     body.push(`    const projected = ${call};`);
     return finish();
@@ -992,10 +1032,10 @@ function emitQueryProjectionRoute(
         [{ name: "r", type: groupedRowType(grouped, (n) => n), value: "r" }],
         [
           ...grouped.keys.map(
-            (k) => `${k.field}: ${coerceGroupKey(k, `r.${k.field}`, groupKeyOrThrow(k.expr))}`,
+            (k): RowField => [k.field, coerceGroupKey(k, `r.${k.field}`, groupKeyOrThrow(k.expr))],
           ),
           ...grouped.aggregates.map(
-            (sel) => `${sel.field}: ${coerceAggregate(sel, `r.${sel.field}`)}`,
+            (sel): RowField => [sel.field, coerceAggregate(sel, `r.${sel.field}`)],
           ),
         ],
       ),
@@ -1028,7 +1068,7 @@ function emitQueryProjectionRoute(
           value: "row",
         },
       ],
-      aggregates.map((sel) => `${sel.field}: ${coerceAggregate(sel, `row?.${sel.field}`)}`),
+      aggregates.map((sel) => [sel.field, coerceAggregate(sel, `row?.${sel.field}`)]),
     );
     body.push(`    const projected = ${call};`);
     return finish();
@@ -1047,7 +1087,7 @@ function emitQueryProjectionRoute(
     const values = storedValues(p, ctx, readModelKey);
     return rowWire(
       [{ name: "r", type, value: "r" }],
-      (p.query!.selects ?? []).map((sel) => {
+      (p.query!.selects ?? []).map((sel): RowField => {
         const e = evaluates(sel.expr);
         const t = rowFieldType.get(sel.field);
         const column = sourceColumn(e);
@@ -1055,18 +1095,17 @@ function emitQueryProjectionRoute(
           const rendered = renderModuleExpr(e, { thisName: values ? STORED_VALUES : "r" });
           const operand = groupOperand(rendered, e, { parent: "postfix" });
           const encoded = t ? wireProjectionValue(operand, t, ctx, false) : operand;
-          return `${sel.field}: ${encoded === operand ? rendered : encoded}`;
+          return [sel.field, encoded === operand ? rendered : encoded];
         }
         // Every column of a read model but its key is nullable, whatever its
         // field declares.
         const optional = t.kind === "optional";
         const nullable = readsModel && column !== readModelKey;
         const unset = nullable ? refusal(sel.field) : undefined;
-        const value = storedWire(column, t, optional, nullable, ctx, unset);
-        return `${sel.field}: ${value}`;
+        return [sel.field, storedWire(column, t, optional, nullable, ctx, unset)];
       }),
       [],
-      gatheredLines(() => ({ row: "r", sees: () => undefined })),
+      gatheredLines(() => ({ row: "r", sees: seesSource })),
       values ? [`const ${STORED_VALUES} = ${values};`] : [],
     );
   };
@@ -1132,9 +1171,15 @@ function emitQueryProjectionRoute(
     );
     return finish();
   }
-  readerUsesEvents = true;
-  readerUsesDb = true;
-  body.push(`    const repo = ${openRepository(repositoryRef(source), "db", "events")};`);
+  // A source in another database is read by its context's port; what is joined
+  // to it, unless that is too, is read here.
+  if (!fromPort || p.query!.joins.some((j) => !joinPorts.has(j.alias))) {
+    readerUsesEvents = true;
+    readerUsesDb = true;
+  }
+  const openSource = (events: string): string =>
+    `    const repo = ${openRepository(repositoryRef(source), "db", events)};`;
+  if (!fromPort) body.push(openSource("events"));
   // An abstract base merges its concretes' reads, so its page is cut from them.
   const merged = projectionSourceAggregate(p, ctx)?.isAbstract === true;
   const findName = paged && !merged ? tsProjectionPageFind(p.name) : tsProjectionFind(p.name);
@@ -1143,19 +1188,48 @@ function emitQueryProjectionRoute(
   // The reader binds `currentUser` when the call takes it or a join gate or
   // `select` names it.
   const read = readCall(find, {
-    declared: (param) => wireToDomainExpr(param.name, param.type, ctx),
+    // The port's method takes the parameters as domain values already.
+    declared: (param) => (fromPort ? param.name : wireToDomainExpr(param.name, param.type, ctx)),
     page:
       paged && !merged
         ? (control) => ({ page: "page", pageSize: "pageSize", sort: '"id"', dir: '"asc"' })[control]
         : null,
     principal: () => "currentUser",
     evaluated: [
+      fromPort ? undefined : fromGate,
       ...(p.query!.selects ?? []).map((sel) => sel.expr),
       ...p.query!.joins.flatMap((j) => [j.idRef, joinContracts.get(j.alias)?.gate]),
     ],
   });
-  readerUsesUser = read.bindsPrincipal;
-  const call = `repo.${find.name}(${read.args.join(", ")})`;
+  const pageRead = paged && !merged;
+  // The producer's read gate on another context's source: a refused caller reads
+  // none of its rows.
+  const gated = (query: string): string =>
+    fromGate
+      ? `(${renderModuleExpr(fromGate)} ? ${query} : ${pageRead ? "{ items: [], total: 0 }" : "[]"})`
+      : query;
+  let call = gated(`repo.${find.name}(${read.args.join(", ")})`);
+  if (fromPort) {
+    const method = pageRead ? sourcePageMethod(p.name) : sourceMethod(p.name);
+    const window = pageRead ? PAGE_WINDOW : [];
+    if (pageRead || !paged)
+      portSources.push({
+        projection: p.name,
+        method,
+        params: [...params, ...window],
+        setup: [openSource(TS.NoopDomainEventDispatcher)],
+        query: call,
+      });
+    const args = [
+      ...params.map((q) => wireToDomainExpr(q.name, q.type, ctx)),
+      ...window.map((w) => w.name),
+    ];
+    call = `${readPortRef(fromPort.context)}.${method}(${args.join(", ")})`;
+    readerUsesUser = [
+      ...(p.query!.selects ?? []).map((sel) => sel.expr),
+      ...p.query!.joins.flatMap((j) => [j.idRef, joinContracts.get(j.alias)?.gate]),
+    ].some((e) => exprUsesCurrentUser(e));
+  } else readerUsesUser = read.bindsPrincipal;
   if (!paged) body.push(`    const rows = await ${call};`);
   else if (merged) cutToPage(call);
   else body.push(`    const { items: rows, total } = await ${call};`);
@@ -1293,7 +1367,7 @@ function emitQueryProjectionRoute(
   }
   const rowAt = (alias: string | undefined): GatheredAccess => {
     const join = alias === undefined ? undefined : aliasMap.get(alias);
-    if (!join) return { row: "r", sees: () => undefined };
+    if (!join) return { row: "r", sees: seesSource };
     const port = joinPorts.has(alias!) ? { concrete: `${join.bindVar}.${CONCRETE}` } : {};
     return { row: join.bindVar, sees: (m) => join.seen?.get(m), ...port };
   };
@@ -1325,13 +1399,13 @@ function emitQueryProjectionRoute(
       eachRow(
         rowWire(
           [{ name: "r", type: classType(source), value: "r" }],
-          (p.wireShape ?? []).map((f) => {
+          (p.wireShape ?? []).map((f): RowField => {
             const at = `r.${f.name}`;
             const value =
               f.source === "id"
                 ? `${at} as string`
                 : wireProjectionValue(at, present(f.type), ctx, false);
-            return `${f.name}: ${absent(f) ? `${at} == null ? null : ${value}` : value}`;
+            return [f.name, absent(f) ? `${at} == null ? null : ${value}` : value];
           }),
           [],
           [...ownRow("r"), ...sourceRow("r")],
@@ -1350,7 +1424,7 @@ function emitQueryProjectionRoute(
       eachRow(sourceWire("r"));
     }
   } else {
-    const fields = (p.query!.selects ?? []).map((s) => {
+    const fields = (p.query!.selects ?? []).map((s): RowField => {
       const rendered = renderProjectionSelect(evaluates(s.expr), aliasMap);
       const t = rowFieldType.get(s.field);
       // DOMAIN values (a hydrated aggregate, or a joined one) — so this is
@@ -1376,8 +1450,7 @@ function emitQueryProjectionRoute(
       // wrap sits INSIDE the guard, so `.toFixed(4)` / the canonical-instant
       // trim never run on an absent row.
       const absent = joinAbsentGuard(s.expr, aliasMap);
-      const value = absent ? `${absent} ? null : ${wrapped}` : wrapped;
-      return `${s.field}: ${value}`;
+      return [s.field, absent ? `${absent} ? null : ${wrapped}` : wrapped];
     });
     // One lookup per alias per row, shared by every field that reads through it.
     const lookups = new Map(
@@ -1406,6 +1479,16 @@ function emitQueryProjectionRoute(
   }
   return finish();
 }
+
+/** A field of the served row, and the expression that answers it. */
+type RowField = readonly [name: string, value: string];
+
+/** What the port's paged read of a source takes after the projection's own
+ *  parameters. */
+const PAGE_WINDOW: readonly { name: string; type: TypeIR }[] = ["page", "pageSize"].map((name) => ({
+  name,
+  type: { kind: "primitive", name: "int" },
+}));
 
 /** An aggregate's class, in a type position. */
 const classType = (agg: string): string => refType(tsNamed(aggregateModule(agg), agg));
