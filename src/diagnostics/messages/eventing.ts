@@ -26,6 +26,18 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.applier-field-no-start": (p: {
+    name: unknown;
+    field: unknown;
+    create: unknown;
+    events: unknown;
+  }) =>
+    `field '${p.field}' of event-sourced aggregate '${p.name}' is required and its type has no ` +
+    `zero, but '${p.create}' leaves it without a value: ` +
+    (p.events
+      ? `no applier of what it emits (${p.events}) assigns the field outside a branch.  `
+      : `it emits no event outside a branch.  `) +
+    `Assign it there, give it a default, or make it optional.`,
   "loom.settle-placement": (p: { test: unknown }) =>
     `test '${p.test}': 'settle' and 'fail send' act on the running backends, so they belong to a ` +
     `'test e2e' against a backend deployable.`,
