@@ -700,13 +700,19 @@ function withReadMasks(
   };
 }
 
-/** The aggregates of `contexts` by name; one of `own` wins over one that shares
- *  its name. */
+/** The aggregates of `contexts` by name.  Of two that share one, `own`'s is
+ *  meant, then the first declared: the one an `exists` reads
+ *  (`applyExistsDerivations`). */
 const rowsOf = (
   contexts: readonly Pick<BoundedContextIR, "aggregates">[],
   own: Pick<BoundedContextIR, "aggregates">,
 ): Rows =>
-  new Map([...contexts, own].flatMap((c) => c.aggregates).map((a) => [a.name, a] as const));
+  new Map(
+    [own, ...contexts]
+      .flatMap((c) => c.aggregates)
+      .reverse()
+      .map((a) => [a.name, a] as const),
+  );
 
 /** Gate every read of `contexts`, one system's, that a masked field or a row of
  *  a read-gated aggregate shapes.
