@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import type { Message } from "../../src/tools/index.js";
 import { foldTranscript } from "../../web/src/agent/live.js";
 import {
@@ -10,6 +9,7 @@ import {
   foldReceipt,
   unifiedDiff,
 } from "../../web/src/agent/receipt.js";
+import { validate } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // The per-turn RECEIPT (M-T8.19 slice 3) — a transcript plus two source

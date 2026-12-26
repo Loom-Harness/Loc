@@ -97,7 +97,7 @@ const SPLICE_OPT_INS = new Map<string, string>([
       "real sequence, so a `For` among them splices.",
   ],
   [
-    "src/generator/react/walker/page-shell.ts#renderUserComponentFile",
+    "src/generator/react/walker/page-shell.ts#renderComponentModule",
     "NOT a `ChildSlot` — the React `children` PROP name, pushed onto the shell's destructure " +
       "list.  Registered so the census stays a complete, decided list rather than a filtered one.",
   ],

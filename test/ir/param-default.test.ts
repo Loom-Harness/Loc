@@ -1,9 +1,9 @@
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
+import { parseHelper } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // Parameter defaults — `param: T = <expr>` on an operation lowers onto

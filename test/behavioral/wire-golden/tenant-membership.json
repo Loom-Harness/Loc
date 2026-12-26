@@ -42,7 +42,7 @@
         "role": "clerk",
         "rowVersion": 2,
         "status": "erased",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": "bob"
       }
     },
@@ -59,7 +59,7 @@
         "role": "owner",
         "rowVersion": 2,
         "status": "erased",
-        "tenant": "globex",
+        "tenant": "<uuid>",
         "user": "bob"
       }
     },
@@ -187,7 +187,7 @@
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": null
       }
     },
@@ -204,7 +204,7 @@
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": null
       }
     },
@@ -230,7 +230,7 @@
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": null
       }
     },
@@ -241,9 +241,9 @@
       "status": 200,
       "body": [
         {
-          "name": null,
+          "name": "Acme",
           "role": "clerk",
-          "tenant": "acme"
+          "tenant": "<uuid>"
         }
       ]
     },
@@ -260,7 +260,7 @@
         "role": "clerk",
         "rowVersion": 1,
         "status": "active",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": "hana"
       }
     },
@@ -277,7 +277,7 @@
         "role": "clerk",
         "rowVersion": 1,
         "status": "active",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": "hana"
       }
     },
@@ -324,7 +324,7 @@
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": null
       }
     },
@@ -428,7 +428,7 @@
         "role": "clerk",
         "rowVersion": 2,
         "status": "revoked",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": null
       }
     },
@@ -492,7 +492,7 @@
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": null
       }
     },
@@ -503,9 +503,9 @@
       "status": 200,
       "body": [
         {
-          "name": null,
+          "name": "Acme",
           "role": "clerk",
-          "tenant": "acme"
+          "tenant": "<uuid>"
         }
       ]
     },
@@ -555,7 +555,7 @@
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": null
       }
     },
@@ -581,7 +581,7 @@
         "role": "clerk",
         "rowVersion": 1,
         "status": "invited",
-        "tenant": "globex",
+        "tenant": "<uuid>",
         "user": null
       }
     },
@@ -601,9 +601,9 @@
       "status": 200,
       "body": [
         {
-          "name": null,
+          "name": "Acme",
           "role": "clerk",
-          "tenant": "acme"
+          "tenant": "<uuid>"
         }
       ]
     },
@@ -632,14 +632,14 @@
       "status": 200,
       "body": [
         {
-          "name": null,
+          "name": "Acme",
           "role": "clerk",
-          "tenant": "acme"
+          "tenant": "<uuid>"
         },
         {
-          "name": null,
+          "name": "Globex",
           "role": "clerk",
-          "tenant": "globex"
+          "tenant": "<uuid>"
         }
       ]
     },
@@ -650,14 +650,14 @@
       "status": 200,
       "body": [
         {
-          "name": null,
+          "name": "Acme",
           "role": "clerk",
-          "tenant": "acme"
+          "tenant": "<uuid>"
         },
         {
-          "name": null,
+          "name": "Globex",
           "role": "clerk",
-          "tenant": "globex"
+          "tenant": "<uuid>"
         }
       ]
     },
@@ -674,7 +674,7 @@
         "role": "admin",
         "rowVersion": 1,
         "status": "invited",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": null
       }
     },
@@ -694,9 +694,9 @@
       "status": 200,
       "body": [
         {
-          "name": null,
+          "name": "Acme",
           "role": "clerk",
-          "tenant": "acme"
+          "tenant": "<uuid>"
         }
       ]
     },
@@ -734,7 +734,7 @@
         "role": "clerk",
         "rowVersion": 2,
         "status": "left",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": "dave"
       }
     },
@@ -776,7 +776,7 @@
         "role": "admin",
         "rowVersion": 2,
         "status": "active",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": "tess"
       }
     },
@@ -925,14 +925,14 @@
       "status": 200,
       "body": [
         {
-          "name": null,
+          "name": "Acme",
           "role": "clerk",
-          "tenant": "acme"
+          "tenant": "<uuid>"
         },
         {
-          "name": null,
+          "name": "Globex",
           "role": "owner",
-          "tenant": "globex"
+          "tenant": "<uuid>"
         }
       ]
     },
@@ -943,9 +943,9 @@
       "status": 200,
       "body": [
         {
-          "name": null,
+          "name": "Acme",
           "role": "owner",
-          "tenant": "acme"
+          "tenant": "<uuid>"
         }
       ]
     },
@@ -979,9 +979,9 @@
       "status": 200,
       "body": [
         {
-          "name": null,
+          "name": "Globex",
           "role": "clerk",
-          "tenant": "globex"
+          "tenant": "<uuid>"
         }
       ]
     },
@@ -1012,12 +1012,12 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeTenant": "acme",
+              "homeTenant": "<uuid>",
               "id": "<volatile:key>",
               "isSystem": false,
               "kind": "member",
               "name": "Admin",
-              "operatingTenant": "acme",
+              "operatingTenant": "<uuid>",
               "permissions": [
                 "core.membersManage"
               ],
@@ -1042,7 +1042,7 @@
                 "field": "email"
               },
               {
-                "after": "acme",
+                "after": "<uuid>",
                 "before": null,
                 "field": "tenant"
               }
@@ -1054,12 +1054,12 @@
             "action": "rename",
             "actor": {
               "causedBy": null,
-              "homeTenant": "acme",
+              "homeTenant": "<uuid>",
               "id": "<volatile:key>",
               "isSystem": false,
               "kind": "member",
               "name": "Tessa",
-              "operatingTenant": "acme",
+              "operatingTenant": "<uuid>",
               "permissions": [
                 "core.membersManage"
               ],
@@ -1118,12 +1118,12 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeTenant": "acme",
+              "homeTenant": "<uuid>",
               "id": "<volatile:key>",
               "isSystem": false,
               "kind": "member",
               "name": "Admin",
-              "operatingTenant": "acme",
+              "operatingTenant": "<uuid>",
               "permissions": [
                 "core.membersManage"
               ],
@@ -1148,7 +1148,7 @@
                 "field": "email"
               },
               {
-                "after": "acme",
+                "after": "<uuid>",
                 "before": null,
                 "field": "tenant"
               }
@@ -1160,12 +1160,12 @@
             "action": "rename",
             "actor": {
               "causedBy": null,
-              "homeTenant": "acme",
+              "homeTenant": "<uuid>",
               "id": "<volatile:key>",
               "isSystem": false,
               "kind": "unknown",
               "name": null,
-              "operatingTenant": "acme",
+              "operatingTenant": "<uuid>",
               "permissions": [
                 "core.membersManage"
               ],
@@ -1192,7 +1192,7 @@
               "isSystem": true,
               "kind": "unknown",
               "name": null,
-              "operatingTenant": "acme",
+              "operatingTenant": "<uuid>",
               "permissions": null,
               "role": null
             },
@@ -1249,7 +1249,7 @@
         "role": "clerk",
         "rowVersion": 2,
         "status": "erased",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": null
       }
     },
@@ -1312,7 +1312,7 @@
         "role": "viewer",
         "rowVersion": 1,
         "status": "invited",
-        "tenant": "acme",
+        "tenant": "<uuid>",
         "user": null
       }
     },
@@ -1350,9 +1350,9 @@
       "status": 200,
       "body": [
         {
-          "name": null,
+          "name": "Acme",
           "role": "clerk",
-          "tenant": "acme"
+          "tenant": "<uuid>"
         }
       ]
     },
@@ -1461,12 +1461,12 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeTenant": "acme",
+              "homeTenant": "<uuid>",
               "id": "<volatile:key>",
               "isSystem": false,
               "kind": "member",
               "name": "Admin",
-              "operatingTenant": "acme",
+              "operatingTenant": "<uuid>",
               "permissions": [
                 "core.membersManage"
               ],
@@ -1476,7 +1476,7 @@
               "email": "ours@x.test",
               "name": "",
               "role": "clerk",
-              "tenant": "acme",
+              "tenant": "<uuid>",
               "user": null
             },
             "at": "<timestamp>",
@@ -1486,7 +1486,7 @@
             "fields": null,
             "id": "<volatile:key>",
             "kind": "change",
-            "operatingTenant": "acme",
+            "operatingTenant": "<uuid>",
             "subjectId": null,
             "subjectType": null,
             "targetId": "<volatile:key>",

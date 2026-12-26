@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
+import { validate } from "../_helpers/versioned.js";
 
 // A form's `<X> id` picker lists X with `GET /<x>`, so a ui renders one only
 // where the target serves that route.

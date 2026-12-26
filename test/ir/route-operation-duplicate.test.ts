@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 // The served OpenAPI document names a routed operation by the handler its route
 // reaches, so a deployable refuses a second route onto one handler.

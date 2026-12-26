@@ -49,5 +49,12 @@
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "operation POST /api/orders/{id}/pack": "tenancyProvenByFixture",
     "explicitHandler POST /api/orders/{id}/pack": "tenancyProvenByFixture"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the 2 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }

@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // `ddd generate system --sourcemap` — pins the CLI-side threading the system
@@ -18,7 +19,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
 const cli = path.join(repoRoot, "bin", "cli.js");
 
-const SOURCE = `
+const SOURCE = asRoot(`
 system SmokeMap {
   subdomain Sales {
     context Orders has handlers {
@@ -37,7 +38,7 @@ system SmokeMap {
   api SalesApi has routes(of: Sales)
   deployable honoApi { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
 }
-`;
+`);
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-sourcemap-cli-"));
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));

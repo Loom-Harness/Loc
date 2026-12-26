@@ -9,11 +9,11 @@
 // it.
 
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import { diagText } from "../_helpers/diagnostics.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
+import { parseHelper } from "../_helpers/versioned.js";
 
 const ACME_EXPLICIT = `
 system Acme {

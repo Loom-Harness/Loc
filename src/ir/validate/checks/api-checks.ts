@@ -379,7 +379,8 @@ function valueObjectName(t: TypeIR): string | undefined {
 /** `loom.route-param-undecodable` — a route reads a whole record off its JSON
  *  body.  It refuses an event (a public body would forge a fact the system
  *  raises), a union arm no body can rebuild, a response projection or nested
- *  record, and a record bound anywhere but the body, which carries text. */
+ *  record, a record or value object bound anywhere but the body, which carries
+ *  text, and a list bound to a path placeholder, which holds one value. */
 function validateRouteRecordParams(
   ctx: BoundedContextIR,
   route: RouteIR,
@@ -399,6 +400,18 @@ function validateRouteRecordParams(
           source,
         });
       };
+      // A placeholder is one path segment, so it holds one value.
+      const bare = slot.type.kind === "optional" ? slot.type.inner : slot.type;
+      if (slot.source === "path" && bare.kind === "array") {
+        push(
+          diagMessage("loom.route-param-undecodable#path-list", {
+            label,
+            handler: handler.name,
+            field: slot.name,
+          }),
+        );
+        continue;
+      }
       // A path or query value is text: it cannot carry a value object, alone
       // or in a list.
       const valueObject = valueObjectName(slot.type);

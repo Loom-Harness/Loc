@@ -2,8 +2,9 @@
 // instead, and the quick fix writes it: applying it leaves a model that validates clean.
 
 import { describe, expect, it } from "vitest";
-import { applyPatches, validate } from "../../src/api/index.js";
+import { applyPatches } from "../../src/api/index.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
+import { validate } from "../_helpers/versioned.js";
 
 const model = (apis: string, scaffold: string): string =>
   bindUiApis(`

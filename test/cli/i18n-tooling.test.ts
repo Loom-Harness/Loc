@@ -21,6 +21,7 @@ import { readNamespaceDir, writeNamespaceDir } from "../../src/cli/i18n/tree.js"
 import { conflictMarker, TODO_PREFIX } from "../../src/i18n/merge.js";
 import { joinCatalog, splitCatalog } from "../../src/i18n/namespace.js";
 import { PSEUDO_LOCALE } from "../../src/i18n/pseudo.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // The app-shell chrome carries ICU holes ("Page {page} of {pages}"), which the check compares.
 const SOURCE = `
@@ -50,7 +51,7 @@ beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-i18n-tooling-"));
   ddd = path.join(tmp, "app.ddd");
   dir = path.join(tmp, "locales");
-  fs.writeFileSync(ddd, SOURCE);
+  fs.writeFileSync(ddd, asRoot(SOURCE));
   exits = [];
   logs = [];
   vi.spyOn(console, "log").mockImplementation((...a: unknown[]) => {
@@ -419,7 +420,10 @@ describe("pseudo-locale en-XA", () => {
     expect(exits).toEqual([]);
 
     // The source grows: sync regenerates (no translator involved), status notices first.
-    fs.writeFileSync(ddd, SOURCE.replace('Heading { "Welcome" }', 'Heading { "Welcome back" }'));
+    fs.writeFileSync(
+      ddd,
+      asRoot(SOURCE.replace('Heading { "Welcome" }', 'Heading { "Welcome back" }')),
+    );
     await runI18nStatus(ddd, { dir });
     expect(exits).toEqual([1]);
     await runI18nSync(ddd, { dir });
@@ -440,7 +444,10 @@ describe("check — the source catalog's own plural forms", () => {
   });
 
   it("a source page literal with a form English lacks is reported", async () => {
-    fs.writeFileSync(ddd, SOURCE.replace('"Welcome"', '"{n, plural, one {x} few {y} other {z}}"'));
+    fs.writeFileSync(
+      ddd,
+      asRoot(SOURCE.replace('"Welcome"', '"{n, plural, one {x} few {y} other {z}}"')),
+    );
     await runI18nCheck(ddd, { dir, strict: true });
     expect(exits).toEqual([1]);
     expect(text()).toContain('"few" form this locale does not use');
@@ -457,7 +464,7 @@ describe("check — rich-text tags", () => {
   const RICH = SOURCE.replace('"Welcome"', '"Read the <b>terms</b> and <code>FAQ</code>"');
   const richKey = async () => keyOf("Read the <b>terms</b> and <code>FAQ</code>");
   const translateRich = async (value: string) => {
-    fs.writeFileSync(ddd, RICH);
+    fs.writeFileSync(ddd, asRoot(RICH));
     await runI18nInit(ddd, "de", { dir });
     const full = await translateAll("de");
     writeLocale("de", { ...full, [await richKey()]: value });

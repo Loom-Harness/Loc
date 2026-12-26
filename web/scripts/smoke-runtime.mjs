@@ -481,7 +481,7 @@ await runCase({
     if (announced.status >= 400) {
       fail(`POST announce returned ${announced.status}: ${await announced.text()}`);
     }
-    // `ProductAnnounced` rides a redis-bound channel: it reaches the
+    // `ProductAnnounced` rides a broker-bound channel: it reaches the
     // co-located `Notify` workflow only through the publish tee, the
     // in-process broker and the consumer loop.
     await waitForRows(

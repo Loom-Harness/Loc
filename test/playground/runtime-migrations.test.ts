@@ -19,6 +19,7 @@ import {
 } from "../../web/src/runtime/migrate.js";
 import type { MigrationPlan, MigrationUnitPlan } from "../../web/src/runtime/protocol.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // The playground's runtime database evolves only by the recorded migration
 // chain.  `migrationPlan` (build worker) renders the chain to the SQL the
@@ -29,7 +30,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 
 const ENTRY = "/workspace/main.ddd";
 
-const V1 = `subdomain Sales {
+const V1 = asRoot(`subdomain Sales {
   context Sales has handlers {
     aggregate Customer is optimisticallyConcurrent, has crud { name: string email: string }
   }
@@ -39,7 +40,7 @@ system Shop {
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000   serves: none
 }
-}`;
+}`);
 
 const V2_ADDED = V1.replace("email: string", "email: string phone: string?");
 const V2_DROPPED = V1.replace(" email: string", "");
@@ -211,7 +212,7 @@ describe("migrationPlan — what a boot may do to the database", () => {
 
   it("a source without a system is unversioned — no chain can be recorded for it", async () => {
     const r = await migrationPlan({
-      current: tree("context Sales { aggregate Customer { name: string } }"),
+      current: tree(asRoot("context Sales { aggregate Customer { name: string } }")),
     });
     expect(r.ok && r.plan).toEqual({ kind: "unversioned" });
   });

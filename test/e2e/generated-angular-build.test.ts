@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
 import { withPlurals } from "../_helpers/plurals.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
+import { asRoot } from "../_helpers/versioned.js";
 import {
   assertExternUserModulesUnchanged,
   externUserModules,
@@ -976,7 +977,7 @@ describe.skipIf(!ENABLED)("generated Angular project compiles + bundles (ng buil
         const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-angular-build-"));
         try {
           const dddPath = path.join(outDir, "_case.ddd");
-          fs.writeFileSync(dddPath, withPlurals(injectDesign(source, pack)));
+          fs.writeFileSync(dddPath, asRoot(withPlurals(injectDesign(source, pack))));
           const projectDir = path.join(outDir, angularDir);
           const userHashes = seedExternUserModules(projectDir, userModules ?? {});
           await sh(

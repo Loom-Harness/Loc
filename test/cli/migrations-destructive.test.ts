@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // CLI gate for the destructive-change policy (A8.3 / audit finding 19).
@@ -81,14 +82,14 @@ describe("migrate add — destructive-change gate", () => {
     const out = path.join(tmp, "out");
 
     // 1) Record V1 — the chain's Initial.
-    fs.writeFileSync(dddPath, V1);
+    fs.writeFileSync(dddPath, asRoot(V1));
     const first = runCli(["migrate", "add", "initial", dddPath]);
     expect(first.status).toBe(0);
     expect(chainFiles(tmp)).toHaveLength(1);
 
     // 2) V2 adds the required column → recording it aborts as destructive,
     //    and nothing is written.
-    fs.writeFileSync(dddPath, V2);
+    fs.writeFileSync(dddPath, asRoot(V2));
     const blocked = runCli(["migrate", "add", "add-status", dddPath]);
     expect(blocked.status).not.toBe(0);
     expect(blocked.stderr).toMatch(/destructive/i);
@@ -108,7 +109,10 @@ describe("migrate add — destructive-change gate", () => {
     expect(chainFiles(tmp)).toHaveLength(1);
 
     // 4) With the backfill declared it records, no flag needed.
-    fs.writeFileSync(dddPath, `migration "backfill-status" { Order.status := "new" }\n${V2}`);
+    fs.writeFileSync(
+      dddPath,
+      asRoot(`migration "backfill-status" { Order.status := "new" }\n${V2}`),
+    );
     expect(runCli(["migrate", "add", "add-status", dddPath]).status).toBe(0);
     expect(runCli(["generate", "system", dddPath, "-o", out]).status).toBe(0);
     const migDir = path.join(out, "api", "migrations");
@@ -128,10 +132,10 @@ describe("migrate add — destructive-change gate", () => {
   it("aborts a drop until the flag", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-destructive-drop-"));
     const dddPath = path.join(tmp, "main.ddd");
-    fs.writeFileSync(dddPath, V2);
+    fs.writeFileSync(dddPath, asRoot(V2));
     expect(runCli(["migrate", "add", "initial", dddPath]).status).toBe(0);
 
-    fs.writeFileSync(dddPath, V3);
+    fs.writeFileSync(dddPath, asRoot(V3));
     expect(runCli(["migrate", "add", "drop-total", dddPath]).status).not.toBe(0);
     expect(runCli(["migrate", "add", "drop-total", dddPath, "--allow-destructive"]).status).toBe(0);
     const entries = chainFiles(tmp);

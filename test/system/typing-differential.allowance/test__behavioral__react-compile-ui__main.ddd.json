@@ -1,0 +1,3 @@
+{
+  "test/behavioral/react-compile-ui/main.ddd :: ir-differs": {"n": 74, "why": "hand-written pages: every builder call (Frame / Stack / Text / Button / Field / NumberField / FileUpload / Table / QueryView …) lowers to a component record rec:<Primitive> where the pass types a slot, and the awaited api operations lower to p:string where the pass types never"}
+}

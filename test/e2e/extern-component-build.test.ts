@@ -5,6 +5,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { withPlurals } from "../_helpers/plurals.js";
+import { asRoot } from "../_helpers/versioned.js";
 import {
   assertExternUserModulesUnchanged,
   externUserModules,
@@ -113,7 +114,7 @@ describe.skipIf(!ENABLED)("extern component end-to-end (LOOM_REACT_BUILD)", () =
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-extern-tsc-"));
     try {
       const dddPath = path.join(outDir, "demo.ddd");
-      fs.writeFileSync(dddPath, withPlurals(SOURCE));
+      fs.writeFileSync(dddPath, asRoot(withPlurals(SOURCE)));
       execSync(
         `node ${cli} scaffold ${dddPath} -o ${outDir} && node ${cli} generate system ${dddPath} -o ${outDir}`,
         {
@@ -190,7 +191,7 @@ describe.skipIf(!ENABLED)("extern component end-to-end (LOOM_REACT_BUILD)", () =
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-extern-user-path-"));
     try {
       const dddPath = path.join(outDir, "demo.ddd");
-      fs.writeFileSync(dddPath, withPlurals(externUserPathSource("react")));
+      fs.writeFileSync(dddPath, asRoot(withPlurals(externUserPathSource("react"))));
       const projectDir = path.join(outDir, "web");
       const hashes = seedExternUserModules(projectDir, externUserModules("react"));
       execSync(

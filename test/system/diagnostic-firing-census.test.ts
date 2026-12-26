@@ -3,15 +3,18 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { type ToolkitOptions, validate } from "../../src/api/index.js";
+import type { ToolkitOptions } from "../../src/api/index.js";
+import * as api from "../../src/api/index.js";
 import { codeOfMessageKey, DIAGNOSTIC_MESSAGES } from "../../src/diagnostics/messages.js";
 import { fsDesignPackInspector } from "../../src/generator/_packs/loader-fs.js";
 import { TABLE_FILTER_FRAMEWORKS } from "../../src/ir/validate/checks/ui-collection-display-checks.js";
 import { VALUE_MENUS } from "../../src/language/validators/value-menus.js";
 import { FLUTTER_UNRENDERED_PRIMITIVES } from "../../src/util/flutter-deferred-primitives.js";
+import { LANGUAGE_VERSION } from "../../src/util/toolchain-version.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { validate } from "../_helpers/versioned.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 import { COVERED_ELSEWHERE, UNCOVERED } from "./diagnostic-firing-census.data.js";
 
@@ -6556,8 +6559,8 @@ system VanillaActor {
    `),
   // A source for another language version: read by the pre-scan, ahead of a parse.
   "loom.version-mismatch": "version 999\nsystem S {}\n",
-  "loom.version-misplaced": "system S {}\nversion 0\n",
-  "loom.version-repeated": "version 0\nversion 0\nsystem S {}\n",
+  "loom.version-misplaced": `system S {}\nversion ${LANGUAGE_VERSION}\n`,
+  "loom.version-repeated": `version ${LANGUAGE_VERSION}\nversion ${LANGUAGE_VERSION}\nsystem S {}\n`,
   "loom.web-deployable-missing-ui": spaMissingUi("web"),
   "loom.when-not-bool": orderOps("operation p() when name { total := total + 1 }"),
   "loom.when-private-operation": orderOps(
@@ -7519,7 +7522,9 @@ describe("diagnostic firing census", () => {
   describe("every fixture raises the code it claims", () => {
     for (const [code, source] of Object.entries(ALL_FIXTURES)) {
       it(`${code} fires`, async () => {
-        const raised = (await validate(source, FIXTURE_HOST_OPTIONS[code])).diagnostics.map(
+        // A fixture about the line is the whole source; the helper would write it.
+        const read = code.startsWith("loom.version-") ? api.validate : validate;
+        const raised = (await read(source, FIXTURE_HOST_OPTIONS[code])).diagnostics.map(
           (d) => d.code,
         );
         expect(

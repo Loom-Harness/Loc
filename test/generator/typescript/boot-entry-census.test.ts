@@ -71,6 +71,7 @@ const CORPUS_CASES = [
   "tenancy-claim-name",
   "resources",
   "decimal-exact",
+  "ephemeral-listeners",
 ] as const;
 
 /** Sources outside the corpus: no corpus fixture owns a `timerSource`. */

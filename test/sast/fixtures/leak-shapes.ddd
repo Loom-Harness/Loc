@@ -7,7 +7,7 @@
 //   audit A1 (`projection-agg-filters`' minting defect) — a query-time
 //     AGGREGATION over a `tenantOwned` source must AND in the tenant floor.
 //
-// Mirrors the `census/leak-shapes` system of `test/ir/authz-emitted-census.test.ts`
+// Mirrors the `census/leak-shapes` system of `test/ir/authz-emitted-census-gate.ts`
 // (wave C3 packet 3c), which proves the same two leaks by a different
 // mechanism — a read-site census over the same emitted text.
 system LeakShapes {

@@ -16,12 +16,12 @@
 // channel clause still parses while a field of that name does too.
 
 import { EmptyFileSystem } from "langium";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import type { ExprIR, OperationIR, StmtIR } from "../../../src/ir/types/loom-ir.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
+import { parseHelper } from "../../_helpers/versioned.js";
 
 const services = createDddServices(EmptyFileSystem).Ddd;
 const parse = parseHelper<Model>(services);

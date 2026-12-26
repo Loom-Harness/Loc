@@ -873,7 +873,9 @@ workflow fulfillment {
 }
 ```
 
-A consumer (`on`, or an event-triggered `create`) of an event that **more than one** channel of the context carries is warned about (`loom.reactor-channel-ambiguous`): in-process dispatch records the first channel by declaration order. Carry the event on one channel.
+A consumer (`on`, or an event-triggered `create`) of an event that **more than one** channel of the context carries is warned about (`loom.reactor-channel-ambiguous`): in-process dispatch records the first channel by declaration order. Carry the event on one channel. One durable channel (`retention: work` or `log`) beside `ephemeral` ones is not warned about: that pair keeps the listener durable while browsers hear the event.
+
+A listener of an event that **only** `ephemeral` channels carry runs at most once, and is warned about (`loom.listener-at-most-once`). Remove the channel if nothing needs it, or add a `retention: work` channel that carries the event.
 
 ```ddd
 channel a { carries: [OrderPlaced]  retention: work }
@@ -1017,7 +1019,6 @@ A `timerSource` is system-scope — the clock twin of `channelSource`: it fires 
 ```ddd
 context Orders {
   event SweepTick { at: datetime }                    // the tick: the fire time and nothing else
-  channel Ticks { carries: SweepTick  retention: ephemeral }
   workflow sweepRun {
     on(t: SweepTick) { … }                            // keyless reaction
   }

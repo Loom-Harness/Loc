@@ -209,7 +209,7 @@ import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
 import { declaredBytesAllowance } from "../../../ir/plan/body-limit.js";
-import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
+import { hostedAskedRegistry, hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { callsOtherSystems } from "../../../ir/plan/database-unavailable.js";
@@ -224,7 +224,7 @@ import {
   type OrgAdmission,
   orgAdmission,
 } from "../../../ir/plan/org-admission.js";
-import { entersTenant, recordsOverrides } from "../../../ir/plan/override-record.js";
+import { readsForAnother, recordsOverrides } from "../../../ir/plan/override-record.js";
 import { withPageMethodNames } from "../../../ir/plan/query-method.js";
 import { keepsRateLimits } from "../../../ir/plan/rate-limit.js";
 import {
@@ -345,7 +345,7 @@ import { emitPortsRuntime, portKitSource } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { emitWorkFiles } from "./ambient-work.js";
 import { actorIdField, emitAuthFiles } from "./auth-emit.js";
-import { bindClosedOrgsLine, renderClosedOrgDelivery } from "./closed-org-builder.js";
+import { bindTenantStatesLine, renderClosedOrgDelivery } from "./closed-org-builder.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
 import { renderEffectKeys } from "./effect-key-builder.js";
@@ -541,13 +541,14 @@ function domainErrorTs(domainFloorCodes: boolean): string {
 `;
 }
 
-/** `withoutParams`: a refusal that leaves a `with currentTenant` block.  The rule sits in
- *  code that routes and blocks share, where nobody can tell a value the request sent from
- *  one read in the tenant entered, so none of them is answered. */
+/** `withoutParams`: a refusal that leaves a block of another tenant or of a service
+ *  principal.  The rule sits in code that routes and blocks share, where nobody can tell a
+ *  value the request sent from one the block read, so none of them is answered. */
 function withoutParamsTs(domainFloorCodes: boolean): string {
   const error = domainFloorCodes ? "DomainError" : "ValueObjectInvariantError";
-  return `/** \`err\`, a refusal raised in a tenant the caller entered for one block: it is answered
- *  without the values its rule read, which may be that tenant's. */
+  return `/** \`err\`, a refusal raised in a block that works in another tenant or as a service
+ *  principal: it is answered without the values its rule read, which the caller may not
+ *  be allowed to read. */
 export function withoutParams(err: unknown): unknown {
   if (err instanceof ${error}) (err as { params: ${error}["params"] }).params = undefined;
   return err;
@@ -1375,9 +1376,9 @@ export function generateTypeScriptForContexts(
   // carriage rides on a named aggregate rule the same way.
   const emitVoInvariant = hasValueObjectInvariants(merged);
   const emitDomainFloorCodes = nodeHasDomainFloorMessages(merged);
-  // A rule may refuse with `params` inside a `with currentTenant` block.
+  // A rule may refuse with `params` inside a block that reads what its caller may not.
   const refusesInBlocks =
-    (emitVoInvariant || emitDomainFloorCodes) && contexts.some((c) => entersTenant(c));
+    (emitVoInvariant || emitDomainFloorCodes) && contexts.some((c) => readsForAnother(c));
   out.set(NODE_FILES.problemParamsType, kitFile("node", NODE_FILES.problemParamsType));
   out.set(
     NODE_FILES.errors,
@@ -1977,6 +1978,11 @@ export function generateTypeScriptForContexts(
     authRequired && system
       ? hostedClosableRegistry(system.sys, system.deployable.contextNames)
       : undefined;
+  // This deployable asks its registry whether a tenant may be entered.
+  const askedRegistry =
+    authRequired && system
+      ? hostedAskedRegistry(system.sys, system.deployable.contextNames)
+      : undefined;
   // The model's tests seat members, and this deployable keeps the memberships.
   const membershipSeats =
     authRequired && !!system && servesSeatMember(system.sys, system.deployable.contextNames);
@@ -2033,9 +2039,10 @@ export function generateTypeScriptForContexts(
         authRequired && system && systemHasCrossOrgEmits(system.sys)
           ? hostedPartnerLink(system.sys, system.deployable.contextNames)
           : undefined,
-      ...(closable && system
+      ...(askedRegistry
         ? {
-            bindClosedOrgs: bindClosedOrgsLine(databaseOfContext(closable.context.name)),
+            bindTenantStates: bindTenantStatesLine(databaseOfContext(askedRegistry.context.name)),
+            closableTenants: closable !== undefined,
           }
         : {}),
     }),
@@ -2135,10 +2142,16 @@ export function generateTypeScriptForContexts(
       : undefined;
   // A job hosted here enters every tenant in turn.
   const listsTenants = !!system && readsEveryTenant(system.sys, system.deployable.contextNames);
-  if (system && (closable || admission || listsTenants)) {
+  if (system && (askedRegistry || admission || listsTenants)) {
     writeStore(
       NODE_FILES.orgStore,
-      renderOrgsStore({ sys: system.sys, usingMikro, closable, admission, listsTenants }),
+      renderOrgsStore({
+        sys: system.sys,
+        usingMikro,
+        asked: askedRegistry,
+        admission,
+        listsTenants,
+      }),
     );
   }
   if (system && listsTenants) {

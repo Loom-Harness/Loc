@@ -90,7 +90,7 @@ export interface CallersPlan {
   readonly registry: boolean;
   /** The principal's own names for the system principal's members. */
   readonly slots: SystemSlots;
-  /** A rule may refuse with `params` inside a `with currentTenant` block. */
+  /** A rule may refuse with `params` inside a block of another tenant or of a service principal. */
   readonly refusesInBlocks: boolean;
   /** The members the registry's read rules may ask a cause for, beyond its id
    *  and home tenant. */
@@ -508,7 +508,14 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
     '    { event: "principal-override", principal: principal === "cause" ? "cause" : `service:${principal.service}`, site: entry.site, causedBy: origin?.causedBy ?? null },',
     '    "principal override",',
     "  );",
-    "  return logFrame(id, () => body(work.as(principalScope(user, tenant, enteredFrom))));",
+    "  const next = work.as(principalScope(user, tenant, enteredFrom));",
+    ...(plan.refusesInBlocks
+      ? [
+          "  // What a rule read as a service principal stays in the block, whoever the answer goes to.",
+          `  const inside = async (): Promise<T> => { try { return await body(next); } catch (err) { throw principal === "cause" ? err : ${T.withoutParams}(err); } };`,
+        ]
+      : ["  const inside = (): Promise<T> => body(next);"]),
+    "  return logFrame(id, inside);",
     "}",
     ...(asksCause ? renderCauseAdmitted(plan) : []),
   ];
