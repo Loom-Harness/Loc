@@ -349,6 +349,12 @@ system TenantWith {
     expect(CoreApi.getReminderById(id: row.id).invoice).toBe("r2")
     expect(CoreApi.getReminderById(id: row.id).note).toBe("settled")
     expect(CoreApi.settleReminder(id: row.id)).toThrow(409)
+    // Another tenant's caller reaches none of its rows.
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    expect(CoreApi.settleReminder(id: row.id)).toThrow(404)
+    expect(CoreApi.remindEachHandler(subject: "x", earlier: row.id, fresh: false)).toThrow(404)
+    expect(CoreApi.remindInTurnHandler(first: "globex", second: "globex", earlier: row.id)).toThrow(404)
+    as { id: "olive", tenantId: "oscorp", role: "clerk" }
     // Settled already: the arm of the error creates its own row.
     CoreApi.remindEachHandler(subject: "r3", earlier: row.id, fresh: true)
     expect(CoreApi.listReminders().items.where(r => r.invoice == "r3 match" && r.note == "settled before").count).toBe(1)
