@@ -4274,6 +4274,26 @@ system S {
     "    } }\n" +
     "}",
 
+  "loom.removed-table-key-expr": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string  price: money }
+  } }
+  api Api has routes(of: Sub)
+  ui WebApp {
+    page Home {
+      route: "/"
+      body: QueryView {
+        of: Api.Thing.all(1, 5),
+        data: rows => Table { rows: rows, keyExpr: "row.name", Column { "Name", o => Text { o.name } } }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { Api: api } port: 3001 }
+}`,
   // The `|` union spelling is the point of this fixture, so keep it as written.
   // The removed system-level tenancy line.
   "loom.removed-tenancy-by": `
@@ -4286,26 +4306,6 @@ system S {
     "system S { subdomain M { context C has handlers {\n" +
     "  aggregate Order { code: string }\n  event Tick { at: datetime }\n} }\n" +
     '  timerSource nightly { for: Tick, cron: "0 2 * * *", overlap: allow }\n}',
-  "loom.removed-table-key-expr": `
-system S {
-  subdomain Sub { context C has handlers {
-    aggregate Thing has crud { name: string  price: money }
-  } }
-  api Api has routes(of: Sub)
-  ui WebApp {
-    page Home {
-      route: "/"
-      body: QueryView {
-        of: Api.listThing(page: 1, pageSize: 5),
-        data: rows => Table { rows: rows, keyExpr: "row.name", Column { "Name", o => Text { o.name } } }
-      }
-    }
-  }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: shadcn targets: api ui: WebApp { Api: api } port: 3001 }
-}`,
   "loom.removed-ui-api-param": uiMembers("api Sales: SubApi"),
   "loom.removed-ui-channel": `
 system S {
@@ -5229,7 +5229,7 @@ system S {
     page Home {
       route: "/"
       body: QueryView {
-        of: Api.listThing(page: 1, pageSize: 5),
+        of: Api.Thing.all(1, 5),
         data: rows => Table { rows: rows, key: r => r.price, Column { "Name", o => Text { o.name } } }
       }
     }
@@ -5237,7 +5237,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
-  deployable web { platform: web design: shadcn targets: api ui: WebApp { Api: api } port: 3001 }
+  deployable web { platform: web design: mantine targets: api ui: WebApp { Api: api } port: 3001 }
 }`,
 
   // A `Table` binding the rows of a paged read, with no pager: the rows after
