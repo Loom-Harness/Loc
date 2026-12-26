@@ -1,11 +1,7 @@
-// The `params` of a refusal are answered to the caller of the request, so a
-// `mask unless` is judged for him also where the rule broke in a `with` block
-// (docs/auth.md → `mask unless`).
-//
-//   - `with currentUser = Payroll` runs as a principal who may read `cost`: a
-//     clerk's answer leaves the value out, an hr caller's carries it.
-//   - A refusal inside `with currentTenant = …` carries no `params`, whoever asks, and
-//     neither does one block inside the other, either way round.
+// A refusal in a block that works as somebody else carries no `params`, whoever asks
+// (docs/auth.md → `mask unless`): `with currentUser = Payroll` runs as a principal who
+// may read the masked `cost`, `with currentTenant = …` in another tenant.  Neither
+// does one block inside the other, either way round.
 //
 // What differs is in the response bodies, so the wire golden holds it.
 system RefusalParamsInBlocks {
@@ -89,7 +85,7 @@ system RefusalParamsInBlocks {
     tenant: user.tenantId
   }
 
-  test e2e "a rule broken in a with block answers what the caller of the request may see" against d {
+  test e2e "a rule broken in a with block answers no value it read" against d {
     as { id: "hanna", tenantId: "acme", role: "hr" }
     let p = ShopApi.createProduct(name: "Lamp", price: 900, cost: 412)
     expect(ShopApi.asPayroll(product: p.id, to: 1)).toThrow(422)

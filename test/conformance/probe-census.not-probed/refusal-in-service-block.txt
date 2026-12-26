@@ -1,0 +1,1 @@
+d: requires on POST /api/workflows/relay :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/workflows/relay looks for
