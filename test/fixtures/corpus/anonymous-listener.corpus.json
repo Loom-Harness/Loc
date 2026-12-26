@@ -13,5 +13,11 @@
       "route:POST /api/entries": "create",
       "route:GET /api/requests": "autoFindAll"
     }
-  }
+  },
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
 }

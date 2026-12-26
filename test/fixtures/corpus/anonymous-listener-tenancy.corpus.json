@@ -22,5 +22,11 @@
       "route:POST /api/bookings/{id}/update": "crudishUpdate",
       "route:DELETE /api/bookings/{id}": "destroy"
     }
-  }
+  },
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
 }
