@@ -29,7 +29,9 @@ are **evaluated against it** — never skipped.
   true of an empty value (`!…contains(…)`, `role != "x"`) refuses it too
   (`systemAdmits`, `src/ir/util/row-scope.ts`). A reactor that reaches a gate
   the system principal can never satisfy gets a compile-time **warning**,
-  `loom.reactor-gate-unsatisfiable`.
+  `loom.reactor-gate-unsatisfiable`. It is an **error** on a command the reactor
+  sends, in its own context or another, and on the read gate a sent command's
+  save asks for a reference into another context: neither can ever succeed.
 - **Seeds.** A first-boot `seed` row that goes through a `create` has no request
   either: on node it runs as the system principal with no origin, as a timer's
   tick does. A gate that can never admit it is the **error**

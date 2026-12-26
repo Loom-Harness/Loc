@@ -243,6 +243,82 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
   });
 });
 
+describe("loom.reactor-gate-unsatisfiable across contexts", () => {
+  const OPEN = 'currentUser.id != ""';
+  /** A timer's tick in `Clock` sends a command into `P` for each tenant, and a
+   *  reaction in `Q` sends one whose handler saves a row naming a `P.T`. */
+  const model = (o: { read?: string; field?: string; send?: string; platform?: string }) => `
+system S {
+  user { id: string }
+  subdomain D {
+    tenancy using Org { }
+    context Dir has handlers { aggregate Org has crud { name: string } }
+    context P has handlers, multitenancy {
+      aggregate T { n: int  create(n: int) { }  operation bump() requires currentUser.isSystem { n := n + 1 } }
+      policy { read T requires ${o.read ?? OPEN} }
+      criterion Every() of T = this.n >= 0
+      published command BumpAll { by: int }
+      commandHandler BumpAll(cmd: BumpAll) requires currentUser.isSystem { for t in T.all(Every()) { t.bump() } }
+    }
+    context Clock {
+      event Tick { at: datetime }
+      workflow Nightly { on(t: Tick) { for o in Org.all() { with currentTenant = o.id { send P.BumpAll { by: 1 } } } } }
+    }
+    context Q has handlers, multitenancy {
+      event Done is tenantOwned { t: P.T id, org: Dir.Org id }
+      aggregate Row { t: ${o.field ?? "P.T id"}  org: Dir.Org id  create(t: P.T id${/\?/.test(o.field ?? "") ? "?" : ""}, org: Dir.Org id) { } }
+      command Keep { t: P.T id${/\?/.test(o.field ?? "") ? "?" : ""}, org: Dir.Org id }
+      commandHandler Keep(cmd: Keep) requires currentUser.isSystem { let r = Row.create(cmd.t, cmd.org) }
+      workflow Follow { ref: P.T id  create(e: Done) by e.t { ${o.send ?? "send Keep { t: e.t, org: e.org }"} } }
+    }
+  }
+  storage pg { type: postgres }
+  resource a { for: Dir, kind: state, use: pg }
+  resource b { for: P, kind: state, use: pg }
+  resource c { for: Clock, kind: state, use: pg }
+  resource q { for: Q, kind: state, use: pg }
+  deployable d { platform: ${o.platform ?? "node"}, contexts: [Dir, P, Clock, Q], dataSources: [a, b, c, q], port: 3000, auth: required, serves: none }
+}`;
+  const hits = async (o: Parameters<typeof model>[0]) => {
+    const { ast, ir } = await diags(model(o));
+    expect(ast).toEqual([]);
+    return ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable");
+  };
+
+  it("refuses a timer's send into another context, naming listener, command and gate", async () => {
+    const found = (await hits({})).filter((d) => d.source === "Clock/Nightly");
+    expect(found.map((d) => d.severity)).toEqual(["error"]);
+    expect(found[0]!.message).toContain("Nightly.on(t: Tick)");
+    expect(found[0]!.message).toContain("the command 'P.BumpAll'");
+    expect(found[0]!.message).toContain(`requires ${OPEN}`);
+  });
+
+  it("refuses a reaction whose save names a row it may not read, and only that reference", async () => {
+    const found = (await hits({})).filter((d) => d.source === "Q/Follow");
+    // `Row.org` names the registry, whose read gate a save never asks.
+    expect(found.map((d) => d.severity)).toEqual(["error"]);
+    expect(found[0]!.message).toContain("Follow.create(e: Done)");
+    expect(found[0]!.message).toContain("'Row.t'");
+    expect(found[0]!.message).toContain("'P.T'");
+  });
+
+  it("is silent once the read gate admits the system principal", async () => {
+    expect(await hits({ read: `currentUser.isSystem || ${OPEN}` })).toEqual([]);
+  });
+
+  it("leaves a reference that may be empty to run time", async () => {
+    const found = await hits({ field: "P.T id?", send: "send Keep { t: e.t, org: e.org }" });
+    expect(found.map((d) => d.source)).toEqual(["Clock/Nightly"]);
+  });
+
+  it("asks nothing of a send that runs as the user behind the event", async () => {
+    const found = await hits({
+      send: "with currentUser = cause { send Keep { t: e.t, org: e.org } }",
+    });
+    expect(found.map((d) => d.source)).toEqual(["Clock/Nightly"]);
+  });
+});
+
 describe("currentUser.isSystem — the language surface", () => {
   it("types as bool: assignable to a bool field, no unknown-claim diagnostic", async () => {
     const src = reactor(`currentUser.isSystem || ${CLAIMS_GATE}`).replace(
