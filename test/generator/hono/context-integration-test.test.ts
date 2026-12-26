@@ -172,8 +172,7 @@ describe("Hono: context integration test imports the value objects / enums its b
       ) ?? "";
     expect(f).toContain("new Berth(s.id, 3)");
     expect(f).toContain("Size.Large");
-    expect(f).toContain('import { Berth } from "../host/value-objects";');
-    expect(f).toContain('import { Size } from "../host/value-objects";');
+    expect(f).toMatch(/import \{\s*Berth,\s*Size,?\s*\} from "\.\.\/host\/value-objects";/);
   });
 
   it("imports neither when the body names neither", async () => {

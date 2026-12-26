@@ -127,11 +127,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "Chrome names are hard-coded string literals at every call site, all present in APP_SHELL_CHROME. (src/generator/svelte/index.ts:436-454; src/generator/elixir/vanilla/shell-emit.ts:233)",
   },
-  "src/generator/_frontend/workflows-module.ts#contextOf": {
-    invariant:
-      "A workflows module is handed only `clientWorkflows(contract, contexts)` — the contract's workflows whose owning context is one of the served `contexts` the scope was built from — so every name it resolves is in the scope.",
-  },
-
   "src/generator/_frontend/workflows-module.ts#typeScope": {
     invariant:
       "A workflows module is handed only `clientWorkflows(contract, contexts)` — the contract's workflows whose owning context is one of the served `contexts` the scope's homes were built from — so every context it resolves has a home.",
@@ -1689,6 +1684,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "A unit-test statement outside let/expression/call/expect/expect-throws — refused since #3133 (the test-tier statement vocabulary).",
   },
 
+  "src/generator/typescript/layout.ts#entityModule": {
+    invariant:
+      "The name comes from a type lowering resolved in this context, and an entity-shaped type is an aggregate, a part, an event, a record or a projection of its own context; a reference across contexts is an id or a declared value object, which the caller names from another module.",
+  },
   "src/generator/typescript/layout.ts#nodeModuleResolver": {
     invariant:
       "A body reaches a resource's verbs through a declared `resource`, whose `use:` links to a declared storage (an unknown one is a linking error), and the caller's table holds every declared resource. (src/generator/typescript/layout.ts)",
