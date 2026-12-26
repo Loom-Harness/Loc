@@ -49,6 +49,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { inAppExists } from "../util/in-app-exists.js";
 import { fieldMask } from "../util/mask-of.js";
 import {
   walkExprChildren,
@@ -353,16 +354,35 @@ export function existsReadGates(e: ExprIR | undefined, gates: ReadGates): Policy
   return [...out.values()];
 }
 
+const findKey = (repository: string, find: string): string => `${repository}.${find}`;
+
+/** The finds the in-app gates of `contexts` look rows up with, where an earlier
+ *  enrichment has derived them (`applyExistsDerivations`). */
+const gateLookups = (contexts: readonly Pick<BoundedContextIR, "aggregates">[]): Set<string> =>
+  new Set(
+    contexts
+      .flatMap((c) => c.aggregates)
+      .flatMap((a) => routed(a).flatMap(inAppExists))
+      .flatMap((x) => (x.read ? [findKey(x.read.repository, x.read.find)] : [])),
+  );
+
 /** A find whose `where` reads a masked field, or asks for a row of a read-gated
  *  aggregate, inherits the mask or the gate as its own, so a caller who cannot
  *  read the field or the row cannot probe it either.  Idempotent: a gate that
  *  already conjoins it is not widened again. */
-function withFindGates(repos: RepositoryIR[], rows: Rows, gates: ReadGates): RepositoryIR[] {
+function withFindGates(
+  repos: RepositoryIR[],
+  rows: Rows,
+  gates: ReadGates,
+  lookups: ReadonlySet<string>,
+): RepositoryIR[] {
   return repos.map((r) => {
     const agg = rows.get(r.aggregateName);
     if (!agg) return r;
     let changed = false;
     const finds = r.finds.map((f: FindIR) => {
+      // What a gate looks up is guarded at the gate (`withLookupGates`).
+      if (lookups.has(findKey(r.name, f.name))) return f;
       const mask = readMaskOf(agg, rows, f.filter, f.defaultSort);
       // A synthesized find runs a handler's read or a write's own `requires`,
       // and the first carries the gate where it is answered.
@@ -671,10 +691,11 @@ export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts:
     !contexts.some((c) => c.policyReadGates?.length || c.projections.some(overFold))
   )
     return contexts;
+  const lookups = gateLookups(contexts);
   return contexts.map((ctx) => {
     const gates = readGatesOf(contexts, ctx);
     const rows = rowsOf(contexts, ctx);
-    const repositories = withFindGates(ctx.repositories, rows, gates);
+    const repositories = withFindGates(ctx.repositories, rows, gates, lookups);
     const scope = readScope({ ...ctx, repositories }, rows, gates);
     const projected = ctx.projections.map((p) => ({
       p,
