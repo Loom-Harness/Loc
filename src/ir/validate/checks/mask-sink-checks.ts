@@ -236,17 +236,18 @@ export function validateMaskedRowPredicates(
   diags: LoomDiagnostic[],
 ): void {
   for (const p of maskedRowPredicates(ctx, contextsOf(sys, ctx), sys).found) {
-    const params = { rule: p.rule, aggregate: p.aggregate, vias: p.vias.join("', '") };
+    const { rule, aggregate } = p;
+    const vias = p.vias.join("', '");
     const masked = ctx.aggregates
-      .find((a) => a.name === p.aggregate)
-      ?.fields.find((f) => p.vias.includes(`${p.aggregate}.${f.name}`));
+      .find((a) => a.name === aggregate)
+      ?.fields.find((f) => p.vias.includes(`${aggregate}.${f.name}`));
     diags.push({
       severity: "error",
       code: "loom.mask-flow",
       message: p.generated
-        ? diagMessage("loom.mask-flow#row-rule-generated", params)
-        : diagMessage("loom.mask-flow#row-rule", params),
-      source: `${ctx.name}/${p.aggregate}`,
+        ? diagMessage("loom.mask-flow#row-rule-generated", { rule, aggregate, vias })
+        : diagMessage("loom.mask-flow#row-rule", { rule, aggregate, vias }),
+      source: `${ctx.name}/${aggregate}`,
       ...(p.generated && masked?.origin ? { origin: masked.origin } : {}),
     });
   }
