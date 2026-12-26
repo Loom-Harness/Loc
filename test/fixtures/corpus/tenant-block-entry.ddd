@@ -85,8 +85,6 @@ system TenantBlockEntry {
   }
   api CoreApi has routes(of: Core) {
     route POST "/file-in" send Directory.FileIn
-    route POST "/found" send Directory.Found
-    route POST "/fold" send Directory.Fold
   }
   storage primary { type: postgres }
   resource state { for: Directory, kind: state, use: primary }

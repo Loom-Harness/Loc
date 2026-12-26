@@ -18,5 +18,42 @@
         "reason": "the mikroorm adapter's outbox keeps one row per event, so a parked delivery names no destination"
       }
     }
+  },
+  "apiCaller": {
+    "//": "The fixture's subject is which tenants a block enters.  The CRUD surface around it is driven elsewhere.",
+    "uncalled": {
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/hands/{id}": "getById",
+      "route:POST /api/hands/{id}/update": "crudishUpdate",
+      "route:DELETE /api/hands/{id}": "destroy",
+      "route:GET /api/hands": "autoFindAll",
+      "route:POST /api/notes/{id}/update": "crudishUpdate",
+      "route:DELETE /api/notes/{id}": "destroy",
+      "route:GET /api/workflows/take/instances": "autoFindAll",
+      "route:GET /api/workflows/take/instances/{id}": "getById"
+    }
+  },
+  "authzGate": {
+    "//": "The refusals that matter here are the e2e bodies' own 403s at block entry; the tenant floor's refusal arms are the tenancy fixtures' subject.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/notes": "sharedTenancyIdentity",
+    "getById GET /api/notes/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/notes/{id}": "sharedTenancyIdentity",
+    "operation POST /api/notes/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/notes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/notes/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/dead_letters/{id}/retry": "sharedTenancyIdentity",
+    "explicitHandler POST /api/dead_letters/{id}/discard": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes": "sharedTenancyIdentity"
   }
 }
