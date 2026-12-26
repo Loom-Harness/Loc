@@ -262,13 +262,21 @@ describe("mask write gate", () => {
   });
 
   it("a changed copy carries what the caller put in it, and not what it keeps", async () => {
-    const agg = (value: string) => `v: V mask unless currentUser.role == hr
+    const agg = (
+      value: string,
+    ) => `v: V mask unless currentUser.role == hr  u: V mask unless currentUser.role == hr
+      function same(of: V): V = of
       operation set(x: int, w: V) { v := ${value} }`;
     const ctx = "valueObject V { n: int  m: int }";
     const gates = (value: string) => writeGates("set", { agg: agg(value), ctx });
     expect(await gates("v with { n: x }")).toEqual(["v"]);
     expect(await gates("w with { n: 0 }")).toEqual(["v"]);
     expect(await gates("v with { n: 0 }")).toEqual([]);
+    // A computed value: what the caller sent, or chose, into it or into the copy.
+    expect(await gates("same(v) with { n: x }")).toEqual(["v"]);
+    expect(await gates("same(w) with { n: 0 }")).toEqual(["v"]);
+    expect(await gates("(x > 0 ? v : u) with { n: 0 }")).toEqual(["v"]);
+    expect(await gates("same(v) with { n: 0 }")).toEqual([]);
   });
 
   it("an event the operation raises carries the value into the fold", async () => {
