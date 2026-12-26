@@ -215,6 +215,9 @@ interface Frame {
   /** Set where the label asked for is what the caller sent, which `exposed(…)`
    *  says nothing about: it accepts that a value is read. */
   callerSent?: true;
+  /** The fields of the stored part, or list of them, that a member holds; set with
+   *  `callerSent`. */
+  storedPart?: (owner: string | undefined, member: string) => readonly BuiltField[];
   /** Set where `exposed(…)` hides nothing: an input of a lineage is recorded
    *  whatever a waiver around it accepts. */
   raw?: true;
@@ -483,6 +486,13 @@ const KEEPS_ELEMENTS: ReadonlySet<string> = new Set([
   LIST_PLUS_ITEM,
 ]);
 
+/** A member of the body's own entity. */
+function storedMember(f: Frame, member: string): Flow {
+  const v: Flow = { own: hidden(f, f.scope.memberLabel(f.owner, member)) };
+  const built = f.storedPart?.(f.owner, member) ?? [];
+  return built.length > 0 ? { ...v, built } : v;
+}
+
 function flowOf(e: ExprIR, f: Frame): Flow {
   switch (e.kind) {
     case "ref":
@@ -490,7 +500,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
         case "this-prop":
         case "this-vo-prop":
         case "this-derived":
-          return { own: hidden(f, f.scope.memberLabel(f.owner, e.name)) };
+          return storedMember(f, e.name);
         case "param":
         case "let":
         case "lambda":
@@ -501,7 +511,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       }
     case "member": {
       if (e.receiver.kind === "this") {
-        return { own: hidden(f, f.scope.memberLabel(f.owner, e.member)) };
+        return storedMember(f, e.member);
       }
       const receiver = flowOf(e.receiver, f);
       const owner = holderNameOf(e.receiverType);
@@ -1122,6 +1132,9 @@ export interface FieldRef {
 /** A field of a part a body builds, and whether a labelled value went into it. */
 interface BuiltField extends FieldRef {
   labelled: boolean;
+  /** For a part read out of the row: the member it is stored in (`partMemberKey`).
+   *  Putting it back there takes nothing over. */
+  stored?: string;
 }
 
 /** The label of a value the caller sent. */
@@ -1133,12 +1146,16 @@ const SENT: Label = new Map([["caller", { kind: "literal", lit: "bool", value: "
  *
  *  A part put in the place of another writes its fields as an assignment to each would:
  *  the ones the caller's value went into, or all of them where the caller chose which part
- *  it is.  A part added beside the others writes over nothing. */
+ *  it is, a stored one included.  A part added beside the others writes over nothing, and
+ *  neither does one that stays where it is stored. */
 export function callerWrites(
   op: OperationIR,
   owner: string,
   appliers: readonly ApplyIR[],
-  names: Pick<BodyScope, "functionOf" | "operationOf" | "partOf">,
+  names: Pick<BodyScope, "functionOf" | "operationOf" | "partOf"> & {
+    /** The fields of the part `part`, and of the parts inside it. */
+    fieldsOfPart: (part: string) => readonly FieldRef[];
+  },
 ): FieldRef[] {
   const written: FieldRef[] = [];
   const raised = new Map<string, Map<string, Flow>>();
@@ -1163,13 +1180,21 @@ export function callerWrites(
     decidedBy: NONE,
     parts: new Map(),
     callerSent: true,
+    storedPart: (o, member) => {
+      const part = names.partOf(o ?? owner, member);
+      const stored = key(o, member);
+      return part === undefined
+        ? []
+        : names.fieldsOfPart(part).map((x) => ({ ...x, labelled: false, stored }));
+    },
     sinks: {
       accept: () => {},
       store(s) {
         if (s.exit === "field" && s.built && !s.adds) {
           const chosen = s.carried.size > 0;
-          for (const { owner: part, field, labelled } of s.built) {
-            if (chosen || labelled) written.push({ owner: part, field });
+          const into = key(s.owner, s.field ?? "");
+          for (const { owner: part, field, labelled, stored } of s.built) {
+            if ((chosen && stored !== into) || labelled) written.push({ owner: part, field });
           }
         }
         if (s.field === undefined || s.carried.size === 0) return;

@@ -1,4 +1,4 @@
-import type { AggregateIR, EntityPartIR } from "../types/loom-ir.js";
+import type { AggregateIR, ContainmentIR, EntityPartIR } from "../types/loom-ir.js";
 
 /** The entity that directly declares a part as a containment. */
 export interface DirectParent {
@@ -14,11 +14,36 @@ export interface DirectParent {
   readonly nested: boolean;
 }
 
+/** A `contains` clause of an aggregate, with the entity that declares it. */
+export interface ContainmentSite {
+  /** The aggregate root's name, or a sibling part's. */
+  readonly owner: string;
+  readonly containment: ContainmentIR;
+  /** The declaring entity is a part. */
+  readonly nested: boolean;
+}
+
+/** Every clause of `agg` that contains `partName`, the root's first.
+ *
+ *  An aggregate stored as tables has exactly one per part: a part's rows live in one
+ *  table, keyed by their direct parent, and nothing on a row tells which clause it belongs
+ *  to.  `loom.containment-part-repeated-unsupported` refuses a second one. */
+export function containmentsOfPart(agg: AggregateIR, partName: string): ContainmentSite[] {
+  const at = (owner: string, contains: readonly ContainmentIR[], nested: boolean) =>
+    contains
+      .filter((c) => c.partName === partName)
+      .map((containment) => ({ owner, containment, nested }));
+  return [
+    ...at(agg.name, agg.contains, false),
+    ...agg.parts.flatMap((p) => at(p.name, p.contains, true)),
+  ];
+}
+
 /** Resolve the entity that directly contains `partName` — the aggregate root for
  *  a root-level part, or the sibling part for a nested one — together with
- *  whether that containment is single.  A part is contained exactly once (the
- *  containment graph is a tree), so the answer is unambiguous; `undefined` only
- *  when `partName` is not contained anywhere in this aggregate.
+ *  whether that containment is single.  Asked of an aggregate stored as tables, where
+ *  the one clause {@link containmentsOfPart} answers makes it unambiguous; `undefined`
+ *  only when `partName` is not contained anywhere in this aggregate.
  *
  *  This is the single source of truth for "which table does a part's row hang
  *  off?" — the storage model FKs every part to its DIRECT parent (not the
@@ -27,13 +52,8 @@ export interface DirectParent {
  *  below the root).  Root-level parts resolve to the root, so existing
  *  single-level output is unchanged. */
 export function directParentOf(agg: AggregateIR, partName: string): DirectParent | undefined {
-  const fromRoot = agg.contains.find((c) => c.partName === partName);
-  if (fromRoot) return { name: agg.name, single: !fromRoot.collection, nested: false };
-  for (const part of agg.parts) {
-    const c = part.contains.find((x) => x.partName === partName);
-    if (c) return { name: part.name, single: !c.collection, nested: true };
-  }
-  return undefined;
+  const [site] = containmentsOfPart(agg, partName);
+  return site && { name: site.owner, single: !site.containment.collection, nested: site.nested };
 }
 
 /** The entity name a part's storage row FKs to — its direct parent when the

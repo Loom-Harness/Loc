@@ -1,0 +1,62 @@
+{
+  "title": "One part type contained more than once reads back apart in the embedded, document and event-sourced shapes, and a stored part the caller chooses carries the gates of the one it replaces",
+  "doc": "language-reference/03-domain-modeling",
+  "backends": [
+    "node"
+  ],
+  "note": "Checked on the live target only; the refusal in an aggregate stored as tables is every target's.",
+  "authzLadder": {
+    "//": [
+      "Each operation puts a stored part with a masked `cost`, chosen by the caller's value, in the place of another."
+    ],
+    "seed": [
+      {
+        "path": "/api/jobs",
+        "body": {
+          "name": "ladder"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "a stored part in the place of another",
+        "method": "POST",
+        "path": "/api/jobs/{id}/pick",
+        "body": {
+          "x": 1
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "a stored part out of another part",
+        "method": "POST",
+        "path": "/api/jobs/{id}/pick_inner",
+        "body": {
+          "x": 1
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "a stored list in the place of another",
+        "method": "POST",
+        "path": "/api/jobs/{id}/pick_lines",
+        "body": {
+          "x": 1
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      }
+    ]
+  }
+}

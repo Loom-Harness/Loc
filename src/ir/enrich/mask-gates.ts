@@ -228,7 +228,19 @@ function writtenByCaller(agg: AggregateIR, op: OperationIR): FieldRef[] {
     partOf: (owner, member) =>
       entity(owner)?.contains.find((c) => c.name === member)?.partName ??
       entityNameOf(entity(owner)?.fields.find((f) => f.name === member)?.type),
+    fieldsOfPart: (part) => fieldsOfPart(agg, part),
   });
+}
+
+/** The fields of the part `name`, and of the parts inside it.  `around` ends a cycle, which
+ *  `loom.containment-cycle` refuses. */
+function fieldsOfPart(agg: AggregateIR, name: string, around: readonly string[] = []): FieldRef[] {
+  const part = agg.parts.find((p) => p.name === name);
+  if (!part || around.includes(name)) return [];
+  return [
+    ...part.fields.map((f) => ({ owner: name, field: f.name })),
+    ...part.contains.flatMap((c) => fieldsOfPart(agg, c.partName, [...around, name])),
+  ];
 }
 
 /** Prepend each mask write gate to its operation — after the operation's own

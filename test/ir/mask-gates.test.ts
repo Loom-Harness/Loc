@@ -108,7 +108,7 @@ describe("mask write gate", () => {
   });
 
   describe("a replaced part carries its field gates", () => {
-    const parts = `contains main: Line?  contains box: Box?
+    const parts = `contains main: Line?  contains spare: Line?  contains others: Line[]  contains box: Box?
       entity Box { note: string  contains inner: Line? }
       function made(x: int): Line = Line { label: name, cost: x }`;
     const line = (cost: string) => `Line { label: t, cost: ${cost} }`;
@@ -121,6 +121,12 @@ describe("mask write gate", () => {
       ["which of two parts the caller chose", `main := x > 0 ? ${line("1")} : ${line("0")}`],
       ["a part inside a part", `box := Box { note: t, inner: ${line("x")} }`],
       ["a whole list", `lines := [${line("x")}]`],
+      ["a stored part the caller chose", "main := x > 0 ? spare : main"],
+      ["the same, by a branch", "if (x > 0) { main := spare }"],
+      ["the same, held by a local", "let l = spare  if (x > 0) { main := l }"],
+      ["a stored part inside a part", "if (x > 0 && box != null) { main := box.inner }"],
+      ["an item of a list the caller picked", "main := lines.where(l => l.label == t).first()"],
+      ["another stored list", "lines := x > 0 ? others : lines"],
       ["another list, one item longer", `lines := [${line("0")}] + ${line("x")}`],
     ])("%s", async (_, body) => {
       const agg = `${parts}  operation set(x: int, t: string) { ${body} }`;
@@ -129,6 +135,8 @@ describe("mask write gate", () => {
 
     it.each([
       ["a constant", `main := ${line("0")}`],
+      ["a stored part nobody chose", "main := spare"],
+      ["a stored part that stays where it is", "main := x > 0 ? main : null"],
       ["a removal", "main := null"],
       ["a removal of its holder", "box := null"],
       ["a removal the caller chose", "if (x > 0) { main := null }"],

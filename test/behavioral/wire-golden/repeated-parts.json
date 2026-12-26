@@ -1,0 +1,1145 @@
+{
+  "case": "repeated-parts",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/jobs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/jobs/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/jobs/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 7,
+            "id": "<volatile:key>",
+            "note": "i"
+          },
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "cost": 1,
+            "id": "<volatile:key>",
+            "note": "l"
+          }
+        ],
+        "name": "J",
+        "others": [
+          {
+            "cost": 2,
+            "id": "<volatile:key>",
+            "note": "o"
+          },
+          {
+            "cost": 3,
+            "id": "<volatile:key>",
+            "note": "p"
+          }
+        ],
+        "quote": {
+          "cost": 100,
+          "id": "<volatile:key>",
+          "note": "q"
+        },
+        "rowVersion": 2,
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 8,
+            "id": "<volatile:key>",
+            "note": "j"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "cost": 5,
+          "id": "<volatile:key>",
+          "note": "s"
+        }
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/memos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/memos/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/memos/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 7,
+            "id": "<volatile:key>",
+            "note": "i"
+          },
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "cost": 1,
+            "id": "<volatile:key>",
+            "note": "l"
+          }
+        ],
+        "name": "M",
+        "others": [
+          {
+            "cost": 2,
+            "id": "<volatile:key>",
+            "note": "o"
+          },
+          {
+            "cost": 3,
+            "id": "<volatile:key>",
+            "note": "p"
+          }
+        ],
+        "quote": {
+          "cost": 100,
+          "id": "<volatile:key>",
+          "note": "q"
+        },
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 8,
+            "id": "<volatile:key>",
+            "note": "j"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "cost": 5,
+          "id": "<volatile:key>",
+          "note": "s"
+        }
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/logs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/logs/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/logs/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 7,
+            "id": "<volatile:key>",
+            "note": "i"
+          },
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "cost": 1,
+            "id": "<volatile:key>",
+            "note": "l"
+          }
+        ],
+        "others": [
+          {
+            "cost": 2,
+            "id": "<volatile:key>",
+            "note": "o"
+          },
+          {
+            "cost": 3,
+            "id": "<volatile:key>",
+            "note": "p"
+          }
+        ],
+        "quote": {
+          "cost": 100,
+          "id": "<volatile:key>",
+          "note": "q"
+        },
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 8,
+            "id": "<volatile:key>",
+            "note": "j"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "cost": 5,
+          "id": "<volatile:key>",
+          "note": "s"
+        }
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/jobs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/jobs/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/jobs/{id}/pick",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick_inner",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/jobs/{id}/pick_inner",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick_lines",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/jobs/{id}/pick_lines",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/jobs/{id}/drop",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/jobs/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 7,
+            "id": "<volatile:key>",
+            "note": "i"
+          },
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "cost": 1,
+            "id": "<volatile:key>",
+            "note": "l"
+          }
+        ],
+        "name": "G",
+        "others": [
+          {
+            "cost": 2,
+            "id": "<volatile:key>",
+            "note": "o"
+          }
+        ],
+        "quote": {
+          "cost": 100,
+          "id": "<volatile:key>",
+          "note": "q"
+        },
+        "rowVersion": 3,
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 8,
+            "id": "<volatile:key>",
+            "note": "j"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "cost": 5,
+          "id": "<volatile:key>",
+          "note": "s"
+        }
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/jobs/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 7,
+            "id": "<volatile:key>",
+            "note": "i"
+          },
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "cost": 1,
+            "id": "<volatile:key>",
+            "note": "l"
+          }
+        ],
+        "name": "G",
+        "others": [
+          {
+            "cost": 2,
+            "id": "<volatile:key>",
+            "note": "o"
+          }
+        ],
+        "quote": {
+          "cost": 5,
+          "id": "<volatile:key>",
+          "note": "s"
+        },
+        "rowVersion": 4,
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 8,
+            "id": "<volatile:key>",
+            "note": "j"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "cost": 5,
+          "id": "<volatile:key>",
+          "note": "s"
+        }
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick_inner",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/jobs/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 8,
+            "id": "<volatile:key>",
+            "note": "j"
+          },
+          "label": "n"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "cost": 1,
+            "id": "<volatile:key>",
+            "note": "l"
+          }
+        ],
+        "name": "G",
+        "others": [
+          {
+            "cost": 2,
+            "id": "<volatile:key>",
+            "note": "o"
+          }
+        ],
+        "quote": {
+          "cost": 5,
+          "id": "<volatile:key>",
+          "note": "s"
+        },
+        "rowVersion": 5,
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 8,
+            "id": "<volatile:key>",
+            "note": "j"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "cost": 5,
+          "id": "<volatile:key>",
+          "note": "s"
+        }
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/jobs/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 8,
+            "id": "<volatile:key>",
+            "note": "j"
+          },
+          "label": "n"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "cost": 1,
+            "id": "<volatile:key>",
+            "note": "l"
+          }
+        ],
+        "name": "G",
+        "others": [
+          {
+            "cost": 2,
+            "id": "<volatile:key>",
+            "note": "o"
+          }
+        ],
+        "quote": {
+          "cost": 5,
+          "id": "<volatile:key>",
+          "note": "s"
+        },
+        "rowVersion": 5,
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 8,
+            "id": "<volatile:key>",
+            "note": "j"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "cost": 5,
+          "id": "<volatile:key>",
+          "note": "s"
+        }
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick_lines",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/jobs/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 8,
+            "id": "<volatile:key>",
+            "note": "j"
+          },
+          "label": "n"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "cost": 2,
+            "id": "<volatile:key>",
+            "note": "o"
+          }
+        ],
+        "name": "G",
+        "others": [
+          {
+            "cost": 2,
+            "id": "<volatile:key>",
+            "note": "o"
+          }
+        ],
+        "quote": {
+          "cost": 5,
+          "id": "<volatile:key>",
+          "note": "s"
+        },
+        "rowVersion": 6,
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 8,
+            "id": "<volatile:key>",
+            "note": "j"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "cost": 5,
+          "id": "<volatile:key>",
+          "note": "s"
+        }
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/jobs/{id}/promote",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/jobs/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 8,
+            "id": "<volatile:key>",
+            "note": "j"
+          },
+          "label": "n"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "cost": 2,
+            "id": "<volatile:key>",
+            "note": "o"
+          }
+        ],
+        "name": "G",
+        "others": [
+          {
+            "cost": 2,
+            "id": "<volatile:key>",
+            "note": "o"
+          }
+        ],
+        "quote": {
+          "cost": 5,
+          "id": "<volatile:key>",
+          "note": "s"
+        },
+        "rowVersion": 7,
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "cost": 8,
+            "id": "<volatile:key>",
+            "note": "j"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "cost": 5,
+          "id": "<volatile:key>",
+          "note": "s"
+        }
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/jobs/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/jobs",
+      "status": 200,
+      "body": [
+        {
+          "box": {
+            "id": "<volatile:key>",
+            "inner": {
+              "cost": 7,
+              "id": "<volatile:key>",
+              "note": "i"
+            },
+            "label": "b"
+          },
+          "id": "<volatile:key>",
+          "lines": [
+            {
+              "cost": 1,
+              "id": "<volatile:key>",
+              "note": "l"
+            }
+          ],
+          "name": "J",
+          "others": [
+            {
+              "cost": 2,
+              "id": "<volatile:key>",
+              "note": "o"
+            },
+            {
+              "cost": 3,
+              "id": "<volatile:key>",
+              "note": "p"
+            }
+          ],
+          "quote": {
+            "cost": 100,
+            "id": "<volatile:key>",
+            "note": "q"
+          },
+          "rowVersion": 2,
+          "shelf": {
+            "id": "<volatile:key>",
+            "inner": {
+              "cost": 8,
+              "id": "<volatile:key>",
+              "note": "j"
+            },
+            "label": "c"
+          },
+          "spare": {
+            "cost": 5,
+            "id": "<volatile:key>",
+            "note": "s"
+          }
+        },
+        {
+          "box": {
+            "id": "<volatile:key>",
+            "inner": {
+              "cost": 8,
+              "id": "<volatile:key>",
+              "note": "j"
+            },
+            "label": "n"
+          },
+          "id": "<volatile:key>",
+          "lines": [
+            {
+              "cost": 2,
+              "id": "<volatile:key>",
+              "note": "o"
+            }
+          ],
+          "name": "H",
+          "others": [
+            {
+              "cost": 2,
+              "id": "<volatile:key>",
+              "note": "o"
+            }
+          ],
+          "quote": {
+            "cost": 5,
+            "id": "<volatile:key>",
+            "note": "s"
+          },
+          "rowVersion": 8,
+          "shelf": {
+            "id": "<volatile:key>",
+            "inner": {
+              "cost": 8,
+              "id": "<volatile:key>",
+              "note": "j"
+            },
+            "label": "c"
+          },
+          "spare": {
+            "cost": 5,
+            "id": "<volatile:key>",
+            "note": "s"
+          }
+        }
+      ]
+    },
+    {
+      "seq": 27,
+      "method": "DELETE",
+      "path": "/api/jobs/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/memos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/memos/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/memos",
+      "status": 200,
+      "body": [
+        {
+          "box": {
+            "id": "<volatile:key>",
+            "inner": {
+              "cost": 7,
+              "id": "<volatile:key>",
+              "note": "i"
+            },
+            "label": "b"
+          },
+          "id": "<volatile:key>",
+          "lines": [
+            {
+              "cost": 1,
+              "id": "<volatile:key>",
+              "note": "l"
+            }
+          ],
+          "name": "M",
+          "others": [
+            {
+              "cost": 2,
+              "id": "<volatile:key>",
+              "note": "o"
+            },
+            {
+              "cost": 3,
+              "id": "<volatile:key>",
+              "note": "p"
+            }
+          ],
+          "quote": {
+            "cost": 100,
+            "id": "<volatile:key>",
+            "note": "q"
+          },
+          "shelf": {
+            "id": "<volatile:key>",
+            "inner": {
+              "cost": 8,
+              "id": "<volatile:key>",
+              "note": "j"
+            },
+            "label": "c"
+          },
+          "spare": {
+            "cost": 5,
+            "id": "<volatile:key>",
+            "note": "s"
+          }
+        },
+        {
+          "box": null,
+          "id": "<volatile:key>",
+          "lines": [],
+          "name": "O",
+          "others": [],
+          "quote": null,
+          "shelf": null,
+          "spare": null
+        }
+      ]
+    },
+    {
+      "seq": 31,
+      "method": "DELETE",
+      "path": "/api/memos/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/logs",
+      "status": 200,
+      "body": [
+        {
+          "box": {
+            "id": "<volatile:key>",
+            "inner": {
+              "cost": 7,
+              "id": "<volatile:key>",
+              "note": "i"
+            },
+            "label": "b"
+          },
+          "id": "<volatile:key>",
+          "lines": [
+            {
+              "cost": 1,
+              "id": "<volatile:key>",
+              "note": "l"
+            }
+          ],
+          "others": [
+            {
+              "cost": 2,
+              "id": "<volatile:key>",
+              "note": "o"
+            },
+            {
+              "cost": 3,
+              "id": "<volatile:key>",
+              "note": "p"
+            }
+          ],
+          "quote": {
+            "cost": 100,
+            "id": "<volatile:key>",
+            "note": "q"
+          },
+          "shelf": {
+            "id": "<volatile:key>",
+            "inner": {
+              "cost": 8,
+              "id": "<volatile:key>",
+              "note": "j"
+            },
+            "label": "c"
+          },
+          "spare": {
+            "cost": 5,
+            "id": "<volatile:key>",
+            "note": "s"
+          }
+        }
+      ]
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/logs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/logs/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/logs/{id}/events",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "log": "<uuid>",
+            "occurredAt": "<timestamp>",
+            "type": "Opened",
+            "version": 1
+          },
+          {
+            "log": "<uuid>",
+            "occurredAt": "<timestamp>",
+            "type": "Filled",
+            "version": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 36,
+      "method": "PATCH",
+      "path": "/api/jobs",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/jobs",
+        "instance": "/api/jobs",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/jobs",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/jobs",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/jobs/{id}/fill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Job {id} not found",
+        "instance": "/api/jobs/{id}/fill",
+        "params": {
+          "type": "C.Job"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/jobs/{id}/fill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Job {id} not found",
+        "instance": "/api/jobs/{id}/fill",
+        "params": {
+          "type": "C.Job"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/jobs/{id}/fill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Job {id} not found",
+        "instance": "/api/jobs/{id}/fill",
+        "params": {
+          "type": "C.Job"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/jobs/{id}/drop",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "note is required",
+            "pointer": "/note"
+          }
+        ],
+        "instance": "/api/jobs/{id}/drop",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "POST",
+      "path": "/api/jobs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/jobs/{id}/pick",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick_inner",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/jobs/{id}/pick_inner",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick_inner",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 49,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick_lines",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/jobs/{id}/pick_lines",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/jobs/{id}/pick_lines",
+      "status": 204,
+      "body": ""
+    }
+  ]
+}

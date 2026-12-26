@@ -1,0 +1,205 @@
+// One part type contained more than once in an aggregate.  Stored as tables it is refused
+// (`loom.containment-part-repeated-unsupported`): the embedded and document shapes and an
+// event-sourced aggregate hold each containment apart, read back as it was written, in the
+// root and inside other parts.
+//
+// It is also where a stored part can take the place of another: when the caller chooses
+// it, the replaced part's field gates apply, as for one built from what the caller sent
+// (`replaced-part-gates`).
+system RepeatedParts {
+  roles { agent staff }
+  user { id: string  role: string }
+  subdomain D {
+    context C has handlers {
+      aggregate Job is optimisticallyConcurrent, has crud {
+        name: string
+        contains quote: Quote?
+        contains spare: Quote?
+        contains lines: Quote[]
+        contains others: Quote[]
+        contains box: Box?
+        contains shelf: Case?
+        entity Quote { note: string  cost: int mask unless currentUser.role == agent }
+        entity Box { label: string  contains inner: Chip? }
+        entity Case { label: string  contains inner: Chip? }
+        entity Chip { note: string  cost: int mask unless currentUser.role == agent }
+        operation fill() {
+          quote := Quote { note: "q", cost: 100 }
+          spare := Quote { note: "s", cost: 5 }
+          lines += Quote { note: "l", cost: 1 }
+          others += Quote { note: "o", cost: 2 }
+          others += Quote { note: "p", cost: 3 }
+          box := Box { label: "b", inner: Chip { note: "i", cost: 7 } }
+          shelf := Case { label: "c", inner: Chip { note: "j", cost: 8 } }
+        }
+        operation pick(x: int) { quote := x > 0 ? spare : quote }
+        operation pickInner(x: int) { if (x > 0 && shelf != null) { box := Box { label: "n", inner: shelf.inner } } }
+        operation pickLines(x: int) { lines := x > 0 ? others : lines }
+        operation promote() { quote := spare }
+        operation drop(note: string) { others := others.where(o => o.note != note) }
+      }
+
+      aggregate Memo has crud {
+        name: string
+        contains quote: Slip?
+        contains spare: Slip?
+        contains lines: Slip[]
+        contains others: Slip[]
+        contains box: Tray?
+        contains shelf: Rack?
+        entity Slip { note: string  cost: int }
+        entity Tray { label: string  contains inner: Tag? }
+        entity Rack { label: string  contains inner: Tag? }
+        entity Tag { note: string  cost: int }
+        operation fill() {
+          quote := Slip { note: "q", cost: 100 }
+          spare := Slip { note: "s", cost: 5 }
+          lines += Slip { note: "l", cost: 1 }
+          others += Slip { note: "o", cost: 2 }
+          others += Slip { note: "p", cost: 3 }
+          box := Tray { label: "b", inner: Tag { note: "i", cost: 7 } }
+          shelf := Rack { label: "c", inner: Tag { note: "j", cost: 8 } }
+        }
+      }
+
+      event Opened { log: Log id }
+      event Filled { log: Log id }
+      aggregate Log persistedAs: eventLog {
+        contains quote: Entry?
+        contains spare: Entry?
+        contains lines: Entry[]
+        contains others: Entry[]
+        contains box: Crate?
+        contains shelf: Shelf?
+        entity Entry { note: string  cost: int }
+        entity Crate { label: string  contains inner: Mark? }
+        entity Shelf { label: string  contains inner: Mark? }
+        entity Mark { note: string  cost: int }
+        create open() { emit Opened { log: id } }
+        operation fill() { emit Filled { log: id } }
+        apply(e: Opened) { quote := null }
+        apply(e: Filled) {
+          quote := Entry { note: "q", cost: 100 }
+          spare := Entry { note: "s", cost: 5 }
+          lines += Entry { note: "l", cost: 1 }
+          others += Entry { note: "o", cost: 2 }
+          others += Entry { note: "p", cost: 3 }
+          box := Crate { label: "b", inner: Mark { note: "i", cost: 7 } }
+          shelf := Shelf { label: "c", inner: Mark { note: "j", cost: 8 } }
+        }
+      }
+    }
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg, shape: { Job: embedded, Memo: document } }
+  resource ev { for: C, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [C]
+    dataSources: [st, ev]
+    serves: A
+    port: 4000
+    auth: required
+  }
+
+  test e2e "Job: each containment of one part type reads back its own parts" against d {
+    as { id: "a", role: "agent" }
+    let e = A.createJob(name: "J")
+    A.fillJob(id: e.id)
+    let r = A.getJobById(id: e.id)
+    expect(r.quote.note).toBe("q")
+    expect(r.spare.note).toBe("s")
+    expect(r.lines.map(x => x.note).join("|")).toBe("l")
+    expect(r.others.map(x => x.note).join("|")).toBe("o|p")
+    expect(r.box.inner.note).toBe("i")
+    expect(r.shelf.inner.note).toBe("j")
+  }
+
+  test e2e "Memo: each containment of one part type reads back its own parts" against d {
+    as { id: "a", role: "agent" }
+    let e = A.createMemo(name: "M")
+    A.fillMemo(id: e.id)
+    let r = A.getMemoById(id: e.id)
+    expect(r.quote.note).toBe("q")
+    expect(r.spare.note).toBe("s")
+    expect(r.lines.map(x => x.note).join("|")).toBe("l")
+    expect(r.others.map(x => x.note).join("|")).toBe("o|p")
+    expect(r.box.inner.note).toBe("i")
+    expect(r.shelf.inner.note).toBe("j")
+  }
+
+  test e2e "Log: each containment of one part type reads back its own parts" against d {
+    as { id: "a", role: "agent" }
+    let e = A.openLog()
+    A.fillLog(id: e.id)
+    let r = A.getLogById(id: e.id)
+    expect(r.quote.note).toBe("q")
+    expect(r.spare.note).toBe("s")
+    expect(r.lines.map(x => x.note).join("|")).toBe("l")
+    expect(r.others.map(x => x.note).join("|")).toBe("o|p")
+    expect(r.box.inner.note).toBe("i")
+    expect(r.shelf.inner.note).toBe("j")
+  }
+
+  test e2e "a stored part the caller chooses carries the gates of the one it replaces" against d {
+    as { id: "a", role: "agent" }
+    let j = A.createJob(name: "G")
+    A.fillJob(id: j.id)
+
+    as { id: "s", role: "staff" }
+    expect(A.pickJob(id: j.id, x: 1)).toThrow(403)
+    expect(A.pickInnerJob(id: j.id, x: 1)).toThrow(403)
+    expect(A.pickLinesJob(id: j.id, x: 1)).toThrow(403)
+    // Taking items out of the list they are in writes over nothing.
+    A.dropJob(id: j.id, note: "p")
+
+    as { id: "a", role: "agent" }
+    let kept = A.getJobById(id: j.id)
+    expect(kept.quote.cost).toBe(100)
+    expect(kept.lines.count()).toBe(1)
+    expect(kept.others.count()).toBe(1)
+    A.pickJob(id: j.id, x: 1)
+    expect(A.getJobById(id: j.id).quote.cost).toBe(5)
+    A.pickInnerJob(id: j.id, x: 1)
+    expect(A.getJobById(id: j.id).box.inner.cost).toBe(8)
+    expect(A.getJobById(id: j.id).shelf.inner.cost).toBe(8)
+    A.pickLinesJob(id: j.id, x: 1)
+    expect(A.getJobById(id: j.id).lines.first().note).toBe("o")
+
+    as { id: "s", role: "staff" }
+    // Nobody but the author chose this one.
+    A.promoteJob(id: j.id)
+    as { id: "a", role: "agent" }
+    expect(A.getJobById(id: j.id).quote.cost).toBe(5)
+    A.updateJob(id: j.id, name: "H")
+    expect(A.listJobs().count()).toBe(2)
+    A.destroyJob(id: j.id)
+    let m = A.createMemo(name: "N")
+    A.updateMemo(id: m.id, name: "O")
+    expect(A.listMemos().count()).toBe(2)
+    A.destroyMemo(id: m.id)
+    expect(A.listLogs().count()).toBe(1)
+    let g = A.openLog()
+    A.fillLog(id: g.id)
+    expect(A.logEvents(id: g.id).total).toBe(2)
+  }
+}
+
+language Domain {
+  term Job { plural: Jobs }
+  term Memo { plural: Memos }
+  term Log { plural: Logs }
+  term Quote { plural: Quotes }
+  term Box { plural: Boxes }
+  term Case { plural: Cases }
+  term Chip { plural: Chips }
+  term Slip { plural: Slips }
+  term Tray { plural: Trays }
+  term Rack { plural: Racks }
+  term Tag { plural: Tags }
+  term Entry { plural: Entries }
+  term Crate { plural: Crates }
+  term Shelf { plural: Shelves }
+  term Mark { plural: Marks }
+}
