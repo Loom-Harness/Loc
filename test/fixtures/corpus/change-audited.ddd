@@ -13,6 +13,8 @@
 //   - a read writes nothing and records nothing;
 //   - the trail is read through `policy { read AuditEntry … }`: a caller
 //     without the `manage` permission is refused with 403;
+//   - a row its writer's own reads leave out (`Note`, soft-deleted) records
+//     its `before` like any other, when it is changed and when it is destroyed;
 //   - the row's history (`GET /orders/{id}/history`) is its change entries,
 //     oldest first, each folded into the fields that moved;
 //   - a criterion `of AuditEntry` filters the store: `bump` also appends a
@@ -42,6 +44,15 @@ system ChangeAuditedSys {
           qty := qty + 1
           emit Bumped { order: id }
         }
+      }
+
+      aggregate Note is changeAudited, softDeletable has crud, softDelete { text: string }
+      criterion ThatNote(note: Note id) of Note = this.id == note
+      commandHandler BringBack(note: Note id) {
+        if let n = Note.find(ThatNote(note)) ignoring softDeletable { n.restore() }
+      }
+      commandHandler Purge(note: Note id) {
+        if let n = Note.find(ThatNote(note)) ignoring softDeletable { n.destroy() }
       }
 
       workflow Restock {
@@ -78,6 +89,8 @@ system ChangeAuditedSys {
   }
   api ShopApi has routes(of: Ops), disclosuresRoute(of: Order) {
     route POST "/pairs" -> Orders.OpenPair
+    route POST "/notes/{note}/back" -> Orders.BringBack
+    route POST "/notes/{note}/purge" -> Orders.Purge
     route GET "/audit/trail" -> Orders.Trail
     route GET "/audit/disclosures" -> Orders.Disclosures
   }
@@ -172,6 +185,24 @@ system ChangeAuditedSys {
     expect(bumped.changes.first().after).toBe(4)
   }
 
+  test e2e "a row the caller's reads leave out shows what it was" against d {
+    as { id: "ann", permissions: ["ops.manage"] }
+    let n = ShopApi.createNote(text: "kept")
+    ShopApi.softDeleteNote(id: n.id)
+    expect(ShopApi.getNoteById(id: n.id)).toThrow(404)
+    ShopApi.bringBack(note: n.id)
+    let back = ShopApi.trail().items.where(e => e.targetId == n.id && e.action == "BringBack")
+    expect(back.count).toBe(1)
+    expect(back.first().before).not.toBeNull()
+
+    ShopApi.softDeleteNote(id: n.id)
+    ShopApi.purge(note: n.id)
+    let purged = ShopApi.trail().items.where(e => e.targetId == n.id && e.action == "Purge")
+    expect(purged.count).toBe(1)
+    expect(purged.first().before).not.toBeNull()
+    expect(purged.first().after).toBeNull()
+  }
+
   test e2e "a caller without the manage permission reads neither the trail nor a row's history" against d {
     as { id: "bob", permissions: [] }
     expect(ShopApi.trail()).toThrow(403)
@@ -182,6 +213,7 @@ system ChangeAuditedSys {
 
 language Domain {
   term Order { plural: Orders }
+  term Note { plural: Notes }
   term Restock { plural: Restocks }
   term Echo { plural: Echos }
 }

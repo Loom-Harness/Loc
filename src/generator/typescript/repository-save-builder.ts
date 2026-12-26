@@ -47,6 +47,7 @@ import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { ownList } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
+import { storedRowRead } from "./repository-find-builder.js";
 import {
   drizzleKindPredicate,
   drizzleScopeCall,
@@ -406,7 +407,7 @@ export function saveMethod(
   // `observe` (src/ir/plan/observers.ts): the row as stored before the write
   // is loaded first (null for a new row), the observers run after the write
   // and before the outbox record, and what they emit joins the pending events.
-  const observe = saveObserveLines(agg);
+  const observe = saveObserveLines(agg, ctx);
   const then = [
     ...observe.inTx,
     ...(crossOrg
@@ -464,7 +465,10 @@ export function saveTransaction(
 /** The `observe onCreate` / `onUpdate` step of `save()`: the stored-row load
  *  before the transaction and the observer call after the write, at the save
  *  body's 6-space indent.  Empty when the aggregate observes neither. */
-function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: string[] } {
+function saveObserveLines(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+): { before: string[]; inTx: string[] } {
   const onCreate = observesAt(agg, "create");
   const onUpdate = observesAt(agg, "update");
   if (!onCreate && !onUpdate) return { before: [], inTx: [] };
@@ -473,19 +477,14 @@ function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: s
   const update = observerStep(agg, "update", "aggregate", PERSISTED_NAME, principal);
   const call =
     onCreate && onUpdate
-      ? [
-          // A stored row its writer cannot read (one of the tenant a block left) has no
-          // row before it to show: the change is recorded as the row it leaves.
-          `      if (persisted === null) ${create}`,
-          `      else ${update}`,
-        ]
+      ? [`      if (persisted === null) ${create}`, `      else ${update}`]
       : onCreate
         ? [`      if (isNew) ${create}`]
         : [`      if (persisted !== null) ${update}`];
   return {
     before: onUpdate
       ? [
-          `    const persisted = isNew ? null : ((await this.findById(aggregate.id)) as unknown as ${agg.name} | null);`,
+          `    const persisted = isNew ? null : ((await this.${storedRowRead(agg, ctx)}(aggregate.id)) as unknown as ${agg.name} | null);`,
         ]
       : [],
     inTx: [
