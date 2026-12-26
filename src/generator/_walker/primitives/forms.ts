@@ -597,8 +597,8 @@ function blanksEnums(ctx: WalkContext): boolean {
 const PICKER_FAILURE_TAG = "<ReadFailure ";
 
 /** A picker whose options did not load has nothing to pick, and says why. */
-function pickerFailure(hookVar: string, testId: string): string {
-  return `{ ${hookVar}.isError && (${PICKER_FAILURE_TAG}error={${hookVar}.error} onRetry={() => { void ${hookVar}.refetch(); }} className="text-sm text-destructive" testid="${testId}-failure" />) }`;
+function pickerFailure(read: string, testId: string): string {
+  return `{ ${read}.isError && (${PICKER_FAILURE_TAG}error={${read}.error} onRetry={() => { void ${read}.refetch(); }} className="text-sm text-destructive" testid="${testId}-failure" />) }`;
 }
 
 function prepareFormFields(
