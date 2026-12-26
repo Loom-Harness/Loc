@@ -422,10 +422,7 @@ export type ExprIR =
         kind: "modelText";
         key: string;
         defaultText: string;
-        /** The values of the text's `{name}` placeholders, when it has any (a
-         *  sentence built around data).  Only the reference frontend's ui
-         *  carries them (`src/generator/_walker/screen-texts.ts`). */
-        values?: { name: string; expr: ExprIR }[];
+        values?: { name: string; expr: ExprIR }[]; // its `{name}` holes (`_walker/screen-texts.ts`)
       }
     /**
      * Predicate-arms expression — first arm whose
