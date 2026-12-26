@@ -134,6 +134,8 @@ const TS_SYM = {
   callerDigest: tsNamed(NODE_MODULES.effectKeys, "callerDigest"),
   requestKeyBase: tsNamed(NODE_MODULES.effectKeys, "requestKeyBase"),
   messageKeyBase: tsNamed(NODE_MODULES.effectKeys, "messageKeyBase"),
+  runSent: tsNamed(NODE_MODULES.effectKeys, "runSent"),
+  sentKeyBase: tsNamed(NODE_MODULES.effectKeys, "sentKeyBase"),
   openSendResults: tsNamed(NODE_MODULES.sendResultStore, "openSendResults"),
   sendOnce: tsNamed(NODE_MODULES.sendOnce, "sendOnce"),
   startSendResultPurge: tsNamed(NODE_MODULES.sendResultPurge, "startSendResultPurge"),

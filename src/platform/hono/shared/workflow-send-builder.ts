@@ -59,6 +59,9 @@ export interface SentRecord {
   /** The start counts its requests (`rateLimited`): the route that starts it
    *  says it is the entry, a `send` does not. */
   readonly counted?: boolean;
+  /** A workflow start whose body, or a start it sends, keys an outside effect:
+   *  the send hands it its own effect key as that body's base (`runSent`). */
+  readonly keyed?: boolean;
 }
 
 /** The records `ctx`'s answers are spelled by: its declared ones, and one per
@@ -180,7 +183,8 @@ export function crossesDatabase(
   return sent?.database !== undefined && database !== undefined && sent.database !== database;
 }
 
-/** The variables a body that sends to another database keys its sends with:
+/** The variables a body keys its sends with, those to another database and
+ *  those reaching a keyed start:
  *  the effect-key base (`EFFECT_KEY_BASES`, rendered by the caller as `base`)
  *  and the position of the next such send. */
 export function sendKeyLines(
@@ -189,10 +193,11 @@ export function sendKeyLines(
   base: string,
   indent: string,
 ): string[] {
-  const crosses = sendsIn(statements).some((s) =>
-    crossesDatabase(cx.records.get(`${s.context}.${s.record}`), cx.database),
-  );
-  return crosses
+  const keys = sendsIn(statements).some((s) => {
+    const sent = cx.records.get(`${s.context}.${s.record}`);
+    return sent?.keyed === true || crossesDatabase(sent, cx.database);
+  });
+  return keys
     ? [`${indent}const __sendBase: string = ${base};`, `${indent}let __sendPosition = 0;`]
     : [];
 }
@@ -275,7 +280,8 @@ export function honoSendLeaf(
       const dispatch = ref(tsNamed(sent.module, sent.fn));
       const user = sent.usesUser ? ", currentUser" : "";
       const gate = sent.fault ? [`${indent}${T.checkSend}(${JSON.stringify(sent.fault)});`] : [];
-      if (crossesDatabase(sent, cx.database)) {
+      const crosses = crossesDatabase(sent, cx.database);
+      if (crosses || sent.keyed) {
         // A send to another database commits there by itself, under its
         // effect key (`sendOnDatabase`); it never joins a transaction of the
         // body (`loom.workflow-step-cross-storage`).
@@ -284,7 +290,13 @@ export function honoSendLeaf(
         const sep = JSON.stringify(
           `${EFFECT_KEY_SEPARATOR}${sendEffectStep(st)}${EFFECT_KEY_SEPARATOR}`,
         );
-        const run = `await ${ref(tsLocal(SEND_ON_DATABASE))}(${JSON.stringify(sent.database)}, ${key}, ${cx.body.events}, (__tx, __events) => ${dispatch}(__tx, __events, ${recordLiteral(st, sent)}${user}))`;
+        // A keyed start runs under this send's key, so a retry of the sender
+        // repeats the started body's own keys.
+        const under = (call: string): string =>
+          sent.keyed ? `${T.runSent}(${key}, () => ${call})` : call;
+        const run = crosses
+          ? `await ${ref(tsLocal(SEND_ON_DATABASE))}(${JSON.stringify(sent.database)}, ${key}, ${cx.body.events}, (__tx, __events) => ${under(`${dispatch}(__tx, __events, ${recordLiteral(st, sent)}${user})`)})`
+          : `await ${under(`${dispatch}(${cx.body.handle}, ${cx.body.events}, ${recordLiteral(st, sent)}${user})`)}`;
         const keyLine = `${indent}const ${key} = __sendBase + ${sep} + __sendPosition++;`;
         if (!st.result) return [...gate, keyLine, `${indent}${run};`];
         return [...gate, keyLine, ...bound(st.result, sent, run, indent)];

@@ -129,7 +129,10 @@ async function load(): Promise<Middleware> {
       declaredIsolation: () => level,
       declaresCount: () => false,
     },
-    "../platform/effect-keys": run("d/platform/effect-keys.ts", { "node:crypto": crypto }),
+    "../platform/effect-keys": run("d/platform/effect-keys.ts", {
+      "node:crypto": crypto,
+      "node:async_hooks": await import("node:async_hooks"),
+    }),
     "../platform/problem-details": { frameworkProblemFields: () => ({}) },
     "../platform/wire": {
       answerProblem: (_c: unknown, status: number) => new Response(null, { status }),
