@@ -91,6 +91,7 @@ nothing to write @ 10-repositories-and-queries.md#retrieval <= `where` without a
 loom.removed-event-sourced @ 13-workflows.md#apply--the-persistedas-eventlog-fold <= `eventSourced` is removed.
 nothing to write @ 20-observability-provenance.md#provenanced-fields <= On a partial update an omitted `provenanced` field keeps its value and its lineage; only the fields the update writes get new lineage.
 nothing to write @ 03-domain-modeling.md#valueobject <= A value object is stored as columns on every backend and adapter, one schema for all;
+loom.assign-into-value-object @ 06-behavior-and-statements.md#assignment----- <= A value object never changes: a write into one of its fields or lists is refused, and the model replaces the value:
 nothing to write @ 03-domain-modeling.md#valueobject <= Loading trusts the store: value-object and part invariants are not re-run when a row is read.
 loom.valueobject-no-required-field @ 03-domain-modeling.md#valueobject <= An optional value object stored as columns is absent when all of its required columns are empty, on every backend; a value object with no required field gets a hint, since it can never read as absent.
 nothing to write @ 05-expressions.md#money-arithmetic-closed <= Plain `decimal` arithmetic and `Money` round half-even on node; the frozen backends keep their half-away SQL `round`, a listed known difference.
