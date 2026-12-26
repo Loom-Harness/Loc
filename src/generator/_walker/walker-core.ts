@@ -96,6 +96,7 @@ import { emitUserComponent } from "./primitives/controls.js";
 import { WALKER_PRIMITIVES } from "./registry.js";
 import { wirePackChromeImport } from "./render-primitive.js";
 import { describeReceiver, positionalArgs } from "./shared/args.js";
+import { wholeListFact } from "./shared/whole-list.js";
 import type {
   ChildSlot,
   DataBinding,
@@ -696,6 +697,10 @@ export interface WalkEnv {
    *  explicit `paged: true` (the binding IS the envelope) and on any target
    *  owning the resolution through `renderPagedEnvelopeMember`. */
   pagedEnvelopeBindings?: ReadonlyMap<string, string>;
+  /** Lambda params bound to a list read WHOLE (a `DataGrid`'s view), mapped to
+   *  its row array.  No envelope holds the page facts there, so `rows.total` is
+   *  answered from the array (`wholeListFact`). */
+  wholeListBindings?: ReadonlyMap<string, string>;
   /** Lambda params bound to a query's ROW SET — the `data:` param of a
    *  non-`single` `QueryView`.  Such a param carries no array `TypeIR`
    *  (lowering leaves UI-primitive lambda params at the `string` placeholder)
@@ -1041,6 +1046,21 @@ export interface OperationFormState extends FormStateBase {
   triggerGated?: true;
 }
 
+/** Is a `navigate` target a path computed at run time?  A string literal is a
+ *  route path, and a name that nothing on the page binds is a page. */
+function isComputedPath(to: ExprIR, ctx: WalkContext): boolean {
+  if (to.kind === "literal") return to.lit !== "string";
+  if (to.kind !== "ref") return true;
+  return (
+    !ctx.pageRoutes?.has(to.name) &&
+    (to.refKind === "store-field" ||
+      ctx.lambdaParams.has(to.name) ||
+      ctx.stateNames.has(to.name) ||
+      ctx.derivedNames.has(to.name) ||
+      ctx.paramNames.has(to.name))
+  );
+}
+
 /** Resolve a `navigate(<Page>[, <state>])` CALL — in `then:` position (where
  *  `emitActionThen` has always handled it) or as a bare STATEMENT in a page
  *  `action` body (where nothing did, so it fell through to the generic
@@ -1059,6 +1079,12 @@ export function tryRenderNavigateCall(
 ): string | undefined {
   if (name !== "navigate") return undefined;
   const pageRef = args[0];
+  // A COMPUTED path (`navigate("/orders/" + oid)`, or a state field or a
+  // binding that holds one) is an expression, never a page name.
+  if (pageRef && isComputedPath(pageRef, ctx) && ctx.target.renderComputedNavigate) {
+    ctx.usesNavigate = true;
+    return ctx.target.renderComputedNavigate(emitExpr(pageRef, ctx));
+  }
   // A STRING first argument is a literal route path (`navigate("/orders")`).
   // `pageRoutes` is keyed by the page's bare name, and the scaffold names every
   // aggregate's list page `List` inside its own `area` — so a page REF cannot
@@ -1730,6 +1756,10 @@ function emitMemberAccess(
     const envelope = ctx.pagedEnvelopeBindings.get(expr.receiver.name);
     if (envelope !== undefined) return `${envelope}.${expr.member}`;
   }
+  if (expr.receiver.kind === "ref" && PAGED_META_MEMBERS.has(expr.member)) {
+    const rows = ctx.wholeListBindings?.get(expr.receiver.name);
+    if (rows !== undefined) return wholeListFact(expr.member, rows);
+  }
   // Plain JS member access: `<recv>.<member>`.  Recursive emit on the
   // receiver — a data read there has already rendered as its access site;
   // this appends `.<member>`.
@@ -1829,7 +1859,8 @@ function isProvenancedCarrierRead(
     PAGED_META_MEMBERS.has(expr.member) &&
     expr.receiver.kind === "ref" &&
     (ctx.pagedListBindings?.has(expr.receiver.name) === true ||
-      ctx.pagedEnvelopeBindings?.has(expr.receiver.name) === true)
+      ctx.pagedEnvelopeBindings?.has(expr.receiver.name) === true ||
+      ctx.wholeListBindings?.has(expr.receiver.name) === true)
   ) {
     return false;
   }

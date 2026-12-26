@@ -880,7 +880,7 @@ describe("pack-chrome i18n — per-column control ARIA", () => {
 });
 
 describe("pack-chrome i18n — non-literal column header fallback", () => {
-  const TABLE = `Stack { Heading { "Orders" }, Table { rows: SalesApi.Order.all, Column { "Code", o => o.status }, Column { status, o => o.status } } }`;
+  const TABLE = `Stack { Heading { "Orders" }, Table { rows: SalesApi.Order.all(1, 50), Column { "Code", o => o.status }, Column { status, o => o.status } } }`;
 
   it("React: the `Column N` header binds through t() and is catalogued", async () => {
     const files = await generateSystemFiles(forReferencePair(SYSTEM("react", "shadcn", TABLE)));
@@ -896,7 +896,7 @@ describe("pack-chrome i18n — non-literal column header fallback", () => {
         SYSTEM(
           "react",
           "shadcn",
-          `Table { rows: SalesApi.Order.all, Column { status, o => o.status } }`,
+          `Table { rows: SalesApi.Order.all(1, 50), Column { status, o => o.status } }`,
         ),
       ),
     );

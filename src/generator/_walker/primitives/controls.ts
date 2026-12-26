@@ -24,6 +24,7 @@ import {
   positionalArgs,
   stringNamed,
 } from "../shared/args.js";
+import { bindWholeList } from "../shared/whole-list.js";
 import type { EventHandlerSource } from "../target.js";
 import type { WalkContext } from "../walker-core.js";
 import {
@@ -643,7 +644,12 @@ export function emitQueryView(
   // so the page-shell registers the matching `use<X>List()` (or
   // similar) hook decl + import, and we get the local var name
   // back via emitExpr's hook-detection path.
-  const queryExpr = emitExpr(ofArg, ctx);
+  // A `DataGrid` over the view's rows reads the whole list, not its first page.
+  const wholeList =
+    !boolNamed(call, "paged") && !boolNamed(call, "single") && queryShape(ofArg, ctx).paged
+      ? bindWholeList(ofArg, namedArgValue(call, "data"), ctx)
+      : undefined;
+  const queryExpr = wholeList ?? emitExpr(ofArg, ctx);
 
   const indent = "  ".repeat(depth + 1);
   const branchIndent = "  ".repeat(depth + 2);
@@ -691,7 +697,7 @@ export function emitQueryView(
   // finds returning `T[]` are false, and keep bare-array semantics.
   const shape = queryShape(ofArg, ctx);
   const single = explicitSingle || shape.single;
-  const autoPaged = !explicitPaged && !single && shape.paged;
+  const autoPaged = !explicitPaged && !single && shape.paged && !wholeList;
   const paged = explicitPaged || autoPaged;
 
   // An ABSENT optional slot renders nothing — but "nothing" is not the same
@@ -781,6 +787,10 @@ export function emitQueryView(
             `${queryExpr}.data`)
         : undefined,
     );
+    const childWholeListBindings = rebind(
+      ctx.wholeListBindings,
+      wholeList ? dataAccess : undefined,
+    );
     // A LIST query records its row aggregate on a separate channel — see
     // `WalkContext.listRowAggregates`.  `DataGrid` reads it to type its columns,
     // which is the only way to know a `money` column from a text one (page
@@ -806,6 +816,7 @@ export function emitQueryView(
           ? new Map([...(ctx.listRowAggregates ?? []), [data.param, listAgg]])
           : ctx.listRowAggregates,
         pagedEnvelopeBindings: childPagedEnvelopeBindings,
+        wholeListBindings: childWholeListBindings,
         // A non-`single` `data:` param IS a collection, however the target
         // spells the access — but it carries no array `TypeIR` (lowering leaves
         // UI-primitive lambda params at the `string` placeholder), so a

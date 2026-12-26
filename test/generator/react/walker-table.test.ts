@@ -3,7 +3,7 @@
 // Surface:
 //
 //   Table {
-//     rows: SalesApi.Order.all,
+//     rows: SalesApi.Order.all(1, 50),
 //     Column { "ID", o => o.id },
 //     Column { "Status", o => Badge { o.status } },
 //     onRowClick: o => /* … */,
@@ -45,7 +45,7 @@ describe("Table primitive", () => {
           page Orders {
             route: "/orders"
             body:  Table {
-              rows:  SalesApi.Order.all,
+              rows:  SalesApi.Order.all(1, 50),
               Column { "ID",     o => o.id },
               Column { "Status", o => o.customerId }
             }
@@ -96,7 +96,7 @@ describe("Table primitive", () => {
           page Orders {
             route: "/orders"
             body:  Table {
-              rows:  SalesApi.Order.all,
+              rows:  SalesApi.Order.all(1, 50),
               keyExpr: "idx",
               Column { "Customer", o => o.customerId }
             }
@@ -126,7 +126,7 @@ describe("Table primitive", () => {
           page Orders {
             route: "/orders"
             body:  Table {
-              rows:  SalesApi.Order.all,
+              rows:  SalesApi.Order.all(1, 50),
               Column { "Status", o => Badge { o.status } }
             }
           }
@@ -162,7 +162,7 @@ describe("Table primitive", () => {
           page Orders {
             route: "/orders"
             body:  Table {
-              rows:  SalesApi.Order.all,
+              rows:  SalesApi.Order.all(1, 50),
               Column { "ID", o => o.id },
               testid: "orders-table"
             }
@@ -197,7 +197,7 @@ describe("Table primitive", () => {
         ui WebApp {
           page Orders {
             route: "/orders"
-            body:  Table { rows: SalesApi.Order.all }
+            body:  Table { rows: SalesApi.Order.all(1, 50) }
           }
         }
         storage loomDb { type: postgres }

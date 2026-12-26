@@ -450,6 +450,8 @@ export const tsxTarget: LiveWalkerTarget = {
     return renderJsNavigate(routeTemplate, args, stateExpr);
   },
 
+  renderComputedNavigate: (path: string): string => `navigate(${path})`,
+
   /** The magic route `id` reads the local `id` the shell destructures from
    *  `useParams<{ id: string }>()` (gated on `usesRouteId`). */
   renderRouteId(): string {

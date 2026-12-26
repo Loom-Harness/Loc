@@ -1260,6 +1260,8 @@ It renders on React with the `shadcn` pack; any other ui framework or design pac
 
 `Table { rows:, …Column }` is the portable grid: single-column sort (`Column { …, sortable: true, field: "name" }`), server or client paging (`page:` / `pageSize:` / `serverPaged:` / `totalPages:`), and one client-side substring `filter: <stateField>`. The filter renders on the six `walkBody` frontends only (`loom.table-filter-unsupported` on Phoenix) and only on a client-paged table — on a server-paged one it would narrow the current page rather than the result set (`loom.table-filter-server-paged`); a `Table { rows: rows, filter: q }` over a list read has no pager and is `loom.table-paged-read`.
 
+On React, `rows:` (and the `each:` of a `For`) also takes a read itself: `Table { rows: SalesApi.listOrders(page: p, pageSize: 10), … }` is that table inside `QueryView { of: SalesApi.listOrders(page: p, pageSize: 10), data: rows => … }`. Write the `QueryView` to say what shows while the read loads, fails or finds nothing. A list read that passes no page is `loom.table-paged-read` here too.
+
 The search box of a client-side `Table` matches every field of the row on React, Vue, Svelte and Angular, with no override; Feliz and Flutter search the displayed columns. For a server-paged table, declare a query with a text parameter.
 
 `DataGrid` swaps the hand-rolled controls for a TanStack Table row model — multi-column sort, per-column filters, column visibility, client pagination, optional row selection — and is emitted as a hoisted child component (`<CustomersGrid rows={…} />`):
@@ -1272,6 +1274,8 @@ QueryView { of: Sales.Customer.all, data: rows => DataGrid {
   Column { "Tier", o => o.tier, sortable: true },
   rows: rows, selection: picked, multiSort: true, columnVisibility: true, pageSize: 25, testid: "customers-grid" } }
 ```
+
+The view around a grid reads every page of the list on React, so sorting and filtering cover all rows: a grid loads every row the caller may read, and a large list belongs in a paged `Table`.
 
 `selection:` must name a `string[]` field of the page's `state` (`loom.datagrid-selection-not-state`, `loom.datagrid-selection-not-array`). It ships on react, vue, svelte, angular and feliz; Phoenix (no client row model) and Flutter (no JS runtime) reject it with `loom.target-unsupported#datagrid` — use `Table`, whose sort and paging are server-driven there. The 15 JS packs each ship a `primitive-data-grid.hbs` for the chrome. Full design notes: [page-metamodel.md §9.1](../page-metamodel.md).
 

@@ -423,6 +423,11 @@ export const messages = {
     `the first page cannot be reached.  Write the paged form: declare page state, pass it to the ` +
     `read, add \`paged: true\` to the \`QueryView\`, and give the table ` +
     `\`rows: ${p.rows}.items, page: pageNum, serverPaged: true, totalPages: ${p.rows}.totalPages\`.`,
+  "loom.table-paged-read#direct": (p: { read: unknown }) =>
+    `\`${p.read}\` answers one page of rows, and this \`Table\` has no pager, so the rows after ` +
+    `the first page cannot be reached.  Read it in a \`QueryView\` and page the table there: ` +
+    `\`QueryView { of: <the read>, data: rows => Table { rows: rows, … } }\`, whose quick fix ` +
+    `writes the pager; or pass the read the page to show (\`page:\`, \`pageSize:\`).`,
   "loom.table-paged-read#filter": (p: { read: unknown }) =>
     `\`${p.read}\` answers one page of rows, so \`filter:\` would search that page only, and the ` +
     `rows after it cannot be reached.  Drop \`filter:\` and page the table (\`serverPaged: true\`), ` +

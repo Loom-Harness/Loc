@@ -1,6 +1,5 @@
-import { apiCoveredSubdomain } from "../../../language/api-subdomain.js";
+import { apiContexts, apiCoveredSubdomain } from "../../../language/api-subdomain.js";
 import { type Api, isRecordRef, type UiMember } from "../../../language/generated/ast.js";
-import { apiContexts } from "../../../language/scaffold-api.js";
 import type { Aggregate, BoundedContext, MacroFacts, Page, Ui, Workflow } from "../../api/index.js";
 import { aggregatesIn, defineMacro, workflowsIn } from "../../api/index.js";
 import { defaultFrame } from "./_frame.js";
