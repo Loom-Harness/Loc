@@ -2658,7 +2658,7 @@ function bindSentWrite(
 ): { mutationVar: string; mutateArgs: string } {
   const op = call.pageApiOp;
   const names = call.argNames ?? [];
-  const valueOf = (name: string, type: TypeIR | undefined): string | undefined => {
+  const argument = (name: string, type: TypeIR | undefined): string | undefined => {
     const e = names.includes(name) ? call.args[names.indexOf(name)] : undefined;
     if (!e) return undefined;
     // A bare number given to a money parameter is a money literal.
@@ -2682,10 +2682,10 @@ function bindSentWrite(
       operation: "delete",
       args: [],
     });
-    return { mutationVar, mutateArgs: valueOf("id", sent.params[0]?.type) ?? '""' };
+    return { mutationVar, mutateArgs: argument("id", sent.params[0]?.type) ?? '""' };
   }
   const fields = sent.params.flatMap((p) => {
-    const value = valueOf(p.name, p.type);
+    const value = argument(p.name, p.type);
     return value === undefined ? [] : [`${p.name}: ${value}`];
   });
   const mutateArgs =
