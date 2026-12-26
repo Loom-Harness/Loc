@@ -5,11 +5,11 @@ import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
 import { isUi, type Ui } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
+import { livePages } from "../_helpers/live-pages.js";
 import { parseString } from "../_helpers/parse.js";
 
-const system = (
-  o: { header?: string; body?: string; design?: string; aggregates?: string } = {},
-) => `system S {
+const system = (o: { header?: string; body?: string; design?: string; aggregates?: string } = {}) =>
+  livePages(`system S {
   subdomain Sales {
     context Shop has handlers {
       ${o.aggregates ?? ""}
@@ -25,7 +25,7 @@ const system = (
   deployable svc { platform: node contexts: [Shop] dataSources: [st] serves: SalesApi port: 3000 }
   deployable fe { platform: web design: ${o.design ?? "shadcn"} targets: svc ui: Web { SalesApi: svc } port: 3001 }
 }
-language Domain { term Order { plural: Orders }  term Ship { plural: Ships } }`;
+language Domain { term Order { plural: Orders }  term Ship { plural: Ships } }`);
 
 async function links(o: Parameters<typeof system>[0]) {
   const { model, errors } = await parseString(system(o));

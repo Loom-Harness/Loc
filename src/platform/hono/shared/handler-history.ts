@@ -79,8 +79,7 @@ export function handlerAnnouncer(
     return [];
   };
 
-  const announce = (at: AnnouncingSave | undefined, indent: string): string[] => {
-    if (!at) return [];
+  const announce = (at: AnnouncingSave, indent: string): string[] => {
     if (at.queued) {
       return queued.has(at)
         ? [`${indent}for (const announce of ${queue(at)}.splice(0)) await announce();`]
@@ -89,15 +88,22 @@ export function handlerAnnouncer(
     return at.writes.flatMap((w) => (held.get(w) ?? []).flatMap((l) => l(indent)));
   };
 
-  const saveLines = (e: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[] => [
-    ...acts.save(e, at, indent),
-    ...announce(at, indent),
-    ...(lineage(e)
-      ? [
-          `${indent}await ${WORK}.run((db) => ${history(e.aggName)}.lineage(${DOMAIN_NAMES.ts.binding(e.name)}));`,
-        ]
-      : []),
-  ];
+  const saveLines = (e: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[] => {
+    if (at === undefined) {
+      // A service is handed read-only rows here, so it changed nothing.
+      if (plan.handedOnly(e)) return [];
+      throw new Error(`internal: a body saves '${e.name}', which no statement wrote`);
+    }
+    return [
+      ...acts.save(e, at, indent),
+      ...announce(at, indent),
+      ...(lineage(e)
+        ? [
+            `${indent}await ${WORK}.run((db) => ${history(e.aggName)}.lineage(${DOMAIN_NAMES.ts.binding(e.name)}));`,
+          ]
+        : []),
+    ];
+  };
 
   /** `lines`, a block's rendered body, then the saves the block owes. */
   const saved = (

@@ -301,7 +301,9 @@ export const tsxTarget: LiveWalkerTarget = {
     const op = detected.operation;
     return {
       varName: queryLocal(aggregate, op),
-      hookName: hookFnName(aggregate, op),
+      hookName: detected.shortName
+        ? `use${upperFirstName(detected.shortName)}`
+        : hookFnName(aggregate, op),
       importFrom: `../api/${lowerFirstName(upperFirstName(aggregate))}`,
       argsRendered: detected.args.map(renderArg),
     };

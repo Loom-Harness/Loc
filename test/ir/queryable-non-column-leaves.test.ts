@@ -143,3 +143,33 @@ describe("queryable gate — leaves no query renderer emits are refused, not cra
     );
   });
 });
+
+describe("a whole list stored apart from the table is not a column", () => {
+  const model = (type: string, where: string) => `
+system Shop {
+  subdomain S { context Sales has handlers {
+    valueObject Spot { x: int }
+    aggregate Tag has crud { name: string }
+    aggregate Customer has crud { name: string  spots: Spot[]  tags: Tag id[]  words: string[] }
+    criterion By(v: ${type}) of Customer = ${where}
+    queryHandler L(v: ${type}): Customer[] { let r = Customer.all(By(v))  return r }
+  } }
+  api SalesApi has routes(of: S)
+  storage pg { type: postgres }
+  resource st { for: Sales, kind: state, use: pg }
+  deployable d { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 4000 }
+}`;
+
+  it.each([
+    ["Spot[]", "spots == v"],
+    ["Spot[]", "this.spots != v"],
+    ["Tag id[]", "tags == v"],
+  ])("refuses comparing a whole %s", async (type, where) => {
+    expect(await errorCodes(model(type, where))).toContain("loom.retrieval-where-not-queryable");
+  });
+
+  it("keeps membership and a list the table holds", async () => {
+    expect(await errorCodes(model("Tag id", "tags.contains(v)"))).toEqual([]);
+    expect(await errorCodes(model("string[]", "words == v"))).toEqual([]);
+  });
+});

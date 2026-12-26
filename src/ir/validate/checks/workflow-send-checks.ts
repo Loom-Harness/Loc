@@ -28,7 +28,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { dispatchedRecord, handlersOf, sentRecord } from "../../plan/command-bus.js";
 import { isQuerySend, querySendCycles } from "../../plan/context-reads.js";
 import { type SendIR, sendDelivery, sendStores, sendsIn } from "../../plan/workflow-sends.js";
-import { startAnswer, workflowStartOf } from "../../plan/workflow-start.js";
+import { startAnswer, workflowStartFor, workflowStartOf } from "../../plan/workflow-start.js";
 import { bodyIsolation } from "../../plan/workflow-transaction.js";
 import { pagedReturn } from "../../stdlib/generics.js";
 import type {
@@ -50,6 +50,8 @@ interface Body {
   /** True when the whole body is one transaction (a `transactional`
    *  workflow's command `create`). */
   readonly oneTransaction: boolean;
+  /** An `on` entry: a reaction, as against a `create`. */
+  readonly reaction: boolean;
 }
 
 function workflowBodies(wf: WorkflowIR): Body[] {
@@ -58,11 +60,13 @@ function workflowBodies(wf: WorkflowIR): Body[] {
       label: c.name ? `create ${c.name}` : "create",
       statements: c.statements,
       oneTransaction: c.triggerKind === "command" && wf.transactional,
+      reaction: false,
     })),
     ...wf.subscriptions.map((s) => ({
       label: `on(${s.event})`,
       statements: s.statements,
       oneTransaction: false,
+      reaction: true,
     })),
   ];
 }
@@ -91,8 +95,10 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
       for (const body of workflowBodies(wf)) {
         const where = `${ctx.name}/${wf.name}`;
         const owner = `workflow '${wf.name}' ${body.label}`;
-        for (const send of sendsIn(body.statements))
+        for (const send of sendsIn(body.statements)) {
           checkSend(send, owner, where, ctxByName, body.statements, diags);
+          if (body.reaction) refuseStartInReaction(send, owner, where, ctxByName, diags);
+        }
         if (sys) {
           checkDelivery(body, ctx, sys, owner, where, diags);
           checkIsolation(wf, body, ctx, sys, owner, where, ctxByName, diags);
@@ -165,6 +171,31 @@ function checkIsolation(
       origin: send.origin,
     });
   }
+}
+
+/** A reaction starts a workflow by event only (rulings 117, 416): `emit` the
+ *  event and let the workflow's `create(e: …) by …` react to it. */
+function refuseStartInReaction(
+  send: SendIR,
+  owner: string,
+  where: string,
+  ctxByName: ReadonlyMap<string, BoundedContextIR>,
+  diags: LoomDiagnostic[],
+): void {
+  const target = ctxByName.get(send.context);
+  const start = target && workflowStartFor(target, send.record);
+  if (!start) return;
+  diags.push({
+    severity: "error",
+    code: "loom.workflow-send-placement",
+    message: diagMessage("loom.workflow-send-placement#reaction", {
+      owner,
+      record: send.record,
+      workflow: start.workflow.name,
+    }),
+    source: where,
+    origin: send.origin,
+  });
 }
 
 /** Only a workflow sends a command (ruling 135): a handler changes aggregates

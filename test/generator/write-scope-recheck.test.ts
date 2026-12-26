@@ -164,10 +164,19 @@ function guardsBefore(text: string, guard: string, mutation: string): boolean {
 }
 
 describe("node (Hono)", () => {
-  it("a command handler re-checks inside a transaction", async () => {
+  it("the gated act re-checks, on the `work` of the handler's transaction", async () => {
     const h = await fileEnding("node", "books-api/routes.ts");
-    expect(h).toContain("await work.transaction(async (work) => {");
-    guardsBefore(h, "await ledgers.getById(l.id);", "await touchLedger(work, l");
+    expect(
+      guardsBefore(h, "await work.transaction(async (work) => {", "await touchLedger(work, l"),
+    ).toBe(true);
+    const gates = await fileEnding("node", "ledger.gates.ts");
+    expect(
+      guardsBefore(
+        gates,
+        'await mayWrite(work, ledger, "touchLedger"',
+        'change(ledger, "touchLedger"',
+      ),
+    ).toBe(true);
   });
 });
 

@@ -49,6 +49,7 @@ const FIXTURES = [
   "projection-abstract-base",
   "shareable",
   "tenant-membership",
+  "tenant-with",
   "ref-in-process-held",
   "ref-in-process-target",
 ] as const;

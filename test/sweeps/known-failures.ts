@@ -8,74 +8,11 @@
 import type { KnownFailure } from "./register.js";
 
 export const KNOWN_FAILURES: readonly KnownFailure[] = [
-  // ── Node: a type in a position ──────────────────────────────────────────
-  {
-    issue: "#7864",
-    what: "a list in a GET request is read off one query string value",
-    error: /routes\.ts:\d+ TS2339 Property 'map' does not exist on type 'string'/,
-    cells: ["type/{queryField,criterionParam}.*.list"],
-  },
-  {
-    issue: "#7864",
-    what: "a value object in a GET request is read off one query string value",
-    error: /routes\.ts:\d+ TS2339 Property '\w+' does not exist on type 'string'/,
-    cells: ["type/queryField.{vo,voMoney,voNest}.{plain,opt}"],
-  },
-  {
-    issue: "#7864",
-    what: "a criterion compares a list the aggregate's own table does not hold",
-    error: /repository\.ts:\d+ TS2339 Property 'f' does not exist on type 'PgTable/,
-    cells: ["type/criterionParam.{id,vo,voMoney,voNest}.list"],
-  },
-  {
-    issue: "#7864",
-    what: "a `money[]` or `decimal[]` state column takes strings and is given numbers",
-    error: /TS2322 Type '(?:Decimal|number)\[\]' is not assignable to type 'string\[\]'/,
-    cells: ["type/foldedProjection.{money,decimal}.list"],
-  },
-  {
-    issue: "#7864",
-    what: "an optional money fold dereferences null",
-    error: /host\/projections\.ts:\d+ TS2531 /,
-    cells: ["type/foldedProjection.money.opt"],
-  },
-
-  // ── Node: an author's name an emitter's own local takes ─────────────────
-  {
-    issue: "#7733",
-    what: "the emitter's local and the author's binding meet in one function",
-    error:
-      /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2322|2339|2345|2349|2448|2451|2454|2698|2721|7006|7022|18047) /,
-    cells: [
-      "name/{workflowLet,workflowParam}.body",
-      "name/reactorLet.state",
-      "name/handlerParam.params",
-      "name/queryHandlerLet.params",
-      "name/pagedHandlerParam.{hRepository,result}",
-    ],
-  },
-
-  {
-    issue: "#7733",
-    what: "a repository's variable, its aggregate's plural, meets the emitter's local",
-    error:
-      /(?:routes|dispatch|services)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2554|7006|7022) /,
-    cells: ["lowered/plural.{Query,R,Result,V}"],
-  },
-
   // ── Node: a type name the modules it lands in already hold ──────────────
   {
     issue: "#8065",
     what: "an author's type named like one the workflows module also holds",
     error: /^(?:host\/app|host\/boot|host\/workflows)\.ts:\d+ TS\d+ /,
     cells: ["landing/event.NoopDomainEventDispatcher"],
-  },
-
-  // ── React on shadcn ─────────────────────────────────────────────────────
-  {
-    issue: "#7864",
-    what: "a form over a required `File` starts it at null",
-    error: /TS2(?:322 Type '(?:null'|Control<).*\{ url|345 .*'TFieldValues')/,
-    cells: ["react/{valueObjectField,workflowParam}.File.plain"],
   },
 ];

@@ -156,10 +156,10 @@ describe("Hono optional value-object field", () => {
     // could not produce without tripping TS2531.
     expect(src).toContain("officeLine1: (person.office == null ? null : person.office!.line1)");
     expect(src).toContain(
-      "officeRent: (person.office == null ? null : person.office!.rent.toFixed(4, Decimal.ROUND_HALF_EVEN))",
+      "officeRent: (person.office == null ? null : storedMoney(person.office!.rent))",
     );
     expect(src).toContain(
-      "officeGeoLat: (person.office == null ? null : String(person.office!.geo.lat))",
+      "officeGeoLat: (person.office == null ? null : storedDecimal(person.office!.geo.lat))",
     );
 
     // The per-hop form: a ternary threaded down as the next receiver and then
@@ -168,6 +168,6 @@ describe("Hono optional value-object field", () => {
     expect(src).not.toContain("(person.office == null ? null : person.office.rent).toString");
 
     // The required sibling still projects unguarded — nothing to guard.
-    expect(src).toContain("homeRent: person.home.rent.toFixed(4, Decimal.ROUND_HALF_EVEN)");
+    expect(src).toContain("homeRent: storedMoney(person.home.rent)");
   });
 });

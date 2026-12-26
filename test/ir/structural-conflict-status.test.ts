@@ -1,5 +1,5 @@
 // M-T3.4(a) — the structural-conflict built-ins (`UniquenessConflict` /
-// `ConcurrencyConflict` / `Disallowed` / `ReferencedInUse`, expressible-builtins
+// `ConcurrencyConflict` / `Disallowed` / `Referenced`, expressible-builtins
 // §3) route their HTTP status through the SAME `httpStatus <Error> <Code>`
 // override path as user errors. Absent an override each resolves to 409 (the
 // hardcoded literal every backend used to emit); an override retargets BOTH the
@@ -48,7 +48,7 @@ describe("structural-conflict status — app-wide fold (enrichment)", () => {
       UniquenessConflict: 409,
       ConcurrencyConflict: 409,
       Disallowed: 409,
-      ReferencedInUse: 409,
+      Referenced: 409,
     });
   });
 
@@ -59,7 +59,7 @@ describe("structural-conflict status — app-wide fold (enrichment)", () => {
       UniquenessConflict: 422,
       ConcurrencyConflict: 409,
       Disallowed: 423,
-      ReferencedInUse: 409,
+      Referenced: 409,
     });
   });
 });

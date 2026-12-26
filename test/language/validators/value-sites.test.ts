@@ -112,8 +112,8 @@ const SITES: readonly [string, string, string, string][] = [
   ],
   [
     "an assignment in a reactor",
-    "workflow W { item: Item id  n: int  on(e: Added) { n := e.n } }",
-    "workflow W { item: Item id  n: int  on(e: Added) { n := e.item } }",
+    "workflow W { item: Item id  n: int  on(e: Added) by e.item { n := e.n } }",
+    "workflow W { item: Item id  n: int  on(e: Added) by e.item { n := e.item } }",
     "loom.assign-type-mismatch",
   ],
   [
@@ -391,7 +391,7 @@ describe("a name or a field declared twice in one place", () => {
     ],
     [
       "a workflow's state",
-      "workflow W { item: Item id  n: int  n: int  on(e: Added) { n := e.n } }",
+      "workflow W { item: Item id  n: int  n: int  on(e: Added) by e.item { n := e.n } }",
       "loom.duplicate-field",
     ],
   ])("%s", async (_, members, code) => {

@@ -12,9 +12,12 @@ import type {
   BoundedContextIR,
   ExprIR,
   FieldIR,
+  PayloadIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
+import { declaredResponseFor } from "../../../ir/util/declared-response.js";
+import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { WORK } from "./body-frame.js";
 import { sentLocal } from "./handler-reads.js";
 import { needsRevival, reviveTs } from "./json-revive.js";
@@ -56,6 +59,27 @@ export interface SentRecord {
   readonly counted?: boolean;
 }
 
+/** The records `ctx`'s answers are spelled by: its declared ones, and one per
+ *  aggregate and part, under its own name, of the rows its API read carries
+ *  (`responseWireFor`).  A dispatch that answers an aggregate answers that
+ *  read, so the body that binds it holds those fields and no domain object. */
+export function answerRecords(ctx: BoundedContextIR): PayloadIR[] {
+  const held = ctx.aggregates
+    .flatMap((a) => [a, ...a.parts])
+    .filter((e) => declaredResponseFor(ctx.payloads, e))
+    .map((e) => ({
+      name: e.name,
+      kind: "response" as const,
+      synthesized: true,
+      fields: responseWireFor(ctx.payloads, e).map((r) => ({
+        name: r.name,
+        type: r.type,
+        optional: r.optional,
+      })),
+    }));
+  return [...ctx.payloads, ...held];
+}
+
 /** The {@link SentRecord.revive} of a handler that answers `t`. */
 export function resultRevival(
   t: TypeIR | undefined,
@@ -68,20 +92,33 @@ export function resultRevival(
 
 /** `t` as a TypeScript type in which a `payload` / `error` record is its own
  *  fields, inline (the dispatch answers the record as a plain tagged object), and an
- *  aggregate the read-only row. */
-export function structuralResultTs(t: TypeIR, ctx: BoundedContextIR): string {
+ *  aggregate the read-only row.  A dispatch that answers an aggregate answers its
+ *  API read: `answerRecords` spells that. */
+export function structuralResultTs(
+  t: TypeIR,
+  ctx: BoundedContextIR,
+  records: readonly PayloadIR[] = ctx.payloads,
+): string {
   const own = (v: TypeIR): string | undefined => {
     if (v.kind !== "entity") return undefined;
-    const rec = ctx.payloads.find((r) => r.name === v.name && !r.variants);
+    const rec = records.find((r) => r.name === v.name && !r.variants);
     return rec
-      ? `{ ${rec.fields.map((f) => `${f.name}: ${structuralResultTs(f.type, ctx)}`).join("; ")} }`
+      ? `{ ${rec.fields
+          .map((f) => {
+            const type: TypeIR =
+              f.optional && f.type.kind !== "optional"
+                ? { kind: "optional", inner: f.type }
+                : f.type;
+            return `${f.name}: ${structuralResultTs(type, ctx, records)}`;
+          })
+          .join("; ")} }`
       : undefined;
   };
   switch (t.kind) {
     case "optional":
-      return `${structuralResultTs(t.inner, ctx)} | null`;
+      return `${structuralResultTs(t.inner, ctx, records)} | null`;
     case "array":
-      return `(${structuralResultTs(t.element, ctx)})[]`;
+      return `(${structuralResultTs(t.element, ctx, records)})[]`;
     case "union":
       return `(${t.variants
         .map((v) => {

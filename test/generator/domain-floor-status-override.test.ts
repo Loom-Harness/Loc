@@ -5,7 +5,7 @@
 // half of the same mechanism: that the floor is no longer a hardcoded literal
 // but a value resolved through the api's `httpStatus <Error> -> <Code>` map —
 // the identical clause that already worked for `Disallowed` /
-// `UniquenessConflict` / `ConcurrencyConflict` / `ReferencedInUse`.
+// `UniquenessConflict` / `ConcurrencyConflict` / `Referenced`.
 //
 // The reason this needs its own test rather than trusting the refactor: the
 // runtime exception-handler arm and the declared OpenAPI `responses` map are

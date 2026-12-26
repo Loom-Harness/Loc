@@ -79,6 +79,10 @@ export interface BodyScope extends FlowScope {
   isError: (tag: string) => boolean;
   /** The contained part member `member` of `owner` holds. */
   partOf: (owner: string, member: string) => string | undefined;
+  /** Every field of a row of `projection` with what a mask nulls on it;
+   *  undefined when none does.  The row is computed for the principal that
+   *  reads it. */
+  rowOf: (projection: string) => ReadonlyMap<string, Label> | undefined;
 }
 
 /** Where a body puts a value that outlives the call, for somebody else to
@@ -888,9 +892,17 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         break;
       // Read the way their routes read them, masks applied.
       case "instance-let":
-      case "projection-let":
         bind(s.name, args([...(s.read.op === "one" ? [s.read.key] : [])]));
         break;
+      case "projection-let": {
+        const key = args([...(s.read.op === "one" ? [s.read.key] : [])]);
+        // Applied for the principal the block runs as, not for the caller.
+        const row = f.judgesOther ? f.body?.rowOf(s.projectionName) : undefined;
+        const fields =
+          row && new Map([...row].map(([field, l]) => [field, { own: hidden(f, l) }] as const));
+        bind(s.name, fields ? { ...key, fields } : key);
+        break;
+      }
       case "op-call": {
         const given = s.args.map((a) => flowOf(a, f));
         const result = callOperation(f, s.aggName, s.op, given);
@@ -909,7 +921,8 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         flowOf(s.call, f);
         break;
       case "for-each": {
-        const rows = flowOf(s.iterable, f);
+        // A tenant loop's row is an id the platform read: it carries no value.
+        const rows = s.over === "rows" ? flowOf(s.iterable, f) : CLEAN;
         afterWorkflow(s.body, withLocal(inBranch(f, rows.own), s.var, rows));
         break;
       }
@@ -1092,6 +1105,7 @@ export function callerWrites(
     workflowFunctionOf: () => undefined,
     contentOf: () => NONE,
     isError: () => false,
+    rowOf: () => undefined,
   };
   const f: Frame = {
     scope,

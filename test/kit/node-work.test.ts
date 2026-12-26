@@ -5,6 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { anonymousScope, type Db, principalScope, systemScope } from "~/platform/store";
 import {
+  counted,
+  countsBefore,
   type Delivery,
   type HandedWork,
   LateStoreCall,
@@ -363,6 +365,122 @@ describe("a write apart", () => {
     // @ts-expect-error a user's rows are never written past their transaction
     const refused = (work: Work<unknown>) => work.apart(ann, async () => {});
     expect(refused).toBeTypeOf("function");
+  });
+});
+
+describe("a route that counts its caller first", () => {
+  /** Run `route` with its count ahead of the request's transaction. */
+  const request = (db: Db, route: (work: Work<unknown>) => Promise<void>, log: string[] = []) =>
+    withWork(db, ann, delivery(log), (outer) =>
+      countsBefore(outer, (route) => outer.transaction((work) => work.transaction(route)), route),
+    );
+
+  it("works in the transaction from its count on, with the `work` it was handed", async () => {
+    const log: string[] = [];
+    await request(
+      fake(log),
+      async (work) => {
+        await sql(work, "gate");
+        await counted(work, () => sql(work, "count"));
+        await sql(work, "write");
+        await work.transaction((work) => sql(work, "nested"));
+        // A second count, of a nested entry, stays where it is.
+        await counted(work, () => sql(work, "again"));
+        await work.raise([event("Placed")]);
+      },
+      log,
+    );
+    expect(log).toEqual([
+      "0:gate",
+      "0:count",
+      "1:begin",
+      "2:begin",
+      "2:write",
+      "3:begin",
+      "3:nested",
+      "3:commit",
+      "2:again",
+      "2:commit",
+      "1:commit",
+      "deliver Placed",
+    ]);
+  });
+
+  it("finds the transaction from another database too", async () => {
+    const log: string[] = [];
+    const dbs: Record<string, Db> = { a: fake(log, "a"), b: fake(log, "b") };
+    await withWork(
+      (name) => dbs[name],
+      ann,
+      quiet,
+      (all) => {
+        const outer = all.on("a");
+        return countsBefore(
+          outer,
+          (route) => outer.transaction(route),
+          async (first) => {
+            const work = first.on("b");
+            await sql(work, "gate");
+            await counted(work, () => sql(work, "count"));
+            await sql(work, "write");
+            await sql(work.on("a"), "check");
+          },
+        );
+      },
+    );
+    expect(log).toEqual(["b0:gate", "b0:count", "a1:begin", "b0:write", "a1:check", "a1:commit"]);
+  });
+
+  it.each([
+    ["refused by its count", () => Promise.reject(new Error("429"))],
+    ["refused before counting", undefined],
+  ])("still opens a transaction for a route %s", async (_label, count) => {
+    const log: string[] = [];
+    const refused = request(fake(log), async (work) => {
+      if (count) await counted(work, count);
+      else throw new Error("403");
+    });
+    await expect(refused).rejects.toThrow(count ? "429" : "403");
+    expect(log).toEqual(["1:begin", "2:begin", "2:rollback", "1:rollback"]);
+  });
+
+  it("fails the count when the transaction cannot open", async () => {
+    let failed = "";
+    await expect(
+      withWork(fake([]), ann, quiet, (outer) =>
+        countsBefore(
+          outer,
+          () => Promise.reject(new Error("no connection")),
+          (work) =>
+            counted(work, async () => {}).catch((e: Error) => {
+              failed = e.message;
+            }),
+        ),
+      ),
+    ).rejects.toThrow("no connection");
+    expect(failed).toBe("no connection");
+  });
+
+  it("refuses the `work` once the transaction has ended", async () => {
+    let kept: Work<unknown> | undefined;
+    await withWork(fake([]), ann, quiet, async (outer) => {
+      await countsBefore(
+        outer,
+        (route) => outer.transaction(route),
+        async (work) => {
+          kept = work;
+          await counted(work, async () => {});
+        },
+      );
+      await expect(sql(kept!, "late")).rejects.toThrow(LateStoreCall);
+      await sql(outer, "after");
+    });
+  });
+
+  it("takes a count as it stands when no transaction waits for it", async () => {
+    const log: string[] = [];
+    await withWork(fake(log), ann, quiet, (work) => counted(work, () => sql(work, "count")));
+    expect(log).toEqual(["0:count"]);
   });
 });
 

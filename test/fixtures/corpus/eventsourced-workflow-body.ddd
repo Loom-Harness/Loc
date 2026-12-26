@@ -42,7 +42,7 @@ system EsWorkflowBody {
         noted: bool
         create(p: OrderPlaced) by p.order {
           let o = Order.get(p.order)
-          send MarkBilledOrder { id: p.order }
+          send MarkBilled { id: p.order }
           let oNow = Order.get(p.order)
           precondition oNow.total < 100
           emit Billed { order: p.order, amount: oNow.total }
@@ -95,7 +95,7 @@ system EsWorkflowBody {
     // The remaining CRUD routes.
     let spare = BillingApi.createOrder(status: "Closed", total: 1)
     BillingApi.updateOrder(id: spare.id, status: "Closed", total: 2)
-    BillingApi.markBilledOrder(id: spare.id)
+    BillingApi.markBilled(id: spare.id)
     let all = BillingApi.listOrders()
     expect(all.total).toBe(4)
     BillingApi.destroyOrder(id: spare.id)

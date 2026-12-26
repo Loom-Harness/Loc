@@ -74,7 +74,7 @@ interface StampEntry {
  *  access (`tenantId := currentUser.tenantId`) is NOT bare: it must read
  *  that claim off the full ambient principal instead (collapsing it to the
  *  actor id stamps a guid the tenancy read filter never matches). */
-function isBareCurrentUserRef(value: ExprIR): boolean {
+export function isBareCurrentUserRef(value: ExprIR): boolean {
   return value.kind === "ref" && value.refKind === "current-user";
 }
 

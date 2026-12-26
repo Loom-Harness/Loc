@@ -854,7 +854,7 @@ Both body forms ship: `= expr` and `{ return … }` emit the same helper on all 
 
 ## `on(e: Event)` — the event reactor
 
-`on(param: Event) [by <expr>] { body }` reacts to a fact dispatched from outside the workflow. Routing keys off the correlation field: the `by` expression must yield the correlation field's id type (`loom.correlation-type-mismatch`), or — if `by` is omitted — the event must carry a field named like the correlation field (`loom.correlation-uninferrable`). A `channel` is **not** required: an `on(e: E)` is itself the subscription, and an in-process handler in the same deployable as the emitter is dispatched whether or not a channel carries the event (**D-PROJECTION-IMPLICIT-SUB**). A `channel` is what makes delivery cross-deployable, and its required `retention:` decides durability: an event carried only by `retention: ephemeral` channels has at-most-once listeners, this one included, and a `work` or `log` channel keeps them durable — so a saga's bus is `work`.
+`on(param: Event) [by <expr>] { body }` reacts to a fact dispatched from outside the workflow. In a stateful workflow every `on` entry names its key with `by`, even where the event has a field named like the correlation field (`loom.correlation-uninferrable`), and the expression yields the correlation field's id type (`loom.correlation-type-mismatch`). A stateless workflow's `on` entries take no `by`. A reaction never `send`s a start command: it `emit`s an event that the other workflow's `create(e: …) by …` takes (`loom.workflow-send-placement`). A `channel` is **not** required: an `on(e: E)` is itself the subscription, and an in-process handler in the same deployable as the emitter is dispatched whether or not a channel carries the event (**D-PROJECTION-IMPLICIT-SUB**). A `channel` is what makes delivery cross-deployable, and its required `retention:` decides durability: an event carried only by `retention: ephemeral` channels has at-most-once listeners, this one included, and a `work` or `log` channel keeps them durable — so a saga's bus is `work`.
 
 ```ddd
 channel sagaBus { carries: [OrderPlaced, PaymentReceived, Settled]  retention: work }
@@ -1015,11 +1015,10 @@ A `timerSource` is system-scope — the clock twin of `channelSource`: it fires 
 
 ```ddd
 context Orders {
-  event SweepTick { sweep: Sweep id, at: datetime }   // the tick: a fact carrying the fire time
+  event SweepTick { at: datetime }                    // the tick: the fire time and nothing else
   channel Ticks { carries: SweepTick  retention: ephemeral }
   workflow sweepRun {
-    sweep: Sweep id
-    create(t: SweepTick) by t.sweep { … }             // ordinary event-triggered starter
+    on(t: SweepTick) { … }                            // keyless reaction
   }
 }
 
@@ -1031,7 +1030,7 @@ Gates (`src/language/validators/timer.ts` for the cadence, `src/ir/validate/chec
 | Code | Raised when |
 |---|---|
 | `loom.timer-cadence` | both `cron:` and `every:`, neither, a malformed cron, an `every:` under the 1000 ms floor, or an `every:` that is cleanly cron-expressible (`every: 5m` → *write `cron: "*/5 * * * *"`*). `every:` is for what cron can't say: sub-minute, or non-dividing (`7m`, `90m`). |
-| `loom.timer-event-shape` | the `for:` event is also emitted by domain logic (**error** — a tick must be infrastructure-emitted only), or it has no `at: datetime` field (**warning** — the reactor can't read the fire time). |
+| `loom.timer-event-shape` | the `for:` event is also emitted by domain logic (**error** — a tick must be infrastructure-emitted only), declares a field other than `at: datetime` (**error** — a tick is listened to without a key), or has no `at: datetime` field (**warning** — the reactor can't read the fire time). |
 | `loom.timer-needs-state` | the owning deployable's platform binds no relational state, or no database-backed deployable owns the event's context. Single-fire across replicas needs a Postgres-backed ledger. |
 | `loom.timer-source-unbound` | no workflow reacts to the event (**warning**) — the timer fires into the void. |
 | `loom.removed-timer-clause` | an `in:` or `overlap:` clause is written: a timer has neither, and a `cron:` is read in UTC |
@@ -1058,7 +1057,7 @@ The `cron:` runners, per backend:
 const queue = "timer_nightly";
 await boss.createQueue(queue);
 await boss.work(queue, async () => {
-  await events.dispatch({ type: "SweepTick", order: Ids.newOrderId(), at: new Date() });
+  await events.dispatch({ type: "SweepTick", at: new Date() });
   baseLogger.info({ event: "timer_fired", timer: "nightly" });
 });
 await boss.schedule(queue, "0 2 * * *", {}, { retryLimit: 3, retryBackoff: true });
@@ -1069,7 +1068,7 @@ await boss.schedule(queue, "0 2 * * *", {}, { retryLimit: 3, retryBackoff: true 
 public async Task ExecuteAsync()
 {
     try {
-        await _events.DispatchAsync(new SweepTick(SweepId.New(), DateTime.UtcNow), CancellationToken.None);
+        await _events.DispatchAsync(new SweepTick(DateTime.UtcNow), CancellationToken.None);
         _log.LogInformation("{Event} timer={Timer}", "timer_fired", "sweep");
     } catch (Exception ex) {
         _log.LogError(ex, "{Event} timer={Timer} error={Error}", "timer_emit_failed", "sweep", ex.Message);
@@ -1084,7 +1083,7 @@ public async Task ExecuteAsync()
 @timer_app.task(queueing_lock="timer:sweep", retry=RetryStrategy(max_attempts=3, exponential_wait=2))
 async def _timer_sweep(timestamp: int) -> None:
     async with session_factory() as session, session.begin():
-        await make_dispatcher(session).dispatch(SweepTick(sweep=new_sweep_id(), at=datetime.now(UTC)))
+        await make_dispatcher(session).dispatch(SweepTick(at=datetime.now(UTC)))
     log("info", "timer_fired", timer="sweep", boundary=timestamp)
 ```
 == java
@@ -1092,7 +1091,7 @@ async def _timer_sweep(timestamp: int) -> None:
 // SweepTimerJob.java — JobRunr recurring job
 public void execute() {
     try {
-        events.publishEvent(new SweepTick(SweepId.newId(), Instant.now()));
+        events.publishEvent(new SweepTick(Instant.now()));
         StructuredLog.event("timer_fired", "info", "timer", "sweep");
     } catch (RuntimeException err) {
         StructuredLog.event("timer_emit_failed", "error", "timer", "sweep", "error", String.valueOf(err.getMessage()));
@@ -1108,7 +1107,7 @@ use Oban.Worker, queue: :timers, max_attempts: 3,
 
 @impl Oban.Worker
 def perform(%Oban.Job{args: %{"boundary" => _boundary}}) do
-  event = %D.Orders.Events.SweepTick{sweep: UUIDv7.generate(), at: DateTime.utc_now()}
+  event = %D.Orders.Events.SweepTick{at: DateTime.utc_now()}
   D.Orders.Dispatcher.dispatch(event)
   Logger.info("timer_fired", event: "timer_fired", timer: @timer_name)
   :ok
@@ -1233,6 +1232,12 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
 ## Rate limits
 
 `rateLimited(n, per: <duration>, by: <key>)` in the header of a `commandHandler`, `queryHandler` or workflow command `create` admits `n` calls per window for one value of `by:`, and answers 429 with `Retry-After` past it. It comes after the `requires` gates. A hand-written (`extern`) handler takes it too: the generated wrapper counts.
+
+The order of an entry is: the gates that read only the request, then the count in its own statement, then the body's transaction. So on `platform: node`:
+
+- a repeat of an `Idempotency-Key` answers the stored result and is not counted again;
+- a request that such a gate refuses is not counted;
+- a request that fails after its count (a 5xx, a rolled-back body) keeps the count.
 
 ```ddd
 commandHandler ImportOrders(cmd: Import)

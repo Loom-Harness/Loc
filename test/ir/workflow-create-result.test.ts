@@ -112,7 +112,7 @@ describe("workflow create(…): T — every backend answers 200 with the value",
   const cases: Record<Backend, (text: string) => void> = {
     node: (t) => {
       expect(t).toContain(
-        `200: { description: "OK", content: { "application/json": { schema: z.string() } } },`,
+        `200: { description: "OK", content: { "application/json": { schema: z.string().openapi({ format: "uuid" }) } } },`,
       );
       expect(t).toContain("workflowResult = account;");
       expect(t).toContain("return answer(c, workflowResult as string, 200);");

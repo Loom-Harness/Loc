@@ -293,7 +293,8 @@ system Sweeper {
     tenancy using Organization
     context Jobs has handlers {
       aggregate Sweep { runId: string }
-      event SweepTick { sweep: Sweep id, at: datetime }
+      criterion EverySweep of Sweep = true
+      event SweepTick { at: datetime }
       aggregate Job is tenantOwned has crud {
         code: string
         done: bool
@@ -302,8 +303,7 @@ system Sweeper {
       }
       criterion ByCode(c: string) of Job = this.code == c
       workflow sweepRun {
-        sweep: Sweep id
-        create(t: SweepTick) by t.sweep {
+        on(t: SweepTick) {
           ${
             read === "scoped" || read === "anyTenant"
               ? `let js = Job.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
@@ -340,20 +340,19 @@ describe("loom.timer-tenant-read (ruling D1)", () => {
   });
 
   it("names the surface verb for a let-bound id read, never the IR method", async () => {
+    // A tick carries no id, so the reaction gets one from a row it looped over.
     const src = timer("scoped")
       .replace(
-        `create(t: SweepTick) by t.sweep {
-          let js = Job.all(ByCode("x"))
-          for j in js { send CloseJob { id: j.id } }
-        }`,
-        `create(t: SweepTick) by t.sweep {
-          let j = Job.get(t.job)
-          send CloseJob { id: j.id }
-        }`,
+        "aggregate Sweep { runId: string }",
+        "aggregate Sweep { runId: string  job: Job id }",
       )
       .replace(
-        "event SweepTick { sweep: Sweep id, at: datetime }",
-        "event SweepTick { sweep: Sweep id, job: Job id, at: datetime }",
+        `let js = Job.all(ByCode("x"))
+          for j in js { send CloseJob { id: j.id } }`,
+        `for s in Sweep.all(EverySweep, page: { offset: 0, limit: 10 }) {
+            let j = Job.get(s.job)
+            send CloseJob { id: j.id }
+          }`,
       );
     const { ir } = await diags(src);
     const hit = ir.filter((d) => d.code === "loom.timer-tenant-read");

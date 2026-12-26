@@ -11,13 +11,13 @@ system Reaping {
         firedAt: datetime
       }
 
-      event SweepTick { sweep: Sweep id, at: datetime }
-      event SweepRan  { sweep: Sweep id, at: datetime }
+      event SweepTick { at: datetime }
+      event SweepRan  { at: datetime }
 
       channel Ticks { carries: SweepTick  retention: ephemeral }
 
       workflow SweepRun {
-        on(t: SweepTick) { emit SweepRan { sweep: t.sweep, at: t.at } }
+        on(t: SweepTick) { emit SweepRan { at: t.at } }
       }
     }
   }

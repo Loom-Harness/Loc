@@ -392,7 +392,7 @@ function renderSeedFile(
       `  await db.execute(sql\`INSERT INTO ${tables.ref("seed")} ("dataset") VALUES (\${dataset})\`);`,
       "}",
       "",
-      "/** First-boot seed data (database-seeding.md).  Ship-once per dataset via",
+      "/** First-boot seed data.  Ship-once per dataset via",
       ` *  the ${tables.ref("seed")} marker; re-runs are no-ops. */`,
       callLines.some((l) => l.includes("database ==="))
         ? `export async function runSeeds(db: ${DB}, database: string): Promise<void> {`
@@ -537,7 +537,7 @@ function renderMikroSeedFile(
       `  await db.execute('INSERT INTO ${tables.ref("seed")} ("dataset") VALUES (?)', [dataset]);`,
       "}",
       "",
-      "/** First-boot seed data (database-seeding.md).  Ship-once per dataset via",
+      "/** First-boot seed data.  Ship-once per dataset via",
       ` *  the ${tables.ref("seed")} marker; re-runs are no-ops. */`,
       callLines.some((l) => l.includes("database ==="))
         ? `export async function runSeeds(db: ${DB}, database: string): Promise<void> {`

@@ -38,6 +38,7 @@ import type {
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
+import { walkStmtsDeep } from "../../../ir/util/walk.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
@@ -105,7 +106,7 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
 
   return (
     lines(
-      "// Domain services — stateless pure calculators (domain-services.md).",
+      "// Domain services — stateless pure calculators.",
       "// Auto-generated: do not edit.",
       usesMoney ? 'import Decimal from "decimal.js";' : null,
       tsImportSlot(barrel("ids")),
@@ -129,15 +130,11 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
 }
 
 function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
-  const handles = (service: string, op: string): string[] =>
-    serviceOpReadRepos(ctx, service, op).map((p) => tsRepoHandle(p.repo));
   const fnName = (op: DomainServiceOperationIR): string =>
     tsServiceOpFn(ctx.domainServices, svc.name, op.name);
   const scope: TsRenderContext = {
     thisName: "this",
     freeCall: tsServiceSiblingScope(ctx.domainServices, svc),
-    freeCallPorts: (op) => handles(svc.name, op),
-    readRepoArgs: handles,
     queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
     readOnlyRows: rowsOf(ctx),
   };
@@ -148,6 +145,22 @@ function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
     "} as const;",
     "",
   );
+}
+
+/** The parameter an operation takes each repository in: the repository's own
+ *  handle, unless the operation binds that name itself (`let rows = Row.all(…)`),
+ *  which would redeclare it. */
+function portHandles(op: DomainServiceOperationIR): (repoName: string) => string {
+  const taken = new Set(op.params.map((p) => DOMAIN_NAMES.ts.binding(p.name)));
+  for (const st of op.body)
+    walkStmtsDeep(st, (s) => {
+      if (s.kind === "let") taken.add(DOMAIN_NAMES.ts.binding(s.name));
+    });
+  return (repoName) => {
+    let handle = tsRepoHandle(repoName);
+    while (taken.has(handle)) handle = `${handle}Repo`;
+    return handle;
+  };
 }
 
 function renderOperation(
@@ -166,7 +179,10 @@ function renderOperation(
   // `async` (the repo methods are awaited), and its return type is wrapped in a
   // Promise.
   const ports = serviceOpReadRepos(ctx, svc.name, op.name);
-  const portParams = ports.map((p) => `${tsRepoHandle(p.repo)}: ${repoPortRef(p.aggregate)}`);
+  const repoHandle = portHandles(op);
+  const handles = (service: string, name: string): string[] =>
+    serviceOpReadRepos(ctx, service, name).map((p) => repoHandle(p.repo));
+  const portParams = ports.map((p) => `${repoHandle(p.repo)}: ${repoPortRef(p.aggregate)}`);
   const userParams = op.params.map(
     (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${serviceType(p.type, ctx)}`,
   );
@@ -177,7 +193,12 @@ function renderOperation(
   const ret = isReading ? `Promise<${inner}>` : inner;
   return lines(
     `${kw} ${fnName}(${params}): ${ret} {`,
-    renderTsStatements(op.body, false, undefined, scope),
+    renderTsStatements(op.body, false, undefined, {
+      ...scope,
+      repoHandle,
+      freeCallPorts: (name) => handles(svc.name, name),
+      readRepoArgs: handles,
+    }),
     "}",
     "",
   );

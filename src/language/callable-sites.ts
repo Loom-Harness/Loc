@@ -137,7 +137,7 @@ export const CALLABLE_SITES = {
   // operation and on the declarations below that a request enters by.
   // A handler is dispatched by the API layer, not routed per instance: it
   // carries `extern` (the user-implemented form, `commandHandler H(…): R
-  // requires g extern;`) and its header gate, and no `when` (no loaded
+  // extern requires g;`) and its header gate, and no `when` (no loaded
   // instance to evaluate it against).
   CommandHandler: {
     keyword: "commandHandler",

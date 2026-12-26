@@ -220,7 +220,9 @@ export function buildSvelteApiModule(
   // (React/Vue) module's emission; the wire contract is framework-independent.
   for (const op of agg.operations) {
     if (!op.union) continue;
-    lines.push(...emitOperationUnionResponse(op.name, agg.name, op.union, agg.errorRecord));
+    lines.push(
+      ...emitOperationUnionResponse(`${upperFirst(op.name)}${agg.name}`, op.union, agg.errorRecord),
+    );
   }
   lines.push("");
 

@@ -1,19 +1,12 @@
-// What a query-time projection reads of hidden members that nothing redacts in
-// its rows, by the label flow (`src/ir/enrich/mask-flow.ts`).
+// What a query-time projection may not read of hidden members.  What it may,
+// `projectionReadMasks` answers for (`src/ir/enrich/projection-read-masks.ts`).
 //
-// A row is answered as computed.  Of the sources it is computed from, only a
-// joined aggregate's own members are redacted where they are read
-// (`producerReadContract`).  That leaves three reads:
-//
-//   - any masked member of the `from` source, an aggregate or a folded
-//     projection's stored rows;
-//   - a masked member of a contained part of a joined aggregate;
-//   - a capability filter of a source: which rows come back tells what it
-//     compared.
-//
-// No join redacts a `secret`, so one read from any source counts.
+// Three reads nothing answers for, and `projectionMaskReads` refuses them: a
+// capability filter of a source, whose rows tell what it compared, a row taken
+// whole (no `select`), and a `secret`, which nobody may read.
 
-import { allMaskPredicates, maskedMembersRead, secretToAll } from "../enrich/mask-members.js";
+import { allMaskPredicates, secretToAll } from "../enrich/mask-members.js";
+import { labels, NO_MEMBERS, type Source } from "../enrich/projection-read-masks.js";
 import type { BoundedContextIR, ExprIR, ProjectionIR } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
 import { aggregateArg } from "../types/projection.js";
@@ -34,10 +27,6 @@ export interface ProjectionMaskReads {
   /** Every `exposed(…)` in the projection, with the members it waives. */
   waived: ReadonlyMap<ExprIR, readonly string[]>;
 }
-
-type Source = Parameters<typeof maskedMembersRead>[0];
-
-const NO_MEMBERS = { fields: [], derived: [], functions: [] };
 
 /** Every expression of `p`'s query that reads a row; undefined for a
  *  select-less projection, whose rows are the source's. */
@@ -74,13 +63,7 @@ export function projectionMaskReads(
     src: Source,
     masks: ReadonlyMap<string, ExprIR>,
     of: readonly ExprIR[],
-  ): string[] => [
-    ...new Set(
-      of.flatMap((e) => [
-        ...maskedMembersRead(src, e, (x, l) => accept(x, l.keys()), masks).keys(),
-      ]),
-    ),
-  ];
+  ): string[] => [...labels(src, masks, of, accept).keys()];
   const membersRead = (src: Source, of: readonly ExprIR[]): string[] =>
     labelsRead(src, allMaskPredicates(src), of);
 
@@ -96,13 +79,12 @@ export function projectionMaskReads(
     add(role, name, labelsRead(all, allMaskPredicates(all, secretToAll), of), true);
   };
   const fromSource = (name: string, src: Source, filters: readonly ExprIR[]): void => {
+    // `projectionReadMasks` answers for these; here they only name what an
+    // `exposed(…)` waives.
+    membersRead(src, exprs ?? []);
     // A select-less row, or one taken as a value, carries every member.
     const whole = !exprs || exprs.some((e) => e.kind === "this");
-    add(
-      "from",
-      name,
-      whole ? [...allMaskPredicates(src).keys()] : membersRead(src, [...exprs, ...filters]),
-    );
+    add("from", name, whole ? [...allMaskPredicates(src).keys()] : membersRead(src, filters));
   };
 
   const q = p.query;
@@ -127,13 +109,8 @@ export function projectionMaskReads(
       addSecrets("from", agg.name, agg, [...secretExprs, ...loweredAggregate(agg).contextFilters]);
       continue;
     }
-    const parts = { ...NO_MEMBERS, parts: agg.parts };
-    add("join", agg.name, [
-      ...new Set([
-        ...membersRead(parts, exprs ?? []),
-        ...membersRead(agg, loweredAggregate(agg).contextFilters),
-      ]),
-    ]);
+    membersRead({ ...NO_MEMBERS, parts: agg.parts }, exprs ?? []);
+    add("join", agg.name, membersRead(agg, loweredAggregate(agg).contextFilters));
     addSecrets("join", agg.name, agg, [...secretExprs, ...loweredAggregate(agg).contextFilters]);
   }
   return { reads, waived };

@@ -252,7 +252,7 @@ describe("parsing — projection comprehension", () => {
       context Sales {
         aggregate Widget { order: int  select: string  join: bool }
         event Ping { order: Widget id }
-        projection Board keyed by order {
+        projection Overview keyed by order {
           order: Widget id  select: string
           on(e: Ping) { }
         }

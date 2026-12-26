@@ -395,4 +395,24 @@ system S { subdomain M { context C {
 } } }`);
     expect(op.errors.join("\n")).toContain("a `send` sits in operation 'bump'");
   });
+
+  it("refuses a `let`-bound send of a query outside a workflow and a handler", async () => {
+    const { errors } = await parseString(`
+system S { subdomain M { context C {
+  query CountIt { n: int }
+  queryHandler CountIt(q: CountIt): int { return q.n }
+  aggregate A has crud {
+    n: int
+    operation bump() { let c = send CountIt { n: 1 }  n := c }
+    function twice(): int { let c = send CountIt { n: 2 }  return c }
+  }
+  domainService Counting { operation run(): int { let c = send CountIt { n: 3 }  return c } }
+} } }`);
+    const sits = errors.filter((e) => e.includes("a `send` sits in"));
+    expect(sits).toEqual([
+      expect.stringContaining("operation 'bump'"),
+      expect.stringContaining("function 'twice'"),
+      expect.stringContaining("domain-service operation 'run'"),
+    ]);
+  });
 });
