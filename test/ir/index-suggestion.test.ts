@@ -132,8 +132,9 @@ describe("loom.index-suggestion", () => {
             aggregate Org is optimisticallyConcurrent, has crud { name: string }
             aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { number: string }
             criterion ForTenant(t: string) of Invoice = this.tenantId == t
-            queryHandler ListForTenant(t: string): Invoice[] {
-              let r = Invoice.all(ForTenant(t))
+            query ListForTenant { t: string }
+            queryHandler ListForTenant(q: ListForTenant): Invoice[] {
+              let r = Invoice.all(ForTenant(q.t))
               return r
             }
             policy { write Org requires currentUser.isSystem }

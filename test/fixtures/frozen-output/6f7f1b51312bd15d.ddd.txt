@@ -11,8 +11,9 @@ system Pokedex {
         party: Pokemon id[]
       }
       criterion TrainersHoldingInParty(pokemon: Pokemon id) of Trainer = this.party.contains(pokemon)
-      queryHandler ListHoldingInParty(pokemon: Pokemon id): Trainer paged {
-        let r = Trainer.all(TrainersHoldingInParty(pokemon))
+      query ListHoldingInParty { pokemon: Pokemon id }
+      queryHandler ListHoldingInParty(q: ListHoldingInParty): Trainer paged {
+        let r = Trainer.all(TrainersHoldingInParty(q.pokemon))
         return r
       }
     }

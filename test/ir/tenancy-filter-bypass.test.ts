@@ -48,8 +48,9 @@ system S {
     aggregate Org is optimisticallyConcurrent, has crud { name: string }
     aggregate WorkOrder is tenantOwned${opts.caps ?? ""}, crud, optimisticallyConcurrent { ref: string  amount: money }
     criterion ByRef(ref: string) of WorkOrder = this.ref == ref
-    queryHandler ListByRef(ref: string): WorkOrder[] {
-      let r = WorkOrder.all(ByRef(ref))${opts.findIgnoring ?? ""}
+    query ListByRef { ref: string }
+    queryHandler ListByRef(q: ListByRef): WorkOrder[] {
+      let r = WorkOrder.all(ByRef(q.ref))${opts.findIgnoring ?? ""}
       return r
     }
     projection PlatformRevenue {

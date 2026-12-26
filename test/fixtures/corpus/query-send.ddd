@@ -115,12 +115,12 @@ system QuerySend {
     }
   }
   api ShopApi has routes(of: Shop) {
-    route GET "/catalog/manager/{id}" -> Catalog.ManagerInfo
-    route GET "/sales/cost/{product}" -> Sales.CostForHandler
-    route GET "/sales/quote/{product}" -> Sales.QuoteForHandler
-    route GET "/sales/secret/{product}" -> Sales.SecretForHandler
-    route POST "/sales/buy" -> Sales.BuyHandler
-    route POST "/sales/peek" -> Sales.PeekHandler
+    route GET "/catalog/manager/{id}" send Catalog.ManagerInfo
+    route GET "/sales/cost/{product}" send Sales.CostFor
+    route GET "/sales/quote/{product}" send Sales.QuoteFor
+    route GET "/sales/secret/{product}" send Sales.SecretFor
+    route POST "/sales/buy" send Sales.Buy
+    route POST "/sales/peek" send Sales.Peek
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }

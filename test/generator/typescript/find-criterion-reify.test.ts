@@ -19,14 +19,17 @@ const SRC = `
     criterion ActiveCustomer of Customer = active == true
     criterion InRegion(rgn: string) of Customer = region == rgn
     retrieval ByRegion(rgn: string) of Customer { where InRegion(rgn) sort: [name asc] }
-    queryHandler GetActive(): Customer {
+    query GetActive { }
+    queryHandler GetActive(q: GetActive): Customer {
       if let x = Customer.find(ActiveCustomer()) { return x } else { notFound "not_found" }
     }
-    queryHandler GetInRegion(r: string): Customer {
-      if let x = Customer.find(InRegion(r)) { return x } else { notFound "not_found" }
+    query GetInRegion { r: string }
+    queryHandler GetInRegion(q: GetInRegion): Customer {
+      if let x = Customer.find(InRegion(q.r)) { return x } else { notFound "not_found" }
     }
-    queryHandler ListActiveInRegion(r: string): Customer[] {
-      let x = Customer.all(CustomersActiveInRegion(r))
+    query ListActiveInRegion { r: string }
+    queryHandler ListActiveInRegion(q: ListActiveInRegion): Customer[] {
+      let x = Customer.all(CustomersActiveInRegion(q.r))
       return x
     }
   }

@@ -120,19 +120,23 @@ system EShop {
       criterion ItemsByBrandAndType(type: CatalogType id, brand: CatalogBrand id) of CatalogItem =
         this.catalogType == type && this.catalogBrand == brand
       criterion ItemsByBrand(brand: CatalogBrand id) of CatalogItem = this.catalogBrand == brand
-      queryHandler GetItemsByName(name: string): CatalogItem paged {
-        let r = CatalogItem.all(ItemsByName(name))
+      query GetItemsByName { name: string }
+      queryHandler GetItemsByName(q: GetItemsByName): CatalogItem paged {
+        let r = CatalogItem.all(ItemsByName(q.name))
         return r
       }
-      queryHandler GetItemsByBrandAndType(type: CatalogType id, brand: CatalogBrand id): CatalogItem paged {
-        let r = CatalogItem.all(ItemsByBrandAndType(type, brand))
+      query GetItemsByBrandAndType { type: CatalogType id  brand: CatalogBrand id }
+      queryHandler GetItemsByBrandAndType(q: GetItemsByBrandAndType): CatalogItem paged {
+        let r = CatalogItem.all(ItemsByBrandAndType(q.type, q.brand))
         return r
       }
-      queryHandler GetItemsByBrand(brand: CatalogBrand id): CatalogItem paged {
-        let r = CatalogItem.all(ItemsByBrand(brand))
+      query GetItemsByBrand { brand: CatalogBrand id }
+      queryHandler GetItemsByBrand(q: GetItemsByBrand): CatalogItem paged {
+        let r = CatalogItem.all(ItemsByBrand(q.brand))
         return r
       }
-      queryHandler GetItemsBySemanticRelevance(text: string): CatalogItem[] extern;
+      query GetItemsBySemanticRelevance { text: string }
+      queryHandler GetItemsBySemanticRelevance(q: GetItemsBySemanticRelevance): CatalogItem[] extern;
 
       projection ItemsPerBrand {
         brand: CatalogBrand id  items: int
@@ -304,7 +308,8 @@ system EShop {
         where: OrdersOfBuyer(identity)
         sort: [orderDate desc]
       }
-      queryHandler GetMyOrders(): Order paged {
+      query GetMyOrders { }
+      queryHandler GetMyOrders(q: GetMyOrders): Order paged {
         let r = Order.all(MyOrders(currentUser.id))
         return r
       }
@@ -391,8 +396,9 @@ system EShop {
       }
 
       response OrderDraft { orderItems: OrderLine[], total: money }
-      queryHandler CreateOrderDraft(items: OrderLine[]): OrderDraft {
-        let merged = mergeLines(items)
+      query CreateOrderDraft { items: OrderLine[] }
+      queryHandler CreateOrderDraft(q: CreateOrderDraft): OrderDraft {
+        let merged = mergeLines(q.items)
         return OrderDraft { orderItems: merged, total: merged.sum(i => i.units * i.unitPrice) }
       }
     }
@@ -430,16 +436,18 @@ system EShop {
         destroy requires currentUser.isSystem || currentUser.id == buyerId { }
       }
 
-      queryHandler GetBasket(): CustomerBasket {
+      query GetBasket { }
+      queryHandler GetBasket(q: GetBasket): CustomerBasket {
         let b = CustomerBasket.getBy(buyerId: currentUser.id)
         return b
       }
-      commandHandler UpdateBasket(items: OrderLine[]) {
+      command UpdateBasket { items: OrderLine[] }
+      commandHandler UpdateBasket(cmd: UpdateBasket) {
         if let b = CustomerBasket.findBy(buyerId: currentUser.id) {
-          b.setItems(items)
+          b.setItems(cmd.items)
         } else {
           let nb = CustomerBasket.create(buyerId: currentUser.id)
-          nb.setItems(items)
+          nb.setItems(cmd.items)
         }
       }
       workflow ClearBasket {
@@ -467,7 +475,8 @@ system EShop {
       }
       criterion SubscriptionsOfType(t: WebhookType) of WebhookSubscription = this.type == t
       criterion SubscriptionsOfUser(u: string) of WebhookSubscription = this.userId == u
-      queryHandler ListSubscriptions(): WebhookSubscription paged {
+      query ListSubscriptions { }
+      queryHandler ListSubscriptions(q: ListSubscriptions): WebhookSubscription paged {
         let r = WebhookSubscription.all(SubscriptionsOfUser(currentUser.id))
         return r
       }
@@ -495,20 +504,20 @@ system EShop {
 
   // ═════════════════════════════ Infrastructure ═════════════════════════════
   api CatalogApi has routes(of: Products) {
-    route GET "/items/by/name" -> Catalog.GetItemsByName
-    route GET "/items/type/{type}/brand/{brand}" -> Catalog.GetItemsByBrandAndType
-    route GET "/items/type/all/brand/{brand}" -> Catalog.GetItemsByBrand
-    route GET "/items/withsemanticrelevance" -> Catalog.GetItemsBySemanticRelevance
+    route GET "/items/by/name" send Catalog.GetItemsByName
+    route GET "/items/type/{type}/brand/{brand}" send Catalog.GetItemsByBrandAndType
+    route GET "/items/type/all/brand/{brand}" send Catalog.GetItemsByBrand
+    route GET "/items/withsemanticrelevance" send Catalog.GetItemsBySemanticRelevance
   }
   api OrderingApi has routes(of: Sales) {
     route POST "/orders/checkout" send Ordering.PlaceOrderRequest { requestId: header "x-requestid" }
-    route GET "/orders/mine" -> Ordering.GetMyOrders
-    route POST "/orders/draft" -> Ordering.CreateOrderDraft
-    route GET "/basket" -> Basket.GetBasket
-    route PUT "/basket" -> Basket.UpdateBasket
+    route GET "/orders/mine" send Ordering.GetMyOrders
+    route POST "/orders/draft" send Ordering.CreateOrderDraft
+    route GET "/basket" send Basket.GetBasket
+    route PUT "/basket" send Basket.UpdateBasket
   }
   api WebhooksApi has routes(of: Integrations) {
-    route GET "/webhooks" -> Webhooks.ListSubscriptions
+    route GET "/webhooks" send Webhooks.ListSubscriptions
     route POST "/webhooks" send Webhooks.Subscribe
   }
 

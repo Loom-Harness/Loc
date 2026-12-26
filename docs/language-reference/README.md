@@ -54,7 +54,7 @@ per-feature doc that carries the fuller design:
 | Surface | Reference |
 |---|---|
 | `migration` blocks: destructive / rebaseline gating and the chain | [chapter 2](02-systems-and-topology.md#migration--recording-data-changes) for the steps; [`../migrations.md`](../migrations.md). `unique (…)` is in [chapter 3](03-domain-modeling.md), resource `index:` specs in [chapter 14](14-apis-storage-resources-channels.md) |
-| `commandHandler` / `queryHandler`, `api { route GET "/…" -> Handler }`, `httpStatus` mappings | [chapter 14](14-apis-storage-resources-channels.md) for `route` and the handler gates; [chapter 3](03-domain-modeling.md) for the declarations; [`../architecture.md`](../architecture.md) |
+| `commandHandler` / `queryHandler`, `api { route GET "/…" send Record }`, `httpStatus` mappings | [chapter 14](14-apis-storage-resources-channels.md) for `route` and the handler gates; [chapter 3](03-domain-modeling.md) for the declarations; [`../architecture.md`](../architecture.md) |
 | `timerSource` (`cron:` / `every: 15s`) | [chapter 13](13-workflows.md) — there is no per-feature scheduling doc, so that chapter is the reference |
 | `match` as a statement, `match await`, effect markers, page `action` handlers, stores (`persist` / `local`) | [chapter 15](15-ui-pages-structure.md) and [chapter 6](06-behavior-and-statements.md); [`../actions.md`](../actions.md) and [`../page-metamodel.md`](../page-metamodel.md) |
 | Interpolation format specs (`{x, number, ::currency/USD}`, `plural`, `select`), the i18n catalog | [`../new-plan/archive/T1-done.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/archive/T1-done.md) § M-T1.11 |

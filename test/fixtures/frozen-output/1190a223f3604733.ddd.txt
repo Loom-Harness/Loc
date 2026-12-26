@@ -9,12 +9,14 @@ system Probe2 {
       }
       criterion ProductsByCategory(case: string) of Product = this.category == case
       criterion ProductsByPrice(x: int) of Product = this.price == x
-      queryHandler FirstByCategory(case: string): Product? {
-        let p = Product.find(ProductsByCategory(case))
+      query FirstByCategory { case: string }
+      queryHandler FirstByCategory(q: FirstByCategory): Product? {
+        let p = Product.find(ProductsByCategory(q.case))
         return p
       }
-      queryHandler FirstByPrice(x: int): Product? {
-        let p = Product.find(ProductsByPrice(x))
+      query FirstByPrice { x: int }
+      queryHandler FirstByPrice(q: FirstByPrice): Product? {
+        let p = Product.find(ProductsByPrice(q.x))
         return p
       }
       retrieval Cheap(case: string, x: int) of Product {
@@ -30,8 +32,9 @@ system Probe2 {
         apply(e: Opened) { owner := e.owner }
       }
       criterion AccountsByOwner(final: string) of Account = this.owner == final
-      queryHandler FirstByOwner(final: string): Account? {
-        let a = Account.find(AccountsByOwner(final))
+      query FirstByOwner { final: string }
+      queryHandler FirstByOwner(q: FirstByOwner): Account? {
+        let a = Account.find(AccountsByOwner(q.final))
         return a
       }
     }

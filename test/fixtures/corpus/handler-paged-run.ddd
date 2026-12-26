@@ -18,8 +18,9 @@ system HandlerPagedRun {
         region: string
       }
       criterion InRegion(rgn: string) of Order = region == rgn
-      queryHandler ListInRegion(rgn: string): Order paged {
-        let r = Order.all(InRegion(rgn))
+      query ListInRegion { rgn: string }
+      queryHandler ListInRegion(q: ListInRegion): Order paged {
+        let r = Order.all(InRegion(q.rgn))
         return r
       }
       // The same read taking one `query` record: its field rides the query
@@ -32,7 +33,8 @@ system HandlerPagedRun {
       }
       // Every row, paged through the aggregate's own list read — the one the
       // derived `GET /orders` runs.
-      queryHandler PagedOrders(): Order paged {
+      query PagedOrders { }
+      queryHandler PagedOrders(q: PagedOrders): Order paged {
         let r = Order.all()
         return r
       }
@@ -40,8 +42,8 @@ system HandlerPagedRun {
   }
 
   api SalesApi has routes(of: Sales) {
-    route GET "/reports/in_region" -> Ordering.ListInRegion
-    route GET "/reports/orders" -> Ordering.PagedOrders
+    route GET "/reports/in_region" send Ordering.ListInRegion
+    route GET "/reports/orders" send Ordering.PagedOrders
     route GET "/reports/by_region" send Ordering.ListByRegionQuery
   }
   storage pg { type: postgres }

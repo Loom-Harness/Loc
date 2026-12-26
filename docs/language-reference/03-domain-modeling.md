@@ -2,7 +2,7 @@
 
 The core building blocks of a bounded context: `aggregate` roots (and their header modifiers), `valueObject`s, nested `entity` parts joined via `contains`, `event`s, `enum`s, the field grammar — defaults, inline `check`s, access modifiers, and sensitivity tags — the set-level `unique (…)` invariant, and the application-layer `commandHandler` / `queryHandler` pair. Reach for this chapter when you need to know exactly what a declaration emits: which table, which DTO, which fields cross the wire.
 
-> **Grammar:** `Aggregate`, `ValueObject`, `EntityPart`, `EventDecl`, `EnumDecl`, `Property`, `Containment`, `FieldAccess`, `SensitivityClause`, `Unique`, `CommandHandler`, `QueryHandler` · **Validators:** `loom.bare-aggregate-in-type`, `loom.cross-aggregate-entity-part`, `loom.entity-field-modifier`, `loom.entity-field-optional-collection`, `loom.token-nullable`, `loom.field-default-not-constant`, `loom.version-field-collision`, `loom.unique-unknown-field` / `-duplicate-column` / `-collection-field` / `-valueobject-field` / `-on-event-sourced` / `-missing-tenant-scope`, `loom.resource-layout-on-event-sourced`, `loom.duplicate-field`, `loom.duplicate-enum-value`, `loom.valueobject-shadows-root`, `loom.enum-shadows-root`, `loom.query-handler-saves`, `loom.command-handler-multi-aggregate`, `loom.handler-missing-body` / `loom.extern-handler-has-body`, `loom.route-handler-unresolved` · scope provider in [`src/language/ddd-scope.ts`](../../src/language/ddd-scope.ts) · **See also:** [Members](#members-of-an-aggregate-a-part-and-a-value-object) · **Docs:** [`../capabilities.md`](../capabilities.md)
+> **Grammar:** `Aggregate`, `ValueObject`, `EntityPart`, `EventDecl`, `EnumDecl`, `Property`, `Containment`, `FieldAccess`, `SensitivityClause`, `Unique`, `CommandHandler`, `QueryHandler` · **Validators:** `loom.bare-aggregate-in-type`, `loom.cross-aggregate-entity-part`, `loom.entity-field-modifier`, `loom.entity-field-optional-collection`, `loom.token-nullable`, `loom.field-default-not-constant`, `loom.version-field-collision`, `loom.unique-unknown-field` / `-duplicate-column` / `-collection-field` / `-valueobject-field` / `-on-event-sourced` / `-missing-tenant-scope`, `loom.resource-layout-on-event-sourced`, `loom.duplicate-field`, `loom.duplicate-enum-value`, `loom.valueobject-shadows-root`, `loom.enum-shadows-root`, `loom.query-handler-saves`, `loom.command-handler-multi-aggregate`, `loom.handler-one-record`, `loom.handler-missing-body` / `loom.extern-handler-has-body`, `loom.route-send-record` · scope provider in [`src/language/ddd-scope.ts`](../../src/language/ddd-scope.ts) · **See also:** [Members](#members-of-an-aggregate-a-part-and-a-value-object) · **Docs:** [`../capabilities.md`](../capabilities.md)
 
 Every backend reads the same fully-resolved IR, so the table layout is structurally identical across platforms — only the host-language member casing and idiom differ. The tabs below are **real generated output**; one system fixture with a `node`, `dotnet`, `java`, `python`, and `elixir` deployable over the same context (the `Order` aggregate carries `has crud` so the create/update wire exists) produces every tab. The fixture declares its plurals in a top-level [`language`](24-language-dictionary.md) block (`language Shop { term Order { plural: Orders } }`, one `term` per aggregate and part), which is why tables and paths read `orders`; nothing is pluralised by rule, so without one they are spelled as the name is written (`"orders"."order"`, `/api/order`).
 
@@ -739,8 +739,9 @@ aggregate Invite is optimisticallyConcurrent, has crud {
   unique (tokenHash)
 }
 criterion Holding(hash: string) of Invite = exposed(tokenHash == hash)
-queryHandler ByToken(hash: string): string {
-  let found = Invite.find(Holding(hash))
+query ByToken { hash: string }
+queryHandler ByToken(q: ByToken): string {
+  let found = Invite.find(Holding(q.hash))
   return found == null ? "none" : found.email
 }
 ```
@@ -1121,7 +1122,7 @@ end
 
 ## `commandHandler` & `queryHandler`
 
-Application-layer handlers are context members — the named command / query entry points of a context (a workflow has no `handle` member). Both take a parameter list and a body in the ordinary statement vocabulary (load → mutate → save → return); a `queryHandler` always declares a return type and may not save (`loom.query-handler-saves`), a `commandHandler` may omit it and may touch only one aggregate (`loom.command-handler-multi-aggregate`). An `extern` handler is bodyless (`;`) or carries a gates-only body of `requires` statements, and dispatches to a scaffolded, user-owned implementation file (`loom.extern-handler-has-body` / `loom.handler-missing-body`; [Externs](21-externs.md)). A `command` / `query` record has at most one handler — a second `commandHandler` / `queryHandler` / workflow `create` taking the same record is refused whether or not a route sends it (`loom.handler-duplicate`); a record with no handler is a plain contract record. A handler reaches HTTP only through an explicit `route` on an `api` (`route POST "/orders/close" -> Orders.CloseOrder`; an unresolvable target is `loom.route-handler-unresolved`) — [APIs](14-apis-storage-resources-channels.md#api).
+Application-layer handlers are context members — the named command / query entry points of a context (a workflow has no `handle` member). Each takes one request record of its context as its only parameter (`loom.handler-one-record`), a `commandHandler` a `command` and a `queryHandler` a `query`, and a body in the ordinary statement vocabulary (load → mutate → save → return); a `queryHandler` always declares a return type and may not save (`loom.query-handler-saves`), a `commandHandler` may omit it and may touch only one aggregate (`loom.command-handler-multi-aggregate`). An `extern` handler is bodyless (`;`) or carries a gates-only body of `requires` statements, and dispatches to a scaffolded, user-owned implementation file (`loom.extern-handler-has-body` / `loom.handler-missing-body`; [Externs](21-externs.md)). A `command` / `query` record has at most one handler — a second `commandHandler` / `queryHandler` / workflow `create` taking the same record is refused whether or not a route sends it (`loom.handler-duplicate`); a record with no handler is a plain contract record. A handler reaches HTTP only through an explicit `route` on an `api` (`route POST "/orders/close" send Orders.CloseOrder`; a record nothing declares is `loom.route-send-record`) — [APIs](14-apis-storage-resources-channels.md#api).
 
 ```ddd
 context Orders {
@@ -1137,13 +1138,14 @@ context Orders {
     o.close()
     return o
   }
-  queryHandler GetOrder(orderId: Order id): OrderResponse {
-    let o = Order.get(orderId)
+  query GetOrder { orderId: Order id }
+  queryHandler GetOrder(q: GetOrder): OrderResponse {
+    let o = Order.get(q.orderId)
     return o
   }
 }
 // at system level:
-//   api OrdersApi has routes(of: Sales) { route POST "/orders/close" -> Orders.CloseOrder }
+//   api OrdersApi has routes(of: Sales) { route POST "/orders/close" send Orders.CloseOrder }
 ```
 
 ::: tabs backend

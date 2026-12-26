@@ -12,10 +12,11 @@ system S {
   subdomain D { context C has handlers {
     aggregate Item has crud { kind: string  tag: string? }
     criterion By(kinds: string[], k: string) of Item = ${filter}
-    queryHandler Search(kinds: string[], k: string): Item paged { let r = Item.all(By(kinds, k))  return r }
+    query Search { kinds: string[]  k: string }
+    queryHandler Search(q: Search): Item paged { let r = Item.all(By(q.kinds, q.k))  return r }
     ${extra}
   } }
-  api A has routes(of: D) { route POST "/search" -> C.Search }
+  api A has routes(of: D) { route POST "/search" send C.Search }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 4000 }

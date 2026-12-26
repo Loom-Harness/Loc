@@ -48,7 +48,8 @@ system TenantWith {
     }
     context Billing has handlers, multitenancy {
       policy { read AuditEntry requires currentUser.role == auditor }
-      queryHandler Trail(): AuditEntryResponse paged {
+      query Trail { }
+      queryHandler Trail(q: Trail): AuditEntryResponse paged {
         let r = AuditEntries.all()
         return r
       }
@@ -230,7 +231,7 @@ system TenantWith {
     route POST "/remind-each" send Billing.RemindEach
     route POST "/chain" send Billing.Chain
     httpStatus Settled -> 409
-    route GET "/trail" -> Billing.Trail
+    route GET "/trail" send Billing.Trail
     route POST "/post" send Billing.Post
     route POST "/post-as-janitor" send Billing.PostAsJanitor
   }

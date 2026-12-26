@@ -127,7 +127,10 @@ describe("collection-op signatures", () => {
     ["a criterion", model("", `      criterion K of Item = nums.count(3) > 0`)],
     [
       "a handler body",
-      model("", `      queryHandler Q(xs: int[]): int { return xs.first(x => x > 1) }`),
+      model(
+        "",
+        `      query Q { xs: int[] }  queryHandler Q(q: Q): int { return q.xs.first(x => x > 1) }`,
+      ),
     ],
     [
       "a domain service",

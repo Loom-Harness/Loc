@@ -66,8 +66,8 @@ describe("append-only write checks", () => {
 
   it("refuses a handler that removes the row", async () => {
     const msgs = await appendOnlyDiags({
-      context: `commandHandler Purge(orderId: Order id) {
-        let o = Order.get(orderId)
+      context: `command Purge { orderId: Order id }  commandHandler Purge(cmd: Purge) {
+        let o = Order.get(cmd.orderId)
         Order.remove(o)
       }`,
     });

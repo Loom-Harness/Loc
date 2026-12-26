@@ -64,11 +64,12 @@ system AllowedPlacement {
       }
 
       // …and in a top-level handler, which shares the workflow lowering.
-      commandHandler sweepAgain(code: string) {
-        let more = Order.all(Coded(code), page: { offset: 0, limit: 100 })
+      command SweepAgain { code: string }
+      commandHandler sweepAgain(cmd: SweepAgain) {
+        let more = Order.all(Coded(cmd.code), page: { offset: 0, limit: 100 })
         for o in more { o.reserve() }
-        if let hit = Order.find(ByCode(code)) { hit.reserve() }
-        let one = Order.find(ByCode(code))
+        if let hit = Order.find(ByCode(cmd.code)) { hit.reserve() }
+        let one = Order.find(ByCode(cmd.code))
         match one {
           Order o => { o.reserve() }
           else => { notFound }

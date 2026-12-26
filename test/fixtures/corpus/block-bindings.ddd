@@ -25,10 +25,11 @@ system BlockBindings {
       }
       criterion Texted(t: string) of Note = text == t
 
-      commandHandler Twice(org: string): int {
-        with currentTenant = org { let n = Note.create(text: "first") }
-        with currentTenant = org { let n = Note.create(text: "second")  n.mark(2) }
-        with currentTenant = org {
+      command Twice { org: string }
+      commandHandler Twice(cmd: Twice): int {
+        with currentTenant = cmd.org { let n = Note.create(text: "first") }
+        with currentTenant = cmd.org { let n = Note.create(text: "second")  n.mark(2) }
+        with currentTenant = cmd.org {
           let n = Note.create(text: "third")
           n.mark(1)
           n.mark(2)
@@ -36,39 +37,42 @@ system BlockBindings {
         return 3
       }
 
-      commandHandler Either(id: Note id, make: bool): int {
-        if make {
+      command Either { id: Note id  make: bool }
+      commandHandler Either(cmd: Either): int {
+        if cmd.make {
           let n = Note.create(text: "made")
           n.mark(1)
         } else {
-          let n = Note.get(id)
+          let n = Note.get(cmd.id)
           n.mark(5)
         }
         return 1
       }
 
-      commandHandler Arms(id: Note id, by: int): int {
-        let first = Note.get(id)
-        let r = first.tryMark(by)
+      command Arms { id: Note id  by: int }
+      commandHandler Arms(cmd: Arms): int {
+        let first = Note.get(cmd.id)
+        let r = first.tryMark(cmd.by)
         match r {
           int v => {
             let n = Note.create(text: "fits")
             n.mark(v)
           }
           Full f => {
-            let n = Note.get(id)
+            let n = Note.get(cmd.id)
             n.mark(0 - 1)
           }
         }
         return 1
       }
 
-      commandHandler Loops(a: string, b: string): int {
-        for i in Note.all(Texted(a), sort: [marks asc], page: { offset: 0, limit: 10 }) {
+      command Loops { a: string  b: string }
+      commandHandler Loops(cmd: Loops): int {
+        for i in Note.all(Texted(cmd.a), sort: [marks asc], page: { offset: 0, limit: 10 }) {
           let n = Note.create(text: "copy")
           n.mark(i.marks)
         }
-        for i in Note.all(Texted(b), sort: [marks asc], page: { offset: 0, limit: 10 }) {
+        for i in Note.all(Texted(cmd.b), sort: [marks asc], page: { offset: 0, limit: 10 }) {
           i.mark(1)
           let n = Note.get(i.id)
         }
@@ -77,36 +81,39 @@ system BlockBindings {
 
       // A loop's variable, and one an `if let` binds, hide a created row of the same name
       // for as long as they stand.
-      commandHandler Hidden(t: string): int {
+      command Hidden { t: string }
+      commandHandler Hidden(cmd: Hidden): int {
         let n = Note.create(text: "outer")
-        for n in Note.all(Texted(t), page: { offset: 0, limit: 10 }) { n.mark(1) }
-        if t == "" { n.mark(3) } else { n.mark(7) }
+        for n in Note.all(Texted(cmd.t), page: { offset: 0, limit: 10 }) { n.mark(1) }
+        if cmd.t == "" { n.mark(3) } else { n.mark(7) }
         return n.marks
       }
 
       // The name is free again after the block.
-      commandHandler After(id: Note id, make: bool): int {
-        if make { let n = Note.create(text: "inner") }
-        let n = Note.get(id)
+      command After { id: Note id  make: bool }
+      commandHandler After(cmd: After): int {
+        if cmd.make { let n = Note.create(text: "inner") }
+        let n = Note.get(cmd.id)
         n.mark(1)
         return n.marks
       }
 
-      commandHandler Remove(a: Note id, b: Note id, first: bool): int {
-        if first { let n = Note.get(a)  n.destroy() } else { let n = Note.get(b)  n.destroy() }
+      command Remove { a: Note id  b: Note id  first: bool }
+      commandHandler Remove(cmd: Remove): int {
+        if cmd.first { let n = Note.get(cmd.a)  n.destroy() } else { let n = Note.get(cmd.b)  n.destroy() }
         return 1
       }
     }
   }
   api DeskApi has routes(of: Notes) {
     httpStatus Full -> 409
-    route POST "/twice" -> Desk.Twice
-    route POST "/either" -> Desk.Either
-    route POST "/arms" -> Desk.Arms
-    route POST "/loops" -> Desk.Loops
-    route POST "/after" -> Desk.After
-    route POST "/hidden" -> Desk.Hidden
-    route POST "/remove" -> Desk.Remove
+    route POST "/twice" send Desk.Twice
+    route POST "/either" send Desk.Either
+    route POST "/arms" send Desk.Arms
+    route POST "/loops" send Desk.Loops
+    route POST "/after" send Desk.After
+    route POST "/hidden" send Desk.Hidden
+    route POST "/remove" send Desk.Remove
   }
   storage pg { type: postgres }
   resource directoryState { for: Directory, kind: state, use: pg }

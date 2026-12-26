@@ -29,8 +29,8 @@ const CASES: [string, string[]][] = [
   [
     "node",
     [
-      "const c = (await customers.findByEmail(e, { limit: 1 }))[0] ?? null;",
-      "const o = await orders.findById(oid);",
+      "const c = (await customers.findByEmail(q.e, { limit: 1 }))[0] ?? null;",
+      "const o = await orders.findById(cmd.oid);",
       "const o = x;",
       "const p = k;",
     ],

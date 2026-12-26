@@ -102,7 +102,7 @@ describe("a page's call on an api operation", () => {
   it("serves a page only what a hand-written api routes", async () => {
     const byHand = system('NotesApi.createNote(title: "x")').replace(
       "api NotesApi has routes(of: Notes)",
-      'api NotesApi { route GET "/notes" -> NotesCtx.ListNotes }',
+      'api NotesApi { route GET "/notes" send NotesCtx.ListNotes }',
     );
     const diags = validateLoomModel(await lowered(byHand));
     expect(diagCodes(diags).filter((c) => c.startsWith("loom.api-call-"))).toEqual([
@@ -373,14 +373,15 @@ describe("an explicit api route a page links to", () => {
     context SalesCtx has handlers {
       aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
-      queryHandler ListOrdersByCustomer(customerId: string): Order[] {
-        let r = Order.all(OrdersByCustomer(customerId))
+      query ListOrdersByCustomer { customerId: string }
+      queryHandler ListOrdersByCustomer(q: ListOrdersByCustomer): Order[] {
+        let r = Order.all(OrdersByCustomer(q.customerId))
         return r
       }
     }
   }
   api SalesApi has routes(of: Sales) {
-    route GET "/orders/by_customer/{customerId}" -> SalesCtx.ListOrdersByCustomer
+    route GET "/orders/by_customer/{customerId}" send SalesCtx.ListOrdersByCustomer
   }
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
@@ -616,11 +617,13 @@ describe("a page reads an explicit route", () => {
       queryHandler ExportOrders(q: ExportOrders): OrdersCsv extern requires true;
       queryHandler Go(q: Go): Target { return Target { url: "/landing/" + q.code } }
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
-      queryHandler ListByCustomer(customerId: string): Order[] {
-        let r = Order.all(OrdersByCustomer(customerId))
+      query ListByCustomer { customerId: string }
+      queryHandler ListByCustomer(q: ListByCustomer): Order[] {
+        let r = Order.all(OrdersByCustomer(q.customerId))
         return r
       }
-      commandHandler Touch(customerId: string): Order[] extern requires true;
+      command Touch { customerId: string }
+      commandHandler Touch(cmd: Touch): Order[] extern requires true;
     }
   }
   api SalesApi has routes(of: Sales) {
@@ -650,7 +653,7 @@ language Domain { term Order { plural: Orders } }
       .filter((d) => d.code === "loom.api-call-argument")
       .map((d) => d.message)
       .join("\n");
-  const json = 'route GET "/orders/by_customer/{customerId}" -> SalesCtx.ListByCustomer';
+  const json = 'route GET "/orders/by_customer/{customerId}" send SalesCtx.ListByCustomer';
   const read = 'QueryView { of: SalesApi.listByCustomer(customerId: "c1") }';
 
   it("admits a read of a GET route that answers JSON", async () => {
@@ -674,7 +677,7 @@ language Domain { term Order { plural: Orders } }
   it("refuses a read of a route that is not a GET", async () => {
     expect(
       await reasons(
-        'route POST "/touch/{customerId}" -> SalesCtx.Touch',
+        'route POST "/touch/{customerId}" send SalesCtx.Touch',
         'QueryView { of: SalesApi.touch(customerId: "c") }',
       ),
     ).toContain("loom.api-call-argument");

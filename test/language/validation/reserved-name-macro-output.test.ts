@@ -61,7 +61,10 @@ const cases: [string, string, string][] = [
   [
     "the queue-stats record name",
     "loom.queue-stats-name-reserved",
-    context(`has ${STATS_NAME}`, "queryHandler Depth(): int { let s = jobs.stats()  return 1 }"),
+    context(
+      `has ${STATS_NAME}`,
+      "query Depth { }  queryHandler Depth(q: Depth): int { let s = jobs.stats()  return 1 }",
+    ),
   ],
 ];
 

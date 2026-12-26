@@ -96,19 +96,21 @@ system FoldStatementsSys {
       }
       // One row of the read model from a handler body, through the reader its
       // by-key route calls (absent → the route's 404).
-      queryHandler BoardEntries(accountId: Account id): int {
-        let one = AccountBoard.get(accountId)
+      query BoardEntries { accountId: Account id }
+      queryHandler BoardEntries(q: BoardEntries): int {
+        let one = AccountBoard.get(q.accountId)
         return one.entries * 10
       }
-      queryHandler BoardRow(accountId: Account id): AccountBoard {
-        let one = AccountBoard.get(accountId)
+      query BoardRow { accountId: Account id }
+      queryHandler BoardRow(q: BoardRow): AccountBoard {
+        let one = AccountBoard.get(q.accountId)
         return one
       }
     }
   }
   api LedgerApi has routes(of: Ledger) {
-    route GET "/boards/{accountId}/entries" -> Ledger.BoardEntries
-    route GET "/boards/{accountId}" -> Ledger.BoardRow
+    route GET "/boards/{accountId}/entries" send Ledger.BoardEntries
+    route GET "/boards/{accountId}" send Ledger.BoardRow
   }
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }

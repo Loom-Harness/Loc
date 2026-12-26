@@ -58,14 +58,15 @@ system Kernel {
           send CreateShipment { reference: reference, route: route }
         }
       }
-      commandHandler Plan(reference: string, route: Outer): Shipment id {
-        let s = Shipment.create(reference: reference, route: route)
+      command Plan { reference: string  route: Outer }
+      commandHandler Plan(cmd: Plan): Shipment id {
+        let s = Shipment.create(reference: cmd.reference, route: cmd.route)
         return s.id
       }
     }
   }
   api FreightApi has routes(of: Freight) {
-    route POST "/plans" -> Routing.Plan
+    route POST "/plans" send Routing.Plan
   }
   storage primary { type: postgres }
   resource routingState { for: Routing, kind: state, use: primary }

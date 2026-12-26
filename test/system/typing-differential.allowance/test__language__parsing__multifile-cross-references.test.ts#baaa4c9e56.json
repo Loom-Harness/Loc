@@ -1,0 +1,5 @@
+{
+  "test/language/parsing/multifile-cross-references.test.ts#baaa4c9e56 :: nobody-knows": {"n": 15, "why": "one file of a split project, harvested alone: its names are declared in the sibling files"},
+  "test/language/parsing/multifile-cross-references.test.ts#baaa4c9e56 :: unknown{unresolved-name}": {"n": 13, "why": "one file of a split project, harvested alone: its names are declared in the sibling files"},
+  "test/language/parsing/multifile-cross-references.test.ts#baaa4c9e56 :: unknown{unresolved-type}": {"n": 2, "why": "one file of a split project, harvested alone: its names are declared in the sibling files"}
+}

@@ -21,14 +21,15 @@ system S {
       // query parameters rather than a body model. A THIRD emitter reads the
       // same params off its own template, which is how the .NET `NoNulChar`
       // using went missing on one of two call sites.
-      queryHandler ListRicher(floor: int): Account paged {
-        let r = Account.all(Richer(floor))
+      query ListRicher { floor: int }
+      queryHandler ListRicher(q: ListRicher): Account paged {
+        let r = Account.all(Richer(q.floor))
         return r
       }
     }
   }
   api A has routes(of: D), getRoute(of: ByMinBalance), getRoute(of: BySeq), getRoute(of: ByRate), getRoute(of: ByHolder) {
-    route GET "/richer" -> C.ListRicher
+    route GET "/richer" send C.ListRicher
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

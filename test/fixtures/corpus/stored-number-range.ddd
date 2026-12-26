@@ -44,9 +44,10 @@ system StoredNumberRange {
         apply(e: Opened) { rate := e.rate }
         apply(e: Turned) { rate := e.rate }
       }
-      commandHandler Raise(employee: Employee id, by: decimal) {
-        let e = Employee.get(employee)
-        e.split(by)
+      command Raise { employee: Employee id  by: decimal }
+      commandHandler Raise(cmd: Raise) {
+        let e = Employee.get(cmd.employee)
+        e.split(cmd.by)
       }
       workflow Forecast {
         employee: Employee id
@@ -70,7 +71,7 @@ system StoredNumberRange {
     }
   }
   api PayApi has routes(of: Pay) {
-    route POST "/raise" -> Payroll.Raise
+    route POST "/raise" send Payroll.Raise
   }
   storage primary { type: postgres }
   resource payState { for: Payroll, kind: state, use: primary, shape: { Sheet: document } }

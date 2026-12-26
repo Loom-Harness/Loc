@@ -76,8 +76,9 @@ describe("validation — scalar intrinsic calls", () => {
       context C {
         aggregate Product has crud { name: string }
         criterion ProductsBad(q: string) of Product = this.name.substring(0, 3) == q
-        queryHandler ListBad(q: string): Product[] {
-          let r = Product.all(ProductsBad(q))
+        query ListBad { q: string }
+        queryHandler ListBad(request: ListBad): Product[] {
+          let r = Product.all(ProductsBad(request.q))
           return r
         }
       }

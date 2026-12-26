@@ -21,8 +21,9 @@ const SRC = `
       filter !this.isDeleted
     }
     criterion DocsBySubject(s: string) of Doc = subject == s
-    queryHandler ListBySubject(s: string): Doc[] {
-      let r = Doc.all(DocsBySubject(s))
+    query ListBySubject { s: string }
+    queryHandler ListBySubject(q: ListBySubject): Doc[] {
+      let r = Doc.all(DocsBySubject(q.s))
       return r
     }
   }
@@ -77,8 +78,9 @@ describe("typescript generator — capability filter (contextFilters)", () => {
           filter NotDeleted
         }
         criterion DocsBySubject(s: string) of Doc = subject == s
-        queryHandler ListBySubject(s: string): Doc[] {
-          let r = Doc.all(DocsBySubject(s))
+        query ListBySubject { s: string }
+        queryHandler ListBySubject(q: ListBySubject): Doc[] {
+          let r = Doc.all(DocsBySubject(q.s))
           return r
         }
       }

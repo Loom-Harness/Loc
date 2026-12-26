@@ -39,13 +39,15 @@ system EsTenancy {
       criterion Titled(t: string) of Book = this.title == t
       // A criterion read over the folded streams.  A read that keeps the tenant
       // floor is refused on .NET (#7859), so this one opts out.
-      queryHandler ListByOwner(o: string): Ledger paged {
-        let r = Ledger.all(ByOwner(o)) ignoring tenantOwned
+      query ListByOwner { o: string }
+      queryHandler ListByOwner(q: ListByOwner): Ledger paged {
+        let r = Ledger.all(ByOwner(q.o)) ignoring tenantOwned
         return r
       }
       // A widened single-row read — its synthesized find loads unscoped.
-      queryHandler AnyTitled(t: string): Book? {
-        let b = Book.find(Titled(t)) ignoring tenantOwned
+      query AnyTitled { t: string }
+      queryHandler AnyTitled(q: AnyTitled): Book? {
+        let b = Book.find(Titled(q.t)) ignoring tenantOwned
         return b
       }
     }
@@ -58,8 +60,8 @@ system EsTenancy {
     }
   }
   api MainApi has routes(of: Core) {
-    route GET "/ledgers/by_owner/{o}" -> Main.ListByOwner
-    route GET "/books/titled/{t}" -> Main.AnyTitled
+    route GET "/ledgers/by_owner/{o}" send Main.ListByOwner
+    route GET "/books/titled/{t}" send Main.AnyTitled
   }
   storage pg { type: postgres }
   resource mainLog { for: Main, kind: eventLog, use: pg }

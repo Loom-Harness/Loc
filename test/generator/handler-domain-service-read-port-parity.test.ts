@@ -75,24 +75,27 @@ system RP {
           return Account.findBy(holder: holder) == null && Ledger.findBy(code: code) == null
         }
       }
-      queryHandler CheckHolder(holder: string): bool {
-        let free = Registration.isHolderFree(holder)
+      query CheckHolder { holder: string }
+      queryHandler CheckHolder(q: CheckHolder): bool {
+        let free = Registration.isHolderFree(q.holder)
         return free
       }
-      queryHandler CheckBoth(holder: string, code: string): bool {
-        let free = Audit.bothFree(holder, code)
+      query CheckBoth { holder: string  code: string }
+      queryHandler CheckBoth(q: CheckBoth): bool {
+        let free = Audit.bothFree(q.holder, q.code)
         return free
       }
-      queryHandler QuoteFee(amount: int): int {
-        let q = FeeQuote.forAmount(amount)
+      query QuoteFee { amount: int }
+      queryHandler QuoteFee(request: QuoteFee): int {
+        let q = FeeQuote.forAmount(request.amount)
         return q
       }
     }
   }
   api A has routes(of: D) {
-    route GET "/check" -> C.CheckHolder
-    route GET "/check_both" -> C.CheckBoth
-    route GET "/quote" -> C.QuoteFee
+    route GET "/check" send C.CheckHolder
+    route GET "/check_both" send C.CheckBoth
+    route GET "/quote" send C.QuoteFee
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -128,12 +131,12 @@ interface Expectation {
 
 const EXPECTED: Record<string, Expectation> = {
   node: {
-    oneHandler: "d/a/routes.ts",
-    twoHandler: "d/a/routes.ts",
-    pureHandler: "d/a/routes.ts",
-    oneCall: "await Registration.isHolderFree(accounts, holder)",
-    twoCall: "await Audit.bothFree(accounts, ledgers, holder, code)",
-    pureCall: "FeeQuote.forAmount(amount)",
+    oneHandler: "d/c/dispatch.ts",
+    twoHandler: "d/c/dispatch.ts",
+    pureHandler: "d/c/dispatch.ts",
+    oneCall: "await Registration.isHolderFree(accounts, q.holder)",
+    twoCall: "await Audit.bothFree(accounts, ledgers, q.holder, q.code)",
+    pureCall: "FeeQuote.forAmount(request.amount)",
     reach: ["Registration", "Audit"],
     pureReach: "FeeQuote",
     declaration:

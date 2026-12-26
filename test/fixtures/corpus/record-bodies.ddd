@@ -1,5 +1,5 @@
-// A route reads a whole record off its body: a `payload`, a list of records and
-// a named union on its tagged `type` wire.
+// A route reads a request record off its body, with a record and a list of
+// records inside it.
 //
 // A record construction may leave an optional field out: the field travels as
 // an explicit `null`, in a payload, a response, an error and a value object.
@@ -12,15 +12,13 @@ system RecordBodies {
       // `Price` is carried only by a return type, never by a field of `Item`.
       valueObject Price { amount: money }
       response Shelf { slot: Slot, note: string?, price: Price? }
-      payload Add { item: Item id, qty: int, price: Price? }
-      payload Drop { item: Item id }
-      payload Change = Add or Drop or Price
-      queryHandler Added(e: Add): int {
-        return match { e.qty > 0 => e.qty, else => 0 }
+      valueObject Line { item: Item id, qty: int, price: Price? }
+      query Added { line: Line }
+      queryHandler Added(q: Added): int {
+        return match { q.line.qty > 0 => q.line.qty, else => 0 }
       }
-      queryHandler Listed(es: Add[]): int { return es.count }
-      queryHandler Changed(e: Change): int { return 1 }
-      queryHandler ChangedAll(es: Change[]): int { return es.count }
+      query Listed { lines: Line[] }
+      queryHandler Listed(q: Listed): int { return q.lines.count }
       aggregate Item is optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
@@ -31,10 +29,8 @@ system RecordBodies {
   }
   api ShopApi has routes(of: Shop) {
     httpStatus OutOfStock -> 409
-    route POST "/added" -> Stock.Added
-    route POST "/listed" -> Stock.Listed
-    route POST "/changed" -> Stock.Changed
-    route POST "/changed_all" -> Stock.ChangedAll
+    route POST "/added" send Stock.Added
+    route POST "/listed" send Stock.Listed
   }
   storage primary { type: postgres }
   resource stockState { for: Stock, kind: state, use: primary }
@@ -52,15 +48,11 @@ system RecordBodies {
     expect(ShopApi.listItems().items.length).toBe(1)
 
     // Records off the body.
-    expect(ShopApi.added(e: { item: item.id, qty: 4 })).toBe(4)
-    expect(ShopApi.listed(es: [{ item: item.id, qty: 1 }, { item: item.id, qty: 2 }])).toBe(2)
-    expect(ShopApi.changed(e: { type: "Add", item: item.id, qty: 7 })).toBe(1)
-    expect(ShopApi.changedAll(es: [{ type: "Drop", item: item.id }, { type: "Price", amount: money("2.00") }])).toBe(2)
-    expect(ShopApi.changed(e: { type: "Add", item: item.id })).toThrow(422)
-    expect(ShopApi.added(e: { item: item.id })).toThrow(422)
+    expect(ShopApi.added(line: { item: item.id, qty: 4 })).toBe(4)
+    expect(ShopApi.listed(lines: [{ item: item.id, qty: 1 }, { item: item.id, qty: 2 }])).toBe(2)
+    expect(ShopApi.added(line: { item: item.id })).toThrow(422)
     // A value object inside a record is validated too.
-    expect(ShopApi.added(e: { item: item.id, qty: 1, price: 5 })).toThrow(422)
-    expect(ShopApi.changed(e: { type: "Move", item: item.id })).toThrow(422)
+    expect(ShopApi.added(line: { item: item.id, qty: 1, price: 5 })).toThrow(422)
 
     // Omitted optional fields are on the wire, holding null.
     let held = ShopApi.holdItem(id: item.id)

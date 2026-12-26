@@ -163,8 +163,6 @@ const ROWS: Readonly<Record<TypeForm, FormRow>> = {
     label: "named union `payload U = A or B`",
     admits: {
       "create-param": "allowed",
-      "command-handler-param": "allowed",
-      "query-handler-param": "allowed",
       "union-variant": "allowed",
     },
     refusal: { code: "loom.union-position", slug: "named" },

@@ -30,9 +30,11 @@ system MaskGates {
       domainService Payroll {
         operation anyOver(over: int): bool { return Emp.find(Paid(over)) != null }
       }
-      queryHandler AnyOver(over: int): bool { return Payroll.anyOver(over) }
-      queryHandler DesksOver(over: int): Desk[] {
-        let desks = Desk.all(Taken(over))
+      query AnyOver { over: int }
+      queryHandler AnyOver(q: AnyOver): bool { return Payroll.anyOver(q.over) }
+      query DesksOver { over: int }
+      queryHandler DesksOver(q: DesksOver): Desk[] {
+        let desks = Desk.all(Taken(q.over))
         return desks
       }
       workflow Adjust {
@@ -44,8 +46,8 @@ system MaskGates {
   }
 
   api PeopleApi has routes(of: People) {
-    route GET "/any-over" -> Staff.AnyOver
-    route GET "/desks-over" -> Staff.DesksOver
+    route GET "/any-over" send Staff.AnyOver
+    route GET "/desks-over" send Staff.DesksOver
   }
   storage primary { type: postgres }
   resource staffState { for: Staff, kind: state, use: primary }

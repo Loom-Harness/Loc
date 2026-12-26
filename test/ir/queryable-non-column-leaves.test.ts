@@ -152,7 +152,8 @@ system Shop {
     aggregate Tag has crud { name: string }
     aggregate Customer has crud { name: string  spots: Spot[]  tags: Tag id[]  words: string[] }
     criterion By(v: ${type}) of Customer = ${where}
-    queryHandler L(v: ${type}): Customer[] { let r = Customer.all(By(v))  return r }
+    query L { v: ${type} }
+    queryHandler L(q: L): Customer[] { let r = Customer.all(By(q.v))  return r }
   } }
   api SalesApi has routes(of: S)
   storage pg { type: postgres }

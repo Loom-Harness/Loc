@@ -39,15 +39,18 @@ system PolicyReadThroughService {
       }
 
       // The route parameter is `{id}`: the authorization ladder substitutes it.
-      queryHandler HolderFree(id: string): bool {
-        return Registry.isHolderFree(id)
+      query HolderFree { id: string }
+      queryHandler HolderFree(q: HolderFree): bool {
+        return Registry.isHolderFree(q.id)
       }
-      queryHandler HolderFreeViaLet(id: string): bool {
-        let free = Registry.isHolderFree(id)
+      query HolderFreeViaLet { id: string }
+      queryHandler HolderFreeViaLet(q: HolderFreeViaLet): bool {
+        let free = Registry.isHolderFree(q.id)
         return free
       }
-      queryHandler TextFree(t: string): bool {
-        return NoteRegistry.isTextFree(t)
+      query TextFree { t: string }
+      queryHandler TextFree(q: TextFree): bool {
+        return NoteRegistry.isTextFree(q.t)
       }
 
       workflow openNote {
@@ -60,9 +63,9 @@ system PolicyReadThroughService {
   }
 
   api LedgerApi has routes(of: Books) {
-    route GET "/holder_free/{id}" -> Ledger.HolderFree
-    route GET "/holder_free_via_let/{id}" -> Ledger.HolderFreeViaLet
-    route GET "/text_free/{t}" -> Ledger.TextFree
+    route GET "/holder_free/{id}" send Ledger.HolderFree
+    route GET "/holder_free_via_let/{id}" send Ledger.HolderFreeViaLet
+    route GET "/text_free/{t}" send Ledger.TextFree
   }
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }

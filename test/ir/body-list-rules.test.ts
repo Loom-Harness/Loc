@@ -67,7 +67,11 @@ describe("a reading domain service is refused in any aggregate body", () => {
 
 describe("an entity part is built only by its aggregate, in every body", () => {
   it.each([
-    ["a command handler", "commandHandler Mk() { let l = Line { qty: 1 } }", "commandHandler 'Mk'"],
+    [
+      "a command handler",
+      "command Mk { }  commandHandler Mk(cmd: Mk) { let l = Line { qty: 1 } }",
+      "commandHandler 'Mk'",
+    ],
     [
       "a domain service",
       "domainService Lines { operation one(n: int): bool { let l = Line { qty: n } return true } }",
@@ -101,18 +105,18 @@ language Domain {
   term Order { plural: Orders } term Shipment { plural: Shipments } term Keep { plural: Keeps }
 }`;
 
-const made = "orders.createOrder({ code: c }).id";
+const made = (code: string) => `orders.createOrder({ code: ${code} }).id`;
 
 describe("an outside effect in a returned value is the body's own", () => {
   it.each([
     [
       "a query handler",
-      `queryHandler Peek(c: string): Orders.Order id { return ${made} }`,
+      `query Peek { c: string }  queryHandler Peek(q: Peek): Orders.Order id { return ${made("q.c")} }`,
       "effect-in-query",
     ],
     [
       "a command handler",
-      `commandHandler Run(c: string): Orders.Order id { return ${made} }`,
+      `command Run { c: string }  commandHandler Run(cmd: Run): Orders.Order id { return ${made("cmd.c")} }`,
       "effect-in-transaction",
     ],
   ])("%s", async (_, member, rule) => {
@@ -126,7 +130,7 @@ it("a transactional create that answers with one is told so, and refused where i
   const all = (
     await validate(
       calling(
-        `workflow Keep transactional { create(c: string): Orders.Order id { return ${made} } }`,
+        `workflow Keep transactional { create(c: string): Orders.Order id { return ${made("c")} } }`,
       ),
     )
   ).diagnostics.map((d) => d.code);
@@ -137,9 +141,9 @@ it("a transactional create that answers with one is told so, and refused where i
 describe("a `with` block is checked in a query handler too", () => {
   it("in a query handler", async () => {
     const hits = await found(
-      `queryHandler Peek(org: Org id): int {
+      `query Peek { org: Org id }  queryHandler Peek(q: Peek): int {
         let n = 0
-        with currentTenant = org { let m = 1 }
+        with currentTenant = q.org { let m = 1 }
         return n
       }`,
       "loom.with-tenant-override",

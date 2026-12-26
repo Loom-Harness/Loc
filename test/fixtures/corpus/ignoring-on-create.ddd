@@ -27,8 +27,8 @@ system IgnoringOnCreate {
   }
 
   api LedgerApi has routes(of: Ledger) {
-    route POST "/import-entry" -> Books.ImportEntryHandler
-    route POST "/backdate-entry" -> Books.BackdateEntryHandler
+    route POST "/import-entry" send Books.ImportEntry
+    route POST "/backdate-entry" send Books.BackdateEntry
   }
   storage primary { type: postgres }
   resource ledgerState { for: Books, kind: state, use: primary }

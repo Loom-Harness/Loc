@@ -110,8 +110,9 @@ context Orders has handlers {
     }
 
     criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
-    queryHandler ListOrdersByCustomer(customerId: string): Order[] {
-      let r = Order.all(OrdersByCustomer(customerId))
+    query ListOrdersByCustomer { customerId: string }
+    queryHandler ListOrdersByCustomer(q: ListOrdersByCustomer): Order[] {
+      let r = Order.all(OrdersByCustomer(q.customerId))
       return r
     }
 
@@ -168,7 +169,7 @@ through each rule.
 ```ddd
 api CatalogApi has routes(of: Catalog)
 api SalesApi has routes(of: Sales) {
-  route GET "/orders/by_customer/{customerId}" -> Orders.ListOrdersByCustomer
+  route GET "/orders/by_customer/{customerId}" send Orders.ListOrdersByCustomer
 }
 api CustomerMgmtApi has routes(of: CustomerMgmt)
 

@@ -38,7 +38,7 @@ system ApiScopeByRoutes {
     httpStatus CreateItem -> 201
     route POST "/reserve/{id}" send Sales.ReserveCommand
     route POST "/items" send Sales.CreateItem
-    route GET "/items" -> Sales.ListItems
+    route GET "/items" send Sales.ListItems
     route GET "/items/{id}" send Sales.GetItemById
     route POST "/items/{id}/take" send Sales.TakeItem
   }

@@ -56,9 +56,10 @@ system ChangeAuditedSys {
         }
       }
 
-      commandHandler OpenPair(title: string): Order id {
-        let a = Order.create(title: title, qty: 1)
-        let b = Order.create(title: title, qty: 2)
+      command OpenPair { title: string }
+      commandHandler OpenPair(cmd: OpenPair): Order id {
+        let a = Order.create(title: cmd.title, qty: 1)
+        let b = Order.create(title: cmd.title, qty: 2)
         return b.id
       }
 
@@ -70,16 +71,17 @@ system ChangeAuditedSys {
         return r
       }
 
-      queryHandler Trail(): AuditEntryResponse paged {
+      query Trail { }
+      queryHandler Trail(q: Trail): AuditEntryResponse paged {
         let r = AuditEntries.all()
         return r
       }
     }
   }
   api ShopApi has routes(of: Ops), disclosuresRoute(of: Order) {
-    route POST "/pairs" -> Orders.OpenPair
-    route GET "/audit/trail" -> Orders.Trail
-    route GET "/audit/disclosures" -> Orders.Disclosures
+    route POST "/pairs" send Orders.OpenPair
+    route GET "/audit/trail" send Orders.Trail
+    route GET "/audit/disclosures" send Orders.DisclosuresQuery
   }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

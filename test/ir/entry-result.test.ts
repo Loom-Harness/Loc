@@ -127,9 +127,9 @@ describe("expected-failure result — lowering", () => {
 
   it("a commandHandler answers an aggregate arm", async () => {
     const ctx = await enriched(
-      SYS(`commandHandler Charge(account: Account id, amt: int): Account or Declined {
-        let a = Account.get(account)
-        let r = a.withdraw(amt)
+      SYS(`command Charge { account: Account id  amt: int }  commandHandler Charge(cmd: Charge): Account or Declined {
+        let a = Account.get(cmd.account)
+        let r = a.withdraw(cmd.amt)
         match r {
           int left => { return a }
           Insufficient e => { fail Declined { available: e.needed } }
@@ -146,9 +146,9 @@ describe("expected-failure result — validation", () => {
   it("accepts a terminal match whose arms return, on a create and on both handlers", async () => {
     expect(
       await errorCodes(
-        SYS(`commandHandler Pay(account: Account id, amt: int): Receipt or Declined {
-          let a = Account.get(account)
-          let r = a.withdraw(amt)
+        SYS(`command Pay { account: Account id  amt: int }  commandHandler Pay(cmd: Pay): Receipt or Declined {
+          let a = Account.get(cmd.account)
+          let r = a.withdraw(cmd.amt)
           match r { ${OK_ARMS} }
         }
         workflow Ask { create(n: string?): Receipt or Declined {
@@ -161,8 +161,8 @@ describe("expected-failure result — validation", () => {
     ).toEqual([]);
     expect(
       await errorCodes(
-        SYS(`queryHandler Peek(account: Account id): int or Declined {
-          let found = Account.find(account)
+        SYS(`query Peek { account: Account id }  queryHandler Peek(q: Peek): int or Declined {
+          let found = Account.find(q.account)
           match found {
             Account x => { return x.balance }
             else => { fail Declined { available: 0 } }

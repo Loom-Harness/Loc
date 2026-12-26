@@ -1,11 +1,12 @@
 // The `dispatch<Record>` entry of a handler, and the body it shares with a route.
 
 import { readsLocalName, ref } from "../../../../generator/_imports/symbol.js";
-import { tsNamed } from "../../../../generator/_imports/ts.js";
+import { refType, tsNamed, tsNamespace } from "../../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
 import {
   authModule,
+  barrel,
   dispatchModule,
   NODE_MODULES,
 } from "../../../../generator/typescript/layout.js";
@@ -170,10 +171,14 @@ export function dispatchFunction(
   const text = body.join("\n");
   const usesUser = readsLocalName(text, "currentUser");
   const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${DOMAIN_NAMES.ts.field(f.field)}${f.patched ? "?" : ""}: ${renderModuleType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
+  const recordName = DOMAIN_NAMES.ts.binding(param.name);
+  // A record parameter named `schema` hides the module in its own signature.
+  const schema =
+    recordName === "schema" ? refType(tsNamespace(barrel("schema"), "__schema")) : TT.schema;
   const params = [
-    `${readsLocalName(text, "db") ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`}`,
+    `${readsLocalName(text, "db") ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${schema}>`}`,
     `${readsLocalName(text, "events") ? "events" : "_events"}: ${TT.DomainEventDispatcher}`,
-    `${DOMAIN_NAMES.ts.binding(param.name)}: ${record}`,
+    `${readsLocalName(text, recordName) ? recordName : `_${recordName}`}: ${record}`,
     ...(usesUser ? [`__currentUser?: import("${authModule("user-types")}").User`] : []),
     ...(isCounted(h, ctx) ? ["__entry = false"] : []),
     ...(handlerConcurrency(ctx, h) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),

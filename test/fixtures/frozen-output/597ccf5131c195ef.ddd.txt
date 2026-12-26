@@ -72,14 +72,15 @@ system Sharing {
       // THE FILTER POSITION — every product whose category is shared with `g`,
       // whoever asks.  (It reads `Product`, so the row filter above ANDs in.)
       criterion SharedWith(g: guid) of Product = exists CategoryShare as s where s.category == this.category && s.grantee == g
-      queryHandler ListSharedWith(g: guid): Product[] {
-        let r = Product.all(SharedWith(g))
+      query ListSharedWith { g: guid }
+      queryHandler ListSharedWith(q: ListSharedWith): Product[] {
+        let r = Product.all(SharedWith(q.g))
         return r
       }
     }
   }
   api ShopApi has routes(of: Catalog) {
-    route GET "/products/shared_with/{g}" -> Shop.ListSharedWith
+    route GET "/products/shared_with/{g}" send Shop.ListSharedWith
   }
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }

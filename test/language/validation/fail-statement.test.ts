@@ -76,8 +76,8 @@ describe("fail", () => {
   });
 
   it("may end the else of the single-row guard", async () => {
-    const h = `queryHandler Peek(acct: Account id): Account or Refused {
-      if let a = Account.find(acct) { return a } else { fail Refused { reason: "none" } }
+    const h = `query Peek { acct: Account id }  queryHandler Peek(q: Peek): Account or Refused {
+      if let a = Account.find(q.acct) { return a } else { fail Refused { reason: "none" } }
     }`;
     expect(await codes(h)).toEqual([]);
   });

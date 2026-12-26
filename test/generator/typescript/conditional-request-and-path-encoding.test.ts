@@ -114,24 +114,26 @@ describe("conditional requests — ETag out, If-Match in", () => {
   });
 
   // Wiring `ddd conform` alone observes, and no CI gate runs it: a by-id query
-  // handler answering `T or Error` runs its own transaction, and its success
+  // handler answering `T or Error` hands the version out, and its success
   // answer still publishes the tag.
   it("a routed by-id handler answering a union publishes the tag after the error answer", async () => {
     const files = await emit(
       SRC(" is optimisticallyConcurrent")
         .replace(
           "      aggregate Order",
-          "      error Gone { why: string }\n      queryHandler Either(id: Order id): Order or Gone { let o = Order.get(id) return o }\n      aggregate Order",
+          "      error Gone { why: string }\n      query Either { id: Order id }  queryHandler Either(q: Either): Order or Gone { let o = Order.get(q.id) return o }\n      aggregate Order",
         )
         .replace(
           "routes(of: Core)",
-          'routes(of: Core) {\n    httpStatus Gone -> 410\n    route GET "/either/{id}" -> Orders.Either\n  }',
+          'routes(of: Core) {\n    httpStatus Gone -> 410\n    route GET "/either/{id}" send Orders.Either\n  }',
         ),
     );
     const routes = fileEndingWith(files, "-api/routes.ts");
     const route = routes.slice(routes.indexOf('path: "/either/{id}"'));
     const body = route.slice(0, route.indexOf("serve(app,"));
-    expect(body).toContain("concurrency.rowVersion = o.rowVersion;");
+    expect(fileEndingWith(files, "/orders/dispatch.ts")).toContain(
+      "concurrency.rowVersion = o.rowVersion;",
+    );
     expect(body.indexOf('c.header("etag"')).toBeGreaterThan(body.indexOf("410,"));
   });
 

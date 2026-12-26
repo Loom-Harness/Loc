@@ -56,8 +56,9 @@ const codes = async (handlers: string, extra = ""): Promise<string[]> =>
 
 describe("a repository read inside a handler expression", () => {
   it("hoists a read in an operation-call argument instead of refusing it", async () => {
-    const got = await codes(`commandHandler AssignJob(jobId: Job id) {
-        let job = Job.get(jobId)
+    const got =
+      await codes(`command AssignJob { jobId: Job id }  commandHandler AssignJob(cmd: AssignJob) {
+        let job = Job.get(cmd.jobId)
         job.assign(Asset.get(job.assetId).requiredSkill)
       }`);
     expect(got).not.toContain(INLINE);
@@ -65,8 +66,9 @@ describe("a repository read inside a handler expression", () => {
   });
 
   it("hoists one in a queryHandler's answered value", async () => {
-    const got = await codes(`queryHandler SkillOf(jobId: Job id): string {
-        let job = Job.get(jobId)
+    const got =
+      await codes(`query SkillOf { jobId: Job id }  queryHandler SkillOf(q: SkillOf): string {
+        let job = Job.get(q.jobId)
         return Asset.get(job.assetId).requiredSkill
       }`);
     expect(got).not.toContain(INLINE);
@@ -75,13 +77,15 @@ describe("a repository read inside a handler expression", () => {
 
   it("accepts the same reads bound to their own let", async () => {
     const got = await codes(`
-      commandHandler AssignJob(jobId: Job id) {
-        let job = Job.get(jobId)
+      command AssignJob { jobId: Job id }
+      commandHandler AssignJob(cmd: AssignJob) {
+        let job = Job.get(cmd.jobId)
         let asset = Asset.get(job.assetId)
         job.assign(asset.requiredSkill)
       }
-      queryHandler SkillOf(jobId: Job id): string {
-        let job = Job.get(jobId)
+      query SkillOf { jobId: Job id }
+      queryHandler SkillOf(q: SkillOf): string {
+        let job = Job.get(q.jobId)
         let asset = Asset.get(job.assetId)
         return asset.requiredSkill
       }`);
@@ -92,8 +96,9 @@ describe("a repository read inside a handler expression", () => {
 
 describe("loom.handler-unknown-name", () => {
   it("flags a name declared nowhere", async () => {
-    const got = await diags(`commandHandler AssignJob(jobId: Job id) {
-        let job = Job.get(jobId)
+    const got =
+      await diags(`command AssignJob { jobId: Job id }  commandHandler AssignJob(cmd: AssignJob) {
+        let job = Job.get(cmd.jobId)
         job.assign(Bogus.thing)
       }`);
     const hit = got.filter((d) => d.code === UNKNOWN);
@@ -104,8 +109,8 @@ describe("loom.handler-unknown-name", () => {
   });
 
   it("names a projection receiver as one", async () => {
-    const got = await diags(`queryHandler Count(jobId: Job id): int {
-        return Seen.byKey(jobId).n
+    const got = await diags(`query Count { jobId: Job id }  queryHandler Count(q: Count): int {
+        return Seen.byKey(q.jobId).n
       }`);
     const hit = got.filter((d) => d.code === UNKNOWN);
     expect(hit).toHaveLength(1);
@@ -114,8 +119,8 @@ describe("loom.handler-unknown-name", () => {
 
   it("names a repository of another context as one", async () => {
     const got = await diags(
-      `commandHandler AssignJob(jobId: Job id) {
-        let job = Job.get(jobId)
+      `command AssignJob { jobId: Job id }  commandHandler AssignJob(cmd: AssignJob) {
+        let job = Job.get(cmd.jobId)
         job.assign(Gadget.get(job.assetId).label)
       }`,
       `context Other {
@@ -130,17 +135,19 @@ describe("loom.handler-unknown-name", () => {
   it("NON-VACUITY: params, lets, enums and declared types read clean", async () => {
     expect(
       await codes(
-        `commandHandler AssignJob(jobId: Job id, s: string) {
-        let job = Job.get(jobId)
-        job.assign(s)
+        `command AssignJob { jobId: Job id  s: string }  commandHandler AssignJob(cmd: AssignJob) {
+        let job = Job.get(cmd.jobId)
+        job.assign(cmd.s)
       }`,
       ),
     ).not.toContain(UNKNOWN);
   });
 
   it("NON-VACUITY: an extern handler has no body to judge", async () => {
-    expect(await codes(`commandHandler AssignJob(jobId: Job id) extern;`)).toEqual(
-      expect.not.arrayContaining([UNKNOWN, INLINE]),
-    );
+    expect(
+      await codes(
+        `command AssignJob { jobId: Job id }  commandHandler AssignJob(cmd: AssignJob) extern;`,
+      ),
+    ).toEqual(expect.not.arrayContaining([UNKNOWN, INLINE]));
   });
 });

@@ -21,10 +21,11 @@ system S {
   subdomain D { context Shop has handlers {
     aggregate Item is optimisticallyConcurrent, has crud { sku: string  qty: int }
     event Touched { qty: int }
-    commandHandler Touch(itemId: Item id) { let i = Item.get(itemId)  emit Touched { qty: i.qty } }
+    command Touch { itemId: Item id }
+    commandHandler Touch(cmd: Touch) { let i = Item.get(cmd.itemId)  emit Touched { qty: i.qty } }
   }}
   api A has routes(of: D) {
-    route POST "/touch/{itemId}" -> Shop.Touch
+    route POST "/touch/{itemId}" send Shop.Touch
   }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
@@ -62,15 +63,14 @@ function inOrder(src: string, needles: string[]): void {
 
 describe("an `emit` in a commandHandler goes to a declared, dispatched sink", () => {
   it("node: declares `workflowEvents`, pushes, then dispatches", () => {
-    const routes = file("api/a/routes.ts");
-    expect(routes).toContain('import type * as Events from "../host/events";');
+    const dispatch = file("api/shop/dispatch.ts");
+    expect(dispatch).toContain('import type * as Events from "./events";');
     // The handler runs in one transaction: the collected events go out after the
-    // commit, ahead of the answer.
-    inOrder(routes, [
+    // commit.
+    inOrder(dispatch, [
       "const workflowEvents: Events.DomainEvent[] = [];",
       'workflowEvents.push({ type: "Touched", qty: i.qty });',
       "for (const ev of workflowEvents) await events.dispatch(ev);",
-      "return answerEmpty(c, 204);",
     ]);
   });
 

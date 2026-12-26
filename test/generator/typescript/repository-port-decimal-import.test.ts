@@ -18,8 +18,9 @@ system Shop {
         price: money
       }
       criterion ProductsByFloorPrice(whole: money) of Product = this.price.floor() == whole
-      queryHandler ListByFloorPrice(whole: money): Product[] {
-        let r = Product.all(ProductsByFloorPrice(whole))
+      query ListByFloorPrice { whole: money }
+      queryHandler ListByFloorPrice(q: ListByFloorPrice): Product[] {
+        let r = Product.all(ProductsByFloorPrice(q.whole))
         return r
       }
     }
@@ -42,9 +43,10 @@ const withoutMoneyFind = withMoneyFind
     "criterion ProductsByFloorPrice(whole: money) of Product = this.price.floor() == whole",
     "criterion ProductsByName(q: string) of Product = this.name == q",
   )
+  .replace("query ListByFloorPrice { whole: money }", "query ListByFloorPrice { whole: string }")
   .replace(
-    "ListByFloorPrice(whole: money): Product[] {\n        let r = Product.all(ProductsByFloorPrice(whole))",
-    "ListByName(q: string): Product[] {\n        let r = Product.all(ProductsByName(q))",
+    "ListByFloorPrice(q: ListByFloorPrice): Product[] {\n        let r = Product.all(ProductsByFloorPrice(q.whole))",
+    "ListByFloorPrice(q: ListByFloorPrice): Product[] {\n        let r = Product.all(ProductsByName(q.whole))",
   );
 
 function portsFile(files: Map<string, string>): string {
@@ -63,7 +65,7 @@ describe("Hono repository ports — a money read parameter imports Decimal", () 
   });
 
   it("does not import it when no signature needs it", async () => {
-    expect(withoutMoneyFind).not.toContain("money)");
+    expect(withoutMoneyFind).not.toContain("whole: money");
     const src = portsFile(await generateSystemFiles(withoutMoneyFind));
     expect(src).toContain("findProductsByName(q: string");
     expect(src).not.toMatch(/\bDecimal\b/);

@@ -10,7 +10,7 @@ import { crossTenantWrites } from "../../src/ir/plan/cross-tenant-writes.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModelUnchecked } from "../_helpers/ir.js";
 
-const model = (body: string, read = "Job.all(ByCode(c)) ignoring tenantOwned") => `
+const model = (body: string, read = "Job.all(ByCode(cmd.c)) ignoring tenantOwned") => `
 language Domain { term Job { plural: Jobs } term Org { plural: Orgs } }
 system S {
   user { id: string  tenantId: string }
@@ -36,7 +36,8 @@ system S {
           return r ?? Nope { why: "none" }
         }
       }
-      commandHandler H(c: string): int {
+      command H { c: string }
+      commandHandler H(cmd: H): int {
         let js = ${read}
         ${body}
         return 1
@@ -61,7 +62,7 @@ async function errorsOver(body: string, read = ONE): Promise<(string | undefined
     .map((d) => d.code);
 }
 
-const ONE = "Job.find(ByCode(c)) ignoring tenantOwned";
+const ONE = "Job.find(ByCode(cmd.c)) ignoring tenantOwned";
 
 const BLOCK = "with currentTenant = j.tenantId { j.close() }";
 
@@ -73,13 +74,13 @@ describe("loom.cross-tenant-write", () => {
 
   it("refuses the same under `ignoring *`", async () => {
     expect(
-      await refusals(model("for j in js { j.close() }", "Job.all(ByCode(c)) ignoring *")),
+      await refusals(model("for j in js { j.close() }", "Job.all(ByCode(cmd.c)) ignoring *")),
     ).toBe(1);
   });
 
   it("admits the write inside a tenant block, and any write of a scoped read", async () => {
     expect(await refusals(model(`for j in js { ${BLOCK} }`))).toBe(0);
-    expect(await refusals(model("for j in js { j.close() }", "Job.all(ByCode(c))"))).toBe(0);
+    expect(await refusals(model("for j in js { j.close() }", "Job.all(ByCode(cmd.c))"))).toBe(0);
   });
 
   it("saves a row the block changes at the block's end, not after it", async () => {
@@ -111,11 +112,11 @@ describe("loom.cross-tenant-write", () => {
   });
 
   it.each([
-    ["a service that reads it", "Reader.one(c)", "if let j = x { j.close() }"],
-    ["a service that calls that service", "Reader.deep(c)", "if let j = x { j.close() }"],
+    ["a service that reads it", "Reader.one(cmd.c)", "if let j = x { j.close() }"],
+    ["a service that calls that service", "Reader.deep(cmd.c)", "if let j = x { j.close() }"],
     [
       "a service that answers a union",
-      "Reader.union(c)",
+      "Reader.union(cmd.c)",
       "match x { Job j => { j.close() } Nope n => { } }",
     ],
   ])("follows the row out of %s", async (_name, read, body) => {
@@ -129,7 +130,7 @@ describe("loom.cross-tenant-write", () => {
 
   it("clears the mark of a name bound again, but not of the row an outer block holds", async () => {
     const again = `for j in js { let n = j.code }
-        let ks = Job.all(ByCode(c))
+        let ks = Job.all(ByCode(cmd.c))
         for j in ks { j.close() }`;
     expect(await refusals(model(again))).toBe(0);
     const branches = `for j in js { if c == "a" { let j = Job.get(j.id) } else { j.close() } }`;
@@ -137,7 +138,7 @@ describe("loom.cross-tenant-write", () => {
   });
 
   it("admits `if let` over a local that a scoped read bound", async () => {
-    expect(await errorsOver("if let j = x { j.close() }", "Job.find(ByCode(c))")).toEqual([]);
+    expect(await errorsOver("if let j = x { j.close() }", "Job.find(ByCode(cmd.c))")).toEqual([]);
   });
 
   it("checks the tenant of a row narrowed from a local, inside a block", async () => {

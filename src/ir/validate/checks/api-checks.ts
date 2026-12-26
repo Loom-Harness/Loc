@@ -1,7 +1,7 @@
 // -------------------------------------------------------------------------
 // Application- + transport-layer checks (unfoldable-api-derivation.md,
 // Layers 3-4).  These gate the explicit `commandHandler` / `queryHandler`
-// context members and the `route <METHOD> <PATH> -> <Context>.<Handler>`
+// context members and the `route <METHOD> <PATH> send <Context>.<Record>`
 // api-body bindings.  All three need the resolved / enriched IR
 // (savesAtExit derivation + cross-context handler lookup), so they live at
 // the IR-validate altitude rather than the AST-side validators.
@@ -37,7 +37,6 @@ import type {
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
-import { requestRecordFor } from "../../util/handler-contracts.js";
 import { wholeRecordName } from "../../util/request-record.js";
 import { routePathTokens } from "../../util/route-path.js";
 import {
@@ -220,11 +219,16 @@ function refuseReadRouteCommand(
   });
 }
 
-/** Whole-model: every `route` target must resolve to a `commandHandler`
- *  or `queryHandler` member in the named context
- *  (`loom.route-handler-unresolved`).  The route's context is a real Langium
- *  cross-ref (already resolved), but a `->` route's handler segment is a plain
- *  name the linker doesn't chase, so it's checked here.
+/** The record a declared route sends: every one has the `send` form. */
+function sendBinding(route: RouteIR): Extract<RouteIR["binding"], { kind: "send" }> {
+  if (route.binding.kind === "send") return route.binding;
+  throw new Error(`route '${route.method} ${route.path}' sends no record`);
+}
+
+/** Whole-model: every `route` must send a record of the named context that one
+ *  handler catches (`validateSendRoute`).  The route's context is a real
+ *  Langium cross-ref (already resolved); the record is a plain name the linker
+ *  doesn't chase, so it's checked here.
  *
  *  Also gates `loom.read-context-repo-write` (read-path-architecture.md): a
  *  READ-method route (GET/HEAD) may not target a handler on the WRITE face — a
@@ -241,60 +245,29 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
         const label = `${route.method} ${route.path}`;
         const context = routeContext(route);
         const ctx = ctxByName.get(context);
-        if (!ctx) {
-          diags.push({
-            severity: "error",
-            code: "loom.route-handler-unresolved",
-            message: diagMessage("loom.route-handler-unresolved#api-route-targets-context", {
-              name: api.name,
-              label,
-              context,
-            }),
-            source: `${sys.name}/${api.name}`,
-          });
+        // An unknown context is the linker's to report.
+        if (!ctx) continue;
+        const binding = sendBinding(route);
+        if (!validateSendRoute(ctx, route, label, `${sys.name}/${api.name}`, diags)) continue;
+        // The workflow's command route answers a positional start's route.
+        if (startedWorkflow(route, ctx)) {
+          if (isReadRoute(route))
+            refuseReadRouteCommand(api, route, binding.record, `${sys.name}/${api.name}`, diags);
           continue;
         }
-        if (route.binding.kind === "send") {
-          const ok = validateSendRoute(ctx, route, label, `${sys.name}/${api.name}`, diags);
-          if (!ok) continue;
-          // The workflow's command route answers a positional start's route.
-          if (startedWorkflow(route, ctx)) {
-            if (isReadRoute(route))
-              refuseReadRouteCommand(
-                api,
-                route,
-                route.binding.record,
-                `${sys.name}/${api.name}`,
-                diags,
-              );
-            continue;
-          }
-        }
+        // `validateSendRoute` refused a record with no one handler.
         const routed = routeHandler(route, ctx);
-        if (routed && route.binding.kind === "send" && route.binding.reply.length > 0)
+        if (!routed) continue;
+        if (binding.reply.length > 0)
           validateRouteReply(
             ctx,
             route,
             routed.handler,
-            REDIRECT_STATUSES.has(api.routeStatuses[route.binding.record] ?? 0),
+            REDIRECT_STATUSES.has(api.routeStatuses[binding.record] ?? 0),
             label,
             `${sys.name}/${api.name}`,
             diags,
           );
-        if (!routed) {
-          diags.push({
-            severity: "error",
-            code: "loom.route-handler-unresolved",
-            message: diagMessage("loom.route-handler-unresolved#api-route-targets-but-context", {
-              name: api.name,
-              label,
-              context,
-              handler: routeHandlerName(route, ctx) ?? "",
-            }),
-            source: `${sys.name}/${api.name}`,
-          });
-          continue;
-        }
         validateRouteRecordParams(
           ctx,
           route,
@@ -303,27 +276,6 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
           `${sys.name}/${api.name}`,
           diags,
         );
-        if (route.binding.kind === "handler") {
-          // Every placeholder binds a handler parameter, or a field of the
-          // request record it takes; an unbound one would be sent literally.
-          const names = new Set<string>();
-          for (const p of routed.handler.params) {
-            names.add(p.name);
-            for (const f of requestRecordFor(p.type, ctx)?.fields ?? []) names.add(f.name);
-          }
-          for (const placeholder of routePathTokens(route.path))
-            if (!names.has(placeholder))
-              diags.push({
-                severity: "error",
-                code: "loom.route-send-placeholder",
-                message: diagMessage("loom.route-send-placeholder#handler", {
-                  label,
-                  handler: routed.handler.name,
-                  placeholder,
-                }),
-                source: `${sys.name}/${api.name}`,
-              });
-        }
         // `loom.read-context-repo-write` — a READ-method route may only reach the
         // read-only face (a `queryHandler`).  A mutating `commandHandler` is the
         // WRITE face, so a GET/HEAD bound to one lets a
@@ -345,7 +297,7 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
               source: `${sys.name}/${api.name}`,
             });
           } else if (cmd)
-            refuseReadRouteCommand(api, route, cmd.name, `${sys.name}/${api.name}`, diags);
+            refuseReadRouteCommand(api, route, binding.record, `${sys.name}/${api.name}`, diags);
         }
       }
     }
@@ -493,8 +445,8 @@ export function validateApiHttpStatuses(loom: EnrichedLoomModel, diags: LoomDiag
           // A redirect names its target: every route sending the record
           // answers a `Location` header from its reply block.
           for (const route of api.routes) {
-            if (route.binding.kind !== "send" || route.binding.record !== name) continue;
-            const located = route.binding.reply.some(
+            if (sendBinding(route).record !== name) continue;
+            const located = sendBinding(route).reply.some(
               (b) => b.target === "header" && b.header.toLowerCase() === "location",
             );
             if (!located)
@@ -602,8 +554,7 @@ function validateSendRoute(
   source: string,
   diags: LoomDiagnostic[],
 ): boolean {
-  if (route.binding.kind !== "send") return true;
-  const send = route.binding;
+  const send = sendBinding(route);
   const record = send.record;
   const decl = sentRecord(ctx, record);
   if (!decl) {
@@ -1020,7 +971,6 @@ function validateRouteReply(
   source: string,
   diags: LoomDiagnostic[],
 ): void {
-  if (route.binding.kind !== "send") return;
   const replyErr = (message: string): void => {
     diags.push({ severity: "error", code: "loom.route-reply", message, source });
   };
@@ -1037,7 +987,7 @@ function validateRouteReply(
   const seenHeaders = new Set<string>();
   let rawBodies = 0;
   let attachments = 0;
-  for (const b of route.binding.reply) {
+  for (const b of sendBinding(route).reply) {
     const field = record.fields.find((f) => f.name === b.field);
     if (!field) {
       replyErr(
@@ -1113,10 +1063,7 @@ function validateRouteReply(
   if (redirect) {
     const unbound = record.fields
       .filter((f) => {
-        const b =
-          route.binding.kind === "send"
-            ? route.binding.reply.find((x) => x.field === f.name)
-            : undefined;
+        const b = sendBinding(route).reply.find((x) => x.field === f.name);
         return b?.target !== "header";
       })
       .map((f) => f.name);

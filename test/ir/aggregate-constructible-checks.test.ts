@@ -98,9 +98,10 @@ describe("loom.aggregate-not-constructible", () => {
     expect(
       await flagged(`
     aggregate Policy { code: string }
-    commandHandler Issue(code: string): string {
-      let p = Policy.create(code: code)
-      return code
+    command Issue { code: string }
+    commandHandler Issue(cmd: Issue): string {
+      let p = Policy.create(code: cmd.code)
+      return cmd.code
     }`),
     ).toEqual([]);
   });

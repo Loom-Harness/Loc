@@ -22,14 +22,15 @@ system InheritanceBaseMembers {
         derived tag: string = loud()
         operation shout(): string { return loud() }
       }
-      queryHandler Hear(driver: Driver id): string {
-        let d = Driver.get(driver)
+      query Hear { driver: Driver id }
+      queryHandler Hear(q: Hear): string {
+        let d = Driver.get(q.driver)
         return d.loud()
       }
     }
   }
   api FleetApi has routes(of: Fleet) {
-    route GET "/hear/{driver}" -> Staff.Hear
+    route GET "/hear/{driver}" send Staff.Hear
   }
   storage primary { type: postgres }
   resource staffState { for: Staff, kind: state, use: primary }

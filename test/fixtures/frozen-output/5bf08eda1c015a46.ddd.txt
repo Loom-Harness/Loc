@@ -52,9 +52,10 @@ system Collide {
         }
       }
 
-      commandHandler Bump(orderId: Order id, ordersRepository: int): Order id {
-        let o = Order.get(orderId)
-        o.bump(ordersRepository)
+      command Bump { orderId: Order id  ordersRepository: int }
+      commandHandler Bump(cmd: Bump): Order id {
+        let o = Order.get(cmd.orderId)
+        o.bump(cmd.ordersRepository)
         return o.id
       }
 
@@ -67,7 +68,7 @@ system Collide {
     }
   }
   api A has routes(of: O) {
-    route POST "/orders/{orderId}/bumps" -> O.Bump
+    route POST "/orders/{orderId}/bumps" send O.Bump
   }
   storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }

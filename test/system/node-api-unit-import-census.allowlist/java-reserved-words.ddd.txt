@@ -1,4 +1,3 @@
-java-reserved-words.ddd d/sales-api/routes.ts host-repository-ports host/repository-ports
 java-reserved-words.ddd d/sales-api/routes.ts host-schema host/schema
 java-reserved-words.ddd d/sales-api/routes.ts repository orders/ticket.repository
 java-reserved-words.ddd d/sales-api/ticket.routes.ts repository orders/ticket.repository

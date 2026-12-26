@@ -153,11 +153,12 @@ system Ext {
       aggregate Invoice {
         state: string
       }
-      commandHandler Settle(invoiceId: string): Invoice id extern;
+      command Settle { invoiceId: string }
+      commandHandler Settle(cmd: Settle): Invoice id extern;
     }
   }
   api OpsApi has routes(of: Ops) {
-    route POST "/invoices/settle" -> Ops.Settle
+    route POST "/invoices/settle" send Ops.Settle
   }
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }

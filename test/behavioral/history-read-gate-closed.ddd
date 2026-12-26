@@ -17,7 +17,7 @@ system HistoryReadGateClosed {
     }
   }
   api VaultApi has routes(of: Vaults) {
-    route GET "/box-trail" -> Vault.BoxTrailHandler
+    route GET "/box-trail" send Vault.BoxTrail
   }
   storage primary { type: postgres }
   resource vaultState { for: Vault, kind: state, use: primary }

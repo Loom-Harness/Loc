@@ -46,7 +46,6 @@ import type {
   Destroy,
   FilterDecl,
   FrameClause,
-  HandlerRef,
   IdType,
   IfLetStmt,
   IntLit,
@@ -220,7 +219,7 @@ export function mkNotFoundStmt(shape: AstLiteral<NotFoundStmt>): NotFoundStmt {
 }
 
 // ---------------------------------------------------------------------------
-// api-hosted transport bindings — `route <METHOD> <PATH> -> Context.Handler`
+// api-hosted transport bindings — `route <METHOD> <PATH> send Context.Record`
 // and the application-layer `commandHandler` context member the route targets.
 // ---------------------------------------------------------------------------
 
@@ -230,10 +229,6 @@ export function mkApiStatus(shape: AstLiteral<ApiStatus>): ApiStatus {
 
 export function mkRoute(shape: AstLiteral<Route>): Route {
   return mkAst<Route>(shape);
-}
-
-export function mkHandlerRef(shape: AstLiteral<HandlerRef>): HandlerRef {
-  return mkAst<HandlerRef>(shape);
 }
 
 export function mkRecordRef(shape: AstLiteral<RecordRef>): RecordRef {

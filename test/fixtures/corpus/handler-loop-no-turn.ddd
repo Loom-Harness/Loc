@@ -12,9 +12,10 @@ system HandlerLoopNoTurn {
       criterion InAisle(a: string) of Bin = aisle == a
 
       // Adds the name of every bin in the aisle to this one's.
-      commandHandler TallyAisle(b: Bin id, aisle: string) {
-        let bin = Bin.get(b)
-        let rows = Bin.all(InAisle(aisle), sort: [name asc], page: { offset: 0, limit: 100 })
+      command TallyAisle { b: Bin id  aisle: string }
+      commandHandler TallyAisle(cmd: TallyAisle) {
+        let bin = Bin.get(cmd.b)
+        let rows = Bin.all(InAisle(cmd.aisle), sort: [name asc], page: { offset: 0, limit: 100 })
         for i in rows {
           bin.note(i.name)
         }
@@ -23,7 +24,7 @@ system HandlerLoopNoTurn {
   }
 
   api StockApi has routes(of: Stock) {
-    route POST "/bins/{b}/tally" -> Stock.TallyAisle
+    route POST "/bins/{b}/tally" send Stock.TallyAisle
   }
   storage pg { type: postgres }
   resource stockState { for: Stock, kind: state, use: pg, index: [Bin.aisle] }

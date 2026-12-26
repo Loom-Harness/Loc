@@ -99,31 +99,36 @@ system KeyShop {
         }
       }
 
-      queryHandler ProductBySku(sku: string): Product {
-        let p = Product.getBy(sku: sku)
+      query ProductBySku { sku: string }
+      queryHandler ProductBySku(q: ProductBySku): Product {
+        let p = Product.getBy(sku: q.sku)
         return p
       }
 
-      queryHandler AnyProductBySku(sku: string): Product {
-        let p = Product.getBy(sku: sku) ignoring *
+      query AnyProductBySku { sku: string }
+      queryHandler AnyProductBySku(q: AnyProductBySku): Product {
+        let p = Product.getBy(sku: q.sku) ignoring *
         return p
       }
 
-      commandHandler RepriceListing(region: string, name: string, to: int): Product id {
-        let p = Product.getBy(region: region, name: name)
-        p.reprice(to)
+      command RepriceListing { region: string  name: string  to: int }
+      commandHandler RepriceListing(cmd: RepriceListing): Product id {
+        let p = Product.getBy(region: cmd.region, name: cmd.name)
+        p.reprice(cmd.to)
         return p.id
       }
 
-      commandHandler ArchiveFirstInRegion(region: string): int {
-        if let p = Product.find(ProductsInRegion(region)) ignoring softDeletable {
+      command ArchiveFirstInRegion { region: string }
+      commandHandler ArchiveFirstInRegion(cmd: ArchiveFirstInRegion): int {
+        if let p = Product.find(ProductsInRegion(cmd.region)) ignoring softDeletable {
           p.archive()
         }
         return 0
       }
 
-      commandHandler ArchiveListing(name: string, region: string): int {
-        if let p = Product.findBy(region: region, name: name) {
+      command ArchiveListing { name: string  region: string }
+      commandHandler ArchiveListing(cmd: ArchiveListing): int {
+        if let p = Product.findBy(region: cmd.region, name: cmd.name) {
           p.archive()
         }
         return 0
@@ -131,11 +136,11 @@ system KeyShop {
     }
   }
   api CatalogApi has routes(of: Sales) {
-    route GET  "/products/by-sku/{sku}"          -> Catalog.ProductBySku
-    route GET  "/products/any-by-sku/{sku}"      -> Catalog.AnyProductBySku
-    route POST "/products/listing/reprice"       -> Catalog.RepriceListing
-    route POST "/products/listing/archive"       -> Catalog.ArchiveListing
-    route POST "/products/region/archive"        -> Catalog.ArchiveFirstInRegion
+    route GET  "/products/by-sku/{sku}"          send Catalog.ProductBySku
+    route GET  "/products/any-by-sku/{sku}"      send Catalog.AnyProductBySku
+    route POST "/products/listing/reprice"       send Catalog.RepriceListing
+    route POST "/products/listing/archive"       send Catalog.ArchiveListing
+    route POST "/products/region/archive"        send Catalog.ArchiveFirstInRegion
   }
   storage pg { type: postgres }
   resource st { for: Catalog, kind: state, use: pg }

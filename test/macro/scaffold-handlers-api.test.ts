@@ -78,7 +78,8 @@ const EXPLICIT = `
         }
         // Every row, paged through the list read, routed at
         // GET /orders.
-        queryHandler ListOrders(): Order paged {
+        query ListOrders { }
+        queryHandler ListOrders(query: ListOrders): Order paged {
           let r = Order.all()
           return r
         }
@@ -87,7 +88,7 @@ const EXPLICIT = `
     api SalesApi has routes(of: Sales) {
       route GET  "/orders/{id}"        send Ordering.GetOrderById
       route POST "/orders/{id}/cancel" send Ordering.CancelOrder
-      route GET  "/orders"             -> Ordering.ListOrders
+      route GET  "/orders"             send Ordering.ListOrders
     }
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
@@ -143,6 +144,7 @@ describe("handlers + routes — expansion (operation + get-by-id)", () => {
     ).toEqual([
       "GET /orders/{id} send Ordering.GetOrderById",
       "POST /orders/{id}/cancel send Ordering.CancelOrder",
+      "GET /orders send Ordering.ListOrders",
     ]);
   });
 });
@@ -208,7 +210,13 @@ describe("handlers + routes — equivalence with explicit form", () => {
       {
         method: "GET",
         path: "/orders",
-        binding: { kind: "handler", context: "Ordering", handler: "ListOrders" },
+        binding: {
+          kind: "send",
+          context: "Ordering",
+          record: "ListOrders",
+          binds: [],
+          reply: [],
+        },
       },
     ]);
   });
@@ -299,6 +307,7 @@ describe("handlers + routes — A3.2 create source kind", () => {
       "POST /orders send CreateOrder",
       "POST /orders/{id}/cancel send CancelOrder",
       "DELETE /orders/{id} send DestroyOrder",
+      "GET /orders send ListOrders",
     ]);
   });
 

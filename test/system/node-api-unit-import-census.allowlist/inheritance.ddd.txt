@@ -2,11 +2,8 @@ inheritance.ddd d/parties-api/asset.routes.ts repository parties/asset.repositor
 inheritance.ddd d/parties-api/customer.routes.ts repository parties/customer.repository
 inheritance.ddd d/parties-api/machine.routes.ts repository parties/machine.repository
 inheritance.ddd d/parties-api/party.routes.ts repository parties/party.repository
-inheritance.ddd d/parties-api/routes.ts host-repository-ports host/repository-ports
 inheritance.ddd d/parties-api/routes.ts host-schema host/schema
 inheritance.ddd d/parties-api/routes.ts repository parties/customer.repository
-inheritance.ddd d/parties-api/routes.ts repository parties/machine.repository
-inheritance.ddd d/parties-api/routes.ts repository parties/vehicle.repository
 inheritance.ddd d/parties-api/routes.ts repository parties/vendor.repository
 inheritance.ddd d/parties-api/vehicle.routes.ts repository parties/vehicle.repository
 inheritance.ddd d/parties-api/vendor.routes.ts repository parties/vendor.repository

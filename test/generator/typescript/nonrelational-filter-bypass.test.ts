@@ -32,10 +32,12 @@ function src(shape: string, persistence = ""): string {
       aggregate Order is softDeletable { total: int  status: string }
       criterion OrdersRecent of Order = this.total > 0
       criterion OrdersNormal of Order = this.total > 0
-      queryHandler GetRecent(): Order {
+      query GetRecent { }
+      queryHandler GetRecent(q: GetRecent): Order {
         if let x = Order.find(OrdersRecent()) ignoring softDeletable { return x } else { notFound "not_found" }
       }
-      queryHandler GetNormal(): Order {
+      query GetNormal { }
+      queryHandler GetNormal(q: GetNormal): Order {
         if let x = Order.find(OrdersNormal()) { return x } else { notFound "not_found" }
       }
       domainService Probe {

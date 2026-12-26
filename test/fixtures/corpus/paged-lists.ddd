@@ -100,25 +100,33 @@ system PagedLists {
 
       policy { read Order requires currentUser.role == agent }
 
-      queryHandler ShippedWorth(): int { let t = ShippingTotals.get()  return t.worth + t.parcels }
-      queryHandler Shipments(): ShippingInstance paged { let r = Shipping.instances()  return r }
-      queryHandler Audits(): AuditInstance paged { let r = Audit.instances()  return r }
-      queryHandler Placed(): Placements paged { let r = Placements.all()  return r }
-      queryHandler Cheap(): CheapOrders paged { let r = CheapOrders.all()  return r }
-      queryHandler Under(max: int): OrdersUnder paged { let r = OrdersUnder(max).all()  return r }
-      queryHandler WithShop(): ShopOrders paged { let r = ShopOrders.all()  return r }
-      queryHandler ByCode(): OrdersByCode paged { let r = OrdersByCode.all()  return r }
+      query ShippedWorth { }
+      queryHandler ShippedWorth(q: ShippedWorth): int { let t = ShippingTotals.get()  return t.worth + t.parcels }
+      query Shipments { }
+      queryHandler Shipments(q: Shipments): ShippingInstance paged { let r = Shipping.instances()  return r }
+      query Audits { }
+      queryHandler Audits(q: Audits): AuditInstance paged { let r = Audit.instances()  return r }
+      query Placed { }
+      queryHandler Placed(q: Placed): Placements paged { let r = Placements.all()  return r }
+      query Cheap { }
+      queryHandler Cheap(q: Cheap): CheapOrders paged { let r = CheapOrders.all()  return r }
+      query Under { max: int }
+      queryHandler Under(q: Under): OrdersUnder paged { let r = OrdersUnder(q.max).all()  return r }
+      query WithShop { }
+      queryHandler WithShop(q: WithShop): ShopOrders paged { let r = ShopOrders.all()  return r }
+      query ByCode { }
+      queryHandler ByCode(q: ByCode): OrdersByCode paged { let r = OrdersByCode.all()  return r }
     }
   }
   api SalesApi has routes(of: Ops) {
-    route GET "/shipped-worth" -> Selling.ShippedWorth
-    route GET "/shipments" -> Selling.Shipments
-    route GET "/audits" -> Selling.Audits
-    route GET "/placed" -> Selling.Placed
-    route GET "/cheap" -> Selling.Cheap
-    route GET "/under" -> Selling.Under
-    route GET "/with-shop" -> Selling.WithShop
-    route GET "/by-code" -> Selling.ByCode
+    route GET "/shipped-worth" send Selling.ShippedWorth
+    route GET "/shipments" send Selling.Shipments
+    route GET "/audits" send Selling.Audits
+    route GET "/placed" send Selling.Placed
+    route GET "/cheap" send Selling.Cheap
+    route GET "/under" send Selling.Under
+    route GET "/with-shop" send Selling.WithShop
+    route GET "/by-code" send Selling.ByCode
   }
   storage primary { type: postgres }
   resource state { for: Selling, kind: state, use: primary }

@@ -18,9 +18,10 @@ const refused = async (fields: string, platform = "node", observe = "") => {
       create(order: Order id, total: money): Ship { order := order  total := total  return this } }
     response OrderResponse { code: string }
     response ShipInstance { ${fields} }
-    queryHandler One(k: Order id): ShipInstance { let r = Ship.instance(k)  return r }
+    query One { k: Order id }
+    queryHandler One(q: One): ShipInstance { let r = Ship.instance(q.k)  return r }
   } }
-  api Api { route GET "/ships/{k}" -> C.One }
+  api Api { route GET "/ships/{k}" send C.One }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: Api, port: 3000, auth: required }

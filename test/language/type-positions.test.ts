@@ -70,10 +70,14 @@ const SITES: Record<Exclude<TypePosition, "other">, Site> = {
   "function-return": { agg: "function fy(): %T = n" },
   "create-param": { ctx: "workflow W { create(c: %T) { let x = X.create(n: 1) } }" },
   "create-return": { ctx: "workflow W { create(k: int): %T { return Ok { n: k } } }" },
-  "command-handler-param": { ctx: "commandHandler H(c: %T): int { return 1 }" },
+  "command-handler-param": {
+    ctx: "commandHandler H(c: %T): int { return 1 }",
+  },
   "command-handler-return": { ctx: "commandHandler H(c: Go): %T { return Ok { n: c.n } }" },
-  "query-handler-param": { ctx: "queryHandler H(c: %T): int { return 1 }" },
-  "query-handler-return": { ctx: "queryHandler H(c: int): %T { return Ok { n: c } }" },
+  "query-handler-param": { ctx: "queryHandler H(q: %T): int { return 1 }" },
+  "query-handler-return": {
+    ctx: "query H { c: int }  queryHandler H(q: H): %T { return Ok { n: q.c } }",
+  },
   "component-param": {
     outsideContext: true,
     sys: 'ui W { component Cp(f: %T) { body: Text { "x" } } page Home { route: "/" body: Text { "x" } } }',

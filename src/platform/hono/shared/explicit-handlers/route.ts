@@ -181,6 +181,8 @@ function emitPagedRunHandler(
   for (const b of bindings) {
     const local = DOMAIN_NAMES.ts.binding(b.param.name);
     if (b.record) {
+      // An empty record has nothing the read could take from it.
+      if (b.slots.length === 0) continue;
       const fields = b.slots
         .map((s) => {
           const value = wireToDomainExpr(wireRead(s), s.type, ctx);

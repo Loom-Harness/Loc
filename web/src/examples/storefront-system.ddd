@@ -181,12 +181,14 @@ system StorefrontSystem {
       criterion ByEmail(email: string) of Customer = this.email == email
       criterion WalletsByOwner(owner: Customer id) of Wallet = this.ownerId == owner
       criterion WalletsOpenByOwner(owner: Customer id) of Wallet = this.ownerId == owner && this.status == Open
-      queryHandler ListWalletsByOwner(owner: Customer id): Wallet[] {
-        let r = Wallet.all(WalletsByOwner(owner))
+      query ListWalletsByOwner { owner: Customer id }
+      queryHandler ListWalletsByOwner(q: ListWalletsByOwner): Wallet[] {
+        let r = Wallet.all(WalletsByOwner(q.owner))
         return r
       }
-      queryHandler ListWalletsOpenByOwner(owner: Customer id): Wallet[] {
-        let r = Wallet.all(WalletsOpenByOwner(owner))
+      query ListWalletsOpenByOwner { owner: Customer id }
+      queryHandler ListWalletsOpenByOwner(q: ListWalletsOpenByOwner): Wallet[] {
+        let r = Wallet.all(WalletsOpenByOwner(q.owner))
         return r
       }
 
@@ -213,8 +215,8 @@ system StorefrontSystem {
   // A criterion has no route of its own: the two owner-scoped reads the e2e
   // drives are routed queryHandlers over them.
   api StorefrontApi has routes(of: Storefront), getRoute(of: ByEmail) {
-    route GET "/wallets/by_owner/{owner}" -> Storefront.ListWalletsByOwner
-    route GET "/wallets/open_by_owner/{owner}" -> Storefront.ListWalletsOpenByOwner
+    route GET "/wallets/by_owner/{owner}" send Storefront.ListWalletsByOwner
+    route GET "/wallets/open_by_owner/{owner}" send Storefront.ListWalletsOpenByOwner
   }
 
   storage primary { type: postgres }

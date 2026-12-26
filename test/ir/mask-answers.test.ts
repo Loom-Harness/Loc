@@ -52,9 +52,9 @@ async function found(
 }
 
 const query = (returns: string, body: string, header = "") =>
-  `queryHandler Q(emp: Emp id): ${returns} ${header} { let e = Emp.get(emp)  ${body} }`;
+  `query Q { emp: Emp id }  queryHandler Q(q: Q): ${returns} ${header} { let e = Emp.get(q.emp)  ${body} }`;
 const command = (returns: string, body: string) =>
-  `commandHandler Q(emp: Emp id): ${returns} { let e = Emp.get(emp)  ${body} }`;
+  `command Q { emp: Emp id }  commandHandler Q(cmd: Q): ${returns} { let e = Emp.get(cmd.emp)  ${body} }`;
 
 describe("a declared error raised with `fail`", () => {
   const raise = (cost: string) =>
@@ -214,7 +214,7 @@ describe("an argument a rule names in its refusal", () => {
 
   it("is refused when it is computed from a masked field", async () => {
     const hits = await found(
-      `commandHandler Q(emp: Emp id) { let e = Emp.get(emp)  e.raise(e.pay) }`,
+      `command Q { emp: Emp id }  commandHandler Q(cmd: Q) { let e = Emp.get(cmd.emp)  e.raise(e.pay) }`,
       op,
     );
     expect(hits).toEqual([
@@ -227,8 +227,8 @@ describe("an argument a rule names in its refusal", () => {
 
   it("is refused behind a gate that judges another principal", async () => {
     const hits = await found(
-      `commandHandler Q(emp: Emp id) {
-        with currentUser = cause { let e = Emp.get(emp)  if ${HR} { e.raise(e.pay) } }
+      `command Q { emp: Emp id }  commandHandler Q(cmd: Q) {
+        with currentUser = cause { let e = Emp.get(cmd.emp)  if ${HR} { e.raise(e.pay) } }
       }`,
       op,
     );
@@ -237,11 +237,14 @@ describe("an argument a rule names in its refusal", () => {
 
   it("is admitted when it is not, or when the caller is held to the mask", async () => {
     expect(
-      await found(`commandHandler Q(emp: Emp id) { let e = Emp.get(emp)  e.raise(e.rate) }`, op),
+      await found(
+        `command Q { emp: Emp id }  commandHandler Q(cmd: Q) { let e = Emp.get(cmd.emp)  e.raise(e.rate) }`,
+        op,
+      ),
     ).toEqual([]);
     expect(
       await found(
-        `commandHandler Q(emp: Emp id) requires ${HR} { let e = Emp.get(emp)  e.raise(e.pay) }`,
+        `command Q { emp: Emp id }  commandHandler Q(cmd: Q) requires ${HR} { let e = Emp.get(cmd.emp)  e.raise(e.pay) }`,
         op,
       ),
     ).toEqual([]);
@@ -310,14 +313,14 @@ describe("a masked column of a projection's row", () => {
     );
   };
   const one = (type: string, answer: string, gate = "") =>
-    `queryHandler Q(desk: Desk id): ${type} ${gate} { let b = Overview.get(desk)  return ${answer} }`;
+    `query Q { desk: Desk id }  queryHandler Q(q: Q): ${type} ${gate} { let b = Overview.get(q.desk)  return ${answer} }`;
 
   it.each([
     ["taken off the row", one("int", "b.cost")],
     ["compared", one("bool", "b.cost > 5")],
     [
       "taken off a list",
-      "queryHandler Q(): int { let rows = Overview.all()  return rows.sum(b => b.cost) }",
+      "query Q { }  queryHandler Q(q: Q): int { let rows = Overview.all()  return rows.sum(b => b.cost) }",
     ],
   ])("is refused %s", async (_, handler) => {
     expect(await refusals(handler)).toEqual([

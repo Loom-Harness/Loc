@@ -69,7 +69,8 @@ system HandlerReadSources {
       // A GET request's list is one repeated key, a single value a list of one.
       query Tags { words: string[], sizes: int[] }
       queryHandler TagsHandler(q: Tags): int { return q.words.count * 100 + q.sizes.sum(n => n) }
-      queryHandler AmountsHandler(amounts: money[], ids: Product id[]): int { return amounts.count * 10 + ids.count }
+      query AmountsHandler { amounts: money[]  ids: Product id[] }
+      queryHandler AmountsHandler(q: AmountsHandler): int { return q.amounts.count * 10 + q.ids.count }
       query TotalOf { product: Product id }
       queryHandler TotalOfHandler(q: TotalOf): money { let r = Takings.get(q.product)  return r.total }
       query TotalAgain { product: Product id }
@@ -79,16 +80,16 @@ system HandlerReadSources {
     }
   }
   api ShopApi has routes(of: Shop) {
-    route GET "/catalog/full/{product}" -> Catalog.FullHandler
-    route GET "/catalog/full-again/{product}" -> Catalog.FullAgainHandler
-    route GET "/catalog/tag/{product}" -> Catalog.TagOfHandler
-    route GET "/catalog/takings/{product}" -> Catalog.TakingsOfHandler
-    route GET "/catalog/parts/{product}" -> Catalog.PartsOfHandler
-    route GET "/catalog/tags" -> Catalog.TagsHandler
-    route GET "/catalog/amounts" -> Catalog.AmountsHandler
-    route GET "/catalog/total/{product}" -> Catalog.TotalOfHandler
-    route GET "/catalog/total-again/{product}" -> Catalog.TotalAgainHandler
-    route GET "/catalog/due/{product}" -> Catalog.DueOfHandler
+    route GET "/catalog/full/{product}" send Catalog.Full
+    route GET "/catalog/full-again/{product}" send Catalog.FullAgain
+    route GET "/catalog/tag/{product}" send Catalog.TagOf
+    route GET "/catalog/takings/{product}" send Catalog.TakingsOf
+    route GET "/catalog/parts/{product}" send Catalog.PartsOf
+    route GET "/catalog/tags" send Catalog.Tags
+    route GET "/catalog/amounts" send Catalog.AmountsHandler
+    route GET "/catalog/total/{product}" send Catalog.TotalOf
+    route GET "/catalog/total-again/{product}" send Catalog.TotalAgain
+    route GET "/catalog/due/{product}" send Catalog.DueOf
   }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }

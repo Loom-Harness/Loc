@@ -20,11 +20,12 @@ system ExternCaller {
           shipped := true
         }
       }
-      commandHandler Put(item: string, how: string): Parcel id extern requires currentUser.id != "";
+      command Put { item: string  how: string }
+      commandHandler Put(cmd: Put): Parcel id extern requires currentUser.id != "";
     }
   }
   api PostApi has routes(of: Core) {
-    route POST "/put" -> Post.Put
+    route POST "/put" send Post.Put
   }
   storage pg { type: postgres }
   resource directoryState { for: Directory, kind: state, use: pg }

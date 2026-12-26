@@ -750,6 +750,18 @@ const __twoWriterProbe = async (dispatch) => {
   });
 };
 
+// The instance command \`raw\` calls (\`/api/<rows>/<id>/<op>\`), on an id no row
+// has, or null.  The middle segment must be an id: a handler's route may have
+// any text there (\`/invoices/remind/{email}\`).
+const __absentCommandUrl = (raw) => {
+  let u;
+  try { u = new URL(raw); } catch { return null; }
+  const m = /^(\\/api\\/[^/]+)\\/([^/]+)\\/([^/]+)$/.exec(u.pathname);
+  if (!m || m[1] === "/api/workflows" || m[1] === "/api/projections") return null;
+  const absent = __absentKey(m[2]);
+  return absent === "__loom_absent" ? null : u.origin + m[1] + "/" + absent + "/" + m[3];
+};
+
 // ── the empty-command-body probes (RS-39) ──────────────────────────────────
 // An emitted suite calls a parameterless command (\`operation confirm()\`, a
 // workflow started with no input) with the body \`{}\` — so no recording ever
@@ -758,7 +770,7 @@ const __twoWriterProbe = async (dispatch) => {
 // for a body the action never read) with every golden green.
 //
 // The target is the FIRST instance command (\`/api/<aggs>/<id>/<op>\`) the tier
-// itself POSTed \`{}\` to and got a 2xx — evidence the route is served and
+// itself POSTed \`{}\` to and got a 2xx, and that refuses an absent id — evidence the route is served and
 // takes nothing — re-requested three ways AGAINST AN ABSENT ID: with no body
 // and no Content-Type, with \`Content-Type: application/json\` and zero bytes,
 // and with \`{}\` under a foreign media type.  The body is judged before the row
@@ -771,18 +783,21 @@ const __twoWriterProbe = async (dispatch) => {
 // every leg fires the same probes and the recordings keep the same length.
 // Fired LAST in this function, so it only appends trailing ordinals.
 const __emptyCommandBodyProbes = async (dispatch) => {
-  for (let i = 0; i < __wire.length; i++) {
+  // A handler's route can answer an id with no row (an archive of whatever the
+  // bin holds), so the probe goes on to the next route until one refuses.
+  const tried = new Set();
+  const requests = __wire.length;
+  for (let i = 0; i < requests; i++) {
     const e = __wire[i];
     if (e.method !== "POST" || e.status < 200 || e.status >= 300 || __bodies[i] !== "{}") continue;
-    let u;
-    try { u = new URL(__urls[i]); } catch { continue; }
-    const m = /^(\\/api\\/[^/]+)\\/([^/]+)\\/([^/]+)$/.exec(u.pathname);
-    if (!m || m[1] === "/api/workflows" || m[1] === "/api/projections") continue;
-    const url = u.origin + m[1] + "/" + __absentKey(m[2]) + "/" + m[3];
+    const url = __absentCommandUrl(__urls[i]);
+    if (!url || tried.has(url)) continue;
+    tried.add(url);
+    const bare = __wire.length;
     await dispatch({ method: "POST", url, headers: { ...__authHeaders } });
     await dispatch({ method: "POST", url, headers: { ...__authHeaders, "content-type": "application/json" }, body: "" });
     await dispatch({ method: "POST", url, headers: { ...__authHeaders, "content-type": "text/plain" }, body: "{}" });
-    break;
+    if (__wire[bare].status >= 400) break;
   }
   // The missing-parameter probe: the first instance command the tier sent a
   // ONE-key body to, re-sent \`{}\` against an absent id.  A required parameter
@@ -798,11 +813,8 @@ const __emptyCommandBodyProbes = async (dispatch) => {
     let sent;
     try { sent = JSON.parse(__bodies[i] ?? ""); } catch { continue; }
     if (sent === null || typeof sent !== "object" || Array.isArray(sent) || Object.keys(sent).length !== 1) continue;
-    let u;
-    try { u = new URL(__urls[i]); } catch { continue; }
-    const m = /^(\\/api\\/[^/]+)\\/([^/]+)\\/([^/]+)$/.exec(u.pathname);
-    if (!m || m[1] === "/api/workflows" || m[1] === "/api/projections") continue;
-    const url = u.origin + m[1] + "/" + __absentKey(m[2]) + "/" + m[3];
+    const url = __absentCommandUrl(__urls[i]);
+    if (!url) continue;
     await dispatch({ method: "POST", url, headers: { ...__authHeaders, "content-type": "application/json" }, body: "{}" });
     return;
   }

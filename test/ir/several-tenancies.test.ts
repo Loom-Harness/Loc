@@ -246,7 +246,7 @@ describe("what may not cross", () => {
       edit(
         BOTH,
         "api LabApi has routes(of: Labs)",
-        'api LabApi has routes(of: Labs) { route GET "/visits" -> Visits.ListVisits }',
+        'api LabApi has routes(of: Labs) { route GET "/visits" send Visits.ListVisits }',
       ),
     );
     expect(said).toContain("loom.tenancy-deployable-several: api 'LabApi'");

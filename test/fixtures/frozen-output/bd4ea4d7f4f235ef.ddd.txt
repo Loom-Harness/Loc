@@ -40,19 +40,21 @@ system NullableLoad {
         }
       }
 
-      queryHandler CodeStatus(c: string): string {
-        let o = Order.find(ByCode(c))
+      query CodeStatus { c: string }
+      queryHandler CodeStatus(q: CodeStatus): string {
+        let o = Order.find(ByCode(q.c))
         return o != null ? o.status : "missing"
       }
-      queryHandler ServiceStatus(c: string): string {
-        let s = Lookup.status(c)
+      query ServiceStatus { c: string }
+      queryHandler ServiceStatus(q: ServiceStatus): string {
+        let s = Lookup.status(q.c)
         return s
       }
     }
   }
   api A has routes(of: D), getRoute(of: ByCode) {
-    route GET "/status/{c}" -> Shop.CodeStatus
-    route GET "/service-status/{c}" -> Shop.ServiceStatus
+    route GET "/status/{c}" send Shop.CodeStatus
+    route GET "/service-status/{c}" send Shop.ServiceStatus
   }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }

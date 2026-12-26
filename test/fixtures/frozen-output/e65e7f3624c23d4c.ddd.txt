@@ -4,12 +4,14 @@ system Fixture {
   context Sales has handlers {
     aggregate Customer is optimisticallyConcurrent { active: bool  region: string  name: string  unique (name) }
     criterion InRegion(rgn: string) of Customer = region == rgn
-    queryHandler firstInRegion(rgn: string): Customer? {
-      let c = Customer.find(InRegion(rgn))
+    query FirstInRegion { rgn: string }
+    queryHandler firstInRegion(q: FirstInRegion): Customer? {
+      let c = Customer.find(InRegion(q.rgn))
       return c
     }
-    queryHandler byName(name: string): Customer? {
-      let c = Customer.findBy(name: name)
+    query ByName { name: string }
+    queryHandler byName(q: ByName): Customer? {
+      let c = Customer.findBy(name: q.name)
       return c
     }
   }

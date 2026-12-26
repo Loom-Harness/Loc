@@ -52,15 +52,18 @@ system Ports {
       workflow remind {
         create(to: string) { mail.send(to, "Reminder", "Your invoice is due") }
       }
-      commandHandler Notify(to: string): int {
-        mail.send(to, "Notice", "Your card was charged")
+      command Notify { to: string }
+      commandHandler Notify(cmd: Notify): int {
+        mail.send(cmd.to, "Notice", "Your card was charged")
         return 1
       }
-      queryHandler ChargesMade(): int {
+      query ChargesMade { }
+      queryHandler ChargesMade(q: ChargesMade): int {
         let made = PaymentGateway.charges()
         return made
       }
-      queryHandler ChargeCalls(): int {
+      query ChargeCalls { }
+      queryHandler ChargeCalls(q: ChargeCalls): int {
         let calls = PaymentGateway.calls()
         return calls
       }
@@ -83,9 +86,9 @@ system Ports {
     httpStatus CardDeclined -> 402
     route POST "/pay" send Billing.PayCharge
     route POST "/pay-by-hand" send Billing.HandPay
-    route POST "/notify" -> Billing.Notify
-    route GET "/charges-made" -> Billing.ChargesMade
-    route GET "/charge-calls" -> Billing.ChargeCalls
+    route POST "/notify" send Billing.Notify
+    route GET "/charges-made" send Billing.ChargesMade
+    route GET "/charge-calls" send Billing.ChargeCalls
   }
   storage pg { type: postgres }
   storage mailServer { type: smtp, config: { from: "no-reply@ports.test" } }

@@ -348,39 +348,26 @@
     {
       "seq": 28,
       "method": "POST",
-      "path": "/api/items/{id}/archive",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/archive",
-        "params": {
-          "type": "Stock.Item"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
+      "path": "/api/bins/{id}/archive",
+      "status": 204,
+      "body": ""
     },
     {
       "seq": 29,
       "method": "POST",
-      "path": "/api/items/{id}/archive",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Item {id} not found",
-        "instance": "/api/items/{id}/archive",
-        "params": {
-          "type": "Stock.Item"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
+      "path": "/api/bins/{id}/archive",
+      "status": 204,
+      "body": ""
     },
     {
       "seq": 30,
+      "method": "POST",
+      "path": "/api/bins/{id}/archive",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 31,
       "method": "POST",
       "path": "/api/items/{id}/archive",
       "status": 404,
@@ -397,7 +384,41 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/items/{id}/archive",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/archive",
+        "params": {
+          "type": "Stock.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/items/{id}/archive",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/archive",
+        "params": {
+          "type": "Stock.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
       "method": "POST",
       "path": "/api/bins/{id}/update",
       "status": 404,

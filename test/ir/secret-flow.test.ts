@@ -50,10 +50,10 @@ async function diagnostics(context: string, members?: string, beside?: string) {
 const codes = async (context: string, members?: string) =>
   (await diagnostics(context, members)).map((d) => d.code);
 
-const Q = (body: string, type: string, params = "a: Acct id, p: string") =>
-  `queryHandler Q(${params}): ${type} { let e = Acct.get(a)  ${body} }`;
+const Q = (body: string, type: string) =>
+  `query Q { a: Acct id  p: string }  queryHandler Q(q: Q): ${type} { let e = Acct.get(q.a)  ${body} }`;
 const READ = (read: string, type = "Acct?") =>
-  `queryHandler Q(h: string): ${type} { let r = ${read}  return r }`;
+  `query Q { h: string }  queryHandler Q(q: Q): ${type} { let r = ${read}  return r }`;
 
 /** Each exit, once in clear and once accepted. */
 const EXITS: [string, string, string, string, string][] = [
@@ -134,11 +134,11 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
       Q("return e.pins.first().code", "string"),
       Q("return exposed(e.pins.first().code)", "string"),
     ],
-    ["a guess", Q("return e.hash == p", "bool"), Q("return exposed(e.hash == p)", "bool")],
+    ["a guess", Q("return e.hash == q.p", "bool"), Q("return exposed(e.hash == q.p)", "bool")],
     [
       "a branch on it",
-      Q(`return e.hash == p ? "a" : "b"`, "string"),
-      Q(`return exposed(e.hash == p) ? "a" : "b"`, "string"),
+      Q(`return e.hash == q.p ? "a" : "b"`, "string"),
+      Q(`return exposed(e.hash == q.p) ? "a" : "b"`, "string"),
     ],
     [
       "a port",
@@ -170,7 +170,7 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
       "retrieval C(h: string) of Acct { where hash == h }",
       "retrieval C(h: string) of Acct { where exposed(hash == h) }",
     ],
-    ["a key read", READ("Acct.findBy(hash: h)"), READ("Acct.findBy(hash: exposed(h))")],
+    ["a key read", READ("Acct.findBy(hash: q.h)"), READ("Acct.findBy(hash: exposed(q.h))")],
   ])("%s", async (_, refused, accepted) => {
     const hits = await diagnostics(refused);
     expect(hits.map((d) => d.code)).toEqual(["loom.mask-flow"]);
@@ -207,7 +207,8 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
       projection B keyed by a { a: Acct id  last: string ${last}  on(r: Reset) { last := r.h } } ${more}`;
     expect(await codes(board(""), emit)).toEqual(["loom.mask-flow"]);
     expect(await codes(board("secret"), emit)).toEqual([]);
-    const off = "queryHandler Q(a: Acct id): string { let b = B.get(a)  return b.last }";
+    const off =
+      "query Q { a: Acct id }  queryHandler Q(q: Q): string { let b = B.get(q.a)  return b.last }";
     expect(await codes(board("secret", off), emit)).toEqual(["loom.mask-flow"]);
     const over = "projection R { h: string  from B as b  select h = b.last }";
     expect(await codes(board("secret", over), emit)).toEqual(["loom.mask-flow"]);
@@ -236,7 +237,7 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
   it("a rule of a called operation that names its argument", async () => {
     const op = `operation use(p: string) { precondition fits: p != name }`;
     const hits = await diagnostics(
-      "commandHandler Go(a: Acct id) { let e = Acct.get(a)  e.use(e.hash) }",
+      "command Go { a: Acct id }  commandHandler Go(cmd: Go) { let e = Acct.get(cmd.a)  e.use(e.hash) }",
       op,
     );
     expect(hits.map((d) => d.message)).toEqual([
@@ -287,7 +288,7 @@ describe("what a `secret` may be used for without a word", () => {
     [
       "the choice of a declared error",
       "error Wrong { why: string } " +
-        Q(`if e.hash != p { fail Wrong { why: "no" } }  return e.name`, "string or Wrong"),
+        Q(`if e.hash != q.p { fail Wrong { why: "no" } }  return e.name`, "string or Wrong"),
       "",
     ],
     ["an invariant", "", "invariant longEnough: hash.length > 3"],

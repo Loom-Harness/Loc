@@ -253,7 +253,6 @@ export const COVERED_ELSEWHERE: readonly string[] = [
   "loom.retrieval-loads-unsupported",
   "loom.retrieval-sort-unknown-field",
   "loom.retrieval-where-not-queryable",
-  "loom.route-handler-unresolved",
   "loom.scaffold-unexpanded",
   "loom.seed-duplicate-field",
   "loom.seed-foreign-aggregate",

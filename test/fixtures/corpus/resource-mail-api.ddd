@@ -39,15 +39,16 @@ system ResourceMailApi {
       }
 
       // command leg: a POST carrying a body, then a mail.
-      commandHandler Ping(email: string): int {
-        crm.post("/pings", email)
-        mail.send(email, "Ping", "Pinged " + email + ".")
+      command Ping { email: string }
+      commandHandler Ping(cmd: Ping): int {
+        crm.post("/pings", cmd.email)
+        mail.send(cmd.email, "Ping", "Pinged " + cmd.email + ".")
         return 1
       }
     }
   }
   api A has routes(of: D) {
-    route POST "/ping/{email}" -> Sales.Ping
+    route POST "/ping/{email}" send Sales.Ping
   }
   storage pg { type: postgres }
   storage crmApi { type: restApi, config: { baseUrl: "http://crm:9000" } }

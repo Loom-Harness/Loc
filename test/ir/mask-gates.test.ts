@@ -145,46 +145,59 @@ async function gated(shape: Shape): Promise<boolean> {
 
 describe("mask read gate", () => {
   it.each([
-    ["a criterion", `${RICH}  queryHandler H(m: int): P[] { let r = P.all(Rich(m))  return r }`],
+    [
+      "a criterion",
+      `${RICH}  query H { m: int }  queryHandler H(q: H): P[] { let r = P.all(Rich(q.m))  return r }`,
+    ],
     [
       "a criterion inside another",
       `${RICH}  criterion Both(m: int) of P = Rich(m) && this.name != ""
-       queryHandler H(m: int): P[] { let r = P.all(Both(m))  return r }`,
+       query H { m: int }
+       queryHandler H(q: H): P[] { let r = P.all(Both(q.m))  return r }`,
     ],
-    ["a sort", `${NAMED}  queryHandler H(): P[] { let r = P.all(Named(), sort: [pay])  return r }`],
+    [
+      "a sort",
+      `${NAMED}  query H { }  queryHandler H(q: H): P[] { let r = P.all(Named(), sort: [pay])  return r }`,
+    ],
     [
       "a sort by a contained part's field",
-      `${NAMED}  queryHandler H(): P[] { let r = P.all(Named(), sort: [lines[].cost])  return r }`,
+      `${NAMED}  query H { }  queryHandler H(q: H): P[] { let r = P.all(Named(), sort: [lines[].cost])  return r }`,
     ],
     [
       "a reading service",
-      `${SERVICE}  queryHandler H(m: int): bool { let b = Look.any(m)  return b }`,
+      `${SERVICE}  query H { m: int }  queryHandler H(q: H): bool { let b = Look.any(q.m)  return b }`,
     ],
     [
       "a reading service it answers directly",
-      `${SERVICE}  queryHandler H(m: int): bool { return Look.any(m) }`,
+      `${SERVICE}  query H { m: int }  queryHandler H(q: H): bool { return Look.any(q.m) }`,
     ],
     [
       "a service that calls a reading one",
       `${SERVICE}  domainService Ask { operation any(m: int): bool { return Look.any(m) } }
-       queryHandler H(m: int): bool { return Ask.any(m) }`,
+       query H { m: int }
+       queryHandler H(q: H): bool { return Ask.any(q.m) }`,
     ],
     [
       "an `exists` over the masked aggregate",
       `aggregate Q has crud { name: string  boss: P id }  ${BY_PAY}
-       queryHandler H(m: int): Q[] { let r = Q.all(Held(m))  return r }`,
+       query H { m: int }
+       queryHandler H(q: H): Q[] { let r = Q.all(Held(q.m))  return r }`,
     ],
   ])("a read shaped by a masked field through %s is gated", async (_, ctx) => {
     expect(await gated({ ctx })).toBe(true);
   });
 
   it.each([
-    ["a clear criterion", `${NAMED}  queryHandler H(): P[] { let r = P.all(Named())  return r }`],
+    [
+      "a clear criterion",
+      `${NAMED}  query H { }  queryHandler H(q: H): P[] { let r = P.all(Named())  return r }`,
+    ],
     [
       "an `exists` that reads no masked field",
       `aggregate Q has crud { name: string  boss: P id }
        criterion Held() of Q = exists P as p where p.id == this.boss && p.name != ""
-       queryHandler H(): Q[] { let r = Q.all(Held())  return r }`,
+       query H { }
+       queryHandler H(q: H): Q[] { let r = Q.all(Held())  return r }`,
     ],
   ])("%s is not", async (_, ctx) => {
     expect(await gated({ ctx })).toBe(false);
@@ -193,7 +206,8 @@ describe("mask read gate", () => {
   it("an `exists` runs the filter of the aggregate it reads", async () => {
     const ctx = `aggregate Q has crud { name: string  boss: P id }
       criterion Held() of Q = exists P as p where p.id == this.boss
-      queryHandler H(): Q[] { let r = Q.all(Held())  return r }`;
+      query H { }
+      queryHandler H(q: H): Q[] { let r = Q.all(Held())  return r }`;
     expect(await gated({ ctx, agg: "filter this.pay > 10" })).toBe(true);
     expect(await gated({ ctx, agg: "filter this.draft > 10" })).toBe(false);
   });
@@ -201,7 +215,8 @@ describe("mask read gate", () => {
   it("an `exists` over another context's aggregate is gated too", async () => {
     const ctx = `aggregate Q has crud { name: string }
       criterion Held(m: int) of Q = exists Far as f where f.name == this.name && f.pay > m
-      queryHandler H(m: int): Q[] { let r = Q.all(Held(m))  return r }`;
+      query H { m: int }
+      queryHandler H(q: H): Q[] { let r = Q.all(Held(q.m))  return r }`;
     const beside = `context D has handlers {
       aggregate Far has crud { name: string  pay: int mask unless currentUser.role == hr }
     }`;
@@ -279,7 +294,8 @@ describe("two aggregates of one name", () => {
   it("gates a read by the one its `exists` reads", async () => {
     const ctx = `aggregate Q has crud { name: string }
       criterion Held(m: int) of Q = exists Far as f where f.name == this.name && f.pay == m
-      queryHandler H(m: int): Q[] { let r = Q.all(Held(m))  return r }`;
+      query H { m: int }
+      queryHandler H(q: H): Q[] { let r = Q.all(Held(q.m))  return r }`;
     expect(await gated({ ctx, beside })).toBe(true);
   });
 

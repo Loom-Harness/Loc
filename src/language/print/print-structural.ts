@@ -491,15 +491,9 @@ function printApi(node: Api): string {
   if (node.urlStyle) items.push(`urlStyle: ${node.urlStyle}`);
   for (const s of node.statuses ?? []) items.push(`httpStatus ${s.error} -> ${s.code}`);
   // Explicit transport bindings (unfoldable-api-derivation.md, Layer 4):
-  //   route POST "/orders" -> Ordering.PlaceOrder
+  //   route POST "/orders" send Ordering.PlaceOrder
   for (const r of node.routes ?? []) {
-    if (r.target) {
-      items.push(
-        `route ${r.method} ${JSON.stringify(r.path)} -> ${r.target.context.$refText}.${r.target.handler}`,
-      );
-      continue;
-    }
-    const sends = r.sends!;
+    const sends = r.sends;
     const binds = r.binds.map(
       (b) =>
         `${b.field}: ${b.rawBody ? "raw body" : `${b.source} ${JSON.stringify(b.wire ?? "")}`}`,

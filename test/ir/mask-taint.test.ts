@@ -132,12 +132,14 @@ describe("visibility taint — read sinks", () => {
       sys(
         "",
         `criterion BySsn(s: string) of P = this.ssn == s
-      queryHandler GetBySsn(s: string): P {
-        if let p = P.find(BySsn(s)) { return p } else { notFound }
+      query GetBySsn { s: string }
+      queryHandler GetBySsn(q: GetBySsn): P {
+        if let p = P.find(BySsn(q.s)) { return p } else { notFound }
       }
       criterion ByName(n: string) of P = this.name == n
-      queryHandler GetByName(n: string): P {
-        if let p = P.find(ByName(n)) { return p } else { notFound }
+      query GetByName { n: string }
+      queryHandler GetByName(q: GetByName): P {
+        if let p = P.find(ByName(q.n)) { return p } else { notFound }
       }`,
       ),
     );
@@ -173,11 +175,13 @@ describe("visibility taint — read sinks", () => {
       domainService Lookup {
         operation known(s: string): bool { return P.find(BySsn(s)) != null }
       }
-      queryHandler Known(s: string): bool {
-        let k = Lookup.known(s)
+      query Known { s: string }
+      queryHandler Known(q: Known): bool {
+        let k = Lookup.known(q.s)
         return k
       }
-      queryHandler Direct(s: string): bool { return Lookup.known(s) }`,
+      query Direct { s: string }
+      queryHandler Direct(q: Direct): bool { return Lookup.known(q.s) }`,
       ),
     );
     const h = ctx.queryHandlers!.find((x) => x.name === "Known")!;
@@ -191,8 +195,9 @@ describe("visibility taint — read sinks", () => {
       sys(
         "",
         `criterion Both(s: string, n: decimal) of P = this.ssn == s && this.salary > n
-      queryHandler GetBoth(s: string, n: decimal): P {
-        if let p = P.find(Both(s, n)) { return p } else { notFound }
+      query GetBoth { s: string  n: decimal }
+      queryHandler GetBoth(q: GetBoth): P {
+        if let p = P.find(Both(q.s, q.n)) { return p } else { notFound }
       }`,
       ),
     );
@@ -575,7 +580,8 @@ describe("visibility taint — contained part fields", () => {
         "",
         "",
         `criterion HasInternal() of T = this.comments.any(c => c.internal)
-      queryHandler Flagged(): T {
+      query Flagged { }
+      queryHandler Flagged(q: Flagged): T {
         if let t = T.find(HasInternal()) { return t } else { notFound }
       }`,
       ),

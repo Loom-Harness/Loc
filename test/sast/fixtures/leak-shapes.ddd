@@ -36,8 +36,9 @@ system LeakShapes {
 
       criterion SecretsByCode(c: string) of Secret = this.code == c
       // F2-ADP-1: `ignoring *` on a `policy { deny }` aggregate must keep the deny.
-      queryHandler GetSecretEverything(c: string): Secret {
-        if let x = Secret.find(SecretsByCode(c)) ignoring * {
+      query GetSecretEverything { c: string }
+      queryHandler GetSecretEverything(q: GetSecretEverything): Secret {
+        if let x = Secret.find(SecretsByCode(q.c)) ignoring * {
           return x
         } else {
           notFound "not_found"
@@ -46,8 +47,9 @@ system LeakShapes {
 
       criterion OrdersByCode(c: string) of Order = this.code == c
       // No deny on Order: `ignoring *` may lift every filter.
-      queryHandler GetOrderAllTenants(c: string): Order {
-        if let x = Order.find(OrdersByCode(c)) ignoring * {
+      query GetOrderAllTenants { c: string }
+      queryHandler GetOrderAllTenants(q: GetOrderAllTenants): Order {
+        if let x = Order.find(OrdersByCode(q.c)) ignoring * {
           return x
         } else {
           notFound "not_found"
@@ -80,8 +82,8 @@ system LeakShapes {
   }
 
   api VaultApi has routes(of: Vault) {
-    route GET "/secrets/everything" -> Store.GetSecretEverything
-    route GET "/orders/all_tenants" -> Store.GetOrderAllTenants
+    route GET "/secrets/everything" send Store.GetSecretEverything
+    route GET "/orders/all_tenants" send Store.GetOrderAllTenants
   }
   storage db { type: postgres }
   resource st { for: Store, kind: state, use: db }

@@ -69,8 +69,10 @@ system FileAccess {
       // each raise it themselves.
       event Kept is tenantOwned { rel: Rel id  file: File }
       workflow keep { create(rel: Rel id, file: File) { emit Kept { rel: rel, file: file } } }
-      commandHandler KeepIt(rel: Rel id, file: File) { emit Kept { rel: rel, file: file } }
-      commandHandler KeepByHand(rel: Rel id, file: File) extern;
+      command KeepIt { rel: Rel id  file: File }
+      commandHandler KeepIt(cmd: KeepIt) { emit Kept { rel: cmd.rel, file: cmd.file } }
+      command KeepByHand { rel: Rel id  file: File }
+      commandHandler KeepByHand(cmd: KeepByHand) extern;
       projection KeptFile keyed by rel {
         rel: Rel id
         file: File?
@@ -91,8 +93,8 @@ system FileAccess {
     }
   }
   api WorkApi has routes(of: Core) {
-    route POST "/keep_it" -> Work.KeepIt
-    route POST "/keep_by_hand" -> Work.KeepByHand
+    route POST "/keep_it" send Work.KeepIt
+    route POST "/keep_by_hand" send Work.KeepByHand
   }
   storage pg { type: postgres }
   storage uploads { type: localDisk }

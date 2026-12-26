@@ -21,20 +21,22 @@ system ImplicitFindFilter {
       }
       criterion ByReference(reference: string) of WorkOrder = this.reference == reference
       criterion WorkOrdersByRegionAndRef(region: string, reference: string) of WorkOrder = this.region == region && this.reference == reference
-      queryHandler ListWorkOrdersByRegionAndRef(region: string, reference: string): WorkOrder[] {
-        let r = WorkOrder.all(WorkOrdersByRegionAndRef(region, reference))
+      query ListWorkOrdersByRegionAndRef { region: string  reference: string }
+      queryHandler ListWorkOrdersByRegionAndRef(q: ListWorkOrdersByRegionAndRef): WorkOrder[] {
+        let r = WorkOrder.all(WorkOrdersByRegionAndRef(q.region, q.reference))
         return r
       }
       criterion WorkOrdersInRegion(region: string) of WorkOrder = this.region == region
-      queryHandler ListWorkOrdersInRegion(region: string): WorkOrder paged {
-        let r = WorkOrder.all(WorkOrdersInRegion(region))
+      query ListWorkOrdersInRegion { region: string }
+      queryHandler ListWorkOrdersInRegion(q: ListWorkOrdersInRegion): WorkOrder paged {
+        let r = WorkOrder.all(WorkOrdersInRegion(q.region))
         return r
       }
     }
   }
   api WorkApi has routes(of: Ops), getRoute(of: ByReference) {
-    route GET "/work_orders/by_region_and_ref/{region}/{reference}" -> Work.ListWorkOrdersByRegionAndRef
-    route GET "/work_orders/in_region/{region}" -> Work.ListWorkOrdersInRegion
+    route GET "/work_orders/by_region_and_ref/{region}/{reference}" send Work.ListWorkOrdersByRegionAndRef
+    route GET "/work_orders/in_region/{region}" send Work.ListWorkOrdersInRegion
   }
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }

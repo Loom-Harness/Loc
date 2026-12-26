@@ -94,8 +94,8 @@ describe("statement match — lowering", () => {
 
   it("a handler arm that mutates its binding saves it at the arm's end, not at exit", async () => {
     const ctx = await context(
-      CTX(`commandHandler Close(aId: A id) {
-             let found = A.find(aId)
+      CTX(`command Close { aId: A id }  commandHandler Close(cmd: Close) {
+             let found = A.find(cmd.aId)
              match found {
                A x => { x.touch() }
                else => { notFound }
@@ -117,9 +117,10 @@ describe("statement match — lowering", () => {
       CTX(`domainService Vet {
              operation judge(code: string): string or NF { return code }
            }
-           commandHandler Mark(aId: A id, code: string) {
-             let a = A.get(aId)
-             let v = Vet.judge(code)
+           command Mark { aId: A id  code: string }
+           commandHandler Mark(cmd: Mark) {
+             let a = A.get(cmd.aId)
+             let v = Vet.judge(cmd.code)
              match v {
                string s => { a.touch() }
                NF e => { }

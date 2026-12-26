@@ -133,17 +133,21 @@ const LEAK_SHAPES = `system LeakShapes {
 
       criterion OrdersAllTenants(c: string) of Order = this.code == c
 
-      queryHandler Everything(c: string): Secret {
-        if let x = Secret.find(SecretsEverything(c)) ignoring * { return x } else { notFound "not_found" }
+      query Everything { c: string }
+      queryHandler Everything(q: Everything): Secret {
+        if let x = Secret.find(SecretsEverything(q.c)) ignoring * { return x } else { notFound "not_found" }
       }
-      queryHandler ByCode(c: string): Secret {
-        if let x = Secret.find(SecretsByCode(c)) { return x } else { notFound "not_found" }
+      query ByCode { c: string }
+      queryHandler ByCode(q: ByCode): Secret {
+        if let x = Secret.find(SecretsByCode(q.c)) { return x } else { notFound "not_found" }
       }
-      queryHandler AnyTenant(c: string): Secret {
-        if let x = Secret.find(SecretsAnyTenant(c)) ignoring tenantOwned { return x } else { notFound "not_found" }
+      query AnyTenant { c: string }
+      queryHandler AnyTenant(q: AnyTenant): Secret {
+        if let x = Secret.find(SecretsAnyTenant(q.c)) ignoring tenantOwned { return x } else { notFound "not_found" }
       }
-      queryHandler AllTenants(c: string): Order {
-        if let x = Order.find(OrdersAllTenants(c)) ignoring tenantOwned { return x } else { notFound "not_found" }
+      query AllTenants { c: string }
+      queryHandler AllTenants(q: AllTenants): Order {
+        if let x = Order.find(OrdersAllTenants(q.c)) ignoring tenantOwned { return x } else { notFound "not_found" }
       }
 
       projection OrderVolume {
@@ -184,10 +188,10 @@ const LEAK_SHAPES = `system LeakShapes {
 
   // Every handler is served, so each widened read is one a request reaches.
   api VaultApi has routes(of: Vault) {
-    route GET "/vault/everything/{c}" -> Store.Everything
-    route GET "/vault/by-code/{c}" -> Store.ByCode
-    route GET "/vault/any-tenant/{c}" -> Store.AnyTenant
-    route GET "/vault/all-tenants/{c}" -> Store.AllTenants
+    route GET "/vault/everything/{c}" send Store.Everything
+    route GET "/vault/by-code/{c}" send Store.ByCode
+    route GET "/vault/any-tenant/{c}" send Store.AnyTenant
+    route GET "/vault/all-tenants/{c}" send Store.AllTenants
   }
   storage primary { type: postgres }
   resource storeState { for: Store, kind: state, use: primary }
@@ -233,8 +237,9 @@ const GATE_SHAPES = `system GateShapes {
         where t.open == true
         select total = count()
       }
-      commandHandler Stamp(text: string): string requires currentUser.role == stamper {
-        return text
+      command Stamp { text: string }
+      commandHandler Stamp(cmd: Stamp): string requires currentUser.role == stamper {
+        return cmd.text
       }
       workflow Escalation requires currentUser.role == supervisor {
         ticketId: Ticket id
@@ -247,7 +252,7 @@ const GATE_SHAPES = `system GateShapes {
     }
   }
   api DeskApi has routes(of: Desk) {
-    route POST "/stamp/{text}" -> Support.Stamp
+    route POST "/stamp/{text}" send Support.Stamp
   }
   storage pg { type: postgres }
   resource st { for: Support, kind: state, use: pg }
@@ -1171,7 +1176,7 @@ const PLANNED_REFUSALS: readonly (readonly [
   [
     "whose row a tenant block writes",
     "cross-tenant-write",
-    /desk-api\/routes\.ts$/,
+    /desk\/dispatch\.ts$/,
     /tenantId\) !== /,
   ],
   [

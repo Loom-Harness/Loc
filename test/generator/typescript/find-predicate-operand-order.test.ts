@@ -92,7 +92,8 @@ function criterionReads(criteria: Record<string, string>): string {
     .map(
       ([name, where]) => `
         criterion ${name} of Item = ${where}
-        queryHandler List${name}(): Item[] {
+        query List${name} { }
+        queryHandler List${name}(q: List${name}): Item[] {
           let r = Item.all(${name}())
           return r
         }`,
@@ -211,7 +212,8 @@ const POSITIONS = `
         retrieval Bulk() of Item {
           where 500 <= this.qty
         }
-        queryHandler ListCheap(): Item[] {
+        query ListCheap { }
+        queryHandler ListCheap(q: ListCheap): Item[] {
           let r = Item.all(Cheap())
           return r
         }

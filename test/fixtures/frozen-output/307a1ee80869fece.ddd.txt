@@ -7,8 +7,9 @@ system PG {
         grade: Grade
       }
       criterion ByGrade(grade: Grade) of Widget = this.grade == grade
-      queryHandler FirstByGrade(grade: Grade): Widget? {
-        let w = Widget.find(ByGrade(grade))
+      query FirstByGrade { grade: Grade }
+      queryHandler FirstByGrade(q: FirstByGrade): Widget? {
+        let w = Widget.find(ByGrade(q.grade))
         return w
       }
     }

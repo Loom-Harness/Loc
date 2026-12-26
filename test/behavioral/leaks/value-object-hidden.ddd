@@ -24,13 +24,15 @@ system LeakValueObjectHidden {
         operation boxed(): Box or Refused { return Box { contact: contact } }
       }
 
-      queryHandler One(account: Account id): Contact { let a = Account.get(account) return a.contact }
-      queryHandler Boxed(account: Account id): Box { let a = Account.get(account) return Box { contact: a.contact } }
+      query One { account: Account id }
+      queryHandler One(q: One): Contact { let a = Account.get(q.account) return a.contact }
+      query Boxed { account: Account id }
+      queryHandler Boxed(q: Boxed): Box { let a = Account.get(q.account) return Box { contact: a.contact } }
     }
   }
   api WorkApi has routes(of: Core) {
-    route GET "/exits/one/{account}" -> Work.One
-    route GET "/exits/boxed/{account}" -> Work.Boxed
+    route GET "/exits/one/{account}" send Work.One
+    route GET "/exits/boxed/{account}" send Work.Boxed
   }
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }

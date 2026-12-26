@@ -59,24 +59,27 @@ system RP {
           return Account.find(AccountsByHolder(holder)) == null && Ledger.find(LedgersByCode(code)) == null
         }
       }
-      queryHandler CheckHolder(holder: string): bool {
-        let free = Registration.isHolderFree(holder)
+      query CheckHolder { holder: string }
+      queryHandler CheckHolder(q: CheckHolder): bool {
+        let free = Registration.isHolderFree(q.holder)
         return free
       }
-      queryHandler CheckBoth(holder: string, code: string): bool {
-        let free = Audit.bothFree(holder, code)
+      query CheckBoth { holder: string  code: string }
+      queryHandler CheckBoth(q: CheckBoth): bool {
+        let free = Audit.bothFree(q.holder, q.code)
         return free
       }
-      queryHandler QuoteFee(amount: int): int {
-        let q = FeeQuote.forAmount(amount)
+      query QuoteFee { amount: int }
+      queryHandler QuoteFee(request: QuoteFee): int {
+        let q = FeeQuote.forAmount(request.amount)
         return q
       }
     }
   }
   api A has routes(of: D) {
-    route GET "/check" -> C.CheckHolder
-    route GET "/check_both" -> C.CheckBoth
-    route GET "/quote" -> C.QuoteFee
+    route GET "/check" send C.CheckHolder
+    route GET "/check_both" send C.CheckBoth
+    route GET "/quote" send C.QuoteFee
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

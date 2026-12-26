@@ -24,8 +24,9 @@ system EmbSys {
         operation retotal(amount: money) { total := amount }
       }
       criterion OrdersByCustomer(name: string) of Order = this.customer == name
-      queryHandler GetByCustomer(name: string): Order {
-        if let o = Order.find(OrdersByCustomer(name)) {
+      query GetByCustomer { name: string }
+      queryHandler GetByCustomer(q: GetByCustomer): Order {
+        if let o = Order.find(OrdersByCustomer(q.name)) {
           return o
         } else {
           notFound

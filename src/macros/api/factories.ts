@@ -38,7 +38,6 @@ import type {
   Expression,
   FieldAccess,
   ForStmt,
-  HandlerRef,
   HeaderItem,
   HttpMethod,
   IdRef,
@@ -119,7 +118,6 @@ import {
   mkCreate,
   mkDestroy,
   mkFilterDecl,
-  mkHandlerRef,
   mkIdType,
   mkIfLetStmt,
   mkLetStmt,
@@ -840,7 +838,7 @@ export function notFoundStmt(detail?: string): NotFoundStmt {
 
 // ---------------------------------------------------------------------------
 // Application- + transport-layer factories — the `commandHandler` context
-// member and the `route <METHOD> <PATH> -> Context.Handler` api binding
+// member and the `route <METHOD> <PATH> send Context.Record` api binding
 // (unfoldable-api-derivation.md, Layers 3-4).  Emitted by the `handlers`
 // (context-targeted) and `routes` (api-targeted) stdlib macros.
 // ---------------------------------------------------------------------------
@@ -1544,36 +1542,6 @@ export function canExpr(
   callArgs.forEach((a, i) => {
     setContainer(a, node, "args", i);
   });
-  return node;
-}
-
-/** A `Context.Handler` handler reference — the target of a `route`.  The
- * `context` segment is a Langium cross-ref (resolved against global
- * `BoundedContext` scope); the `handler` segment is a plain name the IR
- * validator resolves across the context's command/query handlers + workflow
- * handles. */
-export function handlerRef(contextName: string, handlerName: string): HandlerRef {
-  const origin = currentOrigin();
-  return tag(
-    mkHandlerRef({
-      $type: "HandlerRef",
-      context: makeRef<import("../../language/generated/ast.js").BoundedContext>(contextName),
-      handler: handlerName,
-    }),
-    origin,
-  );
-}
-
-/** A `route <METHOD> <PATH> -> Context.Handler` api-body binding.  `path` is
- * the raw route path WITHOUT quotes (the `STRING` terminal strips its
- * delimiters); the printer re-quotes on emission. */
-export function route(method: HttpMethod, path: string, target: HandlerRef): Route {
-  const origin = currentOrigin();
-  const node: Route = tag(
-    mkRoute({ $type: "Route", method, path, target, binds: [], replies: [] }),
-    origin,
-  );
-  setContainer(target, node, "target");
   return node;
 }
 

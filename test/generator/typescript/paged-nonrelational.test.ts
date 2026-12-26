@@ -37,15 +37,18 @@ system P {
       criterion EmbsByOwner(owner: string) of Emb = this.owner == owner
       criterion DocsInRegion(region: string) of Doc = this.region == region
       criterion LedgersByOwner(owner: string) of Ledger = this.owner == owner
-      queryHandler ListEmbsByOwner(owner: string): Emb paged { let r = Emb.all(EmbsByOwner(owner))  return r }
-      queryHandler ListDocsInRegion(region: string): Doc paged { let r = Doc.all(DocsInRegion(region))  return r }
-      queryHandler ListLedgersByOwner(owner: string): Ledger paged { let r = Ledger.all(LedgersByOwner(owner))  return r }
+      query ListEmbsByOwner { owner: string }
+      queryHandler ListEmbsByOwner(q: ListEmbsByOwner): Emb paged { let r = Emb.all(EmbsByOwner(q.owner))  return r }
+      query ListDocsInRegion { region: string }
+      queryHandler ListDocsInRegion(q: ListDocsInRegion): Doc paged { let r = Doc.all(DocsInRegion(q.region))  return r }
+      query ListLedgersByOwner { owner: string }
+      queryHandler ListLedgersByOwner(q: ListLedgersByOwner): Ledger paged { let r = Ledger.all(LedgersByOwner(q.owner))  return r }
     }
   }
   api A has routes(of: S) {
-    route GET "/embs/by_owner/{owner}" -> C.ListEmbsByOwner
-    route GET "/docs/in_region/{region}" -> C.ListDocsInRegion
-    route GET "/ledgers/by_owner/{owner}" -> C.ListLedgersByOwner
+    route GET "/embs/by_owner/{owner}" send C.ListEmbsByOwner
+    route GET "/docs/in_region/{region}" send C.ListDocsInRegion
+    route GET "/ledgers/by_owner/{owner}" send C.ListLedgersByOwner
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, shape: { Emb: embedded, Doc: document } }
@@ -95,7 +98,7 @@ for (const [label, persistence] of [
 
       // The call site the repository has to match, unchanged.
       expect(files.get("d/a/routes.ts")!).toContain(
-        "await docs.pageInRegion(region, query.page, query.pageSize, query.sort, query.dir)",
+        "await docs.pageInRegion(q.region, query.page, query.pageSize, query.sort, query.dir)",
       );
     });
 

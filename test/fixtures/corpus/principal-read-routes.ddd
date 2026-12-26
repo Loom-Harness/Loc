@@ -26,19 +26,23 @@ system PrincipalRoutes {
       retrieval OpenMine() of Job {
         where this.owner == currentUser.id
       }
-      queryHandler ByArgument(): Job paged {
+      query ByArgument { }
+      queryHandler ByArgument(q: ByArgument): Job paged {
         let r = Job.all(OwnedBy(currentUser.id))
         return r
       }
-      queryHandler ByBody(): Job paged {
+      query ByBody { }
+      queryHandler ByBody(q: ByBody): Job paged {
         let r = Job.all(Mine())
         return r
       }
-      queryHandler ByComposed(): Job paged {
+      query ByComposed { }
+      queryHandler ByComposed(q: ByComposed): Job paged {
         let r = Job.all(MineTitled())
         return r
       }
-      queryHandler ByRetrieval(): Job paged {
+      query ByRetrieval { }
+      queryHandler ByRetrieval(q: ByRetrieval): Job paged {
         let r = Job.all(OpenMine())
         return r
       }
@@ -51,10 +55,10 @@ system PrincipalRoutes {
     }
   }
   api WorkApi has routes(of: Field) {
-    route GET "/reports/by_argument" -> Work.ByArgument
-    route GET "/reports/by_body" -> Work.ByBody
-    route GET "/reports/by_composed" -> Work.ByComposed
-    route GET "/reports/by_retrieval" -> Work.ByRetrieval
+    route GET "/reports/by_argument" send Work.ByArgument
+    route GET "/reports/by_body" send Work.ByBody
+    route GET "/reports/by_composed" send Work.ByComposed
+    route GET "/reports/by_retrieval" send Work.ByRetrieval
   }
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }

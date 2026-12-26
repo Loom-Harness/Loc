@@ -20,20 +20,24 @@ system Shop {
       criterion ProductsByWholeWeight(q: decimal) of Product = this.weight.round() == q
       criterion ProductsByMinQty(q: int) of Product = this.qty.min(5) == q
       criterion ProductsByNormalizedWeight(q: decimal) of Product = this.weight == q.round(1)
-      queryHandler ListByRoundedPrice(q: money): Product[] {
-        let r = Product.all(ProductsByRoundedPrice(q))
+      query ListByRoundedPrice { q: money }
+      queryHandler ListByRoundedPrice(request: ListByRoundedPrice): Product[] {
+        let r = Product.all(ProductsByRoundedPrice(request.q))
         return r
       }
-      queryHandler ListByWholeWeight(q: decimal): Product[] {
-        let r = Product.all(ProductsByWholeWeight(q))
+      query ListByWholeWeight { q: decimal }
+      queryHandler ListByWholeWeight(request: ListByWholeWeight): Product[] {
+        let r = Product.all(ProductsByWholeWeight(request.q))
         return r
       }
-      queryHandler ListByMinQty(q: int): Product[] {
-        let r = Product.all(ProductsByMinQty(q))
+      query ListByMinQty { q: int }
+      queryHandler ListByMinQty(request: ListByMinQty): Product[] {
+        let r = Product.all(ProductsByMinQty(request.q))
         return r
       }
-      queryHandler ListByNormalizedWeight(q: decimal): Product[] {
-        let r = Product.all(ProductsByNormalizedWeight(q))
+      query ListByNormalizedWeight { q: decimal }
+      queryHandler ListByNormalizedWeight(request: ListByNormalizedWeight): Product[] {
+        let r = Product.all(ProductsByNormalizedWeight(request.q))
         return r
       }
     }

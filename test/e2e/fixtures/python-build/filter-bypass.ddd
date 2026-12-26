@@ -32,21 +32,24 @@ system BypassShop {
       criterion ProductsRecent of Product = this.name != ""
       criterion ProductsNormal of Product = this.name != ""
       criterion ProductsAny of Product = this.name != ""
-      queryHandler GetRecent(): Product {
+      query GetRecent { }
+      queryHandler GetRecent(q: GetRecent): Product {
         if let p = Product.find(ProductsRecent) ignoring softDeletable {
           return p
         } else {
           notFound
         }
       }
-      queryHandler GetNormal(): Product {
+      query GetNormal { }
+      queryHandler GetNormal(q: GetNormal): Product {
         if let p = Product.find(ProductsNormal) {
           return p
         } else {
           notFound
         }
       }
-      queryHandler GetAnyRow(): Product {
+      query GetAnyRow { }
+      queryHandler GetAnyRow(q: GetAnyRow): Product {
         if let p = Product.find(ProductsAny) ignoring * {
           return p
         } else {

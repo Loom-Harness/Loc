@@ -16,8 +16,9 @@ const SRC = `
   context Inventory {
     aggregate Warehouse { code: string  region: string }
     criterion InRegion(region: string) of Warehouse = this.region == region
-    queryHandler ListInRegion(region: string): Warehouse paged {
-      let r = Warehouse.all(InRegion(region))
+    query ListInRegion { region: string }
+    queryHandler ListInRegion(q: ListInRegion): Warehouse paged {
+      let r = Warehouse.all(InRegion(q.region))
       return r
     }
   }
@@ -107,14 +108,12 @@ describe("typescript generator — paged reads (P3b)", () => {
     expect(api).toContain('dir: z.enum(["asc", "desc", ""]).default("asc")');
     // Handler passes the controls through and maps page items through the serializer.
     expect(api).toContain(
-      "const result = await warehouses.all(query.page, query.pageSize, query.sort, query.dir);",
+      "await warehouses.all(queryParams.page, queryParams.pageSize, queryParams.sort, queryParams.dir);",
     );
     // The paged read declares the named carrier its derived route registers.
     expect(api).toContain(
       '200: { description: "OK", content: { "application/json": { schema: WarehousePaged } } }',
     );
-    expect(api).toContain(
-      "return answer(c, wirePage(result, (item) => warehouseWire(item)), 200);",
-    );
+    expect(api).toContain("wirePage(result, (item) => warehouseWire(item))");
   });
 });

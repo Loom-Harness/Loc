@@ -31,8 +31,9 @@ system Helpdesk {
         open: bool
       }
       criterion SubjectIs(who: string) of Ticket = subject == who
-      queryHandler TicketsBySubject(who: string): Ticket[] requires true {
-        let found = Ticket.all(SubjectIs(who))
+      query TicketsBySubject { who: string }
+      queryHandler TicketsBySubject(q: TicketsBySubject): Ticket[] requires true {
+        let found = Ticket.all(SubjectIs(q.who))
         return found
       }
     }
@@ -42,7 +43,7 @@ system Helpdesk {
   resource ticketState { for: Tickets, kind: state, use: primary }
 
   api SupportApi has routes(of: Support) {
-    route GET "/tickets_by_subject/{who}" -> Tickets.TicketsBySubject
+    route GET "/tickets_by_subject/{who}" send Tickets.TicketsBySubject
   }
   deployable api {
     platform: node
