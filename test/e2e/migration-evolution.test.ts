@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { describe, expect, it } from "vitest";
+import { runContextSplitGate } from "./support/context-split-gate.js";
 import { runMigrationChainGate } from "./support/migration-chain-gate.js";
 import {
   type BackendDriver,
@@ -111,6 +112,12 @@ describe.skipIf(!ENABLED)(
     }, 240_000);
   },
 );
+
+describe.skipIf(!ENABLED)("context-split gate — a referenced aggregate moves out", () => {
+  it("keeps every row and key, and replays on a fresh database after each release", async () => {
+    expect(await runContextSplitGate()).toBe(4);
+  }, 480_000);
+});
 
 describe.skipIf(!ENABLED)(
   'field-default evolution gate — adding `status: string = "pending"` to an aggregate already in the baseline (M-T2.16)',

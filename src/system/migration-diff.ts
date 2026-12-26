@@ -3,8 +3,10 @@ import type { EnrichedLoomModel } from "../ir/types/loom-ir.js";
 import type { SchemaSnapshot } from "../ir/types/migrations-ir.js";
 import { contextDatabase, databaseOf } from "../ir/util/databases.js";
 import { inLanguageOf } from "../util/naming.js";
+import { refuseUnorderedChains } from "./chain-order.js";
 import {
   type ChainEntry,
+  chainMigrations,
   entryChainKey,
   headSnapshots,
   type MigrationChain,
@@ -240,8 +242,9 @@ function removedContextDeltas(
 /** Record `loom`'s schema changes since `chain`'s head as its next entries —
  *  `ddd migrate add`, the playground's Record migration and the
  *  `loom_migration_record` tool, on one core.  Throws the derivation's
- *  refusals (a destructive change without `allowDestructive`) and
- *  `recordGeneration`'s (a bad or taken name); the caller writes the
+ *  refusals (a destructive change without `allowDestructive`),
+ *  `recordGeneration`'s (a bad or taken name) and the one `generate system`
+ *  would answer the recorded chains with (`refuseUnorderedChains`); the caller writes the
  *  entries.  Empty when nothing changed. */
 export function recordPendingMigrations(
   loom: EnrichedLoomModel,
@@ -268,11 +271,14 @@ function recordPendingMigrationsIn(
     requireProjectionFill: true,
     dropReshapeBackups: options.dropReshapeBackups,
   });
-  return recordGeneration(chain, deltas, {
+  const recorded = recordGeneration(chain, deltas, {
     name: options.name,
     now: options.now,
     allowDestructive: options.allowDestructive,
   });
+  const migrations = chainMigrations({ entries: [...chain.entries, ...recorded] });
+  for (const sys of loom.systems) refuseUnorderedChains(sys, migrations);
+  return recorded;
 }
 
 /** One migration chain's line in a migration status. */

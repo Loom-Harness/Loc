@@ -110,9 +110,9 @@ export class MigrationChainError extends Error {
   }
 }
 
-/** Raised by `generate system` when two context chains of one deployable each
- *  move a table in from the other: each runner applies a chain whole before
- *  the next, so no order replays them on a fresh database. */
+/** Raised by `migrate add` and `generate system` when two context chains of one
+ *  deployable each need a table of the other and its runner applies a chain
+ *  whole before the next, so no order replays them on a fresh database. */
 export class MigrationMoveCycleError extends Error {
   readonly code = "loom.migration-move-cycle";
   constructor(

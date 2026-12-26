@@ -39,6 +39,8 @@ export function migrationsFolderOf(deplDir) {
 export function chainFoldersOf(deplDir, database) {
   const dir = migrationsFolderOf(deplDir);
   const { chains } = JSON.parse(readFileSync(join(dir, "chains.json"), "utf8"));
+  if (chains.some((c) => c.through !== undefined))
+    throw new Error(`${dir}/chains.json lists a chain in several passes; this harness applies chains whole`);
   return chains
     .filter((c) => database === undefined || c.databases === undefined || c.databases.includes(database))
     .map((c) => join(dir, c.folder));
