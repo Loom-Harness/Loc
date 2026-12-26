@@ -66,7 +66,6 @@ export interface GateNames {
   readonly readOnly: string;
   readonly loaded: string;
   /** The class instance and the loaded row at once: what a store hands out. */
-  readonly stored: string;
   readonly changed: string;
   readonly fresh: string;
   readonly removed: string;
@@ -119,7 +118,6 @@ export function gateNames(
   const fixed = {
     readOnly: take(`ReadOnly${A}`),
     loaded: take(`Loaded${A}`),
-    stored: take(`Stored${A}`),
     changed: take(`Changed${A}`),
     fresh: take(`New${A}`),
     removed: take(`Removed${A}`),
@@ -217,9 +215,9 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   // No model name holds a `$`, so the type parameter hides none.
   const taken = "Row$";
   const acted = `${TT.Acted}<${taken}, ${names.fresh}, ${names.changed}>`;
-  /** The work the act belongs to.  One that reads no user takes any caller's,
+  /** The work the act belongs to, which its mark on the row names.  One that reads no user takes any caller's,
    *  one that is nobody included. */
-  const frame = (readsUser: boolean, used: boolean): string =>
+  const frame = (readsUser: boolean, used = true): string =>
     `${used ? "work" : "_work"}: ${TT.HandedWork}<${readsUser ? `${TT.Actor}<${TT.User}>` : `${TT.Caller}<unknown>`}>`;
   /** The `work` a gate's `exists` opens its store on.  An act may be anybody's, so the
    *  type is let go: a store whose rows are a user's refuses nobody itself. */
@@ -279,8 +277,6 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     `/** ${A} as a body holds it: everything to read, nothing to change. */`,
     `export type ${readOnly} = ${TT.ReadOnlyRow}<${A}, ${operationMembers(ops)}>;`,
     `export type ${names.loaded} = ${TT.Loaded}<${readOnly}>;`,
-    "/** What the repository hands out: a body acts on it here, or calls it. */",
-    `export type ${names.stored} = ${A} & ${names.loaded};`,
     `export type ${names.changed} = ${TT.Changed}<${readOnly}>;`,
     `export type ${names.fresh} = ${TT.New}<${readOnly}>;`,
     "",
@@ -305,11 +301,11 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     body.push(
       "",
       `export async function ${names.create}(${[
-        frame(readsUser(gates) || passesUser, gates.length > 0 || passesUser),
+        frame(readsUser(gates) || passesUser),
         `input: ${TT.CreateInput}<typeof ${A}>`,
       ].join(", ")}): Promise<${names.fresh}> {`,
       ...gates.map((g) => `  ${check(g, input)}`),
-      `  return ${A}.create(input${passesUser ? ", work.caller.user" : ""}) as unknown as ${names.fresh};`,
+      `  return ${T.pass}(work, ${A}.create(input${passesUser ? ", work.caller.user" : ""}), "new") as unknown as ${names.fresh};`,
       "}",
     );
   }
@@ -321,7 +317,6 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const all = [...gates.early, ...gates.late];
     // A `when` that queries is not in the domain method, so it runs here.
     const state = op.when && queries([op.when]) ? op.when : undefined;
-    const exprs = [...exprsOf(all), ...(state ? [state] : [])];
     const patch = isMergePatchUpdate(op);
     const passesUser = operationBodyUsesCurrentUser(op);
     const carried = patch ? provenancedPatchFields(op) : [];
@@ -359,14 +354,14 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
             `if (!(${renderTsExpr(state, { thisName: row, readOnlyThis: true, paramExpr: local, existsWork })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
           ]
         : []),
-      `${op.returnType ? "const result = " : ""}writable(${row}).${N.method(lowerFirst(op.name))}(${[
+      `${op.returnType ? "const result = " : ""}${T.change}(${row}, ${JSON.stringify(own.run)}, () => writable(${row}).${N.method(lowerFirst(op.name))}(${[
         ...op.params.map((p) => local(p.name)),
         ...(passesUser ? ["work.caller.user"] : []),
         // A field the patch leaves out keeps its lineage.
         ...(carried.length > 0
           ? [`{ ${carried.map((n) => `${n}: patch.${N.field(n)} !== undefined`).join(", ")} }`]
           : []),
-      ].join(", ")});`,
+      ].join(", ")}));`,
       op.returnType
         ? `return { row: ${row} as unknown as ${acted}, result };`
         : `return ${row} as unknown as ${acted};`,
@@ -376,7 +371,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       : acted;
     const reads = readsUser(all) || passesUser;
     const sig = [
-      frame(reads, reads || queries(exprs)),
+      frame(reads),
       `${row}: ${taken}`,
       ...(patch ? [`patch: ${own.patch}`] : params),
       ...(pauses ? [ON_ALLOWED] : []),
@@ -387,7 +382,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         ? ["/** `onAllowed` runs between the gates and the act: an entry's version check. */"]
         : []),
       `export function ${own.run}<${taken} extends ${anyRow}>(${sig}): Promise<${answer}> {`,
-      `  return ${T.gatedAsync}(${row}, ${JSON.stringify(own.run)}, async () => {`,
+      `  return ${T.gatedAsync}(work, ${row}, ${JSON.stringify(own.run)}, async () => {`,
       ...run.map((l) => `    ${l}`),
       "  });",
       "}",
@@ -404,13 +399,13 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       "",
       `export type ${names.removed} = ${TT.Removed}<${readOnly}>;`,
       `export async function ${names.destroy}(${[
-        frame(reads, reads || queries(exprsOf(all))),
+        frame(reads),
         `${row}: ${held}`,
         ...(all.length > 0 ? [ON_ALLOWED] : []),
       ].join(", ")}): Promise<${names.removed}> {`,
       ...all.map((g) => `  ${check(g, local)}`),
       ...(all.length > 0 ? ["  await onAllowed?.();"] : []),
-      `  return ${row} as unknown as ${names.removed};`,
+      `  return ${T.pass}(work, ${row}, "removed") as unknown as ${names.removed};`,
       "}",
     );
   }

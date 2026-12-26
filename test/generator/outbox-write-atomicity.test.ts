@@ -82,7 +82,7 @@ const BROKER = (platform: string) => `system BS {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      event OrderPlaced { order: Order id, at: datetime }
+      published event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle {
         carries: OrderPlaced
         delivery: queue

@@ -72,6 +72,8 @@ interface Unit {
 }
 
 interface Entry {
+  /** What tells this entry from every other (`entryOf`). */
+  readonly id: object;
   /** The innermost open transaction: only what stands in it takes a call. */
   open: Unit | undefined;
 }
@@ -81,7 +83,7 @@ interface Apart {
   readonly write: () => Promise<void>;
 }
 
-const newEntry = (): Entry => ({ open: undefined });
+const newEntry = (id: object = {}): Entry => ({ id, open: undefined });
 
 const unit = (
   entry: Entry,
@@ -102,16 +104,18 @@ const unit = (
   apart: [],
 });
 
-/** A `work` as hand-written code holds it: something to pass to the generated
- *  functions and stores.  It opens no transaction, names no other caller and writes
- *  nothing apart: the handler's own transaction is not its business. */
+/** A `work` as hand-written code holds it (`handOn`): something to pass to the
+ *  generated functions.  It opens no transaction, names no other caller and writes
+ *  nothing apart: the handler's own transaction is not its business.  It has none of
+ *  those methods either, so a cast finds nothing. */
 class Handed<out Caller> {
   /** Makes the type nominal: an object with a `caller` is not one. */
   readonly #handed = true;
-  readonly caller: Caller;
+  /** Whose rows.  Assigning or defining it again throws, past a cast too. */
+  declare readonly caller: Caller;
 
-  constructor(caller: Caller) {
-    this.caller = caller;
+  constructor(caller: Caller, asked?: () => Caller) {
+    Object.defineProperty(this, "caller", { enumerable: true, ...(asked ? { get: asked } : { value: caller }) });
     void this.#handed;
   }
 }
@@ -121,10 +125,11 @@ function* standing(within: Unit): Generator<Unit> {
   for (let u: Unit | undefined = within; u; u = u.beside) yield u;
 }
 
-/** A store was used after the work it was opened for ended.  Its stack names the store. */
+/** A store, a gated function or the `emit` of a hand-written body was used after the work
+ *  it was opened for ended.  Its stack names which. */
 export class LateStoreCall extends Error {
-  constructor() {
-    super("a store was used after the work it was opened for ended");
+  constructor(message = "a store was used after the work it was opened for ended") {
+    super(message);
   }
 }
 
@@ -135,12 +140,31 @@ class Work<out Caller> extends Handed<Caller> {
   readonly #unit: Unit;
   readonly #delivery: Delivery;
 
-  constructor(connections: Connections, caller: Caller, delivery: Delivery, within: Unit, at = within) {
-    super(caller);
+  constructor(
+    connections: Connections,
+    caller: Caller,
+    delivery: Delivery,
+    within: Unit,
+    at = within,
+    asked?: () => Caller,
+  ) {
+    super(caller, asked);
     this.#at = at;
     this.#connections = connections;
     this.#delivery = delivery;
     this.#unit = within;
+  }
+
+  /** `work` itself, when this class made it: what inherits from one, or wraps one, does
+   *  not have its private fields. */
+  static made(work: object): Work<unknown> | undefined {
+    return #unit in work ? (work as Work<unknown>) : undefined;
+  }
+
+  /** What tells the entry of `work` from every other.  Refuses with `late` once it ended. */
+  static entry(work: Work<unknown>, late: string): object {
+    if ([work.#unit, ...standing(work.#at)].some((u) => u.ended)) throw new LateStoreCall(late);
+    return work.#unit.entry.id;
   }
 
   /** Run one store call.  Only a store has a use for the handle: it is opaque
@@ -152,7 +176,9 @@ class Work<out Caller> extends Handed<Caller> {
     if (within.db === undefined)
       return Promise.reject(new Error("this app has several databases: say which database with `work.on(…)`"));
     const units = new Set([within, ...standing(this.#at)]);
-    const call: Promise<T> = body(within.db).finally(() => units.forEach((u) => u.calls.delete(call)));
+    const call: Promise<T> = body(within.db).finally(() => {
+      for (const u of units) u.calls.delete(call);
+    });
     for (const u of units) u.calls.add(call);
     return call;
   }
@@ -292,7 +318,10 @@ class Work<out Caller> extends Handed<Caller> {
     const db = typeof this.#connections === "function" ? this.#connections(name) : undefined;
     if (db === undefined) throw new Error(`no database '${name}'`);
     let there = at.others.get(name);
-    if (there === undefined) at.others.set(name, (there = unit(at.entry, name, db, undefined, at)));
+    if (there === undefined) {
+      there = unit(at.entry, name, db, undefined, at);
+      at.others.set(name, there);
+    }
     return new Work(this.#connections, this.caller, this.#delivery, there);
   }
 
@@ -337,11 +366,34 @@ class Work<out Caller> extends Handed<Caller> {
 // The types only: a `work` is made by an entry (`withWork`) or by a `work`.
 export type { Handed as HandedWork, Work };
 
-/** The whole `work` behind one that was handed on.  Only a store or a gated function
- *  may import it, like `sqlOf`. */
-export function own<Caller>(work: Handed<Caller>): Work<Caller> {
-  return work as Work<Caller>;
+/** The whole `work` behind each one that was handed on. */
+const wholes = new WeakMap<object, Work<unknown>>();
+
+/** `work` for a hand-written body. */
+export function handOn<Caller>(work: Work<Caller>): Handed<Caller> {
+  const handed = new Handed(work.caller);
+  wholes.set(handed, work);
+  return handed;
 }
+
+/** The whole `work` behind one that was handed on.  Only a store or a gated function
+ *  may import it, like `sqlOf`.
+ *
+ *  What `handOn` or an entry did not make is refused: a copy with another `caller`
+ *  would be judged as somebody the request is not. */
+export function own<Caller>(work: Handed<Caller>): Work<Caller> {
+  const whole = Work.made(work) ?? wholes.get(work);
+  if (whole === undefined)
+    throw new Error("this `work` was made by hand: pass on the one the body was handed");
+  return whole as Work<Caller>;
+}
+
+/** The entry `work` belongs to: the same object for every `work` of one request, one
+ *  reaction or one run of a timer, whatever its transaction, database or caller. */
+export const entryOf = (work: Handed<unknown>): object => Work.entry(own(work), "a row was used after the work it was loaded or made in ended");
+
+/** Refuses an event raised after `work` ended: nobody would hear it. */
+export const mayRaiseOn = (work: Handed<unknown>): void => void Work.entry(own(work), "an event was raised after the work of its handler ended");
 
 /** Open the work of one entry, for as long as `body` runs. */
 export async function withWork<Caller, T>(
@@ -412,6 +464,9 @@ interface Several {
   readonly connection: (name: string) => Db;
 }
 
+/** Code without an entry stands in this one. */
+const NO_ENTRY = {};
+
 class Unbounded<out Caller> extends Work<Caller> {
   readonly #caller: () => Caller;
   readonly #open: <Other>(caller: Other) => Work<Other>;
@@ -424,9 +479,9 @@ class Unbounded<out Caller> extends Work<Caller> {
     several?: Several,
   ) {
     const connections = several?.connection ?? at.db;
-    super(connections, undefined as Caller, delivery, unit(newEntry(), at.name, at.db));
+    super(connections, undefined as Caller, delivery, unit(newEntry(NO_ENTRY), at.name, at.db), undefined, caller);
     this.#caller = caller;
-    this.#open = (caller) => new Work(connections, caller, delivery, unit(newEntry(), at.name, at.db));
+    this.#open = (caller) => new Work(connections, caller, delivery, unit(newEntry(NO_ENTRY), at.name, at.db));
     this.#on = (name) => {
       if (name === at.name) return this;
       if (several === undefined) return this.#open(caller()).on(name);
@@ -434,7 +489,6 @@ class Unbounded<out Caller> extends Work<Caller> {
       const db = at.name === undefined ? several.own(name) : several.connection(name);
       return new Unbounded({ db, name }, caller, delivery, several);
     };
-    Object.defineProperty(this, "caller", { get: caller });
   }
 
   override run<T>(body: (db: Db) => Promise<T>): Promise<T> {

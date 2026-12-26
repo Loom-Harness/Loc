@@ -49,6 +49,7 @@ const SOURCE = `system Undo {
         code: string
         cost: int mask unless currentUser.permissions.contains(permissions.unmask)
         open: bool
+        notes: string[]?
         create(code: string, cost: int, open: bool) requires currentUser.role == agent { }
         operation ship(carrier: string) requires currentUser.role == agent {
           open := false
@@ -295,6 +296,14 @@ const ROWS: readonly Row[] = [
     refusedBy: ["census"],
   },
   {
+    undo: "a list on the loaded row changed beside the act",
+    on: "node",
+    edits: [
+      body("Ship", "const changedOrder =", 'order.notes?.push("x");\n    const changedOrder ='),
+    ],
+    refusedBy: ["tsc"],
+  },
+  {
     undo: "destroy: the loaded row removed",
     on: "node",
     edits: [body("Destroy", DESTROYED, "order")],
@@ -361,8 +370,8 @@ const ROWS: readonly Row[] = [
       gates("function reopenOrder", /\n *if \(!\(.*lead.*/, ""),
       gates(
         "function reopenOrder",
-        "writable(order).reopen();",
-        'writable(order).reopen();\n    if (!(work.caller.user.role === "lead" && order.open === false)) throw new ForbiddenError("Forbidden: currentUser.role == \\"lead\\" && open == false");',
+        'change(order, "reopenOrder", () => writable(order).reopen());',
+        'change(order, "reopenOrder", () => writable(order).reopen());\n    if (!(work.caller.user.role === "lead" && order.open === false)) throw new ForbiddenError("Forbidden: currentUser.role == \\"lead\\" && open == false");',
       ),
     ],
     refusedBy: ["census"],
@@ -439,7 +448,7 @@ const ROWS: readonly Row[] = [
       {
         file: REPOSITORY,
         after: "async findById(",
-        from: ", orderScope({ by: this.work.caller })",
+        from: ", orderScope({ by: this.#work.caller })",
         to: "",
       },
     ],

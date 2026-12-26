@@ -82,6 +82,21 @@ system ExternHandlerImplSys {
     expect(SalesApi.listOrders().items.length).toBe(before)
   }
 
+  test e2e "a hand-written handler works with the rows of its own request" against d {
+    SalesApi.placeOrder(customerId: "keep")
+    let before = SalesApi.listOrders().items.length
+    // The transaction its `ctx` stood in is over.
+    expect(SalesApi.placeOrder(customerId: "kept ctx")).toThrow(500)
+    // The row's gate judged the caller of the first request, not of this one.
+    expect(SalesApi.placeOrder(customerId: "kept row")).toThrow(500)
+    // What that caller could read is no answer for this one: refused before the
+    // operation's hook, whose stub answers 501.
+    expect(SalesApi.placeOrder(customerId: "kept stored row")).toThrow(500)
+    expect(SalesApi.listOrders().items.length).toBe(before)
+    SalesApi.placeOrder(customerId: "c-after")
+    expect(SalesApi.listOrders().items.length).toBe(before + 1)
+  }
+
   test e2e "a declared error from a hand-written handler answers its status and keeps nothing" against d {
     let reserved = SalesApi.reserve(sku: "SKU-1")
     expect(SalesApi.getOrderById(id: reserved.value).customerId).toBe("reserve:SKU-1")

@@ -54,9 +54,6 @@ async function repo(src: string, agg: string): Promise<string> {
 const nativeUpdate = (src: string): string =>
   src.split("\n").find((l) => l.includes("em.nativeUpdate(")) ?? "";
 
-const probe = (src: string): string =>
-  src.split("\n").find((l) => l.includes("em.findOne(") && l.includes("filters: false")) ?? "";
-
 describe("mikroorm TPH versioned save", () => {
   it("updates through the concrete's Row, leaving the kind scope to the ORM", async () => {
     const car = nativeUpdate(await repo(TPH, "car"));
@@ -70,13 +67,8 @@ describe("mikroorm TPH versioned save", () => {
     expect(truck).not.toMatch(/\bkind\b/);
   });
 
-  it("bypasses the read filters on the existence probe and the update", async () => {
+  it("bypasses the read filters on the update", async () => {
     const src = await repo(TPH, "car");
-    // The probe asks a primary-key question about the whole table: the root's
-    // Row, so a foreign-subtype id is found (and the UPDATE then matches 0 rows).
-    expect(probe(src)).toContain(
-      "em.findOne(VehicleRow, { id: car.id as string }, { filters: false })",
-    );
     expect(nativeUpdate(src)).toContain("{ filters: false });");
   });
 

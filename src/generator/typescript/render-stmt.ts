@@ -18,9 +18,15 @@ import { type LiveStmtTarget, renderStmtChunksWith, renderStmtsWith } from "../_
 import { tsBackingSlot } from "../_symbols/plan.js";
 import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
-import { aggregateModule, authModule, obsModule } from "./layout.js";
+import { authModule, obsModule } from "./layout.js";
 import { tsProvSibling } from "./prov-names.js";
-import { renderTsExpr, renderTsExprWithMarks, type TsRenderContext } from "./render-expr.js";
+import {
+  ownListOf,
+  renderTsExpr,
+  renderTsExprWithMarks,
+  renderTsType,
+  type TsRenderContext,
+} from "./render-expr.js";
 import { T } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
 
@@ -246,7 +252,7 @@ function tsStmtTarget(
       `${INDENT}const ${escapeTsIdent(s.name)} = ${rx(s.expr)};`,
 
     assign: (s, ix) => {
-      const base = `${INDENT}${renderPath(s.target)} = ${rx(s.value)};`;
+      const base = `${INDENT}${renderPath(s.target)} = ${ownListOf(rx(s.value), s.value, s.targetType)};`;
       // NOTE the wrap ORDER: node puts `value_computed` OUTSIDE the provenance
       // capture; .NET / java / python put it inside.  Preserved verbatim — see
       // `withValueComputed`.
@@ -263,7 +269,7 @@ function tsStmtTarget(
     },
 
     add: (s, ix) => {
-      const path = renderPath(s.target);
+      const path = listPath(s.target, s.elementType);
       // An `X id[]` is a set (its join table is keyed by the pair): appending a
       // member already held changes nothing, in memory as in the store.
       const base =
@@ -274,7 +280,7 @@ function tsStmtTarget(
     },
 
     remove: (s, ix) => {
-      const path = renderPath(s.target);
+      const path = listPath(s.target, s.elementType);
       const value = rx(s.value);
       // `xs -= v` removes every element equal to `v`, in place.
       const eq = s.collection ? removeElementEquals(s.elementType, "__rm") : "e === __rm";
@@ -310,18 +316,16 @@ function tsStmtTarget(
 
     expression: (s) => `${INDENT}${rx(s.expr)};`,
 
-    // An `observe` body's appended row: built by the target's factory (its
-    // defaults, create body and invariants run here) and handed back to the
-    // repository, which writes it on the observed save's transaction.
+    // A row an `observe` body appends, as plain data: the store it is handed back to
+    // creates it through the target's gated function, on the observed transaction.
     append: (s) => {
       const input = s.args.map((a) => `${a.name}: ${rx(a.value)}`).join(", ");
-      const factory = ref(tsNamed(aggregateModule(s.aggName), s.aggName));
       // An `AuditEntry` also takes what only the frame knows (`auditFrame`);
       // a value the observer passes itself wins.
       const audit = s.aggName === AUDIT_ENTRY_AGGREGATE;
       const frame = audit ? `...${ref(tsNamed(obsModule("command"), "auditFrame"))}(), ` : "";
-      const held = audit && auditOwner !== undefined ? `._heldBy(${auditOwner})` : "";
-      return `${INDENT}${OBSERVER_APPENDED}.push(${factory}.create({ ${frame}${input} })${held});`;
+      const held = audit && auditOwner !== undefined ? `, tenant: ${auditOwner}` : "";
+      return `${INDENT}${OBSERVER_APPENDED}.push({ into: ${JSON.stringify(s.aggName)}, input: { ${frame}${input} }${held} });`;
     },
 
     // `if (<cond>) { … } else { … }` — the branch bodies arrive rendered at
@@ -378,7 +382,10 @@ function tsStmtTarget(
       // a record variant flattens its fields beside `type`, a scalar wraps a
       // `value`, `none` is the bare unit.  An untagged return (no union) prints
       // the value verbatim.
-      const v = rx(s.value);
+      // A function's caller may hold what it returns, so a list of the row's is copied.
+      const own =
+        s.value.kind === "ref" && s.value.refKind === "this-prop" ? s.value.type : undefined;
+      const v = own ? ownListOf(rx(s.value), s.value, own) : rx(s.value);
       const ret = (value: string): string =>
         traceCtx.assertBeforeReturn
           ? `${INDENT}{ const __ret: ${traceCtx.assertReturnType ?? "unknown"} = ${value}; ${traceCtx.assertBeforeReturn}; return __ret; }`
@@ -522,6 +529,14 @@ function withTrace(
     colocated: `${INDENT}this.${tsBackingSlot(tsProvSibling(field))} = ${lin};`,
     sink: `${INDENT}this._provTraces.push(${lin});`,
   });
+}
+
+/** The list a `+=` or `-=` changes.  One of a value object or a part is read-only to
+ *  everybody else (`readOnlyListType`); its aggregate's own operation may change it. */
+function listPath(p: PathIR, element: TypeIR): string {
+  const path = renderPath(p);
+  if (p.segments.length < 2) return path;
+  return `(${path} as ${renderTsType({ kind: "array", element })})`;
 }
 
 function renderPath(p: PathIR): string {

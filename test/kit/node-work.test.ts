@@ -482,7 +482,7 @@ describe("what a work is typed as", () => {
 
   it("is not made by hand", () => {
     // @ts-expect-error an object with a caller is not a work
-    expect(openRows({ caller: ann })).toBe("acme");
+    expect(() => openRows({ caller: ann })).toThrow("made by hand");
   });
 
   it("opens no transaction and names no other caller in hand-written code", () => {

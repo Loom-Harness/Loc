@@ -650,16 +650,15 @@ A feature that needs both halves pairs them: `is softDeletable has softDelete`
 is the capability (field + filter) next to the macro (the `softDelete()` /
 `restore()` operations).
 
-`sharing` is a **marker macro** (`src/macros/stdlib/sharing/`): like a
-capability it records its name on the host (what `allow share on X` and the
-share gates key on), and like a macro it emits declarations — as *siblings* of
-the host, into its context: the `<X>Share` aggregate, the `<X>Shared` /
+`sharing` (`src/macros/stdlib/sharing/`) writes a capability and emits
+declarations: `is shareable` on the host (what `allow share on X` and the
+share gates key on), and, as *siblings* of the host in its context, the `<X>Share` aggregate, the `<X>Shared` /
 `<X>Unshared` events, the `<X>GranteeIsMe` / `<X>SharedWithMe` policy functions and
 the sharing rules ([`auth.md`](auth.md#sharing--shareable)).  It applies only as
-`aggregate X has sharing`; `is shareable` and a context-level
-`has sharing` are refused.  `unfold` ejects the siblings as editable source
-and keeps the `has sharing`, and an authored declaration of the same name
-wins.
+`aggregate X has sharing`; a context-level `has sharing` is refused, and so is
+`is shareable` with no `<X>Share` beside it.  `unfold` ejects the siblings as
+editable source and leaves `is shareable`, and an authored declaration of the
+same name wins.
 
 ## Validation rules
 

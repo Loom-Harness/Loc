@@ -319,7 +319,11 @@ function namesSecret(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
   const seeds = answerNames(t, ctx).flatMap((name) => {
     const agg = ctx.aggregates.find((a) => a.name === name) ?? partHome(name, ctx)?.agg;
     if (agg) return [agg, ...agg.parts].flatMap((e) => responseWireFor(ctx.payloads, e));
-    return ctx.workflows.find((w) => w.name === name)?.instanceWireShape ?? [];
+    return (
+      ctx.projections.find((p) => p.name === name)?.wireShape ??
+      ctx.workflows.find((w) => w.name === name)?.instanceWireShape ??
+      []
+    );
   });
   const { valueObjects } = collectReachableTypes(
     [...seeds.map((f) => f.type), ...answeredFieldTypes(t, ctx)],

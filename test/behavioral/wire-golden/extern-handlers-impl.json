@@ -291,28 +291,15 @@
     {
       "seq": 18,
       "method": "POST",
-      "path": "/api/reservations",
+      "path": "/api/orders",
       "status": 200,
       "body": {
-        "type": "OrderId",
-        "value": "<uuid>"
+        "id": "<volatile:key>"
       }
     },
     {
       "seq": 19,
       "method": "GET",
-      "path": "/api/orders/{id}",
-      "status": 200,
-      "body": {
-        "customerId": "<volatile:key>",
-        "id": "<volatile:key>",
-        "rowVersion": 1,
-        "status": "reserved"
-      }
-    },
-    {
-      "seq": 20,
-      "method": "GET",
       "path": "/api/orders",
       "status": 200,
       "body": {
@@ -333,35 +320,68 @@
             "customerId": "<volatile:key>",
             "id": "<volatile:key>",
             "rowVersion": 1,
-            "status": "reserved"
+            "status": "placed"
           }
         ],
         "page": 1,
         "pageSize": 20,
         "total": 3,
         "totalPages": 1
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/orders",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
       }
     },
     {
       "seq": 21,
       "method": "POST",
-      "path": "/api/reservations",
-      "status": 409,
+      "path": "/api/orders",
+      "status": 500,
       "body": {
-        "code": "Sales.OutOfStock.message",
-        "detail": "Out Of Stock",
-        "instance": "/api/reservations",
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/orders",
         "params": {
-          "sku": "none"
+          "requestId": "<volatile:key>"
         },
-        "sku": "none",
-        "status": 409,
-        "title": "Out Of Stock",
-        "type": "/errors/out-of-stock"
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
       }
     },
     {
       "seq": 22,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/orders",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -383,7 +403,7 @@
             "customerId": "<volatile:key>",
             "id": "<volatile:key>",
             "rowVersion": 1,
-            "status": "reserved"
+            "status": "placed"
           }
         ],
         "page": 1,
@@ -393,25 +413,12 @@
       }
     },
     {
-      "seq": 23,
-      "method": "POST",
-      "path": "/api/holds",
-      "status": 200,
-      "body": {
-        "type": "OrderId",
-        "value": "<uuid>"
-      }
-    },
-    {
       "seq": 24,
-      "method": "GET",
-      "path": "/api/orders/{id}",
+      "method": "POST",
+      "path": "/api/orders",
       "status": 200,
       "body": {
-        "customerId": "<volatile:key>",
-        "id": "<volatile:key>",
-        "rowVersion": 1,
-        "status": "held"
+        "id": "<volatile:key>"
       }
     },
     {
@@ -437,13 +444,13 @@
             "customerId": "<volatile:key>",
             "id": "<volatile:key>",
             "rowVersion": 1,
-            "status": "reserved"
+            "status": "placed"
           },
           {
             "customerId": "<volatile:key>",
             "id": "<volatile:key>",
             "rowVersion": 1,
-            "status": "held"
+            "status": "placed"
           }
         ],
         "page": 1,
@@ -455,23 +462,27 @@
     {
       "seq": 26,
       "method": "POST",
-      "path": "/api/holds",
-      "status": 409,
+      "path": "/api/reservations",
+      "status": 200,
       "body": {
-        "code": "Sales.OutOfStock.message",
-        "detail": "Out Of Stock",
-        "instance": "/api/holds",
-        "params": {
-          "sku": "none"
-        },
-        "sku": "none",
-        "status": 409,
-        "title": "Out Of Stock",
-        "type": "/errors/out-of-stock"
+        "type": "OrderId",
+        "value": "<uuid>"
       }
     },
     {
       "seq": 27,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "customerId": "<volatile:key>",
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "status": "reserved"
+      }
+    },
+    {
+      "seq": 28,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -493,6 +504,146 @@
             "customerId": "<volatile:key>",
             "id": "<volatile:key>",
             "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "reserved"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/reservations",
+      "status": 409,
+      "body": {
+        "code": "Sales.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/reservations",
+        "params": {
+          "sku": "none"
+        },
+        "sku": "none",
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "reserved"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/holds",
+      "status": 200,
+      "body": {
+        "type": "OrderId",
+        "value": "<uuid>"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "customerId": "<volatile:key>",
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "status": "held"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
             "status": "reserved"
           },
           {
@@ -504,12 +655,80 @@
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 4,
+        "total": 6,
         "totalPages": 1
       }
     },
     {
-      "seq": 28,
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/holds",
+      "status": 409,
+      "body": {
+        "code": "Sales.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/holds",
+        "params": {
+          "sku": "none"
+        },
+        "sku": "none",
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "placed"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "reserved"
+          },
+          {
+            "customerId": "<volatile:key>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "status": "held"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 6,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 36,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -523,7 +742,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 37,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -537,7 +756,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 38,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,

@@ -46,7 +46,7 @@ describe("an act whose gate queries", () => {
     expect(write("sales/order.gates.ts", run)).not.toThrow();
     for (const file of ["sales/order.repository.ts", "sales/dispatch.ts", "host/workflows.ts"])
       expect(write(file, run), file).toThrow(/only a gates module/);
-    const asks = 'import { assertSettled } from "../platform/gate";';
+    const asks = 'import { assertPassed } from "../platform/gate";';
     expect(write("sales/order.repository.ts", asks)).not.toThrow();
   });
 });
@@ -125,7 +125,7 @@ describe("the shrinking list of modules on the bridge", async () => {
   );
 
   it("is this long, and only gets shorter", () => {
-    expect(ON_THE_BRIDGE).toHaveLength(6);
+    expect(ON_THE_BRIDGE).toHaveLength(5);
   });
 
   it.each(

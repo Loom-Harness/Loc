@@ -47,7 +47,7 @@ aggregate Order has crud(updateOnly: true) { reference: string }
 
 ## The stdlib
 
-Thirteen macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), registered at toolchain boot by `loadStdlibMacros()`. Grouped by target:
+The macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), registered at toolchain boot by `loadStdlibMacros()`. Grouped by target:
 
 | Macro | Target | Params | Emits |
 |---|---|---|---|
@@ -61,6 +61,9 @@ Thirteen macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), regist
 | `routes` | `api` | `of: Subdomain` | one `route` per handler `handlers` emits for the subdomain |
 | `pagedRoute` | `api` | `of: Criterion \| Retrieval` | the `GET …/projections/<read>` route binding to `pagedHandler`'s handler |
 | `getRoute` | `api` | `of: Criterion \| Aggregate`, `key?: string` | the `GET /<aggs>/<read>` route binding to `getHandler`'s handler — the URL a declared find of that name had |
+| `pages` | `ui` | `of: [Api, …]` (apis only) | List / New / Detail pages for every aggregate the apis route, reading through the apis' operations, and the ui's `frame:` |
+| `home` | `ui` | — | the Home page at `/`, linking the ui's list pages, and the workflows index |
+| `sharing` | `aggregate` | `partners?: Aggregate` | the share aggregate, its events and policies (needs a tenancy) |
 | `scaffold` | `ui` | `subdomains:`, `contexts:`, `aggregates:`, `workflows:` (all ref-lists) | Home / WorkflowsIndex singletons + delegates to the composers below |
 | `scaffoldSubdomain` | `ui` | `of: Subdomain` | one `scaffoldContext` per context in the subdomain |
 | `scaffoldContext` | `ui` | `of: BoundedContext` | one `scaffoldAggregate` / `scaffoldWorkflow` per member |

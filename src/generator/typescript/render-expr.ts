@@ -138,8 +138,9 @@ export interface TsRenderContext {
    *  call of another deployable's api (one client module holds them all). */
   clientHelper?: (helper: string, resource: string | undefined) => string;
   /** The aggregates whose rows the code holds read-only (`ReadOnlyRow`).  A list of
-   *  such a row is copied where it is read as a value: whoever takes it is typed for a
-   *  list of its own, and would otherwise share the row's. */
+   *  such a row, as one of a value object or a part anywhere, is copied where it is read
+   *  as a value: whoever takes it is typed for a list of its own, and would otherwise
+   *  share the row's. */
   readOnlyRows?: ReadonlySet<string>;
   /** `thisName` is such a row. */
   readOnlyThis?: boolean;
@@ -150,26 +151,81 @@ export const rowsOf = (ctx: {
   readonly aggregates: readonly { readonly name: string }[];
 }): ReadonlySet<string> => new Set(ctx.aggregates.map((a) => a.name));
 
-/** Whether `e` reads a list off a row held read-only. */
-function readsHeldList(e: ExprIR, ctx: TsRenderContext): boolean {
-  if (e.kind === "member")
-    return (
-      e.memberType.kind === "array" &&
-      e.receiverType.kind === "entity" &&
-      ctx.readOnlyRows?.has(e.receiverType.name) === true
-    );
-  return (
-    e.kind === "ref" &&
-    ctx.readOnlyThis === true &&
-    (e.refKind === "this-prop" || e.refKind === "this-derived") &&
-    e.type?.kind === "array"
-  );
+const listKind = (type: TypeIR | undefined): "list" | "optional" | undefined =>
+  type?.kind === "array"
+    ? "list"
+    : type?.kind === "optional" && type.inner.kind === "array"
+      ? "optional"
+      : undefined;
+/** A member path, which may be written twice. */
+const MEMBER_PATH = /^[\w$]+(?:\??\.[\w$]+)*$/;
+
+/** A copy of an optional list.  On a member path `&&` tests the list itself, so `tsc`
+ *  still narrows it where the model has asked whether it is there; any other expression
+ *  is evaluated once. */
+const copyOf = (text: string, kind: "list" | "optional"): string => {
+  if (kind === "list") return `[...${text}]`;
+  return MEMBER_PATH.test(text)
+    ? `(${text} && [...${text}])`
+    : `((held) => held && [...held])(${text})`;
+};
+
+/** The value of a field of `type` taken from `text`, which somebody else may hold: a
+ *  list is copied, so neither can change the other's. */
+export function ownList(text: string, type: TypeIR): string {
+  const kind = listKind(type);
+  return kind === undefined ? text : copyOf(text, kind);
 }
-const copied = (text: string, e: ExprIR, ctx: TsRenderContext): string =>
-  readsHeldList(e, ctx) ? `[...${text}]` : text;
-/** The receiver of a read or a collection operation: nothing takes the list there. */
-const uncopied = (text: string, receiver: ExprIR, ctx: TsRenderContext): string =>
-  readsHeldList(receiver, ctx) ? text.slice("[...".length, -1) : text;
+
+/** `ownList` for the rendered expression `e`, unless its value is a new list already. */
+export function ownListOf(text: string, e: ExprIR, type: TypeIR): string {
+  const fresh =
+    e.kind === "list" ||
+    e.kind === "literal" ||
+    (e.kind === "method-call" && e.isCollectionOp) ||
+    heldList(e, DEFAULT) !== undefined;
+  return fresh ? text : ownList(text, type);
+}
+
+/** The type of a list only its owner may change: a value object's or a part's. */
+export const readOnlyListType = (rendered: string, type: TypeIR): string =>
+  listKind(type) === undefined ? rendered : `readonly ${rendered}`;
+
+/** The list `e` reads off something it may not change (the caller, a value object, a part, a
+ *  row held read-only): one that is there, or one that may be absent. */
+function heldList(e: ExprIR, ctx: TsRenderContext): "list" | "optional" | undefined {
+  let type: TypeIR | undefined;
+  if (e.kind === "member") {
+    const { receiverType } = e;
+    const from = unparen(e.receiver);
+    const held =
+      (from.kind === "ref" && from.refKind === "current-user") ||
+      receiverType.kind === "valueobject" ||
+      (receiverType.kind === "entity" &&
+        (receiverType.declKind === "part" || ctx.readOnlyRows?.has(receiverType.name)));
+    if (!held) return undefined;
+    type = e.memberType;
+  } else if (e.kind === "ref") {
+    const held =
+      e.refKind === "this-vo-prop" ||
+      (ctx.readOnlyThis && (e.refKind === "this-prop" || e.refKind === "this-derived"));
+    if (!held) return undefined;
+    type = e.type;
+  }
+  return listKind(type);
+}
+function copied(text: string, e: ExprIR, ctx: TsRenderContext): string {
+  const held = heldList(e, ctx);
+  return held === undefined ? text : copyOf(text, held);
+}
+/** An operand nothing keeps: the receiver of a read or a collection operation, a side of
+ *  a comparison. */
+function uncopied(text: string, e: ExprIR, ctx: TsRenderContext): string {
+  const held = heldList(e, ctx);
+  if (held === undefined) return text;
+  const list = text.slice(text.lastIndexOf("[...") + "[...".length);
+  return list.slice(0, held === "list" ? -1 : -2);
+}
 
 const typeName = (ctx: TsRenderContext, type: string): string => ctx.typeName?.(type) ?? type;
 
@@ -223,7 +279,8 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
         op === "!" && isPrincipalIsSystem(unparen(e.operand))
         ? `!${operand.replace(/^\(+/, "").replace(/ === true\)+$/, "")}`
         : tsCheckedInt(`${op}${operand}`, checkedUnaryKind(e)),
-  binary: renderBinary,
+  binary: (left, right, e, ctx) =>
+    renderBinary(uncopied(left, e.left, ctx), uncopied(right, e.right, ctx), e, ctx),
   ternary: (cond, then, otherwise) => `${cond} ? ${then} : ${otherwise}`,
   // JS `??` evaluates the left once and narrows it for tsc.
   coalesce: (left, fallback) => `(${nullishOperand(left)} ?? ${nullishOperand(fallback)})`,

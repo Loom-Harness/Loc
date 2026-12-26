@@ -20,6 +20,7 @@
 // empty field that passed its mask tells the reader there is nothing.
 
 import { auditRowTenant } from "../../ir/plan/audit-snapshot.js";
+import { isChangeAudited } from "../../ir/plan/change-audit.js";
 import {
   concretes,
   type DataSubject,
@@ -42,6 +43,7 @@ import {
 import type {
   AggregateIR,
   BoundedContextIR,
+  EnrichedBoundedContextIR,
   EntityPartIR,
   EventIR,
   ExprIR,
@@ -61,19 +63,13 @@ import { nestedKey, upperFirst } from "../../util/naming.js";
 import { ref } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
-import {
-  aggregateModule,
-  barrel,
-  contextModules,
-  NODE_MODULES,
-  obsModule,
-  repositoryModule,
-} from "./layout.js";
-import { openOnWork, STORE_WORK } from "./open-repository.js";
+import { appendedRowsType, appendedWriteLines } from "./emit/observe.js";
+import { aggregateModule, barrel, contextModules, NODE_MODULES, obsModule } from "./layout.js";
+import { STORE_WORK } from "./open-repository.js";
 import { domainTypeRef, renderModuleExpr } from "./render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "./render-stmt.js";
 import { maskPasses } from "./repository-wire-builder.js";
-import { DB, T } from "./ts-symbols.js";
+import { T } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
 const kit = (name: string): string => ref(tsNamed(NODE_MODULES.recordingReads, name));
@@ -81,6 +77,10 @@ const kitType = (name: string): string => refType(tsNamed(NODE_MODULES.recording
 
 /** The serializer's parameter, and what an exit binds for it. */
 const SERVED = "__served";
+
+/** Whether the history route of `agg` records what it shows. */
+export const recordsHistory = (agg: AggregateIR, ctx: BoundedContextIR): boolean =>
+  isChangeAudited(agg) && recordsRow(agg, ctx);
 
 /** Whether the serializer of `part`, answered by itself, takes the rows its
  *  answer holds. */
@@ -597,7 +597,7 @@ const READER = "reader";
  *  rows of one answer, or null when it has none.  `auth`: the deployable signs
  *  callers in, so a read can have no person behind it. */
 export function renderReadRecorder(
-  ctx: BoundedContextIR,
+  ctx: EnrichedBoundedContextIR,
   auth: boolean,
   /** The context's database, on a deployable with several: a read of another
    *  database can serve this context's rows, and their entries belong here. */
@@ -618,7 +618,7 @@ export function renderReadRecorder(
   )
     ? `row.tenant ?? work.caller.tenant ?? ""`
     : undefined;
-  const rowType = targets.map((t) => refType(tsNamed(aggregateModule(t), t))).join(" | ");
+  const rowType = appendedRowsType(targets, ctx);
   const command = (name: string): string => ref(tsNamed(obsModule("command"), name));
   // The copy an entry keeps names the person, not the principal a block runs as.
   const copy = `${command("currentPrincipalCopy")}()`;
@@ -642,14 +642,14 @@ export function renderReadRecorder(
       : []),
     `    const work = (at as ${STORE_WORK})${database === undefined ? "" : `.on(${JSON.stringify(database)})`};`,
     ...(usesUser ? [`    const currentUser = ${T.userOf}(work.caller);`] : []),
-    ...(targets.length > 0 ? [`    const ${OBSERVER_APPENDED}: (${rowType})[] = [];`] : []),
+    ...(rowType ? [`    const ${OBSERVER_APPENDED}: ${rowType}[] = [];`] : []),
     ...(raises
       ? [`    const ${RAISED}: ${refType(tsNamed(barrel("events"), "DomainEvent"))}[] = [];`]
       : []),
     "    for (const row of rows) {",
     ...body.map((l) => (l === "" ? l : `  ${l}`)),
     "    }",
-    ...writeLines(targets, raises),
+    ...writeLines(targets, raises, ctx),
     "  });",
     "",
   );
@@ -693,40 +693,23 @@ function observerLines(
 const guardOf = (e: ExprIR): string => renderModuleExpr(e, { thisName: "this" });
 
 /** The write of what the observers left.  Audit entries alone are one INSERT.
- *  Any other row goes through its own save, and an event with the rows, so
+ *  Any other row is an insert of its own, and an event goes with the rows, so
  *  those share a transaction. */
-function writeLines(targets: readonly string[], raises: boolean): string[] {
-  const repo = (t: string): string => ref(tsNamed(repositoryModule(t), `${t}Repository`));
-  const cls = (t: string): string => ref(tsNamed(aggregateModule(t), t));
-  const rows = (t: string): string =>
-    targets.length === 1
-      ? OBSERVER_APPENDED
-      : `${OBSERVER_APPENDED}.filter((r) => r instanceof ${cls(t)})`;
-  const append = `await ${openOnWork(repo(AUDIT_ENTRY_AGGREGATE))}.appendAll(${rows(AUDIT_ENTRY_AGGREGATE)});`;
+function writeLines(
+  targets: readonly string[],
+  raises: boolean,
+  ctx: EnrichedBoundedContextIR,
+): string[] {
+  const rows =
+    targets.length === 0
+      ? []
+      : appendedWriteLines(targets, ctx, `read observer of ${ctx.name}`, OBSERVER_APPENDED);
   if (!raises && targets.every((t) => t === AUDIT_ENTRY_AGGREGATE))
-    return targets.length > 0 ? [`    ${append}`] : [];
+    return rows.map((l) => `    ${l}`);
   return [
     "    await work.transaction(async (work) => {",
-    ...targets.map((t) =>
-      t === AUDIT_ENTRY_AGGREGATE
-        ? `      ${append}`
-        : `      for (const row of ${rows(t)}) await ${openOnWork(repo(t))}.save(row);`,
-    ),
+    ...rows.map((l) => `      ${l}`),
     ...(raises ? [`      await work.raise(${T.raisedBy}(work.caller, ${RAISED}));`] : []),
     "    });",
-  ];
-}
-
-/** The rows an `AuditEntryRepository` writes in one INSERT. */
-export function appendAllMethodLines(row: string, table: string): string[] {
-  return [
-    `  /** Every entry in one INSERT.  An entry is written once, so none is looked up. */`,
-    `  async appendAll(entries: readonly ${AUDIT_ENTRY_AGGREGATE}[]): Promise<void> {`,
-    "    if (entries.length === 0) return;",
-    "    await this.work.run(async (handle) => {",
-    `      await ${T.sqlOf}<${DB}>(handle).insert(${table}).values(entries.map((entry) => (${row})));`,
-    "    });",
-    "  }",
-    "",
   ];
 }

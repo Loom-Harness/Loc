@@ -13,6 +13,7 @@ import type {
   FunctionIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import type { LoweredAggregateIR } from "../types/lowered.js";
 import { fieldMask } from "../util/mask-of.js";
 import {
   exprKey,
@@ -60,7 +61,7 @@ const masked: Hides = fieldMask;
 export const secretToAll: Hides = (f) => (f.access === "secret" ? NOBODY : undefined);
 
 type MaskSource = Pick<AggregateIR, "fields" | "derived" | "functions"> &
-  Partial<Pick<AggregateIR, "contextFilters" | "contextFilterOrigins" | "parts">>;
+  Partial<Pick<LoweredAggregateIR, "contextFilters" | "contextFilterOrigins" | "parts">>;
 
 /** True when an aggregate carries a `mask unless` field anywhere on its wire —
  *  on the root, or on any contained part.  The gate every "is this read

@@ -92,7 +92,7 @@ for (const [adapter, platform] of [
       // `deny` lowers to the unsatisfiable id IS NULL AND id IS NOT NULL pair,
       // so the pre-guard can never match and the load answers not-found.
       expect(body).toContain(
-        adapter === "drizzle" ? "const inScope = await this.work.run(" : "em.count(",
+        adapter === "drizzle" ? "const inScope = await this.#work.run(" : "em.count(",
       );
       expect(body).toContain("if (inScope");
       expect(body).toContain("throw new AggregateNotFoundError(`Rel ${id} not found`)");
@@ -101,7 +101,7 @@ for (const [adapter, platform] of [
     it("embedded: the queryable root gets the same pre-guard the relational root has", async () => {
       const body = getByIdBody(await repoFile(denySystem(platform), "emb"));
       expect(body).toContain(
-        adapter === "drizzle" ? "const inScope = await this.work.run(" : "em.count(",
+        adapter === "drizzle" ? "const inScope = await this.#work.run(" : "em.count(",
       );
       expect(body).toContain("if (inScope");
       expect(body).toContain("throw new AggregateNotFoundError(`Emb ${id} not found`)");

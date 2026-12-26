@@ -83,7 +83,7 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
 
   it("the by-id load is scoped — a foreign tenant's stream is not found (404)", () => {
     expect(ledgerRepo).toContain(
-      `.where(and(eq(schema.mainEvents.streamType, "Ledger"), eq(schema.mainEvents.streamId, id as string), ledgerStreamScope({ by: this.work.caller })))`,
+      `.where(and(eq(schema.mainEvents.streamType, "Ledger"), eq(schema.mainEvents.streamId, id as string), ledgerStreamScope({ by: this.#work.caller })))`,
     );
     // getById — the command (append) load — rides findById.
     expect(ledgerRepo).toMatch(/async getById[\s\S]*?this\.findById\(id\)/);
@@ -92,7 +92,7 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
 
   it("the list load is scoped, and adopts each stream's tenant", () => {
     expect(ledgerRepo).toContain(
-      "private async _loadAll(scope: ReturnType<typeof ledgerStreamScope> | null = ledgerStreamScope({ by: this.work.caller }) ?? null)",
+      "private async _loadAll(scope: ReturnType<typeof ledgerStreamScope> | null = ledgerStreamScope({ by: this.#work.caller }) ?? null)",
     );
     expect(ledgerRepo).toContain(
       `.where(and(eq(schema.mainEvents.streamType, "Ledger"), scope ?? undefined))`,
@@ -109,7 +109,7 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
   it("a new stream is stamped from the principal; an append carries the stream's tenant", () => {
     expect(ledgerRepo).toContain("const meta = ledger._streamVersion === 0");
     expect(ledgerRepo).toContain(
-      "? ledger._applyInsertStamps(stampInsertLedger({ tenantId: ledger.tenantId }, stampedBy(this.work.caller)))",
+      "? ledger._applyInsertStamps(stampInsertLedger({ tenantId: ledger.tenantId }, stampedBy(this.#work.caller)))",
     );
     expect(ledgerRepo).toContain(": { tenantId: ledger.tenantId };");
     expect(ledgerRepo).toMatch(/data: eventToData\(event\),\s*\.\.\.meta,/);
@@ -136,7 +136,7 @@ describe("node: a shared event-sourced stream stays unscoped", async () => {
     const repo = file(files, "db/repositories/ledger-repository.ts");
     expect(repo).not.toContain("StreamScope");
     expect(repo).not.toContain("_adoptStreamTenant");
-    expect(repo).toContain("private async _loadAll(): Promise<StoredLedger[]>");
+    expect(repo).toContain("private async _loadAll(): Promise<LoadedLedger[]>");
     expect(file(files, "db/schema.ts")).not.toContain("tenant_id");
   });
 });

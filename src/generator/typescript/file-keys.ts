@@ -38,6 +38,6 @@ export function attachCheckLines(
     raised.length === 0
       ? ""
       : `, ${JSON.stringify(Object.fromEntries(raised.map(([event, p]) => [event, memberNames(p)])))}`;
-  const admit = `${T.admitFiles}(${JSON.stringify(rowPaths(paths))}, aggregate, () => this.findById(aggregate.id), this.work${sent})`;
+  const admit = `${T.admitFiles}(${JSON.stringify(rowPaths(paths))}, aggregate, () => this.findById(aggregate.id), this.#work${sent})`;
   return [`    await ${admit};`];
 }

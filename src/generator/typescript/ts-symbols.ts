@@ -193,6 +193,7 @@ const TS_SYM = {
   portCalls: tsNamed(resourceModule("ports"), "portCalls"),
   currentKeyBase: tsNamed(resourceModule("ports"), "currentKeyBase"),
   UpstreamFailed: tsNamed(resourceModule("port-kit"), "UpstreamFailed"),
+  upstreamCall: tsNamed(resourceModule("port-kit"), "upstreamCall"),
   PortCallsOf: tsNamed(resourceModule("port-kit"), "PortCallsOf"),
   ProblemDetails: tsNamed(NODE_MODULES.problemDetails, "ProblemDetails"),
   UuidString: tsNamed(NODE_MODULES.problemDetails, "UuidString"),
@@ -213,8 +214,6 @@ const TS_SYM = {
   Caller: tsNamed(NODE_MODULES.store, "Caller"),
   Actor: tsNamed(NODE_MODULES.row, "Actor"),
   HandedWork: tsNamed(NODE_MODULES.work, "HandedWork"),
-  storedRow: tsNamed(NODE_MODULES.row, "storedRow"),
-  isStored: tsNamed(NODE_MODULES.row, "isStored"),
   Loaded: tsNamed(NODE_MODULES.row, "Loaded"),
   Changed: tsNamed(NODE_MODULES.row, "Changed"),
   Acted: tsNamed(NODE_MODULES.row, "Acted"),
@@ -225,7 +224,13 @@ const TS_SYM = {
   ResultOf: tsNamed(NODE_MODULES.row, "ResultOf"),
   gatedAsync: tsNamed(NODE_MODULES.gate, "gatedAsync"),
   own: tsNamed(NODE_MODULES.work, "own"),
-  assertSettled: tsNamed(NODE_MODULES.gate, "assertSettled"),
+  handOn: tsNamed(NODE_MODULES.work, "handOn"),
+  mayRaiseOn: tsNamed(NODE_MODULES.work, "mayRaiseOn"),
+  assertPassed: tsNamed(NODE_MODULES.gate, "assertPassed"),
+  stored: tsNamed(NODE_MODULES.gate, "stored"),
+  asLoaded: tsNamed(NODE_MODULES.gate, "asLoaded"),
+  pass: tsNamed(NODE_MODULES.gate, "pass"),
+  change: tsNamed(NODE_MODULES.gate, "change"),
 } as const;
 
 type Name = keyof typeof TS_SYM;

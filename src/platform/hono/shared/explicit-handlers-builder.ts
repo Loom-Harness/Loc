@@ -71,7 +71,6 @@ import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
 import { wholeRecord } from "../../../ir/util/request-record.js";
 import { dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
-import { plainNameImports } from "./explicit-handlers/dispatch-files.js";
 import { createdIdSchema, failureSchemas, pagedSchema } from "./explicit-handlers/responses.js";
 import { emitRouteHandler } from "./explicit-handlers/route.js";
 import type { CacheHost } from "./explicit-handlers/shared.js";
@@ -209,7 +208,6 @@ export function buildExplicitRoutesFile(
   body.push(`}`);
   // Every name another module declares is a reference: the finalizer writes each
   // slot's import from the ones that survive, and each schema a route reaches.
-  // The body statements still spell some names as text (`plainNameImports`).
   const lines = [
     "// Auto-generated.  Do not edit by hand.",
     `import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`,
@@ -222,7 +220,8 @@ export function buildExplicitRoutesFile(
     tsImportSlot("drizzle-orm/node-postgres"),
     tsImportSlot(barrel("schema")),
     ...contexts.map((c) => tsImportSlot(dispatchModule(c.name))),
-    ...plainNameImports(body, contexts),
+    tsImportSlot(barrel("value-objects")),
+    tsImportSlot(barrel("services")),
     "",
     tsDeclSlot(enumSchemaDecls(contexts.flatMap((c) => c.enums))),
     tsDeclSlot(valueObjectSchemaDecls(contexts.flatMap((c) => c.valueObjects))),

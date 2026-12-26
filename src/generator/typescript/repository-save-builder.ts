@@ -36,7 +36,7 @@ import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME, tsTableConst } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
-import { observerStep } from "./emit/observe.js";
+import { appendsMayRaise, observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { inviteGuardLines } from "./invite-guard.js";
@@ -45,6 +45,7 @@ import { TS_NUMERIC } from "./numeric-codec.js";
 import { inWork, raiseLine } from "./open-repository.js";
 import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
+import { ownList } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
   drizzleKindPredicate,
@@ -57,7 +58,6 @@ import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
   rowGone,
-  rowSaved,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
@@ -67,7 +67,7 @@ import { DB, T } from "./ts-symbols.js";
 const N = DOMAIN_NAMES.ts;
 
 /** Who the rows of a save are stamped with. */
-export const STAMP = `${T.stampedBy}(this.work.caller)`;
+export const STAMP = `${T.stampedBy}(this.#work.caller)`;
 
 /** The rows each value-object collection of `owner` (the aggregate root or an
  *  entity part) writes to its child table: per collection, the list local, the
@@ -85,7 +85,7 @@ export function valueCollectionRows(
   return valueCollectionsFor(owner).map((vc) => {
     const vo = findValueObjectInScope(ctx, vc.voName);
     const voEntries = (vo?.fields ?? []).flatMap((vf) =>
-      projectValueEntries(vf.name, vf.type, `e.${N.prop(vf.name)}`, ctx, vf.optional),
+      projectValueEntries(vf.name, vf.type, `e.${N.prop(vf.name)}`, ctx, vf.optional, true),
     );
     const rowFields = [
       `parentId: ${ownerIdExpr} as string`,
@@ -308,8 +308,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     const updateSet = audited ? stampUpdateCall(agg, updateRow, STAMP) : updateRow;
     return [
       `      const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
-      `      const existingRow = await tx.select({ id: schema.${tableName}.id }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-      `      if (existingRow.length === 0 && !${T.isStored}(aggregate)) {`,
+      `      if (isNew) {`,
       `        await tx.insert(schema.${tableName}).values(${insertValues});`,
       savedVersionOnInsert("        "),
       `      } else {`,
@@ -329,11 +328,11 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   const updatedRow = kindPred ? `and(${byId}, ${kindPred})` : byId;
   return [
     `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
-    `      if (${T.isStored}(aggregate)) {`,
+    `      if (isNew) {`,
+    `        await tx.insert(schema.${tableName}).values(${insertValues});`,
+    `      } else {`,
     `        const updated = await tx.update(schema.${tableName}).set(${updateSet}).where(${updatedRow}).returning({ id: schema.${tableName}.id });`,
     rowGone("        ", "updated.length === 0", agg.name),
-    `      } else {`,
-    `        await tx.insert(schema.${tableName}).values(${insertValues}).onConflictDoUpdate({ target: schema.${tableName}.id, set: ${updateSet} });`,
     `      }`,
     ...containBlocks,
     ...assocBlocks,
@@ -420,7 +419,6 @@ export function saveMethod(
         ]
       : inWork(DB, "    ", "", deeper(body, 2), then),
     versioned && applySavedVersion("    "),
-    rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `  }`,
   );
@@ -455,32 +453,35 @@ function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: s
   const onCreate = observesAt(agg, "create");
   const onUpdate = observesAt(agg, "update");
   if (!onCreate && !onUpdate) return { before: [], inTx: [] };
-  const principal = `${T.userOf}(this.work.caller)`;
-  const create = observerStep(
-    agg,
-    "create",
-    "aggregate",
-    PERSISTED_NAME,
-    principal,
-    "pendingEvents",
-  );
-  const update = observerStep(
-    agg,
-    "update",
-    "aggregate",
-    PERSISTED_NAME,
-    principal,
-    "pendingEvents",
-  );
+  const principal = `${T.userOf}(this.#work.caller)`;
+  const create = observerStep(agg, "create", "aggregate", PERSISTED_NAME, principal);
+  const update = observerStep(agg, "update", "aggregate", PERSISTED_NAME, principal);
   const call =
     onCreate && onUpdate
-      ? [`      if (persisted === null) ${create}`, `      else ${update}`]
+      ? [
+          // A stored row its writer cannot read (one of the tenant a block left) has no
+          // row before it to show: the change is recorded as the row it leaves.
+          `      if (persisted === null) ${create}`,
+          `      else ${update}`,
+        ]
       : onCreate
-        ? [`      if (persisted === null) ${create}`]
+        ? [`      if (isNew) ${create}`]
         : [`      if (persisted !== null) ${update}`];
   return {
-    before: [`    const persisted = await this.findById(aggregate.id);`],
-    inTx: [...call, `      pendingEvents.push(...aggregate.pullEvents());`],
+    before: onUpdate
+      ? [
+          `    const persisted = isNew ? null : ((await this.findById(aggregate.id)) as unknown as ${agg.name} | null);`,
+        ]
+      : [],
+    inTx: [
+      ...(appendsMayRaise(agg)
+        ? [
+            `      ${raiseLine(agg, rowTenantOf(agg), "pendingEvents.splice(0)", "aggregate.id as string")}`,
+          ]
+        : []),
+      ...call,
+      `      pendingEvents.push(...aggregate.pullEvents());`,
+    ],
   };
 }
 
@@ -513,13 +514,11 @@ function rootEntries(
 }
 
 /** The row an INSERT of `varExpr` writes. */
-export const insertedRow = (
+export function rootProjection(
   agg: EnrichedAggregateIR,
   varExpr: string,
   ctx: BoundedContextIR,
-): string => rootProjection(agg, varExpr, ctx);
-
-function rootProjection(agg: EnrichedAggregateIR, varExpr: string, ctx: BoundedContextIR): string {
+): string {
   return projectionObject(varExpr, rootEntries(agg, varExpr, ctx));
 }
 
@@ -541,7 +540,7 @@ function entityProjection(
     // the part row (see `valueCollectionSyncLines`).
     ...part.fields
       .filter((f) => !isValueCollectionType(f.type))
-      .flatMap((f) => projectFieldEntries(f, varExpr, ctx)),
+      .flatMap((f) => projectFieldEntries(f, varExpr, ctx, true)),
     ...provColumnEntries(part.fields, varExpr),
   ]);
 }
@@ -562,8 +561,11 @@ export function projectFieldEntries(
   f: FieldIR,
   varExpr: string,
   ctx: BoundedContextIR,
+  /** `varExpr` is a part, whose lists are read-only (`readOnlyListType`). */
+  ofPart = false,
 ): { fieldName: string; expr: string }[] {
-  return projectValueEntries(f.name, f.type, `${varExpr}.${N.prop(f.name)}`, ctx, f.optional);
+  const value = `${varExpr}.${N.prop(f.name)}`;
+  return projectValueEntries(f.name, f.type, value, ctx, f.optional, ofPart);
 }
 
 function projectValueEntries(
@@ -572,9 +574,12 @@ function projectValueEntries(
   valueExpr: string,
   ctx: BoundedContextIR,
   optional: boolean,
+  /** The value belongs to a value object or a part.  The driver's types ask for a list
+   *  that may be changed, so a read-only one is copied. */
+  readOnly: boolean,
 ): { fieldName: string; expr: string }[] {
   if (t.kind === "optional") {
-    return projectValueEntries(fieldName, t.inner, valueExpr, ctx, true);
+    return projectValueEntries(fieldName, t.inner, valueExpr, ctx, true, readOnly);
   }
   if (t.kind === "primitive") {
     if (t.name === "decimal") {
@@ -613,7 +618,10 @@ function projectValueEntries(
     const el = t.element;
     const money = el.kind === "primitive" && el.name === "money";
     const dec = el.kind === "primitive" && el.name === "decimal";
-    if (!money && !dec) return [{ fieldName, expr: valueExpr }];
+    if (!money && !dec) {
+      const list: TypeIR = optional ? { kind: "optional", inner: t } : t;
+      return [{ fieldName, expr: readOnly ? ownList(valueExpr, list) : valueExpr }];
+    }
     const mapped = `${valueExpr}.map((__v) => ${money ? numericEncode(TS_NUMERIC, "money", "repo-write", "__v") : "String(__v)"})`;
     return [{ fieldName, expr: optional ? `${valueExpr} === null ? null : ${mapped}` : mapped }];
   }
@@ -646,6 +654,7 @@ function projectValueEntries(
           `${valueExpr}!.${N.prop(vf.name)}`,
           ctx,
           false,
+          true,
         ).map((e) => ({ fieldName: e.fieldName, expr: `(${guard} ? null : ${e.expr})` })),
       );
     }
@@ -656,6 +665,7 @@ function projectValueEntries(
         `${valueExpr}.${N.prop(vf.name)}`,
         ctx,
         false,
+        true,
       ),
     );
   }
@@ -690,10 +700,10 @@ function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
     return [head, stmt, "    }"].join("\n");
   });
   return lines(
-    saveOpening(agg, ctx),
+    saveOpening(agg, ctx, "", false),
     `    const effect = aggregate.pullRuntimeEffect();`,
     `    const where = ${where};`,
-    `    await this.work.run(async (handle) => {`,
+    `    await this.#work.run(async (handle) => {`,
     `      const tx = ${T.sqlOf}<${DB}>(handle);`,
     arms.join("").replace(/^/gm, "  "),
     `    });`,

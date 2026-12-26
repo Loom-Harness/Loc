@@ -2,13 +2,15 @@ d: concurrency on POST /api/budgets/{id}/update :: no claim values satisfy curre
 d: mask on GET /api/budgets :: no claim values satisfy currentUser.role == "hr" and currentUser.role == "clerk"
 d: mask on GET /api/budgets/{id} :: no claim values satisfy currentUser.role == "hr" and currentUser.role == "clerk"
 d: requires on POST /api/budgets/assign-sponsor :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/budgets/assign-sponsor looks for
-d: requires on POST /api/budgets/copy-labels :: a gate is outside what the generator evaluates: currentUser.role == "hr" && few(labels)
+d: requires on POST /api/budgets/copy-labels :: a gate is outside what the generator evaluates: currentUser.role == "hr" && extras == null ; currentUser.role == "hr" && few(labels)
 d: requires on POST /api/budgets/spend-some :: a gate is outside what the generator evaluates: currentUser.role == "hr" && amount > 0
 d: requires on POST /api/budgets/take-twice :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/budgets/take-twice looks for
+d: requires on POST /api/budgets/{id}/keep :: a gate is outside what the generator evaluates: currentUser.role == "hr" && extras == null
 d: requires on POST /api/budgets/{id}/label :: a gate is outside what the generator evaluates: currentUser.role == "hr" && few(labels)
 d: requires on POST /api/budgets/{id}/spend :: a gate is outside what the generator evaluates: currentUser.role == "hr" && amount > 0
 d: requires on POST /api/budgets/{id}/update :: no claim values satisfy currentUser.role == "clerk" and currentUser.role == "hr"
 d: requires on POST /api/workflows/both :: no claim values satisfy currentUser.role == "hr" and currentUser.id == "carl"
+d: tenancy-floor on POST /api/budgets/{id}/keep :: a gate is outside what the generator evaluates: currentUser.role == "hr" && extras == null
 d: tenancy-floor on POST /api/budgets/{id}/label :: a gate is outside what the generator evaluates: currentUser.role == "hr" && few(labels)
 d: tenancy-floor on POST /api/budgets/{id}/spend :: a gate is outside what the generator evaluates: currentUser.role == "hr" && amount > 0
 d: tenancy-floor on POST /api/budgets/{id}/update :: no claim values satisfy currentUser.role == "hr" and currentUser.role == "clerk"

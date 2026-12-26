@@ -22,12 +22,12 @@ import {
   contextModules,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
-import {
-  openOnWork,
-  repositoryRef,
-  repositorySymbol,
-} from "../../../generator/typescript/open-repository.js";
+import { openOnWork, repositoryRef } from "../../../generator/typescript/open-repository.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import {
+  handedRepoRef,
+  repoPortRef,
+} from "../../../generator/typescript/repository-port-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import type { HandlerHatch } from "../../../ir/plan/handler-hatch.js";
@@ -264,12 +264,17 @@ function callLines(hatch: HandlerHatch, env: HatchWrapperEnv, pad: string): stri
       ? [`${pad}  const __request: ${env.requestType} = ${requestExpr(hatch, env)};`]
       : []),
     `${pad}  const __ctx: ${env.ctxType} = {`,
-    `${pad}    work: ${WORK},`,
+    ...(hatch.role === "command" ? [`${pad}    work: ${T.handOn}(${WORK}),`] : []),
     `${pad}    repositories: { ${repos.join(", ")} },`,
     ...(hatch.ctx.emit
-      ? [`${pad}    emit: (event) => {`, `${pad}      workflowEvents.push(event);`, `${pad}    },`]
+      ? [
+          `${pad}    emit: (event) => {`,
+          `${pad}      ${T.mayRaiseOn}(${WORK});`,
+          `${pad}      workflowEvents.push(event);`,
+          `${pad}    },`,
+        ]
       : []),
-    ...(hatch.ctx.principal ? [`${pad}    currentUser,`] : []),
+    ...(hatch.ctx.principal ? [`${pad}    currentUser: ${WORK}.caller.user,`] : []),
     ...(hatch.ctx.ports.length > 0
       ? [
           `${pad}    ports: ${T.portCalls}.${hatch.owner.split(".")[0]},`,
@@ -304,15 +309,25 @@ export function renderHatchContract(
   ctx: BoundedContextIR,
 ): { decl: string; requestType: string } {
   const hasUser = hatch.ctx.principal;
+  // As a generated body holds them: a command stores what a gated function returned.  A
+  // query reads, opens no transaction and raises no events, so it has no `work` to act with.
+  const acts = hatch.role === "command";
+  const repository = acts ? handedRepoRef : repoPortRef;
   const repos = hatch.ctx.repositories.map(
-    (r) => `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${refType(repositorySymbol(r.aggName))}`,
+    (r) => `${DOMAIN_NAMES.ts.stem(r.repoName)}: ${repository(r.aggName)}`,
   );
   const decl = [
-    `/** What the hand-written body reaches: this context's repositories (inside the`,
-    ` *  handler's unit of work)${hatch.ctx.emit ? ", `emit` for its events" : ""}${hasUser ? ", the caller" : ""}${hatch.ctx.ports.length > 0 ? ", its ports and the effect key" : ""}. */`,
+    ...(acts
+      ? [
+          "/** What the hand-written body reaches: `work`, to pass to the functions of the",
+          " *  `<aggregate>.gates.ts` modules (`newOrder(ctx.work, …)`), this context's",
+        ]
+      : ["/** What the hand-written body reaches: this context's"]),
+    ` *  repositories (${acts ? "inside the handler's unit of work" : "their reads"})${hatch.ctx.emit ? ", `emit` for its events" : ""}${hasUser ? ", the caller" : ""}${hatch.ctx.ports.length > 0 ? ", its ports and the effect key" : ""}. */`,
     `export interface ${hatchCtxName(h)} {`,
-    `  /** The handler's unit of work: the first argument of a generated operation. */`,
-    `  work: ${TT.HandedWork}<${refType(tsNamed(authModule("callers"), "StoreCaller"))}>;`,
+    ...(acts
+      ? [`  work: ${TT.HandedWork}<${refType(tsNamed(authModule("callers"), "StoreCaller"))}>;`]
+      : []),
     repos.length > 0
       ? `  repositories: { ${repos.join("; ")} };`
       : `  repositories: Record<string, never>;`,

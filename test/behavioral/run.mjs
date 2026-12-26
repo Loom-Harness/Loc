@@ -49,6 +49,7 @@ import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
 import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
 import { runTenantGateChecks } from "./tenant-gate.mjs";
+import { runTestMemberHookChecks } from "./test-member-hook.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runClosedOrgChecks } from "./closed-org.mjs";
 import { runHandlerHistoryChecks } from "./handler-history.mjs";
@@ -62,6 +63,7 @@ import { runWorkflowStoreChecks } from "./workflow-stores.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
 import { runFoldConcurrencyChecks } from "./fold-concurrency.mjs";
 import { runSaveAfterDeleteChecks } from "./save-after-delete.mjs";
+import { runSeedRefusedChecks } from "./seed-refused.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
 import { runSaveOutboxChecks } from "./save-outbox-atomic.mjs";
@@ -821,6 +823,18 @@ if (runsCheck("membership-default-deny")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// The member-seating test hook (test-member-hook.mjs): an app started as it
+// ships has no such route, which a suite that needs the hook cannot show.
+if (runsCheck("test-member-hook")) {
+  process.stdout.write("\n▶ test-member-hook\n");
+  const checks = await runTestMemberHookChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The closed-tenant checks (closed-tenant.mjs): the switch header, the live stream and
 // the log line, counter and outbox row of a dropped delivery, which no
 // `test e2e` block can reach.
@@ -1057,6 +1071,18 @@ if (runsCheck("browser-backplane")) {
 if (runsCheck("fold-concurrency")) {
   process.stdout.write("\n▶ fold-concurrency\n");
   const checks = await runFoldConcurrencyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A seed row the database makes its gate refuse stops the start (seed-refused.mjs),
+// which no case that boots can say.
+if (runsCheck("seed-refused")) {
+  process.stdout.write("\n▶ seed-refused\n");
+  const checks = await runSeedRefusedChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

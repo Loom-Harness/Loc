@@ -40,6 +40,7 @@ import {
   rowsMethod,
   sourceMethod,
 } from "../../../generator/typescript/emit/read-port.js";
+import { readOnlyRow } from "../../../generator/typescript/gates-builder.js";
 import { storedWire } from "../../../generator/typescript/instance-wire.js";
 import {
   aggregateModule,
@@ -371,13 +372,16 @@ export function buildQueryProjectionsFile(
     tsDeclSlot(enumSchemaDecls(enums)),
     tsDeclSlot(valueObjectSchemaDecls(valueObjects)),
   ];
+  const pagedReads = pagedListReads(ctx).projections;
   // Per-projection row / response schema (the declared `<Proj>Row` shape).
   for (const p of projections) {
     const T = N.type(p.name);
     // A column read through a join answers null when the joined row is absent
     // or its field is hidden from the caller (`joinAbsentGuard`).
     const joined = joinReadFieldNames(p);
-    lines.push(`const ${T}Row = z.object({`);
+    // A paged route in the api's module declares its rows by it.
+    const shared = pagedReads.has(p.name) ? "export " : "";
+    lines.push(`${shared}const ${queryProjectionRowSchemaName(p)} = z.object({`);
     for (const f of p.wireShape ?? []) {
       const z = f.source === "id" ? "z.string()" : zodForRow(f.type, enumValues);
       lines.push(`  ${f.name}: ${joined.has(f.name) && !isNullishZod(z) ? nullishZod(z) : z},`);
@@ -413,7 +417,6 @@ export function buildQueryProjectionsFile(
 
   // One module-scope reader per projection: the derived route calls it, and so
   // does a queryHandler body that reads the projection.
-  const pagedReads = pagedListReads(ctx).projections;
   const routeParts = new Map<string, ProjectionParts>();
   const readers: string[] = [
     "// Auto-generated.  Do not edit by hand.",
@@ -1161,7 +1164,7 @@ function emitQueryProjectionRoute(
         ]),
       ].map((m) => JSON.stringify(m));
       const concrete = recorded && port.aggregate.isAbstract ? ` & { ${CONCRETE}: string }` : "";
-      const picked = `Pick<${classType(aux.aggName)}, ${members.join(" | ") || "never"}>`;
+      const picked = `Pick<${rowTypeOf(aux.aggName, ctx)}, ${members.join(" | ") || "never"}>`;
       joinArgs.push(
         {
           name: bindVar,
@@ -1215,7 +1218,7 @@ function emitQueryProjectionRoute(
     }
     joinArgs.push({
       name: bindVar,
-      type: `${classType(aux.aggName)} | undefined`,
+      type: `${rowTypeOf(aux.aggName, ctx)} | undefined`,
       value: bindVar,
     });
     aliasMap.set(join.alias, {
@@ -1261,7 +1264,7 @@ function emitQueryProjectionRoute(
     if (projectionSourceAggregate(p, ctx)?.isAbstract) {
       eachRow(
         rowWire(
-          [{ name: "r", type: classType(source), value: "r" }],
+          [{ name: "r", type: rowTypeOf(source, ctx), value: "r" }],
           (p.wireShape ?? []).map((f) => {
             const at = `r.${f.name}`;
             const value =
@@ -1277,7 +1280,7 @@ function emitQueryProjectionRoute(
     } else if (ownRow("r").length > 0) {
       const name = `${N.stem(p.name)}Wire`;
       wire = [
-        `export function ${name}(r: ${classType(source)}, ${servedRowArg().name}: ${servedRowArg().type}) {`,
+        `export function ${name}(r: ${rowTypeOf(source, ctx)}, ${servedRowArg().name}: ${servedRowArg().type}) {`,
         ...ownRow("r"),
         `  return ${sourceWire("r")};`,
         "}",
@@ -1323,7 +1326,7 @@ function emitQueryProjectionRoute(
         `${a.idAbsent ? `${a.idAbsent} ? undefined : ` : ""}${a.mapVar}.get(${a.idRow} as string)`,
       ]),
     );
-    const row: RowArg = { name: "r", type: classType(source), value: "r" };
+    const row: RowArg = { name: "r", type: rowTypeOf(source, ctx), value: "r" };
     const chained = [...aliasMap.values()].filter((a) => a.idAbsent !== null);
     if (chained.length > 0) {
       // A key read off an earlier join needs that row, and the caller's right to
@@ -1345,7 +1348,14 @@ function emitQueryProjectionRoute(
 }
 
 /** An aggregate's class, in a type position. */
-const classType = (agg: string): string => refType(tsNamed(aggregateModule(agg), agg));
+/** The row a repository answers: read-only, or for an abstract base the union of its
+ *  concretes' (`buildBaseUnionFile`). */
+const rowTypeOf = (name: string, ctx: BoundedContextIR): string => {
+  const agg = ctx.aggregates.find((a) => a.name === name);
+  return agg && !agg.isAbstract
+    ? readOnlyRow(agg, ctx)
+    : refType(tsNamed(aggregateModule(name), name));
+};
 
 /** The type of one row of a whole-table aggregation, its columns keyed by
  *  `key(field)`.  The driver answers a wide aggregate as text, and NULL over no
@@ -1449,6 +1459,11 @@ function namesParam(e: ExprIR, name: string): boolean {
  *  derived route and a queryHandler body both call it. */
 export function queryProjectionReaderName(p: { name: string }): string {
   return `readQuery${N.type(p.name)}`;
+}
+
+/** The zod schema of one row of a query-time projection. */
+export function queryProjectionRowSchemaName(p: { name: string }): string {
+  return `${N.type(p.name)}Row`;
 }
 
 /** `readQuery<P>Page` — the reader of one page of a query-time projection's rows. */

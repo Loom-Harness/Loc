@@ -57,13 +57,17 @@ describe("the table", () => {
       line: 'import { gatedAsync } from "../platform/gate";',
       admits: ["sales/order.gates.ts"],
     },
+    "only a store module (`*.store.ts`, `*.repository.ts`) loads": {
+      line: 'import { asLoaded } from "../platform/gate";',
+      admits: ["sales/order.repository.ts"],
+    },
     "only `platform/auth/callers.ts` says": {
       line: 'import { reactionScope } from "../platform/store";',
-      admits: ["platform/auth/callers.ts", "platform/ambient-work.ts", "sales/order.test.ts"],
+      admits: ["platform/auth/callers.ts", "platform/ambient-work.ts"],
     },
     "only a module that starts work opens a store": {
       line: 'import { type Db, systemScope } from "../platform/store";',
-      admits: ["host/scheduler.ts", "sales/order.test.ts"],
+      admits: ["host/scheduler.ts"],
     },
     "only a dispatcher of events": {
       line: 'import { reacting } from "../host/reactions";',
@@ -71,7 +75,7 @@ describe("the table", () => {
     },
     "only a module that starts work names": {
       line: 'import { reactionTo } from "../platform/auth/callers";',
-      admits: ["host/scheduler.ts", "sales/order.test.ts"],
+      admits: ["host/scheduler.ts"],
     },
     "only a body with a `with` block": {
       line: 'import { inTenant } from "../platform/auth/callers";',
@@ -83,19 +87,19 @@ describe("the table", () => {
     },
     "only a module that starts work opens a `work`": {
       line: 'import { type Work, withWork } from "../platform/work";',
-      admits: ["host/app.ts", "sales/order.test.ts"],
+      admits: ["host/app.ts"],
     },
     "only the bridge for code": {
       line: 'import { unboundedWork } from "../platform/work";',
-      admits: ["platform/ambient-work.ts", "sales/order.test.ts"],
+      admits: ["platform/ambient-work.ts"],
+    },
+    "only a store, or the recorder of a context's reads": {
+      line: 'import { systemFor } from "../platform/auth/callers";',
+      admits: ["sales/order.repository.ts", "sales/history.store.ts", "sales/read-recorder.ts"],
     },
     "only a store or a gates module": {
       line: 'import { own } from "../platform/work";',
       admits: ["sales/order.repository.ts", "sales/order.gates.ts"],
-    },
-    "only a store module (`*.store.ts`, `*.repository.ts`) says": {
-      line: 'import { storedRow } from "../platform/row";',
-      admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
     },
     "only a context's history store": {
       line: 'import { afterSettled } from "../platform/settled-writes";',
@@ -128,6 +132,19 @@ describe("the table", () => {
     expect(write("sales/bus.ts", line)).toThrow(why);
     for (const file of admits) expect(write(file, line), file).not.toThrow();
     expect(admits.length).toBeGreaterThanOrEqual(rule.only.length > 1 ? rule.only.length : 1);
+  });
+});
+
+describe("a generated test", () => {
+  // It runs as the user it names; any other caller would be a way around a gate.
+  it.each([
+    'import { systemScope } from "../platform/store";',
+    'import { principalScope } from "../platform/store";',
+    'import { reactionTo } from "../platform/auth/callers";',
+    'import { systemFor } from "../platform/auth/callers";',
+    'import { withWork } from "../platform/work";',
+  ])("makes no caller: %s", (line) => {
+    expect(write("sales/order.test.ts", line)).toThrow();
   });
 });
 

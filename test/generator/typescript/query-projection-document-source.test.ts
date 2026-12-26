@@ -84,10 +84,10 @@ describe("node — query-time projection over a `shape: document` source", () =>
 
   it("the DRIZZLE document repository declares the method that route calls", async () => {
     const repo = await file(DRIZZLE, "c/article.repository.ts");
-    expect(repo).toContain("async articleTitles(): Promise<StoredArticle[]> {");
+    expect(repo).toContain("async articleTitles(): Promise<LoadedArticle[]> {");
     // Hydrate-then-filter over the rehydrated blob — the document read shape.
     expect(repo).toContain(
-      "const all = rows.map((row) => articleFromDoc(row.data as ArticleDoc, row.rowVersion));",
+      "const all = rows.map((row) => articleFromDoc(this.#work, row.data as ArticleDoc, row.rowVersion));",
     );
   });
 
@@ -102,7 +102,7 @@ describe("node — query-time projection over a `shape: document` source", () =>
 
   it("the MIKROORM document repository declares it too", async () => {
     const repo = await file(MIKROORM, "c/article.repository.ts");
-    expect(repo).toContain("async articleTitles(): Promise<StoredArticle[]> {");
+    expect(repo).toContain("async articleTitles(): Promise<LoadedArticle[]> {");
     expect(repo).toContain(
       "const result = all.filter((x) => (!x.isDeleted)).filter((x) => x.viewCount > 10);",
     );

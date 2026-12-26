@@ -20,9 +20,11 @@ import {
   NODE_MODULES,
 } from "../../../../generator/typescript/layout.js";
 import { readHeld } from "../../../../generator/typescript/read-record.js";
-import { renderTsExpr } from "../../../../generator/typescript/render-expr.js";
-import { renderBodyType } from "../../../../generator/typescript/render-module-expr.js";
-import { T } from "../../../../generator/typescript/ts-symbols.js";
+import {
+  renderBodyType,
+  renderModuleExpr,
+} from "../../../../generator/typescript/render-module-expr.js";
+import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow, tsRuleParams } from "../../../../generator/typescript/wire-policy-ts.js";
 import { type BranchAnswer, branchAnswer } from "../../../../ir/plan/branch-answer.js";
 import { crossTenantWrites } from "../../../../ir/plan/cross-tenant-writes.js";
@@ -251,7 +253,7 @@ export function honoWorkflowStmtTarget(
   ): string => {
     // A reactor reaches this gate as the system principal.
     const expr = gateForAnyPrincipal(g.expr);
-    const rendered = renderTsExpr(expr, {
+    const rendered = renderModuleExpr(expr, {
       thisName: receiver,
       ...(paramExpr ? { paramExpr } : {}),
       existsWork: WORK,
@@ -366,7 +368,7 @@ export function honoWorkflowStmtTarget(
       const mw = (name: string) => ref(tsNamed(authModule("middleware"), name));
       return [
         `${indent}if (!(await ${WORK}.run((db) => ${mw("crossOrgAllowed")}(db, ${JSON.stringify(st.eventName)})))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to a tenant that is not a partner of the sending tenant`)});`,
-        `${indent}workflowEvents.push(${mw("raiseInFrame")}<Events.DomainEvent>({ ${fieldList} }));`,
+        `${indent}workflowEvents.push(${mw("raiseInFrame")}<${TT.Events}.DomainEvent>({ ${fieldList} }));`,
       ];
     },
     factoryLet: (st, indent) => {
