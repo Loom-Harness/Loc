@@ -2993,7 +2993,19 @@ PostfixExpr infers Expression:
     // validator rejects it elsewhere.  Kept on the chain (a
     // discriminator/flat-list, not a recursive action) so it never alters the
     // existing PostfixChain shape for callers that ignore it.
-    PrimaryExpr ({infer PostfixChain.head=current} suffixes+=PostfixSuffix+ IgnoringClause?)?;
+    PrimaryExpr ({infer PostfixChain.head=current} suffixes+=PostfixSuffix+ IgnoringClause?)?
+        ({infer WithExpr.value=current} changes+=WithChanges+)?;
+
+// `addr with { street: s }` — a new value: `addr` with the named fields replaced.
+// It binds as tightly as a member access, so `a == b with { … }` changes `b`.
+// The word is a token of its own when `{` follows it (`WITH_CHANGES`): the parser
+// decides on one token whether an expression goes on, and `let b = a` may be
+// followed by the block statement `with currentTenant = x { … }`.
+WithChanges:
+    WITH_CHANGES '{' fields+=WithField (',' fields+=WithField)* ','? '}';
+
+WithField:
+    name=LooseName ':' value=Expression;
 
 // ---------------------------------------------------------------------------
 // The `if`-condition ladder — the SAME precedence chain as `TernaryExpr` …
@@ -3041,7 +3053,8 @@ CondUnaryExpr infers Expression:
   | CondPostfixExpr;
 
 CondPostfixExpr infers Expression:
-    CondPrimaryExpr ({infer PostfixChain.head=current} suffixes+=PostfixSuffix+ IgnoringClause?)?;
+    CondPrimaryExpr ({infer PostfixChain.head=current} suffixes+=PostfixSuffix+ IgnoringClause?)?
+        ({infer WithExpr.value=current} changes+=WithChanges+)?;
 
 CondPrimaryExpr infers Expression:
       ParenExpr
@@ -3386,6 +3399,9 @@ terminal TEMPLATE_END:    /\}(\\.|[^`\\{])*`/;
 // hole (brace-balanced, so slice-2 plural/select bodies reuse the same
 // terminal).  It lives ONLY in the `interpolation` lexer mode.
 terminal TEMPLATE_FORMAT: /,[^`}]*/;
+// `with` where `{` follows, whitespace and comments between them aside
+// (`WithChanges`).  `DddTokenBuilder` puts it ahead of the keyword `with`.
+terminal WITH_CHANGES: /with(?=(\s|\/\/[^\n\r]*|\/\*[\s\S]*?\*\/)*\{)/;
 // Duration literal — `<int><unit>`, unit ∈ {ms,s,m,h,d}.  Used by `timerSource`'s
 // `every:` cadence (scheduling.md).  Declared before INT so `15s` lexes as one
 // DURATION token, not INT `15` + ID `s`; a suffix-less number still falls through

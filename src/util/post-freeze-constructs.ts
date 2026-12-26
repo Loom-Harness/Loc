@@ -83,6 +83,9 @@ const SORTED = [
   /** `snapshot(x)` / `changes(a, b)` (`src/ir/plan/snapshot.ts`): an aggregate's
    *  snapshot record and the field-level difference of two. */
   "expr:snapshot@body",
+  /** `x with { field: value }`: a value object or a payload record with some
+   *  fields replaced (`lowerWithExpr`, `src/ir/lower/lower-expr.ts`). */
+  "expr:with@body",
   /** A command a workflow sends whose handler creates or removes a row behind
    *  the aggregate's own `requires`: the handler, and the route it answers,
    *  run that gate (`callGates` at the `request` door,

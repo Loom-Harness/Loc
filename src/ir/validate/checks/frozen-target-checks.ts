@@ -558,6 +558,25 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "expr:with@body": {
+    label: "`x with { … }`",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if ((expr.kind === "call" || expr.kind === "object") && expr.withCopy)
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if ((expr.kind === "call" || expr.kind === "object") && expr.withCopy)
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
   "gate:lifecycle@sentHandler": {
     label: "a sent command whose handler creates or removes a row behind a `requires` gate",
     backend: (ctx, sys) => {

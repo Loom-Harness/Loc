@@ -61,13 +61,13 @@ const errors = async (op: string, fold?: string) =>
 
 describe("an assignment into a value object", () => {
   it.each([
-    ["addr.street := t", "addr := Addr { …, street: t }"],
-    ["this.addr.street := t", "addr := Addr { …, street: t }"],
-    ["maybe.street := t", "maybe := Addr { …, street: t }"],
-    ["addr.tags += t", "addr := Addr { …, tags: addr.tags + t }"],
-    ["addr.tags -= t", "addr := Addr { …, tags: addr.tags.where(x => x != t) }"],
-    ["addr.geo.lat := n", "addr := Addr { …, geo: Geo { …, lat: n } }"],
-    ["addr.geo.tags += t", "addr := Addr { …, geo: Geo { …, tags: addr.geo.tags + t } }"],
+    ["addr.street := t", "addr := addr with { street: t }"],
+    ["this.addr.street := t", "addr := addr with { street: t }"],
+    ["maybe.street := t", "maybe := maybe with { street: t }"],
+    ["addr.tags += t", "addr := addr with { tags: addr.tags + t }"],
+    ["addr.tags -= t", "addr := addr with { tags: addr.tags.where(x => x != t) }"],
+    ["addr.geo.lat := n", "addr := addr with { geo: addr.geo with { lat: n } }"],
+    ["addr.geo.tags += t", "addr := addr with { geo: addr.geo with { tags: addr.geo.tags + t } }"],
   ])("is refused, with the replacement: %s", async (op, whole) => {
     const found = await errors(op);
     expect(found.map((e) => e.code)).toEqual(["loom.assign-into-value-object"]);

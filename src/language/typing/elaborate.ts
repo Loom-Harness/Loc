@@ -193,6 +193,7 @@ import {
   isUiReadModelUpdate,
   isUnaryExpr,
   isValueObject,
+  isWithExpr,
   isWithStmt,
   isWorkflow,
   isWorkflowCreateDecl,
@@ -1017,6 +1018,13 @@ export class Elaborator {
       return Ty.unknown("no-rule");
     }
     if (isBuilderCall(e)) return this.synthBuilder(e, scope);
+    if (isWithExpr(e)) {
+      // `x with { … }` has the type of `x`, whatever the changed fields hold.
+      const value = this.synth(e.value, scope);
+      for (const change of e.changes)
+        for (const field of change.fields) this.synth(field.value, scope);
+      return value;
+    }
     if (isPostfixChain(e)) return this.synthChain(e, scope);
     if (isNameRef(e)) return this.synthName(e.name, scope, e);
     // RetrievalLiteral and anything newer: type the children, report the gap.
@@ -3162,7 +3170,7 @@ function isNarrowedNonNull(node: AstNode, key: string): boolean {
 // SOUNDNESS: the region must not change the path before the use.  A write to it
 // (or to a prefix of it: `addr := …` changes `addr.city`) blocks narrowing after
 // it, and in the whole of a loop or a lambda around the use, which may run again;
-// the value it assigns is read before it, so `note := note.trim()` stays
+// the value it assigns is read before it, so `addr := addr with { … }` stays
 // narrowed.  So does an operation call when the path is aggregate STATE (an
 // operation can assign it), while a param, a `let` or a `currentUser` claim
 // cannot change under a call.  `this.x` and a bare field `x` are the same

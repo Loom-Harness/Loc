@@ -57,6 +57,7 @@ import {
   isObjectLit,
   isOperation,
   isParameter,
+  isParenExpr,
   isPayloadDecl,
   isPostfixChain,
   isProjection,
@@ -68,7 +69,9 @@ import {
   isStringLit,
   isTestBlock,
   isTestE2E,
+  isThisRef,
   isUi,
+  isWithExpr,
   isWorkflow,
   type LValue,
   type MemberSuffix,
@@ -81,6 +84,7 @@ import {
   type SeedRow,
   type SendRhs,
   type StateField,
+  type WithExpr,
 } from "../generated/ast.js";
 import { isPatchOperation } from "../patch-stmt.js";
 import { classifyRepoArg, queryNamesOf } from "../repo-query-arg.js";
@@ -102,6 +106,7 @@ import {
 import { arithmetic, declaresDataMember } from "../typing/elaborate.js";
 import { isAggregateSelect } from "../typing/projection-shape.js";
 import { typingFor } from "../typing/shared.js";
+import { changeableDecl } from "../typing/ty.js";
 import { canPromoteLiteralTo, pathString } from "./_shared.js";
 import { type Misfit, misfit } from "./branch-values.js";
 import { recordFieldTypes, resolveRecordDecl } from "./builder-call.js";
@@ -127,6 +132,7 @@ function siteCheck(node: AstNode): SiteCheck | undefined {
   if (isBuilderEntry(node)) return (env, accept) => checkPrimitiveSlot(node, env, accept);
   if (isBuilderCall(node))
     return (env, accept, admit) => checkConstruction(node, env, accept, admit);
+  if (isWithExpr(node)) return (env, accept, admit) => checkWith(node, env, accept, admit);
   if (isPostfixChain(node)) return (env, accept, admit) => checkCallChain(node, env, accept, admit);
   if (isEmitStmt(node)) return (env, accept) => checkEmit(node, env, accept);
   if (isSendRhs(node)) return (env, accept) => checkSendFields(node, env, accept);
@@ -174,6 +180,88 @@ function checkConstruction(
     if (typeof entry.name !== "string") continue;
     const expected = types.get(entry.name);
     if (expected) checkField(entry.name, bc.type, expected, entry, env, accept, admit);
+  }
+}
+
+/** Whether `with` can read `value` once per field it keeps: a name, a path, or a value
+ *  built where it stands.  Anything else is computed, and would be once per field. */
+function readsOnce(value: Expression): boolean {
+  if (isParenExpr(value)) return !value.exposed && readsOnce(value.inner);
+  if (isPostfixChain(value))
+    return readsOnce(value.head) && value.suffixes.every((s) => isMemberSuffix(s) && !s.call);
+  return isNameRef(value) || isThisRef(value) || isBuilderCall(value) || isWithExpr(value);
+}
+
+/** `x with { field: value, … }` — `x` is a value object or a payload record, and each
+ *  value fits the field it replaces. */
+function checkWith(expr: WithExpr, env: Env, accept: ValidationAcceptor, admit?: ArgAdmit): void {
+  const type = typeOf(expr.value, env);
+  if (type.kind === "unknown") return;
+  const value = expr.value.$cstNode?.text ?? "x";
+  const info = { node: expr, property: "value" as const };
+  if (type.kind === "optional") {
+    accept(
+      "error",
+      diagMessage("loom.nullable-receiver#with", { value, recv: typeToString(type) }),
+      {
+        ...info,
+        code: "loom.nullable-receiver",
+      },
+    );
+    return;
+  }
+  const decl = changeableDecl(type);
+  if (!decl) {
+    const actual = typeToString(type);
+    const of = type.kind === "record" ? type.shape.of : undefined;
+    if (of === "part")
+      accept("error", diagMessage("loom.copy-not-a-value#part", { value, actual }), {
+        ...info,
+        code: "loom.copy-not-a-value",
+      });
+    else if (of === "aggregate")
+      accept("error", diagMessage("loom.copy-not-a-value#aggregate", { value, actual }), {
+        ...info,
+        code: "loom.copy-not-a-value",
+      });
+    else
+      accept("error", diagMessage("loom.copy-not-a-value", { value, actual }), {
+        ...info,
+        code: "loom.copy-not-a-value",
+      });
+    return;
+  }
+  if (!readsOnce(expr.value))
+    accept("error", diagMessage("loom.copy-receiver-call", { value }), {
+      ...info,
+      code: "loom.copy-receiver-call",
+    });
+  const types = recordFieldTypes(decl);
+  for (const change of expr.changes) {
+    const seen = new Set<string>();
+    for (const field of change.fields) {
+      const at = { node: field, property: "name" as const };
+      const expected = types.get(field.name);
+      if (!expected)
+        accept(
+          "error",
+          diagMessage("loom.unknown-construction-field", {
+            type: decl.name,
+            name: field.name,
+            size: types.size > 0,
+            fields: [...types.keys()].join(", "),
+            suggestion: nearestName(field.name, types.keys()),
+          }),
+          { ...at, code: "loom.unknown-construction-field" },
+        );
+      else if (seen.has(field.name))
+        accept("error", diagMessage("loom.copy-duplicate-field", { name: field.name }), {
+          ...at,
+          code: "loom.copy-duplicate-field",
+        });
+      else checkField(field.name, decl.name, expected, field, env, accept, admit);
+      seen.add(field.name);
+    }
   }
 }
 
@@ -493,16 +581,19 @@ function checkAssignInto(stmt: AssignOrCallStmt, env: Env, accept: ValidationAcc
       : stmt.op === "-="
         ? `${target}.where(x => x != ${value})`
         : value;
-  // `addr := Addr { …, geo: Geo { …, lat: 1 } }`, from the innermost holder out.
+  // `bill := Bill { …, geo: Geo { …, lat: 1 } }`, from the innermost holder out; a value
+  // object is copied instead: `addr := addr with { geo: addr.geo with { lat: 1 } }`.
+  const part = isPart(holder(first));
   let whole = `${path.at(-1)}: ${written}`;
   for (let i = path.length - 2; i >= first; i--) {
-    const type = typeToString(holder(i)!);
-    whole = `${path[i]}${i === first ? " :=" : ":"} ${type} { …, ${whole} }`;
+    const at = path.slice(0, i + 1).join(".");
+    const built = part ? `${typeToString(holder(i)!)} { …, ` : `${at} with { `;
+    whole = `${i === first ? `${at} :=` : `${path[i]}:`} ${built}${whole} }`;
   }
   const info = { node: stmt, property: "target" as const };
   const type = typeToString(holder(first)!);
   const p = { path: pathString(lv), holder: path.slice(0, first + 1).join("."), type, whole };
-  if (isPart(holder(first)))
+  if (part)
     accept(
       "error",
       diagMessage("loom.assign-into-part-unsupported", {

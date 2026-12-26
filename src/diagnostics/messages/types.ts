@@ -45,6 +45,7 @@ export const segments = [
   "distinct",
   "reduction",
   "join",
+  "copy",
 ] as const;
 
 /** A write into the value object or part `holder`; `whole` is the assignment that replaces it. */
@@ -220,7 +221,7 @@ export const messages = {
     "a local is not supported yet.",
   "loom.assign-into-value-object": (p: Into) =>
     `Cannot assign '${p.path}': '${p.holder}' is a value object ('${p.type}'), which never changes. ` +
-    `Replace it, and its invariants run on the new value: \`${p.whole}\` (every other field written out where the … stands).`,
+    `Replace it, and its invariants run on the new value: \`${p.whole}\`.`,
   "loom.assign-into-part-unsupported": (p: Into) =>
     `Cannot assign '${p.path}': '${p.holder}' is a contained part ('${p.type}'), and writing a part's own field is not supported yet. ` +
     `\`${p.whole}\` (every other field written out where the … stands) replaces the part, and the new part has a new id.`,
@@ -421,6 +422,22 @@ export const messages = {
     `'${p.member}' can't be read on '${p.recv}' — the receiver may be null and every backend emits a bare dereference. ` +
     `Guard it with a null test the read depends on: '<expr> != null ? <expr>${p.member} : …', ` +
     `'<expr> != null && <expr>${p.member} …' or '<expr> == null || <expr>${p.member} …'.`,
+  "loom.nullable-receiver#with": (p: { value: unknown; recv: unknown }) =>
+    `'${p.value} with { … }' needs a value to start from, and '${p.value}' is '${p.recv}', which may be null. ` +
+    `Guard it with a null test first, or build the value from its type.`,
+  "loom.copy-not-a-value": (p: { value: unknown; actual: unknown }) =>
+    `'with { … }' makes a changed copy of a value object or a payload record, and '${p.value}' is '${p.actual}'.`,
+  "loom.copy-not-a-value#aggregate": (p: { value: unknown; actual: unknown }) =>
+    `'with { … }' makes a changed copy of a value object or a payload record, and '${p.value}' is '${p.actual}', which has an identity: ` +
+    `change an aggregate through its operations.`,
+  "loom.copy-not-a-value#part": (p: { value: unknown; actual: unknown }) =>
+    `'with { … }' makes a changed copy of a value object or a payload record, and '${p.value}' is a contained part ('${p.actual}'), which has an identity: ` +
+    `\`${p.actual} { … }\` builds a new part, with a new id.`,
+  "loom.copy-receiver-call": (p: { value: unknown }) =>
+    `'with { … }' reads every field it keeps off '${p.value}', so it takes a name or a path, not an expression to compute. ` +
+    `Give the value a name first: \`let v = ${p.value}\`, then \`v with { … }\`.`,
+  "loom.copy-duplicate-field": (p: { name: unknown }) =>
+    `'with { … }' names the field '${p.name}' twice, and it can hold one value.`,
   "loom.nullable-receiver#statement": (p: { where: unknown; name: unknown; use: unknown }) =>
     `'${p.where}': '${p.name}' may be null (it is bound to a read that can find no row), so ` +
     `'${p.use}' dereferences it unguarded on every backend.  Narrow it first: ` +
