@@ -169,3 +169,21 @@ Assumptions:
 5. **Not at all, unless demand says otherwise:** Elixir with LiveView (twice a Python, backend and ui welded together), Feliz, Flutter (unless native mobile is a requirement), Dapper, and second and third packs per frontend.
 
 What decides it: which stacks users ask for; whether they need Loom-generated code in that stack or accept a hand- or agent-written server that passes the gate; and how much CI the project will spend per pull request.
+
+## 6. Calendar time at the fleet's real pace
+
+The "weeks" column in section 3 assumes 30 pull requests a week for one target, which understates what the fleet does. Two measured rates replace it: the fleet merges about 125 a week (105–211 over the last four weeks), and one target's directories can absorb about 60 a week (node, React and shadcn took 216 in the 3.6 weeks since the freeze).
+
+Grouped figures assume the waves of work run construct by construct across a group (Python, Java, .NET without Dapper; Vue, Svelte, Angular; the three React packs), which saves about 20% on the later members.
+
+| Scope | Pull requests | Merge time at 125 a week | Calendar, with set-up and soak |
+|---|---|---|---|
+| Gate and sweep running on three frozen backends, CI legs split | 10–20 | under 1 week | 1 week |
+| Usable: backend group + frontend group + packs | 140–250 | 1–2 weeks | 2–4 weeks |
+| v1's bar: backend group | 650–1,050 | 5–8.5 weeks | 8–12 weeks |
+| v1's bar: backend group + frontend group + packs | 800–1,330 | 6.5–10.5 weeks | 9–13 weeks |
+| v1's bar: every frozen target | 1,500–2,500 | 12–20 weeks | 3.5–6 months |
+
+One target alone, at 60 a week: Python 4–6.5 weeks, Java 4.5–7, .NET 5–8, Elixir 7–10, each plus 2–3 weeks of use on a real test app for the last level. Usable alone is about 1 week per backend.
+
+What the calendar column adds: about a week to wire the gate and split the Java and .NET behaviour legs, and 2–3 weeks for the test app, which merge volume cannot compress. What could stretch it: CI. A pull request on a live backend runs a 36–90 minute leg, so the work has to land as trains (one run of the heavy legs per train), as the architecture work on node did.
