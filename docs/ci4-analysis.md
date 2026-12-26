@@ -68,7 +68,7 @@ Two bugs were caught by more than one gate, so the first column adds up to more 
 - Of the 127: 69 were followed by a merge of `main`, 45 were re-queued with no new commit (or dropped), 13 were followed by a fix commit. Median time until re-queued: 83 min.
 - 684 of 3,344 non-merge commits (20%) are bookkeeping by their title: census, allowance, golden, lock, ratchet, pin.
 - Replaying 700 of the 2,703 merges: 277 conflict (40%). In 155 of them a register, lock, golden or generated file conflicts; in 68 nothing else does.
-- Most frequent: `ir-types-budget.test.ts` 20, `unfreeze-debt.test.ts` 18, `typing-differential.allowance.json` 17, `src/language/generated/grammar.ts` 16, `node-api-unit-import-census.allowlist.txt` 15, `probe-census.test.ts` 13, `frozen-output/shard-*.lock.json` 33 in total. In source: `src/platform/hono/shared/emit.ts` 24, `src/util/post-freeze-constructs.ts` 23. Some of this predates the fix in #8033.
+- Most frequent: `ir-types-budget.test.ts` 20, `unfreeze-debt.test.ts` 18, `typing-differential.allowance.json` 17, `src/language/generated/grammar.ts` 16, `node-api-unit-import-census.allowlist.txt` 15, `probe-census.test.ts` 13, `frozen-output/shard-*.lock.json` 33 in total. In source: `src/platform/hono/shared/emit.ts` 24, `src/util/post-freeze-constructs.ts` 23. **Three of these were already fixed on `main` on 23 and 24 December** and no longer conflict this way: the typing allowance (#5891) and the api-unit imports (#8208) keep one file per entry, and `unfreeze-debt.test.ts` has no total any more (#8033). Of the hand-edited registers at the top of this list, `ir-types-budget.test.ts` is the one that still held counts. So the 40% describes the three weeks, not today.
 - `diagnostic-firing-census.test.ts` is edited by 120 of 400 landings.
 
 ## 4. Nightly runs are not a safety net today
@@ -93,13 +93,13 @@ One issue collects frozen-target and reference-pair reds together, so a new refe
 |---|---|---|
 | Split the long jobs: fast suite 4 to 8 shards, behavioural 4 to 6, `corpus × tsc` and the oracle in 2 | PR 26 to about 15 min, queue 25 to about 14 min | nothing |
 | Queue skips the repeated gates when its tree equals the tree the PR already tested; the four queue-only gates still run | queue 25 to about 6 min for those entries (74 of 400 landings in three weeks, 24 of the last 51) | nothing by construction, except a flake that would have shown on the second run |
-| Pairwise compile oracle leaves the PR | 2 min alone, more once the other jobs are split | 1 real bug in 48 h (a compile error), found up to a day later |
+| Pairwise compile oracle leaves the PR | 2 min alone, more once the other jobs are split | 1 real bug in 48 h (a compile error), found up to a day later. Not needed: split in two it fits the 15 minutes |
 | Drop the full queue run entirely | 25 min | 3 of 41 groups would have made `main` red, none with a product bug |
 | Move the never-red docker gates to nightly | 0 min | whatever they protect; no gain, so not worth it |
 | Affected tests only | about 0 | nothing; the median landing still selects 98% of the suite's time |
 | Package split | about 0 | see below |
 
-The simulated times take the real start and end of every job and assume an even split with 2 min of repeated setup. A single long test file can hold a shard above that.
+The simulated times take the real start and end of every job and assume an even split with 2 min of repeated setup. A single long test file can hold a shard above that. The oracle's four sweep files take about 21 min each side by side, so two jobs with two whole files each would gain little; each job has to take half of every file.
 
 **Path filters and package split.** A one-file edit in any backend generator reaches about 54% of the 2,802 test files by import, a core edit 65 to 76%. The cause is one file, `src/platform/registry.ts`, which imports every target. Loading targets on demand would cut "tests that reach the Java generator" from 1,531 to 22, but it would not help much: 284 of 400 landings touch the shared core, shared generator code or the system layer, only 22 stay inside the node backend and one each inside React and .NET. The text tests of all frozen targets together are 1% of the suite's time. In addition 443 test files scan `src/` by path and must always run.
 
