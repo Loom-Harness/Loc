@@ -71,8 +71,8 @@ describe("the schema a route publishes for its answer (node)", async () => {
     ["quotePage", page(QUOTE)],
     ["orderPage", page("OrderResponse")],
     ["orders", "z.array(OrderResponse)"],
-    ["dues", page("DueResponse")],
-    ["allCodes", page("CodesRow")],
+    ["dues", `${page("DueResponse")}.openapi("DuePaged")`],
+    ["allCodes", `${page("CodesRow")}.openapi("CodesPaged")`],
   ])("%s", (operation, schema) => {
     expect(answerOf(operation)).toBe(schema);
   });
