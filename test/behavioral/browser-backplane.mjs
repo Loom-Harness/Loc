@@ -155,8 +155,6 @@ async function run(a, b, model) {
 export async function runBrowserBackplaneChecks() {
   const redis = await checksFor({ file: "browser-backplane.ddd", notices: true, counted: true });
   const kafka = await checksFor({ file: "browser-backplane-kafka.ddd", notices: false, counted: false });
-  // The documented pair: `retention: work` keeps the server listeners durable,
-  // `broadcast` + `ephemeral` feeds the browsers.
   // The documented pair: a `retention: work` channel keeps the server listeners
   // durable beside the `broadcast` one that feeds the browsers.  (A deployable
   // cannot bind both: `loom.channel-duplicate-carrier`.)

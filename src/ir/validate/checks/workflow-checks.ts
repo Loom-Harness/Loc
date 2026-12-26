@@ -123,7 +123,8 @@ function eventConsumersOf(wf: WorkflowIR): { event: string; label: string }[] {
 }
 
 // A workflow event consumer whose event is carried by MORE THAN ONE channel in
-// its context, other than one durable channel beside `ephemeral` ones, has an ambiguous channel binding: the in-process dispatch enrich
+// its context, other than one durable channel beside `ephemeral` ones, has an
+// ambiguous channel binding: the in-process dispatch enrich
 // (`deriveEventSubscriptions`) records the first channel by declaration order.
 // In-process delivery routes by event *type*, so the consumer still fires
 // exactly once today — but once channels bind distinct transports (via
