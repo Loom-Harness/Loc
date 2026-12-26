@@ -61,6 +61,12 @@ type Stance = { bypassAll?: boolean; bypassCaps?: readonly string[] } | undefine
 const dropsTenant = (s: Stance): boolean =>
   s?.bypassAll === true || (s?.bypassCaps ?? []).includes(TENANT_OWNED_CAPABILITY);
 
+/** Do the rows of `aggName` belong to a tenant? */
+function isTenantOwned(ctx: CrossTenantCtx, aggName: string): boolean {
+  const agg = ctx.aggregates.find((a) => a.name === aggName);
+  return agg !== undefined && hasTenantOwned(agg);
+}
+
 /** Does this read answer rows of other tenants?  The stance sits on the read
  *  itself, on the declared find it names, or on the retrieval it runs. */
 function readsAcrossTenants(
@@ -72,8 +78,7 @@ function readsAcrossTenants(
     retrievalName?: string | undefined;
   },
 ): boolean {
-  const agg = ctx.aggregates.find((a) => a.name === aggName);
-  if (!agg || !hasTenantOwned(agg)) return false;
+  if (!isTenantOwned(ctx, aggName)) return false;
   const find = ctx.repositories
     .find((r) => r.aggregateName === aggName)
     ?.finds.find((f) => f.name === read.method);
@@ -198,8 +203,7 @@ function blocksOf(w: Walk, ...es: readonly ExprIR[]): ReadonlySet<Block> {
  *  block?  Outside every block there is one tenant, the frame's. */
 function crossesInto(w: Walk, aggName: string, blocks: ReadonlySet<Block>): boolean {
   if (w.block === undefined || [...blocks].every((b) => b === w.block)) return false;
-  const agg = w.ctx.aggregates.find((a) => a.name === aggName);
-  return agg !== undefined && hasTenantOwned(agg);
+  return isTenantOwned(w.ctx, aggName);
 }
 
 /** Bind `name`: a name bound again holds what it was last bound to.  A name the
