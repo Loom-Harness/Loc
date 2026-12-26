@@ -4,10 +4,5 @@
   "backends": [
     "node"
   ],
-  "frozenRefused": [
-    "dotnet",
-    "java",
-    "python",
-    "vanilla"
-  ]
+  "note": "Node only: a frozen backend saves the row at the end of the body, after the removal."
 }
