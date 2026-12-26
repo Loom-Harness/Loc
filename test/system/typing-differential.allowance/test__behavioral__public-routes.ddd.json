@@ -1,0 +1,4 @@
+{
+  "test/behavioral/public-routes.ddd :: ir-differs": {"n": 7, "why": "bare `null` literals in tests for null: the pass types them never?, the IR's untyped null literal carries the string placeholder; the fixture's two `currentUser != null` tests and those tenantMembership unfolds to", "issue": "#8478"},
+  "test/behavioral/public-routes.ddd :: unknown{no-rule}": {"n": 5, "why": "the fixture's five `seed default raw` rows: the pass has no rule for a seed row", "issue": "#6425"}
+}
