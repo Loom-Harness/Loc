@@ -840,9 +840,10 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
     // Singular optional containment → nullable local.
     expect(repo).toContain("const shipping = shippingByParent.get(row.id) ?? null;");
     // Save diff-syncs: delete removed child rows, upsert current.
-    expect(repo).toContain("await em.upsert(OrderLineRow,");
+    expect(repo).toContain("await em.upsertMany(OrderLineRow, order.lines.map((orderLine) =>");
+    expect(repo).toContain("!currentOrderLineIds.has(row.id)");
     expect(repo).toContain(
-      "if (!currentOrderLineIds.has(orderLineRow.id)) await em.nativeDelete(OrderLineRow",
+      "await em.nativeDelete(OrderLineRow, { id: { $in: removedOrderLineIds } });",
     );
     // Delete clears child rows before the root.
     expect(repo).toContain("await em.nativeDelete(OrderLineRow, { parentId: id as string });");
@@ -901,7 +902,7 @@ language Domain { term Order { plural: Orders } term Box { plural: Boxes } term 
     const repo = files.get("api/o/order.repository.ts")!;
     // Save recurses into box.items, stamping the nested FK from tree position.
     expect(repo).toContain("for (const box of order.boxes)");
-    expect(repo).toContain("for (const item of box.items)");
+    expect(repo).toContain("await em.upsertMany(ItemRow, box.items.map((item) =>");
     expect(repo).toContain("parentId: box.id as string");
     // Delete cascades deepest-first (no DB FK): collect box ids, clear items.
     expect(repo).toContain("const boxIds = (await em.find(BoxRow,");
@@ -1441,7 +1442,7 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     expect(repo).not.toContain('{ kind: "CreditCard" }');
     // …with the containment child-table hydrate + diff-sync.
     expect(repo).toContain("ChargeRow");
-    expect(repo).toContain("await em.upsert(ChargeRow,");
+    expect(repo).toContain("await em.upsertMany(ChargeRow, creditCard.charges.map((charge) =>");
     expect(repo).toContain("await em.nativeDelete(ChargeRow,");
   });
 
