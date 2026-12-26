@@ -35,6 +35,7 @@
     "explicitHandler POST /api/arms": "tenancyProvenByFixture",
     "explicitHandler POST /api/loops": "tenancyProvenByFixture",
     "explicitHandler POST /api/after": "tenancyProvenByFixture",
+    "explicitHandler POST /api/hidden": "tenancyProvenByFixture",
     "explicitHandler POST /api/remove": "tenancyProvenByFixture",
     "explicitHandler GET /api/notes/{id}": "tenancyProvenByFixture",
     "explicitHandler POST /api/notes/{id}/mark": "tenancyProvenByFixture",
