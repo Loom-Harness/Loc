@@ -17,11 +17,11 @@
       "path": "/api/products/reprice-as-payroll",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "params": {
               "cost": 412,
@@ -46,11 +46,11 @@
       "path": "/api/products/reprice-there",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "pointer": ""
           }
@@ -67,11 +67,11 @@
       "path": "/api/products/reprice-there-as-payroll",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "pointer": ""
           }
@@ -88,11 +88,11 @@
       "path": "/api/products/reprice-as-payroll-there",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "pointer": ""
           }
@@ -122,11 +122,11 @@
       "path": "/api/products/reprice-as-payroll",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "params": {
               "to": 1
@@ -149,11 +149,11 @@
       "path": "/api/products/reprice-there",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "pointer": ""
           }
@@ -170,11 +170,11 @@
       "path": "/api/products/reprice-there-as-payroll",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "pointer": ""
           }
@@ -191,11 +191,11 @@
       "path": "/api/products/reprice-as-payroll-there",
       "status": 422,
       "body": {
-        "code": "Shop.Product.rule.dearer",
+        "code": "Shop.Product.reprice.rule.dearer",
         "detail": "Dearer",
         "errors": [
           {
-            "code": "Shop.Product.rule.dearer",
+            "code": "Shop.Product.reprice.rule.dearer",
             "message": "Dearer",
             "pointer": ""
           }

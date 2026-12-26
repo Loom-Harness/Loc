@@ -56,7 +56,7 @@ import {
   isWorkflowCreateDecl,
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
-import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-gate-params.js";
+import { hasWrittenPermissionQuery } from "../../../language/op-gate-params.js";
 import { isGrammarKeyword, isSoftKeyword } from "../../../language/soft-keywords.js";
 import { astProjectionReadShape } from "../../../language/typing/projection-shape.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
@@ -361,18 +361,18 @@ export function unpagedListTargets(
 export const CAN_RESULT = "CanResult";
 
 /** One public operation whose permission query the scaffold serves: an op with
- *  a `when` guard whose gates read no parameter (`hasPermissionQuery`, the AST
+ *  a `when` guard whose gates read no parameter (`hasWrittenPermissionQuery`, the AST
  *  twin of the IR's `isPermissionQueryOp`).  An op whose gate reads a param has
  *  no answer before its arguments exist, so its button stays enabled and the
- *  submit answers 403/409.  An op whose gate holds an `exists` is left to the
- *  derived `can_<op>` probe: a permission query answers from the row alone. */
+ *  submit answers 403/409.  So does an op whose gate holds an `exists`: a
+ *  permission query answers from the row alone. */
 export function permissionQueryTargets(
   ctx: BoundedContext,
 ): readonly { readonly agg: Aggregate; readonly repo: Repository; readonly op: Operation }[] {
   return partitionAggregates(ctx).served.flatMap(({ agg, repo }) =>
     (agg.members ?? [])
       .filter(isOperation)
-      .filter((op) => hasPermissionQuery(op) && !gatesReadRepository(op))
+      .filter(hasWrittenPermissionQuery)
       .map((op) => ({ agg, repo, op })),
   );
 }

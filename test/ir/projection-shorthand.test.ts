@@ -13,6 +13,7 @@
 //                                               an aggregate source is supported)
 
 import { describe, expect, it } from "vitest";
+import { validate } from "../../src/api/index.js";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { allContexts, isShorthandProjection } from "../../src/ir/types/loom-ir.js";
@@ -86,5 +87,38 @@ describe("shorthand (`select`-less) query-time projection", () => {
     // It is NOT the half-written-projection diagnostic — it IS shorthand, just
     // over an unsupported source kind.
     expect(c).not.toContain("loom.projection-fields-without-select");
+  });
+});
+
+describe("a row of a shorthand projection", () => {
+  const model = (page: string) => `
+system Shop {
+  subdomain Sales { context Orders has handlers {
+    aggregate Order has crud { code: string  total: int }
+    projection Cheap { from Order as o where o.total < 100 }
+    queryHandler Cheaps(): Cheap paged { let r = Cheap.all()  return r }
+  } }
+  api SalesApi has routes(of: Sales) { route GET "/cheaps" -> Orders.Cheaps }
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
+  ui Web { framework: react
+    page P { route: "/p" body: ${page} }
+  }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web { SalesApi: api }, port: 3001 }
+}`;
+  const table = (read: string, member: string) =>
+    model(
+      `QueryView { of: ${read}, data: rows => Table { rows: rows, Column { "N", o => Text { o.${member} } } } }`,
+    );
+  const refused = async (source: string) =>
+    (await validate(source)).diagnostics.filter((d) => d.severity === "error").map((d) => d.code);
+
+  it.each([
+    "SalesApi.cheaps()",
+    "SalesApi.listCheap()",
+  ])("has the source aggregate's members where a page reads %s", async (read) => {
+    expect(await refused(table(read, "code"))).toEqual([]);
+    expect(await refused(table(read, "nope"))).toEqual(["loom.member-unresolved"]);
   });
 });

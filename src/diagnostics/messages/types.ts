@@ -52,7 +52,7 @@ export const messages = {
   // src/language/validators/_shared.ts
   // ----------------------------------------------------------------------
   "loom.rule-name-duplicate": (p: { name: unknown; owner: unknown }) =>
-    `Rule name '${p.name}' is already used in '${p.owner}' — invariants, field checks and preconditions share one rule namespace per owner, because the name is the rule's i18n key. Rename one of them.`,
+    `Rule name '${p.name}' is already used in '${p.owner}' — the invariants and field checks of one owner share a rule namespace, and so do the preconditions of one body, because the name is the rule's i18n key. Rename one of them.`,
   // ----------------------------------------------------------------------
   // src/language/validators/callable-sites.ts
   // ----------------------------------------------------------------------

@@ -147,7 +147,7 @@ context Projects {
 }
 ```
 
-A named rule's user-facing text is keyed by **what it is**, not by its wording: `<Ctx>.<Owner>.rule.<name>`. The key is the wire `errors[].code` on all five backends, the client validators' code, and the catalog key — so rewording the English never orphans a translation. The English default is the name as a sentence (`withinBudget` → "Within budget"); a translator tree overrides it in `locales/en/<Ctx>.json`:
+A named rule's user-facing text is keyed by **what it is**, not by its wording: `<Ctx>.<Owner>.rule.<name>`, or `<Ctx>.<Agg>.<action>.rule.<name>` for a `precondition` of an aggregate action (and of a workflow's named `create`). The key is the wire `errors[].code` on all five backends, the client validators' code, and the catalog key — so rewording the English never orphans a translation. The English default is the name as a sentence (`withinBudget` → "Within budget"); a translator tree overrides it in `locales/en/<Ctx>.json`:
 
 ```json
 // locales/en/Projects.json
@@ -181,7 +181,7 @@ setError(target, { type: "server", message: localizeProblem(code ?? "field.rule"
 raise DomainError("A project cannot exceed its budget", "invariant", "Projects.Project.rule.withinBudget", "/total")
 ```
 
-The OWNER is the declaration whose rule namespace the name lives in: an aggregate (its invariants, its parts' invariants, every field `check` and every operation `precondition` share one namespace), a value object, a command / query handler, or a workflow. A rule declared outside every bounded context files under `_system`.
+The OWNER is the declaration whose rule namespace the name lives in: an aggregate (its invariants, its parts' invariants and every field `check` share one namespace), a value object, a command / query handler, or a workflow. Each action of an aggregate has a namespace of its own, so two operations may use one rule name: `precondition someQty: q > 0` in `reprice` and in `take` is `Catalog.Product.reprice.rule.someQty` and `Catalog.Product.take.rule.someQty` (an unnamed `create` or `destroy` goes by its keyword). So has each named `create` of a workflow (`Catalog.Restock.nightly.rule.someQty`); a workflow's unnamed `create` and its `on` bodies share the workflow's own (`Catalog.Restock.rule.someQty`), so give rules a client must tell apart different names. A rule declared outside every bounded context files under `_system`.
 
 An **unnamed** rule answers a generic message and carries no code of its own: `field.rule` ("Invalid value") on the `errors[]` entry when the wire validator refuses it at one field, otherwise `problem.domain-floor` ("Business rule violated") — both overridable in `locales/en/_chrome.json`. A rule tripped at the domain floor always answers `problem.domain-floor` with that sentence as `detail`, even when it is single-field-shaped: the `detail` is the text of the body's own `code` (`floorRuleText`, `src/generator/_i18n/rule-text.ts`). Its source expression (`total >= 0`) never reaches a response.
 
@@ -348,12 +348,12 @@ aggregate Account is optimisticallyConcurrent, has crud {
 }
 ```
 
-With `locales/en/Demo.json` holding `Account.rule.insufficientFunds` → "Insufficient funds" and `Account.rule.balanceUnderCeiling` → "Balance cannot exceed the ceiling", `POST /api/accounts/{id}/withdraw {"amount": 50}` on a balance of 12, and `POST /api/accounts/{id}/update {"ceiling": 5}`, answer on all five backends (pinned by the `domain-floor-messages` wire golden):
+With `locales/en/Demo.json` holding `Account.withdraw.rule.insufficientFunds` → "Insufficient funds" and `Account.rule.balanceUnderCeiling` → "Balance cannot exceed the ceiling", `POST /api/accounts/{id}/withdraw {"amount": 50}` on a balance of 12, and `POST /api/accounts/{id}/update {"ceiling": 5}`, answer on all five backends (pinned by the `domain-floor-messages` wire golden):
 
 ```json
 { "type": "about:blank", "title": "Unprocessable Entity", "status": 422,
   "detail": "Insufficient funds", "instance": "/api/accounts/{id}/withdraw",
-  "errors": [{ "pointer": "", "message": "Insufficient funds", "code": "Demo.Account.rule.insufficientFunds" }] }
+  "errors": [{ "pointer": "", "message": "Insufficient funds", "code": "Demo.Account.withdraw.rule.insufficientFunds" }] }
 
 { "type": "about:blank", "title": "Unprocessable Entity", "status": 422,
   "detail": "Balance cannot exceed the ceiling", "instance": "/api/accounts/{id}/update",
@@ -364,7 +364,7 @@ With `locales/en/Demo.json` holding `Account.rule.insufficientFunds` → "Insuff
 == node
 ```ts
 // <context>/account.ts — the throw carries the rule's code and pointer
-if (!(this._balance >= amount)) throw new DomainError("Insufficient funds", "Demo.Account.rule.insufficientFunds", "");
+if (!(this._balance >= amount)) throw new DomainError("Insufficient funds", "Demo.Account.withdraw.rule.insufficientFunds", "");
 if (!(this._balance >= 0)) throw new DomainError("Balance cannot be negative", "Demo.Account.rule.balanceNonNegative", "/balance");
 // <api>/account.routes.ts — the DomainError arm (one serializer for both refusals)
 return domainFloorProblem(c, err, 422, "Unprocessable Entity") ?? problem(422, "Unprocessable Entity", err.message);
@@ -372,21 +372,21 @@ return domainFloorProblem(c, err, 422, "Unprocessable Entity") ?? problem(422, "
 == dotnet
 ```csharp
 // <Context>/Domain/Accounts/Account.cs
-if (!(this.Balance >= amount)) throw new DomainException("Insufficient funds", "Demo.Account.rule.insufficientFunds", "");
+if (!(this.Balance >= amount)) throw new DomainException("Insufficient funds", "Demo.Account.withdraw.rule.insufficientFunds", "");
 // Api/DomainExceptionFilter.cs — the value-object arm's template, ahead of the plain DomainException arm
 if (context.Exception is DomainException dfe && dfe.RuleCode != null) { … Extensions["errors"] = … }
 ```
 == java
 ```java
 // accounts/domain/Account.java
-if (!(this.balance >= amount)) throw new DomainException("Insufficient funds", "Demo.Account.rule.insufficientFunds", "");
+if (!(this.balance >= amount)) throw new DomainException("Insufficient funds", "Demo.Account.withdraw.rule.insufficientFunds", "");
 // api/ApiExceptionAdvice.java — onDomain shares domainFloorWithEntry with onValueObjectInvariant
 if (e.getRuleCode() != null) return domainFloorWithEntry(e, e.getRuleCode(), e.getPointer() == null ? "" : e.getPointer(), request);
 ```
 == python
 ```python
 # app/<context>/domain.py
-raise DomainError("Insufficient funds", "Demo.Account.rule.insufficientFunds", "")
+raise DomainError("Insufficient funds", "Demo.Account.withdraw.rule.insufficientFunds", "")
 # app/platform/http/problem.py — _domain shares _domain_floor_with_entry with the value-object handler
 if err.code is not None:
     return _domain_floor_with_entry(request, err, err.pointer if err.pointer is not None else "")
@@ -394,7 +394,7 @@ if err.code is not None:
 == elixir
 ```elixir
 # lib/d/accounts.ex — a named precondition's denial carries a coded detail map…
-:ok <- ensure(record.balance >= amount, {:precondition_failed, %{detail: "Insufficient funds", code: "Demo.Account.rule.insufficientFunds", pointer: ""}})
+:ok <- ensure(record.balance >= amount, {:precondition_failed, %{detail: "Insufficient funds", code: "Demo.Account.withdraw.rule.insufficientFunds", pointer: ""}})
 # …and the op persist re-asserts the invariants at the DOMAIN FLOOR, tagging a
 # named violation so ProblemDetails answers this rung, not "Validation failed"
 |> D.Accounts.AccountChangeset.validate_domain_floor()

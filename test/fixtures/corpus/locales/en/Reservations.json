@@ -1,3 +1,3 @@
 {
-  "Booking.rule.noDuplicateHold": "A hold for {reason} is already placed"
+  "Booking.placeHold.rule.noDuplicateHold": "A hold for {reason} is already placed"
 }

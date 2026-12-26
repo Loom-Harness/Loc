@@ -256,6 +256,31 @@ language Domain { term Flow { plural: Flows } }
   });
 });
 
+describe("an operation whose `when` looks up other rows", () => {
+  const SRC = `system S {
+  subdomain Core { context Shop has handlers {
+    aggregate Badge has crud { name: string  uses: int = 0
+      operation pair() when exists Badge as b where b.name == this.name && b.id != this.id { uses := uses + 1 }
+      operation bump() when uses < 5 { uses := uses + 1 }
+    }
+  } }
+  api ShopApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource st { for: Shop, kind: state, use: primary }
+  deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: ShopApi, port: 4000 }
+}`;
+
+  it("has no permission query in the document, as the app serves none", async () => {
+    const files = await generateSystemFiles(SRC);
+    const doc = JSON.parse(files.get("contracts/d.openapi.json")!) as Doc;
+    const probes = Object.keys(doc.paths).filter((p) => p.includes("/can_"));
+    expect(probes).toEqual(["/api/badge/{id}/can_bump"]);
+    const served = [...files].filter(([p]) => p.startsWith("d/")).map(([, text]) => text);
+    expect(served.some((text) => text.includes("can_bump"))).toBe(true);
+    expect(served.some((text) => text.includes("can_pair"))).toBe(false);
+  });
+});
+
 describe("a hand-written route", () => {
   // The contract's own values; the served document is held to them by
   // `test/e2e/hono-openapi-document.test.ts`.

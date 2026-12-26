@@ -208,7 +208,7 @@ import { stdFunction } from "../stdlib.js";
 import type { DeclIndex } from "./decl-index.js";
 import { AUDIT_ENTRY, AUDIT_FIELD_CHANGE, provenanceLineage } from "./e2e-wire.js";
 import { primitiveFieldType } from "./primitive-fields.js";
-import { astProjectionReadShape } from "./projection-shape.js";
+import { astProjectionReadShape, shorthandSource } from "./projection-shape.js";
 import { qualifiedOutOfScopePolicyCall } from "./qualified-policy.js";
 import { isPrim, PAGED_META, type RecordShape, Ty, wireOf } from "./ty.js";
 
@@ -1506,13 +1506,8 @@ export class Elaborator {
         if (!shape) return undefined;
         // A shorthand read (no declared fields, no `select`, no `group by`)
         // answers the filtered SOURCE rows in the source aggregate's shape.
-        const src = proj.source?.ref;
-        const shorthand =
-          isAggregate(src) &&
-          proj.groupBys.length === 0 &&
-          proj.selects.length === 0 &&
-          !proj.members.some(isProperty);
-        const row = shorthand
+        const src = shorthandSource(proj);
+        const row = src
           ? Ty.record({ of: "aggregate", ref: src })
           : Ty.record({ of: "projection", ref: proj });
         return shape === "many" ? Ty.array(row) : row;
@@ -2271,6 +2266,10 @@ export class Elaborator {
     }
     const local = scope.lookup(name);
     if (local?.kind === "action") return Ty.never;
+    // A component's `action(T)` parameter, fired: like a named action, it
+    // yields nothing.
+    const fired = local?.ty.kind === "optional" ? local.ty.inner : local?.ty;
+    if (fired?.kind === "action") return Ty.never;
     const owner = scope.frame.owner;
     if (owner) {
       for (const o of ownerChain(owner)) {
@@ -2478,8 +2477,11 @@ export class Elaborator {
       case "aggregate":
       case "part":
       case "workflow":
-      case "projection":
         return this.memberOf(shape.ref, ms, scope) ?? Ty.unknown("unresolved-member");
+      case "projection": {
+        const row = shorthandSource(shape.ref) ?? shape.ref;
+        return this.memberOf(row, ms, scope) ?? Ty.unknown("unresolved-member");
+      }
       case "event":
       case "payload": {
         const f = shape.ref.fields.find((x) => x.name === name);

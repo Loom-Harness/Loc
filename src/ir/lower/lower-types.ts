@@ -615,6 +615,16 @@ function lowerBase(t: TypeRef | TypeAtom, env?: Env): TypeIR {
 
 /** The `entity` `TypeIR` naming a record declaration, with the declaration
  *  kind resolved here so no consumer looks the name up again. */
+/** What a variant `match` over a value of type `t` chooses between: a named union
+ *  (`payload Change = Add or Drop`) matches as its spelled-out variants do. */
+export function matchedType(t: TypeIR | undefined, env: Env): TypeIR | undefined {
+  if (t?.kind !== "entity") return t;
+  const variants = findPayloadByName(env, t.name)?.variants ?? [];
+  return variants.length > 0
+    ? { kind: "union", variants: variants.map((v) => lowerAtom(v, env)) }
+    : t;
+}
+
 export function entityTypeOf(
   decl: Aggregate | EntityPart | EventDecl | PayloadDecl | Workflow | Projection,
 ): TypeIR {

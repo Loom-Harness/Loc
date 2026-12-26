@@ -1,6 +1,7 @@
 // The links a scaffold writes: typed page links on the reference pair, paths on
 // any other host.
 
+import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
 import { isUi, type Ui } from "../../src/language/generated/ast.js";
@@ -108,5 +109,39 @@ describe("a path string in `to:`", () => {
 
   it("stays on a frozen host", async () => {
     expect(await found('"/orders"', "mantine")).toEqual([]);
+  });
+
+  it("name no index of the workflows where the ui has none", async () => {
+    const alone = await links({ header: "has pages(of: [SalesApi])" });
+    expect(alone.ui).toContain('Breadcrumbs(Text("Home"), Text("Workflows")');
+    expect(alone.ui).not.toContain("WorkflowsIndex");
+    const own = await links({
+      header: "has pages(of: [SalesApi])",
+      body: 'page WorkflowsIndex { route: "/flows" body: Text { "x" } }',
+    });
+    expect(own.ui).toContain('Anchor("Workflows", to: WorkflowsIndex())');
+    // A link to a page the ui lacks is refused only after lowering.
+    const report = await validate(system({ header: "has pages(of: [SalesApi])" }));
+    expect(report.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+  });
+});
+
+describe("a scaffolded detail page", () => {
+  it("asks no permission query of an operation whose `when` looks up other rows", async () => {
+    const source = system({
+      header: "has pages(of: [SalesApi]), home",
+      aggregates: `aggregate Badge has crud { name: string  uses: int = 0
+        operation pair() when exists Badge as b where b.name == this.name && b.id != this.id { uses := uses + 1 }
+        operation bump() when uses < 5 { uses := uses + 1 }
+      }`,
+    });
+    // The api routes no `can_pair`, so asking for it is refused after lowering.
+    const report = await validate(source);
+    expect(report.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    const ui = printStructural(
+      AstUtils.streamAllContents((await parseString(source)).model).find(isUi) as Ui,
+    );
+    expect(ui).toContain("can SalesApi.bump");
+    expect(ui).not.toContain("can SalesApi.pair");
   });
 });

@@ -20,7 +20,9 @@
 // One error per deployable: a format that does not match the framework is
 // `loom.design-pack-format-mismatch` (the code a built-in pack of the wrong
 // format gets, and every other defect follows from it); anything else is one
-// `loom.design-pack-invalid` naming the defects.
+// `loom.design-pack-invalid` naming the defects.  A template the pack may leave
+// out (one of a frozen pack it was made from) is a defect only where the ui
+// renders through it.
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
@@ -33,9 +35,34 @@ import { parseBuiltinDesignRef } from "../../../util/builtin-formats.js";
 import {
   type DesignPackInspector,
   describePackDefects,
+  type PackDefect,
 } from "../../../util/design-pack-defects.js";
-import type { EnrichedDeclaredSystemIR } from "../../types/loom-ir.js";
+import { snake } from "../../../util/naming.js";
+import { FRAME_PRIMITIVES } from "../../../util/post-freeze-constructs.js";
+import type { EnrichedDeclaredSystemIR, UiIR } from "../../types/loom-ir.js";
+import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+
+/** One defect per frame primitive `ui` renders whose template the pack leaves
+ *  out. */
+function unwrittenButUsed(ui: UiIR, unwritten: readonly string[]): PackDefect[] {
+  const bodies = [
+    ...(ui.frames ?? []).map((f) => f.markup),
+    ...(ui.subframes ?? []).map((f) => f.markup),
+    ...ui.pages.map((p) => p.body),
+    ...ui.components.map((c) => c.body),
+  ];
+  return FRAME_PRIMITIVES.flatMap((name) => {
+    const template = `primitive-${snake(name).replaceAll("_", "-")}`;
+    if (!unwritten.includes(template) || !bodies.some((b) => bodyUsesPrimitive(b, name))) return [];
+    return [
+      {
+        kind: "required-missing" as const,
+        message: `missing template ${template}, which ui '${ui.name}' renders \`${name}\` with (declare it in pack.json's \`emits\` map)`,
+      },
+    ];
+  });
+}
 
 export function validateCustomDesignPacks(
   sys: EnrichedDeclaredSystemIR,
@@ -69,13 +96,18 @@ export function validateCustomDesignPacks(
       });
       continue;
     }
-    if (inspection.defects.length === 0) continue;
+    const ui = sys.uis.find((u) => u.name === d.uiName);
+    const defects = [
+      ...inspection.defects,
+      ...(ui ? unwrittenButUsed(ui, inspection.unwritten ?? []) : []),
+    ];
+    if (defects.length === 0) continue;
     diags.push({
       severity: "error",
       message: diagMessage("loom.design-pack-invalid", {
         design,
         name: d.name,
-        defects: describePackDefects(inspection.defects),
+        defects: describePackDefects(defects),
       }),
       source,
       code: "loom.design-pack-invalid",

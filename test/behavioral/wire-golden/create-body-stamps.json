@@ -43,11 +43,11 @@
       "path": "/api/proposals",
       "status": 422,
       "body": {
-        "code": "Meetings.Proposal.rule.titleRequired",
+        "code": "Meetings.Proposal.create.rule.titleRequired",
         "detail": "Title required",
         "errors": [
           {
-            "code": "Meetings.Proposal.rule.titleRequired",
+            "code": "Meetings.Proposal.create.rule.titleRequired",
             "message": "Title required",
             "params": {
               "title": ""

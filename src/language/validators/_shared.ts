@@ -44,7 +44,13 @@ import {
   type Subdomain,
   type ValueObject,
 } from "../generated/ast.js";
-import { declaredRuleName, type RuleNode, ruleOwner, rulesOf } from "../rule-names.js";
+import {
+  declaredRuleName,
+  type RuleNode,
+  ruleAction,
+  ruleOwner,
+  rulesBeside,
+} from "../rule-names.js";
 import {
   containmentType,
   type Env,
@@ -348,8 +354,9 @@ export function pagePropDisplayName(typeName: string): string {
 
 /** The rule-naming check every `invariant` / field `check` / `precondition`
  *  runs (`src/language/rule-names.ts`): `loom.rule-name-duplicate` — a declared
- *  name another rule of the same owner declared first (invariants, checks and
- *  preconditions share one namespace per owner: the name is the i18n key). */
+ *  name another rule of the same namespace declared first (an owner's invariants
+ *  and checks share one, each aggregate action has its own: the name is the i18n
+ *  key). */
 export function checkRuleNaming(
   node: RuleNode,
   accept: import("langium").ValidationAcceptor,
@@ -357,7 +364,8 @@ export function checkRuleNaming(
   const declared = declaredRuleName(node);
   const owner = ruleOwner(node);
   if (declared === undefined || !owner) return;
-  const first = rulesOf(owner).find((r) => declaredRuleName(r) === declared);
+  const action = ruleAction(node);
+  const first = rulesBeside(node).find((r) => declaredRuleName(r) === declared);
   if (first !== undefined && first !== node) {
     // The name is on `checkName` for a field check, `name` otherwise.
     const at = (
@@ -368,7 +376,10 @@ export function checkRuleNaming(
     };
     accept(
       "error",
-      diagMessage("loom.rule-name-duplicate", { name: declared, owner: owner.name }),
+      diagMessage("loom.rule-name-duplicate", {
+        name: declared,
+        owner: action === undefined ? owner.name : `${owner.name}.${action}`,
+      }),
       { ...at, code: "loom.rule-name-duplicate" },
     );
   }

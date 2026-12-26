@@ -3,8 +3,15 @@
 // read before any `ProjectionIR` exists.
 
 import { PROJECTION_AGGREGATE_OPS } from "../../util/projection-aggregate-ops.js";
-import type { Projection, ProjectionSelect } from "../generated/ast.js";
-import { isCallSuffix, isNameRef, isPostfixChain, isProjectionOn } from "../generated/ast.js";
+import type { Aggregate, Projection, ProjectionSelect } from "../generated/ast.js";
+import {
+  isAggregate,
+  isCallSuffix,
+  isNameRef,
+  isPostfixChain,
+  isProjectionOn,
+  isProperty,
+} from "../generated/ast.js";
 
 /** Does this `select` aggregate the whole source (`count`, `sum(a.x)`, …)? */
 export function isAggregateSelect(s: ProjectionSelect): boolean {
@@ -32,4 +39,17 @@ export function astProjectionReadShape(p: Projection): "one" | "many" | undefine
   if (!p.source || p.members.some(isProjectionOn) || p.key !== undefined) return undefined;
   if (p.groupBys.length > 0 || p.selects.length === 0) return "many";
   return p.selects.every(isAggregateSelect) ? "one" : "many";
+}
+
+/** The aggregate whose rows a projection written without fields answers (no
+ *  declared field, no `select`, no `group by`): its row reads like that row,
+ *  wherever it is read.  `undefined` for a projection with a shape of its own. */
+export function shorthandSource(p: Projection): Aggregate | undefined {
+  const src = p.source?.ref;
+  return isAggregate(src) &&
+    p.groupBys.length === 0 &&
+    p.selects.length === 0 &&
+    !p.members.some((m) => isProperty(m) || isProjectionOn(m))
+    ? src
+    : undefined;
 }
