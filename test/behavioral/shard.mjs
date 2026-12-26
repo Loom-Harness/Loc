@@ -10,14 +10,15 @@
 //
 // Pure and dependency-free: the fast suite imports it (shard.test.ts).
 
-/** Parse `i/N` (0-based i < N).  Absent ⇒ the whole list as one shard. */
-export function parseShard(spec) {
+/** Parse `i/N` (0-based i < N).  Absent ⇒ the whole list as one shard.
+ *  `variable` names the environment variable in the error. */
+export function parseShard(spec, variable = "LOOM_BH_SHARD") {
   if (spec == null || spec === "") return { index: 0, count: 1 };
   const m = /^(\d+)\/(\d+)$/.exec(spec);
   const index = m ? Number(m[1]) : Number.NaN;
   const count = m ? Number(m[2]) : Number.NaN;
   if (!m || count < 1 || index >= count) {
-    throw new Error(`LOOM_BH_SHARD must be "i/N" with 0 <= i < N, got ${JSON.stringify(spec)}`);
+    throw new Error(`${variable} must be "i/N" with 0 <= i < N, got ${JSON.stringify(spec)}`);
   }
   return { index, count };
 }

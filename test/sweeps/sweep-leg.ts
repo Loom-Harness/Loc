@@ -11,6 +11,7 @@
 // sweeps undercount until the casts go.
 
 import { afterAll, describe, expect, it } from "vitest";
+import { type JobShard, jobShard } from "../e2e/support/job-shard.js";
 import {
   type Cell,
   contextCells,
@@ -33,15 +34,17 @@ import {
 import { KNOWN_FAILURES } from "./known-failures.js";
 import { disagreements, expand } from "./register.js";
 
-/** An id's shard: stable when cells are added, so a failure keeps its job. */
-function shardOf(id: string, shards: number): number {
+/** Whether `id` is swept by file `shard` of `shards` in this job.  Both choices
+ *  read one hash of the id, so a cell keeps its place when cells are added. */
+export function sweptHere(id: string, shard: number, shards: number, job: JobShard): boolean {
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return h % shards;
+  return h % shards === shard - 1 && Math.floor(h / shards) % job.count === job.index;
 }
 
 export function describeCompileSweeps(shard: number, shards: number): void {
-  const mine = (id: string): boolean => shardOf(id, shards) === shard - 1;
+  const job = jobShard();
+  const mine = (id: string): boolean => sweptHere(id, shard, shards, job);
   const own = (...cells: Cell[][]): Cell[] => cells.flat().filter((c) => mine(c.id));
 
   const agrees = (outcomes: readonly Outcome[]): void => {
