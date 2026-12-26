@@ -55,6 +55,7 @@ import { reportChecks } from "./mikro-app.mjs";
 import { runWorkflowStoreChecksOnMikroorm } from "./workflow-stores.mjs";
 import { runRepositoryWorkChecks } from "./repository-work.mjs";
 import { runSaveAfterDeleteChecksOnPostgres } from "./save-after-delete.mjs";
+import { runSeedRefusedChecksOnPostgres } from "./seed-refused.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -578,6 +579,13 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("save-after-delete")))
   deletesBad = !reportChecks(await runSaveAfterDeleteChecksOnPostgres({ databaseUrl: DATABASE_URL }));
 }
 
+// A refused seed row stops the start and is named (seed-refused.mjs), on both adapters.
+let seedsBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("seed-refused"))) {
+  process.stdout.write("\n▶ seed-refused  [drizzle and mikroorm]\n");
+  seedsBad = !reportChecks(await runSeedRefusedChecksOnPostgres({ databaseUrl: DATABASE_URL }));
+}
+
 const wireBad = await wire.finish();
 
 // Two keyed requests at once, on both adapters, against this leg's Postgres.
@@ -623,7 +631,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || worksBad || deadLettersBad || effectKeysBad || foldsBad || deletesBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0
+  failed || worksBad || deadLettersBad || effectKeysBad || foldsBad || deletesBad || seedsBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0
     ? 1
     : 0,
 );

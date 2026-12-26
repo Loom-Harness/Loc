@@ -3,6 +3,7 @@
 // deleted row.  The written pair stays valid and generates the same files.
 
 import { describe, expect, it } from "vitest";
+import { loweredAggregate } from "../../src/ir/types/lowered.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 
@@ -45,7 +46,7 @@ describe("`has softDelete` without `is softDeletable`", () => {
         context,
       );
       expect(fields(agg).filter((f) => f === "isDeleted")).toHaveLength(1);
-      expect(agg.contextFilters).toHaveLength(1);
+      expect(loweredAggregate(agg).contextFilters).toHaveLength(1);
     }
   });
 
@@ -54,7 +55,7 @@ describe("`has softDelete` without `is softDeletable`", () => {
       `abstract aggregate Memo is softDeletable { text: string }
        aggregate Note extends Memo has softDelete { n: int }`,
     );
-    expect(agg.contextFilters?.length ?? 0).toBeLessThanOrEqual(1);
+    expect(loweredAggregate(agg).contextFilters?.length ?? 0).toBeLessThanOrEqual(1);
     expect(fields(agg).filter((f) => f === "isDeleted").length).toBeLessThanOrEqual(1);
   });
 

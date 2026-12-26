@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { ExprIR, TypeIR } from "../../src/ir/types/loom-ir.js";
+import { loweredAggregate } from "../../src/ir/types/lowered.js";
 import { nullSafeFilter } from "../../src/ir/util/null-safe-filter.js";
 
 const str = { kind: "primitive", name: "string" } as TypeIR;
@@ -120,7 +121,7 @@ system S {
     const crit = ctx.criteria.find((c) => c.name === "MemoIsNot")!;
     expect(show(crit.body)).toBe("((memo == null) || (memo != q))");
     const agg = ctx.aggregates.find((a) => a.name === "Ticket")!;
-    const scopes = JSON.stringify(agg.contextFilters ?? []);
+    const scopes = JSON.stringify(loweredAggregate(agg).contextFilters ?? []);
     expect(scopes).toContain('"op":"!="'); // the same shape is there …
     expect(scopes).not.toContain('"lit":"null"'); // … and left as written
   });

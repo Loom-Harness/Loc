@@ -50,6 +50,7 @@ import type {
   SystemIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import {
   isDenyFilter,
   TENANCY_SELF_SCOPE_ORIGIN,
@@ -144,9 +145,9 @@ export function principalIdType(sys: Pick<SystemIR, "user"> | undefined): TypeIR
 }
 
 /** The index of `agg`'s tenancy restriction in `contextFilters`, if any. */
-export function tenancySlot(agg: Pick<AggregateIR, "contextFilterOrigins">): number | undefined {
+export function tenancySlot(agg: AggregateIR): number | undefined {
   return [TENANT_OWNED_CAPABILITY, TENANCY_SELF_SCOPE_ORIGIN]
-    .map((o) => agg.contextFilterOrigins.indexOf(o))
+    .map((o) => loweredAggregate(agg).contextFilterOrigins.indexOf(o))
     .find((i) => i >= 0);
 }
 
@@ -172,7 +173,7 @@ export function rowScope(
     [...policy.policyReadLevels, ...policy.policyWriteLevels].some((l) => l.aggregate === agg.name);
   const readFloor =
     slot !== undefined
-      ? (agg.tenancyFloor ?? agg.contextFilters[slot])
+      ? (agg.tenancyFloor ?? loweredAggregate(agg).contextFilters[slot])
       : untenanted
         ? TRUE
         : undefined;
@@ -180,7 +181,7 @@ export function rowScope(
     readFloor !== undefined && access === "write"
       ? withoutRegistryMemberRead(readFloor)
       : readFloor;
-  const base = agg.contextFilters.filter(
+  const base = loweredAggregate(agg).contextFilters.filter(
     (f, i) => i !== slot && i !== agg.reachSlot && !isDenyFilter(f),
   );
   const shaped = floor !== undefined && shapes;
@@ -216,7 +217,9 @@ export function rowScope(
     access,
     base,
     ...(floor !== undefined ? { floor } : {}),
-    ...(slot !== undefined ? { floorOrigin: agg.contextFilterOrigins[slot] } : {}),
+    ...(slot !== undefined
+      ? { floorOrigin: loweredAggregate(agg).contextFilterOrigins[slot] }
+      : {}),
     reachArms,
     ...(creator ? { ownCreator: ownCreatorTerm(agg.name, creator.type, idType) } : {}),
     shares,

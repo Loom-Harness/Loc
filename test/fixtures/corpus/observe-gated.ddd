@@ -1,0 +1,110 @@
+// Whom a create gate judges when an observer appends the row (docs/auth.md → "The
+// system principal"; D-REACTOR-SYSTEM-PRINCIPAL, D-GATED-WRITES): the system principal,
+// as for a reaction.  The gate of `Line` lets it book up to 1000, so a user who may not
+// book a line gets one booked by the change they may make.
+//
+//   the clerk books a line themselves               403
+//   the clerk changes the quantity of an order      the line is written
+//   the clerk changes it to more than the system    403, and the order keeps its
+//   may book                                        quantity
+//
+//   - the line names the clerk: only its create is the system's, its insert belongs to
+//     the clerk's save (`createdBy`, `byRole`);
+//   - an invariant refuses the line and the change with it (422);
+//   - what the line's create raises is delivered, once.
+//
+// A gate that never says `isSystem` does not compile (`loom.observe-gate-unsatisfiable`).
+// The deployable platform is substituted per leg.
+system ObserveGated {
+  roles { agent clerk }
+  user { id: string  role: string }
+
+  subdomain Shop {
+    context Shop has handlers {
+      event LineBooked { line: Line id  note: string }
+
+      aggregate Line is appendOnly, attributed, optimisticallyConcurrent {
+        note: string
+        qty: int
+        byRole: string managed
+        stamp onCreate { byRole := currentUser.role }
+        invariant qty >= 0
+        create(note: string, qty: int) requires (currentUser.isSystem && qty <= 1000) || (currentUser.role == agent && qty < 100) {
+          emit LineBooked { line: id, note: note }
+        }
+      }
+
+      aggregate Order is optimisticallyConcurrent, has crud {
+        title: string
+        qty: int
+        observe onUpdate when qty != persisted.qty { Line.create(note: title, qty: qty) }
+        observe onDelete { Line.create(title, 0) }
+      }
+
+      aggregate Echo is optimisticallyConcurrent {
+        note: string
+        create(note: string) { }
+      }
+      workflow echoLine {
+        line: Line id
+        create(e: LineBooked) by e.line { send CreateEcho { note: e.note } }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage pg { type: postgres }
+  resource shopState { for: Shop, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shop]
+    dataSources: [shopState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "an observer's row is created by the system, and names the user of the write" against d as { id: "carl", role: "clerk" } {
+    expect(ShopApi.createLine(note: "own", qty: 1)).toThrow(403)
+    let o = ShopApi.createOrder(title: "tea", qty: 2)
+    ShopApi.updateOrder(id: o.id, title: "tea", qty: 500)
+    let lines = ShopApi.listLines()
+    expect(lines.total).toBe(1)
+    expect(lines.items.first().qty).toBe(500)
+    expect(lines.items.first().createdBy).toBe("carl")
+    expect(lines.items.first().byRole).toBe("clerk")
+    let echoes = ShopApi.listEchoes()
+    expect(echoes.total).toBe(1)
+    expect(ShopApi.getEchoById(id: echoes.items.first().id).note).toBe("tea")
+    expect(ShopApi.listEchoLineInstances().items.count()).toBe(1)
+    ShopApi.getEchoLineInstance(id: lines.items.first().id)
+
+    // More than the system may book: the change fails with the line.
+    expect(ShopApi.updateOrder(id: o.id, title: "tea", qty: 1001)).toThrow(403)
+    expect(ShopApi.getOrderById(id: o.id).qty).toBe(500)
+    expect(ShopApi.listLines().total).toBe(1)
+
+    // The line's invariant refuses it: the change fails with it.
+    expect(ShopApi.updateOrder(id: o.id, title: "tea", qty: -1)).toThrow(422)
+    expect(ShopApi.getOrderById(id: o.id).qty).toBe(500)
+    expect(ShopApi.listLines().total).toBe(1)
+
+    ShopApi.destroyOrder(id: o.id)
+    expect(ShopApi.listOrders().total).toBe(0)
+    expect(ShopApi.listLines().total).toBe(2)
+    let e = ShopApi.createEcho(note: "own")
+    expect(ShopApi.getEchoById(id: e.id).note).toBe("own")
+  }
+
+  test e2e "who may book a line is judged when they do" against d as { id: "ada", role: "agent" } {
+    let l = ShopApi.createLine(note: "own", qty: 1)
+    expect(ShopApi.getLineById(id: l.id).createdBy).toBe("ada")
+    expect(ShopApi.createLine(note: "own", qty: 100)).toThrow(403)
+  }
+}
+
+language Domain {
+  term Line { plural: Lines }
+  term Order { plural: Orders }
+  term Echo { plural: Echoes }
+  term echoLine { plural: echoLines }
+}

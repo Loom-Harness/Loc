@@ -495,7 +495,7 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
     expect(uncheckedInt(svc)).toContain("const class_ = new_ + default_;");
     const wf = read("api/host/workflows.ts");
     expect(wf).toContain("const class_ = body.class;");
-    expect(read("api/things/dispatch.ts")).toContain("Thing.create({ class: ");
+    expect(read("api/things/dispatch.ts")).toContain("newThing(work, { class: ");
   });
 
   it("escapes repository-read + criterion params, keeps the column and wire keys", () => {

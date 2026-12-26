@@ -15,6 +15,13 @@
 // error: that is a rule's outcome, like a `precondition`'s, and may depend on
 // a masked value.  The error's own fields are labelled like any other value.
 //
+// An answer is judged for the caller it goes to, never for the principal a `with`
+// block runs as.  The rule is held in two places, and neither covers the other:
+// here a model is refused when a body answers a value its caller may not read
+// (`judgesOther` marks such a block); `answerMayCarry`
+// (`kit/node/platform/obs/als.ts`) decides at run time, by who is asking, whether
+// the `params` of a refused rule carry one.
+//
 // Nothing is stored on the IR (Derive, don't stamp): a label is computed where
 // it is asked for.
 //

@@ -71,7 +71,7 @@ import {
   savePreconditionGuardedWrite,
 } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { repoPortImportSlot, repoPortRef } from "./repository-port-builder.js";
+import { implementedPorts, repoPortImportSlot } from "./repository-port-builder.js";
 import { projectFieldEntries, STAMP, saveTransaction } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { expectedParam } from "./save-precondition-repo.js";
@@ -280,7 +280,7 @@ export function buildEmbeddedRepositoryFile(
   const criterionFns = [...criterionFnByName.values()];
 
   const classStr = lines(
-    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
     // parameter properties — see emit/value-objects.ts's renderValueObject.
     ...workMember(database),

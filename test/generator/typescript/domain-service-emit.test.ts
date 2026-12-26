@@ -38,7 +38,9 @@ describe("typescript generator — domainService", () => {
     expect(services!).not.toContain("namespace");
     expect(services!).toContain("export const Pricing = {");
     expect(services!).toContain("  quote: pricingQuote,");
-    expect(services!).toContain("function pricingQuote(cart: Cart, customer: Cart)");
+    expect(services!).toContain(
+      "function pricingQuote(cart: ReadOnlyCart, customer: ReadOnlyCart)",
+    );
     // The or-union return reuses the exception-less union shape.
     expect(services!).toMatch(/ApplyCoupon\(price: Decimal\):.*type: "CouponExpired"/s);
   });
