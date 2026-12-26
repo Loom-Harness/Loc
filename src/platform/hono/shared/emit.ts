@@ -2485,7 +2485,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "domain-aggregate",
         base.name,
-        buildBaseUnionFile(base, concretes),
+        buildBaseUnionFile(base, concretes, ctx),
         base.origin,
         baseConstruct,
       );
@@ -2534,7 +2534,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "domain-aggregate",
         base.name,
-        buildBaseUnionFile(base, concretes, "ownTable"),
+        buildBaseUnionFile(base, concretes, ctx, "ownTable"),
         base.origin,
         baseConstruct,
       );

@@ -1,0 +1,87 @@
+{
+  "title": "the caller a hand-written handler holds cannot be changed: its gates and the tenant of its rows are the entry's caller's",
+  "doc": "extern",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the hand-written body is under hatches/extern-caller/node/, and the frozen backends refuse its gate with `loom.target-frozen-unsupported` (`gate:requires@extern`).",
+  "apiCaller": {
+    "//": "The registry serves no rows here; the subject is the body's caller.",
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "getById",
+      "route:POST /api/orgs": "create",
+      "route:GET /api/orgs": "autoFindAll"
+    }
+  },
+  "authzGate": {
+    "//": "The two harness identities share a tenant.  The fixture's own `test e2e` arms refuse a clerk the ship and show another tenant no parcel.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/parcels": "tenancyProvenByFixture",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/parcels": "tenancyProvenByFixture",
+    "explicitHandler GET /api/parcels/{id}": "tenancyProvenByFixture",
+    "explicitHandler POST /api/parcels/{id}/ship": "tenancyProvenByFixture",
+    "explicitHandler POST /api/put": "signedInGate",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/parcels": "tenancyProvenByFixture",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/parcels/{id}": "tenancyProvenByFixture",
+    "operation POST /api/parcels/{id}/ship": "tenancyProvenByFixture"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
+        "issue": "#6842",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: an extern handler's gates render on node only"
+      },
+      "dapper": {
+        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
+        "issue": "#6842",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: an extern handler's gates render on node only"
+      },
+      "java": {
+        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
+        "issue": "#6842",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: an extern handler's gates render on node only"
+      },
+      "python": {
+        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
+        "issue": "#6842",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: an extern handler's gates render on node only"
+      },
+      "elixir": {
+        "//": "A gate on hand-written code renders on node only; a frozen backend refuses it at generation (gate:requires@extern).",
+        "issue": "#6842",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: an extern handler's gates render on node only"
+      }
+    }
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the e2e reads the parcels as each tenant, and `ship` is refused in the e2e body (403) from the route and from the hand-written body.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/parcels": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/parcels/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/parcels": "sharedTenancyIdentity",
+    "explicitHandler POST /api/put": "requestDataGate",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/parcels": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/parcels/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/parcels/{id}/ship": "sharedTenancyIdentity",
+    "operation POST /api/parcels/{id}/ship": "sharedTenancyIdentity"
+  }
+}

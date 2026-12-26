@@ -211,7 +211,7 @@ function raises(sys: SystemIR, ctx: BoundedContextIR): Owing[] {
     .filter((agg) => aggregateCrossOrgEmits(sys, agg).size > 0)
     .map((agg) => ({
       name: `${ctx.name}.${agg.name}.save`,
-      emittedAs: (b) => b.owner === `${agg.name}Repository` && b.label === "save",
+      emittedAs: (b) => b.owner === `${agg.name}Repository` && b.label === "#write",
       owes: [
         {
           what: "raises an event for a tenant unasked",

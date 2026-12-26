@@ -664,9 +664,9 @@ language Domain { term Order { plural: Orders } }
     expect(apiRoutes(files)).toMatch(/path: "\/orders",[\s\S]+?operationId: "listOrders"/);
     // Repository emits a serializer used by route handlers.
     const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
-    expect(repo).toMatch(/toWire\(order: Order\): unknown/);
+    expect(repo).toMatch(/toWire\(order: ReadOnlyOrder\): unknown/);
     expect(repo).toMatch(
-      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: StoredOrder\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
+      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: LoadedOrder\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
   });
 
@@ -725,7 +725,7 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
     // builds a per-parent map keyed by parentId; hydrate looks up
     // the singular row with `?? null`.
     expect(repo).toMatch(
-      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: StoredOrder\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
+      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: LoadedOrder\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
     expect(repo).toMatch(
       /const addressRows = await conn\.select\(\)\.from\(schema\.addresses\)\.where\(inArray\(schema\.addresses\.parentId, orderIds\)\)/,

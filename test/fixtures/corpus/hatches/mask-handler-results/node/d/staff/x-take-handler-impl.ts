@@ -2,20 +2,9 @@
 // domain objects, as a user's implementation would; the generated wrapper owns
 // their wire projection and the field masks.
 import { AggregateNotFoundError } from "../kernel/errors";
-import { Employee } from "./employee";
-import type { User } from "../platform/auth/user-types";
-import type { EmployeeRepository } from "./employee.repository";
-import type * as Events from "./events";
+import type { XTakeCtx, XTakeRequest, XTakeResult } from "./x-take-handler-contract";
 
-/** What the hand-written body reaches: this context's repositories (inside the
- *  handler's unit of work), `emit` for its events, the caller. */
-export interface XTakeCtx {
-  repositories: { employees: EmployeeRepository };
-  emit(event: Events.DomainEvent): void;
-  currentUser?: User;
-}
-
-export async function xTakeImpl(request: { n: string }, ctx: XTakeCtx): Promise<Employee> {
+export async function xTakeImpl(request: XTakeRequest, ctx: XTakeCtx): Promise<XTakeResult> {
   const [found] = await named(request.n, ctx);
   if (!found) throw new AggregateNotFoundError(`no employee is named ${request.n}`);
   return found;
