@@ -447,6 +447,18 @@ export function declaredFind(
   };
 }
 
+/** `sort: "code"` in a call, `offset` being that of the refused `:`: `sort:` holds the
+ *  fields of a repository read, and a call on an api names the column with `sortKey:`. */
+export function sortText(offset: number, text: string): RefinedParseError | undefined {
+  const word = /[(,]\s*sort\s*$/.exec(text.slice(0, offset));
+  if (!word || !/^:\s*["']/.test(text.slice(offset))) return undefined;
+  return {
+    offset: word.index + word[0].indexOf("sort"),
+    length: "sort".length,
+    message: diagMessage("loom.parse-error#sort-text"),
+  };
+}
+
 /** Characters that continue an expression, or open an `if`'s body, after a
  *  `Name { … }` that was meant as a value. */
 const AFTER_BUILT_VALUE = /^\s*(?:\{|==|!=|[<>+\-*/%?]|&&|\|\|)/;

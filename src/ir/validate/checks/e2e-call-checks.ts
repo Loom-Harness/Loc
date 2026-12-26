@@ -17,6 +17,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { lowerFirst, plural, snake } from "../../../util/naming.js";
+import { controlForWireKey } from "../../../util/paging-controls.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { UUID_WIRE_PATTERN } from "../../../util/uuid-wire.js";
 import { cachedHandlerRead } from "../../plan/cache.js";
@@ -204,7 +205,8 @@ function checkArguments(call: E2eCall, op: E2eOperation, t: Tested): void {
         call: name,
         arg: written,
         params,
-        suggestion: nearestName(written, names),
+        suggestion:
+          names.find((n) => n === controlForWireKey(written)) ?? nearestName(written, names),
       }),
     });
   }

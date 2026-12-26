@@ -8,6 +8,7 @@
 
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { camelId, opHandler } from "../../util/openapi-ids.js";
+import { PAGING_CONTROLS, PAGING_WIRE } from "../../util/paging-controls.js";
 import { type RoutedHandler, resolveRoute, startedWorkflow } from "../plan/route-handler.js";
 import type {
   BoundedContextIR,
@@ -17,7 +18,7 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
-import { pagesInReadOrder, writtenPageControls } from "./paged-run.js";
+import { pagingControls, writtenPageControls } from "./paged-run.js";
 import { type RoutedParamSource, routedPagedRun, routedParamBindings } from "./routed-handler.js";
 
 /** One slot a route parses from the request. */
@@ -60,21 +61,19 @@ function pageControls(
   h: CommandHandlerIR | QueryHandlerIR,
   ctx: BoundedContextIR,
 ): { name: string; type: TypeIR; location: "query"; wire: string }[] {
-  const control = (name: string, of: "int" | "string") => ({
+  const written = new Set(writtenPageControls(h, ctx).map((c) => c.name));
+  const controls = routedPagedRun(h)
+    ? pagingControls(h as QueryHandlerIR)
+    : PAGING_CONTROLS.filter((c) => written.has(PAGING_WIRE[c]));
+  return controls.map((name) => ({
     name,
-    type: { kind: "optional", inner: { kind: "primitive", name: of } } as TypeIR,
-    location: "query" as const,
-    wire: name,
-  });
-  if (!routedPagedRun(h))
-    return writtenPageControls(h, ctx).map((c) =>
-      control(c.name, c.type.kind === "primitive" && c.type.name === "int" ? "int" : "string"),
-    );
-  return [
-    control("page", "int"),
-    control("pageSize", "int"),
-    ...(pagesInReadOrder(h) ? [] : [control("sort", "string"), control("dir", "string")]),
-  ];
+    type: {
+      kind: "optional",
+      inner: { kind: "primitive", name: name === "page" || name === "pageSize" ? "int" : "string" },
+    },
+    location: "query",
+    wire: PAGING_WIRE[name],
+  }));
 }
 
 /** The routes among `routes` that reach a handler in `contexts`, one per

@@ -1,5 +1,11 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { snake } from "../../../util/naming.js";
+import {
+  controlForWireKey,
+  PAGING_CONTROLS,
+  type PagingControl,
+  pagingControl,
+} from "../../../util/paging-controls.js";
 import { PAGED_QUERY_PARAMS, pagedReturn } from "../../stdlib/generics.js";
 import type { BoundedContextIR, ExprIR, QueryHandlerIR, TypeIR } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
@@ -18,13 +24,17 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // property).  No emitter rename is honest — the query key IS the name — so it
 // is refused as the modelling conflict it is.
 //
+// A model names the sort pair `sortKey` / `sortDir`, on a call and in a record, and
+// the request carries them as `sort` / `dir`: all six names are reserved.
+//
 // Compared in snake form, not verbatim: Python and Elixir spell the paging
 // control `page_size`, and .NET Pascal-cases the query record's properties,
 // so `page_size` and `Dir` collide just as `pageSize` and `dir` do.
 //
 // The one exception is a field of the paged queryHandler's own `query` record
-// (ruling 295): `page: int`, `pageSize: int`, `sort: string`, `dir: string`
-// declare the controls themselves, and the route parses each key once.
+// (ruling 295): `page: int`, `pageSize: int`, `sortKey: string`, `sortDir: string`
+// declare the controls themselves, and the route parses each key once.  There the
+// query keys `sort` / `dir` are refused with the name to write.
 //
 // Three surfaces carry a paged read's parameters: a declared `T paged` find,
 // the `findAllBy<Criterion>` find enrichment synthesizes for a paged
@@ -33,9 +43,9 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // ---------------------------------------------------------------------------
 
 const PAGED_RESERVED_BY_SNAKE: ReadonlyMap<string, string> = new Map(
-  PAGED_QUERY_PARAMS.map((k) => [snake(k), k]),
+  [...PAGED_QUERY_PARAMS, ...PAGING_CONTROLS].map((k) => [snake(k), k]),
 );
-const PAGED_RESERVED_LIST = PAGED_QUERY_PARAMS.map((k) => `'${k}'`).join(", ");
+const PAGED_RESERVED_LIST = [...PAGED_RESERVED_BY_SNAKE.values()].map((k) => `'${k}'`).join(", ");
 
 /** The reserved paging key a parameter name collides with, or undefined. */
 function pagedReservedKey(param: string): string | undefined {
@@ -74,10 +84,7 @@ export function validatePagedParamNames(ctx: BoundedContextIR, diags: LoomDiagno
     }
   }
   for (const h of ctx.queryHandlers ?? []) {
-    // A hand-written (`extern`) body takes its request as declared: its route
-    // adds no paging control, so no name collides.
-    if (h.extern || !pagedReturn(h.returnType)) continue;
-    const controls = pagingControls(h);
+    if (!h.returnType || !pagedReturn(h.returnType)) continue;
     const report = (message: string): void => {
       diags.push({
         severity: "error",
@@ -86,6 +93,26 @@ export function validatePagedParamNames(ctx: BoundedContextIR, diags: LoomDiagno
         source: `${ctx.name}/${h.name}`,
       });
     };
+    // A hand-written (`extern`) body takes the controls its request declares, under
+    // the names every model writes.
+    if (h.extern) {
+      for (const p of h.params) {
+        const rec = requestRecordFor(p.type, ctx);
+        for (const f of rec?.fields ?? [p]) {
+          const control = controlForWireKey(f.name);
+          if (control)
+            report(
+              diagMessage("loom.paged-param-reserved#wire-word", {
+                name: h.name,
+                field: f.name,
+                control,
+              }),
+            );
+        }
+      }
+      continue;
+    }
+    const controls = pagingControls(h);
     for (const p of h.params) {
       // A `query` record param rides the query string field by field, so each
       // field is a query key of its own.
@@ -110,7 +137,13 @@ export function validatePagedParamNames(ctx: BoundedContextIR, diags: LoomDiagno
         if (!key) continue;
         const field = f.name;
         const record = rec.name;
-        if (f.name !== key)
+        const control = pagingControl(key);
+        const meant = controlForWireKey(key);
+        if (meant)
+          report(
+            diagMessage("loom.paged-param-reserved#wire-word", { name, field, control: meant }),
+          );
+        else if (!control || f.name !== key)
           report(
             diagMessage("loom.paged-param-reserved#query-record", {
               name,
@@ -120,15 +153,15 @@ export function validatePagedParamNames(ctx: BoundedContextIR, diags: LoomDiagno
               reserved: PAGED_RESERVED_LIST,
             }),
           );
-        else if (!controls.includes(key))
+        else if (!controls.includes(control))
           report(diagMessage("loom.paged-param-reserved#no-sort", { name, record, field }));
-        else if (f.default || !isControlType(key, f.type))
+        else if (f.default || !isControlType(control, f.type))
           report(
             diagMessage("loom.paged-param-reserved#control-type", {
               name,
               record,
               field,
-              type: CONTROL_TYPE[key],
+              type: CONTROL_TYPE[control],
             }),
           );
         declared.add(f.name);
@@ -147,14 +180,14 @@ export function validatePagedParamNames(ctx: BoundedContextIR, diags: LoomDiagno
 }
 
 /** What a paging control is declared as in a query record, optional or not. */
-const CONTROL_TYPE: Readonly<Record<string, string>> = {
+const CONTROL_TYPE: Readonly<Record<PagingControl, string>> = {
   page: "int",
   pageSize: "int",
-  sort: "string",
-  dir: "string",
+  sortKey: "string",
+  sortDir: "string",
 };
 
-function isControlType(control: string, type: TypeIR): boolean {
+function isControlType(control: PagingControl, type: TypeIR): boolean {
   const t = type.kind === "optional" ? type.inner : type;
   return t.kind === "primitive" && t.name === CONTROL_TYPE[control];
 }

@@ -533,6 +533,9 @@ export const messages = {
   // below.  Say the order (`src/language/parse-errors.ts`).
   "loom.parse-error#bare-condition": (p: { keyword: unknown }) =>
     `The condition of '${p.keyword}' ends at the first \`{\`, which opens the body, so it cannot hold a bare \`a ? b : c\`, \`match { … }\`, lambda or \`Name { … }\`. Put that part in parentheses, as in \`${p.keyword} (a ? b : c) { … }\`.`,
+  "loom.parse-error#sort-text":
+    `'sort:' takes the fields of a repository read ('Order.all(Open, sort: [code desc])'), not a text. ` +
+    `A call on an api sorts its page with 'sortKey:' (the field's name) and 'sortDir:' ("asc" or "desc").`,
   "loom.parse-error#declared-find":
     "There is no `find` declaration. Name the condition with `criterion <Name>(…) of <Aggregate> = …` " +
     "and read through the aggregate in a body: `<Aggregate>.find(<Name>(…))` for one row, " +

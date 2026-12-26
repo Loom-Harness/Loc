@@ -43,7 +43,7 @@ import { aggregateSegment, explicitRouteSlot, routeSlot } from "./api-surface.js
 import { bytesType } from "./bytes-type.js";
 import { emitsRestCreate } from "./canonical-lifecycle.js";
 import { requestRecordFor, routedAbsenceAnswers404 } from "./handler-contracts.js";
-import { pagingControls, writtenPageControls } from "./paged-run.js";
+import { pagingControls, writtenControlWire, writtenPageControls } from "./paged-run.js";
 import { routePathTokens } from "./route-path.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
 import { walkWorkflowStmtsDeep } from "./walk.js";
@@ -162,7 +162,7 @@ export interface RoutedParamBinding {
 /** Every handler param of `h` with the wire slots `route` parses for it, in
  *  declared order.  A paged run reads its non-path slots from the query
  *  string beside `page` / `pageSize` / `sort` / `dir`; a record field that
- *  declares one of those is the control itself (`pagingControls`), so it is no
+ *  declares one of those (`sortKey` and `sortDir` for the last two) is the control itself (`pagingControls`), so it is no
  *  slot of its own.  Every backend's explicit-route and paged-run emitter binds
  *  by this. */
 export function routedParamBindings(
@@ -171,19 +171,25 @@ export function routedParamBindings(
   ctx: BoundedContextIR,
 ): RoutedParamBinding[] {
   const paged = routedPagedRun(h);
-  const controls = paged ? pagingControls(h as QueryHandlerIR) : [];
+  const controls: readonly string[] = paged ? pagingControls(h as QueryHandlerIR) : [];
   return h.params.map((p) => {
     const rec = requestRecordFor(p.type, ctx);
     const fields: readonly { name: string; type: TypeIR; default?: ExprIR }[] = rec
       ? rec.fields.filter((f) => !controls.includes(f.name))
       : [p];
-    const slots = fields.map((f) => ({
-      name: f.name,
-      type: f.type,
-      source: routedParamSource(f.name, route, paged),
-      wire: routedWireName(f.name, route) ?? f.name,
-      ...(rec && f.default ? { default: f.default } : {}),
-    }));
+    const slots = fields.map((f) => {
+      const source = routedParamSource(f.name, route, paged);
+      return {
+        name: f.name,
+        type: f.type,
+        source,
+        wire:
+          routedWireName(f.name, route) ??
+          (source === "query" ? writtenControlWire(h, f.name) : undefined) ??
+          f.name,
+        ...(rec && f.default ? { default: f.default } : {}),
+      };
+    });
     return rec ? { param: p, record: rec.name, slots } : { param: p, slots };
   });
 }

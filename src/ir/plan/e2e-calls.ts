@@ -8,7 +8,7 @@
 // the request the route parses.
 
 import { API_BASE_PATH } from "../../util/api-base.js";
-import { PAGING_CONTROLS } from "../../util/paging-controls.js";
+import { PAGING_CONTROLS, PAGING_WIRE, type PagingControl } from "../../util/paging-controls.js";
 import { isRequiredCreateInput } from "../enrich/wire-projection.js";
 import type {
   ApiIR,
@@ -141,14 +141,6 @@ export interface E2eAnswer {
 /** The argument that sends the `If-Match` header: `ifMatch: o.version`. */
 export const E2E_IF_MATCH = "ifMatch";
 
-/** The wire name of each paging control a paged read takes. */
-const PAGING_WIRE: Readonly<Record<(typeof PAGING_CONTROLS)[number], string>> = {
-  page: "page",
-  pageSize: "pageSize",
-  sortKey: "sort",
-  sortDir: "dir",
-};
-
 /** The paging controls `h`'s route reads beside its own parameters: a paged run's,
  *  or a hand-written page's (`writtenPageControls`). */
 function pagingParams(
@@ -156,7 +148,7 @@ function pagingParams(
   ctx: BoundedContextIR,
 ): readonly E2eParam[] {
   const written = new Set(writtenPageControls(h, ctx).map((c) => c.name));
-  const read = (name: (typeof PAGING_CONTROLS)[number]): boolean =>
+  const read = (name: PagingControl): boolean =>
     routedPagedRun(h)
       ? PAGING_WIRE[name] === name || !pagesInReadOrder(h)
       : written.has(PAGING_WIRE[name]);
