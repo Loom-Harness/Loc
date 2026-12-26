@@ -66,7 +66,8 @@ function leaves(command: Command, prefix: string[] = []): string[] {
 }
 
 const main = (binding: string, design = "shadcn") =>
-  asRoot(livePages(`import "./lib.ddd"
+  asRoot(
+    livePages(`import "./lib.ddd"
 system M {
   api A has routes(of: D)
   storage pg { type: postgres }
@@ -75,7 +76,8 @@ system M {
   deployable d { platform: node contexts: [C] ${binding}serves: A port: 4000 }
   deployable w { platform: web design: ${design} targets: d ui: Web { A: d } port: 3001 }
 }
-`));
+`),
+  );
 const BOUND = "dataSources: [st] ";
 const lib = (type: string) =>
   `subdomain D { context C has handlers { aggregate Item has crud { name: ${type} } } }\n`;
