@@ -22,15 +22,8 @@ system S {
       body: Stack { Button { "Save", onClick: save }, Button { "Bump", onClick: bump } }
     }
 
-    page NoteView(id: Note id) {
-      route: "/notes/:id"
-      body: QueryView { of: NotesApi.Note.byId(id), data: n => Stack {
-        Heading { n.title },
-        Action { n.archive, then: toast("Archived") }
-      } }
-    }
   }
-  deployable web { platform: feliz design: corporate  targets: api  ui: Web { NotesApi: api }  port: 3001 }
+  deployable web { platform: feliz design: corporate  targets: api  ui: Web  port: 3001 }
 }
 
 language Domain {

@@ -1,5 +1,5 @@
 // Per-page unfold code action (M-T1.5 slice A): when the cursor sits on a
-// `has scaffold(...)` clause, alongside the whole-macro unfold the provider
+// `has pages(…)` clause, alongside the whole-macro unfold the provider
 // offers one "Unfold page 'Area / Name'" refactor per produced page.  Applying
 // one ejects that single page (wrapped in its `area`) as `.ddd` source while
 // leaving the macro — and thus its sibling pages — in place; scope-local
@@ -50,12 +50,13 @@ function applyEdits(text: string, edits: TextEdit[]): string {
 
 const SOURCE = withPlurals(`
 system Demo {
-  context Sales {
+  subdomain Selling { context Sales has handlers {
     aggregate Order is optimisticallyConcurrent {
       subject: string
     }
-  }
-  ui Admin has scaffold(aggregates: [Order]) { }
+  } }
+  api SalesApi has routes(of: Selling)
+  ui Admin has pages(of: [SalesApi]), home { }
 }
 `);
 
@@ -89,19 +90,19 @@ async function applyAction(source: string, marker: string, title: string): Promi
 
 describe("per-page unfold code action", () => {
   it("offers one per-page unfold per scaffolded page, alongside the whole-macro unfold", async () => {
-    const titles = (await actionsAt(SOURCE, "scaffold")).map((a) => a.title);
+    const titles = (await actionsAt(SOURCE, "pages(")).map((a) => a.title);
     // Whole-macro unfold still offered.
-    expect(titles).toContain("Unfold macro 'scaffold'");
+    expect(titles).toContain("Unfold macro 'pages'");
     // Per-page unfolds for the aggregate's three pages, area-qualified.
     expect(titles).toContain("Unfold page 'Orders / List'");
     expect(titles).toContain("Unfold page 'Orders / New'");
     expect(titles).toContain("Unfold page 'Orders / Detail'");
   });
 
-  it("ejects a single page wrapped in its area, keeping the macro (siblings scaffolded)", async () => {
-    const unfolded = await applyAction(SOURCE, "scaffold", "Unfold page 'Orders / Detail'");
-    // The macro clause is NOT removed — siblings stay under scaffold.
-    expect(unfolded).toMatch(/has scaffold\(aggregates: \[Order\]\)/);
+  it("ejects a single page wrapped in its area, keeping the macro (and its siblings)", async () => {
+    const unfolded = await applyAction(SOURCE, "pages(", "Unfold page 'Orders / Detail'");
+    // The macro clause is NOT removed — siblings stay under the macro.
+    expect(unfolded).toMatch(/has pages\(of: \[SalesApi\]\), home/);
     // The ejected page lands inside a real `area Orders { … }` with a body.
     expect(unfolded).toMatch(/area Orders/);
     expect(unfolded).toMatch(/page Detail/);
@@ -110,16 +111,16 @@ describe("per-page unfold code action", () => {
     expect(unfolded).not.toMatch(/page New/);
   });
 
-  it("re-parses to a working program (override-by-name suppresses the scaffold copy)", async () => {
-    const unfolded = await applyAction(SOURCE, "scaffold", "Unfold page 'Orders / Detail'");
+  it("re-parses to a working program (override-by-name suppresses the macro's copy)", async () => {
+    const unfolded = await applyAction(SOURCE, "pages(", "Unfold page 'Orders / Detail'");
     const reparse = await validate(unfolded);
     const errors = reparse.diagnostics.filter((d) => d.severity === 1);
     expect(errors).toEqual([]);
   });
 
   it("ejects a loose singleton page (Home) without an area wrapper", async () => {
-    const unfolded = await applyAction(SOURCE, "scaffold", "Unfold page 'Home'");
-    expect(unfolded).toMatch(/has scaffold\(aggregates: \[Order\]\)/);
+    const unfolded = await applyAction(SOURCE, "home {", "Unfold page 'Home'");
+    expect(unfolded).toMatch(/has pages\(of: \[SalesApi\]\), home/);
     expect(unfolded).toMatch(/page Home/);
     // Home is a ui-scope singleton — not wrapped in an aggregate area.
     expect(unfolded).not.toMatch(/area Orders\s*\{\s*page Home/);

@@ -1,15 +1,12 @@
-// Feliz `Table` control smoke (M-T1.1) — drives the previewed showcase bundle's
+// Feliz `Table` control smoke — drives the previewed showcase bundle's
 // ProductTable page in headless Chromium and proves the emitted F# sort / pager
 // / filter actually BEHAVE, not just compile.
 //
-// The sibling `feliz-smoke.mjs` runs with no backend at all, which is enough to
-// prove the wire layer executed but leaves a table with zero rows — nothing to
-// sort or page.  So this one stubs the list response with `page.route`: still no
-// server, but the controls get real rows to act on.  What that buys over a
-// string-level generator test: the F# is Fable-compiled and the assertions are
-// on RENDERED ROWS, so a wrong window (`List.skip` off by one), a lexicographic
-// compare on a numeric column, or a pager counting the unfiltered set all fail
-// here and cannot fail in a snapshot.
+// The page writes its rows itself, so the controls have data to act on with no
+// backend.  What this buys over a string-level generator test: the F# is
+// Fable-compiled and the assertions are on RENDERED ROWS, so a wrong window
+// (`List.skip` off by one), a lexicographic compare on a numeric column, or a
+// pager counting the unfiltered set all fail here and cannot fail in a snapshot.
 import { chromium } from "playwright";
 
 const URL = process.env.SMOKE_URL ?? "http://localhost:4173/";
@@ -20,27 +17,6 @@ const page = await browser.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 
-const rows = ["delta", "alpha", "echo", "bravo", "charlie", "foxtrot", "golf"].map((n, i) => ({
-  id: `p${i}`,
-  name: n,
-  price: `${i + 1}.00`,
-  // `weight` (decimal) and `sold` (long) are REQUIRED on the fixture's
-  // Product as of M-T1.22, and the emitted decoder reads both through
-  // `get.Required.Field`. A stub row missing either fails the WHOLE record
-  // decode, so the page renders zero rows and every assertion below times
-  // out on absent markup rather than on a wrong value. Decimal is a JSON
-  // number (never money's string) and long encodes as a JSON number too.
-  weight: 1.5,
-  sold: 42,
-  inStock: true,
-  note: null,
-  status: "active",
-  category: null,
-  contact: { email: null, phone: null },
-  tags: null,
-  rowVersion: 1,
-}));
-
 async function names() {
   return await page
     .locator('[data-testid="product-table"] tbody tr td:first-child')
@@ -48,25 +24,6 @@ async function names() {
 }
 
 try {
-  await page.route("**/api/products*", (r) =>
-    r.fulfill({
-      status: 200,
-      contentType: "application/json",
-      // The FULL paged envelope, which is what `GET /api/products` actually
-      // serves (`.all` is paged-by-default, M-T2.6) — this stub predated the
-      // flip and sent `items` alone, which the wire decoder now rejects along
-      // with the rest of the response.  The counts describe ONE server page
-      // holding every row; the pager under test is the CLIENT one, which
-      // computes its own window from `rows.length` and `pageSize: 3`.
-      body: JSON.stringify({
-        items: rows,
-        page: 1,
-        pageSize: rows.length,
-        total: rows.length,
-        totalPages: 1,
-      }),
-    }),
-  );
   await page.goto(`${URL}products/table`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Product table" }).waitFor({ timeout: 10000 });
 
@@ -115,14 +72,11 @@ try {
   if (errors.length) throw new Error(`page errors: ${errors.join(" | ")}`);
   console.log("feliz table smoke OK");
 } catch (e) {
-  // Report what the PAGE said before re-throwing.  Without this the collected
-  // `errors` are only ever printed by the check at the end of the happy path,
-  // so any failure BEFORE it — in practice a `locator.waitFor` timeout, the
-  // normal shape when the page rendered nothing — loses them entirely and CI
-  // reports "waiting for getByText(...)" with no cause.  A wire-decode failure
-  // is exactly that: one `pageerror`, an empty page, and ten seconds of
-  // waiting for markup that was never coming (M-T1.22 spent a CI round trip
-  // rediscovering this).
+  // Report what the PAGE said before re-throwing.  The collected `errors` are
+  // otherwise only printed by the check at the end of the happy path, so a
+  // failure before it (in practice a `locator.waitFor` timeout, the normal shape
+  // when the page rendered nothing) would lose them, and CI would report
+  // "waiting for getByText(...)" with no cause.
   if (errors.length > 0) {
     e.message += `\n  page errors collected before the failure:\n    ${errors.join("\n    ")}`;
   }

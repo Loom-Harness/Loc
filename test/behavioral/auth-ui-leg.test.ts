@@ -22,7 +22,6 @@ import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
-import { allContexts } from "../../src/ir/types/loom-ir.js";
 import { parseValid } from "../_helpers/parse.js";
 
 const REPO = path.resolve(__dirname, "..", "..");
@@ -67,18 +66,6 @@ describe("runtime auth-UI leg — the fixture it drives", () => {
       ).toBeDefined();
     }
     expect(page("Public")?.requires, "Public is the ungated control").toBeUndefined();
-    expect(page("Job")?.route).toBe("/jobs/:id");
-    const job = allContexts(enrichLoomModel(lowerModel(await parseValid(read(FIXTURE)))))
-      .flatMap((c) => c.aggregates)
-      .find((a) => a.name === "Job");
-    const approve = job?.operations.find((o) => o.name === "approve");
-    expect(approve, "Job.approve is the gated action").toBeDefined();
-    // An op's `requires` lowers to a leading statement — the same place the
-    // frontends' action gate reads it from (flutter `opActionGate`).
-    expect(
-      approve!.statements.some((s) => s.kind === "requires"),
-      "approve lost its `requires` — the action probes are vacuous",
-    ).toBe(true);
   });
 
   it("the runner's principals are the roles the gates name", () => {

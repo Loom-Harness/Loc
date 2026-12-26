@@ -22,11 +22,11 @@ const source = (agg: string, migration = "") => `
       }
     }
     api MApi has routes(of: M)
-    ui WebApp has scaffold(subdomains: [M]) { }
+    ui WebApp has pages(of: [MApi]), home { }
     storage pg { type: postgres }
     resource stC { for: C, kind: state, use: pg }
     deployable api { platform: node, contexts: [C], dataSources: [stC], port: 3000, serves: MApi }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+    deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
   }
   ${migration}
 `;

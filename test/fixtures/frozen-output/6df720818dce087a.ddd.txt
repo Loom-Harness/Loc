@@ -11,21 +11,10 @@
         storage db { type: postgres }
         resource catState { for: Cat, kind: state, use: db }
         ui WebApp {
-          page Products {
-            route: "/products"
-            body: QueryView {
-              of: ShopApi.Product.all,
-              loading: Text { "…" }, error: Text { "!" }, empty: Text { "0" },
-              data: rows => Stack { For { each: rows, p => Card { p.name } } }
-            }
-          }
-          page ProductNew {
-            route: "/products/new"
-            body: Stack { CreateForm { of: Product } }
-          }
+          page Home { route: "/" body: Heading { "WebApp", level: 1 } }
         }
         deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-        deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 }
+        deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
       }
     
 

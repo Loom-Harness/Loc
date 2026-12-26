@@ -21,10 +21,10 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 // never see `showcase.ddd`).
 //
 // This drives the WHOLE showcase UI surface — the hand-written `Console` (explicit
-// api params + forms + operations + a slot/action user component), the scaffolded
+// api params + forms + operations + a slot/action user component), the macro-written
 // `Admin`, and the sugar-bound `Ops` — through EVERY frontend generator, in the
 // fast suite (no docker / no framework compiler). Each `frontend × ui` cell must
-// either render cleanly or be a FROZEN, reasoned gap in `GAPS` below.
+// either render cleanly or be refused with a code.
 //
 // Two failure modes count as "does not render":
 //   1. a THROW — the generator fails-fast on a construct it cannot emit
@@ -32,62 +32,18 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 //   2. a SILENT-FALLBACK marker — the shared walker emits a "not supported"
 //      comment for an unrenderable primitive/seam.
 //
-// The freeze is BIDIRECTIONAL:
-//   - a cell that starts failing WITHOUT a `GAPS` entry fails CI (a new silent
-//     gap — write the renderer or add a reasoned entry);
-//   - a `GAPS` cell that now renders ALSO fails CI (the gap closed — delete the
-//     entry, a welcome direction).
+// `Console` and `Admin` call apis, so a frozen frontend refuses them
+// (`CALLS_API`); a cell that stops being refused fails here too.
 //
 // Generation-level only; compiling each frontend's output stays the per-frontend
 // build gate's job (`generated-{react,vue,svelte,angular,feliz,flutter}-build.yml`,
 // and `elixir-vanilla-build.yml` for the HEEx row's `mix compile`).
 // ---------------------------------------------------------------------------
 
-/** Frozen, reasoned gaps — `"<frontend>:<ui>"` → WHY it does not render today.
- *  Adding a NEW gap here is a reviewed decision; closing one means deleting the
- *  entry. Keep EMPTY-by-default discipline: an entry is debt, not a resting state. */
-const GAPS: Record<string, string> = {
-  // Console declares `Panel(head: slot, onPick: action(Project))`, a shape the
-  // angular and feliz component emitters DEFER (no content-projection channel
-  // through `ngComponentOutletInputs`; no F# props-record spelling).  The
-  // deferral used to be INVISIBLE to this matrix — Panel has no call site in a
-  // Console page, so the declaration vanished with no marker — and is now an
-  // honest phase-⑦ refusal (`loom.user-component-deferred-target`), which
-  // this matrix records as the THROW below.  Closing either entry means the
-  // emitter grew the shape (delete the ui-checks arm in the same PR).
-  "angular:Console": "Panel's slot/action params are refused for an angular host",
-  "feliz:Console": "Panel's slot/action params are refused for a feliz host",
-
-  // REVEALED, NOT INTRODUCED, by M-T9.55.  `Console`'s Kitchen page hands a
-  // standalone instance-qualified `OperationForm { row.<op> }` (inside a
-  // `single:` QueryView, with no Modal) to the HEEx walker, which cannot render
-  // it: LiveView's op-form needs the `handle_event` + form-binding half
-  // `renderModal` owns, so it is a FEATURE, not a seam fix.  The emitter has
-  // said so in the output since #2652 — `<%!-- OperationForm(<instance>.<op>):
-  // the instance-qualified shape is only rendered inside a Modal … --%>` — but
-  // that comment was built inline and carried NO sentinel, so this matrix, which
-  // finds silent gaps by the sentinel, could not see it.  Routing every HEEx
-  // give-up through `giveUpText` made it visible; the gap itself is unchanged
-  // and is the same one `heex-standalone-op-form-marker.test.ts` pins.
-  //
-  // Flutter had the identical finding (F1 in the note above) and CLOSED it when
-  // `renderModal` / `renderOperationForm` grew the instance-qualified arm — so
-  // this entry is closable the same way, by teaching `renderForm`'s HEEx arm to
-  // emit the form plus its `handle_event` clause. Delete it then.
-  "heex:Console":
-    "the standalone instance-qualified OperationForm is not rendered on LiveView (needs the handle_event + form-binding half renderModal owns)",
-
-  // The four static-bundle frontends, Feliz AND Flutter render the whole
-  // showcase UI surface against `FALLBACK_MARKERS`.  (Vue's user-component
-  // slot/action props, once a gap here, now render: the slot is template
-  // `<slot>`, the action a callback prop — page-shell.ts / vue-target.ts.  The
-  // two Flutter findings that were frozen here — F1, an `OperationForm { row.<op> }`
-  // inside a `single:` QueryView, and F2, the whole operations row of every
-  // scaffolded Detail page — both traced to `flutterTarget` matching only the
-  // by-name `OperationForm { of:, op: }` child, and both closed when
-  // `renderModal` / `renderOperationForm` grew the instance-qualified arm and
-  // `forms-emit.ts`'s collector learned to emit the widget for it.)
-};
+/** The uis whose pages call an api, which only React on the shadcn pack renders.
+ *  A frozen frontend refuses them with this code, before any emitter runs. */
+const CALLS_API: ReadonlySet<string> = new Set(["Console", "Admin"]);
+const FROZEN_REFUSAL = "loom.target-frozen-unsupported";
 
 /** The showcase's uis and the backend each reads.
  *
@@ -260,24 +216,16 @@ const API_ANCHOR = `        serves: [ProjectsApi, DeliveryApi, AccountsApi]
         auth: required
 `;
 
-/** Every cell renders on a frozen target, which builds pages from the domain. */
-const onFrozen = (source: string): string =>
-  source.replace(
-    / has pages\(of: \[AccountsApi\]\), home/,
-    " has scaffold(subdomains: [Accounts], api: [AccountsApi])",
-  );
-
 function sourceFor(frontend: Frontend, ui: string): string {
   // A cell with no copy hosts the showcase's own ui, beside the shadcn one.
-  const copy = frontend.framework ? `${onFrozen(uiCopy(base, ui, frontend.framework))}\n\n` : "";
-  const showcase = frontend.framework ? base : onFrozen(base);
-  const injected = showcase.replace(
+  const copy = frontend.framework ? `${uiCopy(base, ui, frontend.framework)}\n\n` : "";
+  const injected = base.replace(
     ADMIN_WEB_ANCHOR,
     `${ADMIN_WEB_ANCHOR}\n\n${copy}${frontend.selfHosted ? "" : `${frontend.deployable(ui)}\n`}`,
   );
   // Guard the anchor still matches — a showcase edit that moves it must fail
   // loudly here, not silently drop the whole matrix's coverage.
-  if (injected === showcase) throw new Error("adminWeb anchor no longer matches showcase.ddd");
+  if (injected === base) throw new Error("adminWeb anchor no longer matches showcase.ddd");
   if (!frontend.selfHosted) return bindUiApis(injected);
   const bound = injected.replace(API_ANCHOR, `${API_ANCHOR}${frontend.deployable(ui)}\n`);
   if (bound === injected) throw new Error("backend `api` anchor no longer matches showcase.ddd");
@@ -370,14 +318,12 @@ describe("frontend showcase render matrix", () => {
   for (const frontend of FRONTENDS) {
     for (const ui of Object.keys(UIS)) {
       const key = `${frontend.name}:${ui}`;
-      const gap = GAPS[key];
-      it(`${key} ${gap ? "is a frozen gap" : "renders cleanly"}`, async () => {
+      const refused = frontend.name !== "react" && CALLS_API.has(ui);
+      it(`${key} ${refused ? "is refused" : "renders cleanly"}`, async () => {
         const failure = await renderCell(frontend, ui);
-        if (gap) {
-          // A frozen gap must STILL fail — if it renders now, delete the entry.
-          expect(failure, `${key} now renders — remove it from GAPS (was: ${gap})`).not.toBeNull();
+        if (refused) {
+          expect(failure, `${key} is no longer refused`).toContain(FROZEN_REFUSAL);
         } else {
-          // Every non-gap cell must render clean — a failure is a new silent gap.
           expect(failure, `${key} does not render: ${failure}`).toBeNull();
         }
       }, 120_000);

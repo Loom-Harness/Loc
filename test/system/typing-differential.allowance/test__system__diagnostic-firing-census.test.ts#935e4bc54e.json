@@ -1,0 +1,5 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#935e4bc54e :: ir-differs": {"n": 4, "why": "re-keyed: the model gained the response records it was given out of sight before"},
+  "test/system/diagnostic-firing-census.test.ts#935e4bc54e :: nobody-knows": {"n": 5, "why": "the `data:` lambda over a list api read with no `paged:`: the rows come in a page envelope, which the pass does not unwrap for the lambda's parameter, and lowering keeps its placeholder"},
+  "test/system/diagnostic-firing-census.test.ts#935e4bc54e :: unknown{contextual-lambda}": {"n": 5, "why": "the `data:` lambda over a list api read with no `paged:`: the rows come in a page envelope, which the pass does not unwrap for the lambda's parameter, and lowering keeps its placeholder"}
+}

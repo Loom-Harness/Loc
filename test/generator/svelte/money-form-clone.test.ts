@@ -1,15 +1,12 @@
 // Behavioural test for the emitted `cloneDefaults` in `web/src/lib/forms.svelte.ts`.
 //
-// M-T1.24 seam 1 (numeric-types audit F4).  `createForm` used to seed its
-// `$state` with `structuredClone(defaults)`, which drops the PROTOTYPE off class
-// instances.  A `money` default is `new Decimal("0")` — after the clone it was a
-// prototype-less bag: the input rendered `[object Object]`, and an untouched
-// default could never satisfy the money schema (`Decimal | decimal-string`).
-//
-// The replacement copies arrays and PLAIN objects only, carrying everything else
-// (class instances, dates, primitives, null) by reference — safe because form
-// inputs REPLACE those values rather than mutating them, and it needs no
-// `decimal.js` import in a runtime file that money-free projects also emit.
+// `createForm` seeds its `$state` with a copy of the form's defaults.  The copy
+// takes arrays and PLAIN objects only, carrying everything else (class instances,
+// dates, primitives, null) by reference: a `money` default is `new Decimal("0")`,
+// and a `structuredClone` would drop its prototype, so the input would render
+// `[object Object]`.  It is safe because form inputs REPLACE those values rather
+// than mutating them, and it needs no `decimal.js` import in a runtime file that
+// money-free projects also emit.
 //
 // The function is sliced out of the emitted source, transpiled and EXECUTED, so
 // the fix is pinned by semantics rather than by matching text.
@@ -104,9 +101,9 @@ system Shop {
   }
   storage db { type: postgres }
   resource ordState { for: Ordering, kind: state, use: db }
-  ui WebApp has scaffold(subdomains: [Sales], api: [ShopApi]) { framework: svelte, }
+  ui WebApp { framework: svelte  page Home { route: "/"  body: Heading { "Shop" } } }
   deployable api { platform: node contexts: [Ordering] dataSources: [ordState] serves: ShopApi port: 3000 }
-  deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp { ShopApi: api } port: 3005 }
+  deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp port: 3005 }
 }
 `);
     const forms = [...files.entries()].find(([p]) => p.endsWith("lib/forms.svelte.ts"))![1];

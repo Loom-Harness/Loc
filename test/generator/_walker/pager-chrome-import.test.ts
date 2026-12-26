@@ -9,19 +9,13 @@
 // `localizedChromeIcuText` therefore take the no-registration path.
 //
 // A plain `Table`'s pager is NOT that case: it renders straight into the page
-// body.  So nothing registered the import and the page emitted
+// body, so something has to register the import, or the page emits
 //
 //     {t("chrome.prev", "Prev")}   {t("chrome.pageOf", "Page {page} of {pages}", …)}
 //
-// against an unresolvable name — TS2304, twice, in every generated project
-// with a paged list and i18n on.  The existing safety net could not see it
-// either: `wirePackChromeImport` greps for `PACK_CHROME_T_CALL` (`t("pack.`),
-// and these keys are `chrome.*`.
-//
-// It stayed latent because the PR-scoped react build job compiles a slim
-// subset of examples, and the one fixture with a paged list + extractable
-// strings was not in it — the same shape of coverage gap #2489 closed for the
-// degradation gate.
+// against an unresolvable name (TS2304).  `wirePackChromeImport` does not cover
+// it: that greps for `PACK_CHROME_T_CALL` (`t("pack.`), and these keys are
+// `chrome.*`.
 //
 // The invariant is not "the import line exists" but the one that actually
 // matters: EVERY `t(` call in an emitted page file has a `t` binding in that
@@ -41,8 +35,16 @@ const TARGETS = [
   { framework: "angular", pages: /\/src\/app\/pages\/.*\.component\.ts$/ },
 ] as const;
 
+/** A server-paged table whose only translated text is its pager's: the header is
+ *  data. */
+const table = (rows: string, totalPages: string, cell: string): string => `Table {
+        Column { "Code", o => ${cell}, sortable: true, field: "code" },
+        rows: ${rows}, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: ${totalPages}
+      }`;
+
 /** A paged list + at least one authored user-visible string (so the catalog is
- *  non-empty and i18n turns on), which is exactly the shape that was broken. */
+ *  non-empty and i18n turns on).  React pages the list through the api; a frozen
+ *  frontend pages rows the page holds. */
 const SYSTEM = (framework: string): string =>
   bindUiApis(`
 system Shop {
@@ -60,19 +62,21 @@ system Shop {
     // decision (a non-empty catalog turns it on), so this is what turns the
     // runtime on WITHOUT giving the paged page below a translated slot of its
     // own — otherwise that slot registers the t import via translateCall and
-    // masks the pager's missing registration entirely.  (That masking is why
-    // the bug survived: most real pages carry a heading.)
+    // masks a missing registration for the pager entirely.
     page Home {
       route: "/"
       body: Heading { "Home" }
     }
     page Orders {
       route: "/orders"
-      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
-      body: QueryView { of: SalesApi.Order.all(pageNum, 20, sortKey, sortDir), paged: true, data: rows => Table {
-        Column { "Code", o => o.code, sortable: true, field: "code" },
-        rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages
+      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc"${
+        framework === "react" ? "" : ", codes: string[] = []"
       } }
+      body: ${
+        framework === "react"
+          ? `QueryView { of: SalesApi.listOrder(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir), paged: true, data: rows => ${table("rows.items", "rows.totalPages", "o.code")} }`
+          : table("codes", "3", "o")
+      }
     }
   }
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 3000 }

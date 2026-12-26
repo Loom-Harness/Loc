@@ -39,7 +39,7 @@ system AuditUi {
   subdomain Shop { context Shop has handlers {
     aggregate Widget is timestamped, attributed has crud { code: string }
   } }
-  ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { ${own ? "" : `framework: ${frontend}`} }
+  ui Console has pages(of: [ShopApi]), home { ${own ? "" : `framework: ${frontend}`} }
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
@@ -58,12 +58,12 @@ system AuditUi {
   subdomain Shop { context Shop has handlers {
     aggregate Widget is timestamped, attributed, optimisticallyConcurrent has crud { code: string }
   } }
-  ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { }
+  ui Console has pages(of: [ShopApi]), home { }
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
-  deployable web { platform: web design: mantine  targets: api  ui: Console { ShopApi: api }  port: 3001 }
+  deployable web { platform: web design: shadcn  targets: api  ui: Console { ShopApi: api }  port: 3001 }
 }
 
 language Domain { term Widget { plural: Widgets } }
@@ -78,12 +78,12 @@ system Refs {
     aggregate User is optimisticallyConcurrent, has crud { email: string }
     aggregate Widget is optimisticallyConcurrent, has crud { code: string  owner: User id }
   } }
-  ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { }
+  ui Console has pages(of: [ShopApi]), home { }
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
-  deployable web { platform: web design: mantine  targets: api  ui: Console { ShopApi: api }  port: 3001 }
+  deployable web { platform: web design: shadcn  targets: api  ui: Console { ShopApi: api }  port: 3001 }
 }
 
 language Domain { term User { plural: Users } term Widget { plural: Widgets } }
@@ -154,12 +154,12 @@ system HandWritten {
   subdomain Shop { context Shop has handlers {
     aggregate Widget is optimisticallyConcurrent, has crud { code: string  owner: User id }
   } }
-  ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { }
+  ui Console has pages(of: [ShopApi]), home { }
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
-  deployable web { platform: web design: mantine  targets: api  ui: Console { ShopApi: api }  port: 3001 }
+  deployable web { platform: web design: shadcn  targets: api  ui: Console { ShopApi: api }  port: 3001 }
 }
 
 language Domain { term Widget { plural: Widgets } }

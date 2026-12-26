@@ -28,7 +28,7 @@ system CanUiSystem {
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
 
-  ui Web has scaffold(subdomains: [Desk], api: [DeskApi]) {
+  ui Web has pages(of: [DeskApi]), home {
   }
 
   deployable api {
@@ -40,7 +40,7 @@ system CanUiSystem {
   }
   deployable web {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     ui: Web { DeskApi: api }
     port: 3001

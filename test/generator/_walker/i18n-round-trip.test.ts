@@ -33,27 +33,25 @@
 //
 // Waivers ratchet (the repo rule): a waived dead key must STILL be dead, so a
 // fix that lands without deleting its waiver fails; a waiver no target
-// matches is stale and fails.  Each waiver is either a DESIGN over-merge the
+// matches is stale and fails.  A frozen frontend renders no form (a form writes
+// through an api operation, which only React on shadcn renders), so its cells
+// leave out the keys only a form reads (`formOnlyKeys`).  Each waiver is either a DESIGN over-merge the
 // emitter documents, or a DEFECT this gate found, named with its file.
 // ---------------------------------------------------------------------------
 
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { WIRE_ERROR_MESSAGES } from "../../../src/generator/_i18n/wire-error-text.js";
 import { loadPack, resolvePackDir } from "../../../src/generator/_packs/loader-fs.js";
+import { FORM_CHROME } from "../../../src/generator/_walker/i18n-chrome.js";
 import { shellChromeAria, shellChromeText } from "../../../src/generator/elixir/i18n.js";
 import { uiCapabilityOfFrameworkOrPlatform } from "../../../src/util/target-capabilities.js";
 import { USER_VISIBLE_SLOTS } from "../../../src/util/user-visible-slots.js";
-import { forReferencePair } from "../../_helpers/api-reads.js";
-import { generateSystemFiles as generateRaw } from "../../_helpers/index.js";
-
-const generateSystemFiles = (src: string, ...rest: unknown[]) =>
-  (generateRaw as (src: string, ...rest: unknown[]) => ReturnType<typeof generateRaw>)(
-    forReferencePair(src),
-    ...rest,
-  );
-
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
+import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
+import { recordMarkup } from "./record-markup.js";
 
 // --- the fixture -------------------------------------------------------------
 
@@ -100,6 +98,7 @@ const PROBE_BODY = `Stack {
         InlineCode { "SlotCode" },
         Empty { "SlotEmpty" },
         Anchor { "SlotAnchor", to: "#x" },
+        Breadcrumbs { Anchor { "SlotCrumb", to: "#x" }, Text { "SlotCrumbHere" } },
         KeyValueRow { "SlotKeyValue", "SlotKeyValueValue" },
         Badge { "SlotBadge" },
         Button { "SlotButton", label: "SlotButtonAria", to: "#x" },
@@ -120,28 +119,40 @@ const PROBE_BODY = `Stack {
         Toggle { "SlotToggleLabel", bind: flag },
         FileUpload { "SlotFileUploadLabel", bind: doc },
         Tabs { Tab { "SlotTabLabel", Text { "SlotTabPanel" } } },
-        QueryView {
-          of: ShopApi.Product.all(pageNum, 20, sortKey, sortDir),
-          paged: true,
-          data: rows => Table { rows: rows.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
-            Column { "SlotColumnHeader", o => Text { o.name }, sortable: true, field: "name" } }
-        },
+        __PAGED__,
         Table { rows: picked, filter: tableQuery, Column { "SlotColumnHeader", n => Text { n } } },
         Loader()__GRID____DROPDOWN____NAV__
       }`;
 
+/** A server-paged `Table` — its pager and sort chrome.  The reference pair
+ *  reads the page from the api; a frozen target, which renders no api read,
+ *  pages rows the page holds in state. */
+const pagedTable = (rows: string, totalPages: string, cell: string): string =>
+  `Table { rows: ${rows}, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: ${totalPages},
+            Column { "SlotColumnHeader", o => Text { ${cell} }, sortable: true, field: "name" } }`;
+const pagedProbe = (t: FrontendTarget): string =>
+  isReferencePair(t)
+    ? `QueryView {
+          of: ShopApi.listProduct(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir),
+          paged: true,
+          data: rows => ${pagedTable("rows.items", "rows.totalPages", "o.name")}
+        }`
+    : pagedTable("picked", "3", "o");
+
 /** A sortable, filterable, selectable `DataGrid` — its pager, filter, sort and
  *  selection chrome.  Only where the grid ships (`loom.target-unsupported` on
  *  Flutter and HEEx). */
-const GRID_PROBE = `,
-        QueryView {
-          of: ShopApi.Product.all,
-          data: rows => DataGrid {
-            Column { "SlotGridColumn", o => o.name, sortable: true, filterable: true },
-            rows: rows,
+const gridTable = (rows: string, cell: string): string => `DataGrid {
+            Column { "SlotGridColumn", o => ${cell}, sortable: true, filterable: true },
+            rows: ${rows},
             selection: picked
-          }
-        }`;
+          }`;
+const gridProbe = (t: FrontendTarget): string =>
+  isReferencePair(t)
+    ? `,
+        QueryView { of: ShopApi.listProduct(), data: rows => ${gridTable("rows", "o.name")} }`
+    : `,
+        ${gridTable("products", "o.name")}`;
 const GRID_FRAMEWORKS: ReadonlySet<string> = new Set([
   "react",
   "vue",
@@ -166,21 +177,24 @@ const NAV_PROBE = `,
           label: "SlotNavAria",
           NavSection { "SlotNavSection", NavLink { Home(), label: "SlotNavLink" } }
         }`;
-const navRenders = (t: FrontendTarget): boolean =>
-  t.platform === "web" && t.framework === "react" && t.pack === "shadcn";
+/** React on the shadcn pack: the one target that renders a page's api calls —
+ *  reads, forms and scaffolded pages — and the frame menu. */
+const isReferencePair = (t: FrontendTarget): boolean =>
+  t.framework === "react" && t.pack === "shadcn";
 
 const probeBody = (t: FrontendTarget): string =>
-  PROBE_BODY.replace("__GRID__", GRID_FRAMEWORKS.has(t.framework ?? "") ? GRID_PROBE : "")
+  PROBE_BODY.replace("__PAGED__", pagedProbe(t))
+    .replace("__GRID__", GRID_FRAMEWORKS.has(t.framework ?? "") ? gridProbe(t) : "")
     .replace("__DROPDOWN__", dropdownRenders(t) ? DROPDOWN_PROBE : "")
-    .replace("__NAV__", navRenders(t) ? NAV_PROBE : "");
+    .replace("__NAV__", isReferencePair(t) ? NAV_PROBE : "");
 
 /** Every authored literal the fixture carries — the (b) direction's input. */
 const authored = (t: FrontendTarget): string[] => [
   ...new Set([
     ...[...probeBody(t).matchAll(/"(Slot[A-Za-z]+)"/g)].map((m) => m[1]!),
-    "SlotModalTrigger",
-    "SlotModalTriggerTitle",
-    "SlotAdminHeading",
+    ...(isReferencePair(t)
+      ? ["SlotModalTrigger", "SlotModalTriggerTitle", "SlotAdminHeading"]
+      : []),
     ...(hasTitledPage(t) ? ["SlotNavTitle"] : []),
   ]),
 ];
@@ -190,14 +204,14 @@ const authored = (t: FrontendTarget): string[] => [
  *  which the inert-call scan reads as a text node. */
 const hasTitledPage = (t: FrontendTarget): boolean => t.platform !== "elixir";
 
-/** The fixture: every slot on one page, the A13 shape (a `Modal` with a
- *  `trigger:` Button), the conditional form chrome (a `DestroyForm`, a
- *  `CreateForm` over an enum field) and a scaffold (its list/detail/new pages +
- *  their per-page sidebar metadata).  The sidebar is DERIVED from the scaffold
- *  pages' own menu metadata — the path those keys exist for. */
+/** The fixture: every slot on one page and, on the reference pair, the pages
+ *  that write through the api — a `Modal` with a `trigger:` Button over an
+ *  operation form, the conditional form chrome (a `DestroyForm`, a `CreateForm`
+ *  over an enum field) and a scaffold (its list/detail/new pages + their frame
+ *  menu). */
 function uiBlock(t: FrontendTarget): string {
   return `
-  ui WebApp has scaffold(aggregates: [Product, Review], api: [ShopApi]) {
+  ui WebApp${isReferencePair(t) ? " has pages(of: [ShopApi]), home" : ""} {
     ${t.framework ? `framework: ${t.framework}` : ""}
     page Probe {
       route: "/probe"
@@ -211,6 +225,7 @@ function uiBlock(t: FrontendTarget): string {
         flag: bool = false
         doc: File
         picked: string[] = []
+        products: Product[] = []
         tableQuery: string = ""
         pageNum: int = 1
         sortKey: string = ""
@@ -236,21 +251,23 @@ function uiBlock(t: FrontendTarget): string {
     }`
         : ""
     }
-    page ProductAdmin(id: Product id) {
+    ${isReferencePair(t) ? ADMIN_PAGE : ""}
+  }`;
+}
+
+const ADMIN_PAGE = `page ProductAdmin(id: Product id) {
       route: "/products/:id/admin"
       body: Stack {
         Heading { "SlotAdminHeading" },
-        QueryView { of: ShopApi.Product.byId(id), single: true, data: p => Action { p.retire } },
+        QueryView { of: ShopApi.getProductById(id: id), data: p => Action { p.retire } },
         Modal {
           trigger: Button { "SlotModalTrigger", testid: "products-op-retire" },
           title: "SlotModalTriggerTitle",
-          OperationForm { of: Product, op: retire }
+          OperationForm { ShopApi.retireProduct }
         },
-        DestroyForm { of: Product }
+        DestroyForm { ShopApi.destroyProduct }
       }
-    }
-  }`;
-}
+    }`;
 
 const DOMAIN = `
   api ShopApi has routes(of: Catalog)
@@ -285,7 +302,7 @@ function frontendSystem(t: FrontendTarget): string {
     t.platform === "elixir"
       ? `deployable phoenixApp {
       platform: elixir, contexts: [Cat], dataSources: [s, f], serves: ShopApi,
-      design: "${t.pack}", ui: WebApp { ShopApi: phoenixApp }, port: 4000
+      design: "${t.pack}", ui: WebApp, port: 4000
     }`
       : `deployable api { platform: node contexts: [Cat] dataSources: [s, f] serves: ShopApi port: 3000${
           SIGN_OUT_FRAMEWORKS.has(t.framework ?? "") ? " auth: required" : ""
@@ -294,7 +311,7 @@ function frontendSystem(t: FrontendTarget): string {
       platform: ${t.platform}
       ${t.pack ? `design: "${t.pack}"` : designClauseFor(t.platform)}
       targets: api
-      ui: WebApp { ShopApi: api }
+      ui: WebApp
       port: 3005
       ${SIGN_OUT_FRAMEWORKS.has(t.framework ?? "") ? "auth: ui" : ""}
     }`;
@@ -354,11 +371,8 @@ const SVELTE = ["shadcnSvelte", "flowbite"] as const;
 const NG = ["angularMaterial", "primeng", "spartanNg"] as const;
 const HEEX = ["coreComponents", "daisyui"] as const;
 
-/** Measured on the first run (2026-09-28), every cell of the 15 × 2 matrix.
- *
- *  `defect` — the key is dead because the target renders the text some other
- *  way (raw English, or not at all) where it should read the key; handed off in
- *  `https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/waves/handoffs/wave-c3-3f-coverage.md` as D-I18N-n.
+/** `defect` — the key is dead because the target renders the text some other way
+ *  (raw English, or not at all) where it should read the key.
  *  `over-merge` — the DESIGN residue `_walker/i18n-chrome.ts` documents (the
  *  app-shell / form / table-controls chrome is merged under the ui-wide i18n
  *  gate, so a target whose shell or pack renders only one of a pair, or a
@@ -366,27 +380,6 @@ const HEEX = ["coreComponents", "daisyui"] as const;
  *  over-merge waiver may NEVER cover a key whose English the tree renders raw —
  *  that is a defect by definition, and the gate fails it. */
 const DEAD_KEY_WAIVERS: readonly Waiver[] = [
-  // --- over-merge: a feature this fixture does not reach -------------------
-  // --- defects -------------------------------------------------------------
-  {
-    kind: "defect",
-    id: "D-I18N-1",
-    targets: ["feliz"],
-    key: /^WebApp\.page\.\w+\.menu\.(label|section)\./,
-    reason:
-      "a scaffold page's `menu:` sidebar metadata is catalogued, but the Feliz navbar labels " +
-      "its links by page name — the menu-navigation rework for this shell (with D-I18N-9) " +
-      "reads it",
-  },
-  {
-    kind: "defect",
-    id: "D-I18N-2",
-    targets: ["flutter"],
-    key: /^chrome\.deleteConfirm\.\w+$/,
-    reason:
-      "`DestroyForm` on Flutter submits straight away — its form runtime (`forms.dart`) " +
-      "has no confirm prompt to read the catalogued sentence",
-  },
   // --- design over-merge (_walker/i18n-chrome.ts) --------------------------
   {
     kind: "over-merge",
@@ -413,29 +406,8 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
   },
   {
     kind: "over-merge",
-    id: "O-selectPlaceholder",
-    targets: ["mui", "chakra", ...SVELTE, ...NG, "feliz", "flutter", ...HEEX],
-    key: /^chrome\.selectPlaceholder$/,
-    reason: "FORM_CHROME: this target's picker renders no empty-option placeholder",
-  },
-  {
-    kind: "over-merge",
-    id: "O-unreachable",
-    targets: [...HEEX],
-    key: /^chrome\.unreachable$/,
-    reason: "FORM_CHROME: a LiveView form has no connection to lose",
-  },
-  {
-    kind: "over-merge",
-    id: "O-cancel",
-    targets: [...VUE, "feliz", "flutter", ...HEEX],
-    key: /^chrome\.cancel$/,
-    reason: "FORM_CHROME: this target's op dialog has no Cancel button",
-  },
-  {
-    kind: "over-merge",
     id: "O-goBack",
-    targets: [...REACT, ...VUE, ...SVELTE, ...NG, "feliz", "flutter", ...HEEX],
+    targets: ["shadcn"],
     key: /^chrome\.goBack$/,
     reason:
       'FORM_CHROME: the op dialog\'s dismiss says "Go back" only for an operation itself ' +
@@ -443,15 +415,8 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
   },
   {
     kind: "over-merge",
-    id: "O-close",
-    targets: ["mui", "chakra", "vuetify", ...SVELTE, ...NG, "flutter"],
-    key: /^chrome\.close$/,
-    reason: "FORM_CHROME: this target's op dialog has no close icon to name",
-  },
-  {
-    kind: "over-merge",
     id: "O-closeDialog",
-    targets: [...REACT, ...VUE, ...SVELTE, ...NG, "feliz", "flutter", ...HEEX],
+    targets: ["shadcn"],
     key: /^chrome\.closeDialog$/,
     reason:
       'FORM_CHROME: a close icon says "Close dialog" only beside an operation itself ' +
@@ -460,7 +425,7 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
   {
     kind: "over-merge",
     id: "O-opNotAllowed",
-    targets: [...REACT, ...VUE, ...SVELTE, ...NG, "feliz", "flutter", ...HEEX],
+    targets: ["shadcn"],
     key: /^chrome\.opNotAllowed$/,
     reason:
       "FORM_CHROME: the disabled-trigger reason renders only on a `when`-gated op, and the " +
@@ -521,16 +486,9 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
   {
     kind: "over-merge",
     id: "O-arrayChrome",
-    targets: [...REACT, ...VUE, ...SVELTE],
+    targets: ["shadcn"],
     key: /^pack\.\w+\.(addItem|removeItem|arrayUnsupported)\./,
     reason: "pack form chrome for ARRAY fields, merged per form — the fixture's forms have none",
-  },
-  {
-    kind: "over-merge",
-    id: "O-chooseFile",
-    targets: ["vuetify"],
-    key: /^pack\.vuetify\.chooseFile\./,
-    reason: "the in-FORM File placeholder; the fixture's File input is a standalone FileUpload",
   },
 ];
 
@@ -742,6 +700,32 @@ function roundTrip(files: ReadonlyMap<string, string>, t: FrontendTarget): Round
   return { catalog, dead, rawDead, raw, unbound, missing, treeSize: tree.size };
 }
 
+/** The keys only a FORM reads: the shared form chrome, and the pack strings
+ *  whose every reader is one of the pack's form templates.  A pack's catalog
+ *  carries them whether or not the ui has a form. */
+function formOnlyKeys(t: FrontendTarget): (key: string) => boolean {
+  // `Toolbar` reads this one; it is in the table for the merge gate alone.
+  const shared = new Set(Object.keys(FORM_CHROME).filter((k) => k !== "chrome.toolbarActions"));
+  const inForm = new Set<string>();
+  const elsewhere = new Set<string>();
+  if (t.pack) {
+    const dir = resolvePackDir(t.pack);
+    for (const file of readdirSync(dir).filter((n) => n.endsWith(".hbs"))) {
+      const names = readFileSync(join(dir, file), "utf8").matchAll(
+        /\{\{chrome(?:Value|Attr "[^"]+")? "(\w+)"/g,
+      );
+      const into = /^(?:form|field-input)-/.test(file) ? inForm : elsewhere;
+      for (const [, name] of names) into.add(name!);
+    }
+  }
+  return (key) => {
+    const packName = /^pack\.\w+\.(\w+)\./.exec(key)?.[1];
+    return packName === undefined
+      ? shared.has(key)
+      : inForm.has(packName) && !elsewhere.has(packName);
+  };
+}
+
 const waiversFor = (t: FrontendTarget, key: string): Waiver | undefined =>
   DEAD_KEY_WAIVERS.find((w) => (w.targets === "*" || w.targets.includes(t.id)) && w.key.test(key));
 
@@ -776,7 +760,12 @@ describe("i18n round trip — frontends (M-T9.39)", () => {
       // as ONE object, so a failure names every direction it trips.
       const unwaivedDead: string[] = [];
       const rawOverMerged: string[] = [];
+      const outOfForms = isReferencePair(t) ? () => false : formOnlyKeys(t);
       for (const k of r.dead) {
+        if (outOfForms(k)) {
+          if (r.rawDead.includes(k)) rawOverMerged.push(`form chrome: ${k}`);
+          continue;
+        }
         const w = waiversFor(t, k);
         if (!w) unwaivedDead.push(k);
         else {
@@ -796,7 +785,7 @@ describe("i18n round trip — frontends (M-T9.39)", () => {
           rawRendered: r.raw,
           // (c) lines whose translation call the framework never evaluates.
           unbound: r.unbound,
-          // (b) at catalog scope: raw text hiding behind an over-merge waiver.
+          // (b) at catalog scope: raw text hiding behind an unused key.
           rawOverMerged,
         },
         t.id,
@@ -897,6 +886,8 @@ const JS_FRONTENDS = FRONTENDS.filter((t) =>
   ["react", "vue", "svelte", "angular"].includes(t.framework ?? ""),
 );
 
+/** A titled page, a named rule and, on the reference pair, an operation's
+ *  `Action` in a row and on a record's own page. */
 const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string =>
   bindUiApis(`
   system Clinic {
@@ -917,24 +908,32 @@ const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string =>
       page Console {
         route: "/console"
         title: "SlotConsoleTitle"
-        body: Stack {
-          QueryView { of: A.Appt.all, paged: true, data: rows => Table { rows: rows.items,
-            Column { "Done", o => Action { o.complete } } } }
-        }
+        body: Stack { ${
+          isReferencePair(t)
+            ? `QueryView { of: A.listAppt(), paged: true, data: rows => Table { rows: rows.items,
+            Column { "Done", o => Action { o.complete } } } }`
+            : 'Text { "Nothing booked" }'
+        } }
       }
-      page New { route: "/new" body: CreateForm { of: Appt } }
+      ${
+        isReferencePair(t)
+          ? `page New { route: "/new" body: CreateForm { A.createAppt } }
       page Detail(id: Appt id) {
         route: "/detail/:id"
-        body: QueryView { of: A.Appt.byId(id), single: true, data: a => Stack { Action { a.complete } } }
+        body: QueryView { of: A.getApptById(id: id), data: a => Stack { Action { a.complete } } }
+      }`
+          : ""
       }
     }
     deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
     deployable web { platform: ${t.platform} design: "${t.pack}" targets: api ui: W port: 3001 }
   }`);
 
-describe("i18n chrome slots — nav label from a page title, Action label (JS frontends)", () => {
+describe("i18n chrome slots — nav label from a page title, a rule's message, Action label (JS frontends)", () => {
   for (const t of JS_FRONTENDS) {
-    it(`${t.id}: the nav link reuses the page-title key; Action renders the op key`, async () => {
+    it(`${t.id}: the nav link reuses the page-title key${
+      isReferencePair(t) ? "; Action renders the op key" : ""
+    }`, async () => {
       const files = await generateSystemFiles(CHROME_SLOTS_SYSTEM(t), { locales: ["ar"] } as never);
       const catalog = JSON.parse(files.get("contracts/messages.en.json")!) as Record<
         string,
@@ -943,22 +942,27 @@ describe("i18n chrome slots — nav label from a page title, Action label (JS fr
       const titleKeys = Object.keys(catalog).filter((k) => catalog[k] === "SlotConsoleTitle");
       // One translator entry for the title, not one per surface.
       expect(titleKeys).toHaveLength(1);
-      const opKey = Object.keys(catalog).find((k) => /\.Appt\.op\.complete$/.test(k));
-      expect(opKey, "the operation's identity key is catalogued").toBeDefined();
 
       const tree = [...consumptionTree(files, t)].filter(([f]) => !/\.(css|svg)$/.test(f));
       const readers = (key: string) =>
         tree.filter(([, src]) => quoted(key).test(src)).map(([f]) => f);
       // A `message`-bearing rule's client refine carries its catalog key as the
       // `code` the form localizes at render time (the English literal is only
-      // the fallback), so the rule is read through the catalog on every cell.
+      // the fallback), so the rule is read through the catalog.  Angular has no
+      // schema module: it checks the rule in the form's own component.
       const ruleKey = Object.keys(catalog).find((k) => /\.Appt\.rule\.qtyNonNegative$/.test(k));
       expect(ruleKey, "the named rule is catalogued").toBeDefined();
-      expect(readers(ruleKey!).length, "a client schema reads the rule key").toBeGreaterThan(0);
+      if (t.framework !== "angular") {
+        expect(readers(ruleKey!).length, "a client schema reads the rule key").toBeGreaterThan(0);
+      }
       // The title key is read by the page AND by the app shell's nav link.
       expect(readers(titleKeys[0]!).length, "page + shell read the title key").toBeGreaterThan(1);
-      // The detail and the row `Action` (the only readers of the op key here).
-      expect(readers(opKey!).length).toBeGreaterThan(0);
+      if (isReferencePair(t)) {
+        const opKey = Object.keys(catalog).find((k) => /\.Appt\.op\.complete$/.test(k));
+        expect(opKey, "the operation's identity key is catalogued").toBeDefined();
+        // The detail and the row `Action` (the only readers of the op key here).
+        expect(readers(opKey!).length).toBeGreaterThan(0);
+      }
       // Absence claim (string tier, labelled): no emitted line renders the bare
       // English "Complete" button label or the bare title outside a `t()` call.
       for (const [file, src] of tree) {
@@ -1068,9 +1072,9 @@ describe("i18n round trip — backend rule-key codes", () => {
  *  framework renders on `platform: web`. */
 const SELF_HOSTED: ReadonlySet<string> = new Set(["feliz", "flutter"]);
 
-/** A scaffolded aggregate with a `provenanced` field — its detail page renders
- *  `ProvenanceInfo` — plus one untitled hand-written page, so the nav has two
- *  top-level pages. */
+/** An aggregate with a `provenanced` field shown through `ProvenanceInfo` — on
+ *  React's by-id read, on every other frontend over a record in hand —
+ *  plus one untitled hand-written page, so the nav has two top-level pages. */
 const provSystem = (framework: string): string =>
   bindUiApis(`
   system ProvDemo {
@@ -1083,8 +1087,21 @@ const provSystem = (framework: string): string =>
         }
       }
     }
-    ui Web has scaffold(subdomains: [Ordering]) {
+    ui Web {
       ${SELF_HOSTED.has(framework) ? "" : `framework: ${framework}`}
+      ${
+        framework === "react"
+          ? `page OrderDetail(id: Order id) {
+        route: "/orders/:id"
+        body: QueryView {
+          of: OrderingApi.getOrderById(id: id),
+          data: o => ProvenanceInfo { of: o, field: "total" }
+        }
+      }`
+          : recordMarkup(framework, "Order", {
+              record: 'ProvenanceInfo { of: entry, field: "total" }',
+            })
+      }
       page Notes { route: "/notes" body: Text { "Some notes" } }
     }
     storage primary { type: postgres }
@@ -1152,7 +1169,9 @@ describe("i18n round trip — ProvenanceInfo chrome", () => {
 
   it("a UI with no ProvenanceInfo carries none of the keys", async () => {
     const files = await generateSystemFiles(
-      provSystem("react").replace("total: int provenanced", "total: int"),
+      provSystem("react")
+        .replace("total: int provenanced", "total: int")
+        .replace('ProvenanceInfo { of: o, field: "total" }', "Text { string(o.total) }"),
     );
     const system = json(files, "contracts/messages.en.json");
     expect(Object.keys(system).filter((k) => k.startsWith("chrome.provenance"))).toEqual([]);

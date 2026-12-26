@@ -5,8 +5,8 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 // ---------------------------------------------------------------------------
 // Svelte generator — fast string-level shape assertions over the
 // emitted SvelteKit project (the compile gates live in the opt-in
-// LOOM_SVELTE_BUILD suite).  Mirrors the react generator-react suite's
-// granularity: one assertion block per emission concern.
+// LOOM_SVELTE_BUILD suite): one assertion block per emission concern.  The ui
+// holds static pages, the only ones the frozen target renders.
 // ---------------------------------------------------------------------------
 
 const SRC = `
@@ -46,8 +46,10 @@ system Shop {
     api SalesApi has routes(of: Sales)
     storage primarySql { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primarySql }
-    ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+    ui WebApp {
         framework: svelte
+        page Home { route: "/"  body: Heading { "Home" } }
+        page ShopFront { route: "/shops/:id"  body: Text { id } }
         page Welcome {
             route: "/welcome"
             title: "Welcome"
@@ -70,7 +72,7 @@ system Shop {
         platform: web
         design: shadcnSvelte
         targets: api
-        ui: WebApp { SalesApi: api }
+        ui: WebApp
         port: 3002
     }
 }
@@ -102,7 +104,7 @@ describe("svelte generator — project shape", () => {
     const customer = out.get("web/src/lib/api/customer.ts") ?? "";
     expect(customer).toContain('from "@tanstack/svelte-query"');
     expect(customer).toContain("export const CreateCustomerRequest = z.object({");
-    // Paged-by-default findAll (M-T2.6): the `all` hook takes a query getter and
+    // Paged-by-default findAll: the `all` hook takes a query getter and
     // parses the `<Agg>Paged` envelope (a block body, not the `() => ({` form).
     expect(customer).toContain(
       "export function useCustomerList(query: () => CustomerListQueryInput = () => ({})) {",
@@ -123,106 +125,23 @@ describe("svelte generator — project shape", () => {
     );
   });
 
-  it("maps scaffold pages onto SvelteKit file routes in the (app) group", async () => {
+  it("maps pages onto SvelteKit file routes in the (app) group", async () => {
     const out = await files();
     expect(out.has("web/src/routes/(app)/+page.svelte")).toBe(true);
-    expect(out.has("web/src/routes/(app)/customers/+page.svelte")).toBe(true);
-    expect(out.has("web/src/routes/(app)/customers/new/+page.svelte")).toBe(true);
-    expect(out.has("web/src/routes/(app)/customers/[id]/+page.svelte")).toBe(true);
-    expect(out.has("web/src/routes/(app)/workflows/place_order/+page.svelte")).toBe(true);
+    expect(out.has("web/src/routes/(app)/welcome/+page.svelte")).toBe(true);
+    // A route parameter is a bracketed segment, read off `page.params`.
+    const shop = out.get("web/src/routes/(app)/shops/[id]/+page.svelte") ?? "";
+    expect(shop).toContain('const id = $derived(page.params.id ?? "");');
   });
 
   it("walks page bodies through the shared walker with the svelte target", async () => {
     const out = await files();
-    const list = out.get("web/src/routes/(app)/customers/+page.svelte") ?? "";
-    // svelte-query handle hoisted in <script>, consumed via {#if}/{#each}.
-    // Server-paged (M-T2.6): the hook takes the page window + sort controls.
-    expect(list).toContain(
-      "const customers = useCustomerList(() => ({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir }));",
-    );
-    expect(list).toContain("{#if customers.isLoading}");
-    // Since M-T2.6 the scaffold list is server-paged, so rows come straight off
-    // the `Paged<T>` envelope's `.items`; the `(… ?? [])` guard still surrounds it.
-    expect(list).toContain("{#each (customers.data.items ?? []) as row (row.id)}");
-    expect(list).toContain('data-testid="customers-list"');
-    // Explicit page: runes state + plain-assignment writes + $effect title.
+    // Runes state + plain-assignment writes + $effect title.
     const welcome = out.get("web/src/routes/(app)/welcome/+page.svelte") ?? "";
     expect(welcome).toContain("let count = $state<number>(0);");
     expect(welcome).toContain("count = (count + 1);");
     expect(welcome).toContain("$effect(() => {");
     expect(welcome).toContain('document.title = t("WebApp.page.Welcome.title.okelqr", "Welcome");');
-  });
-
-  it("wires create forms through the runes form helper", async () => {
-    const out = await files();
-    const newPage = out.get("web/src/routes/(app)/customers/new/+page.svelte") ?? "";
-    expect(newPage).toContain("const form = createForm(CreateCustomerRequest,");
-    expect(newPage).toContain("const create = useCreateCustomer();");
-    expect(newPage).toContain("bind:value={form.values.name }");
-    expect(newPage).toContain('form.errors["name"]');
-    expect(newPage).toContain("form.submit(async (values) =>");
-    // No react-hook-form leakage (the TSX form runtime).
-    expect(newPage).not.toContain("react-hook-form");
-    expect(newPage).not.toContain("zodResolver");
-  });
-
-  it("renders operation forms as page-scope snippets opened from the modal site", async () => {
-    const out = await files();
-    const detail = out.get("web/src/routes/(app)/orders/[id]/+page.svelte") ?? "";
-    expect(detail).toContain("const confirmForm = createForm(ConfirmOrderRequest,");
-    expect(detail).toContain("{@render confirmModal(confirmForm)}");
-    expect(detail).toContain("{#snippet confirmModal(form: AppForm<ConfirmOrderRequest>)}");
-    expect(detail).toContain('data-testid="orders-op-confirm-submit"');
-    // a11y: the raw modal box is a labelled dialog (role/aria-modal +
-    // aria-labelledby → the titled <h3>).  The lib packs (Radix/bits-ui) get
-    // this from their Dialog component; the raw shadcnSvelte/flowbite boxes did
-    // not until this contract-emit slice.
-    expect(detail).toContain(
-      'role="dialog" aria-modal="true" aria-labelledby="orders-op-confirm-title"',
-    );
-    expect(detail).toContain('<h3 id="orders-op-confirm-title"');
-    // a11y: the raw dialog box gets a focus trap (focus-in / Tab-cycle / Escape /
-    // restore) via the emitted `modalTrap` action + a `tabindex="-1"` focus
-    // fallback — the lib dialogs get this from their component. `use:modalTrap`
-    // closes the modal (its onClose flips the open flag).
-    expect(detail).toContain('tabindex="-1"');
-    expect(detail).toContain("use:modalTrap={() => { confirmModalOpen = false; }}");
-    // `modalTrap` rides the shared forms runtime import (not the walker collector,
-    // since the op-modal snippet renders via a direct pack.render).
-    expect(detail).toContain("modalTrap");
-    expect(detail).toContain('from "$lib/forms.svelte"');
-  });
-
-  it("magic route id: a hand-written byId(id) page derives id from page.params", async () => {
-    // The bare `id` magic identifier (NOT a declared param) used to render
-    // `/* unsupported expr: id */ undefined`, so the byId read never fetched.
-    const out = await generateSystemFiles(`
-      system S {
-        api SalesApi has routes(of: Sales)
-        subdomain Sales {
-          context Orders has handlers {
-            aggregate Item is optimisticallyConcurrent { name: string }
-          }
-        }
-        ui WebApp {
-          framework: svelte
-          page ItemDetail {
-            route: "/items/:id"
-            body: QueryView { of: SalesApi.Item.byId(id), single: true, data: o => Text { o.name } }
-          }
-        }
-        storage loomDb { type: postgres }
-        resource ordersState { for: Orders, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web design: shadcnSvelte, targets: api, ui: WebApp { SalesApi: api }, port: 3002 }
-      }
-    
-language Domain { term Item { plural: Items } }
-`);
-    const detail = out.get("web/src/routes/(app)/items/[id]/+page.svelte") ?? "";
-    expect(detail).not.toContain("unsupported expr: id");
-    expect(detail).toContain('const id = $derived(page.params.id ?? "");');
-    expect(detail).toContain("const item = useItemById(() => (id));");
   });
 
   it("emits the runes form/toast/format lib and no react artifacts", async () => {

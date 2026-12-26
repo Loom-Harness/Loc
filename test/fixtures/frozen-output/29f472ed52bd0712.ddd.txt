@@ -12,7 +12,7 @@ system S {
   resource st { for: C, kind: state, use: db }
   ui App {
     framework: flutter
-    page NewOrder { route: "/orders/new"  body: Stack { Heading { "New", level: 1 }, CreateForm { of: Order } } }
+    page Home { route: "/" body: Heading { "App", level: 1 } }
   }
   deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
   deployable app { platform: flutter targets: api1 ui: App port: 3006 }

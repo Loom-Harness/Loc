@@ -1,0 +1,5 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#5160d2239a :: ir-differs": {"n": 1, "why": "a scaffold-synthesised page member chain (no source text): the pass types it never, lowering keeps the string placeholder"},
+  "test/system/diagnostic-firing-census.test.ts#5160d2239a :: nobody-knows": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
+  "test/system/diagnostic-firing-census.test.ts#5160d2239a :: unknown{unresolved-name}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

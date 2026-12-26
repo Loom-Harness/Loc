@@ -28,16 +28,8 @@ system Helpdesk {
       requires currentUser.role == admin
       body: Stack { Heading { "Admin", level: 1 } }
     }
-    page TicketDetail {
-      route: "/tickets/:id"
-      body: QueryView {
-        of: SupportApi.Ticket.byId(id),
-        loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
-        data: t => Stack { Text { t.subject }, Action { t.close } }
-      }
-    }
   }
-  deployable web { platform: flutter targets: api ui: WebApp { SupportApi: api } port: 3001 auth: ui }
+  deployable web { platform: flutter targets: api ui: WebApp port: 3001 auth: ui }
 }
 
 language Domain {

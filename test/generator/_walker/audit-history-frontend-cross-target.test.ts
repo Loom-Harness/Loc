@@ -1,35 +1,24 @@
 // ---------------------------------------------------------------------------
 // Entity history, reachable from a real app — the api-client `history()` call
-// and the scaffolded History section that consumes it, across every frontend.
+// on every JS-family frontend, and the scaffolded History section that
+// consumes the trail on React, the frontend that renders a page's api reads.
 //
-// #2378 landed `GET /<agg>/{id}/history` and the `Timeline` primitive renders
-// an `AuditEntry[]`, but neither made the trail reachable: the frontend clients
-// iterate `repo.finds`, and the derived history read sits BESIDE it
-// (`RepositoryIR.historyFind` — deliberate, since ~120 generic `finds`
-// consumers assume a find reads the aggregate's own table at `/<name-snake>`).
-// So the client had no method to call and the scaffold had nothing to render.
+// The derived history read sits BESIDE `repo.finds` (`RepositoryIR.historyFind`
+// — deliberate, since ~120 generic `finds` consumers assume a find reads the
+// aggregate's own table at `/<name-snake>`), so a client that only iterates
+// `finds` has no method to call and the scaffold has nothing to render.
 //
 // Two claims are load-bearing here and BOTH are asserted, in both directions:
 //
-//   1. An `audited` aggregate gets `history(id)` on its client and a History
-//      section on its scaffolded Detail page.
+//   1. An `audited` aggregate gets `history(id)` on its client and, on React, a
+//      History section on its scaffolded Detail page.
 //   2. A NON-audited aggregate's output is UNCHANGED — no schema, no hook, no
 //      section.  Asserted as a real byte-for-byte file diff between an audited
 //      and a non-audited generation of the SAME system, not as a handful of
 //      `not.toContain`s, because "byte-identical" is the actual promise.
 //
-// The frontend support matrix is asserted too, and it is NOT the same as
-// `Timeline`'s: a target must also COLLECT the derived read, and all seven
-// render paths now do — the four JS-family frontends over the api client,
-// Phoenix/HEEx over an in-process `audit_records` scan (a LiveView hosts its
-// contexts in the same OTP app, so it needs no client), Feliz over a
-// page-entry-keyed `Remote<AuditEntry list>` fetch (`feliz/wire.ts`
-// `felizHistoryRead`; positives in
-// `test/generator/feliz/feliz-audit-history.test.ts`), and Flutter over a
-// Riverpod `.family` provider decoding the `AuditEntry` wire model
-// (`flutter/reads-emit.ts` + the `renderTimeline` fork in
-// `flutter/flutter-target.ts`; positives in
-// `test/generator/flutter/flutter-audit-history.test.ts`).
+// The disposition of every walker target's read layer is asserted too
+// (`HISTORY_CAPABLE_FRAMEWORKS`).
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
@@ -48,12 +37,15 @@ import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-/** The same scaffolded system twice — `audited` on or off.  Everything else is
- *  identical, so any output difference is attributable to the audit trail. */
-const scaffoldSystem = (frontend: string, audited: boolean): string => {
-  const selfHosted = frontend === "feliz" || frontend === "flutter";
-  const framework = selfHosted ? "" : `framework: ${frontend}`;
-  const platform = selfHosted ? frontend : "web";
+/** The same system twice — `audited` on or off.  Everything else is identical,
+ *  so any output difference is attributable to the audit trail.  React scaffolds
+ *  its pages from the api; every other frontend shows one static page, and its
+ *  api client is what the trail reaches. */
+const auditSystem = (frontend: string, audited: boolean): string => {
+  const ui =
+    frontend === "react"
+      ? "has pages(of: [OrderingApi]), home { framework: react }"
+      : `{ framework: ${frontend} page Home { route: "/" body: Text { "Welcome" } } }`;
   return bindUiApis(`
   system HistoryDemo {
     subdomain Ordering {
@@ -64,14 +56,14 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
         }
       }
     }
-    ui Web has scaffold(subdomains: [Ordering]) { ${framework} }
+    ui Web ${ui}
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
     api OrderingApi has routes(of: Ordering)
     deployable api {
       platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: OrderingApi
     }
-    deployable web { platform: ${platform}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
+    deployable web { platform: web${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }
 
 language Domain { term Order { plural: Orders } }
@@ -90,13 +82,13 @@ const allFiles = (files: Map<string, string>): string => {
  *  backend history route) legitimately differs — this file is about what the
  *  FRONTEND does with it. */
 async function frontendDiffPaths(frontend: string): Promise<string[]> {
-  const on = await generateSystemFiles(scaffoldSystem(frontend, true));
-  const off = await generateSystemFiles(scaffoldSystem(frontend, false));
+  const on = await generateSystemFiles(auditSystem(frontend, true));
+  const off = await generateSystemFiles(auditSystem(frontend, false));
   const paths = new Set([...on.keys(), ...off.keys()].filter((p) => p.startsWith("web/")));
   return [...paths].filter((p) => on.get(p) !== off.get(p)).sort();
 }
 
-/** Markers of every emission this change adds.  None may appear anywhere in a
+/** Markers of every emission the trail adds.  None may appear anywhere in a
  *  non-audited aggregate's frontend. */
 const HISTORY_MARKERS = [
   "useHistoryOrder",
@@ -115,7 +107,7 @@ describe("api client — `history(id)` on the four JS-family frontends", () => {
     ["svelte", "export function useHistoryOrder(id: () => string | undefined) {"],
     ["angular", "export function useHistoryOrder(id: string | undefined) {"],
   ])("%s emits the hook over GET /<tag>/{id}/history", async (frontend, signature) => {
-    const out = allFiles(await generateSystemFiles(scaffoldSystem(frontend, true)));
+    const out = allFiles(await generateSystemFiles(auditSystem(frontend, true)));
     expect(out).toContain(signature);
     // The route is PATH-nested over a different table — not the `/<tag>/<find>
     // ?<param>=…` shape every `finds` arm builds.  That difference is the whole
@@ -123,17 +115,18 @@ describe("api client — `history(id)` on the four JS-family frontends", () => {
     expect(out).toMatch(/\/orders\/\$\{pathSegment\(id\(?\)?\)\}\/history/);
   });
 
-  it("names the hook through the walker's own formula, so the call site links", async () => {
-    // The page body's `<api>.Order.history(id)` is lowered by `hookFnName`; the
-    // module's export is computed from the SAME function.  A hand-spelled
-    // `useHistory${agg}` would be a second definition of one rule.
-    const out = allFiles(await generateSystemFiles(scaffoldSystem("react", true)));
-    expect(out).toContain('import { useHistoryOrder, useOrderById } from "../../api/order";');
-    expect(out).toContain("const orderHistory = useHistoryOrder(id);");
+  it("react: the page calls the hook the route module exports", async () => {
+    // The page names the api's operation; the module's export and the page's
+    // import are two spellings of one name, so both are read here.
+    const files = await generateSystemFiles(auditSystem("react", true));
+    expect(files.get("web/src/api/routes.ts")).toContain("export function useGetOrderHistory(id:");
+    const detail = files.get("web/src/pages/orders/detail.tsx");
+    expect(detail).toContain('import { useGetOrderHistory } from "../../api/routes";');
+    expect(detail).toContain("const getOrderHistory = useGetOrderHistory(id, historyPage, 20);");
   });
 
   it("derives the entry DTO from the shared wire shape, `changes` narrowed", async () => {
-    const out = allFiles(await generateSystemFiles(scaffoldSystem("react", true)));
+    const out = allFiles(await generateSystemFiles(auditSystem("react", true)));
     // The canonical ordered field list from `auditEntryWireShape()`.
     expect(out).toContain("export const AuditEntry = z.object({\n  auditId: z.string(),");
     expect(out).toContain("  actor: z.unknown().nullish(),");
@@ -146,13 +139,8 @@ describe("api client — `history(id)` on the four JS-family frontends", () => {
 });
 
 describe("scaffolded Detail page — the History section", () => {
-  it.each([
-    ["react"],
-    ["vue"],
-    ["svelte"],
-    ["angular"],
-  ])("%s renders a Timeline over the history read", async (frontend) => {
-    const out = allFiles(await generateSystemFiles(scaffoldSystem(frontend, true)));
+  it("react renders a Timeline over the history read", async () => {
+    const out = allFiles(await generateSystemFiles(auditSystem("react", true)));
     expect(out).toContain("orders-detail-history");
     expect(out).toContain("orders-detail-history-timeline");
     expect(out).toContain("app-timeline");
@@ -166,9 +154,9 @@ describe("scaffolded Detail page — the History section", () => {
   it("keys the section off the ROUTE id, not the loaded record", async () => {
     // A page-level sibling of the record QueryView — the trail is addressed by
     // the route param, so it neither needs nor should wait for the entity read.
-    const out = allFiles(await generateSystemFiles(scaffoldSystem("react", true)));
-    expect(out).toContain("const orderHistory = useHistoryOrder(id);");
-    expect(out).toMatch(/\(orderHistory\.data \?\? \[\]\)\.map\(\(item\)/);
+    const out = allFiles(await generateSystemFiles(auditSystem("react", true)));
+    expect(out).toContain("const getOrderHistory = useGetOrderHistory(id, ");
+    expect(out).toMatch(/\(getOrderHistory\.data\.items \?\? \[\]\)\.map\(\(item\)/);
   });
 });
 
@@ -178,10 +166,8 @@ describe("non-audited aggregate — nothing new reaches its frontend", () => {
     ["vue"],
     ["svelte"],
     ["angular"],
-    ["feliz"],
-    ["flutter"],
   ])("%s: not one marker of the audit trail appears", async (frontend) => {
-    const files = await generateSystemFiles(scaffoldSystem(frontend, false));
+    const files = await generateSystemFiles(auditSystem(frontend, false));
     const web = [...files].filter(([p]) => p.startsWith("web/"));
     const hits = web.flatMap(([p, c]) =>
       HISTORY_MARKERS.filter((m) => c.includes(m)).map((m) => `${p}: ${m}`),
@@ -189,88 +175,51 @@ describe("non-audited aggregate — nothing new reaches its frontend", () => {
     expect(hits).toEqual([]);
   });
 
+  // The blast-radius pin.  "Byte-identical for a non-audited aggregate" is
+  // enforced end-to-end by the baseline-fixture gate
+  // (`page-emitter-equivalence.test.ts` diffs `examples/acme.ddd`, which has
+  // no audited aggregate, against `test/fixtures/baseline-output/`).  What
+  // THIS asserts is the complementary half the fixture can't: when the trail
+  // IS on, nothing else in the project shifts.
   it.each([
-    ["react"],
     ["vue"],
     ["svelte"],
     ["angular"],
-  ])("%s: the audit trail moves EXACTLY four frontend files, and no others", async (frontend) => {
-    // The blast-radius pin.  "Byte-identical for a non-audited aggregate" is
-    // enforced end-to-end by the baseline-fixture gate
-    // (`page-emitter-equivalence.test.ts` diffs `examples/acme.ddd`, which has
-    // no audited aggregate, against `test/fixtures/baseline-output/`).  What
-    // THIS asserts is the complementary half the fixture can't: when the trail
-    // IS on, it reaches the aggregate's api module, the built-in `AuditEntry`
-    // client module, its Detail page, and the message catalogue — and nothing
-    // else in the project shifts.
+  ])("%s: the audit trail moves the two api client modules, and no other file", async (frontend) => {
     const moved = await frontendDiffPaths(frontend);
-    expect(moved).toHaveLength(4);
+    expect(moved).toHaveLength(2);
     expect(moved.filter((p) => /api\/order\.ts$/.test(p))).toHaveLength(1);
     expect(moved.filter((p) => /api\/auditEntry\.ts$/.test(p))).toHaveLength(1);
-    expect(moved.filter((p) => /locales\/en\.json$/.test(p))).toHaveLength(1);
-    expect(moved.filter((p) => /(detail|\[id\])/.test(p))).toHaveLength(1);
+  });
+
+  it("react: the audit trail moves its client, its Detail page and the catalogue, and no other file", async () => {
+    expect(await frontendDiffPaths("react")).toEqual([
+      "web/src/api/auditEntry.ts",
+      "web/src/api/order.ts",
+      "web/src/api/routes.ts",
+      "web/src/locales/en.json",
+      // The live-read wiring of the paged history route.
+      "web/src/main.tsx",
+      "web/src/pages/orders/detail.tsx",
+    ]);
   });
 
   it("react: no schema, no hook, no section", async () => {
-    const out = allFiles(await generateSystemFiles(scaffoldSystem("react", false)));
+    const out = allFiles(await generateSystemFiles(auditSystem("react", false)));
     expect(out).not.toContain("useHistoryOrder");
     expect(out).not.toContain("AuditEntryListResponse");
     expect(out).not.toContain("orders-detail-history");
   });
 });
 
-describe("every render path collects the read (the degrade-honestly set is empty)", () => {
-  // The honest-degradation contract (a VISIBLE "History is not yet supported
-  // on <framework>" widget, never a source comment) still guards any FUTURE
-  // frontend outside `HISTORY_CAPABLE_FRAMEWORKS` — the mechanism is pinned by
-  // the disposition test below.  Every shipped target now collects the read:
-  // the four JS-family frontends over the api client, Phoenix over its
-  // in-process loader, Feliz over `felizHistoryRead`, Flutter over the
-  // Riverpod `.family` provider.
-
-  it("feliz: collects the read and renders the trail natively", async () => {
-    const out = allFiles(await generateSystemFiles(scaffoldSystem("feliz", true)));
-    // The notice is gone — replaced by a real Model field + fetch + view.
-    expect(out).not.toContain("History is not yet supported on feliz");
-    // The read is COLLECTED into its own page-entry-keyed field — never the
-    // unfiltered list (the misbinding that excluded feliz).  The full wiring
-    // (Msg, decoder, Cmd.batch, Timeline markup) is pinned in
-    // `test/generator/feliz/feliz-audit-history.test.ts`.
-    expect(out).toContain("OrderHistory");
-    expect(out).toContain("/history");
-    expect(out).toContain("orders-detail-history");
-  });
-
-  it("flutter: collects the read and renders the trail natively", async () => {
-    const out = allFiles(await generateSystemFiles(scaffoldSystem("flutter", true)));
-    // The notice is gone — replaced by a real provider + a real widget.
-    expect(out).not.toContain("History is not yet supported on flutter");
-    // The read is COLLECTED: a `.family` provider keyed by the route id over
-    // the path-nested history route, watched by the page under the SAME name
-    // the walker's `bindDataAccess` derives — the dangling-provider failure mode
-    // this file used to pin is now the linked pair.
-    expect(out).toContain("final orderHistoryProvider =");
-    expect(out).toContain("FutureProvider.family<List<AuditEntry>, String>((ref, id) async {");
-    expect(out).toContain("ref.watch(orderHistoryProvider(id))");
-    expect(out).toContain("/orders/$id/history");
-    // And the section renders through the `renderTimeline` fork, keyed for
-    // widget-test finders.  (The full per-entry markup is pinned in
-    // `test/generator/flutter/flutter-audit-history.test.ts`.)
-    expect(out).toContain("key: const Key('orders-detail-history')");
-    expect(out).toContain("key: const Key('orders-detail-history-timeline')");
-  });
-
-  // The three cases above assert what today's three unported frontends DO.
-  // This one pins the DISPOSITION ITSELF: every framework a walker target
-  // declares is either in the capable set or named here as a reviewed skip.
+describe("every walker target collects the read (the degrade-honestly set is empty)", () => {
+  // Every framework a walker target declares is either in the capable set or
+  // named here as a reviewed skip; a skipped one shows a VISIBLE "History is not
+  // yet supported on <framework>" widget, never a source comment.
   //
-  // Two drifts it stops, both of which the per-frontend cases above are blind
-  // to.  A SEVENTH frontend target lands and nobody thinks about the audit
-  // trail: it inherits the skip by default, silently, and this test fails
-  // until someone writes the name down.  Or a frontend is PORTED — the read
-  // collected, `Timeline` rendered — and its name moves out of `SKIPPED` into
-  // `HISTORY_CAPABLE_FRAMEWORKS`, which is the same edit that makes the port
-  // real.  Neither can happen quietly.
+  // It stops two silent drifts: a new frontend target inheriting the skip by
+  // default, and a ported frontend whose name does not move into
+  // `HISTORY_CAPABLE_FRAMEWORKS` in the same edit.
   it("every walker target's framework is dispositioned — capable, or a named skip", () => {
     const declared = [
       tsxTarget,

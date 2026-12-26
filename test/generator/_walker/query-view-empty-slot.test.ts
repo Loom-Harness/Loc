@@ -1,48 +1,16 @@
-// An ABSENT `QueryView` slot must render NOTHING — in the host language's own
-// spelling of nothing.
+// An ABSENT `QueryView` slot must render NOTHING.
 //
-// The walker handed the pack template the string `"null"` for a missing
-// `loading:` / `error:` / `empty:` slot.  That is correct for JSX and ONLY for
-// JSX: react's `primitive-query-view` wraps each branch in `{ cond && ( … ) }`,
-// a JS EXPRESSION position where `null` renders nothing (and where an empty
-// string would not even parse).  Angular, Vue and Svelte put the slot in a
-// MARKUP BLOCK (`@if (…) { … }`, `<template v-if>…</template>`, `{#if …}`), so
-// the same string rendered as literal TEXT: a slotless QueryView displayed the
-// word "null" to the user while the query loaded, when it errored, and when the
-// result set was empty.  Nothing failed — it compiles on every target.
-//
-// Both halves of the fix are pinned here, because they are one decision:
-//   • the markup-block targets emit an EMPTY branch (`WalkerTarget.emptyChild`),
-//   • and react KEEPS `null` — "fixing" it to `""` is a syntax error.
-// Targets that own their no-op spelling elsewhere are pinned too, so a future
-// refactor of the seam cannot quietly drop them: Feliz `Html.none`, Flutter
-// `SizedBox.shrink()`, and HEEx's own default loading/error/empty chrome.
+// React's `primitive-query-view` wraps each branch in `{ cond && ( … ) }`, a JS
+// EXPRESSION position: `null` renders nothing there, an empty string does not
+// parse, and a missing arm must not surface the word "null" as text.  Only
+// React on the shadcn pack renders a `QueryView`.
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
-import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-/** One slotless QueryView per read shape (collection + single), because the
- *  pack template branches on `single` and each branch carries its own slots. */
-const UI = `
-    page OrderList {
-      route: "/"
-      body: Stack {
-        Heading { "Orders" },
-        QueryView { of: SalesApi.Order.all, paged: true, data: rows => Table { rows: rows.items } }
-      }
-    }
-    page OrderDetail {
-      route: "/orders/:id"
-      body: QueryView {
-        of: SalesApi.Order.byId(id),
-        single: true,
-        data: o => Stack { Heading { "Order" }, Text { o.customerId } }
-      }
-    }`;
-
-const DOMAIN = `
+const SYS = bindUiApis(`
+system Shop {
   api SalesApi has routes(of: Sales)
   subdomain Sales {
     context Orders has handlers {
@@ -53,15 +21,24 @@ const DOMAIN = `
     }
   }
   storage primary { type: postgres }
-  resource ordersState { for: Orders, kind: state, use: primary }`;
-
-/** A `web` bundle frontend (react / vue / svelte / angular) beside a node backend. */
-const spa = (framework: string) =>
-  bindUiApis(`
-system Shop {${DOMAIN}
+  resource ordersState { for: Orders, kind: state, use: primary }
   ui WebApp {
-    framework: ${framework}
-${UI}
+    framework: react
+    page OrderList {
+      route: "/"
+      body: Stack {
+        Heading { "Orders" },
+        QueryView { of: SalesApi.listOrder(), data: rows => For { each: rows, o => Text { o.customerId } } }
+      }
+    }
+    page OrderDetail(id: Order id) {
+      route: "/orders/:id"
+      body: QueryView {
+        of: SalesApi.getOrderById(id: id),
+        single: true,
+        data: o => Stack { Heading { "Order" }, Text { o.customerId } }
+      }
+    }
   }
   deployable api {
     platform: node
@@ -70,92 +47,26 @@ ${UI}
     serves: SalesApi
     port: 8080
   }
-  deployable web { platform: web${designClauseFor(framework)} targets: api ui: WebApp port: 3004 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3004 }
 }`);
 
-/** A frontend whose deployable IS the platform (feliz / flutter). */
-const hosted = (platform: string) =>
-  bindUiApis(`
-system Shop {${DOMAIN}
-  ui WebApp {
-${UI}
-  }
-  deployable api {
-    platform: node
-    contexts: [Orders]
-    dataSources: [ordersState]
-    serves: SalesApi
-    port: 8080
-  }
-  deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: WebApp port: 3004 }
-}`);
-
-/** Phoenix SELF-HOSTS the ui, so its deployable owns the contexts and `targets:`
- *  is a validator error on it (see render-degradation.test.ts's `retargetFixture`
- *  for why getting this wrong makes a whole leg assert nothing). */
-const selfHosted = bindUiApis(`
-system Shop {${DOMAIN}
-  ui WebApp {
-    framework: phoenixLiveView
-${UI}
-  }
-  deployable web {
-    platform: elixir
-    design: coreComponents
-    contexts: [Orders]
-    dataSources: [ordersState]
-    serves: SalesApi
-    ui: WebApp
-    port: 4000
-  }
-}`);
-
-const CASES = [
-  { framework: "react", source: spa("react"), pages: /\/src\/pages\/.*\.tsx$/ },
-  { framework: "vue", source: spa("vue"), pages: /\/src\/pages\/.*\.vue$/ },
-  { framework: "svelte", source: spa("svelte"), pages: /\+page\.svelte$/ },
-  { framework: "angular", source: spa("angular"), pages: /\/src\/app\/pages\// },
-  { framework: "feliz", source: hosted("feliz"), pages: /App\.fs$/ },
-  { framework: "flutter", source: hosted("flutter"), pages: /lib\/pages\// },
-  { framework: "phoenixLiveView", source: selfHosted, pages: /_live\.ex$/ },
+/** One slotless QueryView per read shape (collection + single), because the
+ *  pack template branches on `single` and each branch carries its own slots. */
+const SHAPES = [
+  ["collection", "src/pages/order-list.tsx"],
+  ["single", "src/pages/order-detail.tsx"],
 ] as const;
 
-async function pagesFor(c: (typeof CASES)[number]): Promise<string[]> {
-  const files = await generateSystemFiles(c.source);
-  const pages = [...files.entries()].filter(([k]) => c.pages.test(k)).map(([, v]) => v);
-  expect(pages.length, `no page files matched for ${c.framework}`).toBeGreaterThan(0);
-  return pages;
-}
-
-/** A line whose entire content is the bare token `null` — how the defect showed
- *  up in every markup-block target.  (React's `null` sits on its own line too,
- *  which is exactly why the assertion below is per-target rather than global.) */
-const BARE_NULL_LINE = /^\s*null\s*$/m;
-
 describe("QueryView with no loading/error/empty slot", () => {
-  for (const c of CASES.filter((x) => x.framework !== "react")) {
-    it(`${c.framework}: no bare \`null\` token reaches the markup`, async () => {
-      for (const page of await pagesFor(c)) {
-        expect(
-          BARE_NULL_LINE.test(page),
-          `${c.framework}: an absent QueryView slot emitted a bare \`null\`, which this ` +
-            `target renders as the literal TEXT "null":\n${page}`,
-        ).toBe(false);
-      }
+  for (const [shape, file] of SHAPES) {
+    it(`react: each absent slot of a ${shape} read is a JS \`null\``, async () => {
+      const files = await generateSystemFiles(SYS);
+      const page = [...files].find(([p]) => p.endsWith(file))?.[1];
+      expect(page, `${file} emitted`).toBeDefined();
+      // `{ order.isLoading && ( ) }` is a syntax error, so the branch keeps a
+      // `null` in expression position — and nowhere else, where it is text.
+      expect(page).toMatch(/\{ \w+\.isLoading && \(\s*null\s*\) \}/);
+      expect(page!.replace(/&& \(\s*null\s*\)/g, "")).not.toMatch(/^\s*null\s*$/m);
     }, 120_000);
   }
-
-  it("react KEEPS `null` — an empty JSX expression would not parse", async () => {
-    // `{ order.isLoading && ( ) }` is a syntax error, so react's absent slot
-    // must stay a JS `null`.  This is the reason the fix is a target seam rather
-    // than a change to the shared primitive's string.
-    const pages = await pagesFor(CASES.find((c) => c.framework === "react")!);
-    const detail = pages.find((p) => p.includes("order.isLoading"))!;
-    expect(detail).toMatch(/\{ order\.isLoading && \(\s*null\s*\) \}/);
-  });
-
-  it("flutter spells nothing `SizedBox.shrink()`", async () => {
-    const pages = await pagesFor(CASES.find((c) => c.framework === "flutter")!);
-    expect(pages.some((p) => p.includes("const SizedBox.shrink()"))).toBe(true);
-  });
 });

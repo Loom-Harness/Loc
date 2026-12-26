@@ -1,0 +1,3 @@
+{
+  "test/generator/_walker/provenanced-bare-read-in-page-body.test.ts#90af9a9bd8 :: ir-differs": {"n": 6, "why": "the page's builder calls (the frame, links and pages `pages(of:)` and `home` write, or the ones written here) lower to a component record rec:<Primitive> where the pass types a slot, the page-body IR representation"}
+}

@@ -36,7 +36,7 @@ async function genPage(body: string, state = `state { pageNum: int = 1 }`) {
       storage loomDb { type: postgres }
       resource ordersState { for: Orders, kind: state, use: loomDb, shape: { Customer: document } }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-      deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+      deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
     }
   `),
   );
@@ -46,7 +46,7 @@ async function genPage(body: string, state = `state { pageNum: int = 1 }`) {
 describe("Table client-side pagination (React)", () => {
   it("a paged Table slices rows to the page window + emits a pager", async () => {
     const content = await genPage(
-      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
+      `QueryView { of: SalesApi.listCustomer(), data: rows => Table(
         Column("Name", o => o.name),
         rows: rows, page: pageNum, pageSize: 25) }`,
     );
@@ -73,7 +73,7 @@ describe("Table client-side pagination (React)", () => {
 
   it("pageSize defaults to 10 when omitted", async () => {
     const content = await genPage(
-      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
+      `QueryView { of: SalesApi.listCustomer(), data: rows => Table(
         Column("Name", o => o.name),
         rows: rows, page: pageNum) }`,
     );
@@ -82,7 +82,7 @@ describe("Table client-side pagination (React)", () => {
 
   it("sort + pagination compose — the window slices the sorted rows", async () => {
     const content = await genPage(
-      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
+      `QueryView { of: SalesApi.listCustomer(), data: rows => Table(
         Column("Name", o => o.name, sortable: true),
         rows: rows, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 10) }`,
       `state { sortKey: string = ""  sortDir: string = "asc"  pageNum: int = 1 }`,
@@ -93,7 +93,7 @@ describe("Table client-side pagination (React)", () => {
 
   it("a Table without page: is unaffected (no slice, no pager)", async () => {
     const content = await genPage(
-      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
+      `QueryView { of: SalesApi.listCustomer(), data: rows => Table(
         Column("Name", o => o.name),
         rows: rows) }`,
       `state { }`,

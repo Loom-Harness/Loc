@@ -1,278 +1,54 @@
-// The HEEx/LiveView runtime round-trip fixture.
+// The HEEx/LiveView runtime fixture.
 //
 // `run-heex-ui.mjs` boots this system's generated Phoenix app against a real
-// postgres and drives the EMITTED Playwright surface at it in a real browser:
-// the `.ui.spec.ts` that `src/system/ui-e2e-render.ts` lowers from the
-// `test e2e` block below, over the per-page page objects
-// `src/generator/elixir/page-objects-emit.ts` emits.
-//
-// Deliberately the SMALLEST system that exercises the full scaffold archetype
-// chain — `scaffold` grows Home + a list / new / detail page per aggregate —
-// because the leg's cost is dominated by the hex dep tree and the Phoenix
-// compile, not by how many aggregates it walks.
-//
-// `platform: elixir` is fullstack (see `lower.ts`, "Test-kind dispatch"), so
-// the one `test e2e` block below lowers to BOTH a `.ui.spec.ts` (Playwright,
-// through the rendered LiveView DOM) and an api spec (fetch).  This leg runs
-// the UI half — the half nothing per-PR has ever executed.
-//
-// The field types are chosen to make the round-trip prove something about
-// RENDERING rather than just about routing:
-//   name  — a plain string, read back out of the detail page's value cell
-//   rank  — an int, so a HEEx arm that stringified it wrongly (or dropped the
-//           value entirely) shows up as a text mismatch, not a 200
-//
-// DELIBERATELY NO VALUE-OBJECT FIELD.  A `price: Money` field was the first
-// draft and it 500s the generated `/widgets/new`: the HEEx CreateForm renders
-// a VO as `<.inputs_for field={@form[:price]}>`, but the Ecto schema flattens
-// the VO into `price_amount` / `price_currency` columns and declares no
-// `embeds_one`, so `Phoenix.HTML.FormData.Ecto.Changeset` raises
-// "could not generate inputs for :price".  That is a real, pre-existing bug on
-// the HEEx create path (and one this leg is how we found — `mix compile` is
-// clean and the route still answers, so the emitted `smoke.spec.ts` passes on
-// the 500).  Fixing it is its own slice; keeping it out of the fixture keeps
-// THIS gate green-when-correct instead of permanently red.
-
+// postgres and drives it in a real browser with the emitted smoke spec,
+// `heex-ui-shell.pw.ts` and `heex-ui-auth.pw.ts`.  LiveView renders no api call,
+// so the pages are static: what is on trial is the app itself — its boot, the
+// shell, the asset pipeline and the page gates.
 system HeexUiSystem {
   roles { adjuster viewer admin }
 
-  // A named web font: the asset pipeline bundles it, and
-  // `heex-ui-roundtrip.pw.ts` asserts the rendered page loads it.
+  // A named web font: the asset pipeline bundles it, and `heex-ui-shell.pw.ts`
+  // asserts the rendered page loads it.
   theme {
     fontFamily: "Lato, system-ui, sans-serif"
   }
 
-  // `heex-ui-auth.pw.ts` drives the LiveView as three users, one per role, each
+  // `heex-ui-auth.pw.ts` drives the LiveView as several users, one per role, each
   // signed in at the emulated provider.  `demo`, whom the emitted suite signs in
-  // as and the Widget legs use, holds the role "admin".
+  // as, holds the role "admin".
   user { id: guid  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Catalog {
     context Catalog has handlers {
-
       aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         rank: int
         invariant name.length > 0
-
-        operation bump() {
-          rank := rank + 1
-        }
-      }
-
-
-      // Typed text through the form text rule (heex-ui-roundtrip.pw.ts): a
-      // number or amount the rule refuses is refused in its field and nothing
-      // is sent; an accepted one is saved as typed.  The form opens with the
-      // defaults the server would otherwise fill pre-filled and editable —
-      // `readAt` the server's clock at mount, `readBy` the session principal's
-      // role — and stores what it showed (D-FORM-PREFILL).  `auditable`
-      // stamps `createdBy` from the principal, so the LiveView create has to
-      // hand the context its session principal even though no gate reads it.
-      aggregate Meter is timestamped, attributed, optimisticallyConcurrent has crud {
-        reading: int
-        fee: money
-        spare: int?
-        readAt: datetime = now()
-        readBy: string = currentUser.role
-      }
-
-      // ── The authorization legs (heex-ui-auth.pw.ts) ────────────────────
-      // A LiveView detail page must dispatch each operation form to the NAMED
-      // operation with the session principal — exactly what the REST action
-      // and the SPA frontends do — so the op's `requires`, its `when` state
-      // gate and its `emit` all run.  A submit through the generic
-      // `update_claim` would skip all three, and `severity` / `status` /
-      // `reserve` are `immutable` so the generic update cannot set them at
-      // all: the authorized submit's visible effect exists only on the named
-      // path.
-      enum ClaimStatus { Open, Settled }
-      valueObject Reserve { amount: decimal  note: string }
-
-      aggregate Claim is optimisticallyConcurrent, has crud {
-        title: string
-        severity: int immutable
-        status: ClaimStatus immutable
-        reserve: Reserve immutable
-
-        operation triage(severity: int) requires currentUser.role == adjuster when status == Open {
-          this.severity := severity
-          emit Triaged { claim: id, severity: severity }
-        }
-        // A value-object param: its form renders the VO's leaves as plain
-        // inputs (no `inputs_for`, which phoenix_ecto refuses on a VO).
-        operation setReserve(reserve: Reserve) requires currentUser.role == adjuster {
-          this.reserve := reserve
-        }
-        operation settle() requires currentUser.role == adjuster when status == Open {
-          status := Settled
-        }
-        // A gate that reads a parameter has no permission query, so the
-        // page cannot ask before the form is filled: its trigger stays
-        // enabled and the submit answers for itself.
-        tag: string immutable = ""
-        operation retag(t: string) requires t != tag when status == Open {
-          tag := t
-        }
-      }
-
-      // An OPTIONAL value object left blank in the create form is absent (nil),
-      // and the detail page renders its leaves as empty — a dot read on the
-      // nil value crashed the detail LiveView.
-      aggregate Memo is optimisticallyConcurrent, has crud {
-        subject: string
-        reserve: Reserve?
-      }
-
-      // An event-sourced aggregate: its create form is its `create` action's
-      // params (`owner`), bound to a plain form (there is no state changeset
-      // to bind), and the detail page reads the folded state back.
-      event AccountOpened { account: Account id, owner: string }
-      aggregate Account persistedAs: eventLog {
-        owner: string
-        balance: int
-        create(owner: string) {
-          emit AccountOpened { account: id, owner: owner }
-        }
-        apply(e: AccountOpened) {
-          owner := e.owner
-          balance := 0
-        }
-      }
-
-      // A write-denied aggregate whose operation a LiveView `Action` button
-      // invokes: the button's handler must load the row through the write
-      // scope, as the REST op route does, so the click changes nothing.
-      aggregate Ledger is optimisticallyConcurrent, has crud {
-        tally: int
-        operation bump() { tally := tally + 1 }
-      }
-      policy { deny write on Ledger }
-
-      // A refused button submit is a toast, not a crash: `bump` breaks the
-      // invariant on its second run, and `held` refuses the delete.  Neither
-      // gate reads the record before the click, so both buttons stay enabled
-      // and the server answers.
-      aggregate Lock is optimisticallyConcurrent {
-        label: string
-        held: bool
-        count: int managed = 0
-        invariant count <= 1
-        create() { }
-        operation bump() {
-          count := count + 1
-        }
-        destroy requires !held {
-        }
-      }
-
-      // A field named like a collection op: on a record, `.count` reads the
-      // field.  Rendered as `Enum.count(@record)`, every read page of the
-      // aggregate raised `Protocol.UndefinedError` (500).
-      aggregate Counter is optimisticallyConcurrent, has crud {
-        label: string
-        count: int
-      }
-
-      // Covers every read of Claim: the list LiveView, the detail LiveView,
-      // and the REST list / by-id routes.  `admin` is `demo`'s
-      // principal, which the emitted smoke spec navigates as; the read-gate
-      // leg reads as `clerk`.
-      policy { read Claim requires currentUser.role == adjuster || currentUser.role == viewer || currentUser.role == admin }
-
-      published event Triaged { claim: Claim id  severity: int }
-      channel ClaimEvents {
-        carries: Triaged
-        delivery: broadcast
-        retention: ephemeral
-      }
-
-      // A workflow `create` parameter typed as a `payload` record renders as a
-      // nested field group — one input per field of the record, recursively —
-      // and the submitted nested map is the record the run receives, each leaf
-      // cast by its type (`age + 1` is integer arithmetic, `vip` a flag).
-      valueObject Postal { city: string  zip: string?  floor: int }
-      payload ContactInput { email: string  age: int  vip: bool  postal: Postal }
-      aggregate Dossier is optimisticallyConcurrent, has crud {
-        label: string
-        score: int
-        vip: bool
-        level: int
-      }
-      workflow Enrol {
-        create(name: string, contact: ContactInput) {
-          send CreateDossier { label: name + "|" + contact.email + "|" + contact.postal.city, score: contact.age + 1, vip: contact.vip, level: contact.postal.floor + 1 }
-        }
-      }
-
-      // The workflow LiveView must hand `run/2` the session principal: the
-      // body's `requires` reads it.  `severity` is typed text, parsed by the
-      // form text rule before the workflow runs.
-      workflow Escalate {
-        create(title: string, severity: int) requires currentUser.role == adjuster {
-          send CreateClaim { title: title, severity: severity, status: Open, reserve: Reserve { amount: 0, note: "none" } }
-        }
       }
     }
   }
-
   api CatalogApi has routes(of: Catalog)
-
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  resource catalogLog { for: Catalog, kind: eventLog, use: primary }
 
-  ui Web has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
-    // The `emit` is observable in the browser: the event reaches every
-    // subscribed LiveView as this toast.
-    on Catalog.Triaged(e) { toast("Claim triaged") }
-
-    // A hand-written detail page whose QueryView data lambda param is NOT
-    // `data`: the bump form's validate/submit clauses must read the assign
-    // the lambda param was bound to (`widget`), not a fixed `data` assign.
-    page LedgerBump(id: Ledger id) {
-      route: "/ledger-bumps/:id"
-      title: "Bump ledger"
-      body: QueryView {
-        of: CatalogApi.Ledger.byId(id),
-        single: true,
-        data: ledger => Stack {
-          Text { ledger.tally, testid: "ledger-tally" },
-          Action { ledger.bump }
-        }
+  ui Web {
+    page Home { route: "/" title: "Home" body: Heading { "Heex", level: 1, testid: "home" } }
+    page Shelf {
+      route: "/shelf"
+      title: "Shelf"
+      state { name: string = "" }
+      body: Stack {
+        Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Shelf" } },
+        Field { "Name", bind: name, testid: "shelf-name" }
       }
     }
-
-    page LockDesk(id: Lock id) {
-      route: "/lock-desk/:id"
-      title: "Lock desk"
-      body: QueryView {
-        of: CatalogApi.Lock.byId(id),
-        single: true,
-        data: lock => Stack {
-          Text { lock.label, testid: "lock-label" },
-          Action { lock.bump },
-          DestroyForm { of: Lock }
-        }
-      }
-    }
-
-    page WidgetBump(id: Widget id) {
-      route: "/widget-bumps/:id"
-      title: "Bump widget"
-      body: QueryView {
-        of: CatalogApi.Widget.byId(id),
-        single: true,
-        data: widget => Stack {
-          Text { widget.rank, testid: "bump-rank" },
-          Modal {
-            OperationForm { widget.bump },
-            trigger: Button { "Bump" },
-            title: "Bump"
-          }
-        }
-      }
+    page Adjusters {
+      route: "/adjusters"
+      title: "Adjusters"
+      requires currentUser.role == adjuster
+      body: Heading { "Adjusters only", level: 1, testid: "adjusters" }
     }
   }
 
@@ -280,58 +56,14 @@ system HeexUiSystem {
     platform: elixir
     design: coreComponents
     contexts: [Catalog]
-    dataSources: [catalogState, catalogLog]
+    dataSources: [catalogState]
     serves: CatalogApi
-    ui: Web { CatalogApi: phoenixApp }
+    ui: Web
     port: 4000
     auth: required
-  }
-
-  // create -> (via the LIST page's create affordance) -> detail, then a
-  // SECOND navigation back to detail by id.  Every step is a real click /
-  // fill / navigation against the LiveView the generator emitted.
-  // The assertions use `toHaveText` (a LOCATOR matcher — see
-  // src/util/intrinsic-matchers.ts) rather than `toBe`, so they lower to
-  // Playwright's auto-retrying `expect(locator).toHaveText(…)` against the
-  // live DOM instead of a one-shot string snapshot.
-  test e2e "create a widget through the LiveView and read it back" against phoenixApp {
-    let w = ui.widgets.create({ name: "Sprocket", rank: 7 })
-    let read = ui.widgets.getById(w)
-    expect(read.name).toHaveText("Sprocket")
-    expect(read.rank).toHaveText("7")
-  }
-
-  test e2e "an optional value object left blank reads back as empty" against phoenixApp {
-    let m = ui.memos.create({ subject: "Unreserved" })
-    let read = ui.memos.getById(m)
-    expect(read.subject).toHaveText("Unreserved")
-  }
-
-  test e2e "a field named count reads back on the detail page" against phoenixApp {
-    let c = ui.counters.create({ label: "Clicks", count: 3 })
-    let read = ui.counters.getById(c)
-    expect(read.label).toHaveText("Clicks")
-    expect(read.count).toHaveText("3")
-  }
-
-  test e2e "an event-sourced account opens through its create form" against phoenixApp {
-    let a = ui.accounts.create({ owner: "Ada" })
-    let read = ui.accounts.getById(a)
-    expect(read.owner).toHaveText("Ada")
-    expect(read.balance).toHaveText("0")
   }
 }
 
 language Domain {
   term Widget { plural: Widgets }
-  term Meter { plural: Meters }
-  term Claim { plural: Claims }
-  term Memo { plural: Memos }
-  term Account { plural: Accounts }
-  term Ledger { plural: Ledgers }
-  term Lock { plural: Locks }
-  term Counter { plural: Counters }
-  term Dossier { plural: Dossiers }
-  term Enrol { plural: Enrols }
-  term Escalate { plural: Escalates }
 }

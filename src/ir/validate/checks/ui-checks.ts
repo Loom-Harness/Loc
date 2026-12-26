@@ -17,7 +17,6 @@ export {
 } from "./ui-collection-display-checks.js";
 export { validateUiPageIdentity } from "./ui-page-identity-checks.js";
 
-import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
 import { camelId } from "../../../util/openapi-ids.js";
 import { frameworksWithScope } from "../../../util/target-capabilities.js";
 import type {
@@ -230,22 +229,6 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
     }
     for (const ui of sys.uis) {
       const readHosts = readHostsByUi.get(ui.name) ?? [];
-      // The reference pair (React on the shadcn pack) renders only api reads; every
-      // other host keeps the aggregate-shaped ones.
-      // Every deployable that renders the ui must read through apis (`readHosts` folds hosts of
-      // one framework into one, which would hide a frozen pack beside shadcn).
-      const hostDeployables = sys.deployables.filter(
-        (d) => d.uiName === ui.name || (d.hostedUiNames ?? []).includes(ui.name),
-      );
-      const readsThroughApis =
-        hostDeployables.length > 0 &&
-        hostDeployables.every((dep) =>
-          hostReadsThroughApis({
-            platform: dep.platform,
-            framework: ui.framework,
-            design: dep.design,
-          }),
-        );
       const handles = new Set<string>([
         ...ui.apiParams.map((p) => p.name),
         ...aggNames,
@@ -361,23 +344,21 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           diags,
           workflowNames,
         );
-        if (readsThroughApis) {
-          checkPageApiShaped(
-            page,
-            pageWhere(page),
-            {
-              apiParamNames,
-              aggNames,
-              workflowNames: instanceWorkflowNames,
-              projectionNames,
-              listProjections,
-              workflowStarts,
-              operationCalls,
-              allWorkflowNames: workflowNames,
-            },
-            diags,
-          );
-        }
+        checkPageApiShaped(
+          page,
+          pageWhere(page),
+          {
+            apiParamNames,
+            aggNames,
+            workflowNames: instanceWorkflowNames,
+            projectionNames,
+            listProjections,
+            workflowStarts,
+            operationCalls,
+            allWorkflowNames: workflowNames,
+          },
+          diags,
+        );
         checkSubPrimitivePlacement(page, pageWhere(page), diags);
         checkDataGridSelection(page.body, page.state, pageWhere(page), diags);
         // The `of:` receiver must be an API HANDLE — the walker's Pattern H
@@ -484,23 +465,21 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           diags,
           workflowNames,
         );
-        if (readsThroughApis) {
-          checkPageApiShaped(
-            comp,
-            `component '${comp.name}'`,
-            {
-              apiParamNames,
-              aggNames,
-              workflowNames: instanceWorkflowNames,
-              projectionNames,
-              listProjections,
-              workflowStarts,
-              operationCalls,
-              allWorkflowNames: workflowNames,
-            },
-            diags,
-          );
-        }
+        checkPageApiShaped(
+          comp,
+          `component '${comp.name}'`,
+          {
+            apiParamNames,
+            aggNames,
+            workflowNames: instanceWorkflowNames,
+            projectionNames,
+            listProjections,
+            workflowStarts,
+            operationCalls,
+            allWorkflowNames: workflowNames,
+          },
+          diags,
+        );
         checkPrimitiveNamedArgs(comp, `component '${comp.name}'`, diags);
         checkPrimitiveNamedArgValues(comp, `component '${comp.name}'`, diags);
         checkPrimitiveArgForms(comp, `component '${comp.name}'`, diags);

@@ -44,7 +44,7 @@ describe("walker-side e2e page-object emitter", () => {
         api MApi has routes(of: M)
         deployable api { platform: node, contexts: [C], port: 3000, serves: MApi
 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     `);
     const po = files.get("web/e2e/pages/welcome.ts")!;
@@ -72,7 +72,7 @@ describe("walker-side e2e page-object emitter", () => {
         api MApi has routes(of: M)
         deployable api { platform: node, contexts: [C], port: 3000, serves: MApi
 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     `);
     const po = files.get("web/e2e/pages/welcome.ts")!;
@@ -97,7 +97,7 @@ describe("walker-side e2e page-object emitter", () => {
         api MApi has routes(of: M)
         deployable api { platform: node, contexts: [C], port: 3000, serves: MApi
 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
     `);
     const po = files.get("web/e2e/pages/order-detail.ts")!;
@@ -108,7 +108,7 @@ describe("walker-side e2e page-object emitter", () => {
     expect(po).toMatch(/this\.page\.goto\(OrderDetailPage\.urlFor\(orderId\)\)/);
   });
 
-  it("CreateForm { of: } synthesised testids surface as Locator getters", async () => {
+  it("CreateForm synthesised testids surface as Locator getters", async () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
@@ -123,7 +123,7 @@ describe("walker-side e2e page-object emitter", () => {
         ui WebApp {
           page CreateOrder {
             route: "/orders/new"
-            body:  CreateForm { of: Order }
+            body:  CreateForm { MApi.createOrder }
           }
         }
         storage loomDb { type: postgres }
@@ -131,7 +131,7 @@ describe("walker-side e2e page-object emitter", () => {
         api MApi has routes(of: M)
         deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
       }
     
 language Domain { term Order { plural: Orders } }
@@ -158,7 +158,7 @@ language Domain { term Order { plural: Orders } }
         ui WebApp {
           page PlaceOrder {
             route: "/place-order"
-            body:  CreateForm { of: Order, testid: "place-order" }
+            body:  CreateForm { MApi.createOrder, testid: "place-order" }
           }
         }
         storage loomDb { type: postgres }
@@ -166,7 +166,7 @@ language Domain { term Order { plural: Orders } }
         api MApi has routes(of: M)
         deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
       }
     
 language Domain { term Order { plural: Orders } }
@@ -190,14 +190,14 @@ language Domain { term Order { plural: Orders } }
             }
           }
         }
-        ui WebApp has scaffold(aggregates: [Order]) {
+        ui WebApp has pages(of: [MApi]), home {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
         deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
 }
-        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
       }
     
 language Domain { term Order { plural: Orders } }

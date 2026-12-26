@@ -42,20 +42,8 @@
       "api": false,
       "unit": false,
       "ui": true,
-      "uiTier": "nightly",
-      "numericList": {
-        "route": "/products",
-        "api": "/api/products",
-        "row": "products-row-",
-        "seed": {
-          "sku": "LIST-WIDGET",
-          "price": {
-            "amount": "12.50",
-            "currency": "USD"
-          }
-        },
-        "render": "vue"
-      }
+      "smoke": true,
+      "uiTier": "nightly"
     },
     {
       "name": "sales-system-svelte",
@@ -63,6 +51,7 @@
       "api": false,
       "unit": false,
       "ui": true,
+      "smoke": true,
       "uiTier": "nightly"
     },
     {
@@ -71,6 +60,7 @@
       "api": false,
       "unit": false,
       "ui": true,
+      "smoke": true,
       "uiTier": "nightly"
     },
     {
@@ -79,6 +69,7 @@
       "api": false,
       "unit": false,
       "ui": true,
+      "smoke": true,
       "uiTier": "nightly"
     },
     {
@@ -346,61 +337,6 @@
       "themeFont": "Lato"
     },
     {
-      "name": "form-spec-ui-vue",
-      "ddd": "test/behavioral/form-spec-ui.ddd",
-      "frontend": "vue",
-      "api": false,
-      "unit": false,
-      "ui": true,
-      "uiTier": "nightly",
-      "textProbe": "form-spec",
-      "signedIn": true
-    },
-    {
-      "name": "form-spec-ui-svelte",
-      "ddd": "test/behavioral/form-spec-ui.ddd",
-      "frontend": "svelte",
-      "api": false,
-      "unit": false,
-      "ui": true,
-      "uiTier": "nightly",
-      "textProbe": "form-spec",
-      "signedIn": true
-    },
-    {
-      "name": "form-spec-ui-angular",
-      "ddd": "test/behavioral/form-spec-ui.ddd",
-      "frontend": "angular",
-      "api": false,
-      "unit": false,
-      "ui": true,
-      "uiTier": "nightly",
-      "textProbe": "form-spec",
-      "signedIn": true
-    },
-    {
-      "name": "form-spec-ui-feliz",
-      "ddd": "test/behavioral/form-spec-ui.ddd",
-      "frontend": "feliz",
-      "api": false,
-      "unit": false,
-      "ui": true,
-      "uiTier": "nightly",
-      "textProbe": "form-spec",
-      "signedIn": true
-    },
-    {
-      "name": "form-spec-ui-flutter",
-      "ddd": "test/behavioral/form-spec-ui.ddd",
-      "frontend": "flutter",
-      "api": false,
-      "unit": false,
-      "ui": false,
-      "uiFlutter": true,
-      "textProbe": "form-spec",
-      "signedIn": true
-    },
-    {
       "name": "oidc-login-ui-react",
       "ddd": "test/behavioral/oidc-login-ui.ddd",
       "frontend": "react",
@@ -411,41 +347,45 @@
     },
     {
       "name": "oidc-login-ui-vue",
-      "ddd": "test/behavioral/oidc-login-ui.ddd",
+      "ddd": "test/behavioral/oidc-login-shell-ui.ddd",
       "frontend": "vue",
       "api": false,
       "unit": false,
       "ui": true,
+      "smoke": true,
       "uiTier": "nightly",
       "oidcLogin": true
     },
     {
       "name": "oidc-login-ui-svelte",
-      "ddd": "test/behavioral/oidc-login-ui.ddd",
+      "ddd": "test/behavioral/oidc-login-shell-ui.ddd",
       "frontend": "svelte",
       "api": false,
       "unit": false,
       "ui": true,
+      "smoke": true,
       "uiTier": "nightly",
       "oidcLogin": true
     },
     {
       "name": "oidc-login-ui-angular",
-      "ddd": "test/behavioral/oidc-login-ui.ddd",
+      "ddd": "test/behavioral/oidc-login-shell-ui.ddd",
       "frontend": "angular",
       "api": false,
       "unit": false,
       "ui": true,
+      "smoke": true,
       "uiTier": "nightly",
       "oidcLogin": true
     },
     {
       "name": "oidc-login-ui-feliz",
-      "ddd": "test/behavioral/oidc-login-ui.ddd",
+      "ddd": "test/behavioral/oidc-login-shell-ui.ddd",
       "frontend": "feliz",
       "api": false,
       "unit": false,
       "ui": true,
+      "smoke": true,
       "uiTier": "nightly",
       "oidcLogin": true
     }

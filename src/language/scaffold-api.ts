@@ -2,7 +2,7 @@
 // page macros (`scaffold(…)`): the line `loom.removed-scaffold` quotes, its
 // quick fix writes and `scripts/codemod-scaffold-pages.mjs` applies.
 
-import { type AstNode, AstUtils } from "langium";
+import { AstUtils } from "langium";
 import { apiCoveredSubdomain } from "./api-subdomain.js";
 import { projectNodes } from "./composed-roots.js";
 import { headerCalls } from "./decl-header.js";
@@ -36,16 +36,8 @@ export function apiContexts(api: Api): BoundedContext[] {
   return out;
 }
 
-/** Every api of the document that routes `ctx`, in declaration order. */
-export function apisRouting(root: AstNode, ctx: BoundedContext): Api[] {
-  return AstUtils.streamAllContents(root)
-    .filter(isApi)
-    .filter((a) => apiContexts(a).includes(ctx))
-    .toArray();
-}
-
-/** The macros `pages(of: [...])` and `home` replace on a ui whose pages call apis. */
-const REPLACED_PAGE_MACROS: ReadonlySet<string> = new Set([
+/** The macros `pages(of: [...])` and `home` replace. */
+export const REPLACED_PAGE_MACROS: ReadonlySet<string> = new Set([
   "scaffold",
   "scaffoldSubdomain",
   "scaffoldContext",

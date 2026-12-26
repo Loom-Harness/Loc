@@ -1,22 +1,22 @@
 // ---------------------------------------------------------------------------
-// Cross-target DEAD-CATALOG-KEY gate (audit finding A13).
+// Cross-target DEAD-CATALOG-KEY gate.
 //
 // `user-visible-slot-coverage.test.ts` measures the other direction — a string
 // that RENDERS but was never extracted.  This file measures the dead key: an
 // entry the extraction pass writes into `contracts/messages.en.json` that no
 // emitter ever reads back, so a translator translates text the app keeps
-// showing in English at every locale.  Nothing in the pipeline could see it:
-// the catalog is complete, the page renders, and the two simply never meet.
+// showing in English at every locale.  Nothing in the pipeline sees it: the
+// catalog is complete, the page renders, and the two simply never meet.
 //
-// The holes closed here:
+// The keys pinned here:
 //
 //   (a) THE MODAL TRIGGER LABEL.  `Modal { trigger: Button { "Confirm it" } }`
 //       is a `Button` call, so the extractor keys its label `<Ui>.page.<P>.button.
-//       <hash>` — and every one of the five modal renderers read it RAW.  On
-//       HEEx the raw read sat two lines below the modal TITLE, which IS
-//       translated.
+//       <hash>`, and the modal renderer must read it.  The modal holds an
+//       operation form, which React on the shadcn pack renders.
 //
-//   (c) THE PAGE TITLE, read back through the key its extraction wrote.
+//   (b) THE PAGE TITLE, read back through the key its extraction wrote, on
+//       every frontend.
 //
 // The assertions are deliberately KEY-EXACT: each expected key is recomputed
 // from the emitted catalog rather than hardcoded, so a change to the hashing or
@@ -29,24 +29,27 @@ import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-const UI = `
+const ui = (frontend: string, body: string): string => `
     ui Web {
-      // A DETAIL route: the by-name \`OperationForm { of:, op: }\` targets the
-      // record the route \`:id\` names, and \`loom.op-form-needs-route-id\`
-      // rejects it on a page that declares none.
+      ${SELF_HOSTED.has(frontend) ? "" : `framework: ${frontend}`}
       page Home(id: Doc id) {
         route: "/docs/:id"
         title: "Order desk"
         body: Stack {
-          Heading { "Home" },
-          Modal {
-            trigger: Button { "Confirm it", testid: "docs-op-approve" },
-            title: "Approve order",
-            OperationForm { of: Doc, op: approve }
-          }
+          Heading { "Home" }${body}
         }
       }
     }`;
+
+/** The frontends that are their own deployable platform. */
+const SELF_HOSTED: ReadonlySet<string> = new Set(["feliz", "flutter", "phoenixLiveView"]);
+
+const MODAL = `,
+          Modal {
+            trigger: Button { "Confirm it", testid: "docs-op-approve" },
+            title: "Approve order",
+            OperationForm { DemoApi.approveDoc }
+          }`;
 
 const DOMAIN = `
     subdomain S {
@@ -59,30 +62,23 @@ const DOMAIN = `
     }
     api DemoApi has routes(of: S)`;
 
-/** The ui on `frontend`: the static-bundle frameworks host on `platform: web`
- *  with the ui naming its `framework:`; Feliz and Flutter are their own platform. */
-const spa = (frontend: string): string => {
-  const selfHosted = frontend === "feliz" || frontend === "flutter";
-  const ui = selfHosted ? UI : UI.replace("ui Web {", `ui Web {\n      framework: ${frontend}`);
-  return bindUiApis(`
+/** The ui on `frontend`, with `body` after its heading: the static-bundle
+ *  frameworks host on `platform: web`, Feliz and Flutter are their own platform,
+ *  and LiveView mounts the ui on the backend. */
+const system = (frontend: string, body = ""): string =>
+  bindUiApis(`
   system Demo {${DOMAIN}
-    ${ui}
+    ${ui(frontend, body)}
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable web { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
-  }
-`);
-};
-
-const phoenix = bindUiApis(`
-  system Demo {${DOMAIN}
-    ${UI}
-    storage loomDb { type: postgres }
-    resource cState { for: C, kind: state, use: loomDb }
-    deployable phoenixApp {
+    ${
+      frontend === "phoenixLiveView"
+        ? `deployable phoenixApp {
       platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
       ui: Web, port: 4000
+    }`
+        : `deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
+    deployable web { platform: ${SELF_HOSTED.has(frontend) ? frontend : "web"}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }`
     }
   }
 `);
@@ -123,36 +119,34 @@ const CALL: Record<string, (key: string, message: string) => string> = {
   phoenixLiveView: (k, m) => `pgettext("${k}", "${m}")`,
 };
 
-const MODAL_TARGETS = [
-  { name: "react", source: () => spa("react") },
-  { name: "vue", source: () => spa("vue") },
-  { name: "svelte", source: () => spa("svelte") },
-  { name: "angular", source: () => spa("angular") },
-  { name: "feliz", source: () => spa("feliz") },
-  { name: "flutter", source: () => spa("flutter") },
-  { name: "phoenixLiveView", source: () => phoenix },
+const TITLE_TARGETS = [
+  "react",
+  "vue",
+  "svelte",
+  "angular",
+  "feliz",
+  "flutter",
+  "phoenixLiveView",
 ] as const;
 
-describe("A13a — the modal trigger label renders through the catalog key it owns", () => {
-  for (const { name, source } of MODAL_TARGETS) {
-    it(`${name}: the trigger's label is translated, not raw`, async () => {
-      const files = await generateSystemFiles(source());
-      const key = keyFor(files, "Confirm it");
-      // The key the extractor wrote is a `button` slot on the page — the same
-      // role a plain `Button` uses, which is what makes the two agree.
-      expect(key).toMatch(/^Web\.page\.Home\.button\./);
-      expect(appSource(files)).toContain(CALL[name]!(key, "Confirm it"));
-    });
-  }
+describe("the modal trigger label renders through the catalog key it owns", () => {
+  it("react: the trigger's label is translated, not raw", async () => {
+    const files = await generateSystemFiles(system("react", MODAL));
+    const key = keyFor(files, "Confirm it");
+    // The key the extractor wrote is a `button` slot on the page — the same
+    // role a plain `Button` uses, which is what makes the two agree.
+    expect(key).toMatch(/^Web\.page\.Home\.button\./);
+    expect(appSource(files)).toContain(CALL.react!(key, "Confirm it"));
+  });
 });
 
-describe("A13c — the page title renders through the catalog key it owns", () => {
+describe("the page title renders through the catalog key it owns", () => {
   // `page X { title: "…" }` is extracted as `<Ui>.page.<P>.title.<hash>`; every
   // frontend that sets a per-page document title must read that key back, or a
   // translator translates text the browser tab never shows.
-  for (const { name, source } of MODAL_TARGETS) {
+  for (const name of TITLE_TARGETS) {
     it(`${name}: the document title is translated, not raw`, async () => {
-      const files = await generateSystemFiles(source());
+      const files = await generateSystemFiles(system(name));
       const key = keyFor(files, "Order desk");
       expect(key).toMatch(/^Web\.page\.Home\.title\./);
       expect(appSource(files)).toContain(CALL[name]!(key, "Order desk"));
@@ -171,9 +165,9 @@ describe("A13c — the page title renders through the catalog key it owns", () =
     flutter: (c) => `title: ${c},`,
     phoenixLiveView: (c) => `assign(:page_title, ${c})`,
   };
-  for (const { name, source } of MODAL_TARGETS) {
+  for (const name of TITLE_TARGETS) {
     it(`${name}: the translated call feeds the title sink`, async () => {
-      const files = await generateSystemFiles(source());
+      const files = await generateSystemFiles(system(name));
       const key = keyFor(files, "Order desk");
       const call = CALL[name]!(key, "Order desk");
       const sink = SINK[name]!(name === "feliz" ? `(${call})` : call);
@@ -199,7 +193,7 @@ describe("a label with no catalog key stays raw", () => {
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
-    deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
+    deployable web { platform: web design: shadcn, targets: api, ui: Web, port: 3001 }
   }
 `);
 
@@ -211,9 +205,8 @@ describe("a label with no catalog key stays raw", () => {
     // …but no nav label binds a `menu.*` key, because none exists.
     expect(shell).not.toContain('t("Web.menu.');
     // The section this ui's own pages land in is emitter-DERIVED — a raw
-    // element, no key.  Its spelling is one `app-nav-section` element across
-    // the packs instead of each library's own divider component.
-    expect(shell).toContain('<div className="app-nav-section">Pages</div>');
+    // element, no key.
+    expect(shell).toMatch(/<p className="[^"]*">Pages<\/p>/);
     // A page-NAME label is catalogued (`page.<Page>.name.<hash>`), so the
     // shell reads it through that key and never as a raw attribute.
     const nameKey = keyFor(files, "Doc List");

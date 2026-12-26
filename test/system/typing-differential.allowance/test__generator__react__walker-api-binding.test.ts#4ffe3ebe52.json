@@ -1,3 +1,0 @@
-{
-  "test/generator/react/walker-api-binding.test.ts#4ffe3ebe52 :: ir-differs": {"n": 1, "why": "a bare integer literal passed for a `money` criterion parameter in a page body: the pass types it money (the parameter's type), lowering keeps it an int literal, and the walker renders it as a Decimal (#6421)"}
-}

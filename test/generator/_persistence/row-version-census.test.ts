@@ -41,7 +41,7 @@ const TARGETS: readonly {
   { backend: "dotnet { persistence: dapper }", frontend: "angular" },
   { backend: "java", frontend: "feliz" },
   { backend: "python", frontend: "flutter" },
-  // elixir mounts the scaffolded ui itself (HEEx) — no separate frontend.
+  // elixir mounts the ui itself (HEEx) — no separate frontend.
   { backend: "elixir", frontend: null },
 ];
 
@@ -54,7 +54,12 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
   // feliz and flutter host their own framework; the rest are a `platform: web`
   // bundle whose framework the ui names.
   const selfHosted = frontend === "feliz" || frontend === "flutter";
-  const webFramework = frontend && !selfHosted ? `framework: ${frontend}` : "";
+  // React carries the api's own pages; every other frontend a static one beside
+  // the same generated api client.
+  const ui =
+    frontend === "react"
+      ? "ui Web has pages(of: [A]), home { framework: react }"
+      : `ui Web { ${frontend && !selfHosted ? `framework: ${frontend} ` : ""}page Home { route: "/" body: Heading { "Docs" } } }`;
   const fe = frontend
     ? `\n  deployable fe { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)} targets: be ui: Web port: 3000 }`
     : "";
@@ -79,7 +84,7 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, shape: { Art: document, Ord: embedded } }
-  ui Web has scaffold(subdomains: [S], api: [A]) { ${webFramework} }
+  ${ui}
   ${be}${fe}
 }
 

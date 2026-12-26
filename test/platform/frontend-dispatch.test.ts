@@ -31,7 +31,7 @@ const sorted = (s: Iterable<string>) => [...s].sort();
 function systemSrc(uiFramework: string): string {
   return bindUiApis(`system HostMix {
   subdomain D { context Shop has handlers { aggregate Order { code: string } } }
-  ui WebApp has scaffold(subdomains: [D], api: [A]) { framework: ${uiFramework} }
+  ui WebApp { framework: ${uiFramework} page Home { route: "/" body: Text { "Orders" } } }
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }

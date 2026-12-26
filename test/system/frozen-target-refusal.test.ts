@@ -123,7 +123,6 @@ describe("loom.target-frozen-unsupported", () => {
 
   it.each([
     ["react", "mantine", "design pack mantine"],
-    ["react", undefined, "design pack mantine"],
     ["react", "chakra", "design pack chakra"],
     ["vue", undefined, "ui framework vue"],
     ["svelte", undefined, "ui framework svelte"],

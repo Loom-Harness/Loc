@@ -4,16 +4,11 @@
 // `money` is a decimal.js `Decimal` on every JS frontend, so three catalogue
 // arms name the binding itself rather than calling a method on the receiver:
 // `Decimal.min(…)`, `Decimal.max(…)`, and `toDecimalPlaces(…,
-// Decimal.ROUND_HALF_EVEN)`.  The page shells never imported decimal.js (only
-// `store-builder.ts` did), so `renderJsIntrinsic` DECLINED those three — which
-// did not avoid broken output, it picked a different one: the walker's
-// verbatim `<recv>.<member>(…)` fallthrough emitted `amt.min(x)` / `amt.max(x)`
-// (decimal.js has no INSTANCE `.min`/`.max` — TS2339) and `amt.round(2)`
-// (instance `.round()` takes no arguments — TS2554).  No `.ddd` in the repo
-// put a money intrinsic in a page body, so no per-frontend build gate said so.
+// Decimal.ROUND_HALF_EVEN)`.  Rendered verbatim they would not compile:
+// decimal.js has no INSTANCE `.min`/`.max` (TS2339) and its instance `.round()`
+// takes no arguments (TS2554).
 //
-// The fix has to diverge on ONE frontend, which is why it needed a decision
-// rather than a uniform patch:
+// One frontend diverges:
 //
 //   react / vue / svelte — markup reads module-scoped bindings, so an
 //     `import Decimal from "decimal.js"` in the page file is sufficient.
@@ -21,7 +16,7 @@
 //     never module scope.  An import alone leaves `Decimal.min(…)` unresolvable
 //     in the template, so the binding is also HOISTED onto the class as
 //     `protected readonly Decimal = Decimal` — the same lift the Angular shell
-//     already applies to `Math` and `String`, for exactly this reason.
+//     applies to `Math` and `String`, for exactly this reason.
 //
 // Every shell decides its import by scanning its own RENDERED source
 // (`usesDecimalBinding`), which is what makes it cover the OTHER producer too:
@@ -114,7 +109,7 @@ describe("money intrinsics render in a page body on every JS frontend", () => {
           page P { route: "/p" state { n: int = 1 } body: Text(string(n.abs())) }
         }
         deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: W, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
       }
     `);
     const src = [...files].find(([k]) => PAGE_OF.react!.test(k))?.[1] ?? "";
@@ -123,18 +118,12 @@ describe("money intrinsics render in a page body on every JS frontend", () => {
 });
 
 // ---------------------------------------------------------------------------
-// M-T1.23 — the import has ONE owner, and the count is the assertion.
+// The import has ONE owner, and the count is the assertion.
 //
-// The tests above ask whether the binding is PRESENT.  Presence is exactly
-// what passed while the generated app did not build: every React/Svelte pack
-// declares `imports."field-input-money" = [{from: "decimal.js", named:
-// ["Decimal"]}]`, and the page shell independently scans its own rendered body
-// and emits `import Decimal from "decimal.js";`.  A money FORM FIELD fires
-// both — the pack template contains `new Decimal(…)`, so the scan sees it —
-// and the page ends up with two `Decimal` bindings: `TS2300: Duplicate
-// identifier` under tsc, `Identifier 'Decimal' has already been declared`
-// under svelte-check.  `containsIn`-style assertions cannot see that; only
-// counting can.
+// The tests above ask whether the binding is PRESENT.  A pack declaring a
+// `decimal.js` import for a template beside the page shell's own scan would give
+// the page two `Decimal` bindings (TS2300) that a containment check cannot see;
+// only counting can.
 // ---------------------------------------------------------------------------
 
 /** Every `… from "decimal.js"` line in an emitted page, in source order. */
@@ -142,128 +131,73 @@ function decimalImportLines(src: string): string[] {
   return src.split("\n").filter((l) => /^\s*import\s.*\bfrom\s+["']decimal\.js["']/.test(l));
 }
 
-const MONEY_FORM_SYSTEM = (framework: string): string =>
-  bindUiApis(`
+/** A create form and an operation form over a money field, on React: a form
+ *  writes through an api. */
+const MONEY_FORM_SYSTEM = bindUiApis(`
 system MF {
   subdomain D {
     context C has handlers {
-      aggregate A has crud { name: string  price: money  derived display: string = name }
+      aggregate A is optimisticallyConcurrent, has crud {
+        name: string
+        price: money
+        derived display: string = name
+        operation reprice(price: money) { }
+      }
     }
   }
   api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui W {
-    framework: ${framework}
-    page P {
-      route: "/p"
-      body: CreateForm(of: A)
-    }
+    framework: react
+    page P { route: "/p" body: CreateForm(Api.createA) }
+    page Q(id: A id) { route: "/q/:id" body: OperationForm(Api.repriceA) }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-  deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: W, port: 3001 }
+  deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
 }
 `);
 
-describe("a money form field yields exactly one decimal.js import (M-T1.23)", () => {
-  it("react and svelte — a money input builds no Decimal, and the page imports none", async () => {
+async function moneyFormPage(name: "p" | "q"): Promise<string> {
+  const files = await generateSystemFiles(MONEY_FORM_SYSTEM);
+  const src = files.get(`web/src/pages/${name}.tsx`) ?? "";
+  expect(src, "no page emitted").not.toBe("");
+  return src;
+}
+
+describe("a money form field brings no second decimal.js import", () => {
+  it("react — a money input builds no Decimal, and the page imports none", async () => {
     // A money form field holds the typed text (the request schema parses it),
     // so the pack declares no `decimal.js` import under `field-input-money`
     // and the page needs none.
-    for (const framework of ["react", "svelte"] as const) {
-      const files = await generateSystemFiles(MONEY_FORM_SYSTEM(framework));
-      const src = [...files].find(([k]) => PAGE_OF[framework]!.test(k))?.[1] ?? "";
-      expect(src, `${framework}: no page emitted`).not.toBe("");
-      expect(src).not.toContain("new Decimal(");
-      expect(decimalImportLines(src), framework).toEqual([]);
-    }
-  }, 300_000);
-
-  it("vue and angular — no pack declaration, and still never two", async () => {
-    // The negative side of the same invariant: these packs declare no
-    // decimal.js entry, so the drain must be a no-op that changes nothing.
-    for (const framework of ["vue", "angular"] as const) {
-      const files = await generateSystemFiles(MONEY_FORM_SYSTEM(framework));
-      const src = [...files].find(([k]) => PAGE_OF[framework]!.test(k))?.[1] ?? "";
-      expect(src, `${framework}: no page emitted`).not.toBe("");
-      const lines = decimalImportLines(src);
-      expect(
-        lines.length,
-        `${framework}: expected at most one decimal.js import, got ${lines.length}:\n${lines.join("\n")}`,
-      ).toBeLessThanOrEqual(1);
-    }
+    const src = await moneyFormPage("p");
+    expect(src).not.toContain("new Decimal(");
+    expect(decimalImportLines(src)).toEqual([]);
   }, 300_000);
 });
 
-describe("the FormState alias rides a type-only import specifier (M-T1.23)", () => {
+describe("the FormState alias rides a type-only import specifier", () => {
   // The alias is a `type` export (`export type CreateAFormState = z.input<…>`),
-  // and SvelteKit's generated tsconfig turns `verbatimModuleSyntax` on — under
-  // it a plain VALUE import of a type is a hard svelte-check error:
-  //   TS1484: 'CreateAFormState' is a type and must be imported using a
-  //   type-only import when 'verbatimModuleSyntax' is enabled.
+  // and under `verbatimModuleSyntax` a plain VALUE import of a type is TS1484.
   // So the walker registers the alias through `addTypeImport`, which stores the
-  // inline `type X` import SPECIFIER — the form `verbatimModuleSyntax`
-  // prescribes, and valid TS on every frontend that already accepted the plain
-  // import.  Without this, the svelte-shop money witness's build cell is red
-  // even with the decimal drain in place.
-  it("react and svelte money-form pages import `type <Action>FormState`, never the value form", async () => {
-    for (const framework of ["react", "svelte"] as const) {
-      const files = await generateSystemFiles(MONEY_FORM_SYSTEM(framework));
-      const src = [...files].find(([k]) => PAGE_OF[framework]!.test(k))?.[1] ?? "";
-      expect(src, `${framework}: no page emitted`).not.toBe("");
-      expect(src, `${framework}: the alias must arrive as an inline type specifier`).toMatch(
-        /import \{[^}]*\btype CreateAFormState\b[^}]*\} from/,
-      );
-      expect(
-        src,
-        `${framework}: a bare value import of the alias is TS1484 under verbatimModuleSyntax`,
-      ).not.toMatch(/[{,]\s*CreateAFormState/);
-    }
-  }, 300_000);
-
-  // The svelte-shop matrix witness rides the OPERATION form (crud `update`
-  // on the scaffolded Detail page), which registers its alias at a different
-  // call site than `CreateForm` — pin that site too.
-  it("an OperationForm page imports its `type <Op><Agg>FormState` the same way", async () => {
-    const files = await generateSystemFiles(`
-      system OF {
-        subdomain D {
-          context C has handlers {
-            aggregate A is optimisticallyConcurrent, has crud {
-              name: string
-              price: money
-              derived display: string = name
-              operation reprice(price: money) { }
-            }
-          }
-        }
-        api Api has routes(of: D)
-        storage pg { type: postgres }
-        resource st { for: C, kind: state, use: pg }
-        ui W {
-          framework: svelte
-          page P(id: A id) { route: "/p/:id" body: OperationForm(of: A, op: reprice) }
-        }
-        deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-        deployable web { platform: web design: shadcnSvelte, targets: api, ui: W, port: 3001 }
-      }
-    `);
-    const src = [...files].find(([k]) => PAGE_OF.svelte!.test(k))?.[1] ?? "";
-    expect(src, "no svelte page emitted").not.toBe("");
-    expect(src).toMatch(/import \{[^}]*\btype RepriceAFormState\b[^}]*\} from/);
-    expect(src).not.toMatch(/[{,]\s*RepriceAFormState/);
-  }, 300_000);
+  // inline `type X` import SPECIFIER — valid TS on every frontend.  A create
+  // form and an operation form register it at different call sites.
+  it.each([
+    ["p", "CreateAFormState"],
+    ["q", "RepriceAFormState"],
+  ] as const)("react: page %s imports `type %s`, never the value form", async (page, alias) => {
+    const src = await moneyFormPage(page);
+    expect(src, "the alias must arrive as an inline type specifier").toMatch(
+      new RegExp(`import \\{[^}]*\\btype ${alias}\\b[^}]*\\} from`),
+    );
+    expect(src, "a bare value import of the alias").not.toMatch(new RegExp(`[{,]\\s*${alias}`));
+  });
 });
 
-describe("a React component brings its own `Decimal` into scope (M-T1.23)", () => {
-  // The component shell computed a decimal import and then dropped it —
-  // `const _decimalImport = …` was never spliced into the returned file.  A
-  // `component` with a money `state {}` field therefore emitted
-  // `useState<Decimal>(new Decimal("1.50"))` with nothing importing `Decimal`
-  // (TS2304).  Nothing caught it because a component that ALSO hosted a money
-  // form got the pack's `field-input-money` declaration by accident — and
-  // draining that declaration (the fix above) takes the accident away, so the
-  // real owner had to be wired in the same change.
+describe("a React component brings its own `Decimal` into scope", () => {
+  // A `component` with a money `state {}` field emits
+  // `useState<Decimal>(new Decimal("1.50"))`; the component shell owns the import
+  // (TS2304 without it).
   it("a money `state {}` field in a component imports decimal.js exactly once", async () => {
     const files = await generateSystemFiles(`
       system CM {
@@ -284,7 +218,7 @@ describe("a React component brings its own `Decimal` into scope (M-T1.23)", () =
           page P { route: "/p" body: Wallet() }
         }
         deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
-        deployable web { platform: web design: mantine, targets: api, ui: W, port: 3001 }
+        deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
       }
     `);
     const src = [...files].find(([k]) => /\/src\/components\/Wallet\.tsx$/.test(k))?.[1] ?? "";
@@ -298,17 +232,10 @@ describe("a React component brings its own `Decimal` into scope (M-T1.23)", () =
   }, 300_000);
 });
 
-describe("the Svelte api module exports the dual FormState/Payload aliases (M-T1.23)", () => {
-  // Found while building the Svelte half of the witness above.  `moneySchema`
-  // is the one wire schema that TRANSFORMS on parse (decimal string in,
-  // `Decimal` out), so a money-bearing action's `z.input` differs from its
-  // `z.output` and the form emitter binds `<Action>FormState` (the pre-parse
-  // shape) rather than the request type.  The React api module emits that pair;
-  // the SVELTE api module is a second emitter of the same schema surface and
-  // never did — so any Svelte money form failed svelte-check with "Module
-  // '$lib/api/<agg>' has no exported member 'Create<Agg>FormState'".  Same
-  // witness gap as the duplicate import: no Svelte build-matrix example had a
-  // money field in a form.
+describe("the Svelte api module exports the dual FormState/Payload aliases", () => {
+  // `moneySchema` is the one wire schema that TRANSFORMS on parse (decimal
+  // string in, `Decimal` out), so a money-bearing action's `z.input` differs
+  // from its `z.output`.  The api module exports the pair a form binds to.
   const MONEY_SYSTEM = `
     system SM {
       subdomain D {
@@ -324,7 +251,7 @@ describe("the Svelte api module exports the dual FormState/Payload aliases (M-T1
       api Api has routes(of: D)
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
-      ui W { framework: svelte  page P { route: "/p" body: CreateForm(of: A) } }
+      ui W { framework: svelte  page P { route: "/p" body: Text { "Prices" } } }
       deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
       deployable web { platform: web design: shadcnSvelte, targets: api, ui: W, port: 3001 }
     }
@@ -355,7 +282,7 @@ describe("the Svelte api module exports the dual FormState/Payload aliases (M-T1
         api Api has routes(of: D)
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        ui W { framework: svelte  page P { route: "/p" body: CreateForm(of: B) } }
+        ui W { framework: svelte  page P { route: "/p" body: Text { "Names" } } }
         deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
         deployable web { platform: web design: shadcnSvelte, targets: api, ui: W, port: 3001 }
       }

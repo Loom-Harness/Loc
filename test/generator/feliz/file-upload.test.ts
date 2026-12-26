@@ -1,21 +1,7 @@
-// Feliz `File` upload — the two surfaces the generator emits, mirroring
-// React's split (`test/generator/react/file-upload.test.ts`):
-//
-//   (a) a standalone `FileUpload(bind: <File state>)` — previously degraded to a
-//       `(* feliz pack: no renderer *)` comment (a no-op the bound field never
-//       received a file through); now a real file input whose `onChange`
-//       dispatches the picked browser file, the MVU projection runs the
-//       multipart upload `Cmd` (`Api.uploadFile` → POST /files), and the
-//       returned `FileRef` lands on the `File` Model field.
-//
-//   (b) an in-form `File` field (`CreateForm`/`OperationForm`/`WorkflowForm`) —
-//       previously the SILENT half of the gap: `FelizInputKind` had no `file`
-//       member, so `inputKindFor` fell through to `text` and the form emitted
-//       `attachment: string` + `Encode.string form.attachment` + a plain text
-//       input.  That submits a STRING where every backend expects the FileRef
-//       object `{ url, key, contentType, size }` — a guaranteed 422, with no
-//       marker anywhere.  Now the cell is a `FileRef option` fed by the same
-//       upload machinery as (a), and the encoder ships the object.
+// Feliz `File` upload — a standalone `FileUpload(bind: <File state>)` is a real
+// file input whose `onChange` dispatches the picked browser file; the MVU
+// projection runs the multipart upload `Cmd` (`Api.uploadFile` → POST /files),
+// and the returned `FileRef` lands on the `File` Model field.
 //
 // The emitted F# is proven to compile via `dotnet fable` in the
 // generated-feliz-build gate.
@@ -50,49 +36,6 @@ async function appFs(): Promise<string> {
 
 async function fsproj(): Promise<string> {
   const files = await generateSystemFiles(APP);
-  return [...files.entries()].find(([p]) => p.endsWith("App.fsproj"))![1];
-}
-
-// Surface (b): a `File` field reached through a form (`CreateForm`), with a
-// REQUIRED (`attachment`) and an OPTIONAL (`thumb`) one so the required-guard /
-// touched-error path and the plain path are both covered.
-const FORM_APP = `
-system Docs {
-  api DocsApi has routes(of: Media)
-  subdomain Media {
-    context Documents has handlers {
-      aggregate Attachment is optimisticallyConcurrent, has crud {
-        title: string
-        attachment: File
-        thumb: File?
-      }
-    }
-  }
-  storage db { type: postgres }
-  storage blobs { type: localDisk }
-  resource docState { for: Documents, kind: state, use: db }
-  resource docFiles { for: Documents, kind: objectStore, use: blobs }
-  ui WebApp {
-    framework: feliz
-    page NewAttachment {
-      route: "/new"
-      body: Stack { CreateForm { of: Attachment } }
-    }
-  }
-  deployable api { platform: node contexts: [Documents] dataSources: [docState, docFiles] serves: DocsApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
-}
-
-language Domain { term Attachment { plural: Attachments } }
-`;
-
-async function formAppFs(): Promise<string> {
-  const files = await generateSystemFiles(FORM_APP);
-  return [...files.entries()].find(([p]) => p.endsWith("src/App.fs"))![1];
-}
-
-async function formFsproj(): Promise<string> {
-  const files = await generateSystemFiles(FORM_APP);
   return [...files.entries()].find(([p]) => p.endsWith("App.fsproj"))![1];
 }
 
@@ -153,102 +96,5 @@ describe("feliz standalone FileUpload(bind:)", () => {
     expect(app).toContain("open Thoth.Json");
     const proj = await fsproj();
     expect(proj).toContain('Include="Fable.Browser.Dom"');
-  });
-});
-
-describe("feliz in-form File field (CreateForm)", () => {
-  it("holds the uploaded FileRef in the form record — never a string", async () => {
-    const app = await formAppFs();
-    expect(app).toContain("    attachment: FileRef option");
-    expect(app).toContain("    thumb: FileRef option");
-    // …and starts empty (nothing uploaded yet), not `""`.
-    expect(app).toContain("    attachment = None");
-    expect(app).toContain("    thumb = None");
-    // The `text` degradation is gone in both directions.
-    expect(app).not.toContain("    attachment: string");
-    expect(app).not.toContain('    attachment = ""');
-  });
-
-  it("encodes the FileRef OBJECT, not `Encode.string`", async () => {
-    const app = await formAppFs();
-    // The wire shape every backend's File column round-trips.
-    expect(app).toContain("let fileRefEncoder (f: FileRef) : JsonValue =");
-    expect(app).toContain('    "url", Encode.string f.url');
-    expect(app).toContain('    "key", Encode.string f.key');
-    expect(app).toContain('    "contentType", Encode.string f.contentType');
-    expect(app).toContain('    "size", Encode.int f.size');
-    // The form entry ships that object (or JSON null when nothing was picked).
-    expect(app).toContain(
-      '      "attachment", (match form.attachment with | Some file -> fileRefEncoder file | None -> Encode.nil)',
-    );
-    // THE bug: a string body for a File field is a guaranteed 422.
-    expect(app).not.toContain("Encode.string form.attachment");
-    expect(app).not.toContain("Encode.string form.thumb");
-  });
-
-  it("renders a file picker, not a text input", async () => {
-    const app = await formAppFs();
-    expect(app).toContain(
-      'prop.custom("data-testid", "attachments-new-input-attachment"); prop.className "file-input file-input-bordered w-full"; prop.type\'.file',
-    );
-    // A file input is uncontrolled — no `prop.value` bound to the cell (which is
-    // a FileRef option, not a string), and no text placeholder.
-    expect(app).not.toContain("prop.value model.CreateAttachmentForm.attachment");
-    expect(app).not.toContain('prop.placeholder "attachment"');
-  });
-
-  it("projects the pick + upload-result Msg pair per File field", async () => {
-    const app = await formAppFs();
-    expect(app).toContain("| SelectCreateAttachmentFormAttachmentFile of Browser.Types.File");
-    expect(app).toContain("| CreateAttachmentFormAttachmentUploaded of Result<FileRef, string>");
-    expect(app).toContain("| SelectCreateAttachmentFormThumbFile of Browser.Types.File");
-    expect(app).toContain("| CreateAttachmentFormThumbUploaded of Result<FileRef, string>");
-    // The string setter a text field would have contributed is NOT emitted.
-    expect(app).not.toContain("| SetCreateAttachmentFormAttachment of string");
-  });
-
-  it("uploads on pick and writes the FileRef into the form cell", async () => {
-    const app = await formAppFs();
-    expect(app).toContain(
-      "  | SelectCreateAttachmentFormAttachmentFile file -> model, Cmd.OfAsync.perform Api.uploadFile file CreateAttachmentFormAttachmentUploaded",
-    );
-    expect(app).toContain(
-      "  | CreateAttachmentFormAttachmentUploaded (Ok fileRef) -> { model with CreateAttachmentForm = { model.CreateAttachmentForm with attachment = Some fileRef } }, Cmd.none",
-    );
-    expect(app).toContain(
-      "  | CreateAttachmentFormAttachmentUploaded (Error _) -> model, Cmd.none",
-    );
-  });
-
-  it("guards submit on the OPTION, not on a string being non-blank", async () => {
-    const app = await formAppFs();
-    // `IsNullOrWhiteSpace` against a `FileRef option` would not even typecheck.
-    // A blank title is a value the form submits; only the file blocks.
-    expect(app).toContain("    not (Option.isNone form.attachment)\n");
-    expect(app).toContain(
-      '    if Option.isNone form.attachment then Some ("field.missing", "Required", []) else None',
-    );
-    expect(app).not.toContain("IsNullOrWhiteSpace form.attachment");
-    // The OPTIONAL File field contributes no required guard.
-    expect(app).not.toContain("Option.isNone form.thumb");
-  });
-
-  it("ships the FileRef record + Api.uploadFile off the FORM alone", async () => {
-    // This app has NO `File` page state and NO standalone FileUpload — the form
-    // field is the only thing that needs the upload machinery, so it has to gate
-    // it (the emission gates previously keyed only on state/wire File fields).
-    const app = await formAppFs();
-    expect(app).toContain("type FileRef =");
-    expect(app).toContain("let fileRefDecoder : Decoder<FileRef> =");
-    expect(app).toContain(
-      "let uploadFile (file: Browser.Types.File) : Async<Result<FileRef, string>> =",
-    );
-    expect(app).toContain('Http.request "/files"');
-    expect(app).toContain("open Fable.Core.JsInterop");
-    expect(await formFsproj()).toContain('Include="Fable.Browser.Dom"');
-    // The record must precede the form types that reference it (F# is
-    // order-sensitive) and the encoder must precede the `Encoders` module.
-    expect(app.indexOf("type FileRef =")).toBeLessThan(app.indexOf("type CreateAttachmentForm ="));
-    expect(app.indexOf("let fileRefEncoder")).toBeLessThan(app.indexOf("module Encoders ="));
   });
 });

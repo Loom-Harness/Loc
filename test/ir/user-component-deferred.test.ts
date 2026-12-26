@@ -735,7 +735,7 @@ describe("loom.user-component-deferred-target", () => {
     page Home { route: "/" body: Stack { P(head: Text { "hi" }) } }`;
     const withFramework = sys(ui, "web")
       .replace("ui WebApp {", "ui WebApp {\n    framework: angular")
-      .replace(" design: mantine", " design: angularMaterial");
+      .replace(" design: shadcn", " design: angularMaterial");
     expect(await diagCodes(withFramework)).toContain(CODE);
     // …and the same ui on a react bundle is fine.
     const asReact = sys(ui, "web").replace("ui WebApp {", "ui WebApp {\n    framework: react");

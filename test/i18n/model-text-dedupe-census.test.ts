@@ -17,8 +17,6 @@
 //   3. the React pages and shell call `t()` with those keys at the implicit
 //      sites (form labels, submit buttons, the sidebar).
 //
-// The same census runs over the Vue, Svelte and Angular packs (bottom of file).
-//
 // Mutation-proven: reverting one scaffold site to an English literal (the List
 // heading, `otherNameOf(aggName)` → `stringLit("Tasks")`) fails check 1.
 
@@ -32,7 +30,7 @@ const STARTER = renderStarter({
   name: "x",
   template: "crud",
   platform: "node",
-  design: "mantine",
+  design: "shadcn",
   invocation: "ddd",
 });
 
@@ -88,50 +86,9 @@ describe("crud starter — one catalog key per model fact", () => {
 
   it("calls t() with identity keys at the implicit sites", () => {
     const create = fileAt(files, "src/pages/tasks/new.tsx");
-    expect(create).toContain('label={ t("Projects.Task.field.title", "Title") }');
+    expect(create).toContain('t("Projects.Task.field.title", "Title")');
     expect(create).toContain('{t("Projects.Task.op.create", "Create")}</Button>');
     const shell = fileAt(files, "src/App.tsx");
-    expect(shell).toContain('label={t("Projects.Task.name.other", "Tasks")}');
-  });
-});
-
-// The same census over every Vue, Svelte and Angular pack: the crud starter on
-// that pack carries one catalog key per model fact, ships the identity keys in
-// the app's own catalog, and reads them at the implicit sites.
-describe.each([
-  "vuetify",
-  "shadcnVue",
-  "flowbite",
-  "shadcnSvelte",
-  "angularMaterial",
-  "primeng",
-  "spartanNg",
-] as const)("crud starter on %s — identity keys at the implicit sites", (design) => {
-  let files: Map<string, string>;
-  let identity: [string, string][];
-  beforeAll(async () => {
-    files = await generateSystemFiles(
-      withPlurals(
-        renderStarter({ name: "x", template: "crud", platform: "node", design, invocation: "ddd" }),
-      ),
-    );
-    identity = Object.entries(jsonAt(files, "contracts/messages.en.json")).filter(([k]) =>
-      isModelTextKey(k),
-    );
-  });
-
-  it("ships the identity keys in the app's catalog", () => {
-    const app = jsonAt(files, "/locales/en.json");
-    expect(identity.length).toBeGreaterThan(0);
-    for (const [k, v] of identity) expect(app[k], k).toBe(v);
-  });
-
-  it("calls t() with identity keys for form labels and the create button", () => {
-    const source = [...files]
-      .filter(([p]) => !p.startsWith(".loom/") && !p.includes("/locales/"))
-      .map(([, c]) => c)
-      .join("\n");
-    expect(source).toContain('t("Projects.Task.field.title", "Title")');
-    expect(source).toContain('t("Projects.Task.op.create", "Create")');
+    expect(shell).toContain('t("Projects.Task.name.other", "Tasks")');
   });
 });

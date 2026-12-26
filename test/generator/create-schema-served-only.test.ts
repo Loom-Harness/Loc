@@ -2,10 +2,10 @@
 //
 // String tier, ABSENCE: the claim is that a file / export is NOT emitted, which
 // no compile or booted leg observes (a dead schema compiles and is never
-// called).  `Squad` is `crud(updateOnly: true)`, so it serves no create; the
-// Elixir OpenAPI emitter and the Svelte api module emitted a
-// `Create<Agg>Request` for it anyway (Svelte also a `useCreate<Agg>` hook
-// POSTing to a route that does not exist).
+// called).  `Squad` is `crud(updateOnly: true)`, so it serves no create: the
+// Elixir OpenAPI emitter and the Svelte api module have no
+// `Create<Agg>Request` for it, and Svelte no `useCreate<Agg>` hook POSTing to a
+// route that does not exist.
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
@@ -20,7 +20,7 @@ system S {
     aggregate Team has crud { name: string }
   } }
   api Api has routes(of: Sub)
-  ui Web has scaffold(subdomains: [Sub], api: [Api]) { framework: ${frontend} }
+  ui Web { framework: ${frontend} page Home { route: "/" body: Text { "Squads" } } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: ${platformSource(backend)} contexts: [C] dataSources: [st] serves: Api port: 3000 }

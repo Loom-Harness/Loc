@@ -1,34 +1,26 @@
 // ---------------------------------------------------------------------------
-// F-024 / ledger F2-CFE-3 (feliz + flutter halves) — a `For` that SPLICES a
-// list may only do so where the slot IS a list.
+// A `For` that SPLICES a list may only do so where the slot IS a list (Feliz).
 //
 // `For { each: …, x => … }` lowers to a splice on the two expression targets:
 // `yield!` (F#) and `...` (Dart).  Both are legal ONLY inside a list literal —
 // F# reports FS0747 for a `yield!` outside a list/array/sequence expression,
 // and a Dart spread outside a collection literal does not parse at all.  A
-// `QueryView { of: X.all, data: rows => For { … } }` — the canonical
-// hand-written list body — puts the `For` in a single-expression VALUE slot, so
-// the generated app failed to build while `ddd parse` reported
-// `0 error(s), 0 warning(s)`: the SILENT class.
+// ternary branch or a `match` arm takes ONE element, so a splice there is an app
+// that fails to build while `ddd parse` reports `0 error(s), 0 warning(s)`.
 //
-// The walker now says which slot a child lands in (`ChildSlot`), and each
-// target answers for itself.  These are end-to-end gates on purpose: a unit
-// test on `renderForEach` would prove the target obeys the flag but not that
-// the WALKER sets it, which is the half that was missing.
-//
-// The children-slot legs are the other side of the ratchet — a `For` inside a
-// `Stack` must keep splicing, or the fix would have traded a compile error for
-// a pointless wrapper on every list on the page.
+// The walker says which slot a child lands in (`ChildSlot`), and each target
+// answers for itself.  These are end-to-end gates on purpose: a unit test on
+// `renderForEach` would prove the target obeys the flag but not that the WALKER
+// sets it.
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
-import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-/** One page body, one frontend platform. */
-function sys(platform: "feliz" | "flutter", body: string): string {
+/** One page body on Feliz. */
+function sys(body: string): string {
   return bindUiApis(`
     system Shop {
       subdomain Sales {
@@ -40,59 +32,41 @@ function sys(platform: "feliz" | "flutter", body: string): string {
       storage pg { type: postgres }
       resource ordersState { for: Orders, kind: state, use: pg }
       ui WebApp {
-        framework: ${platform}
+        framework: feliz
         page Listing {
           route: "/orders"
-          state { flag: bool = true }
+          state { flag: bool = true  codes: string[] = ["a", "b"] }
           body: ${body}
         }
       }
       deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-      deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: WebApp port: 3000 }
+      deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3000 }
     }
   `);
 }
 
-const ITEM = `For { each: rows, o => Text { o.code } }`;
+const ITEM = `For { each: codes, o => Text { o } }`;
 
-async function emitted(platform: "feliz" | "flutter", body: string): Promise<string> {
-  const files = await generateSystemFiles(withPlurals(sys(platform, body)));
-  const suffix = platform === "feliz" ? "src/App.fs" : "lib/pages/listing_page.dart";
-  const hit = [...files].find(([p]) => p.endsWith(suffix));
-  if (!hit) throw new Error(`no ${suffix} emitted; got ${[...files.keys()].join(", ")}`);
+async function emitted(body: string): Promise<string> {
+  const files = await generateSystemFiles(withPlurals(sys(body)));
+  const hit = [...files].find(([p]) => p.endsWith("src/App.fs"));
+  if (!hit) throw new Error(`no src/App.fs emitted; got ${[...files.keys()].join(", ")}`);
   return hit[1];
 }
 
 describe("feliz: `For` splices only into a list slot", () => {
-  it("a `QueryView` `data:` lambda body takes ONE element, not a `yield!`", async () => {
-    const fs = await emitted(
-      "feliz",
-      `QueryView { of: SalesApi.Order.all, data: rows => ${ITEM} }`,
-    );
-    expect(fs).toContain("React.fragment (orders |> List.map (fun o ->");
-    // The only `For` in this page is the one in the lambda, so a `yield!`
-    // anywhere in the emitted app is the FS0747 shape coming back.
-    expect(fs).not.toContain("yield!");
-  });
-
   it("a ternary branch takes ONE element, not a `yield!`", async () => {
-    const fs = await emitted(
-      "feliz",
-      `QueryView { of: SalesApi.Order.all, data: rows => flag ? ${ITEM} : Text { "off" } }`,
-    );
-    expect(fs).toContain("React.fragment (orders |> List.map (fun o ->");
+    const fs = await emitted(`flag ? ${ITEM} : Text { "off" }`);
+    expect(fs).toContain("React.fragment (model.Codes |> List.map (fun o ->");
     expect(fs).not.toContain("yield!");
   });
 
   it("a `match` arm takes ONE element, not a `yield!`", async () => {
-    const fs = await emitted(
-      "feliz",
-      `QueryView { of: SalesApi.Order.all, data: rows => match {
+    const fs = await emitted(`match {
          flag == true => ${ITEM}
          else => Text { "off" }
-       } }`,
-    );
-    expect(fs).toContain("React.fragment (orders |> List.map (fun o ->");
+       }`);
+    expect(fs).toContain("React.fragment (model.Codes |> List.map (fun o ->");
     expect(fs).not.toContain("yield!");
   });
 });

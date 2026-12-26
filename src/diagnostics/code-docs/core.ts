@@ -25,7 +25,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.duplicate-resource": "14-apis-storage-resources-channels.md#resource",
 
   // --- src/language/validators/structural.ts (M-T9.56 drain) --------------
-  "loom.scaffold-name-taken": "22-macros.md#scaffold-family--application--transport",
+  "loom.scaffold-name-taken": "22-macros.md#handler-and-route-macros",
   "loom.macro-positional-arg": "11-capabilities-filters-stamps.md#declaration-header",
   "loom.macro-synthesised": "22-macros.md#errors-inside-synthesised-code",
   "loom.macro-word-mismatch": "11-capabilities-filters-stamps.md#declaration-header",

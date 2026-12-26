@@ -76,7 +76,7 @@ system KwSys {
   }
   // Scaffold only what 'api' hosts: a page over Caller's Note would read an
   // aggregate this self-hosting deployable cannot serve (loom.ui-aggregate-unserved).
-  ui WebApp has scaffold(contexts: [Hostile]) {
+  ui WebApp {
     store Box {
       state {
         count: int = 0

@@ -1,32 +1,31 @@
 // ---------------------------------------------------------------------------
-// FileLink display primitive — cross-frontend render gate (M-T1.2 slice 4b).
+// FileLink display primitive — cross-frontend render gate.
 //
-// A `File` field in a scaffolded list/detail cell renders through the closed
-// `FileLink` primitive: a plain HTML download anchor (`<a href={ref.url}
+// A `File` field in a list/detail cell renders through the closed `FileLink`
+// primitive: a plain HTML download anchor (`<a href={ref.url}
 // download>{ref.key}</a>`), null-guarded so an optional `File?` that is unset
 // shows an em-dash.  Deliberately NOT a design-system component (a file
 // download is a native anchor), so the JSX/markup frontends build it inline via
-// the target markup seams (no per-pack template); Feliz forks to F# `Html.a`
-// and Phoenix/HEEx to its own `renderFileLink` override.
+// the target markup seams (no per-pack template); Phoenix/HEEx renders it
+// through its own `renderFileLink` override.
 //
 // This proves the anchor + null-guard actually render end-to-end on React, Vue,
-// Svelte, Angular, Feliz (F#) and Phoenix (HEEx) — a scaffolded aggregate with
-// BOTH a required `File` and an optional `File?`, generated through each real
-// generator.
+// Svelte, Angular and Phoenix (HEEx) — an aggregate with BOTH a required `File`
+// and an optional `File?`.  React's pages are scaffolded from the api; the other
+// frontends show a record handed to a component.
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
+import { recordMarkup } from "./record-markup.js";
 
-/** A scaffolded aggregate with a required `File` (`blob`) and an optional
- *  `File?` (`thumbnail`), rendered by `frontend`. */
-/** Feliz hosts itself; every other frontend is a `web` bundle whose ui names
- *  its framework. */
-const isFeliz = (frontend: string): boolean => frontend === "feliz";
+const LINKS = { record: "FileLink { entry.blob }, FileLink { entry.thumbnail }" };
 
-const scaffoldFileSystem = (frontend: string): string =>
+/** An aggregate with a required `File` (`blob`) and an optional `File?`
+ *  (`thumbnail`), rendered by `frontend`. */
+const fileSystem = (frontend: string): string =>
   bindUiApis(`
   system FileDemo {
     subdomain Media {
@@ -38,7 +37,11 @@ const scaffoldFileSystem = (frontend: string): string =>
         }
       }
     }
-    ui Web has scaffold(subdomains: [Media], api: [DocsApi]) { ${isFeliz(frontend) ? "" : `framework: ${frontend} `}}
+    ui Web ${
+      frontend === "react"
+        ? "has pages(of: [DocsApi]), home { framework: react }"
+        : `{ framework: ${frontend} ${recordMarkup(frontend, "Attachment", LINKS)} }`
+    }
     api DocsApi has routes(of: Media)
     storage primary { type: postgres }
     storage uploads { type: localDisk }
@@ -48,13 +51,14 @@ const scaffoldFileSystem = (frontend: string): string =>
       platform: node, contexts: [Docs], dataSources: [docsState, docsFiles],
       serves: DocsApi, port: 4300
     }
-    deployable web { platform: ${isFeliz(frontend) ? "feliz" : "web"}${designClauseFor(frontend)}, targets: api, hosts: Web }
+    deployable web { platform: web${designClauseFor(frontend)}, targets: api, hosts: Web }
   }
 `);
 
 /** Elixir needs the api served over the deployable + a display-deriving
  *  aggregate; a distinct shape keeps the Phoenix host valid. */
-const phoenixFileSystem = (): string => `
+const phoenixFileSystem = (): string =>
+  bindUiApis(`
   system FileDemo {
     subdomain Media {
       context Docs has handlers {
@@ -65,7 +69,7 @@ const phoenixFileSystem = (): string => `
         }
       }
     }
-    ui Web has scaffold(subdomains: [Media], api: [DocsApi]) { }
+    ui Web { ${recordMarkup("elixir", "Attachment", LINKS)} }
     api DocsApi has routes(of: Media)
     storage primary { type: postgres }
     storage uploads { type: localDisk }
@@ -73,10 +77,10 @@ const phoenixFileSystem = (): string => `
     resource docsFiles { for: Docs, kind: objectStore, use: uploads }
     deployable phoenixApp {
       platform: elixir design: coreComponents, contexts: [Docs], dataSources: [docsState, docsFiles],
-      serves: DocsApi, ui: Web { DocsApi: phoenixApp }, port: 4000
+      serves: DocsApi, ui: Web, port: 4000
     }
   }
-`;
+`);
 
 /** Concatenate every generated file so the assertions stay path-agnostic. */
 function allFiles(files: Map<string, string>): string {
@@ -90,10 +94,9 @@ describe("FileLink — JSX/markup frontends render a null-guarded download ancho
   //
   // The ref reads are OPTIONAL-CHAINED (`blob?.url`).  They sit inside the
   // anchor's own truthiness guard, so `?.` never changes what renders — but a
-  // type-checker has to be able to see that, and Angular cannot: a scaffolded
-  // page's file field is rooted at a signal CALL (`byId.data()!.blob`), which
-  // Angular narrows across no member chain.  `?.` is the one spelling that is
-  // correct for all four (M-FT.22 / finding S9).
+  // type-checker has to be able to see that, and Angular narrows across no
+  // member chain rooted at a signal call.  `?.` is the one spelling that is
+  // correct for all four.
   const JSX_FAMILY: ReadonlyArray<{ target: string; href: RegExp; label: RegExp }> = [
     {
       target: "react",
@@ -119,7 +122,7 @@ describe("FileLink — JSX/markup frontends render a null-guarded download ancho
 
   for (const { target, href, label } of JSX_FAMILY) {
     it(`${target}: the required File renders a download anchor`, async () => {
-      const out = allFiles(await generateSystemFiles(scaffoldFileSystem(target)));
+      const out = allFiles(await generateSystemFiles(fileSystem(target)));
       expect(out).toMatch(href);
       expect(out).toMatch(label);
       // The em-dash null placeholder rides a bare <span> (covers both fields).

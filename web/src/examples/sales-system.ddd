@@ -40,10 +40,10 @@ requirement AC-003 parent US-001 {
 system SalesSystem {
 
   // Visual identity for the React frontend — design tokens land
-  // in `src/theme.ts` as a Mantine `createTheme(...)` config.
+  // in `src/theme.ts` as the design tokens.
   // The four tokens are framework-agnostic ("primary"/"neutral"/
   // "radius"/"fontFamily") so the same source applies whether the
-  // generator targets Mantine (today) or shadcn/ui (future).
+  // generator targets the design pack.
   theme {
     primary: "#0ea5e9"
     neutral: "#64748b"
@@ -149,7 +149,7 @@ system SalesSystem {
 
   // Hono backend — runs in the playground's runtime worker
   // (PGlite under the hood).
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
   }
 
   storage primary { type: postgres }
@@ -168,7 +168,7 @@ system SalesSystem {
   // runtime worker via the playground's postMessage shim.
   deployable webApp {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     ui: WebApp { SalesApi: api }
     port: 3001

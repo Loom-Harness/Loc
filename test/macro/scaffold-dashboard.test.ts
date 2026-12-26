@@ -4,7 +4,7 @@
 // Two halves, because a macro attaches to exactly one host (`MacroTarget`,
 // define.ts): the `context` macro emits one SINGLETON query-time projection per
 // aggregate (aggregated in SQL — `.all` is paged by default, so counting rows
-// in the browser counts ONE PAGE), and the ui-side scaffold grows `Home` a row
+// in the browser counts ONE PAGE), and the ui-side `home` grows `Home` a row
 // of `Stat` tiles bound to it.  Both derive the projection name from
 // `_dashboard-shared.ts`, so a tile can never bind a projection the other half
 // didn't emit — the `pagedHandler`/`pagedRoute` split, applied again.
@@ -13,10 +13,7 @@ import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 
-const system = (
-  contextWith: string,
-  uiWith = "has scaffold(subdomains: [Sales], api: [SalesApi])",
-) =>
+const system = (contextWith: string, uiWith = "has pages(of: [SalesApi]), home") =>
   bindUiApis(`system Shop {
   subdomain Sales {
     context Orders ${contextWith} {
@@ -34,7 +31,7 @@ const system = (
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp ${uiWith} { }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp port: 3000 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3000 }
 }
 language Domain { term Order { plural: Orders } }
 `);
@@ -95,10 +92,10 @@ describe("dashboard — the projection half", () => {
 describe("dashboard — the page half", () => {
   it("grows Home a KPI row bound to the projection", async () => {
     const home = (await generateSystemFiles(WITH_DASHBOARD)).get("web/src/pages/home.tsx")!;
-    expect(home).toContain('import { useOrderTotals } from "../api/projections";');
-    expect(home).toContain("const orderTotals = useOrderTotals();");
+    expect(home).toContain('useGetOrderTotals } from "../api/routes"');
+    expect(home).toContain("const getOrderTotals = useGetOrderTotals();");
     expect(home).toContain('data-testid="order-totals"');
-    expect(home).toContain("{orderTotals.data.rowCount}");
+    expect(home).toContain("{getOrderTotals.data.rowCount}");
   });
 
   it("renders a money tile through `Money`", async () => {
@@ -106,9 +103,9 @@ describe("dashboard — the page half", () => {
     // TS2322.  The projection row carries no type the walker can read, so the
     // SOURCE field's type decides which tiles get wrapped.
     const home = (await generateSystemFiles(WITH_DASHBOARD)).get("web/src/pages/home.tsx")!;
-    expect(home).toContain("<MoneyValue value={ orderTotals.data.totalSum } />");
+    expect(home).toContain("<MoneyValue value={ getOrderTotals.data.totalSum } />");
     // …and an int tile is NOT wrapped.
-    expect(home).toContain("{orderTotals.data.lineCountSum}");
+    expect(home).toContain("{getOrderTotals.data.lineCountSum}");
   });
 
   it("labels the row count after the aggregate, and a sum after its field", async () => {
@@ -123,7 +120,7 @@ describe("dashboard — the page half", () => {
     // The welcome page is unchanged for every system that never opted in — the
     // KPI row is additive, not a rewrite of the scaffold.
     const home = (await generateSystemFiles(WITHOUT)).get("web/src/pages/home.tsx")!;
-    expect(home).not.toContain("useOrderTotals");
+    expect(home).not.toContain("useGetOrderTotals");
     expect(home).not.toContain("QueryView");
     expect(home).toContain('"Welcome")}');
   });
@@ -146,15 +143,15 @@ describe("dashboard — agreement between the halves", () => {
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui WebApp has pages(of: [SalesApi]), home { }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3000 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp { SalesApi: api } port: 3000 }
 }
 language Domain { term Order { plural: Orders } term OrderTotals { plural: OrderTotalses } }
 `;
     const home = (await generateSystemFiles(handWritten)).get("web/src/pages/home.tsx")!;
-    expect(home).toContain("const orderTotals = useOrderTotals();");
-    expect(home).toContain("{orderTotals.data.placed}");
+    expect(home).toContain("const getOrderTotals = useGetOrderTotals();");
+    expect(home).toContain("{getOrderTotals.data.placed}");
     // The scaffold's own field names are absent — the projection won.
     expect(home).not.toContain("rowCount");
   });

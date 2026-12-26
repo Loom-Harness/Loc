@@ -12,11 +12,9 @@
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
-import { livePages } from "../../_helpers/live-pages.js";
 
 const SYSTEM = (framework: string, design: string, authUi: boolean) =>
-  livePages(
-    bindUiApis(`
+  bindUiApis(`
 system Helpdesk {
   user { id: string role: string }
   auth {
@@ -33,11 +31,13 @@ system Helpdesk {
   resource st { for: Tickets, kind: state, use: primary }
   api SupportApi has routes(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
-  ui WebApp has scaffold(subdomains: [Support], api: [SupportApi]) { framework: ${framework} }
+  ui WebApp${design === "shadcn" ? " has pages(of: [SupportApi]), home" : ""} {
+    framework: ${framework}
+    page About { route: "/about" body: Heading { "About" } }
+  }
   deployable web { platform: web targets: api ui: WebApp port: 3001 design: "${design}"${authUi ? " auth: ui" : ""} }
 }
-`),
-  );
+`);
 
 interface Case {
   framework: string;
@@ -56,7 +56,7 @@ const CASES: Case[] = [
     gate: "web/src/auth/AuthGate.tsx",
     handler: "onClick={signOut}",
   })),
-  // The scaffold writes this ui's frame, and the control in a component of it.
+  // `pages(of:)` writes this ui's frame, and the control in a component of it.
   {
     framework: "react",
     design: "shadcn",

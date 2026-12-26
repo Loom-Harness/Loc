@@ -1,3 +1,3 @@
 {
-  "web/src/examples/multi-frontend-system.ddd :: ir-differs": {"n": 4, "why": "four scaffold-synthesised page member chains (no source text): the pass types them never, lowering keeps the string placeholder; one per scaffold ui, and a ui renders one framework, so the four frontends declare four. Plus five hand-written walker primitive calls (the Launcher pages' `Stack {…}`, `Apps {}` and `Text {…}`): builder call record vs slot, the class every walker primitive call has"}
+  "web/src/examples/multi-frontend-system.ddd :: ir-differs": {"n": 7, "why": "four scaffold-synthesised page member chains (no source text): the pass types them never, lowering keeps the string placeholder; one per scaffold ui, and a ui renders one framework, so the four frontends declare four. Plus five hand-written walker primitive calls (the Launcher pages' `Stack {…}`, `Apps {}` and `Text {…}`): builder call record vs slot, the class every walker primitive call has"}
 }

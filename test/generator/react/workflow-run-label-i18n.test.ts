@@ -1,9 +1,7 @@
 // A `WorkflowForm`'s run button is the identity-keyed message
-// `<Ctx>.<Workflow>.op.run`, the key the HEEx form reads too, so the React and
-// Phoenix targets share one catalog entry.
+// `<Ctx>.<Workflow>.op.run`, the key the workflow declares once for every page that runs it.
 
 import { describe, expect, it } from "vitest";
-import { forReferencePair } from "../../_helpers/api-reads.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
@@ -40,7 +38,7 @@ const page = (files: Map<string, string>): string => {
 describe("WorkflowForm run button", () => {
   it("binds through t() under i18n and is catalogued under the workflow's identity key", async () => {
     const files = await generateSystemFiles(
-      forReferencePair(SRC(`Stack { Heading { "Place" }, WorkflowForm { runs: PlaceOrder } }`)),
+      SRC(`Stack { Heading { "Place" }, WorkflowForm { SalesApi.startPlaceOrder } }`),
     );
     expect(page(files)).toContain(`t("Sales.PlaceOrder.op.run", "Run")`);
     const catalog = JSON.parse(
@@ -50,37 +48,8 @@ describe("WorkflowForm run button", () => {
   });
 
   it("keeps the literal `Run` when nothing in the app is translatable", async () => {
-    const files = await generateSystemFiles(
-      forReferencePair(SRC(`WorkflowForm { runs: PlaceOrder }`)),
-    );
+    const files = await generateSystemFiles(SRC(`WorkflowForm { SalesApi.startPlaceOrder }`));
     expect(page(files)).toContain(">Run<");
     expect(page(files)).not.toContain("op.run");
   });
-});
-
-// Every JSX-family frontend reads the same identity key — React, Vue and Svelte
-// through the shared walker form, Angular through its hand-built workflow form.
-describe("WorkflowForm run button on every JSX-family frontend", () => {
-  const FRONTENDS: Array<[framework: string, design: string, file: RegExp]> = [
-    ["react", "shadcn", /home\.tsx$/],
-    ["vue", "vuetify", /home\.vue$/i],
-    ["svelte", "shadcnSvelte", /\+page\.svelte$/],
-    ["angular", "angularMaterial", /home\.component\.(html|ts)$/i],
-  ];
-  for (const [framework, design, file] of FRONTENDS) {
-    it(`${framework} looks the run label up under Sales.PlaceOrder.op.run`, async () => {
-      const files = await generateSystemFiles(
-        forReferencePair(
-          SRC(`Stack { Heading { "Place" }, WorkflowForm { runs: PlaceOrder } }`)
-            .replace("ui Web {", `ui Web { framework: ${framework}`)
-            .replace("design: shadcn", `design: ${design}`),
-        ),
-      );
-      const pages = [...files].filter(([p]) => p.startsWith("web/") && file.test(p));
-      expect(pages.length, `no ${file} under web/`).toBeGreaterThan(0);
-      expect(pages.map(([, c]) => c).join("\n")).toMatch(
-        /\bt\("Sales\.PlaceOrder\.op\.run", "Run"\)/,
-      );
-    });
-  }
 });

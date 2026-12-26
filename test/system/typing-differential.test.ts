@@ -164,6 +164,7 @@ function rekeyFrom(ref: string): void {
       .flatMap((k) => /^(.+\.ts)#/.exec(k)?.[1] ?? []),
   );
   for (const file of files) {
+    if (!fs.existsSync(file)) continue; // its entries go with it
     let before: string;
     try {
       before = execFileSync("git", ["show", `${ref}:${file}`], { encoding: "utf8" });

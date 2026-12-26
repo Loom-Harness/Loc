@@ -106,9 +106,9 @@ describe("correspondence — `.ddd` position → generated files (across targets
   it("maps the `ui WebApp` declaration onto the React frontend's pages", async () => {
     const { map, dddPath, source } = await fixture(ACME);
     // The scaffolded pages record their origin as a MACRO ref whose call site
-    // is the `has scaffold(...)` clause — the frontend half of the mapping,
+    // is the `has pages(...)` clause — the frontend half of the mapping,
     // and the one that proves macro-produced output is reachable too.
-    const at = correspondenceAt(map, dddPath, lineOf(source, "ui WebApp has scaffold"), source);
+    const at = correspondenceAt(map, dddPath, lineOf(source, "ui WebApp has pages"), source);
 
     expect(at).not.toBeNull();
     const files = at!.files.map((f) => f.file);

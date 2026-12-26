@@ -5,7 +5,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { forReferencePair } from "../_helpers/api-reads.js";
 import { sampleWireBody, type WireOpenApiDocument } from "../_helpers/wire-sample.js";
 import { hasDocker as dockerAvailable } from "./support/docker-probe.js";
 import { type HexMirror, startHexMirror } from "./support/hex-mirror.js";
@@ -16,9 +15,9 @@ import { installPlaywrightChromium } from "./support/playwright-install.js";
 // ---------------------------------------------------------------------------
 // Runtime auth UI-gate smoke — proves the auth gate WORKS at runtime, not just
 // that it compiles.  Each frontend serves the shared `auth-gate.ddd` fixture (a
-// gated ui: an ungated "Public" link, an "admin"-gated link/page, a
-// "superadmin"-gated link/page, and an "admin"-gated operation button).  The
-// emitted SPA is built + `vite preview`d; a shared Playwright spec
+// gated ui: an ungated "Public" link, an "admin"-gated link/page and a
+// "superadmin"-gated link/page).  React, the one frontend that renders api calls,
+// also serves a job page with an "admin"-gated operation button.  The emitted SPA is built + `vite preview`d; a shared Playwright spec
 // (test/e2e/support/auth-gate.spec.ts) mocks `/auth/me` to a chosen role (no
 // backend) and asserts each gate site hides/shows correctly — the real
 // client-side `currentUser.role === …` evaluation the compile-only build gates
@@ -109,6 +108,25 @@ const DESIGN_FOR: Readonly<Record<string, string>> = {
   angular: "angularMaterial",
 };
 
+/** The job page only React serves: the read of one job, and its operation button,
+ *  gated by `approve`'s own `requires`. */
+const JOB_PAGE = `
+    page Job {
+      route: "/jobs/:id"
+      body: QueryView {
+        of: OpsApi.getJobById(id: id),
+        single: true,
+        loading: Loader {},
+        empty: Empty { "Not found" },
+        data: j => Toolbar {
+          Action { j.approve }
+        }
+      }
+    }`;
+
+/** The cases of the shared spec that open the job page. */
+const JOB_PAGE_CASES = "op button:";
+
 /** Generate the fixture with its ui rendering `fw` (`framework: <fw>` on the
  *  ui and that framework's pack as the deployable's `design:`, the deployable
  *  stays `platform: web`) into a fresh workdir, returning the emitted `web/`
@@ -118,11 +136,13 @@ function generateAs(fw: string, work: string): string {
   if (!design) throw new Error(`no design pack listed for framework '${fw}'`);
   const injected = fs
     .readFileSync(fixture, "utf-8")
-    .replace(/ui WebApp \{(\n\s*framework: \w+)?/, `ui WebApp {\n    framework: ${fw}`)
-    .replace(/design: \w+/, `design: ${design}`);
-  // React on shadcn reads through the api (`OpsApi.getJobById`); the frozen
-  // frameworks keep the fixture's aggregate-shaped read.
-  fs.writeFileSync(path.join(work, "main.ddd"), forReferencePair(injected));
+    .replace(
+      /ui WebApp \{(\n\s*framework: \w+)?/,
+      `ui WebApp {\n    framework: ${fw}${fw === "react" ? JOB_PAGE : ""}`,
+    )
+    .replace(/design: \w+/, `design: ${design}`)
+    .replace("ui: WebApp\n", fw === "react" ? "ui: WebApp { OpsApi: api }\n" : "ui: WebApp\n");
+  fs.writeFileSync(path.join(work, "main.ddd"), injected);
   run(
     `node ${cli} scaffold ${work}/main.ddd -o ${work}/out && node ${cli} generate system ${work}/main.ddd -o ${work}/out`,
     repoRoot,
@@ -143,10 +163,11 @@ function jobBodyFor(project: string): string {
 }
 
 /** Copy the shared gate spec into the project's e2e/ dir, install it + a
- *  chromium browser, and run ONLY that spec against the running server.  The
+ *  chromium browser, and run ONLY that spec against the running server, without
+ *  the job-page cases where the ui has no job page.  The
  *  JSX frontends emit an `e2e/` harness (fixtures.ts + playwright.config);
  *  Angular doesn't, so synthesize a minimal one when missing. */
-function runGateSpec(project: string, baseUrl: string): void {
+function runGateSpec(project: string, baseUrl: string, hasJobPage: boolean): void {
   const e2e = path.join(project, "e2e");
   if (!fs.existsSync(path.join(e2e, "fixtures.ts"))) {
     fs.mkdirSync(e2e, { recursive: true });
@@ -173,7 +194,8 @@ function runGateSpec(project: string, baseUrl: string): void {
   fs.copyFileSync(sharedSpec, path.join(e2e, "auth-gate.spec.ts"));
   installGeneratedProject(e2e, { timeout: 900_000 });
   installPlaywrightChromium(e2e);
-  run("npx playwright test auth-gate.spec.ts", e2e, {
+  const skipJobPage = hasJobPage ? "" : ` --grep-invert "${JOB_PAGE_CASES}"`;
+  run(`npx playwright test auth-gate.spec.ts${skipJobPage}`, e2e, {
     E2E_BASE_URL: baseUrl,
     AUTH_GATE_JOB_BODY: jobBodyFor(project),
     // The spec mocks `/auth/me` per role and no backend or IdP runs, so the
@@ -189,6 +211,7 @@ async function buildServeTest(
   build: () => void,
   buildArtifact: string,
   serverArgv: (port: number) => string[],
+  hasJobPage = false,
 ): Promise<void> {
   build();
   expect(fs.existsSync(path.join(project, buildArtifact)), "frontend build output").toBe(true);
@@ -197,7 +220,7 @@ async function buildServeTest(
   try {
     const baseUrl = `http://127.0.0.1:${port}`;
     await waitForServer(baseUrl, 60_000);
-    runGateSpec(project, baseUrl);
+    runGateSpec(project, baseUrl, hasJobPage);
   } finally {
     if (server.pid !== undefined) {
       try {
@@ -220,7 +243,7 @@ const vitePreview = (port: number): string[] => [
 ];
 
 describe.skipIf(!ENABLED)("auth UI-gate runtime smoke", () => {
-  it("svelte: menu / page-guard / op-button gate by role", { timeout: 900_000 }, async () => {
+  it("svelte: menu / page-guard gate by role", { timeout: 900_000 }, async () => {
     const work = fs.mkdtempSync(path.join(os.tmpdir(), "loom-gate-svelte-"));
     const project = generateAs("svelte", work);
     expect(fs.existsSync(path.join(project, "svelte.config.js")), "svelte project emitted").toBe(
@@ -232,26 +255,35 @@ describe.skipIf(!ENABLED)("auth UI-gate runtime smoke", () => {
   });
 
   // react + vue are plain Vite SPAs — same `vite preview` of the `dist/`
-  // build, no svelte-kit sync.  The shared spec + selectors are identical.
-  for (const fw of ["vue", "react"] as const) {
-    it(`${fw}: menu / page-guard / op-button gate by role`, { timeout: 900_000 }, async () => {
+  // build, no svelte-kit sync.  Only react has the job page, so only it runs the
+  // operation-button cases.
+  for (const [fw, gates] of [
+    ["vue", "menu / page-guard"],
+    ["react", "menu / page-guard / op-button"],
+  ] as const) {
+    it(`${fw}: ${gates} gate by role`, { timeout: 900_000 }, async () => {
       const work = fs.mkdtempSync(path.join(os.tmpdir(), `loom-gate-${fw}-`));
       const project = generateAs(fw, work);
       expect(fs.existsSync(path.join(project, "vite.config.ts")), `${fw} project emitted`).toBe(
         true,
       );
       installGeneratedProject(project, { timeout: 900_000 });
-      await buildServeTest(project, () => run("npx vite build", project), "dist", vitePreview);
+      await buildServeTest(
+        project,
+        () => run("npx vite build", project),
+        "dist",
+        vitePreview,
+        fw === "react",
+      );
     });
   }
 
   // Angular: `ng build` → dist/browser, served as a SPA (serve -s falls back to
   // index.html for client routes).  No emitted e2e/ harness — runGateSpec
-  // synthesizes one.  Angular's op hook (`useApproveJob()`, id-less) never
-  // eager-derefs, so it was already crash-free.  NB: the Angular CLI requires
+  // synthesizes one.  NB: the Angular CLI requires
   // Node >= 22.22.3; on an older patch the `ng build` step fails the version
   // gate (CI runs a current Node, so this leg is green there).
-  it("angular: menu / page-guard / op-button gate by role", { timeout: 900_000 }, async () => {
+  it("angular: menu / page-guard gate by role", { timeout: 900_000 }, async () => {
     const work = fs.mkdtempSync(path.join(os.tmpdir(), "loom-gate-angular-"));
     const project = generateAs("angular", work);
     expect(fs.existsSync(path.join(project, "angular.json")), "angular project emitted").toBe(true);

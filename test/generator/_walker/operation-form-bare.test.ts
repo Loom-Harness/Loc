@@ -1,43 +1,31 @@
 // ---------------------------------------------------------------------------
-// `OperationForm` outside a `Modal` — the two halves that shipped broken.
+// `OperationForm` outside a `Modal`.
 //
 // (1) THE ROUTE ID IS BOUND.  Both op-form shapes fall back to the route `id`
-//     when no in-scope record carries one, and both spelled the hook argument
-//     `id ?? ""` while marking NEITHER `usedParams` nor `usesRouteId`.  Every
-//     shell gates the whole `id` binding on `usesRouteId` (React destructures
-//     `useParams<{ id: string }>()`, Svelte `$derived(page.params.id ?? "")`,
-//     Vue `route.params.id`), so the emitted page called
-//     `use<Op><Agg>(id ?? "")` against a name it never bound — a TS2304 on a
-//     page whose route DOES declare `:id`.  `emitDestroyForm` sets both flags
-//     and carries a comment describing exactly this failure; the op forms did
-//     not.
+//     when no in-scope record carries one, and spell the hook argument
+//     `id ?? ""`.  The shell gates the whole `id` binding on `usesRouteId`
+//     (React destructures `useParams<{ id: string }>()`), so a form that does
+//     not mark it calls `use<Op><Agg>(id ?? "")` against a name the page never
+//     bound — a TS2304 on a page whose route DOES declare `:id`.
 //
-// (2) THE FORM IS REACHABLE.  A bare op form recorded its `formOfs` state and
-//     returned `""`.  The shell then emitted the module-scope `<Op>Form`
-//     component and its `open<Op>Modal` opener with NOTHING in the body calling
-//     them — an empty page on React/Vue, and on Svelte a page that declared
-//     `{#snippet <op>Modal(…)}` (never `{@render}`ed) while calling
-//     `createForm` / `toast.*` with none of the three symbols imported, because
-//     `addImportsForPrimitive(ctx, "primitive-modal")` was reached only by the
-//     instance-qualified shape, never the by-name one.
+// (2) THE FORM IS REACHABLE.  A bare op form records its `formOfs` state, from
+//     which the shell emits the module-scope dialog component.  Unless the body
+//     also renders it, the page is empty and the dialog is dead code.
 //
-// Both shapes, all three frontends that ride the SHARED form path (Angular,
-// Feliz and Flutter fork the whole primitive through `renderOperationForm` /
-// `renderModal`, and HEEx through its own overrides).
+// Both shapes, on React: a form writes through an api.
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-/** `of:`/`op:` (no record in scope) vs `<inst>.<op>` (a QueryView data lambda). */
+/** The api's operation (no record in scope) vs `<inst>.<op>` (a QueryView data lambda). */
 const SHAPES = {
-  byName: `OperationForm { of: Item, op: activate }`,
-  byInstance: `QueryView { of: OpsApi.Item.byId(id), single: true, data: row => OperationForm { row.activate } }`,
+  byName: `OperationForm { OpsApi.activateItem }`,
+  byInstance: `QueryView { of: OpsApi.getItemById(id: id), single: true, data: row => OperationForm { row.activate } }`,
 } as const;
 
-const sys = (framework: string, body: string) =>
+const sys = (body: string) =>
   bindUiApis(`
 system OpForm {
   subdomain S {
@@ -50,7 +38,7 @@ system OpForm {
     }
   }
   ui App {
-    framework: ${framework}
+    framework: react
     page Detail {
       route: "/items/:id"
       body: Stack { ${body} }
@@ -60,70 +48,51 @@ system OpForm {
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
-  deployable app { platform: web${designClauseFor(framework)} targets: api ui: App port: 3007 }
+  deployable app { platform: web design: shadcn targets: api ui: App port: 3007 }
 }`);
 
-/** The emitted Detail page, whichever file the framework routes it to. */
-async function detailPage(framework: string, body: string): Promise<string> {
-  const files = await generateSystemFiles(sys(framework, body));
-  let out = "";
-  for (const [p, c] of files) {
-    if (/detail\.(tsx|vue)$/.test(p) || (/\+page\.svelte$/.test(p) && /items/.test(p))) out += c;
-  }
-  expect(out, `no Detail page emitted for ${framework}`).not.toBe("");
-  return out;
+/** The emitted Detail page. */
+async function detailPage(body: string): Promise<string> {
+  const files = await generateSystemFiles(sys(body));
+  const page = [...files].find(([p]) => /src\/pages\/.*detail\.tsx$/.test(p))?.[1] ?? "";
+  expect(page, "no Detail page emitted").not.toBe("");
+  return page;
 }
 
-/** How each shell brings the route `id` into scope — the `usesRouteId` binding
- *  the op form must ask for.  Present ⇒ `id ?? ""` resolves. */
-const ROUTE_ID_BINDING: Record<string, RegExp> = {
-  react: /useParams<\{[^}]*id: string[^}]*\}>\(\)/,
-  vue: /route\.params\.id/,
-  svelte: /page\.params\.id/,
-};
+/** The dialog AS RENDERED IN THE BODY — a call site, not the module-scope
+ *  declaration the shell emits either way. */
+const DIALOG_CALL = /<ActivateItemDialog mutation=\{ activate \} \/>/g;
 
-/** The op form's trigger AS RENDERED IN THE BODY — a call site, not the
- *  module-scope declaration the shell emits either way. */
-const TRIGGER_CALL: Record<string, RegExp> = {
-  react: /onClick=\{\(\) => openActivateModal\(/,
-  vue: /@click="openActivateModal\(/,
-  svelte: /\{@render activateModal\(/,
-};
-
-describe.each(["react", "vue", "svelte"])("%s — bare OperationForm", (framework) => {
+describe("react — bare OperationForm", () => {
   it.each(Object.entries(SHAPES))("binds the route id (%s shape)", async (_shape, body) => {
-    const src = await detailPage(framework, body);
+    const src = await detailPage(body);
     // The hook argument is the route id …
-    expect(src).toMatch(/useActivateItem\(/);
+    expect(src).toMatch(/useActivateItem\(id \?\? ""\)/);
     // … and the shell actually binds `id`.  Without `usesRouteId` this is the
     // TS2304: the hook reads a name nothing declares.
-    expect(src, `${framework}: no route-id binding for the op form's id`).toMatch(
-      ROUTE_ID_BINDING[framework]!,
+    expect(src, "no route-id binding for the op form's id").toMatch(
+      /const \{ id \} = useParams<\{[^}]*id: string[^}]*\}>\(\)/,
     );
   });
 
   it.each(
     Object.entries(SHAPES),
   )("renders a reachable trigger (%s shape)", async (_shape, body) => {
-    const src = await detailPage(framework, body);
-    // The shell always emits the opener/snippet — asserting its mere PRESENCE
-    // would pass on the broken output too (that is the whole bug: dead
-    // module-scope code).  Assert the CALL SITE in the rendered body.
-    expect(src, `${framework}: the op form's own trigger is never rendered`).toMatch(
-      TRIGGER_CALL[framework]!,
-    );
+    const src = await detailPage(body);
+    // The shell always emits the dialog component — asserting its mere PRESENCE
+    // would pass on dead module-scope code.  Assert the CALL SITE in the body.
+    expect(src, "the op form's own dialog is never rendered").toMatch(DIALOG_CALL);
   });
 });
 
 it("a Modal-wrapped op form still renders ONE trigger — its authored label", async () => {
   const src = await detailPage(
-    "react",
-    `Modal { trigger: Button { "Turn on" }, OperationForm { of: Item, op: activate } }`,
+    `Modal { trigger: Button { "Turn on" }, OperationForm { OpsApi.activateItem } }`,
   );
   // `emitModal` walks the child for its recorded state and DISCARDS the markup,
   // rendering its own trigger; the child's default trigger must not survive
   // alongside it.
-  expect(src.match(TRIGGER_CALL.react!)?.length).toBe(1);
-  expect(src.match(/onClick=\{\(\) => openActivateModal\(/g)?.length).toBe(1);
+  expect(src.match(DIALOG_CALL)).toHaveLength(1);
+  expect(src.match(/<DialogTrigger\b/g)).toHaveLength(1);
   expect(src).toMatch(/Turn on/);
 });

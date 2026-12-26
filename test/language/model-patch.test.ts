@@ -8,7 +8,7 @@ import { parseString } from "../_helpers/parse.js";
 // preserved, and the round-trip property (the patched output re-parses).
 // ---------------------------------------------------------------------------
 
-const MODEL = `context Sales {
+const MODEL = `context Sales has handlers {
   aggregate Order {
     total: int
     status: string
@@ -100,7 +100,7 @@ describe("applyPatches", () => {
   });
 
   it("insert places a sibling before/after a target member (position control)", async () => {
-    const m = `context Sales {
+    const m = `context Sales has handlers {
   aggregate Order {
     a: int
     b: int
@@ -121,7 +121,7 @@ describe("applyPatches", () => {
   });
 
   it("insert header-end adds a header clause before the target's '{'", async () => {
-    const m = `context Sales {
+    const m = `context Sales has handlers {
   aggregate Order {
     total: int
   }
@@ -142,7 +142,7 @@ describe("applyPatches", () => {
   });
 
   it("renames a declaration and every cross-reference to it", async () => {
-    const src = `context Sales {
+    const src = `context Sales has handlers {
   aggregate Order {
     customer: Customer id
   }
@@ -174,10 +174,11 @@ describe("applyPatches", () => {
   it("adds a clause into a deployable (its body is order-independent)", async () => {
     const sys = `system Shop {
   context Sales has handlers { aggregate Order is optimisticallyConcurrent { total: int } }
-  ui WebApp has scaffold(subdomains: [Sales]) {}
+  api SalesApi has routes(of: Sales)
+  ui WebApp has pages(of: [SalesApi]), home {}
   deployable web {
     platform: web
-    design: mantine
+    design: shadcn
     contexts: [Sales]
   }
 }`;
@@ -194,7 +195,7 @@ describe("applyPatches", () => {
   });
 
   it("targets value-object members and adds into a value object", async () => {
-    const vo = `context Sales {
+    const vo = `context Sales has handlers {
   valueObject Cost {
     amount: int
   }

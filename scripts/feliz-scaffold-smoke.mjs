@@ -1,10 +1,9 @@
-// Feliz scaffold runtime smoke — drives a `has scaffold(...)`-generated CRUD app
-// (Home / List / New / Detail) in headless Chromium.  Proves the scaffold
-// primitives (Toolbar / Breadcrumbs / Paper / Table / IdLink / Alert / Skeleton
-// / Empty / KeyValueRow) actually RENDER and the app routes + runs — the e2e
-// parity the JSX frontends get from their scaffold examples.  Pure client-side
-// (no backend), so the list settles on the QueryView error branch, which itself
-// proves the Cmd + Thoth-decoder path executed.
+// Feliz CRUD-shaped app smoke — drives the Home / List / New / Detail pages of
+// an app behind `auth: ui` in headless Chromium.  Proves the primitives such
+// pages are made of (Toolbar / Breadcrumbs / Paper / Table / Empty / Card / Alert
+// / Skeleton / KeyValueRow) actually RENDER and the app routes + runs behind its
+// session gate.  Pure client-side: the pages hold page state and name no api, so
+// the session probe is the only request to answer.
 import { chromium } from "playwright";
 
 const URL = process.env.SMOKE_URL ?? "http://localhost:4173/";
@@ -28,35 +27,33 @@ async function main() {
   await page.goto(URL, { waitUntil: "networkidle" });
   await page.getByText("Welcome").waitFor({ timeout: 10000 });
 
-  // List page — the toolbar heading + table render; with no backend the wire
-  // layer's Remote settles on the error/empty branch.
-  await page.goto(`${URL}products`, { waitUntil: "networkidle" });
+  // List page — reached through Home's link; the breadcrumbs, the toolbar and
+  // the table render, and the empty state below them.
+  await page.getByRole("main").getByRole("link", { name: "Products" }).click();
   await page.getByRole("heading", { name: "Products" }).waitFor({ timeout: 10000 });
-  await page
-    .getByText(/Couldn't load products|No products yet\./)
-    .first()
-    .waitFor({ timeout: 10000 });
+  await page.getByRole("toolbar").getByRole("button", { name: "Add three" }).click();
+  await page.getByTestId("products-list").getByRole("columnheader", { name: "Name" }).waitFor();
+  await page.getByText("Prices are on request.").waitFor();
 
-  // New page — the CreateForm inputs render.
-  await page.goto(`${URL}products/new`, { waitUntil: "networkidle" });
-  await page.getByPlaceholder("name").waitFor({ timeout: 10000 });
+  // New page — the input writes page state, and saving reads it back.
+  await page.getByRole("button", { name: "New product" }).click();
+  await page.getByRole("heading", { name: "New product" }).waitFor({ timeout: 10000 });
+  await page.getByText("Saved: nothing yet").waitFor();
+  await page.getByRole("main").getByRole("textbox").fill("Kettle");
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByText("Saved: Kettle").waitFor();
 
-  // Detail page — the per-operation `Modal`s now render INSIDE the QueryView's
-  // data view (below the loaded record), so they only appear once the record
-  // loads (an instance op needs its record — this also seeds a `this.<field>`
-  // op-param default from it).  With no backend the QueryView settles on the
-  // error/empty branch, so the ops are intentionally not reachable here; the
-  // op-form emission + disclosure is covered by the unit suites instead.  Assert
-  // the reachable state: the Detail page renders and its QueryView resolves.
+  // Detail page — the route's id reaches the key/value row, the alert and the
+  // skeleton render beside it.
   await page.goto(`${URL}products/smoke-id`, { waitUntil: "networkidle" });
-  await page
-    .getByText(/Couldn't load product|No product matches that id\./)
-    .first()
-    .waitFor({ timeout: 10000 });
+  await page.getByRole("heading", { name: "Product", exact: true }).waitFor({ timeout: 10000 });
+  await page.locator("dd").getByText("smoke-id").waitFor();
+  await page.getByRole("alert").getByText("This product is a sample.").waitFor();
+  if ((await page.locator(".skeleton").count()) === 0) throw new Error("no skeleton rendered");
 
   if (errors.length > 0) throw new Error(`page errors:\n${errors.join("\n")}`);
   console.log(
-    "SCAFFOLD SMOKE OK — Home + List (toolbar/table/wire) + New + Detail (modal disclosure) all ran",
+    "SCAFFOLD SMOKE OK — Home + List (toolbar/table) + New (input) + Detail (route id) all ran",
   );
 }
 

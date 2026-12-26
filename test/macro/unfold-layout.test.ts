@@ -53,7 +53,7 @@ function applyEdits(text: string, edits: TextEdit[]): string {
 // An EMPTY `ui` body (`{ }`) — the inline-brace insert path, which used to
 // leave the `{`'s space stranded as trailing whitespace.
 const SOURCE = `system Demo {
-  context Sales {
+  subdomain Selling { context Sales has handlers {
     aggregate Order is optimisticallyConcurrent {
       subject: string
       total: money
@@ -65,8 +65,9 @@ const SOURCE = `system Demo {
     workflow Fulfil {
       create start(orderId: Order id) { }
     }
-  }
-  ui Admin has scaffold(aggregates: [Order], workflows: [Fulfil]) { }
+  } }
+  api SalesApi has routes(of: Selling)
+  ui Admin has pages(of: [SalesApi]) { }
 }
 `;
 
@@ -89,7 +90,7 @@ async function allUnfolds(source: string, marker: string): Promise<Map<string, s
 
 describe("unfold output layout", () => {
   it("leaves no trailing whitespace on any line", async () => {
-    for (const [title, text] of await allUnfolds(SOURCE, "scaffold(")) {
+    for (const [title, text] of await allUnfolds(SOURCE, "pages(")) {
       const offenders = text
         .split("\n")
         .map((l, i) => [i + 1, l] as const)
@@ -100,19 +101,18 @@ describe("unfold output layout", () => {
   });
 
   it("blank-line-separates the ejected declarations", async () => {
-    const text = (await allUnfolds(SOURCE, "scaffold(")).get("Unfold macro 'scaffold'")!;
-    // Two loose singleton pages are ejected side by side; they must not run
-    // together into one wall.
-    expect(text).toMatch(/\n\n\s*page WorkflowsIndex \{/);
+    const text = (await allUnfolds(SOURCE, "pages(")).get("Unfold macro 'pages'")!;
+    // A page is ejected beside an area; they must not run together into one wall.
+    expect(text).toMatch(/\n\n\s*page FulfilWorkflow \{/);
   });
 
   it("does not open the block with a blank line", async () => {
-    const text = (await allUnfolds(SOURCE, "scaffold(")).get("Unfold macro 'scaffold'")!;
-    expect(text).not.toMatch(/\{\n\n\s*page Home/);
+    const text = (await allUnfolds(SOURCE, "pages(")).get("Unfold macro 'pages'")!;
+    expect(text).not.toMatch(/ui Admin \{\n\n/);
   });
 
   it("keeps every line inside the 100-column budget", async () => {
-    for (const [title, text] of await allUnfolds(SOURCE, "scaffold(")) {
+    for (const [title, text] of await allUnfolds(SOURCE, "pages(")) {
       const offenders = text
         .split("\n")
         .map((l, i) => [i + 1, l] as const)
@@ -123,7 +123,7 @@ describe("unfold output layout", () => {
   });
 
   it("re-parses cleanly for every offered unfold", async () => {
-    for (const [title, text] of await allUnfolds(SOURCE, "scaffold(")) {
+    for (const [title, text] of await allUnfolds(SOURCE, "pages(")) {
       const reparse = await validate(text);
       const errors = reparse.diagnostics.filter((d) => d.severity === 1);
       expect(errors.map((e) => `${title}: ${e.message}`)).toEqual([]);

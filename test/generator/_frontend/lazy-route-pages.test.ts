@@ -5,7 +5,6 @@ import {
 } from "../../../src/generator/vue/component-imports.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { livePages } from "../../_helpers/live-pages.js";
 
 // ---------------------------------------------------------------------------
 // Route-level code splitting on every static-bundle frontend.
@@ -24,33 +23,47 @@ import { livePages } from "../../_helpers/live-pages.js";
 //   Svelte   SvelteKit's filesystem router already splits per `+page.svelte`;
 //            pinned here so nothing starts importing pages into one module.
 //
-// The fixture covers the in-shell scaffold pages and hand-written pages.
+// React on shadcn carries the pages `pages(of:)` writes and hand-written ones;
+// every other cell carries hand-written static pages, area pages included.
 // ---------------------------------------------------------------------------
+
+/** The routed pages of a ui that calls no api: `<Area><Page>` for the area ones. */
+const STATIC_PAGES = `
+      page Home { route: "/" body: Card { Heading { "Home" } } }
+      area Item {
+        page List { route: "/items" body: Card { Heading { "Items" } } }
+        page New { route: "/items/new" body: Card { Heading { "New item" } } }
+        page Detail(id: string) { route: "/items/:id" body: Card { Heading { "Item" } } }
+      }
+      area Order {
+        page List { route: "/orders" body: Card { Heading { "Orders" } } }
+        page New { route: "/orders/new" body: Card { Heading { "New order" } } }
+        page Detail(id: string) { route: "/orders/:id" body: Card { Heading { "Order" } } }
+      }`;
 
 /** `frontend` is `framework: <fw>, design: …`: the framework goes on the ui,
  *  the rest on the `web` deployable. */
 const SRC = (frontend: string) => {
   const [, fw, rest] = /^framework: (\w+)(.*)$/.exec(frontend)!;
-  return livePages(
-    bindUiApis(`
+  const live = /design: "shadcn@/.test(rest);
+  return bindUiApis(`
   system S {
     subdomain Shop { context Cart has handlers {
       aggregate Item has crud { name: string  derived display: string = name }
       aggregate Order has crud { code: string  derived display: string = code }
     } }
     api ShopApi has routes(of: Shop)
-    ui Web has scaffold(aggregates: [Item, Order], api: [ShopApi]) {
-      framework: ${fw}
+    ui Web${live ? " has pages(of: [ShopApi]), home" : ""} {
+      framework: ${fw}${live ? "" : STATIC_PAGES}
       page Landing { route: "/landing" body: Stack { Heading { "Welcome" } } }
       page Kiosk { route: "/kiosk" body: Heading { "Kiosk" } }
     }
     storage loomDb { type: postgres }
     resource cartState { for: Cart, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [Cart], dataSources: [cartState], serves: ShopApi, port: 3000 }
-    deployable web { platform: web${rest.includes("design:") ? "" : " design: mantine"}${rest}, targets: api, ui: Web, port: 3001 }
+    deployable web { platform: web${rest}, targets: api, ui: Web, port: 3001 }
   }
-`),
-  );
+`);
 };
 
 async function webFiles(frontend: string): Promise<Map<string, string>> {
@@ -125,7 +138,7 @@ describe("route-level code splitting — Vue", () => {
     );
     expect(staticPages).toEqual(["./pages/NotFound.vue"]);
     const lazy = router.match(/component: \(\) => import\("\.\/pages\/[^"]+\.vue"\)/g) ?? [];
-    // 2 aggregates × list/new/detail + Landing + Kiosk + the scaffold Home.
+    // 2 areas × list/new/detail + Landing + Kiosk + Home.
     expect(lazy.length).toBeGreaterThanOrEqual(9);
     expect(router).not.toMatch(/component: (?!\(\) => import|NotFound|DefaultLayout|\w+Layout)\w+/);
   });
@@ -172,7 +185,7 @@ describe("route-level code splitting — Vuetify components are imported per SFC
       for (const name of imported) expect(rendered, `${p} imports unused ${name}`).toContain(name);
       if (rendered.size > 0) checked++;
     }
-    // The shell + 2 aggregates × list/new/detail + Landing/Kiosk/Home all render Vuetify.
+    // The shell + 2 areas × list/new/detail + Landing/Kiosk/Home all render Vuetify.
     expect(checked).toBeGreaterThanOrEqual(8);
   });
 

@@ -205,10 +205,10 @@ export const examples: LoomExample[] = [
   },
   {
     id: "storybook-mantine",
-    label: "Mantine · aggregate-CRUD storybook",
+    label: "Mantine · component storybook",
     source: storybookMantineSource,
     blurb:
-      "Catalogue: each aggregate demonstrates one UI primitive — cells, fields, value-objects, references, ops, workflows, views.",
+      "The layout, display, input and action primitives on one page, in the Mantine pack.",
   },
   {
     // First example pinned to a specific pack version
@@ -227,7 +227,7 @@ export const examples: LoomExample[] = [
     label: "shadcn · aggregate-CRUD storybook",
     source: storybookShadcnSource,
     blurb:
-      "Same catalogue as the Mantine storybook, rendered through the shadcn/ui pack.",
+      "Catalogue: each aggregate demonstrates one UI primitive — cells, fields, value-objects, references, ops, workflows, views.",
   },
   {
     id: "storybook-shadcn-v4",
@@ -238,28 +238,28 @@ export const examples: LoomExample[] = [
   },
   {
     id: "storybook-mui",
-    label: "MUI · aggregate-CRUD storybook",
+    label: "MUI · component storybook",
     source: storybookMuiSource,
     blurb:
       "Same catalogue as the Mantine storybook, rendered through the Material UI pack.",
   },
   {
     id: "storybook-mui-v7",
-    label: "MUI v7 · aggregate-CRUD storybook",
+    label: "MUI v7 · component storybook",
     source: storybookMuiV7Source,
     blurb:
       "The MUI storybook pinned to the Material UI v7 pack (new Grid, React 19).",
   },
   {
     id: "storybook-chakra",
-    label: "Chakra · aggregate-CRUD storybook",
+    label: "Chakra · component storybook",
     source: storybookChakraSource,
     blurb:
       "Same catalogue as the Mantine storybook, rendered through the Chakra UI pack.",
   },
   {
     id: "storybook-chakra-v3",
-    label: "Chakra v3 · aggregate-CRUD storybook",
+    label: "Chakra v3 · component storybook",
     source: storybookChakraV3Source,
     blurb:
       "The Chakra storybook pinned to the Chakra UI v3 pack (compound components, createSystem theme).",

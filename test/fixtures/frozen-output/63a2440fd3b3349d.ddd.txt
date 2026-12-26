@@ -11,7 +11,7 @@
         }
       }
     }
-    ui W has scaffold(subdomains: [S]) {
+    ui W {
       store Prefs {
         state { member: string = "" }
         action setMember(val: string) { member := val }

@@ -48,25 +48,13 @@ system Gatekeeper {
     page Public { route: "/public" body: Heading { "Public" } }
     page Admin { route: "/admin" requires currentUser.role == admin body: Heading { "Admin Area" } }
     page Super { route: "/super" requires currentUser.role == superadmin body: Heading { "Super Area" } }
-    page Job(id: Job id) {
-      route: "/jobs/:id"
-      body: QueryView {
-        of: OpsApi.Job.byId(id),
-        single: true,
-        loading: Loader {},
-        empty: Empty { "Not found" },
-        data: j => Toolbar {
-          Action { j.approve }
-        }
-      }
-    }
   }
 
   deployable web {
     platform: web
     design: shadcnSvelte
     targets: api
-    ui: WebApp { OpsApi: api }
+    ui: WebApp
     port: 3001
     auth: ui
   }

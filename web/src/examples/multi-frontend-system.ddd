@@ -31,19 +31,23 @@ system MultiFrontend {
     }
   }
 
-  ui Backoffice has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
+  ui Backoffice {
+    page Home { route: "/" body: Heading { "Back office", level: 1 } }
   }
 
-  ui Ops has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
+  ui Ops {
     framework: angular
+    page Home { route: "/" body: Heading { "Operations", level: 1 } }
   }
 
-  ui Shop has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
+  ui Shop {
     framework: vue
+    page Home { route: "/" body: Heading { "Shop", level: 1 } }
   }
 
-  ui Kiosk has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
+  ui Kiosk {
     framework: svelte
+    page Home { route: "/" body: Heading { "Kiosk", level: 1 } }
   }
 
   storage primary { type: postgres }
@@ -63,7 +67,7 @@ system MultiFrontend {
     platform: web
     design: mantine
     targets: admin
-    ui: Backoffice { CatalogApi: admin }
+    ui: Backoffice
     port: 3001
     auth: ui
   }
@@ -72,7 +76,7 @@ system MultiFrontend {
     platform: web
     design: vuetify
     targets: admin
-    ui: Shop { CatalogApi: admin }
+    ui: Shop
     port: 3003
   }
 
@@ -80,7 +84,7 @@ system MultiFrontend {
     platform: web
     design: angularMaterial
     targets: admin
-    ui: Ops { CatalogApi: admin }
+    ui: Ops
     port: 3005
     auth: ui
   }
@@ -89,7 +93,7 @@ system MultiFrontend {
     platform: web
     design: shadcnSvelte
     targets: admin
-    ui: Kiosk { CatalogApi: admin }
+    ui: Kiosk
     port: 3004
   }
 }

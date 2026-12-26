@@ -37,43 +37,26 @@ The expansion happens in AST phase ② (see
 [`technical.md`](technical.md)); the macros' implementations live
 under `src/macros/stdlib/`.
 
-## `scaffold` family
+## The page macros: `pages(of: [Api])` and `home`
 
-A ui on React with `shadcn` builds its pages with [`pages(of: [Api])` and
-`home`](#pagesof-api-and-home--pages-built-from-the-apis-a-ui-calls); `scaffold(…)` and the macros below it
-are `loom.removed-scaffold` there, and the message prints the line to write. The family stays for a ui a
-frozen target renders.
+A ui builds its pages from the apis it calls. They render on React with `shadcn`. A frozen ui
+(Vue, Svelte, Angular, Feliz, Flutter, LiveView, and React with Mantine, MUI or Chakra) renders no api
+call, so it takes neither macro (`loom.target-frozen-unsupported`): it holds the pages you write that
+need no data.
 
-It synthesises pages for one or more domain elements.
-It's composable end-to-end: the top-level `scaffold` fans out to
-per-element composers, which fan out to leaf macros.
-
-| Macro | Target | What it emits |
-|---|---|---|
-| `scaffold(subdomains:, contexts:, aggregates:, workflows:)` | `ui` | Home / Workflows-index singletons + invokes the composers below. |
-| `scaffoldSubdomain(of: S)` | `ui` | One `scaffoldContext` per context in subdomain `S`. |
-| `scaffoldContext(of: C)` | `ui` | One `scaffoldAggregate` / `scaffoldWorkflow` per member of context `C`. |
-| `scaffoldAggregate(of: Agg)` | `ui` | A List page, a New (create-form) page, and a Detail page for `Agg`. |
-| `scaffoldWorkflow(of: W)` | `ui` | A Form page for workflow `W`. |
-
-| `dashboard` | `context` | One singleton query-time `projection` per aggregate — a row count plus a sum per numeric/money field, aggregated in SQL. |
-
-### `api:` — the api a scaffold reads through
-
-Every macro of the family takes `api: [...]`. A frozen ui keeps its aggregate-shaped reads whatever it
-names, so the argument only says which apis the ui is about. `node scripts/codemod-scaffold-api.mjs
-<file>…` adds it to existing headers.
-
-`node scripts/codemod-scaffold-pages.mjs` rewrites a React/shadcn model:
+`has scaffold(…)`, the macro these two replace, is `loom.removed-scaffold`; the message prints the line to
+write, and its quick fix writes it. `node scripts/codemod-scaffold-pages.mjs` rewrites a whole model:
 
 ```ddd
-ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }   // before
-ui Web has pages(of: [SalesApi]), home { framework: react }                      // after
+ui Web has pages(of: [SalesApi]), home { framework: react }
 ```
+
+`dashboard` is their context half: one singleton query-time `projection` per aggregate, a row count plus a
+sum per numeric/money field, aggregated in SQL. `home` shows it as a row of totals.
 
 ### The scaffolded frame
 
-On the React/shadcn ui, `pages(of: …)` also writes the ui's `frame:`, so `unfold` ejects
+`pages(of: …)` also writes the ui's `frame:`, so `unfold` ejects
 it with the pages. The menu has a section per context, headed with its name, holding its aggregates' lists and its
 workflows (the index of workflows from several contexts sits under "Workflows"), then every page you wrote
 that has a route and no parameters. The banner holds the system's name, `OrgSwitch` when the ui's apis route
@@ -112,11 +95,10 @@ A `frame:` or a `component SessionMenu` you write yourself stands, and the macro
 page that declares `requires` is shown to a caller who passes it, as every `NavLink` is. `OrgSwitch` is
 left out when the backend reads the tenant from the path. A page whose name a primitive or component
 already has is linked by its route; when it is gated it gets no link and `loom.page-unlinked` names it.
-Another target keeps its generated shell.
 
-### `pages(of: [Api])` and `home` — pages built from the apis a ui calls
+### Which pages they write
 
-On the React/shadcn ui, `pages(of: [...])` takes apis. Every aggregate an api routes (the contexts of the
+`pages(of: [...])` takes apis. Every aggregate an api routes (the contexts of the
 subdomain its `has routes(of: S)` names, plus the context of each explicit route) gets its `area` with
 List, New and Detail. A workflow gets the form that starts it, and the list and detail of its instances
 when it keeps any; an api with explicit routes gives only the ones it lists. `home` writes the landing page at `/`: a card per list page of the ui, a row of
@@ -161,14 +143,7 @@ OperationForm(SalesApi.shipOrder, onResult: r => match r {
 ```
 
 Inside the record's `QueryView`, the form acts on that record and opens on its current values, as
-`OperationForm(data.ship)` does. The trigger stays disabled until the probe answers. The pages render what
-`scaffold` renders over the same subdomain, apart from that gate. The create form, the removal actions,
-the history section and the Home tiles keep their `scaffold` spelling. A
-frozen ui refuses the api calls (`loom.target-frozen-unsupported`).
-
-`scaffoldAggregate` and `scaffoldWorkflow` are the
-**leaves** — they don't invoke other macros.  Everything else is a
-composer that delegates via `invokeMacro`.
+`OperationForm(data.ship)` does. The trigger stays disabled until the probe answers.
 
 ### What the aggregate pages show by default
 
@@ -228,15 +203,15 @@ policy { read Ticket requires currentUser.role == agent }
   <%= if ((@current_user.role == "agent")) do %><.button phx-click={show_modal("ticket-op-assign-modal")} …>Assign</.button> … <% end %>
   ```
 
-- **Delete.** On React with `shadcn`, the Detail page of an aggregate with an
+- **Delete.** The Detail page of an aggregate with an
   unnamed `destroy` (written, or added by `has crud`) ends with a `DestroyForm`:
   it confirms, deletes and returns to the list, and a refused delete (a row
   still referenced) shows the refusal.  It follows the delete's `requires` like
   the operation buttons.  A soft-deletable aggregate has its delete as an
-  operation instead.  Frozen targets' scaffolds have no delete button.
+  operation instead.
 
   ```ddd
-  DestroyForm { of: Order, testid: "orders-destroy" }
+  DestroyForm { SalesApi.destroyOrder, testid: "orders-destroy" }
   ```
   ```tsx
   <Button onClick={() => { if (window.confirm(…)) void deleteOrder.mutateAsync(id ?? "")…; }} data-testid="orders-destroy">Delete Order</Button>
@@ -534,10 +509,9 @@ route GET "/projections/totals/{key}" send Ordering.GetTotals
 ```
 
 The history handler answers a page of the trail (`?page=2&pageSize=20`; 404 when
-the row is unreachable). In a context that a frozen backend hosts or a frozen ui
-reads, it returns `AuditEntry[]`, the whole trail, instead. The projection reads
+the row is unreachable). In a context that a frozen backend hosts, it returns `AuditEntry[]`, the whole trail, instead. The projection reads
 answer on the derived routes' wire: a page of the rows, each as `TotalsResponse`
-(the whole list, `Totals[]`, where a frozen target serves the context), and 404
+(the whole list, `Totals[]`, where a frozen backend serves the context), and 404
 for an absent key. A workflow's `List<W>Instances` is paged the same way. The key is typed as its declared id, so a malformed key answers
 422.
 
@@ -583,15 +557,11 @@ owns the slot.
 
 ### Composability
 
-Unfolding one level on `has scaffold(subdomains: [Sales])` reveals one
-`has scaffoldSubdomain(of: Sales)` per supplied subdomain.  Unfolding *that*
-reveals per-context composers, then per-aggregate / workflow
-leaves.  Users can drill into a single aggregate's scaffold without
-flattening the whole UI.
+Unfolding `has pages(of: [SalesApi])` writes every page out as source. A single page can be unfolded on
+its own: the macro stays, and its other pages with it.
 
-The leaves all delegate page-shape decisions to `pagesForAggregate`
-/ `pageForWorkflow` in `src/macros/stdlib/scaffold/_pages.ts`
-— so all the macros agree on what a "list page" looks like.
+The pages come from `pagesForAggregate` / `pageForWorkflow` in
+`src/macros/stdlib/scaffold/_pages.ts`.
 
 ### Overriding a scaffolded page
 

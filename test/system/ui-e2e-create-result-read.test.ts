@@ -52,7 +52,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
   }
   deployable api {
     platform: node
@@ -63,7 +63,7 @@ system Shop {
   }
   deployable web {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     ui: WebApp { SalesApi: api }
     port: 3000

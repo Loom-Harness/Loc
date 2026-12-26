@@ -1,12 +1,12 @@
-// Regression: a macro ref-list argument (`has scaffold(subdomains: [Sales])`)
-// names a `subdomain` declared in a *sibling* file.  Those refs are resolved
+// Regression: a macro ref-list argument (`has pages(of: [SalesApi])`)
+// names an `api` declared in a *sibling* file.  Those refs are resolved
 // by name during the pre-link expansion pass — they are NOT Langium
 // cross-references — so the default affected-doc computation never
 // re-validates the macro-host document when the sibling file later loads.
 //
-// Before the fix that left a stale "references unknown Subdomain" error on the
-// scaffold line of multi-file projects (e.g. the Acme ERP example, whose
-// `deploy.ddd` scaffolds subdomains declared in sales.ddd / inventory.ddd /
+// Before the fix that left a stale "references unknown Api" error on the
+// header line of multi-file projects (e.g. the Acme ERP example, whose
+// `deploy.ddd` builds pages over contexts declared in sales.ddd / inventory.ddd /
 // …) whenever the host was indexed before its siblings.
 //
 // The fix: the expander stays silent about unresolved refs (they may just not
@@ -23,9 +23,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import { diagText } from "../_helpers/diagnostics.js";
 
-const UNKNOWN_SUBDOMAIN = /references unknown Subdomain/;
+const UNKNOWN_API = /references unknown Api/;
 
-describe("cross-file scaffold ref-list resolution", () => {
+describe("cross-file macro ref-list resolution", () => {
   let dir: string;
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-xfile-scaffold-"));
@@ -51,20 +51,21 @@ describe("cross-file scaffold ref-list resolution", () => {
       (shared.workspace.LangiumDocuments.getDocument(uri(rel))?.diagnostics ?? [])
         .filter((d) => (d.severity ?? 4) <= 2 && match.test(diagText(d)))
         .map(diagText);
-    const macroErrors = (rel: string): string[] => errors(rel, UNKNOWN_SUBDOMAIN);
+    const macroErrors = (rel: string): string[] => errors(rel, UNKNOWN_API);
     return { open, remove, errors, macroErrors };
   }
 
   const SALES = `subdomain Sales {
-    context Orders { aggregate Order is optimisticallyConcurrent { name: string } }
-  }`;
+    context Orders has handlers { aggregate Order is optimisticallyConcurrent { name: string } }
+  }
+  api SalesApi has routes(of: Sales)`;
 
-  it("clears the scaffold error once the sibling subdomain file is indexed", async () => {
+  it("clears the error once the sibling file is indexed", async () => {
     const { open, macroErrors } = harness();
-    // Host opens FIRST — its only link to Sales is the (untracked) macro arg.
+    // Host opens FIRST — its only link to SalesApi is the (untracked) macro arg.
     await open(
       "main.ddd",
-      `import "./sales.ddd"\nsystem S { }\nui Web has scaffold(subdomains: [Sales]) { }\n`,
+      `import "./sales.ddd"\nsystem S { }\nui Web has pages(of: [SalesApi]) { }\n`,
     );
     expect(macroErrors("main.ddd")).toHaveLength(1);
 
@@ -73,9 +74,9 @@ describe("cross-file scaffold ref-list resolution", () => {
     expect(macroErrors("main.ddd")).toEqual([]);
   });
 
-  it("keeps erroring on a genuinely unknown subdomain after unrelated edits", async () => {
+  it("keeps erroring on a genuinely unknown api after unrelated edits", async () => {
     const { open, macroErrors } = harness();
-    await open("main.ddd", `system S { }\nui Web has scaffold(subdomains: [Typo]) { }\n`);
+    await open("main.ddd", `system S { }\nui Web has pages(of: [TypoApi]) { }\n`);
     expect(macroErrors("main.ddd")).toHaveLength(1);
 
     // An unrelated sibling appears — the bogus ref must NOT be silently hidden.
@@ -88,12 +89,12 @@ describe("cross-file scaffold ref-list resolution", () => {
     await open("sales.ddd", SALES);
     await open(
       "main.ddd",
-      `import "./sales.ddd"\nsystem S { }\nui Web has scaffold(subdomains: [Sales]) { }\n`,
+      `import "./sales.ddd"\nsystem S { }\nui Web has pages(of: [SalesApi]) { }\n`,
     );
-    // Clean to start with — Sales resolves.
+    // Clean to start with — SalesApi resolves.
     expect(macroErrors("main.ddd")).toEqual([]);
 
-    // Deleting the provider must re-validate the host (its refs tracked Sales's
+    // Deleting the provider must re-validate the host (its refs tracked its
     // document) and surface the now-dangling ref — not leave a stale green.
     await remove("sales.ddd");
     expect(macroErrors("main.ddd")).toHaveLength(1);

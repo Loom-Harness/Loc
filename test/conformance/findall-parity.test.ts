@@ -46,7 +46,7 @@ system S {
     }
   }
   api OrdersApi has routes(of: Sales)
-  ${ui ? "ui A has scaffold(subdomains: [Sales], api: [OrdersApi]) { }" : ""}
+  ${ui ? "ui A has pages(of: [OrdersApi]), home { }" : ""}
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d {

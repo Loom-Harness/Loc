@@ -36,7 +36,7 @@ export const TASK_TRACKER_DDD = `system TaskTracker {
     }
   }
 
-  ui Board has scaffold(subdomains: [Work]) {
+  ui Board has pages(of: [WorkApi]), home {
   }
 
   storage primary { type: postgres }
@@ -48,14 +48,14 @@ export const TASK_TRACKER_DDD = `system TaskTracker {
     contexts: [Work]
     dataSources: [workState]
     port: 3000
-  serves: WorkApi
+    serves: WorkApi
   }
 
   deployable board {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
-    ui: Board
+    ui: Board { WorkApi: api }
     port: 3001
   }
 }

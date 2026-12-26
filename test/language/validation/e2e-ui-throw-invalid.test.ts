@@ -41,13 +41,13 @@ const system = (target: string, body: string): string => `
       }
     }
 
-    ui WebApp has scaffold(subdomains: [D]) { }
+    ui WebApp has pages(of: [TechApi]), home { }
     api TechApi has routes(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
 
     deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: TechApi }
-    deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+    deployable webApp { platform: web design: shadcn, targets: api, ui: WebApp { TechApi: api }, port: 3001 }
 
     test e2e "probe" against ${target} {
 ${body}
@@ -71,7 +71,7 @@ const fullstack = (body: string): string => `
       }
     }
 
-    ui WebApp has scaffold(subdomains: [D]) { }
+    ui WebApp has pages(of: [TechApi]), home { }
     api TechApi has routes(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
@@ -81,7 +81,7 @@ const fullstack = (body: string): string => `
       design: coreComponents
       contexts: [C]
       dataSources: [cState]
-      ui: WebApp
+      ui: WebApp { TechApi: app }
       port: 4000
       serves: TechApi
     }

@@ -13,30 +13,14 @@
 //
 // WHAT IT PROVES that nothing else per-PR does.  `generated-elixir-vanilla-
 // build` proves the emitted Elixir COMPILES.  `behavioral-e2e-elixir` boots the
-// same app but drives the **api** half of the emitted suite over HTTP — it
-// never opens a browser, so every HEEx render arm is invisible to it.  The one
-// gate that does render LiveView (`phoenix-ui-e2e.yml`) is `push: main` /
-// `run-e2e`-label only, AND its emitted `smoke.spec.ts` only navigates each
-// param-less route and asserts the URL — a page that mounts and renders an
-// empty shell passes it.  So: a HEEx primitive arm can stop emitting a table
-// cell, a form input or a detail field and every per-PR gate stays green.
+// same app but drives the **api** half of the emitted suite over HTTP — it never
+// opens a browser.  LiveView renders no api call, so the pages are static, and
+// this leg runs:
 //
-// This leg closes that by running a REAL round-trip, twice over:
-//
-//   1. the EMITTED `<System>.ui.spec.ts` — what `src/system/ui-e2e-render.ts`
-//      lowers from the fixture's `test e2e` block, over the page objects
-//      `src/generator/elixir/page-objects-emit.ts` emits.  Until this leg
-//      existed that spec had never been executed on Phoenix, and it did not
-//      even resolve its own imports.
-//   2. `heex-ui-roundtrip.pw.ts` — the create → LIST → detail leg the `test
-//      e2e` DSL cannot yet spell (no "assert the row is in the list" verb).
-//   3. `heex-ui-auth.pw.ts` — the authorization legs: operation forms dispatch
-//      to the named op as the session principal (`requires`, `when`, `emit`),
-//      the detail page applies the read policy, and a workflow form runs as
-//      the principal.  Driven as three users, one per role, each signed
-//      in at the emulated provider's login page.
-//
-// All assert on RENDERED TEXT, so a 200 with an empty page fails.
+//   1. the EMITTED smoke spec: every route without parameters mounts;
+//   2. `heex-ui-shell.pw.ts` — the breadcrumb layout and the theme's web font;
+//   3. `heex-ui-auth.pw.ts` — a page's `requires`, as two users, one per role,
+//      each signed in at the emulated provider's login page.
 //
 // Runtime.  `mix` on PATH is used directly when present (CI provides it via
 // `erlef/setup-beam`); otherwise every mix step runs inside the pinned
@@ -110,9 +94,9 @@ const ROUNDTRIP_SPEC =
     ? join(HERE, "heex-i18n", "heex-i18n.pw.ts")
     : CASE === "shell"
       ? join(HERE, "heex-shell-landmarks.pw.ts")
-      : join(HERE, "heex-ui-roundtrip.pw.ts");
+      : join(HERE, "heex-ui-shell.pw.ts");
 const HAND_SPEC =
-  CASE === "i18n" ? "heex-i18n.spec.ts" : CASE === "shell" ? "heex-shell.spec.ts" : "heex-roundtrip.spec.ts";
+  CASE === "i18n" ? "heex-i18n.spec.ts" : CASE === "shell" ? "heex-shell.spec.ts" : "heex-shell-ui.spec.ts";
 const AUTH_SPEC = join(HERE, "heex-ui-auth.pw.ts");
 
 // Pinned to the same image the compile gate uses
@@ -351,7 +335,7 @@ async function main() {
     const useMix = hasMix();
     // The app signs its users in at the emulated provider: `demo` for the
     // emitted suite's global setup, and one user per role of the auth spec.
-    issuer = await startLoginIssuer({ demoRole: "admin", roles: ["adjuster", "viewer", "clerk"] });
+    issuer = await startLoginIssuer({ demoRole: "admin", roles: ["adjuster", "viewer"] });
     const signIn = {
       ...issuer.env,
       OIDC_REDIRECT_URI: `http://127.0.0.1:${PORT}/api/auth/callback`,
@@ -426,8 +410,7 @@ async function main() {
     // The hand-written list leg, alongside the emitted spec.  Renamed on the
     // way in so the repo's own vitest run never discovers it.
     copyFileSync(ROUNDTRIP_SPEC, join(e2eDir, HAND_SPEC));
-    // The authorization legs: named-op dispatch, the `when` gate, the read
-    // gate and the workflow principal, each signed in as its role's user.
+    // The page gate, each caller signed in as its role's user.
     if (CASE === "ui") copyFileSync(AUTH_SPEC, join(e2eDir, "heex-auth.spec.ts"));
 
     // The generated LiveView suite has no sign-in of its own, so this leg gives
@@ -457,9 +440,7 @@ async function main() {
     const reportFile = join(WORK, "report.json");
     rmSync(reportFile, { force: true });
     await new Promise((res) => {
-      // --workers=1: both specs write to the SAME database, and the round-trip
-      // spec asserts a row DELTA on the list.  Parallel workers would make that
-      // delta depend on interleaving.
+      // --workers=1: one Phoenix dev server compiles assets on first request.
       // The i18n case runs only its own spec: the emitted smoke spec is the
       // `ui` case's concern, and its routes carry no locale.
       const only = CASE === "ui" ? [] : [HAND_SPEC];

@@ -27,12 +27,11 @@
 // shape; draining them needs its own pass.
 
 import { describe, expect, it } from "vitest";
-import { forReferencePair } from "../../_helpers/api-reads.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
-/** One model that puts each hazard on a page: a grouped projection behind a
- *  `Chart` (the JSX-brace one), a `SelectField` with string-literal options
+/** One model that puts each hazard on a page: on the reference pair a grouped
+ *  projection behind a `Chart` (the JSX-brace one), on every pack a `SelectField` with string-literal options
  *  (the attribute-quote one), and an `Image` with a runtime url (the
  *  asset-transform one). */
 const src = (frontend: string, design: string) =>
@@ -62,7 +61,7 @@ system Wellformed {
       route: "/"
       state { vis: string = "" }
       body: Stack {
-        Chart { kind: "bar", of: CApi.ByVisibility, x: r => r.visibility, y: r => r.productCount },
+        ${design === "shadcn" ? 'Chart { kind: "bar", of: CApi.listByVisibility(), x: r => r.visibility, y: r => r.productCount },' : ""}
         SelectField { "Visibility", bind: vis, options: ["Private", "Internal", "Public"] },
         Image { "/logo.png", alt: "Logo" },
         Icon { name: "check", label: "Done" }
@@ -78,9 +77,9 @@ system Wellformed {
 
 /** Through `generateSystemFiles`, not the orchestrator directly: the helper
  *  runs phases (1), (4) and (7) over the fixture first, so this gate can never
- *  assert on output the product would have refused (the M-T9.35 ratchet). */
+ *  assert on output the product would have refused. */
 async function emit(frontend: string, design: string): Promise<Map<string, string>> {
-  return generateSystemFiles(forReferencePair(src(frontend, design)));
+  return generateSystemFiles(src(frontend, design));
 }
 
 /** Files of the FRONTEND deployable only (`w/…`).  Scanning the whole emitted

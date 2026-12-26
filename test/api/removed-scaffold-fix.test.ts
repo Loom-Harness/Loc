@@ -1,4 +1,4 @@
-// `has scaffold(…)` on a ui whose pages call apis is refused with the line to write
+// `has scaffold(…)` is refused with the line to write
 // instead, and the quick fix writes it: applying it leaves a model that validates clean.
 
 import { describe, expect, it } from "vitest";
@@ -93,15 +93,15 @@ describe(CODE, () => {
     expect(d?.fixHint).toBeUndefined();
   });
 
-  it("leaves a ui a frozen target renders alone", async () => {
+  it("refuses it on a frozen target as well", async () => {
     const src = model(APIS, "scaffold(subdomains: [Sales, Stock], api: [SalesApi, StockApi])");
-    expect(await refusal(src.replace("design: shadcn", "design: mantine"))).toEqual([]);
+    expect(await refusal(src.replace("design: shadcn", "design: mantine"))).toHaveLength(1);
     expect(
       await refusal(
         src
           .replace("framework: react", "framework: vue")
           .replace("design: shadcn", "design: vuetify"),
       ),
-    ).toEqual([]);
+    ).toHaveLength(1);
   });
 });

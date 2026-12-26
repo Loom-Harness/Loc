@@ -1,0 +1,54 @@
+// The OIDC login shell on the frontends that render no api call.
+//
+// `auth: ui` plus an `auth { oidc }` system over static pages: every route
+// renders the Sign in screen until a session exists.  The emitted smoke spec
+// signs in once in its global setup (the IdP's login form, user `demo`) and
+// asserts that the app's session probe answered a principal on every route.
+// `oidc-login-ui.ddd` is the React twin with data pages; `__FRONTEND__`,
+// `__FRAMEWORK__` and `__DESIGN__` are filled per case
+// (test/behavioral/frontend-fixture.mjs).
+system OidcLoginShell {
+  user { id: string  role: string }
+  auth {
+    enforcement: opt
+    oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
+    sessions: cookie
+    claims: { role: "realm_access.roles" }
+  }
+  subdomain Sales {
+    context Customers has handlers {
+      aggregate Customer has crud {
+        name: string
+        derived display: string = name
+      }
+    }
+  }
+  api SalesApi has routes(of: Sales)
+  storage primary { type: postgres }
+  resource customerState { for: Customers, kind: state, use: primary }
+  ui Shop {
+    __FRAMEWORK__
+    page Home { route: "/" body: Heading { "Shop", level: 1 } }
+    page About { route: "/about" body: Text { "About the shop" } }
+  }
+  deployable api {
+    platform: node
+    contexts: [Customers]
+    dataSources: [customerState]
+    serves: SalesApi
+    port: 3000
+    auth: required
+  }
+  deployable web {
+    platform: __FRONTEND__
+    design: __DESIGN__
+    targets: api
+    ui: Shop
+    port: 3001
+    auth: ui
+  }
+}
+
+language Domain {
+  term Customer { plural: Customers }
+}

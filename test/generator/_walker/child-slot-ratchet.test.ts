@@ -251,7 +251,8 @@ describe("the default is load-bearing end to end", () => {
         framework: ${framework}
         page Listing {
           route: "/orders"
-          body: QueryView { of: SalesApi.Order.all, data: rows => Stack { ${body} } }
+          state { codes: string[] = ["a", "b"] }
+          body: Stack { ${body} }
         }
       }
       deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
@@ -259,7 +260,7 @@ describe("the default is load-bearing end to end", () => {
     }
   `);
 
-  const FOR = `For { each: rows, o => Text { o.code } }`;
+  const FOR = `For { each: codes, o => Text { o } }`;
 
   async function dart(body: string): Promise<string> {
     const files = await generateSystemFiles(sys("flutter", body));
@@ -279,17 +280,17 @@ describe("the default is load-bearing end to end", () => {
     it(`flutter: a \`For\` in an un-annotated ${name} slot is wrapped, not spread`, async () => {
       const out = await dart(body);
       expect(out).toContain(
-        "child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[...orderAll.items.map((o) =>",
+        "child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[...state.codes.map((o) =>",
       );
       // Measured on the reverted fix (see the PR body's mutation proof): with
       // the default back at `"children"` the spread reaches a slot that takes
       // one Widget, and the Flutter emitter — seeing something that is not a
       // widget expression — routes it down the TEXT path, emitting
-      // `Text('...orderAll.items.map((o) => Text('${o.code}'))')`: nested
+      // `Text('...state.codes.map((o) => Text('${o}'))')`: nested
       // unescaped quotes, which is a Dart parse error carrying a `For` that
       // renders nothing.  A quote (or a `(`) immediately before the spread is
       // that shape; a `<Widget>[` before it is the legal one.
-      expect(out).not.toMatch(/['"]\.\.\.orderAll/);
+      expect(out).not.toMatch(/['"]\.\.\.state\.codes/);
     }, 120_000);
   }
 });

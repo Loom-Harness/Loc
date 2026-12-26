@@ -8,7 +8,7 @@ system Desk {
   resource st { for: Work, kind: state, use: db }
   api OpsApi has routes(of: Ops)
   deployable api { platform: node contexts: [Work] serves: OpsApi dataSources: [st] port: 8080 auth: required }
-  ui WebApp has scaffold(subdomains: [Ops]) {
+  ui WebApp {
     framework: flutter
     page Reports { route: "/reports" body: Heading { "Reports" } }
   }

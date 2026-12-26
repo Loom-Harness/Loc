@@ -1,26 +1,22 @@
 // ---------------------------------------------------------------------------
-// IdLink over an OPTIONAL reference — cross-frontend null-guard gate (M-T1.33,
-// audit #2864 finding T4).
+// IdLink over an OPTIONAL reference — cross-frontend null-guard gate.
 //
 // `lastKnownLocation: Location id?` is ordinary domain modelling — "we don't
 // know where the cargo is yet" — and the wire ships `null` for it.  Every pack
-// builds the reference link by CONCATENATING that value into a route, and
-// unguarded the six frontends failed six ways, two of them fatally: vue-tsc
-// rejected `:title="row.lastKnownLocation"` with TS2345 and Fable rejected
-// `("/locations/" + <string option>)`, while react/svelte/angular/flutter
-// compiled and linked to the literal path `/locations/null`.
+// builds the reference link by CONCATENATING that value into a route, so an
+// unguarded one either fails the frontend's type check or links to the literal
+// path `/locations/null`.
 //
-// The guard is one decision applied six ways: an ABSENT reference renders a
-// plain em dash and NO link — the placeholder `FileLink` already established
-// for an unset `File?`.  This proves it renders on every frontend, in BOTH
-// scaffolded positions (the list cell and the detail row), and — just as
-// important — that a REQUIRED reference is still emitted with no guard at all.
+// The guard is one decision applied per target: an ABSENT reference renders a
+// plain em dash and NO link — the placeholder `FileLink` uses for an unset
+// `File?`.  This proves it renders on the JS/markup frontends, in BOTH
+// positions (a table cell and a record's own field), and — just as important —
+// that a REQUIRED reference is still emitted with no guard at all.
 //
-// The two halves of the resolution both have to work for this to pass, and each
-// was independently broken: a cell walk has to know which aggregate its row is
-// (`extendRowScope`), and that lookup has to see through the `rows.items` of a
-// server-paged list (`cellRowAggregate`).  The detail-page assertions pass with
-// neither, so the LIST assertions are the ones that hold those two honest.
+// A cell walk has to know which aggregate its row is (`extendRowScope`), and on
+// a server-paged list that lookup has to see through `rows.items`
+// (`cellRowAggregate`).  React's pages are scaffolded from the api, so its LIST
+// assertion holds both; the other frontends show records handed to a component.
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
@@ -28,16 +24,13 @@ import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
+import { recordMarkup } from "./record-markup.js";
 
-/** The static-bundle frameworks render on `platform: web`, named by the ui's
- *  `framework:`; feliz and flutter are their own platforms. */
-const isWeb = (framework: string): boolean => framework !== "feliz" && framework !== "flutter";
-
-/** A scaffolded aggregate carrying BOTH an optional cross-aggregate reference
+/** An aggregate carrying BOTH an optional cross-aggregate reference
  *  (`lastKnownLocation`) and a required one (`origin`) to the same target
  *  aggregate — so the guard and its absence are proved off one generation, and
  *  a fix that guarded everything indiscriminately would fail too. */
-const scaffoldReferenceSystem = (framework: string): string =>
+const referenceSystem = (framework: string): string =>
   bindUiApis(`
   system Freight {
     subdomain Ops {
@@ -54,7 +47,15 @@ const scaffoldReferenceSystem = (framework: string): string =>
         }
       }
     }
-    ui Web has scaffold(subdomains: [Ops], api: [OpsApi]) { ${isWeb(framework) ? `framework: ${framework}` : ""} }
+    ui Web ${
+      framework === "react"
+        ? "has pages(of: [OpsApi]), home { framework: react }"
+        : `{ framework: ${framework} ${recordMarkup(framework, "Cargo", {
+            columns: `Column { "Last seen", o => IdLink { o.lastKnownLocation, of: Location } },
+              Column { "Origin", o => IdLink { o.origin, of: Location } }`,
+            record: "IdLink { entry.lastKnownLocation, of: Location }",
+          })} }`
+    }
     api OpsApi has routes(of: Ops)
     storage primary { type: postgres }
     resource opsState { for: Booking, kind: state, use: primary }
@@ -62,7 +63,7 @@ const scaffoldReferenceSystem = (framework: string): string =>
       platform: node, contexts: [Booking], dataSources: [opsState],
       serves: OpsApi, port: 4300
     }
-    deployable web { platform: ${isWeb(framework) ? "web" : framework}${designClauseFor(framework)}, targets: api, hosts: Web }
+    deployable web { platform: web${designClauseFor(framework)}, targets: api, hosts: Web }
   }
 `);
 
@@ -74,54 +75,53 @@ function allFiles(files: Map<string, string>): string {
 }
 
 const generate = async (framework: string): Promise<string> =>
-  allFiles(await generateSystemFiles(withPlurals(scaffoldReferenceSystem(framework))));
+  allFiles(await generateSystemFiles(withPlurals(referenceSystem(framework))));
 
 describe("IdLink — the JS/markup frontends guard an optional reference on truthiness", () => {
   // All four narrow the tested expression inside the true arm, so the link
   // renders over the ORIGINAL expression and only the split spelling differs.
   //
   // `listGuard` is the assertion that catches a row whose aggregate never
-  // resolved: it reads the LIST cell, where the row is a rebound accessor param
-  // over a server-paged `rows.items`.  `detailGuard` reads the detail page,
-  // which resolves through a different path (`tryDetectApiHook`) and would keep
-  // passing on its own.
+  // resolved: it reads the table cell, where the row is a rebound accessor
+  // param.  `recordGuard` reads one record's own field, which resolves through a
+  // different path and would keep passing on its own.
   const JSX_FAMILY: ReadonlyArray<{
     target: string;
     listGuard: RegExp;
-    detailGuard: RegExp;
+    recordGuard: RegExp;
     absent: string;
   }> = [
     {
       target: "react",
       listGuard: /\{row\.lastKnownLocation \? \(/,
-      detailGuard: /\{cargo\.data\.lastKnownLocation \? \(/,
+      recordGuard: /\{cargo\.data\.lastKnownLocation \? \(/,
       absent: "<span>—</span>",
     },
     {
       target: "svelte",
       listGuard: /\{#if row\.lastKnownLocation\}/,
-      detailGuard: /\{#if cargo\.data\.lastKnownLocation\}/,
+      recordGuard: /\{#if entry\.lastKnownLocation\}/,
       absent: "<span>—</span>",
     },
     {
       target: "vue",
       listGuard: /<template v-if='row\.lastKnownLocation'>/,
-      detailGuard: /<template v-if='cargo\.data\.lastKnownLocation'>/,
+      recordGuard: /<template v-if='entry\.lastKnownLocation'>/,
       absent: "<span>—</span>",
     },
     {
       target: "angular",
       listGuard: /@if \(row\.lastKnownLocation\) \{/,
-      detailGuard: /@if \(cargo\.data\(\)!\.lastKnownLocation\) \{/,
+      recordGuard: /@if \(entry\.lastKnownLocation\) \{/,
       absent: "<span>—</span>",
     },
   ];
 
-  for (const { target, listGuard, detailGuard, absent } of JSX_FAMILY) {
+  for (const { target, listGuard, recordGuard, absent } of JSX_FAMILY) {
     it(`${target}: the optional reference links only when present, else an em dash`, async () => {
       const out = await generate(target);
       expect(out).toMatch(listGuard);
-      expect(out).toMatch(detailGuard);
+      expect(out).toMatch(recordGuard);
       expect(out).toContain(absent);
     });
 

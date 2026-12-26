@@ -1,47 +1,22 @@
-// Flutter `Table` control gate (M-T1.1) — copied into the CI scaffold-parity
-// project by `generated-flutter-build.yml`, NOT emitted into user projects.
+// Flutter `Table` control gate — copied into the CI scaffold-parity project by
+// `generated-flutter-build.yml`, NOT emitted into user projects.
 //
-// Does the scaffolded Table's sort header and pager actually DRIVE the page
-// state that the server-paged read is keyed by?  The provider is a Riverpod
-// `.family` keyed by `(page, pageSize, sort, dir)`, so a control that moves
-// that state re-keys the provider and refetches — server-driven, the same
-// rationale as the Phoenix/LiveView leg.  A control that RENDERS and a control
-// that WORKS look identical in a built bundle; only this tells them apart.
+// Does the Table's sort header and pager actually DRIVE the page state they are
+// bound to?  A control that RENDERS and a control that WORKS look identical in a
+// built bundle; only this tells them apart.
 //
 // Flutter web renders to CANVAS, so the Playwright DOM smoke that proves the
 // Feliz leg is not available here.  A widget test is: it pumps the real
 // generated page, taps the real generated controls and reads the real generated
-// Notifier.  The read provider is overridden so the test observes the CONTROLS,
-// not the network.
+// Notifier.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:app/pages/product_list_page.dart';
-import 'package:app/providers.dart';
-import 'package:app/models.dart';
 
 void main() {
-  testWidgets('sort header and pager drive the query state', (tester) async {
-    final container = ProviderContainer(overrides: [
-      productsProvider.overrideWith(
-        // `AppPage` carries the whole page-metadata half of the envelope, not
-        // just the count the pager needs — a member it doesn't decode is one the
-        // DSL can't reach (M-T1.3 Defect B).  All five are required for the same
-        // reason: a construction site that omits a count would report a wrong
-        // one silently.
-        (ref, query) async => const AppPage<Product>(
-          // `price` is a `money` field, which is the WIRE STRING in Dart
-          // (`'1.0000'` — the fixed-scale decimal every backend serves), not a
-          // number: money is `NUMERIC(19,4)` and a Dart `double` cannot hold
-          // that range exactly (M-T1.21).
-          items: <Product>[Product(id: 'p1', name: 'alpha', price: '1.0000', rowVersion: 1)],
-          page: 1,
-          pageSize: 1,
-          total: 5,
-          totalPages: 5,
-        ),
-      ),
-    ]);
+  testWidgets('sort header and pager drive the page state', (tester) async {
+    final container = ProviderContainer();
     addTearDown(container.dispose);
 
     await tester.pumpWidget(UncontrolledProviderScope(
@@ -50,6 +25,10 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    // The table shows once the page holds rows.
+    await tester.tap(find.text('Load'));
+    await tester.pumpAndSettle();
+    expect(find.text('alpha'), findsOneWidget);
     expect(container.read(productListProvider).pageNum, 1);
     expect(container.read(productListProvider).sortKey, '');
 

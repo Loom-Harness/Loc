@@ -23,12 +23,14 @@ import { NodeFileSystem } from "langium/node";
 import { describe, expect, it, vi } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { loadProject } from "../../../src/language/project-loader.js";
+import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { parseString } from "../../_helpers/parse.js";
 
 /** A page body with `${body}` spliced in as the `Stack`'s middle child.  The
  *  surrounding declarations are all valid, so every diagnostic a test sees is
  *  attributable to the splice. */
-const pageWith = (body: string) => `system S {
+const pageWith = (body: string) =>
+  bindUiApis(`system S {
   subdomain Sub { context C has handlers {
     aggregate Task is optimisticallyConcurrent, has crud { title: string }
   } }
@@ -46,8 +48,8 @@ const pageWith = (body: string) => `system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
 }
-  deployable web { platform: web, targets: api, ui: WebApp, port: 3001, design: mantine }
-}`;
+  deployable web { platform: web, targets: api, ui: WebApp, port: 3001, design: shadcn }
+}`);
 
 /** 1-based line of the first `needle` occurrence — the position a human would
  *  point at when asked "where is the mistake". */
@@ -94,7 +96,7 @@ describe("F4 — a broken parse is not spoken over", () => {
     // that parses must still be fully checked, or F4's fix would be a mute
     // button.
     const { errors } = await parseString(`
-      context X {
+      context X has handlers {
         aggregate Foo { name: string  age: int  derived bad: bool = name == age }
       }
     `);
@@ -130,7 +132,7 @@ describe("F3 — a builder-call body reports inside the body", () => {
     // not one must keep its own position rather than being dragged into some
     // unrelated block.
     const source = `
-      context X {
+      context X has handlers {
         aggregate Foo { name: string = = }
       }`;
     const { errors } = await parseString(source);
@@ -143,7 +145,7 @@ describe("F6 — an alternation names what was meant, not every path", () => {
     // A design pack is a registry-checked name, not a closed keyword set
     // (D-REGISTRY-NAMES): the typo parses and the validator names the pack.
     const { errors } = await parseString(
-      pageWith(`Text { "x" }`).replace("design: mantine", "design: mantinee"),
+      pageWith(`Text { "x" }`).replace("design: shadcn", "design: mantinee"),
     );
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(/Design pack 'mantinee'.* Did you mean 'mantine'\?/);
@@ -228,8 +230,8 @@ describe("F10 — no ComputedScopes warning on an unresolved reference", () => {
     // gate written against it would pass with the fix reverted.
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-f10-"));
     const file = path.join(dir, "main.ddd");
-    // `str` is not a type.  The `scaffold` macro's ref-list argument
-    // (`subdomains: [Sub]`) is resolved by the expander at
+    // `str` is not a type.  The `pages` macro's ref-list argument
+    // (`of: [SubApi]`) is resolved by the expander at
     // `DocumentState.IndexedContent` — before scope computation — so a
     // document carrying ANY unresolved reference makes the linker warn, once
     // per probe.
@@ -239,12 +241,13 @@ describe("F10 — no ComputedScopes warning on an unresolved reference", () => {
          subdomain Sub { context C has handlers {
            aggregate Task is optimisticallyConcurrent, has crud { title: str }
          } }
-         ui WebApp has scaffold(subdomains: [Sub]) { }
+         api SubApi has routes(of: Sub)
+         ui WebApp has pages(of: [SubApi]), home { }
          storage pg { type: postgres }
          resource st { for: C, kind: state, use: pg }
          deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
 }
-         deployable web { platform: web, targets: api, ui: WebApp, port: 3001, design: mantine }
+         deployable web { platform: web, targets: api, ui: WebApp { SubApi: api }, port: 3001, design: shadcn }
        }`,
     );
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

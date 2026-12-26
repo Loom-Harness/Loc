@@ -296,9 +296,10 @@ describe("--from-playwright adapter", () => {
       requirement R-001 { type: UserStory  title: "A widget can be created in the UI" }
       system VerifyProbe {
         subdomain Core { context Core has handlers { aggregate Widget { operation touch() {} } } }
-        ui WebApp has scaffold(subdomains: [Core]) {}
-        deployable api    { platform: node   contexts: [Core]  serves: none }
-        deployable webApp { platform: web design: mantine  targets: api  ui: WebApp }
+        api CoreApi has routes(of: Core)
+        ui WebApp has pages(of: [CoreApi]), home {}
+        deployable api    { platform: node   contexts: [Core]  serves: CoreApi }
+        deployable webApp { platform: web design: shadcn  targets: api  ui: WebApp { CoreApi: api } }
         test e2e "creates a widget in the UI" against webApp verifies TC-001 { expect(1 + 1).toBe(2) }
       }
       testCase TC-001 verifies R-001 { covers [ Core.Core.Widget.touch ] }

@@ -1,109 +1,164 @@
 // Auto-generated.  Do not edit by hand.
-import { useParams, Link as RouterLink } from "react-router";
+import { useState } from "react";
+import { useParams, useNavigate, Link as RouterLink } from "react-router";
 import { CustomerResponse, UpdateCustomerRequest, type UpdateCustomerFormState, useUpdateCustomer } from "../../api/customer";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
-import { fieldErrorText } from "../../lib/field-error";
 import { FormFailure } from "../../lib/form-failure";
 import { KeyValueRow } from "../../lib/format";
+import { showRefusalToast } from "../../lib/refusal-toast";
 import { zodResolver } from "../../lib/zod-resolver";
-import { Alert, Anchor, Breadcrumbs, Button, Card, Group, Skeleton, Stack, Text, TextInput, Title } from "@mantine/core";
-import { modals } from "@mantine/modals";
-import { notifications } from "@mantine/notifications";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Controller, useForm } from "react-hook-form";
+import { toast as sonnerToast } from "sonner";
 import { useCustomerById } from "../../api/customer";
-function openUpdateModal(mut: ReturnType<typeof useUpdateCustomer>, record: CustomerResponse): void {
-  modals.open({
-    title: t("Customers.Customer.op.update", "Update"),
-    closeButtonProps: { "aria-label": t("chrome.close", "Close") },
-    children: <UpdateForm mut={mut} record={record} onClose={() => modals.closeAll()} />,
-  });
-}
-
-function UpdateForm({ mut, record, onClose }: { mut: ReturnType<typeof useUpdateCustomer>; record: CustomerResponse; onClose: () => void }) {
-  const { register, handleSubmit, setError, control, formState: { errors } } = useForm<UpdateCustomerFormState, unknown, UpdateCustomerRequest>({
+import { useDeleteCustomer } from "../../api/customer";
+function UpdateCustomerDialog({ mutation, record }: { mutation: ReturnType<typeof useUpdateCustomer>; record: CustomerResponse }) {
+  const [open, setOpen] = useState(false);
+  const form = useForm<UpdateCustomerFormState, unknown, UpdateCustomerRequest>({
     resolver: zodResolver(UpdateCustomerRequest),
     defaultValues: { username: record.username, email: record.email, age: record.age },
   });
   return (
-    <form
-      data-testid="customers-op-update-form"
-      onSubmit={handleSubmit(async (values) => {
-        try {
-          await mut.mutateAsync(values);
-          notifications.show({ color: "green", message: t("chrome.operationSucceeded.update", "Update succeeded") });
-          onClose();
-        } catch (e) {
-          applyServerErrors({ error: e, setError, fieldMap: {} as const });
-        }
-      })}
-    >
-      <Stack>
-        <TextInput label={ t("Customers.Customer.field.username", "Username") } {...register("username")} data-testid="customers-op-update-input-username" error={fieldErrorText(errors.username)} />
-
-        <TextInput label={ t("Customers.Customer.field.email", "Email") } {...register("email")} data-testid="customers-op-update-input-email" error={fieldErrorText(errors.email)} />
-
-        <Controller
-          control={control}
-          name="age"
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="default" data-testid="customers-op-update">{t("Customers.Customer.op.update", "Update")}</Button>
+      </DialogTrigger>
+      <DialogContent data-testid="customers-op-update-form" closeLabel={ t("chrome.close", "Close") }>
+        <DialogHeader>
+          <DialogTitle>{t("Customers.Customer.op.update", "Update")}</DialogTitle>
+        </DialogHeader>
+        <Form {...form}>
+          <form
+            onSubmit={form.handleSubmit(async (values) => {
+              try {
+                await mutation.mutateAsync(values);
+                sonnerToast.success(t("chrome.operationDone", "Done"));
+                setOpen(false);
+              } catch (e) {
+                applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
+              }
+            })}
+          >
+            <div className="flex flex-col gap-4">
+              <FormField
+          control={form.control}
+          name="username"
           render={({ field }) => (
-            <TextInput label={ t("Customers.Customer.field.age", "Age") } data-testid="customers-op-update-input-age" inputMode="numeric" value={field.value == null ? "" : String(field.value)} onChange={(e) => field.onChange(e.currentTarget.value)} onBlur={field.onBlur} error={fieldErrorText(errors.age)} />
+            <FormItem>
+              <FormLabel>{ t("Customers.Customer.field.username", "Username") }</FormLabel>
+              <FormControl>
+                <Input data-testid="customers-op-update-input-username" {...field} value={(field.value as string) ?? ""} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
           )}
         />
 
-        <FormFailure error={errors.root?.submit} testid="customers-op-update-error" />
-        <Group justify="flex-end" gap="xs" mt="md">
-          <Button variant="default" onClick={onClose}>{t("chrome.cancel", "Cancel")}</Button>
-          <Button type="submit" loading={mut.isPending} data-testid="customers-op-update-submit">{t("Customers.Customer.op.update", "Update")}</Button>
-        </Group>
-      </Stack>
-    </form>
+              <FormField
+          control={form.control}
+          name="email"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{ t("Customers.Customer.field.email", "Email") }</FormLabel>
+              <FormControl>
+                <Input data-testid="customers-op-update-input-email" {...field} value={(field.value as string) ?? ""} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+              <FormField
+          control={form.control}
+          name="age"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{ t("Customers.Customer.field.age", "Age") }</FormLabel>
+              <FormControl>
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  data-testid="customers-op-update-input-age"
+                  value={field.value == null ? "" : String(field.value)}
+                  onChange={(e) => field.onChange(e.target.value)}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                  name={field.name}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+              <FormFailure error={form.formState.errors.root?.submit} testid="customers-op-update-error" />
+              <div className="mt-4 flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("chrome.cancel", "Cancel")}</Button>
+                <Button type="submit" disabled={mutation.isPending} data-testid="customers-op-update-submit">{t("Customers.Customer.op.update", "Update")}</Button>
+              </div>
+            </div>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 export default function CustomerDetail() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const customer = useCustomerById(id);
+  const deleteCustomer = useDeleteCustomer();
   const update = useUpdateCustomer(id ?? "");
   return (
-    <Stack gap="md" data-testid="customers-detail">
-      <Breadcrumbs>
-        <Anchor component={RouterLink} to="/">{t("WebApp.page.Detail.anchor.n0mxf2", "Home")}</Anchor>
-        <Anchor component={RouterLink} to="/customers">{t("Customers.Customer.name.other", "Customers")}</Anchor>
-        <Text>{t("WebApp.page.Detail.text.ei31dg", "Detail")}</Text>
-      </Breadcrumbs>
-      <Title order={2}>{t("WebApp.page.Detail.heading.hw9b7u", "Customer detail")}</Title>
+    <div className="flex flex-col gap-4" data-testid="customers-detail">
+      <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
+        <RouterLink to="/" className="text-primary hover:underline">{t("WebApp.page.Detail.anchor.n0mxf2", "Home")}</RouterLink>
+    
+        <RouterLink to="/customers" className="text-primary hover:underline">{t("Customers.Customer.name.other", "Customers")}</RouterLink>
+    
+        <p className="text-sm leading-relaxed">{t("WebApp.page.Detail.text.ei31dg", "Detail")}</p>
+      </nav>
+      <h2 className="text-2xl font-semibold tracking-tight">{t("WebApp.page.Detail.heading.hw9b7u", "Customer detail")}</h2>
       <>
         { customer.isLoading && (
-          <Stack gap="xs" aria-hidden="true">
+          <div className="flex flex-col gap-2" aria-hidden="true">
     { Array.from({ length: 3 }).map((_, i) => (
-    <Skeleton key={i} height={ 28 } radius="sm" />
+    <Skeleton key={i} className="h-7 rounded-sm" />
     )) }
-    </Stack>
+    </div>
         ) }
         { customer.isError && (
-          <Alert color="red" variant="light">{t("WebApp.page.Detail.alert.lz0k2j", "Couldn't load customer")}</Alert>
+          <Alert variant="destructive"><AlertDescription>{t("WebApp.page.Detail.alert.lz0k2j", "Couldn't load customer")}</AlertDescription></Alert>
         ) }
         { !customer.isLoading && !customer.isError && !customer.data && (
-          <Alert color="yellow" variant="light">{t("WebApp.page.Detail.alert.lf0b2h", "No customer matches that id.")}</Alert>
+          <Alert variant="default"><AlertDescription>{t("WebApp.page.Detail.alert.lf0b2h", "No customer matches that id.")}</AlertDescription></Alert>
         ) }
         { customer.data && (
-          <Stack gap="md">
-            <Card withBorder padding="md">
-              <Stack gap="md">
-                <KeyValueRow label={t("Customers.Customer.field.username", "Username")} data-testid="customers-detail-username"><Text>{customer.data.username}</Text></KeyValueRow>
-                <KeyValueRow label={t("Customers.Customer.field.email", "Email")} data-testid="customers-detail-email"><Text>{customer.data.email}</Text></KeyValueRow>
-                <KeyValueRow label={t("Customers.Customer.field.age", "Age")} data-testid="customers-detail-age"><Text>{customer.data.age}</Text></KeyValueRow>
-                <KeyValueRow label={t("Customers.Customer.field.display", "Display")} data-testid="customers-detail-display"><Text>{customer.data.display}</Text></KeyValueRow>
-              </Stack>
+          <div className="flex flex-col gap-4">
+            <Card>
+              <CardContent><div className="flex flex-col gap-4">
+                <KeyValueRow label={t("Customers.Customer.field.username", "Username")} data-testid="customers-detail-username"><p className="text-sm leading-relaxed">{customer.data.username}</p></KeyValueRow>
+                <KeyValueRow label={t("Customers.Customer.field.email", "Email")} data-testid="customers-detail-email"><p className="text-sm leading-relaxed">{customer.data.email}</p></KeyValueRow>
+                <KeyValueRow label={t("Customers.Customer.field.age", "Age")} data-testid="customers-detail-age"><p className="text-sm leading-relaxed">{customer.data.age}</p></KeyValueRow>
+                <KeyValueRow label={t("Customers.Customer.field.display", "Display")} data-testid="customers-detail-display"><p className="text-sm leading-relaxed">{customer.data.display}</p></KeyValueRow>
+              </div></CardContent>
             </Card>
-            <Group gap="xs">
-              <Button variant="filled" onClick={() => openUpdateModal(update, customer.data!)} data-testid="customers-op-update">{t("Customers.Customer.op.update", "Update")}</Button>
+            <div className="flex flex-row items-center gap-2">
+              <UpdateCustomerDialog mutation={ update } record={ customer.data! } />
     
-            </Group>
-          </Stack>
+            </div>
+            <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Customer", "Delete this customer?"))) void deleteCustomer.mutateAsync(id ?? "").then(() => { navigate("/customers"); }, showRefusalToast); }} data-testid="customers-destroy">{t("chrome.deleteEntity.Customer", "Delete Customer")}</Button>
+          </div>
         ) }
       </>
-    </Stack>
+    </div>
   );
 }

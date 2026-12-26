@@ -1,8 +1,7 @@
-// Feliz runtime smoke — drives the previewed CRUD showcase bundle in headless
-// Chromium.  Proves the emitted app actually RUNS (MVU loop + routing + the wire
-// layer's Remote state), not just compiles.  Pure client-side (no backend), so
-// the QueryView settles on its error/empty branch — that itself proves the
-// Cmd/decoder path executed.
+// Feliz runtime smoke — drives the previewed showcase bundle in headless
+// Chromium.  Proves the emitted app actually RUNS (MVU loop + derived values +
+// store persistence + routing + controlled inputs), not just compiles.  Pure
+// client-side: every page renders page state and names no api.
 import { chromium } from "playwright";
 
 const URL = process.env.SMOKE_URL ?? "http://localhost:4173/";
@@ -27,13 +26,13 @@ async function main() {
   await page.getByRole("button", { name: "+" }).click();
   await page.getByText("Clicks: 2").waitFor();
 
-  // 2b. Page-level `derived` (M-T1.20) — a pure function of `state`, hoisted as
-  // an F# `let` above the body and RECOMPUTED on every render.  Neither `dotnet
-  // fable` nor `vite build` can see this: before the fix the body read lowered
-  // to a `(* ref: doubled *)` comment, which compiles green and renders NOTHING.
+  // 2b. Page-level `derived` — a pure function of `state`, hoisted as an F# `let`
+  // above the body and RECOMPUTED on every render.  Neither `dotnet fable` nor
+  // `vite build` can see this: a body read that fails to resolve lowers to a
+  // comment, which compiles green and renders NOTHING.
   await page.getByText("Doubled: 4").waitFor();
 
-  // 2c. Store persistence (M-T1.20) — the `persist:` tiers hydrate at `init` and
+  // 2c. Store persistence — the `persist:` tiers hydrate at `init` and
   // mirror back through the `update` wrapper.  First load: the declared defaults
   // (nothing stored yet), and the localStorage blob written on the first message
   // is keyed `storefront.store.Draft` (`<system>.store.<Store>`) with the SAME JSON shape the JS frontends write.
@@ -41,10 +40,9 @@ async function main() {
   // That shape is zustand `persist`'s envelope — `{"state":{ … },"version":0}` —
   // because the four JS builders persist through `createJSONStorage`, and the
   // key is shared across frontends.  Asserting the envelope explicitly is the
-  // point: Feliz used to write the fields FLAT under the same key, so each side
-  // read the other's blob, matched none of its fields, fell back to the declared
-  // defaults and then overwrote it.  A check that reads `parsed.note` directly
-  // passes for either shape and cannot see that divergence.
+  // point: with the fields FLAT under the same key, each side would read the
+  // other's blob, match none of its fields, fall back to the declared defaults
+  // and overwrite it.
   await page.getByText("Mode: dark").waitFor();
   const draftBlob = await page.evaluate(() => localStorage.getItem("storefront.store.Draft"));
   const parsedDraft = JSON.parse(draftBlob ?? "null");
@@ -97,79 +95,66 @@ async function main() {
   // "Products" link, so a bare getByText would match two elements.
   await page.getByRole("button", { name: "Browse products" }).click();
   await page.getByRole("heading", { name: "Products" }).waitFor();
-  // The wire layer ran: with no backend the QueryView settles on error/empty.
-  await page
-    .getByText(/Failed to load|No products yet\./)
-    .first()
-    .waitFor({ timeout: 10000 });
+  // An action fills the page's list and `For` renders it.
+  await page.getByRole("button", { name: "Load names" }).click();
+  await page.getByRole("heading", { name: "Kettle" }).waitFor();
+  await page.getByRole("heading", { name: "Teapot" }).waitFor();
 
-  // 3b. Typed + validated form state — open the create form.  A blank
-  // required text field is a value (it submits "") and a number starts at 0,
-  // so the untouched form's "Create" submit (the `Product.op.create` model
-  // text) is ENABLED: only a required file or reference blocks while blank,
-  // and this aggregate's one reference (`category`) is optional.
+  // 3b. Controlled inputs — each writes its own `Set<Field>` Msg, and the text
+  // below them reads the Model back.
   await page.getByRole("button", { name: "Add a product" }).click();
-  await page.getByText("New product").waitFor();
-  const create = page.getByRole("button", { name: "Create", exact: true });
-  if (!(await create.isEnabled())) {
-    throw new Error("create submit should be ENABLED on an untouched form (blank is a value)");
-  }
-  await page.getByPlaceholder("name").fill("Widget");
-  await page.getByPlaceholder("price").fill("9.99");
-  // The plain-`decimal` and `long` cells are numeric, so the submit holds only
-  // while one carries text that does not parse: `weight` through
-  // `Decimal.TryParse`, `sold` through `Int64.TryParse` (a value past int32,
-  // the range `long` exists to carry).
-  await page.getByPlaceholder("weight").fill("1.2345");
-  await page.getByPlaceholder("sold").fill("4294967296");
-  // Toggle the bool field's checkbox — proves the checkbox widget dispatches.
+  await page.getByRole("heading", { name: "New product" }).waitFor();
+  // The label text sits beside the input, not around it, so an input is reached
+  // through the control group its label heads.
+  const control = (label) =>
+    page.locator(".form-control").filter({ has: page.getByText(label, { exact: true }) });
+  await page.getByText("Entry: x 0 active").waitFor();
+  await control("Name").locator("input").fill("Widget");
+  await control("Quantity").locator("input").fill("7");
+  await control("Status").locator("select").selectOption("inactive");
+  await page.getByText("Entry: Widget x 7 inactive").waitFor();
+  await page.getByText("sold out").waitFor();
   await page.getByRole("checkbox").check();
-  // Pick a non-default enum value — proves the <select> widget dispatches.
-  // The first combobox is the `status` enum (the `category` FK select follows;
-  // its options load from a backend, absent here, so it stays blank + optional).
-  await page.getByRole("combobox").first().selectOption("inactive");
-  // Fill a flattened value-object sub-field — proves the nested-VO input renders
-  // + dispatches (the `contact: Contact` VO flattens to `contactEmail`/`Phone`).
-  await page.getByPlaceholder("contactEmail").fill("a@b.com");
-  // Fill a scalar-array field — proves the comma-separated array input dispatches
-  // (`tags: string[]?` → a "tags (comma-separated)" input, encoded to a JSON array).
-  await page.getByPlaceholder("tags (comma-separated)").fill("x, y, z");
-  if (!(await create.isEnabled())) {
-    throw new Error("create submit should be ENABLED once required fields are filled");
+  await page.getByText("available").waitFor();
+  await control("About").locator("textarea").fill("two lines\nof text");
+  if ((await control("About").locator("textarea").inputValue()) !== "two lines\nof text") {
+    throw new Error("the multiline field lost its text");
   }
-  // M-T1.22 — the pre-encode numeric guard.  A `type=number` input still holds
-  // text, and the encoder converts with F#'s `int64`/`decimal`, which PARSE and
-  // THROW.  A fractional value in the `long` cell must therefore DISABLE the
-  // submit (an inline form error) rather than blow up in the Elmish loop.
-  await page.getByPlaceholder("sold").fill("2.5");
-  if (!(await create.isDisabled())) {
-    throw new Error("create submit should be DISABLED with a non-integral `long` value");
+  const secret = control("Secret").locator("input");
+  await secret.fill("hush");
+  if (
+    (await secret.getAttribute("type")) !== "password" ||
+    (await secret.inputValue()) !== "hush"
+  ) {
+    throw new Error("the password field is not a password input holding its text");
   }
-  await page.getByPlaceholder("sold").fill("4294967296");
-  if (!(await create.isEnabled())) {
-    throw new Error("create submit should re-ENABLE once the `long` value parses again");
-  }
+  // A number input still holds text; one that does not parse as an `int` writes
+  // 0 rather than throwing in the Elmish loop.
+  await control("Quantity").locator("input").fill("2.5");
+  await page.getByText("Entry: Widget x 0 inactive").waitFor();
 
   // 4. Back navigation works too (Cancel → Products → Back home).
   await page.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Back home" }).click();
   await page.getByText("Clicks:", { exact: false }).waitFor();
 
-  // 5. `match await` async effect (M-T6.15) — navigate to a detail page (the
-  // route `:id` binds the trigger's id) and click Reserve.  The trigger fires
-  // `Cmd.OfAsync.perform`; with no backend the POST throws → the `Error` arm
-  // runs the `else` body → the page state flips to "unavailable".  Proves the
-  // trigger→Cmd→result MVU projection executes end-to-end at runtime.
+  // 5. A `:id` route binds its parameter, and an action writes page state.
   await page.goto(`${URL}products/smoke-id`, { waitUntil: "networkidle" });
-  await page.getByText("Reserve: idle").waitFor({ timeout: 10000 });
+  await page.getByText("Id: smoke-id").waitFor({ timeout: 10000 });
+  await page.getByText("Reserve: idle").waitFor();
   await page.getByRole("button", { name: "Reserve", exact: true }).click();
-  await page.getByText("Reserve: unavailable").waitFor({ timeout: 10000 });
+  await page.getByText("Reserve: unavailable").waitFor();
+
+  // 6. A page of literals and a money value from page state.
+  await page.goto(`${URL}insights`, { waitUntil: "networkidle" });
+  await page.getByRole("heading", { name: "Insights" }).waitFor({ timeout: 10000 });
+  await page.getByText("12.5").waitFor();
 
   if (errors.length > 0) {
     throw new Error(`page errors:\n${errors.join("\n")}`);
   }
   console.log(
-    "SMOKE OK — mount + MVU counter + routing + wire layer + form validity guard + async effect all ran",
+    "SMOKE OK — mount + MVU counter + store persistence + routing + controlled inputs all ran",
   );
 }
 

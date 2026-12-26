@@ -11,9 +11,7 @@ import { installGeneratedProject } from "./support/npm-install.js";
 import { installPlaywrightChromium } from "./support/playwright-install.js";
 
 // ---------------------------------------------------------------------------
-// Runtime e2e for the Angular frontend (angular-frontend-plan.md Slice 6 —
-// the runtime gate folded in on top of the page-object / smoke-spec
-// generator work).
+// Runtime e2e for the Angular frontend.
 //
 // The `generated-angular-build` gate compiles the Angular project (`ng build`
 // = strict template typecheck + esbuild bundle) but never RUNS it — so a
@@ -45,10 +43,9 @@ const cli = path.join(repoRoot, "bin", "cli.js");
 const ENABLED = process.env.LOOM_ANGULAR_E2E === "1";
 const PACK = process.env.LOOM_ANGULAR_E2E_PACK ?? "angularMaterial@v1";
 
-// The Slice-6 runtime gate exercises the scaffold-synthesised page set
-// (list / new / home) — the same fixture the build gate's SCAFFOLD case
-// uses, so the e2e and build gates stay aligned.  Inline so this test owns
-// no example-file dependency (Angular's showcase example lands in Slice 5).
+// The page set of a CRUD app over page state (Angular renders no api call): a
+// home page and a list and a new page per aggregate, each in its own `area`, so
+// the smoke navigates every param-less route.
 const SOURCE = `
   system Shop {
     subdomain Sales {
@@ -62,12 +59,53 @@ const SOURCE = `
         }
       }
     }
-    ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: angular }
+    ui WebApp {
+      framework: angular
+      page Home {
+        route: "/"
+        body: Stack {
+          Heading { "Welcome", level: 1 },
+          Anchor { "Orders", to: "/orders" },
+          Anchor { "Customers", to: "/customers" }
+        }
+      }
+      area Orders {
+        page List {
+          route: "/orders"
+          state { codes: string[]  pageNum: int = 1 }
+          action load() { codes := ["A-1", "A-2", "A-3"] }
+          body: Stack {
+            Toolbar { Heading { "Orders", level: 1 }, Button { "Load", onClick: load } },
+            Table {
+              Column { "Code", c => c },
+              rows: codes, keyExpr: "idx",
+              page: pageNum, pageSize: 2, testid: "orders-list"
+            }
+          }
+        }
+        page New {
+          route: "/orders/new"
+          state { total: int = 0 }
+          body: Stack { Heading { "New order", level: 1 }, NumberField { "Total", bind: total } }
+        }
+      }
+      area Customers {
+        page List {
+          route: "/customers"
+          body: Stack { Heading { "Customers", level: 1 }, Button { "New customer", to: "/customers/new" } }
+        }
+        page New {
+          route: "/customers/new"
+          state { name: string = "" }
+          body: Stack { Heading { "New customer", level: 1 }, Field { "Name", bind: name } }
+        }
+      }
+    }
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     api SalesApi has routes(of: Sales)
     deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
-    deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp { SalesApi: api }, port: 3004 }
+    deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
   }
 `;
 
@@ -165,7 +203,7 @@ async function waitForServer(url: string, timeoutMs: number): Promise<void> {
 }
 
 describe.skipIf(!ENABLED)("generated angular project runs (ng build + Playwright smoke)", () => {
-  it(`scaffold × ${PACK}`, { timeout: 900_000 }, async () => {
+  it(`static page set × ${PACK}`, { timeout: 900_000 }, async () => {
     const work = fs.mkdtempSync(path.join(os.tmpdir(), "loom-angular-e2e-"));
     fs.writeFileSync(path.join(work, "main.ddd"), withPlurals(injectDesign(SOURCE, PACK)));
     run(

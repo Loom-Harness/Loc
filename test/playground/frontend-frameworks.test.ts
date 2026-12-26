@@ -52,7 +52,7 @@ describe("the Vue frontend compiler", () => {
     const generated = await generateSystemFiles(source);
     const files = new Map([...generated].map(([p, c]) => [`/${p}`, c] as const));
     const vue = [...files.keys()].filter((p) => p.endsWith(".vue"));
-    expect(vue.length).toBeGreaterThan(5);
+    expect(vue.length).toBeGreaterThan(3);
     const load = vueOnLoad(files);
     for (const p of vue) {
       const out = await load({ path: p });

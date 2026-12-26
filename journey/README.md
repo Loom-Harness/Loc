@@ -1,7 +1,7 @@
 # Todo → full system: a Loom build journey
 
 Five runnable `.ddd` stages that grow one app from a no-code-feeling scaffolded
-todo into a fully hand-customized, multi-framework system — built to test Loom's
+todo into a fully hand-customized system — built to test Loom's
 promise: *start fast like no-code, then have a full app with no excuses.*
 
 | File | Stage |
@@ -10,10 +10,10 @@ promise: *start fast like no-code, then have a full app with no excuses.*
 | [`02-domain.ddd`](02-domain.ddd) | Real domain: enums, invariants, guarded operations, events, tests. |
 | [`03-projects.ddd`](03-projects.ddd) | Multi-aggregate: Projects own Tasks, FK, criterion, retrieval, view, workflow. |
 | [`04-saas.ddd`](04-saas.ddd) | The SaaS turn: tenancy (`has multitenancy`, the registry in a context of its own), auth, `auditable`/`softDeletable`/`versioned`, permissions. |
-| [`05-custom.ddd`](05-custom.ddd) | "No excuses": fully hand-written UI, declared as two uis — **React + Vue** — over one model and one backend. |
+| [`05-custom.ddd`](05-custom.ddd) | "No excuses": fully hand-written UI over the same model and backend. |
 
 Every stage was verified by **actually compiling the emitted target** (`tsc` /
-`vue-tsc` / `vitest`), not just by "generation succeeded" — which is how the
+`vitest`), not just by "generation succeeded" — which is how the
 findings below were caught.
 
 **[`FINDINGS.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/journey/FINDINGS.md)** (removed from the tree; kept in history) is the build journal: what was easy, what was

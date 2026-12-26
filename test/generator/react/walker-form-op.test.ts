@@ -1,13 +1,10 @@
-// Operation modals on scaffolded aggregate Detail pages.
+// Operation dialogs on the aggregate Detail pages `pages(of:)` writes, and in
+// hand-written components and pages.
 //
-// Restores the legacy detail-preparer behaviour through the
-// walker-stdlib path: every public `operation` on a scaffolded
-// aggregate becomes a Modal whose trigger button opens an auto-
-// generated form bound to the `use<Op><Agg>` mutation hook.  This
-// exercises the full pipeline — scaffold AST expander → IR
-// scaffold-expander (`Modal { trigger: Button, CreateForm { of: , op: } }`) →
-// body-walker `emitModal`/`emitFormOfOperation` → mantine pack
-// templates.
+// Every public `operation` of a listed aggregate becomes a dialog whose trigger
+// button opens an auto-generated form bound to the `use<Op><Agg>` mutation hook:
+// macro → walker (`emitModal` / `emitFormOfOperation`) → the pack's op-form
+// template.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
@@ -28,7 +25,7 @@ const SRC = `
       }
     }
     api SalesApi has routes(of: Sales)
-    ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
+    ui WebApp has pages(of: [SalesApi]), home {
     }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
@@ -40,7 +37,7 @@ const SRC = `
     }
     deployable web {
       platform: web
-      design: mantine
+      design: shadcn
       targets: api
       ui: WebApp { SalesApi: api }
       port: 3001
@@ -51,15 +48,15 @@ language Domain { term Order { plural: Orders } }
 `;
 
 describe("scaffold detail page — operation modals", () => {
-  it("emits a module-scope <Op>Form component + opener per public op", async () => {
+  it("emits a module-scope <Op><Agg>Dialog component per public op", async () => {
     const files = await buildAndGenerate(SRC);
     const tsx = files.get("web/src/pages/orders/detail.tsx");
     expect(tsx, "Order detail page is generated").toBeDefined();
-    // mantine modals-manager pattern: opener + form component.
-    expect(tsx!).toMatch(/function openConfirmModal\(/);
-    expect(tsx!).toMatch(/function ConfirmForm\(/);
-    expect(tsx!).toMatch(/function openAddLineModal\(/);
-    expect(tsx!).toMatch(/function AddLineForm\(/);
+    expect(tsx!).toMatch(/^function ConfirmOrderDialog\(\{ mutation \}/m);
+    expect(tsx!).toMatch(/^function AddLineOrderDialog\(\{ mutation \}/m);
+    // The page renders each dialog, handing it the operation's mutation.
+    expect(tsx!).toContain("<ConfirmOrderDialog mutation={ confirm } />");
+    expect(tsx!).toContain("<AddLineOrderDialog mutation={ addLine } />");
   });
 
   it("declares the use<Op><Agg> mutation hook bound to the route id", async () => {
@@ -79,16 +76,14 @@ describe("scaffold detail page — operation modals", () => {
     const files = await buildAndGenerate(SRC);
     const tsx = files.get("web/src/pages/orders/detail.tsx")!;
     // Trigger buttons with op testids.
-    expect(tsx).toMatch(
-      /onClick=\{\(\) => openConfirmModal\(confirm\)\}[^>]*data-testid="orders-op-confirm"/,
-    );
+    expect(tsx).toMatch(/<DialogTrigger asChild>\s*<Button [^>]*data-testid="orders-op-confirm"/);
     expect(tsx).toMatch(/data-testid="orders-op-addLine"/);
     // confirm() has no params → the "no parameters" note.
     expect(tsx).toMatch(/This operation has no parameters\./);
-    // addLine(qty: int) → a NumberInput bound to the param.
-    expect(tsx).toMatch(/orders-op-addLine-input-qty/);
-    // Submit wired to the mutation + success notification.
-    expect(tsx).toMatch(/await mut\.mutateAsync\(values\)/);
+    // addLine(qty: int) → a numeric input bound to the param.
+    expect(tsx).toMatch(/inputMode="numeric"\s+data-testid="orders-op-addLine-input-qty"/);
+    // Submit wired to the mutation.
+    expect(tsx).toMatch(/await mutation\.mutateAsync\(values\)/);
     expect(tsx).toMatch(/data-testid="orders-op-confirm-submit"/);
   });
 });
@@ -122,7 +117,7 @@ const COMPONENT_SRC = `
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
     deployable web {
       platform: web
-      design: mantine
+      design: shadcn
       targets: api
       ui: WebApp
       port: 3001
@@ -140,23 +135,17 @@ describe("instance-qualified op-form inside a component", () => {
     // Function-top mutation hook targets the prop instance (`order.id`),
     // not the route `id ?? ""` the scaffold Detail page falls back to.
     expect(tsx!).toMatch(/const confirm = useConfirmOrder\(order\.id\)/);
-    // Module-scope form component + opener (the page-shell wiring,
-    // now emitted by the component shell too).
-    expect(tsx!).toMatch(/function ConfirmForm\(/);
-    expect(tsx!).toMatch(/function openConfirmModal\(/);
-    // Trigger button references the (now-defined) opener + hook.
-    expect(tsx!).toMatch(/onClick=\{\(\) => openConfirmModal\(confirm\)\}/);
-    expect(tsx!).toMatch(/await mut\.mutateAsync\(values\)/);
+    // The component shell emits the module-scope dialog as the page shell does.
+    expect(tsx!).toMatch(/^function ConfirmOrderDialog\(\{ mutation \}/m);
+    expect(tsx!).toContain("<ConfirmOrderDialog mutation={ confirm } />");
+    expect(tsx!).toMatch(/await mutation\.mutateAsync\(values\)/);
   });
 });
 
 // A BARE `OperationForm(<instance>.<op>)` in a hand-written page body — NOT
-// wrapped in a `Modal { … }`. The page shell still emits the module-scope
-// form component (which references the pack modal shell: `modals`,
-// `notifications`, `Button`/`Group`, `applyServerErrors`), so those imports
-// must be registered by the op-form itself rather than by an enclosing Modal
-// that isn't there. Regression for the "bare op-form → un-imported modals"
-// codegen bug.
+// wrapped in a `Modal { … }`.  The module-scope dialog references the pack's
+// dialog, form and button modules, the toast and `applyServerErrors`, so the
+// op-form registers those imports itself rather than an enclosing Modal.
 const BARE_OPFORM_SRC = `
   system S {
     subdomain Sales {
@@ -173,7 +162,7 @@ const BARE_OPFORM_SRC = `
       page OrderConsole(id: Order id) {
         route: "/orders/:id"
         body: QueryView {
-          of: SalesApi.Order.byId(id),
+          of: SalesApi.getOrderById(id: id),
           single: true,
           empty: Empty { "not found" },
           data: o => Card { OperationForm { o.confirm } }
@@ -185,7 +174,7 @@ const BARE_OPFORM_SRC = `
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
     deployable web {
       platform: web
-      design: mantine
+      design: shadcn
       targets: api
       ui: WebApp { SalesApi: api }
       port: 3001
@@ -196,17 +185,20 @@ language Domain { term Order { plural: Orders } }
 `;
 
 describe("bare op-form (no enclosing Modal) in a hand-written page", () => {
-  it("self-registers the modal-shell imports so the emitted component compiles", async () => {
+  it("self-registers the dialog imports so the emitted component compiles", async () => {
     const files = await buildAndGenerate(BARE_OPFORM_SRC);
     const tsx = files.get("web/src/pages/order-console.tsx");
     expect(tsx, "OrderConsole page is generated").toBeDefined();
-    // The module-scope form component is emitted...
-    expect(tsx!).toMatch(/function ConfirmForm\(/);
+    // The module-scope dialog is emitted...
+    expect(tsx!).toMatch(/^function ConfirmOrderDialog\(\{ mutation \}/m);
     // ...so every identifier it references must be imported.
-    expect(tsx!).toMatch(/import \{ modals \} from "@mantine\/modals"/);
-    expect(tsx!).toMatch(/import \{ notifications \} from "@mantine\/notifications"/);
-    expect(tsx!).toMatch(/applyServerErrors.*from "\.\.\/lib\/apply-server-errors"/);
-    // Button + Group come from the mantine core import line.
-    expect(tsx!).toMatch(/import \{[^}]*\bButton\b[^}]*\bGroup\b[^}]*\} from "@mantine\/core"/);
+    expect(tsx!).toMatch(
+      /import \{ Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger \} from "@\/components\/ui\/dialog"/,
+    );
+    expect(tsx!).toMatch(/import \{ Form, [^}]*\} from "@\/components\/ui\/form"/);
+    expect(tsx!).toMatch(/import \{ Button \} from "@\/components\/ui\/button"/);
+    expect(tsx!).toMatch(/import \{ useForm \} from "react-hook-form"/);
+    expect(tsx!).toMatch(/import \{ toast as sonnerToast \} from "sonner"/);
+    expect(tsx!).toMatch(/import \{ applyServerErrors \} from "\.\.\/lib\/apply-server-errors"/);
   });
 });

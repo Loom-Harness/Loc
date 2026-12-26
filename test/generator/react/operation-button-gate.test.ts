@@ -55,11 +55,11 @@ system Helpdesk {
     port: 8080
     auth: required
   }
-  ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     page OrderConsole {
       route: "/console/:id"
       ${opts.pageGate ?? ""}body: QueryView {
-        of: SalesApi.Order.byId(id),
+        of: SalesApi.getOrderById(id: id),
         single: true,
         loading: Loader {},
         empty: Empty { "Order not found" },
@@ -71,7 +71,7 @@ system Helpdesk {
   }
   deployable web {
     platform: web
-    design: mantine
+    design: shadcn
     targets: api
     ui: WebApp
     port: 3001${opts.authUi ? "\n    auth: ui" : ""}
@@ -178,13 +178,13 @@ system Helpdesk {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 8080 auth: required }
-  ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     component OrderActions(order: Order) {
       body: Toolbar { Action { order.confirm }, Action { order.cancel } }
     }
     page Home { route: "/" body: Heading { "Home", level: 1 } }
   }
-  deployable web { platform: web design: mantine targets: api ui: WebApp { SalesApi: api } port: 3001 auth: ui }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp { SalesApi: api } port: 3001 auth: ui }
 }
 `;
     const files = await generateSystemFiles(COMP_SYS);

@@ -1,17 +1,13 @@
 // Feliz "no JS-isms" guard — a cheap, docker-free catch for the class of bug
 // where a walker primitive / expression rides the shared (JSX-shaped) engine and
-// emits JavaScript spliced into F# that won't Fable-compile.  Two real bugs
-// shipped this way before a `.ddd` happened to trigger them: `Action { x.op }`
-// emitted `x.mutateAsync({})`, and `currentUser.<field>` in a body emitted
-// `/* unresolved */ undefined.email`.  Neither was in a CI example, so the
-// per-example Fable-compile legs never saw them.
+// emits JavaScript spliced into F# that won't Fable-compile, such as
+// `/* unresolved */ undefined.email` for `currentUser.<field>`.
 //
-// This test generates BROAD Feliz apps (a full scaffold + a rich explicit-page
-// app spanning most primitives) and asserts the emitted `App.fs` contains none
-// of the JS-leak signatures below — tokens that are valid JS but NEVER appear in
-// valid F#.  It's a structural smoke, not a compile (the feliz-build CI leg still
-// proves compilation on the real examples); its job is to make the whole CLASS
-// fail fast in the fast vitest suite instead of surfacing one `.ddd` at a time.
+// This test generates a BROAD Feliz app (a rich explicit-page app spanning the
+// static primitives) and asserts the emitted `App.fs` contains none of the
+// JS-leak signatures below — tokens that are valid JS but NEVER appear in valid
+// F#.  It's a structural smoke, not a compile (the feliz-build CI leg proves
+// compilation on the real examples).
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
@@ -58,121 +54,67 @@ function expectNoJsIsms(app: string, label: string): void {
   for (const { re } of JS_ISMS) expect(app).not.toMatch(re);
 }
 
-// A full scaffold app — Home dashboard + List (Toolbar/Breadcrumbs/Paper/Table/
-// IdLink/Alert/Skeleton/Empty/KeyValueRow) + New (CreateForm, every scalar
-// widget: number/checkbox/enum-select/FK-select/VO/array) + Detail (Modal →
-// OperationForm, DestroyForm) + a WorkflowForm — the widest primitive spread.
-const SCAFFOLD = `
-system Shop {
-  api ShopApi has routes(of: Catalog)
-  subdomain Catalog {
-    context Cat has handlers {
-      enum Status { active inactive }
-      valueObject Contact { email: string  phone: string }
-      aggregate Category is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
-      aggregate Product is optimisticallyConcurrent, has crud {
-        name:     string
-        price:    money
-        inStock:  bool
-        note:     string?
-        status:   Status
-        category: Category id?
-        contact:  Contact
-        tags:     string[]?
-        operation deactivate() { inStock := false }
-        operation rename(newName: string) { name := newName }
-      }
-      workflow restock transactional {
-        create(sku: string, qty: int) { precondition qty > 0  send CreateProduct { name: sku, price: 0, inStock: true, status: Status.active, contact: Contact { email: sku, phone: sku } } }
-      }
-    }
-  }
-  storage db { type: postgres }
-  resource catState { for: Cat, kind: state, use: db }
-  ui WebApp has scaffold(aggregates: [Product, Category], workflows: [restock], api: [ShopApi]) {
-  }
-  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 }
-}
-`;
-
-// A rich explicit-page app — List (Table/For over a QueryView data lambda,
-// Money/EnumBadge/Badge/Divider) + Detail (byId QueryView, KeyValueRow, Card,
-// Bold/Italic, a one-click Action, DestroyForm).  Covers the hand-authored page
-// surface the scaffold doesn't (Action, explicit Table row lambda, inline text
-// primitives).
+// Table and For over rows held in page state (sorted, filtered and paged in the
+// browser), a component with a record parameter (KeyValueRow, Card,
+// Bold/Italic), the bound fields, and the inline display primitives.
 const RICH = `
 system Shop {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     context Cat has handlers {
       enum Status { active inactive }
-      aggregate Product {
+      valueObject Line { name: string  price: money  status: Status }
+      aggregate Product has crud {
         name:   string
-        price:  money
-        status: Status
         stock:  int
-        operation activate() { status := Status.active }
-        // The page below hosts a \`DestroyForm { of: Product }\`, which submits
-        // the aggregate's CANONICAL destroy — \`loom.destroy-form-of-unresolved\`
-        // (M-T1.31) rejects the form without one, and until it did this fixture
-        // silently emitted a give-up comment where it meant to emit a button.
-        destroy { }
       }
     }
   }
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
   ui WebApp {
+    component ProductCard(p: Product) {
+      body: Stack {
+        Heading { p.name, level: 1 },
+        KeyValueRow { "Stock", Text { p.stock } },
+        Card { p.name, Bold { "In stock" }, Italic { "maybe" } }
+      }
+    }
     page Products {
       route: "/"
-      state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
+      state { lines: Line[]  pageNum: int = 1  sortKey: string = ""  sortDir: string = "asc"  q: string = ""  open: bool = false  count: int = 0 }
+      action toggle() { open := !open }
       body: Stack {
         Heading { "Products", level: 1 },
         Badge { "beta" },
         Divider { },
-        QueryView {
-          of: ShopApi.Product.all(pageNum, 20, sortKey, sortDir),
-          paged: true,
-          loading: Skeleton { },
-          error: Alert { "Failed" },
-          empty: Text { "None" },
-          data: rows => Table {
-            rows: rows.items,
-            page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: rows.totalPages,
-            Column { "Product", p => Stack {
-              Text { p.name },
-              Money { p.price },
-              EnumBadge { p.status },
-              Button { "Open", to: "/p/:id" }
-            } }
-          }
-        }
-      }
-    }
-    page ProductDetail {
-      route: "/p/:id"
-      body: QueryView {
-        of: ShopApi.Product.byId(id), single: true,
-        loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
-        data: p => Stack {
-          Heading { p.name, level: 1 },
-          KeyValueRow { "Stock", Text { p.stock } },
-          Card { p.name, Bold { "In stock" }, Italic { "maybe" } },
-          Action { p.activate },
-          DestroyForm { of: Product }
-        }
+        Skeleton { },
+        Alert { "Failed" },
+        Field { "Filter", bind: q },
+        NumberField { "Count", bind: count },
+        Toggle { "Open", bind: open },
+        For { each: lines, l => Text { l.name } },
+        Table(
+          Column("Name", l => l.name, sortable: true),
+          Column("Line", l => Stack {
+            Text { l.name },
+            Money { l.price },
+            EnumBadge { l.status },
+            Button { "Open", to: "/p" }
+          }),
+          rows: lines, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 3, filter: q),
+        Modal { Text { "Editing" }, open: open, title: "Editing" },
+        Button { "Toggle", onClick: toggle }
       }
     }
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
-  deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 }
+  deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 `;
 
-// An auth app that reads `currentUser.<claim>` in a body — the case that used to
-// emit `/* unresolved */ undefined.email`.  Now the read-side of the gate resolves
-// it to a `model.CurrentUser` option-match.
+// An auth app that reads `currentUser.<claim>` in a body, which the read side of the
+// gate resolves to a `model.CurrentUser` option-match.
 const CURRENT_USER = `
 system Shop {
   user { id: string  email: string }
@@ -196,11 +138,7 @@ system Shop {
 `;
 
 describe("feliz output carries no JS-isms", () => {
-  it("scaffold app (widest primitive + form spread)", async () => {
-    expectNoJsIsms(await appFs(SCAFFOLD), "scaffold");
-  });
-
-  it("rich explicit-page app (Action / Table row lambda / inline primitives)", async () => {
+  it("rich explicit-page app (Table row lambda / record component / inline primitives)", async () => {
     expectNoJsIsms(await appFs(RICH), "rich");
   });
 

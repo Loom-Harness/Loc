@@ -22,9 +22,10 @@
 //     `/_gateway`, and nothing else there; every part's `Apps {}` lists those
 //     apps in the list's order, leaving out the part the list leaves out, and
 //     each link loads that app on the same origin;
-//   - in a browser, each part renders a deep link under its path, reads the
-//     backend through the gateway's `/api`, and its menu, its links and its
-//     in-code navigation all stay within its path.
+//   - in a browser, each part renders a deep link under its path, and its menu,
+//     its links and its in-code navigation all stay within its path.  The React
+//     part also reads the backend through the gateway's `/api`; the others render
+//     no api call, so their pages are static.
 //
 // Opt-in: LOOM_GATEWAY_E2E=1 (npm run test:gateway-e2e).  Needs docker and
 // the pre-installed Chromium.  The images build with `--network host` and the
@@ -44,6 +45,34 @@ const ENABLED = process.env.LOOM_GATEWAY_E2E === "1";
 const PROJECT = "loomgateway";
 const GATEWAY = "http://localhost:8088";
 
+const LAUNCHER = `page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } }`;
+
+/** The heading of a static part's products page. */
+const SHELF = "Shelf";
+
+/** A part that renders no api call: the routes of the React part's generated
+ *  pages the browser walks, with the same create button and breadcrumb links. */
+const staticUi = (name: string, framework: string): string => `
+  ui ${name} {
+    framework: ${framework}
+    page Home { route: "/" body: Heading { "Welcome", level: 1 } }
+    page Products {
+      route: "/products"
+      body: Stack {
+        Heading { "${SHELF}", level: 1 },
+        Button { "New product", to: "/products/new", testid: "products-list-create" }
+      }
+    }
+    page NewProduct {
+      route: "/products/new"
+      body: Stack {
+        Breadcrumbs { Anchor { "Home", to: "/" }, Anchor { "Products", to: "/products" }, Text { "New" } },
+        Heading { "New product", level: 1 }
+      }
+    }
+    ${LAUNCHER}
+  }`;
+
 // Each ui has a `Launcher` page at `/launch` that shows the gateway's apps
 // through `Apps {}`.
 const FIXTURE = `
@@ -51,22 +80,22 @@ system Gw {
   subdomain Catalog { context Catalog has handlers {
     aggregate Product is optimisticallyConcurrent, has crud { sku: string }
   } }
-  ui Back has scaffold(subdomains: [Catalog], api: [CatalogApi]) { page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Shop has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: vue page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Kiosk has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: svelte page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Ops has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: angular page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Fz has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: feliz page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Mob has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: flutter page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Back has pages(of: [CatalogApi]), home { ${LAUNCHER} }
+  ${staticUi("Shop", "vue")}
+  ${staticUi("Kiosk", "svelte")}
+  ${staticUi("Ops", "angular")}
+  ${staticUi("Fz", "feliz")}
+  ${staticUi("Mob", "flutter")}
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   api CatalogApi has routes(of: Catalog)
   deployable admin { platform: node contexts: [Catalog] serves: CatalogApi dataSources: [catalogState] port: 3000 }
-  deployable back { platform: web design: mantine targets: admin ui: Back { CatalogApi: admin } port: 3001 }
-  deployable shop { platform: web design: vuetify targets: admin ui: Shop { CatalogApi: admin } port: 3002 }
-  deployable kiosk { platform: web design: shadcnSvelte targets: admin ui: Kiosk { CatalogApi: admin } port: 3003 }
-  deployable ops { platform: web design: angularMaterial targets: admin ui: Ops { CatalogApi: admin } port: 3004 }
-  deployable fz { platform: feliz design: corporate targets: admin ui: Fz { CatalogApi: admin } port: 3005 }
-  deployable mob { platform: flutter targets: admin ui: Mob { CatalogApi: admin } port: 3006 }
+  deployable back { platform: web design: shadcn targets: admin ui: Back { CatalogApi: admin } port: 3001 }
+  deployable shop { platform: web design: vuetify targets: admin ui: Shop port: 3002 }
+  deployable kiosk { platform: web design: shadcnSvelte targets: admin ui: Kiosk port: 3003 }
+  deployable ops { platform: web design: angularMaterial targets: admin ui: Ops port: 3004 }
+  deployable fz { platform: feliz design: corporate targets: admin ui: Fz port: 3005 }
+  deployable mob { platform: flutter targets: admin ui: Mob port: 3006 }
   deployable site {
     platform: gateway
     port: 8088
@@ -258,15 +287,18 @@ describe.skipIf(!ENABLED)("gateway — one origin over the parts it gathers", ()
 
   it.each(
     DOM_PARTS,
-  )("renders $service's deep link under $path, reading /api through the gateway", async (part) => {
+  )("renders $service's deep link under $path, and navigates within it", async (part) => {
     const { chromium } = await import("playwright");
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage();
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(String(e)));
+      // The React part lists the product written above, read through the
+      // gateway's `/api`; the other parts show their static page.
+      const onProducts = page.getByText(part.service === "back" ? "GW-1" : SHELF).first();
       await page.goto(`${GATEWAY}${part.path}products`);
-      await page.getByText("GW-1").first().waitFor({ timeout: 30_000 });
+      await onProducts.waitFor({ timeout: 30_000 });
       // The menu navigates within the part's path.
       await page.goto(`${GATEWAY}${part.path}`);
       await page
@@ -274,7 +306,7 @@ describe.skipIf(!ENABLED)("gateway — one origin over the parts it gathers", ()
         .first()
         .click();
       await page.waitForURL(`${GATEWAY}${part.path}products`, { timeout: 30_000 });
-      await page.getByText("GW-1").first().waitFor({ timeout: 30_000 });
+      await onProducts.waitFor({ timeout: 30_000 });
       // A page's own navigation stays within the path too: the create
       // button navigates in code, the breadcrumb is a link.
       await page.getByTestId("products-list-create").click();
@@ -297,20 +329,24 @@ describe.skipIf(!ENABLED)("gateway — one origin over the parts it gathers", ()
     }
   }, 120_000);
 
-  it("boots the Flutter part under /mob/, reading /api through the gateway", async () => {
+  it("boots the Flutter part under /mob/", async () => {
     const { chromium } = await import("playwright");
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage();
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(String(e)));
-      // The products list reads the backend on load.
-      const read = page.waitForResponse(
-        (r) => new URL(r.url()).pathname === "/api/products" && r.request().method() === "GET",
+      // Its compiled app loads from its own path, and the engine mounts a view.
+      const app = page.waitForResponse(
+        (r) => new URL(r.url()).pathname === "/mob/main.dart.js" && r.request().method() === "GET",
         { timeout: 60_000 },
       );
       await page.goto(`${GATEWAY}/mob/#/products`);
-      expect((await read).status()).toBe(200);
+      expect((await app).status()).toBe(200);
+      await page
+        .locator("flutter-view, flt-glass-pane")
+        .first()
+        .waitFor({ state: "attached", timeout: 60_000 });
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

@@ -1,0 +1,5 @@
+{
+  "test/language/parsing/spike-ast-pass1.test.ts#da95f51159 :: ir-differs": {"n": 9, "why": "the page's builder calls (the frame, links and pages `pages(of:)` and `home` write, or the ones written here) lower to a component record rec:<Primitive> where the pass types a slot, the page-body IR representation"},
+  "test/language/parsing/spike-ast-pass1.test.ts#da95f51159 :: nobody-knows": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
+  "test/language/parsing/spike-ast-pass1.test.ts#da95f51159 :: unknown{unresolved-name}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

@@ -83,9 +83,9 @@ function routedWorkflowPages(
       .map((ref) => (isRecordRef(ref) ? ref.record : ref?.handler)),
   );
   const routes = (...names: string[]): boolean => whole || names.every((n) => listed.has(n));
-  const start = workflowStartTargets(ctx).find((t) => t.workflow === wf)?.record;
+  const start = workflowStartTargets(ctx).find((t) => t.workflow === wf && t.primary)?.record;
   return [
-    ...(start !== undefined && routes(start) ? [pageForWorkflow(wf, ui, api.name)] : []),
+    ...(start !== undefined && routes(start) ? [pageForWorkflow(wf, ui, api.name, start)] : []),
     ...(workflowIsObservable(wf) &&
     routes(instanceListHandlerName(wf.name), instanceGetHandlerName(wf.name))
       ? pagesForWorkflowInstances(wf, ui, api.name, facts)

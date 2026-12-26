@@ -10,7 +10,7 @@ const SELF_HOSTED = new Set(["feliz", "flutter"]);
 
 /** The reference pack each frontend renders with; Flutter renders no pack. */
 const REFERENCE_DESIGN = {
-  react: "mantine",
+  react: "shadcn",
   vue: "vuetify",
   svelte: "shadcnSvelte",
   angular: "angularMaterial",

@@ -1,43 +1,24 @@
 // A `valueobject` declared INSIDE one bounded context and referenced from
 // ANOTHER — the README's own Quick Example shape (`Cost` in `context Orders`,
-// `Product.price: Cost` in `context Products`).  `ddd parse` and
-// `ddd generate system` both exit 0 on it, and five targets then emitted a file
-// that USES a type nothing in it (or reachable from it) DECLARES:
+// `Product.price: Cost` in `context Products`) — is DECLARED (or imported) in
+// every emitted file that uses it.  An emitter that gathers "value objects to
+// emit for this file" from the DECLARING context (`ctx.valueObjects`) rather than
+// from the set the aggregate's own wire shape REFERENCES leaves the consuming
+// module with a dangling name (TS2304 on the frontends, CS0246 on .NET), while
+// `ddd generate` exits 0.
 //
-//   dotnet   Application/Payments/Responses/PaymentResponses.cs named
-//            `CostResponse`; the record was emitted only into the DECLARING
-//            aggregate's `Application/Invoices/Responses/` namespace, and a
-//            per-aggregate DTO file carries no `using` back to a sibling
-//            aggregate's namespace  → CS0246
-//   react    src/api/payment.ts used `CostSchema`, declared only in
-//            src/api/invoice.ts, imported from nowhere                → TS2304
-//   vue      src/api/payment.ts — same shape
-//   svelte   src/lib/api/payment.ts — same shape
-//   angular  src/api/payment.ts used `CostResponse`, declared only in
-//            src/api/invoice.ts
+// The emitters look the name up in a POOL (`valueObjectPool` /
+// `findValueObjectInScope` over `ctx.siblingValueObjects`) and keep the
+// reachability filter, so an unreferenced sibling VO emits nothing and a
+// single-context model has no pool at all.
 //
-// Narrowed by experiment, and this is what says where the bug is:
+// The other half of the same shape: `crud`'s synthesized `update(paid: Cost)`
+// keeps its type only because the lowering-time ambient decl index reaches into
+// `subdomain > context`, on which the macro-emitted (unlinked) reference falls
+// back.
 //
-//   two aggregates in the SAME context sharing a VO  → emitted into BOTH files
-//   a ROOT-LEVEL (shared-kernel) VO used by two contexts → emitted into both
-//   a VO declared in context A used from context B    → dangling
-//
-// So the emitters gathered "value objects to emit for this file" from the
-// DECLARING context (`ctx.valueObjects`) rather than from the set the
-// aggregate's own wire shape actually REFERENCES.  The fix widens the POOL the
-// lookup resolves against (`valueObjectPool` / `findValueObjectInScope` over
-// `ctx.siblingValueObjects`) and leaves the reachability filter alone, so an
-// unreferenced sibling VO still emits nothing and a single-context model is
-// byte-identical.
-//
-// The SECOND half of the same repro: `crud`'s synthesized
-// `update(paid: Cost)` collapsed to `update(paid: string)` — the lowering-time
-// ambient decl index walked `members` but never a `subdomain`'s `contexts`, so
-// it was blind to everything nested in `subdomain > context` and the
-// macro-emitted (unlinked) reference had nothing to fall back on.  That one hit
-// ALL FIVE backends: `.NET` emitted `public void Update(string paid) { Paid =
-// paid; }` against a `Cost` property (CS0029), java `update(String paid)`
-// against a `Cost` field.  Both halves are needed for the repro to compile.
+// React scaffolds its pages; the api clients of the frozen frontends are emitted
+// whatever their pages show, so those have a static page.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -68,21 +49,19 @@ system Shared {
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaState  { for: Beta,  kind: state, use: pg }
   deployable apiNet  { platform: dotnet, contexts: [Alpha, Beta], dataSources: [alphaState, betaState], serves: [LeftApi, RightApi], port: 8080 }
-  ui WebReact  has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: react   }
-  ui WebVue    has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: vue     }
-  ui WebSvelte has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: svelte  }
-  ui WebNg     has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: angular }
-  ui WebFl     has scaffold(subdomains: [Left, Right], api: [LeftApi]) { framework: flutter }
-  deployable webReact  { platform: web design: mantine, targets: apiNet, ui: WebReact { LeftApi: apiNet }, port: 3001 }
-  deployable webVue    { platform: web design: vuetify, targets: apiNet, ui: WebVue { LeftApi: apiNet }, port: 3002 }
-  deployable webSvelte { platform: web design: shadcnSvelte, targets: apiNet, ui: WebSvelte { LeftApi: apiNet }, port: 3003 }
-  deployable webNg     { platform: web design: angularMaterial,  targets: apiNet, ui: WebNg { LeftApi: apiNet }, port: 3004 }
-  deployable webFl     { platform: flutter, targets: apiNet, ui: WebFl { LeftApi: apiNet }, port: 3006 }
+  ui WebReact  has pages(of: [LeftApi, RightApi]), home { framework: react   }
+  ui WebVue { framework: vue page Home { route: "/" body: Text { "Payments" } } }
+  ui WebSvelte { framework: svelte page Home { route: "/" body: Text { "Payments" } } }
+  ui WebNg { framework: angular page Home { route: "/" body: Text { "Payments" } } }
+  deployable webReact  { platform: web design: shadcn, targets: apiNet, ui: WebReact { LeftApi: apiNet, RightApi: apiNet }, port: 3001 }
+  deployable webVue    { platform: web design: vuetify, targets: apiNet, ui: WebVue, port: 3002 }
+  deployable webSvelte { platform: web design: shadcnSvelte, targets: apiNet, ui: WebSvelte, port: 3003 }
+  deployable webNg     { platform: web design: angularMaterial,  targets: apiNet, ui: WebNg, port: 3004 }
 }
 `;
 
 /** The same model with `Cost` declared in the SAME context as `Payment` — the
- *  control: this shape has always worked, and must keep working identically. */
+ *  control. */
 const sameContextSrc = `
 system Shared {
   subdomain Left {
@@ -145,12 +124,12 @@ describe("a value object declared in another context is DECLARED where it is use
   });
 
   it("react: the scaffolded create form renders the VO's fields, not one text input", async () => {
-    // The `undefined` branch of the VO lookup is a DEGRADED fallback (one
-    // `register("paid")` text input for a whole object), not an error — so the
-    // miss was invisible until the form was used.
+    // The `undefined` branch of the VO lookup is a DEGRADED fallback (one text
+    // input for a whole object), not an error, so a miss is invisible until the
+    // form is used.
     const newPage = await emitted("web_react/src/pages/payments/new.tsx");
     expect(newPage).toContain('name="paid.amount"');
-    expect(newPage).toContain('register("paid.currency")');
+    expect(newPage).toContain('name="paid.currency"');
     expect(newPage).toContain('defaultValues: { paid: { amount: 0, currency: "" } }');
   });
 
@@ -183,10 +162,8 @@ describe("the backends with a shared value-object module import it where it is u
 
 describe("the ambient decl index reaches into `subdomain > context`", () => {
   // The macro-emitted `update(<field>: <type>)` reference is unlinked (no
-  // `$refNode`), so it falls back to the project-global ambient decl index.
-  // That index walked `members` only — and a `subdomain` holds its contexts in
-  // `contexts`, so every declaration under `subdomain > context` was invisible
-  // and the param type collapsed to `string`.
+  // `$refNode`), so it falls back to the project-global ambient decl index; a
+  // declaration the index does not reach collapses the param type to `string`.
   const irFor = async (source: string) => {
     const model = await parseValid(withPlurals(source));
     return enrichLoomModel(mergeLoomModels([lowerModel(model)]));

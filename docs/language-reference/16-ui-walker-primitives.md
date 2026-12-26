@@ -610,7 +610,7 @@ ui WebApp has pages(of: [CoreApi]), home { }
 ```ddd
 page Doc(id: Attachment id) {
   route: "/docs/:id"
-  body: QueryView { of: Docs.Attachment.byId(id), single: true,
+  body: QueryView { of: DocsApi.getAttachmentById(id: id), single: true,
     data: a => Stack { Heading { a.title, level: 2 }, FileLink { a.attachment } } }
 }
 ```
@@ -905,7 +905,7 @@ All targets carry the same a11y contract — `role="img"` (`Semantics(image: tru
 
 ## The form family — `CreateForm`, `OperationForm`, `WorkflowForm`, `DestroyForm`
 
-`CreateForm` introspects an aggregate's create input and emits one input per field. On React with the shadcn pack it names the api's create, `CreateForm { SalesApi.createProduct }`; the other frontends name the aggregate, `CreateForm { of: <Aggregate> }`. Inputs are dispatched by type: `string` → text, `enum` → select, `bool` → switch, `int` → integer input, `money` → a decimal text input holding a `Decimal`, `datetime` → `datetime-local`, `File` → file input, `X id` → a picker over the target's `derived display`. The shell wires the submit to the `create` mutation with zod validation, a success toast, a redirect to the new record, and RFC-7807 field-error mapping. Extra arguments are gated: `fields:` is not a knob (`loom.page-primitive-unknown-arg`), and a hand-written create request is checked field by field (`loom.create-unknown-field`, `loom.create-server-field`, `loom.create-field-type`). The aggregate must serve a create (a `create` member, or `has crud`); a `CreateForm` over one that does not is `loom.create-form-no-create`. A field whose default the server would fill (`now()`, or an expression over `currentUser`) opens pre-filled with that value, stays editable, and is sent as shown: `placedAt: datetime = now()` is stored as the time the form showed. With no signed-in user a `currentUser` default is left blank and the server fills it.
+`CreateForm { <Api>.create<Aggregate> }` introspects the aggregate's create input and emits one input per field, dispatched by type: `string` → text, `enum` → select, `bool` → switch, `int` → integer input, `money` → a decimal text input holding a `Decimal`, `datetime` → `datetime-local`, `File` → file input, `X id` → a picker over the target's `derived display`. The shell wires the submit to the `create` mutation with zod validation, a success toast, a redirect to the new record, and RFC-7807 field-error mapping. Extra arguments are gated: `fields:` is not a knob (`loom.page-primitive-unknown-arg`), and a hand-written create request is checked field by field (`loom.create-unknown-field`, `loom.create-server-field`, `loom.create-field-type`). The aggregate must serve a create (a `create` member, or `has crud`); a `CreateForm` over one that does not is `loom.create-form-no-create`. A field whose default the server would fill (`now()`, or an expression over `currentUser`) opens pre-filled with that value, stays editable, and is sent as shown: `placedAt: datetime = now()` is stored as the time the form showed. With no signed-in user a `currentUser` default is left blank and the server fills it.
 
 ```ddd
 page ProductNew {
@@ -1036,18 +1036,18 @@ modals.open({ title: t("page.Detail.modalTitle.l0xxoj", "Close"),
 <.modal id="order-op-close-modal" close_label={pgettext("chrome.closeDialog", "Close dialog")}>
 ```
 
-The op-form spelling `OperationForm { of: Product, op: archive }` names no record, so it targets the page's `:id` route param — on a route without one it is rejected (`loom.op-form-needs-route-id`). A `Modal` has two shapes that do not combine everywhere: the **trigger** shape above, and the **state-controlled** shape `Modal { …children, open: <stateBool> }` (a children container, dialog title via `title:`). Putting an `OperationForm` inside the controlled shape is an error on React, Vue, Svelte and Flutter (`loom.modal-controlled-op-form-unsupported`); an extra positional next to the op form is `loom.page-primitive-extra-children#modal-op-form`. `WorkflowForm { runs: <wf> }` and `DestroyForm { of: <Aggregate>, then: navigate(Page) }` follow the create shape over a workflow start / the aggregate's canonical destroy ([page-metamodel.md §9](../page-metamodel.md), [13-workflows](13-workflows.md)). `DestroyForm` names the **aggregate**, never a loaded record — it deletes the record at the page's `:id` route param, confirms through the pack's dialog, and navigates to `then:` (default: the aggregate's list route). It needs a canonical `destroy { }` (`has crud` gives one), and `of:` must name the aggregate TYPE — spelling `of: p` over a `QueryView` row binding, or passing the form a positional record, is `loom.destroy-form-of-unresolved`.
+The op-form spelling `OperationForm { ShopApi.archiveProduct }` names no record, so it targets the page's `:id` route param — on a route without one it is rejected (`loom.op-form-needs-route-id`). A `Modal` has two shapes that do not combine everywhere: the **trigger** shape above, and the **state-controlled** shape `Modal { …children, open: <stateBool> }` (a children container, dialog title via `title:`). Putting an `OperationForm` inside the controlled shape is an error on React, Vue, Svelte and Flutter (`loom.modal-controlled-op-form-unsupported`); an extra positional next to the op form is `loom.page-primitive-extra-children#modal-op-form`. `WorkflowForm { <Api>.start<Wf> }` and `DestroyForm { <Api>.destroy<Aggregate>, then: navigate(Page) }` follow the create shape over a workflow start / the aggregate's canonical destroy ([page-metamodel.md §9](../page-metamodel.md), [13-workflows](13-workflows.md)). `DestroyForm` names the api's delete, never a loaded record — it deletes the record at the page's `:id` route param, confirms through the pack's dialog, and navigates to `then:` (default: the aggregate's list route). It needs a canonical `destroy { }` (`has crud` gives one); passing the form a record is `loom.destroy-form-of-unresolved`.
 
 ```ddd
 workflow registerProduct {
   create(name: string) { send CreateProduct { name: name, price: 0.0 } }
 }
 // …
-page ProductNew { route: "/products/register" body: WorkflowForm { runs: registerProduct, testid: "register" } }
+page ProductNew { route: "/products/register" body: WorkflowForm { ShopApi.startRegisterProduct, testid: "register" } }
 page ProductDetail(id: Product id) {
   route: "/products/:id"
-  body: QueryView { of: Shop.Product.byId(id), single: true,
-    data: p => Stack { Heading { p.name, level: 2 }, DestroyForm { of: Product, then: navigate(Home) } } }
+  body: QueryView { of: ShopApi.getProductById(id: id), single: true,
+    data: p => Stack { Heading { p.name, level: 2 }, DestroyForm { ShopApi.destroyProduct, then: navigate(Home) } } }
 }
 ```
 
@@ -1094,7 +1094,7 @@ page Products {
   route: "/products"
   state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
   body: QueryView {
-    of: Shop.Product.all(pageNum, 20, sortKey, sortDir),
+    of: ShopApi.listProducts(page: pageNum, pageSize: 20, sortKey: sortKey, sortDir: sortDir),
     paged: true,
     loading: Skeleton { count: 5 },
     error: Alert { "Couldn't load products" },
@@ -1269,7 +1269,7 @@ The search box of a client-side `Table` matches every field of the row on React,
 ```ddd
 state { picked: string[] }
 // …
-QueryView { of: Sales.Customer.all, data: rows => DataGrid {
+QueryView { of: SalesApi.listCustomers(), data: rows => DataGrid {
   Column { "Name", o => o.name, sortable: true, filterable: true },
   Column { "Tier", o => o.tier, sortable: true },
   rows: rows, selection: picked, multiSort: true, columnVisibility: true, pageSize: 25, testid: "customers-grid" } }

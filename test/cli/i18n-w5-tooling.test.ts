@@ -32,13 +32,13 @@ const model = (opts: { order: string; migration?: string; page?: string }) =>
       }
     }
     api MApi has routes(of: M)
-    ui WebApp has scaffold(subdomains: [M]) {
+    ui WebApp has pages(of: [MApi]), home {
       ${opts.page ?? ""}
     }
     storage apiPg { type: postgres }
     resource apiSales { for: Sales, kind: state, use: apiPg }
     deployable api { platform: node, contexts: [Sales], dataSources: [apiSales], port: 3000, serves: MApi }
-    deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+    deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
   }
   ${opts.migration ?? ""}
 `);
@@ -202,7 +202,7 @@ describe("ddd i18n extract - action bodies", () => {
       storage apiPg { type: postgres }
       resource apiSales { for: Sales, kind: state, use: apiPg }
       deployable api { platform: node, contexts: [Sales], dataSources: [apiSales], port: 3000, serves: none }
-      deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+      deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
     }`);
 
   it("catalogues a label(…) that only an action body uses", async () => {

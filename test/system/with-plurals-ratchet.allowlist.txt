@@ -38,7 +38,6 @@ e2e/shared-storage-e2e.test.ts
 e2e/size-boot-budget.test.ts
 e2e/support/extern-user-path.ts
 e2e/support/hono-openapi-extract.ts
-e2e/support/masked-fields.ts
 e2e/timer-single-fire-e2e.test.ts
 e2e/vo-roundtrip-elixir-vanilla.test.ts
 generator/_frontend/event-sourced-create-request.test.ts
@@ -73,9 +72,7 @@ generator/dotnet/union-emit.test.ts
 generator/elixir-vanilla/slice5b-eventsourcing.test.ts
 generator/error-variant-discards.test.ts
 generator/feliz/auth.test.ts
-generator/feliz/mutation.test.ts
 generator/flutter/action-body-gaps.test.ts
-generator/flutter/match-await.test.ts
 generator/folded-projection-gate.test.ts
 generator/frontend-sibling-enum.test.ts
 generator/handler-expr-repo-read.test.ts

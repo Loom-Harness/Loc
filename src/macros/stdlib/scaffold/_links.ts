@@ -1,14 +1,12 @@
 // The links a scaffolded page writes to other pages of its ui.
 //
-// On the reference pair a link names the page (`to: Orders.List()`), so
-// renaming or removing the page fails the check of the link and not the user's
-// click.  On any other host it keeps the page's path.
+// A link names the page (`to: Orders.List()`), so renaming or removing the page
+// fails the check of the link and not the user's click.
 
 import { AstUtils } from "langium";
 import { headerCalls } from "../../../language/decl-header.js";
 import { type Area, isArea, isPage, type Page } from "../../../language/generated/ast.js";
 import { pageRoute } from "../../../language/page-link.js";
-import { uiReadsThroughApis } from "../../../language/ui-hosts.js";
 import type { Expression, Ui } from "../../api/index.js";
 import { callChain, callExpr, memberAccess, nameRefExpr } from "../../api/index.js";
 
@@ -16,36 +14,32 @@ import { callChain, callExpr, memberAccess, nameRefExpr } from "../../api/index.
 type LinkTarget = { name: "to"; value: Expression };
 
 export interface SiteLinks {
-  /** The page at the dotted `path`, which the same scaffold writes; `route` is
-   *  its path, `args` its parameters. */
-  to(path: readonly string[], route: Expression, args?: Expression[]): LinkTarget;
-  /** The landing page, or nothing where a typed link finds none. */
-  home(route: Expression): LinkTarget | undefined;
+  /** The page at the dotted `path`, which the same macros write, with `args` its
+   *  parameters. */
+  to(path: readonly string[], args?: Expression[]): LinkTarget;
+  /** The landing page, or nothing where there is none. */
+  home(): LinkTarget | undefined;
 }
 
 export function siteLinks(ui: Ui): SiteLinks {
-  const typed = uiReadsThroughApis(ui);
-  const to: SiteLinks["to"] = (path, route, args = []) => ({
-    name: "to",
-    value: typed ? pageLink(path, args) : route,
-  });
+  const to: SiteLinks["to"] = (path, args = []) => ({ name: "to", value: pageLink(path, args) });
   return {
     to,
-    home(route) {
-      const path = typed ? landingPage(ui) : ["Home"];
-      return path && to(path, route);
+    home() {
+      const path = landingPage(ui);
+      return path && to(path);
     },
   };
 }
 
 /** Where a click on "Home" leads: the author's page at `/`, else the one `home`
- *  or `scaffold` writes. */
+ *  writes. */
 function landingPage(ui: Ui): readonly string[] | undefined {
   const root = AstUtils.streamAllContents(ui)
     .filter(isPage)
     .find((p) => pageRoute(p) === "/");
   if (root) return pathOf(root);
-  const writes = headerCalls(ui.header).some((c) => c.name === "home" || c.name === "scaffold");
+  const writes = headerCalls(ui.header).some((c) => c.name === "home");
   return writes ? ["Home"] : undefined;
 }
 

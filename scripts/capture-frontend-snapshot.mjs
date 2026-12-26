@@ -24,6 +24,9 @@
 //   - multi-file graphs: each `.ddd` is built on its own, so a file that only
 //     generates together with its imports records `validation-error` (the
 //     same on both sides of a diff, so it proves nothing about that graph);
+//   - a page that calls an api on a frozen frontend: `ddd generate` refuses it,
+//     and this script, which runs no IR validation, records whatever the
+//     emitter leaves in its place;
 //   - design-pack sweeps for Vue, Svelte and Angular: their examples run under
 //     the pack they declare.
 //
@@ -37,19 +40,9 @@ import { execSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { AstUtils } from "langium";
 import { NodeFileSystem } from "langium/node";
 import { URI } from "vscode-uri";
-import { apiCoveredSubdomainName } from "../out/language/api-subdomain.js";
 import { createDddServices } from "../out/language/ddd-module.js";
-import { headerCalls } from "../out/language/decl-header.js";
-import { isApi, isUi } from "../out/language/generated/ast.js";
-import {
-  pagesReplacement,
-  replacedPageCalls,
-  replacePageCalls,
-} from "../out/language/scaffold-api.js";
-import { uiReadsThroughApis } from "../out/language/ui-hosts.js";
 import { generateSystems } from "../out/system/index.js";
 
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -90,34 +83,6 @@ function injectDesign(src, qualified) {
     block.replace(/\s*\}$/, `, design: "${qualified}" }`) +
     src.slice(close + 1)
   );
-}
-
-/** Mirrors `frozenPages` and `livePages` in `test/_helpers/live-pages.ts`: a ui
- *  a frozen target now renders says `scaffold(…)` where the model says
- *  `pages(of: …), home`, and the other way round on the reference pair. */
-function pagesFor(src) {
-  const { value } = createDddServices(NodeFileSystem).Ddd.parser.LangiumParser.parse(src);
-  const nodes = AstUtils.streamAllContents(value).toArray();
-  const covered = new Map(nodes.filter(isApi).map((a) => [a.name, apiCoveredSubdomainName(a)]));
-  let text = src;
-  for (const ui of nodes.filter(isUi).reverse()) {
-    if (uiReadsThroughApis(ui)) {
-      const { offset, end } = ui.$cstNode;
-      if (replacedPageCalls(ui).length === 0) continue;
-      const { items } = pagesReplacement(ui);
-      const next = replacePageCalls(ui, text.slice(offset, end), offset, items);
-      if (next !== undefined) text = text.slice(0, offset) + next + text.slice(end);
-      continue;
-    }
-    const call = headerCalls(ui.header).find((c) => c.name === "pages");
-    const refs = call?.args[0]?.value?.refs;
-    if (!refs) continue;
-    const { offset, end } = call.$cstNode;
-    const subdomains = refs.map((a) => covered.get(a)).join(", ");
-    const scaffold = `scaffold(subdomains: [${subdomains}], api: [${refs.join(", ")}])`;
-    text = text.slice(0, offset) + scaffold + text.slice(end).replace(/^,\s*home\b/, "");
-  }
-  return text;
 }
 
 /** The self-hosting frontends every web frontend is retargeted to.  Feliz and
@@ -190,10 +155,10 @@ async function capture(outFile) {
         path.dirname(abs),
         `.snap-${c.pack.replace("@", "-")}-${path.basename(abs)}`,
       );
-      fs.writeFileSync(file, pagesFor(injectDesign(fs.readFileSync(abs, "utf8"), c.pack)), "utf8");
+      fs.writeFileSync(file, injectDesign(fs.readFileSync(abs, "utf8"), c.pack), "utf8");
     } else if (c.platform) {
       file = path.join(path.dirname(abs), `.snap-${c.platform}-${path.basename(abs)}`);
-      fs.writeFileSync(file, pagesFor(retarget(fs.readFileSync(abs, "utf8"), c.platform)), "utf8");
+      fs.writeFileSync(file, retarget(fs.readFileSync(abs, "utf8"), c.platform), "utf8");
     }
     // A fresh service instance per cell: the document builder caches by URI.
     const services = createDddServices(NodeFileSystem).Ddd;

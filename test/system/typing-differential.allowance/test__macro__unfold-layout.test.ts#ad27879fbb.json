@@ -1,0 +1,5 @@
+{
+  "test/macro/unfold-layout.test.ts#ad27879fbb :: ir-differs": {"n": 10, "why": "the page's builder calls (the frame, links and pages `pages(of:)` and `home` write, or the ones written here) lower to a component record rec:<Primitive> where the pass types a slot, the page-body IR representation"},
+  "test/macro/unfold-layout.test.ts#ad27879fbb :: nobody-knows": {"n": 1, "why": "the `data:` lambda over a list api read with no `paged:`: the rows come in a page envelope, which the pass does not unwrap for the lambda's parameter, and lowering keeps its placeholder"},
+  "test/macro/unfold-layout.test.ts#ad27879fbb :: unknown{unresolved-name}": {"n": 1, "why": "the frame's `SessionMenu` calls the built-in `signOut()`, which is no declared name"}
+}

@@ -1,6 +1,5 @@
-// Where a ui is hosted, and whether its pages call apis there.  Read by the
-// scaffold macros, which run before linking, and by the check that refuses the
-// old page macros.
+// Where a ui is hosted, and whether that host is the reference pair.  Read by the
+// page macros, which run before linking, and by the checks that hold there only.
 
 import { AstUtils } from "langium";
 import { hostReadsThroughApis } from "../platform/reads-through-apis.js";
@@ -17,8 +16,7 @@ export function uiHosts(ui: Ui): Deployable[] {
 }
 
 /** Whether the ui is rendered by the reference pair (React on the shadcn pack) in every deployable
- *  that hosts it: page calls on an api render there only, so a scaffold on any other target keeps
- *  its aggregate-shaped reads. */
+ *  that hosts it, which renders a page's calls on an api and a link that names its page. */
 export function uiReadsThroughApis(ui: Ui): boolean {
   const hosts = uiHosts(ui);
   return (

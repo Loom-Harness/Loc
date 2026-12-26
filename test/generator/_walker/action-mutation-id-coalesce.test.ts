@@ -4,17 +4,12 @@
 // The shared walker (`_walker/primitives/controls.ts`) optional-chains the
 // receiver because on a byId Detail page it IS the query `data` — `undefined`
 // until the fetch resolves, and dereferencing `.id` of pending data crashes
-// React/Vue on mount.  But `use<Op><Agg>` is generated as `(id: string)`
-// (svelte: `(id: () => string)`), so the `undefined` that `?.` admits is a
-// TS2345 on the page: the scaffolded Detail page's leave-the-page op
-// (`softDelete`) failed `tsc --noEmit` / `vue-tsc --noEmit` / `svelte-check`
-// while every SIBLING hoist on the same page (`update`, `restore` — which go
-// through `routeIdExpr`'s `id ?? ""`) compiled fine.
+// React on mount.  But `use<Op><Agg>` is generated as `(id: string)`, so the
+// `undefined` that `?.` admits is a TS2345 on the page unless the hoist
+// coalesces it, the way every SIBLING hoist on the same page (`update`,
+// `restore` — which go through `routeIdExpr`'s `id ?? ""`) does.
 //
-// This covers the THREE frontends that share `walkBody`'s Action path.
-// Angular/Feliz/Flutter fork the primitive through the `renderAction` seam and
-// build their own id expression (Angular narrows with `if (!id) return`;
-// Feliz/Flutter address the row by the route `id`), so they are not in scope.
+// Covered on React, the frontend that renders a page's api reads.
 //
 // The receiver here must be a QUERY BINDING, not a component prop — a prop is
 // typed non-optional, so `props.order?.id` is already `string` and the defect
@@ -23,16 +18,14 @@
 // macro-built `Action(data.softDelete, then: navigate(…))` is what gets walked.
 //
 // Mutation-proved: restoring `const idExpr = \`${…}?.id\`` (no `?? ""`) in
-// `controls.ts` fails all three per-framework assertions.
+// `controls.ts` fails the assertion.
 
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { withPlurals } from "../../_helpers/plurals.js";
-import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
-const SYS = (framework: string) =>
-  bindUiApis(`
+const SYS = bindUiApis(`
 system Soft {
   subdomain Work {
     context W has handlers {
@@ -43,8 +36,8 @@ system Soft {
     }
   }
   api WorkApi has routes(of: Work)
-  ui WebApp has scaffold(subdomains: [Work], api: [WorkApi]) {
-    framework: ${framework}
+  ui WebApp has pages(of: [WorkApi]), home {
+    framework: react
   }
   storage primary { type: postgres }
   resource wState { for: W, kind: state, use: primary }
@@ -56,7 +49,7 @@ system Soft {
     port: 4501
   }
   deployable web {
-    platform: web${designClauseFor(framework)}
+    platform: web design: shadcn
     targets: api
     ui: WebApp
     port: 4502
@@ -70,65 +63,35 @@ function find(files: Map<string, string>, suffix: string): string {
 }
 
 /** The generated client's own hook signature — the half of the mismatch that
- *  makes an un-coalesced argument a type error.  Asserted per framework so the
- *  test fails loudly if the client ever starts accepting `string | undefined`
- *  (at which point the page assertions below would be pinning a shape that no
- *  longer proves anything). */
-const HOOK_SIGNATURE: Record<string, string> = {
-  react: "export function useSoftDeleteProject(id: string) {",
-  vue: "export function useSoftDeleteProject(id: MaybeRefOrGetter<string>) {",
-  svelte: "export function useSoftDeleteProject(id: () => string) {",
-};
-
-const CASES: Array<{ framework: string; page: string; hoist: string; unfixed: string }> = [
-  {
-    framework: "react",
-    page: "src/pages/projects/detail.tsx",
-    hoist: 'const softDeleteProject = useSoftDeleteProject(project.data?.id ?? "");',
-    unfixed: "useSoftDeleteProject(project.data?.id)",
-  },
-  {
-    framework: "vue",
-    page: "src/pages/projects/detail.vue",
-    hoist:
-      'const softDeleteProject = reactive(useSoftDeleteProject(() => project.data?.id ?? ""));',
-    unfixed: "useSoftDeleteProject(() => project.data?.id)",
-  },
-  {
-    framework: "svelte",
-    page: "src/routes/(app)/projects/[id]/+page.svelte",
-    hoist: 'const softDeleteProject = useSoftDeleteProject(() => project.data?.id ?? "");',
-    unfixed: "useSoftDeleteProject(() => project.data?.id)",
-  },
-];
+ *  makes an un-coalesced argument a type error.  Asserted so the test fails
+ *  loudly if the client ever starts accepting `string | undefined` (at which
+ *  point the page assertions below would be pinning a shape that no longer
+ *  proves anything). */
+const HOOK_SIGNATURE = "export function useSoftDeleteProject(id: string) {";
 
 describe("Action mutation hoist coalesces the optional-chained receiver id", () => {
-  for (const { framework, page, hoist, unfixed } of CASES) {
-    it(`${framework}: the scaffolded Detail page hoists a \`string\`, not \`string | undefined\``, async () => {
-      const files = await generateSystemFiles(withPlurals(SYS(framework)));
-      const client = find(files, framework === "svelte" ? "lib/api/project.ts" : "api/project.ts");
-      // Half one of the mismatch: the hook demands a non-optional id.
-      expect(client, `${framework}: client hook signature changed`).toContain(
-        HOOK_SIGNATURE[framework],
-      );
+  it("react: the scaffolded Detail page hoists a `string`, not `string | undefined`", async () => {
+    const files = await generateSystemFiles(withPlurals(SYS));
+    // Half one of the mismatch: the hook demands a non-optional id.
+    expect(find(files, "api/project.ts"), "client hook signature changed").toContain(
+      HOOK_SIGNATURE,
+    );
 
-      const src = find(files, page);
-      // Half two: the page must satisfy it.
-      expect(src, `${framework}: uncoalesced Action id hoist`).toContain(hoist);
-      // The exact pre-fix spelling, which `toContain(hoist)` alone would not
-      // exclude if the coalesce were appended somewhere else on the line.
-      expect(src).not.toContain(`${unfixed})`);
-      expect(src).not.toContain(`${unfixed});`);
+    const src = find(files, "src/pages/projects/detail.tsx");
+    // Half two: the page must satisfy it.
+    expect(src, "uncoalesced Action id hoist").toContain(
+      'const softDeleteProject = useSoftDeleteProject(project.data?.id ?? "");',
+    );
+    // The uncoalesced spelling, which the containment above would not exclude
+    // if the coalesce were appended somewhere else on the line.
+    expect(src).not.toContain("useSoftDeleteProject(project.data?.id)");
 
-      // The `?.` itself must SURVIVE — the coalesce is not licence to drop the
-      // guard that keeps the page from dereferencing pending query data.
-      expect(src, `${framework}: optional chain dropped`).toMatch(/\bproject(?:ById)?\.data\?\.id/);
+    // The `?.` itself must SURVIVE — the coalesce is not licence to drop the
+    // guard that keeps the page from dereferencing pending query data.
+    expect(src, "optional chain dropped").toMatch(/\bproject(?:ById)?\.data\?\.id/);
 
-      // Control: the sibling hoists on the same page are unchanged and already
-      // coalesced, so this is "one site joined the convention", not "every
-      // mutation hook grew a fallback".
-      expect(src).toContain("useRestoreProject(");
-      expect(src).toMatch(/useRestoreProject\((?:\(\) => )?id \?\? ""\)/);
-    });
-  }
+    // Control: a sibling hoist on the same page coalesces the route id the
+    // same way, so this is one convention, not a fallback of its own.
+    expect(src).toMatch(/useRestoreProject\(id \?\? ""\)/);
+  });
 });

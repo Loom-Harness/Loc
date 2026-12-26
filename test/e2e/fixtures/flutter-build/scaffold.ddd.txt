@@ -1,23 +1,98 @@
+// The page set of a CRUD app: each aggregate has an `area` with its own `List`
+// and `Detail` page, so the page names repeat and the emitted files must not.
+// The pages hold page state only: Flutter renders no api call.
 system Shop {
   subdomain Sales {
     context Orders has handlers {
       aggregate Product is optimisticallyConcurrent, has crud { name: string  price: money }
-      // An OPTIONAL value object with an enum sub-field: the scaffolded
-      // Detail page reads `data.vehicle?.usage`, which must be null-safe.
-      enum Usage { Private Commercial }
-      valueObject Vehicle { vin: string  year: int  usage: Usage }
-      aggregate Customer is optimisticallyConcurrent, has crud { name: string  email: string  vehicle: Vehicle? }
-      // Named like riverpod's `Provider` class: every page imports both,
-      // so the build proves the generated imports disambiguate them.
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  email: string }
+      // Named like riverpod's `Provider` class, as is its area.
       aggregate Provider is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  ui App has scaffold(aggregates: [Product, Customer, Provider], api: [ShopApi]) { }
+  ui App {
+    framework: flutter
+    page Home {
+      route: "/"
+      body: Stack {
+        Heading { "Welcome", level: 1 },
+        Button { "Products", to: "/products" },
+        Button { "Customers", to: "/customers" }
+      }
+    }
+    area Product {
+      // The sort headers and the pager only write page state here: the rows are
+      // shown as the page holds them (`serverPaged`), so a widget test reads
+      // exactly what each control wrote.
+      page List {
+        route: "/products"
+        state {
+          names: string[]
+          sortKey: string = ""  sortDir: string = "asc"
+          pageNum: int = 1  pages: int = 5
+        }
+        action load() { names := ["alpha", "bravo"] }
+        body: Stack {
+          Breadcrumbs { Button { "Home", to: "/" }, Text { "Products" } },
+          Toolbar { Heading { "Products", level: 1 }, Button { "Load", onClick: load } },
+          Paper {
+            match {
+              names.length > 0 => Table {
+                Column { "Name", n => n, sortable: true, field: "name" },
+                Column { "Shout", n => n.toUpper(), sortable: true, field: "shout" },
+                rows: names,
+                sortKey: sortKey, sortDir: sortDir,
+                page: pageNum, serverPaged: true, totalPages: pages
+              },
+              else => Empty { "No products loaded." }
+            }
+          }
+        }
+      }
+      page Detail {
+        route: "/products/:id"
+        body: Stack {
+          Heading { "Product", level: 1 },
+          Paper { KeyValueRow { "Id", Text { id } } },
+          Alert { "This product is a sample." },
+          Skeleton { count: 2 }
+        }
+      }
+    }
+    area Customer {
+      page List {
+        route: "/customers"
+        state { emails: string[]  shown: int = 1 }
+        action load() { emails := ["ada@example.test", "bob@example.test", "cy@example.test"] }
+        body: Stack {
+          Heading { "Customers", level: 1 },
+          Button { "Load", onClick: load },
+          // Paged in the browser: the window and the page count follow the rows.
+          Table {
+            Column { "Email", e => e },
+            rows: emails,
+            page: shown, pageSize: 2
+          },
+          Empty { "Nothing else here." }
+        }
+      }
+      page Detail {
+        route: "/customers/:id"
+        body: Stack {
+          Heading { "Customer", level: 1 },
+          KeyValueRow { "Id", Text { id } }
+        }
+      }
+    }
+    area Provider {
+      page List { route: "/providers" body: Stack { Heading { "Providers", level: 1 } } }
+    }
+  }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: App { ShopApi: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: App port: 3006 }
 }
 
 language Domain {

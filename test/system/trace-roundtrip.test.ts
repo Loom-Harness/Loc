@@ -26,7 +26,7 @@ system SourceMapDemo {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   api SalesApi has routes(of: Sales)
-  ui SalesUi has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui SalesUi has pages(of: [SalesApi]), home { }
 `;
 
 type Backend = "node" | "dotnet" | "python" | "java" | "elixir";
@@ -183,7 +183,7 @@ describe("ddd trace over a generated system's debug/sourcemap.json", () => {
 
     expect(annotated).toContain("[macro scaffold]");
     // The macro call site resolves to a real .ddd line too (the `ui
-    // SalesUi with scaffold(...)` declaration), not just a bare marker.
+    // SalesUi has pages(…)` declaration), not just a bare marker.
     const callLine = new LineIndex(SOURCE).lineOf(
       region.origin.kind === "macro" ? region.origin.call.span[0] : -1,
     );

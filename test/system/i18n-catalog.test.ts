@@ -16,7 +16,7 @@ const UI_SYSTEM = `
       }
     }
     api SalesApi has routes(of: Sales)
-    ui Web has scaffold(aggregates: [Order], api: [SalesApi]) {
+    ui Web has pages(of: [SalesApi]), home {
       page Home { route: "/" body: Heading { "Storefront" } }
     }
     storage primary { type: postgres }
@@ -30,7 +30,7 @@ const UI_SYSTEM = `
     }
     deployable web {
       platform: web
-      design: mantine
+      design: shadcn
       targets: api
       ui: Web { SalesApi: api }
       port: 3100

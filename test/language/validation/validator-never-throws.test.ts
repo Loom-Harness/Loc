@@ -83,7 +83,7 @@ const HOSTILE_INPUTS: Record<string, string> = {
   "quote-leading matches() pattern": `
     system S {
       subdomain M {
-        context C {
+        context C has handlers {
           aggregate A {
             code: string
             invariant code.matches("\\"leading-quote")
@@ -100,10 +100,11 @@ const HOSTILE_INPUTS: Record<string, string> = {
           aggregate A is optimisticallyConcurrent { name: string  derived display: string = name }
         }
       }
-      ui W has scaffold(subdomains: [M]) { }
+      api MApi has routes(of: M)
+      ui W has pages(of: [MApi]), home { }
       deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
-      deployable web { platform: web, targets: api, ui: W, design: "no-such-pack", port: 3001 }
+      deployable web { platform: web, targets: api, ui: W { MApi: api }, design: "no-such-pack", port: 3001 }
     }
   `,
   "deeply broken half-typed declarations": `
@@ -152,7 +153,7 @@ describe("validator fault isolation — the fuzz gate never lets a throw escape"
             }
           }
         }
-        ui W has scaffold(subdomains: [M]) { }
+        ui W has pages(of: [MApi]), home { }
         deployable api { platform: "bogus-platform", contexts: [C], port: 3000 }
         deployable web { platform: web, targets: api, ui: W, design: "no-such-pack", port: 3001 }
       }
@@ -170,7 +171,7 @@ describe("validator fault isolation — the fuzz gate never lets a throw escape"
     // enclosing `context` family — so the author saw one parse error plus a
     // crash notice INSTEAD of the real diagnostics for the same file.
     const errors = await errorsOverBrokenParse(`
-      context Shop {
+      context Shop has handlers {
         aggregate Order {
           qty: int
           derived 42: int[] = [1, 2]
@@ -199,7 +200,7 @@ describe("validator fault isolation — the fuzz gate never lets a throw escape"
     // family, which also owns `checkCriterionUseSites`.  So a half-typed
     // criterion silently swallowed every criterion arity error in the file.
     const errors = await errorsOverBrokenParse(`
-      context Shop {
+      context Shop has handlers {
         criterion InRegion(region: string) of Order = this.region == region
         criterion Broken of Order =
         aggregate Order {
@@ -228,7 +229,7 @@ describe("validator fault isolation — the fuzz gate never lets a throw escape"
   // (M-FT.4 / field finding F4).
   it("says only the syntax error under the DEFAULT policy", async () => {
     const { errors } = await parseString(`
-      context Shop {
+      context Shop has handlers {
         aggregate Order {
           qty: int
           derived 42: int[] = [1, 2]

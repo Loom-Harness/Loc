@@ -1,62 +1,40 @@
 // Auto-generated.  Do not edit by hand.
-import { createTheme, type MantineColorsTuple } from "@mantine/core";
+//
+// shadcn pack: theme tokens live in `src/globals.css` as CSS
+// variables on `:root` (the canonical shadcn pattern).  This file
+// is kept as a stub so the generator's orchestrator can keep its
+// pack-invariant emission contract without special-casing — a
+// future custom pack might still want a TS theme module here.
+//
+// The primary theme color is projected into globals.css (`--primary`,
+// `--primary-foreground`, `--ring`); the other tokens keep shadcn's stock
+// zinc-based palette.
 
-const brand: MantineColorsTuple = [
-  "#edf3fd",
-  "#d2e1f9",
-  "#b6cef6",
-  "#93bafa",
-  "#76a8f9",
-  "#5895f7",
-  "#3b82f6",
-  "#0a56d3",
-  "#063582",
-  "#06152d",
-];
-
-const neutral: MantineColorsTuple = [
-  "#f3f5f6",
-  "#dcdfe4",
-  "#c4cad2",
-  "#aab4c2",
-  "#929fb1",
-  "#7a899f",
-  "#64748b",
-  "#4a5667",
-  "#303742",
-  "#16191d",
-];
-
-export const theme = createTheme({
-  primaryColor: "brand",
-  primaryShade: { light: 6, dark: 5 },
-  colors: { brand, gray: neutral },
-  defaultRadius: "md",
+export const themeTokens = {
+  brandShades: [
+    "#edf3fd",
+    "#d2e1f9",
+    "#b6cef6",
+    "#93bafa",
+    "#76a8f9",
+    "#5895f7",
+    "#3b82f6",
+    "#0a56d3",
+    "#063582",
+    "#06152d",
+  ] as const,
+  neutralShades: [
+    "#f3f5f6",
+    "#dcdfe4",
+    "#c4cad2",
+    "#aab4c2",
+    "#929fb1",
+    "#7a899f",
+    "#64748b",
+    "#4a5667",
+    "#303742",
+    "#16191d",
+  ] as const,
+  radius: "md",
   fontFamily: "Inter, system-ui, sans-serif",
-  fontFamilyMonospace: "ui-monospace, SFMono-Regular, \"SF Mono\", Menlo, Consolas, monospace",
-  headings: {
-    fontFamily: "Inter, system-ui, sans-serif",
-    fontWeight: "600",
-    sizes: {
-      h1: { fontSize: "2rem", lineHeight: "1.25" },
-      h2: { fontSize: "1.5rem", lineHeight: "1.3" },
-      h3: { fontSize: "1.25rem", lineHeight: "1.35" },
-      h4: { fontSize: "1rem", lineHeight: "1.4" },
-    },
-  },
-  components: {
-    Card: { defaultProps: { shadow: "xs", radius: "md", padding: "lg", withBorder: true } },
-    Paper: { defaultProps: { shadow: "xs", radius: "md", withBorder: true } },
-    Button: { defaultProps: { radius: "md" } },
-    TextInput: { defaultProps: { radius: "md" } },
-    NumberInput: { defaultProps: { radius: "md" } },
-    Select: { defaultProps: { radius: "md" } },
-    Switch: { defaultProps: { radius: "md" } },
-    Table: { defaultProps: { verticalSpacing: "sm", horizontalSpacing: "md" } },
-    // A badge never ellipsizes its label.  Mantine's label is an overflow-
-    // hidden grid item, so its min-content is zero and a crowded table column
-    // squeezes "Closed" to "C…"; pinning the root's min width to its content
-    // makes the column, not the label, give way.
-    Badge: { defaultProps: { radius: "sm" }, styles: { root: { minWidth: "max-content" } } },
-  },
-});
+} as const;

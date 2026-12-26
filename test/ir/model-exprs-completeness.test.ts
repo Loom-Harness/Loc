@@ -3,7 +3,7 @@ import type { WireField } from "../../src/ir/types/loom-ir.js";
 import type { BodyKeys } from "../../src/ir/util/bodies.js";
 import { forEachModelExpr, SITES } from "../../src/ir/util/model-exprs.js";
 import { declarationExprSites, siteId } from "../_helpers/expr-sites.js";
-import { loadExampleModel, toLoomModel } from "../_helpers/index.js";
+import { buildLoomModel, loadExampleModel, toLoomModel } from "../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
 // The completeness gate for the model-wide expression enumeration (M-T9.40).
@@ -67,6 +67,15 @@ describe("model-wide expression enumeration", () => {
         const model = toLoomModel(await loadExampleModel(ex));
         forEachModelExpr(model, (v) => hits.set(v.site, (hits.get(v.site) ?? 0) + 1));
       }
+      // Pages written under a frame of the author's own keep their navigation facts.
+      const framed = await buildLoomModel(`
+system S {
+  subdomain M { context C has handlers { aggregate Thing has crud { name: string } } }
+  api A has routes(of: M)
+  ui W has pages(of: [A]) { frame: Frame { banner: { start: Text { "Things" } } } }
+}
+language Domain { term Thing { plural: Things } }`);
+      forEachModelExpr(framed, (v) => hits.set(v.site, (hits.get(v.site) ?? 0) + 1));
 
       // Static coverage is a declaration; this is the walk actually arriving.
       // Every site below is one `validateExprIntegrity`'s outer loop does NOT

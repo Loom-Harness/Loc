@@ -7,11 +7,7 @@
     api SalesApi has routes(of: Sub), pagedRoute(of: InStatus)
     ui WebApp {
       framework: angular
-      page ByStatus {
-        route: "/by-status"
-        state { wanted: string = "open" }
-        body: QueryView { of: Order.findAllByInStatus(wanted), data: rows => Text { "rows" } }
-      }
+      page Home { route: "/" body: Heading { "WebApp", level: 1 } }
     }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }

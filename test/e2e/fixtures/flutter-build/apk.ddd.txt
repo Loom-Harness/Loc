@@ -13,23 +13,28 @@ system ApkSmoke {
     framework: flutter
     page Home {
       route: "/"
-      state { note: string = "" }
+      state { note: string = ""  names: string[] }
+      action load() { names := ["Kettle", "Teapot"] }
       body: Stack {
         Heading { "Products", level: 1 },
-        QueryView {
-          of: ShopApi.Product.all,
-          loading: Text { "Loading" }, error: Text { "Failed" }, empty: Text { "None" },
-          data: rows => Stack { For { each: rows, p => Card { p.name, Text { p.price } } } }
-        },
+        For { each: names, n => Card { n } },
         Field { "Note", bind: note },
-        CreateForm { of: Product },
+        Button { "Load", onClick: load },
         Button { "New", to: "/new" }
       }
     }
-    page New { route: "/new"  body: Stack { Heading { "New", level: 1 }, CreateForm { of: Product } } }
+    page New {
+      route: "/new"
+      state { title: string = ""  price: int = 0 }
+      body: Stack {
+        Heading { "New", level: 1 },
+        Field { "Title", bind: title },
+        NumberField { "Price", bind: price }
+      }
+    }
   }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: ShopApi port: 3000 }
-  deployable app { platform: flutter targets: api ui: MobileApp { ShopApi: api } port: 3006 }
+  deployable app { platform: flutter targets: api ui: MobileApp port: 3006 }
 }
 
 language Domain {

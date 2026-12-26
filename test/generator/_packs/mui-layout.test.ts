@@ -1,34 +1,24 @@
-// M-FT.20 — the MUI pack's page-layout contract, plus the one DataGrid label
-// every pack got wrong.
+// The MUI pack's page-layout contract, plus the DataGrid label every pack reads.
 //
-// Field-test findings S3 / S11 / B10 and review-C D3 / D4:
-//
-//   * `primitive-stack.hbs` passed no `spacing`, and MUI's `Stack` default is
-//     `spacing = 0` — so breadcrumb, title bar and content sat FLUSH on every
-//     generated MUI page (`pw/packs/measures.json`: mui `stackGaps [0,0,0,0]`
-//     against mantine's and shadcn's 16).  The pack's own `primitive-group`
-//     remembered the gap; the stack did not.
-//   * `primitive-toolbar.hbs` was a `Stack direction="row"` with no
-//     `alignItems`, so the row stretched: the "New issue" button grew to the
-//     full height of the heading beside it.
-//   * `primitive-heading.hbs` mapped the SEMANTIC level straight onto the
-//     DISPLAY variant (`variant="h{level}"`).  The pack theme only overrides
-//     h1..h4, so level 5 (MUI default 24px) and level 6 (20px) rendered BIGGER
-//     than level 4 (themed 16px) — the scale inverted at the bottom.
-//   * the form text fields carried a `label` but no persistent-label hint, so
-//     under react-hook-form's uncontrolled `register` the label never shrinks:
-//     it reads as a placeholder, and overlaps a seeded value, while every
-//     `Select` in the same modal shows a floating label (S3's screenshot).
-//   * the DataGrid column-visibility checkbox was labelled
-//     `String(col.columnDef.header ?? col.id)` — and a TanStack `header` may be
-//     a RENDER FUNCTION.  The selection column's is, so `String()` serialised
-//     the compiled checkbox JSX into a checkbox label.  All FIFTEEN packs had
-//     the line, so the guard lives in the walker's grid contract and every pack
-//     consumes it (review-B D4).
+//   * `primitive-stack.hbs` spells a gap: MUI's `Stack` default is
+//     `spacing = 0`, under which breadcrumb, title bar and content sit flush.
+//   * `primitive-toolbar.hbs` spells `alignItems`: without it the row stretches
+//     and a button grows to the full height of the heading beside it.
+//   * `primitive-heading.hbs` maps the SEMANTIC level onto a bounded DISPLAY
+//     variant.  The pack theme overrides h1..h4 only, so level 5 (MUI default
+//     24px) and level 6 (20px) at their own variants would render BIGGER than
+//     level 4 (themed 16px).
+//   * the form text fields carry a persistent label: under react-hook-form's
+//     uncontrolled `register` MUI never learns the input is filled, so an
+//     unshrunk label reads as a placeholder and overlaps a seeded value.
+//   * the DataGrid column-visibility checkbox is labelled through the walker's
+//     grid contract, which every pack consumes: a TanStack `header` may be a
+//     RENDER FUNCTION (the selection column's is), and `String()` over it would
+//     serialise the compiled checkbox JSX into a checkbox label.
 //
 // The assertions are deliberately split: the template-level ones run against
 // every MUI pack version (a `design:` clause only ever reaches the newest
-// version of a family), and the generated-output ones prove the rendered page
+// version of a family), and the generated-output ones prove a rendered page
 // really carries them.
 
 import fs from "node:fs";
@@ -159,7 +149,7 @@ describe("MUI pack — form text fields are labelled", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Generated output — the same four properties, on a real page.
+// Generated output — the layout properties, on a real page.
 // ---------------------------------------------------------------------------
 
 const APP = `
@@ -167,53 +157,46 @@ system Tracker {
   api TrackerApi has routes(of: Work)
   subdomain Work {
     context Tracking has handlers {
-      aggregate Task is optimisticallyConcurrent, has crud {
-        title: string
-        estimate: int
-      }
+      aggregate Task is optimisticallyConcurrent, has crud { title: string }
     }
   }
   storage db { type: postgres }
   resource trackState { for: Tracking, kind: state, use: db }
-  ui WebApp has scaffold(subdomains: [Work], api: [TrackerApi]) { }
+  ui WebApp {
+    page Board {
+      route: "/board"
+      body: Stack {
+        Toolbar { Heading { "Tasks", level: 2 }, Button { "New task", to: "/board" } },
+        Heading { "Details", level: 5 },
+        Text { "Nothing planned" },
+        testid: "board"
+      }
+    }
+  }
   deployable api { platform: node contexts: [Tracking] dataSources: [trackState] serves: TrackerApi port: 3000 }
-  deployable web { platform: web targets: api ui: WebApp { TrackerApi: api } port: 3001 design: mui }
+  deployable web { platform: web targets: api ui: WebApp port: 3001 design: mui }
 }
-
-language Domain { term Task { plural: Tasks } }
 `;
 
 describe("MUI pack — a generated page carries the contract", () => {
-  it("the list page has vertical rhythm and a centred toolbar", async () => {
+  it("the page has vertical rhythm, a centred toolbar and bounded headings", async () => {
     const files = await generateSystemFiles(APP);
-    const list = [...files.entries()].find(([p]) => p.endsWith("tasks/list.tsx"))?.[1];
-    expect(list, "no tasks/list.tsx was generated").toBeDefined();
-    // The page's root Stack — the one whose gap was 0.
-    expect(list).toMatch(/<Stack gap=\{\d+\} data-testid="tasks-list"/);
-    expect(list).toContain('<Stack direction="row" alignItems="center"');
+    const page = files.get("web/src/pages/board.tsx");
+    expect(page, "no board.tsx was generated").toBeDefined();
+    // The page's root Stack.
+    expect(page).toMatch(/<Stack gap=\{\d+\} data-testid="board"/);
+    expect(page).toContain('<Stack direction="row" alignItems="center"');
     // The heading is an element at its semantic level, sized by the section
     // scale rather than MUI's display scale.
-    expect(list).toContain('component="h2"');
+    expect(page).toContain('component="h2"');
     // Every heading on the page pairs its semantic element with a variant from
     // the bounded scale — `variant="h5"`/`"h6"` would be MUI's own display
     // steps, which this theme does not override and which render BIGGER than
     // the themed h4 they sit below.  (Scoped to headings: `variant="h6"` is
     // also the pack's card-title style, which is not a `Heading`.)
-    const headings = [...(list ?? "").matchAll(/<Typography variant="(h\d)" component="(h\d)"/g)];
-    expect(headings.length).toBeGreaterThan(0);
+    const headings = [...(page ?? "").matchAll(/<Typography variant="(h\d)" component="(h\d)"/g)];
+    expect(headings.map(([, , element]) => element)).toEqual(["h2", "h5"]);
     for (const [, variant] of headings) expect(["h1", "h2", "h3", "h4"]).toContain(variant);
-  });
-
-  it("the create form labels its text inputs and keeps the label visible", async () => {
-    const files = await generateSystemFiles(APP);
-    const form = [...files.entries()].find(([p]) => p.endsWith("tasks/new.tsx"))?.[1];
-    expect(form, "no tasks/new.tsx was generated").toBeDefined();
-    expect(form).toContain(
-      '<TextField label={ t("Tracking.Task.field.title", "Title") } InputLabelProps={{ shrink: true }}',
-    );
-    expect(form).toContain(
-      '<TextField label={ t("Tracking.Task.field.estimate", "Estimate") } InputLabelProps={{ shrink: true }}',
-    );
   });
 });
 
@@ -254,25 +237,25 @@ describe("DataGrid — the visibility toggle never stringifies a header function
         api SalesApi has routes(of: Sales)
         storage pg { type: postgres }
         ui WebApp {
-          page X { route: "/x"  body: QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
+          page X { route: "/x"  body: QueryView { of: SalesApi.listCustomers(), data: rows => DataGrid(
             Column("Name", o => o.name, sortable: true),
             rows: rows, columnVisibility: true, selection: picked, testid: "customers-grid") }
             state { picked: string[] } }
         }
         resource ordersState { for: Orders, kind: state, use: pg }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
-        deployable web { platform: web, targets: api, port: 3001, ui: WebApp { SalesApi: api }, design: mui }
+        deployable web { platform: web, targets: api, port: 3001, ui: WebApp { SalesApi: api }, design: shadcn }
       }
     
 language Domain { term Customer { plural: Customers } }
 `);
     const page = files.get("web/src/pages/x.tsx");
     expect(page, "no page was generated").toBeDefined();
-    const label = /label=\{(String\([^\n]*columnDef\.header[^\n]*?)\}\n/.exec(page ?? "")?.[1];
+    const label = /\{(String\([^\n]*columnDef\.header[^\n]*?)\}\n/.exec(page ?? "")?.[1];
     expect(label, "no column-visibility label in the generated grid").toBeDefined();
 
-    // Two dialect hazards this one expression has to clear, both found the hard
-    // way by the vue and angular build lanes:
+    // Two dialect hazards this one expression has to clear, since every pack
+    // splices the same one:
     //   * a Vue template resolves bare identifiers against the render context
     //     and its allowed-globals list has no `Function`, so `instanceof
     //     Function` fails `vue-tsc` with "Property 'Function' does not exist on

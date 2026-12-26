@@ -170,7 +170,7 @@ system PackPins {
     aggregate Customer is optimisticallyConcurrent { name: string  derived display: string = name }
   } }
   api SalesApi has routes(of: Sales)
-  ui Admin has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui Admin has pages(of: [SalesApi]), home { }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable app { platform: elixir  design: ${design}  contexts: [Sales]  dataSources: [salesState]  serves: SalesApi  ui: Admin { SalesApi: app }  port: 4000 }

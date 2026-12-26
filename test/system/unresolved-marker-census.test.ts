@@ -95,7 +95,7 @@ system DashGap {
      ${projection}
     }
   }
-  ui Web has scaffold(subdomains: [S]) { ${own ? "" : `framework: ${frontend}`} }
+  ui Web has pages(of: [SApi]), home { ${own ? "" : `framework: ${frontend}`} }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   api SApi has routes(of: S)

@@ -18,9 +18,11 @@ import { repoRoot } from "../../_helpers/examples.js";
 import { generateGatewayFiles } from "../../_helpers/generate.js";
 
 // The HEEx showcase fixture reaches every walker primitive the HEEx target
-// renders (`heexRenderedPrimitives`: every registered primitive the capability
-// table admits on LiveView) and every `WalkResult` accumulator the HEEx walker
-// fills.  This is the per-target primitive completeness check for HEEx.
+// renders that needs no data (`heexRenderedPrimitives`: every registered
+// primitive the capability table admits on LiveView, less `DATA_BOUND`) and
+// every `WalkResult` accumulator those primitives fill.  LiveView renders no api
+// call, so a primitive that reads or writes through one has no valid model to
+// stand in.  This is the per-target primitive completeness check for HEEx.
 //
 // This is the coverage floor the HEEx walker refactors rely on: the corpus
 // diff (`scripts/heex-corpus-diff.mjs`) can only prove a change byte-identical
@@ -52,6 +54,27 @@ const EVERY_ACCUMULATOR: Record<AccumulatorField, true> = {
   usedStores: true,
   uploadBindings: true,
   tableControls: true,
+};
+
+/** The primitives no LiveView page can hold, and why: each names an api operation,
+ *  a query or a projection.  One that the showcase reaches is static after all and
+ *  leaves the list. */
+const DATA_BOUND: Record<string, string> = {
+  Chart: "plots a grouped projection",
+  CreateForm: "submits an api's create",
+  DestroyForm: "submits an api's destroy",
+  OperationForm: "submits an api's operation (inside a `Modal`, the Modal renders it)",
+  QueryView: "reads an api operation",
+  Timeline: "lists the entries of an api's history read",
+  WorkflowForm: "submits an api's workflow start",
+};
+
+/** The accumulators only a `DATA_BOUND` primitive fills. */
+const DATA_BOUND_ACCUMULATORS: Record<string, string> = {
+  queryBindings: "a `QueryView`'s load",
+  "component:queryBindings": "a `QueryView`'s load, in a component",
+  usesChart: "a `Chart`",
+  idOptionsBindings: "the reference select of a `CreateForm`",
 };
 
 describe("HEEx showcase coverage", () => {
@@ -86,11 +109,13 @@ describe("HEEx showcase coverage", () => {
 
   it("renders LiveView pages", () => {
     const live = [...files.keys()].filter((p) => p.endsWith("_live.ex"));
-    expect(live.length).toBeGreaterThanOrEqual(10);
+    expect(live.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("reaches every heex primitive, every accumulator and every component-scoped binding", () => {
+  it("reaches every primitive that needs no data, and every accumulator those fill", () => {
     const { text, gaps } = formatHeexCoverage(report);
-    expect(gaps, `HEEx showcase coverage gaps:\n${text}`).toEqual([]);
+    const dataBound = [...Object.keys(DATA_BOUND), ...Object.keys(DATA_BOUND_ACCUMULATORS)];
+    // Equal, not a subset: a listed entry the showcase reaches fails here too.
+    expect([...gaps].sort(), `HEEx showcase coverage:\n${text}`).toEqual(dataBound.sort());
   });
 });
