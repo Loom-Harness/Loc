@@ -9,7 +9,7 @@
 // The cost was not theoretical.  A `ui` scaffolding a subdomain its target
 // backend does not host emitted a page whose body is
 //
-//     { /* loom:unrendered [loom.method-call-unresolved-receiver] … */ undefined.data.items.map(…) }
+//     { /* codegen:unrendered [method-call-unresolved-receiver] … */ undefined.data.items.map(…) }
 //
 // — a `TypeError` on first render — while `ddd parse` AND `ddd generate system`
 // both answered `0 error(s), 0 warning(s)` (F-019).  The generator knew, named

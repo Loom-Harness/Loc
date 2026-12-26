@@ -140,8 +140,8 @@ system DecimalExact {
     // An operation's computed value is WRITTEN to a stored column and read
     // back — the storage half of the ruling.
     LabApi.accumulateSample(id: s.id, x: 0.2)
-    LabApi.addPartSample(id: s.id, w: 0.1)
-    LabApi.addPartSample(id: s.id, w: 0.2)
+    LabApi.addPart(id: s.id, w: 0.1)
+    LabApi.addPart(id: s.id, w: 0.2)
     let after = LabApi.getSampleById(id: s.id)
     expect(after.total).toBe(0.3)
     expect(after.partsWeight).toBe(0.3)

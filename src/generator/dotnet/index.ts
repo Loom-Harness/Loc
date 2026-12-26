@@ -1184,7 +1184,9 @@ function emitProjectFromContexts(
   // has wire-translatable invariants / preconditions.  Computed
   // before the exception filter render so its FluentValidation
   // arm is gated on the same flag.
-  const usesValidators = merged.aggregates.some((a) => hasAnyWireValidator(a, merged.valueObjects));
+  const usesValidators = merged.aggregates.some((a) =>
+    hasAnyWireValidator(a, merged.valueObjects, merged.payloads),
+  );
   // Only emit the 23505 → 409 arm when some aggregate declares a `unique (...)`
   // key — a unique-free project stays byte-identical (strict additivity).
   const hasUniqueKeys = aggregatesHaveUniqueKeys(merged.aggregates);

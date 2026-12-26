@@ -109,7 +109,7 @@ export function buildExternSubclassFile(agg: AggregateIR, ctx: BoundedContextIR)
 ${imports.join("\n")}
 
 /**
- * ${agg.name} — the concrete aggregate.  Loom generates the machinery in
+ * ${agg.name} — the concrete aggregate.  The machinery is generated in
  * \`${slug}.base.ts\` (regenerated each run) and leaves each \`extern\` operation's
  * hand-written body to you here.  Every \`*Extern\` method is the body of an
  * \`operation … extern\`: mutate \`this._<field>\` directly and call

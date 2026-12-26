@@ -22,8 +22,7 @@ const INLINE_OR_DEFERRED = FLUTTER_INLINE_OR_DEFERRED;
 
 // The code (`loom.page-primitive-target-gap`) is part of the marker now — a
 // give-up says WHY, not only THAT (M-T9.55), so the pin carries it.
-const MISSING =
-  /^\/\/ loom:unrendered \[loom\.page-primitive-target-gap\] flutter pack: no renderer/;
+const MISSING = /^\/\/ codegen:unrendered \[page-primitive-target-gap\] flutter pack: no renderer/;
 
 describe("flutter pack format groundwork", () => {
   it("flutter required set is the display + controlled-input surface — forms/modal render inline, FileUpload/NumberField/Tabs deferred", () => {

@@ -1,7 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`deployment.mmd > emits the expected flowchart for examples/acme.ddd 1`] = `
-"%% Loom deployment diagram — generated from the IR, do not edit by hand.
+"%% Deployment diagram — generated from the IR, do not edit by hand.
 %% System: Acme
 flowchart LR
   subgraph domain["🗂️ Domain"]
@@ -31,7 +31,7 @@ flowchart LR
 `;
 
 exports[`domain.mmd > emits the expected classDiagram for examples/acme.ddd 1`] = `
-"%% Loom domain diagram — generated from the IR, do not edit by hand.
+"%% Domain diagram — generated from the IR, do not edit by hand.
 %% System: Acme
 classDiagram
   direction LR
@@ -277,7 +277,7 @@ classDiagram
 `;
 
 exports[`er.mmd > emits the expected erDiagram for examples/acme.ddd 1`] = `
-"%% Loom ER diagram — generated from the IR, do not edit by hand.
+"%% ER diagram — generated from the IR, do not edit by hand.
 %% System: Acme
 erDiagram
   Product {
@@ -314,7 +314,7 @@ erDiagram
 `;
 
 exports[`sequence.mmd > emits the expected sequenceDiagram for examples/acme.ddd 1`] = `
-"%% Loom sequence diagram — generated from the IR, do not edit by hand.
+"%% Sequence diagram — generated from the IR, do not edit by hand.
 %% System: Acme
 sequenceDiagram
   autonumber
@@ -323,18 +323,18 @@ sequenceDiagram
   note over WF: Orders · placeOrder(customerId, productId, quantity)
   note over WF: precondition: quantity > 0
   WF->>Orders: CreateOrder
-  WF->>Orders: AddLineOrder"
+  WF->>Orders: AddLine"
 `;
 
 exports[`workflows.mmd > emits the expected flowchart for examples/acme.ddd 1`] = `
-"%% Loom workflow diagram — generated from the IR, do not edit by hand.
+"%% Workflow diagram — generated from the IR, do not edit by hand.
 %% System: Acme
 flowchart TD
   subgraph wf_0["Orders · placeOrder(customerId, productId, quantity)"]
     direction TB
     w0s0{{"precondition: quantity > 0"}}
     w0s1["send CreateOrder"]
-    w0s2["send AddLineOrder"]
+    w0s2["send AddLine"]
     w0s0 --> w0s1
     w0s1 --> w0s2
   end"

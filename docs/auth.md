@@ -2158,14 +2158,14 @@ subdomain Core { tenancy using Org { membership using Member(manage: membersMana
 ```
 
 ```json
-// keycloak/realm.json (users), and the matching seed row in `loomDemoTenant`
+// keycloak/realm.json (users), and the matching seed row in `demoTenant`
 { "username": "demo-role-clerk", "email": "demo-role-clerk@example.com", "emailVerified": true }
 ```
 
 **A second tenant.** With `tenancy using`, a stack whose backends are all node
 also seeds a second organization and its user `demo-other` (no permission), so
 one tenant's isolation from another can be tried and tested. Like the first demo
-tenant it exists only in the dev stack: the row is in the `loomDemoTenant` seed
+tenant it exists only in the dev stack: the row is in the `demoTenant` seed
 dataset, which only the generated compose names.
 
 **A `test e2e … as { … }` principal signs in as the dev-realm user that carries

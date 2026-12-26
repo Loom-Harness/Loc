@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
-  "reviewUntil": "2027-01-23",
-  "hash": "bbd58c14e1f3a053808e663c9ec92591003cc2ac653621485985762c7a2f69cb"
+  "why": ".NET files its own command as <Op>; a written handler named by the operation alone keeps the <Op><Agg> class stem so it does not replace it (#7750).",
+  "reviewUntil": "2027-01-24",
+  "hash": "07e41dfb87e5606c8bfc28efa52ac0f7a0950fb4ee26e523100ec91cd71fac8a"
 }

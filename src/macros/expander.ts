@@ -124,6 +124,7 @@ import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate
 import { eventStreamUnions } from "./stdlib/event-stream-union.js";
 import { queueStatsRecords } from "./stdlib/queue-stats-record.js";
 import { writeRegistrySearch } from "./stdlib/registry-search.js";
+import { setNamingScope } from "./stdlib/scaffold/_operation-names.js";
 import { tenancyFacts } from "./tenancy-facts.js";
 
 // The deep-clone reference rebuilder `copyAstNode` expects — the
@@ -379,6 +380,7 @@ function expandModel(
   // O(N) AST walk once, instead of once per ref-list arg.  Workspace-aware
   // so a macro ref-list can name a declaration in a sibling file.
   const inv = buildInventory(model, shared);
+  setNamingScope(model, [...composedFor(model), model]);
   // Merge the built-in capability prelude into the inventory — a user-declared
   // capability of the same name already populated `inv` and wins (default, not
   // override).  Cheap and side-effect-free, so unconditional.
