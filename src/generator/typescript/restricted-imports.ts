@@ -103,7 +103,7 @@ const KINDS = {
 
 type ModuleKind = keyof typeof KINDS;
 
-interface RestrictedImport {
+export interface RestrictedImport {
   /** Whether a project path (no extension) is the module that declares the names. */
   readonly from: (module: string) => boolean;
   readonly names: readonly string[] | "*";
@@ -184,9 +184,9 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a store module (`*.store.ts`, `*.repository.ts`) opens the database handle",
   },
   {
-    // Marks a row as busy until its act settles; `save` refuses it until then.
+    // Records what a row has passed; a store takes it by that record.
     from: kit("gate"),
-    names: ["gatedAsync"],
+    names: ["gatedAsync", "pass", "change"],
     only: ["gates"],
     why: "only a gates module (`*.gates.ts`) acts on an aggregate's row",
   },
@@ -245,13 +245,6 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a store or a gates module takes the whole `work` back",
   },
   {
-    // What a store knows about a row it holds; a body asks the store instead.
-    from: kit("row"),
-    names: ["storedRow", "isStored"],
-    only: ["store"],
-    why: "only a store module (`*.store.ts`, `*.repository.ts`) says whether a row is stored",
-  },
-  {
     // Its write survives a rollback, the one way around all-or-nothing.
     from: kit("settledWrites"),
     names: ["afterSettled"],
@@ -299,20 +292,22 @@ const computesAnImport = (text: string): boolean =>
 const COMPUTES_ITS_IMPORTS: ReadonlySet<string> = new Set([NODE_FILES.migrate]);
 
 /** The project path (no extension) `specifier` names, read from the file
- *  `from`; undefined for a package.  `~/` is the emitters' own spelling of the
+ *  `from`; undefined for a package and for a path outside the project.  `~/` is the emitters' own spelling of the
  *  project root. */
 function projectPath(from: string, specifier: string): string | undefined {
   const root = specifier.startsWith("~/");
   if (!root && !specifier.startsWith(".")) return undefined;
   const parts = root ? [] : from.split("/").slice(0, -1);
   for (const step of (root ? specifier.slice(2) : specifier).split("/")) {
-    if (step === "..") parts.pop();
-    else if (step !== "." && step !== "") parts.push(step);
+    if (step === "..") {
+      // Above the project: nothing the generator knows.
+      if (parts.pop() === undefined) return undefined;
+    } else if (step !== "." && step !== "") parts.push(step);
   }
   return parts.join("/").replace(/\.[cm]?[jt]s$/, "");
 }
 
-interface Specifier {
+export interface Specifier {
   readonly name: string;
   readonly local: string;
   readonly type: boolean;
@@ -348,6 +343,55 @@ function handedOn(text: string): Set<string> {
 const isKind = (path: string, kinds: readonly ModuleKind[]): boolean =>
   kinds.some((kind) => KINDS[kind](path));
 
+/** One way a module reaches another module of its project. */
+export interface Reach {
+  readonly verb: string | undefined;
+  readonly clause: string;
+  /** The specifier as written, and the project path (no extension) it names. */
+  readonly from: string;
+  readonly target: string;
+  /** The names it lists; undefined when it reaches every one. */
+  readonly names: Specifier[] | undefined;
+  /** Where the statement or call stands in the text. */
+  readonly at: number;
+  readonly length: number;
+}
+
+/** Every module of its own project the module at `path` reaches. */
+export function* reachesOf(path: string, text: string): Generator<Reach> {
+  for (const m of text.matchAll(REACHES)) {
+    const [whole, verb, clause = "", specifier, called] = m;
+    const from = (specifier ?? called)!;
+    const target = projectPath(path, from);
+    if (target === undefined) continue;
+    const lead = whole.length - whole.trimStart().length;
+    // A namespace, `export *` or a call form reaches every name.
+    yield {
+      verb,
+      clause,
+      from,
+      target,
+      names: listed(clause),
+      at: m.index + lead,
+      length: whole.length - lead,
+    };
+  }
+}
+
+/** The names of `rule` that `reach` takes; `["*"]` when it reaches the module whole. */
+export function takenBy(rule: RestrictedImport, reach: Reach): readonly Specifier[] {
+  if (!rule.from(reach.target)) return [];
+  const typesOnly = (type: boolean): boolean => rule.typesFree === true && type;
+  if (typesOnly(/^type\b/.test(reach.clause))) return [];
+  if (reach.names === undefined) {
+    const local = /\*\s+as\s+(\w+)/.exec(reach.clause)?.[1] ?? "*";
+    return [{ name: "*", local, type: false }];
+  }
+  return reach.names.filter(
+    (n) => !typesOnly(n.type) && (rule.names === "*" || rule.names.includes(n.name)),
+  );
+}
+
 /** Throws when the module at `path` writes an import its kind may not, or hands a
  *  restricted name on.  Reads the finalized `text`, so a hand-written import
  *  line counts as a derived one does. */
@@ -355,26 +399,17 @@ export function assertAllowedImports(path: string, text: string): void {
   if (computesAnImport(text) && !COMPUTES_ITS_IMPORTS.has(path))
     throw new Error(`internal: ${path} imports a module whose path is computed`);
   let exported: Set<string> | undefined;
-  for (const [, verb, clause, from, called] of text.matchAll(REACHES)) {
-    const target = projectPath(path, (from ?? called)!);
-    if (target === undefined) continue;
-    // A namespace, `export *` or a call form reaches every name.
-    const names = listed(clause ?? "");
+  for (const reach of reachesOf(path, text)) {
+    const { verb, target } = reach;
     for (const rule of RESTRICTED_IMPORTS) {
-      if (!rule.from(target)) continue;
-      const typesOnly = (type: boolean): boolean => rule.typesFree === true && type;
-      if (typesOnly(/^type\b/.test(clause ?? ""))) continue;
-      const hits = names?.filter(
-        (n) => !typesOnly(n.type) && (rule.names === "*" || rule.names.includes(n.name)),
-      );
-      if (hits?.length === 0) continue;
-      const what = hits?.[0]?.name ?? "*";
+      const taken = takenBy(rule, reach);
+      if (taken.length === 0) continue;
+      const what = taken[0]!.name;
       if (!isKind(path, rule.only))
         throw new Error(`internal: ${path} imports '${what}' from '${target}': ${rule.why}`);
       if (isKind(path, rule.handedOnBy ?? [])) continue;
       exported ??= handedOn(text);
-      const local = hits?.map((n) => n.local) ?? [/\*\s+as\s+(\w+)/.exec(clause ?? "")?.[1] ?? "*"];
-      if (verb === "export" || local.some((n) => exported!.has(n)))
+      if (verb === "export" || taken.some((n) => exported!.has(n.local)))
         throw new Error(`internal: ${path} hands '${what}' from '${target}' on: ${rule.why}`);
     }
   }

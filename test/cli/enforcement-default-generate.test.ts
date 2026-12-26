@@ -88,7 +88,7 @@ describe("the enforcement default on the node leg (`ddd generate system`)", () =
     expect(r.status, r.out).toBe(0);
     expect(routes(r.dir)).toContain(`path: "/tickets/{id}/close"`);
     const src = gates(r.dir);
-    expect(src).toContain("writable(ticket).close();");
+    expect(src).toContain("() => writable(ticket).close());");
     expect(src).not.toContain("throw new ForbiddenError");
   });
 

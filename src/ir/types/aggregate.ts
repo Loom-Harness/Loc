@@ -87,9 +87,6 @@ export interface AggregateIR extends Sourced {
    * Composes additively — N stamping declarations yield N rule sets
    * concatenated per event. */
   contextStamps: ContextStampIR[];
-  /** `observe` members: bodies run after the write of their join points, in
-   *  the save's transaction.  Read through `src/ir/plan/observers.ts`. */
-  observers?: ObserverIR[];
   /** `observe onRead | onDisclose` members of the aggregate itself.  Read
    *  through `src/ir/plan/read-observers.ts`, which adds the context's. */
   readObservers?: ReadObserverIR[];
