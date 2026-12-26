@@ -25,6 +25,14 @@ Start with the [quickstart](../README.md#quickstart). The language is described 
   against.
 - `loom.*` diagnostic codes are stable within a major; message text is not.
 
+## Behaviour changes to check
+
+A model written before 1.0 can parse and still behave differently. Check these (the full list is on
+the [upgrade page](upgrading-to-v1.md#behaviour-that-changes-under-an-unchanged-model)):
+
+- Comparing an absent number is false: `invariant n <= 10` on an `int?` now refuses a row without
+  `n`; write `n == null || n <= 10` to let it stay empty.
+
 ## What is supported
 
 **Supported:** the node (Hono) backend with the React frontend and the `shadcn` design pack. Every

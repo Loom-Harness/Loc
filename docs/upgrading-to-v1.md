@@ -200,3 +200,7 @@ The registry is flat: there is no `parent` and no organisation tree.
 - A predicate that picks rows reads a masked field only through `exposed(…)`.
 - A workflow has no `step`, `undo` or `final` blocks in `version 1`; react to events instead
   (`loom.workflow-steps-later-version`).
+- Comparing an absent number with `<`, `<=`, `>` or `>=` is false, for `int?` and `long?` as for
+  `money?` and `decimal?`, in the backend and on React pages. An invariant changes with it:
+  `invariant n <= 10` on an `int?` refuses a row without `n` (422). To let the field stay empty,
+  write `invariant n == null || n <= 10`.
