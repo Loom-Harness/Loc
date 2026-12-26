@@ -699,6 +699,11 @@ export function mikroFilterOrRefuse(
   }
 }
 
+/** The key of a rendered `key: value` entry.  A `[raw(…)]` key is a symbol of its own, so the
+ *  whole entry stands for it. */
+const entryKey = (entry: string): string =>
+  entry.startsWith("[") ? entry : entry.slice(0, entry.indexOf(":"));
+
 function isBooleanCombination(e: ExprIR): boolean {
   const inner = e.kind === "paren" ? e.inner : e;
   return inner.kind === "binary" && (inner.op === "&&" || inner.op === "||");
@@ -719,15 +724,16 @@ export function mikroFilterSymbols(
   const inner = e.kind === "paren" ? e.inner : e;
   if (inner.kind === "binary" && inner.op === "&&") {
     const conjuncts = flattenAnd(inner);
-    // A conjunct that is itself a boolean combination (a policy composite's
-    // `(a || b) && …`) has no single-key spelling, and two `$or` keys in one
-    // object literal would silently keep only the last — so each conjunct
-    // becomes its own object under `$and`.
-    if (conjuncts.some(isBooleanCombination)) {
-      return `{ $and: [${conjuncts.map((c) => mikroFilterSymbols(c, acc, assocs, aggs)).join(", ")}] }`;
-    }
-    const entries = conjuncts.map((c) => predicateEntry(c, acc, assocs, aggs));
-    return `{ ${entries.join(", ")} }`;
+    // One object literal holds a key once and would silently keep only the last
+    // of two, so the conjuncts become objects of their own under `$and` where
+    // two of them test one column (`n > lo && n < hi`), and where one is itself
+    // a boolean combination (`(a || b) && …`), which has no single key.
+    const entries = conjuncts.some(isBooleanCombination)
+      ? undefined
+      : conjuncts.map((c) => predicateEntry(c, acc, assocs, aggs));
+    if (entries && new Set(entries.map(entryKey)).size === entries.length)
+      return `{ ${entries.join(", ")} }`;
+    return `{ $and: [${conjuncts.map((c) => mikroFilterSymbols(c, acc, assocs, aggs)).join(", ")}] }`;
   }
   if (inner.kind === "binary" && inner.op === "||") {
     return `{ $or: [${orBranches(inner)
