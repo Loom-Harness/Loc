@@ -642,12 +642,11 @@ body rolls the transaction back.
 
 A query handler that answers `T paged` builds the page itself, so its request also
 carries what the caller asked for: `page` and `pageSize` (bounded and defaulted as on
-a generated paged route), `sort` (any text, `""` by default) and `dir` (`"asc"`,
-`"desc"` or `""`). The route parses and publishes them as query parameters, and the
-page goes out as the body returned it. A `page`, `pageSize`, `sortKey` or `sortDir` that the
-handler or its record declares is the author's own: the request carries the last two as
-`sort` and `dir`, which a model does not write (`loom.paged-param-reserved`). Only `platform: node` renders it; the
-frozen backends refuse such a handler (`loom.target-frozen-unsupported`).
+a generated paged route), `sortKey` (any text, `""` by default) and `sortDir` (`"asc"`,
+`"desc"` or `""`). The route parses and publishes them as query parameters, the last two
+as `sort` and `dir`, which a model does not write (`loom.paged-param-reserved`), and the
+page goes out as the body returned it. One of the four that the handler or its record
+declares is the author's own. Only `platform: node` renders it; the frozen backends refuse such a handler (`loom.target-frozen-unsupported`).
 
 ```ddd
 query QuotesUpTo { most: int }
@@ -655,7 +654,7 @@ queryHandler QuoteList(q: QuotesUpTo): Quote paged extern;
 ```
 
 ```ts
-export type QuoteListRequest = { most: number; page: number; pageSize: number; sort: string; dir: string };
+export type QuoteListRequest = { most: number; page: number; pageSize: number; sortKey: string; sortDir: string };
 ```
 
 Use it when the *whole* handler is an outbound call (a payment gateway, a quote

@@ -141,6 +141,7 @@ import {
   opWorkflowInstanceById,
   opWorkflowInstances,
 } from "../util/openapi-ids.js";
+import { PAGING_WIRE } from "../util/paging-controls.js";
 import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
@@ -798,7 +799,7 @@ function explicitRoutes(
           ).filter((p) => !ownOrder || (p.name !== "sort" && p.name !== "dir")),
         );
       }
-      const controls = new Set(writtenPageControls(h, ctx).map((c) => c.name));
+      const controls = new Set(writtenPageControls(h, ctx).map((c) => PAGING_WIRE[c.name]));
       parameters.push(
         ...pagingParameters({ type: "string", default: "" }, doc.used.live).filter((p) =>
           controls.has(p.name as string),

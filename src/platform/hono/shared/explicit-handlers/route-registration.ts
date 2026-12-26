@@ -39,6 +39,7 @@ import {
   routedWireName,
   routeFormBody,
 } from "../../../../ir/util/routed-handler.js";
+import { PAGING_WIRE } from "../../../../util/paging-controls.js";
 import { commandMiddlewareLines } from "../command-entry.js";
 import { requestKeyBase } from "../effect-key-builder.js";
 import { bodyZod } from "../record-body.js";
@@ -185,7 +186,14 @@ export function bindRouteRequest(at: {
   }
   const controls = writtenPageControls(h, ctx);
   for (const { name, type } of controls)
-    querySlots.push({ name, type, source: "query", wire: name, defaulted: false, control: true });
+    querySlots.push({
+      name,
+      type,
+      source: "query",
+      wire: PAGING_WIRE[name],
+      defaulted: false,
+      control: true,
+    });
   const paged = materialised.length === 1 ? materialised[0] : undefined;
   if (paged?.kind === "record")
     paged.fields.push(...controls.map((c) => ({ field: c.name, type: c.type })));
@@ -256,7 +264,7 @@ export function routeRegistration(at: {
   }
   if (querySlots.length > 0) {
     reqParts.push(
-      `query: z.object({ ${querySlots.map((s) => `${wireKey(s.wire)}: ${s.control ? pageControlZod(s.name) : queryParamZod(slotType(s), ctx)}`).join(", ")} })`,
+      `query: z.object({ ${querySlots.map((s) => `${wireKey(s.wire)}: ${s.control ? pageControlZod(s.wire) : queryParamZod(slotType(s), ctx)}`).join(", ")} })`,
     );
   }
   if (headerSlots.length > 0) {
