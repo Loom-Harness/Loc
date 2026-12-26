@@ -229,7 +229,7 @@ function repositoryBlock(read: Read): string[] {
     "     ",
     "      criterion ThingsByLabel(l: string) of Thing = this.label == l",
     `      query ListThingsByLabel { l: string }  queryHandler ListThingsByLabel(q: ListThingsByLabel): ${ret} {`,
-    "        let r = Thing.all(ThingsByLabel(l))",
+    "        let r = Thing.all(ThingsByLabel(q.l))",
     "        return r",
     "      }",
   ];
