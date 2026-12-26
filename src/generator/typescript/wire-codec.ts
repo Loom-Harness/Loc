@@ -1,7 +1,7 @@
 import type { WireDecodeTarget } from "../_channels/wire-codec.js";
 import { numericEncode } from "../_numeric/target.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
-import { renderTsType } from "./render-expr.js";
+import { domainTypeRef, renderModuleType } from "./render-module-expr.js";
 import { TT } from "./ts-symbols.js";
 
 // ---------------------------------------------------------------------------
@@ -25,7 +25,7 @@ import { TT } from "./ts-symbols.js";
 // ---------------------------------------------------------------------------
 
 /** The fixed `FileRef` object a `File` field crosses as — must stay the same
- *  spelling `renderTsType` emits for the field's declared type, or the
+ *  spelling `renderModuleType` emits for the field's declared type, or the
  *  assertion below would not satisfy it. */
 const FILE_REF_TS = "{ url: string; key: string; contentType: string; size: number }";
 
@@ -68,19 +68,20 @@ export const TS_WIRE_DECODE: WireDecodeTarget = {
   // identical to their wire form, so this is a type-level narrow only — but
   // it has to be spelled, or the branded field would not accept a bare string.
   id: (e, targetName) => `${e} as ${TT.Ids}.${targetName}Id`,
-  enumValue: (e, name) => `${e} as ${name}`,
+  enumValue: (e, name) => `${e} as ${renderModuleType({ kind: "enum", name })}`,
   // A collection decodes ELEMENT-WISE — the element may itself be a
   // `datetime`, which is the same bug one level down.
   array: (e, element) => `(${e} as unknown[]).map((__item) => ${element("__item")})`,
   // An absent optional stays absent: the domain type is `T | null`, so the
   // guard runs BEFORE the leaf (`new Date(null)` would silently be the epoch).
   optional: (e, decoded) => `(${e} === undefined || ${e} === null ? null : ${decoded})`,
-  passthrough: (e, t) => `${e} as ${renderTsType(t)}`,
+  passthrough: (e, t) => `${e} as ${renderModuleType(t)}`,
   // A value object is a CLASS on this backend (`equals`, derived getters,
   // constructor-run invariants): the wire record is rebuilt through its
   // constructor — positional, declaration order — never asserted to be one.
   valueObject: {
     view: (e) => `(${e} as Record<string, unknown>)`,
-    build: (name, fields) => `new ${name}(${fields.map((f) => f.decoded).join(", ")})`,
+    build: (name, fields) =>
+      `new ${domainTypeRef(name)}(${fields.map((f) => f.decoded).join(", ")})`,
   },
 };
