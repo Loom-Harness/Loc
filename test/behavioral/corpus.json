@@ -158,6 +158,14 @@
       "oidcLogin": true
     },
     {
+      "name": "action-ui",
+      "ddd": "test/behavioral/action-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "action"
+    },
+    {
       "name": "upload-time-ui",
       "ddd": "test/behavioral/upload-time-ui.ddd",
       "api": false,

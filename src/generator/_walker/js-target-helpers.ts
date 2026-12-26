@@ -289,6 +289,68 @@ export function renderJsVariantMatch(spec: VariantMatchSpec, mutate: string): st
   return lines.join("\n");
 }
 
+/** The same statement on the live frontend, where an arm runs only for the
+ *  failure it names.  `else` runs for every failure no arm names: a 500, a 401,
+ *  a version conflict, a request that never reached the server.  Without `else`
+ *  such a failure shows the message a refused button shows, and no arm runs. */
+export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): string {
+  const errs = spec.errorVariants ?? [];
+  const unnamed = spec.elseBody ? [] : ["    showRefusalToast(e);"];
+  if (spec.okBody) {
+    return [
+      "{",
+      "  let done = false;",
+      "  try {",
+      `    await ${mutate};`,
+      "    done = true;",
+      spec.elseBody ? "  } catch {" : "  } catch (e) {",
+      ...(spec.elseBody ? ["    // `else` below answers every failure."] : unnamed),
+      "  }",
+      "  if (done) {",
+      ...spec.okBody.map((s) => `    ${s}`),
+      ...(spec.elseBody ? ["  } else {", ...spec.elseBody.map((s) => `    ${s}`)] : []),
+      "  }",
+      "}",
+    ].join("\n");
+  }
+  const resultType = spec.resultType ?? "{ type: string }";
+  const lines = [
+    "{",
+    `  let result: ${resultType} | undefined;`,
+    "  try {",
+    `    result = await ${mutate};`,
+  ];
+  if (errs.length > 0) {
+    lines.push(
+      "  } catch (e) {",
+      "    const problem = (e instanceof ApiError ? e.body : undefined) as Record<string, unknown> | undefined;",
+    );
+    errs.forEach((v, i) => {
+      lines.push(
+        `    ${i === 0 ? "" : "} else "}if (problem?.type === ${JSON.stringify(v.uri)}) {`,
+        `      result = { ...problem, type: ${JSON.stringify(v.tag)} } as ${resultType};`,
+      );
+    });
+    if (!spec.elseBody) lines.push("    } else {", "      showRefusalToast(e);");
+    lines.push("    }");
+  } else if (spec.elseBody) {
+    lines.push("  } catch {", "    // `else` below answers every failure.");
+  } else {
+    lines.push("  } catch (e) {", ...unnamed);
+  }
+  lines.push("  }", "  switch (result?.type) {");
+  for (const arm of spec.arms) {
+    lines.push(`    case ${JSON.stringify(arm.tag)}: {`);
+    if (arm.binding) lines.push(`      const ${arm.binding} = result;`);
+    lines.push(...arm.body.map((s) => `      ${s}`), "      break;", "    }");
+  }
+  if (spec.elseBody) {
+    lines.push("    default: {", ...spec.elseBody.map((s) => `      ${s}`), "    }");
+  }
+  lines.push("  }", "}");
+  return lines.join("\n");
+}
+
 /** A `style: { … }` key as a CSS PROPERTY name, for the targets whose style
  *  attribute is a CSS string (Vue's static `style="…"`, Svelte's `style="…"` /
  *  `style={`…`}`) rather than an object literal.

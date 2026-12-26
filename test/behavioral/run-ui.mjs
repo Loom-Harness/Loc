@@ -35,6 +35,7 @@
 // Exit code is non-zero if any case errors, any UI test fails, or any
 // requirement is FAILING in the Definition-of-Done rollup.
 
+import { actionProbe } from "./action-ui.mjs";
 import { applyFrontend } from "./frontend-fixture.mjs";
 import { build } from "esbuild";
 import { execFileSync, spawn } from "node:child_process";
@@ -506,6 +507,26 @@ async function signOutUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "action"` — `match await` arms and a repeated click on the
+ *  built app (`action-ui.mjs`). */
+async function actionUiProbe(origin) {
+  const name = "action probe: an arm runs only for its failure, and an awaiting action starts once";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const page = await (await browser.newContext()).newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    why.push(...(await actionProbe(page, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 async function uploadTimeUiProbe(origin) {
   const name =
     "upload-time probe: a picked file is stored and downloaded, and a typed time keeps its zone";
@@ -808,6 +829,16 @@ async function runCase(c) {
           await scaffoldFrameUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "scaffold-frame probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "action") {
+        results.push(
+          await actionUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "action probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

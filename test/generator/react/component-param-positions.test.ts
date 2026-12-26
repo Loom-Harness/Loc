@@ -31,7 +31,9 @@ describe("component params in a react page", () => {
   it("binds an action param, and declares the page action handed to it", async () => {
     const files = await generateSystemFiles(src);
     const panel = files.get("web/src/components/Panel.tsx")!;
-    expect(panel).toContain("<Button onClick={onDone}>");
+    expect(panel).toContain(
+      "<Button onClick={onDone} disabled={onDone?.busy} aria-busy={onDone?.busy}>",
+    );
     expect(panel).toContain("const fin = () => { onDone(); };");
     expect(files.get("web/src/pages/home.tsx")).toContain("const go = () => ");
   });
