@@ -210,13 +210,17 @@ describe("ui factories", () => {
     expect(r.name).toBe("Order");
   });
 
-  it("callExpr builds a PostfixChain with head=NameRef and a CallSuffix", () => {
-    const chain = callExpr("List", [{ name: "of", value: nameRefExpr("Order") }]);
-    expect(chain.$type).toBe("PostfixChain");
-    expect((chain.head as { name: string }).name).toBe("List");
-    const suffix = chain.suffixes[0]!;
-    expect(suffix.$type).toBe("CallSuffix");
-    expect((suffix as { args: unknown[] }).args).toHaveLength(1);
+  it("callExpr builds a page element with braces, and a call of any other name", () => {
+    const args = [{ name: "of", value: nameRefExpr("Order") }];
+    const element = callExpr("Table", args);
+    if (element.$type !== "BuilderCall") throw new Error(element.$type);
+    expect(element.type).toBe("Table");
+    expect(element.entries).toHaveLength(1);
+
+    const chain = callExpr("shout", args);
+    if (chain.$type !== "PostfixChain") throw new Error(chain.$type);
+    expect(chain.head).toMatchObject({ $type: "NameRef", name: "shout" });
+    expect(chain.suffixes[0]).toMatchObject({ $type: "CallSuffix", args: [{ name: "of" }] });
   });
 
   it("routeProp returns a RouteProp with the route string", () => {

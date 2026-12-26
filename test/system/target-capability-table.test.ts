@@ -93,7 +93,7 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
   "primitive:DataGrid@body": (fw) =>
     uiWitness(
       fw,
-      `QueryView { of: SalesApi.listCustomer(), data: rows => DataGrid(Column("Name", o => o.name, sortable: true), rows: rows) }`,
+      `QueryView { of: SalesApi.listCustomer(), data: rows => DataGrid { Column { "Name", o => o.name, sortable: true }, rows: rows } }`,
     ),
   "primitive:Chart@body": (fw) =>
     uiWitness(
@@ -119,7 +119,7 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
   "read:entity-history@body": (fw) =>
     uiWitness(
       fw,
-      `QueryView { of: SalesApi.Customer.history(id), data: entries => Timeline(entries) }`,
+      `QueryView { of: SalesApi.Customer.history(id), data: entries => Timeline { entries } }`,
       "",
       "is changeAudited, has crud ",
     ),

@@ -37,7 +37,7 @@ const SYS = (opts: {
     ui W ${opts.target === "react" ? "has pages(of: [SApi]), home " : ""}{
       framework: ${opts.target}
       ${opts.target === "react" ? "" : 'page Home { route: "/" body: Text { "Policies" } }'}
-      ${opts.page ? 'page Rp { route: "/rp" body: Card(WorkflowForm(SApi.startReplicatePolicies)) }' : ""}
+      ${opts.page ? 'page Rp { route: "/rp" body: Card { WorkflowForm { SApi.startReplicatePolicies } } }' : ""}
     }
     storage primary { type: postgres }
     resource a { for: A, kind: state, use: primary }

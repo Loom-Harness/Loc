@@ -525,7 +525,7 @@ export function addPage(source: string, uiName?: string): { source: string; page
   const route = name === "Home" ? "/" : `/${name.toLowerCase()}`;
   const anchor = ui.members[ui.members.length - 1]?.$cstNode;
   const edit = insertMemberEdit(base, cst, anchor, (i) =>
-    block(i, `page ${name} {`, [`route: ${JSON.stringify(route)}`, `body: Stack { Heading(${JSON.stringify(name)}) }`]),
+    block(i, `page ${name} {`, [`route: ${JSON.stringify(route)}`, `body: Stack { Heading { ${JSON.stringify(name)} } }`]),
   );
   if (!edit) return null;
   const next = ifParses(applyEdits(base, [edit]));

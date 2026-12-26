@@ -13,10 +13,10 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 // The rows are page state: a frozen pack renders no api read, and the grid's
 // wiring does not depend on where its rows come from.
-const GRID = `DataGrid(
-  Column("Name", o => o.name, sortable: true, filterable: true),
-  Column("Tier", o => o.tier, sortable: true),
-  rows: people, multiSort: true, columnVisibility: true, testid: "customers-grid")`;
+const GRID = `DataGrid {
+  Column { "Name", o => o.name, sortable: true, filterable: true },
+  Column { "Tier", o => o.tier, sortable: true },
+  rows: people, multiSort: true, columnVisibility: true, testid: "customers-grid" }`;
 
 async function genPage(design: string): Promise<string> {
   const files = await generateSystemFiles(

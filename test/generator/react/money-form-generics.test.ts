@@ -40,7 +40,7 @@ system MoneyForm {
   ui Web has pages(of: [OpsApi]), home {
     page Issue {
       route: "/issue"
-      body: WorkflowForm(OpsApi.startIssueInvoice)
+      body: WorkflowForm { OpsApi.startIssueInvoice }
     }
   }
   storage primary { type: postgres }

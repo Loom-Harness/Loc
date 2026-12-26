@@ -137,7 +137,7 @@ system HeexShowcase {
     }
 
     component OrderFacts(order: Order) {
-      body: ProvenanceInfo(of: order, field: "weight")
+      body: ProvenanceInfo { of: order, field: "weight" }
     }
 
     // A stateless component, so it may render more than once on one page.

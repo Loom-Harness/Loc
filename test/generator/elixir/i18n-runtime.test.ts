@@ -393,7 +393,7 @@ describe("Phoenix HEEx i18n — CLDR number and date formatting", () => {
         )
         .replace(
           "page Home {",
-          'component Total(order: Order) { body: ProvenanceInfo(of: order, field: "total") }\n    page Home {',
+          'component Total(order: Order) { body: ProvenanceInfo { of: order, field: "total" } }\n    page Home {',
         ),
     );
     const files = await generateSystemFiles(src);

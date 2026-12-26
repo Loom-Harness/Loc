@@ -54,25 +54,25 @@ system Sales {
 `;
 };
 
-const COLUMNS = `Column("Code", o => o.code, sortable: true), Column("Total", o => o.total, sortable: true)`;
+const COLUMNS = `Column { "Code", o => o.code, sortable: true }, Column { "Total", o => o.total, sortable: true }`;
 
 /** Client sort + pager. */
 const CLIENT_SRC = system(
   `sortKey: string = ""  sortDir: string = "asc"  pageNum: int = 1`,
-  `Table(${COLUMNS}, rows: lines, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 10)`,
+  `Table { ${COLUMNS}, rows: lines, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 10 }`,
 );
 
 /** `Table { filter: q }` alone. */
-const FILTER_SRC = system(`q: string = ""`, `Table(${COLUMNS}, rows: lines, filter: q)`);
+const FILTER_SRC = system(`q: string = ""`, `Table { ${COLUMNS}, rows: lines, filter: q }`);
 
 /** All three controls on one table. */
 const ALL_SRC = system(
   `q: string = ""  sortKey: string = ""  sortDir: string = "asc"  pageNum: int = 1`,
-  `Table(${COLUMNS}, rows: lines, filter: q, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 10)`,
+  `Table { ${COLUMNS}, rows: lines, filter: q, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 10 }`,
 );
 
 /** A table with no control. */
-const PLAIN_SRC = system("", `Table(${COLUMNS}, rows: lines)`);
+const PLAIN_SRC = system("", `Table { ${COLUMNS}, rows: lines }`);
 
 async function files(src: string): Promise<Map<string, string>> {
   return await generateSystemFiles(src);

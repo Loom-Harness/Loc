@@ -70,14 +70,7 @@ function pageBodyCallee(model: Model, name: string): string | undefined {
   for (const prop of p.props ?? []) {
     if (prop.$type === "BodyProp") {
       const expr = (prop as any).expr;
-      // Post grammar-flatten: a `Name(args)` invocation is a
-      // PostfixChain with head=NameRef(Name) and a single CallSuffix.
-      if (expr?.$type === "PostfixChain" && expr.head?.$type === "NameRef") {
-        const first = (expr.suffixes ?? [])[0];
-        if (first?.$type === "CallSuffix") {
-          return expr.head.name;
-        }
-      }
+      if (expr?.$type === "BuilderCall") return expr.type;
     }
   }
   return undefined;

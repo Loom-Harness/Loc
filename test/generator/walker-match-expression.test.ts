@@ -42,11 +42,11 @@ system MatchExpr {
       route: "/board"
       state { score: int = 0 }
       body: Stack {
-        Text(match {
+        Text { match {
           score > 10 => "hot"
           score > 5 => "warm"
           else => "cold"
-        })
+        } }
       }
     }
   }

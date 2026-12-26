@@ -75,7 +75,7 @@ describe("money intrinsics render in a page body on every JS frontend", () => {
         ["amt.max(cap)", "Decimal.max("],
         ["amt.round(2)", "Decimal.ROUND_HALF_EVEN"],
       ] as const) {
-        const src = await page(framework, `Text(string(${expr}))`);
+        const src = await page(framework, `Text { string(${expr}) }`);
         expect(src, `${framework}: ${expr} should render as ${expected}`).toContain(expected);
         // The verbatim fallthrough is the bug's signature: an INSTANCE call
         // with the Loom spelling, which decimal.js does not define.
@@ -89,7 +89,7 @@ describe("money intrinsics render in a page body on every JS frontend", () => {
 
   it("each page file brings the binding into scope", async () => {
     for (const framework of FRAMEWORKS) {
-      const src = await page(framework, "Text(string(amt.min(cap)))");
+      const src = await page(framework, "Text { string(amt.min(cap)) }");
       expect(src, `${framework} must import decimal.js`).toContain(
         'import Decimal from "decimal.js"',
       );
@@ -106,7 +106,7 @@ describe("money intrinsics render in a page body on every JS frontend", () => {
         resource st { for: C, kind: state, use: pg }
         ui W {
           framework: react
-          page P { route: "/p" state { n: int = 1 } body: Text(string(n.abs())) }
+          page P { route: "/p" state { n: int = 1 } body: Text { string(n.abs()) } }
         }
         deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
         deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
@@ -150,8 +150,8 @@ system MF {
   resource st { for: C, kind: state, use: pg }
   ui W {
     framework: react
-    page P { route: "/p" body: CreateForm(Api.createA) }
-    page Q(id: A id) { route: "/q/:id" body: OperationForm(Api.repriceA) }
+    page P { route: "/p" body: CreateForm { Api.createA } }
+    page Q(id: A id) { route: "/q/:id" body: OperationForm { Api.repriceA } }
   }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
   deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
@@ -213,7 +213,7 @@ describe("a React component brings its own `Decimal` into scope", () => {
           framework: react
           component Wallet() {
             state { amt: money = money("1.50") }
-            body: Text(string(amt))
+            body: Text { string(amt) }
           }
           page P { route: "/p" body: Wallet() }
         }

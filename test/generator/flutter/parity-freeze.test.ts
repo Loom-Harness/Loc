@@ -51,7 +51,7 @@ system Par {
         MultilineField { "Notes", bind: notes }, SelectField { "Stage", bind: stage, options: ["a", "b"] }, Toggle { "Open", bind: open },
         FileUpload { "Receipt", bind: receipt },
         For { each: lines, l => Text { l.sku } },
-        Table(Column("Sku", l => l.sku, sortable: true), Column("Qty", l => l.qty, sortable: true), rows: lines, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 3, filter: q),
+        Table { Column { "Sku", l => l.sku, sortable: true }, Column { "Qty", l => l.qty, sortable: true }, rows: lines, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 3, filter: q },
         Modal { Text { "Editing" }, open: open, title: "Editing" }
       }
     }

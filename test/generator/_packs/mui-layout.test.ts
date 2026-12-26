@@ -237,9 +237,9 @@ describe("DataGrid — the visibility toggle never stringifies a header function
         api SalesApi has routes(of: Sales)
         storage pg { type: postgres }
         ui WebApp {
-          page X { route: "/x"  body: QueryView { of: SalesApi.listCustomers(), data: rows => DataGrid(
-            Column("Name", o => o.name, sortable: true),
-            rows: rows, columnVisibility: true, selection: picked, testid: "customers-grid") }
+          page X { route: "/x"  body: QueryView { of: SalesApi.listCustomers(), data: rows => DataGrid {
+            Column { "Name", o => o.name, sortable: true },
+            rows: rows, columnVisibility: true, selection: picked, testid: "customers-grid" } }
             state { picked: string[] } }
         }
         resource ordersState { for: Orders, kind: state, use: pg }

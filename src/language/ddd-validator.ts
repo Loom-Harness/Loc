@@ -101,6 +101,7 @@ import {
   checkModelText,
   checkNullableReceivers,
   checkObserveJoinPoints,
+  checkPageElements,
   checkPageLinks,
   checkPageRoutes,
   checkPayloads,
@@ -541,6 +542,7 @@ export class DddValidator {
     guard("page-links", model, () => checkPageLinks(model, accept));
     guard("api-routes", model, () => checkApiRoutes(model, accept));
     guard("gateway-apps", model, () => checkAppsPrimitive(model, accept));
+    guard("page-elements", model, () => checkPageElements(model, accept));
     guard("page-routes", model, () => checkPageRoutes(model, accept));
     // A `Table` over a paged read that shows no pager (loom.table-paged-read).
     guard("unpaged-tables", model, () => checkUnpagedTables(model, accept));

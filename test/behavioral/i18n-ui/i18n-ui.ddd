@@ -59,7 +59,7 @@ system Ledgerfront {
         data: i => Stack {
           Text { i.label },
           Text { `Total {i.amount, number, ::currency/EUR}` },
-          ProvenanceInfo(of: i, field: "total"),
+          ProvenanceInfo { of: i, field: "total" },
           Action { i.reprice }
         }
       }
@@ -69,7 +69,7 @@ system Ledgerfront {
       state { q: string = "" }
       body: QueryView {
         of: BillingApi.listInvoices(),
-        data: rows => Table(Column("Label", o => o.label), rows: rows, filter: q)
+        data: rows => Table { Column { "Label", o => o.label }, rows: rows, filter: q }
       }
     }
   }

@@ -429,7 +429,7 @@ describe("react generator", () => {
       const files = await generateSystemFiles(
         buildSrc(`page Kiosk {
               route: "/kiosk"
-              body: Heading("Kiosk")
+              body: Heading { "Kiosk" }
             }`),
       );
       const app = files.get("web_app/src/App.tsx")!;
@@ -447,7 +447,7 @@ describe("react generator", () => {
       const files = await generateSystemFiles(
         buildSrc(`page Console {
               route: "/console"
-              body: Heading("Console")
+              body: Heading { "Console" }
             }`),
       );
       const app = files.get("web_app/src/App.tsx")!;

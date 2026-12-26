@@ -45,7 +45,9 @@ const flat = (s: string): string =>
   s
     .replace(/\(\s*\n\s*/g, "(")
     .replace(/,\s*\n\s*/g, ", ")
-    .replace(/\s*\n\s*\)/g, ")");
+    .replace(/\s*\n\s*\)/g, ")")
+    .replace(/\{\s*\n\s*/g, "{ ")
+    .replace(/\s*\n\s*\}/g, " }");
 
 const observable = `
     system S {
@@ -90,10 +92,10 @@ describe("scaffold body-builders — AST → printable source", () => {
     const src = printExpr(scaffoldNewForm("Order", links, { api }));
     expect(src).toContain("Stack(");
     expect(src).toContain(
-      'Breadcrumbs(Anchor("Home", to: Home()), Anchor(plural(Order), to: Orders.List()), Text("New"))',
+      'Breadcrumbs { Anchor { "Home", to: Home() }, Anchor { plural(Order), to: Orders.List() }, Text { "New" } }',
     );
-    expect(src).toContain('Heading("Create order", level: 2)');
-    expect(src).toContain('Card(CreateForm(SalesApi.createOrder, testid: "orders-new"))');
+    expect(src).toContain('Heading { "Create order", level: 2 }');
+    expect(src).toContain('Card { CreateForm { SalesApi.createOrder, testid: "orders-new" } }');
     expect(src).toContain('testid: "orders-new-page"');
     expect(
       parseRawResult(withPlurals(inPage(src)))
@@ -107,9 +109,9 @@ describe("scaffold body-builders — AST → printable source", () => {
       scaffoldList("Order", [text("reference"), text("status")], links, { api }),
     );
     // breadcrumb + toolbar with a "New order" button
-    expect(src).toContain('Breadcrumbs(Anchor("Home", to: Home()), Text(plural(Order)))');
-    expect(src).toContain("Heading(plural(Order), level: 2)");
-    expect(src).toContain('Button("New order", to: Orders.New(), testid: "orders-list-create")');
+    expect(src).toContain('Breadcrumbs { Anchor { "Home", to: Home() }, Text { plural(Order) } }');
+    expect(src).toContain("Heading { plural(Order), level: 2 }");
+    expect(src).toContain('Button { "New order", to: Orders.New(), testid: "orders-list-create" }');
     // QueryView over the server-paged list operation: it takes the
     // page window + sort controls and the view carries `paged: true`. The
     // whole tree is deep enough to wrap onto indented, one-entry-per-line
@@ -117,22 +119,22 @@ describe("scaffold body-builders — AST → printable source", () => {
     expect(src).toContain("QueryView(");
     expect(src).toContain("SalesApi.listOrders(");
     expect(src).toContain("paged: true,");
-    expect(src).toContain("loading: Skeleton(count: 5)");
-    expect(src).toContain('error: Alert("Couldn\'t load orders")');
-    expect(src).toContain('empty: Empty("No orders yet.")');
-    expect(src).toContain("data: rows => Paper(");
-    expect(src).toContain("Table(");
+    expect(src).toContain("loading: Skeleton { count: 5 }");
+    expect(src).toContain('error: Alert { "Couldn\'t load orders" }');
+    expect(src).toContain('empty: Empty { "No orders yet." }');
+    expect(src).toContain("data: rows => Paper {");
+    expect(src).toContain("Table {");
     // ID column links to detail; one column per scalar field, each cell
-    // dispatched through its type renderer (plain text here → `Text(...)`).
+    // dispatched through its type renderer (plain text here → `Text { ... }`).
     // Every column is `sortable:` with an explicit `field:` (M-T1.1).
     expect(src).toContain(
-      'Column("ID", row => IdLink(row.id, of: Order), sortable: true, field: "id")',
+      'Column { "ID", row => IdLink { row.id, of: Order }, sortable: true, field: "id" }',
     );
     expect(src).toMatch(
-      /Column\(\s*label\(Order\.reference\),\s*row => Text\(row\.reference\),\s*sortable: true,\s*field: "reference",?\s*\)/,
+      /Column \{\s*label\(Order\.reference\),\s*row => Text \{ row\.reference \},\s*sortable: true,\s*field: "reference",?\s*\}/,
     );
-    expect(src).toContain(
-      'Column(label(Order.status), row => Text(row.status), sortable: true, field: "status")',
+    expect(flat(src)).toContain(
+      'Column { label(Order.status), row => Text { row.status }, sortable: true, field: "status" }',
     );
     // Server-paged rows (M-T2.6): the Table consumes the `Paged<T>` envelope's
     // `.items` + `.totalPages` (no client-side `pageSize` slice) and flags
@@ -171,25 +173,30 @@ describe("scaffold body-builders — AST → printable source", () => {
       { name: "blob", kind: { tag: "file" } },
     ];
     const src = printExpr(scaffoldList("Order", cols, links, { api }));
-    expect(flat(src)).toContain("Column(label(Order.ref), row => IdLink(row.ref, of: Customer))");
     expect(flat(src)).toContain(
-      'Column(label(Order.createdAt), row => DateDisplay(row.createdAt), sortable: true, field: "createdAt")',
+      "Column { label(Order.ref), row => IdLink { row.ref, of: Customer } }",
     );
     expect(flat(src)).toContain(
-      'Column(label(Order.active), row => Text(row.active ? "Yes" : "No"), sortable: true, field: "active")',
+      "Column { label(Order.ref), row => IdLink { row.ref, of: Customer } }",
     );
     expect(flat(src)).toContain(
-      'Column(label(Order.total), row => Text(row.total), sortable: true, field: "total")',
+      'Column { label(Order.createdAt), row => DateDisplay { row.createdAt }, sortable: true, field: "createdAt" }',
     );
     expect(flat(src)).toContain(
-      'Column(label(Order.status), row => EnumBadge(row.status), sortable: true, field: "status")',
+      'Column { label(Order.active), row => Text { row.active ? "Yes" : "No" }, sortable: true, field: "active" }',
     );
     expect(flat(src)).toContain(
-      'Column(label(Order.note), row => Text(row.note), sortable: true, field: "note")',
+      'Column { label(Order.total), row => Text { row.total }, sortable: true, field: "total" }',
+    );
+    expect(flat(src)).toContain(
+      'Column { label(Order.status), row => EnumBadge { row.status }, sortable: true, field: "status" }',
+    );
+    expect(flat(src)).toContain(
+      'Column { label(Order.note), row => Text { row.note }, sortable: true, field: "note" }',
     );
     // A `File` column renders a `FileLink` download anchor (the FileRef object
     // is not a ReactNode) — see `typedCell` "file".
-    expect(flat(src)).toContain("Column(label(Order.blob), row => FileLink(row.blob))");
+    expect(flat(src)).toContain("Column { label(Order.blob), row => FileLink { row.blob } }");
     expect(
       parseRawResult(withPlurals(inPage(src)))
         .parserErrors.map((e) => e.message)
@@ -199,9 +206,9 @@ describe("scaffold body-builders — AST → printable source", () => {
 
   it("uses the aggregate's own pluralisation/casing", () => {
     const src = printExpr(scaffoldNewForm("Category", links, { api }));
-    expect(src).toContain("Anchor(plural(Category), to: Categories.List())");
-    expect(src).toContain('Heading("Create category", level: 2)');
-    expect(src).toContain('CreateForm(SalesApi.createCategory, testid: "categories-new")');
+    expect(src).toContain("Anchor { plural(Category), to: Categories.List() }");
+    expect(src).toContain('Heading { "Create category", level: 2 }');
+    expect(src).toContain('CreateForm { SalesApi.createCategory, testid: "categories-new" }');
   });
 });
 
@@ -229,16 +236,16 @@ function findNode(root: unknown, type: string, name: string): any {
 }
 
 describe("scaffoldWorkflowForm — workflow command page body", () => {
-  it("scaffolds Breadcrumbs/Heading/Card(WorkflowForm)", () => {
+  it("scaffolds Breadcrumbs/Heading/Card { WorkflowForm }", () => {
     const src = printExpr(
       scaffoldWorkflowForm("placeOrder", links, { api, call: "startPlaceOrder" }),
     );
     expect(flat(src)).toContain(
-      'Breadcrumbs(Anchor("Home", to: Home()), Anchor("Workflows", to: WorkflowsIndex()), Text(label(placeOrder)))',
+      'Breadcrumbs { Anchor { "Home", to: Home() }, Anchor { "Workflows", to: WorkflowsIndex() }, Text { label(placeOrder) } }',
     );
-    expect(src).toContain("Heading(label(placeOrder), level: 2)");
+    expect(src).toContain("Heading { label(placeOrder), level: 2 }");
     expect(src).toContain(
-      'Card(WorkflowForm(SalesApi.startPlaceOrder, testid: "workflow-place_order"))',
+      'Card { WorkflowForm { SalesApi.startPlaceOrder, testid: "workflow-place_order" } }',
     );
     expect(src).toContain('testid: "workflow-place_order-page"');
     expect(
@@ -267,10 +274,10 @@ describe("scaffoldOperations — per-operation modals", () => {
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
     const src = printExpr(scaffoldOperations(order, "data", api));
-    expect(src).toContain('OperationForm(SalesApi.approveOrder, testid: "orders-op-approve"),');
+    expect(src).toContain('OperationForm { SalesApi.approveOrder, testid: "orders-op-approve" },');
     expect(src).toContain("title: label(Order.approve),");
     expect(src).toContain(
-      'trigger: Button(label(Order.approve), emphasis: "primary", testid: "orders-op-approve")',
+      'trigger: Button { label(Order.approve), emphasis: "primary", testid: "orders-op-approve" }',
     );
     expect(src).toContain('emphasis: "secondary", testid: "orders-op-cancel"');
     expect(
@@ -283,7 +290,7 @@ describe("scaffoldOperations — per-operation modals", () => {
   it("skips private operations and yields an empty Group when none are public", async () => {
     const { model } = await parseString(withPlurals(withOps("private operation recompute() { }")));
     const order = findNode(model, "Aggregate", "Order");
-    expect(printExpr(scaffoldOperations(order, "data", api))).toBe("Group()");
+    expect(printExpr(scaffoldOperations(order, "data", api))).toBe("Group {}");
   });
 
   // ── The soft-delete break-out ──────────────────────────────────────────────
@@ -317,7 +324,7 @@ describe("scaffoldOperations — per-operation modals", () => {
       const order = findNode(model, "Aggregate", "Order");
       const src = flat(printExpr(scaffoldOperations(order, "data", api)));
       expect(src).toContain(
-        'Action(data.softDelete, then: navigate("/orders"), testid: "orders-op-softDelete")',
+        'Action { data.softDelete, then: navigate("/orders"), testid: "orders-op-softDelete" }',
       );
       // It must not ALSO keep a modal — that would leave the page mounted.
       expect(src).not.toContain('testid: "orders-op-softDelete"),\n      title:');
@@ -467,22 +474,22 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
     const src = printExpr(scaffoldDetails(order, links, { api }));
     // shell: breadcrumbs / heading / by-id query
     expect(src).toContain(
-      'Breadcrumbs(Anchor("Home", to: Home()), Anchor(plural(Order), to: Orders.List()), Text("Detail"))',
+      'Breadcrumbs { Anchor { "Home", to: Home() }, Anchor { plural(Order), to: Orders.List() }, Text { "Detail" } }',
     );
-    expect(src).toContain('Heading("Order detail", level: 2)');
+    expect(src).toContain('Heading { "Order detail", level: 2 }');
     expect(src).toContain("of: SalesApi.getOrderById(id: id),");
     expect(src).toContain("single: true,");
-    expect(src).toContain('Alert("No order matches that id.", color: "yellow")');
+    expect(src).toContain('Alert { "No order matches that id.", color: "yellow" }');
     // field card: scalar row carries a testid; value-object flattens to labelled leaves
     expect(flat(src)).toContain(
-      'KeyValueRow(label(Order.reference), Text(data.reference), testid: "orders-detail-reference")',
+      'KeyValueRow { label(Order.reference), Text { data.reference }, testid: "orders-detail-reference" }',
     );
-    expect(src).toContain('KeyValueRow("Total Amount", Text(data.total.amount))');
-    expect(src).toContain('KeyValueRow("Total Currency", Text(data.total.currency))');
+    expect(src).toContain('KeyValueRow { "Total Amount", Text { data.total.amount } }');
+    expect(src).toContain('KeyValueRow { "Total Currency", Text { data.total.currency } }');
     // related collection → a framed table card over data.lines
-    expect(src).toContain("Heading(label(Order.lines), level: 4)");
-    expect(src).toContain("Column(label(OrderLine.sku), row => Text(row.sku))");
-    expect(src).toContain("Column(label(OrderLine.quantity), row => Text(row.quantity))");
+    expect(src).toContain("Heading { label(Order.lines), level: 4 }");
+    expect(src).toContain("Column { label(OrderLine.sku), row => Text { row.sku } }");
+    expect(src).toContain("Column { label(OrderLine.quantity), row => Text { row.quantity } }");
     expect(src).toContain("rows: data.lines");
     expect(src).toContain('testid: "orders-detail-lines"');
     expect(
@@ -511,14 +518,14 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
     // The provenanced field wraps value + a "?" disclosure in a Group.  The
     // FIGURE reads the wire carrier's `value` member (M-T6.12) — a bare
     // `data.total` would render the whole `{ value, lineage }` object.
-    expect(src).toContain("Group(");
-    expect(src).toContain("Text(data.total.value)");
+    expect(src).toContain("Group {");
+    expect(src).toContain("Text { data.total.value }");
     expect(src).toContain(
-      'ProvenanceInfo(of: data, field: "total", testid: "orders-detail-total-prov")',
+      'ProvenanceInfo { of: data, field: "total", testid: "orders-detail-total-prov" }',
     );
     // A plain field gets no disclosure — exactly one ProvenanceInfo on the page.
-    expect(flat(src)).toContain("KeyValueRow(label(Order.reference), Text(data.reference)");
-    expect(src.match(/ProvenanceInfo\(/g)).toHaveLength(1);
+    expect(flat(src)).toContain("KeyValueRow { label(Order.reference), Text { data.reference }");
+    expect(src.match(/ProvenanceInfo \{/g)).toHaveLength(1);
     // Still prints to re-parseable `.ddd` source (unfold-safe).
     expect(
       parseRawResult(withPlurals(inPage(src)))
@@ -535,12 +542,12 @@ describe("scaffold instance builders — observable workflow pages", () => {
     const wf = findNode(model, "Workflow", "Fulfillment");
     const src = printExpr(scaffoldInstanceList(wf, links, api));
     expect(flat(src)).toContain(
-      "Column(label(Fulfillment.orderId), i => Anchor(i.orderId, to: FulfillmentInstanceDetail(i.orderId)))",
+      "Column { label(Fulfillment.orderId), i => Anchor { i.orderId, to: FulfillmentInstanceDetail(i.orderId) } }",
     );
-    expect(src).toContain("Column(label(Fulfillment.status), i => EnumBadge(i.status))");
+    expect(src).toContain("Column { label(Fulfillment.status), i => EnumBadge { i.status } }");
     expect(src).toContain('rowTestid: row => "fulfillment-instances-row-" + row.orderId');
     expect(src).toContain("of: SalesApi.listFulfillmentInstances(),");
-    expect(src).toContain('Heading("Fulfillment instances", level: 2)');
+    expect(src).toContain('Heading { "Fulfillment instances", level: 2 }');
     expect(src).toContain('testid: "fulfillment-instances-list"');
     expect(
       parseRawResult(withPlurals(inPage(src)))
@@ -566,16 +573,16 @@ describe("built-in Money and workflow instances", () => {
     }
   `);
 
-  it("shows a built-in Money as one Money(…) in lists, rows and part tables", async () => {
+  it("shows a built-in Money as one Money { … } in lists, rows and part tables", async () => {
     const order = findNode((await parseString(model)).model, "Aggregate", "Order") as Aggregate;
     const list = listShapeForAggregate(order).columns;
     expect(list.map((c) => c.name)).toEqual(["total", "discount"]);
     const src = flat(printExpr(scaffoldList("Order", list, links, { api, paged: false })));
     // No header sorts by it: the row holds an amount and a currency.
-    expect(src).toContain("Column(label(Order.total), row => Money(row.total))");
+    expect(src).toContain("Column { label(Order.total), row => Money { row.total } }");
     const details = flat(printExpr(scaffoldDetails(order, links, { api })));
     for (const read of ["data.total", "data.discount", "data.twice", "row", "row.price"]) {
-      expect(details).toContain(`Money(${read})`);
+      expect(details).toContain(`Money { ${read} }`);
     }
     expect(details).not.toContain(".currency");
   });
@@ -585,7 +592,7 @@ describe("built-in Money and workflow instances", () => {
     const src = flat(
       printExpr(scaffoldInstanceDetails(findNode(m, "Workflow", "Fulfillment"), links, api)),
     );
-    expect(src).toContain("InstanceView(of: SalesApi.getFulfillmentInstance(id: id))");
+    expect(src).toContain("InstanceView { of: SalesApi.getFulfillmentInstance(id: id) }");
     expect(src).not.toContain("QueryView");
   });
 });
@@ -664,13 +671,13 @@ describe("scaffoldHome", () => {
     const body = flat(printExpr(scaffoldHome({ aggregates: 2, workflows: 1 }, links, [], nav)));
     // The sidebar's own labels and pages — not "2 aggregates".
     expect(body).toContain(
-      'Card(Heading(plural(Issue), level: 4), Anchor("Open issues →", to: Issues.List()))',
+      'Card { Heading { plural(Issue), level: 4 }, Anchor { "Open issues →", to: Issues.List() } }',
     );
     expect(body).toContain(
-      'Card(Heading(plural(Project), level: 4), Anchor("Open projects →", to: Projects.List()))',
+      'Card { Heading { plural(Project), level: 4 }, Anchor { "Open projects →", to: Projects.List() } }',
     );
     // The workflows index is one more sidebar entry, so one more card.
-    expect(body).toContain('Anchor("Open workflows →", to: WorkflowsIndex())');
+    expect(body).toContain('Anchor { "Open workflows →", to: WorkflowsIndex() }');
   });
 
   it("never speaks the metamodel's vocabulary at the user", () => {

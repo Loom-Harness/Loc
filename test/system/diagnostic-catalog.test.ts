@@ -105,6 +105,9 @@ function catalogedSources(): string[] {
   // apply order (`MigrationMoveCycleError`, `loom.migration-move-cycle`): a
   // thrown `Error`, so only the orphan check applies, as for the renderer above.
   out.push(path.join("src", "system", "migration-chain.ts"));
+  // The page of a live ui that got no file (`loom.unknown-page-element#page-body`),
+  // reported from the emitted files by `ddd generate system`.
+  out.push(path.join("src", "system", "give-up-report.ts"));
   // The file-system project loader's missing-import diagnostic
   // (`loom.import-not-found`), attached to the importing document after the
   // build: an LSP diagnostic literal, so only the orphan check applies.

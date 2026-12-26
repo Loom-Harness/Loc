@@ -297,17 +297,20 @@ function printListItems<T>(items: readonly T[], print: (item: T) => string): str
   );
 }
 
+/** `name: value`, the value printed as far right as its name pushes it. */
+function printNamed(item: { name?: string; value: Expression }): string {
+  if (!item.name) return printExpr(item.value);
+  const label = `${item.name}: `;
+  return `${label}${withColumn(label.length, () => printExpr(item.value))}`;
+}
+
 export function printCall(prefix: string, args: CallArg[]): string {
-  const items = printListItems(args, (a) =>
-    a.name ? `${a.name}: ${printExpr(a.value)}` : printExpr(a.value),
-  );
+  const items = printListItems(args, printNamed);
   return wrapArgList(prefix, "(", ")", items);
 }
 
 function printBuilderCall(type: string, entries: { name?: string; value: Expression }[]): string {
-  const items = printListItems(entries, (e) =>
-    e.name ? `${e.name}: ${printExpr(e.value)}` : printExpr(e.value),
-  );
+  const items = printListItems(entries, printNamed);
   return wrapBraced(`${type} `, items);
 }
 

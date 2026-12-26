@@ -157,7 +157,7 @@ describe("pages(of: [Api])", () => {
     const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
     const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
     // Spelling of the macro's own output: the form names the write, the trigger the probe.
-    expect(printed).toContain("OperationForm(SalesApi.shipOrder");
+    expect(printed).toContain("OperationForm { SalesApi.shipOrder");
     expect(printed).toContain("disabled: !can SalesApi.shipOrder(id: id)");
     expect(printed).not.toContain("disabled: !can SalesApi.updateOrder");
     const detail = (await generateSystemFiles(gated)).get("fe/src/pages/orders/detail.tsx") ?? "";
@@ -181,7 +181,7 @@ describe("pages(of: [Api])", () => {
     const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
     // Spelling of the macro's own output.
     expect(printed).toMatch(
-      /OperationForm\(\s*SalesApi\.shipOrder,\s*onResult: result => match result \{\s*Order => toast\("Ship succeeded"\),\s*Rejected => toast\("Ship failed: Rejected"\)\s*\}/,
+      /OperationForm \{\s*SalesApi\.shipOrder,\s*onResult: result => match result \{\s*Order => toast\("Ship succeeded"\),\s*Rejected => toast\("Ship failed: Rejected"\)\s*\}/,
     );
     const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
     expect(codes).not.toContain("loom.unhandled-result");

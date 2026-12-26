@@ -6,7 +6,7 @@
 // positional args for `Tab(...)`; `emitTable` / `emitDataGrid` scan theirs for
 // `Column(...)`).
 //
-// Spelled anywhere else — `Stack { Tab("x") }`, a bare `Column(...)` in a page
+// Spelled anywhere else — `Stack { Tab { "x" } }`, a bare `Column(...)` in a page
 // body, a `Column` under `Tabs` — the call reaches the walker's own dispatch,
 // finds a registered primitive with no `tsx` entry, and emits a COMMENT
 // (`walker-core.ts`) or an EEx comment (`heex-walker-core.ts`).  The element
@@ -56,17 +56,19 @@ const codes = async (uiBody: string): Promise<string[]> =>
 
 describe("loom.sub-primitive-misplaced — the gate", () => {
   it("flags a `Tab` under a `Stack` in a PAGE body", async () => {
-    expect(await codes(`page X { route: "/x"  body: Stack { Tab("one") } }`)).toContain(CODE);
+    expect(await codes(`page X { route: "/x"  body: Stack { Tab { "one" } } }`)).toContain(CODE);
   });
 
   it("flags a bare `Column` in a PAGE body", async () => {
-    expect(await codes(`page X { route: "/x"  body: Stack { Column("name") } }`)).toContain(CODE);
+    expect(await codes(`page X { route: "/x"  body: Stack { Column { "name" } } }`)).toContain(
+      CODE,
+    );
   });
 
   it("flags a `Tab` in a COMPONENT body", async () => {
     expect(
       await codes(`
-        component Panel() { body: Stack { Tab("one") } }
+        component Panel() { body: Stack { Tab { "one" } } }
         page X { route: "/x"  body: Panel() }
       `),
     ).toContain(CODE);
@@ -75,27 +77,27 @@ describe("loom.sub-primitive-misplaced — the gate", () => {
   it("flags a `Column` in a COMPONENT body", async () => {
     expect(
       await codes(`
-        component Panel() { body: Stack { Column("name") } }
+        component Panel() { body: Stack { Column { "name" } } }
         page X { route: "/x"  body: Panel() }
       `),
     ).toContain(CODE);
   });
 
   it("flags the two crossed over — `Column` under `Tabs`, `Tab` under `Table`", async () => {
-    expect(await codes(`page X { route: "/x"  body: Tabs { Column("name") } }`)).toContain(CODE);
-    expect(await codes(`page X { route: "/x"  body: Table { rows: [ ], Tab("one") } }`)).toContain(
-      CODE,
-    );
+    expect(await codes(`page X { route: "/x"  body: Tabs { Column { "name" } } }`)).toContain(CODE);
+    expect(
+      await codes(`page X { route: "/x"  body: Table { rows: [ ], Tab { "one" } } }`),
+    ).toContain(CODE);
   });
 
   it("flags it however deeply nested — a Tab inside a Card inside a Stack", async () => {
     expect(
-      await codes(`page X { route: "/x"  body: Stack { Card { "T", Tab("one") } } }`),
+      await codes(`page X { route: "/x"  body: Stack { Card { "T", Tab { "one" } } } }`),
     ).toContain(CODE);
   });
 
   it("is an error, names the page, the primitive, and its legal parent", async () => {
-    const d = (await diagnostics(`page X { route: "/x"  body: Stack { Tab("one") } }`)).find(
+    const d = (await diagnostics(`page X { route: "/x"  body: Stack { Tab { "one" } } }`)).find(
       (x) => x.code === CODE,
     );
     expect(d?.severity).toBe("error");
@@ -110,8 +112,8 @@ describe("loom.sub-primitive-misplaced — the gate", () => {
   // `loom.sub-primitive-misplaced page 'Home': page 'Home': \`Tab\` is a …`.
   it("does not repeat its `source` at the head of the message", async () => {
     for (const body of [
-      `page X { route: "/x"  body: Stack { Tab("one") } }`,
-      `component TabbyTop() { body: Stack { Tab("one") } }`,
+      `page X { route: "/x"  body: Stack { Tab { "one" } } }`,
+      `component TabbyTop() { body: Stack { Tab { "one" } } }`,
     ]) {
       const d = (await diagnostics(body)).find((x) => x.code === CODE);
       expect(d, body).toBeDefined();
@@ -120,7 +122,7 @@ describe("loom.sub-primitive-misplaced — the gate", () => {
   });
 
   it("names BOTH legal parents for `Column`", async () => {
-    const d = (await diagnostics(`page X { route: "/x"  body: Stack { Column("n") } }`)).find(
+    const d = (await diagnostics(`page X { route: "/x"  body: Stack { Column { "n" } } }`)).find(
       (x) => x.code === CODE,
     );
     expect(d?.message).toMatch(/'Table' or 'DataGrid'/);
@@ -128,7 +130,9 @@ describe("loom.sub-primitive-misplaced — the gate", () => {
 
   it("reports ONE diagnostic per primitive, however many times it is misplaced", async () => {
     const hits = (
-      await diagnostics(`page X { route: "/x"  body: Stack { Tab("a"), Text { "x" }, Tab("b") } }`)
+      await diagnostics(
+        `page X { route: "/x"  body: Stack { Tab { "a" }, Text { "x" }, Tab { "b" } } }`,
+      )
     ).filter((d) => d.code === CODE);
     expect(hits).toHaveLength(1);
   });
@@ -138,21 +142,21 @@ describe("loom.sub-primitive-misplaced — what it must NOT flag", () => {
   it("POSITIVE CONTROL: `Tab` as a direct child of `Tabs` is clean", async () => {
     expect(
       await codes(
-        `page X { route: "/x"  body: Tabs { Tab("One", Text { "a" }), Tab("Two", Text { "b" }) } }`,
+        `page X { route: "/x"  body: Tabs { Tab { "One", Text { "a" } }, Tab { "Two", Text { "b" } } } }`,
       ),
     ).not.toContain(CODE);
   });
 
   it("POSITIVE CONTROL: `Column` as a direct child of `Table` is clean", async () => {
     expect(
-      await codes(`page X { route: "/x"  body: Table { rows: [ ], Column("Name", r => r) } }`),
+      await codes(`page X { route: "/x"  body: Table { rows: [ ], Column { "Name", r => r } } }`),
     ).not.toContain(CODE);
   });
 
   it("a `Tabs` nested inside a `Stack` still admits its own `Tab`s", async () => {
     expect(
       await codes(
-        `page X { route: "/x"  body: Stack { Card { "T", Tabs { Tab("One", Text { "a" }) } } } }`,
+        `page X { route: "/x"  body: Stack { Card { "T", Tabs { Tab { "One", Text { "a" } } } } } }`,
       ),
     ).not.toContain(CODE);
   });

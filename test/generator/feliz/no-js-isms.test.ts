@@ -94,15 +94,15 @@ system Shop {
         NumberField { "Count", bind: count },
         Toggle { "Open", bind: open },
         For { each: lines, l => Text { l.name } },
-        Table(
-          Column("Name", l => l.name, sortable: true),
-          Column("Line", l => Stack {
+        Table {
+          Column { "Name", l => l.name, sortable: true },
+          Column { "Line", l => Stack {
             Text { l.name },
             Money { l.price },
             EnumBadge { l.status },
             Button { "Open", to: "/p" }
-          }),
-          rows: lines, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 3, filter: q),
+          } },
+          rows: lines, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 3, filter: q },
         Modal { Text { "Editing" }, open: open, title: "Editing" },
         Button { "Toggle", onClick: toggle }
       }

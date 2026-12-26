@@ -8,7 +8,7 @@
       component Counter(caption: string) {
         state { n: int = 0 }
         action bump() { n := n + 1 }
-        body: Stack { Text { caption }, Text { string(n) }, Button(label: "+", onClick: bump) }
+        body: Stack { Text { caption }, Text { string(n) }, Button { label: "+", onClick: bump } }
       }
       component Inner(heading: string) {
         body: Stack { Text { heading }, Counter(caption: "deep") }

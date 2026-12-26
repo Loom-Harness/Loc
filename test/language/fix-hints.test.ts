@@ -390,6 +390,20 @@ describe("fix-hints", () => {
     expect(fixed).toContain('to: Back.Board("one")');
   });
 
+  it("page-element-parentheses: the call becomes the element with braces", async () => {
+    const fixed = await closesTheLoop(
+      `system Shop {
+  ui Admin {
+    page Home { route: "/" body: Stack { Heading("Orders (all)", level: 2), Text { "x" } } }
+  }
+}
+`,
+      "loom.page-element-parentheses",
+      { kind: "replace-text", op: "replace" },
+    );
+    expect(fixed).toContain('Heading { "Orders (all)", level: 2 }');
+  });
+
   it("unknown-name: no hint when the validator computed no suggestion", async () => {
     // `zzzzzzzz` is nowhere near an in-scope name, so `suggest` returns
     // undefined, no `data` is attached, and the provider stays silent.

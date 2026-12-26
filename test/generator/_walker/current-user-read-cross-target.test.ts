@@ -27,18 +27,18 @@ system Cu {
   ui Web {
     framework: ${framework}
     component Greeting(label: string) {
-      body: Text("Hi " + currentUser.role + " " + label)
+      body: Text { \`Hi {currentUser.role} {label}\` }
     }
     page Home {
       route: "/"
       body: Stack {
-        Text(currentUser.role),
-        Text(match {
+        Text { currentUser.role },
+        Text { match {
           currentUser.role == admin => "boss"
           else => "peon"
-        }),
-        Text(currentUser.id == "u1" ? "A" : "B"),
-        Stat("Role", currentUser.role),
+        } },
+        Text { currentUser.id == "u1" ? "A" : "B" },
+        Stat { "Role", currentUser.role },
         Greeting(label: "x")
       }
     }

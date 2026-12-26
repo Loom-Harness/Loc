@@ -175,7 +175,7 @@ function makeContainer(name: PrimitiveName): ComponentType<{ children?: ReactNod
 
 function makeLeaf(name: PrimitiveName): ComponentType<Props> {
   // A leaf may still carry slot children — e.g. an event-handler lambda
-  // (`Button(onClick: e => …)`).  craft passes those as React `children` when the
+  // (`Button { onClick: e => … }`).  craft passes those as React `children` when the
   // node is a canvas (it is, once it has children), so render them below the
   // leaf's own content.
   const C = ({ children, ...props }: Props & { children?: ReactNode }): JSX.Element => {

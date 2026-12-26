@@ -33,10 +33,12 @@ system Shop {
 }
 `;
 
-const PAGED_SRC = page(`Table(Column("Sku", o => o.sku), rows: lines, page: pageNum, pageSize: 3)`);
+const PAGED_SRC = page(
+  `Table { Column { "Sku", o => o.sku }, rows: lines, page: pageNum, pageSize: 3 }`,
+);
 
 /** A page whose Table asks for NO interactive controls. */
-const PLAIN_SRC = page(`Table(Column("Sku", o => o.sku), rows: lines)`);
+const PLAIN_SRC = page(`Table { Column { "Sku", o => o.sku }, rows: lines }`);
 
 async function liveView(src: string, file: string): Promise<string> {
   const files = await generateSystemFiles(src);
