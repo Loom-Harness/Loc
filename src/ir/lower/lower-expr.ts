@@ -3831,8 +3831,9 @@ export function lowerExprInContext(
   expected: TypeIR,
   env: Env,
 ): ExprIR {
-  if (expr && expected.kind === "primitive") {
-    const promoted = tryPromoteNumericLit(expr, expected.name);
+  const slot = expected.kind === "optional" ? expected.inner : expected;
+  if (expr && slot.kind === "primitive") {
+    const promoted = tryPromoteNumericLit(expr, slot.name);
     if (promoted) return promoted;
   }
   // The same seam carries the OTHER contextual resolution: a bare enum value

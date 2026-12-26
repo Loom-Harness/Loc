@@ -26,7 +26,6 @@ import {
   renderTsExprWithMarks,
   type TsRenderContext,
 } from "./render-expr.js";
-import { renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
 

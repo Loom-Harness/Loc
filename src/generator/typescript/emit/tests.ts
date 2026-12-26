@@ -27,12 +27,7 @@ import { walkExprDeep } from "../../../ir/util/walk.js";
 import { escapeTsIdent } from "../../../util/naming.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
-import {
-  coerceTestArgs,
-  coerceTestValue,
-  type TestValueTarget,
-  withServiceMoneyArgs,
-} from "../../_test/arg-coercion.js";
+import { coerceTestArgs, coerceTestValue, type TestValueTarget } from "../../_test/arg-coercion.js";
 import { type AssertionTarget, renderAssertion } from "../../_test/assertion-target.js";
 import { type PrincipalTarget, renderTestPrincipal } from "../../_test/principal-target.js";
 import { DOMAIN_REJECTION_ERRORS } from "../../_test/throw-kind.js";
@@ -438,8 +433,6 @@ function isNullableMemberRead(e: ExprIR, ctx: BoundedContextIR): boolean {
 }
 
 export function renderTestExpr(e: ExprIR, ctx: BoundedContextIR): string {
-  const service = withServiceMoneyArgs(e, ctx);
-  if (service !== e) return renderTestExpr(service, ctx);
   // A member read whose RECEIVER is a nullable field (single containment or
   // optional field, both `T | null` on the domain object) needs a non-null
   // assertion under strict `tsc`: `o.shipment.carrier` → `o.shipment!.carrier`.

@@ -33,7 +33,6 @@ import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { jsGlobal, refType, tsNamed } from "../../_imports/ts.js";
 import {
-  asMoneySeedLiteral,
   type Dataset,
   type Entry,
   groupByDataset,
@@ -329,7 +328,7 @@ function renderField(value: ExprIR, type: TypeIR | undefined): string {
   ) {
     return `new Date(${renderTsExpr(value)})`;
   }
-  return renderTsExpr(asMoneySeedLiteral(value, type));
+  return renderTsExpr(value);
 }
 
 function repoVar(agg: string): string {
