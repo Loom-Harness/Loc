@@ -416,7 +416,7 @@ export interface BoundedContextIR extends Sourced {
   readsBeforeWrites?: true;
   /** App-wide resolved HTTP status for each structural-conflict built-in
    *  (`UniquenessConflict` / `ConcurrencyConflict` / `Disallowed` /
-   *  `ReferencedInUse` — expressible-builtins.md §3 / M-T3.4a). Folded across
+   *  `Referenced` — expressible-builtins.md §3 / M-T3.4a). Folded across
    *  every api (first-declared `httpStatus` wins), defaulting each to 409.
    *  The backend runtime arms + OpenAPI declarations for the hardcoded 409s read
    *  `structuralErrorStatuses?.[name] ?? 409` so the two cannot drift and

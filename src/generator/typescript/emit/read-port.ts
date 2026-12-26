@@ -69,11 +69,13 @@ export function hiddenKey(m: { name: string; call?: boolean }): string {
 /** The member naming the concrete a row of an abstract base is. */
 export const CONCRETE = "__concrete";
 
-/** The query of a projection of another context whose `from` aggregates this
+/** The query of a projection of another context whose `from` reads this
  *  context's rows: the statement the projection reader would run itself on one
  *  database. */
 export interface PortSourceRead {
   projection: string;
+  /** The port's method running it: `sourceMethod` unless named. */
+  method?: string;
   params: readonly { name: string; type: TypeIR }[];
   /** Statements ahead of `query`; `db` is the producer's handle. */
   setup: readonly string[];
@@ -83,6 +85,11 @@ export interface PortSourceRead {
 /** The port's method running projection `projection`'s `from` query. */
 export function sourceMethod(projection: string): string {
   return `${N.stem(projection)}Source`;
+}
+
+/** The port's method running one page of projection `projection`'s rows. */
+export function sourcePageMethod(projection: string): string {
+  return `${N.stem(projection)}SourcePage`;
 }
 
 type PortAggregate = ReadPortAggregate<EnrichedAggregateIR>;
@@ -254,8 +261,10 @@ function sourceLines(s: PortSourceRead, e: PortEmission): string[] {
   const text = [...s.setup, `    return await ${s.query};`];
   const usesCaller = text.some((l) => /\bcurrentUser\b/.test(l));
   return [
-    `  /** The rows projection ${s.projection} aggregates, computed in this database. */`,
-    `  async ${sourceMethod(s.projection)}(${s.params.map((p) => `${p.name}: ${paramType(p.type)}`).join(", ")}) {`,
+    s.method
+      ? `  /** The rows projection ${s.projection} reads. */`
+      : `  /** The rows projection ${s.projection} aggregates, computed in this database. */`,
+    `  async ${s.method ?? sourceMethod(s.projection)}(${s.params.map((p) => `${p.name}: ${paramType(p.type)}`).join(", ")}) {`,
     ...(usesCaller ? [`    const currentUser = ${T.requireCurrentUser}();`] : []),
     `    const db = ${handleOf(e)};`,
     ...text,

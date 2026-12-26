@@ -187,11 +187,11 @@ describe("a disclosure no record can name", () => {
     const lines = (visit: string, returns: string, body: string) => `
       aggregate Job is tenantOwned, ${visit} {
         code: string
-        entity Step { text: string }
-        contains steps: Step[]
+        entity Stage { text: string }
+        contains stages: Stage[]
       }
       criterion Coded(wanted: string) of Job = code == wanted
-      queryHandler StepsOf(wanted: string): ${returns} { ${body} }`;
+      queryHandler StagesOf(wanted: string): ${returns} { ${body} }`;
     const refused = async (visit: string, returns: string, body: string) =>
       (await errors({ tenancy: true, context: lines(visit, returns, body) })).filter(
         (e) => e.code === UNNAMED && TENANT.test(e.message),
@@ -200,13 +200,13 @@ describe("a disclosure no record can name", () => {
       let found = Job.find(Coded(wanted)) ${ignoring}
       if let j = found { return ${answer} } else { notFound }`;
     const across = "ignoring tenantOwned";
-    expect(await refused("readAudited", "StepResponse[]", read(across, "j.steps"))).toBe(1);
-    expect(await refused("readAudited", "StepResponse[]", read("ignoring *", "j.steps"))).toBe(1);
+    expect(await refused("readAudited", "StageResponse[]", read(across, "j.stages"))).toBe(1);
+    expect(await refused("readAudited", "StageResponse[]", read("ignoring *", "j.stages"))).toBe(1);
     // The aggregate says whose it is; the caller's own tenant's part is his own;
     // nobody records the reads.
     expect(await refused("readAudited", "Job", read(across, "j"))).toBe(0);
-    expect(await refused("readAudited", "StepResponse[]", read("", "j.steps"))).toBe(0);
-    expect(await refused("timestamped", "StepResponse[]", read(across, "j.steps"))).toBe(0);
+    expect(await refused("readAudited", "StageResponse[]", read("", "j.stages"))).toBe(0);
+    expect(await refused("timestamped", "StageResponse[]", read(across, "j.stages"))).toBe(0);
   });
 
   it("a hand-written row of a query-time projection, which has no key", async () => {

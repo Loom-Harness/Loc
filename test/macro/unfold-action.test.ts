@@ -11,6 +11,7 @@ import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { toLoomModel } from "../_helpers/ir.js";
+import { parseString } from "../_helpers/parse.js";
 
 const services = createDddServices(NodeFileSystem);
 const validate = validationHelper(services.Ddd);
@@ -101,6 +102,29 @@ language Domain { term Order { plural: Orders } }
     // Operations materialized into the aggregate body:
     expect(unfolded).toMatch(/operation softDelete/);
     expect(unfolded).toMatch(/operation restore/);
+  });
+
+  it("writes the capability `softDelete` applied, where the source had none", async () => {
+    for (const [is, header] of [
+      ["", "aggregate Order is softDeletable {"],
+      [
+        "is optimisticallyConcurrent ",
+        "aggregate Order is optimisticallyConcurrent, softDeletable {",
+      ],
+    ]) {
+      const source = `
+context Sales {
+  aggregate Order ${is}has softDelete {
+    subject: string
+  }
+}
+
+language Domain { term Order { plural: Orders } }
+`;
+      const unfolded = await unfold(source, "softDelete");
+      expect(unfolded).toContain(header);
+      expect((await parseString(unfolded)).errors).toEqual([]);
+    }
   });
 
   it("re-parses to a working program after unfold", async () => {

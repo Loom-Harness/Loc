@@ -372,6 +372,7 @@ loom.removed-backfill-equals
 loom.removed-binding-shape-scalar
 loom.removed-cross-tenant
 loom.removed-event-sourced
+loom.removed-extern-last
 loom.removed-implements
 loom.removed-layout
 loom.removed-macro-name

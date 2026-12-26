@@ -424,7 +424,7 @@ subdomain Sales {
 
     // The signature is the contract; the impl is yours.  The body, when
     // there is one, holds only the `requires` gates checked before it runs.
-    commandHandler PlaceOrder(code: string): Order id requires code != "" extern;
+    commandHandler PlaceOrder(code: string): Order id extern requires code != "";
     queryHandler   GetQuote(sku: string): string extern;   // external read-projection
   }
 }

@@ -60,6 +60,7 @@ import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.j
 import { realtimeEventTypes } from "../util/channels.js";
 import { commandedOperation, type HandlerAction, handlerAction } from "../util/handler-action.js";
 import { lifecycleGates, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
+import { declaringContext } from "../util/projection-source.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
@@ -88,7 +89,6 @@ import {
   projectionLadder,
   routedGates,
 } from "./gate-ladder.js";
-import { declaringContext } from "./gathered-read.js";
 import type { EntryMasks, MaskPoint } from "./mask-points.js";
 import { announcedReadModels } from "./read-model-notices.js";
 import { contextOperations } from "./repo-polymorphic.js";

@@ -24,7 +24,7 @@ aggregate Order is softDeletable { subject: string }   // gains the field + filt
 ship **built in** (the toolchain prelude, `src/macros/prelude.ts`) — available by
 name with nothing declared.  `sharing` is not a capability: it is a macro that
 tags its host like one (see [Relationship to macros](#relationship-to-macros)). The `softDelete()`/`restore()` operations stay in the `softDelete`
-macro (operations aren't part of a pure-mixin capability): `is softDeletable has softDelete`. Because the capability adds no operation, it does not change
+macro (operations aren't part of a pure-mixin capability); `has softDelete` applies the capability when it is missing. Because the capability adds no operation, it does not change
 `crud`'s `destroy` either: on `is softDeletable has crud`, `DELETE /{id}`
 stays a hard delete (the advisory `loom.crud-hard-delete` says so; see
 [`scaffold-macros.md`](scaffold-macros.md#crud-delete-under-softdeletable--loomcrud-hard-delete)).

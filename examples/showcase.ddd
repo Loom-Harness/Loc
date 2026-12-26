@@ -133,12 +133,13 @@ system DevPlatform {
             published event ProjectArchived { project: Project id, at: datetime }
             event ProjectArchivedRecorded { project: Project id, count: int }
             event ArchivalReset { project: Project id }
+            event ArchivalResetDue { project: Project id }
             // Infrastructure tick (scheduling.md) — fired by the `catalogSweep`
             // timerSource.  A plain event; its timer-ness is derived from being a
             // timerSource's `for:` target.  (Catalog's migrations owner here is a
             // non-node backend, so the node-only Phase-1 scheduler is not emitted
             // for showcase — see examples/timers.ddd for the working node demo.)
-            event CatalogSweepTick { project: Project id, at: datetime }
+            event CatalogSweepTick { at: datetime }
 
             // Channel — the event-transport contract carrying a context's events.
             channel ProjectEvents { carries: [ProjectArchived, CatalogSweepTick], retention: log }
@@ -158,6 +159,7 @@ system DevPlatform {
             // (Explicit `loads:` is intentionally omitted: it's gated at IR
             // validation, loom.retrieval-loads-unsupported.)
             criterion ActiveNamed(needle: string) of Project = this.active == true && this.name == needle
+            criterion EveryProject of Project = true
 
             retrieval ByActiveName(needle: string) of Project {
                 where ActiveNamed(needle)
@@ -325,6 +327,16 @@ system DevPlatform {
               }
             }
 
+            // The nightly `catalogSweep` timer tick carries only the time, so a
+            // stateless reaction picks the projects whose tally is reset.
+            workflow resetArchivalTallies {
+              on(t: CatalogSweepTick) {
+                  for p in Project.all(EveryProject, page: { offset: 0, limit: 100 }) {
+                      emit ArchivalResetDue { project: p.id }
+                  }
+              }
+            }
+
             // Event-sourced saga — OnDecl + Apply + create-by-correlation.
             workflow ArchivalTracker persistedAs: eventLog {
                 project: Project id      // correlation field → stream key
@@ -336,9 +348,8 @@ system DevPlatform {
                 on(e: ProjectArchived) by e.project {
                     emit ProjectArchivedRecorded { project: e.project, count: 1 }
                 }
-                // The nightly `catalogSweep` timer tick resets the tally.
-                on(t: CatalogSweepTick) by t.project {
-                    emit ArchivalReset { project: t.project }
+                on(d: ArchivalResetDue) by d.project {
+                    emit ArchivalReset { project: d.project }
                 }
                 apply(rec: ProjectArchivedRecorded) { archivedCount := archivedCount + rec.count }
                 apply(r: ArchivalReset) { archivedCount := 0 }

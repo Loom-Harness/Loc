@@ -287,14 +287,10 @@ export const messages = {
     `workflow '${p.name}': the 'by' expression on ${p.label} yields ` +
     `${p.byTarget}, but the correlation field ` +
     `'${p.corrName}' is '${p.corrTarget} id'. A 'by' clause must route by the correlation field's type.`,
-  "loom.correlation-uninferrable": (p: {
-    name: unknown;
-    label: unknown;
-    event: unknown;
-    corrName: unknown;
-  }) =>
-    `workflow '${p.name}': ${p.label} omits 'by' but event '${p.event}' has no ` +
-    `field named '${p.corrName}' to infer routing from. Add a 'by <expr>' clause.`,
+  "loom.correlation-uninferrable": (p: { name: unknown; label: unknown; corrName: unknown }) =>
+    `workflow '${p.name}': ${p.label} has no 'by'. Every event entry of a stateful workflow says ` +
+    `which instance it goes to: add 'by <expr>' after the parameter, yielding the key that ` +
+    `'${p.corrName}' holds.`,
   // The AST-phase (④) twin of `loom.workflow-emit-unknown-field` below: the
   // IR check only sees `emit` inside a WORKFLOW, while `checkEmit` in
   // `src/language/validators/statements.ts` sees every `emit` — aggregate

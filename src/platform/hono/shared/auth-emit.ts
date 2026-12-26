@@ -407,10 +407,9 @@ function hasClaimShape(value: unknown, kind: ClaimKind, optional: boolean): bool
     ? ` *  PREVIEW-ONLY under this system's \`auth { oidc }\` block: \`bootApp\` registers
  *  the OIDC verifier and calls this only under \`verifier: "dev-stub"\`, which
  *  \`index.ts\` never passes, so a running server ignores \`${RUNTIME_HEADERS.devClaims}\`.
- *  The playground preview passes it, because no identity provider is
- *  reachable from its browser worker.  Locally,
+ *  It is for a host that reaches no identity provider.  Locally,
  *  sign in through the compose stack's bundled dev IdP.`
-    : ` *  Dev-only: a playground (or curl) can override the claims by sending a
+    : ` *  Dev-only: a client can override the claims by sending a
  *  base64-encoded JSON object in \`${RUNTIME_HEADERS.devClaims}\`; absent the header the
  *  built-in identity is used, and a header that is present but does not decode
  *  to a JSON object is refused with 400.
@@ -1086,20 +1085,12 @@ export function routeKey(method: string, path: string): string {
 
 ${tenantContextSeam}${closedOrgless === undefined ? "" : renderClosedOrgSeam(closedOrgless)}
 ${grants ? renderRoleGrantsSeam(grants, shared) : ""}
-/** Hono middleware that decodes the request's JWT into a User, attaches it
- *  to the ambient RequestContext (the one source of truth, readable by
- *  non-HTTP code via \`requireCurrentUser()\`), and also stashes it on the
- *  Hono request scope under "currentUser" for HTTP-layer reads.  Bypass
- *  list matches the .NET side — framework endpoints stay anonymous so
- *  smoke tests + the OpenAPI cross-check don't need tokens. */
-/** RFC 7807 for a request that carried no valid credentials — the same envelope
- *  every other error on this API sends, rather than
- *  \`{"error":"unauthorized"}\` — a shape appearing nowhere else.
- *
- *  \`WWW-Authenticate\` is not decoration: RFC 9110 §15.5.2 makes it a MUST on
- *  every 401 ("at least one challenge applicable to the target resource"), and
- *  it is what tells a client HOW to authenticate rather than merely that it
- *  failed.  The challenge is the RFC 6750 §3 bearer form. */
+/** Decodes the request's JWT into a User and binds it twice: to the ambient
+ *  RequestContext, read by \`requireCurrentUser()\`, and to the request scope as
+ *  "currentUser".  Framework endpoints stay anonymous, so that a health check or
+ *  a client reading the OpenAPI document needs no token. */
+/** The 401 problem body.  \`WWW-Authenticate\` is required on every 401 (RFC 9110
+ *  §15.5.2): it tells the client how to authenticate. */
 function unauthorized(c: Context) {
   const detail = \`no valid credentials for \${c.req.method} \${c.req.path}\`;
   return answerProblem(
@@ -1155,8 +1146,7 @@ ${oidc ? `    if (err instanceof ${T.ProviderUnavailable}) return err.answer(c);
 });
 ${membership ? membershipMiddleware : ""}
 /** The verified principal for the current request, read from the ambient
- *  RequestContext — the analogue of .NET's ICurrentUserAccessor.User.
- *  Throws when no principal is bound, so anonymous / bypassed paths must
+ *  RequestContext.  Throws when no principal is bound, so anonymous / bypassed paths must
  *  not call it. */
 export function requireCurrentUser(): User {
   const user = requestContext()?.currentUser;
@@ -1798,8 +1788,8 @@ function aboutTheToken(err: unknown): boolean {
 // document, then cache a remote JWK set (jose refreshes + caches keys).
 // Only a SUCCESSFUL discovery is cached: a failed fetch resets the slot so
 // the next request retries — caching the rejected promise would poison
-// every later verify with a permanent 401 (e.g. one request racing the
-// IdP's boot/realm import; caught live by the parity 403 test).
+// every later verify with a permanent 401, for example when the first
+// request arrives before the identity provider has started.
 let jwksPromise: Promise<JWTVerifyGetKey> | null = null;
 async function getJwks(): Promise<JWTVerifyGetKey> {
   if (!jwksPromise) {
@@ -1821,17 +1811,10 @@ async function getJwks(): Promise<JWTVerifyGetKey> {
   return jwksPromise;
 }
 
-/** The token from the \`Authorization: Bearer\` header, or the HttpOnly
- *  \`session\` cookie /auth/callback issues (the browser flow).  Null when
- *  neither is present.
- *
- *  The cookie arm is not a convenience: the browser NEVER sees the raw token
- *  (it is HttpOnly), so a same-origin fetch and — crucially — the realtime SSE
- *  stream can only present the cookie.  \`EventSource\` cannot set a header by
- *  construction, so a header-only verifier 401s every generated SPA's realtime
- *  connection.  The other four backends already read this cookie; the rule is
- *  stated once in the shared realtime plan (RULE 2,
- *  src/ir/util/realtime-rooms.ts). */
+/** The token from the \`Authorization: Bearer\` header, or from the HttpOnly
+ *  \`session\` cookie /auth/callback issues; null when neither is present.  A
+ *  browser never sees the raw token, and \`EventSource\` cannot set a header, so
+ *  its requests carry only the cookie. */
 function bearer(req: Request): string | null {
   const header = req.headers.get("authorization") ?? req.headers.get("Authorization");
   const match = header ? /^Bearer\\s+(.+)$/i.exec(header) : null;
@@ -2021,7 +2004,7 @@ const REDIRECT_URI = process.env.OIDC_REDIRECT_URI ?? "http://localhost:3000${AU
 const POST_LOGIN = process.env.OIDC_POST_LOGIN_REDIRECT ?? "/";
 // Where a sign-in may return to: a same-origin relative path (never
 // \`//host\`), or an absolute URL whose origin is exactly one of
-// ${RETURN_ORIGINS_ENV} (src/util/return-to.ts).  Anything else returns to
+// ${RETURN_ORIGINS_ENV}.  Anything else returns to
 // POST_LOGIN.
 const RETURN_TO_PATH = new RegExp(${JSON.stringify(RETURN_TO_PATH_PATTERN)});
 const RETURN_TO_URL = new RegExp(${JSON.stringify(RETURN_TO_URL_PATTERN)});

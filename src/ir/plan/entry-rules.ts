@@ -35,6 +35,7 @@ import type {
 import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { bodyEffects, type EffectBodyIR } from "../util/effects.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
+import { declaringContext } from "../util/projection-source.js";
 import { tenancySlot } from "../util/row-scope.js";
 import {
   classifyTenantStance,
@@ -48,7 +49,6 @@ import { wireCode, wireStatus } from "../util/wire-policy.js";
 import { handlerFor } from "./command-bus.js";
 import type { Entry } from "./entry-surface.js";
 import { type CallDoor, callGates, routedGates } from "./gate-ladder.js";
-import { declaringContext } from "./gathered-read.js";
 import { invariantBreakIsDefect } from "./invariant-answer.js";
 import { type ScopedReference, scopedReferences } from "./ref-scope.js";
 import { declaredHandler, type RoutedHandler } from "./route-handler.js";
