@@ -69,6 +69,14 @@ system AnonymousListenerTenancy {
     as { id: "bob", tenantId: "globex", role: "clerk" }
     expect(DeskApi.listBookings(sortKey: "who", sortDir: "asc").total).toBe(0)
   }
+
+  test e2e "no caller writes an entry or an organisation: only the system does" against d {
+    as { id: "bo", tenantId: "acme", role: "clerk" }
+    expect(DeskApi.createEntry(who: "manual")).toThrow(403)
+    expect(DeskApi.createOrg(name: "manual")).toThrow(403)
+    expect(DeskApi.updateOrg(id: "00000000-0000-4000-8000-0000000000a1", name: "renamed")).toThrow(403)
+    expect(DeskApi.destroyOrg(id: "00000000-0000-4000-8000-0000000000a1")).toThrow(403)
+  }
 }
 
 language Domain {

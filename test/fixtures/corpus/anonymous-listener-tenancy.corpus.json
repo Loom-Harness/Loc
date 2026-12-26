@@ -9,12 +9,8 @@
     "//": "The fixture drives the listeners of an anonymously raised event; the other CRUD routes are driven by other fixtures.",
     "uncalled": {
       "route:GET /api/orgs/{id}": "getById",
-      "route:POST /api/orgs": "create",
-      "route:POST /api/orgs/{id}/update": "crudishUpdate",
-      "route:DELETE /api/orgs/{id}": "destroy",
       "route:GET /api/requests/{id}": "getById",
       "route:GET /api/entries/{id}": "getById",
-      "route:POST /api/entries": "create",
       "route:GET /api/orgs": "autoFindAll",
       "route:GET /api/requests": "autoFindAll",
       "route:GET /api/bookings/{id}": "getById",
