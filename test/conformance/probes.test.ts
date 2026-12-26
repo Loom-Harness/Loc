@@ -650,7 +650,7 @@ describe("what a probe expects of a server that is right", () => {
       )
       .replace(
         "optimisticallyConcurrent has crud {",
-        '$& home: Home mask unless currentUser.role == agent',
+        "$& home: Home mask unless currentUser.role == agent",
       );
     const set = probesOf(await loadSource(source));
     const rule = 'mask: Note.home mask unless currentUser.role == "agent"';
