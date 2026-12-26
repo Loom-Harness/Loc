@@ -233,13 +233,13 @@ function lookupLabels(
   agg: AggregateIR,
   e: ExprIR | undefined,
   rows: Rows,
-  accept?: (exposed: ExprIR, label: Label) => void,
+  accept: (exposed: ExprIR, label: Label) => void,
 ): Label[] {
   const out: Label[] = [];
   const visit = (n: ExprIR): void => {
     if (n.kind === "paren" && n.exposed) {
-      const inner = lookupLabels(agg, n.inner, rows);
-      accept?.(n, new Map(inner.flatMap((l) => [...l])));
+      const inner = lookupLabels(agg, n.inner, rows, accept);
+      accept(n, new Map(inner.flatMap((l) => [...l])));
     } else if (n.kind === "exists") {
       out.push(labelOf(n, rowScope(agg, rows), accept));
     } else walkExprChildren(n, { expr: visit });
@@ -247,6 +247,9 @@ function lookupLabels(
   if (e) visit(e);
   return out;
 }
+
+/** Where only the gate matters, what an `exposed(…)` accepts is not asked. */
+const GATES_ONLY = (): void => {};
 
 /** The gates the application runs before the body of `op`. */
 const gatesOf = (op: OperationIR): ExprIR[] => [
@@ -287,7 +290,9 @@ function withLookupGates<A extends AggregateIR>(agg: A, rows: Rows): A {
   const gated = (op: OperationIR): OperationIR => {
     if (op.visibility === "private") return op;
     const mask = conjoinPredicates(
-      gatesOf(op).flatMap((e) => lookupLabels(agg, e, rows).flatMap((l) => [...l.values()])),
+      gatesOf(op).flatMap((e) =>
+        lookupLabels(agg, e, rows, GATES_ONLY).flatMap((l) => [...l.values()]),
+      ),
     );
     if (!mask) return op;
     const held = op.statements.some(
