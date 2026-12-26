@@ -16,7 +16,6 @@
 // applies) and the deployable's port.
 
 import { claimShapes, UUID_PATTERN } from "../../../../generator/_auth/claim-decode.js";
-import { isLong } from "../../../../generator/_expr/js-long.js";
 import { referencedDeleteAnswer } from "../../../../ir/plan/referenced-delete.js";
 import type { TypeIR } from "../../../../ir/types/loom-ir.js";
 import {
@@ -275,6 +274,9 @@ function claimType(t: TypeIR): string {
       return "unknown";
   }
 }
+
+/** Whether a claim is a 64-bit integer. */
+const isLong = (t: TypeIR): boolean => t.kind === "primitive" && t.name === "long";
 
 /** The check a claim value of type `t` passes, over the expression `v`. */
 function claimCheck(t: TypeIR, uuid: boolean, v: string): string {

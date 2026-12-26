@@ -57,11 +57,14 @@ const WELL_FORMED = sys(`${PARTS}
     }
   }`);
 
+/** The errors beside the refusal every gateway has. */
 async function codes(src: string): Promise<string[]> {
   return (await validate(src)).diagnostics
-    .filter((d) => d.severity === "error")
+    .filter((d) => d.severity === "error" && d.code !== AFTER_V1)
     .map((d) => d.code ?? d.message);
 }
+
+const AFTER_V1 = "loom.gateway-after-v1";
 
 async function messagesOf(src: string, code: string): Promise<string[]> {
   return (await validate(src)).diagnostics.filter((d) => d.code === code).map((d) => d.message);
@@ -70,6 +73,27 @@ async function messagesOf(src: string, code: string): Promise<string[]> {
 const gateway = (gathers: string, extra = ""): string =>
   sys(`${PARTS}
   deployable site { platform: gateway port: 8080 ${extra} gathers: [ ${gathers} ] }`);
+
+describe("gateway — not in version 1", () => {
+  it("a well-formed one is refused, once", async () => {
+    expect(await messagesOf(WELL_FORMED, AFTER_V1)).toEqual([
+      "Deployable 'site' is a gateway, which is not part of version 1. Remove it and give each web deployable its own port.",
+    ]);
+  });
+
+  it("nor is the `Apps {}` that lists its apps, on any frontend", async () => {
+    for (const ui of ["Back", "Ops", "Mob"]) {
+      const at = sys(PARTS).replace(new RegExp(`(ui ${ui} \\{.*body: Stack \\{)`), "$1 Apps {},");
+      expect(await messagesOf(at, AFTER_V1), ui).toEqual([
+        "`Apps {}` lists the apps of a gateway, which is not part of version 1. Remove it, or link the other app by its URL.",
+      ]);
+    }
+  });
+
+  it("its web deployables are not", async () => {
+    expect(await messagesOf(sys(PARTS), AFTER_V1)).toEqual([]);
+  });
+});
 
 describe("gateway — the well-formed control", () => {
   it("validates with no error", async () => {

@@ -278,27 +278,24 @@
       "seq": 21,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 22,
-      "method": "POST",
-      "path": "/api/orders/{id}/place",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/place",
-        "params": {
-          "type": "Orders.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "role": "agent"
       }
     },
     {
@@ -338,6 +335,23 @@
     {
       "seq": 25,
       "method": "POST",
+      "path": "/api/orders/{id}/place",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/place",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
       "path": "/api/orders",
       "status": 201,
       "body": {
@@ -345,14 +359,28 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 27,
       "method": "POST",
       "path": "/api/orders/{id}/place",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 27,
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/orders",
+        "instance": "/api/orders",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
       "method": "GET",
       "path": "/api/orders",
       "status": 403,
@@ -366,7 +394,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 30,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -394,7 +422,21 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/projections/order_book",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/projections/order_book",
+        "instance": "/api/projections/order_book",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
       "method": "GET",
       "path": "/api/projections/order_book",
       "status": 403,
@@ -408,7 +450,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 33,
       "method": "GET",
       "path": "/api/projections/order_book",
       "status": 200,
@@ -434,7 +476,21 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/projections/order_book/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/projections/order_book/{id}",
+        "instance": "/api/projections/order_book/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
       "method": "GET",
       "path": "/api/projections/order_book/{id}",
       "status": 403,
@@ -448,7 +504,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 36,
       "method": "GET",
       "path": "/api/projections/order_book/{id}",
       "status": 200,
@@ -458,7 +514,21 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/projections/open_orders",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/projections/open_orders",
+        "instance": "/api/projections/open_orders",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
       "method": "GET",
       "path": "/api/projections/open_orders",
       "status": 403,
@@ -472,7 +542,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 39,
       "method": "GET",
       "path": "/api/projections/open_orders",
       "status": 200,
@@ -489,7 +559,21 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/orders/{id}",
+        "instance": "/api/orders/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 403,
@@ -503,7 +587,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 42,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -516,7 +600,21 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/orders/{id}/can_reopen",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/orders/{id}/can_reopen",
+        "instance": "/api/orders/{id}/can_reopen",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
       "method": "GET",
       "path": "/api/orders/{id}/can_reopen",
       "status": 403,
@@ -530,7 +628,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 45,
       "method": "GET",
       "path": "/api/orders/{id}/can_reopen",
       "status": 200,
