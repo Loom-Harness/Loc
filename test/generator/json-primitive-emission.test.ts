@@ -11,6 +11,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
+import { spellMarkers } from "../../src/generator/_imports/symbol.js";
 import { renderCsType } from "../../src/generator/dotnet/render-expr.js";
 import { mapTypeToEcto } from "../../src/generator/elixir/vanilla/schema-emit.js";
 import { renderTsType } from "../../src/generator/typescript/render-expr.js";
@@ -52,9 +53,9 @@ describe("json emission — IR + wire shape", () => {
 });
 
 describe("json emission — Hono Zod schema", () => {
-  it("zodFor(json) → opaque, no coercion, and required", async () => {
+  it("zodFor(json) → the shared schema of any value, bounded in depth", async () => {
     const { zodFor } = await import("../../src/platform/hono/shared/routes-builder.js");
-    expect(zodFor({ kind: "primitive", name: "json" })).toBe("z.unknown().nonoptional()");
+    expect(spellMarkers(zodFor({ kind: "primitive", name: "json" }))).toBe("JsonValue");
   });
 });
 
