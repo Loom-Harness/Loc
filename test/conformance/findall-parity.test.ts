@@ -46,7 +46,7 @@ system S {
     }
   }
   api OrdersApi has routes(of: Sales)
-  ${ui ? "ui A has pages(of: [OrdersApi]), home { }" : ""}
+  ${ui ? 'ui A { page Home { route: "/" body: Heading { "Orders" } } }' : ""}
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d {

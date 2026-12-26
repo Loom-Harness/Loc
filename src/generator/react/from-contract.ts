@@ -840,7 +840,10 @@ export function generateReactFromContract(
   if ([...out.values()].some((c) => c.includes(REF_LABEL_MARKER))) {
     out.set(REACT_REF_LABEL_PATH, REACT_REF_LABEL);
   }
-  emitShellFiles(pack, out, { brand: brandTokens(host.theme) });
+  emitShellFiles(pack, out, {
+    brand: brandTokens(host.theme),
+    fontFamily: host.theme?.fontFamily,
+  });
   emitShellGlobs(pack, out);
 
   // Value-object `==` in a page body renders `valueEquals(…)`; define it

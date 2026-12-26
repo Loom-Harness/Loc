@@ -175,6 +175,13 @@ async function inputOf(page, testId) {
   return tag === "INPUT" || tag === "TEXTAREA" ? el : el.locator("input, textarea").first();
 }
 
+/** Pick an option of the choice control a test id names: a required enum or
+ *  reference opens with nothing chosen. */
+async function choose(page, testId, option) {
+  await page.locator(`[data-testid="${testId}"]`).first().click({ timeout: 15000 });
+  await page.getByRole("option", { name: option }).first().click({ timeout: 15000 });
+}
+
 /** Drive the Update dialog on the record's detail page. */
 export async function driveUpdate(page, origin, id, lastProviderId) {
   await page.goto(`${origin}/policies/${id}`);
@@ -198,6 +205,7 @@ export async function driveAddVehicle(page, origin, id) {
   await (await inputOf(page, "policies-op-update-input-vehicle-present")).check();
   await (await inputOf(page, "policies-op-update-input-vehicle-vin")).fill("1HGCM82633A004352");
   await (await inputOf(page, "policies-op-update-input-vehicle-year")).fill("2019");
+  await choose(page, "policies-op-update-input-vehicle-usage", "Private");
   await page.locator('[data-testid="policies-op-update-submit"]').first().click();
 }
 
@@ -394,8 +402,8 @@ export async function judgeWorkflowPayloadGroup(page, origin) {
   return [`the enrol_provider run did not open the provider it created (at ${new URL(page.url()).pathname})`];
 }
 
-/** Add a rider row through the Update dialog, filling only its text inputs: the
- *  row's enum starts on its first value, its bool unchecked and its optional
+/** Add a rider row through the Update dialog, filling its text inputs and its peril: the
+ *  row's enum starts with nothing chosen, its bool unchecked and its optional
  *  reference unset. */
 export async function driveAddRider(page, origin, id) {
   await page.goto(`${origin}/policies/${id}`);
@@ -405,6 +413,7 @@ export async function driveAddRider(page, origin, id) {
   await page.getByRole("button", { name: /Add Rider/i }).first().click({ timeout: 15000 });
   await (await inputOf(page, "policies-op-update-input-riders-1-code")).fill("R2");
   await (await inputOf(page, "policies-op-update-input-riders-1-premium")).fill("4");
+  await choose(page, "policies-op-update-input-riders-1-peril", "Flood");
   await page.locator('[data-testid="policies-op-update-submit"]').first().click();
   return widgets;
 }
@@ -448,7 +457,7 @@ export function judgeRiderAdded(before, after) {
   if (added.code !== "R2" || Number(added.premium) !== 4) {
     why.push(`riders[1]: the typed values did not save, got ${JSON.stringify(added)}`);
   }
-  if (added.peril !== "Fire") why.push(`riders[1].peril: expected the first value, got ${JSON.stringify(added.peril)}`);
+  if (added.peril !== "Flood") why.push(`riders[1].peril: expected the chosen value, got ${JSON.stringify(added.peril)}`);
   if (added.waived !== false) why.push(`riders[1].waived: expected false, got ${JSON.stringify(added.waived)}`);
   if (added.insurer !== null && added.insurer !== undefined) {
     why.push(`riders[1].insurer: an unset reference must submit null, got ${JSON.stringify(added.insurer)}`);

@@ -5,6 +5,7 @@
 // if called.  The saga's read-only instance hooks stay.
 
 import { describe, expect, it } from "vitest";
+import { validate } from "../../src/api/index.js";
 import type { WorkflowIR } from "../../src/ir/types/loom-ir.js";
 import { frontendRequestNames } from "../../src/ir/util/request-names.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
@@ -103,20 +104,13 @@ describe("an event-only saga gets no frontend command call helper", () => {
   });
 });
 
-// A hand-written form for the saga's start has nothing to submit to: the walker
-// gives up visibly instead of wiring a call to the non-existent route.
-describe("WorkflowForm over an event-only saga gives up", () => {
-  it("react", async () => {
-    const files = await generateSystemFiles(
+// A hand-written form for the saga's start has nothing to submit to, and the
+// validator says so.
+describe("WorkflowForm over an event-only saga", () => {
+  it("is refused", async () => {
+    const report = await validate(
       SYS({ withCommand: true, page: true, target: "react", design: "shadcn" }),
     );
-    expect(files.get("web/src/pages/rp.tsx")).toMatch(
-      /codegen:unrendered \[page-ref-unreachable\] WorkflowForm/,
-    );
-    const all = [...files.values()].join("\n");
-    expect(all).not.toMatch(SAGA_POST);
-    expect(all).not.toMatch(
-      /useReplicatePoliciesWorkflow|runReplicatePolicies|ReplicatePoliciesWorkflowForm|run_replicate_policies/,
-    );
+    expect(report.diagnostics.map((d) => d.code)).toContain("loom.api-call-unknown-operation");
   });
 });

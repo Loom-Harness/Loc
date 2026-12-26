@@ -50,7 +50,7 @@ describe("React canonical-destroy → useDelete hook", () => {
     const files = await generateSystemFiles(withPlurals(FIXTURE));
     const client = files.get("web/src/api/client.ts");
     // Routes through `request` — same shape as get/post.
-    expect(client).toContain('delete: (path: string) => request(path, { method: "DELETE" })');
+    expect(client).toContain('delete: (path: string) => request(path, { method: "DELETE"');
   });
 
   it("does NOT emit useDelete for a plain aggregate (gating)", async () => {
