@@ -190,12 +190,13 @@ system TenantWith {
 
     // Each tenant sees the one reminder for its own owing invoice.
     expect(CoreApi.listReminders().items.where(r => r.note == "repriced").count).toBe(1)
+    // The entries name the tenant here: a wire golden reads every guid as `<uuid>`.
     // The reaction entered each owing tenant once, as the system.  Alice caused it,
     // and only her own tenant is told.
     as { id: "gaud", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "auditor" }
-    expect(CoreApi.trail().items.where(e => e.kind == override && e.action == "remind").count).toBe(1)
+    expect(CoreApi.trail().items.where(e => e.kind == override && e.action == "remind" && e.operatingTenant == "00000000-0000-4000-8000-0000000000b2").count).toBe(1)
     as { id: "aud", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
-    expect(CoreApi.trail().items.where(e => e.kind == override && e.action == "remind").count).toBe(1)
+    expect(CoreApi.trail().items.where(e => e.kind == override && e.action == "remind" && e.operatingTenant == "00000000-0000-4000-8000-0000000000a1").count).toBe(1)
     as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     // `remind` has no header gate and a shared event starts it: its instance
     // has no tenant, so nobody reads it.
@@ -234,7 +235,7 @@ system TenantWith {
     expect(before).toBe(0)
     let trail = CoreApi.trail()
     expect(trail.total).toBe(2)
-    expect(trail.items.where(e => e.kind == override && e.targetType == "Org" && e.targetId == "00000000-0000-4000-8000-0000000000d4" && e.action == "RemindOrgHandler").count).toBe(2)
+    expect(trail.items.where(e => e.kind == override && e.targetType == "Org" && e.targetId == "00000000-0000-4000-8000-0000000000d4" && e.action == "RemindOrgHandler" && e.operatingTenant == "00000000-0000-4000-8000-0000000000d4").count).toBe(2)
     expect(CoreApi.listReminders().items.count).toBe(1)
     // Entries belong to the tenant entered.
     as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }

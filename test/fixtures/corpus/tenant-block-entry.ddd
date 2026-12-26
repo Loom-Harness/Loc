@@ -34,6 +34,7 @@ system TenantBlockEntry {
         operation pass(org: string) { emit Passed { hand: id, org: org, label: label } }
       }
       event Passed { hand: Hand id, org: string, label: string }
+      channel Passes { carries: [Passed]  retention: log }
 
       aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string }
 
