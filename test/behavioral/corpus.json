@@ -159,6 +159,13 @@
       "oidcLogin": true
     },
     {
+      "name": "long-ui",
+      "ddd": "test/behavioral/long-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true
+    },
+    {
       "name": "upload-time-ui",
       "ddd": "test/behavioral/upload-time-ui.ddd",
       "api": false,

@@ -169,10 +169,11 @@ system LongInt64 {
     expect(after.shares).toBe(3)
     expect(after.marks.map(m => string(m)).join(",")).toBe("9007199254740997,2,3")
 
-    MediaApi.updateVideo(id: a.id, title: "A", likes: 3, views: 9007199254740993, marks: [], span: { low: 1 }, floor: 0)
+    MediaApi.updateVideo(id: a.id, title: "A", likes: 3, views: 9007199254740993, marks: [], span: { low: -9223372036854775808 }, floor: 0)
     let small = MediaApi.getVideoById(id: a.id)
     expect(small.views).toBe(9007199254740993)
     expect(small.floor).toBe(0)
+    expect(small.span.low).toBe(-9223372036854775808)
     expect(MediaApi.capVideo(id: a.id, limit: 9007199254740992)).toThrow(409)
     expect(MediaApi.capVideo(id: a.id, limit: 9007199254740993).views).toBe(9007199254740993)
     MediaApi.destroyVideo(id: a.id)

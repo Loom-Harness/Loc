@@ -1,0 +1,40 @@
+// A `long` through the browser on the reference frontend (React with `shadcn`).
+//
+// The create form takes the digits as typed text, the page object reads them
+// back off the detail page, and an update sends another one.  Every
+// value sits past 2^53, so a number input, a `Number(…)` in the api client or a
+// JSON number on the wire shows another digit.
+system LongUi {
+  subdomain Media {
+    context Media has handlers {
+      aggregate Video is optimisticallyConcurrent, has crud {
+        title: string
+        views: long
+        extra: long?
+      }
+    }
+  }
+
+  api MediaApi has routes(of: Media)
+  ui Web has pages(of: [MediaApi]), home { }
+
+  storage pg { type: postgres }
+  resource mediaState { for: Media, kind: state, use: pg }
+
+  deployable api { platform: node, contexts: [Media], dataSources: [mediaState], serves: MediaApi, port: 8080 }
+  deployable webApp { platform: web, targets: api, ui: Web { MediaApi: api }, design: shadcn, port: 3001 }
+
+  test e2e "a long past 2^53 is typed, stored and shown digit for digit" against webApp {
+    let made = ui.videos.create({ title: "Long", views: 9007199254740993 })
+    let read = ui.videos.getById(made)
+    expect(read.views).toHaveText("9007199254740993")
+    ui.videos.update(made, { title: "Longer", views: 9223372036854775807, extra: -9223372036854775808 })
+    let after = ui.videos.getById(made)
+    expect(after.views).toHaveText("9223372036854775807")
+    expect(after.extra).toHaveText("-9223372036854775808")
+  }
+}
+
+language Domain {
+  term Video { plural: Videos }
+}

@@ -56,7 +56,13 @@ import {
   TEST_RESET_TOKEN_ENV,
   TEST_SETTLE_PATH,
 } from "../util/test-reset.js";
-import { e2eLongBinary, e2eLongConvert, e2eLongSum, e2eMatcherOperands } from "./e2e-long.js";
+import {
+  e2eLongBinary,
+  e2eLongConvert,
+  e2eLongNegation,
+  e2eLongSum,
+  e2eMatcherOperands,
+} from "./e2e-long.js";
 import { arrowBody, renderExpectStmt } from "./expect-stmt.js";
 
 // ---------------------------------------------------------------------------
@@ -592,8 +598,10 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
       return "this._id";
     case "paren":
       return `(${renderE2EExpr(e.inner, ctx)})`;
-    case "unary":
-      return `${e.op}${groupedOperand(e, (x) => renderE2EExpr(x, ctx))}`;
+    case "unary": {
+      const operand = groupedOperand(e, (x) => renderE2EExpr(x, ctx));
+      return e2eLongNegation(operand, e) ?? `${e.op}${operand}`;
+    }
     case "binary": {
       const op = e.op === "==" ? "===" : e.op === "!=" ? "!==" : e.op;
       const [l, r] = groupedOperands(e, (x) => renderE2EExpr(x, ctx));

@@ -19,6 +19,8 @@ export function e2eLongBinary(
   left: string,
   right: string,
   e: Extract<ExprIR, { kind: "binary" }>,
+  /** The suite's reader of any wire number. */
+  num = "__num",
 ): string | null {
   if (!isLong(e.leftType) && !isLong(e.rightType ?? bodyTypeOf(e.right))) return null;
   const isNull = (x: ExprIR): boolean => x.kind === "literal" && x.lit === "null";
@@ -27,8 +29,15 @@ export function e2eLongBinary(
   if (e.op === "==" || e.op === "!=") return `String(${left}) ${e.op}= String(${right})`;
   if (ARITHMETIC.has(e.op) && isLong(e.resultType))
     return `String(BigInt(${left}) ${e.op} BigInt(${right}))`;
-  return `__num(${left}) ${e.op} __num(${right})`;
+  return `${num}(${left}) ${e.op} ${num}(${right})`;
 }
+
+/** `-value` of a `long`, or null for any other operand. */
+export const e2eLongNegation = (
+  value: string,
+  e: Extract<ExprIR, { kind: "unary" }>,
+): string | null =>
+  e.op === "-" && isLong(bodyTypeOf(e.operand)) ? `String(-BigInt(${value}))` : null;
 
 /** `convert` to `long`: the digits. */
 export const e2eLongConvert = (

@@ -17,6 +17,7 @@ import { intrinsicMatcherSig } from "../util/intrinsic-matchers.js";
 import { escapeTsIdent, lowerFirst, plural, snake, upperFirst } from "../util/naming.js";
 import { routeSegmentFor } from "../util/storage-names.js";
 import { DURATION_UNIT_MS } from "../util/temporal.js";
+import { e2eLongBinary, e2eLongNegation } from "./e2e-long.js";
 import { arrowBody, renderExpectStmt } from "./expect-stmt.js";
 
 // ---------------------------------------------------------------------------
@@ -414,12 +415,14 @@ function renderUIExpr(e: ExprIR, ctx: RenderCtx): string {
       return "this._id";
     case "paren":
       return `(${renderUIExpr(e.inner, ctx)})`;
-    case "unary":
-      return `${e.op}${groupedOperand(e, (x) => renderUIExpr(x, ctx))}`;
+    case "unary": {
+      const operand = groupedOperand(e, (x) => renderUIExpr(x, ctx));
+      return e2eLongNegation(operand, e) ?? `${e.op}${operand}`;
+    }
     case "binary": {
       const op = e.op === "==" ? "===" : e.op === "!=" ? "!==" : e.op;
       const [l, r] = groupedOperands(e, (x) => renderUIExpr(x, ctx));
-      return `${l} ${op} ${r}`;
+      return e2eLongBinary(l, r, e, "Number") ?? `${l} ${op} ${r}`;
     }
     case "ternary":
       return `${renderUIExpr(e.cond, ctx)} ? ${renderUIExpr(e.then, ctx)} : ${renderUIExpr(e.otherwise, ctx)}`;
