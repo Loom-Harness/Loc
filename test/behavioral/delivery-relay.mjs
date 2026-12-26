@@ -21,6 +21,9 @@
 //   dedupe        a redelivered row applies once             → the inbox claim
 //   undestined    a row written before the delivery columns
 //                 parks                                      → parkUndestinedSql
+//   older shape   a row whose event lacks a required field,
+//                 or is declared no more, parks and is not
+//                 applied; a field with a default reads it   → reviveRelayed
 //   end-commit    a workflow's writes, state row and outbox
 //                 rows commit together; when its one commit
 //                 fails after its earlier writes ran, nothing
@@ -155,6 +158,30 @@ export async function run() {
     await until("legacy parked", async () => (await q("select count(*)::int as n from d.__outbox where destination is null and dead_at is not null"))[0].n === 1, 5000);
     const legacy = await q("select last_error, dispatched_at from d.__outbox where destination is null");
     check("undestined: a row with no destination parks as a dead letter", legacy.length === 1 && legacy[0].last_error === "no destination" && legacy[0].dispatched_at === null, legacy);
+    stopRelays();
+
+    // older shape: rows a previous version of the app left behind.
+    const old = (await call("POST", "/api/accounts", { name: "old" })).id;
+    const gone = (await call("POST", "/api/accounts", { name: "gone" })).id;
+    await post(old, "o1");
+    await q("update d.__outbox set payload = payload - 'label' where order_key = '" + old + "'");
+    const journal = (await call("POST", "/api/journals", { title: "j" })).id;
+    await q("update d.__outbox set payload = payload - 'via' where type = 'Opened'");
+    await post(gone, "g1");
+    await q("update d.__outbox set type = 'Sent' where order_key = '" + gone + "'");
+    relay();
+    const parkedOf = async (id) => (await q("select last_error from d.__outbox where order_key = '" + id + "' and dead_at is not null")).map((r) => r.last_error);
+    await until("old parked", async () => (await parkedOf(old)).length === 2 && (await parkedOf(gone)).length === 2);
+    const seen = async (id) => call("GET", "/api/projections/trail/" + id).then((t) => t.seen, () => null);
+    check("older shape: an event without a required field parks, and no listener applies it",
+      (await parkedOf(old)).length === 2 && (await parkedOf(old)).every((e) => e.includes("the stored Posted has no 'label'")) &&
+        (await seen(old)) === null && (await entries(old)).length === 0,
+      { parked: await parkedOf(old), trail: await seen(old), entries: await entries(old) });
+    check("older shape: an event that is no longer declared parks",
+      (await parkedOf(gone)).length === 2 && (await parkedOf(gone)).every((e) => e.includes("Sent is no longer declared")), await parkedOf(gone));
+    const via = async () => call("GET", "/api/projections/openings/" + journal).then((o) => o.via, () => null);
+    await until("opened", async () => (await via()) !== null);
+    check("older shape: a field added with a default reads it", (await via()) === "web", { via: await via(), outbox: await q("select last_error from d.__outbox where type = 'Opened'") });
     stopRelays();
 
     // end-commit: a workflow command writes once, at its end.  Stamp posts

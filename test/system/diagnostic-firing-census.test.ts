@@ -3997,6 +3997,22 @@ system S {
       return xs.count
     }`),
   // A folded projection over an event whose source has a row rule.
+  "loom.projection-folds-gated-events": `
+system S {
+  roles { clerk }
+  user { id: string  role: string }
+  subdomain D { context C has handlers {
+    event Booked { booking: Booking id  guest: string }
+    channel Bookings { carries: Booked  delivery: broadcast  retention: ephemeral }
+    aggregate Booking { guest: string  create(guest: string) { guest := guest  emit Booked { booking: id, guest: guest } } }
+    policy { read Booking requires currentUser.role == clerk }
+    projection Seen keyed by booking { booking: Booking id  guest: string  on(e: Booked) { guest := e.guest } }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: none  port: 4000  auth: required }
+}
+`,
   "loom.projection-row-ruled-source": `
 system S {
   roles { customer }

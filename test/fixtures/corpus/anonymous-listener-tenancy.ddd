@@ -63,7 +63,7 @@ system AnonymousListenerTenancy {
     as { id: "ann", tenantId: "acme", role: "clerk" }
     expect(DeskApi.listEntries().total).toBe(1)
     as { id: "alice", tenantId: "acme", role: "clerk" }
-    let mine = DeskApi.listBookings()
+    let mine = DeskApi.listBookings(sortKey: "who", sortDir: "asc")
     expect(mine.items.where(b => b.who == "queued ann").count).toBe(1)
     expect(mine.items.where(b => b.who == "inline ann").count).toBe(1)
     as { id: "bob", tenantId: "globex", role: "clerk" }
