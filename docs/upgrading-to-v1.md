@@ -207,10 +207,17 @@ The registry is flat: there is no `parent` and no organisation tree.
 - A precondition's public code names its operation: `precondition someQty: q > 0` in `reprice`
   answers `Catalog.Product.reprice.rule.someQty` in `errors[].code`, not
   `Catalog.Product.rule.someQty`; an unnamed `create` goes by its keyword
-  (`Catalog.Product.create.rule.<name>`). Invariants, field checks, and the rules of value objects,
-  handlers and workflows keep their codes. Run `ddd i18n sync`: it moves the translations, your
+  (`Catalog.Product.create.rule.<name>`). A workflow's named `create` carries its name too
+  (`Catalog.Restock.nightly.rule.someQty`). Invariants, field checks, and the rules of value objects,
+  handlers and workflows' unnamed `create` and `on` bodies keep their codes. Run `ddd i18n sync`: it moves the translations, your
   wording in `locales/en` and the review marks to the new keys, and until then a precondition shows
   its default text. A client that compares these codes needs the new ones.
 - On React with `shadcn`, texts in conditionals, `error:`, `toast(…)` and displayed state are in the
   message catalog. An app with translations gets new untranslated keys, and `ddd i18n check --strict`
   fails until they are translated.
+- The `operationId` of a workflow's own route (`POST /workflows/<w>`) is the name a page or test
+  calls, which breaks generated clients: `placeOrderWorkflow` becomes `startPlaceOrder`; where the
+  create takes a declared command, that command's name (`settlingWorkflow` becomes `settle`); a named
+  create, `<name><W>` (`fillRestockWorkflow` becomes `fillRestock`). Paths and bodies are unchanged.
+  A routed handler with the same name as such a route is refused
+  (`loom.route-operation-duplicate`).

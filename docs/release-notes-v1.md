@@ -37,6 +37,8 @@ the [upgrade page](upgrading-to-v1.md#behaviour-that-changes-under-an-unchanged-
   the codes.
 - More page texts on React are translatable (conditionals, `error:`, `toast(…)`, displayed state):
   `ddd i18n check --strict` fails until the new keys are translated.
+- A workflow route's `operationId` is the name a page or test calls (`startPlaceOrder`, not
+  `placeOrderWorkflow`): regenerate clients built from the API document.
 
 ## What is supported
 
