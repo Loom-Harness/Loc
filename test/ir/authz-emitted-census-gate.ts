@@ -469,10 +469,14 @@ const CENSUS_GROUPS = {
 } as const satisfies Record<string, readonly VariantId[]>;
 
 type Suite = (variants: readonly Variant[]) => void;
-const SUITES: { name: string; body: Suite }[] = [];
+const SUITES: { name: string; body: Suite; nodeOnly: boolean }[] = [];
 /** Registers a block for every group's file.  Named `describe` so that the
  *  blocks below read, and are formatted, as the suites they become. */
-const describe = (name: string, body: Suite): void => void SUITES.push({ name, body });
+const describe = (name: string, body: Suite): void =>
+  void SUITES.push({ name, body, nodeOnly: false });
+/** The same for a block about node's emitted code: a group without node has no test for it. */
+const describeNode = (name: string, body: Suite): void =>
+  void SUITES.push({ name, body, nodeOnly: true });
 
 /** Run every block below over one group's variants. */
 // biome-ignore lint/suspicious/noExportsInTest: a gate its `.test.ts` files call, not a test file.
@@ -488,7 +492,10 @@ export function defineAuthzEmittedCensus(group: keyof typeof CENSUS_GROUPS): voi
       expect(files.sort()).toEqual(Object.keys(CENSUS_GROUPS).sort());
     });
   });
-  for (const s of SUITES) vitest.describe(s.name, () => s.body(variants));
+  const hasNode = variants.some((v) => isNodeVariant(v.id));
+  for (const s of SUITES) {
+    if (!s.nodeOnly || hasNode) vitest.describe(s.name, () => s.body(variants));
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -553,27 +560,30 @@ describe("M-T9.41 sweep G — every `requires` gate is emitted in a scope its su
 // Sweeps C read what the code CALLS, so only a TypeScript backend has them.  A gate
 // spelled in a function nobody calls, an act run without its gate in one body of
 // several, a store that ignores the scope it is opened with: text shows none.
-describe("M-T9.41 sweeps C — every act behind its gate, every handler complete, every store scoped (node)", (variants) => {
-  for (const c of CASES) {
-    for (const v of variants.filter((x) => isNodeVariant(x.id))) {
-      if (!declared(c, v)) continue;
-      it(
-        `${c.key} × ${v.id}`,
-        async () => {
-          const got = await cell(c, v);
-          if ("refused" in got) return;
-          expect(
-            nodeCallFindings(got.files, got.gates, got.emitted),
-            `${c.key} × ${v.id}: A an act that runs without its gate, B a handler that leaves out ` +
-              "an act or a gate it owes, R another refusal the plan decides, O a store that does " +
-              "not narrow to its scope, D a scope no query takes. Fix the emitter; there is no pin for these.",
-          ).toEqual([]);
-        },
-        TIMEOUT,
-      );
+describeNode(
+  "M-T9.41 sweeps C — every act behind its gate, every handler complete, every store scoped (node)",
+  (variants) => {
+    for (const c of CASES) {
+      for (const v of variants.filter((x) => isNodeVariant(x.id))) {
+        if (!declared(c, v)) continue;
+        it(
+          `${c.key} × ${v.id}`,
+          async () => {
+            const got = await cell(c, v);
+            if ("refused" in got) return;
+            expect(
+              nodeCallFindings(got.files, got.gates, got.emitted),
+              `${c.key} × ${v.id}: A an act that runs without its gate, B a handler that leaves out ` +
+                "an act or a gate it owes, R another refusal the plan decides, O a store that does " +
+                "not narrow to its scope, D a scope no query takes. Fix the emitter; there is no pin for these.",
+            ).toEqual([]);
+          },
+          TIMEOUT,
+        );
+      }
     }
-  }
-});
+  },
+);
 
 describe("M-T9.41 sweep M — `mask unless` closure: masked serializers, raw-serializer uses, history entries", (variants) => {
   for (const c of CASES.filter((x) => x.masks.length > 0)) {
@@ -1234,84 +1244,90 @@ const NOT_EMITTED: Readonly<Record<string, readonly string[]>> = {
   "tenant-links × mikroorm": ["loom.with-operation", "loom.observe-persistence-unsupported"],
 };
 
-describe("mutation proofs — a refusal the plan decides, taken out of the emitted code (node)", (variants) => {
-  for (const [what, key, path, line] of PLANNED_REFUSALS) {
-    for (const v of variants.filter((x) => isNodeVariant(x.id))) {
-      const c = caseOf(`corpus/${key}`);
-      if (!declared(c, v)) continue;
-      it(
-        `${v.id}: ${what}`,
-        async () => {
-          const got = await cell(c, v);
-          if ("refused" in got) {
-            expect(got.refused, "refused for another reason").toEqual(
-              NOT_EMITTED[`${key} × ${v.id}`],
+describeNode(
+  "mutation proofs — a refusal the plan decides, taken out of the emitted code (node)",
+  (variants) => {
+    for (const [what, key, path, line] of PLANNED_REFUSALS) {
+      for (const v of variants.filter((x) => isNodeVariant(x.id))) {
+        const c = caseOf(`corpus/${key}`);
+        if (!declared(c, v)) continue;
+        it(
+          `${v.id}: ${what}`,
+          async () => {
+            const got = await cell(c, v);
+            if ("refused" in got) {
+              expect(got.refused, "refused for another reason").toEqual(
+                NOT_EMITTED[`${key} × ${v.id}`],
+              );
+              return;
+            }
+            const [file] = [...got.files.keys()].filter((p) => path.test(p));
+            const lines = got.files.get(file!)!.split("\n");
+            const at = lines.findIndex((l) => line.test(l) && l.includes("ForbiddenError"));
+            expect(at, "nothing to take out").toBeGreaterThan(-1);
+            const without = new Map(got.files).set(
+              file!,
+              lines.filter((_, i) => i !== at).join("\n"),
             );
-            return;
-          }
-          const [file] = [...got.files.keys()].filter((p) => path.test(p));
-          const lines = got.files.get(file!)!.split("\n");
-          const at = lines.findIndex((l) => line.test(l) && l.includes("ForbiddenError"));
-          expect(at, "nothing to take out").toBeGreaterThan(-1);
-          const without = new Map(got.files).set(
-            file!,
-            lines.filter((_, i) => i !== at).join("\n"),
-          );
-          const found = nodeCallFindings(without, got.gates, got.emitted);
-          expect(found.length, found.join("\n")).toBeGreaterThan(0);
-          expect(found.every((f) => f.startsWith("R "))).toBe(true);
-        },
-        TIMEOUT,
-      );
+            const found = nodeCallFindings(without, got.gates, got.emitted);
+            expect(found.length, found.join("\n")).toBeGreaterThan(0);
+            expect(found.every((f) => f.startsWith("R "))).toBe(true);
+          },
+          TIMEOUT,
+        );
+      }
     }
-  }
-});
+  },
+);
 
 // The census finds a body's code by the name it is emitted under.  A name that
 // stops matching must read as a refusal lost, never as nothing owed.
-describe("reach — every body the plan gives a refusal is found, and a renamed one is missed (node)", (variants) => {
-  for (const key of new Set(PLANNED_REFUSALS.map(([, k]) => k))) {
-    for (const v of variants.filter((x) => isNodeVariant(x.id))) {
-      const c = caseOf(`corpus/${key}`);
-      if (!declared(c, v)) continue;
-      it(
-        `${v.id}: ${key}`,
-        async () => {
-          const got = await cell(c, v);
-          if ("refused" in got) {
-            expect(got.refused, "refused for another reason").toEqual(
-              NOT_EMITTED[`${key} × ${v.id}`],
-            );
-            return;
-          }
-          const { planned, matched } = owedRefusals(nodeAppsOf(got.files), got.emitted);
-          expect(planned.length, "the plan asks nothing of this fixture").toBeGreaterThan(0);
-          expect([...matched.keys()].sort()).toEqual([...planned].sort());
-          for (const [body, labels] of matched) {
-            const renamed = new Map(got.files);
-            for (const [path, text] of got.files) {
-              let out = text;
-              for (const l of labels) {
-                // A private method keeps its `#`.
-                const [name, moved] = l.startsWith("#")
-                  ? [l, "#movedAway"]
-                  : [`\\b${l}`, "movedAway"];
-                out = out.replace(new RegExp(`${name}\\b`, "g"), moved);
-              }
-              renamed.set(path, out);
+describeNode(
+  "reach — every body the plan gives a refusal is found, and a renamed one is missed (node)",
+  (variants) => {
+    for (const key of new Set(PLANNED_REFUSALS.map(([, k]) => k))) {
+      for (const v of variants.filter((x) => isNodeVariant(x.id))) {
+        const c = caseOf(`corpus/${key}`);
+        if (!declared(c, v)) continue;
+        it(
+          `${v.id}: ${key}`,
+          async () => {
+            const got = await cell(c, v);
+            if ("refused" in got) {
+              expect(got.refused, "refused for another reason").toEqual(
+                NOT_EMITTED[`${key} × ${v.id}`],
+              );
+              return;
             }
-            const found = nodeCallFindings(renamed, got.gates, got.emitted);
-            expect(
-              found.filter((f) => f.startsWith(`R ${body}: `)),
-              `${body}, emitted as ${[...labels].join(", ")}`,
-            ).not.toEqual([]);
-          }
-        },
-        TIMEOUT,
-      );
+            const { planned, matched } = owedRefusals(nodeAppsOf(got.files), got.emitted);
+            expect(planned.length, "the plan asks nothing of this fixture").toBeGreaterThan(0);
+            expect([...matched.keys()].sort()).toEqual([...planned].sort());
+            for (const [body, labels] of matched) {
+              const renamed = new Map(got.files);
+              for (const [path, text] of got.files) {
+                let out = text;
+                for (const l of labels) {
+                  // A private method keeps its `#`.
+                  const [name, moved] = l.startsWith("#")
+                    ? [l, "#movedAway"]
+                    : [`\\b${l}`, "movedAway"];
+                  out = out.replace(new RegExp(`${name}\\b`, "g"), moved);
+                }
+                renamed.set(path, out);
+              }
+              const found = nodeCallFindings(renamed, got.gates, got.emitted);
+              expect(
+                found.filter((f) => f.startsWith(`R ${body}: `)),
+                `${body}, emitted as ${[...labels].join(", ")}`,
+              ).not.toEqual([]);
+            }
+          },
+          TIMEOUT,
+        );
+      }
     }
-  }
-});
+  },
+);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 4. The pin redirect.
