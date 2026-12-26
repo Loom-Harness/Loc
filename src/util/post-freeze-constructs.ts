@@ -67,6 +67,9 @@ const SORTED = [
   /** A query `where` testing a column against a list parameter
    *  (`ids.contains(this.id)`, `src/ir/util/list-membership.ts`). */
   "expr:listMembership@query",
+  /** `list + item`: a new list, one item longer (`LIST_PLUS_ITEM`,
+   *  `src/util/collection-ops.ts`). */
+  "expr:listPlusItem@body",
   /** `Money(m)` over a built-in `Money`: the page shows `m.amount` with the
    *  code `m.currency` (`moneyDisplayValue`, `src/ir/plan/money-ops.ts`). */
   "expr:moneyDisplay@ui",
@@ -83,6 +86,9 @@ const SORTED = [
   /** `snapshot(x)` / `changes(a, b)` (`src/ir/plan/snapshot.ts`): an aggregate's
    *  snapshot record and the field-level difference of two. */
   "expr:snapshot@body",
+  /** `x with { field: value }`: a value object or a payload record with some
+   *  fields replaced (`lowerWithExpr`, `src/ir/lower/lower-expr.ts`). */
+  "expr:with@body",
   /** A paging field in a paged query handler's own record (`query ListBig
    *  { page: int  pageSize: int }`): it declares the route's paging parameter
    *  (`pagingControls`, `src/ir/util/paged-run.ts`). */
