@@ -74,6 +74,7 @@ describe("loom.seed-gate-unsatisfiable", () => {
   const seeded = (gate: string, raw = "") => `
 system S {
   user { id: guid  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     permissions { close }
     context Ord has handlers {
@@ -127,6 +128,7 @@ describe("loom.observe-gate-unsatisfiable", () => {
   ) => `
 system S {
   user { id: guid  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     permissions { close }
     context Ord has handlers {

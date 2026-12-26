@@ -15,6 +15,7 @@
 system SeedGated {
   roles { agent clerk }
   user { id: string  role: string  email: string? }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     context Desk has handlers {

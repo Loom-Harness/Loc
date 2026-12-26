@@ -4,6 +4,7 @@
 system BlockBindings {
   roles { agent clerk }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Notes {
     tenancy using Org
     context Directory has handlers {

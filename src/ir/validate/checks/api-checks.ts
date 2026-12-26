@@ -8,14 +8,13 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { descriptorFor, factsFor } from "../../../platform/metadata.js";
+import { descriptorFor, } from "../../../platform/metadata.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { RESERVED_WIRE_HEADERS } from "../../../util/runtime-wire-names.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
 import { entrySurface, httpEntries } from "../../plan/entry-surface.js";
-import { withScaffoldedApiDerived } from "../../plan/frozen-scaffold.js";
 import {
   routeContext,
   routeHandler,
