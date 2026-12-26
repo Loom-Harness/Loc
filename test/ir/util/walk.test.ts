@@ -508,6 +508,7 @@ function wfCases(): Record<WorkflowStmtIR["kind"], () => WfCase> {
           kind: "for-each",
           var: "o",
           varAggName: "X",
+          over: "rows",
           iterable: it,
           body: [b0],
           savesPerIteration: [],

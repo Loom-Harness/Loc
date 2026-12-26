@@ -1,0 +1,115 @@
+{
+  "case": "per-tenant-job",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/__test/clock",
+      "status": 200,
+      "body": {
+        "status": "reset"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/closings",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/__test/clock",
+      "status": 200,
+      "body": {
+        "status": "advanced"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/closings",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "day": "<timestamp>",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/closings",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "day": "<timestamp>",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 5,
+      "method": "PATCH",
+      "path": "/api/closings",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/closings",
+        "instance": "/api/closings",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "permissions": [],
+        "role": "admin",
+        "tenantId": "<volatile:key>"
+      }
+    }
+  ]
+}

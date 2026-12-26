@@ -13,6 +13,7 @@ import type {
   RepositoryIR,
 } from "../../ir/types/loom-ir.js";
 import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
+import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lines } from "../../util/code-builder.js";
 import { blankTsLiterals } from "../../util/ts-scan.js";
@@ -113,6 +114,18 @@ export function buildEventSourcedRepositoryFile(
   // Every load is scoped by the generated `<agg>StreamScope` helper
   // (`db/read-scopes.ts`), rendered from the fact's tenancy restrictions.
   const tenancy = streamTenancyFor(agg, ctx.aggregates, { split: true });
+  // `destroy` removes the stream, so an append from a handle folded before the
+  // delete would bring back a tail of it.  It locks the version it was folded
+  // to (the delete locks every row), and is refused when that row is gone.
+  const destroys = !!canonicalDestroy(agg);
+  const headGuard: string[] = destroys
+    ? [
+        `          if (aggregate._streamVersion > 0) {`,
+        `            const head = await tx.select({ version: schema.${table}.version }).from(schema.${table}).where(and(eq(schema.${table}.streamType, "${streamType}"), eq(schema.${table}.streamId, aggregate.id as string), eq(schema.${table}.version, aggregate._streamVersion))).for("update");`,
+        `            if (head.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
+        `          }`,
+      ]
+    : [];
   const scoped = aggregateHasStreamScope(agg, ctx);
   // The restrictions that read the row's state, decided on the fold.
   const rowFilter = streamRowFilter(agg, ctx, "inst");
@@ -188,6 +201,20 @@ export function buildEventSourcedRepositoryFile(
     `    return out;`,
     `  }`,
     "",
+    ...(destroys
+      ? [
+          `  async #delete(id: ${idVar}): Promise<void> {`,
+          `    const stream = and(eq(schema.${table}.streamType, "${streamType}"), eq(schema.${table}.streamId, id as string));`,
+          // Two statements: the second reads afresh, so it also removes what an
+          // append the lock waited for has added.
+          ...inWork(DB, "    ", "", [
+            `        await tx.select({ version: schema.${table}.version }).from(schema.${table}).where(stream).for("update");`,
+            `        await tx.delete(schema.${table}).where(stream);`,
+          ]),
+          `  }`,
+          "",
+        ]
+      : []),
     // The unbounded list read: every stream of this aggregate, folded.
     `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     ...bindCaller(listFilter, WORK_USER),
@@ -239,6 +266,7 @@ export function buildEventSourcedRepositoryFile(
       "      ",
       "",
       [
+        ...headGuard,
         `          try {`,
         `            await tx.insert(schema.${table}).values(rows);`,
         `          } catch (err) {`,
@@ -459,7 +487,7 @@ export function eventToDataFn(events: EventIR[], ctx: EnrichedBoundedContextIR):
     return [`    case ${JSON.stringify(e.name)}:`, `      return { ${entries.join(", ")} };`];
   });
   return lines(
-    `function eventToData(ev: Events.DomainEvent): Record<string, unknown> {`,
+    `function eventToData(ev: ${TT.Events}.DomainEvent): Record<string, unknown> {`,
     `  switch (ev.type) {`,
     ...arms,
     `    default:`,
@@ -469,15 +497,20 @@ export function eventToDataFn(events: EventIR[], ctx: EnrichedBoundedContextIR):
   );
 }
 
-export function rowToEventFn(events: EventIR[], ctx: EnrichedBoundedContextIR): string {
+export function rowToEventFn(
+  events: EventIR[],
+  ctx: EnrichedBoundedContextIR,
+  /** How a value object's class, or an enum, is written where the read lands. */
+  typeName: (name: string) => string = (name) => name,
+): string {
   const arms = events.flatMap((e) => {
     const entries = [
       `type: ${JSON.stringify(e.name)}`,
       ...e.fields.map((f) => {
-        const read = deserializeField(f.type, `d.${f.name}`, ctx);
+        const read = deserializeField(f.type, `d.${f.name}`, ctx, typeName);
         // A payload logged before the field existed reads its default.
         return f.default
-          ? `${f.name}: d.${f.name} === undefined ? ${renderTsExpr(f.default, { thisName: "this" })} : ${read}`
+          ? `${f.name}: d.${f.name} === undefined ? ${renderTsExpr(f.default, { thisName: "this", typeName })} : ${read}`
           : `${f.name}: ${read}`;
       }),
     ];
@@ -485,12 +518,12 @@ export function rowToEventFn(events: EventIR[], ctx: EnrichedBoundedContextIR): 
     return [
       `    case ${JSON.stringify(e.name)}: {`,
       `      const d = data as { ${dType} };`,
-      `      return { ${entries.join(", ")} } as Events.${e.name};`,
+      `      return { ${entries.join(", ")} } as ${TT.Events}.${e.name};`,
       `    }`,
     ];
   });
   return lines(
-    `function rowToEvent(row: { type: string; data: unknown }): Events.DomainEvent {`,
+    `function rowToEvent(row: { type: string; data: unknown }): ${TT.Events}.DomainEvent {`,
     `  const data = row.data;`,
     `  switch (row.type) {`,
     ...arms,

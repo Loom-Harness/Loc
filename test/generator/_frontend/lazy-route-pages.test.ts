@@ -5,6 +5,7 @@ import {
 } from "../../../src/generator/vue/component-imports.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { livePages } from "../../_helpers/live-pages.js";
 
 // ---------------------------------------------------------------------------
 // Route-level code splitting on every static-bundle frontend.
@@ -30,7 +31,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
  *  the rest on the `web` deployable. */
 const SRC = (frontend: string) => {
   const [, fw, rest] = /^framework: (\w+)(.*)$/.exec(frontend)!;
-  return bindUiApis(`
+  return livePages(
+    bindUiApis(`
   system S {
     subdomain Shop { context Cart has handlers {
       aggregate Item has crud { name: string  derived display: string = name }
@@ -47,7 +49,8 @@ const SRC = (frontend: string) => {
     deployable api { platform: node, contexts: [Cart], dataSources: [cartState], serves: ShopApi, port: 3000 }
     deployable web { platform: web${rest.includes("design:") ? "" : " design: mantine"}${rest}, targets: api, ui: Web, port: 3001 }
   }
-`);
+`),
+  );
 };
 
 async function webFiles(frontend: string): Promise<Map<string, string>> {

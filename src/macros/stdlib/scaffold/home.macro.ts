@@ -1,5 +1,7 @@
+import { isFrameClause } from "../../../language/generated/ast.js";
 import type { Ui } from "../../api/index.js";
 import { defineMacro } from "../../api/index.js";
+import { dropMenuMeta } from "./_frame.js";
 import { homePages } from "./_home.js";
 
 /** `ui Web has pages(of: [SalesApi]), home`: the landing page at `/`, with a
@@ -22,6 +24,9 @@ export default defineMacro({
   params: {},
   expand({ target, facts }) {
     const ui = target as Ui;
-    return homePages(ui, ui.members, facts);
+    const pages = homePages(ui, ui.members, facts);
+    // A ui with a frame shows the frame's links, not the generated sidebar's.
+    if (ui.members.some(isFrameClause)) dropMenuMeta(pages);
+    return pages;
   },
 });

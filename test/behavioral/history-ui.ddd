@@ -14,7 +14,7 @@ system HistoryUi {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource state { for: Ordering, kind: state, use: primary }
-  ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) {
+  ui Web has pages(of: [SalesApi]), home {
     page Trail(id: string) {
       route: "/trail/:id"
       body: QueryView {

@@ -65,6 +65,7 @@ import type {
   TypeIR,
 } from "../../ir/types/loom-ir.js";
 import { wireTypeInfo } from "../../ir/types/wire-types.js";
+import { operationNameOf } from "../../ir/util/declared-request.js";
 import {
   domainServicesCalled,
   isReadingServiceOp,
@@ -1611,7 +1612,7 @@ export function emitExplicitRouteController(
       const dto =
         slot.kind === "create"
           ? `Create${slotAgg.name}Request`
-          : `${DOMAIN_NAMES.java.type(slot.operation!.name)}${slotAgg.name}Request`;
+          : `${DOMAIN_NAMES.java.type(operationNameOf(ctx.payloads, slotAgg, slot.operation!.name))}Request`;
       if (slot.kind === "create") {
         const fields = es ? slotAgg.creates![0]!.params : createInputFields(slotAgg);
         for (const f of fields) requestArgs.set(f.name, createFieldValue(f, "body", es));
@@ -1622,7 +1623,7 @@ export function emitExplicitRouteController(
       }
       if (requestFields.some((f) => wireToDomainGuards(f.type))) usesWireParse = true;
       responsePkgs.add(responsePkgOf(slotAgg.name));
-      for (const v of javaCommandValidatorNames(slotAgg, valueObjectPool(ctx))) {
+      for (const v of javaCommandValidatorNames(slotAgg, valueObjectPool(ctx), ctx.payloads)) {
         if (v.requestType === dto) binders.set(v.requestType, v.className);
       }
       actionParamParts.push(`@${javaRef("jakarta.validation", "Valid")} @RequestBody ${dto} body`);

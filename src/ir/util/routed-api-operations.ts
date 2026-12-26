@@ -10,6 +10,7 @@
 // read, destroy, each operation with its permission query, then the list read,
 // so a static path is registered before `/{id}` can shadow it.
 
+import { upperFirst } from "../../util/naming.js";
 import type { BoundedContextIR, RouteIR } from "../types/loom-ir.js";
 import {
   type ApiOperationIR,
@@ -43,11 +44,21 @@ export function routedApiOperations(
       if (!action || action.aggregate.isAbstract) continue;
       const shape = shapeOf(action, ctx, statuses);
       if (!shape) continue;
-      if (operationCallName(shape) !== operation.id) continue;
+      // An operation and its permission query are called by their long name, or
+      // by the operation's own where that is unambiguous (`addLine`,
+      // `canAddLine`); the route's spelling is the one kept.
+      const name = shape.operation?.name;
+      const own =
+        (shape.kind === "operation" && name === operation.id) ||
+        (shape.kind === "gateProbe" && !!name && `can${upperFirst(name)}` === operation.id);
+      if (operationCallName(shape) !== operation.id && !own) continue;
       if (routeSlot(shape.method, shape.path) !== routeSlot(operation.method, operation.path))
         continue;
       // An `operation all` and the list read share the token `all<Agg>`.
-      found.set(`${shape.kind} ${shape.method} ${shape.path}`, shape);
+      found.set(
+        `${shape.kind} ${shape.method} ${shape.path}`,
+        own ? { ...shape, id: operation.id, idTokens: [operation.id] } : shape,
+      );
     }
   }
   const at = (op: ApiOperationIR): readonly number[] => {

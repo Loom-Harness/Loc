@@ -20,7 +20,7 @@ import type {
   BrokerSubscribeResult,
 } from "../../../src/emulation/broker-protocol.js";
 
-/** The generated `LoomEventEnvelope`, as far as the facade reads it. */
+/** The generated `EventEnvelope`, as far as the facade reads it. */
 interface Envelope {
   id: string;
   type: string;

@@ -144,7 +144,7 @@ system ProjectionVoRow {
     expect(shipped.leg.place).toBe("Oslo")
     expect(shipped.leg.by.who).toBe("bo")
 
-    OrdersApi.handOffOrder(id: o.id)
+    OrdersApi.handOff(id: o.id)
     let handedOff = OrdersApi.getOrderBoard(key: o.id)
     expect(handedOff.leg.place).toBe("Bergen")
     expect(handedOff.leg.by).toBe(null)
