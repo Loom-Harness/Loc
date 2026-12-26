@@ -166,6 +166,7 @@ aggregate Box    has crud   // no plural declared: listBox, GET /box
 
 - On a partial update an omitted `provenanced` field keeps its value and its lineage; only the fields the update writes get new lineage.
 - A value object is stored as columns on every backend and adapter, one schema for all; `json` storage is used only where the model asks for it.
+- A value object never changes: a write into one of its fields or lists is refused, and the model replaces the value: `addr := addr with { street: s }`, a copy with the named fields changed, which runs the invariants (value objects and payload records, on node and React). `list + item` is the list with one more item, the one operator on a list, on node and React.
 - Loading trusts the store: value-object and part invariants are not re-run when a row is read.
 - An optional value object stored as columns is absent when all of its required columns are empty, on every backend; a value object with no required field gets a hint, since it can never read as absent.
 - Plain `decimal` arithmetic and `Money` round half-even on node; the frozen backends keep their half-away SQL `round`, a listed known difference.

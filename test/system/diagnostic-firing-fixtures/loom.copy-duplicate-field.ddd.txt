@@ -1,0 +1,13 @@
+system P {
+  subdomain D { context Orders has handlers {
+    valueObject Tag { label: string }
+    aggregate Order has crud {
+      name: string
+      tag: Tag
+      contains bill: Bill[]
+      entity Bill { label: string }
+      function base(): Tag = tag
+      operation p() { tag := tag with { label: "x", label: "y" } }
+    }
+  } }
+}

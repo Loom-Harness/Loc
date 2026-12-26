@@ -24,6 +24,7 @@ import type {
   PostfixSuffix,
   Property,
   ValueObject,
+  WithExpr,
 } from "../../language/generated/ast.js";
 import {
   isAggregate,
@@ -66,8 +67,10 @@ import {
   isThisRef,
   isUnaryExpr,
   isValueObject,
+  isWithExpr,
   type TemplateStr,
 } from "../../language/generated/ast.js";
+import { literalSlot } from "../../language/literal-slot.js";
 import {
   contextsReadBy,
   type ModelTextIndex,
@@ -87,9 +90,15 @@ import { isPatchOperation } from "../../language/patch-stmt.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
+import { changeableDecl } from "../../language/typing/ty.js";
 import { AUDIT_FIELD_CHANGE_TYPE } from "../../util/audit-names.js";
 import { CURRENCY, MONEY } from "../../util/builtin-type-names.js";
-import { collectionOp, isCollectionOp } from "../../util/collection-ops.js";
+import {
+  COPY_WITH,
+  collectionOp,
+  isCollectionOp,
+  LIST_PLUS_ITEM,
+} from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { isIntrinsicMatcher, isThrowKind } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor } from "../../util/intrinsics.js";
@@ -357,11 +366,23 @@ function lowerBinaryChain(chain: BinaryChain, env: Env): ExprIR {
     // the FIELD's enum instead of whichever enum declared `Draft` first
     // (F-022).  Both directions, so `Draft == status` reads the same.
     const leftRetargeted = retargetEnumValue(acc, rhsType);
-    rhsIR = retargetEnumValue(rhsIR, accType);
+    rhsIR = retargetEnumValue(rhsIR, accType.kind === "array" ? accType.element : accType);
     acc = leftRetargeted;
     accType = enumTypeOfRef(acc) ?? accType;
     rhsType = enumTypeOfRef(rhsIR) ?? rhsType;
     const resultType = fold ? irType(fold.result) : rhsType;
+    if (op === "+" && accType.kind === "array") {
+      acc = {
+        kind: "method-call",
+        receiver: acc,
+        member: LIST_PLUS_ITEM,
+        args: [rhsIR],
+        receiverType: accType,
+        isCollectionOp: true,
+        resultType,
+      };
+      continue;
+    }
     acc = {
       kind: "binary",
       op,
@@ -1834,6 +1855,8 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
   if (!expr) return lit("null", "null");
   if (isStringLit(expr)) return lit("string", expr.value);
   if (isTemplateStr(expr)) return lowerTemplateString(expr, env);
+  const declared = declaredNumber(expr);
+  if (declared) return declared;
   if (isIntLit(expr)) return lit("int", String(expr.value));
   if (isDecLit(expr)) return lit("decimal", expr.value);
   if (isPrimitiveConversion(expr)) {
@@ -2079,6 +2102,9 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
   if (isPostfixChain(expr)) {
     return lowerPostfixChain(expr, env);
   }
+  if (isWithExpr(expr)) {
+    return lowerWithExpr(expr, env);
+  }
   if (isNameRef(expr)) {
     return resolveNameRef(expr.name, env, expr);
   }
@@ -2168,9 +2194,14 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
   // `return <Error> { … }` renders as a plain object the route can tag.
   const payload = findPayloadByName(env, name);
   if (payload) {
+    // A slot takes the same contextual promotion as a value object's or a part's.
+    const slots = new Map(payload.fields.map((f) => [f.name, lowerType(f.type, env)]));
     const fields = expr.entries
       .filter((e) => e.name !== undefined)
-      .map((e) => ({ name: e.name as string, value: lowerExpr(e.value, env) }));
+      .map((e) => ({
+        name: e.name as string,
+        value: lowerInSlot(e.value, slots.get(e.name as string), env),
+      }));
     // A field the construction leaves out holds its declared default; an
     // optional one without a default is an explicit `null`, as in a value
     // object or an `emit`: the record type declares the field and the wire
@@ -2191,6 +2222,92 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
   }
   const call = lowerBuilderCallAsCall(expr, env, name, "free");
   return env.ui ? withNavLinkLabel(expr, call) : call;
+}
+
+/** `x with { street: s }` is the construction of `x`'s own type with every field given:
+ *  the named ones as written, the others read off `x`.  So the invariants run, a list is
+ *  copied and a mask flows as they do for a construction written out, and no reader of
+ *  the IR learns a second way to build a value.  `x` is read once per field; one that is
+ *  computed is evaluated once, as the argument of a lambda that builds the copy. */
+function lowerWithExpr(expr: WithExpr, env: Env): ExprIR {
+  const type = passSynth(expr.value, env);
+  const value = type?.kind === "optional" ? type.inner : type;
+  const decl = value && changeableDecl(value);
+  const start = barePath(lowerExpr(expr.value, env));
+  let source = start;
+  if (!value || !decl) return source; // refused by `loom.copy-not-a-value`
+  const receiverType = irType(value);
+  if (!readsOnce(start))
+    source = { kind: "ref", name: COPIED, refKind: "lambda", type: receiverType };
+  const fields = (isValueObject(decl) ? decl.members.filter(isProperty) : decl.fields).map((f) => ({
+    name: f.name,
+    type: lowerType(f.type, env),
+  }));
+  for (const change of expr.changes) {
+    const given = new Map(change.fields.map((f) => [f.name as string, f.value]));
+    const built = fields.map(({ name, type: memberType }) => {
+      const written = given.get(name);
+      return {
+        name,
+        value: written
+          ? lowerInSlot(written, memberType, env)
+          : (builtField(source, name) ?? {
+              kind: "member" as const,
+              receiver: structuredClone(source),
+              member: name,
+              receiverType,
+              memberType,
+            }),
+      };
+    });
+    source = isValueObject(decl)
+      ? {
+          kind: "call",
+          callKind: "value-object-ctor",
+          name: decl.name,
+          args: built.map((f) => f.value),
+          argNames: built.map((f) => f.name),
+          withCopy: true,
+        }
+      : { kind: "object", fields: built, withCopy: true };
+  }
+  if (readsOnce(start)) return source;
+  return {
+    kind: "method-call",
+    receiver: start,
+    member: COPY_WITH,
+    args: [{ kind: "lambda", param: COPIED, body: source }],
+    receiverType,
+    isCollectionOp: true,
+    resultType: receiverType,
+  };
+}
+
+/** The parameter a computed value is bound to while its copy is built. */
+const COPIED = "__copied__0";
+
+/** `e` without the parentheses around it; `exposed(…)` stays. */
+const barePath = (e: ExprIR): ExprIR => (e.kind === "paren" && !e.exposed ? barePath(e.inner) : e);
+
+/** Whether reading `e` once per field computes nothing: a name, a path, or a value built
+ *  where it stands, whose own fields are taken apart (`builtField`). */
+function readsOnce(e: ExprIR): boolean {
+  if (e.kind === "member") return readsOnce(e.receiver);
+  return (
+    e.kind === "ref" ||
+    e.kind === "this" ||
+    e.kind === "object" ||
+    (e.kind === "call" && e.callKind === "value-object-ctor")
+  );
+}
+
+/** What a value built in place holds in `name`: `Addr { … } with { … }` builds one value,
+ *  not a second one for each field it keeps. */
+function builtField(source: ExprIR, name: string): ExprIR | undefined {
+  if (source.kind === "object") return source.fields.find((f) => f.name === name)?.value;
+  if (source.kind !== "call" || source.callKind !== "value-object-ctor") return undefined;
+  const at = source.argNames?.indexOf(name) ?? -1;
+  return at < 0 ? undefined : source.args[at];
 }
 
 /** A `NavLink { Page() }` without `label:` is labelled by the page's constant
@@ -2584,7 +2701,11 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
       kind: "call",
       callKind: "page-api-op",
       name: probe.id,
-      args,
+      args: sentNumbers(
+        args,
+        passed.map((a) => a.name),
+        probe.params,
+      ),
       argNames: passed.map((a) => a.name),
       pageApiOp: {
         apiName: receiver.name,
@@ -3253,7 +3374,7 @@ export function remoteApiCall(
     kind: "call",
     callKind: "remote-api-op",
     name: operationId,
-    args,
+    args: sentNumbers(args, argNames, opDef.params),
     ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
     remoteApiOp: {
       resourceName,
@@ -3824,6 +3945,35 @@ function tryPromoteNumericLit(expr: Expression, target: PrimitiveName): ExprIR |
   return null;
 }
 
+/** A number written straight into a call argument or a `return`, as a literal of the type
+ *  declared there. */
+function declaredNumber(expr: Expression): ExprIR | null {
+  if (!isIntLit(expr) && !isDecLit(expr) && !(isUnaryExpr(expr) && expr.op === "-")) return null;
+  const slot = literalSlot(expr);
+  return slot?.kind === "primitive" ? tryPromoteNumericLit(expr, slot.name) : null;
+}
+
+/** The arguments of a call on an api, each bare number of a `money` parameter written as a
+ *  `money`: the parameters are the api's derived operation set, which has no declaration to
+ *  ask at the number (`declaredNumber`). */
+function sentNumbers(
+  args: ExprIR[],
+  argNames: readonly (string | undefined)[],
+  params: readonly { name: string; type?: TypeIR }[],
+): ExprIR[] {
+  return args.map((arg, i) => {
+    const name = argNames[i];
+    const declared = (name === undefined ? params[i] : params.find((p) => p.name === name))?.type;
+    const type = declared?.kind === "optional" ? declared.inner : declared;
+    if (type?.kind !== "primitive" || type.name !== "money") return arg;
+    const sign = arg.kind === "unary" && arg.op === "-" ? "-" : "";
+    const number = arg.kind === "unary" && sign ? arg.operand : arg;
+    return number.kind === "literal" && (number.lit === "int" || number.lit === "decimal")
+      ? { ...number, lit: "money", value: `${sign}${number.value}` }
+      : arg;
+  });
+}
+
 /** Wrap a value-IR in a `convert` IR with target=string so backends
  *  emit the same to-string form they'd produce for an explicit
  *  `string(x)` source-level call.  Used by the lowering binary
@@ -4118,7 +4268,7 @@ function routeOpCall(
     kind: "call",
     callKind: "page-api-op",
     name: route.id,
-    args,
+    args: sentNumbers(args, argNames, route.params),
     ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
     pageApiOp: {
       apiName: api,
@@ -4154,7 +4304,7 @@ export function pageApiOpCall(
     kind: "call",
     callKind: "page-api-op",
     name: operationId,
-    args,
+    args: sentNumbers(args, argNames, opDef.params),
     ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
     pageApiOp: {
       apiName: api,

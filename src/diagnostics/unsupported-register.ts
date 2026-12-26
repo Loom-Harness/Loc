@@ -172,6 +172,29 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "  Elixir is frozen, so the limit stands with no owning work while it is.",
   },
   {
+    code: "loom.containment-part-repeated-unsupported",
+    kind: "scope",
+    site: "src/ir/validate/checks/repeated-containment-checks.ts#validateRepeatedContainments",
+    what:
+      "an aggregate stored as tables that contains one part type more than once, twice in the " +
+      "root or in the root and inside another part.  A part's table keys its rows by their parent " +
+      "and has no column for the clause they belong to.  The embedded, document and event-sourced " +
+      "shapes hold each clause apart and accept it, except (`#mixed`) one in the root and one " +
+      "inside another part, whose class would need its parent in one place and not in the other.",
+    mission: "#8682",
+  },
+  {
+    code: "loom.assign-into-part-unsupported",
+    kind: "scope",
+    site: "src/language/validators/value-sites.ts#checkAssignInto",
+    what:
+      "an assignment whose path goes into a contained part — `bill.city := t`, `bill.tags += t`, " +
+      "or deeper — in an operation or an `apply`.  A part's class has no write to one of its " +
+      "fields that runs the part's invariants.  Replacing the part (`bill := Bill { … }`) works, " +
+      "and gives it a new id.",
+    mission: "#8653",
+  },
+  {
     code: "loom.assign-through-local-unsupported",
     kind: "scope",
     site: "src/language/validators/statements.ts#checkAssignThroughLocal",
@@ -810,6 +833,15 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     what: "a header or path `tenant:` source resolves the tenant only on the deployable that hosts the registry; a remote resolve comes after `version 1`",
     mission: "#7552",
     verified: true,
+  },
+  {
+    code: "loom.copy-e2e-test-unsupported",
+    kind: "scope",
+    site: "src/language/validators/value-sites.ts#checkValueSites",
+    what:
+      "`x with { … }` in a `test e2e` body, which reads the JSON the server sent and holds no " +
+      "value of the model; a copy of that JSON would do",
+    mission: "#8790",
   },
   {
     code: "loom.e2e-unsupported-statement",

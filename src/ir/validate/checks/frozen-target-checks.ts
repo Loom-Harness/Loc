@@ -93,6 +93,7 @@ import type { OriginRef } from "../../types/origin.js";
 import { allUiBodies, eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
+import { isListPlusItem } from "../../util/collection-op-site.js";
 import { registryContextName } from "../../util/current-tenant.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
@@ -514,6 +515,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         })),
     ],
   },
+  "expr:listPlusItem@body": {
+    label: "`list + item`",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (isListPlusItem(expr)) uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (isListPlusItem(expr)) uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
   "expr:moneyDisplay@ui": {
     label: "`Money(m)` over a built-in `Money`",
     ui: (ui) => {
@@ -558,6 +576,25 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       const uses: ConstructUse[] = [];
       forEachContextExpr(ctx, ({ expr, source }) => {
         if (expr.kind === "call" && expr.stdlibSnapshot)
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
+  "expr:with@body": {
+    label: "`x with { … }`",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if ((expr.kind === "call" || expr.kind === "object") && expr.withCopy)
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if ((expr.kind === "call" || expr.kind === "object") && expr.withCopy)
           uses.push({ what: source, source, origin: expr.origin });
       });
       return uses;

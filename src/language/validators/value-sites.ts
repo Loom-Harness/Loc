@@ -56,6 +56,7 @@ import {
   isNameRef,
   isObjectLit,
   isOperation,
+  isParameter,
   isPayloadDecl,
   isPostfixChain,
   isProjection,
@@ -68,6 +69,7 @@ import {
   isTestBlock,
   isTestE2E,
   isUi,
+  isWithExpr,
   isWorkflow,
   type LValue,
   type MemberSuffix,
@@ -80,6 +82,7 @@ import {
   type SeedRow,
   type SendRhs,
   type StateField,
+  type WithExpr,
 } from "../generated/ast.js";
 import { isPatchOperation } from "../patch-stmt.js";
 import { classifyRepoArg, queryNamesOf } from "../repo-query-arg.js";
@@ -98,10 +101,11 @@ import {
   typeOf,
   typeToString,
 } from "../type-system.js";
-import { arithmetic } from "../typing/elaborate.js";
+import { arithmetic, declaresDataMember } from "../typing/elaborate.js";
 import { isAggregateSelect } from "../typing/projection-shape.js";
 import { typingFor } from "../typing/shared.js";
-import { canPromoteLiteralTo } from "./_shared.js";
+import { changeableDecl } from "../typing/ty.js";
+import { canPromoteLiteralTo, pathString } from "./_shared.js";
 import { type Misfit, misfit } from "./branch-values.js";
 import { recordFieldTypes, resolveRecordDecl } from "./builder-call.js";
 import { modelContents } from "./model-contents.js";
@@ -113,6 +117,11 @@ export function checkValueSites(model: Model, accept: ValidationAcceptor): void 
     const check = siteCheck(node);
     if (!check) continue;
     const zone = zoneOf(node);
+    if (isWithExpr(node) && AstUtils.getContainerOfType(node, isTestE2E))
+      accept("error", diagMessage("loom.copy-e2e-test-unsupported"), {
+        node,
+        code: "loom.copy-e2e-test-unsupported",
+      });
     if (zone === "skip") continue;
     // A page sends an id or a date as its text, as a test does.
     check(envForNode(node), accept, zone === "body" ? undefined : admitTestLiteral);
@@ -126,6 +135,7 @@ function siteCheck(node: AstNode): SiteCheck | undefined {
   if (isBuilderEntry(node)) return (env, accept) => checkPrimitiveSlot(node, env, accept);
   if (isBuilderCall(node))
     return (env, accept, admit) => checkConstruction(node, env, accept, admit);
+  if (isWithExpr(node)) return (env, accept, admit) => checkWith(node, env, accept, admit);
   if (isPostfixChain(node)) return (env, accept, admit) => checkCallChain(node, env, accept, admit);
   if (isEmitStmt(node)) return (env, accept) => checkEmit(node, env, accept);
   if (isSendRhs(node)) return (env, accept) => checkSendFields(node, env, accept);
@@ -173,6 +183,74 @@ function checkConstruction(
     if (typeof entry.name !== "string") continue;
     const expected = types.get(entry.name);
     if (expected) checkField(entry.name, bc.type, expected, entry, env, accept, admit);
+  }
+}
+
+/** `x with { field: value, … }` — `x` is a value object or a payload record, and each
+ *  value fits the field it replaces. */
+function checkWith(expr: WithExpr, env: Env, accept: ValidationAcceptor, admit?: ArgAdmit): void {
+  const type = typeOf(expr.value, env);
+  if (type.kind === "unknown") return;
+  const value = expr.value.$cstNode?.text ?? "x";
+  const info = { node: expr, property: "value" as const };
+  if (type.kind === "optional") {
+    accept(
+      "error",
+      diagMessage("loom.nullable-receiver#with", { value, recv: typeToString(type) }),
+      {
+        ...info,
+        code: "loom.nullable-receiver",
+      },
+    );
+    return;
+  }
+  const decl = changeableDecl(type);
+  if (!decl) {
+    const actual = typeToString(type);
+    const of = type.kind === "record" ? type.shape.of : undefined;
+    if (of === "part")
+      accept("error", diagMessage("loom.copy-not-a-value#part", { value, actual }), {
+        ...info,
+        code: "loom.copy-not-a-value",
+      });
+    else if (of === "aggregate")
+      accept("error", diagMessage("loom.copy-not-a-value#aggregate", { value, actual }), {
+        ...info,
+        code: "loom.copy-not-a-value",
+      });
+    else
+      accept("error", diagMessage("loom.copy-not-a-value", { value, actual }), {
+        ...info,
+        code: "loom.copy-not-a-value",
+      });
+    return;
+  }
+  const types = recordFieldTypes(decl);
+  for (const change of expr.changes) {
+    const seen = new Set<string>();
+    for (const field of change.fields) {
+      const at = { node: field, property: "name" as const };
+      const expected = types.get(field.name);
+      if (!expected)
+        accept(
+          "error",
+          diagMessage("loom.unknown-construction-field", {
+            type: decl.name,
+            name: field.name,
+            size: types.size > 0,
+            fields: [...types.keys()].join(", "),
+            suggestion: nearestName(field.name, types.keys()),
+          }),
+          { ...at, code: "loom.unknown-construction-field" },
+        );
+      else if (seen.has(field.name))
+        accept("error", diagMessage("loom.copy-duplicate-field", { name: field.name }), {
+          ...at,
+          code: "loom.copy-duplicate-field",
+        });
+      else checkField(field.name, decl.name, expected, field, env, accept, admit);
+      seen.add(field.name);
+    }
   }
 }
 
@@ -456,6 +534,79 @@ function checkSendFields(send: SendRhs, env: Env, accept: ValidationAcceptor): v
   }
 }
 
+/** An assignment whose path goes into a value object or a contained part.  A value
+ *  object is immutable: the model replaces it, which runs its invariants.  A part has no
+ *  write to one of its fields yet.  The first holder on the path decides, because it is the
+ *  one the aggregate can replace.  A page's state is no stored value: a write into it
+ *  renders as a replacement.  Returns true when it refused. */
+function checkAssignInto(stmt: AssignOrCallStmt, env: Env, accept: ValidationAcceptor): boolean {
+  if (AstUtils.getContainerOfType(stmt, isUi) || AstUtils.getContainerOfType(stmt, isComponent))
+    return false;
+  const lv = stmt.target;
+  // A head that names a local is `loom.assign-through-local-unsupported`'s.
+  const owner = AstUtils.getContainerOfType(stmt, isAggregate);
+  if (!lv.thisRef && !(owner && declaresDataMember(owner, lv.head))) {
+    const bound = env.resolve(lv.head)?.origin;
+    if (isLetStmt(bound) || isParameter(bound)) return false;
+  }
+  const steps = typingFor(lv).lvalueStepsAt(lv) ?? [];
+  const path = [lv.head, ...lv.tail];
+  const holder = (i: number): Ty | undefined => {
+    const t = steps[i + 1];
+    return t?.kind === "optional" ? t.inner : t;
+  };
+  const isPart = (t: Ty | undefined): boolean => t?.kind === "record" && t.shape.of === "part";
+  const first = path.slice(0, -1).findIndex((_, i) => {
+    const t = holder(i);
+    return t?.kind === "valueobject" || isPart(t);
+  });
+  if (first < 0) return false;
+
+  const value = stmt.value?.$cstNode?.text ?? "…";
+  const target = path.join(".");
+  const written =
+    stmt.op === "+="
+      ? `${target} + ${value}`
+      : stmt.op === "-="
+        ? `${target}.where(x => x != ${value})`
+        : value;
+  // `bill := Bill { …, geo: Geo { …, lat: 1 } }`, from the innermost holder out; a value
+  // object is copied instead: `addr := addr with { geo: addr.geo with { lat: 1 } }`.
+  const part = isPart(holder(first));
+  let whole = `${path.at(-1)}: ${written}`;
+  for (let i = path.length - 2; i >= first; i--) {
+    const at = path.slice(0, i + 1).join(".");
+    const built = part ? `${typeToString(holder(i)!)} { …, ` : `${at} with { `;
+    whole = `${i === first ? `${at} :=` : `${path[i]}:`} ${built}${whole} }`;
+  }
+  const info = { node: stmt, property: "target" as const };
+  const type = typeToString(holder(first)!);
+  const p = { path: pathString(lv), holder: path.slice(0, first + 1).join("."), type, whole };
+  if (part)
+    accept(
+      "error",
+      diagMessage("loom.assign-into-part-unsupported", {
+        path: p.path,
+        holder: p.holder,
+        type: p.type,
+        whole: p.whole,
+      }),
+      { ...info, code: "loom.assign-into-part-unsupported" },
+    );
+  else
+    accept(
+      "error",
+      diagMessage("loom.assign-into-value-object", {
+        path: p.path,
+        holder: p.holder,
+        type: p.type,
+        whole: p.whole,
+      }),
+      { ...info, code: "loom.assign-into-value-object" },
+    );
+  return true;
+}
+
 /** `field := value` / `items += value` — the value fits the target the typing
  *  pass resolved, in every body that writes state: an operation, an `apply`, a
  *  workflow, a projection's fold. */
@@ -467,6 +618,7 @@ function checkAssignment(
 ): void {
   const target = typingFor(stmt).lvalueStepsAt(stmt.target)?.at(-1);
   if (!target || !stmt.value) return;
+  if (checkAssignInto(stmt, env, accept)) return;
   if (stmt.op === ":=") {
     // `createdBy := currentUser` in a `stamp` writes the principal's id.
     const t = typeOf(stmt.value, env);

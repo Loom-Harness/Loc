@@ -1,0 +1,455 @@
+{
+  "case": "list-plus-item",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/cards/{id}/tag",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "amounts": [],
+        "closed": [
+          "end"
+        ],
+        "friends": [],
+        "id": "<volatile:key>",
+        "kinds": [],
+        "labels": {
+          "name": "l",
+          "tags": [
+            "a",
+            "b",
+            "c"
+          ]
+        },
+        "notes": [],
+        "rates": [],
+        "steps": []
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/cards/{id}/tag",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "errors": [
+          {
+            "code": "problem.domain-floor",
+            "message": "Business rule violated",
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/cards/{id}/tag",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "amounts": [],
+        "closed": [
+          "end"
+        ],
+        "friends": [],
+        "id": "<volatile:key>",
+        "kinds": [],
+        "labels": {
+          "name": "l",
+          "tags": [
+            "a",
+            "b",
+            "c"
+          ]
+        },
+        "notes": [],
+        "rates": [],
+        "steps": []
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/cards/{id}/tags-with/x",
+      "status": 200,
+      "body": "a|b|c|x"
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "amounts": [],
+        "closed": [
+          "end"
+        ],
+        "friends": [],
+        "id": "<volatile:key>",
+        "kinds": [],
+        "labels": {
+          "name": "l",
+          "tags": [
+            "a",
+            "b",
+            "c"
+          ]
+        },
+        "notes": [],
+        "rates": [],
+        "steps": []
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/cards/{id}/note",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/cards/{id}/pay",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "amounts": [
+          "1.5000",
+          "5.0000"
+        ],
+        "closed": [
+          "n",
+          "x",
+          "!",
+          "end"
+        ],
+        "friends": [],
+        "id": "<volatile:key>",
+        "kinds": [
+          "small",
+          "large"
+        ],
+        "labels": {
+          "name": "l",
+          "tags": []
+        },
+        "notes": [
+          "n",
+          "x",
+          "!"
+        ],
+        "rates": [
+          1
+        ],
+        "steps": [
+          {
+            "n": 7
+          }
+        ]
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/friends",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/cards/{id}/befriend",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/cards/{id}/befriend",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "amounts": [],
+        "closed": [
+          "end"
+        ],
+        "friends": [
+          "<uuid>"
+        ],
+        "id": "<volatile:key>",
+        "kinds": [],
+        "labels": {
+          "name": "l",
+          "tags": []
+        },
+        "notes": [],
+        "rates": [],
+        "steps": []
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/cards/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/cards",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "amounts": [],
+            "closed": [
+              "end"
+            ],
+            "friends": [],
+            "id": "<volatile:key>",
+            "kinds": [],
+            "labels": {
+              "name": "l",
+              "tags": [
+                "a",
+                "b",
+                "c"
+              ]
+            },
+            "notes": [],
+            "rates": [],
+            "steps": []
+          },
+          {
+            "amounts": [
+              "1.5000",
+              "5.0000"
+            ],
+            "closed": [
+              "n",
+              "x",
+              "!",
+              "end"
+            ],
+            "friends": [],
+            "id": "<volatile:key>",
+            "kinds": [
+              "small",
+              "large"
+            ],
+            "labels": {
+              "name": "l",
+              "tags": []
+            },
+            "notes": [
+              "n",
+              "x",
+              "!"
+            ],
+            "rates": [
+              1
+            ],
+            "steps": [
+              {
+                "n": 7
+              }
+            ]
+          },
+          {
+            "amounts": [],
+            "closed": [
+              "u",
+              "end"
+            ],
+            "friends": [],
+            "id": "<volatile:key>",
+            "kinds": [],
+            "labels": {
+              "name": "l",
+              "tags": []
+            },
+            "notes": [
+              "u"
+            ],
+            "rates": [],
+            "steps": []
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "DELETE",
+      "path": "/api/cards/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/friends/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/friends",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Bea"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/friends/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Bea"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "DELETE",
+      "path": "/api/friends/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "PATCH",
+      "path": "/api/cards",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/cards",
+        "instance": "/api/cards",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/cards",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/cards",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/cards/{id}/tag",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "t is required",
+            "pointer": "/t"
+          }
+        ],
+        "instance": "/api/cards/{id}/tag",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

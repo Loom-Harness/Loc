@@ -14,7 +14,11 @@ import { ELIXIR_COLLECTION_RENDERERS } from "../../src/generator/elixir/render-e
 import { JAVA_COLLECTION_RENDERERS } from "../../src/generator/java/render-expr.js";
 import { PY_COLLECTION_RENDERERS } from "../../src/generator/python/render-expr.js";
 import { TS_COLLECTION_RENDERERS } from "../../src/generator/typescript/render-expr.js";
-import { COLLECTION_OP_SIGNATURES } from "../../src/util/collection-ops.js";
+import {
+  COLLECTION_OP_SIGNATURES,
+  COPY_WITH,
+  LIST_PLUS_ITEM,
+} from "../../src/util/collection-ops.js";
 
 const TABLES: Record<string, Record<string, unknown>> = {
   "typescript (TS_COLLECTION_RENDERERS)": TS_COLLECTION_RENDERERS,
@@ -43,7 +47,12 @@ describe("collection-op completeness — every catalogue op renders on every bac
   }
 
   it("no orphan renderers — every table key is a catalogue op", () => {
-    const known = new Set(COLLECTION_OP_SIGNATURES.map((o) => o.name));
+    // `list + item` is an operator, so it has no row in the catalogue.
+    const known = new Set([
+      ...COLLECTION_OP_SIGNATURES.map((o) => o.name),
+      LIST_PLUS_ITEM,
+      COPY_WITH,
+    ]);
     for (const [label, table] of Object.entries(TABLES)) {
       for (const key of Object.keys(table)) {
         expect(known.has(key), `orphan renderer '${key}' in ${label} (not in the catalogue)`).toBe(

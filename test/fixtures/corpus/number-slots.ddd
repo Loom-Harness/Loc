@@ -1,0 +1,78 @@
+// A bare number written where the model declares a `money`: every argument of a call, every
+// answer of a body and a later arm of a `match` hold a decimal value, as `total := 5` does.
+system NumberSlots {
+  subdomain D {
+    context C has handlers {
+      criterion Above(min: money) of Bill = this.total > min
+
+      domainService Fees {
+        operation least(m: money): money { if m > 3 { return m } return 3 }
+      }
+
+      aggregate Bill has crud {
+        total: money
+        function fee(b: bool): money { if b { return 5 } return -1 }
+        function flat(): money = 2
+        function more(m: money, by: money): money = m + by
+        operation set(to: money, plus: money) { total := to + plus }
+        operation charge(b: bool) { total := match { b => total else => 7 } }
+        operation bare() { step(by: 9) }
+        private operation step(by: money) { total := by }
+
+        test "a number is a decimal value wherever a money is declared" {
+          let b = Bill.create(total: 10)
+          b.set(to: 50, plus: -8)
+          expect(b.total).toBe(42)
+        }
+      }
+
+      commandHandler Settle(bill: Bill id) {
+        let b = Bill.get(bill)
+        b.set(plus: 0.5, to: 50)
+      }
+      commandHandler Rewrite(bill: Bill id): Bill id {
+        let b = Bill.get(bill)
+        b.update(total: 20)
+        return b.id
+      }
+      queryHandler Dear(from: string): int { return Bill.all(Above(15)).count }
+      queryHandler Sums(bill: Bill id): string {
+        let b = Bill.get(bill)
+        let sum = b.fee(true) + b.fee(false) + b.flat() + b.more(1, 2) + Fees.least(2) + Fees.least(m: 4)
+        return `{sum}`
+      }
+    }
+  }
+  api A has routes(of: D) {
+    route POST "/bills/{bill}/settle" -> C.Settle
+    route POST "/bills/{bill}/rewrite" -> C.Rewrite
+    route GET "/dear/{from}" -> C.Dear
+    route GET "/sums/{bill}" -> C.Sums
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg, index: [Bill.total] }
+  deployable d { platform: __PLATFORM__, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+
+  test e2e "a number written as a money argument or answer is stored and answered as one" against d {
+    let b = A.createBill(total: "10.00")
+    A.settle(bill: b.id)
+    expect(A.getBillById(id: b.id).total).toBe("50.5000")
+    expect(A.dear(from: "x")).toBe(1)
+    A.chargeBill(id: b.id, b: false)
+    expect(A.getBillById(id: b.id).total).toBe("7.0000")
+    A.bareBill(id: b.id)
+    expect(A.getBillById(id: b.id).total).toBe("9.0000")
+    expect(A.dear(from: "x")).toBe(0)
+    A.rewrite(bill: b.id)
+    expect(A.getBillById(id: b.id).total).toBe("20.0000")
+    expect(A.sums(bill: b.id)).toBe("16")
+    A.setBill(id: b.id, to: "3.00", plus: "1.00")
+    A.updateBill(id: b.id, total: "2.00")
+    expect(A.listBills().items.count()).toBe(1)
+    A.destroyBill(id: b.id)
+  }
+}
+
+language Domain {
+  term Bill { plural: Bills }
+}

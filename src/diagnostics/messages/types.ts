@@ -45,7 +45,16 @@ export const segments = [
   "distinct",
   "reduction",
   "join",
+  "copy",
 ] as const;
+
+/** A write into the value object or part `holder`; `whole` is the assignment that replaces it. */
+export interface Into {
+  readonly path: unknown;
+  readonly holder: unknown;
+  readonly type: unknown;
+  readonly whole: unknown;
+}
 
 export const messages = {
   // ----------------------------------------------------------------------
@@ -210,6 +219,12 @@ export const messages = {
     `Cannot assign '${p.path}': '${p.name}' is a ${p.what} holding a '${p.type}', not a member. ` +
     "An assignment writes a stored member of `this`; changing a part or record selected into " +
     "a local is not supported yet.",
+  "loom.assign-into-value-object": (p: Into) =>
+    `Cannot assign '${p.path}': '${p.holder}' is a value object ('${p.type}'), which never changes. ` +
+    `Replace it, and its invariants run on the new value: \`${p.whole}\`.`,
+  "loom.assign-into-part-unsupported": (p: Into) =>
+    `Cannot assign '${p.path}': '${p.holder}' is a contained part ('${p.type}'), and writing a part's own field is not supported yet. ` +
+    `\`${p.whole}\` (every other field written out where the … stands) replaces the part, and the new part has a new id.`,
   "loom.assign-type-mismatch": (p: Record<"actual" | "expected", unknown> & Branched) =>
     `Cannot assign '${p.actual}' to '${p.expected}'.${misfitBranch(p.branch)}`,
   "loom.collection-mutation-non-collection": (p: { op: unknown; actual: unknown }) =>
@@ -348,6 +363,10 @@ export const messages = {
     "The left of '??' is a literal, which is never absent, so the right is never used. Write the literal alone.",
   "loom.operator-operand-mismatch#coalesce": (p: { left: unknown; right: unknown }) =>
     `The two sides of '??' have no common type: '${p.left}' and '${p.right}'.`,
+  "loom.operator-operand-mismatch#list": (p: { op: unknown; left: unknown; right: unknown }) =>
+    `Operator '${p.op}' does not take '${p.left}' and '${p.right}'. The one operator on a list is \`list + item\`: the list on the left, one item of its element type on the right.`,
+  "loom.operator-operand-mismatch#list-minus": (p: { left: unknown; right: unknown }) =>
+    `Operator '-' does not take '${p.left}' and '${p.right}'. To leave an item out of a list, write \`list.where(x => x != item)\`.`,
   "loom.operator-operand-mismatch#unary": (p: {
     op: unknown;
     actual: unknown;
@@ -403,6 +422,22 @@ export const messages = {
     `'${p.member}' can't be read on '${p.recv}' — the receiver may be null and every backend emits a bare dereference. ` +
     `Guard it with a null test the read depends on: '<expr> != null ? <expr>${p.member} : …', ` +
     `'<expr> != null && <expr>${p.member} …' or '<expr> == null || <expr>${p.member} …'.`,
+  "loom.nullable-receiver#with": (p: { value: unknown; recv: unknown }) =>
+    `'${p.value} with { … }' needs a value to start from, and '${p.value}' is '${p.recv}', which may be null. ` +
+    `Guard it with a null test first, or build the value from its type.`,
+  "loom.copy-not-a-value": (p: { value: unknown; actual: unknown }) =>
+    `'with { … }' makes a changed copy of a value object or a payload record, and '${p.value}' is '${p.actual}'.`,
+  "loom.copy-not-a-value#aggregate": (p: { value: unknown; actual: unknown }) =>
+    `'with { … }' makes a changed copy of a value object or a payload record, and '${p.value}' is '${p.actual}', which has an identity: ` +
+    `change an aggregate through its operations.`,
+  "loom.copy-not-a-value#part": (p: { value: unknown; actual: unknown }) =>
+    `'with { … }' makes a changed copy of a value object or a payload record, and '${p.value}' is a contained part ('${p.actual}'), which has an identity: ` +
+    `\`${p.actual} { … }\` builds a new part, with a new id.`,
+  "loom.copy-e2e-test-unsupported":
+    "'with { … }' can't be written in a 'test e2e' body: what a test reads is the JSON the server sent, not a value of the model. " +
+    "Write out the fields to send, as in '{ street: \"b\", zip: h.addr.zip }'.",
+  "loom.copy-duplicate-field": (p: { name: unknown }) =>
+    `'with { … }' names the field '${p.name}' twice, and it can hold one value.`,
   "loom.nullable-receiver#statement": (p: { where: unknown; name: unknown; use: unknown }) =>
     `'${p.where}': '${p.name}' may be null (it is bound to a read that can find no row), so ` +
     `'${p.use}' dereferences it unguarded on every backend.  Narrow it first: ` +

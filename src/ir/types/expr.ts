@@ -137,13 +137,13 @@ export type ExprIR =
          *  walker-primitive call (`Container { style: { background: "red" }, ... }`).
          *  The named arg is hoisted out of `args`/`argNames` into this
          *  field.  React emits `style={{...}}`; Phoenix emits `style="..."`.
-         *  Use the ordered `entries` shape (not a `Record`) so entry order
-         *  survives the IR pipeline. */
+         *  `entries` is a list, so their order survives. */
         style?: StyleIR;
-        /** Set on the `Money { 0, c }` construction `Money.zero(c)` lowers to:
-         *  the call renders as an ordinary value-object construction, and the
-         *  flag names it for the frozen-target refusal (`moneyFoldUses`). */
+        /** Set on the construction `Money.zero(c)` lowers to, for the frozen-target
+         *  refusal (`moneyFoldUses`); it renders as any construction. */
         moneyZero?: true;
+        /** Set on the construction `x with { … }` lowers to, for the same refusal. */
+        withCopy?: true;
         /** Set on `snapshot(row)` / `changes(a, b)` (`src/util/snapshot-names.ts`):
          *  the aggregate whose snapshot record the call builds or compares.  The
          *  record's members and the call's rendering come from the plan
@@ -205,6 +205,7 @@ export type ExprIR =
         /** The optional fields a constructed `command` leaves out: they stay absent (a partial
          *  update keeps their stored value), not `null`.  A typed record declares them. */
         absent?: { name: string; type: TypeIR }[];
+        withCopy?: true;
       }
     | {
         /** Bracketed list literal — `[expr, expr, ...]`.  Produced by

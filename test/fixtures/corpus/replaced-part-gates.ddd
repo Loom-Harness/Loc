@@ -1,0 +1,87 @@
+// A replaced part carries its field gates: an operation that puts a part built from what
+// the caller sent in the place of another asks for the read right of its masked fields,
+// as an assignment to a plain masked field does (docs/auth.md → "Where a masked value flows").
+system ReplacedPartGates {
+  roles { agent staff }
+  user { id: string  role: string }
+  subdomain D {
+    context C has handlers {
+      aggregate Job is optimisticallyConcurrent, has crud {
+        name: string
+        contains quote: Quote?
+        contains file: Folder?
+        contains steps: Stage[]
+        entity Quote { note: string  cost: int mask unless currentUser.role == agent }
+        entity Folder { title: string  contains slip: Slip? }
+        entity Slip { cost: int mask unless currentUser.role == agent }
+        entity Stage { note: string  cost: int mask unless currentUser.role == agent }
+        operation price(cost: int) { quote := Quote { note: "set", cost: cost } }
+        operation archive(cost: int) { file := Folder { title: "f", slip: Slip { cost: cost } } }
+        operation restep(cost: int) { steps := [Stage { note: "only", cost: cost }] }
+        operation addStep(cost: int) { steps += Stage { note: "one more", cost: cost } }
+        operation alsoStep(cost: int) { steps := steps + Stage { note: "one more", cost: cost } }
+        operation clear() { quote := Quote { note: "cleared", cost: 0 } }
+      }
+    }
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [C]
+    dataSources: [st]
+    serves: A
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a caller without the right is refused, and the stored part stays" against d {
+    as { id: "s", role: "staff" }
+    let j = A.createJob(name: "J")
+    // The first part too: nothing tells whether one is stored.
+    expect(A.priceJob(id: j.id, cost: 1)).toThrow(403)
+
+    as { id: "a", role: "agent" }
+    A.priceJob(id: j.id, cost: 100)
+    A.archiveJob(id: j.id, cost: 200)
+    A.restepJob(id: j.id, cost: 300)
+
+    as { id: "s", role: "staff" }
+    expect(A.priceJob(id: j.id, cost: 1)).toThrow(403)
+    expect(A.archiveJob(id: j.id, cost: 1)).toThrow(403)
+    expect(A.restepJob(id: j.id, cost: 1)).toThrow(403)
+    expect(A.getJobById(id: j.id).quote.cost).toBeNull()
+
+    as { id: "a", role: "agent" }
+    let kept = A.getJobById(id: j.id)
+    expect(kept.quote.cost).toBe(100)
+    expect(kept.file.slip.cost).toBe(200)
+    expect(kept.steps.first().cost).toBe(300)
+  }
+
+  test e2e "a new part, and a constant the author wrote, need no right" against d {
+    as { id: "a", role: "agent" }
+    let j = A.createJob(name: "K")
+    A.priceJob(id: j.id, cost: 100)
+    as { id: "s", role: "staff" }
+    A.addStep(id: j.id, cost: 1)
+    A.alsoStep(id: j.id, cost: 2)
+    A.clearJob(id: j.id)
+    as { id: "a", role: "agent" }
+    let after = A.getJobById(id: j.id)
+    expect(after.steps.count()).toBe(2)
+    expect(after.quote.cost).toBe(0)
+    A.updateJob(id: j.id, name: "L")
+    expect(A.listJobs().items.count()).toBe(2)
+    A.destroyJob(id: j.id)
+  }
+}
+
+language Domain {
+  term Job { plural: Jobs }
+  term Quote { plural: Quotes }
+  term Folder { plural: Folders }
+  term Slip { plural: Slips }
+  term Stage { plural: Stages }
+}
