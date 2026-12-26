@@ -19,6 +19,7 @@ const REMOVED = /\bapi\s+[A-Za-z_]\w*\s+(?:with\s+[^{}]*?\)\s*)?from\s+[A-Z]\w*/
 
 const ALLOWED: Readonly<Record<string, string>> = {
   "test/system/api-from-removed-census.test.ts": "this census",
+  "docs/upgrading-to-v1.md": "shows the old form beside the new one",
   "test/system/diagnostic-firing-census.test.ts": "fires loom.api-from-removed",
   "test/language/validation/api-from-removed.test.ts": "proves the refusal",
 };
