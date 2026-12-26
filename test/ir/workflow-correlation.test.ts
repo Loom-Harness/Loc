@@ -157,11 +157,11 @@ describe("event-triggered create — correlation + overlap", () => {
 describe("ambiguous channel routing (channel-routed dispatch)", () => {
   // Two channels carrying the same consumed event: the enrich records the first
   // by declaration order, so the binding is ambiguous (no `via` to disambiguate).
-  const twoChannels = (reactor: string) => `
+  const twoChannels = (reactor: string, first = "work") => `
     system S { subdomain M { context C {
       aggregate Order { total: int }
       event PaymentReceived { order: Order id, amount: int }
-      channel Pay   { carries: PaymentReceived  delivery: broadcast  retention: ephemeral }
+      channel Pay   { carries: PaymentReceived  delivery: queue  retention: ${first} }
       channel Audit { carries: PaymentReceived  delivery: broadcast  retention: log }
       workflow W {
         orderId: Order id
@@ -188,6 +188,14 @@ describe("ambiguous channel routing (channel-routed dispatch)", () => {
     expect(got).toContain("loom.reactor-channel-ambiguous");
   });
 
+  it("is silent for one durable channel beside an ephemeral one", async () => {
+    const got = await codes(
+      twoChannels(`on(paid: PaymentReceived) by paid.order { let x = paid.amount }`, "ephemeral"),
+    );
+    expect(got).not.toContain("loom.reactor-channel-ambiguous");
+    expect(got).not.toContain("loom.listener-at-most-once");
+  });
+
   it("is silent when exactly one channel carries the subscribed event", async () => {
     const oneChannel = `
       system S { subdomain M { context C {
@@ -200,5 +208,47 @@ describe("ambiguous channel routing (channel-routed dispatch)", () => {
         }
       }}}`;
     expect(await codes(oneChannel)).not.toContain("loom.reactor-channel-ambiguous");
+  });
+});
+
+describe("at-most-once listeners", () => {
+  const model = (channel: string, members: string) => `
+    system S { subdomain M { context C {
+      aggregate Order { total: int }
+      event Paid { order: Order id, amount: int }
+      ${channel}
+      ${members}
+    }}}`;
+  const reactor = `workflow W {
+    orderId: Order id
+    on(paid: Paid) by paid.order { let x = paid.amount }
+  }`;
+  const fold = `projection Totals keyed by order {
+    order: Order id
+    amount: int
+    on(e: Paid) { amount := e.amount }
+  }`;
+  const lossy = "channel Live { carries: Paid  retention: ephemeral }";
+
+  async function warnings(srcText: string) {
+    const { model: ast } = await parseString(srcText, { validate: false });
+    return validateLoomModel(enrichLoomModel(lowerModel(ast))).filter(
+      (d) => d.code === "loom.listener-at-most-once",
+    );
+  }
+
+  it.each([
+    ["a workflow reactor", reactor],
+    ["a projection fold", fold],
+  ])("warns for %s of an event only ephemeral channels carry", async (_name, members) => {
+    const got = await warnings(model(lossy, members));
+    expect(got.map((d) => d.severity)).toEqual(["warning"]);
+  });
+
+  it("is silent for a durable channel, no channel, and an event nothing listens to", async () => {
+    const durable = "channel Work { carries: Paid  delivery: queue  retention: work }";
+    expect(await warnings(model(durable, reactor))).toEqual([]);
+    expect(await warnings(model("", reactor))).toEqual([]);
+    expect(await warnings(model(lossy, ""))).toEqual([]);
   });
 });

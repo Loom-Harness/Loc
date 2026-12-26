@@ -1,0 +1,11 @@
+system S {
+  subdomain D { context C {
+    aggregate Order { total: int }
+    event Paid { order: Order id, amount: int }
+    channel Live { carries: Paid  retention: ephemeral }
+    workflow W {
+      orderId: Order id
+      on(paid: Paid) by paid.order { let x = paid.amount }
+    }
+  }}
+}
