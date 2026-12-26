@@ -131,6 +131,27 @@ It holds when a generated read or write forgets or mis-scopes the floor. It does
 
 Total 50–70, about three weeks for one lane working in trains. Confidence medium-low. Because policies are applied as desired state and not through the migration chain, no slice changes an existing model's chain, so nothing forces this before the `version 1` cut.
 
+## The cleaner shape, if the core is aligned to it
+
+The design above fits the backend as it is today. Several of its awkward parts come from the generated mechanisms, not from the idea, and each can be changed. Aligning them first gives a simpler and stronger result:
+
+| Change to the generated mechanisms | What it removes from the design | What else it buys |
+|---|---|---|
+| One unit of work per request, reads included, as one transaction (read-only for a read) | Per-statement frame traffic and the per-connection cache; the frame is set once, transaction-local, and cannot leak to another request | A list's count and rows come from one snapshot; one place opens transactions |
+| A `tenant_id` column on every table that holds a tenant's rows: parts, value collections, joins, and document-shaped aggregates (beside the JSON) | The owner-subquery and JSON policies; every policy is the same one-line comparison | Document aggregates are filtered in SQL; the purge job needs no walk over foreign keys |
+| One spelling and one meaning for the column: `tenant_id` everywhere (outbox and uploads use `tenant` today), `NULL` for "no tenant" in place of `''` and `'?'` | The per-table special cases for sentinels | One rule to document |
+| Writes carry the tenant in their `WHERE` | Nothing in the policy, but the app layer no longer leans on the load before the write | The two layers check the same thing independently |
+| System work on its own database role and pool; the runtime role has no way to lift the floor | The `system` and `ignoring` arms in every policy. The layer then holds against anything running on the runtime connection, not only against generator bugs | Database logs separate request work from platform work |
+| `ignoring tenantOwned` reads run as a separate read on the platform connection | The last bypass on the runtime role | The widening is visible in the database, not only in the source |
+| Every share rule is compiled from its proof (`shareProof` already finds the share table and the grantee) | The exemption for hand-written share rules | The same proof drives filter and policy |
+| MikroORM connects as a runtime role, like Drizzle | The "Drizzle only" limit | The append-only revokes bind there too |
+
+What stays in the app either way: reach, deny, gates, masks, and the registry's role and permission arms.
+
+With these changes the slices become: align the mechanisms (most of it is architecture work with its own value), then one uniform policy per tenant table, then the tests. I expect the total to stay in the same range, 50–80 pull requests, with more of it in the alignment and less in special cases; the result is easier to carry to another target, because a target then needs only "open the request's transaction with the tenant set".
+
+One semantic change to accept: an `ignoring tenantOwned` read on a separate connection does not see rows the same request has written and not yet committed.
+
 ## Decisions for the owner
 
 1. Registry table exempt (recommended) or mirrored with role and permission settings.
@@ -138,3 +159,4 @@ Total 50–70, about three weeks for one lane working in trains. Confidence medi
 3. One extra round trip per statement (recommended) or one read-only transaction per request, which holds a pooled connection for the whole request.
 4. Accept that the layer guards against generator bugs, not a compromised app.
 5. Which slices belong in `version 1`.
+6. Fit the design to today's mechanisms, or align the mechanisms first (recommended, given that they can change).
