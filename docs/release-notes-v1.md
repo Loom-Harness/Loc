@@ -39,6 +39,8 @@ the [upgrade page](upgrading-to-v1.md#behaviour-that-changes-under-an-unchanged-
   `ddd i18n check --strict` fails until the new keys are translated.
 - A workflow route's `operationId` is the name a page or test calls (`startPlaceOrder`, not
   `placeOrderWorkflow`): regenerate clients built from the API document.
+- Page sorting is `sortKey` / `sortDir` in a model and in hand-written code (`request.sortKey`);
+  the HTTP query is still `?sort=…&dir=…`.
 
 ## What is supported
 

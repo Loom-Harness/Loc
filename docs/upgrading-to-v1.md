@@ -221,3 +221,10 @@ The registry is flat: there is no `parent` and no organisation tree.
   create, `<name><W>` (`fillRestockWorkflow` becomes `fillRestock`). Paths and bodies are unchanged.
   A routed handler with the same name as such a route is refused
   (`loom.route-operation-duplicate`).
+- Sorting a page has one pair of names, `sortKey` and `sortDir`: on every call in a model
+  (`SalesApi.listOrders(sortKey: "code", sortDir: "desc")`) and in a paged handler's `query` record.
+  A record or hand-written handler that declares `sort` / `dir` is refused with the name to write
+  (`loom.paged-param-reserved`), and a parameter of a paged read may not be called `sortKey` or
+  `sortDir`. In hand-written code, the request of a `T paged extern` handler carries
+  `request.sortKey` and `request.sortDir`: rename them in existing bodies. The HTTP request is
+  unchanged (`?sort=…&dir=…`).
