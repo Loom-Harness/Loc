@@ -1,0 +1,68 @@
+{
+  "title": "a `money` past its column or a `decimal` that is not finite is a 422 where the row is written, and the row keeps its value",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "RS-49, node only: the frozen backends answer a 500, and boot this as a tracked expected failure",
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/meters/{id}/events": "eventStream"
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8332",
+        "expect": "fail",
+        "tests": {
+          "an operation's number no column can hold is a 422 and the row keeps its value": "POST .*/estimate → 500",
+          "a document and an event log refuse it too": "POST .*/split → 500",
+          "a command handler's and a workflow's number is refused the same": "POST .*/api/workflows/forecast → 500"
+        },
+        "reason": "a frozen backend refuses the number with a 500: the database's error for a money past its column, the arithmetic's own for a division by zero"
+      },
+      "dapper": {
+        "issue": "#8332",
+        "expect": "fail",
+        "tests": {
+          "an operation's number no column can hold is a 422 and the row keeps its value": "POST .*/estimate → 500",
+          "a document and an event log refuse it too": "POST .*/split → 500",
+          "a command handler's and a workflow's number is refused the same": "POST .*/api/workflows/forecast → 500"
+        },
+        "reason": "a frozen backend refuses the number with a 500: the database's error for a money past its column, the arithmetic's own for a division by zero"
+      },
+      "java": {
+        "issue": "#8332",
+        "expect": "fail",
+        "tests": {
+          "an operation's number no column can hold is a 422 and the row keeps its value": "POST .*/estimate → 500",
+          "a document and an event log refuse it too": "POST .*/split → 500",
+          "a command handler's and a workflow's number is refused the same": "POST .*/api/raise → 400"
+        },
+        "reason": "a frozen backend refuses the number with a 500: the database's error for a money past its column, the arithmetic's own for a division by zero; its routed handler cannot read an id in the body (#8337)"
+      },
+      "python": {
+        "issue": "#8332",
+        "expect": "fail",
+        "tests": {
+          "an operation's number no column can hold is a 422 and the row keeps its value": "POST .*/estimate → 500",
+          "a document and an event log refuse it too": "POST .*/split → 500",
+          "a command handler's and a workflow's number is refused the same": "POST .*/api/raise → 500"
+        },
+        "reason": "a frozen backend refuses the number with a 500: the database's error for a money past its column, the arithmetic's own for a division by zero"
+      },
+      "elixir": {
+        "issue": "#8332",
+        "expect": "fail",
+        "tests": {
+          "an operation's number no column can hold is a 422 and the row keeps its value": "POST .*/estimate → 500",
+          "a document and an event log refuse it too": "POST .*/split → 500",
+          "a command handler's and a workflow's number is refused the same": "POST .*/api/raise → 500",
+          "a folded projection keeps its last good row": "expected \"1.5\" to be 1.5"
+        },
+        "reason": "a frozen backend refuses the number with a 500: the database's error for a money past its column, the arithmetic's own for a division by zero; a folded projection also sends a `decimal` as a string (#8135)"
+      }
+    }
+  }
+}

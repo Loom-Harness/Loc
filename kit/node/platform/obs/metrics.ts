@@ -7,10 +7,8 @@ import { collectDefaultMetrics, Counter, Gauge, Histogram, Registry } from "prom
  *  are collected automatically — the baseline every dashboard wants
  *  before any app-specific metric. */
 export const registry = new Registry();
-// The default collectors read Node's v8/process internals; in a
-// browser-bundled runtime (the playground) those are stubbed, so guard
-// the call and degrade to just the app metrics below rather than crash
-// at module load.
+// The default collectors read Node's v8/process internals.  A browser worker has
+// none, so there the app metrics below are the only ones.
 try {
   collectDefaultMetrics({ register: registry });
 } catch {

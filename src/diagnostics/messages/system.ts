@@ -34,7 +34,7 @@ export const messages = {
   "loom.deployable-port-range": (p: { deployable: unknown; port: unknown }) =>
     `deployable '${p.deployable}' has \`port: ${p.port}\`, which is no port number.  Write one from 1 to 65535.`,
   "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
-    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` and drops its result.  A write's result is matched, so the page says what happens on each outcome: \`match await ${p.api}.${p.operation}(…) { … }\` for an operation, with \`Ok => …\` for one that returns nothing; a create or a delete goes through \`CreateForm\` / \`DestroyForm\`.`,
+    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` outside a \`match await\`, so nothing is sent and no outcome is handled.  A write is matched, so the page says what happens on each outcome: \`match await ${p.api}.${p.operation}(…) { … }\` for an operation, with \`Ok => …\` for one that returns nothing; a create or a delete goes through \`CreateForm\` / \`DestroyForm\`.`,
   "loom.api-use-not-a-call": (p: { name: unknown }) =>
     `\`use ${p.name} = …\` names a call on an api operation, \`<Api>.<operation>(args)\`, ` +
     `as in \`use order = SalesApi.getOrderById(id: id)\`; its parts read as ` +
@@ -307,21 +307,14 @@ export const messages = {
   /** An `api` no backend deployable `serves:` — dead declaration (#29). */
   "loom.api-unserved": (p: { name: unknown; backends: unknown }) =>
     `api '${p.name}' is declared but no backend deployable serves it, so no deployable mounts its routes or carries its contract. Add it to a backend deployable's 'serves:' list (backends: ${p.backends}), or remove the declaration.`,
-  "loom.serves-context-unhosted#from": (p: {
-    name: unknown;
-    apiName: unknown;
-    subdomain: unknown;
-    contexts: unknown;
-  }) =>
-    `Deployable '${p.name}' serves api '${p.apiName}', which is derived from subdomain '${p.subdomain}', but hosts none of its contexts (${p.contexts}), so it would serve none of the api's surface. Add one of them to 'contexts:', or serve the api from the deployable that hosts them.`,
-  "loom.serves-context-unhosted#route": (p: {
+  "loom.serves-context-unhosted": (p: {
     name: unknown;
     apiName: unknown;
     labels: unknown;
     plural: boolean;
     context: unknown;
   }) =>
-    `Deployable '${p.name}' serves api '${p.apiName}', whose ${p.plural ? "routes" : "route"} ${p.labels} ${p.plural ? "target" : "targets"} context '${p.context}', but '${p.context}' is not in the deployable's 'contexts:', so ${p.plural ? "they" : "it"} would not be mounted. Add '${p.context}' to 'contexts:', or serve the api from the deployable that hosts it.`,
+    `Deployable '${p.name}' serves api '${p.apiName}', whose ${p.plural ? "routes" : "route"} ${p.labels} ${p.plural ? "target" : "targets"} context '${p.context}', but '${p.context}' is not in the deployable's 'contexts:', so ${p.plural ? "they" : "it"} would not be mounted. Add '${p.context}' to 'contexts:', or serve an api that covers only the contexts this deployable hosts.`,
   "loom.serves-route-duplicate": (p: {
     name: unknown;
     first: unknown;

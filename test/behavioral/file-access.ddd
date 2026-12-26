@@ -62,6 +62,17 @@ system FileAccess {
           send CreateEmb { title: "second", body: f }
         }
       }
+      // An event no save sends: a workflow, a handler and a hand-written handler
+      // each raise it themselves.
+      event Kept is tenantOwned { rel: Rel id  file: File }
+      workflow keep { create(rel: Rel id, file: File) { emit Kept { rel: rel, file: file } } }
+      commandHandler KeepIt(rel: Rel id, file: File) { emit Kept { rel: rel, file: file } }
+      commandHandler KeepByHand(rel: Rel id, file: File) extern;
+      projection KeptFile keyed by rel {
+        rel: Rel id
+        file: File?
+        on(e: Kept) { file := e.file }
+      }
       projection LedProof keyed by led {
         led: Led id
         proof: File?
@@ -76,7 +87,10 @@ system FileAccess {
       }
     }
   }
-  api WorkApi has routes(of: Core)
+  api WorkApi has routes(of: Core) {
+    route POST "/keep_it" -> Work.KeepIt
+    route POST "/keep_by_hand" -> Work.KeepByHand
+  }
   storage pg { type: postgres }
   storage uploads { type: localDisk }
   resource state { for: Work, kind: state, use: pg, shape: { Doc: document, Emb: embedded } }
@@ -105,4 +119,6 @@ language Domain {
   term DocPage { plural: DocPages }
   term EmbPage { plural: EmbPages }
   term holdTwice { plural: holdTwices }
+  term keep { plural: keeps }
+  term KeptFile { plural: KeptFiles }
 }

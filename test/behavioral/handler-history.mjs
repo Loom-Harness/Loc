@@ -102,6 +102,11 @@ export async function run() {
       many.status < 300 && wrote.join() === "save,audit,lineage,lineage", { many, wrote: [...wrote] });
     check("queued: the entry holds the change of the save",
       ct.map((r) => r.before.quantity + ">" + r.after.quantity).join() === "0>2", ct);
+    const still = await open("still");
+    const none = await send("/charge-repeatedly", { id: still, ref: "nothing has this" });
+    const version = (await db.query("select row_version from ordering.orders where id = $1", [still])).rows[0];
+    check("queued: a loop that takes no turn writes nothing, so the row keeps its version",
+      none.status < 300 && wrote.join() === "" && version.row_version === 1, { none, wrote: [...wrote], version });
 
     // early
     const batch = await send("/open-batch", { ref: "A", batch: "D" });

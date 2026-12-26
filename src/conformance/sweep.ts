@@ -1642,7 +1642,9 @@ class Sweep {
   ): string {
     const q = params.flatMap((p) => {
       if (p.in !== "query") return [];
-      const s = this.resolve(p.schema) ?? {};
+      const declared = this.resolve(p.schema) ?? {};
+      // A list is asked for with one item of it.
+      const s = typeOf(declared) === "array" ? (this.resolve(declared.items) ?? {}) : declared;
       // Paging and sorting keep their defaults, and an optional filter is left
       // out, unless a refusal asked for it.
       const name = String(p.name);
@@ -1652,7 +1654,7 @@ class Sweep {
           ? pick(ids.named(name))
           : Array.isArray(s.enum)
             ? String(s.enum[0])
-            : isNumeric(s)
+            : isNumeric(s) || s.format === "decimal"
               ? "1"
               : typeOf(s) === "boolean"
                 ? "true"

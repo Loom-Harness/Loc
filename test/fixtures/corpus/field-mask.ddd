@@ -139,7 +139,7 @@ system MaskedAudit {
     // A contained part's masked field redacts on every element, and the part
     // `derived` computed from it redacts with it; the part's unmasked fields
     // keep their values.
-    StaffApi.addReviewEmployee(id: e.id, period: "2025-H1", score: 4, note: "strong")
+    StaffApi.addReview(id: e.id, period: "2025-H1", score: 4, note: "strong")
     let reviewed = StaffApi.getEmployeeById(id: e.id)
     expect(reviewed.reviews.length).toBe(1)
     expect(reviewed.reviews.first().period).toBe("2025-H1")

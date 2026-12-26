@@ -108,7 +108,7 @@ const POSITIVE_CASES: Record<string, Case> = {
   },
   // OWNED by loom.projection-fold-impure — the census repro.
   "ProjectionOnIR.statements": {
-    body: `projection Board keyed by orderRef {
+    body: `projection Overview keyed by orderRef {
       orderRef: Order id
       blob: json?
       on(e: OrderPlaced) { blob := salesFiles.get("x") }
@@ -380,6 +380,8 @@ system AC {
     context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
+  }
+  subdomain E {
     context Shipping has handlers {
       aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string }
       workflow fulfil {

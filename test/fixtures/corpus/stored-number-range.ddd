@@ -1,0 +1,165 @@
+// A `money` or `decimal` value a row cannot hold is refused where the row is
+// written (RS-49): 422 "Value out of range", and the row keeps its old value.
+//
+//   - money: past 15 digits before the point, the width of its column;
+//   - decimal: not finite — a division by zero is `Infinity`, `-Infinity` or
+//     `NaN`, each of which Postgres would store without an error.
+//
+// Each way a computed number reaches a row is asked once: an operation, a
+// command handler, a workflow's own state, a folded projection's column, a
+// document-stored aggregate and an event of an event log.  A fold runs after the event is stored, so its refusal is not the caller's: the
+// request answers, and the projection keeps its last good row.
+system StoredNumberRange {
+  subdomain Pay {
+    context Payroll has handlers {
+      event Rated { employee: Employee id, by: decimal, amount: money, bonus: decimal? }
+      aggregate Employee is optimisticallyConcurrent {
+        salary: money
+        cost: money = money("0")
+        rate: decimal
+        peak: decimal?
+        rates: decimal[]
+        create(salary: money, rate: decimal) { salary := salary  rate := rate }
+        operation estimate(months: int) { cost := salary * months }
+        operation split(by: decimal) { rate := rate / by }
+        operation reach(by: decimal) { peak := rate / by }
+        operation keep(by: decimal) { rates += rate / by }
+        operation report(by: decimal, amount: money, bonus: decimal?) {
+          emit Rated { employee: this.id, by: by, amount: amount, bonus: bonus }
+        }
+      }
+      aggregate Sheet {
+        rate: decimal
+        pay: money
+        create(rate: decimal, pay: money) { rate := rate  pay := pay }
+        operation split(by: decimal) { rate := rate / by }
+        operation divide(by: decimal) { pay := pay / by }
+      }
+      event Opened { meter: Meter id, rate: decimal }
+      event Turned { meter: Meter id, rate: decimal }
+      aggregate Meter persistedAs: eventLog {
+        rate: decimal
+        create open(rate: decimal) { emit Opened { meter: id, rate: rate } }
+        operation split(by: decimal) { emit Turned { meter: id, rate: rate / by } }
+        apply(e: Opened) { rate := e.rate }
+        apply(e: Turned) { rate := e.rate }
+      }
+      commandHandler Raise(employee: Employee id, by: decimal) {
+        let e = Employee.get(employee)
+        e.split(by)
+      }
+      workflow Forecast {
+        employee: Employee id
+        pay: money
+        create(employee: Employee id, pay: money, by: decimal) {
+          employee := employee
+          pay := pay / by
+        }
+      }
+      projection Totals keyed by employee {
+        employee: Employee id
+        rate: decimal
+        paid: money
+        bonus: decimal?
+        on(r: Rated) {
+          rate := 12.0 / r.by
+          paid += r.amount
+          bonus := r.bonus
+        }
+      }
+    }
+  }
+  api PayApi has routes(of: Pay) {
+    route POST "/raise" -> Payroll.Raise
+  }
+  storage primary { type: postgres }
+  resource payState { for: Payroll, kind: state, use: primary, shape: { Sheet: document } }
+  resource payLog { for: Payroll, kind: eventLog, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Payroll]
+    dataSources: [payState, payLog]
+    serves: PayApi
+    port: 4000
+  }
+
+  test e2e "an operation's number no column can hold is a 422 and the row keeps its value" against d {
+    let e = PayApi.createEmployee(salary: money("900000000000"), rate: 7)
+    PayApi.estimateEmployee(id: e.id, months: 2)
+    expect(PayApi.estimateEmployee(id: e.id, months: 173882343)).toThrow(422)
+    expect(PayApi.getEmployeeById(id: e.id).cost).toBe("1800000000000.0000")
+    expect(PayApi.splitEmployee(id: e.id, by: 0)).toThrow(422)
+    expect(PayApi.getEmployeeById(id: e.id).rate).toBe(7)
+    expect(PayApi.reachEmployee(id: e.id, by: 0)).toThrow(422)
+    expect(PayApi.getEmployeeById(id: e.id).peak).toBeNull()
+    expect(PayApi.keepEmployee(id: e.id, by: 0)).toThrow(422)
+    expect(PayApi.getEmployeeById(id: e.id).rates.length).toBe(0)
+    // Every write still lands when the number fits.
+    PayApi.splitEmployee(id: e.id, by: 2)
+    PayApi.reachEmployee(id: e.id, by: 2)
+    PayApi.keepEmployee(id: e.id, by: 2)
+    expect(PayApi.getEmployeeById(id: e.id).rate).toBe(3.5)
+    expect(PayApi.getEmployeeById(id: e.id).peak).toBe(1.75)
+    expect(PayApi.getEmployeeById(id: e.id).rates.first()).toBe(1.75)
+    // `-Infinity` and `NaN`.
+    let below = PayApi.createEmployee(salary: money("1"), rate: -1)
+    expect(PayApi.splitEmployee(id: below.id, by: 0)).toThrow(422)
+    expect(PayApi.getEmployeeById(id: below.id).rate).toBe(-1)
+    let none = PayApi.createEmployee(salary: money("1"), rate: 0)
+    expect(PayApi.splitEmployee(id: none.id, by: 0)).toThrow(422)
+    expect(PayApi.getEmployeeById(id: none.id).rate).toBe(0)
+    expect(PayApi.listEmployees().total).toBe(3)
+  }
+
+  test e2e "a document and an event log refuse it too" against d {
+    let s = PayApi.createSheet(rate: 6, pay: money("10"))
+    expect(PayApi.splitSheet(id: s.id, by: 0)).toThrow(422)
+    expect(PayApi.divideSheet(id: s.id, by: 0)).toThrow(422)
+    PayApi.splitSheet(id: s.id, by: 2)
+    PayApi.divideSheet(id: s.id, by: 4)
+    let sheet = PayApi.getSheetById(id: s.id)
+    expect(sheet.rate).toBe(3)
+    expect(sheet.pay).toBe("2.5000")
+    expect(PayApi.listSheets().length).toBe(1)
+    let m = PayApi.openMeter(rate: 6)
+    expect(PayApi.splitMeter(id: m.id, by: 0)).toThrow(422)
+    expect(PayApi.getMeterById(id: m.id).rate).toBe(6)
+    PayApi.splitMeter(id: m.id, by: 2)
+    expect(PayApi.getMeterById(id: m.id).rate).toBe(3)
+    expect(PayApi.listMeters().length).toBe(1)
+  }
+
+  test e2e "a command handler's and a workflow's number is refused the same" against d {
+    let e = PayApi.createEmployee(salary: money("1"), rate: 6)
+    expect(PayApi.raise(employee: e.id, by: 0)).toThrow(422)
+    expect(PayApi.getEmployeeById(id: e.id).rate).toBe(6)
+    expect(PayApi.startForecast(employee: e.id, pay: money("6"), by: 0)).toThrow(422)
+    expect(PayApi.listForecastInstances().items.count()).toBe(0)
+    PayApi.raise(employee: e.id, by: 2)
+    expect(PayApi.getEmployeeById(id: e.id).rate).toBe(3)
+    PayApi.startForecast(employee: e.id, pay: money("6"), by: 2)
+    expect(PayApi.getForecastInstance(id: e.id).pay).toBe("3.0000")
+  }
+
+  test e2e "a folded projection keeps its last good row" against d {
+    let e = PayApi.createEmployee(salary: money("1"), rate: 1)
+    PayApi.reportEmployee(id: e.id, by: 3, amount: money("5"), bonus: 1.5)
+    expect(PayApi.getTotals(key: e.id).bonus).toBe(1.5)
+    PayApi.reportEmployee(id: e.id, by: 6, amount: money("2"))
+    expect(PayApi.getTotals(key: e.id).rate).toBe(2)
+    // An absent value clears the column.
+    expect(PayApi.getTotals(key: e.id).bonus).toBeNull()
+    // The refused delivery is dead-lettered: one read, since each waits for it.
+    PayApi.reportEmployee(id: e.id, by: 0, amount: money("1"))
+    let kept = PayApi.listTotals().items.first()
+    expect(kept.rate).toBe(2)
+    expect(kept.paid).toBe("7.0000")
+  }
+}
+
+language Domain {
+  term Employee { plural: Employees }
+  term Sheet { plural: Sheets }
+  term Meter { plural: Meters }
+  term Totals { plural: Totalses }
+}

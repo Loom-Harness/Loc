@@ -215,7 +215,7 @@ describe("buildExternFunctionSignature — DTO imports and the api root", () => 
       fn({ name: "initials", params: [{ name: "n", type: prim("string") }] }),
     );
     expect(sig).not.toContain("import");
-    expect(sig).toMatch(/^\/\/ AUTO-GENERATED/);
+    expect(sig).toMatch(/^\/\/ Auto-generated/);
   });
 });
 
@@ -257,6 +257,6 @@ describe("buildExternFunctionShim", () => {
   it("names the signature module after the function, matching the emitted file path", () => {
     const shim = buildExternFunctionShim(fn({ name: "score" }));
     expect(shim).toContain('from "./score.signature"');
-    expect(shim).toContain("Loom owns this + './score.signature'");
+    expect(shim).toContain("This file and './score.signature' are regenerated");
   });
 });

@@ -44,7 +44,7 @@
 // catalog (`src/diagnostics/messages.ts`), and the code is rendered into the
 // comment right after the sentinel:
 //
-//     loom:unrendered [loom.page-primitive-arg-missing] CreateForm(of: …): …
+//     unrendered: [loom.page-primitive-arg-missing] CreateForm(of: …): …
 //
 // The code is a `DiagnosticMessageKey`, so an emission site cannot invent one:
 // a key outside the catalog fails `tsc`, and `diagnostic-catalog.test.ts`
@@ -74,7 +74,7 @@ import type { WalkerTarget } from "./target.js";
  *  the matrix greps emitted output for it.  Short prefixes like `Action(` or
  *  `Form(` (real give-up wordings) match ordinary emitted code, which is why the
  *  wording itself can never be the thing tests look for. */
-export const GIVE_UP_SENTINEL = "loom:unrendered";
+export const GIVE_UP_SENTINEL = "codegen:unrendered";
 
 /** The `loom.*` code a give-up names.  A catalog KEY rather than a bare string
  *  so the compiler rejects an invented one; the bare code (the `#slug` dropped)
@@ -85,7 +85,7 @@ export type GiveUpCode = DiagnosticMessageKey;
  *  code and the explanatory text.  Exported so scanners read the shape from
  *  here instead of re-spelling it — the same "derive, don't hand-keep" rule the
  *  sentinel itself exists for. */
-export const GIVE_UP_RE = new RegExp(`${GIVE_UP_SENTINEL} \\[(loom\\.[a-z0-9-]+)\\] ?([^\\n]*)`);
+export const GIVE_UP_RE = new RegExp(`${GIVE_UP_SENTINEL} \\[([a-z0-9-]+)\\] ?([^\\n]*)`);
 
 /** The comment BODY of a give-up: sentinel, code, then the prose.
  *
@@ -96,7 +96,9 @@ export const GIVE_UP_RE = new RegExp(`${GIVE_UP_SENTINEL} \\[(loom\\.[a-z0-9-]+)
  *  the result through their own comment delimiters; they must NOT re-spell the
  *  sentinel. */
 export function giveUpText(code: GiveUpCode, text: string): string {
-  return `${GIVE_UP_SENTINEL} [${codeOfMessageKey(code)}] ${text}`;
+  // The marker names the diagnostic without its `loom.` prefix: generated code
+  // carries no tool name.  `give-up-report.ts` puts it back.
+  return `${GIVE_UP_SENTINEL} [${codeOfMessageKey(code).replace(/^loom\./, "")}] ${text}`;
 }
 
 /** Emit the give-up comment for a construct this target cannot render.

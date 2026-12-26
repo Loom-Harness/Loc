@@ -4,7 +4,6 @@ import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
 import { NODE_MODULES } from "../../../../generator/typescript/layout.js";
-import { openRepository } from "../../../../generator/typescript/open-repository.js";
 import { type BodyEntry, bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
 import { gatesAheadOfCount } from "../../../../ir/plan/rate-limit.js";
@@ -14,6 +13,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
+import { bodyActs } from "../body-acts.js";
 import {
   collectReposForWorkflow,
   mergeHandlerReadRepoRepos,
@@ -62,8 +62,17 @@ export function countedEntryLines(
     [],
     ctx,
   );
-  const pad = repos.length > 0 ? "      " : "    ";
+  const pad = "      ";
   const plan = bodyGatePlan(h.statements, ctx, env.door, env.entry);
+  const acts = bodyActs({
+    ctx,
+    statements: h.statements,
+    saves: h.savesAtExit,
+    params: h.params,
+    handle: "db",
+    events: "events",
+    handleOf,
+  });
   const target = honoWorkflowStmtTarget(
     ctx,
     plan,
@@ -76,25 +85,34 @@ export function countedEntryLines(
     env.principal,
     env.crossOrg,
     handleOf,
+    undefined,
+    undefined,
+    undefined,
+    acts,
   );
   const rendered = [
     ...renderWorkflowStmtChunks(gates, target, pad).flat(),
-    ...h.statements
-      .flatMap((s) => [...plan.beforeLoad(s)])
-      .map((g) => target.hoistedGateLine(g, pad)),
+    ...target.gatesAhead(h.statements, pad),
   ];
-  const own = repos.map(
-    (r) =>
-      `${pad}const ${handleOf(r.repoName)} = ${openRepository(`${r.aggName}Repository`, "db", "events")};`,
-  );
+  const own = [...acts.open(repos, pad), ...acts.ownWork(pad)];
   return {
     gates: gates.length,
     counts: true,
     lines: [
       ...(own.length > 0 ? ["    {", ...own, ...rendered, "    }"] : rendered),
-      ...h.limits.map((l) => takeLine(l, ctx, env.paramExprs, "    ", env.inDispatch)),
+      countLines(
+        h.limits.map((l) => takeLine(l, ctx, env.paramExprs, "      ", env.inDispatch)),
+        "    ",
+      ),
     ],
   };
+}
+
+/** An entry's counts, taken ahead of the request's transaction when the
+ *  request has a key (`counted`). */
+export function countLines(takes: readonly string[], pad: string): string {
+  const counted = ref(tsNamed(NODE_MODULES.requestTransaction, "counted"));
+  return [`${pad}await ${counted}(db, async () => {`, ...takes, `${pad}});`].join("\n");
 }
 
 /** The count of a `rateLimited` clause.  A `dispatch<Record>` counts only when

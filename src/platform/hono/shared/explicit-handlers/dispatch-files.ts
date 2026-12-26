@@ -1,33 +1,27 @@
-// Assembler of a context's dispatch and bus files: it alone decides their imports.
+// Assembler of a context's dispatch and bus files.
 
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed, tsPrivate } from "../../../../generator/_imports/ts.js";
 import {
-  aggregateModule,
   authModule,
   barrel,
   contextFiles,
   dispatchModule,
-  repositoryModule,
 } from "../../../../generator/typescript/layout.js";
 import { DB, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
-import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import type { EnrichedBoundedContextIR, QueryHandlerIR } from "../../../../ir/types/loom-ir.js";
-import { enumPool, valueObjectPool } from "../../../../ir/util/reachable-types.js";
-import { blankTsLiterals } from "../../../../util/ts-scan.js";
 import type { SentRecord } from "../workflow-send-builder.js";
 import type { DispatchBlock } from "./dispatch.js";
 import { emitRouteHandler } from "./route.js";
-import type { Handler } from "./shared.js";
+import { type Handler, hasDispatchEntry } from "./shared.js";
 
 /** The handlers of `ctx` a record is dispatched to: the ones whose request
  *  record they are the one catcher of (a paged handler has no dispatch entry). */
 function dispatchedHandlers(ctx: EnrichedBoundedContextIR): Handler[] {
-  return [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].filter(
-    (h) =>
-      !(h.returnType && pagedReturn(h.returnType)) && dispatchedRecord(ctx, h.name) !== undefined,
+  return [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].filter((h) =>
+    hasDispatchEntry(h, ctx),
   );
 }
 
@@ -73,7 +67,6 @@ function contextDispatchBlocks(
  *  it, with the record's type.  Undefined when the context has none. */
 export function buildContextDispatchFile(
   ctx: EnrichedBoundedContextIR,
-  contexts: readonly EnrichedBoundedContextIR[],
   usingMikro: boolean,
   hatchHost: HatchHost | undefined = undefined,
   /** The context's database, on a deployable with several (`ownHandle`). */
@@ -93,7 +86,8 @@ export function buildContextDispatchFile(
     tsImportSlot(barrel("ids")),
     tsImportSlot(barrel("events")),
     tsImportSlot(barrel("schema")),
-    ...plainNameImports(body, contexts),
+    tsImportSlot(barrel("value-objects")),
+    tsImportSlot(barrel("services")),
   ];
   return {
     path: contextFiles(ctx.name).dispatch,
@@ -162,45 +156,4 @@ export function buildContextBusFile(
   out.push(`  }`);
   out.push(`}`);
   return { path: contextFiles(ctx.name).bus, content: `${out.join("\n")}\n` };
-}
-
-/** The imports of the names a body still spells as text: the statement renderer
- *  (`workflow/statements.ts`) writes an aggregate, a repository and an event of
- *  a gate or a create bare. */
-export function plainNameImports(
-  body: readonly string[],
-  contexts: readonly EnrichedBoundedContextIR[],
-): string[] {
-  const bodyStr = blankTsLiterals(body.join("\n"));
-  const names = (of: (c: EnrichedBoundedContextIR) => readonly { name: string }[]): string[] => [
-    ...new Set(contexts.flatMap((c) => of(c).map((d) => d.name))),
-  ];
-  const matching = (all: readonly string[], shape: (n: string) => string): string[] =>
-    all.filter((n) => new RegExp(shape(n)).test(bodyStr));
-  const line = (used: readonly string[], module: string): string[] =>
-    used.length === 0 ? [] : [`import { ${used.join(", ")} } from "${module}";`];
-  const aggregates = names((c) => c.aggregates);
-  return [
-    ...(/\bEvents\./.test(bodyStr) ? [`import type * as Events from "${barrel("events")}";`] : []),
-    ...matching(aggregates, (n) => `\\bnew\\s+${n}\\(|\\b${n}\\.\\w`).flatMap((n) =>
-      line([n], aggregateModule(n)),
-    ),
-    ...matching(aggregates, (n) => `\\bnew\\s+${n}Repository\\(`).flatMap((n) =>
-      line([`${n}Repository`], repositoryModule(n)),
-    ),
-    ...line(
-      matching(
-        names((c) => [...valueObjectPool(c), ...enumPool(c)]),
-        (n) => `\\b${n}\\b`,
-      ),
-      barrel("value-objects"),
-    ),
-    ...line(
-      matching(
-        names((c) => c.domainServices),
-        (n) => `\\b${n}\\.\\w`,
-      ).sort(),
-      barrel("services"),
-    ),
-  ];
 }

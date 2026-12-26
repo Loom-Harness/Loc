@@ -19,6 +19,7 @@
 //                                   `published`, or that carries a masked field
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { tenantLoopOverread, tenantLoopsIn, tenantLoopsOf } from "../../plan/tenant-loop.js";
 import {
   isCrossTenantEvent,
   sendIsTenantFree,
@@ -27,6 +28,7 @@ import {
   workflowBodyReads,
 } from "../../plan/tenant-scope.js";
 import type { BoundedContextIR, StmtIR, SystemIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import { registryContextName } from "../../util/current-tenant.js";
 import { fieldMask } from "../../util/mask-of.js";
 import { classifyTenantStance, eventOrg, hasTenantOwned } from "../../util/tenant-stance.js";
 import { walkStmtsDeep, walkWorkflowStmtChildren } from "../../util/walk.js";
@@ -40,6 +42,57 @@ export function validateTenantScopes(sys: SystemIR, diags: LoomDiagnostic[]): vo
       const tenantless = tenantlessBodies(ctx, sys);
       for (const body of tenantless) checkTenantlessBody(body, ctx, sys, diags);
       checkCrossTenantRaises(ctx, sys, tenantless, diags);
+      checkTenantLoops(ctx, sys, tenantless, diags);
+    }
+  }
+}
+
+/** A loop over every tenant runs in a tenant-less body, on a deployable that
+ *  hosts the registry, and reads the id of each tenant only. */
+function checkTenantLoops(
+  ctx: BoundedContextIR,
+  sys: SystemIR,
+  tenantless: readonly TenantlessBody[],
+  diags: LoomDiagnostic[],
+): void {
+  const registry = sys.tenancy?.registryName ?? "";
+  const placed = new Set(tenantless.flatMap((b) => tenantLoopsIn(b.statements)));
+  for (const { loop, source } of tenantLoopsOf(ctx)) {
+    const at = { severity: "error", source, origin: loop.origin } as const;
+    if (!placed.has(loop))
+      diags.push({
+        ...at,
+        code: "loom.tenant-loop-placement",
+        message: diagMessage("loom.tenant-loop-placement", {
+          owner: source,
+          var: loop.var,
+          registry,
+        }),
+      });
+    const other = tenantLoopOverread(loop);
+    if (other !== undefined)
+      diags.push({
+        ...at,
+        code: "loom.tenant-loop-field",
+        message: diagMessage("loom.tenant-loop-field", {
+          var: loop.var,
+          read: other === "" ? loop.var : `${loop.var}.${other}`,
+          registry,
+        }),
+      });
+    const home = registryContextName(sys);
+    for (const d of sys.deployables) {
+      if (!d.contextNames.includes(ctx.name) || !home || d.contextNames.includes(home)) continue;
+      diags.push({
+        ...at,
+        code: "loom.tenancy-registry-remote-unsupported",
+        message: diagMessage("loom.tenancy-registry-remote-unsupported#loop", {
+          deployable: d.name,
+          owner: source,
+          registry,
+          context: home,
+        }),
+      });
     }
   }
 }

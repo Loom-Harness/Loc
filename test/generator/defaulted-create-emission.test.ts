@@ -137,7 +137,7 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
     );
     // The route still names every field — the wire has a value for each.
     const dispatch = findFile(files, /catalog\/dispatch\.ts$/i)!;
-    expect(dispatch).toMatch(/Counter\.create\(\{ count: cmd\.count, label: cmd\.label \}\)/);
+    expect(dispatch).toMatch(/newCounter\(work, \{ count: cmd\.count, label: cmd\.label \}\)/);
     // The DOMAIN factory now owns the default too: an omittable input is `?` and
     // materializes its declared value, so `Counter.create({})` is legal in-process
     // (a seed, a unit test, another aggregate) and applies 0 / "untitled".

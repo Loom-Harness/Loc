@@ -133,12 +133,13 @@ system DevPlatform {
             published event ProjectArchived { project: Project id, at: datetime }
             event ProjectArchivedRecorded { project: Project id, count: int }
             event ArchivalReset { project: Project id }
+            event ArchivalResetDue { project: Project id }
             // Infrastructure tick (scheduling.md) — fired by the `catalogSweep`
             // timerSource.  A plain event; its timer-ness is derived from being a
             // timerSource's `for:` target.  (Catalog's migrations owner here is a
             // non-node backend, so the node-only Phase-1 scheduler is not emitted
             // for showcase — see examples/timers.ddd for the working node demo.)
-            event CatalogSweepTick { project: Project id, at: datetime }
+            event CatalogSweepTick { at: datetime }
 
             // Channel — the event-transport contract carrying a context's events.
             channel ProjectEvents { carries: [ProjectArchived, CatalogSweepTick], retention: log }
@@ -158,6 +159,7 @@ system DevPlatform {
             // (Explicit `loads:` is intentionally omitted: it's gated at IR
             // validation, loom.retrieval-loads-unsupported.)
             criterion ActiveNamed(needle: string) of Project = this.active == true && this.name == needle
+            criterion EveryProject of Project = true
 
             retrieval ByActiveName(needle: string) of Project {
                 where ActiveNamed(needle)
@@ -296,7 +298,7 @@ system DevPlatform {
               create(name: string, visibility: Visibility) requires currentUser.permissions.contains(permissions.manageProjects) {
                   precondition nameIsRequired: name.length > 0
                   let proj: Project id = send CreateProject { name: name, visibility: visibility, active: true, sequence: 0, budget: 0.0, createdAt: now() }
-                  send AddPipelineProject { id: proj, label: "default" }
+                  send AddPipeline { id: proj, label: "default" }
               }
             }
 
@@ -305,7 +307,7 @@ system DevPlatform {
             workflow resolveProject {
               create(name: string) {
                   if let p = Project.findBy(name: name) {
-                      send AddPipelineProject { id: p.id, label: "resolved" }
+                      send AddPipeline { id: p.id, label: "resolved" }
                   } else {
                       notFound
                   }
@@ -319,9 +321,19 @@ system DevPlatform {
                   // A body `requires` after a binding gates on what the body read.
                   requires matched.count <= 100
                   for p in matched {
-                      send AddPipelineProject { id: p.id, label: "scan" }
+                      send AddPipeline { id: p.id, label: "scan" }
                   }
-                  let adhoc = Project.all(ActiveNamed(needle), sort: [sequence desc], page: { offset: 0, limit: 100 })  for q in adhoc { send AddPipelineProject { id: q.id, label: "adhoc" } }
+                  let adhoc = Project.all(ActiveNamed(needle), sort: [sequence desc], page: { offset: 0, limit: 100 })  for q in adhoc { send AddPipeline { id: q.id, label: "adhoc" } }
+              }
+            }
+
+            // The nightly `catalogSweep` timer tick carries only the time, so a
+            // stateless reaction picks the projects whose tally is reset.
+            workflow resetArchivalTallies {
+              on(t: CatalogSweepTick) {
+                  for p in Project.all(EveryProject, page: { offset: 0, limit: 100 }) {
+                      emit ArchivalResetDue { project: p.id }
+                  }
               }
             }
 
@@ -336,9 +348,8 @@ system DevPlatform {
                 on(e: ProjectArchived) by e.project {
                     emit ProjectArchivedRecorded { project: e.project, count: 1 }
                 }
-                // The nightly `catalogSweep` timer tick resets the tally.
-                on(t: CatalogSweepTick) by t.project {
-                    emit ArchivalReset { project: t.project }
+                on(d: ArchivalResetDue) by d.project {
+                    emit ArchivalReset { project: d.project }
                 }
                 apply(rec: ProjectArchivedRecorded) { archivedCount := archivedCount + rec.count }
                 apply(r: ArchivalReset) { archivedCount := 0 }
@@ -357,7 +368,7 @@ system DevPlatform {
             workflow touchActive {
               create(needle: string) {
                   if let p = Project.find(ActiveNamed(needle)) {
-                      send AddPipelineProject { id: p.id, label: "found" }
+                      send AddPipeline { id: p.id, label: "found" }
                   } else {
                       notFound "no active project"
                   }
@@ -767,7 +778,7 @@ system DevPlatform {
     }
 
     // ----- UI 3: scaffold-only (sugar binding target, no api params) -----
-    ui Admin has scaffold(subdomains: [Accounts], api: [AccountsApi]) {
+    ui Admin has pages(of: [AccountsApi]), home {
     }
 
     // ----- DataSources: per-(context, kind) bindings to physical storages -----

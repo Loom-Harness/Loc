@@ -20,7 +20,7 @@ const HEADS = {
   enumValue: "Red.bogus(k)",
   valueObject: "Money2.bogus(k)",
   event: "Happened.bogus(k)",
-  projection: "Board.bogus(k)",
+  projection: "Overview.bogus(k)",
   workflow: "Other.bogus(k)",
   command: "Cmd.bogus(k)",
   serviceBogus: "Svc.bogus(k)",
@@ -68,7 +68,7 @@ function model(pos: Position, s: string): string {
     criterion Named(n: string) of Item = name == n
     command Cmd { id: Item id }
     aggregate Item has crud { name: string  derived display: string = name  ${operation}  ${unit} }
-    projection Board keyed by k { k: Item id  n: int  on(e: Happened) by e.k { n := 1 } }
+    projection Overview keyed by k { k: Item id  n: int  on(e: Happened) by e.k { n := 1 } }
     workflow Other { create(x: Item id) { let y = Item.get(x) } }
     domainService Svc { operation calc(x: Item id): int { return 1 } }
     ${inContext[pos] ?? ""}

@@ -1,4 +1,5 @@
 import { wordChoices } from "../../ir/plan/wire-invariants.js";
+
 // What the per-aggregate api module and Playwright page objects know about an
 // aggregate.
 //
@@ -22,7 +23,12 @@ import {
   type TypeScope,
   valueObjectPool,
 } from "../../ir/util/reachable-types.js";
-import { type ContractHome, contractHomes } from "../_walker/walker-model.js";
+import {
+  type ContractHome,
+  contractHomes,
+  type OperationNaming,
+  operationClientBase,
+} from "../_walker/walker-model.js";
 import type { ClientFind } from "./contract.js";
 
 /** A request or record field, as a client schema and form render it. */
@@ -47,6 +53,8 @@ export interface SchemaValueObject extends ScopeValueObject {
 
 /** One public operation of the aggregate. */
 export interface FrontendOperation {
+  /** What its hook and request type are named after (`operationClientBase`). */
+  readonly baseName: string;
   readonly name: string;
   /** The route segment the operation is posted to (`/<tag>/{id}/<segment>`). */
   readonly segment: string;
@@ -112,6 +120,7 @@ export function frontendAggregateOfContract(
   contract: FrontendContract,
   name: string,
   finds: readonly ClientFind[] = [],
+  naming: OperationNaming = "qualified",
 ): FrontendAggregate | undefined {
   const w = contract.wire;
   const a = w.aggregates.find((x) => x.name === name);
@@ -132,6 +141,7 @@ export function frontendAggregateOfContract(
       const u = o.responseType ? unionReturn(o.responseType) : null;
       return {
         name: o.opName as string,
+        baseName: operationClientBase(o, name, naming),
         segment: o.path.slice(o.path.lastIndexOf("/") + 1),
         gated: gated.has(o.opName),
         ...(u ? { union: u.variants } : {}),
@@ -260,8 +270,9 @@ export function contractAggregate(
   contract: FrontendContract,
   name: string,
   finds: readonly ClientFind[],
+  naming: OperationNaming = "qualified",
 ): FrontendAggregate {
-  const m = frontendAggregateOfContract(contract, name, finds);
+  const m = frontendAggregateOfContract(contract, name, finds, naming);
   if (!m) throw new Error(`internal: the Frontend Contract carries no aggregate '${name}'`);
   return m;
 }
@@ -276,6 +287,7 @@ export type FrontendAggregateResolver = (
 /** The resolver over the Frontend Contract. */
 export function frontendAggregatesOfContract(
   contract: FrontendContract,
+  naming: OperationNaming = "qualified",
 ): FrontendAggregateResolver {
-  return (aggregate) => frontendAggregateOfContract(contract, aggregate);
+  return (aggregate) => frontendAggregateOfContract(contract, aggregate, [], naming);
 }

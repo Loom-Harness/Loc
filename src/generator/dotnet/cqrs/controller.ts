@@ -12,6 +12,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { operationIsGuarded } from "../../../ir/types/loom-ir.js";
 import { type ApiOperationIR, apiStatusContext, isAllFind } from "../../../ir/util/api-surface.js";
+import { operationNameOf } from "../../../ir/util/declared-request.js";
 import { deriveAggregateOperations } from "../../../ir/util/derived-operations.js";
 import { mergePatchFields } from "../../../ir/util/merge-patch.js";
 import { isPermissionQueryOp } from "../../../ir/util/op-gates.js";
@@ -82,6 +83,7 @@ export function buildOperationSpec(
 ): Omit<ControllerShape["publicOps"][number], "apiOp" | "probeOp"> {
   return {
     name: op.name,
+    requestName: `${operationNameOf(ctx.payloads, agg, op.name)}Request`,
     // URL segment from routeSlug (D-URLSTYLE); name stays the verb
     // for the C# action method + command type.
     routeSlug: op.routeSlug,
@@ -92,7 +94,7 @@ export function buildOperationSpec(
     paramNames: op.params.map((p) => p.name),
     requestValidator:
       requestVoValidatorName(
-        `${upperFirst(op.name)}${agg.name}Request`,
+        `${operationNameOf(ctx.payloads, agg, op.name)}Request`,
         op.params.map((p) => ({ name: p.name, type: p.type })),
         valueObjectPool(ctx),
       ) ?? undefined,
@@ -298,7 +300,7 @@ export function emitController(
   // genuinely .NET's: DTO/command names, binding, handler bodies, the
   // union-absent ProblemDetails payload.  The entity-history action stays a
   // named local extra (`apiSurfaceCoverage.notLifted` documents it).
-  const derivedOps = deriveAggregateOperations(agg, repo, apiStatusContext(ctx));
+  const derivedOps = deriveAggregateOperations(agg, repo, apiStatusContext(ctx), ctx.payloads);
   const opEntries = derivedOps.filter((o) => o.kind === "operation");
   const probeByOp = new Map<unknown, ApiOperationIR>(
     derivedOps.filter((o) => o.kind === "gateProbe").map((o) => [o.operation, o]),

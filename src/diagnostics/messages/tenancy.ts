@@ -83,6 +83,15 @@ export const messages = {
     `deployable '${p.deployable}' serves tenant data but does not host the tenant registry ` +
     `'${p.registry}', which is \`softDeletable\`: it could not see that a tenant was closed and would go on ` +
     `serving it.  Host the registry's context here, or drop \`is softDeletable\` from '${p.registry}'.`,
+  "loom.tenancy-registry-remote-unsupported#loop": (p: {
+    deployable: unknown;
+    owner: unknown;
+    registry: unknown;
+    context: unknown;
+  }) =>
+    `${p.owner} lists every tenant (\`${p.registry}.all()\`), and deployable '${p.deployable}' runs it ` +
+    `without hosting the tenant registry.  Host context '${p.context}' there too, or move the workflow ` +
+    `to a deployable that does.`,
   "loom.cross-tenant-emit-unpartnered": (p: { event: unknown; registry: unknown }) =>
     `'${p.event}' is raised in another tenant, which only a partner tenant may do, and the tenancy names no ` +
     `partners: every such emit would be refused.  Write \`partnership using <Aggregate>(manage: …)\` in the ` +
@@ -118,6 +127,12 @@ export const messages = {
     `${p.reactor} reacts to the shared event '${p.event}' and reads '${p.what}' outside a ` +
     `tenant scope: with no tenant the read matches nothing.  Read it under \`ignoring tenantOwned\` ` +
     `(every tenant's rows), or inside \`with currentTenant = o.tenantId { … }\`.`,
+  "loom.tenant-loop-placement": (p: { owner: unknown; var: unknown; registry: unknown }) =>
+    `${p.owner}: 'for ${p.var} in ${p.registry}.all()' lists every tenant, so it runs only in a reaction ` +
+    `that has no tenant: to a timer tick, or to a shared event.  This body runs in one caller's tenant.`,
+  "loom.tenant-loop-field": (p: { var: unknown; read: unknown; registry: unknown }) =>
+    `'for ${p.var} in ${p.registry}.all()' gives each tenant's id only, and the body reads '${p.read}'.  ` +
+    `Read '${p.var}.id', and load the row inside \`with currentTenant = ${p.var}.id { … }\` when you need more.`,
   "loom.with-provider#current-user": (_p: Record<string, never>) =>
     "`with currentUser = …` takes `cause` (the user whose request raised the event) or a service " +
     "principal the system declares (`user Janitor { role: janitor }`).",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { livePages } from "../_helpers/live-pages.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
 // Server-sourced create defaults (`now()` / `currentUser.*`) are applied by the
@@ -11,7 +12,8 @@ import { withPlurals } from "../_helpers/plurals.js";
 // String tier, ABSENCE: what this pins is that no `/prepare` route, hook or
 // overlay is emitted — nothing a compile or booted tier can observe.
 
-const SYS = (field: string, design: string, extra = "") => `
+const SYS = (field: string, design: string, extra = "") =>
+  livePages(`
   system S {
     ${extra}
     subdomain Sales {
@@ -29,7 +31,7 @@ const SYS = (field: string, design: string, extra = "") => `
     deployable web { platform: web targets: api ui: WebApp { SalesApi: api } design: "${design}" port: 3001 }
     ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) { }
   }
-`;
+`);
 
 const DEFAULTS: readonly [string, string][] = [
   ["createdAt: datetime = now()", ""],

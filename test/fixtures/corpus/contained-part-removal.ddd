@@ -104,8 +104,8 @@ system ContainedPartRemoval {
     let c = CartsApi.createCart(name: "c", charges: [], tags: [])
 
     // Entity part: two lines in, one removed by a plain operation.
-    CartsApi.addLineCart(id: c.id, sku: "A", qty: 1)
-    CartsApi.addLineCart(id: c.id, sku: "B", qty: 2)
+    CartsApi.addLine(id: c.id, sku: "A", qty: 1)
+    CartsApi.addLine(id: c.id, sku: "B", qty: 2)
     let two = CartsApi.getCartById(id: c.id)
     expect(two.lines.length).toBe(2)
     CartsApi.dropCart(id: c.id, sku: "A")
@@ -116,32 +116,32 @@ system ContainedPartRemoval {
     expect(one.lines.first().notes.first().text).toBe("B")
 
     // Returning operation: its own persist tail.
-    CartsApi.addLineCart(id: c.id, sku: "C", qty: 3)
-    CartsApi.dropCountedCart(id: c.id, sku: "C")
+    CartsApi.addLine(id: c.id, sku: "C", qty: 3)
+    CartsApi.dropCounted(id: c.id, sku: "C")
     let counted = CartsApi.getCartById(id: c.id)
     expect(counted.lines.length).toBe(1)
 
     // Workflow save: routes through the same context function.
-    CartsApi.addLineCart(id: c.id, sku: "D", qty: 4)
+    CartsApi.addLine(id: c.id, sku: "D", qty: 4)
     CartsApi.startDropVia(c: c.id, sku: "D")
     let viaWorkflow = CartsApi.getCartById(id: c.id)
     expect(viaWorkflow.lines.length).toBe(1)
 
     // Reassigned collection: replace one line, then keep only another.
-    CartsApi.addLineCart(id: c.id, sku: "E", qty: 5)
-    CartsApi.bumpLineCart(id: c.id, sku: "E", qty: 6)
+    CartsApi.addLine(id: c.id, sku: "E", qty: 5)
+    CartsApi.bumpLine(id: c.id, sku: "E", qty: 6)
     let bumped = CartsApi.getCartById(id: c.id)
     expect(bumped.lines.length).toBe(2)
-    CartsApi.keepOnlyCart(id: c.id, sku: "B")
+    CartsApi.keepOnly(id: c.id, sku: "B")
     let kept = CartsApi.getCartById(id: c.id)
     expect(kept.lines.length).toBe(1)
     expect(kept.lines.first().sku).toBe("B")
     expect(kept.lines.first().notes.length).toBe(1)
 
     // Value-object collection.
-    CartsApi.addChargeCart(id: c.id, label: "x")
-    CartsApi.addChargeCart(id: c.id, label: "y")
-    CartsApi.dropChargeCart(id: c.id, label: "x")
+    CartsApi.addCharge(id: c.id, label: "x")
+    CartsApi.addCharge(id: c.id, label: "y")
+    CartsApi.dropCharge(id: c.id, label: "x")
     let charged = CartsApi.getCartById(id: c.id)
     expect(charged.charges.length).toBe(1)
     expect(charged.charges.first().label).toBe("y")
@@ -149,9 +149,9 @@ system ContainedPartRemoval {
     // Reference collection (join rows).
     let t1 = CartsApi.createTag(name: "t1")
     let t2 = CartsApi.createTag(name: "t2")
-    CartsApi.addTagCart(id: c.id, t: t1.id)
-    CartsApi.addTagCart(id: c.id, t: t2.id)
-    CartsApi.dropTagCart(id: c.id, t: t1.id)
+    CartsApi.addTag(id: c.id, t: t1.id)
+    CartsApi.addTag(id: c.id, t: t2.id)
+    CartsApi.dropTag(id: c.id, t: t1.id)
     let tagged = CartsApi.getCartById(id: c.id)
     expect(tagged.tags.length).toBe(1)
 

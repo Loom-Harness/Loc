@@ -171,6 +171,11 @@ describe("a row bound outside the tenant block that writes it", () => {
     ["removed", "for j in js { with currentTenant = c { Jobs.remove(j) } }", ["j"]],
     ["looped over inside it", "with currentTenant = c { for j in js { j.close() } }", ["j"]],
     [
+      "read before a loop over the tenants",
+      "for o in Org.all() { with currentTenant = o.id { for j in js { j.close() } } }",
+      ["j"],
+    ],
+    [
       "narrowed inside it",
       "let x = Job.find(ByCode(c)) with currentTenant = c { if let j = x { j.close() } }",
       ["j"],

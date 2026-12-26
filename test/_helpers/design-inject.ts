@@ -4,6 +4,10 @@
 // deployable that states one, else the first `platform: web` deployable gains
 // the clause.
 // A backend's `design:` (the LiveView host's pack) is never touched.
+// A pack that is frozen refuses `pages(of: …)`, so a ui it now renders gets the
+// `scaffold(…)` form (`frozenPages`).
+
+import { frozenPages } from "./live-pages.js";
 
 function blockEnd(src: string, open: number): number {
   let depth = 0;
@@ -16,6 +20,10 @@ function blockEnd(src: string, open: number): number {
 
 /** `src` with its web frontend's `design:` set to `"<qualified>"`. */
 export function injectDesign(src: string, qualified: string): string {
+  return frozenPages(withDesign(src, qualified));
+}
+
+function withDesign(src: string, qualified: string): string {
   const slot = /(\bdesign:\s*)(?:"[^"]*"|\w+)/;
   const heads = [...src.matchAll(/\bdeployable\s+(\w+)\s*\{/g)];
   for (const head of heads) {

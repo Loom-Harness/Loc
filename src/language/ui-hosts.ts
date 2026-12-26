@@ -1,4 +1,6 @@
-// The deployables a ui is hosted by, found by name: macros ask before linking.
+// Where a ui is hosted, and whether its pages call apis there.  Read by the
+// scaffold macros, which run before linking, and by the check that refuses the
+// old page macros.
 
 import { AstUtils } from "langium";
 import { hostReadsThroughApis } from "../platform/reads-through-apis.js";

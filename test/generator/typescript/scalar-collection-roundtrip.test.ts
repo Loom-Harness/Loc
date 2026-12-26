@@ -61,11 +61,9 @@ describe("scalar-collection columns round-trip on drizzle", () => {
 
     // WRITE: the symmetric stringification — a `numeric` column takes strings,
     // exactly as the scalar money field beside it does.
-    expect(repo).toContain(
-      "prices: cart.prices.map((value) => value.toFixed(4, Decimal.ROUND_HALF_EVEN))",
-    );
-    expect(repo).toContain("rates: cart.rates.map((value) => String(value))");
-    expect(repo).toContain("one: cart.one.toFixed(4, Decimal.ROUND_HALF_EVEN)");
+    expect(repo).toContain("prices: cart.prices.map((value) => storedMoney(value))");
+    expect(repo).toContain("rates: cart.rates.map((value) => storedDecimal(value))");
+    expect(repo).toContain("one: storedMoney(cart.one)");
     expect(repo).toContain("counts: cart.counts,");
   });
 });

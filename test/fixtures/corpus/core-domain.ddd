@@ -86,7 +86,7 @@ system CoreShop {
 
   test e2e "core domain: create, add line, place, read, update" against d {
     let o = OrdersApi.createOrder(code: "CD1", status: Draft, total: { amount: 10.00, currency: "USD" })
-    OrdersApi.addLineOrder(id: o.id, sku: "S1", qty: 2)
+    OrdersApi.addLine(id: o.id, sku: "S1", qty: 2)
     OrdersApi.placeOrder(id: o.id)
     let read = OrdersApi.getOrderById(id: o.id)
     expect(read.status).toBe(Placed)
@@ -94,7 +94,7 @@ system CoreShop {
     let updated = OrdersApi.getOrderById(id: o.id)
     expect(updated.code).toBe("CD2")
     // A value-object function called from an operation body.
-    OrdersApi.addTipOrder(id: o.id, tip: { amount: 3.00, currency: "USD" })
+    OrdersApi.addTip(id: o.id, tip: { amount: 3.00, currency: "USD" })
     expect(OrdersApi.getOrderById(id: o.id).total.amount).toBe(15.00)
 
     // The LIST and DELETE routes.  Both are derived on all five backends

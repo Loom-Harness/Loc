@@ -20,7 +20,7 @@ system Shop {
     }
   }
   api SalesApi has routes(of: Sales)
-  ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { }
+  ui Web has pages(of: [SalesApi]), home { }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000 }

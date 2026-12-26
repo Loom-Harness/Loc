@@ -37,6 +37,10 @@ export interface ParentFirstSaves {
    *  early save or a `with` block made needless, and what it changed after a
    *  `with` block that saves the same row. */
   readonly remaining: readonly SaveEntry[];
+  /** Those of `before` and `remaining` that save a created row again only because a
+   *  domain service was handed it since its last save: no statement of the body has
+   *  changed it.  A target whose services cannot change a row has nothing to save. */
+  readonly handedOnly: ReadonlySet<SaveEntry>;
 }
 
 /** True when `st` or anything nested in it saves rows of its own. */
@@ -96,7 +100,7 @@ export function parentFirstSaves(
 ): ParentFirstSaves {
   const creates = body.some((st) => st.kind === "factory-let");
   if (!creates && !body.some((st) => savedByWith(st).length > 0)) {
-    return { before: new Map(), remaining: saves };
+    return { before: new Map(), handedOnly: new Set(), remaining: saves };
   }
   const before = new Map<number, SaveEntry[]>();
   const bySave = new Map(saves.map((s) => [s.name, s]));
@@ -104,33 +108,41 @@ export function parentFirstSaves(
   const names = new Set([...bySave.keys(), ...byWith.keys()]);
   const created = new Set<string>();
   const hoisted = new Set<string>();
-  /** Created or changed since its last save. */
+  /** Created or changed since its last save, or handed to a service, which may have
+   *  changed it. */
   const unsaved = new Set<string>();
+  /** Of `unsaved`, those a statement of the body created or changed. */
+  const written = new Set<string>();
+  const handedOnly = new Set<SaveEntry>();
   body.forEach((st, i) => {
     const early = [...parentsReadBy(st, body.slice(0, i), hoisted, bySave), ...savedByWith(st)];
     for (const entry of early) {
       if (!unsaved.delete(entry.name)) continue;
+      if (!written.delete(entry.name)) handedOnly.add(entry);
       hoisted.add(entry.name);
       before.set(i, [...(before.get(i) ?? []), entry]);
     }
     if (st.kind === "factory-let") {
       created.add(st.name);
       unsaved.add(st.name);
+      written.add(st.name);
     }
     for (const name of names) {
-      if (leavesUnsaved(name, st) || (created.has(name) && passedToService(name, st))) {
+      if (leavesUnsaved(name, st)) {
+        unsaved.add(name);
+        written.add(name);
+      } else if (created.has(name) && passedToService(name, st)) {
         unsaved.add(name);
       }
     }
   });
   const placed = (name: string): boolean => hoisted.has(name) || byWith.has(name);
-  return {
-    before,
-    remaining: [
-      ...saves.filter((s) => !placed(s.name) || unsaved.has(s.name)),
-      ...[...byWith.values()].filter((e) => !bySave.has(e.name) && unsaved.has(e.name)),
-    ],
-  };
+  const remaining = [
+    ...saves.filter((s) => !placed(s.name) || unsaved.has(s.name)),
+    ...[...byWith.values()].filter((e) => !bySave.has(e.name) && unsaved.has(e.name)),
+  ];
+  for (const e of remaining) if (placed(e.name) && !written.has(e.name)) handedOnly.add(e);
+  return { before, handedOnly, remaining };
 }
 
 /** The aggregates `ahead` creates that `st` reads while saving rows of its own,

@@ -51,5 +51,11 @@
         }
       }
     ]
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "a `null` compared against: lowering types the literal `string`, the pass `never?`"
+    }
   }
 }
