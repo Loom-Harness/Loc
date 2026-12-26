@@ -35,9 +35,11 @@
         "n": 1,
         "ok": true,
         "pay": "9.0000",
+        "raised": false,
         "rate": 1.5,
         "tags": [],
         "tier": "Gold",
+        "top": "2.5000",
         "who": "<uuid>"
       }
     },
@@ -58,9 +60,11 @@
         "n": 1,
         "ok": true,
         "pay": null,
+        "raised": false,
         "rate": 1.5,
         "tags": [],
         "tier": "Gold",
+        "top": "2.5000",
         "who": "<uuid>"
       }
     },
@@ -83,9 +87,11 @@
             "n": 1,
             "ok": true,
             "pay": null,
+            "raised": false,
             "rate": 1.5,
             "tags": [],
             "tier": "Gold",
+            "top": "2.5000",
             "who": "<uuid>"
           }
         ],
@@ -114,9 +120,11 @@
             "n": 1,
             "ok": true,
             "pay": null,
+            "raised": false,
             "rate": 1.5,
             "tags": [],
             "tier": "Gold",
+            "top": "2.5000",
             "who": "<uuid>"
           }
         ],
@@ -188,14 +196,41 @@
         "n": 2,
         "ok": true,
         "pay": null,
+        "raised": true,
         "rate": 1.5,
         "tags": [],
         "tier": "Gold",
+        "top": "3.0000",
         "who": "<uuid>"
       }
     },
     {
       "seq": 11,
+      "method": "GET",
+      "path": "/api/projections/overview/{id}",
+      "status": 200,
+      "body": {
+        "at": "<timestamp>",
+        "home": {
+          "fee": "3.0000",
+          "rate": 0.25,
+          "since": "<timestamp>",
+          "street": "Side"
+        },
+        "moved": true,
+        "n": 2,
+        "ok": true,
+        "pay": null,
+        "raised": true,
+        "rate": 1.5,
+        "tags": [],
+        "tier": "Gold",
+        "top": "3.0000",
+        "who": "<uuid>"
+      }
+    },
+    {
+      "seq": 12,
       "method": "GET",
       "path": "/api/employees",
       "status": 200,
@@ -220,14 +255,14 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "DELETE",
       "path": "/api/employees/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 13,
+      "seq": 14,
       "method": "GET",
       "path": "/api/employees/{id}",
       "status": 404,
@@ -244,7 +279,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 15,
       "method": "GET",
       "path": "/api/projections/overview",
       "status": 200,
@@ -262,9 +297,11 @@
             "n": 2,
             "ok": true,
             "pay": null,
+            "raised": true,
             "rate": 1.5,
             "tags": [],
             "tier": "Gold",
+            "top": "3.0000",
             "who": "<uuid>"
           }
         ],
@@ -275,7 +312,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 16,
       "method": "PATCH",
       "path": "/api/employees",
       "status": 405,
@@ -289,7 +326,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -303,7 +340,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "POST",
       "path": "/api/employees",
       "status": 400,
@@ -317,7 +354,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 19,
       "method": "GET",
       "path": "/api/projections/overview/{id}",
       "status": 404,
@@ -331,30 +368,13 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
         "role": "admin"
-      }
-    },
-    {
-      "seq": 20,
-      "method": "POST",
-      "path": "/api/employees/{id}/place",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Employee {id} not found",
-        "instance": "/api/employees/{id}/place",
-        "params": {
-          "type": "Staff.Employee"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
       }
     },
     {
@@ -376,6 +396,23 @@
     },
     {
       "seq": 22,
+      "method": "POST",
+      "path": "/api/employees/{id}/place",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Employee {id} not found",
+        "instance": "/api/employees/{id}/place",
+        "params": {
+          "type": "Staff.Employee"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
       "method": "POST",
       "path": "/api/employees/{id}/place",
       "status": 404,

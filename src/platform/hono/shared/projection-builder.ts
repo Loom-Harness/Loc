@@ -321,7 +321,10 @@ function tsRowSeed(sd: FoldRowSeed): string {
 
 /** One fold step (`foldSteps`) as TypeScript against the loaded row `state`. */
 /** The fold's render context: a state field read in an expression is the
- *  domain value, decoded from the column representation `toColumn` stores. */
+ *  domain value, decoded from the column representation `toColumn` stores.  An
+ *  optional one is decoded again at every read, so `tsc` cannot carry the model's null
+ *  test (`home != null && home.street …`) from one read to the next: the validator has
+ *  checked it, and `!` says so. */
 function foldContext(p: ProjectionIR, decls?: EnrichedBoundedContextIR): TsRenderContext {
   const types = new Map(p.stateFields.map((f) => [f.name, f.type] as const));
   return {
@@ -330,7 +333,7 @@ function foldContext(p: ProjectionIR, decls?: EnrichedBoundedContextIR): TsRende
       const t = types.get(name);
       // A value object is its leaf columns: the row has no prop of its name.
       if (t && decls && isFlattenedValueObject(t, decls))
-        return hydrateValueObjectColumns(name, t, "state", decls);
+        return `${hydrateValueObjectColumns(name, t, "state", decls)}${t.kind === "optional" ? "!" : ""}`;
       const prim = unwrapOptional(t);
       if (
         prim?.kind === "array" &&
@@ -344,7 +347,7 @@ function foldContext(p: ProjectionIR, decls?: EnrichedBoundedContextIR): TsRende
         return undefined;
       const column = `state.${name}`;
       const value = numericEncode(TS_NUMERIC, prim.name, "repo-read", `${column} ?? 0`);
-      return t?.kind === "optional" ? `(${column} == null ? null : ${value})` : value;
+      return t?.kind === "optional" ? `(${column} == null ? null : ${value})!` : value;
     },
   };
 }
