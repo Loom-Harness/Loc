@@ -431,6 +431,11 @@ export const messages = {
     `one: \`aggregate ${p.name} has crud { … }\`, or an explicit \`destroy { }\` member on ` +
     `\`${p.name}\`.  (\`of:\` names the aggregate TYPE, never a record instance or a lambda ` +
     `binding — the record comes from the page's \`:id\` route param.)`,
+  "loom.datagrid-paged-read": (p: { read: unknown }) =>
+    `\`${p.read}\` answers one page of rows and its route takes no \`page\` and \`pageSize\` query ` +
+    `parameters, so this \`DataGrid\` could never load the rest: it would sort and filter the first ` +
+    `page as if it were all.  Let the route take both, or show the rows in a paged \`Table\` ` +
+    `(\`serverPaged: true\`, \`totalPages: rows.totalPages\`).`,
   "loom.datagrid-selection-not-state": (p: { where: unknown; where2: unknown; label: unknown }) =>
     `DataGrid 'selection:' must name a \`string[]\` field declared in this ` +
     `${p.where2}'s \`state { }\` block, but ${p.label} ` +

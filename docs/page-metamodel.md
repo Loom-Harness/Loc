@@ -1174,7 +1174,9 @@ contract*.
 > the `rows:` it was handed. On React, a `QueryView` over an api's list read
 > (`SalesApi.listOrders()`) whose rows go to a `DataGrid` therefore reads every
 > page of the list, 500 rows a request, and shows the grid when the last page
-> has answered; a page that fails is the view's `error:`. A read that passes a
+> has answered; a page that fails is the view's `error:`. A paged handler's read
+> is walked the same way; one whose route takes no `page` and `pageSize` query
+> parameter is refused (`loom.datagrid-paged-read`). A read that passes a
 > page (`listOrders(page: p, pageSize: 50)`) or a `paged: true` view asks for
 > that page, and the grid works within it. The frozen frontends hand the grid the
 > first page of the list.
