@@ -10,6 +10,10 @@ system AnonymousListenerTenancy {
     context Directory has handlers {
       aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.isSystem }
+      // The listeners enter this tenant, so the registry holds it.
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+      }
       aggregate Request is optimisticallyConcurrent {
         org: string
         who: string
@@ -59,10 +63,10 @@ system AnonymousListenerTenancy {
   }
 
   test e2e "a public booking reaches its tenant through both listeners" against d {
-    DeskApi.createRequest(org: "acme", who: "ann")
-    as { id: "ann", tenantId: "acme", role: "clerk" }
+    DeskApi.createRequest(org: "00000000-0000-4000-8000-0000000000a1", who: "ann")
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(DeskApi.listEntries(sortKey: "who", sortDir: "asc").total).toBe(1)
-    as { id: "alice", tenantId: "acme", role: "clerk" }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let mine = DeskApi.listBookings(sortKey: "who", sortDir: "asc")
     expect(mine.items.where(b => b.who == "queued ann").count).toBe(1)
     expect(mine.items.where(b => b.who == "inline ann").count).toBe(1)
@@ -71,7 +75,7 @@ system AnonymousListenerTenancy {
   }
 
   test e2e "no caller writes an entry or an organisation: only the system does" against d {
-    as { id: "bo", tenantId: "acme", role: "clerk" }
+    as { id: "bo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(DeskApi.createEntry(who: "manual")).toThrow(403)
     expect(DeskApi.createOrg(name: "manual")).toThrow(403)
     expect(DeskApi.updateOrg(id: "00000000-0000-4000-8000-0000000000a1", name: "renamed")).toThrow(403)
