@@ -17,7 +17,7 @@ system S {
       state { n: int = 0 }
       derived doubled: int = n * 2
       action bump() { n := n + step }
-      body: Stack { Text { string(doubled) }, Button(label: "+", onClick: bump) }
+      body: Stack { Text { string(doubled) }, Button { label: "+", onClick: bump } }
     }
     page Home { route: "/" body: Stack { TierBadge(score: 95), Tally(step: 2) } }
   }

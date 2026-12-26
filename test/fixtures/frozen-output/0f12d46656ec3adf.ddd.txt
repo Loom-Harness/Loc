@@ -16,7 +16,7 @@
       page Landing {
         route: "/"
         state { pageNum: int = 1, sortKey: string = "", sortDir: string = "asc" }
-        body: QueryView { of: Doc.all(pageNum, 20, sortKey, sortDir), paged: true, data: docs => Table { rows: docs.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: docs.totalPages, testid: "tbl-x", Column("Name", d => d.name) } }
+        body: QueryView { of: Doc.all(pageNum, 20, sortKey, sortDir), paged: true, data: docs => Table { rows: docs.items, page: pageNum, sortKey: sortKey, sortDir: sortDir, serverPaged: true, totalPages: docs.totalPages, testid: "tbl-x", Column { "Name", d => d.name } } }
       }
     }
     storage loomDb { type: postgres }

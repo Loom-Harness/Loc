@@ -11,7 +11,7 @@ system Docs {
   ui App {
     page Detail { route: "/docs/:id"
       body: QueryView { of: DocsApi.Doc.byId(id), single: true,
-        data: d => Stack { FileLink(d.blob) } } }
+        data: d => Stack { FileLink { d.blob } } } }
   }
   deployable api { platform: node contexts: [Files] dataSources: [filesState, fileBlobs] serves: DocsApi port: 3000 }
   deployable app { platform: flutter targets: api ui: App { DocsApi: api } port: 3006 }

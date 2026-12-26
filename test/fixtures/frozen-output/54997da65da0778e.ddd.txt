@@ -14,7 +14,7 @@ system Shop {
       body: Stack {
         QueryView { of: ShopApi.Product.all,
           loading: Text { "…" }, error: Text { "e" }, empty: Text { "none" },
-          data: rows => Table(Column("Name", p => p.name), Column("Extra", p => Text { viaId }), rows: rows) },
+          paged: true, data: rows => Table { Column { "Name", p => p.name }, Column { "Extra", p => Text { viaId } }, rows: rows.items } },
         Tabs { Tab { "One", Text { viaId } } },
         Card { Text { viaId } }
       }

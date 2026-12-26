@@ -13,7 +13,7 @@ system Shop {
     page Home(id: Order id) {
       route: "/:id"
       
-      body: QueryView { of: SalesApi.Order.byId(id), single: true, data: o => Stack { Heading { "Orders" }, ProvenanceInfo(of: o, field: "total") } }
+      body: QueryView { of: SalesApi.Order.byId(id), single: true, data: o => Stack { Heading { "Orders" }, ProvenanceInfo { of: o, field: "total" } } }
     }
   }
   deployable app {
