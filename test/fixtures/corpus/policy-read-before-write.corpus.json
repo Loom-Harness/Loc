@@ -175,6 +175,24 @@
         }
       },
       {
+        "label": "task can_bump \u2014 the read gate refuses the visitor",
+        "seed": {
+          "path": "/api/tasks",
+          "body": {
+            "name": "LADDER-task",
+            "hits": 0
+          }
+        },
+        "method": "GET",
+        "path": "/api/tasks/{id}/can_bump",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "otherTenant": 404,
+          "authorized": 200
+        }
+      },
+      {
         "label": "task update \u2014 the read gate first",
         "seed": {
           "path": "/api/tasks",
