@@ -77,7 +77,7 @@ system Desk {
       }
 
       policy {
-        read Order requires currentUser.role == clerk || currentUser.role == manager
+        read Order requires currentUser.role == clerk || currentUser.role == manager || currentUser.role == janitor
         allow local on Order
         allow write own on Order when currentUser.role == manager
         allow share on Order when currentUser.role == manager

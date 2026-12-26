@@ -34,7 +34,7 @@ export const messages = {
     gate: unknown;
   }) =>
     `'${p.entry}' runs a block as '${p.principal}', and a gate in it can never admit that one: ` +
-    `\`requires ${p.gate}\`.  '${p.principal}' holds the role '${p.role}' and that role's grants, and no other claim, ` +
+    `\`${p.gate}\`.  '${p.principal}' holds the role '${p.role}' and that role's grants, and no other claim, ` +
     `so every run would answer 403.  Admit '${p.role}' in the gate, grant the role the permission it asks for, ` +
     `or run the block as a principal whose role passes it.`,
   "loom.role-service-principal#duplicate": (p: { name: unknown }) =>

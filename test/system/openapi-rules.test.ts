@@ -124,6 +124,9 @@ const GATE_WAIVERS: Record<string, string> = {
   "inheritance-read-gates: GET /api/vehicles": "#6864",
   "inheritance-read-gates: GET /api/vehicles/{id}": "#6864",
   "read-gates: GET /api/orders/{id}/can_reopen": "#6863",
+  // The gate is judged for the service principal the handler's block runs as, so it is
+  // no rule of the caller's; a refusal in the block would still answer 403.
+  "service-principal: POST /api/orders/sweep-as-janitor": "with currentUser = Janitor",
 };
 
 describe("403 in every corpus document", () => {

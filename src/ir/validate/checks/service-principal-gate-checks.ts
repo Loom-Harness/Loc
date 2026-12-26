@@ -82,7 +82,8 @@ export function validateServicePrincipalGates(
           entry: entryName(b),
           principal: service,
           role: p.role,
-          gate: gate.source.replace(/^requires\s+/, ""),
+          // A policy line is quoted whole, and it says `requires` itself.
+          gate: /\brequires\b/.test(gate.source) ? gate.source : `requires ${gate.source}`,
         }),
         source: `${ctx.name}/${entryName(b)}`,
         origin: at.origin ?? ctx.origin,
