@@ -45,7 +45,7 @@ import { TS_NUMERIC } from "./numeric-codec.js";
 import { inWork, raiseLine } from "./open-repository.js";
 import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
-import { ownList } from "./render-expr.js";
+import { ownValue } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import { storedRowRead } from "./repository-find-builder.js";
 import {
@@ -633,7 +633,7 @@ function projectValueEntries(
     const dec = el.kind === "primitive" && el.name === "decimal";
     if (!money && !dec) {
       const list: TypeIR = optional ? { kind: "optional", inner: t } : t;
-      return [{ fieldName, expr: readOnly ? ownList(valueExpr, list) : valueExpr }];
+      return [{ fieldName, expr: readOnly ? ownValue(valueExpr, list) : valueExpr }];
     }
     const mapped = `${valueExpr}.map((__v) => ${numericEncode(TS_NUMERIC, money ? "money" : "decimal", "repo-write", "__v")})`;
     return [{ fieldName, expr: optional ? `${valueExpr} === null ? null : ${mapped}` : mapped }];

@@ -21,7 +21,9 @@ import { tsLineageValue } from "./codec-spelling.js";
 import { authModule, obsModule } from "./layout.js";
 import { tsProvSibling } from "./prov-names.js";
 import {
-  ownListOf,
+  datesOf,
+  holdsDates,
+  ownValueOf,
   renderTsExpr,
   renderTsExprWithMarks,
   renderTsType,
@@ -252,7 +254,7 @@ function tsStmtTarget(
       `${INDENT}const ${escapeTsIdent(s.name)} = ${rx(s.expr)};`,
 
     assign: (s, ix) => {
-      const base = `${INDENT}${renderPath(s.target)} = ${ownListOf(rx(s.value), s.value, s.targetType)};`;
+      const base = `${INDENT}${renderPath(s.target)} = ${ownValueOf(rx(s.value), s.value, s.targetType)};`;
       // NOTE the wrap ORDER: node puts `value_computed` OUTSIDE the provenance
       // capture; .NET / java / python put it inside.  Preserved verbatim — see
       // `withValueComputed`.
@@ -275,7 +277,7 @@ function tsStmtTarget(
       const base =
         s.collection && s.elementType.kind === "id"
           ? `${INDENT}{ const __add = ${rx(s.value)}; if (!${path}.includes(__add)) ${path}.push(__add); }`
-          : `${INDENT}${path}.push(${rx(s.value)});`;
+          : `${INDENT}${path}.push(${holdsDates(s.elementType) ? ownValueOf(rx(s.value), s.value, s.elementType) : rx(s.value)});`;
       return withTrace(base, s.prov, s.target, s.value, emitProvenance, ix.prov);
     },
 
@@ -289,7 +291,12 @@ function tsStmtTarget(
     },
 
     emit: (s) => {
-      const fields = s.fields.map((f) => `${f.name}: ${rx(f.value)}`).join(", ");
+      // The event is stored, and a date the caller sent stays the caller's to change.
+      const field = (value: ExprIR): string => {
+        const dates = datesOf(value);
+        return dates ? ownValueOf(rx(value), value, dates) : rx(value);
+      };
+      const fields = s.fields.map((f) => `${f.name}: ${field(f.value)}`).join(", ");
       const ev = `{ type: ${JSON.stringify(s.eventName)}, ${fields} }`;
       // Event-sourced: record the event and fold it immediately, so the
       // aggregate's in-memory state reflects the transition before the
@@ -383,9 +390,12 @@ function tsStmtTarget(
       // `value`, `none` is the bare unit.  An untagged return (no union) prints
       // the value verbatim.
       // A function's caller may hold what it returns, so a list of the row's is copied.
+      // So is a date, whatever it was read through.
+      const dated = datesOf(s.value);
       const own =
-        s.value.kind === "ref" && s.value.refKind === "this-prop" ? s.value.type : undefined;
-      const v = own ? ownListOf(rx(s.value), s.value, own) : rx(s.value);
+        dated ??
+        (s.value.kind === "ref" && s.value.refKind === "this-prop" ? s.value.type : undefined);
+      const v = own ? ownValueOf(rx(s.value), s.value, own) : rx(s.value);
       const ret = (value: string): string =>
         traceCtx.assertBeforeReturn
           ? `${INDENT}{ const __ret: ${traceCtx.assertReturnType ?? "unknown"} = ${value}; ${traceCtx.assertBeforeReturn}; return __ret; }`

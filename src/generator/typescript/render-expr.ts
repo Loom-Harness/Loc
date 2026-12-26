@@ -177,21 +177,56 @@ const copyOf = (text: string, kind: "list" | "optional"): string => {
     : `((held) => held && [...held])(${text})`;
 };
 
+/** Whether a value of `type` is a date, or a list of them: a JavaScript date can be
+ *  changed in place. */
+export const holdsDates = (type: TypeIR): boolean => {
+  const t = type.kind === "optional" ? type.inner : type;
+  const one = t.kind === "array" ? t.element : t;
+  return one.kind === "primitive" && one.name === "datetime";
+};
+
+/** The type of the dates `e` hands on from where it read them; undefined where it
+ *  computes new ones or holds none. */
+export function datesOf(e: ExprIR): TypeIR | undefined {
+  const value = unparen(e);
+  if (value.kind === "ternary") {
+    const either = datesOf(value.then) ?? datesOf(value.otherwise);
+    // The other branch may be `null`.
+    return either && either.kind !== "optional" ? { kind: "optional", inner: either } : either;
+  }
+  const read =
+    value.kind === "member" ? value.memberType : value.kind === "ref" ? value.type : undefined;
+  return read && holdsDates(read) ? read : undefined;
+}
+
+const copyDates = (text: string, type: TypeIR): string => {
+  if (type.kind !== "optional")
+    return type.kind === "array" ? `${text}.map((at) => new Date(at))` : `new Date(${text})`;
+  return MEMBER_PATH.test(text)
+    ? `(${text} && ${copyDates(text, type.inner)})`
+    : `((held) => held && ${copyDates("held", type.inner)})(${text})`;
+};
+
 /** The value of a field of `type` taken from `text`, which somebody else may hold: a
- *  list is copied, so neither can change the other's. */
-export function ownList(text: string, type: TypeIR): string {
+ *  list or a date is copied, so neither can change the other's. */
+export function ownValue(text: string, type: TypeIR): string {
+  if (holdsDates(type)) return copyDates(text, type);
   const kind = listKind(type);
   return kind === undefined ? text : copyOf(text, kind);
 }
 
-/** `ownList` for the rendered expression `e`, unless its value is a new list already. */
-export function ownListOf(text: string, e: ExprIR, type: TypeIR): string {
+/** `ownValue` for the rendered expression `e`, unless its value is a new one already. */
+export function ownValueOf(text: string, e: ExprIR, type: TypeIR): string {
+  if (holdsDates(type)) {
+    const computed = e.kind === "literal" || e.kind === "binary";
+    return computed ? text : ownValue(text, type);
+  }
   const fresh =
     e.kind === "list" ||
     e.kind === "literal" ||
     (e.kind === "method-call" && e.isCollectionOp) ||
     heldList(e, DEFAULT) !== undefined;
-  return fresh ? text : ownList(text, type);
+  return fresh ? text : ownValue(text, type);
 }
 
 /** The type of a list only its owner may change: a value object's or a part's. */
