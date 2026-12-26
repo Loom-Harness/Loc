@@ -23,7 +23,7 @@
 import { type SortKey, sortKeyOf } from "../../ir/plan/sort-order.js";
 import type { ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { isDescendingSort } from "../../ir/util/collection-op-site.js";
-import { LIST_PLUS_ITEM } from "../../util/collection-ops.js";
+import { COPY_WITH, LIST_PLUS_ITEM } from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { FRONTEND_DECIMAL } from "./js-decimal.js";
 
@@ -40,9 +40,9 @@ export type JsCollectionRenderers = Record<
 >;
 
 /** The rendered receiver as `op`'s arm takes it: bracketed, since most arms read a member
- *  off it; bare for `list + item`, whose arm spreads it. */
+ *  off it; bare for `list + item`, whose arm spreads it, and for a copy, which is passed it. */
 export const collectionReceiver = (op: string, recv: string): string =>
-  op === LIST_PLUS_ITEM ? recv : `(${recv})`;
+  op === LIST_PLUS_ITEM || op === COPY_WITH ? recv : `(${recv})`;
 
 /** The collection-op table with decimal.js's `Decimal` class spelled `decimal`
  *  (the caller's hook, `js-decimal.ts`). */
@@ -122,6 +122,7 @@ export function jsCollectionRenderers(decimal: string): JsCollectionRenderers {
     take: (recv, args) => `${recv}.slice(0, ${args[0]})`,
     skip: (recv, args) => `${recv}.slice(${args[0]})`,
     join: (recv, args) => `${recv}.join(${args[0]})`,
+    [COPY_WITH]: (recv, args) => `(${args[0]})(${recv})`,
     // `list + item`, a new list.  An `X id[]` is a set (D-REFCOLL-SET), so a member it
     // already holds is not added twice, as `+=` does not.
     [LIST_PLUS_ITEM]: (recv, args, e) => {

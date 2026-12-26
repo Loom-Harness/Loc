@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import type { ExprIR } from "../../../src/ir/types/loom-ir.js";
+import { walkExprDeep } from "../../../src/ir/util/walk.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { parseString } from "../../_helpers/parse.js";
 
@@ -70,6 +71,9 @@ describe("x with { … }", () => {
     "let q = Quote { label: t, at: a, price: a.price }  addr := (q with { label: t }).at",
     "precondition other != null  other := other with { street: t }",
     "if other != null { other := other with { street: t } }",
+    "addr := base() with { street: t }",
+    "addr := (n > 0 ? a : addr) with { street: t }",
+    "addr := (other ?? a) with { street: t } with { zip: t }",
     // `==` takes the copy, not the comparison.
     "precondition a == addr with { street: t }  addr := a",
     "if addr with { street: t } == a { addr := a }",
@@ -123,13 +127,6 @@ describe("x with { … }", () => {
     ],
     ["an aggregate", "let z = this with { addr: a }", "loom.copy-not-a-value", "operations"],
     ["text", "quotes += t with { length: 1 }", "loom.copy-not-a-value", "string"],
-    ["a call", "addr := base() with { street: t }", "loom.copy-receiver-call", "let v = base()"],
-    [
-      "a choice",
-      "addr := (n > 0 ? a : addr) with { street: t }",
-      "loom.copy-receiver-call",
-      "let v",
-    ],
   ])("refuses %s", async (_what, op, code, says) => {
     const found = await errors(op);
     expect(found.map((e) => e.code)).toEqual([code]);
@@ -150,13 +147,23 @@ describe("x with { … }", () => {
     ]);
   });
 
+  it("evaluates a computed value once, and builds the copy from it", async () => {
+    const e = await assigned("addr := base() with { street: t } with { zip: t }");
+    if (e.kind !== "method-call") throw new Error(e.kind);
+    const calls: string[] = [];
+    walkExprDeep(e, (x) => {
+      if (x.kind === "call") calls.push(x.name);
+    });
+    expect(calls).toEqual(["base", "Addr"]);
+  });
+
   it.each([
     "dotnet",
     "java",
     "python",
     "elixir",
   ])("is refused on %s, which is frozen", async (p) => {
-    const ir = await lowered("addr := addr with { street: t }", p);
+    const ir = await lowered("addr := base() with { street: t }", p);
     const found = validateLoomModel(ir).filter((d) => d.code === "loom.target-frozen-unsupported");
     expect(found.map((d) => d.message).join()).toContain("`x with { … }`");
   });

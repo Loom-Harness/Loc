@@ -14,7 +14,7 @@
 import { numericOpPlan } from "../../ir/plan/numeric-op.js";
 import type { BinOp, ExprIR, LiteralKind, PrimitiveName } from "../../ir/types/loom-ir.js";
 import { FRONTEND_RENDERED_COLLECTION_OPS } from "../../ir/util/collection-op-site.js";
-import { LIST_PLUS_ITEM } from "../../util/collection-ops.js";
+import { COPY_WITH, LIST_PLUS_ITEM } from "../../util/collection-ops.js";
 import { nullishOperand } from "../_expr/coalesce.js";
 import { tsCodePointLength } from "../_expr/code-point.js";
 import { collectionReceiver, JS_COLLECTION_RENDERERS } from "../_expr/js-collection-ops.js";
@@ -205,9 +205,12 @@ export function renderJsCollectionOp(spec: {
   args: readonly string[];
   call?: Extract<ExprIR, { kind: "method-call" }>;
 }): string | undefined {
-  // `list + item` is no op every frontend renders: the frozen ones refuse it.
-  if (!FRONTEND_RENDERED_COLLECTION_OPS.has(spec.op) && spec.op !== LIST_PLUS_ITEM)
-    return undefined;
+  // `list + item` and a copy are no ops every frontend renders: the frozen ones refuse them.
+  const live = spec.op === LIST_PLUS_ITEM || spec.op === COPY_WITH;
+  if (!FRONTEND_RENDERED_COLLECTION_OPS.has(spec.op) && !live) return undefined;
+  // A state cell may be empty until something sets it, and the value a copy starts from is there
+  // (`loom.nullable-receiver`), which its type does not say.
+  if (spec.op === COPY_WITH) return `(${spec.args[0]})((${spec.recv})!)`;
   const render = JS_COLLECTION_RENDERERS[spec.op];
   return render?.(collectionReceiver(spec.op, spec.recv), [...spec.args], spec.call);
 }

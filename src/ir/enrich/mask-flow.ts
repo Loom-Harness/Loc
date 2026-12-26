@@ -28,7 +28,7 @@
 // Every switch is exhaustive: a new expression or statement kind does not
 // compile until it says how a label passes through it.
 
-import { LIST_PLUS_ITEM } from "../../util/collection-ops.js";
+import { COPY_WITH, LIST_PLUS_ITEM } from "../../util/collection-ops.js";
 import type {
   ApplyIR,
   DomainServiceOperationIR,
@@ -548,7 +548,8 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       );
       if (e.isCollectionOp) {
         const by = mixed(args).own;
-        if (e.member === "map" && args[0]) return plus(args[0], receiver.own);
+        if ((e.member === "map" || e.member === COPY_WITH) && args[0])
+          return plus(args[0], receiver.own);
         const answer = KEEPS_ELEMENTS.has(e.member)
           ? plus(receiver, by)
           : { own: union(whole(receiver), by) };

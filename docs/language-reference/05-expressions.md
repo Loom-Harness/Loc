@@ -557,7 +557,7 @@ this._addr = new Addr(this._addr.street, this._addr.zip, [...this._addr.tags], n
 
 It binds as tightly as a member access, so `a == b with { … }` changes `b`. The block statement [`with currentTenant = x { … }`](../tenancy.md) puts a name after `with` and is never read as this form.
 
-- `x` is a name, a path (`order.addr`), or a value built where it stands. A call or a choice is refused (`loom.copy-receiver-call`): give it a name with `let` first.
+- `x` is any expression, and it is evaluated once: `base() with { street: s }`, `(n > 0 ? a : b) with { street: s }`. A choice goes in parentheses, because `with` binds tighter.
 - `x` must be there: on an `Addr?`, test it for null first (`loom.nullable-receiver`).
 - An aggregate or a contained part has an identity and can't be copied (`loom.copy-not-a-value`). An aggregate changes through its operations.
 - A name the type doesn't have, a value of another type, and a field named twice are errors (`loom.unknown-construction-field`, `loom.construction-field-type`, `loom.copy-duplicate-field`).

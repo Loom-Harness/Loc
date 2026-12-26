@@ -104,6 +104,10 @@ export const COLLECTION_OP_SIGNATURES: ReadonlyArray<CollectionOpSignature> = [
  *  catalogue above, because the language has no method spelling for it. */
 export const LIST_PLUS_ITEM = "plusItem";
 
+/** The IR's name for `x with { … }` over an `x` that is computed: the lambda, the copy of
+ *  its parameter, applied to `x`, which is evaluated once.  No op of a list either. */
+export const COPY_WITH = "copyWith";
+
 const BY_NAME = new Map(COLLECTION_OP_SIGNATURES.map((o) => [o.name, o]));
 
 export function isCollectionOp(name: string): boolean {

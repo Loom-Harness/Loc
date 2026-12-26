@@ -29,6 +29,7 @@ import {
   collectionOpOnBinding,
   collectionOpSite,
   FRONTEND_RENDERED_COLLECTION_OPS,
+  isCopyWith,
   isListPlusItem,
   pagedEnvelopeLambdaParam,
   rowSetLambdaParam,
@@ -150,7 +151,8 @@ function unsupportedCollectionOp(
   const site = collectionOpSite(e, rowSetBindings);
   if (site === undefined) return undefined;
   // A frozen frontend refuses `list + item` as the construct it is (`expr:listPlusItem@body`).
-  if (FRONTEND_RENDERED_COLLECTION_OPS.has(site.op) || isListPlusItem(e)) return undefined;
+  if (FRONTEND_RENDERED_COLLECTION_OPS.has(site.op) || isListPlusItem(e) || isCopyWith(e))
+    return undefined;
   return site.op;
 }
 

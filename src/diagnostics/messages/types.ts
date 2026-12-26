@@ -433,9 +433,6 @@ export const messages = {
   "loom.copy-not-a-value#part": (p: { value: unknown; actual: unknown }) =>
     `'with { … }' makes a changed copy of a value object or a payload record, and '${p.value}' is a contained part ('${p.actual}'), which has an identity: ` +
     `\`${p.actual} { … }\` builds a new part, with a new id.`,
-  "loom.copy-receiver-call": (p: { value: unknown }) =>
-    `'with { … }' reads every field it keeps off '${p.value}', so it takes a name or a path, not an expression to compute. ` +
-    `Give the value a name first: \`let v = ${p.value}\`, then \`v with { … }\`.`,
   "loom.copy-duplicate-field": (p: { name: unknown }) =>
     `'with { … }' names the field '${p.name}' twice, and it can hold one value.`,
   "loom.nullable-receiver#statement": (p: { where: unknown; name: unknown; use: unknown }) =>
