@@ -26,7 +26,7 @@ import {
 } from "../_expr/checked-int.js";
 import { nullishOperand } from "../_expr/coalesce.js";
 import { tsCodePointLength } from "../_expr/code-point.js";
-import { jsCollectionRenderers } from "../_expr/js-collection-ops.js";
+import { collectionReceiver, jsCollectionRenderers } from "../_expr/js-collection-ops.js";
 import { jsIntrinsicRenderers } from "../_expr/js-intrinsics.js";
 import { asRegexLiteral } from "../_expr/regex-literal.js";
 import {
@@ -551,7 +551,7 @@ function renderMethodCall(
   ctx: TsRenderContext,
 ): string {
   if (e.isCollectionOp) {
-    return renderCollectionOp(`(${recv})`, e.member, args, e, ctx);
+    return renderCollectionOp(collectionReceiver(e.member, recv), e.member, args, e, ctx);
   }
   // `string.matches(literal)` lowers as a method-call so the wire-
   // boundary single-field detector can absorb it as a `regex` pattern.

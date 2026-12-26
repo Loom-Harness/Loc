@@ -39,6 +39,11 @@ export type JsCollectionRenderers = Record<
   (recv: string, args: string[], e?: Extract<ExprIR, { kind: "method-call" }>) => string
 >;
 
+/** The rendered receiver as `op`'s arm takes it: bracketed, since most arms read a member
+ *  off it; bare for `list + item`, whose arm spreads it. */
+export const collectionReceiver = (op: string, recv: string): string =>
+  op === LIST_PLUS_ITEM ? recv : `(${recv})`;
+
 /** The collection-op table with decimal.js's `Decimal` class spelled `decimal`
  *  (the caller's hook, `js-decimal.ts`). */
 export function jsCollectionRenderers(decimal: string): JsCollectionRenderers {
@@ -120,8 +125,7 @@ export function jsCollectionRenderers(decimal: string): JsCollectionRenderers {
     // `list + item`, a new list.  An `X id[]` is a set (D-REFCOLL-SET), so a member it
     // already holds is not added twice, as `+=` does not.
     [LIST_PLUS_ITEM]: (recv, args, e) => {
-      const list = recv.replace(/^\(([\w$.]+)\)$/, "$1");
-      const longer = `[...${list}, ${args[0]}]`;
+      const longer = `[...${recv}, ${args[0]}]`;
       return receiverElement(e)?.kind === "id" ? `[...new Set(${longer})]` : longer;
     },
     // min/max return the PROJECTED value, empty → null.  Uniform comparator-
