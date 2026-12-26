@@ -1,4 +1,5 @@
 import type { RepoOp } from "../../util/repository-contract.js";
+import type { Written } from "../util/written-name.js";
 import type { Bypassing, LoadPlanIR, SortTermIR } from "./context.js";
 import type {
   ExprIR,
@@ -27,7 +28,7 @@ export type IfLetOp =
  *  error variant — never at the body's exit, and never in an error arm.  Like
  *  a `match` arm's `isError`, error-ness is resolved where the error
  *  declarations are in scope (lowering), so it is carried here. */
-export interface CallResultBindingIR {
+export interface CallResultBindingIR extends Written {
   name: string;
   type: TypeIR;
   errorVariants: string[];
@@ -442,4 +443,5 @@ export type WorkflowStmtIR = (
       targetType: TypeIR;
     }
 ) &
-  Sourced;
+  Sourced &
+  Written;

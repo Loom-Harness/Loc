@@ -54,6 +54,7 @@ import type {
 import { eachContextBody } from "../../util/bodies.js";
 import { type AggregateOpResolver, aggregateOpResolver } from "../../util/domain-service-tier.js";
 import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../../util/walk.js";
+import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignRepositoryOwners } from "./shared.js";
 
@@ -429,7 +430,7 @@ function checkNoAggregateChange(
       if (e.kind !== "method-call") return;
       const t = e.receiverType?.kind === "optional" ? e.receiverType.inner : e.receiverType;
       if (t?.kind !== "entity" || !resolveAggOp(t.name, e.member)) return;
-      const call = `${e.receiver.kind === "ref" ? e.receiver.name : t.name}.${e.member}`;
+      const call = `${e.receiver.kind === "ref" ? writtenName(e.receiver) : t.name}.${e.member}`;
       if (flagged.has(call)) return;
       flagged.add(call);
       diags.push({

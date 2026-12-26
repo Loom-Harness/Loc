@@ -129,6 +129,12 @@ system BlockBindings {
         return n.marks
       }
 
+      // A loop's variable hides the parameter the loop is read by.
+      commandHandler Param(t: string): int {
+        for t in Note.all(Texted(t), page: { offset: 0, limit: 10 }) { t.mark(1) }
+        return 1
+      }
+
       // The variable of an arm, and the answer of a call on the narrowed row.
       commandHandler Answered(t: string, by: int): int {
         let v = 1
@@ -166,6 +172,7 @@ system BlockBindings {
     route POST "/ahead" -> Desk.Ahead
     route POST "/behind" -> Desk.Behind
     route POST "/answered" -> Desk.Answered
+    route POST "/param" -> Desk.Param
   }
   storage pg { type: postgres }
   resource directoryState { for: Directory, kind: state, use: pg }
@@ -255,6 +262,10 @@ system BlockBindings {
     expect(DeskApi.behind(t: "b")).toBe(5)
     expect(DeskApi.getNoteById(id: b.id).marks).toBe(3)
     expect(DeskApi.listNotes().items.where(x => x.text == "behind" && x.marks == 5).count).toBe(1)
+
+    expect(DeskApi.param(t: "a")).toBe(1)
+    expect(DeskApi.getNoteById(id: a.id).marks).toBe(3)
+    expect(DeskApi.getNoteById(id: b.id).marks).toBe(3)
 
     // The call's change is kept where it answered a value, and dropped where it failed.
     expect(DeskApi.answered(t: "b", by: 2)).toBe(1)

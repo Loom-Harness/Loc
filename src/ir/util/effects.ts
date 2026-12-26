@@ -159,6 +159,7 @@ function collectStmtEffects(st: WorkflowStmtIR, scope: readonly EffectScopeIR[],
         target: {
           kind: "aggregate",
           name: st.target,
+          ...(st.written === undefined ? {} : { written: st.written }),
           aggName: st.aggName,
           op: st.op,
           ...(st.result && isGuardedCall(st) ? { result: st.result.name } : {}),

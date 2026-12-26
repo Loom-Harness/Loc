@@ -42,6 +42,7 @@ import { allContexts } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { contextView } from "../../util/tenancy-view.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 interface Body {
@@ -317,7 +318,7 @@ function checkSend(
       message: diagMessage("loom.workflow-send-handler#start-no-result", {
         owner,
         record: record$,
-        name: result.name,
+        name: writtenName(result),
         workflow: start.workflow.name,
       }),
     });
@@ -330,7 +331,7 @@ function checkSend(
       message: diagMessage("loom.workflow-send-handler#no-result", {
         owner,
         record: record$,
-        name: result.name,
+        name: writtenName(result),
         handler: only.handler.name,
       }),
     });
@@ -343,7 +344,7 @@ function checkSend(
       message: diagMessage("loom.workflow-send-result-unmatched", {
         owner,
         record: record$,
-        name: result.name,
+        name: writtenName(result),
         errors: result.errorVariants.map((v) => `'${v}'`).join(", "),
       }),
     });

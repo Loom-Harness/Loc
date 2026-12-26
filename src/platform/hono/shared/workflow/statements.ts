@@ -273,11 +273,11 @@ export function honoWorkflowStmtTarget(
     const org = renderArg(guard.org);
     // A block that names the row's own tenant holds by construction.
     return guard.rows.flatMap((row) => {
-      const local = DOMAIN_NAMES.ts.binding(row);
+      const local = DOMAIN_NAMES.ts.binding(row.name);
       if (org === `${local}.${TENANT_ROW_FIELD}`) return [];
       return [
         `${indent}if (String(${local}.${TENANT_ROW_FIELD}) !== String(${org})) throw new ${T.ForbiddenError}(${JSON.stringify(
-          `Forbidden: '${row}' belongs to another tenant than the block that writes it`,
+          `Forbidden: '${row.written}' belongs to another tenant than the block that writes it`,
         )});`,
       ];
     });

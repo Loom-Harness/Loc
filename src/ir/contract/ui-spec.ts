@@ -109,6 +109,8 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
   id: { origin: drop },
   ref: {
     name: keep,
+    // Only a workflow or handler body names a binding apart.
+    written: drop,
     type: typeRule,
     refKind: keep,
     enumName: keep,
@@ -237,6 +239,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       record<VariantArm>("VariantArm", {
         varType: typeRule,
         binding: keep,
+        written: drop,
         value: expr,
         isError: keep,
         ok: keep,
@@ -308,6 +311,7 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
       record<VariantStmtArm>("VariantStmtArm", {
         varType: typeRule,
         binding: keep,
+        written: drop,
         body: stmts,
         isError: keep,
         ok: keep,

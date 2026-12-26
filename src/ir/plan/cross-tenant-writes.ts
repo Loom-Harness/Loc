@@ -18,6 +18,7 @@ import type {
 } from "../types/loom-ir.js";
 import { hasTenantOwned, TENANT_OWNED_CAPABILITY } from "../util/tenant-stance.js";
 import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtChildren } from "../util/walk.js";
+import { writtenName } from "../util/written-name.js";
 
 export type CrossTenantCtx = Pick<
   BoundedContextIR,
@@ -25,10 +26,16 @@ export type CrossTenantCtx = Pick<
 >;
 
 /** One write to a row read across tenants. */
+/** The binding that holds a row: its IR name, and the author's for a message. */
+export interface RowBinding {
+  readonly name: string;
+  readonly written: string;
+}
+
 export interface CrossTenantWrite {
   /** The binding that holds the row.  Absent when the write names the row by an
    *  expression (`remove(js.first)`): no binding is there to check. */
-  readonly row?: string;
+  readonly row?: RowBinding;
   /** What the statement does, for a message: `Job.close()`, `remove(j)`. */
   readonly what: string;
 }
@@ -40,7 +47,7 @@ export interface CrossTenantWritePlan {
   /** Writes inside a block, by statement: the rows that must be of `tenant`. */
   readonly guarded: ReadonlyMap<
     WorkflowStmtIR,
-    { readonly org: ExprIR; readonly rows: readonly string[] }
+    { readonly org: ExprIR; readonly rows: readonly RowBinding[] }
   >;
   /** Every name the body binds to a row of any tenant. */
   readonly rows: ReadonlySet<string>;
@@ -227,12 +234,19 @@ const STMT: {
   "op-call": (s, w) => {
     const across = w.rows.has(s.target);
     bindResult(w, s.result, across);
-    return across ? [{ row: s.target, what: `${s.aggName}.${s.op}()` }] : [];
+    return across
+      ? [{ row: { name: s.target, written: writtenName(s) }, what: `${s.aggName}.${s.op}()` }]
+      : [];
   },
   "repo-delete": (s, w) => {
     if (!carries(w.ctx, s.entity, w.rows)) return [];
     return s.entity.kind === "ref"
-      ? [{ row: s.entity.name, what: `remove(${s.entity.name})` }]
+      ? [
+          {
+            row: { name: s.entity.name, written: writtenName(s.entity) },
+            what: `remove(${writtenName(s.entity)})`,
+          },
+        ]
       : [{ what: "remove(…)" }];
   },
   // A service changes nothing, and a bare call drops what it gives back.
@@ -264,7 +278,7 @@ export function crossTenantWrites(
   ctx: CrossTenantCtx,
 ): CrossTenantWritePlan {
   const outside: CrossTenantWrite[] = [];
-  const guarded = new Map<WorkflowStmtIR, { org: ExprIR; rows: string[] }>();
+  const guarded = new Map<WorkflowStmtIR, { org: ExprIR; rows: RowBinding[] }>();
   const rows = new Set<string>();
   const visit = (s: WorkflowStmtIR, org: ExprIR | undefined, scope: Walk): void => {
     const body = nested(scope);
@@ -273,7 +287,7 @@ export function crossTenantWrites(
       scope,
       body,
     );
-    const named: string[] = [];
+    const named: RowBinding[] = [];
     for (const w of writes) {
       if (org === undefined || w.row === undefined) outside.push(w);
       else named.push(w.row);

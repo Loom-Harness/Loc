@@ -31,6 +31,7 @@ import {
   commandCreateEntryResult,
   commandCreateResult,
 } from "../../util/workflow-command-route.js";
+import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 export interface CallResultSite {
@@ -42,7 +43,7 @@ export interface CallResultSite {
 type GuardedCall = Extract<WorkflowStmtIR, { kind: "op-call" }>;
 
 export function callText(st: GuardedCall): string {
-  return `${st.target}.${st.op}`;
+  return `${writtenName(st)}.${st.op}`;
 }
 
 /** Check every guarded call of one body.  `effects` is the body's effect list
@@ -75,7 +76,7 @@ export function checkGuardedCallResults(
         code: "loom.workflow-mutation-result-unmatched",
         message: diagMessage("loom.workflow-mutation-result-unmatched", {
           owner: site.owner,
-          name,
+          name: writtenName(result),
           call: call$,
           errors: result.errorVariants.map((v) => `'${v}'`).join(", "),
         }),
@@ -99,7 +100,7 @@ export function checkGuardedCallResults(
           code: "loom.workflow-mutation-result-unmatched",
           message: diagMessage("loom.workflow-mutation-result-unmatched#mixed-else", {
             owner: site.owner,
-            name,
+            name: writtenName(result),
             call: call$,
             successes: successes.map((v) => `'${v}'`).join(", "),
             errors: errors.map((v) => `'${v}'`).join(", "),
@@ -133,9 +134,9 @@ export function checkGuardedCallResults(
         code: "loom.workflow-mutation-result-unmatched",
         message: diagMessage("loom.workflow-mutation-result-unmatched#also-mutated", {
           owner: site.owner,
-          name,
+          name: writtenName(result),
           call: call$,
-          target,
+          target: target === call.target ? writtenName(call) : target,
         }),
         source: site.source,
         origin: call.origin ?? site.origin,

@@ -19,6 +19,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { BoundedContextIR, TypeIR, WorkflowIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** An `if let` the lowerer could match to no optional read nor optional
@@ -61,12 +62,15 @@ function checkBody(
         scope.delete(st.name);
         break;
       case "op-call":
-        if (scope.has(st.target)) report(st.target, `.${st.op}()`);
+        if (scope.has(st.target)) report(writtenName(st), `.${st.op}()`);
         bindResult(st.result);
         break;
       case "repo-delete":
         if (st.entity.kind === "ref" && scope.has(st.entity.name)) {
-          report(st.entity.name, `${st.repoName}.delete(${st.entity.name})`);
+          {
+            const row = writtenName(st.entity);
+            report(row, `${st.repoName}.delete(${row})`);
+          }
         }
         break;
       case "for-each": {

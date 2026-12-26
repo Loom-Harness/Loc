@@ -42,6 +42,7 @@
     "explicitHandler POST /api/ahead": "tenancyProvenByFixture",
     "explicitHandler POST /api/behind": "tenancyProvenByFixture",
     "explicitHandler POST /api/answered": "tenancyProvenByFixture",
+    "explicitHandler POST /api/param": "tenancyProvenByFixture",
     "explicitHandler GET /api/notes/{id}": "tenancyProvenByFixture",
     "explicitHandler POST /api/notes/{id}/mark": "tenancyProvenByFixture",
     "explicitHandler POST /api/notes/{id}/try_mark": "tenancyProvenByFixture",

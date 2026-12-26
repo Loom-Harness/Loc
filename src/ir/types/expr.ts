@@ -98,6 +98,9 @@ export type ExprIR =
         kind: "ref";
         name: string;
         type?: TypeIR;
+        /** The author's name for the binding, where the IR's is another
+         *  (`util/written-name.ts`). */
+        written?: string;
       } & RefTarget)
     | {
         kind: "member";
@@ -491,6 +494,8 @@ export interface VariantSubject {
 
 /** One variant arm's binding — shared by every variant-match arm. */
 export interface VariantArmBinding {
+  /** `binding` as the author wrote it, where the IR's is another. */
+  written?: string;
   /** The name the narrowed variant value is bound to; absent when the arm
    *  binds nothing (`V => …`). */
   binding?: string;

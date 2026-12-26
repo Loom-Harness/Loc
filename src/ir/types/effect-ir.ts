@@ -51,6 +51,8 @@ export type MutateTargetIR =
   | {
       kind: "aggregate";
       name: string;
+      /** The author's name for the row, where `name` is another (`Written`). */
+      written?: string;
       aggName: string;
       op: string;
       /** The local a call's error-carrying result is bound to

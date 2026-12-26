@@ -67,6 +67,7 @@ import type {
 } from "../types/loom-ir.js";
 import type { ApiOperationIR } from "../util/api-surface.js";
 import type { RouteOperation } from "../util/route-operations.js";
+import type { Written } from "../util/written-name.js";
 
 /** Synthetic entity name used to type the `currentUser` magic
  *  identifier.  Member access on the user shape resolves through
@@ -138,6 +139,8 @@ export interface Env {
        *  (`body-names.ts`).  The entry is held under both names, so a lookup
        *  by a lowered ref's name finds it too. */
       irName?: string;
+      /** The source name of a local that has an `irName`. */
+      written?: string;
       /** True when this local holds a repository union-find result — an
        *  absence-shaped runtime value (bare aggregate-or-absent, never the
        *  tagged wire; payloads.md §Union finds).  Read by the variant-match
@@ -307,12 +310,19 @@ export function withLocal(
   };
   const irName = opts?.irName;
   if (irName && irName !== name) {
-    next.set(irName, local);
-    next.set(name, { ...local, irName });
+    next.set(irName, { ...local, written: name });
+    next.set(name, { ...local, irName, written: name });
   } else {
     next.set(name, local);
   }
   return { ...env, locals: next };
+}
+
+/** The written name to carry beside the IR name of the binding `name` names, where the
+ *  two differ (`Written`). */
+export function writtenOf(env: Env, name: string): Written {
+  const written = env.locals.get(name)?.written;
+  return written === undefined ? {} : { written };
 }
 
 /** The IR name of the binding the source calls `name`. */

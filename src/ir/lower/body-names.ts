@@ -11,7 +11,7 @@
 // loops, or of two arms of a `match`.  So does a loop or arm variable that hides a
 // parameter: a parameter is no row a body saves, and the block's own scope holds it.
 
-import { type AstNode, AstUtils } from "langium";
+import { type AstNode, AstUtils, isReference } from "langium";
 import {
   isForStmt,
   isIfLetStmt,
@@ -51,15 +51,19 @@ function nestedLists(s: Statement): NestedList[] {
   return [];
 }
 
-/** Every identifier the body spells, so a chosen name captures none. */
+/** Every word the body spells, so a chosen name captures none.  Any string a node holds
+ *  counts, whatever its property is called: a new binder in the grammar needs no entry
+ *  here, and a word that is no identifier only rules out a name nobody misses. */
 function spelledNames(body: readonly Statement[]): Set<string> {
   const names = new Set<string>();
+  const take = (v: unknown): void => {
+    if (typeof v === "string") names.add(v);
+    else if (Array.isArray(v)) v.forEach(take);
+    else if (isReference(v)) names.add(v.$refText);
+  };
   for (const s of body) {
     for (const n of [s, ...AstUtils.streamAllContents(s)]) {
-      for (const key of ["name", "var", "binding", "param", "head"]) {
-        const v: unknown = Reflect.get(n, key);
-        if (typeof v === "string") names.add(v);
-      }
+      for (const [key, v] of Object.entries(n)) if (!key.startsWith("$")) take(v);
     }
   }
   return names;

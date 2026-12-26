@@ -15,6 +15,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
+import { writtenName } from "../ir/util/written-name.js";
 import { descriptorFor } from "../platform/metadata.js";
 import { lines } from "../util/code-builder.js";
 
@@ -299,10 +300,13 @@ function workflowSubgraph(ctx: string, wf: WorkflowIR, wi: number): string[] {
   return [`  subgraph wf_${wi}["${label(title)}"]`, `    direction TB`, ...body, `  end`];
 }
 
+const writtenBinding = (a: { binding?: string; written?: string }): string =>
+  a.written ?? a.binding ?? "";
+
 /** `{ A a | B | else }` — the arms of a statement `match`, for a node label. */
 function matchArmLabels(s: Extract<WorkflowStmtIR, { kind: "variant-match" }>): string {
   const arms = s.arms.map((a) =>
-    a.binding ? `${variantTag(a.varType)} ${a.binding}` : variantTag(a.varType),
+    a.binding ? `${variantTag(a.varType)} ${writtenBinding(a)}` : variantTag(a.varType),
   );
   if (s.elseBody) arms.push("else");
   return `{ ${arms.join(" | ")} }`;
@@ -324,45 +328,45 @@ function stepNode(id: string, s: WorkflowStmtIR): StepNode {
     case "emit":
       return { id, decl: `${id}(["${label(`emit ${s.eventName}`)}"])` };
     case "factory-let":
-      return { id, decl: `${id}["${label(`${s.name} = ${s.aggName}.create()`)}"]` };
+      return { id, decl: `${id}["${label(`${writtenName(s)} = ${s.aggName}.create()`)}"]` };
     case "repo-let":
-      return { id, decl: `${id}["${label(`${s.name} = ${s.repoName}.${s.method}()`)}"]` };
+      return { id, decl: `${id}["${label(`${writtenName(s)} = ${s.repoName}.${s.method}()`)}"]` };
     case "repo-run":
       return {
         id,
-        decl: `${id}["${label(`${s.name} = ${s.repoName}.run(${s.retrievalName})`)}"]`,
+        decl: `${id}["${label(`${writtenName(s)} = ${s.repoName}.run(${s.retrievalName})`)}"]`,
       };
     case "history-let":
-      return { id, decl: `${id}["${label(`${s.name} = ${s.repoName}.history()`)}"]` };
+      return { id, decl: `${id}["${label(`${writtenName(s)} = ${s.repoName}.history()`)}"]` };
     case "event-stream-let":
-      return { id, decl: `${id}["${label(`${s.name} = ${s.repoName}.events()`)}"]` };
+      return { id, decl: `${id}["${label(`${writtenName(s)} = ${s.repoName}.events()`)}"]` };
     case "instance-let":
       return {
         id,
-        decl: `${id}["${label(`${s.name} = ${s.workflowName}.${s.read.op === "all" ? "instances" : "instance"}()`)}"]`,
+        decl: `${id}["${label(`${writtenName(s)} = ${s.workflowName}.${s.read.op === "all" ? "instances" : "instance"}()`)}"]`,
       };
     case "projection-let":
       return {
         id,
-        decl: `${id}["${label(`${s.name} = ${s.projectionName}.${s.read.op === "all" ? "all" : "get"}()`)}"]`,
+        decl: `${id}["${label(`${writtenName(s)} = ${s.projectionName}.${s.read.op === "all" ? "all" : "get"}()`)}"]`,
       };
     case "for-each":
-      return { id, decl: `${id}["${label(`for ${s.var} in ...`)}"]` };
+      return { id, decl: `${id}["${label(`for ${writtenName(s)} in ...`)}"]` };
     case "if-let":
       return {
         id,
-        decl: `${id}{"${label(`if let ${s.var} = ${s.repoName}.find(${s.synthCriterion.name})`)}"}`,
+        decl: `${id}{"${label(`if let ${writtenName(s)} = ${s.repoName}.find(${s.synthCriterion.name})`)}"}`,
       };
     case "if":
       return { id, decl: `${id}{"${label(`if ${s.source}`)}"}` };
     case "variant-match":
       return { id, decl: `${id}{"${label(`match ${matchArmLabels(s)}`)}"}` };
     case "expr-let":
-      return { id, decl: `${id}["${label(`let ${s.name}`)}"]` };
+      return { id, decl: `${id}["${label(`let ${writtenName(s)}`)}"]` };
     case "assign":
       return { id, decl: `${id}["${label(`${s.target.segments.join(".")} := ...`)}"]` };
     case "op-call":
-      return { id, decl: `${id}["${label(`${s.target}.${s.op}()`)}"]` };
+      return { id, decl: `${id}["${label(`${writtenName(s)}.${s.op}()`)}"]` };
     case "repo-delete":
       return { id, decl: `${id}["${label(`${s.repoName}.delete(${s.aggName})`)}"]` };
     case "resource-call": {
@@ -583,36 +587,39 @@ function sequenceMessages(s: WorkflowStmtIR): SeqLine[] {
     case "emit":
       return [note(`emit ${s.eventName}`)];
     case "factory-let":
-      return [call(s.aggName, "create()"), ret(s.aggName, s.name)];
+      return [call(s.aggName, "create()"), ret(s.aggName, writtenName(s))];
     case "repo-let":
-      return [call(s.repoName, `${s.method}()`), ret(s.repoName, s.name)];
+      return [call(s.repoName, `${s.method}()`), ret(s.repoName, writtenName(s))];
     case "op-call":
       return [call(s.aggName, `${s.op}()`)];
     case "repo-delete":
       return [call(s.repoName, `delete(${s.aggName})`)];
     case "history-let":
-      return [call(s.repoName, "history()"), ret(s.repoName, s.name)];
+      return [call(s.repoName, "history()"), ret(s.repoName, writtenName(s))];
     case "event-stream-let":
-      return [call(s.repoName, "events()"), ret(s.repoName, s.name)];
+      return [call(s.repoName, "events()"), ret(s.repoName, writtenName(s))];
     case "instance-let":
       return [
         call(s.workflowName, s.read.op === "all" ? "instances()" : "instance()"),
-        ret(s.workflowName, s.name),
+        ret(s.workflowName, writtenName(s)),
       ];
     case "projection-let":
       return [
         call(s.projectionName, s.read.op === "all" ? "all()" : "get()"),
-        ret(s.projectionName, s.name),
+        ret(s.projectionName, writtenName(s)),
       ];
     case "repo-run":
-      return [call(s.repoName, `run(${s.retrievalName})`), ret(s.repoName, `${s.name}[]`)];
+      return [call(s.repoName, `run(${s.retrievalName})`), ret(s.repoName, `${writtenName(s)}[]`)];
     case "for-each":
-      return [note(`for ${s.var} in ${s.varAggName}[]`), ...s.body.flatMap(sequenceMessages)];
+      return [
+        note(`for ${writtenName(s)} in ${s.varAggName}[]`),
+        ...s.body.flatMap(sequenceMessages),
+      ];
     case "if-let":
       return [
         call(s.repoName, `find(${s.synthCriterion.name})`),
-        ret(s.repoName, `${s.var}?`),
-        note(`if let ${s.var}`),
+        ret(s.repoName, `${writtenName(s)}?`),
+        note(`if let ${writtenName(s)}`),
         ...s.thenBody.flatMap(sequenceMessages),
         ...((s.elseBody ?? []).length > 0
           ? [note("else"), ...(s.elseBody ?? []).flatMap(sequenceMessages)]
@@ -629,7 +636,7 @@ function sequenceMessages(s: WorkflowStmtIR): SeqLine[] {
     case "variant-match":
       return [
         ...s.arms.flatMap((a) => [
-          note(a.binding ? `${variantTag(a.varType)} ${a.binding}` : variantTag(a.varType)),
+          note(a.binding ? `${variantTag(a.varType)} ${writtenBinding(a)}` : variantTag(a.varType)),
           ...a.body.flatMap(sequenceMessages),
         ]),
         ...((s.elseBody ?? []).length > 0
