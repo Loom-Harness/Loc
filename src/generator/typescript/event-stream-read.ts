@@ -36,7 +36,7 @@ import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { readOnlyRow } from "./gates-builder.js";
 import { barrel, eventStreamWireModule, NODE_MODULES } from "./layout.js";
 import { servedArg, servedEventLines, servedParam } from "./read-record.js";
-import { renderTsExpr } from "./render-expr.js";
+import { renderModuleExpr } from "./render-module-expr.js";
 import { canonicalIsoExpr, wireProjectionValue } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";
 
@@ -105,7 +105,7 @@ export function renderEventStreamWire(
     const passes = (name: string): string | undefined => {
       const mask = masks.get(e.name)?.get(name);
       if (!mask) return undefined;
-      const pred = renderTsExpr(mask, { thisName: "this", principalExpr: "currentUser" });
+      const pred = renderModuleExpr(mask, { thisName: "this", principalExpr: "currentUser" });
       return `currentUser !== null && (${pred})`;
     };
     const shown = forApiRead(e.fields);
