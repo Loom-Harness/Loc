@@ -25,7 +25,12 @@ import { ref } from "../../_imports/symbol.js";
 // so consumer-side idempotency markers dedup broker redeliveries.
 
 import { DELIVERY_ENVELOPE } from "../../../ir/plan/delivery.js";
-import type { EventIR, TypeIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
+import type {
+  EnrichedBoundedContextIR,
+  EventIR,
+  TypeIR,
+  ValueObjectIR,
+} from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
@@ -39,6 +44,7 @@ import { decodeField, type WireValueObjectFields } from "../../_channels/wire-co
 import { jsGlobal, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { freshName, TS_RUNTIME } from "../../_symbols/plan.js";
 import { tsEnvelopeInstant } from "../codec-spelling.js";
+import { eventWireEncoders } from "../event-wire.js";
 import { authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { T, TT } from "../ts-symbols.js";
 import { TS_WIRE_DECODE } from "../wire-codec.js";
@@ -88,6 +94,9 @@ export function renderChannelsModule(
   /** The events the deployable streams to browsers
    *  (`channelPlan(...).streamedFromBroker`). */
   streamed: ReadonlySet<string> = new Set(),
+  /** The deployable's merged context: the records and value objects the
+   *  envelope's `data` is encoded through. */
+  ctx?: EnrichedBoundedContextIR,
 ): string {
   const topo = topologyOf(bindings);
   const sharedCarried = carriedEvents
@@ -129,6 +138,15 @@ export function renderChannelsModule(
     .filter((b) => b.retention === "ephemeral" && b.events.some((ev) => captured.has(ev)))
     .map((b) => b.address);
   const carried = carriedEvents.filter((e) => routed.has(e.name));
+  const dataEncoders = ctx
+    ? eventWireEncoders(
+        { ...ctx, valueObjects: [...valueObjects] },
+        carried.map((e) => e.name).sort(),
+        {},
+        carried,
+        "data",
+      )
+    : [];
   // Which domain-type imports the decoders reach for.  Same walk
   // `emit/events.ts` does for the event interfaces themselves — the decoder
   // names the very types those interfaces declare, so the two agree by
@@ -770,6 +788,14 @@ export function renderChannelsModule(
       "): EventEnvelope {",
       `  const { type, ${DELIVERY_ENVELOPE.eventIdKey}, ${DELIVERY_ENVELOPE.destinationKey}: _destination, ${DELIVERY_ENVELOPE.frameKey}: _frame, ...fields } = event;`,
       "  const data: Record<string, unknown> = fields;",
+      ...(dataEncoders.length === 0
+        ? []
+        : [
+            "  // A datetime and a money cross the broker as a REST read spells them.",
+            "  switch (event.type) {",
+            ...dataEncoders,
+            "  }",
+          ]),
       hasKafka
         ? "  const binding = CHANNEL_BINDINGS.find((b) => b.address === address);"
         : '  const context = CHANNEL_BINDINGS.find((b) => b.address === address)?.context ?? "";',

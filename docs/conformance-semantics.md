@@ -1743,14 +1743,14 @@ the conforming backends, and the fix that established it.
   `datetime` in a provenance lineage and inside a channel (CloudEvents)
   envelope or realtime frame. The lineage half is booted by
   `corpus/provenance-money` on every backend. In the envelope, node
-  spells `time` and a realtime frame's `datetime` and `money` as a REST read
-  does (`test/behavioral/realtime-tenant.mjs`), but still serializes a `datetime`
-  in the envelope's `data` with `JSON.stringify` (`.000Z` on a whole second); python
+  spells `time`, and a `datetime` and a `money` in a realtime frame and in the
+  envelope's `data`, as a REST read does
+  (`test/behavioral/realtime-tenant.mjs`, `test/behavioral/mixed-durability.mjs`); python
   spells all three through `iso()`; .NET spells all three through the same wire
   instant (`CanonicalInstant`); java spells all three through
   `javaInstantWire`; elixir spells the envelope `time` and a `datetime` in
   `data` through `<App>.Datetime.wire/1`, and its realtime frame is not yet
-  audited (#3394). None of the envelope is goldened. Elixir's audit and provenance `at` is the same millisecond
+  audited (#3394). The envelope is goldened on no backend. Elixir's audit and provenance `at` is the same millisecond
   `<App>.Datetime` instant (its column is a `datetime`, so `timestamptz`). A deployed
   elixir database created before this rule keeps its `timestamp(0)` columns until
   an operator alters them — see [`migrations.md`](migrations.md).
