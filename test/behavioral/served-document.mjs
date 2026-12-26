@@ -4,16 +4,6 @@
 
 const SUCCESS = /^2\d\d$/;
 
-/** Gaps filed and not fixed yet.  The fix deletes its entry. */
-const KNOWN = [
-  // #8483: an unpaged list, an optional answer or a page of plain records is
-  // served without a schema.  An event stream's page has one.
-  /200\[\]: no type served, \w+ declared$/,
-  /^(?!.*\/events ).* 200: no type served, \w+ declared$/,
-  // … nor has a value-object column of a query-time projection's row.
-  /\/projections\/.* 200\[\]\.\w+: no type served, object declared$/,
-];
-
 /** `schema` with its reference followed. */
 function resolve(schema, doc) {
   let s = schema;
@@ -85,5 +75,5 @@ export function servedDocumentGaps(served, reference) {
       }
     }
   }
-  return out.filter((gap) => !KNOWN.some((known) => known.test(gap)));
+  return out;
 }

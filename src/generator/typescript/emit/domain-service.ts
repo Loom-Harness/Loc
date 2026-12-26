@@ -102,7 +102,7 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
 
   return (
     lines(
-      "// Domain services — stateless pure calculators (domain-services.md).",
+      "// Domain services — stateless pure calculators.",
       "// Auto-generated: do not edit.",
       usesMoney ? 'import Decimal from "decimal.js";' : null,
       tsImportSlot(barrel("ids")),
