@@ -522,6 +522,10 @@ export const messages = {
     `api '${p.name}' declares 'httpStatus ${p.record} -> ${p.code}', a redirect, but route '${p.label}' sends '${p.record}' with no \`header "Location"\` in its reply. A redirect names its target: bind a result field to it (\`reply { url: header "Location" }\`).`,
   "loom.deployable-origin": (p: { name: unknown; origin: unknown }) =>
     `deployable '${p.name}' lists origin "${p.origin}", which is not an origin. Write the scheme and host, and the port if any, with no path: "https://shop.example".`,
+  "loom.api-status-error-code": (p: { name: unknown; record: unknown; code: unknown }) =>
+    `api '${p.name}' answers the error '${p.record}' with ${p.code}. An error's status is from 400 to 599.`,
+  "loom.api-status-duplicate": (p: { api: unknown; record: unknown }) =>
+    `api '${p.api}' has two 'httpStatus ${p.record}' lines, and only the last applies. Remove one.`,
   "loom.api-status-unknown": (p: { name: unknown; record: unknown }) =>
     `api '${p.name}' declares 'httpStatus ${p.record} -> …', but '${p.record}' is neither an error record this api can return nor a record one of its routes sends. Name an 'error' record (or a stdlib error such as NotFound) to set its status, or the command record of a route ('route POST "/x" send Ctx.${p.record}') to declare 201.`,
 
