@@ -651,19 +651,6 @@ system S {
     policy { allow on Org when currentUser.role == support  write Org requires true }
   } }
 }`,
-  // A public page reads `currentUser` with nothing having tested it.
-  "loom.current-user-may-be-absent": `
-system S {
-  user { id: string }
-  auth { enforcement: opt  oidc { issuer: env("I")  clientId: env("C")  audience: env("A") } }
-  subdomain M { context C has handlers { aggregate Order has crud { name: string } } }
-  api A has routes(of: M)
-  ui Web { page Home { route: "/" requires true body: Text { currentUser.id } } }
-  storage primary { type: postgres }
-  resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000, auth: required }
-  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001, auth: ui }
-}`,
   // `signIn()` on a frontend whose deployable declares no `auth: ui`: no sign-in to start.
   "loom.action-sign-in": `
 system S {
@@ -1561,6 +1548,19 @@ system HardDelete {
   storage pg { type: postgres }
   resource st { for: Ledger, kind: state, use: pg }
   deployable d { platform: node, contexts: [Ledger], dataSources: [st], serves: LedgerApi, port: 3000 }
+}`,
+  // A public page reads `currentUser` with nothing having tested it.
+  "loom.current-user-may-be-absent": `
+system S {
+  user { id: string }
+  auth { enforcement: opt  oidc { issuer: env("I")  clientId: env("C")  audience: env("A") } }
+  subdomain M { context C has handlers { aggregate Order has crud { name: string } } }
+  api A has routes(of: M)
+  ui Web { page Home { route: "/" requires true body: Text { currentUser.id } } }
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000, auth: required }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001, auth: ui }
 }`,
   "loom.current-user-needs-auth-ui": `
 system S {
