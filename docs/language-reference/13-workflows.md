@@ -278,7 +278,7 @@ return Ok(result.Value);
 == python
 ```python
 # app/host/workflow_routes.py
-@router.post("/open_account", status_code=200, operation_id="openAccountWorkflow", …)
+@router.post("/open_account", status_code=200, operation_id="startOpenAccount", …)
 async def open_account_workflow(body: OpenAccountRequest, session: SessionDep) -> str:
     …
     account = await send_banking(session, CreateAccount(owner=owner, number=number, balance=0))

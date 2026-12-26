@@ -27,13 +27,13 @@ const ROUTES = [
   {
     node: '"/pay"',
     path: "/api/workflows/pay",
-    id: "payWorkflow",
+    id: "startPay",
     success: "ReceiptOrPaymentDeclinedSuccess",
   },
   {
     node: '"/hold"',
     path: "/api/workflows/hold",
-    id: "holdWorkflow",
+    id: "startHold",
     success: "HoldOrPaymentDeclinedSuccess",
   },
   {

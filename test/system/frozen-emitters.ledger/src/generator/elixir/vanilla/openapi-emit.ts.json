@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "main's derived-operations import move merged with reading audited and field masks through ir/util accessors; same output. The delete-refused built-in is named Referenced, looked up by the new name and spelled so in comments (#8601). On top: main's derived-operations import move merged with reading audited and field masks through ir/util accessors; same output. On top: An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
-  "reviewUntil": "2027-01-24",
-  "hash": "0d61eb06fcfb7da65078717a676d8bcf25f31baa93e7057cb0cfb05802258b5c"
+  "why": "A workflow start's operationId is read from the shared command-bus plan (workflowStartOperation), as the reference contract does; only the name changes.",
+  "reviewUntil": "2027-01-25",
+  "hash": "adf6d83b48ed8efb6b8913b69c11c3ce04a56c7c014188f950ee9e9b3548ef87"
 }

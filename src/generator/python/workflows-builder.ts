@@ -1,4 +1,5 @@
 import { foldTenancyFor } from "../../ir/enrich/fold-tenancy.js";
+import { workflowStartOperation } from "../../ir/plan/command-bus.js";
 import { instanceLadder, ladderPredicates } from "../../ir/plan/gate-ladder.js";
 import {
   bodyIsolation,
@@ -50,7 +51,6 @@ import { workflowParamPayloads } from "../_payload/workflow-param-payloads.js";
 import {
   camelId,
   DOMAIN_NAMES,
-  opWorkflow,
   opWorkflowInstanceById,
   opWorkflowInstances,
   SCHEMA_NAMES,
@@ -450,7 +450,7 @@ function workflowRoute(
         ? responsePyType(result.type, ctx)
         : H.Response;
   const out: string[] = [
-    `@router.post("/${snake(wf.name)}", ${er ? "response_model=None, " : selfResult ? `response_model=${SCHEMA_NAMES.instanceResponse(wf.name)}, ` : ""}status_code=${result ? 200 : 204}, operation_id="${camelId(opWorkflow(wf.name))}"${pyResponsesKwarg(
+    `@router.post("/${snake(wf.name)}", ${er ? "response_model=None, " : selfResult ? `response_model=${SCHEMA_NAMES.instanceResponse(wf.name)}, ` : ""}status_code=${result ? 200 : 204}, operation_id="${camelId(workflowStartOperation(wf))}"${pyResponsesKwarg(
       workflowRouteErrorStatuses(wf, ctx),
       er && result?.type.kind === "union" ? { variants: result.type.variants, ctx } : undefined,
     )})`,

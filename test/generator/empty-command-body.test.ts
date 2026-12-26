@@ -200,7 +200,7 @@ describe("RS-39 — an empty request body is `{}`; a parameterless command's bod
     expect(block("closeOrder")).not.toContain("request_body: ");
     expect(parser).toContain('{"POST", ["api", "orders", :_, "close"]}');
     expect(block("renameOrder")).toContain("required: true");
-    expect(block("housekeepingWorkflow")).toContain("required: false");
+    expect(block("startHousekeeping")).toContain("required: false");
   });
 });
 

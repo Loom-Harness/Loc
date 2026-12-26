@@ -1,3 +1,4 @@
+import { workflowStartOperation } from "../../../ir/plan/command-bus.js";
 import { routeStatusResolver, workflowRouteErrorStatuses } from "../../../ir/plan/index.js";
 import type { EnrichedBoundedContextIR, WireField, WorkflowIR } from "../../../ir/types/loom-ir.js";
 import { workflowEmitsCommandRoute } from "../../../ir/types/loom-ir.js";
@@ -15,7 +16,7 @@ import {
   opUnionResponses,
   type UnionMember,
 } from "../../_payload/union-wire.js";
-import { camelId, opWorkflow } from "../../_symbols/plan.js";
+import { camelId } from "../../_symbols/plan.js";
 import { projectTypesImport, webPkg } from "../layout.js";
 import { wireJavaType } from "./wire.js";
 
@@ -376,7 +377,7 @@ export function javaWorkflowCommandDoc(
   // The declared non-2xx set is the plan's (`workflowRouteErrorStatuses`).
   const errors = workflowRouteErrorStatuses(wf, ctx);
   return javaRouteDocAnnotations(basePkg, {
-    operationId: camelId(opWorkflow(wf.name)),
+    operationId: camelId(workflowStartOperation(wf)),
     ...(wf.params.length === 0
       ? { requestBodyClass: `${javaContractPkg(basePkg)}.${publishedReqName}` }
       : {}),
