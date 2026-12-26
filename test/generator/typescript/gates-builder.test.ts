@@ -1,3 +1,6 @@
+// The generated gated functions (D-GATED-WRITES): what a handler can write against
+// them, and what they do when they run.
+
 import ts from "typescript";
 import { beforeAll, describe, expect, it } from "vitest";
 import { gateNames } from "../../../src/generator/typescript/gates-builder.js";
@@ -237,6 +240,9 @@ async function run(body: string, sealed = false): Promise<unknown> {
     }).outputText;
     const require = (spec: string): Record<string, unknown> => {
       if (spec === "uuidv7") return { uuidv7: () => String(++ids) };
+      // The acts log and count; the packages behind that are absent here.
+      if (spec.endsWith("/platform/obs/als")) return { requestLog: () => ({ info: () => {} }) };
+      if (spec.endsWith("/platform/obs/metrics")) return { recordDomainOperation: () => {} };
       const to = new URL(`${spec}.ts`, `http://x/${file}`).pathname.slice(1);
       if (to === "desk/seal.repository.ts")
         return {
@@ -275,7 +281,7 @@ const open = (caller: any): any => {
 const as = (role: string): any => open(principalScope({ id: role, role }, null));
 const system: any = open(reactionScope({ id: "", role: "", isSystem: true }, null, "test"));
 const nobodys: any = open(anonymousScope());
-const order = (code = "A"): Promise<any> => orders.newOrder(system, { code });
+const order = (code = "A"): Promise<any> => orders.newOrder(as("agent"), { code });
 const told = async (f: () => unknown) => { try { await f(); return "ran"; } catch (e) { return (e as Error).message.split(":")[0]; } };
 export async function main() {
   const note: any = await notes.newNote(as("agent"), { title: "t", size: 1, tags: ["a"] });
@@ -286,14 +292,14 @@ export async function main() {
 }
 
 describe("the generated functions", () => {
-  it("judge a signed-in caller's create, and let a reaction's through", async () => {
+  it("judge every caller's create, a reaction's included", async () => {
     expect(
       await run(`return [
   await told(() => orders.newOrder(as("agent"), { code: "A" })),
   await told(() => orders.newOrder(as("manager"), { code: "A" })),
   await told(() => orders.newOrder(system, { code: "A" })),
 ];`),
-    ).toEqual(["ran", "Forbidden", "ran"]);
+    ).toEqual(["ran", "Forbidden", "Forbidden"]);
   });
 
   it("judge a create by a caller who is nobody", async () => {

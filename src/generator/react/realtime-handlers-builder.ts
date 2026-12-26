@@ -45,7 +45,7 @@ export function buildRealtimeHandlers(
 
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    "// Live-event handlers (channels.md Part I): each `on <channel>.<Event>`",
+    "// Live-event handlers: each `on <channel>.<Event>`",
     "// declared on the ui renders the arriving event as a toast and/or",
     "// refetches an aggregate's queries.  Renderless; mounted once at the App",
     "// root.  The authorized read stays the gate — event payloads carry no",
@@ -60,7 +60,7 @@ export function buildRealtimeHandlers(
     ...(setup ? [`  ${setup}`] : []),
     // The toast closure (chakra v2's hook-returned `toast`) is reference-
     // stable per provider; subscribing once on mount is the contract.
-    "  // biome-ignore lint/correctness/useExhaustiveDependencies: subscribe once on mount; the pack toast fn is reference-stable",
+    "  // biome-ignore lint/correctness/useExhaustiveDependencies: subscribe once on mount; the toast function is reference-stable",
     "  useEffect(() => {",
     "    return subscribeRealtime((event) => {",
     "      switch (event.type) {",

@@ -2,7 +2,15 @@
 // the wrapped handle is the open transaction only inside `run`, and events wait
 // for `flush`.
 import { describe, expect, it } from "vitest";
-import { atIsolation, declaredIsolation, requestTransaction } from "~/platform/request-transaction";
+import {
+  atIsolation,
+  counted,
+  countsFirst,
+  declaredIsolation,
+  declaresCount,
+  type RequestTransaction,
+  requestTransaction,
+} from "~/platform/request-transaction";
 
 class Handle {
   private readonly name: string;
@@ -24,12 +32,30 @@ function dispatcher(seen: string[], db: Handle) {
   };
 }
 
+/** Run `work` in a transaction whose handle is `tx`, answering what it returned. */
+async function inTx<T>(
+  request: RequestTransaction,
+  tx: object,
+  work: () => Promise<T>,
+  level?: string,
+): Promise<{ value: T; flush: () => Promise<void> }> {
+  let value!: T;
+  const { flush } = await request.run(
+    (route) => route(tx),
+    async () => {
+      value = await work();
+    },
+    { level },
+  );
+  return { value, flush };
+}
+
 describe("the request transaction", () => {
   it("hands the wrapped handle the transaction while one runs, and only then", async () => {
     const request = requestTransaction();
     const db = request.db(new Handle("base"));
     expect(db.who()).toBe("base");
-    const { value } = await request.run(new Handle("tx"), async () => {
+    const { value } = await inTx(request, new Handle("tx"), async () => {
       await Promise.resolve();
       return db.who();
     });
@@ -45,8 +71,8 @@ describe("the request transaction", () => {
       return db.who();
     };
     const [a, b] = await Promise.all([
-      request.run(new Handle("a"), read),
-      request.run(new Handle("b"), read),
+      inTx(request, new Handle("a"), read),
+      inTx(request, new Handle("b"), read),
     ]);
     expect([a.value, b.value]).toEqual(["a", "b"]);
   });
@@ -56,7 +82,7 @@ describe("the request transaction", () => {
     const seen: string[] = [];
     const db = request.db(new Handle("base"));
     const events = request.events(dispatcher(seen, db));
-    const { value, flush } = await request.run(new Handle("tx"), async () => {
+    const { value, flush } = await inTx(request, new Handle("tx"), async () => {
       await events.dispatch("placed");
       // The durable capture is not held: it writes inside the transaction.
       return events.recordDurable();
@@ -98,10 +124,11 @@ describe("the request transaction", () => {
     const db = request.db({ [method]: open });
     const call = (level?: string) =>
       (db[method] as typeof open)("body", level ? { isolationLevel: level } : undefined);
-    await request.run({ [method]: open }, async () => {
+    await inTx(request, { [method]: open }, async () => {
       expect(() => call("serializable")).toThrow(/cannot open inside/);
     });
-    await request.run(
+    await inTx(
+      request,
       { [method]: open },
       async () => {
         expect(call("serializable")).toBe("nested");
@@ -115,5 +142,81 @@ describe("the request transaction", () => {
     // Outside a request transaction the option passes through.
     call("serializable");
     expect(seen[2]).toEqual(["body", { isolationLevel: "serializable" }]);
+  });
+
+  it("opens the transaction of a route that counts only once it has counted", async () => {
+    const request = requestTransaction();
+    const seen: string[] = [];
+    const db = request.db(new Handle("base"));
+    await request.run(
+      async (route) => {
+        seen.push("begin");
+        await route(new Handle("tx"));
+        seen.push("commit");
+      },
+      async () => {
+        await Promise.resolve();
+        await counted(db, async () => {
+          await new Promise((done) => setTimeout(done, 1));
+          seen.push(`count on ${db.who()}`);
+        });
+        seen.push(`write on ${db.who()}`);
+        // A second count, of a nested entry, stays where it is.
+        await counted(db, async () => {
+          seen.push(`count on ${db.who()}`);
+        });
+      },
+      { countsFirst: true },
+    );
+    expect(seen).toEqual(["count on base", "begin", "write on tx", "count on tx", "commit"]);
+  });
+
+  it.each([
+    ["refused by its count", () => Promise.reject(new Error("429"))],
+    ["refused before counting", undefined],
+  ])("still opens a transaction for a route %s", async (_label, count) => {
+    const request = requestTransaction();
+    const seen: string[] = [];
+    const db = request.db(new Handle("base"));
+    await request.run(
+      async (route) => {
+        seen.push("begin");
+        await route(new Handle("tx")).catch((e: Error) => seen.push(e.message));
+      },
+      async () => {
+        if (count) await counted(db, count);
+        else throw new Error("403");
+      },
+      { countsFirst: true },
+    );
+    expect(seen).toEqual(["begin", count ? "429" : "403"]);
+  });
+
+  it("fails the count of a route whose transaction cannot open", async () => {
+    const request = requestTransaction();
+    const db = request.db(new Handle("base"));
+    let failed = "";
+    await expect(
+      request.run(
+        () => Promise.reject(new Error("no connection")),
+        async () => {
+          await counted(db, () => Promise.resolve()).catch((e: Error) => {
+            failed = e.message;
+          });
+        },
+        { countsFirst: true },
+      ),
+    ).rejects.toThrow("no connection");
+    expect(failed).toBe("no connection");
+  });
+
+  it("takes a count as it stands on a handle no request wraps", async () => {
+    let ran = false;
+    await counted(new Handle("base"), async () => {
+      ran = true;
+    });
+    expect(ran).toBe(true);
+    expect(declaresCount([() => undefined, countsFirst])).toBe(true);
+    expect(declaresCount([atIsolation("serializable")])).toBe(false);
   });
 });

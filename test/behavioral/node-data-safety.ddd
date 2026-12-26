@@ -4,6 +4,15 @@
 system NodeDataSafety {
   subdomain Core {
     context Core has handlers {
+      // --- literal-contains-and-optional-ordering ---
+      enum StageKind { Start, Action, Join }
+      aggregate Stage is optimisticallyConcurrent, has crud {
+        kind: StageKind
+        note: string?
+        other: string?
+        derived edge: bool = [Start, Join].contains(kind)
+        derived after: bool = note > other
+      }
       // --- ref-collection-set ---
       aggregate Profile is optimisticallyConcurrent, has crud {
         handle: string
@@ -98,6 +107,14 @@ system NodeDataSafety {
     port: 4000
   }
 
+  test e2e "a literal list asks an enum, and an absent text orders after nothing" against d {
+    let a = CoreApi.createStage(kind: Join, note: "b", other: "a")
+    expect(CoreApi.getStageById(id: a.id).edge).toBe(true)
+    expect(CoreApi.getStageById(id: a.id).after).toBe(true)
+    let b = CoreApi.createStage(kind: Action, note: "b")
+    expect(CoreApi.getStageById(id: b.id).edge).toBe(false)
+    expect(CoreApi.getStageById(id: b.id).after).toBe(false)
+  }
   test e2e "appending a held member leaves the set unchanged" against d {
     let ann = CoreApi.createProfile(handle: "ann")
     let post = CoreApi.createArticle(title: "t", favoritedBy: [])
@@ -168,4 +185,5 @@ language Domain {
   term Flat { plural: Flats }
   term Source { plural: Sources }
   term Last { plural: Lasts }
+  term Stage { plural: Stages }
 }

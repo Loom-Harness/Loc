@@ -23,7 +23,11 @@ workflow fulfillment {
 
 A workflow with no id-shaped state field keeps no instance row, so a command `create` that assigns its state (`workflow Tally { total: int  create(n: int) { total := n } }`) is `loom.workflow-uncorrelated-state-write`, and one that reads it (`precondition total == 0`) is `loom.workflow-uncorrelated-state-read` — declare a correlation field and pass it to the create, or drop the state. A workflow with event consumers but no id-shaped state field is `loom.workflow-correlation-required`; two id-shaped fields is `loom.correlation-field-ambiguous`. An `persistedAs: eventLog` workflow needs exactly one even with no event consumers (only a command `create`), because the correlation field is its event stream's key — both codes apply to it the same way. The correlation field surfaces a read model — each backend emits `GET /api/workflows/<wf>/instances` + `/{id}` returning the instance state (`FulfillmentInstanceResponse { orderId, attempts }`), which clients read to inspect in-flight instances.
 
+Under a tenancy an instance is keyed by (tenant, correlation key), so the same key in two tenants is two instances. An instance carries the operating tenant of the request that started it, or the tenant of the starting event; an event with no tenant starts an instance with none.
+
 ### `requires` on the header — the instance-read gate
+
+The instance list and the by-id read are handlers that `has handlers` writes and `routes(of:)` serves at `GET /workflows/<workflow>/instances` and `…/instances/{id}`; an api that lists no route for them serves neither.
 
 `workflow Name … requires <expr> { … }` guards **those two reads only**, not the commands. It runs before any instance is loaded, so it may reference `currentUser` and constants and nothing else — an instance field or repository call is `loom.workflow-gate-not-current-user`. To gate a *command*, put a `requires` in the `create` body (or on the entry header), where the instance is bound.
 
@@ -38,11 +42,11 @@ workflow fulfillment requires currentUser.role == supervisor {
 ::: tabs backend
 == node
 ```ts
-// host/workflows.ts — GET /api/workflows/fulfillment/instances
+// <api>/routes.ts — route GET "/workflows/fulfillment/instances", listed by routes(of:)
 const currentUser = (c as unknown as { get(k: "currentUser"): User }).get("currentUser");
-if (!(currentUser.role === "supervisor")) throw new ForbiddenError("Forbidden: workflow fulfillment instances");
-const rows = await db.select().from(schema.fulfillments);
-return c.json(rows as unknown as z.infer<typeof FulfillmentInstanceListResponse>, 200);
+if (!((!currentUser.isSystem) && (currentUser.role === "supervisor"))) throw new ForbiddenError("Forbidden: workflow fulfillment instances");
+const result = await readFulfillmentInstancePage(db, query.page, query.pageSize);
+return c.json(result, 200);
 ```
 == dotnet
 ```csharp
@@ -83,6 +87,8 @@ def fulfillment_instances(conn, _params) do
 end
 ```
 ::: end
+
+Under a tenancy the instance reads answer the caller's own tenant's instances first and then apply the header `requires`. An instance with no tenant is readable only when that gate reads token permissions alone. A workflow has no `policy` levels of its own.
 
 ## `create` — starters
 
@@ -851,7 +857,7 @@ Both body forms ship: `= expr` and `{ return … }` emit the same helper on all 
 
 ## `on(e: Event)` — the event reactor
 
-`on(param: Event) [by <expr>] { body }` reacts to a fact dispatched from outside the workflow. Routing keys off the correlation field: the `by` expression must yield the correlation field's id type (`loom.correlation-type-mismatch`), or — if `by` is omitted — the event must carry a field named like the correlation field (`loom.correlation-uninferrable`). A `channel` is **not** required: an `on(e: E)` is itself the subscription, and an in-process handler in the same deployable as the emitter is dispatched whether or not a channel carries the event (**D-PROJECTION-IMPLICIT-SUB**). A `channel` is what makes delivery cross-deployable, and its required `retention:` decides durability: an event carried only by `retention: ephemeral` channels has at-most-once listeners, this one included, and a `work` or `log` channel keeps them durable — so a saga's bus is `work`.
+`on(param: Event) [by <expr>] { body }` reacts to a fact dispatched from outside the workflow. In a stateful workflow every `on` entry names its key with `by`, even where the event has a field named like the correlation field (`loom.correlation-uninferrable`), and the expression yields the correlation field's id type (`loom.correlation-type-mismatch`). A stateless workflow's `on` entries take no `by`. A reaction never `send`s a start command: it `emit`s an event that the other workflow's `create(e: …) by …` takes (`loom.workflow-send-placement`). A `channel` is **not** required: an `on(e: E)` is itself the subscription, and an in-process handler in the same deployable as the emitter is dispatched whether or not a channel carries the event (**D-PROJECTION-IMPLICIT-SUB**). A `channel` is what makes delivery cross-deployable, and its required `retention:` decides durability: an event carried only by `retention: ephemeral` channels has at-most-once listeners, this one included, and a `work` or `log` channel keeps them durable — so a saga's bus is `work`.
 
 ```ddd
 channel sagaBus { carries: [OrderPlaced, PaymentReceived, Settled]  retention: work }
@@ -945,6 +951,14 @@ export function createInProcessDispatcher(db: NodePgDatabase<typeof schema>): Do
 
 The other four backends emit the same load-or-allocate shape over a backend-mapped saga-state row (a Mediator notification handler on .NET, a dispatcher-routed coroutine on Python, a dispatch method on Java, a `Workflows.<Wf>.On<Event>` module on Phoenix); only the Node handler is excerpted here for length. Per-backend shapes: [`../workflow.md`](../workflow.md) §"Generated code".
 
+A reaction reads the event's declared fields and nothing else about the delivery: there is no `EventMeta`.
+
+### Delivery, retries and dead letters
+
+On a durable channel (`retention: work` / `log`) the event is written to the outbox with the change that raised it, and the HTTP reply does not wait for its listeners (a projection fold, a workflow `on`, an event-started `create`). A failing delivery is retried with backoff under one retry policy, which the model does not write, and then its row parks as a dead letter. Delivery is ordered per listener and per `by` key, and a parked row holds back the later rows of that key. Keyless listeners, and different listeners, have no order between them.
+
+A parked delivery is a row of the built-in [`DeadLetter`](10-repositories-and-queries.md#the-built-in-deadletter) aggregate, gated by `policy { read DeadLetter … }` / `write DeadLetter …`. `d.retry()` gives it a fresh attempt budget and the relay delivers it as its original origin; `d.discard()` drops it, and the rows it held back are delivered. A tenant sees only its own dead letters; the delivery of an event with no tenant belongs to none.
+
 ## Stateless reactions
 
 A workflow that declares **no state field** keeps no instance: nothing to correlate, nothing to persist, nothing to read back. Its `on(e: Event)` handlers are *stateless reactions* — each event runs the body once, in its own transaction, with no `by`, no `create` starter, no state table, no instance reads and no command route. Statelessness is derived from the absent fields; there is no keyword.
@@ -1002,11 +1016,10 @@ A `timerSource` is system-scope — the clock twin of `channelSource`: it fires 
 
 ```ddd
 context Orders {
-  event SweepTick { sweep: Sweep id, at: datetime }   // the tick: a fact carrying the fire time
+  event SweepTick { at: datetime }                    // the tick: the fire time and nothing else
   channel Ticks { carries: SweepTick  retention: ephemeral }
   workflow sweepRun {
-    sweep: Sweep id
-    create(t: SweepTick) by t.sweep { … }             // ordinary event-triggered starter
+    on(t: SweepTick) { … }                            // keyless reaction
   }
 }
 
@@ -1018,7 +1031,7 @@ Gates (`src/language/validators/timer.ts` for the cadence, `src/ir/validate/chec
 | Code | Raised when |
 |---|---|
 | `loom.timer-cadence` | both `cron:` and `every:`, neither, a malformed cron, an `every:` under the 1000 ms floor, or an `every:` that is cleanly cron-expressible (`every: 5m` → *write `cron: "*/5 * * * *"`*). `every:` is for what cron can't say: sub-minute, or non-dividing (`7m`, `90m`). |
-| `loom.timer-event-shape` | the `for:` event is also emitted by domain logic (**error** — a tick must be infrastructure-emitted only), or it has no `at: datetime` field (**warning** — the reactor can't read the fire time). |
+| `loom.timer-event-shape` | the `for:` event is also emitted by domain logic (**error** — a tick must be infrastructure-emitted only), declares a field other than `at: datetime` (**error** — a tick is listened to without a key), or has no `at: datetime` field (**warning** — the reactor can't read the fire time). |
 | `loom.timer-needs-state` | the owning deployable's platform binds no relational state, or no database-backed deployable owns the event's context. Single-fire across replicas needs a Postgres-backed ledger. |
 | `loom.timer-source-unbound` | no workflow reacts to the event (**warning**) — the timer fires into the void. |
 | `loom.removed-timer-clause` | an `in:` or `overlap:` clause is written: a timer has neither, and a `cron:` is read in UTC |
@@ -1045,7 +1058,7 @@ The `cron:` runners, per backend:
 const queue = "timer_nightly";
 await boss.createQueue(queue);
 await boss.work(queue, async () => {
-  await events.dispatch({ type: "SweepTick", order: Ids.newOrderId(), at: new Date() });
+  await events.dispatch({ type: "SweepTick", at: new Date() });
   baseLogger.info({ event: "timer_fired", timer: "nightly" });
 });
 await boss.schedule(queue, "0 2 * * *", {}, { retryLimit: 3, retryBackoff: true });
@@ -1056,7 +1069,7 @@ await boss.schedule(queue, "0 2 * * *", {}, { retryLimit: 3, retryBackoff: true 
 public async Task ExecuteAsync()
 {
     try {
-        await _events.DispatchAsync(new SweepTick(SweepId.New(), DateTime.UtcNow), CancellationToken.None);
+        await _events.DispatchAsync(new SweepTick(DateTime.UtcNow), CancellationToken.None);
         _log.LogInformation("{Event} timer={Timer}", "timer_fired", "sweep");
     } catch (Exception ex) {
         _log.LogError(ex, "{Event} timer={Timer} error={Error}", "timer_emit_failed", "sweep", ex.Message);
@@ -1071,7 +1084,7 @@ public async Task ExecuteAsync()
 @timer_app.task(queueing_lock="timer:sweep", retry=RetryStrategy(max_attempts=3, exponential_wait=2))
 async def _timer_sweep(timestamp: int) -> None:
     async with session_factory() as session, session.begin():
-        await make_dispatcher(session).dispatch(SweepTick(sweep=new_sweep_id(), at=datetime.now(UTC)))
+        await make_dispatcher(session).dispatch(SweepTick(at=datetime.now(UTC)))
     log("info", "timer_fired", timer="sweep", boundary=timestamp)
 ```
 == java
@@ -1079,7 +1092,7 @@ async def _timer_sweep(timestamp: int) -> None:
 // SweepTimerJob.java — JobRunr recurring job
 public void execute() {
     try {
-        events.publishEvent(new SweepTick(SweepId.newId(), Instant.now()));
+        events.publishEvent(new SweepTick(Instant.now()));
         StructuredLog.event("timer_fired", "info", "timer", "sweep");
     } catch (RuntimeException err) {
         StructuredLog.event("timer_emit_failed", "error", "timer", "sweep", "error", String.valueOf(err.getMessage()));
@@ -1095,7 +1108,7 @@ use Oban.Worker, queue: :timers, max_attempts: 3,
 
 @impl Oban.Worker
 def perform(%Oban.Job{args: %{"boundary" => _boundary}}) do
-  event = %D.Orders.Events.SweepTick{sweep: UUIDv7.generate(), at: DateTime.utc_now()}
+  event = %D.Orders.Events.SweepTick{at: DateTime.utc_now()}
   D.Orders.Dispatcher.dispatch(event)
   Logger.info("timer_fired", event: "timer_fired", timer: @timer_name)
   :ok
@@ -1220,6 +1233,12 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
 ## Rate limits
 
 `rateLimited(n, per: <duration>, by: <key>)` in the header of a `commandHandler`, `queryHandler` or workflow command `create` admits `n` calls per window for one value of `by:`, and answers 429 with `Retry-After` past it. It comes after the `requires` gates. A hand-written (`extern`) handler takes it too: the generated wrapper counts.
+
+The order of an entry is: the gates that read only the request, then the count in its own statement, then the body's transaction. So on `platform: node`:
+
+- a repeat of an `Idempotency-Key` answers the stored result and is not counted again;
+- a request that such a gate refuses is not counted;
+- a request that fails after its count (a 5xx, a rolled-back body) keeps the count.
 
 ```ddd
 commandHandler ImportOrders(cmd: Import)
@@ -1385,6 +1404,14 @@ public void archiveOrder(ArchiveOrderRequest request) {
 ::: end
 
 The dev `docker-compose` gains a sidecar per object-store / queue / smtp-mailer storage (MinIO for `s3`, `rabbitmq`, **Mailpit** for `smtp`); deployables with no such resource are byte-identical. See [`../resources.md`](../resources.md) for the kind × verb × backend matrix and interface selection.
+
+A `queryHandler` may read through a resource but not change one: an effect verb, or a port `effect`, there is the error `loom.effect-in-query`. The `loom.effect-in-transaction` hint fires in a `create` and an `on` block as in a command handler. A port is called the same way as a resource verb ([Externs](21-externs.md#port-and-adapter)).
+
+`<queue>.stats()` answers `{ depth, consumers }`, and `policy { read <resource> requires … }` gates it and the other read verbs; a gated resource is read from a handler only ([`../resources.md`](../resources.md#reading-a-queues-counters-and-a-stores-keys)).
+
+A raw `api` verb (`get` / `post` over a `storage restApi`) sends and receives JSON, appends its path to the base URL, and fails the body on any non-2xx answer. A mail the mailer refuses or cannot deliver answers 502 `problem.upstream-failed`.
+
+A typed call (`resource … { kind: api, use: <Api> }`) is tried again on a network error, a 5xx or a 429, up to five attempts with the same request; any other 4xx is final. In a workflow `create` or `on` block a mutating typed call also carries an `Idempotency-Key` effect key, `<base>:<resource>.<operation>:<position>`, so a repeat of the body sends the same keys in the same order. The base is made from the message's id and the handler in an event-started block; in a command `create` from the request's `Idempotency-Key`, its caller and the workflow, or a fresh id when the request has none. A call that fails for good fails the body: the transaction rolls back, and a reaction's delivery is retried, then dead-letters.
 
 ## Reaching a workflow from elsewhere
 

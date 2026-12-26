@@ -171,7 +171,7 @@ system Storybook {
   }
 
   // Hono backend — runs in the playground's runtime worker.
-  ui WebApp has scaffold(subdomains: [Stories], api: [StoriesApi]) {
+  ui WebApp has pages(of: [StoriesApi]), home {
   }
 
   storage primary { type: postgres }

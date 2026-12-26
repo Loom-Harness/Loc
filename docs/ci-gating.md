@@ -1296,15 +1296,16 @@ from the Actions API, n=20 successful runs per leg:
 | leg | job median | job p95 | job max | was | now |
 |---|---:|---:|---:|---:|---:|
 | `behavioral-e2e` (node) | 14m09s | 15m49s | 17m41s | 20m | **25m** |
-| `behavioral-e2e-python` | 16m12s | 24m06s | 24m48s | 25m | **40m** |
+| `behavioral-e2e-python` | 16m12s | 24m06s | 24m48s | 25m | **60m** |
 | `behavioral-e2e-java` | 36m48s | 51m06s | 51m06s | 55m | **80m** |
 | `behavioral-e2e-dotnet` | 21m24s | 39m30s | 39m36s | 40m | **90m** |
 | `behavioral-e2e-dapper` | 26m48s | 34m18s | 34m36s | 35m | **90m** |
 | `behavioral-e2e-mikroorm` | 33m42s | 43m30s | 43m30s | 45m | **70m** |
 | `behavioral-e2e-elixir` | 23m02s | 28m02s | 28m38s | 30m | **45m** |
 
-The python run that hit the cap was at least 15m long, and 15m × 1.5 rounds to
-the same 25m.
+The python cap is the owner's 60m.  Its row's p95 predates runs that a 40m cap cut
+off (two of four on 2026-12-25), so the leg sits in the ratchet's owner-set list
+until enough runs finish to measure one.
 
 ### The 2026-11-02 re-measure (superseded)
 

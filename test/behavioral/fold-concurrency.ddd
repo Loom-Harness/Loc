@@ -22,7 +22,7 @@ system FoldConcurrency {
       event Sent { order: Order id }
       channel Durable { carries: Kept  delivery: queue  retention: work }
       channel Live { carries: [Packed, Paid, Sent]  delivery: broadcast  retention: ephemeral }
-      projection Board keyed by order {
+      projection Overview keyed by order {
         order: Order id
         kept: int
         packed: money
@@ -84,7 +84,7 @@ system FoldConcurrency {
 
 language Domain {
   term Order { plural: Orders }
-  term Board { plural: Boards }
+  term Overview { plural: Overviews }
   term Tally { plural: Tallies }
   term Ledger { plural: Ledgers }
   term Visit { plural: Visits }

@@ -43,8 +43,9 @@ import {
   tsServiceOpFn,
   tsServiceSiblingScope,
 } from "../../_symbols/plan.js";
+import { readOnlyRow } from "../gates-builder.js";
 import { aggregateModule, barrel, NODE_MODULES } from "../layout.js";
-import { renderTsType, type TsRenderContext } from "../render-expr.js";
+import { renderTsType, rowsOf, type TsRenderContext } from "../render-expr.js";
 import { MODULE_TYPES } from "../render-module-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
 import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
@@ -57,7 +58,7 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
 
   return (
     lines(
-      "// Domain services — stateless pure calculators (domain-services.md).",
+      "// Domain services — stateless pure calculators.",
       "// Auto-generated: do not edit.",
       tsImportSlot("decimal.js"),
       tsImportSlot(barrel("ids")),
@@ -79,6 +80,7 @@ function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
     ...MODULE_TYPES,
     freeCall: tsServiceSiblingScope(ctx.domainServices, svc),
     queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
+    readOnlyRows: rowsOf(ctx),
   };
   return lines(
     ...svc.operations.map((op) => renderOperation(svc, op, fnName(op), ctx, scope)),
@@ -89,11 +91,15 @@ function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
   );
 }
 
-/** A type a service names: an aggregate or a part comes from its aggregate's
- *  module, a value object or an enum from the context's barrel. */
+/** A type in a service's signature.  A service changes no row, so an aggregate is
+ *  the read-only one: a body hands over the row it loaded or changed as it is.
+ *  A part comes from its aggregate's module, a value object or an enum from the
+ *  context's barrel. */
 function serviceType(t: TypeIR, ctx: BoundedContextIR): string {
   return renderTsType(t, (kind, name) => {
     if (kind !== "entity") return refType(tsNamed(barrel("value-objects"), name));
+    const agg = ctx.aggregates.find((a) => a.name === name);
+    if (agg) return readOnlyRow(agg, ctx);
     const owner = ctx.aggregates.find((a) => a.parts.some((p) => p.name === name));
     return refType(tsNamed(aggregateModule(owner?.name ?? name), name));
   });

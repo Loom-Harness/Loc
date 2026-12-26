@@ -44,7 +44,7 @@ system PartValueCollectionDocument {
 
   test e2e "a part's value-object collection round-trips in the document" against d {
     let s = MatchingApi.createRuleSet(name: "s")
-    MatchingApi.addRuleRuleSet(id: s.id, key: "k", attr: "age", min: 18)
+    MatchingApi.addRule(id: s.id, key: "k", attr: "age", min: 18)
     let read = MatchingApi.getRuleSetById(id: s.id)
     expect(read.rules.length).toBe(1)
     expect(read.rules.first().conditions.length).toBe(2)
@@ -52,7 +52,7 @@ system PartValueCollectionDocument {
     expect(read.rules.first().conditions.first().min).toBe(18)
 
     // A second rule re-saves the loaded first one: its conditions survive.
-    MatchingApi.addRuleRuleSet(id: s.id, key: "k2", attr: "income", min: 0)
+    MatchingApi.addRule(id: s.id, key: "k2", attr: "income", min: 0)
     let grown = MatchingApi.getRuleSetById(id: s.id)
     expect(grown.rules.length).toBe(2)
     expect(grown.rules.first().conditions.length).toBe(2)

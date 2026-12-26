@@ -474,7 +474,7 @@ system S {
       workflow buildCart {
         create(base: int, qty: int) {
           let cart: Cart id = send CreateCart { label: "seed", discount: 0, total: 0 }
-          send ApplyTotalCart { id: cart, base: base, qty: qty }
+          send ApplyTotal { id: cart, base: base, qty: qty }
         }
       }
     }

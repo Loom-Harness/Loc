@@ -24,7 +24,7 @@ aggregate Order is softDeletable { subject: string }   // gains the field + filt
 ship **built in** (the toolchain prelude, `src/macros/prelude.ts`) — available by
 name with nothing declared.  `sharing` is not a capability: it is a macro that
 tags its host like one (see [Relationship to macros](#relationship-to-macros)). The `softDelete()`/`restore()` operations stay in the `softDelete`
-macro (operations aren't part of a pure-mixin capability): `is softDeletable has softDelete`. Because the capability adds no operation, it does not change
+macro (operations aren't part of a pure-mixin capability); `has softDelete` applies the capability when it is missing. Because the capability adds no operation, it does not change
 `crud`'s `destroy` either: on `is softDeletable has crud`, `DELETE /{id}`
 stays a hard delete (the advisory `loom.crud-hard-delete` says so; see
 [`scaffold-macros.md`](scaffold-macros.md#crud-delete-under-softdeletable--loomcrud-hard-delete)).
@@ -650,16 +650,15 @@ A feature that needs both halves pairs them: `is softDeletable has softDelete`
 is the capability (field + filter) next to the macro (the `softDelete()` /
 `restore()` operations).
 
-`sharing` is a **marker macro** (`src/macros/stdlib/sharing/`): like a
-capability it records its name on the host (what `allow share on X` and the
-share gates key on), and like a macro it emits declarations — as *siblings* of
-the host, into its context: the `<X>Share` aggregate, the `<X>Shared` /
+`sharing` (`src/macros/stdlib/sharing/`) writes a capability and emits
+declarations: `is shareable` on the host (what `allow share on X` and the
+share gates key on), and, as *siblings* of the host in its context, the `<X>Share` aggregate, the `<X>Shared` /
 `<X>Unshared` events, the `<X>GranteeIsMe` / `<X>SharedWithMe` policy functions and
 the sharing rules ([`auth.md`](auth.md#sharing--shareable)).  It applies only as
-`aggregate X has sharing`; `is shareable` and a context-level
-`has sharing` are refused.  `unfold` ejects the siblings as editable source
-and keeps the `has sharing`, and an authored declaration of the same name
-wins.
+`aggregate X has sharing`; a context-level `has sharing` is refused, and so is
+`is shareable` with no `<X>Share` beside it.  `unfold` ejects the siblings as
+editable source and leaves `is shareable`, and an authored declaration of the
+same name wins.
 
 ## Validation rules
 

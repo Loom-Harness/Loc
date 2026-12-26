@@ -137,24 +137,66 @@ export interface TsRenderContext {
    *  module whose imports are derived spells it as a symbol (`domainTypeRef`);
    *  unset, the bare name the file imports by hand. */
   typeName?: (type: string) => string;
+  /** The test that the caller may write the row a permission query asks about, or
+   *  undefined where every row it reads is one it may write.  Set in the bodies
+   *  that hold repositories, which are asynchronous. */
+  mayWrite?: (row: { aggName: string; row?: string }) => string | undefined;
   /** Text a resource client's helper renders as, `resource` absent for a typed
    *  call of another deployable's api (one client module holds them all). */
   clientHelper?: (helper: string, resource: string | undefined) => string;
+  /** The aggregates whose rows the code holds read-only (`ReadOnlyRow`).  A list of
+   *  such a row is copied where it is read as a value: whoever takes it is typed for a
+   *  list of its own, and would otherwise share the row's. */
+  readOnlyRows?: ReadonlySet<string>;
+  /** `thisName` is such a row. */
+  readOnlyThis?: boolean;
 }
+
+/** The aggregates of a context, for {@link TsRenderContext.readOnlyRows}. */
+export const rowsOf = (ctx: {
+  readonly aggregates: readonly { readonly name: string }[];
+}): ReadonlySet<string> => new Set(ctx.aggregates.map((a) => a.name));
+
+/** Whether `e` reads a list off a row held read-only. */
+function readsHeldList(e: ExprIR, ctx: TsRenderContext): boolean {
+  if (e.kind === "member")
+    return (
+      e.memberType.kind === "array" &&
+      e.receiverType.kind === "entity" &&
+      ctx.readOnlyRows?.has(e.receiverType.name) === true
+    );
+  return (
+    e.kind === "ref" &&
+    ctx.readOnlyThis === true &&
+    (e.refKind === "this-prop" || e.refKind === "this-derived") &&
+    e.type?.kind === "array"
+  );
+}
+const copied = (text: string, e: ExprIR, ctx: TsRenderContext): string =>
+  readsHeldList(e, ctx) ? `[...${text}]` : text;
+/** The receiver of a read or a collection operation: nothing takes the list there. */
+const uncopied = (text: string, receiver: ExprIR, ctx: TsRenderContext): string =>
+  readsHeldList(receiver, ctx) ? text.slice("[...".length, -1) : text;
 
 const typeName = (ctx: TsRenderContext, type: string): string => ctx.typeName?.(type) ?? type;
 
 const DEFAULT: TsRenderContext = { thisName: "this" };
 
 const TS_TARGET: LiveExprTarget<TsRenderContext> = {
+  // `can o.op()`: the operation's gates, then the write scope its load applies.
+  intercept: (e, ctx) => {
+    const probe = e.kind === "paren" && e.can ? ctx.mayWrite?.(e.can) : undefined;
+    return e.kind === "paren" && probe ? `(${renderTsExpr(e.inner, ctx)} && ${probe})` : undefined;
+  },
   // TS double-quoted string literals don't interpolate — JSON's escaping
   // (`"`, `\`, control chars) is already correct TS syntax (_expr/target.ts).
   escapeStringLiteral: (value) => JSON.stringify(value),
   literal: renderLiteral,
   id: (ctx) => (ctx.thisName === "this" ? "this._id" : `${ctx.thisName}.id`),
-  ref: renderRef,
-  member: renderMember,
-  methodCall: renderMethodCall,
+  ref: (e, ctx) => copied(renderRef(e, ctx), e, ctx),
+  member: (recv, e, ctx) => copied(renderMember(uncopied(recv, e.receiver, ctx), e), e, ctx),
+  methodCall: (recv, args, e, ctx) =>
+    renderMethodCall(uncopied(recv, e.receiver, ctx), args, e, ctx),
   call: renderCall,
   domainServiceCall(args, serviceRef) {
     // `Pricing.quote(cart, customer)` — the generated TS service module is an
@@ -510,7 +552,19 @@ function renderMethodCall(
 // `orders.where(λ).count` means one thing in an aggregate `derived` and in a
 // page body — including the money / value-object equality special-cases the
 // arms carry.  `Decimal` is spelled through this backend's import symbol.
-export const TS_COLLECTION_RENDERERS = jsCollectionRenderers(T.Decimal);
+const JS_COLLECTIONS = jsCollectionRenderers(T.Decimal);
+export const TS_COLLECTION_RENDERERS: typeof JS_COLLECTIONS = {
+  ...JS_COLLECTIONS,
+  // TypeScript types a literal list as the union of the members written, and
+  // `includes` accepts only that union: asking a `StepKind` whether it is one
+  // of `[Start, End]` would not compile.  A comparison does.
+  contains: (recv, args, e) => {
+    const call = JS_COLLECTIONS.contains!(recv, args, e);
+    return e?.receiver.kind === "list" && call === `${recv}.includes(${args[0]})`
+      ? `${recv}.some((__x) => __x === ${args[0]})`
+      : call;
+  },
+};
 export { isDescendingSort } from "../_expr/js-collection-ops.js";
 
 /** True iff a `sum` reduction's numeric type is `decimal` — the λ-body type
@@ -813,6 +867,12 @@ function renderBinary(
     const eq = `((__l, __r) => __l === null || __r === null ? __l === __r : __l.equals(__r))(${left}, ${right})`;
     return e.op === "==" ? eq : `!${eq}`;
   }
+  // An ordering of two texts or instants where a side may be absent answers
+  // false for the absent side, as the numeric orderings do (`numericOpPlan`).
+  // TypeScript refuses `<` on a `T | null`.
+  if (ORDERINGS.has(e.op) && (isAbsentOrdered(e.leftType) || isAbsentOrdered(e.rightType))) {
+    return `((__l, __r) => __l !== null && __r !== null && __l ${e.op} __r)(${left}, ${right})`;
+  }
   // Equality comparisons in TS: prefer === / !==
   const opPrint = e.op === "==" ? "===" : e.op === "!=" ? "!==" : e.op;
   return tsCheckedInt(`${left} ${opPrint} ${right}`, checkedBinaryKind(e));
@@ -943,6 +1003,15 @@ const FLIPPED_ORDERING: Record<string, BinOp | undefined> = {
   ">": "<",
   ">=": "<=",
 };
+
+const ORDERINGS: ReadonlySet<BinOp> = new Set(["<", "<=", ">", ">="]);
+
+/** A `string?` / `datetime?` / `date?` operand: no `numericOpPlan` arm covers
+ *  its absent side. */
+function isAbsentOrdered(t: TypeIR | undefined): boolean {
+  if (t?.kind !== "optional" || t.inner.kind !== "primitive") return false;
+  return ["string", "datetime", "date", "guid"].includes(t.inner.name);
+}
 
 const RELATIONAL_MONEY_METHOD: Record<string, string | undefined> = {
   "<": "lt",

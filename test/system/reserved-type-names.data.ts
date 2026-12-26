@@ -218,7 +218,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Locator",
     "Lock",
     "LockMode",
-    "LoomEventEnvelope",
     "Lowercase",
     "MailService",
     "MalformedDevClaimsError",

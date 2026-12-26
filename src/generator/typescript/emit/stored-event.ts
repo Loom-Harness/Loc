@@ -3,7 +3,7 @@
 
 import { eventHiddenFields, eventPayloadMasks } from "../../../ir/plan/mask-points.js";
 import type { EventIR } from "../../../ir/types/loom-ir.js";
-import { renderTsExpr } from "../render-expr.js";
+import { renderModuleExpr } from "../render-module-expr.js";
 import { T, TT } from "../ts-symbols.js";
 
 /** The function (`(v) => …`, as source) that turns the driver's value of a
@@ -22,7 +22,7 @@ export function storedEventReader(keys: readonly string[], events: readonly Even
   ].join(" ");
   const arms = eventPayloadMasks({ events }).map((m) => {
     const lines = m.fields.map((f) => {
-      const pred = renderTsExpr(f.pred, { thisName: "this", principalExpr: "currentUser" });
+      const pred = renderModuleExpr(f.pred, { thisName: "this", principalExpr: "currentUser" });
       return `if (!(currentUser !== null && (${pred}))) c[${JSON.stringify(f.name)}] = null;`;
     });
     return `if (c.type === ${JSON.stringify(m.event)}) { ${lines.join(" ")} }`;

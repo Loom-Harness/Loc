@@ -10,7 +10,7 @@
 //      `absenceUnionSuccess` (which keys on entity-vs-non-entity) missed the
 //      shape — while every backend declares the payload's resolved status.
 //   2. `httpStatus` overrides never reached the derivation: the structural
-//      conflicts (`ReferencedInUse` / `Disallowed` / `ConcurrencyConflict`)
+//      conflicts (`Referenced` / `Disallowed` / `ConcurrencyConflict`)
 //      were hardcoded 409, and the union-absent status was pinned 404, so a
 //      remapped api published one contract and the derivation typed another.
 //   3. A `private` operation was lifted — typing a client call to a route no
@@ -69,7 +69,7 @@ function opByKey(ops: ApiOperationIR[], method: string, path: string): ApiOperat
 }
 
 describe("api-surface — resolved error statuses", () => {
-  it("resolves destroy's ReferencedInUse and a when-gate's Disallowed through structuralErrorStatuses", async () => {
+  it("resolves destroy's Referenced and a when-gate's Disallowed through structuralErrorStatuses", async () => {
     const model = await buildLoomModel(
       withPlurals(
         SYS(
@@ -80,7 +80,7 @@ describe("api-surface — resolved error statuses", () => {
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
     `,
-          "{ httpStatus ReferencedInUse -> 423 httpStatus Disallowed -> 428 }",
+          "{ httpStatus Referenced -> 423 httpStatus Disallowed -> 428 }",
         ),
       ),
     );

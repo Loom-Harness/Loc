@@ -36,7 +36,7 @@ import type {
   ExprIR,
   TypeIR,
 } from "../../types/loom-ir.js";
-import { loweredUniqueKey } from "../../types/lowered.js";
+import { loweredAggregate, loweredUniqueKey } from "../../types/lowered.js";
 import { manualIndexObstacle } from "../../util/index-column.js";
 import { resolveDataSourceForAggregate } from "../../util/resolve-datasource.js";
 import { hasTenantOwned } from "../../util/tenant-stance.js";
@@ -125,7 +125,8 @@ export function validateIndexSuggestions(sys: EnrichedSystemIR, diags: LoomDiagn
         for (const find of repoByAgg.get(agg.name)?.finds ?? []) {
           collectFilterColumns(find.filter, filterColumns);
         }
-        for (const f of agg.contextFilters ?? []) collectFilterColumns(f, filterColumns);
+        for (const f of loweredAggregate(agg).contextFilters)
+          collectFilterColumns(f, filterColumns);
         for (const crit of ctx.criteria) {
           if (candidateIs(crit.targetType, agg.name))
             collectFilterColumns(crit.body, filterColumns);

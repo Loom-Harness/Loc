@@ -1,6 +1,6 @@
 {
-  "kind": "byte-identical",
-  "why": "The derived operation list moves to ir/util/derived-operations.ts; only import paths change (frozen-output lock unchanged)",
-  "reviewUntil": "2027-01-23",
-  "hash": "cdd208391bfa557c9aaa64ee5501f5f8535cf65e9e06f2b877884a4b8b522abe"
+  "kind": "flow-through",
+  "why": "An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
+  "reviewUntil": "2027-01-24",
+  "hash": "d399b595abafa8575352187d12d3650426a79e5b7ba0b059403b0ff903baabea"
 }

@@ -29,7 +29,7 @@ import type {
   StmtIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
-import { isConstantDefault } from "../../../ir/util/constant-default.js";
+import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { disallowedDetail } from "../../../ir/util/denial-detail.js";
 import { readsRepository } from "../../../ir/util/in-app-exists.js";
@@ -43,7 +43,6 @@ import {
 } from "../../../ir/util/op-gates.js";
 import { stmtHasProv } from "../../../ir/util/prov-id.js";
 import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
-import { walkExprDeep } from "../../../ir/util/walk.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
@@ -74,6 +73,7 @@ import {
 import { T, TT } from "../ts-symbols.js";
 import { tsRuleParams } from "../wire-policy-ts.js";
 import {
+  isBareCurrentUserRef,
   type PrincipalSeed,
   principalSeeds,
   stampReflectLines,
@@ -359,27 +359,6 @@ const FOLD_ZERO: Readonly<Record<FoldRowZero, () => string>> = {
   string: () => '""',
   list: () => "[]",
 };
-
-/** A default the factory can evaluate with no runtime context: a constant, or
- *  a value object / list built from constants. */
-function isConstantConstruction(root: ExprIR): boolean {
-  let constant = true;
-  walkExprDeep(root, (x) => {
-    if (isConstantDefault(x) || CONSTRUCTION_KINDS.has(x.kind)) return;
-    if (x.kind === "call" && x.callKind === "value-object-ctor") return;
-    constant = false;
-  });
-  return constant;
-}
-
-/** The expression kinds that only assemble their children. */
-const CONSTRUCTION_KINDS: ReadonlySet<ExprIR["kind"]> = new Set([
-  "new",
-  "object",
-  "list",
-  "paren",
-  "unary",
-]);
 
 function isGuid(t: TypeIR): boolean {
   const base = t.kind === "optional" ? t.inner : t;
@@ -927,16 +906,34 @@ function renderEntity(
   // materializes it.  Returns the TS expression for "what this field becomes
   // when the caller omits it", or undefined when the caller must supply it.
   //
-  // Server-sourced defaults (`now()`, `currentUser.*`) are deliberately NOT
-  // handled here: the wire layer already treats them as server-supplied rather
-  // than as wire defaults (`isServerSourcedDefault` in routes-builder), and
-  // moving them would change a second, unrelated path.
+  // A server-sourced default (`now()`, `currentUser.*`) is evaluated here too:
+  // the request door fills it for a create that arrives over the wire, a
+  // handler that calls the factory itself has no door.
+  let principalUsesUser = false;
+  /** What a field holds before anything wrote it, typed to its slot. */
+  const placeholderInit = (f: FieldIR): string => {
+    const seed = f.optional ? "null" : serverInitSeedExpr(f.type);
+    return seed === "null" && !f.optional
+      ? `(null as unknown as ${renderModuleType(f.type)})`
+      : seed;
+  };
+  /** A principal-read value: absent outside a request, where the field takes
+   *  its placeholder. */
+  const principalValue = (f: FieldIR, actorId: boolean, expr: string): string => {
+    if (actorId) {
+      return `(${T.requestContext}()?.actorId ?? ${placeholderInit(f)}) as ${renderModuleType(f.type)}`;
+    }
+    principalUsesUser = true;
+    return `(currentUser ? ${expr} : undefined) ?? ${placeholderInit(f)}`;
+  };
+  const defaultValue = (f: FieldIR, expr: ExprIR): string =>
+    exprUsesCurrentUser(expr)
+      ? principalValue(f, isBareCurrentUserRef(expr), renderModuleExpr(expr))
+      : renderModuleExpr(expr);
   const factoryDefault = (f: FieldIR): string | undefined => {
     if (isRequiredCreateInput(f)) return undefined;
     const omission = createOmissionValue(f);
-    if (omission.kind === "default") {
-      return isServerSourcedDefault(omission.expr) ? undefined : renderModuleExpr(omission.expr);
-    }
+    if (omission.kind === "default") return defaultValue(f, omission.expr);
     if (omission.kind === "false") return "false";
     // A non-nullable collection materializes as the empty array.  Without this
     // arm it would fall to `undefined` and take the `?? null` path below,
@@ -965,26 +962,13 @@ function renderEntity(
   // same value.  Without a create body the seed only matters for a field with
   // no type-correct placeholder of its own (a non-optional `X id`).
   const principalInit = new Map<string, string>();
-  let principalUsesUser = false;
   if (e.isRoot && e.hasCreate && !e.eventSourced) {
     for (const s of e.principalSeeds ?? []) {
       const f = e.fields.find((x) => x.name === s.field);
       if (!f || createInputNames.has(f.name)) continue;
       const placeholder = f.optional ? "null" : serverInitSeedExpr(f.type);
       if (e.createBody.length === 0 && !(placeholder === "null" && !f.optional)) continue;
-      const fallback =
-        placeholder === "null" && !f.optional
-          ? `(null as unknown as ${renderModuleType(f.type)})`
-          : placeholder;
-      if (s.actorId) {
-        principalInit.set(
-          f.name,
-          `(${T.requestContext}()?.actorId ?? ${fallback}) as ${renderModuleType(f.type)}`,
-        );
-      } else {
-        principalUsesUser = true;
-        principalInit.set(f.name, `(currentUser ? ${s.expr} : undefined) ?? ${fallback}`);
-      }
+      principalInit.set(f.name, principalValue(f, s.actorId, s.expr));
     }
   }
   const importable = new Set(e.importable ?? []);
@@ -1004,9 +988,10 @@ function renderEntity(
     // A DECLARED default wins — it is a construction rule the server owns.
     const seeded = defaultSeeds.get(f.name);
     if (seeded !== undefined) return seeded;
-    // A constant built from constants (`Decision { code: Pending }`, a list of
-    // literals) is a construction rule too.
-    if (f.default && isConstantConstruction(f.default)) return renderModuleExpr(f.default);
+    // Any other default is one too: built from constants, computed, or read
+    // from the clock or the principal.  None of them reads the instance
+    // (`loom.field-default-not-constant`).
+    if (f.default) return defaultValue(f, f.default);
     // Otherwise: an optional field may simply be null; a non-optional one is
     // server-stamped (e.g. a `datetime managed` placement timestamp) and needs
     // a type-correct seed so the all-fields ctor state literal type-checks —
@@ -1025,6 +1010,10 @@ function renderEntity(
   );
   const createBodyArg = (name: string): string => {
     const f = createInputByName.get(name);
+    // A clock or principal default is evaluated once, by the field.
+    if (f?.default && isServerSourcedDefault(f.default)) {
+      return `inst.${DOMAIN_NAMES.ts.field(f.name)}`;
+    }
     if (f) return fieldInit(f);
     // An omitted optional input-only param reads `null` in the body.
     return inputOnlyOptional.has(name) ? `input.${name} ?? null` : `input.${name}`;
@@ -1141,6 +1130,9 @@ function renderEntity(
       ? []
       : [`    inst.${suppliedStampsSlot(e.fields)} = Object.keys(input._imported ?? {});`];
   const bindInstance = createBodyName !== undefined || keepImported.length > 0;
+  // Rendered ahead of the factory: a default that reads the principal decides
+  // whether the factory binds one.
+  const initLines = e.fields.map((f) => `      ${f.name}: ${fieldInit(f)},`);
   const createFactory =
     e.isRoot && e.hasCreate && !e.eventSourced
       ? [
@@ -1174,7 +1166,7 @@ function renderEntity(
             : []),
           `    ${bindInstance ? "const inst = " : "return "}${newSelfCallee}({`,
           `      id: ${T.Ids}.new${e.name}Id(),`,
-          ...e.fields.map((f) => `      ${f.name}: ${fieldInit(f)},`),
+          ...initLines,
           ...provFields.map((f) => `      ${tsProvSibling(f.name)}: null,`),
           ...e.contains.map((c) => `      ${c.name}: ${c.collection ? "[]" : "null"},`),
           "    });",

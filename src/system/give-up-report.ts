@@ -12,7 +12,7 @@
 // OUTPUT and reported nowhere: a `ui` scaffolding a subdomain its target
 // backend does not host emitted pages whose body is
 //
-//     { /* loom:unrendered [loom.method-call-unresolved-receiver] … */ undefined.data.items.map(…) }
+//     { /* unrendered: [loom.method-call-unresolved-receiver] … */ undefined.data.items.map(…) }
 //
 // — a guaranteed `TypeError` on first render — while `ddd parse` and
 // `ddd generate system` both answered `0 error(s), 0 warning(s)` (F-019).  The
@@ -61,7 +61,7 @@ export function collectGiveUps(files: ReadonlyMap<string, string>): GiveUpReport
     text.split("\n").forEach((lineText, i) => {
       re.lastIndex = 0;
       for (const m of lineText.matchAll(re)) {
-        out.push({ path, line: i + 1, code: m[1]!, text: trimToCommentEnd(m[2] ?? "") });
+        out.push({ path, line: i + 1, code: `loom.${m[1]!}`, text: trimToCommentEnd(m[2] ?? "") });
       }
     });
   }

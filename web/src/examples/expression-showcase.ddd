@@ -310,7 +310,7 @@ system ExpressionShowcase {
       body: Stack {
         Heading { "Catalog entry" },
         Text { slug },
-        Anchor { "Permalink", to: "/catalog/" + slug }
+        Anchor { "Permalink", to: ProductBySlug(slug) }
       }
     }
 

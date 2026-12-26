@@ -42,6 +42,7 @@ const SHIPPED: Record<string, string[] | null> = {
   ContractWorkflow: [
     "context",
     "instance",
+    "instanceKey",
     "instanceReads",
     "name",
     "params",

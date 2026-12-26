@@ -8,59 +8,11 @@
 import type { KnownFailure } from "./register.js";
 
 export const KNOWN_FAILURES: readonly KnownFailure[] = [
-  // ── Node: a type in a position ──────────────────────────────────────────
-  {
-    issue: "#7864",
-    what: "a list in a GET request is read off one query string value",
-    error: /routes\.ts:\d+ TS2339 Property 'map' does not exist on type 'string'/,
-    cells: ["type/{queryField,criterionParam}.*.list"],
-  },
-  {
-    issue: "#7864",
-    what: "a value object in a GET request is read off one query string value",
-    error: /routes\.ts:\d+ TS2339 Property '\w+' does not exist on type 'string'/,
-    cells: ["type/queryField.{vo,voMoney,voNest}.{plain,opt}"],
-  },
-  {
-    issue: "#7864",
-    what: "a criterion compares a list the aggregate's own table does not hold",
-    error: /repository\.ts:\d+ TS2339 Property 'f' does not exist on type 'PgTable/,
-    cells: ["type/criterionParam.{id,vo,voMoney,voNest}.list"],
-  },
-  {
-    issue: "#7864",
-    what: "a `money[]` or `decimal[]` state column takes strings and is given numbers",
-    error: /TS2322 Type '(?:Decimal|number)\[\]' is not assignable to type 'string\[\]'/,
-    cells: ["type/foldedProjection.{money,decimal}.list"],
-  },
-  {
-    issue: "#7864",
-    what: "an optional money fold dereferences null",
-    error: /host\/projections\.ts:\d+ TS2531 /,
-    cells: ["type/foldedProjection.money.opt"],
-  },
-
-  // ── Node: `currentUser` ─────────────────────────────────────────────────
-  {
-    issue: "#7864",
-    what: "a workflow that reads it only in an argument or its answer",
-    error: /host\/workflows\.ts:\d+ TS2304 Cannot find name 'currentUser'/,
-    cells: ["currentUser/workflowReturn"],
-  },
-
   // ── Node: a type name the modules it lands in already hold ──────────────
   {
     issue: "#8065",
     what: "an author's type named like one the workflows module also holds",
     error: /^(?:host\/app|host\/boot|host\/workflows)\.ts:\d+ TS\d+ /,
     cells: ["landing/event.NoopDomainEventDispatcher"],
-  },
-
-  // ── React on shadcn ─────────────────────────────────────────────────────
-  {
-    issue: "#7864",
-    what: "a form over a required `File` starts it at null",
-    error: /TS2(?:322 Type '(?:null'|Control<).*\{ url|345 .*'TFieldValues')/,
-    cells: ["react/{valueObjectField,workflowParam}.File.plain"],
   },
 ];

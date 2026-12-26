@@ -27,6 +27,7 @@ const DECLARED_BY_USE = [
   "src/generator/typescript/extern-builder.ts",
   "src/generator/typescript/gates-builder.ts",
   "src/platform/hono/shared/explicit-handlers-builder.ts",
+  "src/platform/hono/shared/explicit-handlers/dispatch-files.ts",
   "src/platform/hono/shared/explicit-handlers/extern-files.ts",
   "src/platform/hono/shared/projection-builder.ts",
   "src/platform/hono/shared/projection-query-routes-builder.ts",
@@ -34,6 +35,19 @@ const DECLARED_BY_USE = [
   "src/platform/hono/shared/workflow-builder.ts",
   "src/platform/mock/aggregate-routes.ts",
 ];
+
+/** Directories and files that write parts of those modules: text an emitter above
+ *  places, so a name they spell bare has no import. */
+const PARTS = [
+  "src/platform/hono/shared/body-acts.ts",
+  "src/platform/hono/shared/explicit-handlers",
+  "src/platform/hono/shared/workflow",
+  "src/platform/hono/shared/workflow-send-builder.ts",
+];
+
+/** The renderers that spell a domain type, a service or a resource client as text;
+ *  `render-module-expr.ts` holds the ones that write references. */
+const PLAIN_RENDERER = /\brenderTs(Expr|Type)\(/;
 
 const REFUSED: Readonly<Record<string, RegExp>> = {
   "an import line under a condition or from a list":
@@ -61,6 +75,25 @@ describe("emitters that declare and import by use", () => {
       expect(src, `${file} places no slot`).toMatch(/\bts(Decl|Import)Slot\(/);
       expect(refusals(src), file).toEqual([]);
     }
+  });
+
+  it("the files that write their parts render expressions and types as references", () => {
+    const files = PARTS.flatMap((p) => {
+      const abs = path.join(ROOT, p);
+      return p.endsWith(".ts")
+        ? [abs]
+        : fs
+            .readdirSync(abs)
+            .filter((f) => f.endsWith(".ts"))
+            .map((f) => path.join(abs, f));
+    });
+    expectReach("part files", files.length, 15);
+    const hits = files.flatMap((f) =>
+      codeLines(fs.readFileSync(f, "utf8"))
+        .filter((l) => PLAIN_RENDERER.test(l))
+        .map((l) => `${path.relative(ROOT, f)}: ${l.trim()}`),
+    );
+    expect(hits, "use renderModuleExpr / renderModuleType").toEqual([]);
   });
 
   it("the detector fires on each shape it refuses", () => {

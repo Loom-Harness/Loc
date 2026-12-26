@@ -63,10 +63,14 @@ export const messages = {
     `deployable '${p.deployable}' serves tenant data but declares no \`tenant:\`.  Say how a request ` +
     `names its tenant: \`tenant: user.${p.claim}\` (the token claim), \`tenant: header "x-tenant"\` or ` +
     `\`tenant: path "tenant"\`.`,
-  "loom.tenancy-registry-remote-unsupported": (p: { deployable: unknown; registry: unknown }) =>
-    `deployable '${p.deployable}' takes its tenant from a header or path but does not host the tenant ` +
-    `registry '${p.registry}': resolving a tenant through another deployable is not supported.  Host the ` +
-    `registry's context here, or take the tenant from the token claim.`,
+  "loom.tenancy-registry-remote-unsupported": (p: {
+    deployable: unknown;
+    registry: unknown;
+    context: unknown;
+  }) =>
+    `deployable '${p.deployable}' names a tenant per request but does not host the tenant registry ` +
+    `'${p.registry}': a tenant cannot be looked up in another deployable.  Add context '${p.context}' to its ` +
+    `\`contexts:\`, or serve the tenant data from the deployable that hosts it.`,
   "loom.tenancy-nobody-enters": (p: { deployable: unknown; source: unknown; registry: unknown }) =>
     `deployable '${p.deployable}' takes its tenant from \`tenant: ${p.source}\`, which only names a tenant, ` +
     `and nothing here lets a caller into one, so every request into a tenant would answer 403.  Let members in ` +
@@ -79,6 +83,19 @@ export const messages = {
     `deployable '${p.deployable}' serves tenant data but does not host the tenant registry ` +
     `'${p.registry}', which is \`softDeletable\`: it could not see that a tenant was closed and would go on ` +
     `serving it.  Host the registry's context here, or drop \`is softDeletable\` from '${p.registry}'.`,
+  "loom.tenancy-registry-remote-unsupported#loop": (p: {
+    deployable: unknown;
+    owner: unknown;
+    registry: unknown;
+    context: unknown;
+  }) =>
+    `${p.owner} lists every tenant (\`${p.registry}.all()\`), and deployable '${p.deployable}' runs it ` +
+    `without hosting the tenant registry.  Host context '${p.context}' there too, or move the workflow ` +
+    `to a deployable that does.`,
+  "loom.cross-tenant-emit-unpartnered": (p: { event: unknown; registry: unknown }) =>
+    `'${p.event}' is raised in another tenant, which only a partner tenant may do, and the tenancy names no ` +
+    `partners: every such emit would be refused.  Write \`partnership using <Aggregate>(manage: …)\` in the ` +
+    `\`tenancy using ${p.registry} { … }\` block.`,
   "loom.cross-tenant-write": (p: { where: unknown; what: unknown; row: unknown }) =>
     `'${p.what}' in ${p.where} writes '${p.row}', which was read with \`ignoring tenantOwned\` and may ` +
     `belong to any tenant.  The clause widens the read only.  Write it inside that row's tenant: ` +
@@ -106,6 +123,12 @@ export const messages = {
     `${p.reactor} reacts to the shared event '${p.event}' and reads '${p.what}' outside a ` +
     `tenant scope: with no tenant the read matches nothing.  Read it under \`ignoring tenantOwned\` ` +
     `(every tenant's rows), or inside \`with currentTenant = o.tenantId { … }\`.`,
+  "loom.tenant-loop-placement": (p: { owner: unknown; var: unknown; registry: unknown }) =>
+    `${p.owner}: 'for ${p.var} in ${p.registry}.all()' lists every tenant, so it runs only in a reaction ` +
+    `that has no tenant: to a timer tick, or to a shared event.  This body runs in one caller's tenant.`,
+  "loom.tenant-loop-field": (p: { var: unknown; read: unknown; registry: unknown }) =>
+    `'for ${p.var} in ${p.registry}.all()' gives each tenant's id only, and the body reads '${p.read}'.  ` +
+    `Read '${p.var}.id', and load the row inside \`with currentTenant = ${p.var}.id { … }\` when you need more.`,
   "loom.with-provider#current-user": (_p: Record<string, never>) =>
     "`with currentUser = …` takes `cause` (the user whose request raised the event) or a service " +
     "principal the system declares (`user Janitor { role: janitor }`).",
@@ -188,6 +211,10 @@ export const messages = {
     `aggregate '${p.name}' is \`shareable\`, but the system declares no \`tenancy using <Registry>\` block: ` +
     `a share names its grantee by registry tenant, and visibility beyond one's tenant needs a tenant to start from.  ` +
     `Declare the tenancy, or drop \`has sharing\`.`,
+  "loom.shareable-no-share": (p: { name: unknown; share: unknown }) =>
+    `aggregate '${p.name}' is \`shareable\`, but its context has no share aggregate '${p.share}' with a \`revoke\` ` +
+    `operation, so nobody can share a row and \`allow share on ${p.name}\` gates nothing.  Write \`has sharing\` ` +
+    `on '${p.name}' to add it, or drop \`is shareable\`.`,
   "loom.share-partners-not-partnership": (p: {
     name: unknown;
     partners: unknown;

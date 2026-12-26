@@ -1,13 +1,7 @@
 import type { Api } from "../../../language/generated/ast.js";
-import type { BoundedContext, Page, Ui, Workflow } from "../../api/index.js";
+import type { BoundedContext, Ui, Workflow } from "../../api/index.js";
 import { defineMacro } from "../../api/index.js";
-import {
-  pageForWorkflow,
-  pagesForWorkflowInstances,
-  scaffoldApiOf,
-  workflowIsEventTriggeredOnly,
-  workflowIsObservable,
-} from "./_pages.js";
+import { pagesForWorkflow, scaffoldApiOf } from "./_pages.js";
 
 /** Synthesise the default form page for one workflow.  Leaf of
  * the scaffold-macro family. */
@@ -25,21 +19,15 @@ export default defineMacro({
   },
   expand({ target, args, facts }) {
     const wf = args.of as Workflow;
-    const pages: Page[] = [];
-    // An event-triggered-only workflow runs via the in-process dispatch
-    // handlers, not an HTTP command — it has no form to submit.
-    const form = !workflowIsEventTriggeredOnly(wf);
-    const observable = workflowIsObservable(wf);
-    if (!form && !observable) return pages;
-    const api = scaffoldApiOf(
+    return pagesForWorkflow(
+      wf,
       target as Ui,
-      (args.api as readonly Api[] | undefined) ?? [],
-      wf.$container as BoundedContext,
+      scaffoldApiOf(
+        target as Ui,
+        (args.api as readonly Api[] | undefined) ?? [],
+        wf.$container as BoundedContext,
+      ),
+      facts,
     );
-    if (form) pages.push(pageForWorkflow(wf, api));
-    // A correlation-bearing workflow also gets read-only instance pages
-    // (workflow-instance-visibility.md) — additive, independent of the form.
-    if (observable) pages.push(...pagesForWorkflowInstances(wf, api, facts));
-    return pages;
   },
 });

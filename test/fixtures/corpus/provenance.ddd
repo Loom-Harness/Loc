@@ -100,7 +100,7 @@ system OrderingSystem {
     // Free adjacents: the second domain write site recomputes the same field
     // from the values the update just stored, and the declared find keys on the
     // column the update moved.
-    OrderingApi.applyDiscountOrder(id: o.id, amount: 20)
+    OrderingApi.applyDiscount(id: o.id, amount: 20)
     let discounted = OrderingApi.getOrderById(id: o.id)
     expect(discounted.total.value).toBe(100)
     let byRef = OrderingApi.getOrderByReference(reference: "R2")

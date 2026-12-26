@@ -93,7 +93,7 @@ export type { DenialRung };
 
 /** The resolved HTTP status for a denial rung — the api's `httpStatus` override
  *  if the author declared one, else the `STDLIB_ERROR_STATUS` default.  The same
- *  call shape the structural-conflict rungs (`ReferencedInUse`, …) already use,
+ *  call shape the structural-conflict rungs (`Referenced`, …) already use,
  *  so no rung of the ladder is a hardcoded literal any more. */
 export function denialStatus(rung: DenialRung, overrides?: ErrorStatusMap): number {
   return exStatus(RUNG_CLASS[rung], overrides);

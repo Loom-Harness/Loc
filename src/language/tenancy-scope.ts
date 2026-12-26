@@ -8,10 +8,16 @@
 import { type AstNode, AstUtils } from "langium";
 import { headerCalls } from "./decl-header.js";
 import {
+  type Aggregate,
   type BoundedContext,
   type Deployable,
+  type ForStmt,
   isBoundedContext,
   isDeployable,
+  isMemberSuffix,
+  isNameRef,
+  isPostfixChain,
+  isRepository,
   isSubdomain,
   isSystem,
   type Model,
@@ -153,4 +159,30 @@ export function tenancyOf<T extends TenancyDecl>(
   if (joined !== undefined) return declared.find((t) => t.registry === joined);
   const home = AstUtils.getContainerOfType(ctx, isSubdomain);
   return declared.find((t) => t.subdomain === home);
+}
+
+/** The registry `loop` runs over, when it lists every tenant:
+ *  `for o in Org.all() { … }` with `Org` the registry of the loop's own tenancy.
+ *  The registry may sit in another context: the platform reads it, not a
+ *  repository of the body's context. */
+export function tenantLoopRegistry(
+  loop: ForStmt,
+  declared: readonly TenancyDecl[],
+): Aggregate | undefined {
+  const e = loop.iterable;
+  if (!isPostfixChain(e) || !isNameRef(e.head) || e.suffixes.length !== 1) return undefined;
+  const read = e.suffixes[0]!;
+  if (!isMemberSuffix(read) || read.member !== "all" || !read.call) return undefined;
+  if (read.args.length > 0 || read.sorted) return undefined;
+  const registry = tenancyAt(loop, declared)?.block.registry?.ref;
+  if (!registry) return undefined;
+  // The read names the aggregate; macro expansion rewrites it to its repository.
+  const name = e.head.name;
+  const home = AstUtils.getContainerOfType(registry, isBoundedContext);
+  const reads =
+    name === registry.name ||
+    (home?.members ?? []).some(
+      (m) => isRepository(m) && m.name === name && m.aggregate?.ref === registry,
+    );
+  return reads ? registry : undefined;
 }

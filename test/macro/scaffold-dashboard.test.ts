@@ -68,7 +68,9 @@ describe("dashboard — the projection half", () => {
     // the schema declares `z.string()` (money) — which `.parse` then rejects at
     // runtime.  The declared field is the contract.
     const files = await generateSystemFiles(WITH_DASHBOARD);
-    expect(files.get("api/host/query-projections.ts")).toContain("totalSum: z.string(),");
+    expect(files.get("api/host/query-projections.ts")).toContain(
+      'totalSum: z.string().openapi({ format: "decimal" }),',
+    );
     // …and a money sum is formatted to the FIXED wire scale, not shipped at
     // whatever scale SQL returned (RS-12 / #2549), so the dashboard tile reads
     // the same value the aggregate's own route sends.

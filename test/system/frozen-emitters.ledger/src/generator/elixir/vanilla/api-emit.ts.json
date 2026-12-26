@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. On top: main's derived-operations import move merged with reading audited and field masks through ir/util accessors; same output",
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. On top: main's derived-operations import move merged with reading audited and field masks through ir/util accessors; same output. The delete-refused built-in is named Referenced, looked up by the new name and spelled so in comments (#8601). On top: Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. On top: main's derived-operations import move merged with reading audited and field masks through ir/util accessors; same output. On top: An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
   "reviewUntil": "2027-01-24",
-  "hash": "3290bbb8b4ebddc967498a04d75300b8ce64ab604e5ce690ea783c01f13f5c7b"
+  "hash": "10dfa5aeda385c89acd1ed3ed32632344e66feb9bc4b5a5c0add6a729a9fcdcb"
 }

@@ -92,6 +92,13 @@ export function filterOperand(column: TypeIR, value: string, nullable: boolean):
   return renderAt("filterOperand", FILTER_OPERAND, column, { value, nullable });
 }
 
+/** `list`, each value as a column of type `column` holds it (an optional
+ *  column holds the same values as a required one). */
+export function filterListOperand(column: TypeIR, list: string): string {
+  const element = column.kind === "optional" ? column.inner : column;
+  return filterOperand({ kind: "array", element }, list, false);
+}
+
 /** Whether a column of this type takes its operand as text. */
 export function isTextOperandColumn(column: TypeIR): boolean {
   return filterOperand(column, "v", false) !== "v";

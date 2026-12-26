@@ -177,6 +177,12 @@ const SPELLINGS: readonly Spelling[] = [
     message: () => diagMessage("loom.removed-audited", {}),
   },
   {
+    code: "loom.removed-extern-last",
+    pattern:
+      /\b(?:command|query)Handler\s+(?<name>\w+)[^{};]*?\b(?:requires|when|rateLimited)\b[^{};]*?\b(?<word>extern)\s*[;{]/dg,
+    message: (g) => diagMessage("loom.removed-extern-last", { name: g.name }),
+  },
+  {
     code: "loom.api-from-removed",
     pattern: /\bapi\s+(?<name>\w+)\b[^{}]*?\b(?<word>from)\s+(?<sub>\w+)/dg,
     message: (g) => diagMessage("loom.api-from-removed", { name: g.name, sub: g.sub }),

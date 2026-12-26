@@ -20,7 +20,8 @@ import { lines } from "../util/code-builder.js";
 //                required or swapped for another schema, a response body
 //                swapped, the success status changed, a component schema
 //                removed, a property removed, retyped, added as required or
-//                made required.
+//                made required, an operationId changed (a generated client
+//                calls the operation by it).
 //   COMPATIBLE — an operation, an optional parameter, a component schema or
 //                an optional property added; a parameter or property relaxed
 //                from required to optional.
@@ -41,6 +42,7 @@ export interface OpenApiDocument {
 export type OpenApiChangeKind =
   | "operation-removed"
   | "operation-added"
+  | "operation-renamed"
   | "parameter-removed"
   | "parameter-added-required"
   | "parameter-added-optional"
@@ -232,6 +234,18 @@ function diffOperation(
   b: Operation,
   out: OpenApiChange[],
 ): void {
+  const from = a.op.operationId;
+  const to = b.op.operationId;
+  if (typeof from === "string" && typeof to === "string" && from !== to) {
+    out.push({
+      kind: "operation-renamed",
+      breaking: true,
+      subject,
+      detail: `operationId of ${subject} changed from ${from} to ${to}`,
+      from,
+      to,
+    });
+  }
   const pa = parameters(prev, a);
   const pb = parameters(next, b);
   for (const field of [...new Set([...pa.keys(), ...pb.keys()])].sort()) {

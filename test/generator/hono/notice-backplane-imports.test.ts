@@ -12,6 +12,6 @@ it("a notice sent through the broker imports the transport types it names", asyn
   const realtime = [...files].find(([path]) => path.endsWith("host/realtime.ts"))?.[1] ?? "";
   expect(realtime).toContain("connectNoticeBackplane(transport: ChannelTransport");
   expect(realtime).toMatch(
-    /import type \{\s*ChannelTransport,\s*LoomEventEnvelope,?\s*\} from "[^"]*channels";/,
+    /import type \{\s*ChannelTransport,\s*EventEnvelope,?\s*\} from "[^"]*channels";/,
   );
 });

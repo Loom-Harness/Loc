@@ -1,13 +1,13 @@
 // The API base the browser fetches against.  Resolution order:
 //   1. window.__APP_API_BASE__ — an absolute path set by an embedding host
-//      (e.g. the playground iframe at `<deploy>/<sandbox>/`) so
+//      (an iframe served under a sub-path, for example) so
 //      fetches don't depend on the bundle's current location.href when it
 //      navigates client-side (BrowserRouter pushState) and the iframe URL
 //      becomes a route path under which a relative base would resolve
 //      elsewhere.
 //   2. VITE_API_BASE_URL — baked at *build* time for a cross-origin / absolute
 //      API URL (e.g. dev-compose points it at the target backend's port).
-//   3. the generation-time default (`config.params.ts`) — `/api`, RELATIVE, so
+//   3. the default in `config.params.ts` — `/api`, RELATIVE, so
 //      the bundle is same-origin by default: one host fronts both `/` and
 //      `/api` (the k8s Ingress split, or a reverse proxy), no CORS.
 import { DEFAULT_API_BASE } from "./config.params";

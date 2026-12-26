@@ -108,7 +108,7 @@ export const messages = {
   // src/language/validators/handlers.ts
   // ----------------------------------------------------------------------
   "loom.extern-handler-has-body": (p: { kind: unknown; name: unknown }) =>
-    `extern ${p.kind} '${p.name}': it has no body — the implementation is a scaffold-once, user-owned file the generated wrapper calls after the header's 'requires' gates pass. Move this statement into that file (a gate into the header: 'requires <expr> extern;'), or drop 'extern' to write the handler in Loom.`,
+    `extern ${p.kind} '${p.name}': it has no body — the implementation is a scaffold-once, user-owned file the generated wrapper calls after the header's 'requires' gates pass. Move this statement into that file (a gate into the header: 'extern requires <expr>;'), or drop 'extern' to write the handler in Loom.`,
   "loom.handler-duplicate": (p: { kind: unknown; record: unknown; handlers: unknown }) =>
     `${p.kind} '${p.record}' is caught by '${p.handlers}'. A record has at most one handler; keep one and give the others their own record.`,
   "loom.handler-missing-body": (p: { kind: unknown; name: unknown }) =>
@@ -311,8 +311,16 @@ export const messages = {
     `${p.expected}.`,
   "loom.can-args#gate-reads": (p: { aggregate: unknown; op: unknown; param: unknown }) =>
     `'can …${p.op}(…)' leaves out '${p.param}', which a gate of '${p.aggregate}.${p.op}' reads.  ` +
-    `Pass the arguments in order up to '${p.param}': a permission query may leave out only ` +
-    `trailing parameters no gate reads.`,
+    `Pass it by name: 'can …${p.op}(${p.param}: …)'.`,
+  "loom.can-args#unknown": (p: { aggregate: unknown; op: unknown; param: unknown }) =>
+    `'can …${p.op}(${p.param}: …)': '${p.aggregate}.${p.op}' has no parameter '${p.param}'.`,
+  "loom.can-args#twice": (p: { aggregate: unknown; op: unknown; param: unknown }) =>
+    `'can …${p.op}(…)' passes '${p.param}' of '${p.aggregate}.${p.op}' twice.`,
+  "loom.can-write-scope": (p: { aggregate: unknown; op: unknown }) =>
+    `'can …${p.op}(…)' cannot be asked here: a policy lets a caller read '${p.aggregate}' rows it ` +
+    `may not write, so the answer reads the database, and a lambda or a synchronous body cannot ` +
+    `wait for that.  Ask it in the handler's or workflow's own statements: load the row with ` +
+    `'let o = ${p.aggregate}.get(id)', or loop with 'for', then 'can o.${p.op}(…)'.`,
 
   "loom.fail-not-error": (p: { actual: unknown }) =>
     `'fail' answers a declared error, and this value is '${p.actual}'.  Answer a success with ` +
@@ -455,7 +463,7 @@ export const messages = {
   // declines to render a construct.  They are unusual in this catalog:
   // today they are attached at the EMISSION site (`giveUp()` in
   // `src/generator/_walker/give-up.ts` renders the code into the
-  // `loom:unrendered [<code>] …` comment) rather than raised as a
+  // `unrendered: [<code>] …` comment) rather than raised as a
   // diagnostic, because codegen has no diagnostic channel.  The wording
   // still lives here, for the one reason the catalog exists: the text a
   // user reads about a `loom.*` code must have exactly one home, whichever

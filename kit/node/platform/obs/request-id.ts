@@ -18,13 +18,13 @@ export const REQUEST_ID_HEADER = "X-Request-Id";
 export const requestIdMiddleware = createMiddleware<{
   Variables: { requestId: string; log: RequestLogger };
 }>(async (c, next) => {
-  // Correlation id — prefer the cross-backend X-Correlation-Id, fall back
+  // Correlation id — prefer X-Correlation-Id, fall back
   // to X-Request-Id, else mint.  Never derived from a sampled trace id.
   const inbound = c.req.header(CORRELATION_ID_HEADER) ?? c.req.header(REQUEST_ID_HEADER);
   const correlationId = inbound && inbound.length > 0 ? inbound : randomUUID();
   c.set("requestId", correlationId);
 
-  // Per-request child logger — every line emitted via `c.get("log")` or
+  // Per-request child logger — every line logged via `c.get("log")` or
   // `requestLog()` downstream auto-includes `request_id` (pino child
   // binding).
   const log = baseLogger.child({ request_id: correlationId });
@@ -76,7 +76,7 @@ export const requestIdMiddleware = createMiddleware<{
       await watchRequest(next);
     } finally {
       // Echo the correlation id on the (now-finalised) response, on both
-      // the cross-backend X-Correlation-Id and the legacy X-Request-Id.
+      // X-Correlation-Id and the legacy X-Request-Id.
       // Calling `c.header(...)` BEFORE next() queues the header and sends
       // Hono down a Response-construction path that breaks on null-body
       // statuses (204 / 304) in browser-bundled fetch runtimes ("Response
