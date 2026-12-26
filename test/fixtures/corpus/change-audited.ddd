@@ -190,17 +190,25 @@ system ChangeAuditedSys {
     let n = ShopApi.createNote(text: "kept")
     ShopApi.softDeleteNote(id: n.id)
     expect(ShopApi.getNoteById(id: n.id)).toThrow(404)
+    expect(ShopApi.restoreNote(id: n.id)).toThrow(404)
+    expect(ShopApi.listNotes().total).toBe(0)
     ShopApi.bringBack(note: n.id)
     let back = ShopApi.trail().items.where(e => e.targetId == n.id && e.action == "BringBack")
     expect(back.count).toBe(1)
     expect(back.first().before).not.toBeNull()
 
+    ShopApi.updateNote(id: n.id, text: "again")
+    expect(ShopApi.getNoteHistory(id: n.id).total).toBe(4)
     ShopApi.softDeleteNote(id: n.id)
     ShopApi.purge(note: n.id)
     let purged = ShopApi.trail().items.where(e => e.targetId == n.id && e.action == "Purge")
     expect(purged.count).toBe(1)
     expect(purged.first().before).not.toBeNull()
     expect(purged.first().after).toBeNull()
+
+    let other = ShopApi.createNote(text: "short")
+    ShopApi.destroyNote(id: other.id)
+    expect(ShopApi.getNoteById(id: other.id)).toThrow(404)
   }
 
   test e2e "a caller without the manage permission reads neither the trail nor a row's history" against d {
@@ -208,6 +216,8 @@ system ChangeAuditedSys {
     expect(ShopApi.trail()).toThrow(403)
     let o = ShopApi.createOrder(title: "bob's", qty: 1)
     expect(ShopApi.getOrderHistory(id: o.id)).toThrow(403)
+    let n = ShopApi.createNote(text: "bob's")
+    expect(ShopApi.getNoteHistory(id: n.id)).toThrow(403)
   }
 }
 

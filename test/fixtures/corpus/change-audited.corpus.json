@@ -11,6 +11,9 @@
     "python",
     "vanilla"
   ],
+  "typing": {
+    "ir-differs": { "n": 1, "why": "restore() writes `deletedAt := null`; lowering types a bare null as string" }
+  },
   "behavioural": {
     "xfail": {
       "mikroorm": {
