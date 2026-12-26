@@ -20,12 +20,15 @@ import {
   NODE_MODULES,
 } from "../../../../generator/typescript/layout.js";
 import { readHeld } from "../../../../generator/typescript/read-record.js";
-import { renderTsExpr } from "../../../../generator/typescript/render-expr.js";
-import { deletesByRowVersion } from "../../../../generator/typescript/repository-guarded-write.js";
-import { T } from "../../../../generator/typescript/ts-symbols.js";
+import {
+  renderBodyType,
+  renderModuleExpr,
+} from "../../../../generator/typescript/render-module-expr.js";
+import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow, tsRuleParams } from "../../../../generator/typescript/wire-policy-ts.js";
 import { type BranchAnswer, branchAnswer } from "../../../../ir/plan/branch-answer.js";
 import { crossTenantWrites } from "../../../../ir/plan/cross-tenant-writes.js";
+import { bodyRaisedFilePaths } from "../../../../ir/plan/file-columns.js";
 import type { BodyGatePlan, HoistedGate } from "../../../../ir/plan/gate-ladder.js";
 import { importedStampFields } from "../../../../ir/plan/imported-stamps.js";
 import { type ByIdLoadScopes, bodyPorts, lookupOp } from "../../../../ir/plan/index.js";
@@ -45,23 +48,16 @@ import {
   type EnrichedBoundedContextIR,
   type ExprIR,
   isQueryTimeProjection,
-  type PayloadIR,
   type TypeIR,
   type WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
-import { disallowedDetail } from "../../../../ir/util/denial-detail.js";
-import { readsRepository } from "../../../../ir/util/in-app-exists.js";
-import { provenancedPatchFields } from "../../../../ir/util/merge-patch.js";
-import {
-  createBodyUsesCurrentUser,
-  operationBodyUsesCurrentUser,
-  type RequiresStmtIR,
-} from "../../../../ir/util/op-gates.js";
+import type { RequiresStmtIR } from "../../../../ir/util/op-gates.js";
 import { TENANT_OWNED_TENANT_ID_FIELD as TENANT_ROW_FIELD } from "../../../../ir/util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtsDeep } from "../../../../ir/util/walk.js";
 import { notFoundStmtDetail } from "../../../../ir/util/wire-policy.js";
 import type { WriteScopeContext } from "../../../../ir/util/write-scope-guards.js";
 import { type RepoOp, repoOpVerb, repoVerbMethod } from "../../../../util/repository-contract.js";
+import type { BodyActs } from "../body-acts.js";
 import { messageKeyBase } from "../effect-key-builder.js";
 import { heldLocal, recordsHistory } from "../handler-reads.js";
 import { instanceInBody } from "../instance-answer.js";
@@ -130,12 +126,12 @@ const carriedVar = (name: string): string => `__from_${name}`;
  *  their bindings under their own names (`tail`, ahead of the answer). */
 export function carriedLetLines(
   answer: BranchAnswer,
-  records: readonly PayloadIR[],
+  ctx: BoundedContextIR,
   indent: string,
 ): { head: string[]; tail: string[] } {
   // A record has no declared TypeScript type, so it is spelled by its fields; one
   // name two branches type differently has no type in common.
-  const tsType = (t: TypeIR | undefined): string => (t ? structuralResultTs(t, records) : "any");
+  const tsType = (t: TypeIR | undefined): string => (t ? structuralResultTs(t, ctx) : "any");
   return {
     head: answer.carried.map(
       ({ name, type }) => `${indent}let ${carriedVar(name)}!: ${tsType(type)};`,
@@ -200,10 +196,13 @@ export function honoWorkflowStmtTarget(
   /** The context declaring the body: `ctx` itself, unless the body sits in a
    *  file pooling several. */
   home: BoundedContextIR = ctx,
+  /** How a handler's body acts on its rows.  A workflow's body has none: it sends a
+   *  command to change one (`loom.workflow-changes-aggregate`). */
+  acts?: BodyActs,
 ): LiveWorkflowStmtTarget & {
-  /** A gate the plan runs next to a load, for a body that runs it ahead of its
-   *  transaction instead (`countedEntryLines`). */
-  readonly hoistedGateLine: (h: HoistedGate, indent: string) => string;
+  /** The gates the plan runs before the loads of `statements`, for a body that runs
+   *  them ahead of its transaction instead (`countedEntryLines`). */
+  readonly gatesAhead: (statements: readonly WorkflowStmtIR[], indent: string) => string[];
 } {
   const carry = (body: readonly WorkflowStmtIR[] | undefined, pad: string): string[] =>
     (body ? (answer.byBranch.get(body) ?? []) : []).map(
@@ -255,7 +254,7 @@ export function honoWorkflowStmtTarget(
   ): string => {
     // A reactor reaches this gate as the system principal.
     const expr = gateForAnyPrincipal(g.expr);
-    const rendered = renderTsExpr(expr, {
+    const rendered = renderModuleExpr(expr, {
       thisName: receiver,
       ...(paramExpr ? { paramExpr } : {}),
       existsHandle: handle,
@@ -291,20 +290,13 @@ export function honoWorkflowStmtTarget(
     const arg = i === undefined ? undefined : call.args[i];
     return arg === undefined ? undefined : renderArg(arg);
   };
-  // The gates that still run at the call (`gates.atCall`), before it.
-  const callGateLines = (
-    st: WorkflowStmtIR,
-    indent: string,
-    receiver: string,
-    paramExpr?: (name: string) => string | undefined,
-  ): string[] =>
-    gates
-      .atCall(st)
-      .filter((g) => !(st.kind === "op-call" && patchGateNeverRuns(ctx, st, g)))
-      .map((g) => gateLine(g, indent, receiver, paramExpr, presentKey(st, g)));
-  // An op-call's arguments as the call passes them.  A merge patch (RS-47)
-  // passes the stored value for a field the request leaves out (`undefined`).
-  const opCallArgs = (st: Extract<WorkflowStmtIR, { kind: "op-call" }>): string[] => {
+  const act = (st: WorkflowStmtIR): BodyActs => {
+    if (!acts) throw new Error(`internal: a '${st.kind}' in a body that changes no row`);
+    return acts;
+  };
+  // A merge patch (RS-47) judges a gate on the stored value of a field the request
+  // leaves out (`undefined`).
+  const mergedArgs = (st: Extract<WorkflowStmtIR, { kind: "op-call" }>): string[] => {
     const patch = mergePatchArgs(ctx, st);
     return st.args.map((a, i) => {
       const rendered = renderArg(a);
@@ -321,7 +313,7 @@ export function honoWorkflowStmtTarget(
     const call = h.call;
     if (call.kind === "repo-delete") return gateLine(h.gate, indent, renderArg(call.entity));
     const op = lookupOp(ctx, call.aggName, call.op);
-    const args = opCallArgs(call);
+    const args = mergedArgs(call);
     return gateLine(
       h.gate,
       indent,
@@ -333,19 +325,29 @@ export function honoWorkflowStmtTarget(
       presentKey(call, h.gate),
     );
   };
-  // A block's dirty bindings save at the block's end.
-  const blockSaves = (
-    pad: string,
-    saves: readonly { name: string; repoName: string; aggName: string }[],
+  const gatesAtLoad = (
+    hoisted: readonly HoistedGate[],
+    after: boolean,
+    indent: string,
   ): string[] =>
-    saves.map(
-      (sv) => `${pad}await ${handleOf(sv.repoName)}.save(${DOMAIN_NAMES.ts.binding(sv.name)});`,
-    );
+    hoisted.length === 0
+      ? []
+      : act(hoisted[0]!.call).gatesAtLoad(
+          hoisted.filter(runs),
+          after,
+          renderArg,
+          (h) => hoistedGateLine(h, indent),
+          indent,
+        );
+  // The events of a body that acts for a caller; a reaction's were checked before.
+  const checked = gates.door === "in-process" ? {} : bodyRaisedFilePaths(ctx);
   return {
-    hoistedGateLine,
+    gatesAhead: (statements, indent) =>
+      statements.flatMap((st) => gatesAtLoad(gates.beforeLoad(st), false, indent)),
     indentUnit: "  ",
-    ...(sends ? honoSendLeaf(sends, renderArg) : {}),
-    saveBefore: (entries, indent) => blockSaves(indent, entries),
+    ...(sends ? honoSendLeaf(sends, renderArg, (t) => renderBodyType(t, ctx)) : {}),
+    // A workflow body changes no row; a handler's saves are its announcer's.
+    saveBefore: () => [],
     precondition: (st, indent) => {
       // A named precondition also hands up the values it read (the wire `params`).
       const params = st.message ? tsRuleParams(st, renderArg, undefined, ctx) : undefined;
@@ -361,7 +363,18 @@ export function honoWorkflowStmtTarget(
         `type: "${st.eventName}"`,
         ...st.fields.map((f) => `${f.name}: ${renderArg(f.value)}`),
       ].join(", ");
-      if (!crossOrg.has(st)) return [`${indent}workflowEvents.push({ ${fieldList} });`];
+      // A caller's own file is checked before the event is raised with it.
+      const raise = (event: string): string[] =>
+        checked[st.eventName] === undefined
+          ? [`${indent}workflowEvents.push(${event});`]
+          : [
+              `${indent}{`,
+              `${indent}  const raised: ${TT.Events}.DomainEvent = ${event};`,
+              `${indent}  await ${T.admitEventFiles}(raised, ${handle});`,
+              `${indent}  workflowEvents.push(raised);`,
+              `${indent}}`,
+            ];
+      if (!crossOrg.has(st)) return raise(`{ ${fieldList} }`);
       // Raised inside a `with` block: the event is raised in the block's tenant,
       // on behalf of the tenant the block was entered from, so the two must be
       // partners (403 otherwise), and it keeps the block's origin for the
@@ -369,7 +382,7 @@ export function honoWorkflowStmtTarget(
       const mw = (name: string) => ref(tsNamed(authModule("middleware"), name));
       return [
         `${indent}if (!(await ${mw("crossOrgAllowed")}(${handle}, ${JSON.stringify(st.eventName)}))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to a tenant that is not a partner of the sending tenant`)});`,
-        `${indent}workflowEvents.push(${mw("raiseInFrame")}<Events.DomainEvent>({ ${fieldList} }));`,
+        ...raise(`${mw("raiseInFrame")}<${TT.Events}.DomainEvent>({ ${fieldList} })`),
       ];
     },
     factoryLet: (st, indent) => {
@@ -384,16 +397,7 @@ export function honoWorkflowStmtTarget(
         ...st.fields.filter((f) => !imported.has(f.name)).map(pair),
         ...(supplied.length > 0 ? [`_imported: { ${supplied.join(", ")} }`] : []),
       ].join(", ");
-      // At the request door the create runs the canonical create's gates
-      // before the factory, as `POST /api/<aggs>` does: a gate parameter is the
-      // create-input field of the same name this call passes.
-      // A create whose body reads `currentUser` takes the in-scope principal
-      // as its trailing argument, as an operation call does.
-      const userArg = createAgg && createBodyUsesCurrentUser(createAgg) ? ", currentUser" : "";
-      return [
-        ...callGateLines(st, indent, "this", (name) => rendered.get(name)),
-        `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = ${st.aggName}.create({ ${fields} }${userArg});`,
-      ];
+      return act(st).create(st, `{ ${fields} }`, indent);
     },
     repoLet: (st, indent) => {
       // A criterion read (`let c = Repo.find(<Criterion>)`) runs the shared
@@ -421,86 +425,18 @@ export function honoWorkflowStmtTarget(
       // (`gates`), as the derived route's ladder does.
       return [
         ...gates.beforeRead(st).map((g) => gateLine(g, indent, "this", undefined, undefined, true)),
-        ...gates
-          .beforeLoad(st)
-          .filter(runs)
-          .map((h) => hoistedGateLine(h, indent)),
+        ...gatesAtLoad(gates.beforeLoad(st), false, indent),
         ...load,
-        ...gates
-          .afterLoad(st)
-          .filter(runs)
-          .map((h) => hoistedGateLine(h, indent)),
+        ...gatesAtLoad(gates.afterLoad(st), true, indent),
       ];
     },
     opCall: (st, indent) => {
-      const target = DOMAIN_NAMES.ts.binding(st.target);
-      const renderedArgs = opCallArgs(st);
-      const args = renderedArgs.join(", ");
-      const op = lookupOp(ctx, st.aggName, st.op);
-      // Extern operations (extern (b)) re-home to an aggregate-owned
-      // hook, so a workflow calls `<target>.<op>(...)` like any other op — the
-      // method runs preconditions → hook → invariants internally.
-      // A currentUser-gated op takes a trailing `currentUser` argument
-      // (appended to the method signature); thread the in-scope binding.
-      // A merge patch then says which provenanced fields it carries
-      // (`provenancedPatchFields`): one it leaves out keeps its lineage.
-      const patch = op ? mergePatchArgs(ctx, st) : undefined;
-      const carries = (op && patch ? provenancedPatchFields(op) : []).map(
-        (n) => `${n}: ${renderArg(st.args[patch!.findIndex((a) => a.field === n)]!)} !== undefined`,
-      );
-      const callArgs = [
-        args,
-        op && operationBodyUsesCurrentUser(op) ? "currentUser" : "",
-        carries.length > 0 ? `{ ${carries.join(", ")} }` : "",
-      ]
-        .filter(Boolean)
-        .join(", ");
-      // The operation's authorization gate is hoisted out of the entity
-      // (op-gates.ts), so EVERY caller owns it — an inline workflow / explicit
-      // handler op-call included.  Emitting it here is what keeps the hoist
-      // enforcement-neutral instead of silently dropping the check on the
-      // non-HTTP path.  `this` binds to the loaded aggregate var, and a param
-      // ref resolves to the argument expression this very call passes.
-      const gateLines = [
-        ...tenantGuardLines(st, indent),
-        ...callGateLines(st, indent, target, (name) => {
-          const i = op ? op.params.findIndex((q) => q.name === name) : -1;
-          return i >= 0 ? renderedArgs[i] : undefined;
-        }),
-      ];
-      // An operation `when` holding an in-app `exists` read cannot run inside
-      // the entity (it has no repository): the call owes the 409 here, after
-      // the request's own gates, as the derived operation route does.
-      if (op?.when && readsRepository(op.when)) {
-        const pred = renderTsExpr(op.when, {
-          thisName: target,
-          existsHandle: handle,
-        });
-        gateLines.push(
-          `${indent}if (!(${pred})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, st.aggName))});`,
-        );
-      }
-      // `let r = a.op(…)` binds the call's value; the bare statement discards it.
-      const bind = st.result ? `const ${DOMAIN_NAMES.ts.binding(st.result.name)} = ` : "";
-      const callLine = `${indent}${bind}${target}.${DOMAIN_NAMES.ts.op(st.op)}(${callArgs});`;
-      return [...gateLines, callLine];
+      return [...tenantGuardLines(st, indent), ...act(st).call(st, st.args.map(renderArg), indent)];
     },
-    repoDelete: (st, indent) => {
-      // `<Repo>.delete(o)` → `await <repo>.delete(<entity>.id)`.  The generated
-      // repository's `delete(id)` takes the aggregate's ID token (not the whole
-      // aggregate), so append `.id` to the entity ref.  Repo var mirrors the
-      // repo-let arm (the repository stem).
-      // At the request door the removal runs the canonical destroy's gates
-      // first, as `DELETE /{id}` does, against the loaded row being removed.
-      const entity = renderArg(st.entity);
-      const removed = ctx.aggregates.find((a) => a.name === st.aggName);
-      const expected = removed && deletesByRowVersion(removed) ? `, ${entity}.rowVersion` : "";
-      return [
-        ...tenantGuardLines(st, indent),
-        ...callGateLines(st, indent, entity),
-        `${indent}await ${handleOf(st.repoName)}.delete(${entity}.id${expected});`,
-      ];
-    },
+    repoDelete: (st, indent) => [
+      ...tenantGuardLines(st, indent),
+      ...act(st).remove(st, renderArg(st.entity), indent),
+    ],
     exprLet: (st, indent) => [
       ...tenantGuardLines(st, indent),
       `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = ${renderArg(st.expr)};`,
@@ -527,22 +463,23 @@ export function honoWorkflowStmtTarget(
     },
     forEach: (st, indent, bodyLines) => {
       // `for o in xs { … }` → a JS `for…of`; the spine renders the body at
-      // +2 indent (`indentUnit`); each iteration's dirty bindings save
-      // INSIDE the loop (aggregate events drain through the same save).
-      const inner = `${indent}  `;
-      const saveLines = blockSaves(inner, st.savesPerIteration);
+      // +2 indent (`indentUnit`).
       return [
         `${indent}for (const ${DOMAIN_NAMES.ts.binding(st.var)} of ${renderArg(st.iterable)}) {`,
         ...bodyLines,
-        ...saveLines,
         `${indent}}`,
       ];
     },
+    forEachTenant: (st, indent, bodyLines) => [
+      `${indent}for await (const ${DOMAIN_NAMES.ts.binding(st.var)} of ${T.everyTenant}(${handle})) {`,
+      ...bodyLines,
+      `${indent}}`,
+    ],
     ifLet: (st, indent, thenLines, elseLines) => {
       // `if let o = Repo.find(<Criterion>) { … } else { … }` → run the shared
       // `findAllBy<Criterion>` retrieval with `limit: 1`, take the first row (or
       // `null`), and branch.  The `!== null` narrows `o` to non-null in the
-      // then-branch; each branch's dirty bindings save INSIDE that branch.  A
+      // then-branch.  A
       // declared optional find (`findMethod`) already answers `Agg | null`, so
       // it is awaited directly.
       // `findById` answers `Agg | null` under that name; a `bound` source
@@ -558,21 +495,21 @@ export function honoWorkflowStmtTarget(
             : st.op === "load-optional"
               ? `await ${repoVar}.findById(${args.join(", ")})`
               : firstRowOf(ctx, handleOf(st.repoName), st.retrievalName, args);
-      const thenSaves = [...blockSaves(inner, st.savesInThen), ...carry(st.thenBody, inner)];
-      const elseSaves = [...blockSaves(inner, st.savesInElse), ...carry(st.elseBody, inner)];
+      const thenCarry = carry(st.thenBody, inner);
+      const elseCarry = carry(st.elseBody, inner);
       // A by-id source runs its read gates before the read (`gates`).
       const readGateLines = gates
         .beforeRead(st)
         .map((g) => gateLine(g, indent, "this", undefined, undefined, true));
       // A guard — nothing on a hit, the 404 on a miss — reads as one negated
       // branch; the binding stays narrowed to non-null after it.
-      if (thenLines.length === 0 && thenSaves.length === 0 && elseLines.length > 0) {
+      if (thenLines.length === 0 && thenCarry.length === 0 && elseLines.length > 0) {
         return [
           ...readGateLines,
           `${indent}const ${DOMAIN_NAMES.ts.binding(st.var)} = ${lookup};`,
           `${indent}if (${DOMAIN_NAMES.ts.binding(st.var)} === null) {`,
           ...elseLines,
-          ...elseSaves,
+          ...elseCarry,
           `${indent}}`,
         ];
       }
@@ -581,19 +518,18 @@ export function honoWorkflowStmtTarget(
         `${indent}const ${DOMAIN_NAMES.ts.binding(st.var)} = ${lookup};`,
         `${indent}if (${DOMAIN_NAMES.ts.binding(st.var)} !== null) {`,
         ...thenLines,
-        ...thenSaves,
+        ...thenCarry,
       ];
-      if (elseLines.length > 0 || elseSaves.length > 0) {
-        out.push(`${indent}} else {`, ...elseLines, ...elseSaves, `${indent}}`);
+      if (elseLines.length > 0 || elseCarry.length > 0) {
+        out.push(`${indent}} else {`, ...elseLines, ...elseCarry, `${indent}}`);
       } else {
         out.push(`${indent}}`);
       }
       return out;
     },
     withTenant: (st, indent, bodyLines) => {
-      // `with currentTenant = x { … }` → the body, and the saves it
-      // owes, run in a frame whose operating tenant is `x`.  The frame's
-      // principal is handed to the body as `currentUser`, so every filter,
+      // `with currentTenant = x { … }` → the body runs in a frame whose
+      // operating tenant is `x`.  The frame's principal is handed to the body as `currentUser`, so every filter,
       // stamp, gate and mask below reads `x`.
       const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;
       return [
@@ -603,15 +539,13 @@ export function honoWorkflowStmtTarget(
           ? [`${indent}  ${ref(tsNamed(historyStoreModule(home.name), RECORD_OVERRIDE))}();`]
           : []),
         ...bodyLines,
-        ...blockSaves(`${indent}  `, st.savesInScope),
         // The entry's own reads run in the body's transaction.
         `${indent}}, ${handle});`,
       ];
     },
     withUser: (st, indent, bodyLines) => {
-      // `with currentUser = Janitor | cause { … }` → the body, and the saves it
-      // owes, run in a frame whose principal is the service principal or the
-      // event's cause; the frame's principal is handed to the body as
+      // `with currentUser = Janitor | cause { … }` → the body runs in a frame
+      // whose principal is the service principal or the event's cause; the frame's principal is handed to the body as
       // `currentUser`.
       const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;
       const principal =
@@ -622,23 +556,15 @@ export function honoWorkflowStmtTarget(
         `${indent}await ${ref(tsNamed(authModule("middleware"), "runAsPrincipal"))}(${principal}, { site: ${JSON.stringify(site)} }, async (currentUser) => {`,
         `${indent}  void currentUser;`,
         ...bodyLines,
-        ...blockSaves(`${indent}  `, st.savesInScope),
         // The cause's lookups read through the body's own transaction.
         `${indent}}${st.principal.kind === "cause" ? `, ${handle}` : ""});`,
       ];
     },
     if: (st, indent, thenLines, elseLines) => {
-      // `if c { … } else { … }` → a JS `if`; each branch's dirty bindings save
-      // at that branch's end.
-      const inner = `${indent}  `;
-      const elseSaves = blockSaves(inner, st.savesInElse);
-      const out = [
-        `${indent}if (${renderArg(st.cond)}) {`,
-        ...thenLines,
-        ...blockSaves(inner, st.savesInThen),
-      ];
-      if (elseLines.length > 0 || elseSaves.length > 0) {
-        out.push(`${indent}} else {`, ...elseLines, ...elseSaves);
+      // `if c { … } else { … }` → a JS `if`.
+      const out = [`${indent}if (${renderArg(st.cond)}) {`, ...thenLines];
+      if (elseLines.length > 0) {
+        out.push(`${indent}} else {`, ...elseLines);
       }
       out.push(`${indent}}`);
       return out;
@@ -648,10 +574,8 @@ export function honoWorkflowStmtTarget(
       // loose test treats an absent (`undefined`) input like `null`.  A tagged
       // union: `switch (x.type) { case "<Tag>": { const b = x; … break; } … }`,
       // the `type` discriminator narrowing the subject in each case (a scalar
-      // variant binds its carrier's `value`).  Each branch saves what it
-      // dirtied at its own end, as an `if let` branch does.
+      // variant binds its carrier's `value`).
       const subject = renderArg(st.subject);
-      const savesAt = blockSaves;
       if (st.subjectShape === "absence") {
         const inner = `${indent}  `;
         const { present, absent } = presenceSides(st, armLines, elseLines);
@@ -662,7 +586,6 @@ export function honoWorkflowStmtTarget(
                   ? [`${inner}const ${DOMAIN_NAMES.ts.binding(side.binding)} = ${subject};`]
                   : []),
                 ...side.lines,
-                ...savesAt(inner, side.saves),
                 ...carry(side.body, inner),
               ]
             : [];
@@ -682,7 +605,6 @@ export function honoWorkflowStmtTarget(
             ? [`${inner}const ${arm.binding} = ${scalar ? `${subject}.value` : subject};`]
             : []),
           ...shift(armLines[i]!),
-          ...savesAt(inner, arm.savesInArm),
           ...carry(arm.body, inner),
           `${inner}break;`,
           `${indent}  }`,
@@ -692,7 +614,6 @@ export function honoWorkflowStmtTarget(
         out.push(
           `${indent}  default: {`,
           ...shift(elseLines),
-          ...savesAt(inner, st.savesInElse),
           ...carry(st.elseBody, inner),
           `${inner}break;`,
           `${indent}  }`,

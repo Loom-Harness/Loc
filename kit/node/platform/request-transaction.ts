@@ -10,6 +10,12 @@
 // the route declares (`atIsolation`), and the wrapped `db` refuses any nested
 // level but that one.
 //
+// A `rateLimited` route counts its caller ahead of the transaction
+// (`countsFirst`, `counted`): the transaction opens once the count is taken.  A
+// count inside it would be lost on a rollback and would lock the counter row
+// for the whole request, and one on a second connection beside it can exhaust
+// the pool.
+//
 // Interim: it stands until route stores are opened per request with an explicit
 // handle, which replaces the wrapping.
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -40,8 +46,35 @@ export function declaredIsolation(handlers: readonly unknown[]): string | undefi
   return undefined;
 }
 
+const COUNTS = Symbol("countsFirst");
+const COUNTED = Symbol("counted");
+
+/** The route middleware that declares that a route counts its caller before it
+ *  writes.  It does nothing itself: whoever opens the transaction reads it. */
+export const countsFirst: (context: unknown, next: () => Promise<void>) => Promise<void> =
+  Object.assign((_context: unknown, next: () => Promise<void>): Promise<void> => next(), {
+    [COUNTS]: true,
+  });
+
+/** Whether one of a route's handlers declares that it counts first. */
+export function declaresCount(handlers: readonly unknown[]): boolean {
+  return handlers.some((handler) => (handler as { [COUNTS]?: boolean })[COUNTS] === true);
+}
+
+type Turn = (count: () => Promise<void>) => Promise<void>;
+
+/** Take a route's count on `db`: ahead of the request's transaction when one is
+ *  waiting for it, and as it stands otherwise. */
+export function counted(db: object, count: () => Promise<void>): Promise<void> {
+  const turn = (db as { [COUNTED]?: Turn })[COUNTED];
+  return turn ? turn(count) : count();
+}
+
 interface Open {
-  readonly tx: object;
+  /** The transaction, once it is open. */
+  tx: object | undefined;
+  /** Opens the transaction of a route that is still to count. */
+  begin?: () => Promise<void>;
   /** The level the outer transaction was opened at, when it has one. */
   readonly level: string | undefined;
   /** Held dispatches, each in the async context that raised it. */
@@ -53,14 +86,16 @@ export interface RequestTransaction {
   db<D extends object>(base: D): D;
   /** `base`, holding each dispatch until the open transaction commits. */
   events<E, D extends Dispatcher<E>>(base: D): D;
-  /** Run `work` with `tx`, opened at `level`, as the request's handle.  The returned `flush`
-   *  dispatches what `work` raised: call it after the commit, never on a
-   *  rollback. */
-  run<T>(
-    tx: object,
-    work: () => Promise<T>,
-    level?: string,
-  ): Promise<{ value: T; flush: () => Promise<void> }>;
+  /** Run the route `work` in the request's transaction.  `transact` opens it
+   *  and calls `route` with its handle.  With `countsFirst` the route starts on
+   *  the base handle and `transact` runs when the route has counted, or after
+   *  it ends if it never did.  The returned `flush` dispatches what the route
+   *  raised: call it after the commit, never on a rollback. */
+  run(
+    transact: (route: (tx: object) => Promise<void>) => Promise<void>,
+    work: () => Promise<void>,
+    options?: { level?: string | undefined; countsFirst?: boolean },
+  ): Promise<{ flush: () => Promise<void> }>;
 }
 
 export function requestTransaction(): RequestTransaction {
@@ -94,8 +129,15 @@ export function requestTransaction(): RequestTransaction {
       const open = view(base, () => storage.getStore()?.tx ?? base);
       return new Proxy(open, {
         get(target, property) {
-          const value = Reflect.get(target, property);
           const held = storage.getStore();
+          if (property === COUNTED)
+            return held?.begin && !held.tx
+              ? async (count: () => Promise<void>): Promise<void> => {
+                  await count();
+                  await held.begin?.();
+                }
+              : undefined;
+          const value = Reflect.get(target, property);
           return held && (property === "transaction" || property === "transactional")
             ? nested(value as (...args: unknown[]) => unknown, held.level)
             : value;
@@ -121,11 +163,33 @@ export function requestTransaction(): RequestTransaction {
         },
       });
     },
-    async run(tx, work, level) {
-      const open: Open = { tx, level, held: [] };
-      const value = await storage.run(open, work);
+    async run(transact, work, options = {}) {
+      const open: Open = { tx: undefined, level: options.level, held: [] };
+      let working: Promise<void> | undefined;
+      const start = (): Promise<void> => (working ??= storage.run(open, work));
+      const route = (tx: object): Promise<void> => {
+        open.tx = tx;
+        return start();
+      };
+      if (!options.countsFirst) await transact(route);
+      else {
+        let done: Promise<void> | undefined;
+        let opened: Promise<void> | undefined;
+        open.begin = () =>
+          (opened ??= new Promise<void>((ready, failed) => {
+            done = transact((tx) => {
+              const routed = route(tx);
+              ready();
+              return routed;
+            });
+            done.catch(failed);
+          }));
+        // The route's failure is the transaction's to report.
+        await start().catch(() => {});
+        done ??= transact(route);
+        await done;
+      }
       return {
-        value,
         flush: async () => {
           for (const send of open.held.splice(0)) await send();
         },

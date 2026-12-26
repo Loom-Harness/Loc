@@ -42,8 +42,12 @@ describe("the history store", () => {
 
   it.each([false, true])("opens each aggregate that keeps history, by its row (mikro: %s)", (m) => {
     expect(openers(ctx, m)).toEqual({
-      AccountHistory: ["lineage(row: Account", "trail(row: Account", "trailPage(row: Account"],
-      TariffHistory: ["trail(row: Tariff", "trailPage(row: Tariff"],
+      AccountHistory: [
+        "lineage(row: LoadedAccount",
+        "trail(row: LoadedAccount",
+        "trailPage(row: LoadedAccount",
+      ],
+      TariffHistory: ["trail(row: LoadedTariff", "trailPage(row: LoadedTariff"],
     });
   });
 
@@ -55,7 +59,7 @@ describe("the history store", () => {
     const unread = await context(
       FIXTURE.replace("context People has handlers {", `context People {${records}`),
     );
-    expect(openers(unread, false).TariffHistory).toEqual(["trail(row: Tariff"]);
+    expect(openers(unread, false).TariffHistory).toEqual(["trail(row: LoadedTariff"]);
   });
 
   it("is absent from a context that keeps none", async () => {

@@ -50,8 +50,8 @@ describe("has home", () => {
     expect(both.errors).toEqual([]);
     expect(both.home).toHaveLength(1);
     // Spelling of the macro's own output: the launcher links and the totals row.
-    expect(both.home[0]).toContain('"/orders"');
-    expect(both.home[0]).toContain('"/notes"');
+    expect(both.home[0]).toContain("Orders.List()");
+    expect(both.home[0]).toContain("Notes.List()");
     expect(both.home[0]).toContain("SalesApi.getOrderTotals()");
   });
 
@@ -89,16 +89,17 @@ describe("has home", () => {
     framework: react
     area Notes { page List { route: "/notes" body: Heading { "Notes" } } }
   }`);
-    expect(home[0]).toContain('"/notes"');
-    expect(home[0]).not.toContain('"/orders"');
+    expect(home[0]).toContain("Notes.List()");
+    expect(home[0]).not.toContain("Orders.List()");
   });
 
   it("adds the workflows index only when the ui has a page that starts a workflow", async () => {
-    const none = await parsed("ui Web has pages(of: [SalesApi]), home { framework: react }");
+    const none = await parsed(`ui Web has home {
+    framework: react
+    page Totals { route: "/totals" body: Heading { "Totals" } }
+  }`);
     expect(none.names).not.toContain("WorkflowsIndex");
-    const some = await parsed(
-      "ui Web has scaffoldWorkflow(of: Dispatch, api: [SalesApi]), home { framework: react }",
-    );
+    const some = await parsed("ui Web has pages(of: [SalesApi]), home { framework: react }");
     expect(some.errors).toEqual([]);
     expect(some.names).toContain("WorkflowsIndex");
   });

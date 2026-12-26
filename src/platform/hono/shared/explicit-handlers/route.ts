@@ -2,12 +2,7 @@
 
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
-import {
-  camelId,
-  DOMAIN_NAMES,
-  opHandler,
-  tsRepoHandle,
-} from "../../../../generator/_symbols/plan.js";
+import { camelId, DOMAIN_NAMES, opHandler } from "../../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
 import { HISTORY_PAGE_SCHEMA } from "../../../../generator/typescript/emit/audit-history.js";
 import { historyPageReaderRef } from "../../../../generator/typescript/emit/history-query.js";
@@ -31,14 +26,9 @@ import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../../ir/plan/mask-points.js";
 import { pageMethodName } from "../../../../ir/plan/query-method.js";
+import { entryLimits } from "../../../../ir/plan/rate-limit.js";
 import { readCall } from "../../../../ir/plan/read-signature.js";
-import {
-  PAGED_DEFAULT_PAGE,
-  PAGED_DEFAULT_PAGE_SIZE,
-  PAGED_MAX_PAGE,
-  PAGED_MAX_PAGE_SIZE,
-  pagedReturn,
-} from "../../../../ir/stdlib/generics.js";
+import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import {
   type ApiIR,
   type EnrichedBoundedContextIR,
@@ -60,16 +50,17 @@ import { type RoutedParamSource, routedParamBindings } from "../../../../ir/util
 import { commandMiddlewareLines } from "../command-entry.js";
 import { answeredPage, answerLines, answerSchema } from "../handler-answer.js";
 import { pagedListCall, pagedListSchema } from "../paged-list-route.js";
+import { requiredParam, serverDefaultCoalesce, wireToDomainExpr } from "../routes-builder.js";
 import {
-  requiredParam,
-  SORT_DIR_ZOD,
-  serverDefaultCoalesce,
-  wireToDomainExpr,
-} from "../routes-builder.js";
-import { honoWorkflowStmtTarget, renderExprWithParams, takeLine } from "../workflow-builder.js";
+  honoWorkflowStmtTarget,
+  renderExprWithParams,
+  repoHandles,
+  takeLine,
+} from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
+import { answerZod } from "./answer-schema.js";
 import { type DispatchBlock, NO_RECORDS } from "./dispatch.js";
-import { pagedQueryParse, pathParamZod, sortZod } from "./request.js";
+import { pageControlZod, pagedQueryParse, pathParamZod, sortZod } from "./request.js";
 import { maskBind, pagedSchema, routedProblemResponseLines } from "./responses.js";
 import { type AnsweredBody, planRouteAnswers } from "./route-answers.js";
 import { routeBody, startBody } from "./route-body.js";
@@ -120,9 +111,16 @@ function emitPagedRunHandler(
   const slots = bindings.flatMap((b) => b.slots);
   const pathParams = slots.filter((s) => s.source === "path");
   const queryParams = slots.filter((s) => s.source !== "path");
-  // The request-wire local is `__query` when a handler param is itself named
-  // `query` (a `query` record param), so the two never share a declaration.
-  const wireVar = h.params.some((p) => p.name === "query") ? "__query" : "query";
+  // The read's own `let` is not emitted, so only the parameters are the author's.
+  const handleOf = repoHandles([], h.params);
+  const pagedRepo = (stream ?? run)?.repoName;
+  // The request-wire local is a temporary only where a parameter or the
+  // repository's variable is itself called `query`.
+  const wireVar =
+    h.params.some((p) => p.name === "query") ||
+    (pagedRepo !== undefined && handleOf(pagedRepo) === "query")
+      ? "__query"
+      : "query";
   const out: string[] = [];
   out.push(`${T.serve}(app,`);
   out.push(`  createRoute({`);
@@ -142,14 +140,12 @@ function emitPagedRunHandler(
       const parse = pagedQueryParse(p.type, ctx);
       return `${p.name}: ${p.default && p.type.kind !== "optional" ? `${parse}.optional()` : requiredParam(parse, p.type)}`;
     }),
-    // Declared upper bounds — see the sibling paged-find schema in
-    // routes-builder.ts (schemathesis F4).
-    `page: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE})`,
-    `pageSize: z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE})`,
+    `page: ${pageControlZod("page")}`,
+    `pageSize: ${pageControlZod("pageSize")}`,
     ...(run
       ? [
           `sort: ${sortZod(pagedRunSortColumns(h, ctx))}.default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
-          `dir: ${SORT_DIR_ZOD}`,
+          `dir: ${pageControlZod("dir")}`,
         ]
       : []),
   ];
@@ -161,8 +157,17 @@ function emitPagedRunHandler(
     stream?.kind === "history-let"
       ? ref(tsNamed(NODE_MODULES.entityHistory, HISTORY_PAGE_SCHEMA))
       : undefined;
+  const answered = (): string => {
+    // An event stream's page has its own union, which no module declares.
+    if (stream || !h.returnType) return pagedName ?? "z.unknown()";
+    return answerSchema(pagedName ?? answerZod(h.returnType, ctx), h.returnType, ctx);
+  };
+  const schema =
+    historyPage ??
+    (list && answerSchema(pagedListSchema(list, ctx), h.returnType, ctx)) ??
+    answered();
   out.push(
-    `      200: { description: "OK", content: { "application/json": { schema: ${historyPage ?? (list && pagedListSchema(list)) ?? (pagedName ? answerSchema(pagedName, stream ? undefined : h.returnType, ctx) : "z.unknown()")} } } },`,
+    `      200: { description: "OK", content: { "application/json": { schema: ${schema} } } },`,
   );
   out.push(...routedProblemResponseLines(route, h, ctx));
   out.push(`    },`);
@@ -266,7 +271,7 @@ function emitPagedRunHandler(
   if (stream) {
     // The row resolves through the entity read first (absent or out of scope
     // → `null` → the getById 404), then one page of its stored events.
-    const repoVar = tsRepoHandle(stream.repoName);
+    const repoVar = handleOf(stream.repoName);
     const id = renderExprWithParams(stream.id, paramExprs, "this");
     out.push(
       `    const ${repoVar} = ${openRepository(repositoryRef(stream.aggName), "db", "events")};`,
@@ -282,7 +287,7 @@ function emitPagedRunHandler(
     return out;
   }
   if (!run || !call) throw new Error(`internal: paged queryHandler '${h.name}' has no read`);
-  const repoVar = tsRepoHandle(run.repoName);
+  const repoVar = handleOf(run.repoName);
   out.push(`    const ${repoVar} = ${openRepository(repositoryRef(run.aggName), "db", "events")};`);
   out.push(
     `    const result = await ${repoVar}.${pageMethodName(ctx, run.aggName, pagedRunFindName(run))}(${call.args.join(", ")});`,
@@ -374,7 +379,16 @@ export function emitRouteHandler(
         });
   if (body.dispatch) dispatchSink.push(body.dispatch);
   return [
-    ...routeRegistration({ api, route, h, ctx, tenancyHost, request, answers }),
+    ...routeRegistration({
+      api,
+      route,
+      h,
+      ctx,
+      tenancyHost,
+      request,
+      answers,
+      counts: entryLimits(h, ctx).length > 0 || start?.dispatch.counted === true,
+    }),
     ...locals.lines,
     ...body.lines,
     `  },`,

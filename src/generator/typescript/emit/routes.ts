@@ -7,6 +7,7 @@ import {
   type MembershipRolePlan,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
+import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
@@ -42,6 +43,7 @@ import {
   resetTableDiscoverySql,
   TEST_CLOCK_PATH,
   TEST_FAIL_SEND_PATH,
+  TEST_MEMBER_PATH,
   TEST_RESET_ENV,
   TEST_RESET_HEADER,
   TEST_RESET_PATH,
@@ -55,6 +57,7 @@ import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
 import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
 import { databaseUnavailableArmLines } from "../database-unavailable-arm.js";
+import { indexRowTooLargeArm } from "../index-row-arm.js";
 import {
   authModule,
   barrel,
@@ -66,7 +69,7 @@ import {
   routesModule,
 } from "../layout.js";
 import { openRepository } from "../open-repository.js";
-import { recordsFoldedRows, recordsRow } from "../read-record.js";
+import { recordsFoldedRows, recordsHistory, recordsRow, requestWork } from "../read-record.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
@@ -175,6 +178,23 @@ function renderTestFailSendRoute(): string[] {
   ];
 }
 
+/** `as { role: … }`: give a test's principal the membership it names. */
+function renderTestMemberRoute(
+  /** The membership's database, on a deployable with several. */
+  database: string | undefined,
+): string[] {
+  const on = database === undefined ? "db" : `${T.databaseHandle}(${JSON.stringify(database)})`;
+  const seat = ref(tsNamed(NODE_MODULES.membershipStore, "seatMember"));
+  return [
+    `    app.post(${JSON.stringify(TEST_MEMBER_PATH)}, async (c) => {`,
+    ...testHookGuard(),
+    "      const member = (await c.req.json()) as { user: string; tenant: string; role: string; email: string | null };",
+    `      await ${seat}(${on}, ${T.systemScope}("test member"), member.user, member.tenant, member.role, member.email);`,
+    `      return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${ref(tsNamed(NODE_MODULES.probeWires, "statusWire"))}("ok"), 200);`,
+    "    });",
+  ];
+}
+
 /** The test clock's hook (`src/util/test-reset.ts`), inside the reset's opt-in:
  *  `{ ms }` moves this process's clock forward and runs the timers that came
  *  due, `{ reset: true }` puts it back on the wall clock.  A production process
@@ -272,6 +292,7 @@ function renderTestResetRoute(
   noMigrator = false,
   testClock?: { timerTables: readonly string[] },
   testDelivery?: { settle: boolean; faults: boolean; outbox: boolean },
+  testMembers?: { database: string | undefined },
 ): string[] {
   // `await asMigrator(<handle>, async (db) => { … }[, url])`, or the same
   // body called on the handle itself.
@@ -297,9 +318,8 @@ function renderTestResetRoute(
     ? "        await db.getConnection().execute(statement);"
     : `        await db.execute(${T.sql}.raw(statement));`;
   return [
-    "  // Dev-only state reset for the emitted e2e suite — see the note on",
-    "  // `renderTestResetRoute`.  Registered only when an operator opts in by",
-    "  // name AND supplies a shared secret; never inferred from a profile.",
+    "  // Dev-only state reset for the e2e suite.  Registered only when an operator",
+    "  // opts in by name AND supplies a shared secret.",
     `  const testResetToken = process.env.${TEST_RESET_TOKEN_ENV} ?? "";`,
     `  if (process.env.${TEST_RESET_ENV} === "1" && testResetToken === "") {`,
     "    console.warn(",
@@ -371,6 +391,7 @@ function renderTestResetRoute(
       ? renderTestSettleRoute(usingMikro, tables, severalDatabases, testDelivery.outbox)
       : []),
     ...(testDelivery?.faults ? renderTestFailSendRoute() : []),
+    ...(testMembers ? renderTestMemberRoute(testMembers.database) : []),
     "  }",
   ];
 }
@@ -414,6 +435,9 @@ export function renderHttpIndex(
     /** The model's tests settle or fail a send: those hooks, under the reset's
      *  opt-in.  \`outbox\` is false on a deployable with no durable delivery. */
     testDelivery?: { settle: boolean; faults: boolean; outbox: boolean };
+    /** The model's tests seat members (`as { role: … }`): that hook, under the
+     *  reset's opt-in, on the deployable that hosts the membership. */
+    testMembers?: boolean;
     authRequired?: boolean;
     /** The browser signs in with a cookie (`auth { oidc }`), so a request that
      *  carries it is checked for its origin. */
@@ -522,7 +546,8 @@ export function renderHttpIndex(
       existsReadAggregates(a).length > 0 ||
       isChangeAudited(a);
     const repoArg = `${openRepository(`${a.name}Repository`, "db", "events")}`;
-    const args = needsTx ? `${repoArg}, db, events` : repoArg;
+    const recorded = hosted.some((c) => c.aggregates.includes(a) && recordsHistory(a, c));
+    const args = `${repoArg}${needsTx ? ", db, events" : ""}${recorded ? `, ${requestWork()}` : ""}`;
     return `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${lowerFirst(a.name)}Routes(${args}));`;
   });
   // Extern operations (extern (b)) re-home to aggregate-owned hooks
@@ -605,7 +630,7 @@ export function renderHttpIndex(
     ? `  app.route("${API_BASE_PATH}/workflows", ${T.workflowsRoutes}(db, events));`
     : null;
   const projectionMount = hasProjections
-    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}(db${hosted.some(recordsFoldedRows) ? ", events" : ""}));`
+    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}(db${hosted.some(recordsFoldedRows) ? `, ${requestWork()}` : ""}));`
     : null;
   // Query-time projection router — a second sub-app mounted at the same
   // `/projections` prefix (Hono merges routers by prefix); reads through the
@@ -658,6 +683,9 @@ export function renderHttpIndex(
     !!options.noMigrator,
     options.testClock,
     options.testDelivery,
+    authRequired && options.testMembers && options.membershipRole
+      ? { database: options.membershipDatabase }
+      : undefined,
   );
   // Auth session routes mount under the API base (`/api/auth`): `/api/auth/me`
   // (the frontend guard's session probe) always, plus the OIDC login redirect
@@ -735,6 +763,7 @@ export function renderHttpIndex(
   ]);
   if (rootHasUniqueKeys) rootProblemStatuses.add(rootUniquenessStatus);
   if (rootNeedsConcurrency) rootProblemStatuses.add(rootConcurrencyStatus);
+  if (fileUpload) rootProblemStatuses.add(UPSTREAM_FAILED.status);
   const rootProblemUnion = [...rootProblemStatuses].sort((a, b) => a - b).join(" | ");
   const rootLadderErrorClasses = [
     "AggregateNotFoundError",
@@ -793,6 +822,15 @@ export function renderHttpIndex(
         ]
       : []),
     ...savePreconditionArmLines([ctx]),
+    ...indexRowTooLargeArm(""),
+    // The file routes call the object store from this app.
+    ...(fileUpload
+      ? [
+          `    if (err instanceof ${T.UpstreamFailed}) {`,
+          `      return problem(${UPSTREAM_FAILED.status}, ${JSON.stringify(UPSTREAM_FAILED.title)}, ${JSON.stringify(UPSTREAM_FAILED.detail)}, ${JSON.stringify(UPSTREAM_FAILED.code)});`,
+          "    }",
+        ]
+      : []),
     `    if (err instanceof ${T.ExternHandlerError}) {`,
     `      ${renderHonoBaseLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")}`,
     // RS-28 — sanitized: the operator gets op + aggregate + the inner message on
@@ -1178,9 +1216,7 @@ export function renderHttpIndex(
       `    ${renderHonoBaseLogCall("internalError", `error: message, status: ${wireStatus("internal")}`)}`,
       `    return frameworkProblem(c, ${wireStatus("internal")}, ${JSON.stringify(wireFixedDetail("internal"))});`,
       "  });",
-      "  // OpenAPI 3.1 spec assembled from every sub-router's createRoute()",
-      "  // calls.  Diffed against the .NET-emitted /openapi.json by",
-      "  // the cross-platform contract check.",
+      "  // OpenAPI 3.1 document assembled from every router's createRoute() calls.",
       ...(authRequired
         ? [
             // The middleware authenticates every operation the document

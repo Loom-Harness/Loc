@@ -1,6 +1,4 @@
-import { AstUtils } from "langium";
 import type { Api, UiMember } from "../../../language/generated/ast.js";
-import { apiSuggestion } from "../../../language/scaffold-api.js";
 import type { Aggregate, BoundedContext, Subdomain, Ui, Workflow } from "../../api/index.js";
 import { aggregatesIn, defineMacro, workflowsIn } from "../../api/index.js";
 import { defaultFrame } from "./_frame.js";
@@ -30,19 +28,6 @@ import {
  * stay as direct emissions here because they're emitted once per
  * UI regardless of what's being scaffolded.  Override-by-name lets
  * the user replace any of them by writing the page explicitly. */
-/** The contexts the arguments of a `scaffold(...)` cover. */
-function coveredContexts(args: Record<string, unknown>): BoundedContext[] {
-  const out: BoundedContext[] = [];
-  const add = (c: BoundedContext | undefined): void => {
-    if (c && !out.includes(c)) out.push(c);
-  };
-  for (const m of args.subdomains as readonly Subdomain[]) for (const c of m.contexts ?? []) add(c);
-  for (const c of args.contexts as readonly BoundedContext[]) add(c);
-  for (const a of args.aggregates as readonly Aggregate[]) add(a.$container as BoundedContext);
-  for (const w of args.workflows as readonly Workflow[]) add(w.$container as BoundedContext);
-  return out;
-}
-
 export default defineMacro({
   name: "scaffold",
   target: "ui",
@@ -59,20 +44,10 @@ export default defineMacro({
     subdomains: { kind: "refList", of: "Subdomain" },
     api: { kind: "refList", of: "Api", default: [] },
   },
-  expand({ target, args, invokeMacro, error, facts }) {
+  expand({ target, args, invokeMacro, facts }) {
     const out: unknown[] = [];
     const apis = (args.api as readonly Api[] | undefined) ?? [];
     const apiArg = apis.length > 0 ? { api: apis } : {};
-    const covered = coveredContexts(args);
-    scaffoldApiOf(
-      target as Ui,
-      apis,
-      undefined,
-      error,
-      undefined,
-      undefined,
-      apiSuggestion(AstUtils.findRootNode(target as Ui), covered),
-    );
 
     for (const m of args.subdomains as readonly Subdomain[]) {
       out.push(...invokeMacro("scaffoldSubdomain", { target, args: { of: m, ...apiArg } }));
@@ -104,21 +79,6 @@ export default defineMacro({
       ...contexts.flatMap((c) => workflowsIn(c)),
       ...subdomains.flatMap((m) => workflowsIn(m)),
     ];
-    // An aggregate or workflow no listed api routes would be read by name, which the reference
-    // pair does not render: refused here, once per declaration.
-    for (const agg of allAggregates) {
-      if (!agg.isAbstract) {
-        scaffoldApiOf(
-          target as Ui,
-          apis,
-          agg.$container as BoundedContext,
-          undefined,
-          agg.name,
-          error,
-          apiSuggestion(AstUtils.findRootNode(target as Ui), [agg.$container as BoundedContext]),
-        );
-      }
-    }
     // Gate Home on the args (not the expanded inventory) so a `scaffold` over an
     // empty context still gets a landing page, matching prior behaviour.
     const hasAnyWork =
@@ -160,7 +120,7 @@ export default defineMacro({
     // instance list/detail pages and their nav entry.
     const runnable = allWorkflows.filter((w) => !workflowIsEventTriggeredOnly(w));
     if (runnable.length > 0) {
-      out.push(workflowsIndexPage(runnable));
+      out.push(workflowsIndexPage(runnable, target as Ui));
     }
 
     if (hasAnyWork) {

@@ -319,8 +319,19 @@ through `currentUser.isSystem`: every claim the gate reads is absent, so
 like any other claim test. A gate that should admit a reactor says so —
 `requires currentUser.isSystem || currentUser.permissions.contains(…)` — and a
 reactor reaching a gate that reads `currentUser` and that no data lets the
-system principal pass is warned at compile time (`loom.reactor-gate-unsatisfiable`).
+system principal pass is warned at compile time (`loom.reactor-gate-unsatisfiable`,
+an error on a command the reactor sends). Under `with currentUser = cause` a gate
+reading a claim the stored caller lacks is warned (`loom.reactor-cause-claim`).
 `isSystem` / `causedBy` are reserved claim names (`loom.user-reserved-field`).
+A first-boot [`seed`](language-reference/23-domain-services-and-seeds.md) row that
+goes through a `create` runs as the same principal, with no tenant and no
+`causedBy`; one whose gate can never admit it does not compile
+(`loom.seed-gate-unsatisfiable`).
+A row an
+[observer](language-reference/11-capabilities-filters-stamps.md#observe--a-post-write-observer)
+appends is created by the same principal, with the user whose write it follows as
+`causedBy`; the row's stamps name that user. A gate that can never admit it does not
+compile (`loom.observe-gate-unsatisfiable`).
 The request principal's wire shape (`/auth/me`) is unchanged. Per-backend
 emission: [`language-reference/17-auth.md` § Reactors](language-reference/17-auth.md#reactors--the-system-principal-currentuserissystem).
 
@@ -731,7 +742,7 @@ The gate rides the **declaration header** — the write-side twin of the policy
 `read X requires` gate — on an `operation`, `create`, `destroy`,
 `commandHandler`, `queryHandler` and workflow `create`.  One clause per gate, in
 the order they run (`requires a requires b`); an `extern` handler writes them
-before `extern` (`commandHandler H(cmd: C) requires g extern;`):
+after `extern` (`commandHandler H(cmd: C) extern requires g;`):
 
 ```ddd
 // header form — reads as part of the signature
@@ -1372,7 +1383,7 @@ the same trail under the same gate and shows the same values. See
 [Who may read the trail](audit.md#who-may-read-the-trail). A frozen backend
 still drops a masked field's change from the history for a caller who fails the
 predicate.
-<!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
+<!-- gate: `test/fixtures/corpus/field-mask.ddd`, `test/fixtures/corpus/projection-source-mask.ddd` -->
 
 On **node** the redaction is in the aggregate's serializer,
 `<context>/<aggregate>.wire.ts`: each masked field is one expression, and a
@@ -1536,8 +1547,8 @@ in phase ⑦:
 | an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  It is accepted when every `emit` of the event writes the field as `exposed(…)`; an event raised only by hand-written `extern` code has no `emit` to mark and stays refused.  Delivery inside one deployable is unaffected |
 | a predicate or a `sort:` over a dead letter's `payload`, when an event of the context has a hidden field | refused (`loom.mask-flow`): the field is `null` in the answer, and the database compares the event as stored.  `payload` is no `?sort=` key either |
 | a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |
-| a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression) is `null`.  A masked field of a joined aggregate's contained part is not redacted there, so reading one is refused (`loom.mask-flow`), as is a join of an aggregate whose capability `filter` compares a masked field |
-| a query-time projection's `from` source | an aggregate or a folded projection is admitted while the projection reads no masked member of it (`select`, `where`, `group by`, a `join` reference, an aggregation argument, a `derived` or `function` that reads one, or the whole row); any such read is refused (`loom.mask-flow`), naming the field, unless it is written `exposed(…)`.  The frozen backends refuse a masked source |
+| a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression), or a masked field of a contained part, is `null`.  A join of an aggregate whose capability `filter` compares a masked field is refused (`loom.mask-flow`) |
+| a query-time projection's `from` source, an aggregate or a folded projection | a `select` computed from a masked field — the field, an expression, a `derived` or `function` that reads one, an aggregation, or a value read through a join keyed by one — is `null` for a caller the predicate refuses.  A `where` or a `group by` that reads one is a leading `requires` (403), as on any read.  A query handler that reads the rows gets the same nulls and the same 403; rows it reads inside `with currentUser = …` are computed for that principal, so answering a masked field of one is refused (`loom.mask-flow`).  A field it takes off a row must be declared optional (`loom.projection-select-optional`).  A projection with no `select`, and a source whose capability `filter` compares a masked field, are refused (`loom.mask-flow`).  The frozen backends refuse a masked source |
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
 
 A `secret` field is followed by the same pass, as a mask that nobody satisfies:
@@ -2156,14 +2167,14 @@ subdomain Core { tenancy using Org { membership using Member(manage: membersMana
 ```
 
 ```json
-// keycloak/realm.json (users), and the matching seed row in `loomDemoTenant`
+// keycloak/realm.json (users), and the matching seed row in `demoTenant`
 { "username": "demo-role-clerk", "email": "demo-role-clerk@example.com", "emailVerified": true }
 ```
 
 **A second tenant.** With `tenancy using`, a stack whose backends are all node
 also seeds a second organization and its user `demo-other` (no permission), so
 one tenant's isolation from another can be tried and tested. Like the first demo
-tenant it exists only in the dev stack: the row is in the `loomDemoTenant` seed
+tenant it exists only in the dev stack: the row is in the `demoTenant` seed
 dataset, which only the generated compose names.
 
 **A `test e2e … as { … }` principal signs in as the dev-realm user that carries

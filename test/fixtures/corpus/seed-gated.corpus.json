@@ -1,0 +1,64 @@
+{
+  "//": "Gates D-REACTOR-SYSTEM-PRINCIPAL: a first-boot seed is judged by its create gate as the system principal.",
+  "title": "whom a create gate judges: a user, a reaction and the first-boot seed, the last two as the system principal",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: a command another body sends has a gated create, which the frozen backends refuse with `loom.target-frozen-unsupported`.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "A card only starts the two reactions; its reads are other fixtures' subject.",
+    "uncalled": {
+      "route:GET /api/cards": "autoFindAll",
+      "route:GET /api/cards/{id}": "getById"
+    }
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the two seed rows (`Badge`, `Contact`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  },
+  "authzLadder": {
+    "//": "Both creates admit role `agent` among the harness principals, never the unauthorized one.",
+    "seed": [
+      {
+        "path": "/api/cards",
+        "body": {
+          "title": "ladder"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "create behind a role",
+        "method": "POST",
+        "path": "/api/rules",
+        "body": {
+          "name": "ladder"
+        }
+      },
+      {
+        "label": "create behind `isSystem || role`",
+        "method": "POST",
+        "path": "/api/badges",
+        "body": {
+          "name": "ladder"
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 201
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

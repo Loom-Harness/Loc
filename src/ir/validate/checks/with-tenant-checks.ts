@@ -25,6 +25,7 @@ import {
   crossOrgEmits,
   type DomainEmit,
   operationCrossOrgEmits,
+  partnerLink,
 } from "../../plan/cross-org-emit.js";
 import { tenantlessBodies } from "../../plan/tenant-scope.js";
 import type {
@@ -130,6 +131,13 @@ function checkOperation(
     }
   }
   if (crossing.size === 0) return;
+  const [first] = crossing;
+  refuseUnpartnered(
+    first!,
+    sys,
+    { source, origin: first!.origin ?? declOrigin ?? agg.origin },
+    diags,
+  );
   const at = {
     severity: "error" as const,
     source,
@@ -212,6 +220,29 @@ function checkBody(
     }
   };
   visit(body.statements, !body.orgless);
+  if (body.orgless || !sys.tenancy) return;
+  const [emit] = crossOrgEmits(sys, body.statements);
+  if (emit) refuseUnpartnered(emit, sys, { source, origin: emit.origin ?? body.origin }, diags);
+}
+
+/** Two tenants are partners through the rows of the `partnership using` entry, so
+ *  without one every emit into another tenant is refused at run time. */
+function refuseUnpartnered(
+  emit: { readonly eventName: string },
+  sys: SystemIR,
+  at: { source: string; origin: LoomDiagnostic["origin"] },
+  diags: LoomDiagnostic[],
+): void {
+  if (partnerLink(sys)) return;
+  diags.push({
+    severity: "error",
+    code: "loom.cross-tenant-emit-unpartnered",
+    message: diagMessage("loom.cross-tenant-emit-unpartnered", {
+      event: emit.eventName,
+      registry: sys.tenancy!.registryName,
+    }),
+    ...at,
+  });
 }
 
 function checkWith(

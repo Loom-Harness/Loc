@@ -20,6 +20,7 @@
 
 import type { EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
 import { emitsRestCreate } from "../../ir/util/canonical-lifecycle.js";
+import { declaredOperationCommandFor } from "../../ir/util/declared-request.js";
 import { emitsCommandRoute } from "../../ir/util/workflow-command-route.js";
 import type { RequestComponentOwner } from "../_openapi/request-component-names.js";
 
@@ -33,7 +34,12 @@ export function javaRequestComponentOwners(
       if (emitsRestCreate(agg)) owners.push({ kind: "create", aggregate: agg.name });
       for (const op of agg.operations) {
         if (op.visibility !== "public") continue;
-        owners.push({ kind: "operation", aggregate: agg.name, operation: op.name });
+        owners.push({
+          kind: "operation",
+          aggregate: agg.name,
+          operation: op.name,
+          record: declaredOperationCommandFor(ctx.payloads, agg, op.name)?.name,
+        });
       }
     }
     for (const wf of ctx.workflows) {

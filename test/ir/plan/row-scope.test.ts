@@ -20,6 +20,7 @@ import type {
   EnrichedLoomModel,
   ExprIR,
 } from "../../../src/ir/types/loom-ir.js";
+import { loweredAggregate } from "../../../src/ir/types/lowered.js";
 import { isDenyFilter } from "../../../src/ir/util/tenant-stance.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
@@ -269,7 +270,7 @@ describe("the composite enrichment stores is the fact's rendering (corpus)", () 
         ).toEqual(readScopeFor(agg, ctx.aggregates));
         if (agg.tenancyFloor === undefined) continue;
         const write = rowScope(agg, "write", rules, idType);
-        const stored = agg.writeScopeFilter!;
+        const stored = loweredAggregate(agg).writeScopeFilter!;
         if (isDenyFilter(stored)) {
           expect(write.deny).toBe(true);
         } else {

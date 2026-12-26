@@ -16,7 +16,7 @@ system ReactorEmitsSys {
       event OrderPlaced { order: Order id }
       event OrderArchived { order: Order id }
       event InvoiceRaised { order: Order id }
-      event ArchiveNoted { order: Order id }
+      published event ArchiveNoted { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       channel Passing { carries: OrderArchived  delivery: queue  retention: ephemeral }
       channel Billing { carries: [InvoiceRaised, ArchiveNoted]  delivery: queue  retention: work }

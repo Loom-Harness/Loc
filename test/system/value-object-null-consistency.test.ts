@@ -259,3 +259,26 @@ describe("flattened value object — the CHECK through the diff", () => {
     );
   });
 });
+
+const WITH_ENUM = FIXTURE.replace(
+  "aggregate Order is optimisticallyConcurrent, has crud {",
+  "enum Size { Small, Big }\n      aggregate Order is optimisticallyConcurrent, has crud {\n        size: Size",
+);
+
+describe("a `shape: embedded` root stores its value objects as a relational root does", () => {
+  it("same leaf columns, same null-consistency and enum checks", async () => {
+    const orders = async (shape: "relational" | "embedded"): Promise<TableShape> => {
+      const loom = await buildLoomModel(WITH_ENUM);
+      const module = loom.systems[0]!.subdomains[0]!;
+      return schemaFromModule(module, () => shape).tables.find((t) => t.name === "orders")!;
+    };
+    const relational = await orders("relational");
+    const embedded = await orders("embedded");
+    expect(embedded.savingShape).toBe("embedded");
+    expect(embedded.columns).toEqual(relational.columns);
+    expect(embedded.checks).toEqual(relational.checks);
+    expect(relational.checks!.map((c) => c.kind)).toEqual(
+      expect.arrayContaining(["voNullConsistent", "enumValues"]),
+    );
+  });
+});

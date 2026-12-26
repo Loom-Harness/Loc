@@ -332,7 +332,11 @@ function namesSecret(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
   const seeds = answerNames(t, ctx).flatMap((name) => {
     const agg = ctx.aggregates.find((a) => a.name === name) ?? partHome(name, ctx)?.agg;
     if (agg) return [agg, ...agg.parts].flatMap((e) => responseWireFor(ctx.payloads, e));
-    return ctx.workflows.find((w) => w.name === name)?.instanceWireShape ?? [];
+    return (
+      ctx.projections.find((p) => p.name === name)?.wireShape ??
+      ctx.workflows.find((w) => w.name === name)?.instanceWireShape ??
+      []
+    );
   });
   const { valueObjects } = collectReachableTypes(
     [...seeds.map((f) => f.type), ...answeredFieldTypes(t, ctx)],
@@ -349,6 +353,8 @@ function answeredFieldTypes(t: TypeIR, ctx: BoundedContextIR): TypeIR[] {
       return answeredFieldTypes(t.inner, ctx);
     case "array":
       return answeredFieldTypes(t.element, ctx);
+    case "genericInstance":
+      return t.ctor === "paged" ? answeredFieldTypes(t.arg, ctx) : [t];
     case "union":
       return t.variants.flatMap((v) => answeredFieldTypes(v, ctx));
     case "entity": {
@@ -361,7 +367,6 @@ function answeredFieldTypes(t: TypeIR, ctx: BoundedContextIR): TypeIR[] {
     case "id":
     case "enum":
     case "valueobject":
-    case "genericInstance":
     case "none":
     case "slot":
     case "action":

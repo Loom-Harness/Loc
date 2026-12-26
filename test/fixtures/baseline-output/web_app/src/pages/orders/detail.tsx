@@ -1,6 +1,6 @@
 // Auto-generated.  Do not edit by hand.
 import { useParams, Link as RouterLink } from "react-router";
-import { AddLineOrderRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest, type AddLineOrderFormState, useAddLineOrder, useConfirmOrder, useUpdateOrder } from "../../api/order";
+import { AddLineRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest, type AddLineFormState, useAddLine, useConfirmOrder, useUpdateOrder } from "../../api/order";
 import { useProductOptions } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
@@ -14,7 +14,7 @@ import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import { Controller, useForm } from "react-hook-form";
 import { useOrderById } from "../../api/order";
-function openAddLineModal(mut: ReturnType<typeof useAddLineOrder>): void {
+function openAddLineModal(mut: ReturnType<typeof useAddLine>): void {
   modals.open({
     title: t("Orders.Order.op.addLine", "Add Line"),
     closeButtonProps: { "aria-label": t("chrome.close", "Close") },
@@ -22,10 +22,10 @@ function openAddLineModal(mut: ReturnType<typeof useAddLineOrder>): void {
   });
 }
 
-function AddLineForm({ mut, onClose }: { mut: ReturnType<typeof useAddLineOrder>; onClose: () => void }) {
+function AddLineForm({ mut, onClose }: { mut: ReturnType<typeof useAddLine>; onClose: () => void }) {
   const products = useProductOptions();
-  const { handleSubmit, setError, control, formState: { errors } } = useForm<AddLineOrderFormState, unknown, AddLineOrderRequest>({
-    resolver: zodResolver(AddLineOrderRequest),
+  const { handleSubmit, setError, control, formState: { errors } } = useForm<AddLineFormState, unknown, AddLineRequest>({
+    resolver: zodResolver(AddLineRequest),
     defaultValues: { productId: "", qty: 0 },
   });
   return (
@@ -156,7 +156,7 @@ function UpdateForm({ mut, record, onClose }: { mut: ReturnType<typeof useUpdate
 export default function OrderDetail() {
   const { id } = useParams<{ id: string }>();
   const order = useOrderById(id);
-  const addLine = useAddLineOrder(id ?? "");
+  const addLine = useAddLine(id ?? "");
   const confirm = useConfirmOrder(id ?? "");
   const update = useUpdateOrder(id ?? "");
   return (

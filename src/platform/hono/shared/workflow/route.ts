@@ -57,6 +57,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
+import { exprUsesCurrentUser } from "../../../../ir/types/loom-ir.js";
 import { commandBodyOptional } from "../../../../ir/util/command-body.js";
 import { bodyCreatesNeedCurrentUser } from "../../../../ir/util/op-gates.js";
 import { workflowEmits } from "../../../../ir/util/walk.js";
@@ -319,6 +320,7 @@ function routeHead(r: RouteFacts): string[] {
       { kind: "workflowStart", owner: { workflow: wf.name } },
       "    ",
       r.level,
+      facadeCreate(wf)?.rateLimit !== undefined,
     ),
   );
   out.push(`    request: {`);
@@ -393,6 +395,7 @@ function routeEntry(r: RouteFacts): string[] {
   if (
     limitReadsUser(wf) ||
     workflowNeedsCurrentUser(wf, ctx) ||
+    exprUsesCurrentUser(result?.value) ||
     bodyCallGatesUseCurrentUser(wf.statements, ctx, "start") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
     sendsNeedUser(wf.statements, records)
@@ -543,7 +546,7 @@ function routeWrites(r: RouteFacts): string[] {
       `${bodyInd}const ${handleOf(repo.repoName)} = ${openRepository(repositoryRef(repo.aggName), on, raises)};`,
     );
   if (corrParam) {
-    const fresh = allocateLiteral(wf, ctx, { keyExpr: corrParam.name, usingMikro });
+    const fresh = allocateLiteral(wf, ctx, { keyExpr: corrParam.name });
     out.push(
       `${bodyInd}const state: ${workflowStateType(wf)} = (await ${run(inTx ? "tx" : "db")}.load(${corrParam.name})) ?? ${fresh};`,
     );
@@ -554,7 +557,7 @@ function routeWrites(r: RouteFacts): string[] {
     );
   }
   const answer = branchAnswer(wf.statements, r.result?.value);
-  const carried = carriedLetLines(answer, ctx.payloads, bodyInd);
+  const carried = carriedLetLines(answer, ctx, bodyInd);
   out.push(...carried.head);
   // The body's statements, those the counted entry already ran left empty.
   const renderBody = (on: "db" | "tx", sends: SendRendering | undefined, pad: string) =>
@@ -582,8 +585,9 @@ function routeWrites(r: RouteFacts): string[] {
   // handle and the rest inside the transaction.
   const reads =
     opensAt === undefined ? [] : renderBody("db", routeSends(r, false), "    ").slice(0, opensAt);
+  // An `end` body runs whole before its transaction opens.
   const rest = renderBody(
-    handle,
+    writePoint.transaction === "end" ? "db" : handle,
     routeSends(r, writePoint.transaction !== "end"),
     opensAt === undefined ? bodyInd : ind,
   ).slice(reads.length);

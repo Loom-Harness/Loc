@@ -24,6 +24,7 @@ import type {
   SortTermIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import { eachContextBody } from "../util/bodies.js";
 import { fieldMask } from "../util/mask-of.js";
 import {
@@ -135,7 +136,7 @@ export function secretFilters(
     }
   }
   for (const a of ctx.aggregates) {
-    for (const f of a.contextFilters ?? []) predicate(a.name, a.name, f);
+    for (const f of loweredAggregate(a).contextFilters) predicate(a.name, a.name, f);
   }
 
   // A read by key compares each of the key's columns with its argument.

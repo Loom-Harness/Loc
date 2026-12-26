@@ -24,6 +24,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import { tenancySlot } from "../util/row-scope.js";
 import { reactorBodies } from "../util/system-principal.js";
 import {
@@ -204,7 +205,8 @@ export type ScopeTenant = { kind: "self" } | { kind: "column"; field: string };
 
 export function scopeTenant(agg: AggregateIR | undefined): ScopeTenant | undefined {
   if (!agg) return undefined;
-  if (agg.contextFilterOrigins.includes(TENANCY_SELF_SCOPE_ORIGIN)) return { kind: "self" };
+  if (loweredAggregate(agg).contextFilterOrigins.includes(TENANCY_SELF_SCOPE_ORIGIN))
+    return { kind: "self" };
   if (
     tenancySlot(agg) !== undefined &&
     agg.fields.some((f) => f.name === TENANT_OWNED_TENANT_ID_FIELD)

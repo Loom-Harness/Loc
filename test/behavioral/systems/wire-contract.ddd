@@ -121,7 +121,7 @@ system WireContract {
   // empty one.
   test e2e "a containment collection round-trips once appended" against api {
     let l = CatalogApi.createListing(sku: "SKU-2", price: "5", availability: BackOrdered)
-    CatalogApi.addTagListing(id: l.id, label: "clearance")
+    CatalogApi.addTag(id: l.id, label: "clearance")
     let read = CatalogApi.getListingById(id: l.id)
     expect(read.tags.length).toBe(1)
 

@@ -90,7 +90,7 @@ What Loom leaves to other systems is on [`boundaries.md`](boundaries.md).
 | --- | --- | --- |
 | Let an anonymous visitor see part of a tenant's data (a shop page, free slots, a status page) | Publish it into a tenant-less context: a listener on the tenant's `ProductPublished` event writes or removes the `PublicProduct` row, and the route that serves it is `requires true` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
 | Take an anonymous request into a tenant (a booking request) | A tenant-less `BookingRequest` row; a listener takes it in with `with currentTenant = r.business { send CreateBooking { … } }` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
-| Run a job for every tenant | A timer listener that reads the registry as the system principal and enters each tenant with `with currentTenant = o.id { … }` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
+| Run a job for every tenant | A timer listener that loops `for o in Org.all()` and enters each tenant with `with currentTenant = o.id { … }` | [`target-language.md`](target-language.md#8-authorization-identity-and-tenancy) |
 
 ```text
 context Storefront {                      // no multitenancy: anyone may read it

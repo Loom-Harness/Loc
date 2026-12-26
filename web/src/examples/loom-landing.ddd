@@ -161,7 +161,7 @@ system LoomLanding {
             // arrow icon; secondary and ghost ranks distinguish the
             // remaining actions.
             Group {
-              Button { "Try in browser",     to: "/app",                                             variant: "primary",   icon: "arrow-right", iconPosition: "right" },
+              Button { "Try in browser",     to: AppHome(),                                             variant: "primary",   icon: "arrow-right", iconPosition: "right" },
               Button { "Get started",        to: "#cli",                                             variant: "secondary" },
               Button { "View on GitHub",     to: "https://github.com/Loom-Harness/loc",                    variant: "secondary", icon: "github",      iconPosition: "left"  },
               Anchor { "Language reference", to: "https://github.com/Loom-Harness/loc/blob/main/docs/language.md" }
@@ -427,7 +427,7 @@ system LoomLanding {
             Heading { "Ready to weave?", level: 2 },
             Text { "Try Loom in the browser playground. The code it generates is yours, under the MIT License." },
             Group {
-              Button { "Try in browser",             to: "/app" },
+              Button { "Try in browser",             to: AppHome() },
               Button { "Clone on GitHub",            to: "https://github.com/Loom-Harness/loc" },
               Anchor { "Read the language reference",to: "https://github.com/Loom-Harness/loc/blob/main/docs/language.md" },
               Anchor { "Per-platform feature matrix",to: "https://github.com/Loom-Harness/loc/blob/main/docs/generators.md" }
@@ -464,7 +464,7 @@ system LoomLanding {
       body: Stack {
         Heading { "You're in the app", level: 1 },
         Text { "Notice the header up top and the navbar on the left?  This page is rendered inside the AppShell wrapper the deployable's design pack emits." },
-        Anchor { "← Back to the landing", to: "/" }
+        Anchor { "← Back to the landing", to: Home() }
       }
     }
 

@@ -4,7 +4,7 @@ import type { FieldIR, PrimitiveName, TypeIR } from "../../ir/types/loom-ir.js";
 // The per-backend CHANNEL WIRE-CODEC contract — the `_expr/target.ts` /
 // `_numeric/target.ts` shape applied to the broker consumer boundary.
 //
-// A `LoomEventEnvelope`'s `data` is JSON.  A domain event's fields are NOT:
+// A `EventEnvelope`'s `data` is JSON.  A domain event's fields are NOT:
 // a `datetime` is a host instant, a `money` a host decimal, an `X id` a
 // branded/wrapped id.  Somewhere between `JSON.parse` and
 // `dispatcher.dispatch` those forms have to be RECONCILED, and the field

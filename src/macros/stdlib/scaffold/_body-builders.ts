@@ -38,7 +38,7 @@ import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../../util/audit-names.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
 import { isMoneyTypeRef } from "../../../util/money-algebra.js";
-import { plural, snake, upperFirst } from "../../../util/naming.js";
+import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import {
   camelId,
   listCallName,
@@ -78,6 +78,8 @@ import {
   instanceListHandlerName,
   isCorrelationCandidate,
 } from "./_handlers-shared.js";
+import { crumb, type SiteLinks } from "./_links.js";
+import { operationBaseName } from "./_operation-names.js";
 
 // Model-derived WORDS — a type's name, a field's label, an operation's name —
 // are emitted as `label(…)` / `plural(…)` calls, never as English literals, so
@@ -85,6 +87,13 @@ import {
 // it (`src/util/model-text-key.ts`), and `unfold` ejects the call.  Whole
 // SENTENCES ("No tasks yet.", "Create task") stay literals: a placeholder
 // carries data, never words.
+
+/** The name a page calls `op` by: its handler's, which is the route's. */
+function apiCallName(agg: Aggregate, op: Operation): string {
+  const long = `${upperFirst(op.name)}${agg.name}`;
+  const base = operationBaseName(op.name, agg);
+  return base === long ? camelId(opOperation(agg.name, op.name)) : lowerFirst(base);
+}
 
 /** `plural(<Type>)` — the type's plural name (its `name.other` key). */
 function otherNameOf(type: string): Expression {
@@ -99,6 +108,7 @@ function labelOf(type: string, member?: string): Expression {
  *  `Stack(Breadcrumbs, Heading "Create <agg>", Card(CreateForm(of:)))`. */
 export function scaffoldNewForm(
   aggName: string,
+  links: SiteLinks,
   opts: {
     /** The api the page writes through: the form names its create operation
      *  (`CreateForm { SalesApi.createOrder }`). */
@@ -114,7 +124,14 @@ export function scaffoldNewForm(
   const slug = routeSegmentFor(aggName);
   const humanAgg = humanize(aggName);
   return callExpr("Stack", [
-    { value: breadcrumbs(() => otherNameOf(aggName), slug, "New") },
+    {
+      value: breadcrumbs(
+        links,
+        () => otherNameOf(aggName),
+        links.to([plural(aggName), "List"], stringLit(`/${slug}`)),
+        "New",
+      ),
+    },
     {
       value: callExpr("Heading", [
         { value: stringLit(`Create ${humanAgg.toLowerCase()}`) },
@@ -228,7 +245,7 @@ export function scaffoldOperations(
   const opForm = (op: Operation): Expression =>
     api
       ? callExpr("OperationForm", [
-          { value: memberAccess(nameRefExpr(api), camelId(opOperation(agg.name, op.name))) },
+          { value: memberAccess(nameRefExpr(api), apiCallName(agg, op)) },
           ...resultArms(op),
           { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
         ])
@@ -302,8 +319,8 @@ export function scaffoldOperations(
                         {
                           name: "disabled",
                           value: not(
-                            canExpr(api, camelId(opOperation(agg.name, op.name)), [
-                              nameRefExpr("id"),
+                            canExpr(api, apiCallName(agg, op), [
+                              { name: "id", value: nameRefExpr("id") },
                             ]),
                           ),
                         },
@@ -320,6 +337,7 @@ export function scaffoldOperations(
  *  `Stack(Breadcrumbs, Heading, Card(WorkflowForm(runs: <Wf>)))`. */
 export function scaffoldWorkflowForm(
   wfName: string,
+  links: SiteLinks,
   /** The api the page writes through and the start route's name there
    *  (`WorkflowForm { SalesApi.startShip }`). */
   start?: { readonly api: string; readonly call: string },
@@ -328,18 +346,8 @@ export function scaffoldWorkflowForm(
   return callExpr("Stack", [
     {
       value: callExpr("Breadcrumbs", [
-        {
-          value: callExpr("Anchor", [
-            { value: stringLit("Home") },
-            { name: "to", value: stringLit("/") },
-          ]),
-        },
-        {
-          value: callExpr("Anchor", [
-            { value: stringLit("Workflows") },
-            { name: "to", value: stringLit("/workflows") },
-          ]),
-        },
+        homeCrumb(links),
+        crumb(stringLit("Workflows"), links.to(["WorkflowsIndex"], stringLit("/workflows"))),
         { value: callExpr("Text", [{ value: labelOf(wfName) }]) },
       ]),
     },
@@ -367,6 +375,7 @@ export function scaffoldWorkflowForm(
  *  Counts come from the scaffold macro's gathered inventory. */
 export function scaffoldHome(
   counts: { aggregates: number; workflows: number },
+  links: SiteLinks,
   /** KPI tiles to render above the summary cards — one entry per aggregate
    *  whose context carries a dashboard projection (`_dashboard-shared.ts`).
    *  Empty ⇒ the welcome page is byte-identical to before, so a system that
@@ -398,26 +407,37 @@ export function scaffoldHome(
 ): Expression {
   const cards: Array<{ value: Expression }> = [];
   /** One launcher card: the sidebar's own label, plus the link it points at. */
-  const launcher = (label: Expression, linkText: string, route: string): { value: Expression } => ({
+  const launcher = (
+    label: Expression,
+    linkText: string,
+    to: ReturnType<SiteLinks["to"]>,
+  ): { value: Expression } => ({
     value: callExpr("Card", [
       {
         value: callExpr("Heading", [{ value: label }, { name: "level", value: intLit(4) }]),
       },
       {
-        value: callExpr("Anchor", [
-          { value: stringLit(linkText) },
-          { name: "to", value: stringLit(route) },
-        ]),
+        value: callExpr("Anchor", [{ value: stringLit(linkText) }, to]),
       },
     ]),
   });
   for (const agg of nav.aggregates ?? []) {
     cards.push(
-      launcher(otherNameOf(agg.aggregate), `Open ${agg.label.toLowerCase()} →`, agg.route),
+      launcher(
+        otherNameOf(agg.aggregate),
+        `Open ${agg.label.toLowerCase()} →`,
+        links.to([plural(agg.aggregate), "List"], stringLit(agg.route)),
+      ),
     );
   }
   if (counts.workflows > 0 && (nav.hasWorkflows ?? true)) {
-    cards.push(launcher(stringLit("Workflows"), "Open workflows →", "/workflows"));
+    cards.push(
+      launcher(
+        stringLit("Workflows"),
+        "Open workflows →",
+        links.to(["WorkflowsIndex"], stringLit("/workflows")),
+      ),
+    );
   }
   const children: Array<{ name?: string; value: Expression }> = [
     {
@@ -503,7 +523,10 @@ function kpiLabel(field: string): string {
 
 /** `scaffoldWorkflowsIndex` — the workflows index page body: Breadcrumbs +
  *  Heading + one `Card` per workflow. */
-export function scaffoldWorkflowsIndex(workflows: readonly Workflow[]): Expression {
+export function scaffoldWorkflowsIndex(
+  workflows: readonly Workflow[],
+  links: SiteLinks,
+): Expression {
   const cards = workflows.map((wf) => {
     const slug = snake(wf.name);
     return {
@@ -517,7 +540,7 @@ export function scaffoldWorkflowsIndex(workflows: readonly Workflow[]): Expressi
         {
           value: callExpr("Anchor", [
             { value: stringLit("Run →") },
-            { name: "to", value: stringLit(`/workflows/${slug}`) },
+            links.to([`${upperFirst(wf.name)}Workflow`], stringLit(`/workflows/${slug}`)),
             { name: "testid", value: stringLit(`workflow-${slug}-run`) },
           ]),
         },
@@ -526,7 +549,7 @@ export function scaffoldWorkflowsIndex(workflows: readonly Workflow[]): Expressi
     };
   });
   return callExpr("Stack", [
-    { value: breadcrumbs(() => stringLit("Workflows"), "workflows") },
+    { value: breadcrumbs(links, () => stringLit("Workflows")) },
     {
       value: callExpr("Heading", [
         { value: stringLit("Workflows") },
@@ -548,7 +571,12 @@ export function scaffoldWorkflowsIndex(workflows: readonly Workflow[]): Expressi
  *  column links to the instance detail (an `Anchor`, not an `IdLink`), the rest
  *  dispatch by type; `rowTestid` keys on the correlation field.  A `paged` read
  *  is shown a page at a time, by the page's `pageNum` state. */
-export function scaffoldInstanceList(wf: Workflow, api?: string, paged = false): Expression {
+export function scaffoldInstanceList(
+  wf: Workflow,
+  links: SiteLinks,
+  api?: string,
+  paged = false,
+): Expression {
   const slug = snake(wf.name);
   const humanWf = humanize(wf.name);
   const lowerWf = humanWf.toLowerCase();
@@ -568,14 +596,15 @@ export function scaffoldInstanceList(wf: Workflow, api?: string, paged = false):
               "i",
               callExpr("Anchor", [
                 { value: memberAccess(nameRefExpr("i"), name) },
-                {
-                  name: "to",
-                  value: binaryExpr(
+                links.to(
+                  [`${upperFirst(wf.name)}InstanceDetail`],
+                  binaryExpr(
                     stringLit(`/workflows/${slug}/instances/`),
                     "+",
                     memberAccess(nameRefExpr("i"), name),
                   ),
-                },
+                  [memberAccess(nameRefExpr("i"), name)],
+                ),
               ]),
             ),
           },
@@ -634,12 +663,7 @@ export function scaffoldInstanceList(wf: Workflow, api?: string, paged = false):
   return callExpr("Stack", [
     {
       value: callExpr("Breadcrumbs", [
-        {
-          value: callExpr("Anchor", [
-            { value: stringLit("Home") },
-            { name: "to", value: stringLit("/") },
-          ]),
-        },
+        homeCrumb(links),
         { value: callExpr("Text", [{ value: stringLit("Workflows") }]) },
         { value: callExpr("Text", [{ value: stringLit(`${humanWf} instances`) }]) },
       ]),
@@ -688,7 +712,7 @@ export function scaffoldInstanceList(wf: Workflow, api?: string, paged = false):
  *  through (a frozen ui, which does not render `InstanceView`) spells the view
  *  out: a `QueryView` (by id) over a `Card` of `KeyValueRow`s, one per instance
  *  field (arrays skipped, value-objects rendered as `Text`). */
-export function scaffoldInstanceDetails(wf: Workflow, api?: string): Expression {
+export function scaffoldInstanceDetails(wf: Workflow, links: SiteLinks, api?: string): Expression {
   const slug = snake(wf.name);
   const humanWf = humanize(wf.name);
   const lowerWf = humanWf.toLowerCase();
@@ -744,19 +768,15 @@ export function scaffoldInstanceDetails(wf: Workflow, api?: string): Expression 
   return callExpr("Stack", [
     {
       value: callExpr("Breadcrumbs", [
-        {
-          value: callExpr("Anchor", [
-            { value: stringLit("Home") },
-            { name: "to", value: stringLit("/") },
-          ]),
-        },
+        homeCrumb(links),
         { value: callExpr("Text", [{ value: stringLit("Workflows") }]) },
-        {
-          value: callExpr("Anchor", [
-            { value: stringLit(`${humanWf} instances`) },
-            { name: "to", value: stringLit(`/workflows/${slug}/instances`) },
-          ]),
-        },
+        crumb(
+          stringLit(`${humanWf} instances`),
+          links.to(
+            [`${upperFirst(wf.name)}InstancesList`],
+            stringLit(`/workflows/${slug}/instances`),
+          ),
+        ),
         { value: callExpr("Text", [{ value: stringLit("Detail") }]) },
       ]),
     },
@@ -777,9 +797,10 @@ export function scaffoldInstanceDetails(wf: Workflow, api?: string): Expression 
  *  param when the aggregate is served over one. */
 export function scaffoldDetails(
   agg: Aggregate,
+  links: SiteLinks,
   opts: { apiHandle?: string; api?: string } = {},
 ): Expression {
-  return callExpr("Stack", scaffoldDetailsParts(agg, opts));
+  return callExpr("Stack", scaffoldDetailsParts(agg, links, opts));
 }
 
 /** Whether the Detail page of `agg`, reading through `api`, gets its history a
@@ -945,6 +966,7 @@ function scaffoldHistorySection(
  *  its outer `Stack` alongside the operation modals (flattened into the page Stack rather than nested). */
 export function scaffoldDetailsParts(
   agg: Aggregate,
+  links: SiteLinks,
   opts: {
     apiHandle?: string;
     /** The api the page reads through (`pages(of: [SalesApi])`): the record is
@@ -994,18 +1016,8 @@ export function scaffoldDetailsParts(
   return [
     {
       value: callExpr("Breadcrumbs", [
-        {
-          value: callExpr("Anchor", [
-            { value: stringLit("Home") },
-            { name: "to", value: stringLit("/") },
-          ]),
-        },
-        {
-          value: callExpr("Anchor", [
-            { value: otherNameOf(agg.name) },
-            { name: "to", value: stringLit(`/${slug}`) },
-          ]),
-        },
+        homeCrumb(links),
+        crumb(otherNameOf(agg.name), links.to([plural(agg.name), "List"], stringLit(`/${slug}`))),
         { value: callExpr("Text", [{ value: stringLit("Detail") }]) },
       ]),
     },
@@ -1818,6 +1830,7 @@ export function listReadGateForAggregate(agg: Aggregate): Expression | undefined
 export function scaffoldList(
   aggName: string,
   columns: readonly ScaffoldColumn[],
+  links: SiteLinks,
   opts: {
     apiHandle?: string;
     /** The api the page reads through (`pages(of: [SalesApi])`): the list is
@@ -1885,14 +1898,11 @@ export function scaffoldList(
                 "row",
                 callExpr("Anchor", [
                   { value: memberAccess(nameRefExpr("row"), label.name) },
-                  {
-                    name: "to",
-                    value: binaryExpr(
-                      stringLit(`/${slug}/`),
-                      "+",
-                      memberAccess(nameRefExpr("row"), "id"),
-                    ),
-                  },
+                  links.to(
+                    [plural(aggName), "Detail"],
+                    binaryExpr(stringLit(`/${slug}/`), "+", memberAccess(nameRefExpr("row"), "id")),
+                    [memberAccess(nameRefExpr("row"), "id")],
+                  ),
                 ]),
               ),
             },
@@ -2030,7 +2040,7 @@ export function scaffoldList(
           makeQueryView(memberAccess(queryRoot(), "all", { call: true, args: [] }), false);
 
   return callExpr("Stack", [
-    { value: breadcrumbs(() => otherNameOf(aggName), slug) },
+    { value: breadcrumbs(links, () => otherNameOf(aggName)) },
     {
       value: callExpr("Toolbar", [
         {
@@ -2042,7 +2052,7 @@ export function scaffoldList(
         {
           value: callExpr("Button", [
             { value: stringLit(`New ${singular}`) },
-            { name: "to", value: stringLit(`/${slug}/new`) },
+            links.to([plural(aggName), "New"], stringLit(`/${slug}/new`)),
             { name: "testid", value: stringLit(`${slug}-list-create`) },
           ]),
         },
@@ -2053,29 +2063,23 @@ export function scaffoldList(
   ]);
 }
 
-/** `Breadcrumbs(Anchor("Home", to:"/"), …)` — the list page ends at a plain
- *  `Text(<plural>)`; the new/detail pages add a trailing crumb (`leaf`). */
-function breadcrumbs(section: () => Expression, slug: string, leaf?: string): Expression {
-  const crumbs: Array<{ name?: string; value: Expression }> = [
-    {
-      value: callExpr("Anchor", [
-        { value: stringLit("Home") },
-        { name: "to", value: stringLit("/") },
-      ]),
-    },
-  ];
-  if (leaf) {
-    crumbs.push({
-      value: callExpr("Anchor", [
-        { value: section() },
-        { name: "to", value: stringLit(`/${slug}`) },
-      ]),
-    });
-    crumbs.push({ value: callExpr("Text", [{ value: stringLit(leaf) }]) });
-  } else {
-    crumbs.push({ value: callExpr("Text", [{ value: section() }]) });
-  }
-  return callExpr("Breadcrumbs", crumbs);
+const homeCrumb = (links: SiteLinks): { value: Expression } =>
+  crumb(stringLit("Home"), links.home(stringLit("/")));
+
+/** `Breadcrumbs(Anchor("Home", to: Home()), …)` — a list page ends at a plain
+ *  `Text(<plural>)`; the new page links it (`sectionLink`) and adds its own crumb
+ *  (`leaf`). */
+function breadcrumbs(
+  links: SiteLinks,
+  section: () => Expression,
+  sectionLink?: ReturnType<SiteLinks["to"]>,
+  leaf?: string,
+): Expression {
+  return callExpr("Breadcrumbs", [
+    homeCrumb(links),
+    crumb(section(), sectionLink),
+    ...(leaf ? [{ value: callExpr("Text", [{ value: stringLit(leaf) }]) }] : []),
+  ]);
 }
 
 // Naming helpers — `plural`/`snake` come from `util/naming` (the single source

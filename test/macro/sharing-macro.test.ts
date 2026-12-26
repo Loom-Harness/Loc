@@ -47,11 +47,15 @@ context C {
     expect(diagnostics.map((d) => d.code)).toContain("loom.shareable-no-tenancy");
   });
 
-  it("refuses a hand-written `is shareable`", async () => {
-    const { diagnostics } = await parseString(
-      system("", "aggregate Doc is tenantOwned, shareable { title: string }"),
+  it("takes `is shareable` written beside it, once", async () => {
+    const { model, errors } = await parseString(
+      system("", "aggregate Doc is tenantOwned, shareable has sharing { title: string }"),
     );
-    expect(diagnostics.map((d) => d.code)).toContain("loom.unknown-capability");
+    expect(errors).toEqual([]);
+    const doc = [...AstUtils.streamAllContents(model)]
+      .filter(isAggregate)
+      .find((a) => a.name === "Doc")!;
+    expect(tagsOf(doc)).toEqual(["tenantOwned", "shareable"]);
   });
 
   it("refuses `has sharing` on a context", async () => {

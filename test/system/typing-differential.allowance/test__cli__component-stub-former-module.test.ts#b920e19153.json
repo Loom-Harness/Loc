@@ -1,0 +1,3 @@
+{
+  "test/cli/component-stub-former-module.test.ts#b920e19153 :: ir-differs": {"n": 1, "why": "the page call of the hand-written `RiskChip` component: the builder call lowers to a component record rec:RiskChip where the pass types a slot"}
+}

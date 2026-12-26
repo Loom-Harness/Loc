@@ -218,7 +218,7 @@ describe("enum value rename — the migration chain", () => {
   it("projection and saga state tables are columns too, and are updated", async () => {
     const extra = `
     event Placed { order: Order id  status: Status }
-    projection Board keyed by order {
+    projection Overview keyed by order {
       order: Order id
       status: Status
       on(e: Placed) {
@@ -228,7 +228,7 @@ describe("enum value rename — the migration chain", () => {
     const v1 = SYS(V1, extra);
     const v2 = `${SYS(V2, extra)}\n${RENAME}`;
     const sqls = execs((await evolve(v1, v2)).second);
-    expect(sqls.some((s) => /"boards?" SET "status" = 'Pending'/.test(s))).toBe(true);
+    expect(sqls.some((s) => /"overviews?" SET "status" = 'Pending'/.test(s))).toBe(true);
   });
 
   it("names the JSON places it cannot rewrite (a document-shaped aggregate)", async () => {
@@ -252,6 +252,22 @@ language Domain { term Note { plural: Notes } term Order { plural: Orders } }
     const unmigrated = warnings.filter((w) => w.code === "loom.migration-enum-value-unmigrated");
     expect(unmigrated).toHaveLength(1);
     expect(unmigrated[0]!.message).toContain("c.notes.data (the document of Note)");
+  });
+
+  it("on an embedded root updates a value object's column and names the lists and parts", async () => {
+    const embedded = (e: string) =>
+      SYS(e)
+        .replace("use: p }", "use: p, shape: { Order: embedded } }")
+        .replace("spot: Spot?", "spot: Spot?  spots: Spot[]");
+    const { second, warnings } = await evolve(embedded(V1), `${embedded(V2)}\n${RENAME}`);
+    expect(execs(second)).toContain(
+      `UPDATE "c"."orders" SET "spot_status" = 'Pending' WHERE "spot_status" = 'Draft'`,
+    );
+    const unmigrated = warnings.filter((w) => w.code === "loom.migration-enum-value-unmigrated");
+    expect(unmigrated).toHaveLength(1);
+    expect(unmigrated[0]!.message).toContain("c.orders.spots (value objects Spot)");
+    expect(unmigrated[0]!.message).toContain("c.orders.lines (embedded Line)");
+    expect(unmigrated[0]!.message).not.toContain("c.orders.spot ");
   });
 
   it("a purely relational module raises no unmigrated warning", async () => {

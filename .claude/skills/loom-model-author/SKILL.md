@@ -39,10 +39,13 @@ of default-deny errors), so compile early and often.
 4. **Generate and typecheck.** `node bin/cli.js generate system model.ddd -o out`,
    then in `out/<deployable>`: `npm install && npx tsc --noEmit`. Target node
    (`platform: node`); other backends are frozen.
-5. **Idiomatic pass.** Re-read the model against the idiom table: named policies
+5. **Concurrency pass.** The compiler does not do this one for you. For each
+   aggregate, ask what happens when two requests change the same row at once, and
+   answer it in the model ("Two writers at once" below).
+6. **Idiomatic pass.** Re-read the model against the idiom table: named policies
    instead of inline role checks, criteria instead of ad-hoc filters, derived
    values instead of stored copies, one `when` per transition.
-6. **Write findings** with `references/findings-template.md`.
+7. **Write findings** with `references/findings-template.md`.
 
 ## Where to look, in order
 
@@ -50,7 +53,7 @@ of default-deny errors), so compile early and often.
 | --- | --- |
 | "How do I …" | `docs/how-do-i.md` |
 | A function on a string, date, list, money | `docs/stdlib.md` (authoritative for what exists today) |
-| `is …` capabilities (versioned, timestamped, attributed, softDeletable, tenantOwned) | `docs/capabilities.md` |
+| `is …` capabilities (optimisticallyConcurrent, timestamped, attributed, softDeletable, tenantOwned) | `docs/capabilities.md` |
 | Who may call what; row visibility; masks | `docs/auth.md` |
 | Workflows, sagas, timers | `docs/workflow.md`, `examples/timers.ddd` |
 | Records, `T or E`, paging | `docs/payloads.md` |
@@ -91,9 +94,66 @@ generates and typechecks on node. Copy its shape rather than starting blank.
   An `unchecked` id is stored as given (no probe, no FK, may dangle) and following it types as
   `X?`. Don't use it on a same-context id (warning); there the default `X id` is the guarantee.
 
+## Two writers at once
+
+A save without `is optimisticallyConcurrent` is last-write-wins: the second of two
+overlapping requests overwrites the first, both answer success, and **no diagnostic
+says so**. This is the author's decision, not a compiler gap; do not file it as one.
+
+- **Write `is optimisticallyConcurrent` on every row-stored aggregate that is changed
+  after it is created**, last in its `is` list. A stale save then answers 409.
+- It is **required** when an operation computes from what it read: `count := count + 1`,
+  a list it extends, a `when` on a status, an `invariant` over the written fields, or
+  a load and save in an `extern` handler.
+- Leave it out only when losing the earlier write is fine (a "last seen" time, a
+  preference), and say so in a comment above the aggregate.
+- Say who handles the 409. A reaction is retried by the outbox. An HTTP caller has to
+  send the request again.
+
+```ddd
+aggregate Run is optimisticallyConcurrent {
+  open: int = 0
+  operation taskDone() requires Works() { open := open - 1 }
+}
+```
+
+**Prove it.** A `test e2e` that calls one step after another can pass with and without the
+capability. When a rule depends on what was read, start the generated app, send the
+competing requests together, and check the stored result, not only the status codes.
+In one measured model 49 of 50 runs hung under simultaneous requests without the
+capability, and none with it.
+
+## One rule, one transaction
+
+An `emit` plus a reaction commits in two transactions: the second one runs later and is
+retried until it succeeds. Two `send`s in one workflow block commit together.
+
+| The follow-up | Write |
+| --- | --- |
+| Belongs to the same rule, in the same database (a task is done, its run moves on) | One workflow that `send`s both commands |
+| Is another context's or module's business (an order is placed, a report updates) | `emit` and a reaction: a failure there does not refuse the order |
+| Calls something outside (mail, payment, a worker) | `emit` and a reaction that makes the call |
+
+```ddd
+workflow Finish {
+  create(task: Task id) {
+    let t = Task.get(task)
+    send TaskDoneRun { id: t.run }   // the shared row first, in every workflow
+    send FinishTask { id: task }
+  }
+}
+```
+
+- The choice changes behaviour. In one transaction a failing follow-up refuses the whole
+  request, and a lost version race reaches the caller as a 409. A reaction is retried.
+- **Change shared rows in the same order everywhere.** If finishing changes the task and
+  then its run, while cancelling changes the run and then its tasks, two requests can
+  wait for each other and the database refuses one (a deadlock). No diagnostic says so.
+  Pick one order, usually the row that most workflows share first, and keep it.
+
 ## When to stop
 
 Stop and report when the remaining refusals are all known or new gaps with
-recorded diagnostics, the model generates, and the generated deployable
-typechecks. Do not paper over a gap with an `extern` unless the task asks for a
+recorded diagnostics, the model generates, the generated deployable
+typechecks, and every aggregate has an answer for two writers at once. Do not paper over a gap with an `extern` unless the task asks for a
 running system; say in findings which `extern`s stand in for which gap.

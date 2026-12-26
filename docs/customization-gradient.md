@@ -25,11 +25,12 @@ aggregate Task has crud {
   done: bool
 }
 
-ui WebApp has scaffold(subdomains: [Core]) { }
+ui WebApp has pages(of: [CoreApi]), home { }
 ```
 
-`has scaffold(...)` synthesises the whole UI — a home dashboard, and a
-List / New / Detail page per aggregate — with no page bodies written by hand.
+`has pages(of: [CoreApi]), home` synthesises the whole UI — a home dashboard,
+and a List / New / Detail page per aggregate the api routes — with no page
+bodies written by hand.
 `has crud` gives you `create` / `update` / `destroy` + `findAll` for free.
 This is the no-code rung: describe shape, get an app. See
 [`scaffold-macros.md`](scaffold-macros.md).
@@ -38,11 +39,11 @@ This is the no-code rung: describe shape, get an app. See
 
 You rarely want *all* custom. You want the default List and New, and one bespoke
 Detail. Write the page you care about in the matching **`area`** next to the
-scaffold clause — it replaces the scaffolded page of the same name, and every
+`pages` clause — it replaces the scaffolded page of the same name, and every
 sibling stays scaffolded:
 
 ```ddd
-ui WebApp has scaffold(subdomains: [Core]) {
+ui WebApp has pages(of: [CoreApi]), home {
   area Tasks {
     page Detail(id: Task id) {
       route: "/tasks/:id"
@@ -86,18 +87,9 @@ rewrite it. **Unfold** materialises a macro's output as real `.ddd` source you
 can edit in place. It's exposed as an LSP code action ("Unfold macro") and as
 the `loom_unfold_macro` agent tool.
 
-Unfolding is **one level at a time** and composable:
-
-```
-has scaffold(subdomains: [Core])
-  ⟶ unfold ⟶  has scaffoldSubdomain(of: Core)   (+ Home/index pages as source)
-  ⟶ unfold ⟶  has scaffoldContext(of: Tasks)
-  ⟶ unfold ⟶  has scaffoldAggregate(of: Task)
-  ⟶ unfold ⟶  page List … / page New … / page Detail …   ← real, editable source
-```
-
-Drill only into the aggregate you want to customise; the rest of the UI stays
-under the macro. Once a page is source, edit it like any hand-written page.
+"Unfold page 'Tasks / Detail'" on `has pages(of: [CoreApi])` writes that one page
+as source and leaves its siblings under the macro; "Unfold macro 'pages'" writes
+them all. Once a page is source, edit it like any hand-written page.
 
 **Reach for this rung when** the default is close and you want to adjust it —
 the reverse of rung 1's "replace wholesale".
@@ -110,7 +102,7 @@ cannot serve.
 
 ## Rung 3 — fully hand-written, and multi-framework
 
-Drop `has scaffold` entirely and write every page from the closed page-primitive
+Drop `has pages` entirely and write every page from the closed page-primitive
 library (`Stack` / `Toolbar` / `QueryView` / `Table` / `CreateForm` /
 `OperationForm` / `match` / lambdas / reusable `component`s). No excuses: the
 primitives are framework-neutral, so the same pages render in every frontend

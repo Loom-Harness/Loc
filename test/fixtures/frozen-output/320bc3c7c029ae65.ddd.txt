@@ -67,7 +67,7 @@ system WorkflowSaveOnceReturning {
         create(b: Bin id) {
           let left: int = send TakeBin { id: b, n: 2 }
           send TakeBin { id: b, n: 3 }
-          send TakeOneBin { id: b }
+          send TakeOne { id: b }
           send CreateReceipt { bin: b, left: left }
         }
       }

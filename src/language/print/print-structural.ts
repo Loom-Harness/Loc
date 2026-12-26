@@ -1284,9 +1284,9 @@ function printOperation(node: Operation): string {
   );
 }
 
-// `commandHandler name(params)[: T] [isolation(<level>)] [requires …] [extern] { … } | ;`
+// `commandHandler name(params)[: T] [isolation(<level>)] [extern] [requires …] { … } | ;`
 // application-layer context member (unfoldable-api-derivation.md, Layer 3).
-// Return type is optional; the gates precede `extern`.  An `extern` handler is
+// Return type is optional; `extern` precedes the gates.  An `extern` handler is
 // bodyless (`;`) — the impl is a scaffold-once user file the generated
 // dispatch calls.
 function printCommandHandler(node: import("../generated/ast.js").CommandHandler): string {
@@ -1294,19 +1294,19 @@ function printCommandHandler(node: import("../generated/ast.js").CommandHandler)
   const ret = node.returnType ? `: ${printTypeRef(node.returnType)}` : "";
   const sig = callableSig(node);
   const level = node.isolation ? ` isolation(${node.isolation})` : "";
-  const head = `${callableLead(node)}commandHandler ${node.name}(${params})${ret}${level}${callableGates(node)}${sig}`;
+  const head = `${callableLead(node)}commandHandler ${node.name}(${params})${ret}${level}${sig}${callableGates(node)}`;
   return node.extern && node.body.length === 0
     ? `${head};`
     : block(head, () => node.body.map(printStmt));
 }
 
-// `queryHandler name(params): T [requires …] [extern] { … } | ;`
+// `queryHandler name(params): T [extern] [requires …] { … } | ;`
 // application-layer context member (unfoldable-api-derivation.md, Layer 3).
 // Return type is required.  An `extern` handler is bodyless (`;`).
 function printQueryHandler(node: import("../generated/ast.js").QueryHandler): string {
   const params = node.params.map(printParameter).join(", ");
   const sig = callableSig(node);
-  const head = `${callableLead(node)}queryHandler ${node.name}(${params}): ${printTypeRef(node.returnType)}${callableGates(node)}${sig}`;
+  const head = `${callableLead(node)}queryHandler ${node.name}(${params}): ${printTypeRef(node.returnType)}${sig}${callableGates(node)}`;
   return node.extern && node.body.length === 0
     ? `${head};`
     : block(head, () => node.body.map(printStmt));

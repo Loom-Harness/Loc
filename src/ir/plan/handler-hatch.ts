@@ -48,6 +48,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { entryErrorTags, entryResult } from "../util/entry-result.js";
+import { writtenPageControls } from "../util/paged-run.js";
 import { dispatchedRecord, type HandlerBinding } from "./command-bus.js";
 import { requiresSignIn } from "./entry-surface.js";
 import { type BodyIsolation, bodyIsolation, handlerScope } from "./workflow-transaction.js";
@@ -91,9 +92,16 @@ export interface HatchContextSurface {
 
 /** What the hand-written body receives as its first argument: the handler's
  *  one declared request record, or — for a handler declaring other
- *  parameters — those parameters as one object keyed by name. */
+ *  parameters — those parameters as one object keyed by name.  A handler
+ *  answering `T paged` finds the paging controls there as well
+ *  (`writtenPageControls`). */
 export type HatchRequest =
-  | { readonly kind: "record"; readonly param: ParamIR }
+  | {
+      readonly kind: "record";
+      readonly param: ParamIR;
+      /** Beside the record's own fields: the paging controls of a `T paged` result. */
+      readonly controls: readonly ParamIR[];
+    }
   | { readonly kind: "params"; readonly params: readonly ParamIR[] };
 
 /** The hand-written handler's contract and its wrapper. */
@@ -132,11 +140,12 @@ export function handlerHatch(
   // (`loom.extern-handler-has-body` refuses any other statement).
   const gates = h.statements.filter((s): s is HatchGateIR => s.kind === "requires");
   const only = h.params.length === 1 ? h.params[0] : undefined;
+  const controls = writtenPageControls(h, ctx);
   const request: HatchRequest =
     only?.type.kind === "entity" &&
     (only.type.declKind === "command" || only.type.declKind === "query")
-      ? { kind: "record", param: only }
-      : { kind: "params", params: h.params };
+      ? { kind: "record", param: only, controls }
+      : { kind: "params", params: [...h.params, ...controls] };
   return {
     owner: `${ctx.name}.${h.name}`,
     role,

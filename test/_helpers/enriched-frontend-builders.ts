@@ -3,6 +3,7 @@ import {
   operationWireInvariants,
   wordChoices,
 } from "../../src/ir/plan/wire-invariants.js";
+
 // The enriched-IR derivations of the facts a frontend reads off the Frontend
 // Contract: the aggregate model, the page names and the workflow page-object
 // inputs, each built from the enriched contexts instead.
@@ -37,7 +38,7 @@ import { isPermissionQueryOp, operationFormParams } from "../../src/ir/util/op-g
 import type { PageNameCtx } from "../../src/ir/util/page-kind.js";
 import { collectReachableTypes, valueObjectPool } from "../../src/ir/util/reachable-types.js";
 import { requestNamesForContexts } from "../../src/ir/util/request-names.js";
-import { snake } from "../../src/util/naming.js";
+import { snake, upperFirst } from "../../src/util/naming.js";
 
 const field = (f: {
   name: string;
@@ -125,6 +126,7 @@ export function frontendAggregateOf(
         const u = o.returnType ? unionReturn(o.returnType) : null;
         return {
           name: o.name,
+          baseName: `${upperFirst(o.name)}${agg.name}`,
           segment: snake(o.routeSlug ?? o.name),
           gated: isPermissionQueryOp(o),
           ...(u ? { union: u.variants } : {}),

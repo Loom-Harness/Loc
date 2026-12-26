@@ -260,15 +260,24 @@ const API_ANCHOR = `        serves: [ProjectsApi, DeliveryApi, AccountsApi]
         auth: required
 `;
 
+/** Every cell renders on a frozen target, which builds pages from the domain. */
+const onFrozen = (source: string): string =>
+  source.replace(
+    / has pages\(of: \[AccountsApi\]\), home/,
+    " has scaffold(subdomains: [Accounts], api: [AccountsApi])",
+  );
+
 function sourceFor(frontend: Frontend, ui: string): string {
-  const copy = frontend.framework ? `${uiCopy(base, ui, frontend.framework)}\n\n` : "";
-  const injected = base.replace(
+  // A cell with no copy hosts the showcase's own ui, beside the shadcn one.
+  const copy = frontend.framework ? `${onFrozen(uiCopy(base, ui, frontend.framework))}\n\n` : "";
+  const showcase = frontend.framework ? base : onFrozen(base);
+  const injected = showcase.replace(
     ADMIN_WEB_ANCHOR,
     `${ADMIN_WEB_ANCHOR}\n\n${copy}${frontend.selfHosted ? "" : `${frontend.deployable(ui)}\n`}`,
   );
   // Guard the anchor still matches — a showcase edit that moves it must fail
   // loudly here, not silently drop the whole matrix's coverage.
-  if (injected === base) throw new Error("adminWeb anchor no longer matches showcase.ddd");
+  if (injected === showcase) throw new Error("adminWeb anchor no longer matches showcase.ddd");
   if (!frontend.selfHosted) return bindUiApis(injected);
   const bound = injected.replace(API_ANCHOR, `${API_ANCHOR}${frontend.deployable(ui)}\n`);
   if (bound === injected) throw new Error("backend `api` anchor no longer matches showcase.ddd");

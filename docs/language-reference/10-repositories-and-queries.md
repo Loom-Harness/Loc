@@ -57,7 +57,7 @@ The verbs are `get`, `find`, `getBy`, `findBy`, `all` and `remove` ([D-REPO-VERB
 - **`get` takes an id only.** `get(<Criterion>)` is refused (`loom.repo-get-criterion`), and the message points at `find`.
 - **`all` runs a criterion or a retrieval**, or with no argument reads the whole collection. An inline predicate is not an argument: declare it as a `criterion` and pass the name (`loom.repo-all-arg`). `page: { offset?, limit? }` bounds the read. In a workflow body an `all(<Criterion>)` without `page:` is warned about (`loom.findall-no-page`).
 - **`remove` is the one write.** It deletes the aggregate and yields no value.
-- **`history(id)` reads a row's audit trail**: one entry per recorded change, oldest first. It binds with `let` in a `queryHandler` body; anywhere else it is `loom.history-read-placement`, and on an aggregate that keeps no trail (it is not `is changeAudited`, or its response record has no diffable field) it is `loom.history-not-audited`. It answers what the derived `GET /<aggs>/{id}/history` route answers, through the same reader on each backend: the trail's gate and the aggregate's read gate run first (`policy { read AuditEntry requires … }`; with no such line the read answers 403), the row is resolved through the entity read (so an absent or out-of-scope row is the same 404), and every value is shown [as recorded](../audit.md#values-are-shown-as-recorded).
+- **`history(id)` reads a row's audit trail**: one entry per recorded change, oldest first. It binds with `let` in a `queryHandler` body; anywhere else it is `loom.history-read-placement`, and on an aggregate that keeps no trail (it is not `is changeAudited`, or its response record has no diffable field) it is `loom.history-not-audited`. It answers what the `GET /<aggs>/{id}/history` route `routes` prints answers, through the same reader on each backend: the trail's gate and the aggregate's read gate run first (`policy { read AuditEntry requires … }`; with no such line the read answers 403), the row is resolved through the entity read (so an absent or out-of-scope row is the same 404), and every value is shown [as recorded](../audit.md#values-are-shown-as-recorded).
 
 Every verb reads the same in a workflow, a handler, a domain service and a context `test`: `Order.get(id)`, `Order.find(id)`, `Order.all()`. In a context `test`, `Order.all()` is the whole collection as `Order[]`; an argument there is refused (`loom.repo-all-arg`). A verb called on a name that is no aggregate of the context is `loom.repository-unknown`, which names the aggregates it can read:
 
@@ -171,6 +171,19 @@ end
 ::: end
 
 The emitted repository methods keep their own names (`getById`, `findById`, `findAll`, `findByOwner` for a retrieval on node and `run<Retrieval>` elsewhere, `findAllBy<Criterion>`). Those are generated code, never `.ddd` spellings.
+
+#### The built-in `DeadLetter`
+
+`DeadLetter` is a built-in aggregate of a context that declares a durable channel (`retention: log` or `work`): one row per delivery the relay gave up on. It has no source in the model, so `unfold` does not apply to it. A handler reads it like any aggregate (`DeadLetter.all()`), `routes(of:)` writes its list, get, `retry` and `discard` routes, and it is refused (403) until a `policy` line gates it, whatever the system's `enforcement:`:
+
+```ddd
+policy {
+  read  DeadLetter requires currentUser.role == admin
+  write DeadLetter requires currentUser.role == admin
+}
+```
+
+See [Workflows](13-workflows.md#one-event--the-event-reactor) for what parks a delivery and what `retry` / `discard` do. A frozen backend does not render it, and refuses a model that uses it (`loom.target-frozen-unsupported`).
 
 ### `events(id)` — an event-sourced row's stream
 
@@ -306,7 +319,7 @@ end
 
 ## The queryable subset
 
-A `criterion` body (and a `retrieval` `where`, a `projection` `where`, a capability `filter`) is **not** a general expression — it must lower to SQL. The oracle `firstNonQueryableNode` admits exactly: comparisons (`== != < <= > >=`), `&& || !`, parenthesised groups, `this.<column>` (or the projection alias `o.<column>`) and one-level `this.<vo>.<sub>` flattened value-object refs (a whole value object — `this.<vo> == v`, `this.<vo> == null`, or one nested in a value object, `this.<vo>.<inner> == v` — is refused: it is stored as its fields, not one column), `currentUser.<field>`, parameter refs, literals and enum values, a named `criterion` reference, membership over a reference collection (`this.<refColl>.contains(x)` — a subquery on the join table), and the bool-returning queryable intrinsics with the **column as receiver** (`this.path.startsWith(p)` → a prefix filter). Everything richer is rejected — lambdas, collection projections (`.count` / `.first`), arithmetic, value-object construction, calls, ternaries, `match`, conversions, and column-vs-column comparisons.
+A `criterion` body (and a `retrieval` `where`, a `projection` `where`, a capability `filter`) is **not** a general expression — it must lower to SQL. The oracle `firstNonQueryableNode` admits exactly: comparisons (`== != < <= > >=`), `&& || !`, parenthesised groups, `this.<column>` (or the projection alias `o.<column>`) and one-level `this.<vo>.<sub>` flattened value-object refs (a whole value object — `this.<vo> == v`, `this.<vo> == null`, or one nested in a value object, `this.<vo>.<inner> == v` — is refused: it is stored as its fields, not one column), `currentUser.<field>`, parameter refs, literals and enum values, a named `criterion` reference, membership over a reference collection (`this.<refColl>.contains(x)` — a subquery on the join table), membership in a list parameter (`ids.contains(this.<column>)` — `<column> IN (…)`, node only), and the bool-returning queryable intrinsics with the **column as receiver** (`this.path.startsWith(p)` → a prefix filter). On an optional column these text tests need no null guard: a row with an empty value does not match `this.nick.contains(q)` and matches `!this.nick.contains(q)`. Everything richer is rejected — lambdas, collection projections (`.count` / `.first`), arithmetic, value-object construction, calls, ternaries, `match`, conversions, and column-vs-column comparisons.
 
 ```ddd
 // rejected: `.count` on a list is a projection needing a subquery
@@ -346,6 +359,15 @@ const mineCriterion = () => (requireCurrentUser().technicianId == null ? isNull(
 where: ((^(not is_nil(current_user) and is_nil(current_user.technician_id)) and is_nil(record.technician_id)) or record.technician_id == type(^(current_user && current_user.technician_id), record.technician_id))
 ```
 ::: end
+
+On an optional column the generated SQL is null-safe, so a query answers as the same expression does in memory: a row with an empty value matches `!=`.
+
+```ts
+// node — criterion Other(v: string) of Order = this.note != v, with `note: string?`
+const otherCriterion = (v: string) => or(isNull(schema.orders.note), ne(schema.orders.note, v));
+```
+
+A method call on an optional column needs a null guard (`this.note == null || …`, `this.note != null && …`), as anywhere else.
 
 ## `exists` — quantifying over another aggregate
 
@@ -426,7 +448,7 @@ The rules:
 
 A single-row read is `T` (`getById`, `getBy` — a miss answers the standard ProblemDetails 404) or `T?` (`findById`, `findBy`, `find(C)`). A list read is `T[]` (`findAll`, `run`) or the `paged` envelope `{ items, page, pageSize, total, totalPages }` — the implicit `all` of a plain relational aggregate, `run` with `page:`, and a paged `queryHandler`.
 
-The implicit `all` is served at `GET /<slug>`, so every aggregate has a list route and every frontend a list page. It answers a bare array instead of the envelope for an event-sourced aggregate, a `shape: document` or `shape: embedded` aggregate and an `ownTable` (TPC) subtype, whose rows do not page in SQL. A `sharedTable` subtype pages. A `policy { read T requires … }` line [gates it](#gating-a-read--policy--read-x-requires--) like every other read of `T`.
+`routes(of:)` prints a `GET /<slug>` list route over the implicit `all` for every concrete aggregate; an api that lists no such route serves none. It answers a bare array instead of the envelope for an event-sourced aggregate, a `shape: document` or `shape: embedded` aggregate and an `ownTable` (TPC) subtype, whose rows do not page in SQL. A `sharedTable` subtype pages. A `policy { read T requires … }` line [gates it](#gating-a-read--policy--read-x-requires--) like every other read of `T`.
 
 A paged read auto-gains `page`/`pageSize`/`sort`/`dir` parameters and a `total`/`totalPages` count query (the same shape the auto-`findAll` and a paged `queryHandler` use).  Those four names are therefore **reserved** on a paged read: a declared parameter spelled `page`, `pageSize`, `sort` or `dir` — compared in snake form, so `page_size` and `Dir` too — on a paged `queryHandler`, or a criterion a paged `queryHandler` runs is refused (`loom.paged-param-reserved`), since it would be a second value for the same query key and a duplicate parameter in every generated signature. Rename it (`pageNo`, `sortKey`, …):
 
@@ -651,9 +673,9 @@ end
 
 ## `Order.all` & the paged `queryHandler`
 
-`Agg.all(<Criterion | Retrieval>(args))` is the read-only port a handler body reads through — the criterion-driven replacement for a list find. A `queryHandler` that returns `<Agg> paged` over it is the ergonomic paged list read (what [`pagedHandler`](22-macros.md) expands to): enrichment synthesises a paged find on the aggregate's repository — `findAllBy<Criterion>` for a criterion, `page<Retrieval>` for a retrieval — which is not auto-exposed (the handler's `route` is the exposure). The handler's return is auto-projected to `<Agg>Response paged`, and `page`/`pageSize`/`sort`/`dir` come from the paged infra, never from handler params. A handler taking a `query` record (the shape `pagedHandler` emits) has the record's fields ride the query string beside them, field by field, as the flat params do; a param or record field named like a paging control is `loom.paged-param-reserved`. Over a retrieval, its `where` filters and its `sort:` is the default order: the route's `sort` defaults to `""`, which the paged find reads as "the declared terms, then `id`" (a whitelisted `sort` column still wins). Emitted on all five backends. The body is the handler's `requires` gates (each a 403 before the read) followed by `let r = Repo.all(<read>(args))` at the top level, then `return r`; anything else is refused with `loom.paged-query-handler-shape`. A sorted retrieval over an aggregate that pages in memory — event-log, `shape: document`/embedded, an inheritance subtype — is refused under the same code (`#sorted-retrieval-shape`) rather than silently left unordered.
+`Agg.all(<Criterion | Retrieval>(args))` is the read-only port a handler body reads through — the criterion-driven replacement for a list find. A `queryHandler` that returns `<Agg> paged` over it is the ergonomic paged list read (what [`pagedHandler`](22-macros.md) expands to): enrichment synthesises a paged find on the aggregate's repository — `findAllBy<Criterion>` for a criterion, `page<Retrieval>` for a retrieval — which is not auto-exposed (the handler's `route` is the exposure). The handler's return is auto-projected to `<Agg>Response paged`, and `page`/`pageSize`/`sort`/`dir` are the route's own. A handler taking a `query` record (the shape `pagedHandler` emits) has the record's fields ride the query string beside them, field by field, as the flat params do. The record may declare the paging controls (`query ListBig { min: money  page: int  pageSize: int  sort: string?  dir: string? }`): such a field is the control itself, sent once and taken by the paged read, and a request that leaves it off gets the first page. A read that answers in its own order (`P.all()`, `W.instances()`, a row's history) has `page` and `pageSize` only. The body does not read these fields, and they take no default. A flat param of such a name, or a field of another spelling or type, is `loom.paged-param-reserved`. Node only for a declared control: a frozen backend refuses it. Over a retrieval, its `where` filters and its `sort:` is the default order: the route's `sort` defaults to `""`, which the paged find reads as "the declared terms, then `id`" (a whitelisted `sort` column still wins). Emitted on all five backends. The body is the handler's `requires` gates (each a 403 before the read) followed by `let r = Repo.all(<read>(args))` at the top level, then `return r`; anything else is refused with `loom.paged-query-handler-shape`. A sorted retrieval over an aggregate that pages in memory — event-log, `shape: document`/embedded, an inheritance subtype — is refused under the same code (`#sorted-retrieval-shape`) rather than silently left unordered.
 
-A paged handler may also page **every row** with the bare `Agg.all()`. It pages through the aggregate's own list read, the one its derived `GET /<aggs>` runs, so it never loads the table and its page envelope is that route's. This is the only place a bare `Agg.all()` is admitted; in any other body it is still `loom.workflow-load-array-unsupported`. The aggregate must be single-table relational, because only there is the list read paged in SQL; an event-log, document, embedded, inheritance or abstract aggregate is refused (`loom.paged-list-unsupported`). `has handlers` writes this handler as `List<Aggs>` for every such aggregate, unrouted while the derived list route serves the list.
+A paged handler may also page **every row** with the bare `Agg.all()`. It pages through the aggregate's own list read, the one the scaffolded `GET /<aggs>` handler runs, so it never loads the table and its page envelope is that route's. This is the only place a bare `Agg.all()` is admitted; in any other body it is still `loom.workflow-load-array-unsupported`. The aggregate must be single-table relational, because only there is the list read paged in SQL; an event-log, document, embedded, inheritance or abstract aggregate is refused (`loom.paged-list-unsupported`). `has handlers` writes this handler as `List<Aggs>` for every such aggregate, unrouted while the derived list route serves the list.
 
 ```ddd
 queryHandler ListOrders(): Order paged {
@@ -922,7 +944,7 @@ Enum.map(rows, fn record -> %{orderId: record.id, ref: record.ref, customerName:
 ```
 ::: end
 
-A join target that is absent (filtered out, or gone) answers `null` for every field read from it, on every backend and for every field type ([RS-34](../conformance-semantics.md)).
+A join target that is absent (gone, or filtered out, including by the caller's read scope) leaves the row in the result and answers `null` for every field read from it, on every backend and for every field type ([RS-34](../conformance-semantics.md)).
 
 A `select` that may be absent cannot fill a required field: declare the field `T?` or give the value a fallback, `nick = e.nick ?? ""` (`loom.projection-select-optional`). A grouping key takes no fallback, so its field is declared `T?`. A field read through a `join` is published nullable either way.
 
@@ -1178,7 +1200,7 @@ Enum.map(rows, fn record -> %{orderId: record.order_id, attempts: record.attempt
 
 ### A source in another context
 
-`from` may name an aggregate declared in another context of the subdomain, written with its context (`context Reports { projection Volume { … from Orders.Order as o … } }`). The read applies that aggregate's own read scope — its tenant floor, its capability filters, its TPH discriminator — exactly as a projection declared beside it would, and `ignoring` names the capabilities the aggregate declares there. The per-row arm reads through a find synthesised on the source's repository; node, python and .NET synthesise it only for projections in the aggregate's own context, so on those backends a cross-context per-row read is refused (`loom.projection-cross-context-source-unsupported`). The direct-table arms (whole-table aggregation, `group by`) read the table themselves and work on all five.
+`from` may name an aggregate declared in another context of the subdomain, written with its context (`context Reports { projection Volume { … from Orders.Order as o … } }`). The read applies that aggregate's own read scope — its tenant floor, its capability filters, its TPH discriminator — exactly as a projection declared beside it would, and `ignoring` names the capabilities the aggregate declares there. The per-row arm reads through a find synthesised on the source's repository; python and .NET synthesise it only for projections in the aggregate's own context, so on those backends a cross-context per-row read is refused (`loom.projection-cross-context-source-unsupported`). The direct-table arms (whole-table aggregation, `group by`) read the table themselves and work on all five. The producer's read gate (`policy { read X requires … }`) applies on node: a caller it refuses gets no rows.
 
 A projection reads only its own subdomain. A `from` or `join` naming a context of **another** subdomain is refused (`loom.projection-foreign-source`): other subdomains never join in the database, so the reader folds a local copy from the producer's published events, sends one of its queries, or reads its API. A sibling the projection's deployable does not host is refused too, with the same code: a read across deployables would go through the producer's API, which no target generates. The fix is to host both contexts in one deployable.
 
@@ -1258,6 +1280,8 @@ end
 ::: end
 
 The projection tracks **events, not rows**: an aggregate `update` that emits nothing leaves the read model untouched, and deleting the aggregate does not delete the fold row.
+
+A folded projection added over events that are already stored states what it starts with, as a `migration` step: `OrderBoard := from Order as o select …` over the current rows, or `OrderBoard empty`. `ddd migrate add` refuses without one (`loom.migration-projection-fill`); see [`../migrations.md`](../migrations.md#a-new-folded-projection-states-its-initial-fill--loommigration-projection-fill).
 
 ### Backend gates
 

@@ -7,10 +7,10 @@
 // pending events, which the repository drains again after the call; the order
 // among observers does not matter.
 //
-// An observer that appends rows (`observerAppends`) builds each through its
-// aggregate's factory and its method returns them; the repository writes them
-// through their own repositories on the save's transaction, after the
-// observed write, and their events join the save's pending events
+// An observer that appends rows (`observerAppends`) returns what to create, as plain
+// data.  The repository creates each through its aggregate's gated function as the system
+// principal, caused by the save's caller (`systemFor`), and inserts it on the save's own
+// `work`: after the observed write, in its transaction, stamped with its user
 // (`_writeAppended`).
 
 import { auditRowTenant } from "../../../ir/plan/audit-snapshot.js";
@@ -18,6 +18,7 @@ import { observerAppendTargets, observersAt, observesAt } from "../../../ir/plan
 import type {
   AggregateIR,
   BoundedContextIR,
+  EnrichedBoundedContextIR,
   ObserveEventIR,
   ObserverIR,
 } from "../../../ir/types/loom-ir.js";
@@ -25,7 +26,14 @@ import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../../ir/types/loom
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
-import { aggregateModule, authModule, obsModule, repositoryModule } from "../layout.js";
+import { gateNames } from "../gates-builder.js";
+import {
+  aggregateGatesModule,
+  aggregateModule,
+  authModule,
+  obsModule,
+  repositoryModule,
+} from "../layout.js";
 import { openOnWork, STORE_WORK } from "../open-repository.js";
 import { MODULE_TYPES, renderModuleExpr } from "../render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "../render-stmt.js";
@@ -65,10 +73,10 @@ function isTenantedAuditStore(agg: AggregateIR): boolean {
   return agg.name === AUDIT_ENTRY_AGGREGATE && agg.fields.some((f) => f.name === "tenantId");
 }
 
-/** A factory builds an entry with no tenant: the observer that appends it names
- *  the tenant whose row the line is about, which the tenant floor reads. */
+/** A factory builds an entry with no tenant, and its input has none, so that no body
+ *  can name one: `insertAll` sets the tenant whose row the entry is about. */
 const HELD_BY_LINES: readonly string[] = [
-  "  /** @internal Observer only: the tenant whose row this entry is about. */",
+  "  /** @internal Its repository only: the tenant whose row this entry is about. */",
   "  _heldBy(tenantId: string): this {",
   "    this._tenantId = tenantId;",
   "    return this;",
@@ -102,7 +110,7 @@ export function observerMethodLines(
         ...(eventUsesUser(agg, event) ? [`currentUser: ${TT.User}`] : []),
       ];
       const targets = observerAppendTargets(agg, event);
-      const rowType = appendedRowType(targets);
+      const rowType = appendedRowType(targets, tenanted);
       const bodies = observersAt(agg, event).flatMap((o) => {
         const stmts = renderTsStatements(
           o.body,
@@ -147,11 +155,14 @@ export function observerCall(
   return `${instance}.${METHOD[event]}(${args.join(", ")});`;
 }
 
-/** The element type of the rows an observer method returns, or `undefined`
- *  when the observers at that join point append none. */
-function appendedRowType(targets: readonly string[]): string | undefined {
+/** The element type of what an observer method returns, or `undefined` when the
+ *  observers at that join point append nothing. */
+function appendedRowType(targets: readonly string[], tenanted: boolean): string | undefined {
   if (targets.length === 0) return undefined;
-  const types = targets.map((t) => refType(aggregateClass(t)));
+  const types = targets.map((t) => {
+    const held = t === AUDIT_ENTRY_AGGREGATE && tenanted ? "; tenant: string" : "";
+    return `{ into: ${JSON.stringify(t)}; input: ${TT.CreateInput}<typeof ${refType(aggregateClass(t))}>${held} }`;
+  });
   return types.length === 1 ? types[0] : `(${types.join(" | ")})`;
 }
 
@@ -160,40 +171,79 @@ function aggregateClass(name: string) {
   return tsNamed(aggregateModule(name), name);
 }
 
-/** The repository's observer step at `event`, at the save body's indent-free
- *  statement form: the call alone, or — when the observers at `event` append
- *  rows — the call handing its rows to `_writeAppended` with the save's
- *  pending events. */
+/** The repository's observer step at `event`: the call alone, or, when the observers at
+ *  `event` append rows, the call handing them to `_writeAppended`. */
 export function observerStep(
   agg: AggregateIR,
   event: ObserveEventIR,
   instance: string,
   persisted: string,
   principal: string,
-  pending: string,
 ): string {
   const call = observerCall(agg, event, instance, persisted, principal);
   if (observerAppendTargets(agg, event).length === 0) return call;
-  return `await this._writeAppended(${call.slice(0, -1)}, ${pending}, work);`;
+  return `await this._writeAppended(${call.slice(0, -1)}, work);`;
 }
 
-/** `_writeAppended` on the repository of `agg`: each appended row's events
- *  join the save's, then the row is written by its own repository on the
- *  save's transaction — its insert, stamps and save-time preconditions as any
- *  other save of it.  Empty when no observer of `agg` appends. */
-export function writeAppendedMethodLines(agg: AggregateIR): string[] {
+/** Whether a row an observer of `agg` appends may raise events of its own.  They follow
+ *  those of the write, so the save raises what it holds before the observers run. */
+export const appendsMayRaise = (agg: AggregateIR): boolean =>
+  observerAppendTargets(agg).some((t) => t !== AUDIT_ENTRY_AGGREGATE);
+
+/** The statements that write `rows` (`appendedRowType`) on `work`, both locals: each row
+ *  is created through its aggregate's gated function as the system, which `why` names,
+ *  and inserted as the work's own caller.  Audit entries go in one INSERT, any other row
+ *  as an insert of its own repository. */
+export function appendedWriteLines(
+  targets: readonly string[],
+  ctx: EnrichedBoundedContextIR,
+  why: string,
+  rowsLocal = "rows",
+): string[] {
+  const tenanted = ctx.aggregates.some(isTenantedAuditStore);
+  const write = (t: string): string[] => {
+    const target = ctx.aggregates.find((a) => a.name === t)!;
+    const create = ref(tsNamed(aggregateGatesModule(t), gateNames(target, ctx).create));
+    const store = openOnWork(ref(tsNamed(repositoryModule(t), `${t}Repository`)));
+    const rows =
+      targets.length === 1
+        ? rowsLocal
+        : `${rowsLocal}.filter((r) => r.into === ${JSON.stringify(t)})`;
+    if (t !== AUDIT_ENTRY_AGGREGATE)
+      return [
+        `for (const { input } of ${rows}) await ${store}.insert(await ${create}(system, input));`,
+      ];
+    const tenant = tenanted ? ", tenant" : "";
+    return [
+      "const entries = [];",
+      `for (const { input${tenant} } of ${rows}) entries.push({ row: await ${create}(system, input)${tenant} });`,
+      `await ${store}.insertAll(entries);`,
+    ];
+  };
+  return [
+    `const system = work.as(${ref(tsNamed(authModule("callers"), "systemFor"))}(work.caller, ${JSON.stringify(why)}));`,
+    ...targets.flatMap(write),
+  ];
+}
+
+/** The element type of the rows the observers of `ctx` leave for `targets`. */
+export const appendedRowsType = (
+  targets: readonly string[],
+  ctx: BoundedContextIR,
+): string | undefined => appendedRowType(targets, ctx.aggregates.some(isTenantedAuditStore));
+
+/** `_writeAppended` on the repository of `agg`.  Empty when no observer appends. */
+export function writeAppendedMethodLines(
+  agg: AggregateIR,
+  ctx: EnrichedBoundedContextIR,
+): string[] {
   const targets = observerAppendTargets(agg);
   if (targets.length === 0) return [];
   return [
-    "  /** @internal The rows an observer appended, written on the observed save's transaction. */",
-    `  private async _writeAppended(rows: readonly ${appendedRowType(targets)}[], pendingEvents: ReturnType<${agg.name}["pullEvents"]>, work: ${STORE_WORK}): Promise<void> {`,
-    "    for (const row of rows) {",
-    "      pendingEvents.push(...row.pullEvents());",
-    ...targets.map(
-      (t) =>
-        `      if (row instanceof ${ref(aggregateClass(t))}) await ${openOnWork(ref(tsNamed(repositoryModule(t), `${t}Repository`)))}.save(row);`,
-    ),
-    "    }",
+    "  /** @internal What the observers append, on the observed write's transaction.  The",
+    "   *  system creates it, not the user whose write it follows; its stamps name them. */",
+    `  private async _writeAppended(rows: readonly ${appendedRowsType(targets, ctx)}[], work: ${STORE_WORK}): Promise<void> {`,
+    ...appendedWriteLines(targets, ctx, `observer of ${agg.name}`).map((l) => `    ${l}`),
     "  }",
     "",
   ];

@@ -14,7 +14,7 @@ import { snake, uniqueIndexName } from "../../util/naming.js";
 import { tableNameFor } from "../../util/storage-names.js";
 import { uniqueKeyFields } from "../plan/unique-key.js";
 import type { AggregateIR, FieldIR, UniqueKeyIR } from "../types/loom-ir.js";
-import { loweredUniqueKey } from "../types/lowered.js";
+import { loweredAggregate, loweredUniqueKey } from "../types/lowered.js";
 
 /** The aggregate pool a base is resolved within — a context's aggregate
  *  list.  All helpers take this so the base/concrete relationship resolves
@@ -109,7 +109,7 @@ export function ownFieldsOf(concrete: AggregateIR, base: AggregateIR): FieldIR[]
  *  ancestor's (already merged) filter list, in order.  0 when `ancestor` is
  *  `agg` itself or carries no filter. */
 export function inheritedFilterCount(agg: AggregateIR, ancestor: AggregateIR): number {
-  return ancestor === agg ? 0 : (ancestor.contextFilters?.length ?? 0);
+  return ancestor === agg ? 0 : (loweredAggregate(ancestor).contextFilters.length ?? 0);
 }
 
 // ---------------------------------------------------------------------------

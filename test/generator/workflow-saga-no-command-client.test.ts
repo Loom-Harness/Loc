@@ -117,7 +117,7 @@ describe("an event-only saga gets no frontend command call helper", () => {
 // non-existent route (or, on Phoenix, a `run/2` the backend never emits).
 describe("WorkflowForm(runs: <event-only saga>) gives up on every frontend", () => {
   const GIVE_UP =
-    /loom:unrendered \[loom\.page-ref-unreachable\] WorkflowForm\(runs: replicatePolicies\)/;
+    /codegen:unrendered \[page-ref-unreachable\] WorkflowForm\(runs: replicatePolicies\)/;
   const TARGETS = [
     { target: "react", design: "mantine" },
     { target: "vue", design: "vuetify" },
