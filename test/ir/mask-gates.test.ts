@@ -144,6 +144,24 @@ describe("mask write gate", () => {
       expect(await writeGates("set", { agg })).toEqual([]);
     });
 
+    it.each([
+      ["the field", `let l = ${line("x")}  pay := l.cost`, ["pay"]],
+      [
+        "into another part",
+        `let l = ${line("x")}  main := Line { label: t, cost: l.cost }`,
+        ["Line.cost"],
+      ],
+      [
+        "a part inside it",
+        `let b = Box { note: t, inner: ${line("x")} }  main := b.inner`,
+        ["Line.cost"],
+      ],
+      ["its other field", `let l = ${line("x")}  name := l.label`, []],
+    ])("what the caller sent, read off a built part: %s", async (_, body, gates) => {
+      const agg = `${parts}  operation set(x: int, t: string) { ${body} }`;
+      expect(await writeGates("set", { agg })).toEqual(gates);
+    });
+
     it("in the fold of an event", async () => {
       const ctx = `event Moved { who: A id, pay: int }
         aggregate A persistedAs: eventLog {

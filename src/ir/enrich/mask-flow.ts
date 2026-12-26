@@ -508,7 +508,14 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       const read = owner === undefined ? NONE : f.scope.memberLabel(owner, e.member);
       const field = receiver.fields?.get(e.member);
       if (field) return plus(field, union(hidden(f, read), receiver.own));
-      return { own: union(hidden(f, read), whole(receiver)) };
+      // What the caller sent into a part the body built, read off it again.
+      const sent = receiver.built?.some(
+        (b) => b.labelled && b.owner === owner && b.field === e.member,
+      );
+      const own = union(hidden(f, read), whole(receiver), f.callerSent && sent ? SENT : NONE);
+      // Only a part, or a list of them, holds parts of its own.
+      const holds = e.memberType.kind === "array" || entityNameOf(e.memberType) !== undefined;
+      return holds ? withBuilt({ own }, receiver) : { own };
     }
     case "method-call": {
       const receiver = flowOf(e.receiver, f);
