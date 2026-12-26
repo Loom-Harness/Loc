@@ -60,6 +60,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { withPlurals } from "../_helpers/plurals.js";
+import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { bearer, startTestIssuer } from "../support/bearer.mjs";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
@@ -457,7 +458,7 @@ describe.skipIf(!ENABLED)(`typed in-system api call (api-call-e2e, caller=${CALL
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "loom-api-call-e2e-"));
-    writeFileSync(join(dir, "sys.ddd"), withAuthBlock(withPlurals(FIXTURE)));
+    writeFileSync(join(dir, "sys.ddd"), asRoot(withAuthBlock(withPlurals(FIXTURE))));
     await startTestIssuer();
     sh(`node ${join(process.cwd(), "bin/cli.js")} generate system sys.ddd -o out`, dir);
 

@@ -13,6 +13,7 @@ import { extractProject } from "../../src/cli/i18n/extract.js";
 import { runI18nCheck, runI18nInit, runI18nPrune, runI18nSync } from "../../src/cli/i18n/index.js";
 import { readNamespaceDir, writeNamespaceDir } from "../../src/cli/i18n/tree.js";
 import { joinCatalog, splitCatalog } from "../../src/i18n/namespace.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const source = (agg: string, migration = "") => `
   system S {
@@ -74,7 +75,7 @@ async function exitsOf(fn: () => Promise<void>): Promise<(number | undefined)[]>
 
 describe("ddd i18n — optional per-aggregate problem sentences", () => {
   it("extraction knows every aggregate × class as an optional key, none of them in the source", async () => {
-    fs.writeFileSync(ddd, source("Order"));
+    fs.writeFileSync(ddd, asRoot(source("Order")));
     const { catalog, optional } = await extractProject(ddd);
     expect(optional.get("C.Order.problem.not-found")).toBe("problem.not-found");
     expect(optional.get("C.Order.problem.referenced-in-use")).toBe("problem.referenced-in-use");
@@ -85,7 +86,7 @@ describe("ddd i18n — optional per-aggregate problem sentences", () => {
   });
 
   it("check accepts a per-aggregate translation, and flags an unknown aggregate as obsolete", async () => {
-    fs.writeFileSync(ddd, source("Order"));
+    fs.writeFileSync(ddd, asRoot(source("Order")));
     await runI18nInit(ddd, "de", { dir });
     writeLocale("de", {
       "C.Order.problem.not-found": "Diese Bestellung gibt es nicht.",
@@ -98,7 +99,7 @@ describe("ddd i18n — optional per-aggregate problem sentences", () => {
   });
 
   it("check holds a per-aggregate sentence to the generic one's placeholders — no spliced type name", async () => {
-    fs.writeFileSync(ddd, source("Order"));
+    fs.writeFileSync(ddd, asRoot(source("Order")));
     await runI18nInit(ddd, "de", { dir });
     writeLocale("de", { "C.Order.problem.not-found": "{type} gibt es nicht." });
     await exitsOf(() => runI18nCheck(ddd, { dir }));
@@ -108,7 +109,7 @@ describe("ddd i18n — optional per-aggregate problem sentences", () => {
   });
 
   it("check accepts a source-language override of a per-aggregate sentence (not a stale override)", async () => {
-    fs.writeFileSync(ddd, source("Order"));
+    fs.writeFileSync(ddd, asRoot(source("Order")));
     await runI18nInit(ddd, "de", { dir });
     writeNamespaceDir(
       path.join(dir, "en"),
@@ -119,7 +120,7 @@ describe("ddd i18n — optional per-aggregate problem sentences", () => {
   });
 
   it("sync keeps a per-aggregate translation (never dropped as stale), and prune keeps it", async () => {
-    fs.writeFileSync(ddd, source("Order"));
+    fs.writeFileSync(ddd, asRoot(source("Order")));
     await runI18nInit(ddd, "de", { dir });
     writeLocale("de", { "C.Order.problem.not-found": "Diese Bestellung gibt es nicht." });
     await runI18nSync(ddd, { dir });
@@ -130,13 +131,13 @@ describe("ddd i18n — optional per-aggregate problem sentences", () => {
   });
 
   it("sync carries a per-aggregate translation across a declared rename of its aggregate", async () => {
-    fs.writeFileSync(ddd, source("Order"));
+    fs.writeFileSync(ddd, asRoot(source("Order")));
     await runI18nInit(ddd, "de", { dir });
     writeLocale("de", {
       "C.Order.problem.not-found": "Diese Bestellung gibt es nicht.",
     });
     await runI18nSync(ddd, { dir });
-    fs.writeFileSync(ddd, source("Purchase", `migration "rename" { Order -> Purchase }`));
+    fs.writeFileSync(ddd, asRoot(source("Purchase", `migration "rename" { Order -> Purchase }`)));
     await runI18nSync(ddd, { dir });
     const de = readLocale("de");
     expect(de["C.Purchase.problem.not-found"]).toBe("Diese Bestellung gibt es nicht.");

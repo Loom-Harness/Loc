@@ -1,5 +1,4 @@
 // advice: Put it in an `action` and name the action where it runs (`onClick: open`)
-version 0
 system S {
   subdomain D {
     context C has handlers {

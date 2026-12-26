@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 // `loom.unknown-method` — a method call on a named shape that declares no such
 // method.  A handler's `n.op(…)` and a domain service's `n.op()` statements are

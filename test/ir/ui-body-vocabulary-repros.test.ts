@@ -6,9 +6,9 @@
 // frontend × shape matrix around them is `ui-body-vocabulary-census.test.ts`.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { validate } from "../_helpers/versioned.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 /** Feliz and Flutter are their own platform; every other frontend is the ui's

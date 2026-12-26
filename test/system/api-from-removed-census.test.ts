@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
+import { FROZEN_SNAPSHOT } from "../_helpers/ddd-corpus.js";
 
 const REPO = resolve(import.meta.dirname, "..", "..");
 
@@ -19,6 +20,7 @@ const REMOVED = /\bapi\s+[A-Za-z_]\w*\s+(?:with\s+[^{}]*?\)\s*)?from\s+[A-Z]\w*/
 
 const ALLOWED: Readonly<Record<string, string>> = {
   "test/system/api-from-removed-census.test.ts": "this census",
+  "docs/upgrading-to-v1.md": "shows the old form beside the new one",
   "test/system/diagnostic-firing-census.test.ts": "fires loom.api-from-removed",
   "test/language/validation/api-from-removed.test.ts": "proves the refusal",
 };
@@ -30,7 +32,7 @@ const tracked = (): string[] =>
   )
     .trim()
     .split("\n")
-    .filter((f) => f && existsSync(resolve(REPO, f)));
+    .filter((f) => f && !FROZEN_SNAPSHOT.test(f) && existsSync(resolve(REPO, f)));
 
 describe("api-from-removed census", () => {
   const files = tracked();

@@ -23,8 +23,9 @@ export function versionWire(
   build: string | null,
   schema: { deployable: string | null; contexts: Record<string, string | null> },
   toolchain: string,
+  language: number,
 ) {
-  return wire({ build, schema, toolchain });
+  return wire({ build, schema, toolchain, language });
 }
 
 export function openApiWire<D extends { openapi: string }>(document: D) {

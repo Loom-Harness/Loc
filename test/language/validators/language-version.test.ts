@@ -7,16 +7,15 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { EmptyFileSystem, URI, type ValidationAcceptor } from "langium";
+import { EmptyFileSystem, URI } from "langium";
 import { NodeFileSystem } from "langium/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
+import type { CodeAction } from "vscode-languageserver";
+import { applyPatches, generate, validate } from "../../../src/api/index.js";
 import { renderStarter } from "../../../src/cli/new-templates.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
-import type { Model } from "../../../src/language/generated/ast.js";
-import { scanLanguageVersion } from "../../../src/language/language-version.js";
+import { scanLanguageVersion, withVersionLine } from "../../../src/language/language-version.js";
 import { loadProject } from "../../../src/language/project-loader.js";
-import { checkLanguageVersion } from "../../../src/language/validators/file-statements.js";
 import { LANGUAGE_VERSION, TOOLCHAIN_VERSION } from "../../../src/util/toolchain-version.js";
 
 const BODY = `system Shop {
@@ -80,22 +79,147 @@ describe("language version: one source", () => {
   });
 
   it("refuses an import after a declaration", async () => {
-    expect(await codes(`${BODY}import "other.ddd"\n`)).toEqual(["loom.import-misplaced"]);
+    expect(await codes(`version ${LANGUAGE_VERSION}\n${BODY}import "other.ddd"\n`)).toEqual([
+      "loom.import-misplaced",
+    ]);
   });
 
-  it("refuses a root without the line once it is required", () => {
+  it("refuses a root without the line, on every transport of the toolkit", async () => {
+    expect(await codes(BODY)).toEqual(["loom.version-missing"]);
+    const report = await generate(BODY);
+    expect(report.ok).toBe(false);
+    expect(report.diagnostics.filter((d) => d.severity === "error").map((d) => d.code)).toEqual([
+      "loom.version-missing",
+    ]);
+  });
+});
+
+describe("language version: where a missing line goes", () => {
+  const V = `version ${LANGUAGE_VERSION}`;
+  it.each([
+    ["at the top", "system S {}\n", `${V}\n\nsystem S {}\n`],
+    ["below the header comment", "// Head.\n\nsystem S {}", `// Head.\n\n${V}\n\nsystem S {}`],
+    [
+      "above a comment that belongs to the first declaration",
+      "// About S.\nsystem S {}",
+      `${V}\n\n// About S.\nsystem S {}`,
+    ],
+    [
+      "between the header and that comment",
+      "/* Head\n\n still head */\n\n// About S.\nsystem S {}",
+      `/* Head\n\n still head */\n\n${V}\n\n// About S.\nsystem S {}`,
+    ],
+    ["below a file name", "// main.ddd\nsystem S {}", `// main.ddd\n${V}\n\nsystem S {}`],
+    ["straight above an import", 'import "a.ddd"\n', `${V}\nimport "a.ddd"\n`],
+    ["with the file's line ends", "// H\r\n\r\nsystem S {}", `// H\r\n\r\n${V}\r\n\r\nsystem S {}`],
+    ["behind a byte-order mark", "\uFEFFsystem S {}", `\uFEFF${V}\n\nsystem S {}`],
+    [
+      "in the place of another number",
+      "// H\nversion 977;\nsystem S {}",
+      `// H\n${V};\nsystem S {}`,
+    ],
+  ])("%s", (_what, before, after) => {
+    expect(withVersionLine(before)).toBe(after);
+    expect(withVersionLine(after)).toBe(after);
+  });
+});
+
+describe("language version: the quick fixes", () => {
+  const V = `version ${LANGUAGE_VERSION}`;
+  /** Apply the hint of the first diagnostic with `code`, as an agent does. */
+  async function repaired(source: string, code: string): Promise<string> {
+    const { diagnostics } = await validate(source);
+    const patch = diagnostics.find((d) => d.code === code)?.fixHint?.patch;
+    expect(patch, `${code} carries a patch`).toBeDefined();
+    const r = await applyPatches(source, [patch!]);
+    expect(r.errors).toEqual([]);
+    return r.text;
+  }
+
+  it("adds a missing line, below the header comment", async () => {
+    const fixed = await repaired(`// The shop.\n\n${BODY}`, "loom.version-missing");
+    expect(fixed).toBe(`// The shop.\n\n${V}\n\n${BODY}`);
+    expect(await codes(fixed)).toEqual([]);
+  });
+
+  it("moves a misplaced line to the top", async () => {
+    const fixed = await repaired(`${BODY}${V}\n`, "loom.version-misplaced");
+    expect(fixed).toBe(`${V}\n\n${BODY}`);
+  });
+
+  it("keeps one of several lines", async () => {
+    const fixed = await repaired(`${V}\n${V}\n${BODY}${V}`, "loom.version-repeated");
+    expect(fixed).toBe(`${V}\n${BODY}`);
+  });
+
+  it("removes the line from an imported file", async () => {
+    const r = await applyPatches(`${V}\nvalueObject Label { text: string }\n`, [
+      { op: "remove", target: "version" },
+    ]);
+    expect(r.text).toBe("valueObject Label { text: string }\n");
+  });
+
+  it("refuses to set anything else on the line", async () => {
+    const bad = await applyPatches(BODY, [
+      { op: "replace", target: "version", source: "system X {}" },
+    ]);
+    expect(bad.ok).toBe(false);
+    const none = await applyPatches(BODY, [{ op: "remove", target: "version" }]);
+    expect(none.ok).toBe(false);
+  });
+
+  it("offers the editor the same repair", async () => {
     const services = createDddServices(EmptyFileSystem);
-    const documents = services.shared.workspace.LangiumDocuments;
-    const doc = documents.createDocument(URI.parse("memory:///main.ddd"), BODY);
-    const raised: string[] = [];
-    const accept = ((_s: unknown, _m: unknown, info: { code?: string }) => {
-      if (info.code) raised.push(info.code);
-    }) as unknown as ValidationAcceptor;
-    checkLanguageVersion(doc.parseResult.value as Model, accept, documents, true);
-    expect(raised).toEqual(["loom.version-missing"]);
-    raised.length = 0;
-    checkLanguageVersion(doc.parseResult.value as Model, accept, documents, false);
-    expect(raised).toEqual([]);
+    const { LangiumDocumentFactory, LangiumDocuments, DocumentBuilder } = services.shared.workspace;
+    const doc = LangiumDocumentFactory.fromString(BODY, URI.parse("memory:///main.ddd"));
+    LangiumDocuments.addDocument(doc);
+    await DocumentBuilder.build([doc], { validation: true });
+    const actions = await services.Ddd.lsp.CodeActionProvider!.getCodeActions(doc, {
+      textDocument: { uri: doc.uri.toString() },
+      range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+      context: { diagnostics: doc.diagnostics ?? [] },
+    });
+    const fix = actions?.find((a) => "isPreferred" in a && a.isPreferred) as CodeAction | undefined;
+    expect(fix?.title).toBe(`Start the file with '${V}'`);
+    expect(fix?.edit?.changes?.[doc.uri.toString()]?.[0]?.newText).toBe(`${V}\n\n`);
+  });
+});
+
+describe("language version: the editor follows a file's role", () => {
+  it("drops the missing-line error once a file is imported, and brings it back", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-version-role-"));
+    try {
+      const V = `version ${LANGUAGE_VERSION}`;
+      const services = createDddServices(NodeFileSystem);
+      const { LangiumDocuments, DocumentBuilder } = services.shared.workspace;
+      DocumentBuilder.updateBuildOptions = { validation: true };
+      const uri = (name: string) => URI.file(path.join(dir, name));
+      const write = (name: string, text: string) => fs.writeFileSync(path.join(dir, name), text);
+      write("main.ddd", `${V}\n${BODY}`);
+      write("lib.ddd", "valueObject Label { text: string }\n");
+      const lib = await LangiumDocuments.getOrCreateDocument(uri("lib.ddd"));
+      const main = await LangiumDocuments.getOrCreateDocument(uri("main.ddd"));
+      await DocumentBuilder.build([main, lib], { validation: true });
+      const codesOf = () => (lib.diagnostics ?? []).map((d) => d.code);
+      expect(codesOf()).toEqual(["loom.version-missing"]);
+      // Only a hint: the workspace has a root, which may be about to import it.
+      expect(lib.diagnostics?.[0]?.severity).toBe(4);
+
+      const edit = async (text: string) => {
+        write("main.ddd", text);
+        await DocumentBuilder.update([uri("main.ddd")], []);
+      };
+      await edit(`${V}\nimport "lib.ddd"\n${BODY}`);
+      expect(codesOf()).toEqual([]);
+      await edit(`${V}\n${BODY}`);
+      expect(codesOf()).toEqual(["loom.version-missing"]);
+      await edit(`${V}\nimport "lib.ddd"\n${BODY}`);
+      await DocumentBuilder.update([], [uri("main.ddd")]);
+      expect(codesOf()).toEqual(["loom.version-missing"]);
+      expect(lib.diagnostics?.[0]?.severity).toBe(1);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

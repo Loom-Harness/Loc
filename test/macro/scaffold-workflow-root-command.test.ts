@@ -5,9 +5,9 @@
 
 import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { isRoute } from "../../src/language/generated/ast.js";
 import { parseString } from "../_helpers/parse.js";
+import { validate } from "../_helpers/versioned.js";
 
 const COMMAND = "command Ping { note: string }";
 

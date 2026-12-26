@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { withPlurals } from "../_helpers/plurals.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
+import { asRoot } from "../_helpers/versioned.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { installPlaywrightChromium } from "./support/playwright-install.js";
 
@@ -205,7 +206,7 @@ async function waitForServer(url: string, timeoutMs: number): Promise<void> {
 describe.skipIf(!ENABLED)("generated angular project runs (ng build + Playwright smoke)", () => {
   it(`static page set × ${PACK}`, { timeout: 900_000 }, async () => {
     const work = fs.mkdtempSync(path.join(os.tmpdir(), "loom-angular-e2e-"));
-    fs.writeFileSync(path.join(work, "main.ddd"), withPlurals(injectDesign(SOURCE, PACK)));
+    fs.writeFileSync(path.join(work, "main.ddd"), asRoot(withPlurals(injectDesign(SOURCE, PACK))));
     run(
       `node ${cli} scaffold ${work}/main.ddd -o ${work}/out && node ${cli} generate system ${work}/main.ddd -o ${work}/out`,
       repoRoot,

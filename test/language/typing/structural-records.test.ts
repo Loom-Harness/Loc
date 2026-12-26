@@ -2,7 +2,7 @@
 // each value field assignable to the slot's (`isAssignable`).
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const system = (platform: string, value: string, body = "return Shop.pull()") => `
 language D { term Order { plural: Orders } }

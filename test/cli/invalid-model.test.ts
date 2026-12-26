@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import type { Command } from "commander";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildProgram } from "../../src/cli/program.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.resolve(here, "..", "..", "bin", "cli.js");
@@ -64,7 +65,7 @@ function leaves(command: Command, prefix: string[] = []): string[] {
 }
 
 const main = (binding: string, design = "shadcn") =>
-  `import "./lib.ddd"
+  asRoot(`import "./lib.ddd"
 system M {
   api A has routes(of: D)
   storage pg { type: postgres }
@@ -73,7 +74,7 @@ system M {
   deployable d { platform: node contexts: [C] ${binding}serves: A port: 4000 }
   deployable w { platform: web design: ${design} targets: d ui: Web { A: d } port: 3001 }
 }
-`;
+`);
 const BOUND = "dataSources: [st] ";
 const lib = (type: string) =>
   `subdomain D { context C has handlers { aggregate Item has crud { name: ${type} } } }\n`;

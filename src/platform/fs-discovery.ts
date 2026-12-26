@@ -81,7 +81,7 @@ function classifyManifest(loom: unknown): ManifestClass {
   if (typeof loom !== "object" || loom === null) return { kind: "notLoom" };
   const m = loom as Record<string, unknown>;
   if (m.kind !== "backend") return { kind: "notLoom" };
-  const missing = (["family", "loomVersion", "core"] as const).filter(
+  const missing = (["family", "backendVersion", "core"] as const).filter(
     (k) => typeof m[k] !== "string",
   );
   if (missing.length > 0) {
@@ -95,7 +95,7 @@ function classifyManifest(loom: unknown): ManifestClass {
     manifest: {
       kind: "backend",
       family: m.family as string,
-      loomVersion: m.loomVersion as string,
+      backendVersion: m.backendVersion as string,
       core: m.core as string,
     },
   };
@@ -165,7 +165,8 @@ export async function discoverBackendsFs(rootDir: string): Promise<DiscoveredBac
     }
     const match = inTree.find(
       (b) =>
-        b.manifest.family === manifest.family && b.manifest.loomVersion === manifest.loomVersion,
+        b.manifest.family === manifest.family &&
+        b.manifest.backendVersion === manifest.backendVersion,
     );
     if (!match) {
       // Discovered a well-formed backend manifest with no matching in-tree
@@ -173,7 +174,7 @@ export async function discoverBackendsFs(rootDir: string): Promise<DiscoveredBac
       // or an unpackaged family surfaces to the adopter.
       warnDiscovery(
         pkgName,
-        `unknown backend family/version '${manifest.family}@${manifest.loomVersion}' — no in-tree surface pairs with it`,
+        `unknown backend family/version '${manifest.family}@${manifest.backendVersion}' — no in-tree surface pairs with it`,
       );
       continue;
     }
@@ -195,7 +196,7 @@ export async function installFsBackendSource(rootDir: string): Promise<void> {
     const alreadyFromFs = fsBackends.some(
       (b) =>
         b.manifest.family === it.manifest.family &&
-        b.manifest.loomVersion === it.manifest.loomVersion,
+        b.manifest.backendVersion === it.manifest.backendVersion,
     );
     if (!alreadyFromFs) merged.push(it);
   }

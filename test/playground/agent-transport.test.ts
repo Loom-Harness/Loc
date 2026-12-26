@@ -14,6 +14,7 @@ import {
   settingsReady,
 } from "../../web/src/agent/provider.js";
 import { buildSystemPrompt } from "../../web/src/agent/system-prompt.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // The BYOK live-chat transport (M-T8.3) — the OpenAI-`/chat/completions`
@@ -22,10 +23,10 @@ import { buildSystemPrompt } from "../../web/src/agent/system-prompt.js";
 // provider and no network.
 // ---------------------------------------------------------------------------
 
-const CLEAN = `context Sales {
+const CLEAN = asRoot(`context Sales {
   aggregate Order { total: int }
 }
-`;
+`);
 
 /** A canned OpenAI JSON response wrapped in a minimal Response-like object. */
 function oaiResponse(message: unknown, status = 200): Response {

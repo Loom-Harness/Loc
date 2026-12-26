@@ -14,6 +14,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { isResource, type Model, type Resource } from "../../../src/language/generated/ast.js";
 import { extractErrors } from "../../_helpers/parse.js";
+import { asRoot } from "../../_helpers/versioned.js";
 
 const SOURCE = `system Shop {
   subdomain Sales {
@@ -39,7 +40,7 @@ async function rebuildWith(
   request: (doc: LangiumDocument, services: ReturnType<typeof createDddServices>) => void,
 ): Promise<string[]> {
   const file = join(dir, `${name}.ddd`);
-  writeFileSync(file, SOURCE);
+  writeFileSync(file, asRoot(SOURCE));
   const services = createDddServices(NodeFileSystem);
   const { LangiumDocuments, DocumentBuilder } = services.shared.workspace;
   const doc = await LangiumDocuments.getOrCreateDocument(URI.file(file));
@@ -49,7 +50,7 @@ async function rebuildWith(
     requests++;
     request(doc, services);
   });
-  writeFileSync(file, `${SOURCE}\n`);
+  writeFileSync(file, asRoot(`${SOURCE}\n`));
   await DocumentBuilder.update([doc.uri], []);
   hook.dispose();
   expect(requests).toBe(1);

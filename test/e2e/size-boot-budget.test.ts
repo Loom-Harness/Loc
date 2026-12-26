@@ -30,6 +30,7 @@ import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { withPlurals } from "../_helpers/plurals.js";
+import { asRoot } from "../_helpers/versioned.js";
 import { SIZE_BOOT_CELLS, type SizeBootCell } from "../budget/size-boot-cells.js";
 import { type BudgetFile, budgetFailures, evaluateBudget } from "../budget/size-boot-ratchet.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -168,7 +169,7 @@ const CELLS = SIZE_BOOT_CELLS;
 
 function generate(source: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-size-boot-"));
-  fs.writeFileSync(path.join(dir, "main.ddd"), withPlurals(source));
+  fs.writeFileSync(path.join(dir, "main.ddd"), asRoot(withPlurals(source)));
   execFileSync(
     "node",
     [cli, "generate", "system", path.join(dir, "main.ddd"), "-o", path.join(dir, "out")],

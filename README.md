@@ -410,8 +410,10 @@ non-trivial changes.
 
 ## Maturity & known limitations
 
-Loom is **pre-1.0** (`0.1.0`), not yet published to npm.  Read this before
-adopting it:
+Loom is **pre-1.0** (`0.1.0`), not yet published to npm.  What 1.0 promises,
+supports and leaves out is in the [release notes](docs/release-notes-v1.md);
+a model written before it follows the [upgrade page](docs/upgrading-to-v1.md).
+Read this before adopting it:
 
 - **The language is still moving.** Surface syntax changes between
   releases (removed clauses stop parsing, and every

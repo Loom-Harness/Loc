@@ -30,6 +30,7 @@ import { inLanguageOf, plural, setDeclaredPlurals } from "../../src/util/naming.
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFilesFromLoom } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 const model = (language: string): string => `
 ${language}
@@ -109,7 +110,7 @@ describe("the typing pass, outside any derivation", () => {
 
 describe("two live models in one derivation", () => {
   it("`diff` reports the routes a changed plural moved as removed", async () => {
-    const report = await diff(PERSONS, PEOPLE);
+    const report = await diff(asRoot(PERSONS), asRoot(PEOPLE));
     expect(report.breakingForClients).toBe(true);
     const removed = report.wireChanges.filter((c) => c.kind === "operation-removed");
     expect(removed.map((c) => c.detail).join("\n")).toContain("/api/people");
@@ -123,7 +124,7 @@ describe("two projects in one workspace", () => {
     const { shared } = createDddServices(EmptyFileSystem);
     const docs = [PEOPLE, PERSONS].map((text, i) => {
       const d = shared.workspace.LangiumDocumentFactory.fromString<Model>(
-        text,
+        asRoot(text),
         URI.parse(`memory:///p${i}/main.ddd`),
       );
       shared.workspace.LangiumDocuments.addDocument(d);

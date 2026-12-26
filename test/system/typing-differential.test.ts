@@ -45,7 +45,7 @@ import * as path from "node:path";
 import { type AstNode, AstUtils, URI } from "langium";
 import { NodeFileSystem } from "langium/node";
 import { describe, expect, it } from "vitest";
-import { validate, validateDocuments } from "../../src/api/index.js";
+import { validateDocuments } from "../../src/api/index.js";
 import { lowerProject } from "../../src/ir/lower/lower.js";
 import { passTypeUnrecorded, setLowerExprObserver } from "../../src/ir/lower/lower-expr.js";
 import type { TypeIR } from "../../src/ir/types/loom-ir.js";
@@ -71,6 +71,7 @@ import {
 import { parseString } from "../_helpers/index.js";
 import { writeLineFiles } from "../_helpers/line-files.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { validate } from "../_helpers/versioned.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 
 /** The pinned counts — read rather than JSON-imported (the repo compiles on a

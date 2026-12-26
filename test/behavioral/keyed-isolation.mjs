@@ -38,6 +38,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import pg from "pg";
+import { withVersionLine } from "../../out/language/language-version.js";
 import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { bearer } from "../support/bearer.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -90,7 +91,9 @@ export async function booted(databaseUrl, persistence, source, { dir, name, extr
     const src = join(genDir, "system.ddd");
     writeFileSync(
       src,
-      withAuthBlock(source).replace(/__PLATFORM__/, persistence === "mikroorm" ? "node { persistence: mikroorm }" : "node"),
+      withVersionLine(
+        withAuthBlock(source).replace(/__PLATFORM__/, persistence === "mikroorm" ? "node { persistence: mikroorm }" : "node"),
+      ),
     );
     const out = join(genDir, "out");
     if (write) execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", src, "-o", out], { stdio: "pipe" });

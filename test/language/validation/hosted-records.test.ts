@@ -4,10 +4,10 @@
 // (`loom.hosted-context-without-records`); nothing adds them to it.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import type { ModelPatch } from "../../../src/diagnostics/contract.js";
 import { applyPatches } from "../../../src/language/model-patch.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const CODE = "loom.hosted-context-without-records";
 

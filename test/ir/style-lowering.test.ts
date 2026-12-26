@@ -14,7 +14,7 @@ import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 
 async function buildLoom(src: string): Promise<LoomModel> {
-  const { parseHelper } = await import("langium/test");
+  const { parseHelper } = await import("../_helpers/versioned.js");
   const services = createDddServices(NodeFileSystem);
   const helper = parseHelper(services.Ddd);
   const doc = await helper(src, { validation: false });

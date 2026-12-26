@@ -1,8 +1,8 @@
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { diagText } from "../../_helpers/diagnostics.js";
+import { parseHelper } from "../../_helpers/versioned.js";
 
 // accessibility.md Phase 3 — `Image`/`Avatar` that render an image must carry a
 // text alternative (`alt:` or `decorative: true`).  Alt text is human content

@@ -90,7 +90,7 @@ describe("backend-packages layering — versioned backend dirs", () => {
   it("every `v<N>/` dir is a registered version of its family", async () => {
     const { defaultBuiltInBackends } = await import("../../src/platform/registry.js");
     const registered = new Set(
-      defaultBuiltInBackends().map((b) => `${b.manifest.family}@${b.manifest.loomVersion}`),
+      defaultBuiltInBackends().map((b) => `${b.manifest.family}@${b.manifest.backendVersion}`),
     );
     const stale: string[] = [];
     for (const dir of backendDirs) {

@@ -119,7 +119,7 @@ const inTreeBackends: DiscoveredBackend[] = [
     manifest: {
       kind: "backend",
       family: "dotnet",
-      loomVersion: "v10",
+      backendVersion: "v10",
       core: "^1.0.0",
     },
     surface: dotnetPlatform,
@@ -128,7 +128,7 @@ const inTreeBackends: DiscoveredBackend[] = [
     manifest: {
       kind: "backend",
       family: "elixir",
-      loomVersion: "v1",
+      backendVersion: "v1",
       core: "^1.0.0",
     },
     surface: elixirPlatform,
@@ -137,7 +137,7 @@ const inTreeBackends: DiscoveredBackend[] = [
     manifest: {
       kind: "backend",
       family: "python",
-      loomVersion: "v1",
+      backendVersion: "v1",
       core: "^1.0.0",
     },
     surface: pythonPlatform,
@@ -146,7 +146,7 @@ const inTreeBackends: DiscoveredBackend[] = [
     manifest: {
       kind: "backend",
       family: "java",
-      loomVersion: "v1",
+      backendVersion: "v1",
       core: "^1.0.0",
     },
     surface: javaPlatform,
@@ -164,7 +164,7 @@ let backendSource: () => DiscoveredBackend[] = () => inTreeBackends;
 export function setBackendSource(src: () => DiscoveredBackend[]): void {
   backendSource = src;
   setBackendVersionSource(() =>
-    src().map((b) => ({ family: b.manifest.family, version: b.manifest.loomVersion })),
+    src().map((b) => ({ family: b.manifest.family, version: b.manifest.backendVersion })),
   );
 }
 
@@ -189,13 +189,13 @@ export function discoverBackends(): DiscoveredBackend[] {
   return backendSource();
 }
 
-/** `family@loomVersion` → surface, derived from the discovered set.
+/** `family@backendVersion` → surface, derived from the discovered set.
  *  Replaces the former hardcoded `versionedPlatforms` literal;
  *  with the in-tree source it yields the identical three entries. */
 function qualifiedBackendSurfaces(): Record<string, PlatformSurface> {
   const out: Record<string, PlatformSurface> = {};
   for (const b of discoverBackends()) {
-    out[`${b.manifest.family}@${b.manifest.loomVersion}`] = b.surface;
+    out[`${b.manifest.family}@${b.manifest.backendVersion}`] = b.surface;
   }
   return out;
 }

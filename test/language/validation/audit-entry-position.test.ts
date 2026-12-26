@@ -3,8 +3,8 @@
 // trail (a change-audited aggregate), where every backend emits the entry record.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const SRC = (
   audited: boolean,

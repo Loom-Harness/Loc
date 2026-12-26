@@ -1,10 +1,11 @@
 // The src/api entry points reuse ONE Langium service set (constructing it runs
 // Chevrotain self-analysis, hundreds of ms) and stay isolated per call.
 import { describe, expect, it } from "vitest";
-import { applyPatches, generate, validate } from "../../src/api/index.js";
+import { applyPatches } from "../../src/api/index.js";
 import { findSymbol } from "../../src/api/navigate.js";
 import { sharedServicesStats } from "../../src/language/shared-services.js";
 import { callTool } from "../../src/tools/index.js";
+import { generate, validate } from "../_helpers/versioned.js";
 
 const GOOD = `context Sales { aggregate Order { total: int } }`;
 const OTHER = `context Billing { aggregate Invoice { amount: int } }`;

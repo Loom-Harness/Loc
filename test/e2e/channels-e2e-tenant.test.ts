@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
+import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { bearer, startTestIssuer } from "../support/bearer.mjs";
 import { installGeneratedProject } from "./support/npm-install.js";
@@ -146,7 +147,7 @@ describe.skipIf(!ENABLED)(
 
     beforeAll(async () => {
       dir = mkdtempSync(join(tmpdir(), "loom-channels-e2e-tn-"));
-      writeFileSync(join(dir, "sys.ddd"), withAuthBlock(FIXTURE));
+      writeFileSync(join(dir, "sys.ddd"), asRoot(withAuthBlock(FIXTURE)));
       await startTestIssuer();
       sh(`node ${join(process.cwd(), "bin/cli.js")} generate system sys.ddd -o out`, dir);
       sh(

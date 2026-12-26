@@ -13,6 +13,7 @@ import { NodeFileSystem } from "langium/node";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerProject } from "../../src/ir/lower/lower.js";
 import type { EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
+import { hatchContracts } from "../../src/ir/util/hatch-contract.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Deployable, Model } from "../../src/language/generated/ast.js";
@@ -29,6 +30,7 @@ import { BUILTIN_TYPE_NAMES } from "../../src/util/builtin-type-names.js";
 import { COLLECTION_OP_SIGNATURES } from "../../src/util/collection-ops.js";
 import { INTRINSIC_SIGNATURES } from "../../src/util/intrinsics.js";
 import { LANGUAGE_VERSION } from "../../src/util/toolchain-version.js";
+import { seamSignatures } from "./seam-signatures.js";
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -66,6 +68,7 @@ export const BOOTED_FIXTURES: readonly string[] = [
   "test/fixtures/corpus/tenant-source-path.ddd", // `tenant: path`
   "test/fixtures/corpus/test-assertions.ddd", // `toThrow(invariant)`
   "test/fixtures/corpus/timer-each-tenant.ddd", // `every:`
+  "test/fixtures/corpus/with-changes.ddd", // `x with { field: value }`
 ];
 
 /** The text of the model at `file`, a fixture's platform placeholder filled. */
@@ -166,7 +169,8 @@ export async function loadModel(entry: string): Promise<LoadedModel> {
     for (const doc of all) {
       for (const d of doc.diagnostics ?? []) {
         if (d.severity === 1) {
-          errors.push(`${path.basename(doc.uri.fsPath)}:${d.range.start.line + 1}: ${d.message}`);
+          const at = `${path.basename(doc.uri.fsPath)}:${d.range.start.line + 1}`;
+          errors.push(`${d.code ? `${d.code}: ` : ""}${at}: ${d.message}`);
         }
       }
     }
@@ -224,6 +228,12 @@ export function renderReferences(loom: EnrichedLoomModel): ModelReferences {
   return Object.fromEntries(loom.systems.map((sys) => [sys.name, renderSystemReferences(sys)]));
 }
 
+/** Whether `loom` asks for a hand-written file: only then is it generated for
+ *  its seams, which costs far more than its references. */
+export function hasSeams(loom: EnrichedLoomModel): boolean {
+  return hatchContracts(loom).size > 0 || loom.systems.some((s) => (s.adapters ?? []).length > 0);
+}
+
 /** What moved, against stored references, that `ddd diff` classes as
  *  breaking: a `breaking-for-clients` contract change or a
  *  `breaking-for-data` schema change.  Empty when the model is compatible. */
@@ -251,7 +261,8 @@ export function breakingChanges(loom: EnrichedLoomModel, refs: ModelReferences):
 // ---------------------------------------------------------------------------
 
 /** `v<N>/`: `models/` (each root and the files it imports, at their
- *  repository paths), `references/<root>.json`, and `manifest.json` (every
+ *  repository paths), `references/<root>.json`, `seams/<root>.json` for a root
+ *  with hand-written files, and `manifest.json` (every
  *  root, and the sha256 of every other file of the snapshot). */
 export interface Manifest {
   version: number;
@@ -307,10 +318,14 @@ export async function takeSnapshot(): Promise<{
   const reach = emptyReach();
   for (const rel of corpusRoots(REPO_ROOT)) {
     const loaded = await loadModel(path.join(REPO_ROOT, rel));
-    if (loaded.outOfV1 || !loaded.loom || loaded.errors.length > 0) {
+    if (loaded.outOfV1) {
       skipped.push(rel);
       continue;
     }
+    // A shipped model that does not validate would be missing from the snapshot
+    // for good, and only a word no other model reaches would show it.
+    if (!loaded.loom || loaded.errors.length > 0)
+      throw new Error(`${rel} does not validate:\n  ${loaded.errors.join("\n  ")}`);
     for (const model of loaded.models) {
       addReach(reach, model);
       const src = BOOTED_FIXTURES.includes(rel)
@@ -324,6 +339,11 @@ export async function takeSnapshot(): Promise<{
     const refPath = path.join(dir, "references", `${rel}.json`);
     fs.mkdirSync(path.dirname(refPath), { recursive: true });
     fs.writeFileSync(refPath, `${JSON.stringify(renderReferences(loaded.loom), null, 2)}\n`);
+    if (hasSeams(loaded.loom)) {
+      const seamPath = path.join(dir, "seams", `${rel}.json`);
+      fs.mkdirSync(path.dirname(seamPath), { recursive: true });
+      fs.writeFileSync(seamPath, `${JSON.stringify(await seamSignatures(loaded.loom), null, 2)}\n`);
+    }
     roots.push(rel);
   }
   const digests: Record<string, string> = {};

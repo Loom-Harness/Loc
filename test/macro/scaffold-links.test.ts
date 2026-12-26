@@ -1,11 +1,11 @@
 // The links the page macros write: typed page links.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { isUi, type Ui } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { parseString } from "../_helpers/parse.js";
+import { validate } from "../_helpers/versioned.js";
 
 const system = (o: { header?: string; body?: string; design?: string; aggregates?: string } = {}) =>
   bindUiApis(`system S {

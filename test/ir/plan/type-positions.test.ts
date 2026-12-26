@@ -4,12 +4,12 @@
 // model with the type in that place gets exactly the code the cell names.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import {
   TYPE_POSITIONS,
   type TypeKey,
   type TypeWrapper,
 } from "../../../src/ir/plan/type-positions.js";
+import { validate } from "../../_helpers/versioned.js";
 
 /** Each refused type as an author would write it. */
 const SPELLED: Partial<Record<TypeKey, readonly string[]>> = {

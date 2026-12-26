@@ -8,8 +8,9 @@ import { describe, expect, it } from "vitest";
 import { allContexts } from "../../src/ir/types/loom-ir.js";
 import { resolveToSource } from "../../src/ir/types/origin.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { asRoot } from "../_helpers/versioned.js";
 
-const SOURCE = `
+const SOURCE = asRoot(`
   system Shop {
     subdomain Sales {
       context Orders has handlers {
@@ -32,7 +33,7 @@ const SOURCE = `
   }
 
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
 describe("origin spine — source capture at lowering", () => {
   it("stamps a real .ddd span on each structural IR node", async () => {
@@ -104,7 +105,7 @@ describe("origin spine — source capture at lowering", () => {
 });
 
 describe("statement origins", () => {
-  const STMT_SOURCE = `
+  const STMT_SOURCE = asRoot(`
     system Shop {
       subdomain Sales {
         context Orders has handlers {
@@ -127,7 +128,7 @@ describe("statement origins", () => {
     }
   
 language Domain { term Order { plural: Orders } }
-`;
+`);
   // Distinctive token per statement, in source order — used to assert each
   // span slices to ITS OWN statement's text, not merely somewhere inside the
   // enclosing operation.
@@ -166,7 +167,7 @@ language Domain { term Order { plural: Orders } }
     }
   });
 
-  const WORKFLOW_SOURCE = `
+  const WORKFLOW_SOURCE = asRoot(`
     context Sales {
       event TagAssigned {
         note: string
@@ -183,7 +184,7 @@ language Domain { term Order { plural: Orders } }
     }
   
 language Domain { term Order { plural: Orders } term TagFlow { plural: TagFlows } }
-`;
+`);
 
   it("stamps a distinct real .ddd span on every statement in a workflow create body", async () => {
     const loom = await buildLoomModel(WORKFLOW_SOURCE);
@@ -209,7 +210,7 @@ language Domain { term Order { plural: Orders } term TagFlow { plural: TagFlows 
 });
 
 describe("expression origins", () => {
-  const EXPR_SOURCE = `
+  const EXPR_SOURCE = asRoot(`
     system Shop {
       subdomain Sales {
         context Orders has handlers {
@@ -235,7 +236,7 @@ describe("expression origins", () => {
     }
   
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
   it("stamps a let's RHS ref with its own exact .ddd token span", async () => {
     const loom = await buildLoomModel(EXPR_SOURCE);
@@ -295,7 +296,7 @@ language Domain { term Order { plural: Orders } }
 });
 
 describe("origin spine — macro-synthesized pages", () => {
-  const PAGES_SOURCE = `
+  const PAGES_SOURCE = asRoot(`
     system Demo {
       subdomain Sales {
         context Orders has handlers {
@@ -307,7 +308,7 @@ describe("origin spine — macro-synthesized pages", () => {
     }
   
 language Domain { term Order { plural: Orders } }
-`;
+`);
 
   it("stamps a macro origin on synthesized pages, pointing at the macro call site", async () => {
     const loom = await buildLoomModel(PAGES_SOURCE);

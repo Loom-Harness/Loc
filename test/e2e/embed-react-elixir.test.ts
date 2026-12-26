@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 import { chromiumLaunchOptions } from "../behavioral/browser-fallback.mjs";
 import { requireDocker } from "./support/docker-probe.js";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
@@ -152,7 +153,7 @@ describe.skipIf(!ENABLED)("Phoenix embeds a SPA — runtime e2e (LOOM_EMBED_E2E_
 
       // 2. Generate the project from the embed-react fixture.
       const ddd = path.join(outDir, `embed-${framework}.ddd`);
-      fs.writeFileSync(ddd, source());
+      fs.writeFileSync(ddd, asRoot(source()));
       expect(fs.readFileSync(ddd, "utf8")).toContain(`framework: ${framework}`);
       execSync(
         `node ${cli} scaffold ${ddd} -o ${outDir}/out && node ${cli} generate system ${ddd} -o ${outDir}/out`,

@@ -36,13 +36,13 @@ import { join } from "node:path";
 import { AstUtils, GrammarAST, URI } from "langium";
 import { NodeFileSystem } from "langium/node";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { codeOfMessageKey, DIAGNOSTIC_MESSAGES } from "../../src/diagnostics/messages.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import { DddGrammar } from "../../src/language/generated/grammar.js";
 import { loadProject } from "../../src/language/project-loader.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { fenceProblem } from "../_helpers/live-fences.js";
+import { asRoot, validate } from "../_helpers/versioned.js";
 import { ARG_ROWS, ARG_UNIVERSE, SLOT_ROWS } from "./name-slot-census.registry.js";
 import type { Fixture, SlotRow } from "./name-slot-census.rows.js";
 
@@ -154,7 +154,7 @@ async function projectErrors(fixture: Fixture): Promise<Diag[]> {
   const dir = mkdtempSync(join(tmpdir(), "name-slot-"));
   try {
     const file = join(dir, "main.ddd");
-    writeFileSync(file, fixture.source);
+    writeFileSync(file, asRoot(fixture.source));
     const services = createDddServices(NodeFileSystem);
     const { all } = await loadProject(URI.file(file), services.shared);
     return all
@@ -294,7 +294,7 @@ describe("name-slot census: every unlinked grammar slot resolves or says why not
               errs.map((d) => [d.code, d.message.slice(0, 100)]),
             )}`,
           ).toEqual([row.resolves]);
-          const pos = positionOf(fx.source, fx.at);
+          const pos = positionOf(asRoot(fx.source), fx.at);
           expect(pos, `${key} ${label}: \`${fx.at}\` is not in the fixture`).toBeDefined();
           const onSlot = errs.some((d) => d.code === row.resolves && covers(d, pos!));
           expect(

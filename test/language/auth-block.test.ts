@@ -1,5 +1,4 @@
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { bootRequiredAuthEnv } from "../../src/generator/_auth/boot-required.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
@@ -8,6 +7,7 @@ import type { Model } from "../../src/language/generated/ast.js";
 import { KNOWN_PROVIDERS } from "../../src/util/auth-providers.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { diagText } from "../_helpers/diagnostics.js";
+import { parseHelper } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // `auth { … }` block (D-AUTH-OIDC) — grammar + provider-preset lowering +

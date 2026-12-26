@@ -397,7 +397,7 @@ export const messages = {
       ? `${p.file} is written for language version ${p.written}; this toolchain compiles version ${p.current}.  Upgrade the toolchain to compile it.`
       : `${p.file} is written for language version ${p.written}; this toolchain compiles version ${p.current}.  Changes from ${p.written} to ${p.current}: docs/versions/${p.current}.md`,
   "loom.version-missing": (p: { current: unknown }) =>
-    `This file is a model root and does not say which language version it is written for.  Add 'version ${p.current}' as its first line.`,
+    `No file imports this one, so it is a model root, and a root says which language version it is written for.  Add 'version ${p.current}' as its first statement, or import the file from the root.`,
   "loom.version-misplaced": () =>
     "'version' is the first statement of the file, before every import and declaration.  Move it to the top.",
   "loom.version-repeated": () =>

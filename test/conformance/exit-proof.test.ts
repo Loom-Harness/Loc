@@ -38,6 +38,7 @@ import type { HarnessConfig } from "../../src/conformance/harness-contract.js";
 import { findingKey } from "../../src/conformance/sweep.js";
 import type { EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { asRoot } from "../_helpers/versioned.js";
 import { exitGateSource } from "./exit-model.js";
 import { memberGateSource } from "./member-model.js";
 import { MEMBER_PLANTED_LEAKS, PLANTED_LEAKS, type PlantedLeak } from "./planted-leaks.js";
@@ -135,7 +136,7 @@ describe.skipIf(!ENABLED).each(MODELS)("conformance gate on the $name model (nod
       throw new Error("set LOOM_CONFORMANCE_DATABASE_URL to a Postgres the server can migrate");
     work = mkdtempSync(join(tmpdir(), "loom-conform-"));
     const src = join(work, "model.ddd");
-    writeFileSync(src, model.source());
+    writeFileSync(src, asRoot(model.source()));
     execFileSync(
       "node",
       [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", join(work, "gen")],

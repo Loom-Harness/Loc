@@ -11,6 +11,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.join(path.resolve(here, "..", ".."), "bin", "cli.js");
@@ -43,7 +44,7 @@ testCase TC-1 verifies US-1 { title: "known total" }
 function project(backends: number): { ddd: string; out: string } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-stubs-"));
   const ddd = path.join(dir, "main.ddd");
-  fs.writeFileSync(ddd, MODEL(backends), "utf8");
+  fs.writeFileSync(ddd, asRoot(MODEL(backends)), "utf8");
   return { ddd, out: path.join(dir, "out") };
 }
 
@@ -62,7 +63,7 @@ describe("ddd scaffold — test stubs", () => {
     const r = run(["scaffold", ddd, "-o", out]);
     expect(r.status).toBe(0);
     expect(r.stderr).toContain("No test stubs written");
-    expect(fs.readFileSync(ddd, "utf8")).toBe(MODEL(2));
+    expect(fs.readFileSync(ddd, "utf8")).toBe(asRoot(MODEL(2)));
   });
 
   it("refuses a --against that names no deployable", () => {

@@ -11,6 +11,7 @@ import { PACK_FAMILY_FACTS } from "../../src/platform/target-facts.js";
 import { type PackFormat, packFormatForBuiltin } from "../../src/util/builtin-formats.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
+import { asRoot } from "../_helpers/versioned.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 import { reactBuildPacks, reactPackId } from "./react-build-cases.js";
 import { installGeneratedProject } from "./support/npm-install.js";
@@ -437,7 +438,7 @@ describe.skipIf(!ENABLED)("generated frontend clears axe-core (preview + axe)", 
     // Feliz has no Handlebars `design:` pack to inject (its design slot is a
     // daisyUI theme); scan the system's own theme as-is.
     const src = IS_FELIZ ? rawSrc : injectDesign(rawSrc, PACK, profile.platform);
-    fs.writeFileSync(path.join(work, "main.ddd"), withPlurals(src));
+    fs.writeFileSync(path.join(work, "main.ddd"), asRoot(withPlurals(src)));
     run(
       `node ${cli} scaffold ${work}/main.ddd -o ${work}/out && node ${cli} generate system ${work}/main.ddd -o ${work}/out`,
       repoRoot,

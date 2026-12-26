@@ -4,11 +4,11 @@
 // plan reads, which no booted tier can name — and the printer's round trip.
 import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { isPolicyDecl } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseRaw } from "../_helpers/parse.js";
+import { validate } from "../_helpers/versioned.js";
 
 /** \`founded\` adds the rule that says who may found a tenant — a model that
  *  validates needs it; one that only lowers does not. */
