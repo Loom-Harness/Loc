@@ -64,7 +64,7 @@ describe("java generator — OIDC verifier (D-AUTH-OIDC)", () => {
     expect(v).toContain('System.getenv("OIDC_ISSUER")');
     expect(v).toContain('"/.well-known/openid-configuration"');
     expect(v).toContain("JWKSourceBuilder.create");
-    // Issuer + expiry are enforced; audience is opt-in (null → skipped).
+    // Issuer + expiry are enforced.
     expect(v).toContain("new JWTClaimsSet.Builder().issuer(ISSUER).build()");
     expect(v).toContain('Set.of("exp")');
   });

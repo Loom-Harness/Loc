@@ -150,24 +150,17 @@ describe("Phoenix OIDC verifier emission", () => {
     expect(token!).toContain("@leeway 30");
   });
 
-  // CR1-b / P0-4.  The `aud` path used to be emitted ONLY when the `.ddd`
-  // declared an `audience:`, so a model without one produced a Phoenix release
-  // with no OIDC_AUDIENCE path at all — python/java/dotnet read that variable
-  // regardless, so one model deployed with enforceable audience isolation on
-  // three backends and an unenforceable one here.  The check is now always
-  // emitted and gated on the RUNTIME value: unset (or `OIDC_AUDIENCE=""`) is
-  // still the no-check default, so nothing changes for a stack that sets
-  // nothing.
-  it("reads OIDC_AUDIENCE even when the .ddd declares no audience:", async () => {
+  // An empty audience is refused before the token is read
+  // (`audience_configured`), so the two checks below always apply.
+  it("reads the audience from OIDC_AUDIENCE when the .ddd names none", async () => {
     const files = await build(source());
     const auth = files.get("api/lib/api_web/platform/auth.ex")!;
     expect(auth).toContain('def audience, do: System.get_env("OIDC_AUDIENCE", "")');
-    // …and the presence check the verifier applies when that value is non-empty.
+    expect(auth).toContain("with :ok <- audience_configured(),");
     expect(auth).toContain("and aud_present?(claims)");
     expect(auth).toContain("defp aud_present?(claims) do");
 
-    // The VALUE check lives on the joken token config, likewise unconditional
-    // and likewise gated on a non-empty runtime audience().
+    // The VALUE check lives on the joken token config, likewise unconditional.
     const token = files.get("api/lib/api_web/platform/auth/token.ex")!;
     expect(token).toContain('add_claim("aud"');
     expect(token).toContain("expected -> aud |> List.wrap() |> Enum.member?(expected)");

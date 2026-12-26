@@ -43,14 +43,16 @@ export const messages = {
     "auth block requires a `user { … }` block to define the identity shape.",
   "loom.auth-unknown-provider": (p: { provider: unknown; knownProviders: unknown }) =>
     `unknown auth provider '${p.provider}'.  Known providers: ${p.knownProviders} (or omit \`provider:\` and supply a raw \`oidc { issuer }\`).`,
+  "loom.auth-provider-unsupported#google":
+    "`provider: google` cannot sign a caller in: a Google access token is opaque, so a server has no signature or audience to check on it. Name a provider that issues signed access tokens; one such as Keycloak can offer Google as a login of its own.",
+  "loom.auth-provider-unsupported#cognito":
+    "`provider: cognito` cannot sign a caller in yet: an AWS Cognito access token carries no `aud` claim, and a server accepts only a token that names its audience there. Name a provider that puts the audience in its access tokens; one such as Keycloak can offer Cognito as a login of its own.",
   "loom.auth-missing-issuer":
     "`auth` names no `provider:` and no issuer. Write `auth { provider: keycloak }`, which reads the issuer, client and audience from OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_AUDIENCE, or add `issuer:` to the `oidc { … }` block.",
   "loom.auth-missing-client-id":
     "`auth` names no `provider:` and no client. Write `provider: keycloak`, which reads the client from OIDC_CLIENT_ID, or add `clientId:` to the `oidc { … }` block.",
   "loom.auth-unknown-claim-field": (p: { field: unknown }) =>
     `claim mapping targets unknown user field '${p.field}'.`,
-  "loom.auth-oidc-no-audience":
-    'oidc declares no `audience:`, so the generated verifier skips the `aud` check — ANY token the issuer minted, for ANY client of that issuer, is accepted. Declare `audience: env("OIDC_AUDIENCE")` (or a literal) in the `oidc { … }` block, or leave it undeclared and set OIDC_AUDIENCE in the deploy environment — all five backends read that variable. Silence this by declaring one either way.',
 
   // src/language/validators/deployable.ts
   "loom.auth-ui-target-open": (p: { name: unknown; targetName: unknown }) =>

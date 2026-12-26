@@ -14,7 +14,7 @@ import {
 } from "../../util/return-to.js";
 import { SECURE_TRANSPORT_ENV } from "../../util/security-headers.js";
 import { TEST_RESET_PATH } from "../../util/test-reset.js";
-import { audienceDeclared, audienceUnsetReason } from "../_auth/audience.js";
+import { audienceUnsetReason } from "../_auth/audience.js";
 import { bootRequiredAuthEnv } from "../_auth/boot-required.js";
 import { claimShapes, UUID_PATTERN } from "../_auth/claim-decode.js";
 import { claimFromOriginString } from "../_auth/origin-claim.js";
@@ -742,16 +742,10 @@ from ${authModule("verifier")} import register_user_verifier
 from ${PYM.httpSecurityHeaders} import SECURE_TRANSPORT
 
 _SCOPES = ${JSON.stringify(scopes)}
-${
-  audienceDeclared(auth)
-    ? `# The model declares an audience: one that resolves EMPTY (OIDC_AUDIENCE
+# The model declares an audience: one that resolves EMPTY (OIDC_AUDIENCE
 # unset or "") is folded to None and rejects every token in the verifier —
-# it never turns the aud check off.`
-    : `# An EMPTY audience (OIDC_AUDIENCE unset or "") means "no aud check" — the
-# opt-out for a model that declares no audience.  Folded to None: PyJWT given
-# audience="" with verify_aud on rejects EVERY token.`
-}
-_AUDIENCE: str | None = (${auth.oidc.audience ? pyEnvOverridable("OIDC_AUDIENCE", auth.oidc.audience) : 'os.environ.get("OIDC_AUDIENCE")'}) or None
+# it never turns the aud check off.
+_AUDIENCE: str | None = (${pyEnvOverridable("OIDC_AUDIENCE", auth.oidc.audience)}) or None
 ${
   bootRequiredAuthEnv(auth).length > 0
     ? `
@@ -851,9 +845,7 @@ def _token_from(request: Request) -> str | None:
 async def _oidc_verifier(request: Request) -> User | None:
     token = _token_from(request)
     if token is None:
-        return None${
-          audienceDeclared(auth)
-            ? `
+        return None
     if _AUDIENCE is None:
         # A declared audience that resolves empty fails closed.
         ${PY.log}(
@@ -861,9 +853,7 @@ async def _oidc_verifier(request: Request) -> User | None:
             "auth_token_rejected",
             reason=${JSON.stringify(audienceUnsetReason(auth))},
         )
-        return None`
-            : ""
-        }
+        return None
     try:
         signing_key = _jwks_client().get_signing_key_from_jwt(token)
         payload: dict[str, Any] = jwt.decode(

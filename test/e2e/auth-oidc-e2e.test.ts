@@ -190,6 +190,7 @@ describe.skipIf(!RUN)("auth OIDC e2e: real Keycloak token flow (LOOM_AUTH_E2E=1)
           DATABASE_URL: `postgres://postgres:postgres@localhost:${pgPort}/api`,
           OIDC_ISSUER: `${kcBase}/realms/helpdesk`,
           OIDC_CLIENT_ID: "helpdesk-app",
+          OIDC_AUDIENCE: "helpdesk-app",
           ...extraEnv,
         },
         stdio: ["ignore", "pipe", "pipe"],
@@ -336,13 +337,8 @@ describe.skipIf(!RUN)("auth OIDC e2e: real Keycloak token flow (LOOM_AUTH_E2E=1)
         streamAbort.abort();
       }
 
-      // --- Audience enforcement (CR1-b / P0-4).  The primary backend above ran
-      // with no OIDC_AUDIENCE, so it accepted this token (the 200s above).  node
-      // used to emit `{ issuer: ISSUER }` with NO audience term and no env path
-      // whenever the `.ddd` declared no `audience:` — so an operator who set
-      // OIDC_AUDIENCE in compose got audience isolation on the other four
-      // backends and silently none here.  One more instance of the SAME build,
-      // one env var changed, and the SAME token must now be rejected.
+      // The token is for `helpdesk-app`: one more instance of the same build that
+      // expects another audience must refuse it.
       await expectAudienceEnforced({ start: startBackend, token, readyTimeoutMs: 60_000 });
     } catch (err) {
       console.error(`\n===== backend log =====\n${backendLog}\n=======================\n`);

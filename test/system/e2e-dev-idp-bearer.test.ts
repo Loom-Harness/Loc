@@ -48,7 +48,7 @@ const SYS = (authBlock: string, extra = "") => `
 language Domain { term Order { plural: Orders } }
 `;
 
-const GOOGLE = `auth { enforcement: opt  provider: google  oidc { clientId: env("OIDC_CLIENT_ID") } }`;
+const ENTRA = `auth { enforcement: opt  provider: entra  oidc { clientId: env("OIDC_CLIENT_ID") } }`;
 const AUTH0 = `auth { enforcement: opt  provider: auth0  oidc { issuer: "https://shop.eu.auth0.com/"  clientId: env("OIDC_CLIENT_ID") } }`;
 
 async function e2eFor(authBlock: string): Promise<string> {
@@ -60,7 +60,7 @@ async function e2eFor(authBlock: string): Promise<string> {
 
 describe("the bundled dev IdP covers hosted presets", () => {
   for (const [name, block] of [
-    ["google", GOOGLE],
+    ["entra", ENTRA],
     ["auth0", AUTH0],
   ] as const) {
     it(`${name}: compose bundles the realm and repoints the backend at it`, async () => {
@@ -80,7 +80,7 @@ describe("the bundled dev IdP covers hosted presets", () => {
 
 describe("emission", () => {
   it("a suite against an OIDC backend mints before every test body", async () => {
-    const e2e = await e2eFor(GOOGLE);
+    const e2e = await e2eFor(ENTRA);
     expect(e2e).toContain(
       'const DEV_IDP_TOKEN_URL = process.env.E2E_OIDC_TOKEN_URL ?? "http://localhost:8081/realms/shop/protocol/openid-connect/token";',
     );
@@ -165,7 +165,7 @@ const TOKEN_OK = { status: 200, body: JSON.stringify({ access_token: "minted-jwt
 
 describe("minting behaviour", () => {
   it("mints once by password grant and the suite sends it as the bearer", async () => {
-    const run = await driveMint(await e2eFor(GOOGLE), {}, [TOKEN_OK]);
+    const run = await driveMint(await e2eFor(ENTRA), {}, [TOKEN_OK]);
     expect(run.thrown).toBeUndefined();
     expect(run.urls).toEqual(["http://localhost:8081/realms/shop/protocol/openid-connect/token"]);
     const form = new URLSearchParams(run.bodies[0]);
@@ -176,7 +176,7 @@ describe("minting behaviour", () => {
   });
 
   it("an explicit E2E_BEARER_TOKEN wins and nothing is minted", async () => {
-    const run = await driveMint(await e2eFor(GOOGLE), { E2E_BEARER_TOKEN: "given" }, [TOKEN_OK]);
+    const run = await driveMint(await e2eFor(ENTRA), { E2E_BEARER_TOKEN: "given" }, [TOKEN_OK]);
     expect(run.urls).toEqual([]);
     expect(run.authorization).toBe("Bearer given");
   });
@@ -184,14 +184,14 @@ describe("minting behaviour", () => {
   it("E2E_DEV_IDP=off stands it aside", async () => {
     const envs: Record<string, string>[] = [{ E2E_DEV_IDP: "off" }];
     for (const env of envs) {
-      const run = await driveMint(await e2eFor(GOOGLE), env, [TOKEN_OK]);
+      const run = await driveMint(await e2eFor(ENTRA), env, [TOKEN_OK]);
       expect(run.urls, JSON.stringify(env)).toEqual([]);
       expect(run.authorization, JSON.stringify(env)).toBeUndefined();
     }
   });
 
   it("retries while the realm is still importing (404), then mints", async () => {
-    const run = await driveMint(await e2eFor(GOOGLE), {}, [
+    const run = await driveMint(await e2eFor(ENTRA), {}, [
       { status: 404, body: "Realm does not exist" },
       TOKEN_OK,
     ]);
@@ -201,7 +201,7 @@ describe("minting behaviour", () => {
   });
 
   it("a rejected grant fails at once, naming the endpoint and the remedies", async () => {
-    const run = await driveMint(await e2eFor(GOOGLE), {}, [
+    const run = await driveMint(await e2eFor(ENTRA), {}, [
       { status: 401, body: '{"error":"invalid_grant"}' },
     ]);
     expect(run.urls).toHaveLength(1);

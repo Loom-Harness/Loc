@@ -29,7 +29,7 @@ loom.assign-type-mismatch
 loom.async-effect-subject-unsupported
 loom.audit-entry-position
 loom.auth-block-required
-loom.auth-oidc-no-audience
+loom.auth-provider-unsupported
 loom.auth-ui-missing
 loom.bare-statement-invalid
 loom.block-comma-mixed

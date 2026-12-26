@@ -1126,7 +1126,7 @@ function renderDockerCompose(sys: DeclaredSystemIR): string {
 // ---------------------------------------------------------------------------
 // Bundled dev Keycloak (D-AUTH-OIDC §4.2 — the zero-config quick-start).
 // Added whenever the system declares an OIDC `auth { … }` block, hosted
-// presets (google / auth0 / …) included — see `bundlesDevKeycloak` for why the
+// presets (auth0 / entra / …) included — see `bundlesDevKeycloak` for why the
 // local stack never depends on the real provider.
 // ---------------------------------------------------------------------------
 
@@ -1263,8 +1263,7 @@ function renderKeycloakService(sys: DeclaredSystemIR): string[] {
  *  it on first boot. */
 function renderKeycloakRealm(sys: DeclaredSystemIR): string {
   const { realm, clientId } = keycloakConfig(sys);
-  // When the auth block declares a literal `audience:`, the generated
-  // verifiers VALIDATE it (jose `jwtVerify({ audience })`, .NET
+  // The generated verifiers always VALIDATE the audience (jose `jwtVerify({ audience })`, .NET
   // `ValidateAudience`, ...) — so the dev realm must mint tokens that
   // carry it, or every password-grant/redirect token 401s out of the
   // box (Keycloak's default `aud` is `account`).  An audience protocol
@@ -2158,9 +2157,7 @@ function renderDeployableService(d: DeployableIR, sys: DeclaredSystemIR): string
     const kc = keycloakConfig(sys);
     lines.push(`    OIDC_ISSUER: ${JSON.stringify(kc.issuer)}`);
     lines.push(`    OIDC_CLIENT_ID: ${JSON.stringify(kc.clientId)}`);
-    // An `audience: env(...)` resolves to nothing unless the deploy env sets
-    // it, and an unset audience turns the `aud` check OFF on every backend —
-    // so without this line the dev stack verified tokens fail-open.  The realm
+    // An audience read from the environment is required at boot.  The realm
     // mints the client id into `aud` for exactly this case (the audience
     // mapper in `renderKeycloakRealm`); every backend reads `OIDC_AUDIENCE`
     // ahead of the declared variable, so this one name covers any env name.

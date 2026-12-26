@@ -1,4 +1,4 @@
-import { audienceDeclared, audienceUnsetReason } from "../../../generator/_auth/audience.js";
+import { audienceUnsetReason } from "../../../generator/_auth/audience.js";
 import { bootRequiredAuthEnv } from "../../../generator/_auth/boot-required.js";
 import { claimShapes, UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
 import { claimEnumNames, claimsReferenceIds } from "../../../generator/_auth/claim-types.js";
@@ -1438,9 +1438,7 @@ function systemValueFor(f: FieldIR): string {
 // ---------------------------------------------------------------------------
 // OIDC verifier (D-AUTH-OIDC) — the batteries-included fill-in for the
 // verifier seam.  Validates the bearer token's signature against the
-// issuer's JWKS (discovered lazily), checks `iss` / `exp` (and `aud` only
-// when the model declares `auth { oidc { audience: … } }` — see the
-// conditional below), and
+// issuer's JWKS (discovered lazily), checks `iss`, `aud` and `exp`, and
 // projects the configured claims onto the typed User shape.  Loom owns no
 // auth runtime beyond "validate a token"; the IdP owns everything else.
 // ---------------------------------------------------------------------------
@@ -1457,52 +1455,12 @@ function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): str
   // Deploy env overrides the declared value — see envOverridableExpr (the
   // 401-from-the-bundled-IdP failure mode caught live by the parity 403 test).
   const issuerExpr = envOverridableExpr("OIDC_ISSUER", auth.oidc.issuer);
-  // Audience is ALWAYS env-reachable, declared or not (CR1-b / P0-4).  The
-  // other four backends read OIDC_AUDIENCE even with no `audience:` in the
-  // `.ddd`, so node used to be the one deployment where an operator could set
-  // OIDC_AUDIENCE in compose and get no `aud` check, no error, no log line —
-  // the same model shipping enforceable isolation on four backends and an
-  // unenforceable one on the fifth.  `envOverridableExpr` already collapses
-  // both cases: declared → `process.env.OIDC_AUDIENCE ?? "<declared>"`,
-  // undeclared → `process.env.OIDC_AUDIENCE ?? ""`.  An EMPTY value skips the
-  // `aud` check only when nothing is declared; under a declared `audience:` it
-  // rejects every token (see `_auth/audience.ts`).
-  const declared = audienceDeclared(auth);
   const audienceConst = `\nconst AUDIENCE = ${envOverridableExpr("OIDC_AUDIENCE", auth.oidc.audience)};`;
-  // The doc comment must describe the options actually emitted above — a
-  // comment asserting a control the file does not implement is worse than no
-  // comment, and reading the generated source is how an engineer audits this.
-  // The "not verified" wording is deliberately the thing a reviewer greps for.
-  //
-  // COMPOSED with the honesty fix that landed on main while this branch was
-  // open (both sides answered the same finding; neither alone is right now).
-  // That fix split the doc on `auth.oidc.audience` — a COMPILE-time question —
-  // because when it was written an undeclared audience meant the check could
-  // not be turned on at all.  CR1-b made it a RUNTIME one: `AUDIENCE` is now
-  // always emitted, so an undeclared audience is off *by default* rather than
-  // off *by construction*, and the remedy is no longer only "edit the .ddd".
-  // Keeping main's two arms verbatim would now state something false on the
-  // undeclared arm — it would send an operator to the `.ddd` when setting
-  // OIDC_AUDIENCE in the deploy env is enough.
-  const verifierDoc = auth.oidc.audience
-    ? `/** Generated OIDC verifier — validates signature (JWKS), issuer and
+  const verifierDoc = `/** Generated OIDC verifier — validates signature (JWKS), issuer and
  *  audience, then maps claims onto User.  Returns null to reject (→ 401).
  *
- *  \`audience:\` is declared, so the \`aud\` check is always ON —
- *  \`OIDC_AUDIENCE\` replaces the declared value, and an audience that
- *  resolves EMPTY rejects every token (fail closed), it never skips the check. */`
-    : `/** Generated OIDC verifier — validates signature (JWKS) and issuer, then
- *  maps claims onto User.  Returns null to reject (→ 401).
- *
- *  The \`aud\` claim is NOT verified BY DEFAULT: this system's
- *  \`auth { oidc { … } }\` block declares no \`audience:\`, so unless the deploy
- *  env sets one, any token this issuer minted is accepted here — including one
- *  issued to a DIFFERENT client of the same realm, carrying that client's
- *  roles.  Where one IdP realm serves several applications (the shape the
- *  generated Keycloak realm sets up), turn the check on EITHER by setting
- *  \`OIDC_AUDIENCE\` in this service's environment — no regeneration needed,
- *  \`AUDIENCE\` above already reads it — or by declaring
- *  \`audience: env("OIDC_AUDIENCE")\` in the \`oidc { … }\` block. */`;
+ *  \`OIDC_AUDIENCE\` replaces a declared audience, and one that resolves EMPTY
+ *  rejects every token (fail closed): it never skips the check. */`;
   // One `field: <read> as <T>` line per user field.
   //
   // `claim()` answers `undefined` for a claim the token does not carry, and a
@@ -1593,18 +1551,10 @@ function assertAuthEnv(): void {
   }
   if (missing.length > 0) process.exit(1);
 }
-${
-  declared
-    ? `// The model declares an audience, so \`aud\` is always validated: a token minted
+// \`aud\` is always validated: a token minted
 // for a DIFFERENT client of the same issuer is rejected, and an EMPTY AUDIENCE
 // (OIDC_AUDIENCE unset or "") rejects every token rather than skip the check.
-const VERIFY_OPTIONS = { issuer: ISSUER, audience: AUDIENCE };`
-    : `// \`aud\` is validated only when an audience is actually configured — an empty
-// AUDIENCE (nothing declared and OIDC_AUDIENCE unset, or an explicit
-// OIDC_AUDIENCE="") skips the check, which is the documented opt-out.  With one
-// set, a token minted for a DIFFERENT client of the same issuer is rejected.
-const VERIFY_OPTIONS = AUDIENCE ? { issuer: ISSUER, audience: AUDIENCE } : { issuer: ISSUER };`
-}
+const VERIFY_OPTIONS = { issuer: ISSUER, audience: AUDIENCE };
 
 /** Does a failed key lookup say something about the token (no key matches it),
  *  or only that the keys could not be read?  jose has a class or code of its
@@ -1686,16 +1636,12 @@ ${toUserLines.join("\n")}
 ${verifierDoc}
 export const oidcVerifier = async (req: Request): Promise<UserClaims | null> => {
   const token = bearer(req);
-  if (!token) return null;${
-    declared
-      ? `
-  // A declared audience that resolves empty fails closed: jose skips the
+  if (!token) return null;
+  // An audience that resolves empty fails closed: jose skips the
   // \`aud\` check for an empty \`audience\` option, so refuse here instead.
   if (!AUDIENCE) {
     ${renderHonoStoreLogCall("authTokenRejected", `reason: ${JSON.stringify(audienceUnsetReason(auth))}`)}
     return null;
-  }`
-      : ""
   }
   try {
     const { payload } = await jwtVerify(token, await getJwks(), ${

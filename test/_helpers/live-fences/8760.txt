@@ -1,0 +1,1 @@
+Auth: check the audience in another claim (`audienceClaim:`), so AWS Cognito can sign in

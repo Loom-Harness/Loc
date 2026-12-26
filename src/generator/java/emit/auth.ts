@@ -23,7 +23,7 @@ import {
   SECURE_TRANSPORT_OFF_VALUES,
 } from "../../../util/security-headers.js";
 import { TEST_RESET_PATH } from "../../../util/test-reset.js";
-import { audienceDeclared, audienceUnsetReason } from "../../_auth/audience.js";
+import { audienceUnsetReason } from "../../_auth/audience.js";
 import { claimEnumNames, claimPathFor, claimsReferenceIds } from "../../_auth/claim-types.js";
 import { claimFromOriginString } from "../../_auth/origin-claim.js";
 import { requiredAuth } from "../../_auth/required-auth.js";
@@ -744,9 +744,7 @@ function renderOidcVerifier(fields: FieldIR[], auth: AuthIR, basePkg: string): s
   // be baked un-overridably — with it baked, every token from the bundled
   // IdP fails `iss` validation (401, caught live by the parity 403 test).
   const issuerExpr = envOr("OIDC_ISSUER", auth.oidc.issuer);
-  const audienceExpr = auth.oidc.audience
-    ? envOr("OIDC_AUDIENCE", auth.oidc.audience)
-    : `System.getenv("OIDC_AUDIENCE")`;
+  const audienceExpr = envOr("OIDC_AUDIENCE", auth.oidc.audience);
   const reads = fields.map((f) => javaClaimRead(f, auth));
   const args = reads.map((r) => `                ${r.arg}`).join(",\n");
   const guards = reads.flatMap((r) => r.pre).map((l) => `            ${l}`);
@@ -808,16 +806,12 @@ function renderOidcVerifier(fields: FieldIR[], auth: AuthIR, basePkg: string): s
     `        if (token == null) {`,
     `            return null;`,
     `        }`,
-    ...(audienceDeclared(auth)
-      ? [
-          `        // The model declares an audience: one that resolves EMPTY fails`,
-          `        // closed (every token rejected), it never turns the aud check off.`,
-          `        if (AUDIENCE == null || AUDIENCE.isEmpty()) {`,
-          `            StructuredLog.event(${javaLogEvent("authTokenRejected")}, "reason", ${JSON.stringify(audienceUnsetReason(auth))});`,
-          `            return null;`,
-          `        }`,
-        ]
-      : []),
+    `        // The model declares an audience: one that resolves EMPTY fails`,
+    `        // closed (every token rejected), it never turns the aud check off.`,
+    `        if (AUDIENCE == null || AUDIENCE.isEmpty()) {`,
+    `            StructuredLog.event(${javaLogEvent("authTokenRejected")}, "reason", ${JSON.stringify(audienceUnsetReason(auth))});`,
+    `            return null;`,
+    `        }`,
     `        try {`,
     `            JWTClaimsSet claims = processor().process(token, null);`,
     `            Map<String, Object> payload = claims.toJSONObject();`,

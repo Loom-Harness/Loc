@@ -61,7 +61,7 @@ export function demoRoleEmail(role: string): string {
 /** True when the generated compose stack bundles the dev Keycloak — i.e. the
  *  system declares an OIDC `auth { … }` block, whatever its provider.
  *
- *  Hosted presets (google / auth0 / entra / …) bundle it too.  The compose
+ *  Hosted presets (auth0 / entra / …) bundle it too.  The compose
  *  stack is the LOCAL dev + test environment, and the backends verify real
  *  tokens only, so without a bundled IdP `docker compose up` and the
  *  generated e2e suite could only be driven by signing in to the real hosted

@@ -980,18 +980,10 @@ system S {
 }
 }`,
 
-  // An `oidc { … }` block with no `audience:` — the verifier then validates
-  // signature / iss / exp and accepts ANY token that issuer minted, for any of
-  // its clients.  Warning, not error: single-client deployments are legitimate
-  // and every backend can still be switched on with OIDC_AUDIENCE at deploy
-  // time.  What was not legitimate is the silence (CR1-b / P0-4).
-  "loom.auth-oidc-no-audience": `
+  "loom.auth-provider-unsupported": `
 system S {
   user { id: string }
-  auth { oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain Sub { context C has handlers {
-    aggregate Thing has crud { name: string }
-  } }
+  auth { provider: google }
 }`,
   "loom.auth-ui-missing": `
 system P {

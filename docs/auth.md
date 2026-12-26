@@ -2105,7 +2105,7 @@ assignee=cast(TicketId | None, _claim_as(_claim(payload, "assignee"), "uuid")),
 
 The backends verify real tokens only. So `generate system` bundles
 a dev Keycloak into the compose stack for **every** provider — hosted presets
-(`google`, `auth0`, `entra`, …) included — and repoints the backends at it by
+(`auth0`, `entra`, …) included — and repoints the backends at it by
 env. The declared issuer is what a deployment uses; compose is the local stack.
 
 ```ddd
@@ -2368,41 +2368,50 @@ sets; an empty one always does. It logs every missing setting before it exits.
 
 ## Token audience (`aud`)
 
-`oidc { audience: … }` is the token's intended recipient. When it resolves to a
-value, the verifier requires the token's `aud` claim to carry it — one rule
-(`src/generator/_auth/audience.ts`) that each backend's verifier renders.
-When it resolves to **nothing** — no `audience:` declared *and* `OIDC_AUDIENCE`
-unset — the `aud` check is skipped and the verifier accepts any token the issuer
-signed, including one that issuer minted for a *different* client of the same
-realm.
+`oidc { audience: … }` is the token's intended recipient. The verifier always
+requires the token's `aud` claim to carry it, so a token the same issuer minted
+for a *different* client is refused with 401. There is one rule
+(`src/generator/_auth/audience.ts`), which each backend's verifier renders, and
+no way to switch the check off.
 
-That default is unsafe often enough to be stated, so an `oidc { … }` block with
-no `audience:` raises **`loom.auth-oidc-no-audience`** (warning, not error — a
-single-client deployment is a legitimate shape, and the check can still be turned
-on at deploy time without editing the `.ddd`).
+A model that names no `audience:` reads it from `OIDC_AUDIENCE`, whichever form
+its `auth` block takes, and a service without that value does not start
+([Required auth settings at boot](#required-auth-settings-at-boot)).
 
-**The value is always env-overridable, declared or not.** The verifier reads
-`OIDC_AUDIENCE`, falling back to the declared value:
+**The value is always env-overridable.** The verifier reads `OIDC_AUDIENCE`,
+falling back to the declared value:
 
-| declared | resolves to | resolves EMPTY (`OIDC_AUDIENCE` unset or `""`) |
+| declared | resolves to | resolves EMPTY |
 | --- | --- | --- |
+| *(nothing)* or `audience: env("OIDC_AUDIENCE")` | `OIDC_AUDIENCE` | the service does not start |
+| `audience: env("API_AUD")` | `OIDC_AUDIENCE` if set, else `API_AUD` | the service does not start |
 | `audience: "loom-api"` | `OIDC_AUDIENCE` if set, else `"loom-api"` | only via `OIDC_AUDIENCE=""` → **every token rejected** |
-| `audience: env("OIDC_AUDIENCE")` | `OIDC_AUDIENCE` | **every token rejected** |
-| `audience: env("API_AUD")` | `OIDC_AUDIENCE` if set, else `API_AUD` | **every token rejected** |
-| *(undeclared)* | `OIDC_AUDIENCE` if set | `aud` not checked |
 
-So an operator can enforce audience isolation on a stack that never declared one
-by setting `OIDC_AUDIENCE` in compose — no `.ddd` edit, no rebuild.
+<!-- gate: `test/language/auth-block.test.ts`, `test/generator/auth-audience-empty-parity.test.ts`; every server `ddd conform` judges is shown a token for another audience -->
 <!-- tracked: #6018 — the Elixir OIDC leg runs the audience probe (`test/e2e/support/audience-probe.ts`) the node, .NET, Java and Python legs already run -->
 
-> **A declared audience fails closed.** Once the model declares `audience:`, an
-> audience that resolves empty does not turn the check off: every verifier
-> rejects every token (401) and logs `auth_token_rejected` with the reason
-> `oidc audience is declared but resolved empty: set OIDC_AUDIENCE`. A deploy env
-> that forgot the variable gets a stack that refuses everyone, not one that
-> accepts tokens minted for any other client of the same issuer. The only way
-> to skip the `aud` check is to declare no `audience:` (which raises
-> `loom.auth-oidc-no-audience`) and leave `OIDC_AUDIENCE` empty.
+> **The provider has to put the audience in a signed access token.** The sign-in
+> hands the provider's access token to the server, so each provider needs the
+> setting that makes it a JWT for your api:
+>
+> | `provider:` | What to set there | `OIDC_AUDIENCE` |
+> | --- | --- | --- |
+> | `keycloak` | an audience mapper on the client (the bundled dev realm has one) | what the mapper adds |
+> | `okta` | a custom authorization server, named by `OIDC_ISSUER` | that server's audience |
+> | `auth0` | an API, made the tenant's default audience: without one the access token is opaque | the API's identifier |
+> | `zitadel` | the application's access token type: JWT (the default is opaque) | an id the token lists in `aud` |
+> | `entra`, `microsoft` | an app registration that exposes a scope, asked for with `oidc { scopes: ["openid", "api://…/…"] }`; `OIDC_ISSUER` names your tenant, not `common` | the api's client id |
+>
+> These follow each provider's documentation; only Keycloak is run in this
+> repository's tests. `google` is refused: its access tokens are opaque and no
+> setting changes that. `cognito` is refused: an AWS Cognito access token names
+> the app client in `client_id` and carries no `aud`
+> (`loom.auth-provider-unsupported`). Keycloak can offer either as a login of its
+> own.
+>
+> **An audience that resolves empty fails closed.** Every verifier rejects every
+> token (401) and logs `auth_token_rejected` with the reason
+> `oidc audience is declared but resolved empty: set OIDC_AUDIENCE`.
 >
 > **A rejected token is logged.** Every verifier still answers a failed
 > verification with 401 (never 500), and now also logs the catalog event
@@ -2556,10 +2565,9 @@ The auth routes mount under the shared API base (`AUTH_BASE_PATH`,
   authorization-code redirect handshake, emitted only under an
   `auth { oidc { … } }` block.  The block's fields are documented in
   [`language-reference/17-auth.md`](language-reference/17-auth.md#auth-----oidc-config);
-  the one worth reading before you ship is **`audience:`, which is optional and
-  whose absence turns the `aud` check off** — the verifier then accepts any
-  token from the configured issuer, including one minted for a different client
-  in the same realm.
+  the one worth reading before you ship is **`audience:`**: `OIDC_AUDIENCE` must
+  name what your provider puts in the access token's `aud`, or every caller is
+  refused ([Token audience](#token-audience-aud)).
 - `POST /api/auth/refresh` — silent renewal: exchanges the stored refresh
   token for a fresh access token (no IdP round-trip) and **rotates** it, so a
   SPA can extend a session on a 401 without bouncing the user back to login.

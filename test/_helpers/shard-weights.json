@@ -495,7 +495,6 @@
  "test/generator/auth-claim-required-me-parity.test.ts": 0.1,
  "test/generator/auth-id-claim-parity.test.ts": 0.2,
  "test/generator/auth-optional-claim-absent.test.ts": 0.1,
- "test/generator/auth-verifier-doc-honesty.test.ts": 0.1,
  "test/generator/by-id-read-gate.test.ts": 1.1,
  "test/generator/channel-consumer-wiring.test.ts": 0.3,
  "test/generator/channels-auth.test.ts": 0.8,

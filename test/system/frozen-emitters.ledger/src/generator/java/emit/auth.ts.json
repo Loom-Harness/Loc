@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "OIDC or no auth (#5153): the shared decision removes the development login from every backend. Over the 162 locked inputs that sign callers in, the generated output differs only in lines that name that login.",
-  "reviewUntil": "2027-01-24",
-  "hash": "715853f61d6b57b485ec82402c26afb1227c360613f8cbd1cfbb67efe2e9e046"
+  "why": "Every model names an audience, so the arm that skipped the aud check is gone; the output of a declared audience is unchanged",
+  "reviewUntil": "2027-01-25",
+  "hash": "564a436a7f8542728afe4e4fc8041c19234d113afa5526b8051e11802473144d"
 }

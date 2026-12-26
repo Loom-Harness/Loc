@@ -26,7 +26,7 @@ import {
   RETURN_TO_URL_PATTERN,
 } from "../../util/return-to.js";
 import { SECURE_TRANSPORT_ENV } from "../../util/security-headers.js";
-import { audienceDeclared, audienceUnsetReason } from "../_auth/audience.js";
+import { audienceUnsetReason } from "../_auth/audience.js";
 import { claimShapes, UUID_PATTERN } from "../_auth/claim-decode.js";
 import { claimPathFor } from "../_auth/claim-types.js";
 import { claimFromOriginString } from "../_auth/origin-claim.js";
@@ -487,18 +487,7 @@ function renderOidcVerifier(auth: AuthIR, webModule: string, fields: readonly Fi
   // the other four backends validate it, and a verifier that skips the check
   // accepts tokens the rest of the system rejects.  The value check rides
   // Auth.Token's `aud` validator; here we only enforce that the claim is
-  // PRESENT (joken skips validators for absent claims).  Both are gated on a
-  // non-empty runtime `audience()`, which IS the escape hatch
-  // (OIDC_AUDIENCE="" disables the aud check) — but only for a model that
-  // declares no audience; a declared one fails closed in `audience_configured`.
-  //
-  // Emitted UNCONDITIONALLY (CR1-b / P0-4).  It used to be gated on a declared
-  // `audience:`, so a `.ddd` without one produced a Phoenix release with no
-  // OIDC_AUDIENCE path at all — an operator setting OIDC_AUDIENCE in compose
-  // got audience isolation on python/java/dotnet and silently none here, from
-  // the same model.  `envOrDeclared` collapses both cases: undeclared →
-  // `System.get_env("OIDC_AUDIENCE", "")`, i.e. unset is still the no-check
-  // default, so nothing changes for a stack that sets nothing.
+  // PRESENT (joken skips validators for absent claims).
   const audiencePresence = ` and aud_present?(claims)`;
   const audPresentDef = `
   # Enforce aud PRESENCE only when an audience is actually configured — an
@@ -515,13 +504,10 @@ function renderOidcVerifier(auth: AuthIR, webModule: string, fields: readonly Fi
   @doc false
   def audience, do: ${envOrDeclared("OIDC_AUDIENCE", auth.oidc.audience)}
 `;
-  // A DECLARED audience that resolves empty fails closed: the first `with`
-  // step rejects every token instead of letting the "" escape hatch above
-  // turn the aud check off (see `_auth/audience.ts`).
-  const declared = audienceDeclared(auth);
-  const audienceGate = declared ? `:ok <- audience_configured(),\n         ` : "";
-  const audienceConfiguredDef = declared
-    ? `
+  // An audience that resolves empty fails closed: the first `with` step rejects
+  // every token before either check above reads it (see `_auth/audience.ts`).
+  const audienceGate = `:ok <- audience_configured(),\n         `;
+  const audienceConfiguredDef = `
   # The model declares an audience, so an empty runtime \`audience()\` rejects
   # every token — it never disables the aud check.
   defp audience_configured do
@@ -530,8 +516,7 @@ function renderOidcVerifier(auth: AuthIR, webModule: string, fields: readonly Fi
       _ -> :ok
     end
   end
-`
-    : "";
+`;
   return `  # ---------------------------------------------------------------------------
   # OIDC token verification — delegated to joken + joken_jwks.
   # ---------------------------------------------------------------------------
@@ -605,9 +590,7 @@ ${audPresentDef}${audienceConfiguredDef}${renderUserClaimChecks(fields, auth)}
 
 function renderOidcToken(webModule: string): string {
   // Audience: the `aud` claim must CARRY the configured audience (parity with
-  // the other backends' ValidateAudience).  Emitted unconditionally — the
-  // runtime `audience()` (declared value, or OIDC_AUDIENCE, or "") decides
-  // whether the check applies; see renderOidcVerifier (CR1-b / P0-4).
+  // the other backends' ValidateAudience).
   const audClaim = `
     |> add_claim("aud", nil, fn aud, _claims, _ctx ->
       case ${webModule}.Platform.Auth.audience() do

@@ -385,19 +385,18 @@ system Shop {
     expect(md).toContain("The suite signs itself in");
   });
 
-  // A declared env-bound audience fails closed when it resolves empty, so the
-  // "real provider" recipe must name the variable or the deployment 401s.
-  it("names OIDC_AUDIENCE for a real provider only when the model declares an env audience", async () => {
-    const plain = (await generateSystemFiles(withPlurals(OIDC))).get("docs/README.md")!;
-    expect(plain).not.toContain("plus `OIDC_AUDIENCE`");
-    const withAud = OIDC.replace(
+  // A server that reads its audience from the environment does not start
+  // without it, so the "real provider" recipe must name the variable.
+  it("names OIDC_AUDIENCE for a real provider unless the model writes the audience", async () => {
+    const fromEnv = (await generateSystemFiles(withPlurals(OIDC))).get("docs/README.md")!;
+    expect(fromEnv).toContain("plus `OIDC_AUDIENCE` (the value that provider puts in `aud`)");
+    const literal = OIDC.replace(
       'clientId: env("OIDC_CLIENT_ID") }',
-      'clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") }',
+      'clientId: env("OIDC_CLIENT_ID")  audience: "shop-api" }',
     );
-    expect(withAud).not.toBe(OIDC);
-    const md = (await generateSystemFiles(withPlurals(withAud))).get("docs/README.md")!;
-    expect(md).toContain("plus `OIDC_AUDIENCE` (the value that provider puts in `aud`)");
-    expect(md).toContain("rejects every token");
+    expect(literal).not.toBe(OIDC);
+    const md = (await generateSystemFiles(withPlurals(literal))).get("docs/README.md")!;
+    expect(md).not.toContain("plus `OIDC_AUDIENCE`");
   });
 
   it("says nothing about signing in when there is no auth block", async () => {

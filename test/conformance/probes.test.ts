@@ -147,7 +147,7 @@ describe("probes on the exit fixture", async () => {
     const variants = authn.flatMap((p) =>
       p.steps.map((s) => ("token" in s.as ? s.as.token : "none")),
     );
-    for (const v of ["none", "forged", "expired", "wrong-issuer", "malformed"])
+    for (const v of ["none", "forged", "expired", "wrong-issuer", "wrong-audience", "malformed"])
       expect(variants).toContain(v);
   });
 

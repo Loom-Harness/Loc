@@ -32,11 +32,11 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
   "loom.auth-missing-issuer": "17-auth.md#auth-----oidc-config",
   "loom.auth-unknown-claim-field": "17-auth.md#auth-----oidc-config",
-  "loom.auth-oidc-no-audience": "17-auth.md#auth-----oidc-config",
   "loom.auth-without-user": "17-auth.md#auth-required--per-deployable-middleware--verifier-seam",
   "loom.currentuser-not-in-request-scope": "17-auth.md#currentuser--claim-access-in-domain-logic",
   "loom.auth-ui-missing": "17-auth.md#auth-required--per-deployable-middleware--verifier-seam",
   "loom.auth-unknown-provider": "17-auth.md#errors",
+  "loom.auth-provider-unsupported": "17-auth.md#errors",
   "loom.default-deny-ungated": "17-auth.md#requires--the-authorization-gate-http-403",
   "loom.policy-read-gate-not-current-user": "17-auth.md#read--who-may-read-an-aggregate",
   "loom.policy-unknown-rule": "17-auth.md#read--who-may-read-an-aggregate",

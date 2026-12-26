@@ -21,7 +21,7 @@ import {
 import { RUNTIME_ENV } from "../../util/runtime-wire-names.js";
 import { SECURE_TRANSPORT_ENV, SECURE_TRANSPORT_OFF_VALUES } from "../../util/security-headers.js";
 import { TEST_RESET_PATH } from "../../util/test-reset.js";
-import { audienceDeclared, audienceUnsetReason } from "../_auth/audience.js";
+import { audienceUnsetReason } from "../_auth/audience.js";
 import { claimPathFor, claimsReferenceIds } from "../_auth/claim-types.js";
 import { claimFromOriginString } from "../_auth/origin-claim.js";
 import { requiredAuth } from "../_auth/required-auth.js";
@@ -332,19 +332,9 @@ function renderOidcVerifier(user: UserIR, auth: AuthIR, ns: string): string {
   // Deploy env overrides the declared value — see csEnvOverridable (the
   // 401-from-the-bundled-IdP failure mode caught live by the parity 403 test).
   const issuerExpr = csEnvOverridable("OIDC_ISSUER", auth.oidc.issuer);
-  // Audience is optional: an explicit `audience:` validates that value;
-  // otherwise default to the OIDC_AUDIENCE env var (null when unset → audience
-  // validation is skipped).  An env read (not a literal null) keeps CA1805 /
-  // CA5404 / CA1508 quiet.
-  const audienceExpr = auth.oidc.audience
-    ? csEnvOverridable("OIDC_AUDIENCE", auth.oidc.audience)
-    : 'Environment.GetEnvironmentVariable("OIDC_AUDIENCE")';
-  // The doc comment names only the checks this file performs: `aud` is
-  // validated against the declared audience (env-overridable), or — with no
-  // `audience:` — only when OIDC_AUDIENCE is set at runtime (G8-04).
-  const checksDoc = auth.oidc.audience
-    ? "checks iss / aud / exp (an audience that resolves\n/// empty rejects every token — the model declares `audience:`)"
-    : "checks iss / exp, and aud only when\n/// the OIDC_AUDIENCE env var is set (the model declares no `audience:`)";
+  const audienceExpr = csEnvOverridable("OIDC_AUDIENCE", auth.oidc.audience);
+  const checksDoc =
+    "checks iss / aud / exp (an audience that resolves\n/// empty rejects every token — the model declares `audience:`)";
   const reads = user.fields.map((f) => csClaimRead(f, auth));
   const args = reads.map((r) => r.arg).join(",\n            ");
   const guards = reads
@@ -411,18 +401,14 @@ public sealed class OidcUserVerifier : IUserVerifier
         {
             return null;
         }
-${
-  audienceDeclared(auth)
-    ? `
+
         // The model declares an audience: one that resolves EMPTY fails
         // closed (every token rejected), it never turns the aud check off.
         if (string.IsNullOrEmpty(Audience))
         {
             return Rejected(${JSON.stringify(audienceUnsetReason(auth))});
         }
-`
-    : ""
-}
+
         OpenIdConnectConfiguration configuration;
         try
         {

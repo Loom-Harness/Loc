@@ -247,7 +247,7 @@ function shellReadme(entry: string): string[] {
     "| `src/routes.ts` | Yours: one body per operation. |",
     "| `src/contract.ts` | The contract's types, one zod schema per record, and each operation's inputs and answers. Regenerated. |",
     "| `src/http.ts` | Mounting: sign-in, request validation (422), the answer shaped by its type, and `problem(c, …)` for a refusal in the contract's shape. |",
-    "| `src/auth.ts` | Sign-in: the bearer token verified against `OIDC_ISSUER`, `currentUser` from its claims. |",
+    "| `src/auth.ts` | Sign-in: the bearer token verified against `OIDC_ISSUER` and `OIDC_AUDIENCE`, `currentUser` from its claims. |",
     "| `src/db.ts` | The `pg` pool for `DATABASE_URL`, and the start-up step that runs `schema/` in order. |",
     "| `src/server.ts`, `src/config.ts` | Start-up: `PORT`, `DATABASE_URL`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_AUDIENCE`; `GET /ready`. |",
     "",
@@ -315,12 +315,18 @@ function renderHarnessExample(deployable: string, shell: boolean): string {
           DATABASE_URL: "postgres://postgres:postgres@127.0.0.1:5432/postgres",
           OIDC_ISSUER: "{issuer}",
           OIDC_CLIENT_ID: "{clientId}",
+          OIDC_AUDIENCE: "{audience}",
         },
         readyPath: "/ready",
       }
     : {
         command: "./bin/server",
-        env: { PORT: "4000", OIDC_ISSUER: "{issuer}", OIDC_CLIENT_ID: "{clientId}" },
+        env: {
+          PORT: "4000",
+          OIDC_ISSUER: "{issuer}",
+          OIDC_CLIENT_ID: "{clientId}",
+          OIDC_AUDIENCE: "{audience}",
+        },
         readyPath: "/ready",
       };
   return `${JSON.stringify(
