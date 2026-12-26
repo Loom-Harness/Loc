@@ -155,10 +155,10 @@ system RepeatedParts {
 
     as { id: "s", role: "staff" }
     expect(A.pickJob(id: j.id, x: 1)).toThrow(403)
-    expect(A.pickInnerJob(id: j.id, x: 1)).toThrow(403)
-    expect(A.pickLinesJob(id: j.id, x: 1)).toThrow(403)
-    expect(A.pickBackupJob(id: j.id, x: 1)).toThrow(403)
-    expect(A.pickNamedJob(id: j.id, x: 1)).toThrow(403)
+    expect(A.pickInner(id: j.id, x: 1)).toThrow(403)
+    expect(A.pickLines(id: j.id, x: 1)).toThrow(403)
+    expect(A.pickBackup(id: j.id, x: 1)).toThrow(403)
+    expect(A.pickNamed(id: j.id, x: 1)).toThrow(403)
     expect(A.reboxJob(id: j.id, x: 1)).toThrow(403)
     // Taking items out of the list they are in writes over nothing.
     A.dropJob(id: j.id, note: "p")
@@ -169,18 +169,18 @@ system RepeatedParts {
     expect(kept.box.inner.cost).toBe(7)
     A.reboxJob(id: j.id, x: 1)
     expect(A.getJobById(id: j.id).box.label).toBe("r")
-    A.pickNamedJob(id: j.id, x: 1)
+    A.pickNamed(id: j.id, x: 1)
     expect(A.getJobById(id: j.id).lines.first().note).toBe("o")
-    A.pickBackupJob(id: j.id, x: 1)
+    A.pickBackup(id: j.id, x: 1)
     expect(A.getJobById(id: j.id).quote.cost).toBe(5)
     expect(kept.lines.count()).toBe(1)
     expect(kept.others.count()).toBe(1)
     A.pickJob(id: j.id, x: 1)
     expect(A.getJobById(id: j.id).quote.cost).toBe(5)
-    A.pickInnerJob(id: j.id, x: 1)
+    A.pickInner(id: j.id, x: 1)
     expect(A.getJobById(id: j.id).box.inner.cost).toBe(8)
     expect(A.getJobById(id: j.id).shelf.inner.cost).toBe(8)
-    A.pickLinesJob(id: j.id, x: 1)
+    A.pickLines(id: j.id, x: 1)
     expect(A.getJobById(id: j.id).lines.first().note).toBe("o")
 
     as { id: "s", role: "staff" }
