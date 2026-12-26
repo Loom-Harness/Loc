@@ -164,7 +164,8 @@ it; a deployable that serves no api puts them in `api/`.  The routes themselves
 are mounted from each api's `routes.ts`.  The layout is decided in
 one module, `src/generator/typescript/layout.ts`.
 
-- `save(aggregate)` — upsert root, diff-sync each contained collection
+- `insert(row)` and `save(row)` — insert the root of a new row, or update that of a
+  stored one (a save never inserts), diff-sync each contained collection
   (insert new + update existing + delete removed) **and each
   reference-collection join table** (delete removed pairs; upsert
   current pairs carrying their `ordinal` position so reorders persist)

@@ -32,7 +32,7 @@ describe("typescript generator — paged reads (P3b)", () => {
 
     // Signature gains page/pageSize + sort/dir and returns the pagination envelope.
     expect(repo).toMatch(
-      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: StoredWarehouse\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
+      /async all\(page: number, pageSize: number, sort: string, dir: string\): Promise<\{ items: LoadedWarehouse\[\]; page: number; pageSize: number; total: number; totalPages: number \}>/,
     );
     // Server-side sort (M-T2.6): whitelist map + orderBy on the page query.
     expect(repo).toContain(

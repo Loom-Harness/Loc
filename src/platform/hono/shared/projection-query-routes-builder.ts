@@ -43,6 +43,7 @@ import {
   sourceMethod,
   sourcePageMethod,
 } from "../../../generator/typescript/emit/read-port.js";
+import { readOnlyRow } from "../../../generator/typescript/gates-builder.js";
 import { storedWire } from "../../../generator/typescript/instance-wire.js";
 import {
   aggregateModule,
@@ -1308,7 +1309,7 @@ function emitQueryProjectionRoute(
         ]),
       ].map((m) => JSON.stringify(m));
       const concrete = recorded && port.aggregate.isAbstract ? ` & { ${CONCRETE}: string }` : "";
-      const picked = `Pick<${classType(aux.aggName)}, ${members.join(" | ") || "never"}>`;
+      const picked = `Pick<${rowTypeOf(aux.aggName, ctx)}, ${members.join(" | ") || "never"}>`;
       joinArgs.push(
         {
           name: bindVar,
@@ -1365,7 +1366,7 @@ function emitQueryProjectionRoute(
     }
     joinArgs.push({
       name: bindVar,
-      type: `${classType(aux.aggName)} | undefined`,
+      type: `${rowTypeOf(aux.aggName, ctx)} | undefined`,
       value: bindVar,
     });
     aliasMap.set(join.alias, {
@@ -1411,7 +1412,7 @@ function emitQueryProjectionRoute(
     if (projectionSourceAggregate(p, ctx)?.isAbstract) {
       eachRow(
         rowWire(
-          [{ name: "r", type: classType(source), value: "r" }],
+          [{ name: "r", type: rowTypeOf(source, ctx), value: "r" }],
           (p.wireShape ?? []).map((f): RowField => {
             const at = `r.${f.name}`;
             const value =
@@ -1427,7 +1428,7 @@ function emitQueryProjectionRoute(
     } else if (ownRow("r").length > 0) {
       const name = `${N.stem(p.name)}Wire`;
       wire = [
-        `export function ${name}(r: ${classType(source)}, ${servedRowArg().name}: ${servedRowArg().type}) {`,
+        `export function ${name}(r: ${rowTypeOf(source, ctx)}, ${servedRowArg().name}: ${servedRowArg().type}) {`,
         ...ownRow("r"),
         `  return ${sourceWire("r")};`,
         "}",
@@ -1472,7 +1473,7 @@ function emitQueryProjectionRoute(
         `${a.idAbsent ? `${a.idAbsent} ? undefined : ` : ""}${a.mapVar}.get(${a.idRow} as string)`,
       ]),
     );
-    const row: RowArg = { name: "r", type: classType(source), value: "r" };
+    const row: RowArg = { name: "r", type: rowTypeOf(source, ctx), value: "r" };
     const chained = [...aliasMap.values()].filter((a) => a.idAbsent !== null);
     if (chained.length > 0) {
       // A key read off an earlier join needs that row, and the caller's right to
@@ -1504,7 +1505,14 @@ const PAGE_WINDOW: readonly { name: string; type: TypeIR }[] = ["page", "pageSiz
 }));
 
 /** An aggregate's class, in a type position. */
-const classType = (agg: string): string => refType(tsNamed(aggregateModule(agg), agg));
+/** The row a repository answers: read-only, or for an abstract base the union of its
+ *  concretes' (`buildBaseUnionFile`). */
+const rowTypeOf = (name: string, ctx: BoundedContextIR): string => {
+  const agg = ctx.aggregates.find((a) => a.name === name);
+  return agg && !agg.isAbstract
+    ? readOnlyRow(agg, ctx)
+    : refType(tsNamed(aggregateModule(name), name));
+};
 
 /** The type of one row of a whole-table aggregation, its columns keyed by
  *  `key(field)`.  The driver answers a wide aggregate as text, and NULL over no

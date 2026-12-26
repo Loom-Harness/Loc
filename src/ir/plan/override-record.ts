@@ -30,7 +30,8 @@ export function recordsOverrides(ctx: BoundedContextIR): boolean {
   );
 }
 
-function entersTenant(ctx: BoundedContextIR): boolean {
+/** Whether a body of `ctx` holds a `with currentTenant` block. */
+export function entersTenant(ctx: BoundedContextIR): boolean {
   let found = false;
   eachContextBody(ctx, {}, (b) => {
     if (b.form !== "workflow") return;
