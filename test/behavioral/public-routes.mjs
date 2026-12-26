@@ -96,6 +96,14 @@ export async function run() {
     check("registry rung: a caller it would let in is nobody here, and no access is recorded",
       entered === "200 stranger" && records === 0, { entered, records });
 
+    // ---- a route whose path fits an exempt one ----------------------------------
+    // Either route may answer the shared path; the exemption is the feed's alone.
+    const FEED = "/api/me/memberships";
+    const part = async (path, headers) => { const r = await get(path, headers); return { status: r.status, reached: /^part /.test(r.body?.text ?? "") }; };
+    const [annPart, evePart, eveFeed] = [await part("/api/me/profile", ann), await part("/api/me/profile", eve), await part(FEED, eve)];
+    check("exempt path: a route that fits it does not answer a caller who is no member",
+      annPart.reached && evePart.status === 403 && !eveFeed.reached, { annPart, evePart, eveFeed });
+
     // ---- the event's tenant ----------------------------------------------------
     const tasks = async () => (await q("select title, tenant_id from town.tasks order by title")).map((t) => t.title + "@" + t.tenant_id);
     const flag = async (headers, title) => {
@@ -143,6 +151,8 @@ export async function run() {
     await sleep(300);
     check("closed tenant: its member is nobody here, and nothing is written in it",
       shut === "200 stranger" && !(await tasks()).some((t) => t === "z-closed@" + A1), { shut, tasks: await tasks() });
+    const [shutPart, shutFeed] = [await part("/api/me/profile", ann), await part(FEED, ann)];
+    check("exempt path: nor a member whose tenant is closed", shutPart.status === 403 && !shutFeed.reached, { shutPart, shutFeed });
     await pglite.query("update town.orgs set is_deleted = false where id = '" + A1 + "'");
 
     // ---- a token --------------------------------------------------------------------
