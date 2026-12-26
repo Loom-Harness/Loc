@@ -1,0 +1,198 @@
+// Pages whose React must compile, and compute what the model says.
+//
+// The app's own build type-checks every page; `react-compile-ui.mjs` then
+// drives the built app and reads the values back.  React with the `shadcn`
+// pack only.
+// A root-level `error`, returned by an operation of a second context.
+error Full { why: string }
+
+system ReactCompileUi {
+  subdomain Sales {
+    context Orders has handlers {
+      aggregate Task has crud {
+        title: string
+        due: datetime
+        price: money
+        n: int
+        doc: File?
+        operation attach(doc: File) { doc := doc }
+        derived display: string = title
+      }
+      projection Titled { item: Task id  code: string  from Task as x select item = x.id, code = x.title }
+      criterion DueLater(since: datetime) of Task = due > since
+      queryHandler DueAfter(since: datetime): Task paged { return Task.all(DueLater(since)) }
+    }
+  }
+  subdomain Studio {
+    context Kilns has handlers {
+      aggregate Kiln has crud {
+        name: string
+        operation claim(): Kiln or Full {
+          if name == "full" { fail Full { why: "no shelf left" } }
+          return this
+        }
+      }
+    }
+  }
+  api KilnApi has routes(of: Studio) { httpStatus Full -> 409 }
+  api SalesApi has routes(of: Sales) {
+    route GET "/due" -> Orders.DueAfter
+  }
+  storage primary { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: primary }
+
+  resource kilnState { for: Kilns, kind: state, use: primary }
+  storage files { type: localDisk }
+  resource taskFiles { for: Orders, kind: objectStore, use: files }
+
+  ui Web {
+    frame: Frame { banner: { end: LocaleSwitcher {} } }
+    store Desk persist: url {
+      state { q: string = "" }
+      action search(v: string) { q := v }
+    }
+    page Attach {
+      route: "/attach/:id"
+      state { doc: File? }
+      action save() {
+        match await SalesApi.attachTask(id: id, doc: doc) { Ok => { toast("attached") }  else => { toast("refused") } }
+      }
+      body: Stack {
+        FileUpload { "Doc", bind: doc, testid: "attach-file" },
+        Button { "Save", onClick: save, testid: "attach-save" }
+      }
+    }
+    page Claim {
+      route: "/claim/:id"
+      action claim() {
+        match await KilnApi.claimKiln(id: id) { Kiln k => { toast(k.name) }  Full f => { toast(f.why) } }
+      }
+      body: Button { "Claim", onClick: claim, testid: "claim" }
+    }
+    // Names the generated shell binds too: the page gives way.
+    component Fragment(x: string) { body: Text { x, testid: "name-fragment" } }
+    component RouterLink(x: string) { body: Text { x, testid: "name-link" } }
+    component Tagged(t: string) { body: Stack { Text { t, testid: "name-prop" }, Text { "translated", testid: "name-literal" } } }
+    page Outlet {
+      route: "/names"
+      state { t: string = "typed"  navigate: string = "kept" }
+      action go() { navigate(Away()) }
+      body: Stack {
+        Fragment { x: "a fragment" },
+        RouterLink { x: "a link" },
+        Tagged { t: "a tag" },
+        Text { navigate, testid: "name-state" },
+        Field { "Q", bind: t, testid: "name-field" },
+        For { each: ["row"], r => Text { r, testid: "name-row" } },
+        Button { "Away", onClick: go, testid: "name-go" }
+      }
+    }
+    page Away { route: "/away"  body: Anchor { "Back", to: Outlet(), testid: "name-back" } }
+    page Button { route: "/button"  body: Text { "a page", testid: "name-page" } }
+    // A projection's rows have no `id`.
+    page Titles {
+      route: "/titles"
+      body: QueryView { of: SalesApi.listTitled(),
+        data: rows => Table { rows: rows, Column { "Code", r => Text { r.code } }, testid: "titles" } }
+    }
+    // A `use` handle's data, read before the call has answered.
+    page Handle {
+      route: "/handle/:id"
+      use task = SalesApi.getTaskById(id: id)
+      action say() { toast("about " + task.data.title) }
+      body: Stack {
+        Text { task.data.title, testid: "use-title" },
+        Text { task.data.n + 1, testid: "use-count" },
+        Button { "Say", onClick: say, testid: "use-say" }
+      }
+    }
+    page Search {
+      route: "/search"
+      state { txt: string = Desk.q }
+      action go() { Desk.search(txt) }
+      body: Stack {
+        Field { "Search", bind: txt, testid: "search-box" },
+        Button { "Search", onClick: go, testid: "search-go" }
+      }
+    }
+    page Menu {
+      route: "/"
+      body: Anchor { "Done", to: Done("kiln", 2), testid: "route-link" }
+    }
+    page Seats(what: string, seats: int, price: money, open: bool, at: datetime) {
+      route: "/seats/:what/:seats/:price/:open/:at"
+      body: Stack {
+        Text { `{seats} seats in {what}`, testid: "route-text" },
+        Text { seats + 1, testid: "route-next" },
+        Text { what.toUpper(), testid: "route-upper" },
+        Text { string(price * 2), testid: "route-price" },
+        Text { open ? "open" : "closed", testid: "route-open" },
+        Text { string(at + days(1)), testid: "route-at" }
+      }
+    }
+    page Done(what: string, seats: int) {
+      route: "/done/:what/:seats"
+      body: Stack { Text { `{seats} seats in {what}`, testid: "done-text" }, Text { seats + 1, testid: "done-next" } }
+    }
+    component Total(price: money, count: int) {
+      state { extra: money = 1.5  off: money? = null }
+      body: Stack {
+        Text { string(price * count + extra), testid: "money-total" },
+        NumberField { "Extra", bind: extra, testid: "money-extra" },
+        NumberField { "Off", bind: off, testid: "money-off" },
+        Text { off == null ? "no discount" : "discounted", testid: "money-discount" }
+      }
+    }
+    page Money {
+      route: "/money"
+      state { amount: money = 0.0 }
+      body: Stack {
+        NumberField { "Amount", bind: amount, testid: "money-amount" },
+        Text { string(amount * 2), testid: "money-doubled" },
+        QueryView {
+          of: SalesApi.dueAfter(since: today() == today() ? now() + days(-1) : now()),
+          paged: true,
+          data: rows => For { each: rows.items, r => Stack {
+            Text { string(r.price + amount), testid: "money-row-sum" },
+            Text { string(r.price - money(0.5)), testid: "money-row-less" },
+            Text { string(r.price / 2), testid: "money-row-half" },
+            Total { price: r.price, count: r.n }
+          } }
+        }
+      }
+    }
+    page Clock {
+      route: "/clock"
+      state { picked: datetime = now()  day: date = today() }
+      action later(d: datetime) { picked := d + days(7) }
+      body: Stack {
+        Text { string(day), testid: "clock-today" },
+        Text { string(picked), testid: "clock-picked" },
+        QueryView {
+          of: SalesApi.dueAfter(since: now() + days(-1)),
+          paged: true,
+          data: rows => For { each: rows.items, r => Stack {
+            Text { string(r.due + days(7)), testid: "clock-row-plus" },
+            Text { string(r.due - hours(1)), testid: "clock-row-minus" },
+            Text { r.due > now() ? "future" : "past", testid: "clock-row-when" },
+            Button { "Later", onClick: later(r.due), testid: "clock-later" }
+          } }
+        }
+      }
+    }
+  }
+
+  deployable api {
+    platform: node
+    contexts: [Orders, Kilns]
+    dataSources: [ordersState, kilnState, taskFiles]
+    serves: [SalesApi, KilnApi]
+    port: 3000
+  }
+  deployable web { platform: web  design: shadcn  targets: api  ui: Web { SalesApi: api, KilnApi: api }  port: 3001 }
+}
+
+language Domain {
+  term Task { plural: Tasks }
+  term Kiln { plural: Kilns }
+}
