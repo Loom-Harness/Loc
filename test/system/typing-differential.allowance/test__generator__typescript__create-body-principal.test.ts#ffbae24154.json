@@ -1,3 +1,0 @@
-{
-  "test/generator/typescript/create-body-principal.test.ts#ffbae24154 :: unknown{no-rule}": {"n": 1, "why": "re-keyed after the window-1A merge; re-keyed after the macro-name merge", "issue": "#6425"}
-}
