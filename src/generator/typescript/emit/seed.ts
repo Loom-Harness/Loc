@@ -14,7 +14,7 @@
 // when named in `SEED_DATA` (comma-separated).
 //
 // The `raw` table-insert path is wired too: `raw` rows bypass the domain
-// `create` and emit a direct `db.execute(sql.raw(INSERT …))` via the shared
+// `create` and emit a direct `db.execute(${T.sql}.raw(INSERT …))` via the shared
 // `renderSeedRowInsert`.  Cross-row references use explicit ids per
 // D-SEED-XREF (an `@handle` indirection was considered and not adopted).
 // Not yet handled (later slices): create-shape validation.
@@ -26,12 +26,11 @@ import type {
   SeedRowIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
-import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import { ref } from "../../_imports/symbol.js";
-import { jsGlobal, refType, tsNamed } from "../../_imports/ts.js";
+import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import {
   asMoneySeedLiteral,
   type Dataset,
@@ -42,17 +41,10 @@ import {
 } from "../../_persistence/seed-datasets.js";
 import { renderSeedRowInsert } from "../../sql-pg.js";
 import { gateNames } from "../gates-builder.js";
-import {
-  aggregateGatesModule,
-  authModule,
-  barrel,
-  NODE_FILES,
-  NODE_MODULES,
-  repositoryModule,
-} from "../layout.js";
-import { openOnWork } from "../open-repository.js";
-import { renderTsExpr } from "../render-expr.js";
-import { DB, refsTsSymbol, TT } from "../ts-symbols.js";
+import { aggregateGatesModule, authModule, barrel, NODE_FILES, NODE_MODULES } from "../layout.js";
+import { openOnWork, repositoryRef } from "../open-repository.js";
+import { renderModuleExpr } from "../render-module-expr.js";
+import { DB, T, TT } from "../ts-symbols.js";
 
 export function emitTypescriptSeeds(
   ctx: EnrichedBoundedContextIR,
@@ -70,7 +62,7 @@ export function emitTypescriptSeeds(
     {
       // drizzle: raw INSERTs go through the drizzle `sql.raw` execute.
       inTransaction: (dataset) => `await db.transaction(${dataset});`,
-      rawInsert: (sql) => `  await db.execute(sql.raw(${JSON.stringify(sql)}));`,
+      rawInsert: (sql) => `  await db.execute(${T.sql}.raw(${JSON.stringify(sql)}));`,
       renderFile: renderSeedFile,
       renderCli: renderSeedCliFile,
     },
@@ -139,8 +131,6 @@ interface SeedBackend {
   renderFile: (
     body: string,
     callLines: string[],
-    aggs: string[],
-    voEnumNames: string[],
     tables: SystemTables,
     /** A dataset creates through the domain. */
     creates: boolean,
@@ -218,15 +208,8 @@ function emitSeeds(
   if (callLines.length === 0) return;
 
   const body = lines(...fnBlocks);
-  const voEnumNames = [
-    ...valueObjectPool(ctx).map((v) => v.name),
-    ...enumPool(ctx).map((e) => e.name),
-  ];
-  const aggs = usedAggregates(datasets, seedable);
-  out.set(
-    NODE_FILES.seed,
-    backend.renderFile(body, callLines, aggs, voEnumNames, tables, aggs.length > 0),
-  );
+  const creates = usedAggregates(datasets, seedable).length > 0;
+  out.set(NODE_FILES.seed, backend.renderFile(body, callLines, tables, creates));
   out.set(
     NODE_FILES.seedCli,
     backend.renderCli(datasets.some((ds) => databaseOf(ds.context) !== undefined)),
@@ -278,7 +261,7 @@ function renderDatasetFn(
   // One repository instance per distinct aggregate used on the domain path.
   const domainAggs = [...new Set(entries.filter((e) => !e.raw).map((e) => e.row.aggregate))];
   const repoDecls = domainAggs.map(
-    (a) => `  const ${repoVar(a)} = ${openOnWork(`${a}Repository`)};`,
+    (a) => `  const ${repoVar(a)} = ${openOnWork(repositoryRef(a))};`,
   );
   const saveLines = entries.map((e, i) =>
     e.raw
@@ -327,51 +310,33 @@ function renderField(value: ExprIR, type: TypeIR | undefined): string {
     value.kind === "literal" &&
     value.lit === "string"
   ) {
-    return `new Date(${renderTsExpr(value)})`;
+    return `new Date(${renderModuleExpr(value)})`;
   }
-  return renderTsExpr(asMoneySeedLiteral(value, type));
+  return renderModuleExpr(asMoneySeedLiteral(value, type));
 }
 
 function repoVar(agg: string): string {
   return `${lowerFirst(agg)}Repo`;
 }
 
-/** Assemble the full `db/seed.ts`, narrowing imports to what the body uses. */
+/** Assemble the full `db/seed.ts`. */
 function renderSeedFile(
   body: string,
   callLines: string[],
-  aggs: string[],
-  voEnumNames: string[],
   tables: SystemTables,
   creates: boolean,
 ): string {
-  // Strip string/template contents so symbols mentioned only in SQL literals
-  // (e.g. the dataset names) don't count as references for import narrowing.
-  const scan = body.replace(/"(?:\\.|[^"\\])*"/g, '""').replace(/`(?:\\.|[^`\\])*`/g, "``");
-  const usesDecimal = refsTsSymbol(scan, "Decimal");
-  // Value objects + enums live in domain/value-objects.  Intersect the
-  // context's declared names against the rendered body so the import is
-  // exactly what's used (and never an aggregate/repository class).
-  const voEnum = [...new Set(voEnumNames)]
-    .filter((n) => new RegExp(`\\b${n}\\b`).test(scan))
-    .sort();
-
-  const header = lines(
-    "// Auto-generated.  Do not edit by hand.",
-    usesDecimal && `import Decimal from "decimal.js";`,
-    `import { sql } from "drizzle-orm";`,
-    `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
-    `import * as schema from "${barrel("schema")}";`,
-    ...aggs.map((a) => `import { ${a}Repository } from "${repositoryModule(a)}";`),
-    voEnum.length > 0 && `import { ${voEnum.join(", ")} } from "${barrel("value-objects")}";`,
-  );
-
   const createSchema = tables.schemaRef();
   return (
     lines(
-      header,
+      "// Auto-generated.  Do not edit by hand.",
+      tsImportSlot("decimal.js"),
+      tsImportSlot("drizzle-orm"),
+      tsImportSlot("drizzle-orm/node-postgres"),
+      tsImportSlot(barrel("schema")),
+      tsImportSlot(barrel("value-objects")),
       "",
-      `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
+      `type ${DB} = ${TT.NodePgDatabase}<typeof ${T.schema}>;`,
       "",
       ...(creates ? CREATING : []),
       `// \`default\` always runs; other datasets opt in via ${RUNTIME_ENV.seed} (comma-separated).`,
@@ -381,13 +346,13 @@ function renderSeedFile(
       "",
       `async function alreadySeeded(db: ${DB}, dataset: string): Promise<boolean> {`,
       "  const r = await db.execute(",
-      `    sql\`SELECT 1 FROM ${tables.ref("seed")} WHERE "dataset" = \${dataset} OR "dataset" = split_part(\${dataset}, '/', 2)\`,`,
+      `    ${T.sql}\`SELECT 1 FROM ${tables.ref("seed")} WHERE "dataset" = \${dataset} OR "dataset" = split_part(\${dataset}, '/', 2)\`,`,
       "  );",
       "  return r.rows.length > 0;",
       "}",
       "",
       `async function markSeeded(db: ${DB}, dataset: string): Promise<void> {`,
-      `  await db.execute(sql\`INSERT INTO ${tables.ref("seed")} ("dataset") VALUES (\${dataset})\`);`,
+      `  await db.execute(${T.sql}\`INSERT INTO ${tables.ref("seed")} ("dataset") VALUES (\${dataset})\`);`,
       "}",
       "",
       "/** First-boot seed data.  Ship-once per dataset via",
@@ -399,11 +364,11 @@ function renderSeedFile(
       ...(createSchema === undefined
         ? []
         : [
-            `    sql\`CREATE SCHEMA IF NOT EXISTS ${createSchema}\`,`,
+            `    ${T.sql}\`CREATE SCHEMA IF NOT EXISTS ${createSchema}\`,`,
             "  );",
             "  await db.execute(",
           ]),
-      `    sql\`CREATE TABLE IF NOT EXISTS ${tables.ref("seed")} ("dataset" text PRIMARY KEY, "applied_at" timestamptz NOT NULL DEFAULT now())\`,`,
+      `    ${T.sql}\`CREATE TABLE IF NOT EXISTS ${tables.ref("seed")} ("dataset" text PRIMARY KEY, "applied_at" timestamptz NOT NULL DEFAULT now())\`,`,
       "  );",
       `  const requested = new ${jsGlobal("Set")}(`,
       `    (process.env.${RUNTIME_ENV.seed} ?? "")`,
@@ -491,32 +456,19 @@ function renderSeedCliFile(severalDatabases: boolean): string {
 // `em.execute(...)` rather than drizzle's `sql.raw`.
 // ---------------------------------------------------------------------------
 
-/** Assemble the MikroORM `db/seed.ts`, narrowing imports to what the body uses. */
+/** Assemble the MikroORM `db/seed.ts`. */
 function renderMikroSeedFile(
   body: string,
   callLines: string[],
-  aggs: string[],
-  voEnumNames: string[],
   tables: SystemTables,
   creates: boolean,
 ): string {
-  const scan = body.replace(/"(?:\\.|[^"\\])*"/g, '""').replace(/`(?:\\.|[^`\\])*`/g, "``");
-  const usesDecimal = refsTsSymbol(scan, "Decimal");
-  const voEnum = [...new Set(voEnumNames)]
-    .filter((n) => new RegExp(`\\b${n}\\b`).test(scan))
-    .sort();
-
-  const header = lines(
-    "// Auto-generated.  Do not edit by hand.",
-    usesDecimal && `import Decimal from "decimal.js";`,
-    ...aggs.map((a) => `import { ${a}Repository } from "${repositoryModule(a)}";`),
-    voEnum.length > 0 && `import { ${voEnum.join(", ")} } from "${barrel("value-objects")}";`,
-  );
-
   const createSchema = tables.schemaRef();
   return (
     lines(
-      header,
+      "// Auto-generated.  Do not edit by hand.",
+      tsImportSlot("decimal.js"),
+      tsImportSlot(barrel("value-objects")),
       "",
       `type ${DB} = ${TT.EntityManager};`,
       "",

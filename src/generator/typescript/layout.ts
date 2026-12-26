@@ -521,3 +521,33 @@ export function nodeModuleResolver(
     return mod(`host/${file}`);
   };
 }
+
+/** What {@link entityModule} reads of a context. */
+interface TypeOwner {
+  readonly name: string;
+  readonly aggregates: readonly {
+    readonly name: string;
+    readonly parts: readonly { readonly name: string }[];
+    readonly operations: readonly { readonly extern?: boolean }[];
+  }[];
+  readonly events: readonly { readonly name: string }[];
+  readonly payloads: readonly { readonly name: string }[];
+  readonly projections: readonly { readonly name: string }[];
+}
+
+/** The module that declares the entity-shaped model type `name`: an aggregate, a part,
+ *  an event, or a record of the context, which has no domain class on this backend. */
+export function entityModule(name: string, ctx: TypeOwner): string {
+  if (ctx.aggregates.some((a) => a.name === name)) return aggregateModule(name);
+  const root = ctx.aggregates.find((a) => a.parts.some((p) => p.name === name));
+  // A part is declared in its root's module: the generated base of an `extern` root.
+  if (root) {
+    return root.operations.some((o) => o.extern)
+      ? aggregateBaseModule(root.name)
+      : aggregateModule(root.name);
+  }
+  if (ctx.events.some((e) => e.name === name)) return barrel("events");
+  if ([...ctx.payloads, ...ctx.projections].some((r) => r.name === name))
+    return contextModules(ctx.name).recordTypes;
+  throw new Error(`no module of context '${ctx.name}' declares the type '${name}'`);
+}

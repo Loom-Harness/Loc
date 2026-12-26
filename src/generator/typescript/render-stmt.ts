@@ -21,7 +21,7 @@ import { tsLineageValue } from "./codec-spelling.js";
 import { authModule, obsModule } from "./layout.js";
 import { tsProvSibling } from "./prov-names.js";
 import { ownListOf, renderTsExprWithMarks, type TsRenderContext } from "./render-expr.js";
-import { MODULE_NAMES, renderModuleExpr, renderModuleType } from "./render-module-expr.js";
+import { renderModuleExpr, renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
 
@@ -205,10 +205,7 @@ export function statementExprMarks(s: StmtIR, chunk: string): ChunkMark[] {
   const exprs = markableExprsOf(s);
   const out: ChunkMark[] = [];
   for (const expr of exprs) {
-    const { text: marked, marks } = renderTsExprWithMarks(expr, {
-      ...MODULE_NAMES,
-      thisName: "this",
-    });
+    const { text: marked, marks } = renderTsExprWithMarks(expr);
     const text = spellMarkers(marked);
     const at = (offset: number): number => spellMarkers(marked.slice(0, offset)).length;
     if (text.length === 0 || marks.length === 0) continue;

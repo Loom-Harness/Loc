@@ -1,5 +1,6 @@
 // Assembler of the hand-written handlers' contract and implementation files.
 
+import { resolveMarkers } from "../../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../../../generator/_imports/ts.js";
 import {
   barrel,
@@ -54,9 +55,10 @@ function renderRecordTypes(
   const own = contextModules(ctx.name).recordTypes;
   const named = new Set<string>();
   const visit = (text: string): void => {
-    for (const [name, decl] of decls) {
-      if (named.has(name) || !text.includes(refType(tsNamed(own, name)))) continue;
-      named.add(name);
+    for (const { module, name } of resolveMarkers(text).used) {
+      const decl = module === own && name !== undefined ? decls.get(name) : undefined;
+      if (decl === undefined || named.has(name!)) continue;
+      named.add(name!);
       visit(decl);
     }
   };

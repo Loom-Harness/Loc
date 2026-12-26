@@ -26,12 +26,12 @@ import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { escapeTargetFieldMember } from "../../../util/target-identifiers.js";
 import { ref as symbolRef } from "../../_imports/symbol.js";
-import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { barrel, contextModules, repositoryModule } from "../layout.js";
 import { openRepository } from "../open-repository.js";
 import { concreteName } from "../read-record.js";
-import { renderTsExpr, renderTsType } from "../render-expr.js";
+import { renderModuleExpr, renderModuleType } from "../render-module-expr.js";
 import { drizzleOp, drizzleScopeCall, repoTableName } from "../repository-find-predicate.js";
 import { T, TT } from "../ts-symbols.js";
 import { rowClassOf } from "./mikroorm-entities.js";
@@ -159,11 +159,11 @@ export const repositoryClass = (name: string): string =>
   symbolRef(tsNamed(repositoryModule(name), `${name}Repository`));
 const rowClass = (name: string): string => symbolRef(tsNamed(barrel("entities"), rowClassOf(name)));
 
-/** A source parameter's type; an enum is named through its import. */
+/** A source parameter's type. */
 function paramType(t: TypeIR): string {
   if (t.kind === "optional") return `${paramType(t.inner)} | null`;
   if (t.kind === "array") return `(${paramType(t.element)})[]`;
-  return t.kind === "enum" ? refType(tsNamed(barrel("value-objects"), t.name)) : renderTsType(t);
+  return renderModuleType(t);
 }
 
 /** The producer's repository on its own database.  A read raises no event, so
@@ -176,7 +176,7 @@ const PRINCIPAL_LINE = `    const currentUser = ${T.requestContext}()?.currentUs
 /** `predicate` over the ambient caller.  One that reads the caller refuses an
  *  anonymous request. */
 function asCaller(predicate: ExprIR): string {
-  const text = renderTsExpr(predicate, { thisName: "this", principalExpr: "currentUser" });
+  const text = renderModuleExpr(predicate, { thisName: "this", principalExpr: "currentUser" });
   return /\bcurrentUser\b/.test(text) ? `currentUser != null && (${text})` : text;
 }
 

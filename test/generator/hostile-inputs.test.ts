@@ -16,7 +16,7 @@ import { renderExpr as renderElixirExpr } from "../../src/generator/elixir/rende
 import { renderJavaExpr } from "../../src/generator/java/render-expr.js";
 import { renderPyExpr } from "../../src/generator/python/render-expr.js";
 import { renderPgStep } from "../../src/generator/sql-pg.js";
-import { renderTsExpr } from "../../src/generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../src/generator/typescript/render-expr.js";
 import type { ExprIR, TypeIR } from "../../src/ir/types/loom-ir.js";
 import type { MigrationStep } from "../../src/ir/types/migrations-ir.js";
 import { elixirRegexBody, elixirString } from "../../src/util/naming.js";
@@ -89,20 +89,20 @@ describe("Elixir regex sigil escaping", () => {
 
 describe("TypeScript regex literal edges", () => {
   it("does not render `//` (a line comment) for an empty pattern", () => {
-    const out = renderTsExpr(matches(""));
+    const out = renderModuleExpr(matches(""));
     expect(out).not.toContain("//");
     expect(out).toContain('new RegExp("")');
   });
 
   it("falls back to RegExp ctor for a dangling trailing backslash", () => {
-    const out = renderTsExpr(matches("abc\\"));
+    const out = renderModuleExpr(matches("abc\\"));
     // A `/abc\/` literal would escape the closing slash and break parsing.
     expect(out).toContain("new RegExp(");
     expect(out).not.toMatch(/\/abc\\\/\.test/);
   });
 
   it("escapes an embedded slash in an ordinary pattern", () => {
-    const out = renderTsExpr(matches("a/b"));
+    const out = renderModuleExpr(matches("a/b"));
     expect(out).toContain("/a\\/b/.test");
   });
 });

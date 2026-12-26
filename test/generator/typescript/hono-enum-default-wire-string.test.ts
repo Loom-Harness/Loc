@@ -2,7 +2,7 @@
 // zod `.default(...)` as the wire STRING, not the runtime enum const.
 //
 // A create-request field with `= <enumValue>` lowers to an enum-value
-// default expression.  `renderTsExpr` renders that as `<Enum>.<Value>` —
+// default expression.  `renderModuleExpr` renders that as `<Enum>.<Value>` —
 // correct for domain code, which imports the enum const, but WRONG inside
 // the route file's zod schema: the route imports the value-object runtime
 // classes but not the enum consts (enums travel as strings on the wire),

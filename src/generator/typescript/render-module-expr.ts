@@ -1,9 +1,11 @@
-import type { BoundedContextIR, ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
+import type { BoundedContextIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { ref } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { readOnlyRow } from "./gates-builder.js";
-import { aggregateModule, barrel, resourceClientModule, resourceModule } from "./layout.js";
-import { renderTsExpr, renderTsType, type TsRenderContext } from "./render-expr.js";
+import { aggregateModule, barrel } from "./layout.js";
+import { renderTsType, type TsRenderContext } from "./render-expr.js";
+
+export { renderModuleExpr } from "./render-expr.js";
 
 /** The module that declares a value object or an enum. */
 export type DomainTypeHome = (type: string) => string;
@@ -17,9 +19,6 @@ const inBarrel: DomainTypeHome = () => barrel("value-objects");
 export const domainTypeRef = (type: string, home: DomainTypeHome = inBarrel): string =>
   ref(tsNamed(home(type), type));
 
-/** A reference to the namespace of a domain service of the hosted context. */
-const domainServiceRef = (service: string): string => ref(tsNamed(barrel("services"), service));
-
 /** A reference to the class of `agg`, or of its part `part`. */
 export const domainClass = (agg: { name: string }, part: { name: string } = agg): string =>
   ref(tsNamed(aggregateModule(agg.name), part.name));
@@ -28,44 +27,13 @@ export const domainClass = (agg: { name: string }, part: { name: string } = agg)
 export const domainClassType = (agg: { name: string }, part: { name: string } = agg): string =>
   refType(tsNamed(aggregateModule(agg.name), part.name));
 
-/** What `renderTsExpr` spells its domain types with, for a module that takes
+/** What `renderModuleExpr` spells its domain types with, for a module that takes
  *  them from `home`. */
 export const domainTypesFrom = (home: DomainTypeHome): Pick<TsRenderContext, "typeName"> => ({
   typeName: (type) => domainTypeRef(type, home),
 });
 
-/** The same, taking them from the importing file's barrel. */
-export const MODULE_TYPES = domainTypesFrom(inBarrel);
-
-/** The context a statement body of such a module renders under. */
-export const MODULE_BODY: TsRenderContext = {
-  thisName: "this",
-  ...MODULE_TYPES,
-  serviceName: domainServiceRef,
-};
-
-/** What `renderTsExpr` spells the names of other modules with, for a module
- *  whose imports are derived from use: a domain type, a domain service and a
- *  resource client are written as symbols. */
-export const MODULE_NAMES: Pick<TsRenderContext, "typeName" | "serviceName" | "clientHelper"> = {
-  ...MODULE_TYPES,
-  serviceName: domainServiceRef,
-  clientHelper: (helper, resource) =>
-    ref(
-      tsNamed(
-        resource === undefined ? resourceModule("api-clients") : resourceClientModule(resource),
-        helper,
-      ),
-    ),
-};
-
-/** `renderTsExpr` for such a module. */
-export function renderModuleExpr(e: ExprIR, ctx: TsRenderContext = { thisName: "this" }): string {
-  return renderTsExpr(e, { ...MODULE_NAMES, ...ctx });
-}
-
-/** `renderTsType` for such a module: a value object or an enum is a reference
- *  in a type position, and so is an aggregate, a part, an event or a record where
+/** `t` as TypeScript: a value object or an enum is a reference, and so is an aggregate, a part, an event or a record where
  *  `entityHome` says which module declares it. */
 export function renderModuleType(
   t: TypeIR,

@@ -23,7 +23,7 @@ import { FS_LEAVES } from "../../../src/generator/feliz/fs-expr.js";
 import { DART_LEAVES } from "../../../src/generator/flutter/dart-expr.js";
 import { renderJavaExpr } from "../../../src/generator/java/render-expr.js";
 import { renderPyExpr } from "../../../src/generator/python/render-expr.js";
-import { renderTsExpr } from "../../../src/generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../../src/generator/typescript/render-expr.js";
 import type { ExprIR, TypeIR } from "../../../src/ir/types/loom-ir.js";
 
 type BinOp = Extract<ExprIR, { kind: "binary" }>["op"];
@@ -47,7 +47,7 @@ const bin = (op: BinOp, left: ExprIR, right: ExprIR, operand: TypeIR = BOOL): Ex
 });
 
 const RENDERERS: Record<string, (e: ExprIR) => string> = {
-  node: (e) => renderTsExpr(e),
+  node: (e) => renderModuleExpr(e),
   dotnet: (e) => renderCsExpr(e),
   "dotnet-ef": (e) => renderCsExpr(e, { thisName: "this", efQuery: true } as never),
   java: (e) => renderJavaExpr(e),

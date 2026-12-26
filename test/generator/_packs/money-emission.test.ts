@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import { renderCsType } from "../../../src/generator/dotnet/render-expr.js";
 import { mapTypeToEcto } from "../../../src/generator/elixir/vanilla/schema-emit.js";
-import { renderTsType } from "../../../src/generator/typescript/render-expr.js";
+import { renderModuleType } from "../../../src/generator/typescript/render-module-expr.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -41,8 +41,8 @@ async function billingFixture(): Promise<{
 }
 
 describe("money emission — type mappings per backend", () => {
-  it("TS renderTsType('money') → 'Decimal'", () => {
-    expect(spellMarkers(renderTsType({ kind: "primitive", name: "money" }))).toBe("Decimal");
+  it("TS renderModuleType('money') → 'Decimal'", () => {
+    expect(spellMarkers(renderModuleType({ kind: "primitive", name: "money" }))).toBe("Decimal");
   });
 
   it(".NET renderCsType('money') → 'decimal'", () => {

@@ -12,12 +12,7 @@
 // is not.
 
 import { readOnlyRow } from "../../../generator/typescript/gates-builder.js";
-import {
-  aggregateBaseModule,
-  aggregateModule,
-  barrel,
-  contextModules,
-} from "../../../generator/typescript/layout.js";
+import { barrel, entityModule } from "../../../generator/typescript/layout.js";
 import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { genericShape } from "../../../ir/stdlib/generics.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
@@ -28,23 +23,6 @@ import {
 } from "../../../ir/types/loom-ir.js";
 import { normalizeHandlerReturn } from "../../../ir/util/handler-contracts.js";
 import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
-
-/** The module that declares the entity-shaped model type `name`: an aggregate, a part,
- *  an event, or a record of the context, which has no domain class on this backend. */
-function entityModule(name: string, ctx: BoundedContextIR): string {
-  if (ctx.aggregates.some((a) => a.name === name)) return aggregateModule(name);
-  const root = ctx.aggregates.find((a) => a.parts.some((p) => p.name === name));
-  // A part is declared in its root's module: the generated base of an `extern` root.
-  if (root) {
-    return root.operations.some((o) => o.extern)
-      ? aggregateBaseModule(root.name)
-      : aggregateModule(root.name);
-  }
-  if (ctx.events.some((e) => e.name === name)) return barrel("events");
-  if ([...ctx.payloads, ...ctx.projections].some((r) => r.name === name))
-    return contextModules(ctx.name).recordTypes;
-  throw new Error(`a hand-written handler's contract names '${name}', which no module declares`);
-}
 
 /** `t` as a hand-written body's contract types it: every model type's name is a
  *  reference to the module that declares it. */

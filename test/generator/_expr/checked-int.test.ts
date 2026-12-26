@@ -8,7 +8,7 @@ import { renderCsExpr } from "../../../src/generator/dotnet/render-expr.js";
 import { renderExpr as renderEx } from "../../../src/generator/elixir/render-expr.js";
 import { renderJavaExpr } from "../../../src/generator/java/render-expr.js";
 import { renderPyExpr } from "../../../src/generator/python/render-expr.js";
-import { renderTsExpr } from "../../../src/generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../../src/generator/typescript/render-expr.js";
 import type { ExprIR, TypeIR } from "../../../src/ir/types/loom-ir.js";
 import { wireCode, wireRejection } from "../../../src/ir/util/wire-policy.js";
 
@@ -69,15 +69,15 @@ describe("checked integer arithmetic (RS-48)", () => {
   });
 
   it("node range-checks int32 and the safe-integer ceiling, throwing DomainError", () => {
-    const sum = spellMarkers(renderTsExpr(intSum));
+    const sum = spellMarkers(renderModuleExpr(intSum));
     expect(sum).toContain("(stock + n)");
     expect(sum).toContain("__v < -2147483648 || __v > 2147483647");
     expect(sum).toContain("throw DomainError.arithmeticOverflow()");
-    expect(renderTsExpr(longProduct)).toContain(
+    expect(renderModuleExpr(longProduct)).toContain(
       "__v < -9007199254740991 || __v > 9007199254740991",
     );
-    expect(renderTsExpr(intNeg)).toContain("(-n)");
-    expect(renderTsExpr(lit("1"))).toBe("1");
+    expect(renderModuleExpr(intNeg)).toContain("(-n)");
+    expect(renderModuleExpr(lit("1"))).toBe("1");
   });
 
   it("python wraps in check_int with the declared bounds", () => {

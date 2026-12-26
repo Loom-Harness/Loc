@@ -1,4 +1,4 @@
-// Direct unit tests for the TypeScript backend's `renderTsExpr` — one
+// Direct unit tests for the TypeScript backend's `renderModuleExpr` — one
 // pin per ExprIR kind plus per-kind variants worth locking against
 // regressions.  Mirrors the dispatch table in
 // `src/generator/typescript/render-expr.ts:28-88`.
@@ -10,17 +10,17 @@
 import { describe, expect, it } from "vitest";
 import { spellMarkers } from "../../../src/generator/_imports/symbol.js";
 import {
-  renderTsExpr as renderTsExprMarked,
-  renderTsType,
+  renderModuleExpr as renderTsExprMarked,
   type TsRenderContext,
 } from "../../../src/generator/typescript/render-expr.js";
+import { renderModuleType } from "../../../src/generator/typescript/render-module-expr.js";
 import type { ExprIR, TypeIR } from "../../../src/ir/types/loom-ir.js";
 import type { ExprOf } from "../../_helpers/ir-builders.js";
 import { uncheckedInt } from "../../_helpers/unchecked-int.js";
 
 /** The rendered text with its import symbols spelled (decimal.js's `Decimal`
  *  is one), as the module finalizer spells them. */
-const renderTsExpr = (e: ExprIR, ctx?: TsRenderContext): string =>
+const renderModuleExpr = (e: ExprIR, ctx?: TsRenderContext): string =>
   spellMarkers(renderTsExprMarked(e, ctx));
 
 const STRING: TypeIR = { kind: "primitive", name: "string" };
@@ -39,66 +39,66 @@ const litBool = (v: "true" | "false"): ExprOf<"literal"> => ({
 const refParam = (name: string): ExprOf<"ref"> => ({ kind: "ref", name, refKind: "param" });
 const thisProp = (name: string): ExprOf<"ref"> => ({ kind: "ref", name, refKind: "this-prop" });
 
-describe("ts renderTsExpr — literals", () => {
+describe("ts renderModuleExpr — literals", () => {
   it("renders string literals JSON-quoted", () => {
-    expect(renderTsExpr(litStr("hello"))).toBe('"hello"');
+    expect(renderModuleExpr(litStr("hello"))).toBe('"hello"');
   });
 
   it("renders int literals verbatim", () => {
-    expect(renderTsExpr(litInt("42"))).toBe("42");
+    expect(renderModuleExpr(litInt("42"))).toBe("42");
   });
 
   it("renders `now` as `new Date()`", () => {
-    expect(renderTsExpr({ kind: "literal", lit: "now", value: "" })).toBe("new Date()");
+    expect(renderModuleExpr({ kind: "literal", lit: "now", value: "" })).toBe("new Date()");
   });
 
   it("renders `null` as the bare null keyword", () => {
-    expect(renderTsExpr({ kind: "literal", lit: "null", value: "" })).toBe("null");
+    expect(renderModuleExpr({ kind: "literal", lit: "null", value: "" })).toBe("null");
   });
 
   it('renders money literals as `new Decimal("…")`', () => {
-    expect(renderTsExpr(litMoney("9.99"))).toBe('new Decimal("9.99")');
+    expect(renderModuleExpr(litMoney("9.99"))).toBe('new Decimal("9.99")');
   });
 
   it("renders bool literals verbatim", () => {
-    expect(renderTsExpr(litBool("true"))).toBe("true");
-    expect(renderTsExpr(litBool("false"))).toBe("false");
+    expect(renderModuleExpr(litBool("true"))).toBe("true");
+    expect(renderModuleExpr(litBool("false"))).toBe("false");
   });
 });
 
-describe("ts renderTsExpr — `this` / `id` receiver shapes", () => {
+describe("ts renderModuleExpr — `this` / `id` receiver shapes", () => {
   it("renders `this` as ctx.thisName", () => {
-    expect(renderTsExpr({ kind: "this" })).toBe("this");
-    expect(renderTsExpr({ kind: "this" }, { thisName: "r" })).toBe("r");
+    expect(renderModuleExpr({ kind: "this" })).toBe("this");
+    expect(renderModuleExpr({ kind: "this" }, { thisName: "r" })).toBe("r");
   });
 
   it("renders `id` as `this._id` inside the class", () => {
-    expect(renderTsExpr({ kind: "id" })).toBe("this._id");
+    expect(renderModuleExpr({ kind: "id" })).toBe("this._id");
   });
 
   it("renders `id` as `<row>.id` from outside the class (view bind / row scope)", () => {
-    expect(renderTsExpr({ kind: "id" }, { thisName: "r" })).toBe("r.id");
+    expect(renderModuleExpr({ kind: "id" }, { thisName: "r" })).toBe("r.id");
   });
 });
 
-describe("ts renderTsExpr — refs", () => {
+describe("ts renderModuleExpr — refs", () => {
   it("renders param / let / lambda refs by bare name", () => {
-    expect(renderTsExpr(refParam("orderNumber"))).toBe("orderNumber");
-    expect(renderTsExpr({ kind: "ref", name: "x", refKind: "let" })).toBe("x");
-    expect(renderTsExpr({ kind: "ref", name: "i", refKind: "lambda" })).toBe("i");
+    expect(renderModuleExpr(refParam("orderNumber"))).toBe("orderNumber");
+    expect(renderModuleExpr({ kind: "ref", name: "x", refKind: "let" })).toBe("x");
+    expect(renderModuleExpr({ kind: "ref", name: "i", refKind: "lambda" })).toBe("i");
   });
 
   it("renders this-prop refs as `this._<name>` inside the class", () => {
-    expect(renderTsExpr(thisProp("customerName"))).toBe("this._customerName");
+    expect(renderModuleExpr(thisProp("customerName"))).toBe("this._customerName");
   });
 
   it("renders this-prop refs as `<row>.<name>` from outside (public getter)", () => {
-    expect(renderTsExpr(thisProp("customerName"), { thisName: "r" })).toBe("r.customerName");
+    expect(renderModuleExpr(thisProp("customerName"), { thisName: "r" })).toBe("r.customerName");
   });
 
   it("renders enum-value refs as <enumName>.<name>", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "ref",
         name: "Active",
         refKind: "enum-value",
@@ -108,22 +108,22 @@ describe("ts renderTsExpr — refs", () => {
   });
 
   it("renders `currentUser` ref verbatim", () => {
-    expect(renderTsExpr({ kind: "ref", name: "currentUser", refKind: "current-user" })).toBe(
+    expect(renderModuleExpr({ kind: "ref", name: "currentUser", refKind: "current-user" })).toBe(
       "currentUser",
     );
   });
 
   it("renders helper-fn refs with lowerFirst on the name", () => {
-    expect(renderTsExpr({ kind: "ref", name: "FormatName", refKind: "helper-fn" })).toBe(
+    expect(renderModuleExpr({ kind: "ref", name: "FormatName", refKind: "helper-fn" })).toBe(
       "this.formatName",
     );
   });
 });
 
-describe("ts renderTsExpr — member + method-call", () => {
+describe("ts renderModuleExpr — member + method-call", () => {
   it("renders member access as `<recv>.<member>`", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "member",
         receiver: thisProp("address"),
         member: "city",
@@ -135,7 +135,7 @@ describe("ts renderTsExpr — member + method-call", () => {
 
   it("collapses array.count → `.length`", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "member",
         receiver: thisProp("items"),
         member: "count",
@@ -147,7 +147,7 @@ describe("ts renderTsExpr — member + method-call", () => {
 
   it("renders `string.matches(literal)` as `/pattern/.test(recv)`", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "method-call",
         receiver: thisProp("email"),
         member: "matches",
@@ -160,7 +160,7 @@ describe("ts renderTsExpr — member + method-call", () => {
 
   it("renders the `string.trim()` intrinsic via the catalogue snippet", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "method-call",
         receiver: thisProp("name"),
         member: "trim",
@@ -173,7 +173,7 @@ describe("ts renderTsExpr — member + method-call", () => {
 
   it("renders the A2 string intrinsics via the catalogue snippets", () => {
     const call = (member: string, args: ReturnType<typeof litStr>[] = []) =>
-      renderTsExpr({
+      renderModuleExpr({
         kind: "method-call",
         receiver: thisProp("name"),
         member,
@@ -192,7 +192,7 @@ describe("ts renderTsExpr — member + method-call", () => {
   it("renders substring with both arities (0-based clamping slice)", () => {
     const litInt = (v: string) => ({ kind: "literal", lit: "int", value: v }) as const;
     const sub = (args: ReturnType<typeof litInt>[]) =>
-      renderTsExpr({
+      renderModuleExpr({
         kind: "method-call",
         receiver: thisProp("name"),
         member: "substring",
@@ -206,7 +206,7 @@ describe("ts renderTsExpr — member + method-call", () => {
 
   it("renders collection-op `count` as .length", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "method-call",
         receiver: thisProp("items"),
         member: "count",
@@ -219,7 +219,7 @@ describe("ts renderTsExpr — member + method-call", () => {
 
   it("renders collection-op `where(λ)` as `.filter(λ)`", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "method-call",
         receiver: thisProp("items"),
         member: "where",
@@ -232,7 +232,7 @@ describe("ts renderTsExpr — member + method-call", () => {
 
   it("renders collection-op `firstOrNull` as `(recv[0] ?? null)`", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "method-call",
         receiver: thisProp("items"),
         member: "firstOrNull",
@@ -244,7 +244,7 @@ describe("ts renderTsExpr — member + method-call", () => {
   });
 });
 
-describe("ts renderTsExpr — A4 collection transformation ops", () => {
+describe("ts renderModuleExpr — A4 collection transformation ops", () => {
   const arr: TypeIR = { kind: "array", element: STRING };
   // Identity lambda `x => x` — keeps the arg render trivial so the op wrapper
   // is what the assertion pins.
@@ -263,24 +263,24 @@ describe("ts renderTsExpr — A4 collection transformation ops", () => {
   });
 
   it("renders `map(λ)` as `.map(λ)`", () => {
-    expect(renderTsExpr(mc("map", [idLambda]))).toBe("(this._items).map((x) => x)");
+    expect(renderModuleExpr(mc("map", [idLambda]))).toBe("(this._items).map((x) => x)");
   });
 
   it("renders `sortBy(λ)` as an ascending spread-and-sort", () => {
-    expect(renderTsExpr(mc("sortBy", [idLambda]))).toBe(
+    expect(renderModuleExpr(mc("sortBy", [idLambda]))).toBe(
       "[...(this._items)].sort((__a, __b) => { const __keyA = ((x) => x)(__a); const __keyB = ((x) => x)(__b); const c = __keyA < __keyB ? -1 : __keyA > __keyB ? 1 : 0; return c; })",
     );
   });
 
   it("renders `sortBy(λ, true)` descending (flips the comparator)", () => {
-    expect(renderTsExpr(mc("sortBy", [idLambda, litBool("true")]))).toBe(
+    expect(renderModuleExpr(mc("sortBy", [idLambda, litBool("true")]))).toBe(
       "[...(this._items)].sort((__a, __b) => { const __keyA = ((x) => x)(__a); const __keyB = ((x) => x)(__b); const c = __keyA < __keyB ? -1 : __keyA > __keyB ? 1 : 0; return -c; })",
     );
   });
 
   it("renders `distinct` (property-style member) as a Set round-trip", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "member",
         receiver: thisProp("items"),
         member: "distinct",
@@ -291,19 +291,19 @@ describe("ts renderTsExpr — A4 collection transformation ops", () => {
   });
 
   it("renders `take(n)` as `.slice(0, n)`", () => {
-    expect(renderTsExpr(mc("take", [litInt("2")]))).toBe("(this._items).slice(0, 2)");
+    expect(renderModuleExpr(mc("take", [litInt("2")]))).toBe("(this._items).slice(0, 2)");
   });
 
   it("renders `skip(n)` as `.slice(n)`", () => {
-    expect(renderTsExpr(mc("skip", [litInt("1")]))).toBe("(this._items).slice(1)");
+    expect(renderModuleExpr(mc("skip", [litInt("1")]))).toBe("(this._items).slice(1)");
   });
 
   it("renders `join(sep)` as `.join(sep)`", () => {
-    expect(renderTsExpr(mc("join", [litStr(", ")]))).toBe('(this._items).join(", ")');
+    expect(renderModuleExpr(mc("join", [litStr(", ")]))).toBe('(this._items).join(", ")');
   });
 });
 
-describe("ts renderTsExpr — A4 reductions min(λ)/max(λ)", () => {
+describe("ts renderModuleExpr — A4 reductions min(λ)/max(λ)", () => {
   const arr: TypeIR = { kind: "array", element: STRING };
   // Identity lambda `x => x` — untyped body, so the comparator-reduce path
   // (native `<`/`>`) is what the assertion pins.
@@ -335,25 +335,25 @@ describe("ts renderTsExpr — A4 reductions min(λ)/max(λ)", () => {
   });
 
   it("renders `min(λ)` as a length-guarded comparator-reduce (< ) → null on empty", () => {
-    expect(renderTsExpr(mc("min", [idLambda]))).toBe(
+    expect(renderModuleExpr(mc("min", [idLambda]))).toBe(
       "((this._items).length ? (this._items).map((x) => x).reduce((__a, __b) => (__b < __a ? __b : __a)) : null)",
     );
   });
 
   it("renders `max(λ)` as a length-guarded comparator-reduce (> ) → null on empty", () => {
-    expect(renderTsExpr(mc("max", [idLambda]))).toBe(
+    expect(renderModuleExpr(mc("max", [idLambda]))).toBe(
       "((this._items).length ? (this._items).map((x) => x).reduce((__a, __b) => (__b > __a ? __b : __a)) : null)",
     );
   });
 
   it("renders a money `min(λ)` via decimal.js `.lt` (native `<` doesn't compare Decimals)", () => {
-    expect(renderTsExpr(mc("min", [moneyLambda]))).toBe(
+    expect(renderModuleExpr(mc("min", [moneyLambda]))).toBe(
       "((this._items).length ? (this._items).map((x) => x.price).reduce((__a, __b) => (__b.lt(__a) ? __b : __a)) : null)",
     );
   });
 
   it("renders a money `max(λ)` via decimal.js `.gt`", () => {
-    expect(renderTsExpr(mc("max", [moneyLambda]))).toBe(
+    expect(renderModuleExpr(mc("max", [moneyLambda]))).toBe(
       "((this._items).length ? (this._items).map((x) => x.price).reduce((__a, __b) => (__b.gt(__a) ? __b : __a)) : null)",
     );
   });
@@ -362,19 +362,19 @@ describe("ts renderTsExpr — A4 reductions min(λ)/max(λ)", () => {
   // valueOf() → lexicographic order, so the comparator must use `.lt`/`.gt`
   // (same money special-case as min/max).  A non-money projection stays native.
   it("renders a money `sortBy(λ)` via decimal.js `.lt`/`.gt` (native `<` mis-sorts Decimals)", () => {
-    expect(renderTsExpr(mc("sortBy", [moneyLambda]))).toBe(
+    expect(renderModuleExpr(mc("sortBy", [moneyLambda]))).toBe(
       "[...(this._items)].sort((__a, __b) => { const __keyA = ((x) => x.price)(__a); const __keyB = ((x) => x.price)(__b); const c = __keyA.lt(__keyB) ? -1 : __keyA.gt(__keyB) ? 1 : 0; return c; })",
     );
   });
 
   it("renders a descending money `sortBy(λ, true)` via `.lt`/`.gt`", () => {
-    expect(renderTsExpr(mc("sortBy", [moneyLambda, litBool("true")]))).toBe(
+    expect(renderModuleExpr(mc("sortBy", [moneyLambda, litBool("true")]))).toBe(
       "[...(this._items)].sort((__a, __b) => { const __keyA = ((x) => x.price)(__a); const __keyB = ((x) => x.price)(__b); const c = __keyA.lt(__keyB) ? -1 : __keyA.gt(__keyB) ? 1 : 0; return -c; })",
     );
   });
 });
 
-describe("ts renderTsExpr — money `contains` value-equality", () => {
+describe("ts renderModuleExpr — money `contains` value-equality", () => {
   const moneyArr: TypeIR = { kind: "array", element: MONEY };
   const strArr: TypeIR = { kind: "array", element: STRING };
   const mc = (receiverType: TypeIR, arg: ExprIR): ExprOf<"method-call"> => ({
@@ -388,17 +388,17 @@ describe("ts renderTsExpr — money `contains` value-equality", () => {
 
   it("renders `money[].contains(x)` as a `.some(x => x.eq(v))` value-equality scan", () => {
     // `.includes` uses reference identity on decimal.js Decimals → always false.
-    expect(renderTsExpr(mc(moneyArr, thisProp("target")))).toBe(
+    expect(renderModuleExpr(mc(moneyArr, thisProp("target")))).toBe(
       "(this._prices).some((__x) => __x.eq(this._target))",
     );
   });
 
   it("keeps a non-money `contains` on `.includes` (byte-identical)", () => {
-    expect(renderTsExpr(mc(strArr, litStr("x")))).toBe('(this._prices).includes("x")');
+    expect(renderModuleExpr(mc(strArr, litStr("x")))).toBe('(this._prices).includes("x")');
   });
 });
 
-describe("ts renderTsExpr — sum type-awareness (money folds decimal.js)", () => {
+describe("ts renderModuleExpr — sum type-awareness (money folds decimal.js)", () => {
   const DECIMAL: TypeIR = { kind: "primitive", name: "decimal" };
   // λ-body projections typed via `member.memberType` (bodyTypeOf reads it).
   const proj = (member: string, memberType: TypeIR): ExprOf<"lambda"> => ({
@@ -424,20 +424,20 @@ describe("ts renderTsExpr — sum type-awareness (money folds decimal.js)", () =
   // MONEY → decimal.js `Decimal`: fold with `.plus` from a `new Decimal(0)`
   // seed (a native `0 + Decimal` coerces to a string).
   it("folds a money `sum(λ)` via `.plus` from a `new Decimal(0)` seed", () => {
-    expect(renderTsExpr(sumMc(MONEY, [proj("price", MONEY)]))).toBe(
+    expect(renderModuleExpr(sumMc(MONEY, [proj("price", MONEY)]))).toBe(
       "(this._items).reduce((acc, x) => acc.plus(((x) => x.price)(x)), new Decimal(0))",
     );
   });
 
   it("folds a no-arg money `sum` (money[] receiver) via `.plus` / `new Decimal(0)`", () => {
-    expect(renderTsExpr(sumMc(MONEY, []))).toBe(
+    expect(renderModuleExpr(sumMc(MONEY, []))).toBe(
       "(this._items).reduce((acc, x) => acc.plus(x), new Decimal(0))",
     );
   });
 
   // int/long are plain `number` on this backend → native `+`/`0` seed.
   it("keeps an int `sum(λ)` on the native `+`/`0`-seed reduce", () => {
-    expect(renderTsExpr(sumMc(INT, [proj("qty", INT)]))).toBe(
+    expect(renderModuleExpr(sumMc(INT, [proj("qty", INT)]))).toBe(
       "(this._items).reduce((acc, x) => acc + ((x) => x.qty)(x), 0)",
     );
   });
@@ -445,7 +445,7 @@ describe("ts renderTsExpr — sum type-awareness (money folds decimal.js)", () =
   // `decimal` is a `number` too, but a decimal fold is decimal ARITHMETIC
   // (RS-37): folded through decimal.js from a zero seed, narrowed once.
   it("folds a decimal `sum(λ)` exactly through decimal.js", () => {
-    expect(renderTsExpr(sumMc(DECIMAL, [proj("d", DECIMAL)]))).toBe(
+    expect(renderModuleExpr(sumMc(DECIMAL, [proj("d", DECIMAL)]))).toBe(
       "(this._items).reduce((acc, x) => acc.plus(((x) => x.d)(x)), new Decimal(0)).toNumber()",
     );
   });
@@ -479,23 +479,25 @@ describe("ts renderTsExpr — sum type-awareness (money folds decimal.js)", () =
         resultType: MONEY,
       },
     };
-    expect(renderTsExpr(sumMc({ kind: "entity", name: "Line", declKind: "part" }, [arith]))).toBe(
+    expect(
+      renderModuleExpr(sumMc({ kind: "entity", name: "Line", declKind: "part" }, [arith])),
+    ).toBe(
       "(this._items).reduce((acc, x) => acc.plus(((l) => l.price.times(l.qty))(x)), new Decimal(0))",
     );
   });
 });
 
-describe("ts renderTsExpr — unary `-` on money (A11)", () => {
+describe("ts renderModuleExpr — unary `-` on money (A11)", () => {
   it("renders `-money` via decimal.js `.neg()` (native `-` coerces through valueOf)", () => {
     expect(
-      renderTsExpr({ kind: "unary", op: "-", operand: { ...thisProp("total"), type: MONEY } }),
+      renderModuleExpr({ kind: "unary", op: "-", operand: { ...thisProp("total"), type: MONEY } }),
     ).toBe("this._total.neg()");
   });
 
   it("keeps `-int` on the native operator under the RS-48 range guard", () => {
     expect(
       uncheckedInt(
-        renderTsExpr({ kind: "unary", op: "-", operand: { ...thisProp("qty"), type: INT } }),
+        renderModuleExpr({ kind: "unary", op: "-", operand: { ...thisProp("qty"), type: INT } }),
       ),
     ).toBe("-this._qty");
   });
@@ -510,19 +512,19 @@ describe("ts renderTsExpr — unary `-` on money (A11)", () => {
       rightType: INT,
       resultType: MONEY,
     };
-    expect(renderTsExpr({ kind: "unary", op: "-", operand: { kind: "paren", inner: arith } })).toBe(
-      "(this._price.times(this._qty)).neg()",
-    );
+    expect(
+      renderModuleExpr({ kind: "unary", op: "-", operand: { kind: "paren", inner: arith } }),
+    ).toBe("(this._price.times(this._qty)).neg()");
   });
 
   it("keeps `!bool` on the native operator", () => {
     expect(
-      renderTsExpr({ kind: "unary", op: "!", operand: { ...thisProp("ok"), type: BOOL } }),
+      renderModuleExpr({ kind: "unary", op: "!", operand: { ...thisProp("ok"), type: BOOL } }),
     ).toBe("!this._ok");
   });
 });
 
-describe("ts renderTsExpr — `distinct` value-dedupe on money (A14)", () => {
+describe("ts renderModuleExpr — `distinct` value-dedupe on money (A14)", () => {
   const distinctOf = (elem: TypeIR): ExprOf<"member"> => ({
     kind: "member",
     receiver: thisProp("prices"),
@@ -532,13 +534,13 @@ describe("ts renderTsExpr — `distinct` value-dedupe on money (A14)", () => {
   });
 
   it("dedupes a `money[]` by VALUE — `new Set` compares Decimal references", () => {
-    expect(renderTsExpr(distinctOf(MONEY))).toBe(
+    expect(renderModuleExpr(distinctOf(MONEY))).toBe(
       "this._prices.filter((__x, __i, __a) => __a.findIndex((__y) => __y.eq(__x)) === __i)",
     );
   });
 
   it("keeps a non-money `distinct` on `[...new Set(…)]` (byte-identical)", () => {
-    expect(renderTsExpr(distinctOf(STRING))).toBe("[...new Set(this._prices)]");
+    expect(renderModuleExpr(distinctOf(STRING))).toBe("[...new Set(this._prices)]");
   });
 
   // F2-EXPR-4.  A VALUE-OBJECT element is an object too, so `new Set` /
@@ -564,20 +566,20 @@ describe("ts renderTsExpr — `distinct` value-dedupe on money (A14)", () => {
   });
 
   it("dedupes a value-object collection through the VO's own `equals`", () => {
-    expect(renderTsExpr(distinctOf(TAG))).toBe(
+    expect(renderModuleExpr(distinctOf(TAG))).toBe(
       "this._prices.filter((__x, __i, __a) => __a.findIndex((__y) => __y.equals(__x)) === __i)",
     );
   });
 
   it("tests value-object membership through `equals`, not `.includes`", () => {
-    expect(renderTsExpr(containsOf(TAG, newTag("x")))).toBe(
+    expect(renderModuleExpr(containsOf(TAG, newTag("x")))).toBe(
       '(this._prices).some((__x) => __x.equals(new Tag("x")))',
     );
     // Money keeps its `.eq` spelling; a scalar element keeps `.includes`.
-    expect(renderTsExpr(containsOf(MONEY, litMoney("3")))).toBe(
+    expect(renderModuleExpr(containsOf(MONEY, litMoney("3")))).toBe(
       '(this._prices).some((__x) => __x.eq(new Decimal("3")))',
     );
-    expect(renderTsExpr(containsOf(STRING, litStr("x")))).toBe('(this._prices).includes("x")');
+    expect(renderModuleExpr(containsOf(STRING, litStr("x")))).toBe('(this._prices).includes("x")');
   });
 
   // The defect was a WRONG ANSWER, not a compile break, so evaluate the two
@@ -593,16 +595,16 @@ describe("ts renderTsExpr — `distinct` value-dedupe on money (A14)", () => {
     const self = { _prices: [new Tag("x"), new Tag("x"), new Tag("y")] };
     const evalIn = (expr: string): unknown =>
       new Function("Tag", `return ${expr};`).call(self, Tag);
-    expect((evalIn(renderTsExpr(distinctOf(TAG))) as Tag[]).length).toBe(2);
-    expect(evalIn(renderTsExpr(containsOf(TAG, newTag("x"))))).toBe(true);
-    expect(evalIn(renderTsExpr(containsOf(TAG, newTag("zz"))))).toBe(false);
+    expect((evalIn(renderModuleExpr(distinctOf(TAG))) as Tag[]).length).toBe(2);
+    expect(evalIn(renderModuleExpr(containsOf(TAG, newTag("x"))))).toBe(true);
+    expect(evalIn(renderModuleExpr(containsOf(TAG, newTag("zz"))))).toBe(false);
   });
 });
 
-describe("ts renderTsExpr — call kinds", () => {
+describe("ts renderModuleExpr — call kinds", () => {
   it("renders value-object-ctor as `new <Name>(...)`", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "call",
         callKind: "value-object-ctor",
         name: "Money",
@@ -613,7 +615,7 @@ describe("ts renderTsExpr — call kinds", () => {
 
   it("renders function call as this.<lowerFirst(name)>(args)", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "call",
         callKind: "function",
         name: "ComputeTotal",
@@ -623,14 +625,16 @@ describe("ts renderTsExpr — call kinds", () => {
   });
 
   it("renders free function call without receiver", () => {
-    expect(renderTsExpr({ kind: "call", callKind: "free", name: "now", args: [] })).toBe("now()");
+    expect(renderModuleExpr({ kind: "call", callKind: "free", name: "now", args: [] })).toBe(
+      "now()",
+    );
   });
 });
 
-describe("ts renderTsExpr — binary, unary, paren, ternary", () => {
+describe("ts renderModuleExpr — binary, unary, paren, ternary", () => {
   it("renders int `==` as `===`", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "binary",
         op: "==",
         left: litInt("1"),
@@ -642,7 +646,7 @@ describe("ts renderTsExpr — binary, unary, paren, ternary", () => {
 
   it("renders int `!=` as `!==`", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "binary",
         op: "!=",
         left: litInt("1"),
@@ -654,7 +658,7 @@ describe("ts renderTsExpr — binary, unary, paren, ternary", () => {
 
   it("renders money `+` as `.plus(...)` method call", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "binary",
         op: "+",
         left: litMoney("1"),
@@ -666,7 +670,7 @@ describe("ts renderTsExpr — binary, unary, paren, ternary", () => {
 
   it("renders money `==` as `.eq(...)` and money `!=` as `!(...)` of eq", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "binary",
         op: "==",
         left: litMoney("1"),
@@ -675,7 +679,7 @@ describe("ts renderTsExpr — binary, unary, paren, ternary", () => {
       }),
     ).toBe('new Decimal("1").eq(new Decimal("2"))');
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "binary",
         op: "!=",
         left: litMoney("1"),
@@ -686,22 +690,22 @@ describe("ts renderTsExpr — binary, unary, paren, ternary", () => {
   });
 
   it("renders unary minus as a prefix operator", () => {
-    expect(renderTsExpr({ kind: "unary", op: "-", operand: litInt("3") })).toBe("-3");
+    expect(renderModuleExpr({ kind: "unary", op: "-", operand: litInt("3") })).toBe("-3");
   });
 
   it("renders unary `!` as a prefix operator (not `!!`)", () => {
-    expect(renderTsExpr({ kind: "unary", op: "!", operand: thisProp("active") })).toBe(
+    expect(renderModuleExpr({ kind: "unary", op: "!", operand: thisProp("active") })).toBe(
       "!this._active",
     );
   });
 
   it("renders paren as `(inner)`", () => {
-    expect(renderTsExpr({ kind: "paren", inner: litBool("true") })).toBe("(true)");
+    expect(renderModuleExpr({ kind: "paren", inner: litBool("true") })).toBe("(true)");
   });
 
   it("renders ternary as JS `cond ? then : else`", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "ternary",
         cond: litBool("true"),
         // biome-ignore lint/suspicious/noThenProperty: the ternary IR node's branch field is named `then`
@@ -712,7 +716,7 @@ describe("ts renderTsExpr — binary, unary, paren, ternary", () => {
   });
 
   it("renders a coalesce node as `??`, left evaluated once", () => {
-    const out = renderTsExpr({
+    const out = renderModuleExpr({
       kind: "coalesce",
       left: thisProp("nick"),
       fallback: litStr("dflt"),
@@ -724,7 +728,7 @@ describe("ts renderTsExpr — binary, unary, paren, ternary", () => {
   });
 
   it("keeps a hand-written `a == null ? x : b` (different else node) as a ternary", () => {
-    const out = renderTsExpr({
+    const out = renderModuleExpr({
       kind: "ternary",
       cond: {
         kind: "binary",
@@ -744,34 +748,44 @@ describe("ts renderTsExpr — binary, unary, paren, ternary", () => {
   });
 });
 
-describe("ts renderTsExpr — convert", () => {
+describe("ts renderModuleExpr — convert", () => {
   it("string(money) → `<expr>.toString()`", () => {
     expect(
-      renderTsExpr({ kind: "convert", target: "string", from: "money", value: thisProp("price") }),
+      renderModuleExpr({
+        kind: "convert",
+        target: "string",
+        from: "money",
+        value: thisProp("price"),
+      }),
     ).toBe("this._price.toString()");
   });
 
   it("string(int) → `String(<expr>)`", () => {
     expect(
-      renderTsExpr({ kind: "convert", target: "string", from: "int", value: litInt("3") }),
+      renderModuleExpr({ kind: "convert", target: "string", from: "int", value: litInt("3") }),
     ).toBe("String(3)");
   });
 
   it("money(int) → `new Decimal(<expr>)`", () => {
     expect(
-      renderTsExpr({ kind: "convert", target: "money", from: "int", value: litInt("5") }),
+      renderModuleExpr({ kind: "convert", target: "money", from: "int", value: litInt("5") }),
     ).toBe("new Decimal(5)");
   });
 
   it("money(money) → no-op (pass-through)", () => {
     expect(
-      renderTsExpr({ kind: "convert", target: "money", from: "money", value: thisProp("amount") }),
+      renderModuleExpr({
+        kind: "convert",
+        target: "money",
+        from: "money",
+        value: thisProp("amount"),
+      }),
     ).toBe("this._amount");
   });
 
   it("decimal(money) → `<expr>.toNumber()` (lossy)", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "convert",
         target: "decimal",
         from: "money",
@@ -781,10 +795,10 @@ describe("ts renderTsExpr — convert", () => {
   });
 });
 
-describe("ts renderTsExpr — match → right-folded ternary", () => {
+describe("ts renderModuleExpr — match → right-folded ternary", () => {
   it("lowers a single-arm match to `(cond ? value : tail)` with `undefined` tail", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "match",
         variantArms: [],
         arms: [{ cond: thisProp("active"), value: litStr("yes") }],
@@ -794,7 +808,7 @@ describe("ts renderTsExpr — match → right-folded ternary", () => {
 
   it("includes the `otherwise` branch as the tail", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "match",
         variantArms: [],
         arms: [{ cond: thisProp("active"), value: litStr("yes") }],
@@ -805,7 +819,7 @@ describe("ts renderTsExpr — match → right-folded ternary", () => {
 
   it("right-folds multiple arms with the later arms nested deeper", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "match",
         variantArms: [],
         arms: [
@@ -818,15 +832,15 @@ describe("ts renderTsExpr — match → right-folded ternary", () => {
   });
 });
 
-describe("ts renderTsExpr — lambda, new, list, object", () => {
+describe("ts renderModuleExpr — lambda, new, list, object", () => {
   it("renders single-expression lambda as `(x) => expr`", () => {
-    expect(renderTsExpr({ kind: "lambda", param: "item", body: thisProp("active") })).toBe(
+    expect(renderModuleExpr({ kind: "lambda", param: "item", body: thisProp("active") })).toBe(
       "(item) => this._active",
     );
   });
 
   it("renders block-body lambda as a TODO arrow (not TS-renderable)", () => {
-    expect(renderTsExpr({ kind: "lambda", param: "x", block: [] })).toMatch(
+    expect(renderModuleExpr({ kind: "lambda", param: "x", block: [] })).toMatch(
       /\(x\) => \{ \/\* block-body lambda/,
     );
   });
@@ -834,7 +848,7 @@ describe("ts renderTsExpr — lambda, new, list, object", () => {
   it("renders entity-part constructor with id + parentId boilerplate", () => {
     expect(
       spellMarkers(
-        renderTsExpr({
+        renderModuleExpr({
           kind: "new",
           partName: "LineItem",
           fields: [{ name: "sku", value: litStr("ABC") }],
@@ -844,14 +858,14 @@ describe("ts renderTsExpr — lambda, new, list, object", () => {
   });
 
   it("renders list literal as TS array", () => {
-    expect(renderTsExpr({ kind: "list", elements: [litInt("1"), litInt("2"), litInt("3")] })).toBe(
-      "[1, 2, 3]",
-    );
+    expect(
+      renderModuleExpr({ kind: "list", elements: [litInt("1"), litInt("2"), litInt("3")] }),
+    ).toBe("[1, 2, 3]");
   });
 
   it("renders object literal as parenthesised TS object", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "object",
         fields: [
           { name: "name", value: litStr("Ada") },
@@ -862,7 +876,7 @@ describe("ts renderTsExpr — lambda, new, list, object", () => {
   });
 });
 
-describe("ts renderTsExpr — A1 int-division widening + divTrunc", () => {
+describe("ts renderModuleExpr — A1 int-division widening + divTrunc", () => {
   const DECIMAL: TypeIR = { kind: "primitive", name: "decimal" };
 
   // `int / int` widens to `decimal`, and `decimal` arithmetic is EXACT
@@ -870,7 +884,7 @@ describe("ts renderTsExpr — A1 int-division widening + divTrunc", () => {
   // real decimal division .NET/Java/Elixir already emit here.
   it("renders int/int→decimal division as exact decimal.js division", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "binary",
         op: "/",
         left: litInt("5"),
@@ -885,7 +899,7 @@ describe("ts renderTsExpr — A1 int-division widening + divTrunc", () => {
   // `a.divTrunc(b)` — truncating integer division toward zero.
   it("renders the `divTrunc` intrinsic as `Math.trunc(recv / arg)`", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "method-call",
         receiver: thisProp("a"),
         member: "divTrunc",
@@ -897,14 +911,14 @@ describe("ts renderTsExpr — A1 int-division widening + divTrunc", () => {
   });
 });
 
-describe("ts renderTsType — generic carriers (P3b)", () => {
+describe("ts renderModuleType — generic carriers (P3b)", () => {
   it("renders `paged` as its monomorphized inline record shape", () => {
     const t: TypeIR = {
       kind: "genericInstance",
       ctor: "paged",
       arg: { kind: "entity", name: "Order", declKind: "aggregate" },
     };
-    expect(renderTsType(t)).toBe(
+    expect(renderModuleType(t)).toBe(
       "{ items: Order[]; page: number; pageSize: number; total: number; totalPages: number }",
     );
   });
@@ -920,7 +934,7 @@ void BOOL;
 // uncompilable generated project.  The numeric left is wrapped so the method
 // receiver is a Decimal.
 // ---------------------------------------------------------------------------
-describe("ts renderTsExpr — money on the RIGHT of a binary (M-T6.44 mirror arm)", () => {
+describe("ts renderModuleExpr — money on the RIGHT of a binary (M-T6.44 mirror arm)", () => {
   const DECIMAL: TypeIR = { kind: "primitive", name: "decimal" };
   const LONG: TypeIR = { kind: "primitive", name: "long" };
   const mul = (lt: TypeIR, l: ExprIR): ExprOf<"binary"> => ({
@@ -934,26 +948,26 @@ describe("ts renderTsExpr — money on the RIGHT of a binary (M-T6.44 mirror arm
   });
 
   it("int * money dispatches through the Decimal method API with a wrapped left", () => {
-    expect(renderTsExpr(mul(INT, { ...thisProp("qty"), type: INT }))).toBe(
+    expect(renderModuleExpr(mul(INT, { ...thisProp("qty"), type: INT }))).toBe(
       "new Decimal(this._qty).times(this._price)",
     );
   });
 
   it("long * money takes the same arm", () => {
-    expect(renderTsExpr(mul(LONG, { ...thisProp("qty"), type: LONG }))).toBe(
+    expect(renderModuleExpr(mul(LONG, { ...thisProp("qty"), type: LONG }))).toBe(
       "new Decimal(this._qty).times(this._price)",
     );
   });
 
   it("decimal * money takes the same arm (plain decimal is a native number here)", () => {
-    expect(renderTsExpr(mul(DECIMAL, { ...thisProp("rate"), type: DECIMAL }))).toBe(
+    expect(renderModuleExpr(mul(DECIMAL, { ...thisProp("rate"), type: DECIMAL }))).toBe(
       "new Decimal(this._rate).times(this._price)",
     );
   });
 
   it("string + string is untouched by the mirror arm (concat stays native)", () => {
     expect(
-      renderTsExpr({
+      renderModuleExpr({
         kind: "binary",
         op: "+",
         left: { ...thisProp("first"), type: STRING },

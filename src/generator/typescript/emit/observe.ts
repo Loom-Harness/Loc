@@ -35,7 +35,7 @@ import {
   repositoryModule,
 } from "../layout.js";
 import { openOnWork, STORE_WORK } from "../open-repository.js";
-import { MODULE_BODY, renderModuleExpr } from "../render-module-expr.js";
+import { renderModuleExpr } from "../render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "../render-stmt.js";
 import { TT } from "../ts-symbols.js";
 
@@ -106,13 +106,7 @@ export function observerMethodLines(
       const targets = observerAppendTargets(agg, event);
       const rowType = appendedRowType(targets, tenanted);
       const bodies = observersAt(agg, event).flatMap((o) => {
-        const stmts = renderTsStatements(
-          o.body,
-          emitProvenance,
-          undefined,
-          MODULE_BODY,
-          auditOwner,
-        );
+        const stmts = renderTsStatements(o.body, emitProvenance, undefined, undefined, auditOwner);
         if (!o.guard) return stmts.length > 0 ? [stmts] : [];
         return [
           `    if (${renderModuleExpr(o.guard)}) {`,

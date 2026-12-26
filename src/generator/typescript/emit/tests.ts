@@ -22,11 +22,10 @@ import {
   createBodyUsesCurrentUser,
   operationBodyUsesCurrentUser,
 } from "../../../ir/util/op-gates.js";
-import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
+import { enumPool } from "../../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { escapeTsIdent } from "../../../util/naming.js";
-import { ref } from "../../_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { tsImportSlot } from "../../_imports/ts.js";
 import {
   coerceTestArgs,
   coerceTestValue,
@@ -36,9 +35,10 @@ import {
 import { type AssertionTarget, renderAssertion } from "../../_test/assertion-target.js";
 import { type PrincipalTarget, renderTestPrincipal } from "../../_test/principal-target.js";
 import { DOMAIN_REJECTION_ERRORS } from "../../_test/throw-kind.js";
-import { aggregateModule, authModule, barrel, NODE_MODULES } from "../layout.js";
-import { renderTsExpr, type TsRenderContext } from "../render-expr.js";
-import { refsTsSymbol, T } from "../ts-symbols.js";
+import { authModule, barrel, NODE_MODULES } from "../layout.js";
+import type { TsRenderContext } from "../render-expr.js";
+import { domainClass, domainTypeRef, renderModuleExpr } from "../render-module-expr.js";
+import { T } from "../ts-symbols.js";
 
 /** TypeScript leaves for the shared test-literal coercion rule
  *  (`_test/arg-coercion.ts`).  `Ids.<X>Id(…)` is the brand constructor the
@@ -48,8 +48,8 @@ export const TS_TEST_LITERAL: TestValueTarget = {
   datetime: (rendered) => `new Date(${rendered})`,
   // A `date` is its ISO text on this backend — the literal already is one.
   date: (rendered) => rendered,
-  money: (digits) => renderTsExpr({ kind: "literal", lit: "money", value: digits }),
-  valueObject: (name, args) => `new ${name}(${args.join(", ")})`,
+  money: (digits) => renderModuleExpr({ kind: "literal", lit: "money", value: digits }),
+  valueObject: (name, args) => `new ${domainTypeRef(name)}(${args.join(", ")})`,
   omitted: "null",
 };
 
@@ -59,12 +59,22 @@ export const TS_TEST_LITERAL: TestValueTarget = {
  *  has bound in the ambient frame. */
 export const TEST_PRINCIPAL_CALL = "testPrincipal()";
 
+/** How a test body's expressions render: the classes it names are references. */
+export const testBodyCtx = (ctx: BoundedContextIR): TsRenderContext => ({
+  thisName: "this",
+  className: (name) => {
+    const root = ctx.aggregates.find(
+      (a) => a.name === name || a.parts.some((part) => part.name === name),
+    );
+    return root && domainClass(root, { name });
+  },
+});
+
 /** How a route gate a unit test checks renders: `currentUser` is the test
  *  principal, and a domain service it calls is a derived import of the file. */
 const GATE_CTX: TsRenderContext = {
   thisName: "this",
   principalExpr: TEST_PRINCIPAL_CALL,
-  serviceName: (service) => ref(tsNamed(barrel("services"), service)),
 };
 
 /** TypeScript spelling of the shared test principal (`testPrincipal`,
@@ -115,27 +125,16 @@ export function renderTestsFile(
   ctx: BoundedContextIR,
   principal?: TestPrincipalShape,
 ): string | null {
-  return renderTestsCore(
-    agg.name,
-    agg.tests,
-    ctx,
-    {
-      symbols: [agg.name, ...agg.parts.map((p) => p.name)],
-      modulePath: aggregateModule(agg.name),
-    },
-    principal,
-  );
+  return renderTestsCore(agg.name, agg.tests, ctx, principal);
 }
 
-/** Value-object unit-test file (test-placement.md).  The VO is a
- *  member of `ctx.valueObjects`, so it's imported from `./value-objects` by the
- *  shared narrowing — no dedicated subject import needed. */
+/** Value-object unit-test file (test-placement.md). */
 export function renderVoTestsFile(
   vo: ValueObjectIR,
   ctx: BoundedContextIR,
   principal?: TestPrincipalShape,
 ): string | null {
-  return renderTestsCore(vo.name, vo.tests, ctx, null, principal);
+  return renderTestsCore(vo.name, vo.tests, ctx, principal);
 }
 
 /** Domain-service unit-test file (test-placement.md).  The service is
@@ -145,63 +144,26 @@ export function renderServiceTestsFile(
   ctx: BoundedContextIR,
   principal?: TestPrincipalShape,
 ): string | null {
-  return renderTestsCore(
-    svc.name,
-    svc.tests,
-    ctx,
-    { symbols: [svc.name], modulePath: barrel("services") },
-    principal,
-  );
+  return renderTestsCore(svc.name, svc.tests, ctx, principal);
 }
 
-/** The non-aggregate domain imports a rendered test body needs, derived from
- *  the names that body actually spells: the value objects and enums it
- *  constructs or names (both live in `value-objects`), the `Ids` brand
- *  namespace, and `decimal.js` for a money literal (rendered `new Decimal("…")`).
- *  Shared by the aggregate-level unit tests and the context-level integration
- *  tests so the two cannot drift — a body is a body, wherever it is declared.
- *  `domainDir` is the relative path from the test file to `domain/`.  Narrowed
- *  to referenced names per the generated-code Biome gate (no unused imports). */
-export function testBodyValueImports(
-  bodyStr: string,
-  ctx: BoundedContextIR,
-): { decimal: string[]; domain: string[] } {
-  const refs = (n: string): boolean => new RegExp(`\\b${n}\\b`).test(bodyStr);
-  const voNames = valueObjectPool(ctx)
-    .map((v) => v.name)
-    .filter(refs);
-  const enumNames = enumPool(ctx)
-    .map((e) => e.name)
-    .filter(refs);
-  const domain: string[] = [];
-  if (voNames.length > 0) {
-    domain.push(`import { ${voNames.join(", ")} } from "${barrel("value-objects")}";`);
-  }
-  if (enumNames.length > 0) {
-    domain.push(`import { ${enumNames.join(", ")} } from "${barrel("value-objects")}";`);
-  }
-  domain.push(tsImportSlot(barrel("ids")));
-  domain.push(tsImportSlot(barrel("services")));
-  const decimal = refsTsSymbol(bodyStr, "Decimal") ? [`import Decimal from "decimal.js";`] : [];
-  return { decimal, domain };
-}
+/** Where the imports a test body needs go: the classes, value objects and enums it
+ *  constructs or names, `Ids`, the services it calls and `Decimal`. */
+export const TEST_BODY_SLOTS: readonly string[] = [
+  tsImportSlot("decimal.js"),
+  tsImportSlot(barrel("value-objects")),
+  tsImportSlot(barrel("ids")),
+  tsImportSlot(barrel("services")),
+];
 
-/** Shared unit-test-file renderer for any test subject.  `subjectImport` names
- *  the module + symbols that carry the subject's own code (an aggregate's
- *  per-agg module, a service's `./services`); it's `null` for a value object,
- *  which the `./value-objects` narrowing already imports.  Value-object / enum
- *  / `Ids` imports are narrowed to names the rendered body actually references,
- *  per the generated-code Biome gate. */
+/** The unit-test file of any subject. */
 function renderTestsCore(
   describeName: string,
   tests: TestIR[],
   ctx: BoundedContextIR,
-  subjectImport: { symbols: string[]; modulePath: string } | null,
   principal: TestPrincipalShape | undefined,
 ): string | null {
   if (tests.length === 0) return null;
-  // Render the describe body first so the import set can be narrowed to
-  // names actually referenced (per the generated-code Biome gate).
   const body: string[] = [];
   body.push(`describe("${describeName}", () => {`);
   let defaultPrincipal = false;
@@ -216,33 +178,10 @@ function renderTestsCore(
     }
   });
   body.push(`});`);
-  const bodyStr = body.join("\n");
-  const refs = (n: string): boolean => new RegExp(`\\b${n}\\b`).test(bodyStr);
-  const subjectNames = subjectImport ? subjectImport.symbols.filter(refs) : [];
-  // …and every OTHER aggregate in the context the body names.  A test body may
-  // legally reach for a sibling aggregate — the validator admits it, and it is
-  // the only way to exercise a value object holding a CROSS-aggregate reference
-  // (`Berth { ship: Ship id }` needs a `Ship` to get an id from).  Scoping the
-  // import to the subject alone emitted `Ship.create(...)` with no `Ship` in
-  // scope: `TS2304`.  Each sibling lives in its own per-aggregate module, so
-  // this is one import line each, narrowed by the same body scan as everything
-  // else here.  Freight audit D3 follow-up (#2881 left this open).
-  const siblingAggs = ctx.aggregates
-    .filter((a) => a.name !== describeName && refs(a.name))
-    .map((a) => a.name)
-    .sort();
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { describe, it, expect } from "vitest";`);
-  const value = testBodyValueImports(bodyStr, ctx);
-  lines.push(...value.decimal);
-  if (subjectImport && subjectNames.length > 0) {
-    lines.push(`import { ${subjectNames.join(", ")} } from "${subjectImport.modulePath}";`);
-  }
-  for (const name of siblingAggs) {
-    lines.push(`import { ${name} } from "${aggregateModule(name)}";`);
-  }
-  lines.push(...value.domain);
+  lines.push(...TEST_BODY_SLOTS);
   const helpers = uses.rejection || uses.gate || uses.value;
   lines.push(...(helpers ? [...domainRejectionPrelude(uses), ""] : [""]));
   if (defaultPrincipal) {
@@ -474,7 +413,7 @@ export function renderTestExpr(e: ExprIR, ctx: BoundedContextIR): string {
       const call = `${recv}.${e.member}(${args.join(", ")})`;
       const gates = unitTestGateChecks(op, e).map(
         (c) =>
-          `requireGate(${renderTsExpr(c.cond, GATE_CTX)}, ${JSON.stringify(`Forbidden: ${c.gate.source}`)})`,
+          `requireGate(${renderModuleExpr(c.cond, GATE_CTX)}, ${JSON.stringify(`Forbidden: ${c.gate.source}`)})`,
       );
       if (gates.length === 0) return call;
       callsHelper("gate");
@@ -502,10 +441,10 @@ export function renderTestExpr(e: ExprIR, ctx: BoundedContextIR): string {
       // A currentUser-reading create body takes the test principal as its
       // trailing argument, as a currentUser-reading operation does.
       const user = createBodyUsesCurrentUser(agg) ? `, ${TEST_PRINCIPAL_CALL}` : "";
-      return `${agg.name}.create(${renderCreateInput(e.args[0] as Extract<ExprIR, { kind: "object" }>, agg, ctx)}${user})`;
+      return `${domainClass(agg)}.create(${renderCreateInput(e.args[0] as Extract<ExprIR, { kind: "object" }>, agg, ctx)}${user})`;
     }
   }
-  return renderTsExpr(e);
+  return renderModuleExpr(e, testBodyCtx(ctx));
 }
 
 /** Render a `create({ … })` input object with each field coerced to the

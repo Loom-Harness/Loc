@@ -60,14 +60,8 @@ import { constructionSeededFields } from "../../construction-default.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { TS_NUMERIC } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
-import {
-  ownList,
-  ownListOf,
-  readOnlyListType,
-  renderTsType,
-  type TsRenderContext,
-} from "../render-expr.js";
-import { MODULE_BODY, renderModuleExpr, renderModuleType } from "../render-module-expr.js";
+import { ownList, ownListOf, readOnlyListType, type TsRenderContext } from "../render-expr.js";
+import { renderModuleExpr, renderModuleType } from "../render-module-expr.js";
 import {
   declarationSubRegion,
   renderTsStatementChunks,
@@ -374,7 +368,7 @@ function isGuid(t: TypeIR): boolean {
 export function renderOperationReturnType(
   returnType: TypeIR,
   ctx: BoundedContextIR,
-  typeText: (t: TypeIR) => string = renderTsType,
+  typeText: (t: TypeIR) => string,
 ): string {
   if (returnType.kind !== "union") return typeText(returnType);
   const members = unionMembers(returnType.variants, ctx).map((m) => {
@@ -620,8 +614,10 @@ function renderEntity(
 
   // An event-sourced root's applier may build a part through a `function`, so
   // both render their part mints fold-aware.
-  const foldCtx: TsRenderContext =
-    e.isRoot && e.eventSourced ? { ...MODULE_BODY, foldPartIds: true } : MODULE_BODY;
+  const foldCtx: TsRenderContext = {
+    thisName: "this",
+    ...(e.isRoot && e.eventSourced ? { foldPartIds: true } : {}),
+  };
   const fns = e.functions.flatMap((fn) => {
     const params = fn.params
       .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderModuleType(p.type)}`)
@@ -734,7 +730,7 @@ function renderEntity(
           domainFloorCodes: ctx,
           owner: e,
         },
-        MODULE_BODY,
+        undefined,
       );
       if (checkBody.length > 0) ops.push(checkBody);
       ops.push("  }");
@@ -825,15 +821,13 @@ function renderEntity(
           }
         : {}),
     };
-    const chunks = renderTsStatementChunks(opBody, emitProvenance, bodyCtx, MODULE_BODY).map(
-      (chunk, i) => {
-        const s = opBody[i]!;
-        const field = s.kind === "assign" ? s.target.segments[0] : undefined;
-        return field !== undefined && patched.includes(field)
-          ? `    if (__carries.${field} !== false) {\n${chunk}\n    }`
-          : chunk;
-      },
-    );
+    const chunks = renderTsStatementChunks(opBody, emitProvenance, bodyCtx).map((chunk, i) => {
+      const s = opBody[i]!;
+      const field = s.kind === "assign" ? s.target.segments[0] : undefined;
+      return field !== undefined && patched.includes(field)
+        ? `    if (__carries.${field} !== false) {\n${chunk}\n    }`
+        : chunk;
+    });
     const body = chunks.join("\n");
     if (opFragments && chunks.length > 0) {
       // Expression-level marks (span-tracking-emission.md)
@@ -1106,7 +1100,7 @@ function renderEntity(
               op: esCreate.name,
               eventSourced: true,
             },
-            MODULE_BODY,
+            undefined,
           ),
           `  }`,
         ]
@@ -1216,7 +1210,7 @@ function renderEntity(
                     domainFloorCodes: ctx,
                     owner: e,
                   },
-                  MODULE_BODY,
+                  undefined,
                 ),
                 "  }",
               ]

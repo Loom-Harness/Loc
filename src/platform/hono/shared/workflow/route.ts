@@ -25,7 +25,6 @@ import { authModule } from "../../../../generator/typescript/layout.js";
 import { openRepository, repositoryRef } from "../../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../../generator/typescript/own-handle.js";
 import {
-  MODULE_NAMES,
   renderModuleExpr,
   renderModuleType,
 } from "../../../../generator/typescript/render-module-expr.js";
@@ -137,11 +136,7 @@ export function emitWorkflowFnHelpers(wf: WorkflowIR): string[] {
     if ("expr" in fn.body) {
       out.push(`${head} { return ${renderModuleExpr(fn.body.expr)}; }`);
     } else {
-      out.push(
-        `${head} {`,
-        renderTsStatements(fn.body.stmts, false, undefined, { thisName: "this", ...MODULE_NAMES }),
-        `}`,
-      );
+      out.push(`${head} {`, renderTsStatements(fn.body.stmts, false, undefined), `}`);
     }
   }
   return out;

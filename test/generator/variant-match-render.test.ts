@@ -29,7 +29,7 @@ import { renderCsExpr } from "../../src/generator/dotnet/render-expr.js";
 import { renderExpr as renderElixirExpr } from "../../src/generator/elixir/render-expr.js";
 import { renderJavaExpr } from "../../src/generator/java/render-expr.js";
 import { renderPyExpr } from "../../src/generator/python/render-expr.js";
-import { renderTsExpr } from "../../src/generator/typescript/render-expr.js";
+import { renderModuleExpr } from "../../src/generator/typescript/render-expr.js";
 import type { ExprIR, TypeIR } from "../../src/ir/types/loom-ir.js";
 
 const STRING: TypeIR = { kind: "primitive", name: "string" };
@@ -63,7 +63,7 @@ const MATCH: ExprIR = {
 
 describe("variant-match over a TAGGED union — per-backend rendering", () => {
   it("TS: discriminated-union conditional, binding aliased to the scrutinee", () => {
-    expect(renderTsExpr(MATCH)).toBe('(outcome.type === "A" ? outcome.code : "gone")');
+    expect(renderModuleExpr(MATCH)).toBe('(outcome.type === "A" ? outcome.code : "gone")');
   });
 
   it("Python: conditional on the tagged dict, cast subscript reads", () => {
@@ -147,7 +147,7 @@ const ABSENCE_MATCH: ExprIR = {
 
 describe("variant-match over a union find (absence shape) — per-backend rendering", () => {
   it("TS: null check, no `.type` probe", () => {
-    expect(renderTsExpr(ABSENCE_MATCH)).toBe('outcome !== null ? outcome.code : "missing"');
+    expect(renderModuleExpr(ABSENCE_MATCH)).toBe('outcome !== null ? outcome.code : "missing"');
   });
 
   it("Python: `is not None` (E711-clean), attribute read, no cast/subscript", () => {
@@ -220,7 +220,7 @@ describe("nested variant-match keeps the enclosing arm's bindings in scope", () 
   it("TS: the inner arm's `a.code` still resolves to the OUTER scrutinee", () => {
     // `a` is aliased to `outer` (TS has no expression-level pattern binding),
     // so the inner arm must read `outer.code` — never the undeclared `a.code`.
-    const out = renderTsExpr(nestedMatch(fieldOf("a", "code")));
+    const out = renderModuleExpr(nestedMatch(fieldOf("a", "code")));
     expect(out).toContain("outer.code");
     expect(out).not.toMatch(/(^|[^.\w])a\.code/);
   });
@@ -234,6 +234,6 @@ describe("nested variant-match keeps the enclosing arm's bindings in scope", () 
   it("the inner arm's OWN binding is still installed alongside the outer one", () => {
     // The half the single-entry map got right, pinned so the spread never
     // drops it: `b` still aliases the INNER scrutinee.
-    expect(renderTsExpr(nestedMatch(fieldOf("b", "code")))).toContain("inner.code");
+    expect(renderModuleExpr(nestedMatch(fieldOf("b", "code")))).toContain("inner.code");
   });
 });
