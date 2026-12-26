@@ -112,16 +112,17 @@ The schema comes from one shared derivation, and a frozen backend cannot be give
 
 ## Size and order
 
-| Step | Content | Pull requests |
-|---|---|---|
-| A | Typed `tenant_id`; the claim parsed at sign-in; casts removed | 10–15 |
-| B | Tenant column and composite key on child tables; document column; `tenant_id` naming; idempotency store; purge simplified | 15–22 |
-| C | `NULL` for no tenant; workflow and fold keys; backfill-or-refuse when tenancy is added to a table with rows | 6–10 |
-| D | One unit of work per request; writes carry the tenant | 10–20, overlaps the architecture work under way |
-| E | Platform role and pool; `ignoring` reads on it; MikroORM on the runtime role; boot guard | 8–12 |
-| F | Manifest, migrator step, policies, readiness check, the test runs, documentation, promise P-1's second proof | 12–18 |
+Three landings, each one train and one entry in the merge queue. The pull-request counts are pieces of work at this project's usual grain, not CI runs: train members are drafts and cost almost no CI.
 
-Total 60–95, three to four weeks for one lane working in trains; confidence medium-low. A to C change the schema of every tenant model and D changes generated output, so they belong before the `version 1` cut, while every model still lives in this repository. E and F add no schema and can follow.
+| Landing | Content | Pieces inside | Who |
+|---|---|---|---|
+| 1. Schema | The name and type of the tenant column, the column on child and document tables, `NULL` for no tenant, the idempotency store, the simpler purge | 30–45 | One lead session for the prelude, the migrations builder and the repository builders; the rewrite of the 149 models, the goldens and the docs is mechanical and suits a smaller model |
+| 2. Transactions and connections | One unit of work per request, writes carry the tenant, platform role and pool, `ignoring` reads on it, MikroORM on the runtime role, boot guard | 18–32 | Design-heavy; continues the architecture trains |
+| 3. Policies | Manifest, migrator step, readiness check, the test runs, documentation, promise P-1's second proof | 12–18 | Mostly mechanical once 1 and 2 are in |
+
+Why landing 1 must be one change: every step in it alters the schema of every tenant model, so every migration snapshot, wire golden and the frozen-output lock is re-minted. Done once, that is one re-mint and one queue entry; done in thirty small pull requests it is thirty re-mints that conflict with each other.
+
+Three to four weeks for one lane; confidence medium-low. Landings 1 and 2 change schemas and generated output, so they belong before the `version 1` cut. Landing 3 adds no schema and can follow.
 
 ## Open decisions
 
