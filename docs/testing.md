@@ -516,7 +516,7 @@ fails the fast suite.
 | `first-user-e2e.yml` | `npm run test:first-user-e2e` (behind a TLS proxy add `LOOM_E2E_CA_DIR=<dir of *.crt>`) | docker + compose, Playwright Chromium |
 | `gateway-e2e.yml` | `npm run test:gateway-e2e` (behind a TLS proxy add `LOOM_E2E_CA_DIR=<dir of *.crt>`) | docker + compose, Playwright Chromium |
 | `context-integration-e2e.yml` | `bash scripts/context-integration-e2e.sh <node\|python\|dotnet\|java\|elixir>` | pg |
-| `k8s-build.yml` | `npm run test:k8s` (helm + kubeconform on PATH) | — |
+| `k8s-build.yml` | `npm run test:k8s` (helm + kubeconform on PATH; `LOOM_KUBECONFORM_CACHE=<dir>` keeps the downloaded schemas) | — |
 | `k8s-e2e.yml` | `kind create cluster` then `npm run test:k8s-e2e` (kind + kubectl + helm) | docker |
 | `generated-a11y.yml` | `LOOM_A11Y_E2E=1 LOOM_A11Y_PACK=<pack> npx vitest run test/e2e/generated-a11y-e2e.test.ts` (Playwright chromium) | — |
 | `size-boot-budget.yml` | `LOOM_SIZE_BOOT=1 npx vitest run test/e2e/size-boot-budget.test.ts` — one cell with `LOOM_SIZE_BOOT_CASE=<bundle:react/mantine \| boot:node \| …>` (the cells: `test/budget/size-boot-cells.ts`), the measurements with `LOOM_SIZE_BOOT_REPORT=<file>`; the ratchet core alone is the fast `test/budget/size-boot-ratchet.test.ts` | docker (boot cells) |

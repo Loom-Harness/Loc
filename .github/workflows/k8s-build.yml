@@ -42,6 +42,7 @@ on:
       - 'package.json'
       - '.github/workflows/k8s-build.yml'
       - 'test/e2e/k8s-validate.test.ts'
+      - 'test/e2e/support/kubeconform.ts'
   workflow_dispatch:
 
 permissions:
@@ -94,5 +95,15 @@ jobs:
       - name: Type-check
         run: npm run build
 
+      # The schemas come from raw.githubusercontent.com, one request per kind, and
+      # a throttled request reads as a failed manifest.  The key follows the two
+      # emitters, which decide the kinds; an older set still serves the others.
+      - name: Restore the Kubernetes schemas
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/kubeconform
+          key: kubeconform-v0.6.7-${{ hashFiles('src/system/helm.ts', 'src/system/kubernetes.ts') }}
+          restore-keys: kubeconform-v0.6.7-
+
       - name: helm lint + kubeconform against each fixture
-        run: npm run test:k8s
+        run: LOOM_KUBECONFORM_CACHE="$HOME/.cache/kubeconform" npm run test:k8s

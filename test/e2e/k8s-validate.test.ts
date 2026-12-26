@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { kubeconform } from "./support/kubeconform.js";
 import { declareRunPrecondition } from "./support/run-precondition.js";
 
 // ---------------------------------------------------------------------------
@@ -154,11 +155,7 @@ describe.skipIf(!TOOLS)("generated Helm chart + k8s manifests validate (LOOM_K8S
       );
       const renderedFile = path.join(outDir, "_rendered.yaml");
       fs.writeFileSync(renderedFile, rendered);
-      execFileSync(
-        "kubeconform",
-        ["-strict", "-summary", "-schema-location", "default", renderedFile],
-        { stdio: "inherit", cwd: repoRoot },
-      );
+      kubeconform(renderedFile);
 
       // The chart refuses each secret it is not given, and names it.
       const keys = requiredKeys(helmDir);
@@ -182,10 +179,7 @@ describe.skipIf(!TOOLS)("generated Helm chart + k8s manifests validate (LOOM_K8S
       for (const [service, pods] of targets) expect(pods, service).toEqual([service]);
 
       // 3. Raw default-values manifests validate too.
-      execFileSync("kubeconform", ["-strict", "-summary", "-schema-location", "default", k8sDir], {
-        stdio: "inherit",
-        cwd: repoRoot,
-      });
+      kubeconform(k8sDir);
     } finally {
       fs.rmSync(outDir, { recursive: true, force: true });
     }
