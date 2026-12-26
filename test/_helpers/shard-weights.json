@@ -1008,7 +1008,6 @@
  "test/generator/typescript/domain-service-emit.test.ts": 0.1,
  "test/generator/typescript/domain-service-find-criterion.test.ts": 0.1,
  "test/generator/typescript/domain-service-reading.test.ts": 0.3,
- "test/generator/typescript/drizzle-imports.test.ts": 0.1,
  "test/generator/typescript/embedded-optional-containment.test.ts": 0.1,
  "test/generator/typescript/enum-claim-imports.test.ts": 0.1,
  "test/generator/typescript/event-dispatch-log.test.ts": 0.2,

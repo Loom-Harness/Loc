@@ -3051,10 +3051,7 @@ export function generateTypeScriptForContexts(
   // re-exports them all.
   const portsOf = contexts.flatMap((c) => {
     const names = new Set(c.aggregates.map((a) => a.name));
-    const file = renderRepositoryPortsFile(
-      portSpecs.filter((p) => names.has(p.aggName)),
-      c,
-    );
+    const file = renderRepositoryPortsFile(portSpecs.filter((p) => names.has(p.aggName)));
     return file ? [{ c, file }] : [];
   });
   const scopesOf = contexts.flatMap((c) => {

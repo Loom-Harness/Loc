@@ -349,9 +349,9 @@ describe("emission mode — reachability through the REAL renderer entry points"
     const ctx = { aggregates: [], criteria: [] } as unknown as Parameters<
       typeof writeScopePredicate
     >[2];
-    expect(() => writeScopePredicate(agg, "docs", ctx, new Set())).toThrow(QueryEmissionRefusal);
+    expect(() => writeScopePredicate(agg, "docs", ctx)).toThrow(QueryEmissionRefusal);
     const noScope = { name: "Doc" } as unknown as Parameters<typeof writeScopePredicate>[0];
-    expect(writeScopePredicate(noScope, "docs", ctx, new Set())).toBeNull();
+    expect(writeScopePredicate(noScope, "docs", ctx)).toBeNull();
   });
 
   it("every reachability throw carries the loom.query-emission-invalid code", () => {

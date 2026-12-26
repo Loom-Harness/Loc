@@ -284,7 +284,7 @@ export function tsServiceSiblingScope(
 // ---------------------------------------------------------------------------
 
 /** The drizzle column and table builders a schema module calls. */
-export const DRIZZLE_BUILDERS = [
+const DRIZZLE_BUILDERS = [
   "pgTable",
   "pgSchema",
   "text",

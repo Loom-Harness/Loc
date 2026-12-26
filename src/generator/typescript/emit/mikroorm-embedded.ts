@@ -17,7 +17,6 @@ import type {
 import { findUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
-import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import { sortableFields } from "../../../ir/util/sortable-fields.js";
 import { isValueCollectionType } from "../../../ir/util/value-collections.js";
@@ -25,14 +24,11 @@ import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
-import { blankTsLiterals } from "../../../util/ts-scan.js";
-import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
-import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
-import { renderTsType } from "../render-expr.js";
+import { renderModuleType } from "../render-module-expr.js";
 import {
   aggregateRetrievals,
   deserializeField,
@@ -44,7 +40,8 @@ import {
 } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
-import { implementedPorts, repoPortImportSlot } from "../repository-port-builder.js";
+import { repositoryHeader } from "../repository-header.js";
+import { implementedPorts } from "../repository-port-builder.js";
 import { projectFieldEntries } from "../repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { expectedParam } from "../save-precondition-repo.js";
@@ -55,13 +52,8 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "../saved-version.js";
-import { refsTsSymbol, T, TT } from "../ts-symbols.js";
-import {
-  aggregateIsAudited,
-  stampImportLine,
-  stampInsertCall,
-  stampUpdateCall,
-} from "./audit-stamp.js";
+import { T, TT } from "../ts-symbols.js";
+import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./audit-stamp.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { mikroFilterOrRefuse, mikroGetByIdLines } from "./mikroorm-filter.js";
 import {
@@ -72,12 +64,10 @@ import {
 import { mikroRetrievalMethod, valueCollFieldsOf } from "./mikroorm-relational.js";
 import { mikroFilterOption } from "./mikroorm-schema-filters.js";
 import {
-  maskUserImport,
   mikroClientSortEntry,
   mikroClientSortTieBreak,
   mikroFindOneOptions,
   rowRef,
-  usesRawFragment,
 } from "./mikroorm-shared.js";
 import {
   mikroWorkMembers,
@@ -232,7 +222,7 @@ export function renderMikroEmbeddedRepository(
     : [];
 
   const dbg = (find: string, rowsExpr: string) =>
-    `    requestLog().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${find}", rows: ${rowsExpr} });`;
+    `    ${T.requestLog}().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${find}", rows: ${rowsExpr} });`;
 
   const findMethods = [...(repo?.finds ?? []), ...synthProjectionFinds(agg.name, ctx)].map((f) => {
     const name = lowerFirst(f.name);
@@ -247,7 +237,7 @@ export function renderMikroEmbeddedRepository(
     // see).  That mismatch — not any missing accessor — is what
     // `MIKROORM_SUBSET` was really describing when it refused the shape.
     const usesUser = findUsesCurrentUser(f);
-    const baseParams = f.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
+    const baseParams = f.params.map((p) => `${N.binding(p.name)}: ${renderModuleType(p.type)}`);
     const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
     // The aggregate's scope applies by itself (schema filters); this read's
     // `ignoring` clause switches off the named ones.
@@ -373,12 +363,12 @@ export function renderMikroEmbeddedRepository(
     ...queryLines([
       `    const row = await em.findOne(${row}, { id: id as string });`,
       `    if (row === null) {`,
-      `      requestLog().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: false });`,
+      `      ${T.requestLog}().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: false });`,
       `      return null;`,
       `    }`,
       ...embeddedHydrateLocals(agg, "row", "    ", ctx),
       `    const loaded = ${hydrateRootExpr(agg, "row", ctx)};`,
-      `    requestLog().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: true });`,
+      `    ${T.requestLog}().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: true });`,
       `    return loaded;`,
     ]),
     `  }`,
@@ -433,7 +423,7 @@ export function renderMikroEmbeddedRepository(
             ],
     ),
     versioned && applySavedVersion("    "),
-    `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
+    `    ${T.requestLog}().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     `  }`,
     deleteMethod ? "" : null,
     deleteMethod || null,
@@ -457,50 +447,12 @@ export function renderMikroEmbeddedRepository(
     "",
     // Containment (de)serialisers — parts only; the root uses columns.
     ...agg.parts.flatMap((p) => [docTypeAlias(p, false, agg.name, ctx), ""]),
-    ...agg.parts.flatMap((p) => [entityToDocFn(p, ctx), ""]),
+    ...agg.parts.flatMap((p) => [entityToDocFn(agg, p, ctx), ""]),
     ...agg.parts.flatMap((p) => [
-      entityFromDocFn(p, false, directParentName(agg, p.name, agg.name), ctx),
+      entityFromDocFn(agg, p, directParentName(agg, p.name, agg.name), ctx),
       "",
     ]),
   );
 
-  const bodyScan = blankTsLiterals(body);
-  const candidates = [
-    ...valueObjectPool(ctx).map((v) => v.name),
-    ...enumPool(ctx).map((e) => e.name),
-  ];
-  const referenced = candidates.filter((n) => new RegExp(`\\b${n}\\b`).test(bodyScan));
-  const isValueUsed = (n: string): boolean =>
-    new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(bodyScan);
-  let voImportLine: string | false = false;
-  if (referenced.length > 0) {
-    const anyValue = referenced.some(isValueUsed);
-    voImportLine = anyValue
-      ? `import { ${referenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "${barrel("value-objects")}";`
-      : `import type { ${referenced.join(", ")} } from "${barrel("value-objects")}";`;
-  }
-  const usesDecimal = refsTsSymbol(bodyScan, "Decimal");
-  const usesPrincipal = /\brequireCurrentUser\(/.test(bodyScan);
-  const usesRaw = usesRawFragment(bodyScan);
-
-  return (
-    lines(
-      "// Auto-generated.  Do not edit by hand.",
-      usesDecimal && `import Decimal from "decimal.js";`,
-      repoPortImportSlot(),
-      usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
-      usesRaw && `import { raw } from "@mikro-orm/core";`,
-      tsImportSlot(barrel("entities")),
-      maskUserImport(agg, repo),
-      audited && stampImportLine(agg, { update: true }),
-      `import { ${[agg.name, ...agg.parts.map((p) => p.name)].join(", ")} } from "${aggregateModule(agg.name)}";`,
-      voImportLine,
-      `import * as Ids from "${barrel("ids")}";`,
-      tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-      `import { requestLog } from "${obsModule("als")}";`,
-      "",
-      body,
-      "",
-    ) + "\n"
-  );
+  return lines(...repositoryHeader(agg), "", body, "") + "\n";
 }

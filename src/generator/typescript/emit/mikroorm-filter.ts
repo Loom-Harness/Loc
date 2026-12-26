@@ -42,7 +42,6 @@ import {
   mayBeNull,
 } from "../filter-operand.js";
 import { storedRowType } from "../marked-rows.js";
-import { spelledForCaller } from "../open-repository.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
 import {
@@ -79,7 +78,7 @@ const N = DOMAIN_NAMES.ts;
  * GENERATED project, invisible to the toolchain's own `tsc`).
  */
 
-export const AMBIENT_PRINCIPAL = "requireCurrentUser()";
+export const AMBIENT_PRINCIPAL = `${T.requireCurrentUser}()`;
 
 const FILTER_OP: Record<string, string> = {
   "<": "$lt",
@@ -550,7 +549,7 @@ function predicateEntry(
   if (inner.kind === "unary" && inner.op === "!") {
     const negCol = booleanColumnName(inner.operand);
     if (negCol) return `${negCol}: false`;
-    return `$not: ${mikroFilterSymbols(inner.operand, acc, assocs, aggs)}`;
+    return `$not: ${whereToMikroFilter(inner.operand, acc, assocs, aggs)}`;
   }
   // `this.<refColl>.contains(x)` — membership over an `X id[]` reference
   // collection, which persists as a join TABLE rather than a column, so it is
@@ -592,7 +591,7 @@ function predicateEntry(
   }
   const held = principalMembership(inner);
   if (held)
-    return `[raw(${renderPrincipalMembership(held, acc, (v) => filterValue(v, acc))} ? "1 = 1" : "1 = 0")]: []`;
+    return `[${T.raw}(${renderPrincipalMembership(held, acc, (v) => filterValue(v, acc))} ? "1 = 1" : "1 = 0")]: []`;
   if (inner.kind === "binary" && (inner.op === "==" || FILTER_OP[inner.op] !== undefined)) {
     return comparisonEntry(inner, acc);
   }
@@ -705,7 +704,7 @@ function isBooleanCombination(e: ExprIR): boolean {
 }
 
 /** `e` as a FilterQuery literal, each imported name a symbol. */
-export function mikroFilterSymbols(
+export function whereToMikroFilter(
   e: ExprIR,
   acc: string = `${T.requireCurrentUser}()`,
   /** The owning aggregate's reference-collection associations — needed only to
@@ -724,28 +723,17 @@ export function mikroFilterSymbols(
     // object literal would silently keep only the last — so each conjunct
     // becomes its own object under `$and`.
     if (conjuncts.some(isBooleanCombination)) {
-      return `{ $and: [${conjuncts.map((c) => mikroFilterSymbols(c, acc, assocs, aggs)).join(", ")}] }`;
+      return `{ $and: [${conjuncts.map((c) => whereToMikroFilter(c, acc, assocs, aggs)).join(", ")}] }`;
     }
     const entries = conjuncts.map((c) => predicateEntry(c, acc, assocs, aggs));
     return `{ ${entries.join(", ")} }`;
   }
   if (inner.kind === "binary" && inner.op === "||") {
     return `{ $or: [${orBranches(inner)
-      .map((b) => mikroFilterSymbols(b, acc, assocs, aggs))
+      .map((b) => whereToMikroFilter(b, acc, assocs, aggs))
       .join(", ")}] }`;
   }
   return `{ ${predicateEntry(inner, acc, assocs, aggs)} }`;
-}
-
-/** {@link mikroFilterSymbols} in plain text, for a module that keeps its own
- *  import lines. */
-export function whereToMikroFilter(
-  e: ExprIR,
-  acc: string = AMBIENT_PRINCIPAL,
-  assocs: readonly AssociationIR[] = [],
-  aggs: readonly EnrichedAggregateIR[] = [],
-): string {
-  return spelledForCaller(mikroFilterSymbols(e, acc, assocs, aggs));
 }
 
 // ---------------------------------------------------------------------------

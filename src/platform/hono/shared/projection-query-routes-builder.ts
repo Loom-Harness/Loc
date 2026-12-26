@@ -30,7 +30,7 @@ import {
 import { databaseUnavailableArmLines } from "../../../generator/typescript/database-unavailable-arm.js";
 import {
   mikroBypassedFilters,
-  mikroFilterSymbols,
+  whereToMikroFilter,
 } from "../../../generator/typescript/emit/mikroorm.js";
 import {
   CONCRETE,
@@ -70,7 +70,6 @@ import {
 } from "../../../generator/typescript/read-record.js";
 import { absent, present } from "../../../generator/typescript/record-wire.js";
 import {
-  domainTypeRef,
   renderModuleExpr,
   renderModuleType,
 } from "../../../generator/typescript/render-module-expr.js";
@@ -81,9 +80,9 @@ import {
 import {
   DRIZZLE_INTRINSIC_SQL,
   drizzleOp,
-  drizzleScopeCallSymbol,
+  drizzleScopeCall,
   type FilterBypass,
-  lowerToDrizzleSymbols,
+  lowerToDrizzle,
 } from "../../../generator/typescript/repository-find-predicate.js";
 import {
   canonicalIsoExpr,
@@ -205,7 +204,7 @@ const N = DOMAIN_NAMES.ts;
 //             the select alias, numerics as strings.
 //   mikroorm  db.createQueryBuilder(OrderRow, "o").select([raw("…")]).where(
 //             <FilterQuery>) — the aggregate/grouping expressions are SQL
-//             fragments, and the WHERE reuses `mikroFilterSymbols` (the same
+//             fragments, and the WHERE reuses `whereToMikroFilter` (the same
 //             lowering every mikro find uses) rather than growing a second
 //             predicate→SQL renderer.
 //
@@ -275,7 +274,7 @@ export function buildQueryProjectionsFile(
   // PROJECTION source reads the SOURCE projection's folded `<Proj>Row` read-model
   // table (named `schema.<stem(plural(source))>`, exactly as the folded
   // projection emitter in projection-builder.ts creates it).
-  // `lowerToDrizzleSymbols` takes the BARE table name and prepends `schema.` on
+  // `lowerToDrizzle` takes the BARE table name and prepends `schema.` on
   // the column refs itself.
   const rawReads = new Map<string, { table: string; where?: string }>();
   for (const p of projections) {
@@ -283,7 +282,7 @@ export function buildQueryProjectionsFile(
     const tableBare = tsTableConst(p.query.source);
     let where: string | undefined;
     if (p.query.filter) {
-      const lowered = lowerToDrizzleSymbols(p.query.filter, tableBare, ctx);
+      const lowered = lowerToDrizzle(p.query.filter, tableBare, ctx);
       if (!lowered) throw new Error(unloweredWhere(p.name));
       where = lowered.expr;
     }
@@ -324,7 +323,7 @@ export function buildQueryProjectionsFile(
     // as on the repository arm.  All of it is the source's generated scope
     // helper (`db/read-scopes.ts`), called with the read's `ignoring` clause.
     if (p.query.filter) {
-      const lowered = lowerToDrizzleSymbols(p.query.filter, table, ctx);
+      const lowered = lowerToDrizzle(p.query.filter, table, ctx);
       if (!lowered) throw new Error(unloweredWhere(p.name));
       parts.push(lowered.expr);
     }
@@ -337,7 +336,7 @@ export function buildQueryProjectionsFile(
     aggWheres.set(p.name, parts.length > 1 ? `${TS.and}(${parts.join(", ")})` : parts[0]);
   }
   // MikroORM WHERE lowering for the same direct-table shapes: a FilterQuery
-  // object built by the shared `mikroFilterSymbols` (the lowering every mikro
+  // object built by the shared `whereToMikroFilter` (the lowering every mikro
   // find already uses), keyed per projection.  Only the projection's OWN filter
   // is spelled here: the source aggregate's read scope (its capability filters,
   // tenancy and — for a TPH source — the discriminator and the subtypes' guarded
@@ -1565,7 +1564,7 @@ function storedValues(
     if (!reads.has(f.name)) return [];
     const nullable = readModel && f.name !== key && !absent(f);
     if (!nullable && !storedUnlikeDomain(f.type, ctx)) return [];
-    const value = hydrateFieldExpr(f, "r", ctx, nullable, domainTypeRef);
+    const value = hydrateFieldExpr(f, "r", ctx, nullable);
     if (!nullable) return [`${f.name}: ${value}`];
     const leaves = absenceProbe(f.name, f.type, ctx).map((l) => l.prop);
     const unset = (leaves.length > 0 ? leaves : [f.name]).map((c) => `r.${c} == null`);
@@ -1696,7 +1695,7 @@ function mikroFilterFor(filter: ExprIR, p: ProjectionIR, ctx: EnrichedBoundedCon
   // `this.<refColl>.contains(x)` membership can name its join table — the same
   // handle the repository finds pass.  A raw-table source (`from <Workflow>` /
   // `from <Projection>`) carries none, and cannot express the shape anyway.
-  return mikroFilterSymbols(
+  return whereToMikroFilter(
     filter,
     undefined,
     projectionSourceAggregate(p, ctx)?.associations ?? [],
@@ -1756,7 +1755,7 @@ function projectionBypass(p: ProjectionIR): FilterBypass {
 function scopeCallFor(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string | null {
   const agg = projectionSourceAggregate(p, ctx);
   if (!agg) return null;
-  return drizzleScopeCallSymbol(agg, ctx, { ignoring: projectionBypass(p) });
+  return drizzleScopeCall(agg, ctx, { ignoring: projectionBypass(p) });
 }
 
 /** The SQL aggregate expression for one `select`, aliased column-qualified so it

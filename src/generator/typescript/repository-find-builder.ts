@@ -42,7 +42,6 @@ import { joinColumnName, joinTableConstName } from "./emit.js";
 import { storedRowType } from "./marked-rows.js";
 import { CONN, inWork, OWN_CALLER, onWork, WORK_USER } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
-import { renderTsType } from "./render-expr.js";
 import { associationMapLines, associationsOf } from "./repository-associations-builder.js";
 import {
   hydrateEntityExpr,
@@ -105,6 +104,8 @@ export {
   repoTableName,
 } from "./repository-find-predicate.js";
 
+import { domainClassType, renderModuleType } from "./render-module-expr.js";
+
 // ---------------------------------------------------------------------------
 // Reified criteria (Hono).  A `retrieval`/`find` whose `where` is exactly a
 // named criterion consumes a module-level predicate function — the functional
@@ -132,7 +133,7 @@ export function renderCriterionFn(
 ): string {
   const { expr, asksCaller } = criterionPredicate(c, tableName, ctx);
   const params = [
-    ...c.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`),
+    ...c.params.map((p) => `${N.binding(p.name)}: ${renderModuleType(p.type)}`),
     ...(asksCaller ? [`__caller: Parameters<typeof ${T.userOf}>[0]`] : []),
   ].join(", ");
   return `const ${criterionFnName(c.name)} = (${params}) => ${expr};`;
@@ -175,7 +176,7 @@ export function kindPredicate(agg: EnrichedAggregateIR, ctx: BoundedContextIR): 
 
 /** Combine an id/param filter with the optional `kind` predicate. */
 export function withKind(filter: string, kindPred: string | null): string {
-  return kindPred ? `and(${filter}, ${kindPred})` : filter;
+  return kindPred ? `${T.and}(${filter}, ${kindPred})` : filter;
 }
 
 /** `agg`'s `contains` children paired with their resolved entity part,
@@ -202,7 +203,7 @@ function bulkLoadContainmentLines(
 ): string[] {
   return eagerContains.flatMap(({ c, part }) => {
     const childTable = tsTableConst(part.name);
-    const head = `    const ${c.name}Rows = await ${CONN}.select().from(schema.${childTable}).where(inArray(schema.${childTable}.parentId, ${ids}));`;
+    const head = `    const ${c.name}Rows = await ${CONN}.select().from(${T.schema}.${childTable}).where(${T.inArray}(${T.schema}.${childTable}.parentId, ${ids}));`;
     // Load this part's OWN nested containments first (keyed by its row ids) so
     // the hydrate below can reference their `<name>ByParent` maps.  Empty for a
     // leaf part → byte-identical single-level output.
@@ -211,7 +212,7 @@ function bulkLoadContainmentLines(
       return [
         head,
         ...nested,
-        `    const ${c.name}ByParent = new Map<string, ${part.name}[]>();`,
+        `    const ${c.name}ByParent = new Map<string, ${domainClassType(agg, part)}[]>();`,
         `    for (const r of ${c.name}Rows) {`,
         `      const list = ${c.name}ByParent.get(r.parentId) ?? [];`,
         `      list.push(${hydrateEntityExpr(part, "r", agg, ctx)});`,
@@ -225,7 +226,7 @@ function bulkLoadContainmentLines(
     return [
       head,
       ...nested,
-      `    const ${c.name}ByParent = new Map<string, ${part.name}>();`,
+      `    const ${c.name}ByParent = new Map<string, ${domainClassType(agg, part)}>();`,
       `    for (const r of ${c.name}Rows) {`,
       `      if (${c.name}ByParent.has(r.parentId)) continue;`,
       `      ${c.name}ByParent.set(r.parentId, ${hydrateEntityExpr(part, "r", agg, ctx)});`,
@@ -257,7 +258,7 @@ function nestedContainLoads(
       const ncTable = tsTableConst(ncPart.name);
       const rowsLocal = `${nc.name}Rows`;
       const out = [
-        `${indent}const ${rowsLocal} = await ${dbExpr}.select().from(schema.${ncTable}).where(inArray(schema.${ncTable}.parentId, ${rowsVar}.map((r) => r.id)));`,
+        `${indent}const ${rowsLocal} = await ${dbExpr}.select().from(${T.schema}.${ncTable}).where(${T.inArray}(${T.schema}.${ncTable}.parentId, ${rowsVar}.map((r) => r.id)));`,
         // Recurse deeper before grouping THIS level.
         ...nestedContainLoads(ncPart, rowsLocal, dbExpr, indent, agg, ctx),
       ];
@@ -300,7 +301,7 @@ function partValueCollectionLoads(
     const map = partValueCollectionMap(part, field);
     const rows = `${vc.tableConst}Rows`;
     return [
-      `${indent}const ${rows} = await ${dbExpr}.select().from(schema.${vc.tableConst}).where(inArray(schema.${vc.tableConst}.parentId, ${rowsVar}.map((r) => r.id))).orderBy(schema.${vc.tableConst}.ordinal);`,
+      `${indent}const ${rows} = await ${dbExpr}.select().from(${T.schema}.${vc.tableConst}).where(${T.inArray}(${T.schema}.${vc.tableConst}.parentId, ${rowsVar}.map((r) => r.id))).orderBy(${T.schema}.${vc.tableConst}.ordinal);`,
       `${indent}const ${map} = new Map<string, ${vc.voName}[]>();`,
       `${indent}for (const r of ${rows}) {`,
       `${indent}  const list = ${map}.get(r.parentId) ?? [];`,
@@ -316,7 +317,7 @@ function partValueCollectionLoads(
  *  <field>` the root `_create` references by shorthand. */
 function valueCollectionLoadLinesById(agg: EnrichedAggregateIR, ctx: BoundedContextIR): string[] {
   return valueCollectionsFor(agg).flatMap((vc) => [
-    `      const ${vc.fieldName}Rows = await tx.select().from(schema.${vc.tableConst}).where(eq(schema.${vc.tableConst}.parentId, id)).orderBy(schema.${vc.tableConst}.ordinal);`,
+    `      const ${vc.fieldName}Rows = await tx.select().from(${T.schema}.${vc.tableConst}).where(${T.eq}(${T.schema}.${vc.tableConst}.parentId, id)).orderBy(${T.schema}.${vc.tableConst}.ordinal);`,
     `      const ${vc.fieldName} = ${vc.fieldName}Rows.map((r) => ${valueCollectionElementExpr(vc, "r", ctx)});`,
   ]);
 }
@@ -329,7 +330,7 @@ function bulkLoadValueCollectionLines(
   ids = "rootIds",
 ): string[] {
   return valueCollectionsFor(agg).flatMap((vc) => [
-    `    const ${vc.fieldName}Rows = await ${CONN}.select().from(schema.${vc.tableConst}).where(inArray(schema.${vc.tableConst}.parentId, ${ids})).orderBy(schema.${vc.tableConst}.ordinal);`,
+    `    const ${vc.fieldName}Rows = await ${CONN}.select().from(${T.schema}.${vc.tableConst}).where(${T.inArray}(${T.schema}.${vc.tableConst}.parentId, ${ids})).orderBy(${T.schema}.${vc.tableConst}.ordinal);`,
     `    const ${vc.fieldName}ByParent = new Map<string, ${vc.voName}[]>();`,
     `    for (const r of ${vc.fieldName}Rows) {`,
     `      const list = ${vc.fieldName}ByParent.get(r.parentId) ?? [];`,
@@ -356,7 +357,7 @@ export function findManyByIdsMethod(
 ): string {
   const tableName = repoTableName(agg, ctx);
   // Compose the capability filter onto the TPH-aware id/kind base.
-  const rootWhere = combinePredicate(`inArray(schema.${tableName}.id, ids)`, filterPred);
+  const rootWhere = combinePredicate(`${T.inArray}(${T.schema}.${tableName}.id, ids)`, filterPred);
   // Bulk-load every containment (collections + singulars) into per-
   // parent maps; mirrors the array-return path of findQueryMethod.
   const eagerContains = eagerContainsOf(agg);
@@ -368,7 +369,7 @@ export function findManyByIdsMethod(
     lines(
       `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${storedRowType(agg, ctx)}[]> {`,
       `    if (ids.length === 0) return [];`,
-      `    const rootRows = ${rootRowsOf(`${CONN}.select().from(schema.${tableName}).where(${rootWhere}).orderBy(${drizzleOrderBy(tableName)})`, CONN, actorTenant)};`,
+      `    const rootRows = ${rootRowsOf(`${CONN}.select().from(${T.schema}.${tableName}).where(${rootWhere}).orderBy(${drizzleOrderBy(tableName)})`, CONN, actorTenant)};`,
       `    if (rootRows.length === 0) return [];`,
       needsIdsLocal && `    const rootIds = rootRows.map((r) => r.id);`,
       ...bulkLoadContainmentLines(eagerContains, agg, ctx),
@@ -425,7 +426,7 @@ function txCallbackBody(
   actorTenant?: string,
 ): string[] {
   const tableName = repoTableName(agg, ctx);
-  const rootWhere = combinePredicate(`eq(schema.${tableName}.id, id)`, filterPred);
+  const rootWhere = combinePredicate(`${T.eq}(${T.schema}.${tableName}.id, id)`, filterPred);
   // Eager-load each `contains` child (collection or singular).
   const childLoads = agg.contains.flatMap((c): string[] => {
     const part = agg.parts.find((p) => p.name === c.partName);
@@ -437,13 +438,13 @@ function txCallbackBody(
     const nested = nestedContainLoads(part, `${c.name}Rows`, "tx", "      ", agg, ctx);
     if (c.collection) {
       return [
-        `      const ${c.name}Rows = await tx.select().from(schema.${childTable}).where(eq(schema.${childTable}.parentId, id));`,
+        `      const ${c.name}Rows = await tx.select().from(${T.schema}.${childTable}).where(${T.eq}(${T.schema}.${childTable}.parentId, id));`,
         ...nested,
         `      const ${c.name} = ${c.name}Rows.map((r) => ${hydrateEntityExpr(part, "r", agg, ctx)});`,
       ];
     }
     return [
-      `      const ${c.name}Rows = await tx.select().from(schema.${childTable}).where(eq(schema.${childTable}.parentId, id)).limit(1);`,
+      `      const ${c.name}Rows = await tx.select().from(${T.schema}.${childTable}).where(${T.eq}(${T.schema}.${childTable}.parentId, id)).limit(1);`,
       ...nested,
       `      const ${c.name} = ${c.name}Rows.length > 0 ? ${hydrateEntityExpr(part, `${c.name}Rows[0]!`, agg, ctx)} : null;`,
     ];
@@ -454,12 +455,12 @@ function txCallbackBody(
     const ownerCol = joinColumnName(assoc.ownerFk);
     const targetCol = joinColumnName(assoc.targetFk);
     return [
-      `      const ${assoc.fieldName}Rows = await tx.select({ id: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${ownerCol}, id)).orderBy(schema.${joinConst}.${targetCol});`,
+      `      const ${assoc.fieldName}Rows = await tx.select({ id: ${T.schema}.${joinConst}.${targetCol} }).from(${T.schema}.${joinConst}).where(${T.eq}(${T.schema}.${joinConst}.${ownerCol}, id)).orderBy(${T.schema}.${joinConst}.${targetCol});`,
       `      const ${assoc.fieldName} = ${assoc.fieldName}Rows.map((r) => ${T.Ids}.${assoc.targetAgg}Id(r.id));`,
     ];
   });
   return [
-    `      const rootRows = ${rootRowsOf(`tx.select().from(schema.${tableName}).where(${rootWhere})`, "tx", actorTenant)};`,
+    `      const rootRows = ${rootRowsOf(`tx.select().from(${T.schema}.${tableName}).where(${rootWhere})`, "tx", actorTenant)};`,
     `      if (rootRows.length === 0) {`,
     `        ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: false`)}`,
     `        return null;`,
@@ -490,7 +491,7 @@ export function findQueryMethod(
   // Drizzle predicate reads from.  Hono routes / workflow handlers
   // thread the user from `c.get("currentUser")` into the call.
   const usesUser = findUsesCurrentUser(find);
-  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
+  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderModuleType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
   // An `ignoring <Cap>` / `ignoring *` on this find drops the named
   // capability filters from its `where` conjunction (other finds keep them).
@@ -567,16 +568,16 @@ export function findQueryMethod(
           ? [
               // An unwhitelisted `sort` (the route's `""` default) takes the
               // read's declared order (`defaultSortOrder`).
-              `    const ${L.orderBy} = Object.hasOwn(${L.sortColumns}, sort) ? [dir === "desc" ? desc(${L.sortColumns}[sort]!) : asc(${L.sortColumns}[sort]!), ${drizzleClientSortTieBreak(tableName)}] : [${declaredOrder}];`,
+              `    const ${L.orderBy} = Object.hasOwn(${L.sortColumns}, sort) ? [dir === "desc" ? ${T.desc}(${L.sortColumns}[sort]!) : ${T.asc}(${L.sortColumns}[sort]!), ${drizzleClientSortTieBreak(tableName)}] : [${declaredOrder}];`,
             ]
           : [
-              `    const ${L.sortColumn} = Object.hasOwn(${L.sortColumns}, sort) ? ${L.sortColumns}[sort]! : schema.${tableName}.id;`,
-              `    const ${L.orderBy} = dir === "desc" ? desc(${L.sortColumn}) : asc(${L.sortColumn});`,
+              `    const ${L.sortColumn} = Object.hasOwn(${L.sortColumns}, sort) ? ${L.sortColumns}[sort]! : ${T.schema}.${tableName}.id;`,
+              `    const ${L.orderBy} = dir === "desc" ? ${T.desc}(${L.sortColumn}) : ${T.asc}(${L.sortColumn});`,
             ]),
-        `    const ${L.countRows} = await ${CONN}.select({ value: count() }).from(schema.${tableName})${whereClause};`,
+        `    const ${L.countRows} = await ${CONN}.select({ value: ${T.count}() }).from(${T.schema}.${tableName})${whereClause};`,
         `    const ${L.total} = Number(${L.countRows}[0]?.value ?? 0);`,
         `    const ${L.totalPages} = pageSize > 0 ? Math.ceil(${L.total} / pageSize) : 0;`,
-        `    const ${L.rootRows} = ${rootRowsOf(`${CONN}.select().from(schema.${tableName})${whereClause}.orderBy(${declaredOrder ? `...${L.orderBy}` : `${L.orderBy}, ${drizzleClientSortTieBreak(tableName)}`}).limit(pageSize).offset(${L.offset})`, CONN, actorTenant)};`,
+        `    const ${L.rootRows} = ${rootRowsOf(`${CONN}.select().from(${T.schema}.${tableName})${whereClause}.orderBy(${declaredOrder ? `...${L.orderBy}` : `${L.orderBy}, ${drizzleClientSortTieBreak(tableName)}`}).limit(pageSize).offset(${L.offset})`, CONN, actorTenant)};`,
         `    if (${L.rootRows}.length === 0) {`,
         `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
         `      return ${pagedEnvelopeLiteral({ ...L, items: "[]" })};`,
@@ -615,7 +616,7 @@ export function findQueryMethod(
     return onWork(
       lines(
         `  async ${find.name}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
-        `    const ${L.rootRows} = ${rootRowsOf(`${CONN}.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)})`, CONN, actorTenant)};`,
+        `    const ${L.rootRows} = ${rootRowsOf(`${CONN}.select().from(${T.schema}.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)})`, CONN, actorTenant)};`,
         `    if (${L.rootRows}.length === 0) {`,
         `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
         `      return [];`,
@@ -658,7 +659,7 @@ export function findQueryMethod(
       optional
         ? `  async ${find.name}(${params}): Promise<${storedRowType(agg, ctx)} | null> {`
         : `  async ${find.name}(${params}): Promise<${storedRowType(agg, ctx)}> {`,
-      `    const ${L.rootRows} = ${rootRowsOf(`${CONN}.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)}).limit(1)`, CONN, actorTenant)};`,
+      `    const ${L.rootRows} = ${rootRowsOf(`${CONN}.select().from(${T.schema}.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)}).limit(1)`, CONN, actorTenant)};`,
       optional
         ? [
             `    if (${L.rootRows}.length === 0) {`,
@@ -734,7 +735,9 @@ export function runMethod(
   const methodName = queryMethodName(ctx, retrieval.name);
   // Retrieval params + an optional call-site page argument.  `page` is
   // never part of the declaration (retrieval.md) — it rides here.
-  const baseParams = retrieval.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
+  const baseParams = retrieval.params.map(
+    (p) => `${N.binding(p.name)}: ${renderModuleType(p.type)}`,
+  );
   // The method's own names — its call-site `page` and every local the body
   // declares — step aside for a same-named retrieval param.
   const L = pagedLocalNames(
@@ -788,7 +791,7 @@ export function runMethod(
       `  async ${methodName}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
       bindsPrincipal && `    const ${L.currentUser} = ${T.userOf}(${OWN_CALLER});`,
       // `page` is optional — apply limit / offset only when supplied.
-      `    let ${L.query} = ${CONN}.select().from(schema.${tableName})${whereClause}${orderByClause}${claim}.$dynamic();`,
+      `    let ${L.query} = ${CONN}.select().from(${T.schema}.${tableName})${whereClause}${orderByClause}${claim}.$dynamic();`,
       `    if (${L.page}?.limit !== undefined) ${L.query} = ${L.query}.limit(${L.page}.limit);`,
       `    if (${L.page}?.offset !== undefined) ${L.query} = ${L.query}.offset(${L.page}.offset);`,
       `    const ${L.rootRows} = ${rootRowsOf(L.query, CONN, actorTenant)};`,

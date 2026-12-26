@@ -32,10 +32,7 @@ import { mikroWorkflowRowClass } from "../../../generator/typescript/emit/mikroo
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { memoryPageLines, storePageLines } from "../../../generator/typescript/list-page.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
-import {
-  domainTypeRef,
-  renderModuleType,
-} from "../../../generator/typescript/render-module-expr.js";
+import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import {
   hydrateFieldExpr,
   storedUnlikeDomain,
@@ -390,9 +387,7 @@ function rowStore(
     ? `await conn.find(${rowClass}, {${scope ? ` ${tenant}: { $in: tenants } ` : ""}})`
     : `await conn.select().from(${table})${scope ? `.where(${T.inArray}(${table}.${tenant}, tenants))` : ""}`;
   // What every read answers for a `row` it found: the state a body computes with.
-  const fromRow = codec
-    .map((f) => `${f.name}: ${hydrateFieldExpr(f, "row", ctx, false, domainTypeRef)}`)
-    .join(", ");
+  const fromRow = codec.map((f) => `${f.name}: ${hydrateFieldExpr(f, "row", ctx)}`).join(", ");
   // The row is narrowed before any spread: asserting the whole literal fails
   // once a value object's leaf columns ride along beside a branded id.
   const found = scope ? "own" : "row";

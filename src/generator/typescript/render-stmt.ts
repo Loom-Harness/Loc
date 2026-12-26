@@ -20,13 +20,8 @@ import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
 import { authModule, obsModule } from "./layout.js";
 import { tsProvSibling } from "./prov-names.js";
-import {
-  ownListOf,
-  renderTsExpr,
-  renderTsExprWithMarks,
-  type TsRenderContext,
-} from "./render-expr.js";
-import { renderModuleType } from "./render-module-expr.js";
+import { ownListOf, renderTsExprWithMarks, type TsRenderContext } from "./render-expr.js";
+import { MODULE_NAMES, renderModuleExpr, renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
 
@@ -210,7 +205,10 @@ export function statementExprMarks(s: StmtIR, chunk: string): ChunkMark[] {
   const exprs = markableExprsOf(s);
   const out: ChunkMark[] = [];
   for (const expr of exprs) {
-    const { text: marked, marks } = renderTsExprWithMarks(expr);
+    const { text: marked, marks } = renderTsExprWithMarks(expr, {
+      ...MODULE_NAMES,
+      thisName: "this",
+    });
     const text = spellMarkers(marked);
     const at = (offset: number): number => spellMarkers(marked.slice(0, offset)).length;
     if (text.length === 0 || marks.length === 0) continue;
@@ -235,7 +233,7 @@ function tsStmtTarget(
   exprCtx?: TsRenderContext,
   auditOwner?: string,
 ): LiveStmtTarget {
-  const rx = (e: ExprIR): string => renderTsExpr(e, exprCtx);
+  const rx = (e: ExprIR): string => renderModuleExpr(e, exprCtx);
   return {
     backendName: "TS",
     // PRESERVED INCONSISTENCY (audit C1): node numbers statement temps by
@@ -518,7 +516,7 @@ function withTrace(
 ): string {
   if (!emitProvenance || !prov) return base;
   const targetLit = JSON.stringify(prov.target);
-  const inputs = collectLeaves(value, renderTsExpr)
+  const inputs = collectLeaves(value, (e) => renderModuleExpr(e))
     .map((l) => `{ path: ${JSON.stringify(l.path)}, value: ${tsLineageValue(l.value, l.type)} }`)
     .join(", ");
   const { tmp, lin } = provTempNames(index);

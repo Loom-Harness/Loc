@@ -46,6 +46,7 @@ import { inWork, raiseLine } from "./open-repository.js";
 import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { ownList } from "./render-expr.js";
+import { domainClassType } from "./render-module-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
   drizzleKindPredicate,
@@ -112,10 +113,10 @@ function valueCollectionSyncLines(
   return valueCollectionRows(owner, ownerExpr, ownerIdExpr, ctx, isPart).flatMap(
     ({ vc, list, items, rowFields }) => [
       "",
-      `${indent}await tx.delete(schema.${vc.tableConst}).where(eq(schema.${vc.tableConst}.parentId, ${ownerIdExpr}));`,
+      `${indent}await tx.delete(${T.schema}.${vc.tableConst}).where(${T.eq}(${T.schema}.${vc.tableConst}.parentId, ${ownerIdExpr}));`,
       `${indent}const ${list} = ${items} ?? [];`,
       `${indent}for (const __batch of ${T.batches}(${list}.map((e, i) => ({ ${rowFields} })))) {`,
-      `${indent}  await tx.insert(schema.${vc.tableConst}).values(__batch);`,
+      `${indent}  await tx.insert(${T.schema}.${vc.tableConst}).values(__batch);`,
       `${indent}}`,
     ],
   );
@@ -164,16 +165,16 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     const body = `${indent}  `;
     return [
       "",
-      `${indent}const existing${cap} = await tx.select({ id: schema.${childTable}.id }).from(schema.${childTable}).where(eq(schema.${childTable}.parentId, ${ownerIdExpr}));`,
+      `${indent}const existing${cap} = await tx.select({ id: ${T.schema}.${childTable}.id }).from(${T.schema}.${childTable}).where(${T.eq}(${T.schema}.${childTable}.parentId, ${ownerIdExpr}));`,
       `${indent}const ${existingIds} = new ${jsGlobal("Set")}(existing${cap}.map((r) => r.id));`,
       `${indent}const ${currentIds} = new ${jsGlobal("Set")}(${itemsRef}.map((e) => e.id as string));`,
       `${indent}const ${removedIds} = [...${existingIds}].filter((id) => !${currentIds}.has(id));`,
       `${indent}if (${removedIds}.length > 0) {`,
-      `${indent}  await tx.delete(schema.${childTable}).where(and(eq(schema.${childTable}.parentId, ${ownerIdExpr}), inArray(schema.${childTable}.id, ${removedIds})));`,
+      `${indent}  await tx.delete(${T.schema}.${childTable}).where(${T.and}(${T.eq}(${T.schema}.${childTable}.parentId, ${ownerIdExpr}), ${T.inArray}(${T.schema}.${childTable}.id, ${removedIds})));`,
       `${indent}}`,
       // Every child in one upsert per batch, then each child's own rows.
       `${indent}for (const __batch of ${T.batches}(${itemsRef}.map((${loopVar}) => (${entityProjection(part, loopVar, ctx, depth > 0 ? ownerIdExpr : undefined)})))) {`,
-      `${body}await tx.insert(schema.${childTable}).values(__batch).onConflictDoUpdate({ target: schema.${childTable}.id, set: ${T.proposed}(schema.${childTable}, __batch[0]!) });`,
+      `${body}await tx.insert(${T.schema}.${childTable}).values(__batch).onConflictDoUpdate({ target: ${T.schema}.${childTable}.id, set: ${T.proposed}(${T.schema}.${childTable}, __batch[0]!) });`,
       `${indent}}`,
       ...perChild(part, { loopVar, existingIds, nth }, itemsRef, indent, depth),
     ];
@@ -233,17 +234,17 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     ];
     return [
       "",
-      `      const ${stored} = await tx.select({ id: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${ownerCol}, aggregate.id));`,
+      `      const ${stored} = await tx.select({ id: ${T.schema}.${joinConst}.${targetCol} }).from(${T.schema}.${joinConst}).where(${T.eq}(${T.schema}.${joinConst}.${ownerCol}, aggregate.id));`,
       `      const ${existingIds} = new ${jsGlobal("Set")}(${stored}.map((r) => r.id));`,
       `      const ${currentIds} = new ${jsGlobal("Set")}(aggregate.${assoc.fieldName}.map((id) => id as string));`,
       `      const ${removedIds} = [...${existingIds}].filter((id) => !${currentIds}.has(id));`,
       `      if (${removedIds}.length > 0) {`,
-      `        await tx.delete(schema.${joinConst}).where(and(eq(schema.${joinConst}.${ownerCol}, aggregate.id), inArray(schema.${joinConst}.${targetCol}, ${removedIds})));`,
+      `        await tx.delete(${T.schema}.${joinConst}).where(${T.and}(${T.eq}(${T.schema}.${joinConst}.${ownerCol}, aggregate.id), ${T.inArray}(${T.schema}.${joinConst}.${targetCol}, ${removedIds})));`,
       `      }`,
       // Only the pairs the table does not hold: an unchanged set writes nothing.
       `      const ${addedIds} = [...${currentIds}].filter((id) => !${existingIds}.has(id));`,
       `      for (const __batch of ${T.batches}(${addedIds}.map((id) => ({ ${ownerCol}: aggregate.id as string, ${targetCol}: id })))) {`,
-      `        await tx.insert(schema.${joinConst}).values(__batch).onConflictDoNothing({ target: [schema.${joinConst}.${ownerCol}, schema.${joinConst}.${targetCol}] });`,
+      `        await tx.insert(${T.schema}.${joinConst}).values(__batch).onConflictDoNothing({ target: [${T.schema}.${joinConst}.${ownerCol}, ${T.schema}.${joinConst}.${targetCol}] });`,
       `      }`,
     ];
   });
@@ -324,10 +325,10 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     return [
       `      const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
       `      if (isNew) {`,
-      `        await tx.insert(schema.${tableName}).values(${insertValues});`,
+      `        await tx.insert(${T.schema}.${tableName}).values(${insertValues});`,
       savedVersionOnInsert("        "),
       `      } else {`,
-      `        const updated = await tx.update(schema.${tableName}).set(${updateSet}).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected)${kindPred ? `, ${kindPred}` : ""})).returning({ id: schema.${tableName}.id });`,
+      `        const updated = await tx.update(${T.schema}.${tableName}).set(${updateSet}).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id), ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected)${kindPred ? `, ${kindPred}` : ""})).returning({ id: ${T.schema}.${tableName}.id });`,
       `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
       savedVersionOnUpdate("        "),
       `      }`,
@@ -339,14 +340,14 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
 
   const insertValues = audited ? stampInsertCall(agg, "rootRow", STAMP) : "rootRow";
   const updateSet = audited ? stampUpdateCall(agg, "rootRow", STAMP) : "rootRow";
-  const byId = `eq(schema.${tableName}.id, aggregate.id)`;
-  const updatedRow = kindPred ? `and(${byId}, ${kindPred})` : byId;
+  const byId = `${T.eq}(${T.schema}.${tableName}.id, aggregate.id)`;
+  const updatedRow = kindPred ? `${T.and}(${byId}, ${kindPred})` : byId;
   return [
     `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
     `      if (isNew) {`,
-    `        await tx.insert(schema.${tableName}).values(${insertValues});`,
+    `        await tx.insert(${T.schema}.${tableName}).values(${insertValues});`,
     `      } else {`,
-    `        const updated = await tx.update(schema.${tableName}).set(${updateSet}).where(${updatedRow}).returning({ id: schema.${tableName}.id });`,
+    `        const updated = await tx.update(${T.schema}.${tableName}).set(${updateSet}).where(${updatedRow}).returning({ id: ${T.schema}.${tableName}.id });`,
     rowGone("        ", "updated.length === 0", agg.name),
     `      }`,
     ...containBlocks,
@@ -485,7 +486,7 @@ function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: s
   return {
     before: onUpdate
       ? [
-          `    const persisted = isNew ? null : ((await this.findById(aggregate.id)) as unknown as ${agg.name} | null);`,
+          `    const persisted = isNew ? null : ((await this.findById(aggregate.id)) as unknown as ${domainClassType(agg)} | null);`,
         ]
       : [],
     inTx: [
@@ -699,10 +700,10 @@ export function projectionObject(
  *  aggregate's (a dead letter another caller already retried) is left alone. */
 function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
   const b = builtinDescriptor(agg.name);
-  const own = `schema.${repoTableName(agg, ctx)}`;
-  const runtime = `schema.${TS_RUNTIME.outboxTable}`;
+  const own = `${T.schema}.${repoTableName(agg, ctx)}`;
+  const runtime = `${T.schema}.${TS_RUNTIME.outboxTable}`;
   const scope = drizzleScopeCall(agg, ctx, { write: true });
-  const where = `and(eq(${own}.id, aggregate.id as string)${scope ? `, ${scope}` : ""})`;
+  const where = `${T.and}(${T.eq}(${own}.id, aggregate.id as string)${scope ? `, ${scope}` : ""})`;
   const arms = b.operations.map((op, i) => {
     const head = `${i === 0 ? "    if" : " else if"} (effect === ${JSON.stringify(op.name)}) {`;
     const stmt =

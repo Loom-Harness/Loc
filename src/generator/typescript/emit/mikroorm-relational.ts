@@ -28,37 +28,33 @@ import type {
 import { findUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
 import { discriminatorValue, tableOwnerName } from "../../../ir/util/inheritance.js";
-import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import { defaultSortOrder, sortableFields } from "../../../ir/util/sortable-fields.js";
-import { isValueCollectionType, valueCollectionsFor } from "../../../ir/util/value-collections.js";
+import { isValueCollectionType } from "../../../ir/util/value-collections.js";
 import { builtinDescriptor, runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
-import { blankTsLiterals } from "../../../util/ts-scan.js";
-import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
 import { mikroInviteGuardLines } from "../invite-guard.js";
-import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { insertAllMember, removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import {
-  admittedTargets,
   type ForeignProbe,
   mikroRefAdmissionLines,
   refAdmissionHelper,
   refPortLines,
 } from "../ref-admission.js";
-import { renderTsType } from "../render-expr.js";
+import { domainClassType, renderModuleType } from "../render-module-expr.js";
 import { deserializeField } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
 import { hydrateEntityExpr } from "../repository-find-hydrate.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
-import { implementedPorts, repoPortImportSlot } from "../repository-port-builder.js";
+import { repositoryHeader } from "../repository-header.js";
+import { implementedPorts } from "../repository-port-builder.js";
 import {
   projectFieldEntries,
   projectionObject,
@@ -74,13 +70,8 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "../saved-version.js";
-import { refsTsSymbol, T, TT } from "../ts-symbols.js";
-import {
-  aggregateIsAudited,
-  stampImportLine,
-  stampInsertCall,
-  stampUpdateCall,
-} from "./audit-stamp.js";
+import { T, TT } from "../ts-symbols.js";
+import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./audit-stamp.js";
 import {
   joinRowClassOf,
   partRowClassOf,
@@ -95,14 +86,12 @@ import {
 } from "./mikroorm-guarded-write.js";
 import { mikroFilterOption } from "./mikroorm-schema-filters.js";
 import {
-  maskUserImport,
   mikroClientSortEntry,
   mikroClientSortTieBreak,
   mikroFindOneOptions,
   mikroOrderBy,
   mikroOrderTerms,
   rowRef,
-  usesRawFragment,
 } from "./mikroorm-shared.js";
 import {
   deleteLines,
@@ -436,7 +425,7 @@ function containMapLoadLines(
     const prow = partRow(part.name);
     const rows = `${c.name}Rows`;
     const map = `${c.name}ByParent`;
-    const elemT = c.collection ? `${part.name}[]` : part.name;
+    const elemT = c.collection ? `${domainClassType(agg, part)}[]` : domainClassType(agg, part);
     // Load this containment's rows, then (for a part with its OWN nested
     // containments) recursively build the child `<nc>ByParent` maps BEFORE the
     // grouping hydrate references them.  Empty for a leaf part → byte-identical
@@ -636,7 +625,7 @@ export function mikroRetrievalMethod(
   reads: RowReads = rowReads(undefined),
 ): string {
   const methodName = queryMethodName(ctx, r.name);
-  const baseParams = r.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
+  const baseParams = r.params.map((p) => `${N.binding(p.name)}: ${renderModuleType(p.type)}`);
   // The method's own names — its call-site `page` and every local the body
   // declares — step aside for a same-named retrieval param.
   const L = pagedLocalNames(
@@ -658,7 +647,7 @@ export function mikroRetrievalMethod(
     ...queryLines(
       [
         `    const ${L.rows} = ${reads.many(L.em, `${L.em}.find(${row}, ${filter}, { limit: ${L.page}?.limit, offset: ${L.page}?.offset${orderBy}${claim}${ignoring ? `, ${ignoring}` : ""} })`)};`,
-        `    requestLog().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${r.name}", rows: ${L.rows}.length });`,
+        `    ${T.requestLog}().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${r.name}", rows: ${L.rows}.length });`,
         ...hydrateTail(L),
       ],
       L.em,
@@ -849,7 +838,7 @@ export function renderMikroRepository(
   ];
 
   const dbg = (find: string, rowsExpr: string) =>
-    `    requestLog().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${find}", rows: ${rowsExpr} });`;
+    `    ${T.requestLog}().debug({ event: "find_executed", aggregate: "${agg.name}", find: "${find}", rows: ${rowsExpr} });`;
 
   const findMethods = [...(repo?.finds ?? []), ...synthProjectionFinds(agg.name, ctx)].map((f) => {
     const name = lowerFirst(f.name);
@@ -864,7 +853,7 @@ export function renderMikroRepository(
     // see).  That mismatch — not any missing accessor — is what
     // `MIKROORM_SUBSET` was really describing when it refused the shape.
     const usesUser = findUsesCurrentUser(f);
-    const baseParams = f.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
+    const baseParams = f.params.map((p) => `${N.binding(p.name)}: ${renderModuleType(p.type)}`);
     const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
     // The aggregate's scope applies by itself (schema filters); this read's
     // `ignoring` clause switches off the named ones.
@@ -1090,7 +1079,7 @@ export function renderMikroRepository(
       ),
     ]),
     versioned && applySavedVersion("    "),
-    `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
+    `    ${T.requestLog}().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     `  }`,
   ];
 
@@ -1102,14 +1091,14 @@ export function renderMikroRepository(
     ...queryLines([
       `    const row = ${reads.one("em", `em.findOne(${row}, { id: id as string })`)};`,
       `    if (row === null) {`,
-      `      requestLog().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: false });`,
+      `      ${T.requestLog}().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: false });`,
       `      return null;`,
       `    }`,
       ...assocInlineLoadLines(agg, "em", "id as string", "    "),
       ...containInlineLoadLines(agg, ctx, "em", "id as string", "    "),
       ...valueCollRowDeclLines(agg, ctx, "row", "    "),
       `    const loaded = ${hydrate("row")};`,
-      `    requestLog().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: true });`,
+      `    ${T.requestLog}().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: true });`,
       `    return loaded;`,
     ]),
     `  }`,
@@ -1152,61 +1141,9 @@ export function renderMikroRepository(
     `}`,
   );
 
-  // Narrow VO/enum imports to the symbols the body actually references
-  // (value when `new <Vo>(` or `<Enum>.<member>`, else type-only) — same
-  // body-scan strategy the drizzle repository builder uses.
-  const bodyScan = blankTsLiterals(body);
-  const candidates = [
-    ...valueObjectPool(ctx).map((v) => v.name),
-    ...enumPool(ctx).map((e) => e.name),
-  ];
-  const referenced = candidates.filter((n) => new RegExp(`\\b${n}\\b`).test(bodyScan));
-  const isValueUsed = (n: string): boolean =>
-    new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(bodyScan);
-  let voImportLine: string | false = false;
-  if (referenced.length > 0) {
-    const anyValue = referenced.some(isValueUsed);
-    voImportLine = anyValue
-      ? `import { ${referenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "${barrel("value-objects")}";`
-      : `import type { ${referenced.join(", ")} } from "${barrel("value-objects")}";`;
-  }
-  const usesDecimal = refsTsSymbol(bodyScan, "Decimal");
-  const usesPrincipal = /\brequireCurrentUser\(/.test(bodyScan);
-  const usesRaw = usesRawFragment(bodyScan);
-
   return (
     lines(
-      "// Auto-generated.  Do not edit by hand.",
-      usesDecimal && `import Decimal from "decimal.js";`,
-      // Domain-side repository PORT this concrete implements (audit S7).
-      repoPortImportSlot(),
-      usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
-      usesRaw && `import { raw } from "@mikro-orm/core";`,
-      maskUserImport(agg, repo),
-      // The aggregate Row + every `Id[]` association's pivot Row entity + each
-      // contained entity part's child Row entity.
-      tsImportSlot(barrel("entities"), {
-        order: [
-          rowClassOf(agg.name),
-          rowClassOf(tableOwnerName(agg, pool)),
-          ...admittedTargets(agg, ctx, foreign).map((t) => rowClassOf(t.name)),
-          ...(agg.associations ?? []).map(joinRowClassOf),
-          ...(agg.parts ?? []).map((p) => partRowClassOf(p.name)),
-          ...[agg, ...(agg.parts ?? [])].flatMap((o) =>
-            valueCollectionsFor(o).map(valueCollectionRowClassOf),
-          ),
-        ],
-      }),
-      // Persist-time audit stamping helper — pulled in only when this
-      // aggregate's `save()` stamps (audited).  Stamps the audit columns from
-      // the ambient request principal at the upsert (db/audit-stamp.ts).
-      audited && stampImportLine(agg, { update: true }),
-      // The aggregate root + its contained entity parts (same domain module).
-      `import { ${[agg.name, ...(agg.parts ?? []).map((p) => p.name)].join(", ")} } from "${aggregateModule(agg.name)}";`,
-      voImportLine,
-      `import * as Ids from "${barrel("ids")}";`,
-      tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-      `import { requestLog } from "${obsModule("als")}";`,
+      ...repositoryHeader(agg),
       "",
       // The refusal a reference-admission probe miss throws (ref-admission.ts).
       ...refAdmissionHelper(agg, ctx, foreign),
@@ -1248,7 +1185,7 @@ function mikroBuiltinSaveLines(
     ...queryLines([
       ...arms.flat(),
       `    }`,
-      `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
+      `    ${T.requestLog}().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     ]),
     `  }`,
   ];

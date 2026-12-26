@@ -390,7 +390,7 @@ export function emitWorkflowStreamSerializers(ctx: EnrichedBoundedContextIR): st
     for (const n of foldedEventNames(wf)) folded.add(n);
   if (folded.size === 0) return [];
   const events: EventIR[] = ctx.events.filter((e) => folded.has(e.name));
-  return [eventToDataFn(events, ctx), "", rowToEventFn(events, ctx, domainTypeRef)];
+  return [eventToDataFn(events, ctx), "", rowToEventFn(events, ctx)];
 }
 
 /** Helper names the ES handler emitter (workflow-builder.ts) references. */

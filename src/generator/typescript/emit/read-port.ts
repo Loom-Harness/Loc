@@ -32,7 +32,7 @@ import { barrel, contextModules, repositoryModule } from "../layout.js";
 import { openRepository } from "../open-repository.js";
 import { concreteName } from "../read-record.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
-import { drizzleOp, drizzleScopeCallSymbol, repoTableName } from "../repository-find-predicate.js";
+import { drizzleOp, drizzleScopeCall, repoTableName } from "../repository-find-predicate.js";
 import { T, TT } from "../ts-symbols.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 
@@ -195,7 +195,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
         `    return (await em.count(${rowClass(agg.name)}, { id: { $in: [...wanted] } }${a.existsOnly ? ", { filters: false }" : ""})) === wanted.size;`,
       ];
     const table = `${T.schema}.${repoTableName(agg, e.ctx)}`;
-    const scope = a.existsOnly ? undefined : drizzleScopeCallSymbol(agg, e.ctx);
+    const scope = a.existsOnly ? undefined : drizzleScopeCall(agg, e.ctx);
     const among = `${drizzleOp("inArray")}(${table}.id, [...wanted])`;
     return [
       `    const found = await ${handleOf(e)}.select({ id: ${table}.id }).from(${table}).where(${scope ? `${T.and}(${among}, ${scope})` : among});`,

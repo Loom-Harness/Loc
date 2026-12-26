@@ -2,7 +2,7 @@ import type { BoundedContextIR, ExprIR, TypeIR } from "../../ir/types/loom-ir.js
 import { ref } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { readOnlyRow } from "./gates-builder.js";
-import { barrel, resourceClientModule, resourceModule } from "./layout.js";
+import { aggregateModule, barrel, resourceClientModule, resourceModule } from "./layout.js";
 import { renderTsExpr, renderTsType, type TsRenderContext } from "./render-expr.js";
 
 /** The module that declares a value object or an enum. */
@@ -19,6 +19,14 @@ export const domainTypeRef = (type: string, home: DomainTypeHome = inBarrel): st
 
 /** A reference to the namespace of a domain service of the hosted context. */
 const domainServiceRef = (service: string): string => ref(tsNamed(barrel("services"), service));
+
+/** A reference to the class of `agg`, or of its part `part`. */
+export const domainClass = (agg: { name: string }, part: { name: string } = agg): string =>
+  ref(tsNamed(aggregateModule(agg.name), part.name));
+
+/** The same in a type position. */
+export const domainClassType = (agg: { name: string }, part: { name: string } = agg): string =>
+  refType(tsNamed(aggregateModule(agg.name), part.name));
 
 /** What `renderTsExpr` spells its domain types with, for a module that takes
  *  them from `home`. */

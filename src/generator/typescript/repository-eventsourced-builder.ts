@@ -12,18 +12,14 @@ import type {
   FindIR,
   RepositoryIR,
 } from "../../ir/types/loom-ir.js";
-import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
+import { findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
-import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lines } from "../../util/code-builder.js";
-import { blankTsLiterals } from "../../util/ts-scan.js";
-import { tsImportSlot } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
-import { stampImportLine, stampInsertCall } from "./emit/audit-stamp.js";
+import { stampInsertCall } from "./emit/audit-stamp.js";
 import { drizzleEventStreamMethod, eventStreamMasked, recordsEvents } from "./event-stream-read.js";
 import { eventLogRunMethods } from "./in-memory-run.js";
-import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { markLoaded, removeMethod, saveOpening, storedRowType } from "./marked-rows.js";
 import {
   inWork,
@@ -33,7 +29,7 @@ import {
   WORK_USER,
   workMember,
 } from "./open-repository.js";
-import { renderTsExpr, renderTsType } from "./render-expr.js";
+import { domainClass, renderModuleExpr, renderModuleType } from "./render-module-expr.js";
 import {
   blobGetByIdLines,
   deserializeField,
@@ -50,8 +46,8 @@ import {
   drizzleStreamScopeCall,
   drizzleStreamScopeRef,
 } from "./repository-find-predicate.js";
-import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { implementedPorts, repoPortImportSlot } from "./repository-port-builder.js";
+import { repositoryHeader } from "./repository-header.js";
+import { implementedPorts } from "./repository-port-builder.js";
 import { STAMP } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { bindCaller, streamFindRows, streamRowFilter } from "./stream-row-filter.js";
@@ -98,10 +94,6 @@ export function buildEventSourcedRepositoryFile(
   // aggregate's stream is the subset tagged `stream_type = "<Agg>"`.
   const table = `${N.stem(ctx.name)}Events`;
   const streamType = agg.name;
-  // `toWireMasked(root, currentUser: User | null)` NAMES `User` — the mask is
-  // a second reason this file needs the import, as on the relational builder.
-  const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggregateWireMasked(agg);
-
   // Every event type that can appear in this aggregate's stream — the
   // events its appliers fold.  Looked up in the context for field types.
   const streamEvents: EventIR[] = (agg.appliers ?? [])
@@ -121,7 +113,7 @@ export function buildEventSourcedRepositoryFile(
   const headGuard: string[] = destroys
     ? [
         `          if (aggregate._streamVersion > 0) {`,
-        `            const head = await tx.select({ version: schema.${table}.version }).from(schema.${table}).where(and(eq(schema.${table}.streamType, "${streamType}"), eq(schema.${table}.streamId, aggregate.id as string), eq(schema.${table}.version, aggregate._streamVersion))).for("update");`,
+        `            const head = await tx.select({ version: ${T.schema}.${table}.version }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.streamType, "${streamType}"), ${T.eq}(${T.schema}.${table}.streamId, aggregate.id as string), ${T.eq}(${T.schema}.${table}.version, aggregate._streamVersion))).for("update");`,
         `            if (head.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
         `          }`,
       ]
@@ -164,14 +156,14 @@ export function buildEventSourcedRepositoryFile(
     ...bindCaller(rowFilter, WORK_USER),
     `    const rows = await this.#query((__conn) => __conn`,
     `      .select()`,
-    `      .from(schema.${table})`,
-    `      .where(and(eq(schema.${table}.streamType, "${streamType}"), eq(schema.${table}.streamId, id as string)${scoped ? `, ${streamScope}` : ""}))`,
-    `      .orderBy(schema.${table}.version));`,
+    `      .from(${T.schema}.${table})`,
+    `      .where(${T.and}(${T.eq}(${T.schema}.${table}.streamType, "${streamType}"), ${T.eq}(${T.schema}.${table}.streamId, id as string)${scoped ? `, ${streamScope}` : ""}))`,
+    `      .orderBy(${T.schema}.${table}.version));`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: rows.length > 0`)}`,
     `    if (rows.length === 0) return null;`,
     ...(tenancy
       ? [
-          `    const inst = ${agg.name}._fromEvents(`,
+          `    const inst = ${domainClass(agg)}._fromEvents(`,
           `      id,`,
           `      rows.map((r) => rowToEvent({ type: r.type, data: r.data })),`,
           `    );`,
@@ -179,7 +171,7 @@ export function buildEventSourcedRepositoryFile(
           `    return ${rowFilter ? `${rowFilter} ? (${markLoaded(agg, ctx, "inst")}) : null` : markLoaded(agg, ctx, "inst")};`,
         ]
       : [
-          `    ${rowFilter ? "const inst =" : "return"} ${agg.name}._fromEvents(`,
+          `    ${rowFilter ? "const inst =" : "return"} ${domainClass(agg)}._fromEvents(`,
           `      id,`,
           `      rows.map((r) => rowToEvent({ type: r.type, data: r.data })),`,
           `    ${markLoaded(agg, ctx, ")")};`,
@@ -204,12 +196,12 @@ export function buildEventSourcedRepositoryFile(
     ...(destroys
       ? [
           `  async delete(id: ${idVar}): Promise<void> {`,
-          `    const stream = and(eq(schema.${table}.streamType, "${streamType}"), eq(schema.${table}.streamId, id as string));`,
+          `    const stream = ${T.and}(${T.eq}(${T.schema}.${table}.streamType, "${streamType}"), ${T.eq}(${T.schema}.${table}.streamId, id as string));`,
           // Two statements: the second reads afresh, so it also removes what an
           // append the lock waited for has added.
           ...inWork(DB, "    ", "", [
-            `        await tx.select({ version: schema.${table}.version }).from(schema.${table}).where(stream).for("update");`,
-            `        await tx.delete(schema.${table}).where(stream);`,
+            `        await tx.select({ version: ${T.schema}.${table}.version }).from(${T.schema}.${table}).where(stream).for("update");`,
+            `        await tx.delete(${T.schema}.${table}).where(stream);`,
           ]),
           `  }`,
           "",
@@ -268,7 +260,7 @@ export function buildEventSourcedRepositoryFile(
       [
         ...headGuard,
         `          try {`,
-        `            await tx.insert(schema.${table}).values(rows);`,
+        `            await tx.insert(${T.schema}.${table}).values(rows);`,
         `          } catch (err) {`,
         `            if (err && typeof err === "object" && ((err as { code?: string }).code ?? (err as { cause?: { code?: string } }).cause?.code) === "23505") {`,
         `              throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
@@ -293,17 +285,17 @@ export function buildEventSourcedRepositoryFile(
           `  private async _loadAll(${scoped ? `scope: ReturnType<typeof ${drizzleStreamScopeRef(agg)}> | null = ${streamScope} ?? null` : ""}): Promise<${storedRowType(agg, ctx)}[]> {`,
           `    const rows = await this.#query((__conn) => __conn`,
           `      .select()`,
-          `      .from(schema.${table})`,
-          `      .where(and(eq(schema.${table}.streamType, "${streamType}")${scoped ? ", scope ?? undefined" : ""}))`,
-          `      .orderBy(schema.${table}.streamId, schema.${table}.version));`,
-          `    const byStream = new Map<string, { meta: ${tenantMetaType(tenancy.metadata)}; events: Events.DomainEvent[] }>();`,
+          `      .from(${T.schema}.${table})`,
+          `      .where(${T.and}(${T.eq}(${T.schema}.${table}.streamType, "${streamType}")${scoped ? ", scope ?? undefined" : ""}))`,
+          `      .orderBy(${T.schema}.${table}.streamId, ${T.schema}.${table}.version));`,
+          `    const byStream = new Map<string, { meta: ${tenantMetaType(tenancy.metadata)}; events: ${TT.Events}.DomainEvent[] }>();`,
           `    for (const r of rows) {`,
           `      const stream = byStream.get(r.streamId) ?? { meta: ${metaOf("r")}, events: [] };`,
           `      stream.events.push(rowToEvent({ type: r.type, data: r.data }));`,
           `      byStream.set(r.streamId, stream);`,
           `    }`,
           `    return [...byStream.entries()].map(([id, stream]) => {`,
-          `      const inst = ${agg.name}._fromEvents(${idVar}(id), stream.events);`,
+          `      const inst = ${domainClass(agg)}._fromEvents(${idVar}(id), stream.events);`,
           `      inst._adoptStreamTenant(stream.meta);`,
           `      return ${markLoaded(agg, ctx, "inst")};`,
           `    });`,
@@ -313,16 +305,16 @@ export function buildEventSourcedRepositoryFile(
           `  private async _loadAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
           `    const rows = await this.#query((__conn) => __conn`,
           `      .select()`,
-          `      .from(schema.${table})`,
-          `      .where(eq(schema.${table}.streamType, "${streamType}"))`,
-          `      .orderBy(schema.${table}.streamId, schema.${table}.version));`,
-          `    const byStream = new Map<string, Events.DomainEvent[]>();`,
+          `      .from(${T.schema}.${table})`,
+          `      .where(${T.eq}(${T.schema}.${table}.streamType, "${streamType}"))`,
+          `      .orderBy(${T.schema}.${table}.streamId, ${T.schema}.${table}.version));`,
+          `    const byStream = new Map<string, ${TT.Events}.DomainEvent[]>();`,
           `    for (const r of rows) {`,
           `      const list = byStream.get(r.streamId) ?? [];`,
           `      list.push(rowToEvent({ type: r.type, data: r.data }));`,
           `      byStream.set(r.streamId, list);`,
           `    }`,
-          `    return [...byStream.entries()].map(([id, evs]) => ${markLoaded(agg, ctx, `${agg.name}._fromEvents(${idVar}(id), evs)`)});`,
+          `    return [...byStream.entries()].map(([id, evs]) => ${markLoaded(agg, ctx, `${domainClass(agg)}._fromEvents(${idVar}(id), evs)`)});`,
           `  }`,
         ]),
     "",
@@ -357,47 +349,10 @@ export function buildEventSourcedRepositoryFile(
       .join(""),
   );
 
-  // Import narrowing — mirror buildRepositoryFile / the document builder so
-  // the header stays free of dead names (generated-code Biome gate).
-  const bodyScan = blankTsLiterals(bodyStr);
-  // The stream (de)serialisers spell the event fields' types too, so those
-  // types count as references alongside the aggregate's own fields.
-  const eventFieldTypes = streamEvents.flatMap((e) => e.fields.map((f) => f.type));
-  const voOrEnumImports = [
-    ...collectValueObjects(agg, ctx, eventFieldTypes),
-    ...collectEnums(agg, ctx, eventFieldTypes),
-  ];
-  const isValueUsed = (n: string): boolean =>
-    new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(bodyScan);
-  const voOrEnumReferenced = voOrEnumImports.filter((n) => new RegExp(`\\b${n}\\b`).test(bodyScan));
-  let voOrEnumImportLine: string | false = false;
-  if (voOrEnumReferenced.length > 0) {
-    const anyValue = voOrEnumReferenced.some(isValueUsed);
-    voOrEnumImportLine = anyValue
-      ? `import { ${voOrEnumReferenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "${barrel("value-objects")}";`
-      : `import type { ${voOrEnumReferenced.join(", ")} } from "${barrel("value-objects")}";`;
-  }
-  // `toWire` types its containment callbacks with the part classes.
-  const domainImports = [agg.name, ...(agg.parts ?? []).map((p) => p.name)].join(", ");
-
   return lines(
-    "// Auto-generated.  Do not edit by hand.",
-    aggregateUsesMoneyDeep(agg, valueObjectPool(ctx)) && `import Decimal from "decimal.js";`,
-    // Domain-side repository PORT this concrete implements (audit S7).
-    repoPortImportSlot(),
-    `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
-    `import { and, eq } from "drizzle-orm";`,
-    tenancy && stampImportLine(agg, { update: false }),
-    `import * as schema from "${barrel("schema")}";`,
-    (repoUsesUser || streamMasked) && tsImportSlot(authModule("user-types")),
-    `import { ${domainImports} } from "${aggregateModule(agg.name)}";`,
-    voOrEnumImportLine,
-    `import * as Ids from "${barrel("ids")}";`,
-    `import type * as Events from "${barrel("events")}";`,
-    tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    `import { requestLog } from "${obsModule("als")}";`,
+    ...repositoryHeader(agg),
     "",
-    `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
+    `type ${DB} = ${TT.NodePgDatabase}<typeof ${T.schema}>;`,
     "",
     bodyStr,
     "",
@@ -431,7 +386,7 @@ function eventSourcedFindMethod(
 ): string {
   const load = `await this._loadAll(${scope === undefined ? "" : streamLoadArg(agg, ctx, scope)})`;
   const usesUser = findUsesCurrentUser(find);
-  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
+  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderModuleType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
   const pred = findPredicate(agg, find, ctx);
   const { bind, all } = streamFindRows(agg, ctx, find, WORK_USER);
@@ -497,20 +452,15 @@ export function eventToDataFn(events: EventIR[], ctx: EnrichedBoundedContextIR):
   );
 }
 
-export function rowToEventFn(
-  events: EventIR[],
-  ctx: EnrichedBoundedContextIR,
-  /** How a value object's class, or an enum, is written where the read lands. */
-  typeName: (name: string) => string = (name) => name,
-): string {
+export function rowToEventFn(events: EventIR[], ctx: EnrichedBoundedContextIR): string {
   const arms = events.flatMap((e) => {
     const entries = [
       `type: ${JSON.stringify(e.name)}`,
       ...e.fields.map((f) => {
-        const read = deserializeField(f.type, `d.${f.name}`, ctx, typeName);
+        const read = deserializeField(f.type, `d.${f.name}`, ctx);
         // A payload logged before the field existed reads its default.
         return f.default
-          ? `${f.name}: d.${f.name} === undefined ? ${renderTsExpr(f.default, { thisName: "this", typeName })} : ${read}`
+          ? `${f.name}: d.${f.name} === undefined ? ${renderModuleExpr(f.default, { thisName: "this" })} : ${read}`
           : `${f.name}: ${read}`;
       }),
     ];

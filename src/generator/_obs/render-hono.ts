@@ -26,6 +26,9 @@
 // each an independent chance to name the wrong type.
 // ---------------------------------------------------------------------------
 
+import { ref } from "../_imports/symbol.js";
+import { tsNamed } from "../_imports/ts.js";
+import { obsModule } from "../typescript/layout.js";
 import { type LogEventKey, LogEvents } from "./log-events.js";
 
 const LOG_GET = `c.get("log")`;
@@ -60,14 +63,11 @@ export function renderHonoBaseLogCall(eventKey: LogEventKey, fieldsJs = ""): str
  *  run inside a request but don't have the Hono `c` in scope (repository,
  *  event dispatcher, domain methods on `--trace`).  Resolves through
  *  `requestLog()` from `obs/als.ts`, which reads the bound child logger
- *  out of ALS (falls back to `baseLogger` outside a request).  Emit a
- *  matching `import { requestLog } from "<path>/obs/als"` at the file's
- *  top. */
+ *  out of ALS (falls back to `baseLogger` outside a request). */
 export function renderHonoStoreLogCall(
   eventKey: LogEventKey,
   fieldsJs = "",
-  /** The spelling of `requestLog` (an import-deriving reference, or the bare name). */
-  requestLog = "requestLog",
+  requestLog = ref(tsNamed(obsModule("als"), "requestLog")),
 ): string {
   const e = LogEvents[eventKey];
   const tail = fieldsJs ? `, ${fieldsJs}` : "";

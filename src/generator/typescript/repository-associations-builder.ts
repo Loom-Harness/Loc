@@ -34,7 +34,7 @@ export function associationMapLines(
     const rows = `${assoc.fieldName}JoinRows`;
     const map = `${assoc.fieldName}ByOwner`;
     return [
-      `${indent}const ${rows} = await ${dbExpr}.select({ ownerId: schema.${joinConst}.${ownerCol}, targetId: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(inArray(schema.${joinConst}.${ownerCol}, ${ids})).orderBy(schema.${joinConst}.${ownerCol}, schema.${joinConst}.${targetCol});`,
+      `${indent}const ${rows} = await ${dbExpr}.select({ ownerId: ${T.schema}.${joinConst}.${ownerCol}, targetId: ${T.schema}.${joinConst}.${targetCol} }).from(${T.schema}.${joinConst}).where(${T.inArray}(${T.schema}.${joinConst}.${ownerCol}, ${ids})).orderBy(${T.schema}.${joinConst}.${ownerCol}, ${T.schema}.${joinConst}.${targetCol});`,
       `${indent}const ${map} = new Map<string, ${TT.Ids}.${assoc.targetAgg}Id[]>();`,
       `${indent}for (const r of ${rows}) {`,
       `${indent}  const list = ${map}.get(r.ownerId) ?? [];`,

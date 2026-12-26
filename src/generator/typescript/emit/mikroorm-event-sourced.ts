@@ -15,18 +15,15 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { findUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
-import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
-import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { ref } from "../../_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { eventStreamMasked, mikroEventStreamMethod } from "../event-stream-read.js";
 import { eventLogRunMethods } from "../in-memory-run.js";
-import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { markLoaded, removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
 import { synthProjectionFinds } from "../projection-finds.js";
-import { renderTsType } from "../render-expr.js";
+import { domainClass, renderModuleType } from "../render-module-expr.js";
 import {
   deserializeField,
   docFieldType,
@@ -37,13 +34,14 @@ import {
   pagedReturnType,
   serializeField,
 } from "../repository-document-builder.js";
-import { implementedPorts, repoPortImportSlot } from "../repository-port-builder.js";
+import { repositoryHeader } from "../repository-header.js";
+import { implementedPorts } from "../repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { bindCaller, streamFindRows, streamRowFilter } from "../stream-row-filter.js";
-import { refsTsSymbol, T, TT } from "../ts-symbols.js";
+import { T, TT } from "../ts-symbols.js";
 import { eventRowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
-import { rowRef, usesRawFragment } from "./mikroorm-shared.js";
+import { rowRef } from "./mikroorm-shared.js";
 import {
   indented,
   mikroWorkMembers,
@@ -111,7 +109,7 @@ export function renderMikroEventSourcedRepository(
     return [
       `    case ${JSON.stringify(e.name)}: {`,
       `      const d = data as { ${dType} };`,
-      `      return { ${entries.join(", ")} } as Events.${e.name};`,
+      `      return { ${entries.join(", ")} } as ${TT.Events}.${e.name};`,
       "    }",
     ];
   });
@@ -119,7 +117,9 @@ export function renderMikroEventSourcedRepository(
   const findMethods = [...(repo?.finds ?? []), ...synthProjectionFinds(agg.name, ctx)].map(
     (find) => {
       const usesUser = findUsesCurrentUser(find);
-      const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
+      const baseParams = find.params.map(
+        (p) => `${N.binding(p.name)}: ${renderModuleType(p.type)}`,
+      );
       const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(
         ", ",
       );
@@ -163,16 +163,6 @@ export function renderMikroEventSourcedRepository(
     },
   );
 
-  // A find that threads `currentUser`, OR a `mask unless` field — whose
-  // `toWireMasked(root, currentUser: User | null)` names `User` in its
-  // signature — needs the `User` import.  The `aggregateWireMasked` half was
-  // missing on every MikroORM repository variant while all four emitted
-  // `toWireMaskedMethod`, so `mask unless` under `persistence: mikroorm`
-  // produced TS2304 "Cannot find name 'User'" (M-T9.29, finding F3).  The
-  // relational drizzle builder has always spelled the rule this way —
-  // `typescript/repository-builder.ts`.
-  const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggregateWireMasked(agg);
-
   // `Repo.events(id)` — one page of a row's stored events, when a handler of
   // the context reads this aggregate's stream.
   const readsStream = eventStreamReadAggregates(ctx).has(agg.name);
@@ -185,7 +175,7 @@ export function renderMikroEventSourcedRepository(
     ...bindCaller(rowFilter, WORK_USER),
     `    const rows = await this.#query((em) => em.find(${eventRow}, { streamType: "${streamType}", streamId: id as string }, { orderBy: { version: "ASC" } }));`,
     "    if (rows.length === 0) return null;",
-    `    ${rowFilter ? "const inst =" : "return"} ${agg.name}._fromEvents(`,
+    `    ${rowFilter ? "const inst =" : "return"} ${domainClass(agg)}._fromEvents(`,
     "      id,",
     "      rows.map((r) => rowToEvent({ type: r.type, data: r.data })),",
     `    ${markLoaded(agg, ctx, ")")};`,
@@ -249,7 +239,7 @@ export function renderMikroEventSourcedRepository(
     ),
     "      aggregate._streamVersion = version;",
     "    }",
-    '    requestLog().debug({ event: "repository_save", aggregate: ' +
+    `    ${T.requestLog}().debug({ event: "repository_save", aggregate: ` +
       JSON.stringify(agg.name) +
       ", id: aggregate.id as string });",
     "  }",
@@ -272,13 +262,13 @@ export function renderMikroEventSourcedRepository(
       : []),
     `  private async _loadAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    const rows = await this.#query((em) => em.find(${eventRow}, { streamType: "${streamType}" }, { orderBy: { streamId: "ASC", version: "ASC" } }));`,
-    "    const byStream = new Map<string, Events.DomainEvent[]>();",
+    `    const byStream = new Map<string, ${TT.Events}.DomainEvent[]>();`,
     "    for (const r of rows) {",
     "      const list = byStream.get(r.streamId) ?? [];",
     "      list.push(rowToEvent({ type: r.type, data: r.data }));",
     "      byStream.set(r.streamId, list);",
     "    }",
-    `    return [...byStream.entries()].map(([id, evs]) => ${markLoaded(agg, ctx, `${agg.name}._fromEvents(${T.Ids}.${agg.name}Id(id), evs)`)});`,
+    `    return [...byStream.entries()].map(([id, evs]) => ${markLoaded(agg, ctx, `${domainClass(agg)}._fromEvents(${T.Ids}.${agg.name}Id(id), evs)`)});`,
     "  }",
     "",
     removeMethod(agg, ctx),
@@ -299,7 +289,7 @@ export function renderMikroEventSourcedRepository(
     ...(aggregateWireMasked(agg) ? ["", toWireMaskedMethod(agg, ctx)] : []),
     "}",
     "",
-    "function eventToData(ev: Events.DomainEvent): Record<string, unknown> {",
+    `function eventToData(ev: ${TT.Events}.DomainEvent): Record<string, unknown> {`,
     "  switch (ev.type) {",
     ...eventToDataArms,
     "    default:",
@@ -307,7 +297,7 @@ export function renderMikroEventSourcedRepository(
     "  }",
     "}",
     "",
-    "function rowToEvent(row: { type: string; data: unknown }): Events.DomainEvent {",
+    `function rowToEvent(row: { type: string; data: unknown }): ${TT.Events}.DomainEvent {`,
     "  const data = row.data;",
     "  switch (row.type) {",
     ...rowToEventArms,
@@ -317,48 +307,5 @@ export function renderMikroEventSourcedRepository(
     "}",
   );
 
-  const bodyScan = blankTsLiterals(body);
-  const candidates = [
-    ...valueObjectPool(ctx).map((v) => v.name),
-    ...enumPool(ctx).map((e) => e.name),
-  ];
-  const referenced = candidates.filter((n) => new RegExp(`\\b${n}\\b`).test(bodyScan));
-  const isValueUsed = (n: string): boolean =>
-    new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(bodyScan);
-  let voImportLine: string | false = false;
-  if (referenced.length > 0) {
-    const anyValue = referenced.some(isValueUsed);
-    voImportLine = anyValue
-      ? `import { ${referenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "${barrel("value-objects")}";`
-      : `import type { ${referenced.join(", ")} } from "${barrel("value-objects")}";`;
-  }
-  const usesDecimal = refsTsSymbol(bodyScan, "Decimal");
-  const usesPrincipal = /\brequireCurrentUser\(/.test(bodyScan);
-  const usesRaw = usesRawFragment(bodyScan);
-
-  return (
-    lines(
-      "// Auto-generated.  Do not edit by hand.",
-      usesDecimal && `import Decimal from "decimal.js";`,
-      // Domain-side repository PORT this concrete implements (audit S7).
-      repoPortImportSlot(),
-      usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
-      usesRaw && `import { raw } from "@mikro-orm/core";`,
-      tsImportSlot("@mikro-orm/core"),
-      tsImportSlot(barrel("entities")),
-      // The aggregate root + any contained entity parts (folded in-memory from
-      // the stream) — `toWire` projects the part shapes, so their classes must
-      // be in scope even though the ES store never touches a child table.
-      `import { ${[agg.name, ...(agg.parts ?? []).map((p) => p.name)].join(", ")} } from "${aggregateModule(agg.name)}";`,
-      voImportLine,
-      `import * as Ids from "${barrel("ids")}";`,
-      `import type * as Events from "${barrel("events")}";`,
-      tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-      (repoUsesUser || streamMasked) && tsImportSlot(authModule("user-types")),
-      `import { requestLog } from "${obsModule("als")}";`,
-      "",
-      body,
-      "",
-    ) + "\n"
-  );
+  return lines(...repositoryHeader(agg), "", body, "") + "\n";
 }

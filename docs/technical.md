@@ -879,7 +879,7 @@ emitters that the registered package calls.
 | `generator/typescript/gates-builder.ts` | `<context>/<agg>.gates.ts` — the functions that change a row, each with its gate ([D-GATED-WRITES](decisions/D-GATED-WRITES.md)). |
 | `platform/hono/shared/body-acts.ts` | How a handler, workflow or reaction body calls those functions and saves what they return. |
 | `kit/node/platform/` | Real TypeScript copied into the generated app, such as `store.ts` and `wire.ts`, tested in `test/kit/`. |
-| `generator/typescript/repository-imports-builder.ts` | Imports the per-aggregate repository needs (drizzle ops, id types, etc.). |
+| `generator/typescript/repository-header.ts` | The import slots of an emitted repository; its body names every import by reference. |
 | `generator/typescript/extern-builder.ts` | Generated handler stubs for `extern` operations. |
 | `generator/zod-refine.ts` | Shared helpers for emitting Zod `refine` chains from wire-translatable invariants. |
 | `generator/typescript/render-expr.ts` / `render-stmt.ts` | IR → idiomatic TS for invariants / preconditions / op bodies. |

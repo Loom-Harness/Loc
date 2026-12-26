@@ -7,23 +7,17 @@ import type {
   FindIR,
   RepositoryIR,
 } from "../../ir/types/loom-ir.js";
-import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
-import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lines } from "../../util/code-builder.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
-import { spellMarkers } from "../_imports/symbol.js";
-import { tsImportSlot } from "../_imports/ts.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
-import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
-import { aggregateIsAudited, stampImportLine } from "./emit/audit-stamp.js";
 import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
-import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { insertAllMember, removeMethod, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, raiseLine, workMember } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
-import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
+import { type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
+import { domainClassType } from "./render-module-expr.js";
 import {
   contextFilterPredicate,
   findByIdMethod,
@@ -36,7 +30,7 @@ import {
   runMethod,
   withKind,
 } from "./repository-find-builder.js";
-import { scopeImportLine, writeScopeGuardLines } from "./repository-find-predicate.js";
+import { writeScopeGuardLines } from "./repository-find-predicate.js";
 import {
   type DeleteObserve,
   deletesByRowVersion,
@@ -44,8 +38,8 @@ import {
   rowVersionDeleteMethod,
   savePreconditionDeleteMethod,
 } from "./repository-guarded-write.js";
-import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { implementedPorts, repoPortImportSlot } from "./repository-port-builder.js";
+import { repositoryHeader } from "./repository-header.js";
+import { implementedPorts } from "./repository-port-builder.js";
 import { rootProjection, saveMethod } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { rowTenantOf } from "./row-tenant.js";
@@ -91,41 +85,13 @@ export function buildRepositoryFile(
   /** `agg` is the system's membership table. */
   membership?: MembershipRolePlan,
 ): string {
-  // The `drizzle-orm` import is derived from the RENDERED BODY at the bottom of
-  // this function (`drizzleImportLine`), not from a candidate walk up here.
-  //
-  // It used to be both: a hand-kept candidate set accumulated from the IR
-  // shapes this file expects to render, intersected with a scan of what it
-  // actually rendered.  The intersection was sound; the candidate half was a
-  // SECOND enumeration of "what this file renders", and it drifted.  Query-time
-  // projections synthesise repository reads (`synthProjectionFinds` below) that
-  // render through the very same `findQueryMethod` as a declared find — but
-  // only `repo.finds` was ever walked, so `projection … where t.status != Closed`
-  // emitted `.where(ne(…))` into a file importing `and, asc, count, desc, eq,
-  // inArray` and nothing else: `TS2304: Cannot find name 'ne'`, from a
-  // `generate system` that reported `0 error(s)` (eval F-009).  Deriving from
-  // the emitted text is the only description of "what this file renders" that
-  // cannot fall behind the render sites.
-  //
-  // This set survives ONLY because `contextFilterPredicate`,
-  // `getByIdMethod` and the write-scope guard take it as a write-only
-  // out-parameter.  Nothing reads it back; adding to it no longer changes the
-  // header one way or the other.
-  const drizzleOps = new Set<string>();
   // Context retrievals (retrieval.md) targeting this aggregate emit a
-  // `run<Name>` method.  Their `where` lowers to Drizzle (same oracle as
-  // finds, so collect its ops), and a non-empty `sort` pulls in `asc` /
-  // `desc` from drizzle-orm.
+  // `run<Name>` method.
   const aggRetrievals = (ctx.retrievals ?? []).filter(
     (r) => r.targetType.kind === "entity" && r.targetType.name === agg.name,
   );
-  // Reified criteria (one module-level predicate fn per named criterion a
-  // retrieval or find `where` reifies to — the functional analog of .NET's
-  // `Criterion<T>`).  Deduped by name across both consumers (a criterion used
-  // by a find *and* a retrieval emits one fn); the fn body lowers the
-  // criterion's own predicate against the candidate table, so its Drizzle ops
-  // join the import narrowing walk.  runMethod / findQueryMethod call these
-  // instead of inlining (parity-clean).
+  // Reified criteria: one module-level predicate function per named criterion a
+  // retrieval or find `where` reifies to, called by `runMethod` / `findQueryMethod`.
   const retrievalTable = repoTableName(agg, ctx);
   const criterionFnByName = new Map<string, string>();
   const reifyingRefs = [
@@ -144,26 +110,7 @@ export function buildRepositoryFile(
   // into each root-table read site below; child/containment reads
   // (parentId-keyed) are unaffected — the filter constrains root rows.
   const filterPred = contextFilterPredicate(agg, ctx, undefined, OWN_CALLER);
-  // If any find or matching capability filter references currentUser, the
-  // per-method signature gains a `currentUser: User` parameter that
-  // the closure-captured Drizzle predicate reads.  Pull the User
-  // type in as a type-only import so the file compiles even when
-  // the verifier hook isn't wired yet.
-  // A find that threads `currentUser`, OR a `mask unless` field (whose
-  // `toWireMasked` takes a `currentUser: User` param), needs the `User` import.
-  const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggregateWireMasked(agg);
-  const partNames = agg.parts.map((p) => p.name);
-  const domainImports = [agg.name, ...partNames].join(", ");
-  // A find's parameter types are spelled in its method signature, so an enum
-  // or value object only a parameter names (an authored find's, or a
-  // parameterised projection's synthesised one) is imported too.
   const projectionFinds: FindIR[] = synthProjectionFinds(agg.name, ctx);
-  const findParamTypes = [...(repo?.finds ?? []), ...projectionFinds].flatMap((f) =>
-    f.params.map((q) => q.type),
-  );
-  const valueObjectsUsed = collectValueObjects(agg, ctx, findParamTypes);
-  const enumsUsed = collectEnums(agg, ctx, findParamTypes);
-  const voOrEnumImports = [...valueObjectsUsed, ...enumsUsed];
   // Query-time projections (read-path-architecture.md rev.13) sourced from this
   // aggregate synthesise a parameterless-find repository read —
   // `repo.<projName>()` returns the filtered aggregate
@@ -177,7 +124,7 @@ export function buildRepositoryFile(
   // presentation, not part of the repository contract, so it is excluded from
   // the port.
   const findByIdM = findByIdMethod(agg, ctx, emitTrace, filterPred, actorTenant);
-  const getByIdM = getByIdMethod(agg, ctx, drizzleOps);
+  const getByIdM = getByIdMethod(agg, ctx);
   // Bulk loader used by views that follow `X id` references in bind
   // expressions.  Same hydration path as the array-return finds; filter is a
   // single `inArray`.
@@ -228,7 +175,7 @@ export function buildRepositoryFile(
     ...insertAllMember(
       agg,
       ctx,
-      `this.work.run((handle) => ${T.sqlOf}<${DB}>(handle).insert(schema.${repoTableName(agg, ctx)}).values(ROWS))`,
+      `this.work.run((handle) => ${T.sqlOf}<${DB}>(handle).insert(${T.schema}.${repoTableName(agg, ctx)}).values(ROWS))`,
       rootProjection(agg, "entry", ctx),
     ),
     "",
@@ -249,60 +196,11 @@ export function buildRepositoryFile(
   // of "what this file spells".
   const admissionHelper = refAdmissionHelper(agg, ctx, foreign);
   const renderedBody = `${criterionFns.join("\n")}\n${admissionHelper.join("\n")}\n${bodyStr}`;
-  // Strip string contents so symbols mentioned only inside error messages or
-  // labels don't register as references for the import narrowing below.
-  const bodyScan = stripStringLiterals(renderedBody);
   const usesTx = renderedBody.includes(TX);
-  // VO / enum imports: per-symbol. A name needs a runtime value when
-  // the body uses `new <Vo>(` (value-object construction) or `<Name>.<member>`
-  // (enum value access). Otherwise it's type-only.
-  const isValueUsed = (n: string): boolean =>
-    new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(bodyScan);
-  const voOrEnumReferenced = voOrEnumImports.filter((n) => new RegExp(`\\b${n}\\b`).test(bodyScan));
-  const anyVoOrEnumValueUsed = voOrEnumReferenced.some(isValueUsed);
-  let voOrEnumImportLine: string | false = false;
-  if (voOrEnumReferenced.length > 0) {
-    if (!anyVoOrEnumValueUsed) {
-      voOrEnumImportLine = `import type { ${voOrEnumReferenced.join(", ")} } from "${barrel("value-objects")}";`;
-    } else {
-      const symbols = voOrEnumReferenced.map((n) => (isValueUsed(n) ? n : `type ${n}`));
-      voOrEnumImportLine = `import { ${symbols.join(", ")} } from "${barrel("value-objects")}";`;
-    }
-  }
-
-  const repoUsesMoney = aggregateUsesMoneyDeep(agg, valueObjectPool(ctx));
-
-  const file = lines(
-    "// Auto-generated.  Do not edit by hand.",
-    repoUsesMoney && `import Decimal from "decimal.js";`,
-    // Domain-side repository PORT this concrete implements (audit S7).
-    repoPortImportSlot(),
-    `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
-    // A paged find's server-side ORDER BY types its sort-column whitelist as
-    // `Record<string, AnyPgColumn>` (M-T2.6).
-    /\bAnyPgColumn\b/.test(spellMarkers(bodyScan)) &&
-      `import type { AnyPgColumn } from "drizzle-orm/pg-core";`,
-    drizzleImportLine(renderedBody),
-    `import * as schema from "${barrel("schema")}";`,
-    // Its own scope helper, plus each target's a reference-admission probe reads.
-    scopeImportLine([agg, ...admittedTargets(agg, ctx, foreign)], bodyScan),
-    repoUsesUser && tsImportSlot(authModule("user-types")),
-    // …or a reified criterion fn (a tenancy `criterion` used by a
-    // find/retrieval) binds the principal through the same accessor — detected
-    // from the scanned body, which includes the criterion fns (line above).
-    // Persist-time audit stamping helper — pulled in only when this aggregate's
-    // `save()` stamps (audited).  Stamps the audit columns from the ambient
-    // request principal at the upsert (db/audit-stamp.ts).
-    aggregateIsAudited(agg) && stampImportLine(agg, { update: true }),
-    `import { ${domainImports} } from "${aggregateModule(agg.name)}";`,
-    voOrEnumImportLine,
-    `import * as Ids from "${barrel("ids")}";`,
-    // `ConcurrencyError` only when this aggregate is `versioned` — a
-    // non-versioned repository's imports stay byte-identical.
-    tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    `import { requestLog } from "${obsModule("als")}";`,
+  return lines(
+    ...repositoryHeader(agg),
     "",
-    `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
+    `type ${DB} = ${TT.NodePgDatabase}<typeof ${T.schema}>;`,
     usesTx && `type ${TX} = Parameters<Parameters<${DB}["transaction"]>[0]>[0];`,
     "",
     // Reified-criterion predicate functions (module-level, ahead of the class
@@ -314,7 +212,6 @@ export function buildRepositoryFile(
     bodyStr,
     "",
   );
-  return file;
 }
 
 /** `async getById(id)` — the command-load path (distinct from `findById`, the
@@ -325,15 +222,11 @@ export function buildRepositoryFile(
  *  indistinguishable from a missing one (404), and the `findById` read filter
  *  still hydrates the row afterwards.  Byte-identical (plain
  *  `findById` + not-found throw) when there is no write narrowing. */
-function getByIdMethod(
-  agg: EnrichedAggregateIR,
-  ctx: EnrichedBoundedContextIR,
-  drizzleOps: Set<string>,
-): string {
+function getByIdMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
   const tableName = repoTableName(agg, ctx);
   return lines(
     `  async getById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)}> {`,
-    ...writeScopeGuardLines(agg, tableName, ctx, drizzleOps),
+    ...writeScopeGuardLines(agg, tableName, ctx),
     `    const found = await this.findById(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
     `    return found;`,
@@ -357,7 +250,7 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   // row — and such ids DO reach it: the polymorphic reader hands each concrete
   // repo a base id cast to that concrete's branded id, laundering the brand.
   // Non-TPH aggregates get `null` here, so their emission is byte-identical.
-  const filter = withKind(`eq(schema.${tableName}.id, id)`, kindPredicate(agg, ctx));
+  const filter = withKind(`${T.eq}(${T.schema}.${tableName}.id, id)`, kindPredicate(agg, ctx));
   const observe = deleteObserve(agg);
   if (hasSavePreconditions(agg)) {
     return lines(
@@ -382,7 +275,7 @@ function deleteMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   return lines(
     `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
     ...(observe?.before ?? []),
-    ...onHandle(observe, [`    await tx.delete(schema.${tableName}).where(${filter});`]),
+    ...onHandle(observe, [`    await tx.delete(${T.schema}.${tableName}).where(${filter});`]),
     `  }`,
   );
 }
@@ -396,7 +289,7 @@ function deleteObserve(agg: EnrichedAggregateIR): DeleteObserve | undefined {
   return {
     before: [
       // The observers run on the class: a store may, on a row nobody else holds.
-      `    const persisted = (await this.findById(id)) as unknown as ${agg.name} | null;`,
+      `    const persisted = (await this.findById(id)) as unknown as ${domainClassType(agg)} | null;`,
     ],
     inTx: [
       `      if (persisted !== null) {`,

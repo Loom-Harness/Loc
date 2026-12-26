@@ -23,6 +23,7 @@ import { refType, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { gateNames } from "./gates-builder.js";
 import { aggregateGatesModule } from "./layout.js";
+import { domainClassType } from "./render-module-expr.js";
 import { deletesByRowVersion } from "./repository-guarded-write.js";
 import { EXPECTED_PARAM, expectedParam } from "./save-precondition-repo.js";
 import { T } from "./ts-symbols.js";
@@ -68,12 +69,12 @@ export function saveOpening(
     ...(refusesAlways(agg, "update")
       ? []
       : [`    ${T.assertPassed}(row, "changed", ${JSON.stringify(agg.name)});`]),
-    `    await this.#write(row as unknown as ${agg.name}${asksNew ? ", false" : ""}${passed ? `, ${passed}` : ""});`,
+    `    await this.#write(row as unknown as ${domainClassType(agg)}${asksNew ? ", false" : ""}${passed ? `, ${passed}` : ""});`,
     `  }`,
     "",
     `  async insert(row: ${rowType(agg, ctx, "fresh")}): Promise<${storedRowType(agg, ctx)}> {`,
     `    ${T.assertPassed}(row, "new", ${JSON.stringify(agg.name)});`,
-    `    await this.#write(row as unknown as ${agg.name}${asksNew ? ", true" : ""});`,
+    `    await this.#write(row as unknown as ${domainClassType(agg)}${asksNew ? ", true" : ""});`,
     `    ${T.stored}(row);`,
     `    return ${markLoaded(agg, ctx, "row")};`,
     `  }`,
@@ -81,7 +82,7 @@ export function saveOpening(
     asksNew
       ? "  /** Inserts a new row, updates a stored one. */"
       : "  /** Writes the row, new or stored. */",
-    `  async #write(aggregate: ${agg.name}${asksNew ? ", isNew: boolean" : ""}${params}): Promise<void> {`,
+    `  async #write(aggregate: ${domainClassType(agg)}${asksNew ? ", isNew: boolean" : ""}${params}): Promise<void> {`,
   ].join("\n");
 }
 
@@ -115,7 +116,7 @@ export function insertAllMember(
   if (agg.name !== AUDIT_ENTRY_AGGREGATE) return [];
   const tenanted = agg.fields.some((f) => f.name === "tenantId");
   const fresh = rowType(agg, ctx, "fresh");
-  const entry = (r: string): string => `(${r} as unknown as ${agg.name})`;
+  const entry = (r: string): string => `(${r} as unknown as ${domainClassType(agg)})`;
   return [
     "",
     `  /** @internal Entries the app itself writes, in one INSERT.  An entry is written once, so`,

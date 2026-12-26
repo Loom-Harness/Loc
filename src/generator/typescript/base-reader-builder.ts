@@ -47,11 +47,10 @@ import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { lines } from "../../util/code-builder.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
-import { ref, spellMarkers } from "../_imports/symbol.js";
+import { ref } from "../_imports/symbol.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { camelId, DOMAIN_NAMES, opGetById, opList, SCHEMA_NAMES } from "../_symbols/plan.js";
 import { aggregateWireName, aggregateWireRef } from "./aggregate-wire-names.js";
-import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
 import { mikroQueryMember } from "./emit/mikroorm-work.js";
 import { readOnlyRow } from "./gates-builder.js";
@@ -81,15 +80,9 @@ import {
   servedParam,
   workParam,
 } from "./read-record.js";
-import { renderTsExpr } from "./render-expr.js";
+import { domainClassType, renderModuleExpr } from "./render-module-expr.js";
 import { hydrateRootExpr } from "./repository-find-hydrate.js";
-import {
-  drizzleOrderBy,
-  drizzleScopeCall,
-  drizzleScopeFnName,
-  repoTableName,
-} from "./repository-find-predicate.js";
-import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
+import { drizzleOrderBy, drizzleScopeCall, repoTableName } from "./repository-find-predicate.js";
 import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -129,38 +122,21 @@ function hydratesFromRow(agg: EnrichedAggregateIR): boolean {
   );
 }
 
-/** One module a generated file may import from: the names it offers, each a
- *  value (`import { X }`) or type-only; or a whole-module import. */
-interface ImportSpec {
-  from: string;
-  values?: readonly string[];
-  types?: readonly string[];
-  namespace?: string;
-}
+/** Where the imports of a base reader go; its text decides which there are. */
+const READER_SLOTS: readonly string[] = [
+  tsImportSlot("decimal.js"),
+  tsImportSlot("drizzle-orm/node-postgres"),
+  tsImportSlot("drizzle-orm"),
+  tsImportSlot(barrel("schema")),
+  tsImportSlot(barrel("read-scopes")),
+  tsImportSlot(barrel("entities")),
+  tsImportSlot(authModule("user-types")),
+  tsImportSlot(barrel("ids")),
+  tsImportSlot(barrel("value-objects")),
+];
 
-/** The import block DERIVED from the rendered body: a module is imported iff a
- *  name it offers is used in `body` (string contents ignored), and its line
- *  names exactly the used ones — so an import and its usage cannot drift. */
-function derivedImports(body: string, specs: readonly ImportSpec[]): string[] {
-  // A name referenced through its symbol is scanned as spelled.
-  const scan = stripStringLiterals(spellMarkers(body));
-  const used = (n: string): boolean => new RegExp(`(^|[^\\w$.])${n}\\b`).test(scan);
-  return specs.flatMap((spec) => renderImport(spec, used));
-}
-
-function renderImport(spec: ImportSpec, used: (n: string) => boolean): string[] {
-  if (spec.namespace) {
-    return used(spec.namespace) ? [`import * as ${spec.namespace} from "${spec.from}";`] : [];
-  }
-  const values = (spec.values ?? []).filter(used);
-  const types = (spec.types ?? []).filter(used);
-  if (values.length === 0 && types.length === 0) return [];
-  if (values.length === 0) return [`import type { ${types.join(", ")} } from "${spec.from}";`];
-  const names = [...values, ...types.map((t) => `type ${t}`)];
-  return [`import { ${names.join(", ")} } from "${spec.from}";`];
-}
-
-const repoCtor = (n: string): string => `${n}Repository`;
+const repoCtor = (n: string): string => ref(tsNamed(repositoryModule(n), `${n}Repository`));
+const repoType = (n: string): string => refType(tsNamed(repositoryModule(n), `${n}Repository`));
 const repoField = (n: string): string => `${N.stem(n)}Repo`;
 
 const projectionFindNames = (base: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string[] =>
@@ -176,11 +152,11 @@ function mergedReadLines(
   finds: readonly string[],
 ): string[] {
   const merged = (name: string, params: string, args: (c: EnrichedAggregateIR) => string) => [
-    `  async ${name}(${params}): Promise<${base.name}[]> {`,
+    `  async ${name}(${params}): Promise<${domainClassType(base)}[]> {`,
     `    const results = await Promise.all([`,
     ...concretes.map((c) => `      this.${repoField(c.name)}.${name}(${args(c)}),`),
     `    ]);`,
-    `    const merged: ${base.name}[] = results.flat();`,
+    `    const merged: ${domainClassType(base)}[] = results.flat();`,
     `    return merged.sort((a, b) => ((a.id as string) < (b.id as string) ? -1 : (a.id as string) > (b.id as string) ? 1 : 0));`,
     `  }`,
     "",
@@ -194,7 +170,7 @@ function mergedReadLines(
       (c) => `ids as unknown as ${TT.Ids}.${c.name}Id[]`,
     ),
     ...finds.flatMap((name) =>
-      merged(name, `...args: Parameters<${repoCtor(first)}["${name}"]>`, () => "...args"),
+      merged(name, `...args: Parameters<${repoType(first)}["${name}"]>`, () => "...args"),
     ),
   ];
 }
@@ -216,7 +192,7 @@ export function buildBaseReaderFile(
   const where = (extra?: string): string => {
     const terms = [extra, scope].filter((t): t is string => !!t);
     if (terms.length === 0) return "";
-    return `.where(${terms.length === 1 ? terms[0] : `and(${terms.join(", ")})`})`;
+    return `.where(${terms.length === 1 ? terms[0] : `${T.and}(${terms.join(", ")})`})`;
   };
   const orderBy = drizzleOrderBy(table);
   const byConcrete = new Map(concretes.map((c) => [c.name, c]));
@@ -244,7 +220,7 @@ export function buildBaseReaderFile(
     `// kind-guarded, in one global order; each row hydrates as its \`kind\`.`,
     `// Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
-    ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
+    ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoType(c.name)};`),
     ...workMember(database).slice(0, -1),
     ...concretes.map(
       (c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name), "this.work")};`,
@@ -252,33 +228,33 @@ export function buildBaseReaderFile(
     `  }`,
     "",
     ...queryMember(DB),
-    `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
-    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${table})${where(`eq(schema.${table}.id, id)`)});`,
+    `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${domainClassType(base)} | null> {`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${table})${where(`${T.eq}(${T.schema}.${table}.id, id)`)});`,
     `    return (await this.hydrate(rows))[0] ?? null;`,
     `  }`,
     "",
-    `  async findAll(): Promise<${base.name}[]> {`,
-    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${table})${where()}.orderBy(${orderBy}));`,
+    `  async findAll(): Promise<${domainClassType(base)}[]> {`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${table})${where()}.orderBy(${orderBy}));`,
     `    return this.hydrate(rows);`,
     `  }`,
     "",
-    `  async findPage(page: number, pageSize: number): Promise<{ items: ${base.name}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
+    `  async findPage(page: number, pageSize: number): Promise<{ items: ${domainClassType(base)}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
     `    const offset = (page - 1) * pageSize;`,
-    `    const countRows = await this.#query((__conn) => __conn.select({ value: count() }).from(schema.${table})${where()});`,
+    `    const countRows = await this.#query((__conn) => __conn.select({ value: ${T.count}() }).from(${T.schema}.${table})${where()});`,
     `    const total = Number(countRows[0]?.value ?? 0);`,
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
-    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${table})${where()}.orderBy(${orderBy}).limit(pageSize).offset(offset));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${table})${where()}.orderBy(${orderBy}).limit(pageSize).offset(offset));`,
     `    return { items: await this.hydrate(rows), page, pageSize, total, totalPages };`,
     `  }`,
     "",
     ...mergedReadLines(base, concretes, projectionFindNames(base, ctx)),
     "",
-    `  private async hydrate(rows: (typeof schema.${table}.$inferSelect)[]): Promise<${base.name}[]> {`,
+    `  private async hydrate(rows: (typeof ${T.schema}.${table}.$inferSelect)[]): Promise<${domainClassType(base)}[]> {`,
     ...childLoaded.flatMap((c) => [
       `    const ${N.stem(c.name)}Ids = rows.filter((r) => r.kind === ${JSON.stringify(c.name)}).map((r) => ${T.Ids}.${c.name}Id(r.id));`,
       `    const ${N.stem(c.name)}ById = new ${jsGlobal("Map")}((await this.${repoField(c.name)}.findManyByIds(${N.stem(c.name)}Ids)).map((a) => [a.id as string, a]));`,
     ]),
-    `    return rows.flatMap((root): ${base.name}[] => {`,
+    `    return rows.flatMap((root): ${domainClassType(base)}[] => {`,
     `      switch (root.kind) {`,
     ...dispatchArms,
     `        default: return [];`,
@@ -287,42 +263,8 @@ export function buildBaseReaderFile(
     `  }`,
     `}`,
   );
-  // A value object / enum is a value import when the body constructs it or
-  // reads a member off it, otherwise type-only.
-  const scan = stripStringLiterals(body);
-  const voOrEnum = [
-    ...new Set(concretes.flatMap((c) => [...collectValueObjects(c, ctx), ...collectEnums(c, ctx)])),
-  ];
-  const isValueUsed = (n: string): boolean => new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(scan);
-  const fullBody = lines(`type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`, "", body);
-  return lines(
-    "// Auto-generated.  Do not edit by hand.",
-    tsImportSlot("decimal.js"),
-    ...derivedImports(fullBody, [{ from: "drizzle-orm/node-postgres", types: ["NodePgDatabase"] }]),
-    drizzleImportLine(body),
-    ...derivedImports(fullBody, [
-      { from: barrel("schema"), namespace: "schema" },
-      { from: barrel("read-scopes"), values: [drizzleScopeFnName(base)] },
-    ]),
-    tsImportSlot(authModule("user-types")),
-    ...derivedImports(fullBody, [
-      { from: barrel("ids"), namespace: "Ids" },
-      ...concretes.map((c) => ({ from: `${aggregateModule(c.name)}`, values: [c.name] })),
-      {
-        from: barrel("value-objects"),
-        values: voOrEnum.filter(isValueUsed),
-        types: voOrEnum.filter((n) => !isValueUsed(n)),
-      },
-      ...concretes.map((c) => ({
-        from: `${repositoryModule(c.name)}`,
-        values: [repoCtor(c.name)],
-      })),
-      { from: `${aggregateModule(base.name)}`, types: [base.name] },
-    ]),
-    "",
-    fullBody,
-    "",
-  );
+  const fullBody = lines(`type ${DB} = ${TT.NodePgDatabase}<typeof ${T.schema}>;`, "", body);
+  return lines("// Auto-generated.  Do not edit by hand.", ...READER_SLOTS, "", fullBody, "");
 }
 
 /** `<base>.wire.ts` — the serializer of a polymorphic row: the concrete's own
@@ -378,18 +320,18 @@ export function buildTpcBaseReaderFile(
   const body = lines(
     mikro
       ? `type ${DB} = ${TT.EntityManager};`
-      : `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
+      : `type ${DB} = ${TT.NodePgDatabase}<typeof ${T.schema}>;`,
     "",
     `// Polymorphic ${base.name} reader (TPC / ownTable): each concrete's own read`,
     `// applies that concrete's whole scope; the reads merge in one global \`id\``,
     `// order before paging.  Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
-    ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
+    ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoType(c.name)};`),
     `  constructor(work: ${STORE_WORK}) {`,
     ...concretes.map((c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name))};`),
     `  }`,
     "",
-    `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
+    `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${domainClassType(base)} | null> {`,
     ...concretes.flatMap((c) => [
       `    const ${repoField(c.name)}Hit = await this.${repoField(c.name)}.findById(id as unknown as ${TT.Ids}.${c.name}Id);`,
       `    if (${repoField(c.name)}Hit) return ${repoField(c.name)}Hit;`,
@@ -397,15 +339,15 @@ export function buildTpcBaseReaderFile(
     `    return null;`,
     `  }`,
     "",
-    `  async findAll(): Promise<${base.name}[]> {`,
+    `  async findAll(): Promise<${domainClassType(base)}[]> {`,
     `    const results = await Promise.all([`,
     ...concretes.map((c) => `      this.${repoField(c.name)}.all(),`),
     `    ]);`,
-    `    const merged: ${base.name}[] = results.flat();`,
+    `    const merged: ${domainClassType(base)}[] = results.flat();`,
     `    return merged.sort((a, b) => ((a.id as string) < (b.id as string) ? -1 : (a.id as string) > (b.id as string) ? 1 : 0));`,
     `  }`,
     "",
-    `  async findPage(page: number, pageSize: number): Promise<{ items: ${base.name}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
+    `  async findPage(page: number, pageSize: number): Promise<{ items: ${domainClassType(base)}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
     `    const offset = (page - 1) * pageSize;`,
     `    const merged = await this.findAll();`,
     `    const total = merged.length;`,
@@ -416,26 +358,7 @@ export function buildTpcBaseReaderFile(
     ...mergedReadLines(base, concretes, projectionFindNames(base, ctx)),
     `}`,
   );
-  return lines(
-    "// Auto-generated.  Do not edit by hand.",
-    ...derivedImports(body, [
-      ...(mikro ? [] : [{ from: "drizzle-orm/node-postgres", types: ["NodePgDatabase"] }]),
-      ...(mikro ? [] : [{ from: barrel("schema"), namespace: "schema" }]),
-    ]),
-    tsImportSlot(authModule("user-types")),
-    ...derivedImports(body, [
-      { from: barrel("ids"), namespace: "Ids" },
-      ...concretes.map((c) => ({ from: `${aggregateModule(c.name)}`, values: [c.name] })),
-      ...concretes.map((c) => ({
-        from: `${repositoryModule(c.name)}`,
-        values: [repoCtor(c.name)],
-      })),
-      { from: `${aggregateModule(base.name)}`, types: [base.name] },
-    ]),
-    "",
-    body,
-    "",
-  );
+  return lines("// Auto-generated.  Do not edit by hand.", ...READER_SLOTS, "", body, "");
 }
 
 /** The read-only `<Base>Repository` for a TPH (`sharedTable`) hierarchy on
@@ -452,7 +375,7 @@ export function buildMikroBaseReaderFile(
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
 ): string {
-  const rootRow = rowClassOf(base.name);
+  const rootRow = ref(tsNamed(barrel("entities"), rowClassOf(base.name)));
   const orderBy = `{ ${read.order.map((t) => `${t.field}: ${JSON.stringify(t.direction)}`).join(", ")} }`;
   const byConcrete = new Map(concretes.map((c) => [c.name, c]));
   const childLoaded = read.variants
@@ -464,7 +387,7 @@ export function buildMikroBaseReaderFile(
     return hydratesFromRow(c)
       ? [
           `        case ${arm}: {`,
-          `          const r = row as ${rowClassOf(c.name)};`,
+          `          const r = row as ${refType(tsNamed(barrel("entities"), rowClassOf(c.name)))};`,
           `          return [${hydrateRootExpr(c, "r", ctx)}];`,
           `        }`,
         ]
@@ -482,7 +405,7 @@ export function buildMikroBaseReaderFile(
     `// order; each row hydrates as its \`kind\`.`,
     `// Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
-    ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
+    ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoType(c.name)};`),
     ...workMember(database).slice(0, -1),
     ...concretes.map(
       (c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name), "this.work")};`,
@@ -491,17 +414,17 @@ export function buildMikroBaseReaderFile(
     "",
     ...mikroQueryMember(),
     "",
-    `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${base.name} | null> {`,
+    `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${domainClassType(base)} | null> {`,
     `    const row = await this.#query((em) => em.findOne(${rootRow}, { id: id as string }));`,
     `    return row === null ? null : ((await this.hydrate([row]))[0] ?? null);`,
     `  }`,
     "",
-    `  async findAll(): Promise<${base.name}[]> {`,
+    `  async findAll(): Promise<${domainClassType(base)}[]> {`,
     `    const rows = await this.#query((em) => em.find(${rootRow}, {}, { orderBy: ${orderBy} }));`,
     `    return this.hydrate(rows);`,
     `  }`,
     "",
-    `  async findPage(page: number, pageSize: number): Promise<{ items: ${base.name}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
+    `  async findPage(page: number, pageSize: number): Promise<{ items: ${domainClassType(base)}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
     `    const total = await this.#query((em) => em.count(${rootRow}, {}));`,
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
     `    const rows = await this.#query((em) => em.find(${rootRow}, {}, { orderBy: ${orderBy}, limit: pageSize, offset: (page - 1) * pageSize }));`,
@@ -510,12 +433,12 @@ export function buildMikroBaseReaderFile(
     "",
     ...mergedReadLines(base, concretes, projectionFindNames(base, ctx)),
     "",
-    `  private async hydrate(rows: ${rootRow}[]): Promise<${base.name}[]> {`,
+    `  private async hydrate(rows: ${rootRow}[]): Promise<${domainClassType(base)}[]> {`,
     ...childLoaded.flatMap((c) => [
       `    const ${N.stem(c.name)}Ids = rows.filter((r) => r.kind === ${JSON.stringify(c.name)}).map((r) => ${T.Ids}.${c.name}Id(r.id));`,
       `    const ${N.stem(c.name)}ById = new ${jsGlobal("Map")}((await this.${repoField(c.name)}.findManyByIds(${N.stem(c.name)}Ids)).map((a) => [a.id as string, a]));`,
     ]),
-    `    return rows.flatMap((row): ${base.name}[] => {`,
+    `    return rows.flatMap((row): ${domainClassType(base)}[] => {`,
     `      switch (row.kind) {`,
     ...dispatchArms,
     `        default: return [];`,
@@ -524,40 +447,7 @@ export function buildMikroBaseReaderFile(
     `  }`,
     `}`,
   );
-  const scan = stripStringLiterals(body);
-  const voOrEnum = [
-    ...new Set(concretes.flatMap((c) => [...collectValueObjects(c, ctx), ...collectEnums(c, ctx)])),
-  ];
-  const isValueUsed = (n: string): boolean => new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(scan);
-  return lines(
-    "// Auto-generated.  Do not edit by hand.",
-    tsImportSlot("decimal.js"),
-    ...derivedImports(body, [
-      {
-        from: barrel("entities"),
-        values: [rootRow],
-        types: concretes.map((c) => rowClassOf(c.name)),
-      },
-    ]),
-    tsImportSlot(authModule("user-types")),
-    ...derivedImports(body, [
-      { from: barrel("ids"), namespace: "Ids" },
-      ...concretes.map((c) => ({ from: `${aggregateModule(c.name)}`, values: [c.name] })),
-      {
-        from: barrel("value-objects"),
-        values: voOrEnum.filter(isValueUsed),
-        types: voOrEnum.filter((n) => !isValueUsed(n)),
-      },
-      ...concretes.map((c) => ({
-        from: `${repositoryModule(c.name)}`,
-        values: [repoCtor(c.name)],
-      })),
-      { from: `${aggregateModule(base.name)}`, types: [base.name] },
-    ]),
-    "",
-    body,
-    "",
-  );
+  return lines("// Auto-generated.  Do not edit by hand.", ...READER_SLOTS, "", body, "");
 }
 
 /** `http/<base>.routes.ts` — `GET /api/<bases>?page=&pageSize=`, the paged
@@ -593,7 +483,7 @@ export function buildBaseRoutesFile(
     ops.some((o) => o.kind === kind && servesDerivedRoute(ctx, o.method, o.path));
   const members = read.variants.map(
     (v) =>
-      `${SCHEMA_NAMES.response(v.aggregate)}.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,
+      `${ref(tsNamed(routesModule(v.aggregate), SCHEMA_NAMES.response(v.aggregate)))}.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,
   );
   const body = lines(
     `const ${SCHEMA_NAMES.pageQuery(B)} = z.object({`,
@@ -603,8 +493,8 @@ export function buildBaseRoutesFile(
     `export const ${SCHEMA_NAMES.response(B)} = z.discriminatedUnion("type", [${members.join(", ")}]).openapi("${SCHEMA_NAMES.response(B)}");`,
     `export const ${SCHEMA_NAMES.paged(base.name)} = z.object({ items: z.array(${SCHEMA_NAMES.response(B)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${SCHEMA_NAMES.paged(base.name)}");`,
     "",
-    `export function ${N.stem(B)}Routes(repo: ${B}Repository${recorded ? workParam() : ""}): ${T.OpenAPIHono} {`,
-    `  const app = newApp();`,
+    `export function ${N.stem(B)}Routes(repo: ${repoType(B)}${recorded ? workParam() : ""}): ${T.OpenAPIHono} {`,
+    `  const app = ${ref(tsNamed(NODE_MODULES.problemDetails, "newApp"))}();`,
     "",
     ...(mounts("find")
       ? [
@@ -639,17 +529,10 @@ export function buildBaseRoutesFile(
   );
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    ...derivedImports(body, [
-      { from: "@hono/zod-openapi", values: ["OpenAPIHono", "createRoute", "z"] },
-      { from: NODE_MODULES.problemDetails, values: ["ProblemDetails", "UuidString", "newApp"] },
-      { from: `${repositoryModule(B)}`, types: [`${B}Repository`] },
-      { from: barrel("ids"), namespace: "Ids" },
-      { from: NODE_MODULES.errors, values: ["AggregateNotFoundError", "ForbiddenError"] },
-      ...read.variants.map((v) => ({
-        from: `${routesModule(v.aggregate)}`,
-        values: [SCHEMA_NAMES.response(v.aggregate)],
-      })),
-    ]),
+    `import { createRoute, z } from "@hono/zod-openapi";`,
+    tsImportSlot(NODE_MODULES.problemDetails),
+    tsImportSlot(barrel("ids")),
+    tsImportSlot(NODE_MODULES.errors),
     "",
     body,
     "",
@@ -678,7 +561,7 @@ function baseReadHandlerHead(
     `${pad}const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser") ?? null;`,
     ...gates.map(
       (g) =>
-        `${pad}if (!currentUser || !(${renderTsExpr(ladderPredicates(findLadder(g.find))[0])})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,
+        `${pad}if (!currentUser || !(${renderModuleExpr(ladderPredicates(findLadder(g.find))[0])})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: find ${g.find.name}`)});`,
     ),
   ];
 }

@@ -38,7 +38,7 @@ import { barrel, eventStreamWireModule, NODE_MODULES } from "./layout.js";
 import { servedArg, servedEventLines, servedParam } from "./read-record.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { canonicalIsoExpr, wireProjectionValue } from "./repository-wire-builder.js";
-import { TT } from "./ts-symbols.js";
+import { T, TT } from "./ts-symbols.js";
 
 /** True when a stream element redacts: an event the stream folds carries a
  *  `mask unless` field (`eventPayloadMasks`).  The element then reads the
@@ -167,15 +167,15 @@ export function drizzleEventStreamMethod(
   masked: boolean,
   recorded: boolean,
 ): string[] {
-  const where = `and(eq(schema.${table}.streamType, ${JSON.stringify(aggName)}), eq(schema.${table}.streamId, id as string))`;
+  const where = `${T.and}(${T.eq}(${T.schema}.${table}.streamType, ${JSON.stringify(aggName)}), ${T.eq}(${T.schema}.${table}.streamId, id as string))`;
   return [
-    `  async ${EVENT_STREAM_METHOD}(id: Ids.${aggName}Id, page: number, pageSize: number${recorded ? servedParam() : ""}): Promise<${pageType(aggName)} | null> {`,
+    `  async ${EVENT_STREAM_METHOD}(id: ${TT.Ids}.${aggName}Id, page: number, pageSize: number${recorded ? servedParam() : ""}): Promise<${pageType(aggName)} | null> {`,
     ...(recorded
       ? [`    const row = await this.findById(id);`, `    if (!row) return null;`]
       : [`    if (!(await this.findById(id))) return null;`]),
-    `    const total = await this.#query((__conn) => __conn.$count(schema.${table}, ${where}));`,
+    `    const total = await this.#query((__conn) => __conn.$count(${T.schema}.${table}, ${where}));`,
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
-    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${table}).where(${where}).orderBy(schema.${table}.version).limit(pageSize).offset((page - 1) * pageSize));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${table}).where(${where}).orderBy(${T.schema}.${table}.version).limit(pageSize).offset((page - 1) * pageSize));`,
     ...(masked
       ? [`    const currentUser: ${TT.User} | null = this.work.caller.user ?? null;`]
       : []),
@@ -192,7 +192,7 @@ export function mikroEventStreamMethod(
 ): string[] {
   const where = `{ streamType: ${JSON.stringify(aggName)}, streamId: id as string }`;
   return [
-    `  async ${EVENT_STREAM_METHOD}(id: Ids.${aggName}Id, page: number, pageSize: number): Promise<${pageType(aggName)} | null> {`,
+    `  async ${EVENT_STREAM_METHOD}(id: ${TT.Ids}.${aggName}Id, page: number, pageSize: number): Promise<${pageType(aggName)} | null> {`,
     `    if (!(await this.findById(id))) return null;`,
     `    const total = await this.#query((em) => em.count(${eventRow}, ${where}));`,
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,

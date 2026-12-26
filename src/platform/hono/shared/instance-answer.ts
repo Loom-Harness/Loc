@@ -26,7 +26,6 @@ import {
   recordWireName,
   type ServedLines,
 } from "../../../generator/typescript/record-wire.js";
-import { domainTypeRef } from "../../../generator/typescript/render-module-expr.js";
 import {
   hydrateFieldExpr,
   storedUnlikeDomain,
@@ -94,7 +93,7 @@ export function instanceOnRecord(row: string, wf: WorkflowIR, ctx: BoundedContex
 function converted(row: string, ctx: BoundedContextIR, state: readonly FieldIR[]): string {
   const fields = state.flatMap((f) => {
     if (storedUnlikeDomain(f.type, ctx)) return [];
-    const value = hydrateFieldExpr(f, row, ctx, false, domainTypeRef);
+    const value = hydrateFieldExpr(f, row, ctx);
     return value === `${row}.${f.name}` ? [] : [`${f.name}: ${value}`];
   });
   return fields.length === 0 ? row : `{ ...${row}, ${fields.join(", ")} }`;

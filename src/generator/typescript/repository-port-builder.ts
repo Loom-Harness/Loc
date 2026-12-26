@@ -30,15 +30,11 @@
 // emits, `implements` type-checks: the class carries those signatures.
 // ---------------------------------------------------------------------------
 
-import type { EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
-import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { lines } from "../../util/code-builder.js";
-import { mapUnmarked } from "../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES, tsSignatureName } from "../_symbols/plan.js";
 import { authModule, barrel } from "./layout.js";
 import type { PortRowTypes } from "./marked-rows.js";
-import { refsTsSymbol } from "./ts-symbols.js";
 
 const _N = DOMAIN_NAMES.ts;
 
@@ -115,59 +111,30 @@ export function portMembersFromSource(src: string, rows: PortRowTypes): RepoPort
   return { reads, writes };
 }
 
-/** A name in a member signature that is not a parameter's own, or a string. */
-const TYPE_NAME_RE =
-  /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?<![\w$.])([A-Za-z_$][\w$]*)(?![\w$]|\??:)/g;
-
 /** Render the pooled `domain/repository-ports.ts` file from every aggregate's
- *  port spec, or `undefined` when there are none.  Imports are narrowed to the
- *  domain types the member signatures actually reference (no unused-import
- *  under the generated-code Biome/tsc gate). */
-export function renderRepositoryPortsFile(
-  specs: readonly RepoPortSpec[],
-  ctx: EnrichedBoundedContextIR,
-): string | undefined {
+ *  port spec, or `undefined` when there are none. */
+export function renderRepositoryPortsFile(specs: readonly RepoPortSpec[]): string | undefined {
   const nonEmpty = specs.filter((s) => s.members.reads.length > 0);
   if (nonEmpty.length === 0) return undefined;
-
-  // The members are the concrete repository's own text, which names a model
-  // type bare; here each becomes a reference, so that a model type named like
-  // another aggregate's port imports beside it.
-  const modules = new Map<string, string>([
-    ...[...valueObjectPool(ctx), ...enumPool(ctx)].map(
-      (t) => [t.name, barrel("value-objects")] as const,
-    ),
-  ]);
-  const members = (of: readonly string[]): string[] =>
-    of.map((line) =>
-      mapUnmarked(line, (text) =>
-        text.replace(TYPE_NAME_RE, (whole, name: string | undefined) => {
-          const module = name === undefined ? undefined : modules.get(name);
-          return module === undefined ? whole : refType(tsNamed(module, name!));
-        }),
-      ),
-    );
 
   return (
     lines(
       "// Auto-generated.  Do not edit by hand.",
       "// Repository ports, owned by the domain and implemented by the repositories.",
       tsImportSlot(barrel("ids")),
-      refsTsSymbol(nonEmpty.flatMap((s) => s.members.reads).join("\n"), "Decimal")
-        ? 'import type Decimal from "decimal.js";'
-        : null,
+      tsImportSlot("decimal.js"),
       tsImportSlot(authModule("user-types")),
       tsImportSlot(barrel("value-objects")),
       "",
       ...nonEmpty.flatMap((s) => [
         `export interface ${repoPortName(s.aggName)} {`,
-        ...members(s.members.reads),
+        ...s.members.reads,
         "}",
         "",
         "/** The repository as a handler's body holds it: it stores only a row a function of the",
         " *  gates module returned. */",
         `export interface ${handedRepoName(s.aggName)} extends ${repoPortName(s.aggName)} {`,
-        ...members(s.members.writes),
+        ...s.members.writes,
         "}",
         "",
       ]),

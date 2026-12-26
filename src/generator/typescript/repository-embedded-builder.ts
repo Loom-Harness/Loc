@@ -9,32 +9,22 @@ import type {
   FindIR,
   RepositoryIR,
 } from "../../ir/types/loom-ir.js";
-import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
+import { findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { directParentName } from "../../ir/util/containment-parent.js";
-import { valueObjectPool } from "../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
 import { sortableFields } from "../../ir/util/sortable-fields.js";
 import { isValueCollectionType } from "../../ir/util/value-collections.js";
 import { lines } from "../../util/code-builder.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
-import { spellMarkers } from "../_imports/symbol.js";
-import { tsImportSlot } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
-import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
-import {
-  aggregateIsAudited,
-  stampImportLine,
-  stampInsertCall,
-  stampUpdateCall,
-} from "./emit/audit-stamp.js";
-import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
+import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
 import { removeMethod, saveOpening, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, queryMember, workMember } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
-import { renderTsType } from "./render-expr.js";
+import { renderModuleType } from "./render-module-expr.js";
 import {
   aggregateRetrievals,
   deserializeField,
@@ -61,7 +51,6 @@ import {
   drizzleClientSortColumns,
   drizzleClientSortTieBreak,
   drizzleOrderBy,
-  scopeImportLine,
   writeScopeGuardLines,
 } from "./repository-find-predicate.js";
 import {
@@ -70,8 +59,8 @@ import {
   savePreconditionDeleteMethod,
   savePreconditionGuardedWrite,
 } from "./repository-guarded-write.js";
-import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { implementedPorts, repoPortImportSlot } from "./repository-port-builder.js";
+import { repositoryHeader } from "./repository-header.js";
+import { implementedPorts } from "./repository-port-builder.js";
 import { projectFieldEntries, STAMP, saveTransaction } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { expectedParam } from "./save-precondition-repo.js";
@@ -162,20 +151,6 @@ export function buildEmbeddedRepositoryFile(
 ): string {
   const tableName = tsTableConst(agg.name);
   const idVar = `${TT.Ids}.${agg.name}Id`;
-  // `toWireMasked(root, currentUser: User | null)` NAMES `User` — the mask is
-  // a second reason this file needs the import, as on the relational builder.
-  const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggregateWireMasked(agg);
-
-  // The `drizzle-orm` import is derived from the RENDERED BODY below
-  // (`drizzleImportLine`), not from a candidate walk here — see the header of
-  // `drizzle-imports.ts` for why the candidate half of the old
-  // `candidates ∩ body` rule is the part that drifts.  This builder carried the
-  // relational one's hole in the same shape: the walk saw `repo.finds` only,
-  // while the emitted class also renders the synthesised projection finds.
-  //
-  // Kept only as the write-only out-parameter `contextFilterPredicate` and the
-  // write-scope guard take; nothing reads it back.
-  const drizzleOps = new Set<string>();
   // A `shape: embedded` aggregate keeps its root scalars as real columns, so a
   // (non-principal) capability `filter` AND-s into every root read as a Drizzle
   // SQL predicate — the same machinery the relational repository uses (DEBT-02).
@@ -286,7 +261,7 @@ export function buildEmbeddedRepositoryFile(
     "",
     QUERY_SLOT,
     `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
-    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName}).where(${combinePredicate(`eq(schema.${tableName}.id, id)`, filterPred)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${combinePredicate(`${T.eq}(${T.schema}.${tableName}.id, id)`, filterPred)}));`,
     `    const row = rows[0];`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: !!row`)}`,
     `    if (!row) return null;`,
@@ -298,7 +273,7 @@ export function buildEmbeddedRepositoryFile(
     // An embedded root keeps queryable columns, so a narrowing write scope is
     // a real SQL pre-guard here — the same one the relational builder emits
     // (F2-ADP-5); nothing is emitted when the write scope does not narrow.
-    ...writeScopeGuardLines(agg, tableName, ctx, drizzleOps),
+    ...writeScopeGuardLines(agg, tableName, ctx),
     `    const found = await this.findById(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
     `    return found;`,
@@ -306,7 +281,7 @@ export function buildEmbeddedRepositoryFile(
     "",
     `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
-    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName}).where(${combinePredicate(`inArray(schema.${tableName}.id, ids)`, filterPred)}).orderBy(${drizzleOrderBy(tableName)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${combinePredicate(`${T.inArray}(${T.schema}.${tableName}.id, ids)`, filterPred)}).orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((row) => {`,
     ...hydrateLocals(agg, "row", "      ", ctx),
     `      return ${hydrateRootExpr(agg, "row", ctx)};`,
@@ -316,7 +291,7 @@ export function buildEmbeddedRepositoryFile(
     // The unbounded list read an explicit list handler calls: every row, under
     // the same read filter as the by-id reads.
     `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
-    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName})${filterPred ? `.where(${filterPred})` : ""}.orderBy(${drizzleOrderBy(tableName)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${filterPred ? `.where(${filterPred})` : ""}.orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((row) => {`,
     ...hydrateLocals(agg, "row", "      ", ctx),
     `      return ${hydrateRootExpr(agg, "row", ctx)};`,
@@ -351,19 +326,19 @@ export function buildEmbeddedRepositoryFile(
         : versioned
           ? [
               `      if (isNew) {`,
-              `        await tx.insert(schema.${tableName}).values(${inserted(rootRowInsert)});`,
+              `        await tx.insert(${T.schema}.${tableName}).values(${inserted(rootRowInsert)});`,
               savedVersionOnInsert("        "),
               `      } else {`,
-              `        const updated = await tx.update(schema.${tableName}).set(${updated(rootRowUpdate)}).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
+              `        const updated = await tx.update(${T.schema}.${tableName}).set(${updated(rootRowUpdate)}).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id), ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: ${T.schema}.${tableName}.id });`,
               `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
               savedVersionOnUpdate("        "),
               `      }`,
             ]
           : [
               `      if (isNew) {`,
-              `        await tx.insert(schema.${tableName}).values(${inserted("rootRow")});`,
+              `        await tx.insert(${T.schema}.${tableName}).values(${inserted("rootRow")});`,
               `      } else {`,
-              `        const updated = await tx.update(schema.${tableName}).set(${updated("rootRow")}).where(eq(schema.${tableName}.id, aggregate.id)).returning({ id: schema.${tableName}.id });`,
+              `        const updated = await tx.update(${T.schema}.${tableName}).set(${updated("rootRow")}).where(${T.eq}(${T.schema}.${tableName}.id, aggregate.id)).returning({ id: ${T.schema}.${tableName}.id });`,
               rowGone("        ", "updated.length === 0", agg.name),
               `      }`,
             ]),
@@ -381,7 +356,7 @@ export function buildEmbeddedRepositoryFile(
           ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
           : [
               `  async #delete(id: ${idVar}): Promise<void> {`,
-              `    await this.#query((__conn) => __conn.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id)));`,
+              `    await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${T.eq}(${T.schema}.${tableName}.id, id)));`,
               `  }`,
               "",
             ]
@@ -400,9 +375,9 @@ export function buildEmbeddedRepositoryFile(
     "",
     // Containment (de)serialisers — parts only; the root uses columns.
     ...agg.parts.flatMap((p) => [docTypeAlias(p, false, agg.name, ctx), ""]),
-    ...agg.parts.flatMap((p) => [entityToDocFn(p, ctx), ""]),
+    ...agg.parts.flatMap((p) => [entityToDocFn(agg, p, ctx), ""]),
     ...agg.parts.flatMap((p) => [
-      entityFromDocFn(p, false, directParentName(agg, p.name, agg.name), ctx),
+      entityFromDocFn(agg, p, directParentName(agg, p.name, agg.name), ctx),
       "",
     ]),
   );
@@ -417,44 +392,10 @@ export function buildEmbeddedRepositoryFile(
   // render Drizzle operators, so they are part of what the imports must cover.
   const renderedBody =
     criterionFns.length > 0 ? `${criterionFns.join("\n")}\n\n${bodyStr}` : bodyStr;
-  // Import narrowing — mirror buildRepositoryFile.
-  const bodyScan = stripStringLiterals(renderedBody);
-  const voOrEnumImports = [...collectValueObjects(agg, ctx), ...collectEnums(agg, ctx)];
-  const isValueUsed = (n: string): boolean =>
-    new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(bodyScan);
-  const voOrEnumReferenced = voOrEnumImports.filter((n) => new RegExp(`\\b${n}\\b`).test(bodyScan));
-  let voOrEnumImportLine: string | false = false;
-  if (voOrEnumReferenced.length > 0) {
-    const anyValue = voOrEnumReferenced.some(isValueUsed);
-    voOrEnumImportLine = anyValue
-      ? `import { ${voOrEnumReferenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "${barrel("value-objects")}";`
-      : `import type { ${voOrEnumReferenced.join(", ")} } from "${barrel("value-objects")}";`;
-  }
-  const partNames = agg.parts.map((p) => p.name);
-  const domainImports = [agg.name, ...partNames].join(", ");
-
   return lines(
-    "// Auto-generated.  Do not edit by hand.",
-    aggregateUsesMoneyDeep(agg, valueObjectPool(ctx)) && `import Decimal from "decimal.js";`,
-    // Domain-side repository PORT this concrete implements (audit S7).
-    repoPortImportSlot(),
-    `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
-    // The paged find's sort-column allowlist is typed `AnyPgColumn` (as on the
-    // relational builder); absent from a repository with no paged find.
-    /\bAnyPgColumn\b/.test(spellMarkers(bodyScan)) &&
-      `import type { AnyPgColumn } from "drizzle-orm/pg-core";`,
-    drizzleImportLine(renderedBody),
-    `import * as schema from "${barrel("schema")}";`,
-    scopeImportLine(agg, bodyScan),
-    repoUsesUser && tsImportSlot(authModule("user-types")),
-    `import { ${domainImports} } from "${aggregateModule(agg.name)}";`,
-    voOrEnumImportLine,
-    `import * as Ids from "${barrel("ids")}";`,
-    tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    audited && stampImportLine(agg, { update: true }),
-    `import { requestLog } from "${obsModule("als")}";`,
+    ...repositoryHeader(agg),
     "",
-    `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
+    `type ${DB} = ${TT.NodePgDatabase}<typeof ${T.schema}>;`,
     "",
     renderedBody,
     "",
@@ -469,7 +410,7 @@ function embeddedFindMethod(
 ): string {
   const tableName = tsTableConst(agg.name);
   const usesUser = findUsesCurrentUser(find);
-  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
+  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderModuleType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
   // An `ignoring <Cap>` / `ignoring *` on THIS find drops the named capability
   // conjuncts from its `where` (other finds keep them).  The repo-wide
@@ -536,12 +477,12 @@ function embeddedFindMethod(
       // it only guards null/undefined, and an inherited member is neither.
       // The route's zod enum is the outer boundary; this is the one that holds
       // for every OTHER caller of the repository.
-      `    const ${L.sortColumn} = Object.hasOwn(${L.sortColumns}, sort) ? ${L.sortColumns}[sort]! : schema.${tableName}.id;`,
-      `    const ${L.orderBy} = dir === "desc" ? desc(${L.sortColumn}) : asc(${L.sortColumn});`,
-      `    const ${L.countRows} = await this.#query((__conn) => __conn.select({ value: count() }).from(schema.${tableName})${whereClause});`,
+      `    const ${L.sortColumn} = Object.hasOwn(${L.sortColumns}, sort) ? ${L.sortColumns}[sort]! : ${T.schema}.${tableName}.id;`,
+      `    const ${L.orderBy} = dir === "desc" ? ${T.desc}(${L.sortColumn}) : ${T.asc}(${L.sortColumn});`,
+      `    const ${L.countRows} = await this.#query((__conn) => __conn.select({ value: ${T.count}() }).from(${T.schema}.${tableName})${whereClause});`,
       `    const ${L.total} = Number(${L.countRows}[0]?.value ?? 0);`,
       `    const ${L.totalPages} = pageSize > 0 ? Math.ceil(${L.total} / pageSize) : 0;`,
-      `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName})${whereClause}.orderBy(${L.orderBy}, ${drizzleClientSortTieBreak(tableName)}).limit(pageSize).offset(${L.offset}));`,
+      `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${whereClause}.orderBy(${L.orderBy}, ${drizzleClientSortTieBreak(tableName)}).limit(pageSize).offset(${L.offset}));`,
       `    const ${L.items} = rows.map(${mapRow});`,
       `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: ${L.total}`)}`,
       `    return ${pagedEnvelopeLiteral(L)};`,
@@ -550,7 +491,7 @@ function embeddedFindMethod(
   }
   return lines(
     `  async ${find.name}(${params}): Promise<${ret}> {`,
-    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort)}));`,
     `    ${tail}`,
     `    ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: ${rowsExpr}`)}`,
     `    return result;`,

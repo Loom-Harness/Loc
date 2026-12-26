@@ -1,7 +1,7 @@
 // How generated node code opens a repository.  Every emitter writes it through here, so
 // what a repository is opened with changes in one place.
 
-import { type ImportSymbol, ref, spellMarkers } from "../_imports/symbol.js";
+import { type ImportSymbol, ref } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { authModule, NODE_MODULES, repositoryModule } from "./layout.js";
 import { T } from "./ts-symbols.js";
@@ -109,12 +109,6 @@ export function queryMember(handle: string, body?: string): string[] {
     "",
   ];
 }
-
-/** `text` with its symbols spelled, `userOf` alone kept as one: the operators of a
- *  predicate are imported off the text, and the module that names its caller imports
- *  that. */
-export const spelledForCaller = (text: string): string =>
-  text.split(T.userOf).map(spellMarkers).join(T.userOf);
 
 /** The user of a repository's caller. */
 export const WORK_USER = `${T.userOf}(${OWN_CALLER})`;

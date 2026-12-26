@@ -13,39 +13,41 @@ import type {
   RetrievalIR,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
-import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
+import { findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { directParentName } from "../../ir/util/containment-parent.js";
-import { findValueObjectInScope, valueObjectPool } from "../../ir/util/reachable-types.js";
+import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.js";
 import { lines } from "../../util/code-builder.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
-import { blankTsLiterals } from "../../util/ts-scan.js";
 import { desugarAuthzFilterInApp } from "../_expr/authz-filter-inapp.js";
 import { codePointCompare } from "../_expr/js-collection-ops.js";
-import { tsImportSlot, tsPrivate } from "../_imports/ts.js";
+import { tsPrivate } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { runBypassesByRetrieval } from "../_persistence/run-bypass.js";
 import { DOMAIN_NAMES, tsTableConst } from "../_symbols/plan.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
-import { drizzleImportLine } from "./drizzle-imports.js";
 import {
   aggregateIsAudited,
   stampDocumentUpdateData,
-  stampImportLine,
   stampInsertCall,
   stampsOnUpdate,
 } from "./emit/audit-stamp.js";
 import { storedValueObject } from "./emit/value-objects.js";
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
-import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { markLoaded, removeMethod, saveOpening, storedRowType } from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
 import { queryMember, WORK_USER, workMember } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
-import { renderTsExpr, renderTsType } from "./render-expr.js";
+import {
+  domainClass,
+  domainClassType,
+  domainTypeRef,
+  renderModuleExpr,
+  renderModuleType,
+} from "./render-module-expr.js";
 import type { FilterBypass } from "./repository-find-predicate.js";
 import {
   allContextFilterEntries,
@@ -53,8 +55,8 @@ import {
   readScopeUsesPrincipal,
 } from "./repository-find-predicate.js";
 import { deletesByRowVersion, rowVersionDeleteMethod } from "./repository-guarded-write.js";
-import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
-import { implementedPorts, repoPortImportSlot } from "./repository-port-builder.js";
+import { repositoryHeader } from "./repository-header.js";
+import { implementedPorts } from "./repository-port-builder.js";
 import { STAMP, saveTransaction } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import {
@@ -102,11 +104,6 @@ export function buildDocumentRepositoryFile(
 ): string {
   const tableName = tsTableConst(agg.name);
   const idVar = `${TT.Ids}.${agg.name}Id`;
-  // `toWireMasked(root, currentUser: User | null)` NAMES `User`, so the mask
-  // is a second reason this file needs the import — exactly as on the
-  // relational builder (repository-builder.ts).  Masking is a WIRE-PROJECTION
-  // concern, independent of the saving shape.
-  const repoUsesUser = (repo?.finds ?? []).some(findUsesCurrentUser) || aggregateWireMasked(agg);
   // A principal-referencing (tenancy) capability filter evaluates the user
   // IN-APP over the rehydrated document: each read binds the user of the repository's
   // caller for it (`currentUser.tenantId`).  Fail-closed: `userOf` throws for nobody.
@@ -155,7 +152,7 @@ export function buildDocumentRepositoryFile(
     agg,
     ctx,
     ({ all, rows }) => [
-      `    const ${rows} = await this.#query((__conn) => __conn.select().from(schema.${tableName}).orderBy(schema.${tableName}.id));`,
+      `    const ${rows} = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).orderBy(${T.schema}.${tableName}.id));`,
       `    const ${all} = ${rows}.map((r) => ${fromDocOf("r")});`,
     ],
     WORK_USER,
@@ -169,7 +166,7 @@ export function buildDocumentRepositoryFile(
     "",
     QUERY_SLOT,
     `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
-    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName}).where(eq(schema.${tableName}.id, id)));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${T.eq}(${T.schema}.${tableName}.id, id)));`,
     `    const row = rows[0];`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: !!row`)}`,
     `    if (!row) return null;`,
@@ -190,14 +187,14 @@ export function buildDocumentRepositoryFile(
     `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     ...(principalBind && capX ? [principalBind] : []),
-    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName}).where(inArray(schema.${tableName}.id, ids)).orderBy(${drizzleOrderBy(tableName)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${T.inArray}(${T.schema}.${tableName}.id, ids)).orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     `  }`,
     "",
     // The unbounded list read: every row, capability-filtered like the by-id reads.
     `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     ...(principalBind && capX ? [principalBind] : []),
-    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName}).orderBy(${drizzleOrderBy(tableName)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     `  }`,
     "",
@@ -232,18 +229,18 @@ export function buildDocumentRepositoryFile(
       // tenant and was invisible to every principal INCLUDING ITS CREATOR — the
       // read filter is correct, and `"" === currentUser.tenantId` is false, so a
       // 201 create was followed by a 404 on every read, update and destroy.
-      `        await tx.insert(schema.${tableName}).values({ id: aggregate.id as string, ${audited ? `data: ${stampInsertCall(agg, "data", STAMP)}` : "data"}, ${ROW_VERSION_FIELD}: 1 });`,
+      `        await tx.insert(${T.schema}.${tableName}).values({ id: aggregate.id as string, ${audited ? `data: ${stampInsertCall(agg, "data", STAMP)}` : "data"}, ${ROW_VERSION_FIELD}: 1 });`,
       versioned && savedVersionOnInsert("        "),
       `      } else {`,
       ...(versioned
         ? [
-            `        const updated = await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
+            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id), ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: ${T.schema}.${tableName}.id });`,
             `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
             savedVersionOnUpdate("        "),
           ]
         : [
-            `        const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-            `        const updated = await tx.update(schema.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(eq(schema.${tableName}.id, aggregate.id)).returning({ id: schema.${tableName}.id });`,
+            `        const existing = await tx.select({ ${ROW_VERSION_FIELD}: ${T.schema}.${tableName}.${ROW_VERSION_FIELD} }).from(${T.schema}.${tableName}).where(${T.eq}(${T.schema}.${tableName}.id, aggregate.id));`,
+            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(${T.eq}(${T.schema}.${tableName}.id, aggregate.id)).returning({ id: ${T.schema}.${tableName}.id });`,
             rowGone("        ", "updated.length === 0", agg.name),
           ]),
       `      }`,
@@ -260,7 +257,7 @@ export function buildDocumentRepositoryFile(
         ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
         : [
             `  async #delete(id: ${idVar}): Promise<void> {`,
-            `    await this.#query((__conn) => __conn.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id)));`,
+            `    await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${T.eq}(${T.schema}.${tableName}.id, id)));`,
             `  }`,
             "",
           ]
@@ -285,13 +282,13 @@ export function buildDocumentRepositoryFile(
     docTypeAlias(agg, true, agg.name, ctx),
     "",
     ...agg.parts.flatMap((p) => [docTypeAlias(p, false, agg.name, ctx), ""]),
-    entityToDocFn(agg, ctx),
+    entityToDocFn(agg, agg, ctx),
     "",
-    ...agg.parts.flatMap((p) => [entityToDocFn(p, ctx), ""]),
-    entityFromDocFn(agg, true, agg.name, ctx),
+    ...agg.parts.flatMap((p) => [entityToDocFn(agg, p, ctx), ""]),
+    entityFromDocFn(agg, agg, agg.name, ctx),
     "",
     ...agg.parts.flatMap((p) => [
-      entityFromDocFn(p, false, directParentName(agg, p.name, agg.name), ctx),
+      entityFromDocFn(agg, p, directParentName(agg, p.name, agg.name), ctx),
       "",
     ]),
   );
@@ -302,44 +299,10 @@ export function buildDocumentRepositoryFile(
       .join(""),
   );
 
-  // Import narrowing — mirror buildRepositoryFile so the file header
-  // stays free of dead names (generated-code Biome gate).
-  const bodyScan = blankTsLiterals(bodyStr);
-  const voOrEnumImports = [...collectValueObjects(agg, ctx), ...collectEnums(agg, ctx)];
-  const isValueUsed = (n: string): boolean =>
-    new RegExp(`new\\s+${n}\\(|\\b${n}\\.\\w`).test(bodyScan);
-  const voOrEnumReferenced = voOrEnumImports.filter((n) => new RegExp(`\\b${n}\\b`).test(bodyScan));
-  let voOrEnumImportLine: string | false = false;
-  if (voOrEnumReferenced.length > 0) {
-    const anyValue = voOrEnumReferenced.some(isValueUsed);
-    voOrEnumImportLine = anyValue
-      ? `import { ${voOrEnumReferenced.map((n) => (isValueUsed(n) ? n : `type ${n}`)).join(", ")} } from "${barrel("value-objects")}";`
-      : `import type { ${voOrEnumReferenced.join(", ")} } from "${barrel("value-objects")}";`;
-  }
-  const partNames = agg.parts.map((p) => p.name);
-  const domainImports = [agg.name, ...partNames].join(", ");
-
   return lines(
-    "// Auto-generated.  Do not edit by hand.",
-    aggregateUsesMoneyDeep(agg, valueObjectPool(ctx)) && `import Decimal from "decimal.js";`,
-    // Domain-side repository PORT this concrete implements (audit S7).
-    repoPortImportSlot(),
-    `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
-    // Derived from the rendered body rather than branched on `versioned` — the
-    // `shape: document` reads lower through the same Drizzle predicate builder
-    // as the other two shapes, so a filter shape that renders `ne(`/`gt(`/`or(`
-    // was named-but-unimported here too.  See `drizzle-imports.ts`.
-    drizzleImportLine(bodyStr),
-    `import * as schema from "${barrel("schema")}";`,
-    repoUsesUser && tsImportSlot(authModule("user-types")),
-    `import { ${domainImports} } from "${aggregateModule(agg.name)}";`,
-    voOrEnumImportLine,
-    `import * as Ids from "${barrel("ids")}";`,
-    tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-    audited && stampImportLine(agg, { update: stampsOnUpdate(agg) }),
-    `import { requestLog } from "${obsModule("als")}";`,
+    ...repositoryHeader(agg),
     "",
-    `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
+    `type ${DB} = ${TT.NodePgDatabase}<typeof ${T.schema}>;`,
     "",
     bodyStr,
     "",
@@ -415,7 +378,7 @@ export function documentCapabilityBody(
 ): string | null {
   const preds = allContextFilterEntries(agg, ctx, bypass, applies).map(
     (e) =>
-      `(${renderTsExpr(desugarAuthzFilterInApp(e.predicate, agg.name), { thisName: varName })})`,
+      `(${renderModuleExpr(desugarAuthzFilterInApp(e.predicate, agg.name), { thisName: varName })})`,
   );
   return preds.length > 0 ? preds.join(" && ") : null;
 }
@@ -433,7 +396,7 @@ export function documentCapabilityBody(
 export function documentWriteScopeBody(agg: EnrichedAggregateIR, varName: string): string | null {
   const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
-  return renderTsExpr(desugarAuthzFilterInApp(guard.predicate, agg.name), {
+  return renderModuleExpr(desugarAuthzFilterInApp(guard.predicate, agg.name), {
     thisName: varName,
   });
 }
@@ -602,7 +565,7 @@ function documentFindMethod(
 ): string {
   const tableName = tsTableConst(agg.name);
   const usesUser = findUsesCurrentUser(find);
-  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
+  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderModuleType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
   const pred = findPredicate(agg, find, ctx);
   const isArray = find.returnType.kind === "array";
@@ -643,7 +606,7 @@ function documentFindMethod(
     // did not, so the same fixture answered one order on java and another
     // everywhere else — caught by the wire golden, not by any assertion.  `id`
     // is the primary key, so this is an index scan, not a sort.
-    `    const rows = await this.#query((__conn) => __conn.select().from(schema.${tableName}).orderBy(schema.${tableName}.id));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).orderBy(${T.schema}.${tableName}.id));`,
     `    const all = rows.map((r) => ${N.stem(agg.name)}FromDoc(r.data as ${docType(agg.name)}${rowVersionGuarded(agg) ? `, r.${ROW_VERSION_FIELD}` : ""}));`,
   ];
   // `find … paged` — the route is built for the paged contract, so the
@@ -683,12 +646,13 @@ export function findPredicate(
 ): string | undefined {
   void agg;
   void ctx;
-  return find.filter ? `(x) => ${renderTsExpr(find.filter, { thisName: "x" })}` : undefined;
+  return find.filter ? `(x) => ${renderModuleExpr(find.filter, { thisName: "x" })}` : undefined;
 }
 
 // --- document (de)serialisers --------------------------------------------
 
 export function entityToDocFn(
+  agg: EnrichedAggregateIR,
   entity: AggregateIR | EntityPartIR,
   ctx: EnrichedBoundedContextIR,
 ): string {
@@ -709,15 +673,15 @@ export function entityToDocFn(
     );
   }
   return lines(
-    `function ${fnName}(a: ${entity.name}): ${docType(entity.name)} {`,
+    `function ${fnName}(a: ${domainClassType(agg, entity)}): ${docType(entity.name)} {`,
     `  return { ${entries.join(", ")} };`,
     `}`,
   );
 }
 
 export function entityFromDocFn(
+  agg: EnrichedAggregateIR,
   entity: AggregateIR | EntityPartIR,
-  isRoot: boolean,
   /** The entity whose id a part's `parentId` is: the part that contains it, else the root. */
   parentName: string,
   ctx: EnrichedBoundedContextIR,
@@ -729,7 +693,8 @@ export function entityFromDocFn(
   // this the loaded aggregate's version is stale, and the CAS `save` (which the
   // route feeds `aggregate.version` when there's no `If-Match`) 409s on the
   // next update.  Parity with the python document repo (`_x_from_doc(raw, version)`).
-  const versionedRoot = isRoot && rowVersionGuarded(entity as EnrichedAggregateIR);
+  const isRoot = entity === agg;
+  const versionedRoot = isRoot && rowVersionGuarded(agg);
   const entries: string[] = [`id: ${T.Ids}.${entity.name}Id(d.id)`];
   if (!isRoot) entries.push(`parentId: ${T.Ids}.${parentName}Id(d.parentId)`);
   for (const f of entity.fields) {
@@ -749,11 +714,10 @@ export function entityFromDocFn(
           : `${c.name}: ${fromDoc}FromDoc(d.${c.name})`,
     );
   }
-  const instance = `${entity.name}._rehydrate({ ${entries.join(", ")} })`;
-  const root = isRoot ? (entity as EnrichedAggregateIR) : undefined;
+  const instance = `${domainClass(agg, entity)}._rehydrate({ ${entries.join(", ")} })`;
   return lines(
-    `function ${fnName}(d: ${docType(entity.name)}${versionedRoot ? ", rowVersion: number" : ""}): ${root ? storedRowType(root, ctx) : entity.name} {`,
-    `  return ${root ? markLoaded(root, ctx, instance) : instance};`,
+    `function ${fnName}(d: ${docType(entity.name)}${versionedRoot ? ", rowVersion: number" : ""}): ${isRoot ? storedRowType(agg, ctx) : domainClassType(agg, entity)} {`,
+    `  return ${isRoot ? markLoaded(agg, ctx, instance) : instance};`,
     `}`,
   );
 }
@@ -821,8 +785,6 @@ export function deserializeField(
   t: TypeIR,
   accessor: string,
   ctx: EnrichedBoundedContextIR,
-  /** How a value object's class, or an enum, is written where the read lands. */
-  typeName: (name: string) => string = (name) => name,
 ): string {
   if (t.kind === "optional") {
     // An OPTIONAL COLLECTION still hydrates to `[]`, never null (RS-8): the wire
@@ -834,8 +796,8 @@ export function deserializeField(
     // nullable jsonb COLUMN (mikroorm; .NET's dapper does the same in its own
     // emitter) round-tripped SQL NULL onto the wire.  A nullable SCALAR keeps
     // its null — only collections are coalesced.
-    if (t.inner.kind === "array") return deserializeField(t.inner, accessor, ctx, typeName);
-    return `(${accessor} == null ? null : ${deserializeField(t.inner, accessor, ctx, typeName)})`;
+    if (t.inner.kind === "array") return deserializeField(t.inner, accessor, ctx);
+    return `(${accessor} == null ? null : ${deserializeField(t.inner, accessor, ctx)})`;
   }
   if (t.kind === "primitive") {
     if (t.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-read", accessor);
@@ -844,20 +806,20 @@ export function deserializeField(
     return accessor;
   }
   if (t.kind === "id") return `${T.Ids}.${t.targetName}Id(${accessor})`;
-  if (t.kind === "enum") return `${accessor} as ${typeName(t.name)}`;
+  if (t.kind === "enum") return `${accessor} as ${renderModuleType(t)}`;
   if (t.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, t.name);
     if (!vo) return accessor;
     const args = vo.fields
-      .map((vf) => deserializeField(vf.type, `${accessor}.${vf.name}`, ctx, typeName))
+      .map((vf) => deserializeField(vf.type, `${accessor}.${vf.name}`, ctx))
       .join(", ");
-    return storedValueObject(vo, typeName(vo.name), args);
+    return storedValueObject(vo, domainTypeRef(vo.name), args);
   }
   if (t.kind === "array") {
     if (t.element.kind === "id") {
       return `(${accessor} ?? []).map((s: string) => ${T.Ids}.${t.element.targetName}Id(s))`;
     }
-    return `(${accessor} ?? []).map((x) => ${deserializeField(t.element, "x", ctx, typeName)})`;
+    return `(${accessor} ?? []).map((x) => ${deserializeField(t.element, "x", ctx)})`;
   }
   return accessor;
 }
@@ -887,7 +849,7 @@ const DOCUMENT_VALUE: DocumentTable["value"] = {
   id: asText,
   enum: asText,
   // Stored as the object it is.
-  File: (t) => renderTsType(t),
+  File: (t) => renderModuleType(t),
   valueobject: (t, ctx) => {
     const vo = findValueObjectInScope(ctx, t.name);
     if (!vo) return "unknown";
