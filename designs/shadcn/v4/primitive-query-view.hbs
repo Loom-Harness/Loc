@@ -5,16 +5,16 @@
 {{#if hasForbidden}}{{#if forbiddenJsx}}{{indent}}{ {{{queryExpr}}}.error instanceof ApiError && {{{queryExpr}}}.error.status === 403 && (
 {{branchIndent}}{{{forbiddenJsx}}}
 {{indent}}) }
-{{/if}}{{indent}}{ {{{queryExpr}}}.isError && !({{{queryExpr}}}.error instanceof ApiError && {{{queryExpr}}}.error.status === 403) && (
+{{/if}}{{indent}}{ {{{queryExpr}}}.isError && !({{{queryExpr}}}.error instanceof ApiError && {{{queryExpr}}}.error.status === 403){{#if missingShowsEmpty}} && !({{{queryExpr}}}.error instanceof ApiError && {{{queryExpr}}}.error.status === 404){{/if}} && (
 {{branchIndent}}{{{errorJsx}}}
 {{indent}}) }
-{{else}}{{indent}}{ {{{queryExpr}}}.isError && (
+{{else}}{{indent}}{ {{{queryExpr}}}.isError{{#if missingShowsEmpty}} && !({{{queryExpr}}}.error instanceof ApiError && {{{queryExpr}}}.error.status === 404){{/if}} && (
 {{branchIndent}}{{{errorJsx}}}
 {{indent}}) }
-{{/if}}{{#if single}}{{indent}}{ !{{{queryExpr}}}.isLoading && !{{{queryExpr}}}.isError && !{{{queryExpr}}}.data && (
+{{/if}}{{#if single}}{{indent}}{ {{#if missingShowsEmpty}}(({{{queryExpr}}}.error instanceof ApiError && {{{queryExpr}}}.error.status === 404) || (!{{{queryExpr}}}.isLoading && !{{{queryExpr}}}.isError && !{{{queryExpr}}}.data)){{else}}!{{{queryExpr}}}.isLoading && !{{{queryExpr}}}.isError && !{{{queryExpr}}}.data{{/if}} && (
 {{branchIndent}}{{{emptyJsx}}}
 {{indent}}) }
-{{indent}}{ {{{queryExpr}}}.data && (
+{{indent}}{ {{{queryExpr}}}.data{{#if missingShowsEmpty}} && !({{{queryExpr}}}.error instanceof ApiError && {{{queryExpr}}}.error.status === 404){{/if}} && (
 {{branchIndent}}{{{dataJsx}}}
 {{indent}}) }
 {{else}}{{indent}}{ {{{queryExpr}}}.data && {{{queryExpr}}}.data{{#if paged}}.items{{/if}}.length === 0 && (

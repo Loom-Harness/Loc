@@ -89,15 +89,18 @@ export async function fetchSession(): Promise<SessionUser | null> {
 }
 `;
 
-/** `src/auth/AuthGate.tsx` — the route guard + session context. */
-export function authGateTsx(i18n = false, tenantSwitch = false): string {
+/** `src/auth/AuthGate.tsx` — the route guard + session context.  With
+ *  `readFailures` a probe the server did not answer says so and can be repeated
+ *  (`lib/read-failure.tsx`); without it the gate falls back to the sign-in
+ *  screen, as the frozen packs do. */
+export function authGateTsx(i18n = false, tenantSwitch = false, readFailures = false): string {
   const text = sessionTexts(i18n, (call) => `{${call}}`);
   const failed = i18n ? `{${sessionT("signInFailed")}}` : authGateMessage("signInFailed");
   return `// Auto-generated.
 import { type CSSProperties, type ReactNode, createContext, useContext, useEffect, useState } from "react";
 import { onSessionEnd } from "../api/client";
 import { type SessionUser, fetchSession, signIn, signOut } from "./session";
-${i18n ? 'import { t } from "../i18n";\n' : ""}${tenantSwitch ? 'import { keepTenantFor } from "../lib/tenant";\n' : ""}
+${i18n ? 'import { t } from "../i18n";\n' : ""}${readFailures ? 'import { ReadFailure, isServerFailure } from "../lib/read-failure";\n' : ""}${tenantSwitch ? 'import { keepTenantFor } from "../lib/tenant";\n' : ""}
 interface Session {
   user: SessionUser;
   signOut: () => void;
@@ -114,7 +117,12 @@ export function useSession(): Session {
 
 type State =
   | { kind: "loading" }
-  | { kind: "anon" }
+  | { kind: "anon" }${
+    readFailures
+      ? `
+  | { kind: "failed"; error: unknown }`
+      : ""
+  }
   | { kind: "authed"; user: SessionUser };
 
 /** Did the last sign-in fail?  The backend says so in the query of the page it
@@ -131,10 +139,15 @@ const signInFailed = takeSignInFailure();
 
 /** Gates the app on a verified session.  Probes /auth/me on mount: shows a
  *  spinner while loading, a Sign in screen (redirecting to the IdP) when
- *  unauthenticated or once the session is over, and the app while
+ *  unauthenticated or once the session is over,${readFailures ? " what went wrong when the\n *  server did not answer," : ""} and the app while
  *  authenticated. */
 export function AuthGate({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const [state, setState] = useState<State>({ kind: "loading" });${
+    readFailures
+      ? `
+  const [probe, setProbe] = useState(0);`
+      : ""
+  }
 
   useEffect(() => onSessionEnd(() => setState({ kind: "anon" })), []);
 
@@ -149,18 +162,33 @@ export function AuthGate({ children }: { children: ReactNode }) {
       }
         if (active) setState(user ? { kind: "authed", user } : { kind: "anon" });
       })
-      .catch(() => {
-        if (active) setState({ kind: "anon" });
+      .catch((${readFailures ? "error: unknown" : ""}) => {
+        if (active) setState(${readFailures ? `isServerFailure(error) ? { kind: "failed", error } : ` : ""}{ kind: "anon" });
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [${readFailures ? "probe" : ""}]);
 
   if (state.kind === "loading") {
     return <div style={centered}>${text.loading}</div>;
   }
-  if (state.kind === "anon") {
+${
+  readFailures
+    ? `  if (state.kind === "failed") {
+    const askAgain = () => {
+      setState({ kind: "loading" });
+      setProbe((n) => n + 1);
+    };
+    return (
+      <div style={centered}>
+        <ReadFailure error={state.error} onRetry={askAgain} testid="session-failure" />
+      </div>
+    );
+  }
+`
+    : ""
+}  if (state.kind === "anon") {
     return (
       <div style={centered}>
         <div style={{ textAlign: "center" }}>

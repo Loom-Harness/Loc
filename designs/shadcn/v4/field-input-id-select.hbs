@@ -26,6 +26,9 @@
                 </SelectContent>
               </Select>
               <FormMessage />
+{{#if optionsFailure}}
+              {{{optionsFailure}}}
+{{/if}}
             </FormItem>
           )}
         />

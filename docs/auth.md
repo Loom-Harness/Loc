@@ -2780,7 +2780,9 @@ GET /api/auth/callback?error=access_denied&state=…
 The React app shows "Signing in did not work. Please try again." above the
 Sign in button and takes the mark off the address. It also goes to the Sign in
 screen when a request answers 401 and the session cannot be renewed, for example
-after a sign-out in another tab; a tab notices at its next request. A tenant
+after a sign-out in another tab; a tab notices at its next request. With the
+`shadcn` pack, a session probe that gets no answer or a 5xx is no sign-out: the
+app says that it could not reach the server and offers to try again. A tenant
 chosen in the [tenant switcher](language-reference/15-ui-pages-structure.md#the-tenant-switcher)
 is dropped when a different user signs in on the tab.
 <!-- gate: `test/harness/fake-oidc.test.ts` -->

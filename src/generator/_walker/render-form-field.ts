@@ -59,7 +59,7 @@ export function renderFormField(
         : a.kind === "ref"
           ? `(${a.optionsExpr}).map((o) => ({ value: o.id, label: ${a.hasDisplay ? "o.display" : "o.id"} }))`
           : undefined;
-    return chrome.arrayInput({
+    const input = chrome.arrayInput({
       control: chrome.formControl ?? DEFAULT_FORM_CONTROL,
       path: vm.path,
       testId: vm.testId,
@@ -70,6 +70,9 @@ export function renderFormField(
           ? { kind: "choice", optionsTs }
           : { kind: "scalar", element: a.kind === "scalar" ? a.element : "string" },
     });
+    return a.kind === "ref" && chrome.optionsFailure
+      ? `${input}\n${chrome.optionsFailure(a.hookVar, vm.testId)}`
+      : input;
   }
   if (vm.elementName !== undefined) {
     const addItemLabel =
@@ -100,7 +103,9 @@ export function renderFormField(
       addItemLabel,
     });
   }
-  return pack.render(vm.template, { ...vm, ...chrome, ...tokens });
+  const optionsFailure =
+    vm.hookVar !== undefined ? chrome.optionsFailure?.(vm.hookVar, vm.testId) : undefined;
+  return pack.render(vm.template, { ...vm, ...chrome, ...tokens, optionsFailure });
 }
 
 /** Pack-chrome tokens the `field-input-*` templates share (M-T1.11).
@@ -126,6 +131,9 @@ export interface FormFieldChrome {
   /** The pack's `formControl` — how its form declarations name the
    *  react-hook-form control at the field sites. */
   formControl?: string;
+  /** What stands beside a reference picker while the read of its options is
+   *  failed: the reason and a way to ask again. */
+  optionsFailure?: (hookVar: string, testId: string) => string;
   /** The active framework's opt-in group for an optional value object. */
   optionalGroup?: OptionalGroupRenderer;
   /** The active framework's collection input for a scalar / enum / reference

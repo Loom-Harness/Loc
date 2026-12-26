@@ -121,6 +121,15 @@ export function localizedModelText(
   return ctx.target.exprLiteral("string", sourceText(key, defaultText));
 }
 
+/** {@link localizedModelText} for a `modelText` node, its placeholders filled. */
+export function localizedModelTextNode(
+  ctx: WalkContext,
+  e: Extract<ExprIR, { kind: "modelText" }>,
+): string {
+  const values = e.values?.map((v) => ({ name: v.name, expr: emitExpr(v.expr, ctx) }));
+  return localizedModelText(ctx, e.key, e.defaultText, values);
+}
+
 /** The raw text token for a user-visible slot, translating a plain literal
  *  through the generated `t()` helper when the body opted into i18n
  *  (`ctx.i18nPrefix`).  Returns either the interpolation `{t(key, "default")}`

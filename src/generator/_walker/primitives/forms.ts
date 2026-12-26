@@ -32,7 +32,6 @@ import { clientPrefilled, formFieldSpec, operationFormSpec } from "../../_fronte
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { instancePageRoute } from "../../_frontend/workflow-landing.js";
-import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
 import {
@@ -58,6 +57,7 @@ import {
   workflowRunModelText,
 } from "../model-text-sites.js";
 import { opGateFor, opRequiresClientGate } from "../op-gate.js";
+import { isReferencePair } from "../reference-pair.js";
 import { renderFormField } from "../render-form-field.js";
 import {
   addImport,
@@ -592,9 +592,11 @@ function blanksEnums(ctx: WalkContext): boolean {
   return isReferencePair(ctx);
 }
 
-/** Whether the walk renders React on a live pack. */
-function isReferencePair(ctx: WalkContext): boolean {
-  return ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
+const PICKER_FAILURE_TAG = "<ReadFailure ";
+
+/** A picker whose options did not load has nothing to pick, and says why. */
+function pickerFailure(hookVar: string, testId: string): string {
+  return `{ ${hookVar}.isError && (${PICKER_FAILURE_TAG}error={${hookVar}.error} onRetry={() => { void ${hookVar}.refetch(); }} className="text-sm text-destructive" testid="${testId}-failure" />) }`;
 }
 
 function prepareFormFields(
@@ -704,8 +706,12 @@ function prepareFormFields(
     arrayInput: arrayInputRendererFor(ctx.target.framework),
     rowBinding: rowBinderFor(ctx.target.framework),
     formControl: ctx.pack.manifest.formControl,
+    ...(isReferencePair(ctx) ? { optionsFailure: pickerFailure } : {}),
   };
   const fieldHtmls = fieldVMs.map((vm) => renderFormField(vm, ctx.pack, fieldChrome));
+  if (fieldHtmls.some((h) => h.includes(PICKER_FAILURE_TAG))) {
+    addImport(ctx, "../lib/read-failure", "ReadFailure");
+  }
   if (fieldHtmls.some((h) => h.includes(`${FIELD_ERROR_TEXT}(`))) {
     addImport(ctx, "../lib/field-error", FIELD_ERROR_TEXT);
   }

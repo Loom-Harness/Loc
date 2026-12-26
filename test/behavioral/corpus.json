@@ -218,6 +218,15 @@
       "textProbe": "state-types"
     },
     {
+      "name": "visitor-ui",
+      "ddd": "test/behavioral/visitor-ui/visitor-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "visitor",
+      "devStub": true
+    },
+    {
       "name": "sort-order-ui-react",
       "ddd": "test/behavioral/sort-order-ui.ddd",
       "frontend": "react",
