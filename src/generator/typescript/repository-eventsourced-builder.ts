@@ -193,7 +193,7 @@ export function buildEventSourcedRepositoryFile(
     "",
     ...(destroys
       ? [
-          `  async delete(id: ${idVar}): Promise<void> {`,
+          `  async #delete(id: ${idVar}): Promise<void> {`,
           `    const stream = and(eq(schema.${table}.streamType, "${streamType}"), eq(schema.${table}.streamId, id as string));`,
           // Two statements: the second reads afresh, so it also removes what an
           // append the lock waited for has added.
