@@ -90,7 +90,7 @@ export interface BodyActs {
   call(st: Call, args: readonly string[], indent: string): string[];
   remove(st: Remove, row: string, indent: string): string[];
   /** The save `entry` with what `at` says it persists. */
-  save(entry: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[];
+  save(entry: SaveEntry, at: AnnouncingSave, indent: string): string[];
 }
 
 export function bodyActs(env: ActEnv): BodyActs {
@@ -146,9 +146,10 @@ export function bodyActs(env: ActEnv): BodyActs {
     }
   };
   collect(statements, new Map());
-  /** The create of the row `name` that the save `at` first stores. */
-  const inserted = (at: AnnouncingSave | undefined, name: string): Create | undefined =>
-    at?.writes.find((w): w is Create => w.kind === "factory-let" && w.name === name);
+  /** The create of the row `name` that the save `at` first stores.  A create is always
+   *  among the writes of the save that stores its row (`announcementPlan`). */
+  const inserted = (at: AnnouncingSave, name: string): Create | undefined =>
+    at.writes.find((w): w is Create => w.kind === "factory-let" && w.name === name);
 
   /** The variable that holds the row an act returned, for the acts a save names: the
    *  last one it persists.  When that one stands in a block the save is outside of, it
@@ -322,9 +323,9 @@ export function bodyActs(env: ActEnv): BodyActs {
     save: (entry, at, indent) => {
       const repo = env.handleOf(entry.repoName);
       const own = N.binding(entry.name);
-      const last = [...(at?.writes ?? [])].reverse().find((w) => w.kind === "op-call");
+      const last = [...at.writes].reverse().find((w) => w.kind === "op-call");
       const held = last ? results.get(last as Call) : undefined;
-      const maybe = at !== undefined && shared.has(at);
+      const maybe = shared.has(at);
       const create = inserted(at, entry.name);
       if (create) {
         const row = held === undefined ? own : maybe ? `${held} ?? ${own}` : held;

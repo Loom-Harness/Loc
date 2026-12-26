@@ -81,8 +81,7 @@ export function handlerAnnouncer(
     return [];
   };
 
-  const announce = (at: AnnouncingSave | undefined, indent: string): string[] => {
-    if (!at) return [];
+  const announce = (at: AnnouncingSave, indent: string): string[] => {
     if (at.queued) {
       return queued.has(at)
         ? [`${indent}for (const announce of ${queue(at)}.splice(0)) await announce();`]
@@ -91,13 +90,18 @@ export function handlerAnnouncer(
     return at.writes.flatMap((w) => (held.get(w) ?? []).flatMap((l) => l(indent)));
   };
 
-  const saveLines = (e: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[] => [
-    ...acts.save(e, at, indent),
-    ...announce(at, indent),
-    ...(lineage(e)
-      ? [`${indent}await ${history(e.aggName)}.lineage(${DOMAIN_NAMES.ts.binding(e.name)});`]
-      : []),
-  ];
+  /** Nothing where `at` is undefined: the plan also saves a row that a domain service
+   *  was handed after its last save, and a service cannot change a row here. */
+  const saveLines = (e: SaveEntry, at: AnnouncingSave | undefined, indent: string): string[] =>
+    at === undefined
+      ? []
+      : [
+          ...acts.save(e, at, indent),
+          ...announce(at, indent),
+          ...(lineage(e)
+            ? [`${indent}await ${history(e.aggName)}.lineage(${DOMAIN_NAMES.ts.binding(e.name)});`]
+            : []),
+        ];
 
   /** `lines`, a block's rendered body, then the saves the block owes. */
   const saved = (

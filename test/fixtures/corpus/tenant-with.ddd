@@ -155,6 +155,28 @@ system TenantWith {
         }
         return 1
       }
+      // The loop saves `top` ahead of the rows that name it.  The service it is handed
+      // to afterwards cannot change it, so it is not saved a second time.
+      aggregate Link is optimisticallyConcurrent {
+        label: string
+        above: Link id?
+        create(label: string, above: Link id?) {
+          label := label
+          above := above
+        }
+      }
+      criterion Labelled(text: string) of Link = this.label == text
+      domainService Chains {
+        operation check(l: Link) { precondition l.label.length > 0 }
+      }
+      command Chain { label: string, over: string }
+      commandHandler ChainHandler(cmd: Chain): int {
+        let under = Link.all(Labelled(cmd.over))
+        let top = Link.create(label: cmd.label, above: null)
+        for u in under { let copy = Link.create(label: "under " + cmd.label, above: top.id) }
+        Chains.check(top)
+        return 1
+      }
       // Three blocks bind one name to three rows: two created, one loaded.
       command RemindInTurn { first: string, second: string, earlier: Reminder id }
       commandHandler RemindInTurnHandler(cmd: RemindInTurn): int {
@@ -206,6 +228,7 @@ system TenantWith {
     route POST "/remind-org" send Billing.RemindOrg
     route POST "/remind-in-turn" send Billing.RemindInTurn
     route POST "/remind-each" send Billing.RemindEach
+    route POST "/chain" send Billing.Chain
     httpStatus Settled -> 409
     route GET "/trail" -> Billing.Trail
     route POST "/post" send Billing.Post
@@ -335,6 +358,17 @@ system TenantWith {
     expect(other.first().note).toBe("second")
   }
 
+  test e2e "a created row handed to a service after its save is stored once" against d {
+    as { id: "hank", tenantId: "pym", role: "clerk" }
+    let first = CoreApi.createLink(label: "first")
+    expect(CoreApi.getLinkById(id: first.id).label).toBe("first")
+    expect(CoreApi.chainHandler(label: "second", over: "first")).toBe(1)
+    let links = CoreApi.listLinks().items
+    expect(links.count).toBe(3)
+    let top = links.where(l => l.label == "second").first()
+    expect(links.where(l => l.label == "under second").first().above).toBe(top.id)
+  }
+
   test e2e "arms and loop bodies may bind one name to different rows too" against d {
     as { id: "olive", tenantId: "oscorp", role: "clerk" }
     let row = CoreApi.createReminder(invoice: "own", note: "earlier")
@@ -372,6 +406,7 @@ language Domain {
 language Domain {
   term noteOpened { plural: noteOpeneds }
   term Flyer { plural: Flyers }
+  term Link { plural: Links }
   term Heard { plural: Heards }
   term collect { plural: collects }
   term noteQueued { plural: noteQueueds }
