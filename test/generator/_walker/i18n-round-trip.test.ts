@@ -1021,15 +1021,20 @@ const backendSystem = (platform: string): string =>
   }`);
 
 describe("i18n round trip — backend rule-key codes", () => {
-  const expected = Object.values(RULES)
-    .map((n) => `Cat.Product.rule.${n}`)
-    .sort();
+  // An operation's precondition carries the operation's name; a rule of the
+  // aggregate itself does not.
+  const expected = [
+    `Cat.Product.rule.${RULES.check}`,
+    `Cat.Product.rule.${RULES.invariant}`,
+    `Cat.Product.restock.rule.${RULES.paramPre}`,
+    `Cat.Product.restock.rule.${RULES.statePre}`,
+  ].sort();
 
   for (const platform of BACKENDS) {
     it(`${platform}: every named rule is raised under its key, and catalogued for translators`, async () => {
       const files = await generateSystemFiles(backendSystem(platform));
       const codesIn = (s: string): string[] =>
-        [...new Set(s.match(/Cat\.Product\.rule\.[A-Za-z0-9]+/g) ?? [])].sort();
+        [...new Set(s.match(/Cat\.Product\.(?:\w+\.)?rule\.[A-Za-z0-9]+/g) ?? [])].sort();
       // No runtime catalog on the backend: only `.loom/` holds the text.
       expect(
         [...files.keys()].filter((p) =>
