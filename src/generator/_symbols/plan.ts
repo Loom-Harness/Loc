@@ -48,6 +48,7 @@ import {
 import { escapeTargetFieldMember, escapeTargetMember } from "../../util/target-identifiers.js";
 import { DOTNET_IMPLICIT_USING_NAMESPACES, DOTNET_NAMESPACE_TYPES } from "./ambient-dotnet.js";
 import { JAVA_LANG_TYPES } from "./ambient-java.js";
+import { authorLocal } from "./ts-locals.js";
 
 /** The targets whose domain layer spells names through the plan. */
 export type SymbolTarget = "ts" | "csharp" | "java" | "python" | "elixir";
@@ -55,6 +56,30 @@ export type SymbolTarget = "ts" | "csharp" | "java" | "python" | "elixir";
 // ---------------------------------------------------------------------------
 // Members and bindings
 // ---------------------------------------------------------------------------
+
+/** The names the node emitters write by hand into a function that also holds
+ *  the author's bindings: their parameters, their locals, and the helpers they
+ *  import by hand.  The names sweep (`test/sweeps/names.ts`) harvests every
+ *  name of the generated modules, so one missing here fails there. */
+const TS_EMITTER_NAMES: ReadonlySet<string> = new Set([
+  "body",
+  "db",
+  "deferredDispatcher",
+  "events",
+  "params",
+  "requestLog",
+  "requireJsonContentType",
+  "result",
+  "state",
+  "tx",
+]);
+
+/** An author's binding as the node backend writes it, at its declaration and at
+ *  every read: escaped where it is a reserved word, and marked where an emitter
+ *  writes the same name, for `spellLocals` to settle per scope. */
+export function tsBinding(name: string): string {
+  return TS_EMITTER_NAMES.has(name) ? authorLocal(name) : escapeTsIdent(name);
+}
 
 /** How one target spells a `.ddd` name in each identifier position.  Each
  *  slot is the target's single funnel for that position — casing and escaping
@@ -96,7 +121,7 @@ export interface DomainNamer {
  *  casing helpers out of those files. */
 export const DOMAIN_NAMES: Readonly<Record<SymbolTarget, DomainNamer>> = {
   ts: {
-    binding: escapeTsIdent,
+    binding: tsBinding,
     method: (n) => escapeTargetMember("ts", n),
     field: (n) => escapeTargetFieldMember("ts", n),
     op: (n) => escapeTargetMember("ts", lowerFirst(n)),
@@ -346,7 +371,7 @@ export function tsProjectionPageFind(projection: string): string {
 /** The variable or parameter a function holds the repository `repoName` in.  A
  *  repository is named by its aggregate's plural, which may be a reserved word. */
 export function tsRepoHandle(repoName: string): string {
-  return escapeTsIdent(lowerFirst(repoName));
+  return tsBinding(lowerFirst(repoName));
 }
 
 /** A method's name in an interface: `new(…)` there is a constructor signature,

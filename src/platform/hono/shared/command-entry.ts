@@ -40,6 +40,8 @@ export function commandMiddlewareLines(
   /** What the route's body may do outside its transaction (`outsideEffects`), named for
    *  the answer to a refused commit. */
   effects: readonly string[] = [],
+  /** The route counts its caller (`rateLimited`) before it writes. */
+  counts = false,
 ): string[] {
   const name = commandNameIn(ctx, entry);
   const mounts: string[] = [];
@@ -51,6 +53,7 @@ export function commandMiddlewareLines(
     );
   if (effects.length > 0)
     mounts.push(`${T.mayHaveEffects}(${effects.map((e) => JSON.stringify(e)).join(", ")})`);
+  if (counts) mounts.push(ref(tsNamed(NODE_MODULES.requestTransaction, "countsFirst")));
   if (mounts.length === 0) return [];
   return [`${indent}middleware: [${mounts.join(", ")}] as const,`];
 }

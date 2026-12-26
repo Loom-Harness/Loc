@@ -14,10 +14,12 @@ import type {
   RepositoryIR,
 } from "../../../ir/types/loom-ir.js";
 import { findUsesCurrentUser } from "../../../ir/types/loom-ir.js";
+import { canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
-import { tsImportSlot } from "../../_imports/ts.js";
+import { ref } from "../../_imports/symbol.js";
+import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { eventStreamMasked, mikroEventStreamMethod } from "../event-stream-read.js";
 import { eventLogRunMethods } from "../in-memory-run.js";
@@ -75,6 +77,17 @@ export function renderMikroEventSourcedRepository(
   // This aggregate's slice of the shared per-context event log — discriminated
   // by `stream_type = "<Agg>"` (mirrors the Drizzle ES repo).
   const streamType = agg.name;
+  // The drizzle store's twin: `destroy` removes the stream, and an append from a
+  // handle folded before the delete is refused.
+  const destroys = !!canonicalDestroy(agg);
+  const headGuard: string[] = destroys
+    ? [
+        "    if (aggregate._streamVersion > 0) {",
+        `      const head = await em.find(${eventRow}, { streamType: "${streamType}", streamId, version: aggregate._streamVersion }, { lockMode: ${ref(tsNamed("@mikro-orm/core", "LockMode"))}.PESSIMISTIC_WRITE });`,
+        `      if (head.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", streamId);`,
+        "    }",
+      ]
+    : [];
   const streamEvents: EventIR[] = (agg.appliers ?? [])
     .map((ap) => ctx.events.find((e) => e.name === ap.event))
     .filter((e): e is EventIR => e != null);
@@ -208,6 +221,7 @@ export function renderMikroEventSourcedRepository(
     "      let version = aggregate._streamVersion;",
     ...indented(
       saveTransactionLines(agg, [
+        ...headGuard,
         "    for (const event of pendingEvents) {",
         "      version++;",
         `      const r = new ${eventRow}();`,
@@ -240,6 +254,22 @@ export function renderMikroEventSourcedRepository(
       ", id: aggregate.id as string });",
     "  }",
     "",
+    ...(destroys
+      ? [
+          `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+          `    const stream = { streamType: "${streamType}", streamId: id as string };`,
+          "    await this.work.transaction((work) =>",
+          "      this.#query(async (em) => {",
+          // Two statements: the delete reads afresh, so it also removes what an
+          // append the lock waited for has added.
+          `        await em.find(${eventRow}, stream, { lockMode: ${ref(tsNamed("@mikro-orm/core", "LockMode"))}.PESSIMISTIC_WRITE });`,
+          `        await em.nativeDelete(${eventRow}, stream);`,
+          "      }, work),",
+          "    );",
+          "  }",
+          "",
+        ]
+      : []),
     `  private async _loadAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    const rows = await this.#query((em) => em.find(${eventRow}, { streamType: "${streamType}" }, { orderBy: { streamId: "ASC", version: "ASC" } }));`,
     "    const byStream = new Map<string, Events.DomainEvent[]>();",
@@ -314,6 +344,7 @@ export function renderMikroEventSourcedRepository(
       repoPortImportSlot(),
       usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
       usesRaw && `import { raw } from "@mikro-orm/core";`,
+      tsImportSlot("@mikro-orm/core"),
       tsImportSlot(barrel("entities")),
       // The aggregate root + any contained entity parts (folded in-memory from
       // the stream) — `toWire` projects the part shapes, so their classes must

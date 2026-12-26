@@ -505,6 +505,14 @@ language Domain { term Order { plural: Orders } }
     }
   });
 
+  it("refuses a button naming an action that takes a parameter", async () => {
+    for (const call of ["ship", "Desk.hold"]) {
+      expect(await problems(`Button { "Ship", onClick: ${call} }`), call).toEqual([
+        "loom.action-payload-mismatch",
+      ]);
+    }
+  });
+
   it("refuses arguments in a component's callback slot", async () => {
     for (const call of ['ship("a")', 'Desk.hold("a")']) {
       expect(await problems(`Tile { onPick: ${call} }`), call).toEqual([

@@ -11,6 +11,7 @@ import { requestComponentNamer } from "../../../generator/_openapi/request-compo
 import { PG_FOREIGN_KEY_VIOLATION } from "../../../generator/_persistence/pg-sqlstate.js";
 import { databaseArmLines } from "../../../generator/typescript/database-arms.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
+import { indexRowTooLargeArm } from "../../../generator/typescript/index-row-arm.js";
 import {
   authModule,
   barrel,
@@ -103,7 +104,7 @@ import { emitWorkflowFnHelpers, emitWorkflowRoute, startTakesRecord } from "./wo
 import { handlerName, settlingUnit, storeLog, wfDbType } from "./workflow/shared.js";
 import { type SentRecord, sendOnDatabaseDecl } from "./workflow-send-builder.js";
 
-export { type CountedEntry, countedEntryLines, takeLine } from "./workflow/counted.js";
+export { type CountedEntry, countedEntryLines, countLines, takeLine } from "./workflow/counted.js";
 export { entryResultLines, savedRow, taggedRecord } from "./workflow/exits.js";
 export {
   emitInstanceResponseSchemas,
@@ -546,6 +547,7 @@ export function buildWorkflowsFile(
     `    if (err instanceof ${T.ExternHandlerError}) { ${renderHonoLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")} return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId }); }`,
   );
   body.push(
+    ...indexRowTooLargeArm(""),
     // FRAMEWORK fault, not a domain one — hono raises `HTTPException` for the
     // faults it detects itself (a malformed JSON body is the common one, at
     // 400).  Without this arm it falls past every domain check into the

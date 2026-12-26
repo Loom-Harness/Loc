@@ -2,9 +2,15 @@
 // parse of its wire text.
 
 import { T } from "../../../../generator/typescript/ts-symbols.js";
+import {
+  PAGED_DEFAULT_PAGE,
+  PAGED_DEFAULT_PAGE_SIZE,
+  PAGED_MAX_PAGE,
+  PAGED_MAX_PAGE_SIZE,
+} from "../../../../ir/stdlib/generics.js";
 import type { EnrichedBoundedContextIR, ExprIR, TypeIR } from "../../../../ir/types/loom-ir.js";
 import { enumPool } from "../../../../ir/util/reachable-types.js";
-import { QUERY_BOOL, requiredParam, zodFor } from "../routes-builder.js";
+import { QUERY_BOOL, requiredParam, SORT_DIR_ZOD, zodFor } from "../routes-builder.js";
 
 /** Path-param zod for a wire-coerced route segment.  An id is a guid — a
  *  uuid string, the same `UuidString` the workflow-instance `{id}` param uses;
@@ -53,6 +59,13 @@ export function pagedQueryParse(t: TypeIR, ctx: EnrichedBoundedContextIR): strin
   return t.kind === "enum" ? paramParse(t, ctx) : zodFor(t, "query");
 }
 
+/** One query-string slot: a list arrives as one repeated key
+ *  ({@link pagedQueryParse}), every other value as a path segment does. */
+export function queryParamZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
+  const inner = t.kind === "optional" ? t.inner : t;
+  return inner.kind === "array" ? pagedQueryParse(t, ctx) : pathParamZod(t, ctx);
+}
+
 /** A plain identifier: a wire name spelled bare as an object key or member. */
 export const IDENT = /^[A-Za-z_$][\w$]*$/;
 
@@ -65,6 +78,24 @@ export function wireKey(wire: string): string {
  *  the run reads an aggregate, else any string. */
 export function sortZod(columns: readonly string[] | undefined): string {
   return columns ? `z.enum(${JSON.stringify(columns).replace(/,/g, ", ")})` : "z.string()";
+}
+
+/** The zod of one paging control: bounded and defaulted, so the body is always
+ *  handed a value.  `sort` names no column set of its own: the hand-written body
+ *  decides what it orders by. */
+export function pageControlZod(name: string): string {
+  switch (name) {
+    case "page":
+      return `z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE}).default(${PAGED_DEFAULT_PAGE})`;
+    case "pageSize":
+      return `z.coerce.number().int().min(1).max(${PAGED_MAX_PAGE_SIZE}).default(${PAGED_DEFAULT_PAGE_SIZE})`;
+    case "sort":
+      return `${zodFor({ kind: "primitive", name: "string" }, "query")}.default("")`;
+    case "dir":
+      return SORT_DIR_ZOD;
+    default:
+      throw new Error(`internal: '${name}' is not a paging control`);
+  }
 }
 
 /** One handler param as the route builds it: a record param is an object

@@ -47,7 +47,7 @@ export function normalizeHandlerReturn(
 
 /** The aggregate or containment part a `<X>Response` record projects, or
  *  `undefined` when `X` names neither. */
-export function entityForResponse(name: string, ctx: BoundedContextIR): TypeIR | undefined {
+function entityForResponse(name: string, ctx: BoundedContextIR): TypeIR | undefined {
   const stripped = name.replace(/Response$/, "");
   if (ctx.aggregates.some((a) => a.name === stripped))
     return { kind: "entity", name: stripped, declKind: "aggregate" };

@@ -4,7 +4,13 @@
 import { describe, expect, it } from "vitest";
 import { spellBlockLocals } from "../../src/generator/_symbols/block-locals.js";
 import { spellFileLocals } from "../../src/generator/_symbols/component-locals.js";
-import { respell, spelledOffset, spellLocals } from "../../src/generator/_symbols/ts-locals.js";
+import { tsBinding } from "../../src/generator/_symbols/plan.js";
+import {
+  authorLocal,
+  respell,
+  spelledOffset,
+  spellLocals,
+} from "../../src/generator/_symbols/ts-locals.js";
 
 describe("spellLocals", () => {
   it("keeps an object key spelled like a local, and renames its value", () => {
@@ -160,5 +166,59 @@ describe("spellBlockLocals", () => {
     ],
   ])("spells %s", (_what, target, source, spelled) => {
     expect(spellBlockLocals(source, target)).toBe(spelled);
+  });
+});
+
+// Spelling is the whole of it: that a generated project with such a binding
+// compiles is the names sweep's claim, and that it runs is
+// `node-data-safety.ddd`'s.
+describe("an author's binding under a name the emitter writes", () => {
+  const events = authorLocal("events");
+  const result = authorLocal("result");
+
+  it("marks only the names an emitter writes", () => {
+    expect(tsBinding("events")).toBe(events);
+    expect(tsBinding("orders")).toBe("orders");
+    expect(tsBinding("new")).toBe("new_");
+  });
+
+  it.each<[string, string, string]>([
+    [
+      "kept as written where the emitter's name is not read",
+      `function f() { const ${events} = load(); return ${events}; }`,
+      "function f() { const events = load(); return events; }",
+    ],
+    [
+      "numbered where the emitter's name is read in its scope",
+      `function f(events: D) { const ${events} = load(events); return ${events}; }`,
+      "function f(events: D) { const events2 = load(events); return events2; }",
+    ],
+    [
+      "read under the model's key in a shorthand",
+      `function f(events: D) { const { id, ${events} } = body; use(events, { ${events} }); }`,
+      "function f(events: D) { const { id, events: events2 } = body; use(events, { events: events2 }); }",
+    ],
+    [
+      "a plain shorthand where it keeps its name",
+      `function f() { const { ${events} } = body; return { ${events} }; }`,
+      "function f() { const { events } = body; return { events }; }",
+    ],
+    [
+      "the name itself where nothing here declares it, as a key, or in a string",
+      `send({ ${events}: a.${events}, why: "${events}" }, ${events});`,
+      'send({ events: a.events, why: "events" }, events);',
+    ],
+    [
+      "ahead of an emitter's temporary of the same word",
+      `const __response = run(() => { const ${result} = g(); return ${result}; }); use(__response);`,
+      "const result2 = run(() => { const result = g(); return result; }); use(result2);",
+    ],
+    [
+      "two bindings kept apart by the emitter's own suffix",
+      `const ${events} = 1; const ${events}Repo = 2;`,
+      "const events = 1; const eventsRepo = 2;",
+    ],
+  ])("%s", (_name, src, spelled) => {
+    expect(spellLocals(src)).toBe(spelled);
   });
 });
