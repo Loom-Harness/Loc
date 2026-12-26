@@ -298,7 +298,8 @@ export function validateReactorGates(
             ? diagMessage("loom.reactor-gate-unsatisfiable#reference", {
                 reactor: body.label,
                 event: body.event,
-                ...reference,
+                field: reference.field,
+                target: reference.target,
                 gate: source,
               })
             : diagMessage("loom.reactor-gate-unsatisfiable", {
