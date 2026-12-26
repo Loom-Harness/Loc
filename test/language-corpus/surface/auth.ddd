@@ -83,7 +83,7 @@ system Desk {
         allow share on Order when currentUser.role == manager
         deny on Secret
         read AuditEntry requires currentUser.role == manager
-        write Order requires currentUser.role == manager
+        write Order requires currentUser.role == manager || currentUser.role == janitor
         write Note requires currentUser.role == manager
         write Secret requires currentUser.role == manager
         read Note requires currentUser.role == manager
