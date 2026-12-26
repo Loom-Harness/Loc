@@ -1,0 +1,5 @@
+refusal-in-tenant-block.ddd d/shop-api/org.routes.ts repository directory/org.repository
+refusal-in-tenant-block.ddd d/shop-api/product.routes.ts repository shop/product.repository
+refusal-in-tenant-block.ddd d/shop-api/routes.ts host-schema host/schema
+refusal-in-tenant-block.ddd d/shop-api/routes.ts repository directory/org.repository
+refusal-in-tenant-block.ddd d/shop-api/routes.ts repository shop/product.repository

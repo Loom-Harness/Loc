@@ -12,11 +12,7 @@
 // ---------------------------------------------------------------------------
 
 import type { EmitCtx, Lines, PersistenceAdapter } from "../../../../generator/_adapters/index.js";
-import type { HistoryTarget } from "../../../../generator/typescript/emit/history-tables.js";
-import { renderSchema } from "../../../../generator/typescript/emit/schema.js";
-import { systemTablesOf } from "../../../../ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR } from "../../../../ir/types/loom-ir.js";
-import { mergeContexts } from "../../../../ir/util/merge-contexts.js";
 import { RUNTIME_ENV } from "../../../../util/runtime-wire-names.js";
 import type { BackendPins } from "../emit.js";
 
@@ -35,8 +31,6 @@ function _findRepoFor(ctx: EmitCtx, aggName: string) {
 function _contextOf(ctx: EmitCtx, aggName: string): EnrichedBoundedContextIR | undefined {
   return ctx.contexts.find((c) => c.aggregates.some((a) => a.name === aggName));
 }
-
-const splitLines = (s: string): Lines => s.split("\n");
 
 /** JSON-key lines spliced into `package.json#dependencies`.  Returned
  *  as `"key": "version",` lines so the consumer can merge them into
@@ -110,22 +104,3 @@ export const drizzlePersistenceAdapterFor = (pins: BackendPins): PersistenceAdap
     return [...persistenceDeps(pins), ...persistenceDevDeps(pins)];
   },
 });
-
-/** Drizzle schema emitter — the deployable's `db/schema.ts` file.  Not
- *  on the formal PersistenceAdapter contract today (the schema is a
- *  drizzle-specific construct); exposed here in the same shape the
- *  rewire will use to replace the inline `renderSchema(...)` call in
- *  `emit.ts`.
- *
- *  `renderSchema` takes a single merged context, so we synthesise one
- *  from every context the deployable hosts through `mergeContexts`. */
-export function emitDrizzleSchema(
-  ctx: EmitCtx,
-  options: { audit?: readonly HistoryTarget[]; provenance?: readonly HistoryTarget[] } = {},
-): Lines {
-  const ns = ctx.deployable.name;
-  const merged: EnrichedBoundedContextIR = { ...mergeContexts(ctx.contexts), name: ns };
-  return splitLines(
-    renderSchema(merged, { ...options, systemTables: systemTablesOf(ctx.deployable) }),
-  );
-}
