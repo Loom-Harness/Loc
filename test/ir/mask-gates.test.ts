@@ -208,3 +208,64 @@ describe("mask read gate", () => {
     expect(await gated({ ctx, beside })).toBe(true);
   });
 });
+
+/** Whether the operation, create or destroy `op` of `Q` leads with a mask's
+ *  gate on its lookups. */
+async function lookupGated(member: string, name: string | null): Promise<boolean> {
+  const ctx = `aggregate Q { label: string  key: int  ${member} }`;
+  const q = (await contextOf({ ctx })).aggregates.find((a) => a.name === "Q")!;
+  const op = [...q.operations, ...q.creates, ...q.destroys].find((o) => o.name === name)!;
+  const lead = op.statements[0];
+  return lead?.kind === "requires" && lead.maskLookup === true;
+}
+
+const HELD = "exists P as p where p.pay == guess";
+
+describe("mask gate on a lookup", () => {
+  it.each([
+    ["an operation's `requires`", `operation set(guess: int) requires ${HELD} { key := guess }`],
+    ["a negated one", `operation set(guess: int) requires !(${HELD}) { key := guess }`],
+    [
+      "an operation's `when`",
+      "operation set() when exists P as p where p.pay == this.key { key := 0 }",
+    ],
+    [
+      "one nested in another",
+      `operation set(guess: int) requires exists Q as q where exists P as p where p.name == q.label && p.pay == guess { key := 0 }`,
+    ],
+  ])("%s that compares a masked field is gated", async (_, member) => {
+    expect(await lookupGated(member, "set")).toBe(true);
+  });
+
+  it("a create's and a destroy's are gated", async () => {
+    const make =
+      "create(label: string, key: int) requires exists P as p where p.pay == key { label := label  key := key }";
+    expect(await lookupGated(make, "create")).toBe(true);
+    const drop = "destroy requires exists P as p where p.pay == this.key { }";
+    expect(await lookupGated(drop, "destroy")).toBe(true);
+  });
+
+  it.each([
+    [
+      "a clear lookup",
+      "operation set(guess: string) requires exists P as p where p.name == guess { key := 0 }",
+    ],
+    ["an exposed one", `operation set(guess: int) requires exposed(${HELD}) { key := guess }`],
+    [
+      "one with the comparison exposed",
+      "operation set(guess: int) requires exists P as p where exposed(p.pay == guess) { key := guess }",
+    ],
+    [
+      "one led by the author's own gate",
+      `operation set(guess: int) requires currentUser.role == hr && ${HELD} { key := guess }`,
+    ],
+  ])("%s is not", async (_, member) => {
+    expect(await lookupGated(member, "set")).toBe(false);
+  });
+
+  it("a rule on the gate's own row is a refusal, not a lookup", async () => {
+    const agg = "operation set(guess: int) requires this.pay == guess { draft := guess }";
+    const op = (await contextOf({ agg })).aggregates[0]!.operations.find((o) => o.name === "set")!;
+    expect(op.statements.filter((s) => s.kind === "requires")).toHaveLength(1);
+  });
+});

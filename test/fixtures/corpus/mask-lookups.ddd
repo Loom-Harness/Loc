@@ -1,0 +1,85 @@
+// A lookup by a masked field asks for the mask first (docs/auth.md → "Where a
+// masked value flows"), also where it is no query of its own: the `requires` or
+// `when` of an operation, a create or a destroy that asks whether another row
+// has the value.  The caller the mask refuses gets 403 whatever value they
+// send.  A lookup by a clear field runs, and `exposed(…)` accepts one by the
+// masked field (`hint`).
+// The deployable platform is substituted per leg.
+system MaskLookups {
+  roles { agent staff }
+  user { id: string  role: string }
+
+  subdomain Office {
+    context Rooms has handlers {
+      aggregate Badge is optimisticallyConcurrent {
+        name: string
+        code: int mask unless currentUser.role == agent
+        uses: int = 0
+        create(name: string, code: int) { name := name  code := code }
+        operation enter(guess: int) requires exists Badge as b where b.code == guess { uses := uses + 1 }
+        operation hint(guess: int) requires exposed(exists Badge as b where b.code == guess) { uses := uses + 1 }
+        operation pair(why: string) requires why != "" when exists Badge as b where b.code == this.code && b.id != this.id { uses := uses + 1 }
+        operation greet(to: string) requires exists Badge as b where b.name == to { uses := uses + 1 }
+      }
+      aggregate Locker is optimisticallyConcurrent {
+        label: string
+        key: int
+        create(label: string, key: int) requires exists Badge as b where b.code == key {
+          label := label
+          key := key
+        }
+        destroy requires exists Badge as b where b.code == this.key { }
+      }
+    }
+  }
+
+  api OfficeApi has routes(of: Office) { }
+  storage primary { type: postgres }
+  resource roomsState { for: Rooms, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Rooms]
+    dataSources: [roomsState]
+    serves: OfficeApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a caller the mask refuses learns nothing from a lookup by the field" against d {
+    as { id: "a", role: "agent" }
+    let ada = OfficeApi.createBadge(name: "Ada", code: 71)
+    let bo = OfficeApi.createBadge(name: "Bo", code: 71)
+    OfficeApi.enterBadge(id: ada.id, guess: 71)
+    expect(OfficeApi.enterBadge(id: ada.id, guess: 72)).toThrow(403)
+    OfficeApi.pairBadge(id: ada.id, why: "twins")
+    let locker = OfficeApi.createLocker(label: "L1", key: 71)
+
+    // A right guess and a wrong one get the same answer.
+    as { id: "s", role: "staff" }
+    expect(OfficeApi.enterBadge(id: ada.id, guess: 71)).toThrow(403)
+    expect(OfficeApi.enterBadge(id: ada.id, guess: 72)).toThrow(403)
+    expect(OfficeApi.pairBadge(id: ada.id, why: "twins")).toThrow(403)
+    expect(OfficeApi.createLocker(label: "L2", key: 71)).toThrow(403)
+    expect(OfficeApi.createLocker(label: "L2", key: 72)).toThrow(403)
+    expect(OfficeApi.destroyLocker(id: locker.id)).toThrow(403)
+
+    // A lookup by a clear field, and one the author exposes, run for them.
+    OfficeApi.greetBadge(id: bo.id, to: "Ada")
+    OfficeApi.hintBadge(id: bo.id, guess: 71)
+    expect(OfficeApi.hintBadge(id: bo.id, guess: 72)).toThrow(403)
+    expect(OfficeApi.getBadgeById(id: bo.id).uses).toBe(2)
+    expect(OfficeApi.getBadgeById(id: bo.id).code).toBeNull()
+    expect(OfficeApi.listBadges().total).toBe(2)
+    expect(OfficeApi.getLockerById(id: locker.id).label).toBe("L1")
+    expect(OfficeApi.listLockers().total).toBe(1)
+
+    as { id: "a", role: "agent" }
+    OfficeApi.destroyLocker(id: locker.id)
+    expect(OfficeApi.listLockers().total).toBe(0)
+  }
+}
+
+language Domain {
+  term Badge { plural: Badges }
+  term Locker { plural: Lockers }
+}

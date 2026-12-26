@@ -1,17 +1,20 @@
 // Phase ⑥ — the gates a `mask unless` field, or an aggregate's read gate, puts
 // on others.
 //
-// Two things a caller does would tell them a hidden value, or change it,
+// Three things a caller does would tell them a hidden value, or change it,
 // with no value of the field in the answer:
 //
 //   - a read whose `where`, whose `sort:`, or a capability filter it runs under
 //     depends on the field answers it by which rows come back, and in what
 //     order (`applyMaskReadGates`), a query-time projection's `where` and
 //     `group by` included;
+//   - an operation, create or destroy whose `requires` or `when` looks a row up
+//     with an `exists` over the field answers the lookup by whether it is
+//     refused (`withLookupGates`);
 //   - an operation that puts the caller's own value into the field changes what
 //     they may not read (`applyMaskWriteGates`).
 //
-// A third is a read whose `where` asks whether a row of another aggregate
+// A fourth is a read whose `where` asks whether a row of another aggregate
 // `exists`: which rows come back tells what is in rows the caller may not read,
 // so the read inherits that aggregate's `policy { read … }` gate.  Only a read
 // the caller is answered with: a refused command tells no more than a refusal.
@@ -24,6 +27,7 @@
 
 import type {
   AggregateIR,
+  BoundedContextIR,
   CommandHandlerIR,
   CriterionIR,
   DomainServiceIR,
@@ -58,6 +62,7 @@ import {
   exprKey,
   type FieldRef,
   type FlowScope,
+  type Label,
   labelOf,
   partMemberKey,
 } from "./mask-flow.js";
@@ -107,7 +112,9 @@ function predicatesRun(
     entered.add(n.aggregate);
     const read = rows.get(n.aggregate);
     if (!read) return;
-    for (const f of carriedFilters(read, { bypassCaps: n.ignoring })) {
+    const scope = carriedFilters(read, { bypassCaps: n.ignoring });
+    const writable = n.forWrite ? loweredAggregate(read).writeScopeFilter : undefined;
+    for (const f of writable ? [...scope, writable] : scope) {
       out.push(...predicatesRun(read, f, rows, entered));
     }
   });
@@ -263,6 +270,94 @@ export function applyMaskWriteGates<A extends AggregateIR>(agg: A): A {
   return changed ? { ...agg, operations } : agg;
 }
 
+// ── Lookups of a gate ────────────────────────────────────────────────────────
+
+/** What the `exists` lookups in `e`, a gate of `agg`, compare: the masked
+ *  members, one label per lookup.  The gate's own row is not looked up, so
+ *  `requires this.pin == p` is none.  `accept` is told of each `exposed(…)`
+ *  around or inside a lookup, which asks for no gate. */
+function lookupLabels(
+  agg: AggregateIR,
+  e: ExprIR | undefined,
+  rows: Rows,
+  accept?: (exposed: ExprIR, label: Label) => void,
+): Label[] {
+  const out: Label[] = [];
+  const visit = (n: ExprIR): void => {
+    if (n.kind === "paren" && n.exposed) {
+      const inner = lookupLabels(agg, n.inner, rows);
+      accept?.(n, new Map(inner.flatMap((l) => [...l])));
+    } else if (n.kind === "exists") {
+      for (const run of predicatesRun(agg, n, rows, new Set())) {
+        out.push(labelOf(run.pred, rowScope(run.over, rows), accept));
+      }
+    } else walkExprChildren(n, { expr: visit });
+  };
+  if (e) visit(e);
+  return out;
+}
+
+/** The gates the application runs before the body of `op`. */
+const gatesOf = (op: OperationIR): ExprIR[] => [
+  ...(op.when ? [op.when] : []),
+  ...op.statements.flatMap((s) => (s.kind === "requires" ? [s.expr] : [])),
+];
+
+/** The members of `agg` a caller reaches by a route of their own: only their
+ *  gates may look a row up (`exists-reads.ts`). */
+const routed = (agg: AggregateIR): OperationIR[] =>
+  [...agg.creates, ...agg.operations, ...agg.destroys].filter((op) => op.visibility !== "private");
+
+/** Every `exposed(…)` of a lookup in a gate of `ctx`, with the masked members it
+ *  accepts. */
+export function exposedLookups(
+  ctx: Pick<BoundedContextIR, "aggregates">,
+  contexts: readonly Pick<BoundedContextIR, "aggregates">[],
+): Map<ExprIR, readonly string[]> {
+  const rows = rowsOf(contexts, ctx);
+  const out = new Map<ExprIR, readonly string[]>();
+  for (const agg of ctx.aggregates) {
+    for (const op of routed(agg)) {
+      for (const e of gatesOf(op)) {
+        lookupLabels(agg, e, rows, (x, label) => {
+          if (label.size > 0) out.set(x, [...label.keys()]);
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** `agg` with the masks its gates' lookups compare ahead of each gate: a
+ *  guessed value is refused before the lookup runs, as on any read filtered by
+ *  the field.  Idempotent. */
+function withLookupGates<A extends AggregateIR>(agg: A, rows: Rows): A {
+  let changed = false;
+  const gated = (op: OperationIR): OperationIR => {
+    if (op.visibility === "private") return op;
+    const mask = conjoinPredicates(
+      gatesOf(op).flatMap((e) => lookupLabels(agg, e, rows).flatMap((l) => [...l.values()])),
+    );
+    if (!mask) return op;
+    const held = op.statements.some(
+      (s) => s.kind === "requires" && s.maskWriteOf === undefined && conjoins(s.expr, mask),
+    );
+    if (held) return op;
+    changed = true;
+    const gate: StmtIR = {
+      kind: "requires",
+      expr: structuredClone(mask),
+      source: "mask unless — a gate looks a row up by a masked field",
+      maskLookup: true,
+    };
+    return { ...op, statements: [gate, ...op.statements] };
+  };
+  const creates = agg.creates.map(gated);
+  const operations = agg.operations.map(gated);
+  const destroys = agg.destroys.map(gated);
+  return changed ? { ...agg, creates, operations, destroys } : agg;
+}
+
 // ── Read-predicate sinks ─────────────────────────────────────────────────────
 
 /** A read gate widened by the mask predicate: `existing && mask`. */
@@ -340,7 +435,7 @@ export function conjoins(gate: ExprIR, mask: ExprIR): boolean {
     } else terms.push(e);
   };
   collect(gate);
-  return terms.some((t) => exprKey(t) === k);
+  return exprKey(gate) === k || terms.some((t) => exprKey(t) === k);
 }
 
 /** Everything a body's reads resolve against. */
@@ -600,6 +695,14 @@ function withReadMasks(
   };
 }
 
+/** The aggregates of `contexts` by name; one of `own` wins over one that shares
+ *  its name. */
+const rowsOf = (
+  contexts: readonly Pick<BoundedContextIR, "aggregates">[],
+  own: Pick<BoundedContextIR, "aggregates">,
+): Rows =>
+  new Map([...contexts, own].flatMap((c) => c.aggregates).map((a) => [a.name, a] as const));
+
 /** Gate every read of `contexts`, one system's, that a masked field or a row of
  *  a read-gated aggregate shapes.
  *  Over all of them at once: an `exists` may read a row of another context. */
@@ -612,8 +715,7 @@ export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts:
     return contexts;
   return contexts.map((ctx) => {
     const gates = readGatesOf(contexts, ctx);
-    // The context's own aggregate wins over one that shares its name.
-    const rows: Rows = new Map([...all, ...ctx.aggregates].map((a) => [a.name, a] as const));
+    const rows = rowsOf(contexts, ctx);
     const repositories = withFindGates(ctx.repositories, rows, gates);
     const scope = readScope({ ...ctx, repositories }, rows, gates);
     const projected = ctx.projections.map((p) => ({
@@ -629,6 +731,7 @@ export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts:
     );
     return {
       ...ctx,
+      aggregates: ctx.aggregates.map((a) => withLookupGates(a, rows)),
       repositories,
       projections: projected.map(({ p, masks }) => withReadMasks(p, masks)),
       queryHandlers: withHandlerGates(readers, scope, "all"),

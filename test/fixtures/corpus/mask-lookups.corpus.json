@@ -1,0 +1,8 @@
+{
+  "title": "The mask's gate on a lookup by a `mask unless` field: an `exists` in the `requires` or `when` of an operation, a create or a destroy",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the frozen backends carry the same gate from the shared IR, and no leg boots this fixture on them."
+}
