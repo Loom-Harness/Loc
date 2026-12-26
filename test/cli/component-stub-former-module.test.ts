@@ -8,6 +8,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { asRoot } from "../_helpers/versioned.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const cli = path.join(repoRoot, "bin", "cli.js");
@@ -52,7 +53,7 @@ describe("a component module in another form", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-former-module-"));
     try {
       const ddd = path.join(dir, "s.ddd");
-      fs.writeFileSync(ddd, SOURCE);
+      fs.writeFileSync(ddd, asRoot(SOURCE));
       const out = path.join(dir, "out");
       fs.mkdirSync(path.dirname(path.join(out, former)), { recursive: true });
       fs.writeFileSync(path.join(out, former), "export default function Chip() { return null; }\n");
@@ -76,7 +77,7 @@ describe("a component module in another form", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-former-module-merge-"));
     try {
       const ddd = path.join(dir, "s.ddd");
-      fs.writeFileSync(ddd, SOURCE);
+      fs.writeFileSync(ddd, asRoot(SOURCE));
       const git = (...args: string[]) =>
         execFileSync(
           "git",

@@ -10,6 +10,7 @@ import {
 import { summarizeToolResult } from "../../web/src/agent/live.js";
 import { buildSystemPrompt } from "../../web/src/agent/system-prompt.js";
 import type { RecordMigrationResult } from "../../web/src/build/protocol.js";
+import { asRoot } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // The playground's migration host tools: status / record / apply over the
@@ -19,7 +20,8 @@ import type { RecordMigrationResult } from "../../web/src/build/protocol.js";
 // host's Apply, and that neither acts on a model the workspace does not hold.
 // ---------------------------------------------------------------------------
 
-const shop = (fields: string) => `system Shop {
+const shop = (fields: string) =>
+  asRoot(`system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none }
@@ -27,7 +29,7 @@ const shop = (fields: string) => `system Shop {
     aggregate Order has crud { ${fields} }
   } }
 }
-`;
+`);
 
 interface FakeHost extends MigrationHost {
   source: string;

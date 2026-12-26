@@ -3,14 +3,13 @@
 // defect and stays silent on the well-formed control.
 
 import { EmptyFileSystem } from "langium";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Deployable, Model, System } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
+import { parseHelper, validate } from "../_helpers/versioned.js";
 
 /** A node backend `api`, a second backend `api2` hosting its own context (a
  *  context belongs to exactly one deployable), two React uis and a Flutter ui;

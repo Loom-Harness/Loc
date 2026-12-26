@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
+import { validate } from "../_helpers/versioned.js";
 
 /** The errors of a page whose one form names `operand` on the ui's api. */
 async function errors(form: string, operation: string): Promise<string[]> {
-  const { diagnostics } = await validate(`version 0
-system S {
+  const { diagnostics } = await validate(`system S {
   subdomain D {
     context C has handlers {
       event Activated { c: Customer id }

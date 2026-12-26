@@ -1,4 +1,3 @@
-version 0
 system S {
   subdomain D {
     context Host has handlers {

@@ -6,10 +6,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import { WALKER_PRIMITIVE_ARG_FORMS } from "../../../src/util/walker-primitive-arg-forms.js";
 import { WALKER_PRIMITIVE_ARG_VALUES } from "../../../src/util/walker-primitive-arg-values.js";
 import { WALKER_PRIMITIVE_NAMED_ARGS } from "../../../src/util/walker-primitive-args.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const DIR = join(import.meta.dirname, "../../../src/generator/_walker/primitives");
 const READER_FORM: Record<string, string> = {
@@ -58,8 +58,7 @@ describe("the argument forms", () => {
 });
 
 async function codes(body: string, binding = ""): Promise<string[]> {
-  const { diagnostics } = await validate(`version 0
-system S {
+  const { diagnostics } = await validate(`system S {
   subdomain D { context C has handlers { aggregate Order has crud { code: string } } }
   api A has routes(of: D)
   ui Web {

@@ -18,6 +18,7 @@ import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { lspCodes } from "../../_helpers/diagnostics.js";
 import { generateSystemResult } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { asRoot } from "../../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.join(here, "..", "..", "..", "bin", "cli.js");
@@ -136,7 +137,7 @@ describe("frame: extern from — scaffold and generate", () => {
   it("generate refuses while the module is missing; scaffold writes it once", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "extern-frame-"));
     const ddd = path.join(tmp, "main.ddd");
-    fs.writeFileSync(ddd, source());
+    fs.writeFileSync(ddd, asRoot(source()));
     const out = path.join(tmp, "out");
     const run = (args: string[]) => {
       try {
