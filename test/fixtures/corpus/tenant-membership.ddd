@@ -73,12 +73,12 @@ system Mem {
       }
 
       seed default raw {
-        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "admin", role: "admin", name: "Admin", status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "admin", role: "admin", name: "Admin", status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000004", tenantId: "00000000-0000-4000-8000-0000000000c3", user: "admin", role: "admin", name: "Admin", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "00000000-0000-0000-0000-000000000001", role: "admin", name: "Admin", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "00000000-0000-0000-0000-000000000001", role: "admin", name: "Admin", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000004", tenantId: "00000000-0000-4000-8000-0000000000c3", user: "00000000-0000-0000-0000-000000000001", role: "admin", name: "Admin", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "anon", role: "viewer", name: "Anon", status: "active" }
         // The ladder's callers work in `acme`, which the registry does not hold.
-        Member { id: "00000000-0000-4000-8000-000000000005", tenantId: "acme", user: "admin", role: "admin", name: "Admin", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000005", tenantId: "acme", user: "00000000-0000-0000-0000-000000000001", role: "admin", name: "Admin", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000006", tenantId: "acme", user: "anon", role: "viewer", name: "Anon", status: "active" }
       }
 
@@ -111,17 +111,17 @@ system Mem {
   }
 
   test e2e "erase-everywhere blanks every membership the user holds" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     let a = MemApi.createMember(email: "bob@x.test", role: "clerk")
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
     let g = MemApi.createMember(email: "bob@x.test", role: "owner")
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "bob@x.test", emailVerified: true }
     let request = MemApi.createMemberErasure(user: "bob")
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     let ra = MemApi.getMemberById(id: a.id)
     expect(ra.status).toBe(erased)
     expect(ra.name).toBe("")
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
     let rg = MemApi.getMemberById(id: g.id)
     expect(rg.status).toBe(erased)
     expect(rg.email).toBe(null)
@@ -132,7 +132,7 @@ system Mem {
   }
 
   test e2e "nobody reads another person's erasure request, in any tenant" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     MemApi.createMember(email: "bob@x.test", role: "clerk")
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "bob@x.test", emailVerified: true }
     let request = MemApi.createMemberErasure(user: "bob")
@@ -140,15 +140,15 @@ system Mem {
     // with no `read MemberErasure` line their reads are refused, to the person
     // who filed one and to every tenant's admin alike.
     expect(MemApi.listMemberErasures()).toThrow(403)
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
     expect(MemApi.listMemberErasures()).toThrow(403)
     expect(MemApi.getMemberErasureById(id: request.id)).toThrow(403)
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     expect(MemApi.getMemberErasureById(id: request.id)).toThrow(403)
   }
 
   test e2e "a member's profile is masked for a caller the reader rule refuses" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     let a = MemApi.createMember(email: "carol@x.test", role: "clerk")
     expect(MemApi.getMemberById(id: a.id).email).toBe("carol@x.test")
     as { id: "anon", tenantId: "00000000-0000-4000-8000-0000000000a1" }
@@ -156,7 +156,7 @@ system Mem {
   }
 
   test e2e "an invite binds on the invitee's first request with that e-mail, verified, in any case" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     let h = MemApi.createMember(email: "Hana@X.test", role: "clerk")
     expect(MemApi.getMemberById(id: h.id).status).toBe(invited)
     as { id: "hana", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "hana@x.test", emailVerified: true }
@@ -164,33 +164,33 @@ system Mem {
     expect(mine.count()).toBe(1)
     expect(mine.first().tenant).toBe("00000000-0000-4000-8000-0000000000a1")
     expect(mine.first().role).toBe("clerk")
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     expect(MemApi.getMemberById(id: h.id).status).toBe(active)
     expect(MemApi.getMemberById(id: h.id).user).toBe("hana")
   }
 
   test e2e "an unverified e-mail does not bind" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     let i = MemApi.createMember(email: "ivy@x.test", role: "clerk")
     as { id: "ivy", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "ivy@x.test", emailVerified: false }
     expect(MemApi.getMemberById(id: i.id)).toThrow(403)
     expect(MemApi.myMemberships().count()).toBe(0)
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     expect(MemApi.getMemberById(id: i.id).status).toBe(invited)
   }
 
   test e2e "inviting, re-roling and revoking need the manage permission" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     let c = MemApi.createMember(email: "cy@x.test", role: "clerk")
     as { id: "cy", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "cy@x.test", emailVerified: true }
     expect(MemApi.createMember(email: "dan@x.test", role: "clerk")).toThrow(403)
     expect(MemApi.changeRoleMember(id: c.id, role: "admin")).toThrow(403)
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     expect(MemApi.createMember(role: "clerk")).toThrow(422)
     MemApi.changeRoleMember(id: c.id, role: "admin")
     as { id: "cy", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "cy@x.test", emailVerified: true }
     let d = MemApi.createMember(email: "dan@x.test", role: "clerk")
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     MemApi.revokeMember(id: d.id)
     expect(MemApi.getMemberById(id: d.id).status).toBe(revoked)
     MemApi.revokeMember(id: c.id)
@@ -199,7 +199,7 @@ system Mem {
   }
 
   test e2e "a tenant holds one invite or membership of an address, whatever its case" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     let p = MemApi.createMember(email: "pat@x.test", role: "clerk")
     // Pending: a second invite is refused and changes nothing.
     expect(MemApi.createMember(email: "PAT@x.test", role: "admin")).toThrow(409)
@@ -207,28 +207,28 @@ system Mem {
     // Active: the same.
     as { id: "pat", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "pat@x.test", emailVerified: true }
     expect(MemApi.myMemberships().count()).toBe(1)
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     expect(MemApi.createMember(email: "Pat@X.test", role: "admin")).toThrow(409)
     // A row that has ended does not block a new invite, and another tenant's never does.
     MemApi.revokeMember(id: p.id)
     let again = MemApi.createMember(email: "pat@x.test", role: "clerk")
     expect(MemApi.getMemberById(id: again.id).status).toBe(invited)
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
     let elsewhere = MemApi.createMember(email: "pat@x.test", role: "clerk")
     expect(MemApi.getMemberById(id: elsewhere.id).status).toBe(invited)
   }
 
   test e2e "a member sees an invite into a second tenant in their feed, and one membership per tenant binds" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     MemApi.createMember(email: "kit@x.test", role: "clerk")
     as { id: "kit", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "kit@x.test", emailVerified: true }
     expect(MemApi.myMemberships().count()).toBe(1)
     // Active in acme, invited to globex afterwards: the feed binds it.
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
     MemApi.createMember(email: "kit@x.test", role: "clerk")
     // Invited again to acme under another address Kit also verifies: Kit is
     // already active there, so that invite never becomes a second membership.
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     let second = MemApi.createMember(email: "kit@work.test", role: "admin")
     as { id: "kit", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "kit@x.test", emailVerified: true }
     expect(MemApi.myMemberships().count()).toBe(2)
@@ -236,25 +236,25 @@ system Mem {
     let mine = MemApi.myMemberships()
     expect(mine.count()).toBe(2)
     expect(mine.where(m => m.tenant == "00000000-0000-4000-8000-0000000000a1").first().role).toBe("clerk")
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     expect(MemApi.getMemberById(id: second.id).status).toBe(invited)
   }
 
   test e2e "leave is the member's own act" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     let a = MemApi.createMember(email: "dave@x.test", role: "clerk")
     as { id: "dave", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "dave@x.test", emailVerified: true }
     expect(MemApi.myMemberships().count()).toBe(1)
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     expect(MemApi.leaveMember(id: a.id)).toThrow(403)
     as { id: "dave", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "dave@x.test", emailVerified: true }
     MemApi.leaveMember(id: a.id)
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     expect(MemApi.getMemberById(id: a.id).status).toBe(left)
   }
 
   test e2e "the role is the membership row's, not the token's" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     let t = MemApi.createMember(email: "tess@x.test", role: "admin")
     MemApi.createMember(email: "cleo@x.test", role: "clerk")
     as { id: "tess", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "tess@x.test", emailVerified: true }
@@ -265,7 +265,7 @@ system Mem {
   }
 
   test e2e "a caller with no active membership in the tenant is refused on every request" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     let t = MemApi.createMember(email: "tom@x.test", role: "admin")
     let l = MemApi.createMember(email: "lee@x.test", role: "admin")
     as { id: "lee", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "lee@x.test", emailVerified: true }
@@ -279,12 +279,12 @@ system Mem {
   }
 
   test e2e "the feed lists the caller's own active memberships in every tenant" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     MemApi.createMember(email: "bob@x.test", role: "clerk")
     MemApi.createMember(email: "eve@x.test", role: "owner")
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
     MemApi.createMember(email: "bob@x.test", role: "owner")
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000c3", email: "a@initech.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000c3", email: "a@initech.test" }
     let l = MemApi.createMember(email: "bob@x.test", role: "clerk")
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000c3", email: "bob@x.test", emailVerified: true }
     MemApi.leaveMember(id: l.id)
@@ -301,7 +301,7 @@ system Mem {
   }
 
   test e2e "a caller with no membership in the operating tenant still reaches the own-memberships feed" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
     MemApi.createMember(email: "nina@x.test", role: "clerk")
     as { id: "nina", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "nina@x.test", emailVerified: true }
     expect(MemApi.listMembers()).toThrow(403)
@@ -311,22 +311,22 @@ system Mem {
   }
 
   test e2e "history reads for an admin, before and after the actor's membership is erased, and for nobody else" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     let t = MemApi.createMember(email: "tia@x.test", role: "admin")
     as { id: "tia", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "tia@x.test", emailVerified: true }
     MemApi.renameMember(id: t.id, to: "Tessa")
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     expect(MemApi.getMemberHistory(id: t.id).total).toBe(2)
     as { id: "anon", tenantId: "00000000-0000-4000-8000-0000000000a1" }
     expect(MemApi.getMemberHistory(id: t.id)).toThrow(403)
     as { id: "tia", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "tia@x.test", emailVerified: true }
     MemApi.createMemberErasure(user: "tia")
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     expect(MemApi.getMemberHistory(id: t.id).items.where(e => e.action == "rename").count).toBe(1)
   }
 
   test e2e "an operator erases one membership through its own route" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     let m = MemApi.createMember(email: "fay@x.test", role: "clerk")
     MemApi.eraseMember(id: m.id)
     let after = MemApi.getMemberById(id: m.id)
@@ -335,7 +335,7 @@ system Mem {
   }
 
   test e2e "erasing a membership needs the manage permission" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     let c = MemApi.createMember(email: "cal@x.test", role: "clerk")
     let v = MemApi.createMember(email: "vic@x.test", role: "viewer")
     // A member without it erases nobody, their own row included: their own
@@ -343,12 +343,12 @@ system Mem {
     as { id: "cal", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "cal@x.test", emailVerified: true }
     expect(MemApi.eraseMember(id: v.id)).toThrow(403)
     expect(MemApi.eraseMember(id: c.id)).toThrow(403)
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     expect(MemApi.getMemberById(id: v.id).status).toBe(invited)
   }
 
   test e2e "a person grantee must be an active member of the sharing tenant" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     MemApi.createMember(email: "gus@x.test", role: "clerk")
     let l = MemApi.createMember(email: "lou@x.test", role: "clerk")
     let doc = MemApi.createDoc(title: "Plan")
@@ -357,14 +357,14 @@ system Mem {
     expect(MemApi.myMemberships().count()).toBe(1)
     as { id: "lou", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "lou@x.test", emailVerified: true }
     MemApi.leaveMember(id: l.id)
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     // No membership in acme, or one that has ended: no share.
     expect(MemApi.createDocShare(doc: doc.id, user: "zed", write: false)).toThrow(403)
     expect(MemApi.createDocShare(doc: doc.id, user: "lou", write: false)).toThrow(403)
     as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "gus@x.test" }
     expect(MemApi.getDocById(id: doc.id)).toThrow(404)
     // An active member: the share opens the doc to them.
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     MemApi.createDocShare(doc: doc.id, user: "gus", write: false)
     as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "gus@x.test" }
     expect(MemApi.getDocById(id: doc.id).title).toBe("Plan")
@@ -374,9 +374,9 @@ system Mem {
   // none of another tenant's, and each carries the tenant and request it was
   // written in.
   test e2e "the trail holds the operating tenant and is read per tenant" against d {
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000b2", email: "a@globex.test" }
     let theirs = MemApi.createMember(email: "theirs@x.test", role: "clerk")
-    as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
+    as { id: "00000000-0000-0000-0000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "a@acme.test" }
     let ours = MemApi.createMember(email: "ours@x.test", role: "clerk")
     let mine = MemApi.trail(row: ours.id)
     expect(mine.total).toBe(1)

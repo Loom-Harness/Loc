@@ -8,6 +8,8 @@
 //
 // `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
 
+import { startMockIssuer } from "./oidc-mock.mjs";
+import { bearer } from "../support/bearer.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -44,7 +46,7 @@ export function boot(pglite) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const claimsOf = (id, role) =>
-  Buffer.from(JSON.stringify({ id, tenantId: "none", role })).toString("base64");
+  bearer({ id, tenantId: "none", role });
 
 /** `method path` of `tenant` as `who`, the way the deployable takes the tenant's name. */
 function requester(app, source) {
@@ -56,7 +58,7 @@ function requester(app, source) {
         method,
         signal,
         headers: {
-          "x-dev-claims": claimsOf(who, role),
+          authorization: claimsOf(who, role),
           ...(source === "header" && org ? { "x-tenant": org } : {}),
           "x-access-reason": "tenant gate",
           ...(body !== undefined ? { "content-type": "application/json" } : {}),
@@ -211,7 +213,6 @@ export async function runPerTenantSource(name, sources, run) {
   const model = readFileSync(join(HERE, `${name}.ddd`), "utf8");
   if (!model.includes(SOURCES.header)) throw new Error(`${name}.ddd has no header source`);
   process.env.LOG_LEVEL ??= "silent";
-  process.env.DEV_AUTH = "1";
   for (const [source, clause] of Object.entries(sources)) {
     const genDir = mkdtempSync(join(tmpdir(), `loom-${name}-${source}-`));
     const workDir = join(HERE, ".work", `${name}-${source}`);
@@ -237,6 +238,7 @@ export async function runPerTenantSource(name, sources, run) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startMockIssuer();
   const checks = await runTenantGateChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;

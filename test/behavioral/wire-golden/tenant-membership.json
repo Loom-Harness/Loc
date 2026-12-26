@@ -1424,12 +1424,12 @@
       "status": 200,
       "body": {
         "createdAt": "<timestamp>",
-        "createdBy": "admin",
+        "createdBy": "<uuid>",
         "id": "<volatile:key>",
         "rowVersion": 1,
         "title": "Plan",
         "updatedAt": "<timestamp>",
-        "updatedBy": "admin"
+        "updatedBy": "<uuid>"
       }
     },
     {
@@ -1586,31 +1586,30 @@
       "seq": 112,
       "method": "GET",
       "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 113,
+      "method": "GET",
+      "path": "/api/auth/me",
       "status": 200,
       "body": {
         "email": null,
         "emailVerified": null,
         "id": "<volatile:key>",
-        "permissions": [],
-        "role": null,
+        "permissions": [
+          "core.membersManage"
+        ],
+        "role": "admin",
         "tenantId": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 113,
-      "method": "POST",
-      "path": "/api/members/{id}/revoke",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Member {id} not found",
-        "instance": "/api/members/{id}/revoke",
-        "params": {
-          "type": "People.Member"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
       }
     },
     {
@@ -1650,6 +1649,23 @@
     {
       "seq": 116,
       "method": "POST",
+      "path": "/api/members/{id}/revoke",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Member {id} not found",
+        "instance": "/api/members/{id}/revoke",
+        "params": {
+          "type": "People.Member"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 117,
+      "method": "POST",
       "path": "/api/members/{id}/change_role",
       "status": 422,
       "body": {
@@ -1669,7 +1685,7 @@
       }
     },
     {
-      "seq": 117,
+      "seq": 118,
       "method": "POST",
       "path": "/api/members",
       "status": 201,
@@ -1678,35 +1694,63 @@
       }
     },
     {
-      "seq": 118,
-      "method": "POST",
-      "path": "/api/members/{id}/leave",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/members/{id}/leave",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 119,
       "method": "POST",
       "path": "/api/members/{id}/leave",
-      "status": 403,
+      "status": 401,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/members/{id}/leave",
         "instance": "/api/members/{id}/leave",
-        "status": 403,
-        "title": "Forbidden",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
       "seq": 120,
+      "method": "POST",
+      "path": "/api/members/{id}/leave",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/members/{id}/leave",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 121,
+      "method": "POST",
+      "path": "/api/members/{id}/leave",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/members/{id}/leave",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 122,
+      "method": "POST",
+      "path": "/api/member_erasures",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/member_erasures",
+        "instance": "/api/member_erasures",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 123,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,
@@ -1720,7 +1764,7 @@
       }
     },
     {
-      "seq": 121,
+      "seq": 124,
       "method": "POST",
       "path": "/api/member_erasures",
       "status": 403,

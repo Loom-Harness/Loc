@@ -33,8 +33,8 @@
 //   3. `heex-ui-auth.pw.ts` — the authorization legs: operation forms dispatch
 //      to the named op as the session principal (`requires`, `when`, `emit`),
 //      the detail page applies the read policy, and a workflow form runs as
-//      the principal.  Driven as three roles via the `x-dev-claims`
-//      header, which the dev-stub :browser pipeline seeds the session from.
+//      the principal.  Driven as three users, one per role, each signed
+//      in at the emulated provider's login page.
 //
 // All assert on RENDERED TEXT, so a 200 with an empty page fails.
 //
@@ -79,6 +79,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { playwrightFallbackArgs } from "./browser-fallback.mjs";
 import { heexShowcase, SHOWCASE } from "./shell-parity.mjs";
 import { mixDepsGetShell, mixLocalInstallShell } from "./mix-retry.mjs";
+import { startLoginIssuer } from "./oidc-mock.mjs";
 import { stopServer, waitForPort } from "./proc.mjs";
 import { outcomesFromPlaywrightJson } from "./ui-stack.mjs";
 
@@ -220,6 +221,36 @@ function startPostgres(name) {
   return { url: `ecto://postgres:postgres@127.0.0.1:${port}/${PG_DB}`, container: name };
 }
 
+/** Give the emitted Playwright config a global setup that signs `demo` in at the
+ *  provider's login page and saves the session every test then starts from. */
+function signInSuite(e2eDir) {
+  writeFileSync(
+    join(e2eDir, "global-setup.ts"),
+    `import { chromium, expect, type FullConfig } from "@playwright/test";
+
+export default async function globalSetup(config: FullConfig): Promise<void> {
+  const { baseURL, launchOptions, storageState } = config.projects[0].use;
+  const browser = await chromium.launch(launchOptions);
+  const page = await browser.newPage({ baseURL });
+  await page.goto("/api/auth/login");
+  await page.fill("#username", "demo");
+  await page.fill("#password", "demo");
+  await page.click("#kc-login");
+  await page.waitForURL((u) => u.origin === new URL(baseURL as string).origin);
+  expect((await page.request.get("/api/auth/me")).status()).toBe(200);
+  await page.context().storageState({ path: storageState as string });
+  await browser.close();
+}
+`,
+  );
+  const config = join(e2eDir, "playwright.config.ts");
+  const emitted = readFileSync(config, "utf8");
+  const signedIn = emitted
+    .replace("  use: {\n", '  globalSetup: "./global-setup.ts",\n  use: {\n    storageState: ".auth-state.json",\n');
+  if (signedIn === emitted) throw new Error("the emitted playwright.config.ts has no `use` block to sign in");
+  writeFileSync(config, signedIn);
+}
+
 /** Poll `/health` until the app answers, or the boot promise rejects first. */
 async function waitForHealth(base, exited, timeoutMs = 180_000) {
   const deadline = Date.now() + timeoutMs;
@@ -278,6 +309,7 @@ async function main() {
   const pgName = `loom-heex-ui-pg-${process.pid}`;
   let pg = null;
   let mirror;
+  let issuer;
   let server;
   let failures = 0;
   try {
@@ -317,6 +349,17 @@ async function main() {
 
     mirror = await startMirror(WORK);
     const useMix = hasMix();
+    // The app signs its users in at the emulated provider: `demo` for the
+    // emitted suite's global setup, and one user per role of the auth spec.
+    issuer = await startLoginIssuer({ demoRole: "admin", roles: ["adjuster", "viewer", "clerk"] });
+    const signIn = {
+      ...issuer.env,
+      OIDC_REDIRECT_URI: `http://127.0.0.1:${PORT}/api/auth/callback`,
+      OIDC_POST_LOGIN_REDIRECT: `http://127.0.0.1:${PORT}/`,
+      SECURE_TRANSPORT: "off",
+      NO_PROXY: "127.0.0.1,localhost",
+      no_proxy: "127.0.0.1,localhost",
+    };
     log(`▶ booting the generated Phoenix app on :${PORT} (${useMix ? "host mix" : `docker ${IMAGE}`})`);
     const env = {
       ...process.env,
@@ -324,9 +367,7 @@ async function main() {
       MIX_ENV: "dev",
       PHX_SERVER: "true",
       PORT: String(PORT),
-      // The fixture's deployable is `auth: required` on the dev stub, which
-      // answers only under this flag (the docker path below passes it too).
-      DEV_AUTH: "1",
+      ...signIn,
     };
     // ONE shell chain either way: deps → schema → serve.  `phx.server` is last
     // and blocks, so the process staying alive IS the "migrations applied"
@@ -359,7 +400,7 @@ async function main() {
             "-v", `${projDir}:/app`, "-w", "/app",
             "-e", `DATABASE_URL=${pg.url}`, "-e", "MIX_ENV=dev",
             "-e", "PHX_SERVER=true", "-e", `PORT=${PORT}`,
-            "-e", "DEV_AUTH=1",
+            ...Object.entries(signIn).flatMap(([k, v]) => ["-e", `${k}=${v}`]),
             ...proxyDocker,
             IMAGE, "bash", "-c", bootScript,
           ],
@@ -386,8 +427,12 @@ async function main() {
     // way in so the repo's own vitest run never discovers it.
     copyFileSync(ROUNDTRIP_SPEC, join(e2eDir, HAND_SPEC));
     // The authorization legs: named-op dispatch, the `when` gate, the read
-    // gate and the workflow principal, each driven as a dev-claims principal.
+    // gate and the workflow principal, each signed in as its role's user.
     if (CASE === "ui") copyFileSync(AUTH_SPEC, join(e2eDir, "heex-auth.spec.ts"));
+
+    // The generated LiveView suite has no sign-in of its own, so this leg gives
+    // it one: every test starts from `demo`'s saved session.
+    if (/\bauth:\s*required\b/.test(readFileSync(DDD, "utf8"))) signInSuite(e2eDir);
 
     log("▶ driving the rendered LiveView in a browser");
     execFileSync(npm, ["install", "--no-audit", "--no-fund"], { cwd: e2eDir, stdio: "pipe", timeout: 600_000 });
@@ -448,6 +493,7 @@ async function main() {
     }
   } finally {
     await stopServer(server);
+    await issuer?.stop();
     mirror?.stop();
     if (pg?.container) {
       try {

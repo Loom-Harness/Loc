@@ -30,7 +30,7 @@
         "method": "GET",
         "path": "/api/crates/{id}/history",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -43,7 +43,7 @@
           "reference": "authz ladder probe"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 201
         }
@@ -61,7 +61,7 @@
           "reference": "AB"
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 422,
           "authorized": 422
         }
@@ -77,7 +77,7 @@
         "method": "DELETE",
         "path": "/api/shipments/{id}",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 204
         }
@@ -87,7 +87,7 @@
         "method": "DELETE",
         "path": "/api/crates/00000000-0000-4000-8000-0000000000c1",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 404
         }
@@ -106,7 +106,7 @@
           "if-match": "\"999\""
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 409
         }
@@ -125,7 +125,7 @@
           "if-match": "\"999\""
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 409
         }
@@ -136,7 +136,7 @@
         "path": "/api/shipments/00000000-0000-4000-8000-0000000000c2/hold",
         "body": {},
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 404
         }
@@ -165,7 +165,7 @@
           "if-match": "\"999\""
         },
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 409
         }
@@ -175,7 +175,7 @@
         "method": "GET",
         "path": "/api/audit_entries",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 200
         }
@@ -185,18 +185,17 @@
         "method": "GET",
         "path": "/api/audit_entries/00000000-0000-4000-8000-0000000000a1",
         "arms": {
-          "anonymous": null,
+          "anonymous": 401,
           "unauthorized": 403,
           "authorized": 404
         }
       }
     ],
     "arms": {
-      "anonymous": null,
+      "anonymous": 401,
       "unauthorized": 403,
       "authorized": 204
-    },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    }
   },
   "behavioural": {
     "xfail": {

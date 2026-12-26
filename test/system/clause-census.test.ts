@@ -119,6 +119,9 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   // one string (`crud(updateOnly: true)`, `getHandler(of: X, key: "k")`), so
   // the int arm of `MacroArgValue` has never been parsed from a fixture.
   MacroArgInt: "no fixture passes an INT macro argument (`has m(n: 2)`)",
+  // Version 1 refuses the gateway; `test/language/gateway-deployable.test.ts` writes both.
+  GatewayApp: "a gateway is refused in version 1 (`loom.gateway-after-v1`)",
+  GatheredPart: "a gateway is refused in version 1 (`loom.gateway-after-v1`)",
   // A storage `connection:` clause parses but no backend reads it, so every
   // authored form is refused (`loom.reserved-not-emitted`, an error).
   EnvConnectionSource: "storage `connection: env(…)` is reserved and not emitted",

@@ -417,27 +417,24 @@
       "seq": 31,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 32,
-      "method": "POST",
-      "path": "/api/orders/{id}/place",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/place",
-        "params": {
-          "type": "Orders.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "role": "agent"
       }
     },
     {
@@ -477,6 +474,23 @@
     {
       "seq": 35,
       "method": "POST",
+      "path": "/api/orders/{id}/place",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/place",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
       "path": "/api/orders",
       "status": 201,
       "body": {
@@ -484,42 +498,28 @@
       }
     },
     {
-      "seq": 36,
-      "method": "POST",
-      "path": "/api/receipts",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/receipts",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 37,
       "method": "POST",
       "path": "/api/receipts",
-      "status": 403,
+      "status": 401,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/receipts",
         "instance": "/api/receipts",
-        "status": 403,
-        "title": "Forbidden",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
       "seq": 38,
       "method": "POST",
-      "path": "/api/receipts/{id}/update",
+      "path": "/api/receipts",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/receipts/{id}/update",
+        "instance": "/api/receipts",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -528,6 +528,34 @@
     {
       "seq": 39,
       "method": "POST",
+      "path": "/api/receipts",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/receipts",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/receipts/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/receipts/{id}/update",
+        "instance": "/api/receipts/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
       "path": "/api/receipts/{id}/update",
       "status": 403,
       "body": {
@@ -540,42 +568,14 @@
       }
     },
     {
-      "seq": 40,
-      "method": "DELETE",
-      "path": "/api/receipts/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/receipts/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 41,
-      "method": "DELETE",
-      "path": "/api/receipts/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/receipts/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 42,
-      "method": "GET",
-      "path": "/api/dead_letters",
+      "method": "POST",
+      "path": "/api/receipts/{id}/update",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters",
+        "instance": "/api/receipts/{id}/update",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -583,6 +583,62 @@
     },
     {
       "seq": 43,
+      "method": "DELETE",
+      "path": "/api/receipts/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/receipts/{id}",
+        "instance": "/api/receipts/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "DELETE",
+      "path": "/api/receipts/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/receipts/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "DELETE",
+      "path": "/api/receipts/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/receipts/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/dead_letters",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/dead_letters",
+        "instance": "/api/dead_letters",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
       "method": "GET",
       "path": "/api/dead_letters",
       "status": 403,
@@ -596,7 +652,35 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/dead_letters",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/dead_letters/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/dead_letters/{id}",
+        "instance": "/api/dead_letters/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
       "method": "GET",
       "path": "/api/dead_letters/{id}",
       "status": 403,
@@ -610,7 +694,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 51,
       "method": "GET",
       "path": "/api/dead_letters/{id}",
       "status": 403,
@@ -624,7 +708,21 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 52,
+      "method": "GET",
+      "path": "/api/ops/stuck",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/ops/stuck",
+        "instance": "/api/ops/stuck",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 53,
       "method": "GET",
       "path": "/api/ops/stuck",
       "status": 403,
@@ -638,7 +736,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 54,
       "method": "GET",
       "path": "/api/ops/stuck",
       "status": 403,

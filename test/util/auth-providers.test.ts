@@ -69,13 +69,12 @@ describe("auth providers — lookupPreset resolves exactly the known providers",
 });
 
 describe("auth providers — every preset is well-formed", () => {
-  it("carries a string issuer, a non-empty scopes list, and a boolean requiresIssuer", () => {
+  it("carries a string issuer and a non-empty scopes list", () => {
     for (const name of KNOWN_PROVIDERS) {
       const preset = lookupPreset(name) as OidcPreset;
       expect(typeof preset.issuer).toBe("string");
       expect(Array.isArray(preset.scopes)).toBe(true);
       expect(preset.scopes.length).toBeGreaterThan(0);
-      expect(typeof preset.requiresIssuer).toBe("boolean");
     }
   });
 
@@ -95,24 +94,16 @@ describe("auth providers — every preset is well-formed", () => {
   });
 });
 
-describe("auth providers — issuer-less presets are exactly the ones needing `oidc { issuer }`", () => {
-  it('`requiresIssuer` ⟺ `issuer === ""` (the validator\'s demand and the table agree)', () => {
-    for (const name of KNOWN_PROVIDERS) {
-      const preset = lookupPreset(name)!;
-      expect(preset.requiresIssuer).toBe(preset.issuer === "");
-    }
-  });
-
+describe("auth providers — which presets know their issuer", () => {
   it("the issuer-less set is the documented self-hosted / per-tenant list", () => {
     const issuerless = KNOWN_PROVIDERS.filter((n) => lookupPreset(n)!.issuer === "").sort();
     expect(issuerless).toEqual([...DOCUMENTED_SELF_HOSTED].sort());
   });
 
-  it("the hosted presets carry a real issuer and never demand one from the model", () => {
+  it("the hosted presets carry a real issuer", () => {
     for (const name of DOCUMENTED_HOSTED) {
       const preset = lookupPreset(name)!;
       expect(preset.issuer).not.toBe("");
-      expect(preset.requiresIssuer).toBe(false);
     }
   });
 
@@ -120,8 +111,8 @@ describe("auth providers — issuer-less presets are exactly the ones needing `o
     expect(lookupPreset("entra")!.issuer).toBe(lookupPreset("microsoft")!.issuer);
   });
 
-  it("`custom` is the no-preset escape hatch: no issuer, model supplies everything", () => {
-    expect(lookupPreset("custom")).toMatchObject({ issuer: "", requiresIssuer: true });
+  it("`custom` is the no-preset escape hatch: no issuer of its own", () => {
+    expect(lookupPreset("custom")).toMatchObject({ issuer: "" });
   });
 });
 

@@ -444,14 +444,28 @@
       "seq": 34,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 35,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 36,
       "method": "POST",
       "path": "/api/cars/{id}/update",
       "status": 404,
@@ -468,7 +482,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 37,
       "method": "POST",
       "path": "/api/cars",
       "status": 201,
@@ -477,7 +491,21 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/vehicles",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/vehicles",
+        "instance": "/api/vehicles",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
       "method": "GET",
       "path": "/api/vehicles",
       "status": 403,
@@ -491,7 +519,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 40,
       "method": "GET",
       "path": "/api/vehicles",
       "status": 200,
@@ -512,7 +540,21 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/vehicles/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/vehicles/{id}",
+        "instance": "/api/vehicles/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
       "method": "GET",
       "path": "/api/vehicles/{id}",
       "status": 403,
@@ -526,7 +568,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 43,
       "method": "GET",
       "path": "/api/vehicles/{id}",
       "status": 200,
@@ -539,7 +581,21 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/vehicles/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/vehicles/{id}",
+        "instance": "/api/vehicles/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
       "method": "GET",
       "path": "/api/vehicles/{id}",
       "status": 403,
@@ -553,7 +609,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 46,
       "method": "GET",
       "path": "/api/vehicles/{id}",
       "status": 404,
@@ -567,7 +623,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 47,
       "method": "POST",
       "path": "/api/dispatchers",
       "status": 201,
@@ -576,7 +632,21 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/crews",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/crews",
+        "instance": "/api/crews",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
       "method": "GET",
       "path": "/api/crews",
       "status": 403,
@@ -590,7 +660,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 50,
       "method": "GET",
       "path": "/api/crews",
       "status": 200,
@@ -611,7 +681,21 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 51,
+      "method": "GET",
+      "path": "/api/cars",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/cars",
+        "instance": "/api/cars",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 52,
       "method": "GET",
       "path": "/api/cars",
       "status": 403,
@@ -625,7 +709,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 53,
       "method": "GET",
       "path": "/api/cars",
       "status": 200,
@@ -645,7 +729,21 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 54,
+      "method": "GET",
+      "path": "/api/cars/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/cars/{id}",
+        "instance": "/api/cars/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 55,
       "method": "GET",
       "path": "/api/cars/{id}",
       "status": 403,
@@ -659,7 +757,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 56,
       "method": "GET",
       "path": "/api/cars/{id}",
       "status": 200,
@@ -671,7 +769,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 57,
       "method": "POST",
       "path": "/api/dispatchers",
       "status": 201,
@@ -680,7 +778,21 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 58,
+      "method": "GET",
+      "path": "/api/dispatchers",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/dispatchers",
+        "instance": "/api/dispatchers",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 59,
       "method": "GET",
       "path": "/api/dispatchers",
       "status": 403,
@@ -694,7 +806,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 60,
       "method": "GET",
       "path": "/api/dispatchers",
       "status": 200,
@@ -714,7 +826,7 @@
       ]
     },
     {
-      "seq": 53,
+      "seq": 61,
       "method": "POST",
       "path": "/api/dispatchers",
       "status": 201,
@@ -723,7 +835,21 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 62,
+      "method": "GET",
+      "path": "/api/dispatchers/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/dispatchers/{id}",
+        "instance": "/api/dispatchers/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 63,
       "method": "GET",
       "path": "/api/dispatchers/{id}",
       "status": 403,
@@ -737,7 +863,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 64,
       "method": "GET",
       "path": "/api/dispatchers/{id}",
       "status": 200,
@@ -749,7 +875,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 65,
       "method": "POST",
       "path": "/api/trucks",
       "status": 201,
@@ -758,7 +884,21 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 66,
+      "method": "POST",
+      "path": "/api/trucks/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/trucks/{id}/update",
+        "instance": "/api/trucks/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 67,
       "method": "POST",
       "path": "/api/trucks/{id}/update",
       "status": 403,
@@ -772,7 +912,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 68,
       "method": "POST",
       "path": "/api/trucks/{id}/update",
       "status": 403,
@@ -786,7 +926,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 69,
       "method": "POST",
       "path": "/api/trucks",
       "status": 201,
@@ -795,21 +935,35 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 70,
+      "method": "POST",
+      "path": "/api/trucks/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/trucks/{id}/update",
+        "instance": "/api/trucks/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 71,
       "method": "POST",
       "path": "/api/trucks/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 61,
+      "seq": 72,
       "method": "POST",
       "path": "/api/trucks/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 62,
+      "seq": 73,
       "method": "POST",
       "path": "/api/drivers",
       "status": 201,
@@ -818,7 +972,21 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 74,
+      "method": "POST",
+      "path": "/api/drivers/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/drivers/{id}/update",
+        "instance": "/api/drivers/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 75,
       "method": "POST",
       "path": "/api/drivers/{id}/update",
       "status": 403,
@@ -832,7 +1000,7 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 76,
       "method": "POST",
       "path": "/api/drivers/{id}/update",
       "status": 403,
