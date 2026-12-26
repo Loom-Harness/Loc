@@ -678,7 +678,7 @@ function renderPageModule(
   const reactImport =
     reactSpecifiers.length > 0 ? `import { ${reactSpecifiers.join(", ")} } from "react";\n` : "";
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
-  const scope = { paramNames, usedParams, usedStores: storeUses, storeReserved };
+  const scope = { paramNames, usedParams, usedStores: storeUses, storeReserved, model };
   const stateLines = effectiveUsesState
     ? state.map((f) => `  ${renderUseState(f, pack, session, cells, scope)}\n`).join("")
     : "";
@@ -1487,7 +1487,7 @@ function renderComponentModule(
   });
   if (usesChildren) propLines.push(`  children?: ReactNode;`);
   const session = { usesCurrentUser: usesCurrentUser || usesCurrentUserOutsideBody };
-  const scope = { paramNames, usedParams, usedStores: storeUses, storeReserved };
+  const scope = { paramNames, usedParams, usedStores: storeUses, storeReserved, model };
   const stateLines = compUsesState
     ? state.map((f) => `  ${renderUseState(f, pack, session, cells, scope)}\n`).join("")
     : "";
@@ -1757,8 +1757,12 @@ function renderUseState(
 
 /** What a state initializer can read from the page around it: a route
  *  parameter and a store field.  A read of either records onto the shell's own
- *  sets, so the shell declares what the initializer names. */
-type InitScope = Pick<WalkContext, "paramNames" | "usedParams" | "usedStores" | "storeReserved">;
+ *  sets, so the shell declares what the initializer names.  `model` tells a value
+ *  object's construction from a component's. */
+type InitScope = Pick<
+  WalkContext,
+  "paramNames" | "usedParams" | "usedStores" | "storeReserved" | "model"
+>;
 
 /** Render a state-field initializer ExprIR as a JS expression string.  Reuses
  *  the shape `emitExpr` produces, outside the body walk: an initializer cannot
@@ -1794,7 +1798,7 @@ function renderInitExpr(
     shellLocals: new Set(),
     aggregatesByName: new Map(),
     domainAggregates: new Map(),
-    model: emptyWalkerModel(),
+    model: scope.model,
     workflowsByName: new Map(),
     formOfs: [],
     actionMutations: [],

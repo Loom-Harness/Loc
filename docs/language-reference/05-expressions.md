@@ -2,7 +2,7 @@
 
 The one expression language shared by invariants, derived fields, operation bodies, `criterion` and `retrieval` predicates, projection `select` clauses, and page bodies. Every backend consumes the *same* fully-resolved `ExprIR` — names already carry a `refKind`, member accesses a `receiverType`, calls a `callKind` — so the only thing that differs across targets is leaf spelling: operator syntax, money arithmetic, and collection-op shape. This chapter shows that divergence directly.
 
-> **Grammar:** `Expression` (`Lambda` · `MatchExpr` · `TernaryExpr`), `OrExpr`..`MultiplicativeExpr`, `UnaryExpr`, `PostfixExpr` / `PostfixSuffix` (`MemberSuffix` / `CallSuffix`), `CallArg`, `PrimaryExpr` (`LiteralExpr`, `NowExpr`, `ThisRef`, `IdRef`, `NameRef`, `ParenExpr`, `ListLit`, `TemplateString` / `TemplateHole`, `PrimitiveConversion`, `BuilderCall`, `ObjectLit`), `MatchSubject` (`AwaitExpr`), `VariantArm` · **Validators:** `loom.ternary-condition` / `loom.ternary-branches`, `loom.intrinsic-*`, `loom.interp-format-unknown` / `loom.interp-format-invalid` / `loom.interp-hole-type` / `loom.interp-format-in-domain`, `loom.intrinsic-format-pattern`, `loom.duration-arity` / `loom.duration-arg-type`, `loom.distinct-non-scalar` / `loom.avg-non-numeric` / `loom.join-non-string` / `loom.reduction-non-comparable` / `loom.bare-collection-accessor`, `loom.collection-op-in-ui` / `loom.frontend-collection-op-unsupported`, `loom.user-visible-concat`, `loom.match-*`, `loom.money-literal-malformed`, `loom.unknown-name` / `loom.unknown-member` / `loom.unknown-user-claim`, `loom.call-arg-count` / `loom.call-arg-type` / `loom.call-arg-unknown` / `loom.call-arg-duplicate` (`src/language/validators/types.ts`, `temporal.ts`, `template.ts`, `match.ts`, `i18n-strings.ts`, `statements.ts`) · **Lowering:** [`lower-expr.ts`](../../src/ir/lower/lower-expr.ts); shared dispatch in [`_expr/target.ts`](../../src/generator/_expr/target.ts) · **Docs:** [`../stdlib.md`](../stdlib.md), [`../criterion.md`](../criterion.md), [top-level functions](07-invariants-derived-functions.md#top-level-functions-and-the-prelude)
+> **Grammar:** `Expression` (`Lambda` · `MatchExpr` · `TernaryExpr`), `OrExpr`..`MultiplicativeExpr`, `UnaryExpr`, `PostfixExpr` / `PostfixSuffix` (`MemberSuffix` / `CallSuffix`) / `WithExpr`, `CallArg`, `PrimaryExpr` (`LiteralExpr`, `NowExpr`, `ThisRef`, `IdRef`, `NameRef`, `ParenExpr`, `ListLit`, `TemplateString` / `TemplateHole`, `PrimitiveConversion`, `BuilderCall`, `ObjectLit`), `MatchSubject` (`AwaitExpr`), `VariantArm` · **Validators:** `loom.ternary-condition` / `loom.ternary-branches`, `loom.intrinsic-*`, `loom.interp-format-unknown` / `loom.interp-format-invalid` / `loom.interp-hole-type` / `loom.interp-format-in-domain`, `loom.intrinsic-format-pattern`, `loom.duration-arity` / `loom.duration-arg-type`, `loom.distinct-non-scalar` / `loom.avg-non-numeric` / `loom.join-non-string` / `loom.reduction-non-comparable` / `loom.bare-collection-accessor`, `loom.collection-op-in-ui` / `loom.frontend-collection-op-unsupported`, `loom.user-visible-concat`, `loom.match-*`, `loom.money-literal-malformed`, `loom.copy-*`, `loom.unknown-name` / `loom.unknown-member` / `loom.unknown-user-claim`, `loom.call-arg-count` / `loom.call-arg-type` / `loom.call-arg-unknown` / `loom.call-arg-duplicate` (`src/language/validators/types.ts`, `temporal.ts`, `template.ts`, `match.ts`, `i18n-strings.ts`, `statements.ts`) · **Lowering:** [`lower-expr.ts`](../../src/ir/lower/lower-expr.ts); shared dispatch in [`_expr/target.ts`](../../src/generator/_expr/target.ts) · **Docs:** [`../stdlib.md`](../stdlib.md), [`../criterion.md`](../criterion.md), [top-level functions](07-invariants-derived-functions.md#top-level-functions-and-the-prelude)
 
 How the rest of the pipeline sees an expression: the `ExprIR.kind` switch and **all** recursion live once in `renderExprWith` (`src/generator/_expr/target.ts`); each backend supplies only a leaf table (`TS_TARGET` / `CS_TARGET` / `JAVA_TARGET` / `PY_TARGET` / `ELIXIR_TARGET`). The union's kinds are `literal`, `this`, `id`, `ref`, `member`, `method-call`, `call`, `action-ref`, `lambda`, `new`, `object`, `list`, `authz-filter`, `exists`, `paren`, `unary`, `coalesce`, `binary`, `ternary`, `convert`, `primitive`, `duration`, `i18nFormat`, `modelText`, `match` (`src/ir/types/expr.ts`). The leaf-divergence axes are: operator spelling, name casing, **money arithmetic**, collection ops, `refColl.contains` membership, regex, `ref` role, and `callKind` call syntax. Every example below puts the expression inside a `derived` field or a `criterion` read so it emits; the outputs were generated from one scratch system with one deployable per backend (`node bin/cli.js generate system expr.ddd -o out`).
 
@@ -20,7 +20,7 @@ ComparisonExpr <  <=  >  >=
 AdditiveExpr  +  -
 MultiplicativeExpr *  /  %
 UnaryExpr     !  -                      (prefix)
-PostfixExpr   .member  .member(...)  (...)   (highest)
+PostfixExpr   .member  .member(...)  (...)  with { … }   (highest)
 ```
 
 `??` is its own band between the ternary and `||` (see [Null coalescing — `??`](#null-coalescing--)); `a ?? b ?? c` is `a ?? (b ?? c)`.
@@ -535,6 +535,36 @@ this._lines.push(Line._create({ id: Ids.newLineId(), parentId: this._id, qty: q 
 this._size = new Size(1, q);
 ```
 
+### Copy with changes — `x with { … }`
+
+`x with { field: value, … }` is a new value of `x`'s type: the named fields hold the new values, every other field holds what `x` holds, and `x` stays as it was. It works on a value object and on a payload record (`payload`, `command`, `query`, `response`, `error`). A value object's invariants run on the result, as for any construction.
+
+```ddd
+valueObject Geo { lat: int  lng: int  invariant lat <= 90 }
+valueObject Addr { street: string  zip: string?  tags: string[]  geo: Geo }
+aggregate Home has crud {
+  addr: Addr
+  operation move(street: string) { addr := addr with { street: street } }
+  operation turn(lat: int) { addr := addr with { geo: addr.geo with { lat: lat } } }   // 91 answers 422
+}
+```
+
+```ts
+// node
+this._addr = new Addr(street, this._addr.zip, [...this._addr.tags], this._addr.geo);
+this._addr = new Addr(this._addr.street, this._addr.zip, [...this._addr.tags], new Geo(lat, this._addr.geo.lng));
+```
+
+It binds as tightly as a member access, so `a == b with { … }` changes `b`. The block statement [`with currentTenant = x { … }`](../tenancy.md) puts a name after `with` and is never read as this form.
+
+- `x` is any expression, and it is evaluated once: `base() with { street: s }`, `(n > 0 ? a : b) with { street: s }`. A choice goes in parentheses, because `with` binds tighter.
+- `x` must be there: on an `Addr?`, test it for null first (`loom.nullable-receiver`).
+- An aggregate or a contained part has an identity and can't be copied (`loom.copy-not-a-value`). An aggregate changes through its operations.
+- A name the type doesn't have, a value of another type, and a field named twice are errors (`loom.unknown-construction-field`, `loom.construction-field-type`, `loom.copy-duplicate-field`).
+- A `test e2e` body reads the JSON the server sent, so it writes the fields out instead (`loom.copy-in-e2e-test`).
+
+It renders on node and React; a frozen target refuses it (`loom.target-frozen-unsupported`).
+
 Aggregate reads (`Agg.get(id)`, `Agg.find(…)`, `Agg.all(…)`, `Agg.remove(x)`) are in [Repositories & queries](10-repositories-and-queries.md); the `exists` quantifier is under [`exists`](10-repositories-and-queries.md#exists--quantifying-over-another-aggregate).
 
 ## Scalar intrinsics
@@ -733,6 +763,30 @@ def has_tag(self) -> bool: return "vip" in self._notes
 ::: end
 
 `.first` / `.firstOrNull` are spelled per backend: a checked `xs[0]` that throws on empty / `(xs[0] ?? null)` (TS), `.First()` / `.FirstOrDefault()` (.NET), `xs.get(0)` / `xs.stream().findFirst().orElse(null)` (Java), `xs[0]` / `(xs[0] if xs else None)` (Python), `hd(xs)` / `List.first(xs)` (Elixir). Money-typed lambdas ride the money rules above (Java `compareTo`, TS `.gt`, Elixir `Decimal.compare`), so a `.sum` over money seeds `new Decimal(0)` / `BigDecimal.ZERO` / `Decimal(0)` rather than `0`.
+
+### Adding an item — `list + item`
+
+`list + item` is a new list with the item at its end. The list on the left stays as it was. It is the one operator on a list: the list stands on the left, one item of its element type on the right. A numeric literal takes the element type (`amounts + 5` on a `money[]`), and nothing is turned into text, so `texts + "a" + "b"` adds two items.
+
+It is how an operation adds to a list inside a value object, which is replaced and never changed ([Assignment](06-behavior-and-statements.md#assignment-----)):
+
+```ddd
+valueObject Labels { name: string  tags: string[]  invariant tags.count <= 3 }
+aggregate Card has crud {
+  labels: Labels
+  operation tag(t: string) {
+    labels := labels with { tags: labels.tags + t }   // the fourth tag answers 422
+  }
+}
+```
+
+```ts
+this._labels = new Labels(this._labels.name, [...this._labels.tags, t]);
+```
+
+`list + list`, `item + list` and `list - item` are refused (`loom.operator-operand-mismatch`). An item is left out with `tags.where(x => x != t)`. An `X id[]` is a set, so a member it already holds is not added twice. A list that may be absent (`T[]?`) needs a null check first.
+
+It renders on node and React; a frozen target refuses it (`loom.target-frozen-unsupported`).
 
 ### `.contains` — membership over a reference collection
 

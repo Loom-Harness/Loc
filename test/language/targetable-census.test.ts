@@ -20,6 +20,7 @@ const NOT_TARGETS: Record<string, string> = {
   ObjectFieldInit: "a field initialiser in an object literal",
   EmitField: "a field initialiser in an `emit`",
   BuilderEntry: "a builder-call entry",
+  WithField: "a changed field in a `with { … }` copy",
   MacroArg: "a macro argument",
   MacroCall: "a macro application",
   LoadSegment: "a path segment of a `load` clause",

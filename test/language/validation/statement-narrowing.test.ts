@@ -1,6 +1,6 @@
 // Statement null-narrowing: an `if`'s block, the rest of a body after a
 // `precondition` or an early-return guard. A region that can change the path
-// (a write to it, or an operation call when it is aggregate state) does not
+// before the use (a write to it, or an operation call when it is aggregate state) does not
 // narrow, and a `requires` does not narrow (it is checked at the route).
 
 import { describe, expect, it } from "vitest";
@@ -64,6 +64,14 @@ describe("statement narrowing — admitted", () => {
       "a param across an operation call",
       "operation a(o: string?) { if o != null { touch()  name := o.trim() } }",
     ],
+    [
+      "the value an assignment to the path itself reads",
+      "operation a() { if note != null { note := note.trim() } }",
+    ],
+    [
+      "a use before the write, in a block of its own",
+      'operation a() { precondition note != null  if name == "" { note := note.trim() }  note := null }',
+    ],
   ])("%s", async (_what, op) => {
     expect(await codes(op)).toEqual([]);
   });
@@ -88,6 +96,18 @@ describe("statement narrowing — refused", () => {
     [
       "a `this.` path written by its bare name",
       "operation a() { if this.note != null { note := null  name := this.note.trim() } }",
+    ],
+    [
+      "a use after a write that read the path",
+      "operation a() { if note != null { note := note.trim()  name := note.trim() } }",
+    ],
+    [
+      "a use after a write in an earlier block",
+      'operation a() { precondition note != null  if name == "" { note := null }  name := note.trim() }',
+    ],
+    [
+      "a use that calls an operation while it assigns the path",
+      'private operation wipe(): string { note := null  return "" } operation a() { if note != null { note := wipe() + note.trim() } }',
     ],
     [
       "aggregate state across an operation call",

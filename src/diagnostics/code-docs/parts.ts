@@ -5,6 +5,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.containment-cycle": "03-domain-modeling.md#entity-parts--contains",
   "loom.containment-optional-collection": "03-domain-modeling.md#entity-parts--contains",
   "loom.containment-required-unset": "03-domain-modeling.md#entity-parts--contains",
+  "loom.containment-part-repeated-unsupported": "03-domain-modeling.md#entity-parts--contains",
   "loom.containment-foreign-part": "04-type-system.md#x-id--cross-aggregate-references",
   "loom.entity-field-modifier": "03-domain-modeling.md#entity-parts--contains",
   "loom.entity-field-optional-collection": "04-type-system.md#collections--t",

@@ -195,6 +195,7 @@ import {
   isUiReadModelUpdate,
   isUnaryExpr,
   isValueObject,
+  isWithExpr,
   isWithStmt,
   isWorkflow,
   isWorkflowCreateDecl,
@@ -210,6 +211,7 @@ import { AUDIT_ENTRY, AUDIT_FIELD_CHANGE, provenanceLineage } from "./e2e-wire.j
 import { primitiveFieldType } from "./primitive-fields.js";
 import { astProjectionReadShape } from "./projection-shape.js";
 import { qualifiedOutOfScopePolicyCall } from "./qualified-policy.js";
+import { isAssignable } from "./relations.js";
 import { isPrim, PAGED_META, type RecordShape, Ty, wireOf } from "./ty.js";
 
 /** True when `lit` is the value of a `banner:` entry of a `Frame { … }`. */
@@ -1037,6 +1039,13 @@ export class Elaborator {
       return Ty.unknown("no-rule");
     }
     if (isBuilderCall(e)) return this.synthBuilder(e, scope);
+    if (isWithExpr(e)) {
+      // `x with { … }` has the type of `x`, whatever the changed fields hold.
+      const value = this.synth(e.value, scope);
+      for (const change of e.changes)
+        for (const field of change.fields) this.synth(field.value, scope);
+      return value;
+    }
     if (isPostfixChain(e)) return this.synthChain(e, scope);
     if (isNameRef(e)) return this.synthName(e.name, scope, e);
     // RetrievalLiteral and anything newer: type the children, report the gap.
@@ -1260,6 +1269,13 @@ export class Elaborator {
       if (lAnchor && canPromoteLiteral(rhsNode, lAnchor)) {
         rt = Ty.prim(lAnchor);
         this.elaborated.set(rhsNode, rt);
+      }
+      const item = op === "+" && lt.kind === "array" ? promotionAnchor(lt.element, op) : undefined;
+      if (item && canPromoteLiteral(rhsNode, item)) {
+        rt = Ty.prim(item);
+        this.elaborated.set(rhsNode, rt);
+      } else if (op === "+" && lt.kind === "array") {
+        rt = this.retargetEnum(rhsNode, rt, lt.element);
       }
       if (rAnchor && leftNode && canPromoteLiteral(leftNode, rAnchor)) {
         lt = Ty.prim(rAnchor);
@@ -2936,6 +2952,10 @@ function sameType(a: Ty, b: Ty): boolean {
 export function arithmetic(a: Ty, b: Ty, op: string): Ty {
   if (a.kind === "unknown") return a;
   if (b.kind === "unknown") return b;
+  // `list + item` is the list with one more item.  Decided before anything else, so an
+  // item is never read as an operand of its own (`string[] + string` is no text).
+  if (op === "+" && a.kind === "array")
+    return isAssignable(b, a.element) ? a : Ty.unknown("ill-typed-operands");
   const mop = moneyOp(moneyOperand(a), op, moneyOperand(b));
   if (mop === "ill-typed") return Ty.unknown("ill-typed-operands");
   if (mop) return mop.result === "money" ? (a.kind === "valueobject" ? a : b) : Ty.prim(mop.result);
@@ -3149,8 +3169,9 @@ function isNarrowedNonNull(node: AstNode, key: string): boolean {
       }
     }
     if (isBinaryChain(parent) && narrowedInChain(parent, child, key)) return true;
-    if (isIfStmt(parent) && isStatement(child) && narrowedInIf(parent, child, key)) return true;
-    if (isStatement(child) && narrowedBySibling(parent, child, key)) return true;
+    if (isIfStmt(parent) && isStatement(child) && narrowedInIf(parent, child, key, node))
+      return true;
+    if (isStatement(child) && narrowedBySibling(parent, child, key, node)) return true;
   }
   return false;
 }
@@ -3164,28 +3185,30 @@ function isNarrowedNonNull(node: AstNode, key: string): boolean {
 // narrow: it is checked where the request is authorized (the route, before
 // the aggregate method runs), so the method body has no guard to narrow by.
 //
-// SOUNDNESS: the region must not change the path.  A write to it (or to a
-// prefix of it: `addr := …` changes `addr.city`) blocks narrowing anywhere in
-// the region; so does an operation call when the path is aggregate STATE (an
+// SOUNDNESS: the region must not change the path before the use.  A write to it
+// (or to a prefix of it: `addr := …` changes `addr.city`) blocks narrowing after
+// it, and in the whole of a loop or a lambda around the use, which may run again;
+// the value it assigns is read before it, so `addr := addr with { … }` stays
+// narrowed.  So does an operation call when the path is aggregate STATE (an
 // operation can assign it), while a param, a `let` or a `currentUser` claim
 // cannot change under a call.  `this.x` and a bare field `x` are the same
 // storage, so writes compare with `this.` dropped.
 
-function narrowedInIf(stmt: IfStmt, child: Statement, key: string): boolean {
+function narrowedInIf(stmt: IfStmt, child: Statement, key: string, use: AstNode): boolean {
   if (stmt.thenBody.includes(child))
-    return decidesNonNull(stmt.cond, key, "!=") && regionKeeps(stmt.thenBody, key, stmt);
+    return decidesNonNull(stmt.cond, key, "!=") && regionKeeps(stmt.thenBody, key, stmt, use);
   const elseRegion: Statement[] = stmt.elseIf ? [stmt.elseIf] : stmt.elseBody;
   if (elseRegion.includes(child))
-    return decidesNonNull(stmt.cond, key, "==") && regionKeeps(elseRegion, key, stmt);
+    return decidesNonNull(stmt.cond, key, "==") && regionKeeps(elseRegion, key, stmt, use);
   return false;
 }
 
-function narrowedBySibling(parent: AstNode, child: Statement, key: string): boolean {
+function narrowedBySibling(parent: AstNode, child: Statement, key: string, use: AstNode): boolean {
   const list = containingList(parent, child);
   if (!list) return false;
   const at = list.indexOf(child);
   for (let j = at - 1; j >= 0; j--) {
-    if (guardsRest(list[j]!, key)) return regionKeeps(list.slice(j + 1), key, parent);
+    if (guardsRest(list[j]!, key)) return regionKeeps(list.slice(j + 1), key, parent, use);
   }
   return false;
 }
@@ -3224,17 +3247,29 @@ function isStatePath(key: string, at: AstNode): boolean {
   return false;
 }
 
-function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode): boolean {
+function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode, use: AstNode): boolean {
+  // The nodes around the use, up to the region.  What stands after one of them in its
+  // block runs after the use, unless a loop or a lambda brings the use round again.
+  const around = new Set<unknown>();
+  let again = false;
+  for (let n: AstNode | undefined = use; n && n !== at; n = n.$container) {
+    around.add(n);
+    again ||= isForStmt(n) || isLambda(n);
+  }
+  const before = <T>(list: readonly T[]): readonly T[] => {
+    const i = again ? -1 : list.findIndex((x) => around.has(x) && isStatement(x));
+    return i < 0 ? list : list.slice(0, i + 1);
+  };
   const target = storageKey(key);
   const state = isStatePath(key, at);
   const opNames = reachableOperations(at);
-  const stack: AstNode[] = [...stmts];
+  const stack: AstNode[] = [...before(stmts)];
   while (stack.length > 0) {
     const n = stack.pop()!;
     if (isAssignOrCallStmt(n)) {
       const t = n.target;
       if (t.call && state) return false;
-      if (n.op) {
+      if (n.op && (again || !around.has(n))) {
         const written = [t.head, ...t.tail].join(".");
         if (target === written || target.startsWith(`${written}.`)) return false;
       }
@@ -3242,7 +3277,7 @@ function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode): boo
     if (state && callMayChangeState(n, opNames)) return false;
     for (const [k, v] of Object.entries(n)) {
       if (k.startsWith("$")) continue;
-      if (Array.isArray(v)) for (const x of v) if (isAstNode(x)) stack.push(x);
+      if (Array.isArray(v)) for (const x of before(v)) if (isAstNode(x)) stack.push(x);
       if (isAstNode(v)) stack.push(v);
     }
   }

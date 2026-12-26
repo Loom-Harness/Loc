@@ -1,0 +1,6 @@
+d POST /api/jobs/{id}/pick (refused)
+d POST /api/jobs/{id}/pick_backup (refused)
+d POST /api/jobs/{id}/pick_inner (refused)
+d POST /api/jobs/{id}/pick_lines (refused)
+d POST /api/jobs/{id}/pick_named (refused)
+d POST /api/jobs/{id}/rebox (refused)

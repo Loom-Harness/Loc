@@ -268,6 +268,7 @@ import { validateOrgSwitch } from "./checks/org-switch-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
 import { validateUnlinkedPages } from "./checks/page-unlinked.js";
 import { perTenancy } from "./checks/per-tenancy.js";
+import { validateRepeatedContainments } from "./checks/repeated-containment-checks.js";
 import { validateRequiredContainments } from "./checks/required-containment-checks.js";
 import { validateSeveralTenancies } from "./checks/several-tenancies-checks.js";
 import { validateUnresolvedTypes } from "./checks/unresolved-type-checks.js";
@@ -707,6 +708,7 @@ function validateLoomModelIn(
   validateIfStatementPlacement(loom, diags);
   validateElixirMatchStatements(loom, diags);
   validateRequiredContainments(loom, diags);
+  validateRepeatedContainments(loom, diags);
   validateCreatePosition(loom, diags);
   // Last: it speaks only when no check above refused the model.
   validateUnresolvedTypes(loom, diags);

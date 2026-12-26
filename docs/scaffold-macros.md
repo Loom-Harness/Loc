@@ -434,6 +434,19 @@ async (c) => {
 },
 ```
 
+### Handler names
+
+An operation's handler and request record, and so its `operationId` and the name
+a workflow `send`s, come from the operation:
+
+- a multi-word operation goes by its own name (`addLine` → `AddLine`) when
+  nothing else in the project has that name;
+- a one-word operation, an operation whose name is taken, and one a built-in
+  macro writes (`softDelete`) take the aggregate too (`confirm` on `Order` →
+  `ConfirmOrder`).
+
+A create is `Create<Agg>` and a destroy `Destroy<Agg>`.
+
 ### Contract records on every exposed context
 
 A context that ships an API carries the declared contract of that API as

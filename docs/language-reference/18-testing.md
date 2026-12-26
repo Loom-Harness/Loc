@@ -377,7 +377,7 @@ test e2e "create, add a line to, and confirm an order" against api {
 }
 ```
 
-With `api SalesApi has routes(of: Sales)`, `createOrder` is `POST /api/orders`, `getOrderById` is `GET /api/orders/{id}`, `addLineOrder` is `POST /api/orders/{id}/add_line`, and `destroyOrder` is `DELETE /api/orders/{id}` (asserted as 204 + empty body).
+With `api SalesApi has routes(of: Sales)`, `createOrder` is `POST /api/orders`, `getOrderById` is `GET /api/orders/{id}`, `addLine` is `POST /api/orders/{id}/add_line`, and `destroyOrder` is `DELETE /api/orders/{id}` (asserted as 204 + empty body).
 
 **Status assertions.** `expect(<call>).toThrow()` passes on any non-2xx answer; `toThrow(<status>)` pins the status. A broken `precondition` answers **422** (400 is for a malformed body) and a missing aggregate **404**, on every backend. A broken `invariant` or `check` answers 422 on a create or an update and **500** when an operation body breaks it; the frozen backends answer 422 there.
 
@@ -949,4 +949,4 @@ Assert.Throws<DomainException>(() => { order.AddLine(new ProductId(Guid.Parse("0
 
 ## Tracing tests back to requirements
 
-The optional `verifies TC-xxx` clause on both `test` and `test e2e` links the spec to a `testCase`, which in turn `verifies` a `requirement`. `ddd generate system` emits the coverage/gaps rollup under `.loom/`, and `ddd verify --results <results.json>` joins an external test-results file onto that graph to produce per-requirement Definition-of-Done verdicts. The wiring (`requirement → solution → testCase → test`) is covered in [Requirements & traceability](19-requirements-traceability.md); cross-backend behavioral execution of these suites is [`../conformance.md`](../conformance.md).
+The optional `verifies TC-xxx` clause on both `test` and `test e2e` links the spec to a `testCase`, which in turn `verifies` a `requirement`. `ddd generate system` emits the coverage/gaps rollup under `docs/`, and `ddd verify --results <results.json>` joins an external test-results file onto that graph to produce per-requirement Definition-of-Done verdicts. The wiring (`requirement → solution → testCase → test`) is covered in [Requirements & traceability](19-requirements-traceability.md); cross-backend behavioral execution of these suites is [`../conformance.md`](../conformance.md).

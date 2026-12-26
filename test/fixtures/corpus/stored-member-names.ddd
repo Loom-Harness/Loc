@@ -1,0 +1,137 @@
+// A part, or a list of values or references, named by a word a repository's own read
+// uses for a local (`rows`, `root`, `loaded`): each loads what was stored in it, in the
+// table and the embedded shape.
+system StoredMemberNames {
+  subdomain D {
+    context C has handlers {
+      valueObject Mark { t: string }
+      aggregate Friend has crud { name: string }
+      aggregate Table has crud {
+        title: string
+        contains rows: Line[]
+        contains row: Head?
+        contains root: Leaf[]
+        contains rootRows: Twig[]
+        loaded: Mark[]
+        tx: Friend id[]
+        contains em: Note?
+        contains schema: Memo[]
+        entity Line { t: string  contains cells: Cell[] }
+        entity Cell { v: int }
+        entity Head { t: string }
+        entity Leaf { t: string }
+        entity Twig { t: string }
+        entity Note { t: string }
+        entity Memo { t: string }
+        operation fill(f: Friend id) {
+          rows += Line { t: "rows", cells: [Cell { v: 1 }] }
+          row := Head { t: "row" }
+          root += Leaf { t: "root" }
+          rootRows += Twig { t: "rootRows" }
+          loaded += Mark { t: "loaded" }
+          tx += f
+          em := Note { t: "em" }
+          schema += Memo { t: "schema" }
+        }
+      }
+      aggregate Sheet has crud {
+        title: string
+        contains rows: Pane[]
+        contains row: Pole?
+        contains root: Bulb[]
+        loaded: Mark[]
+        tx: Friend id[]
+        contains em: Tab?
+        contains schema: Clip[]
+        entity Pane { t: string }
+        entity Pole { t: string }
+        entity Bulb { t: string }
+        entity Tab { t: string }
+        entity Clip { t: string }
+        operation fill(f: Friend id) {
+          rows += Pane { t: "rows" }
+          row := Pole { t: "row" }
+          root += Bulb { t: "root" }
+          loaded += Mark { t: "loaded" }
+          tx += f
+          em := Tab { t: "em" }
+          schema += Clip { t: "schema" }
+        }
+      }
+      criterion TableTitled(t: string) of Table = this.title == t
+      criterion SheetTitled(t: string) of Sheet = this.title == t
+      queryHandler TableRows(t: string): int { return Table.all(TableTitled(t)).sum(x => x.rows.count + x.root.count) }
+      queryHandler SheetRows(t: string): int { return Sheet.all(SheetTitled(t)).sum(x => x.rows.count + x.root.count) }
+    }
+  }
+  api A has routes(of: D) {
+    route GET "/tables/titled/{t}" -> C.TableRows
+    route GET "/sheets/titled/{t}" -> C.SheetRows
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg, shape: { Sheet: embedded } }
+  deployable d { platform: __PLATFORM__, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+
+  test e2e "each member of a table aggregate loads what was stored in it" against d {
+    let f = A.createFriend(name: "Ann")
+    let c = A.createTable(title: "a", loaded: [], tx: [])
+    A.fillTable(id: c.id, f: f.id)
+    A.fillTable(id: c.id, f: f.id)
+    let r = A.getTableById(id: c.id)
+    expect(r.rows.map(x => x.t).join("|")).toBe("rows|rows")
+    expect(r.rows.first().cells.first().v).toBe(1)
+    expect(r.row.t).toBe("row")
+    expect(r.root.map(x => x.t).join("|")).toBe("root|root")
+    expect(r.rootRows.map(x => x.t).join("|")).toBe("rootRows|rootRows")
+    expect(r.loaded.map(x => x.t).join("|")).toBe("loaded|loaded")
+    expect(r.tx.count()).toBe(1)
+    expect(r.em.t).toBe("em")
+    expect(r.schema.count()).toBe(2)
+    expect(A.tableRows(t: "a")).toBe(4)
+    expect(A.listTables().items.first().rootRows.count()).toBe(2)
+    A.updateTable(id: c.id, title: "b", loaded: [], tx: [])
+    expect(A.getTableById(id: c.id).loaded.count()).toBe(0)
+    A.destroyTable(id: c.id)
+  }
+
+  test e2e "each member of an embedded aggregate loads what was stored in it" against d {
+    let f = A.createFriend(name: "Bea")
+    let c = A.createSheet(title: "a", loaded: [], tx: [])
+    A.fillSheet(id: c.id, f: f.id)
+    A.fillSheet(id: c.id, f: f.id)
+    let r = A.getSheetById(id: c.id)
+    expect(r.rows.map(x => x.t).join("|")).toBe("rows|rows")
+    expect(r.row.t).toBe("row")
+    expect(r.root.map(x => x.t).join("|")).toBe("root|root")
+    expect(r.loaded.map(x => x.t).join("|")).toBe("loaded|loaded")
+    expect(r.tx.count()).toBe(1)
+    expect(r.em.t).toBe("em")
+    expect(r.schema.count()).toBe(2)
+    expect(A.sheetRows(t: "a")).toBe(4)
+    expect(A.listSheets().count()).toBe(1)
+    A.updateSheet(id: c.id, title: "b", loaded: [], tx: [])
+    A.destroySheet(id: c.id)
+    A.updateFriend(id: f.id, name: "Bo")
+    expect(A.getFriendById(id: f.id).name).toBe("Bo")
+    expect(A.listFriends().items.count()).toBe(2)
+    A.destroyFriend(id: f.id)
+  }
+}
+
+language Domain {
+  term Friend { plural: Friends }
+  term Table { plural: Tables }
+  term Sheet { plural: Sheets }
+  term Line { plural: Lines }
+  term Cell { plural: Cells }
+  term Head { plural: Heads }
+  term Leaf { plural: Leaves }
+  term Twig { plural: Twigs }
+  term Note { plural: Notes }
+  term Memo { plural: Memos }
+  term Pane { plural: Panes }
+  term Pole { plural: Poles }
+  term Bulb { plural: Bulbs }
+  term Tab { plural: Tabs }
+  term Clip { plural: Clips }
+}
