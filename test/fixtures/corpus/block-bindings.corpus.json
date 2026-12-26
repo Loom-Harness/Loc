@@ -42,5 +42,12 @@
     "explicitHandler POST /api/notes/{id}/try_mark": "tenancyProvenByFixture",
     "explicitHandler DELETE /api/notes/{id}": "tenancyProvenByFixture",
     "explicitHandler GET /api/notes": "tenancyProvenByFixture"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 4,
+      "why": "the four seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }

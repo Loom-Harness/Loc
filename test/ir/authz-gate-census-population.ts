@@ -3,7 +3,7 @@
 // behavioural systems, the examples, and the booted `broad/` tier.
 //
 // Extracted from `authz-gate-census.test.ts` (M-T9.28 slice 2) so the
-// EMITTED-source census (`authz-emitted-census.test.ts`, M-T9.41) reads the
+// EMITTED-source census (`authz-emitted-census-gate.ts`, M-T9.41) reads the
 // same population rather than minting a second one: the IR census asks which
 // gates each source DERIVES, the emitted census asks whether each backend
 // APPLIES them, and the two answering over different source sets is how two
@@ -43,7 +43,7 @@ export interface CensusCase {
   /** The source still carrying its `__PLATFORM__` token — the corpus fixtures
    *  and the shared behavioural systems, which specialise to ANY backend — or
    *  `null` for a source with a fixed platform (the examples, the `broad/`
-   *  tier).  The emitted-source census (`authz-emitted-census.test.ts`)
+   *  tier).  The emitted-source census (`authz-emitted-census-gate.ts`)
    *  generates exactly these, once per backend. */
   readonly tokenized: string | null;
 }

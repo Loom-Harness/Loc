@@ -9,7 +9,7 @@
 //      holds a refused statement — its effect is unknowable.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
+import { validate } from "../../_helpers/versioned.js";
 
 async function codes(src: string): Promise<string[]> {
   const r = await validate(src);

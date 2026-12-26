@@ -7,7 +7,6 @@
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import { renderChangesCall } from "../../../src/generator/typescript/emit/snapshot.js";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
@@ -16,6 +15,7 @@ import type { LoomDiagnostic } from "../../../src/ir/validate/checks/diagnostic.
 import { validateFrozenTargets } from "../../../src/ir/validate/checks/frozen-target-checks.js";
 import { parseValid } from "../../_helpers/index.js";
 import { systemsOf } from "../../_helpers/system-view.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const system = (platform: string, body: string): string => `
 system S {

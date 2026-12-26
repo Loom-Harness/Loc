@@ -4,11 +4,11 @@
 // live in `verify-lowered-corpus.test.ts`.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { validate } from "../_helpers/versioned.js";
 
 const model = (body: string) => `
 system R { subdomain S { context C {

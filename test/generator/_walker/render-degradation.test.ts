@@ -25,7 +25,6 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import { snake } from "../../../src/util/naming.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import {
@@ -34,6 +33,7 @@ import {
   loadExample,
   parseString,
 } from "../../_helpers/index.js";
+import { validate } from "../../_helpers/versioned.js";
 import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
 const FIXTURE = "web/src/examples/expression-showcase.ddd";

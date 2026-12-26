@@ -8,8 +8,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { generate, validate } from "../../src/api/index.js";
 import type { GenerateReport, ValidateReport } from "../../src/diagnostics/contract.js";
+import { asRoot, generate, validate } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.resolve(here, "..", "..", "bin", "cli.js");
@@ -18,14 +18,14 @@ vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 
 // `routes(of: D)` reads what the imported file declares, so the entry alone
 // is not a model.
-const main = `import "./lib.ddd"
+const main = asRoot(`import "./lib.ddd"
 system M {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
 }
-`;
+`);
 const lib = (field: string) =>
   `subdomain D { context C has handlers { aggregate Item has crud { name: ${field} } } }\n`;
 
@@ -109,7 +109,10 @@ describe("a two-file project, with and without --json", () => {
     const dir = path.join(tmp, "patch");
     fs.mkdirSync(dir);
     const file = path.join(dir, "main.ddd");
-    fs.writeFileSync(file, `import "./lib.ddd"\nvalueObject Tag { label: string }\nsystem M { }\n`);
+    fs.writeFileSync(
+      file,
+      asRoot(`import "./lib.ddd"\nvalueObject Tag { label: string }\nsystem M { }\n`),
+    );
     fs.writeFileSync(path.join(dir, "lib.ddd"), "context C { aggregate Item { tag: Tag } }\n");
     const patches = path.join(dir, "p.json");
     fs.writeFileSync(
@@ -132,7 +135,7 @@ describe("a two-file project, with and without --json", () => {
       path.join(dir, "model.ddd"),
       `import "./shared/kernel.ddd"\ncontext C { aggregate Item { tag: Tag } }\n`,
     );
-    fs.writeFileSync(path.join(dir, "main.ddd"), `import "./model.ddd"\nsystem M { }\n`);
+    fs.writeFileSync(path.join(dir, "main.ddd"), asRoot(`import "./model.ddd"\nsystem M { }\n`));
     const patches = path.join(dir, "p.json");
     const patch = (target: string) => {
       fs.writeFileSync(

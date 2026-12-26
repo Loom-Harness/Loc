@@ -14,6 +14,7 @@ import type {
   Property,
 } from "../../../src/language/generated/ast.js";
 import { envForNode, typeOf, typesEqual, typeToString } from "../../../src/language/type-system.js";
+import { asRoot } from "../../_helpers/versioned.js";
 
 let lastDiagnostics: Diagnostic[] = [];
 
@@ -23,7 +24,7 @@ async function linkedModel(src: string): Promise<Model> {
   const uri = URI.parse("memory:///sensitivity-test.ddd");
   const docs = shared.workspace.LangiumDocuments;
   if (docs.hasDocument(uri)) await docs.deleteDocument(uri);
-  const doc = shared.workspace.LangiumDocumentFactory.fromString(src, uri);
+  const doc = shared.workspace.LangiumDocumentFactory.fromString(asRoot(src), uri);
   docs.addDocument(doc);
   await shared.workspace.DocumentBuilder.build([doc], { validation: true });
   lastDiagnostics = doc.diagnostics ?? [];

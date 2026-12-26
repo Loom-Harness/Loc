@@ -1,9 +1,9 @@
 import { NodeFileSystem } from "langium/node";
-import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { bindUiApis } from "../../_helpers/bind-ui-apis.js";
 import { diagText } from "../../_helpers/diagnostics.js";
+import { parseHelper } from "../../_helpers/versioned.js";
 
 // `FileUpload` UI primitive (M-T1.2 slice 4a) — a standalone bindable input
 // that uploads a file and binds the returned `FileRef` into a `File`-typed

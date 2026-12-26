@@ -5,16 +5,16 @@
 // regenerate actually ran against the new stack).
 
 import { expect, type Page, test } from "./_test";
-import { readEditorSource, waitForPlaygroundReady } from "./_helpers";
+import { asRoot, readEditorSource, waitForPlaygroundReady } from "./_helpers";
 
-const SHARED = `system Shared {
+const SHARED = asRoot(`system Shared {
   context Sales {
     aggregate Order {
       total: Money
     }
   }
 }
-`;
+`);
 
 function encodeForHash(text: string): string {
   return Buffer.from(text, "utf-8")

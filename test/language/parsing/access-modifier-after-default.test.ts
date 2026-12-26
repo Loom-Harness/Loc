@@ -24,8 +24,10 @@ async function onlyError(src: string): Promise<string> {
 describe("an access modifier after the default says it goes before it", () => {
   it("the repro: `s: S = D managed` followed by another field", async () => {
     expect(
-      await onlyError("context A { enum S { D, E } aggregate X { s: S = D managed\n n: string } }"),
-    ).toBe("1:52 The access modifier 'managed' goes before the default: `s: S managed = D`.");
+      await onlyError(
+        "\ncontext A { enum S { D, E } aggregate X { s: S = D managed\n n: string } }",
+      ),
+    ).toBe("2:52 The access modifier 'managed' goes before the default: `s: S managed = D`.");
   });
 
   it("the last field before the closing brace", async () => {

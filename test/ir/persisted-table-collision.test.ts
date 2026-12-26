@@ -5,13 +5,13 @@
 
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { validate } from "../../src/api/index.js";
 import { persistedTablesOf } from "../../src/ir/validate/checks/table-name-checks.js";
 import { schemaFromModule } from "../../src/system/migrations-builder.js";
 import { RUNTIME_TABLES } from "../../src/util/runtime-tables.js";
 import { loadExampleModel, repoRoot, toLoomModel } from "../_helpers/index.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { withPlurals } from "../_helpers/plurals.js";
+import { validate } from "../_helpers/versioned.js";
 
 const system = (body: string) => `
 system R {

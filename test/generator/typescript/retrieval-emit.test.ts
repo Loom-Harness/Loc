@@ -4,9 +4,9 @@
 // `.limit()/.offset()`, returning the hydrated aggregate array.
 
 import { describe, expect, it } from "vitest";
-import { validate } from "../../../src/api/index.js";
 import { generateBackendFiles, generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 import { withPlurals } from "../../_helpers/plurals.js";
+import { validate } from "../../_helpers/versioned.js";
 
 const SRC = `
   context Sales {

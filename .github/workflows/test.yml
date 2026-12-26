@@ -42,10 +42,10 @@ jobs:
   # src module and need per-file isolation) and `corpus` (the four whole-corpus
   # censuses, >30 s each).  The shards run unit + mocked; corpus gets its own
   # job below so no single 95 s file pins a shard's wall-clock.  No coverage
-  # here — see the nightly `coverage` job.  Bump the matrix (and the `/4`
-  # denominators) together to add shards.
+  # here — see the nightly `coverage` job.  Bump the matrix and the `/8`
+  # denominators together (test/system/corpus-shard-partition.test.ts pins them).
   test:
-    name: test (shard ${{ matrix.shard }}/4)
+    name: test (shard ${{ matrix.shard }}/8)
     if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     strategy:
@@ -53,7 +53,7 @@ jobs:
       # failure picture across the whole suite in a single run.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v6
 
@@ -74,12 +74,12 @@ jobs:
       - name: Install (runs langium:generate + build)
         run: npm ci
 
-      - name: Test (shard ${{ matrix.shard }}/4)
+      - name: Test (shard ${{ matrix.shard }}/8)
         # No network-dependent assertion runs here: the shards gate PRs and the
         # merge queue, whose verdict must not change when an unrelated issue
         # closes or GitHub answers 5xx.  The coverage census's live-issue leg
         # runs nightly (`census-online` below).
-        run: npm test -- --project unit --project mocked --shard=${{ matrix.shard }}/4 --reporter=default
+        run: npm test -- --project unit --project mocked --shard=${{ matrix.shard }}/8 --reporter=default
 
   # The whole-corpus censuses (`corpus` project): each iterates every tracked
   # `.ddd`, 30–95 s per file.  Sharded 4 ways with `vitest --shard` (every

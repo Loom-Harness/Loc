@@ -17,6 +17,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { BUILTIN_PACK_LATEST } from "../../src/util/builtin-formats.js";
+import { asRoots } from "../_helpers/versioned.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -54,7 +55,7 @@ function run(
 function project(name: string, files: Record<string, string>): string {
   const dir = path.join(tmp, name);
   fs.mkdirSync(dir, { recursive: true });
-  for (const [rel, content] of Object.entries(files)) {
+  for (const [rel, content] of Object.entries(asRoots(files))) {
     fs.writeFileSync(path.join(dir, rel), content, "utf8");
   }
   return dir;

@@ -10,6 +10,7 @@ import { NodeFileSystem } from "langium/node";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { loadProject } from "../../../src/language/project-loader.js";
+import { asRoot } from "../../_helpers/versioned.js";
 
 describe("a bare enum value declared in a sibling file", () => {
   let tmp: string;
@@ -24,9 +25,9 @@ describe("a bare enum value declared in a sibling file", () => {
     fs.writeFileSync(path.join(tmp, "shared.ddd"), sibling);
     fs.writeFileSync(
       path.join(tmp, "main.ddd"),
-      `import "./shared.ddd"
+      asRoot(`import "./shared.ddd"
 system S { subdomain D { context C { enum Mood { Calm, High2 }
-  aggregate A has crud { p: Priority  n: int  ${member} } } } }`,
+  aggregate A has crud { p: Priority  n: int  ${member} } } } }`),
     );
     const { shared } = createDddServices(NodeFileSystem);
     const { all } = await loadProject(URI.file(path.join(tmp, "main.ddd")), shared);
