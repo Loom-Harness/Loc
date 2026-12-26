@@ -68,6 +68,7 @@ export const BOOTED_FIXTURES: readonly string[] = [
   "test/fixtures/corpus/tenant-source-path.ddd", // `tenant: path`
   "test/fixtures/corpus/test-assertions.ddd", // `toThrow(invariant)`
   "test/fixtures/corpus/timer-each-tenant.ddd", // `every:`
+  "test/fixtures/corpus/with-changes.ddd", // `x with { field: value }`
 ];
 
 /** The text of the model at `file`, a fixture's platform placeholder filled. */
