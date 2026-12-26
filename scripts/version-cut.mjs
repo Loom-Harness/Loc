@@ -177,6 +177,11 @@ function rehearse(dir, continued, refs) {
         recorded.add(file);
         const theirs = spawnSync("git", ["checkout", "--theirs", "--", file], { cwd: root });
         if (theirs.status !== 0) rmSync(join(root, file), { force: true });
+        // A file both sides renamed keeps its markers through the checkout.
+        else
+          edit(join(root, file), (s) =>
+            s.replace(/^<{7,8} .*\n[\s\S]*?^={7,8}\n([\s\S]*?)^>{7,8} .*\n/gm, "$1"),
+          );
         git("add", "-A", "--", file);
       }
       const open = conflicted().filter((f) => {
