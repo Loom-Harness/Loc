@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
-import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
+import { buildLoomModel } from "../_helpers/index.js";
 
 const model = (body: string, opts: { result?: string; frontend?: string } = {}) =>
   bindUiApis(`
