@@ -20,21 +20,23 @@ import type {
   routeConcurrency,
 } from "../../../../ir/plan/route-concurrency.js";
 import { routeSuccess } from "../../../../ir/plan/route-success.js";
-import type { ApiIR, EnrichedBoundedContextIR, RouteIR } from "../../../../ir/types/loom-ir.js";
-import { wireTypeInfo } from "../../../../ir/types/wire-types.js";
+import type {
+  ApiIR,
+  EnrichedBoundedContextIR,
+  RouteIR,
+  TypeIR,
+} from "../../../../ir/types/loom-ir.js";
 import { entryResult } from "../../../../ir/util/entry-result.js";
-import { normalizeHandlerReturn } from "../../../../ir/util/handler-contracts.js";
 import { routeReplyPlan } from "../../../../ir/util/routed-handler.js";
 import { reasonPhrase, successPhrase } from "../../../../ir/util/wire-policy.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
 import { answerEmptyLine, answeredId, answerLines, answerSchema } from "../handler-answer.js";
+import { answerZod } from "./answer-schema.js";
 import { type DispatchBlock, dispatchFunction, dispatchRef, entryArg } from "./dispatch.js";
 import type { Materialised } from "./request.js";
 import {
   answersObject,
   createdIdSchema,
-  declaredAnswer,
-  entityResponseRef,
   type ReplyWriter,
   replyResponseZod,
   replyWriter,
@@ -56,9 +58,9 @@ export interface RouteAnswers {
   readonly ret: ReturnType<typeof returnEntity>;
   /** The cached by-id read this route answers. */
   readonly cached: CachedHandlerRead | undefined;
-  /** The schema that says what the answer holds; a loose one says nothing. */
-  readonly named: string | undefined;
-  readonly looseBodySchema: string;
+  /** The schema of the value a success answers; absent where it answers none, or a
+   *  union or reply table declares its own. */
+  readonly schema: string | undefined;
   /** An expected-failure result (`T or E`). */
   readonly er: ReturnType<typeof entryResult>;
 }
@@ -88,45 +90,14 @@ export function planRouteAnswers(at: {
   // The aggregate a DSL-bodied handler answers; undefined for extern or a
   // non-entity return.
   const ret = h.extern ? undefined : returnEntity(h, ctx);
-  // A SINGLE aggregate/entity return types its 200, which hono checks the
-  // serialized answer against.
-  const typedResponseName =
-    hasReturn && ret && !ret.isCollection ? entityResponseRef(ctx)(ret.entity) : undefined;
   // The cached by-id read this route answers (`cachedHandlerRead`).
   const cached =
     // A cached answer would skip the count.
     cacheHost && !h.extern && entryLimits(h, ctx).length === 0
       ? cachedHandlerRead(cacheHost.sys, ctx, h, cacheHost.deployable)
       : undefined;
-  // A scalar or declared-record answer declares its own wire schema, so the served 200 reads as the reference contract's does.
-  const scalar = declaredAnswer(h, ctx);
-  /** The schema that says what the answer holds; a loose one says nothing. */
-  const named = typedResponseName ?? scalar?.schema;
-  // A collection answer keeps a loose body but declares the array, so the
-  // served document reads as the reference contract's list does.
-  const answersList =
-    hasReturn && !h.extern && h.returnType
-      ? (() => {
-          const norm = normalizeHandlerReturn(h.returnType, ctx);
-          return !!norm && norm.kind !== "union" && wireTypeInfo(norm, "response").isCollection;
-        })()
-      : false;
-  // A workflow instance read answers its instance rows, and a create that returns
-  // its own workflow the instance it started: the 200 names the
-  // `<Wf>InstanceResponse` the derived instance routes declare.
-  const instanceRead = returnedInstanceRead(h);
-  const started =
-    h.returnType?.kind === "entity" && h.returnType.declKind === "workflow"
-      ? h.returnType.name
-      : undefined;
-  const instanceOf = instanceRead?.workflowName ?? started;
-  const instanceResp = instanceOf
-    ? ref(tsNamed(NODE_MODULES.workflows, SCHEMA_NAMES.instanceResponse(instanceOf)))
-    : undefined;
-  const instanceSchema =
-    instanceResp && (instanceRead?.read.op === "all" ? `z.array(${instanceResp})` : instanceResp);
-  const looseList = `z.array(z.unknown())${h.returnType?.kind === "optional" ? ".nullable()" : ""}`;
-  const looseBodySchema = instanceSchema ?? (answersList ? looseList : "z.unknown()");
+  const er = entryResult(h);
+  const declares = hasReturn && !plan && !er && success.body === "value";
   return {
     hasReturn,
     success,
@@ -134,10 +105,20 @@ export function planRouteAnswers(at: {
     reply,
     ret,
     cached,
-    named,
-    looseBodySchema,
-    er: entryResult(h),
+    schema: declares && h.returnType ? resultSchema(h, h.returnType, ctx) : undefined,
+    er,
   };
+}
+
+/** The schema of a handler's result.  A workflow instance read answers its rows
+ *  whole, whatever record the handler declares for them. */
+function resultSchema(h: Handler, t: TypeIR, ctx: EnrichedBoundedContextIR): string {
+  const read = returnedInstanceRead(h);
+  if (!read) return answerZod(t, ctx);
+  const row = ref(
+    tsNamed(NODE_MODULES.workflows, SCHEMA_NAMES.instanceResponse(read.workflowName)),
+  );
+  return read.read.op === "all" ? `z.array(${row})` : row;
 }
 
 /** The route's exit for a serialized value. */
@@ -156,7 +137,7 @@ export function routeResponses(at: {
   readonly answers: RouteAnswers;
 }): string[] {
   const { route, h, ctx, answers } = at;
-  const { hasReturn, success, plan, named, looseBodySchema, er } = answers;
+  const { hasReturn, success, plan, er } = answers;
   /** The 200 schema, as its answer is typed. */
   const answeredAs = (schema: string): string =>
     !hasReturn ? schema : answerSchema(schema, h.returnType, ctx);
@@ -176,9 +157,9 @@ export function routeResponses(at: {
     out.push(
       `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: ${ref(tsLocal(createdIdSchema(success.idOf!).name))} } } },`,
     );
-  } else if (success.body === "value") {
+  } else if (success.body === "value" && answers.schema) {
     out.push(
-      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: ${named ? answeredAs(named) : looseBodySchema} } } },`,
+      `      ${success.status}: { description: "${success.status === 201 ? "Created" : "OK"}", content: { "application/json": { schema: ${answeredAs(answers.schema)} } } },`,
     );
   } else {
     out.push(

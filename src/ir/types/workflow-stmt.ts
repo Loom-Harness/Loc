@@ -207,7 +207,7 @@ export type WorkflowStmtIR = (
       aggName: string;
       entity: ExprIR;
     }
-  | {
+  | ({
       // `for <var> in <iterable> { <body> }` (retrieval.md).  Iterates an
       // aggregate array, binding each element to `var`.  Mutations to
       // `var` inside the body persist via `savesPerIteration` — the same
@@ -217,10 +217,21 @@ export type WorkflowStmtIR = (
       kind: "for-each";
       var: string;
       varAggName: string;
-      iterable: ExprIR;
       body: WorkflowStmtIR[];
       savesPerIteration: { name: string; aggName: string; repoName: string }[];
-    }
+    } & (
+      | {
+          /** A list the body bound: `iterable` names it. */
+          over: "rows";
+          iterable: ExprIR;
+        }
+      | {
+          /** Every open tenant of the registry (`for o in Org.all()` in a
+           *  tenant-less body).  The platform reads their ids, so there is no
+           *  expression to iterate (`src/ir/plan/tenant-loop.ts`). */
+          over: "tenants";
+        }
+    ))
   | {
       // A bare (unbound) resource-op call statement — `files.put(k, v)`.
       // The `let`-bound form (`let x = files.get(k)`) rides

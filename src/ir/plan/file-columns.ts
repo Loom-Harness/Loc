@@ -32,6 +32,8 @@ import {
   resolveDataSourceConfig,
 } from "../util/resolve-datasource.js";
 import { isValueCollectionType, valueCollectionsFor } from "../util/value-collections.js";
+import { workflowEmits } from "../util/walk.js";
+import { commandStarts } from "../util/workflow-command-route.js";
 import { eventLogTable, foldedEventNames, workflowStreamType } from "./event-log.js";
 import { raisedBy } from "./row-ruled-events.js";
 import { voLeaves } from "./value-object-columns.js";
@@ -109,6 +111,30 @@ export function raisedFilePaths(
 ): Record<string, FilePath[]> {
   const raised = raisedBy(agg);
   const any = agg.operations.some((o) => o.extern);
+  return Object.fromEntries(
+    ctx.events
+      .filter((e) => any || raised.has(e.name))
+      .map((e) => [e.name, filesInFields(e.fields, ctx)] as const)
+      .filter(([, paths]) => paths.length > 0),
+  );
+}
+
+/** Every `File` in an event a body of `ctx` raises itself on a caller's behalf, by
+ *  event name: a command handler, or a workflow's start.  No save sends such an
+ *  event, so none checks its files.  A hand-written command handler may raise any
+ *  event of its context.  A reaction is not among them: its values come from rows
+ *  and events that were checked on the way in. */
+export function bodyRaisedFilePaths(
+  ctx: ValueObjectsOf & Pick<EnrichedBoundedContextIR, "commandHandlers" | "workflows" | "events">,
+): Record<string, FilePath[]> {
+  const handlers = ctx.commandHandlers ?? [];
+  const any = handlers.some((h) => h.extern);
+  const raised = new Set(
+    [
+      ...handlers.map((h) => h.statements),
+      ...ctx.workflows.flatMap(commandStarts).map((s) => s.wf.statements),
+    ].flatMap((body) => workflowEmits(body).map((e) => e.eventName)),
+  );
   return Object.fromEntries(
     ctx.events
       .filter((e) => any || raised.has(e.name))

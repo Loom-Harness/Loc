@@ -24,8 +24,10 @@ const DEFERRAL = {
 /** Emitter file → the kit export it may name. */
 const SITES: Readonly<Record<string, string>> = {
   "src/generator/typescript/emit/routes.ts": "requestTransaction",
-  "src/platform/hono/shared/idempotency-builder.ts": "RequestTransaction, declaredIsolation",
-  "src/platform/hono/shared/command-entry.ts": "atIsolation",
+  "src/platform/hono/shared/idempotency-builder.ts":
+    "RequestTransaction, declaredIsolation, declaresCount",
+  "src/platform/hono/shared/command-entry.ts": "atIsolation, countsFirst",
+  "src/platform/hono/shared/workflow/counted.ts": "counted",
 };
 
 const EXPORTS = /tsNamed\(NODE_MODULES\.requestTransaction, "(\w+)"\)/g;

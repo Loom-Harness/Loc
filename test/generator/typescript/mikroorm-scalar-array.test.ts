@@ -104,10 +104,8 @@ describe("scalar-collection columns round-trip on mikroorm", () => {
 
     // WRITE: the symmetric stringification for money/decimal, bare otherwise —
     // the shared `projectFieldEntries` arm, unchanged from drizzle.
-    expect(repo).toContain(
-      "prices: cart.prices.map((value) => value.toFixed(4, Decimal.ROUND_HALF_EVEN))",
-    );
-    expect(repo).toContain("rates: cart.rates.map((value) => String(value))");
+    expect(repo).toContain("prices: cart.prices.map((value) => storedMoney(value))");
+    expect(repo).toContain("rates: cart.rates.map((value) => storedDecimal(value))");
     expect(repo).toContain("counts: cart.counts,");
   });
 

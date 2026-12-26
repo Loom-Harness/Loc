@@ -792,7 +792,9 @@ export function serializeField(t: TypeIR, accessor: string, ctx: EnrichedBounded
     return `(${accessor} == null ? null : ${serializeField(t.inner, accessor, ctx)})`;
   }
   if (t.kind === "primitive") {
-    if (t.name === "money") return `${accessor}.toString()`;
+    // JSON has no form for a number that is not finite, so it is refused.
+    if (t.name === "money") return `${T.finite}(${accessor}).toString()`;
+    if (t.name === "decimal") return `${T.finite}(${accessor})`;
     if (t.name === "datetime") return `${accessor}.toISOString()`;
     return accessor;
   }
