@@ -169,17 +169,17 @@ system FormSpecUi {
         }
       }
 
-      // A refused button submit is a toast, not a crash: `bump` breaks the
-      // invariant on its second run (422), and `held` refuses the delete
+      // A refused button submit is a toast, not a crash: `bump` fails its
+      // precondition on its second run (422), and `held` refuses the delete
       // (403).  Neither gate reads the record before the click, so both
       // buttons stay enabled and the server answers.
       aggregate Lock {
         label: string
         held: bool
         count: int managed = 0
-        invariant count <= 1
         create() { }
         operation bump() {
+          precondition count < 1
           count := count + 1
         }
         destroy requires !held {
