@@ -50,7 +50,7 @@ async function codes(uiBody: string): Promise<string[]> {
 
 describe("loom.unknown-page-element — the gate", () => {
   it("flags the SILENT case: an unknown call in a user-visible text slot", async () => {
-    expect(await codes(`page X { route: "/x"  body: Text(Fooo(1)) }`)).toContain(CODE);
+    expect(await codes(`page X { route: "/x"  body: Text { Fooo(1) } }`)).toContain(CODE);
   });
 
   it("flags the visible case too: an unknown call in layout position", async () => {
