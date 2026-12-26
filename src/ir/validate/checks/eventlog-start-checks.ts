@@ -7,6 +7,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { foldStart } from "../../plan/projection-fold.js";
 import type { AggregateIR, BoundedContextIR, FieldIR, StmtIR } from "../../types/loom-ir.js";
+import { loweredAggregate } from "../../types/lowered.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { hasTenantOwned, TENANT_OWNED_TENANT_ID_FIELD } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -51,11 +52,19 @@ const assignedFields = (stmts: readonly StmtIR[]): Set<string> =>
   );
 
 /** The fields of `agg` with no value until an event assigns one.  The stream's
- *  own metadata holds the tenant. */
-const unstarted = (agg: AggregateIR): FieldIR[] =>
-  agg.fields.filter(
-    (f) => !foldStart(f) && !(hasTenantOwned(agg) && f.name === TENANT_OWNED_TENANT_ID_FIELD),
+ *  own metadata holds the tenant, and a stamped field is refused with the capability
+ *  that brings it (`loom.capability-event-sourced`). */
+function unstarted(agg: AggregateIR): FieldIR[] {
+  const stamped = new Set(
+    loweredAggregate(agg).contextStamps.flatMap((s) => s.assignments.map((a) => a.field)),
   );
+  return agg.fields.filter(
+    (f) =>
+      !foldStart(f) &&
+      !stamped.has(f.name) &&
+      !(hasTenantOwned(agg) && f.name === TENANT_OWNED_TENANT_ID_FIELD),
+  );
+}
 
 export function validateEventLogStarts(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   const logs = ctx.aggregates.filter((a) => a.persistedAs === "eventLog" && !a.isAbstract);
