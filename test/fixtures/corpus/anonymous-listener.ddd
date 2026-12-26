@@ -1,0 +1,58 @@
+// A listener of an event an anonymous request raised runs as the system
+// principal, like every listener: there is no user to run as, and the work must
+// not be lost.  `Asked` is delivered through the outbox, `Flashed` in process
+// (its channel is `ephemeral`).
+system AnonymousListener {
+  user { id: string  role: string }
+
+  subdomain Desk {
+    context Front has handlers {
+      aggregate Request is optimisticallyConcurrent {
+        who: string
+        create(who: string) requires true {
+          who := who
+          emit Asked { who: who }
+          emit Flashed { who: who }
+        }
+      }
+      aggregate Entry is optimisticallyConcurrent {
+        who: string
+        create(who: string) requires currentUser.isSystem { who := who }
+      }
+      event Asked { who: string }
+      event Flashed { who: string }
+      channel flashes { carries: Flashed  retention: ephemeral }
+      workflow record {
+        on(e: Asked) { send CreateEntry { who: "queued " + e.who } }
+        on(e: Flashed) { send CreateEntry { who: "inline " + e.who } }
+      }
+      policy {
+        read Request requires true
+        read Entry requires true
+      }
+    }
+  }
+  api DeskApi has routes(of: Desk)
+  storage primary { type: postgres }
+  resource frontState { for: Front, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Front]
+    dataSources: [frontState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "both listeners of an anonymous request run" against d {
+    DeskApi.createRequest(who: "ann")
+    let all = DeskApi.listEntries(sortKey: "who", sortDir: "asc")
+    expect(all.items.where(e => e.who == "queued ann").count).toBe(1)
+    expect(all.items.where(e => e.who == "inline ann").count).toBe(1)
+  }
+}
+
+language Domain {
+  term Request { plural: Requests }
+  term Entry { plural: Entries }
+}
