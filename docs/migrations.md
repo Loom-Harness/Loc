@@ -1923,6 +1923,7 @@ history. A context chain that moves a table in from another context
 (`A.Note -> B.Note`) applies after that source chain, whatever their
 declaration order: on a fresh database the move needs the table the source
 chain creates.
+<!-- gate: `test/system/migration-chains-census.test.ts` `test/ir/plan/migration-history.test.ts` -->
 
 Whole chains one after another do not always replay. After `Cust` has moved from
 A to B, a new reference in A to `B.Cust` needs B's move, which needs A's first
