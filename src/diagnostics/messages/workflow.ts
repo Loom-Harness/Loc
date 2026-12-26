@@ -9,7 +9,7 @@
 import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
-export const segments = ["workflow", "command", "async", "missing", "canonical", "rate"] as const;
+export const segments = ["workflow", "command", "missing", "canonical", "rate"] as const;
 
 export const messages = {
   "loom.rate-limit-placement#site": (p: { label: unknown }) =>
@@ -577,28 +577,4 @@ export const messages = {
     `'${p.repoName}.all(…)' in ${p.where} without a criterion reads the whole table, and no repository emits an unbounded load to run it (the implicit 'all()' is paged).  Read the rows with '${p.repoName}.all(<Criterion>(…))'.`,
   "loom.workflow-load-array-unsupported#handler": (p: { aggName: unknown }) =>
     `'${p.aggName}.all()' in a handler body reads the whole table, and no repository emits an unbounded load to run it (the implicit 'all()' is paged).  Read the rows with '${p.aggName}.all(<Criterion>(…))'; to read every row, declare 'criterion Every of ${p.aggName} = true' and write '${p.aggName}.all(Every)'.`,
-  // ----------------------------------------------------------------------
-  // src/ir/validate/checks/ui-framework-checks.ts — the Flutter action-body
-  // gap (§18 sentinels: the `TODO(flutter full-parity)` arms in
-  // `riverpod-emit.ts`).  It leaves the effect out of the built app with no
-  // diagnostic anywhere, and names its successor mission.
-  //
-  // There were TWO.  The `#view-effect` arm (a `toast(…)` from a Notifier) is
-  // gone with its cause: wave C2 packet 2l gave `toast` the same out-of-tree
-  // bridge `navigate` already had (`lib/toast.dart`, a
-  // `GlobalKey<ScaffoldMessengerState>` on `MaterialApp`), so the effect ships
-  // rather than being refused.  What is left is the `match await` on a
-  // STANDARD aggregate op.
-  // ----------------------------------------------------------------------
-  // The TARGET-AGNOSTIC subject gate (audit F66).  Every frontend renderer
-  // resolves a `match await` subject to an aggregate instance operation and
-  // renders nothing else — the JS walkers emitted a guaranteed unhandled
-  // rejection, LiveView threw at codegen, and only Feliz / Flutter said so.
-  "loom.async-effect-subject-unsupported": (p: { uiName: unknown; reason: unknown }) =>
-    `\`match await …\` (an async effect) on ui '${p.uiName}' cannot be rendered by ANY ` +
-    `frontend — ${p.reason}.  Every frontend resolves the awaited subject the same way, so ` +
-    `this is not a per-target limit: write \`match await <api>.<Agg>.<op>(args?) { <Variant> ` +
-    `b => … … else? => … }\` — an aggregate instance operation (with or without params), one ` +
-    `or more named success/error arms, and an optional \`else\`.  To await a workflow or a ` +
-    `collection read, drive it through a form primitive (WorkflowForm / QueryView) instead.`,
 } satisfies Record<string, MessageEntry>;
