@@ -12,7 +12,10 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
-import { activeMembershipSql } from "../../../generator/_persistence/membership-sql.js";
+import {
+  activeMembershipSql,
+  membershipTable,
+} from "../../../generator/_persistence/membership-sql.js";
 import { PG_UNIQUE_VIOLATION } from "../../../generator/_persistence/pg-sqlstate.js";
 import { tsTableConst } from "../../../generator/_symbols/plan.js";
 import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
@@ -20,9 +23,11 @@ import { barrel } from "../../../generator/typescript/layout.js";
 import { drizzleScopeFnName } from "../../../generator/typescript/repository-find-predicate.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
+import { seatFills } from "../../../ir/plan/test-members.js";
 import type { SystemIR } from "../../../ir/types/loom-ir.js";
 import { revokedSinceInviteSql } from "../../../ir/util/membership-aggregate.js";
 import { lines } from "../../../util/code-builder.js";
+import { snake } from "../../../util/naming.js";
 
 export interface MembershipsStoreOptions {
   readonly sys: SystemIR;
@@ -30,6 +35,8 @@ export interface MembershipsStoreOptions {
   readonly usingMikro: boolean;
   /** An active membership admits its holder into the tenant (`orgAdmission`). */
   readonly admits: boolean;
+  /** The model's tests seat members (`seatMember`, behind the test reset). */
+  readonly seats: boolean;
 }
 
 export function renderMembershipsStore(o: MembershipsStoreOptions): string {
@@ -115,5 +122,49 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
     `  return ${role};`,
     "}",
     "",
+    ...(o.seats ? renderSeatMember(o) : []),
   );
+}
+
+/** The test hook's write: one active membership of `user` in `tenant` with
+ *  `role`.  The row is written past the domain, as a seed row is. */
+function renderSeatMember(o: MembershipsStoreOptions): string[] {
+  const { plan, usingMikro } = o;
+  const table = membershipTable(o.sys, plan);
+  const q = (field: string): string => `"${snake(field)}"`;
+  const seat = seatFills(plan);
+  const fills = "fills" in seat ? seat.fills : [];
+  const inserted: [string, string][] = [
+    [plan.tenantField, "{tenant}"],
+    [plan.userField, "{user}"],
+    [plan.roleField, "{role}"],
+    [plan.bind.nameField, "{user}"],
+    [plan.bind.emailField, "{email}"],
+    [plan.statusField, `'${plan.activeValue}'`],
+    ...fills.map((f): [string, string] => [f.field, f.fill === "now" ? "now()" : "{user}"]),
+  ];
+  const held =
+    `update ${table} set ${q(plan.roleField)} = {role} where ${q(plan.userField)} = {user} ` +
+    `and ${q(plan.tenantField)} = {tenant} and ${q(plan.statusField)} = '${plan.activeValue}' returning 1`;
+  const insert =
+    `insert into ${table} ("id", ${inserted.map(([f]) => q(f)).join(", ")}) ` +
+    `values (gen_random_uuid(), ${inserted.map(([, v]) => v).join(", ")})`;
+  const run = (statement: string): string => {
+    if (!usingMikro)
+      return `(await conn.execute(${T.sql}\`${statement.replace(/\{(\w+)\}/g, "${$1}")}\`)).rows as unknown[]`;
+    const args = [...statement.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+    return `(await conn.execute(${JSON.stringify(statement.replace(/\{\w+\}/g, "?"))}, [${args.join(", ")}])) as unknown[]`;
+  };
+  const handle = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
+  return [
+    "/** Give `user` one active membership in `tenant` with `role`: the write behind",
+    " *  the test hook that seats an `as { role: … }` principal. */",
+    `export async function seatMember(db: ${TT.Db}, _within: ${TT.SystemScope}, user: string, tenant: string, role: string, email: string | null): Promise<void> {`,
+    `  const conn = ${T.sqlOf}<${handle}>(db)${usingMikro ? ".getConnection()" : ""};`,
+    `  const held = ${run(held)};`,
+    "  if (held.length > 0) return;",
+    `  ${run(insert).replace(/^\((.*)\)(\.rows)? as unknown\[\]$/, "$1")};`,
+    "}",
+    "",
+  ];
 }

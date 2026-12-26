@@ -3,9 +3,12 @@
 // and the first-boot `seed` run as the system principal, which passes only a gate that
 // says `isSystem`.
 //
-//   create of     a user without the role   a reaction   the seed
-//   Rule          403                       refused      refused at compile time
-//   Badge         403                       admitted     admitted
+//   create of     a user without the role   a reaction                     the seed
+//   Rule          403                       refused, but for one name      none here
+//   Badge         403                       admitted                       admitted
+//
+// A gate that can never admit the system principal is refused at compile time, for a
+// seed and for a command a reaction sends, so `Rule` admits it for one name.
 //
 // `Contact` has a create whose body reads `currentUser`: a seeded one is made by the
 // system principal.  The deployable platform is substituted per leg.
@@ -17,7 +20,7 @@ system SeedGated {
     context Desk has handlers {
       aggregate Rule is optimisticallyConcurrent {
         name: string
-        create(name: string) requires currentUser.role == agent {
+        create(name: string) requires currentUser.role == agent || (currentUser.isSystem && name == "house rule") {
           name := name
         }
       }
@@ -41,7 +44,8 @@ system SeedGated {
       }
       event CardFiled { card: Card id  title: string }
 
-      // The gate of `Rule` does not say `isSystem`: this one writes nothing.
+      // The gate of `Rule` admits the system principal for another name: this one
+      // writes nothing.
       workflow ruleFromCard {
         card: Card id
         create(e: CardFiled) by e.card { send CreateRule { name: e.title } }
@@ -94,7 +98,7 @@ system SeedGated {
     expect(DeskApi.getRuleById(id: r.id).name).toBe("hers")
   }
 
-  test e2e "a reaction is judged too, and passes only a gate that says isSystem" against d {
+  test e2e "a reaction is judged too, and passes only a gate that admits the system principal" against d {
     as { id: "alice", role: "agent", email: "alice@acme.test" }
     let c = DeskApi.createCard(title: "from a card")
     DeskApi.fileCard(id: c.id)

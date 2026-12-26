@@ -1,0 +1,53 @@
+{
+  "title": "a rule names the system principal: `allow local on X when currentUser.isSystem`",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "uncalled": {
+      "route:DELETE /api/notes/{id}": "destroy",
+      "route:GET /api/notes/{id}": "getById",
+      "route:GET /api/orgs": "autoFindAll",
+      "route:GET /api/orgs/{id}": "getById",
+      "route:GET /api/tallies/{id}": "getById",
+      "route:GET /api/workflows/note_tally/instances": "autoFindAll",
+      "route:GET /api/workflows/note_tally/instances/{id}": "getById",
+      "route:GET /api/workflows/read_tally/instances": "autoFindAll",
+      "route:GET /api/workflows/read_tally/instances/{id}": "getById",
+      "route:POST /api/notes": "create",
+      "route:POST /api/notes/{id}/update": "crudishUpdate",
+      "route:POST /api/tallies/{id}/report": "domainOp"
+    }
+  },
+  "authzGate": {
+    "create POST /api/notes": "sharedTenancyIdentity",
+    "create POST /api/tallies": "sharedTenancyIdentity",
+    "destroy DELETE /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/tallies": "sharedTenancyIdentity",
+    "explicitHandler GET /api/tallies/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/dead_letters/{id}/discard": "sharedTenancyIdentity",
+    "explicitHandler POST /api/dead_letters/{id}/retry": "sharedTenancyIdentity",
+    "explicitHandler POST /api/notes/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/tallies/{id}/report": "sharedTenancyIdentity",
+    "find GET /api/notes": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/tallies": "sharedTenancyIdentity",
+    "getById GET /api/notes/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/tallies/{id}": "sharedTenancyIdentity",
+    "operation POST /api/notes/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/tallies/{id}/report": "sharedTenancyIdentity"
+  }
+}

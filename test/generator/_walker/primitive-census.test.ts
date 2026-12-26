@@ -80,7 +80,7 @@ const PROBES: Readonly<Record<string, Probe>> = {
   Card: { body: `Card { "CardTitle", Text { "cardBody" } }`, witness: "CardTitle" },
   Paper: { body: `Paper { Text { "onPaper" }, padding: "lg" }`, witness: "onPaper" },
   Breadcrumbs: {
-    body: `Breadcrumbs { Anchor { "Home", to: "/" }, Text { "HereCrumb" } }`,
+    body: `Breadcrumbs { Anchor { "Home", to: "#top" }, Text { "HereCrumb" } }`,
     witness: "HereCrumb",
   },
   KeyValueRow: { body: `KeyValueRow { "kvKey", "kvValue" }`, witness: "kvValue" },
@@ -120,7 +120,7 @@ const PROBES: Readonly<Record<string, Probe>> = {
   Loader: { body: `Loader {}` },
   LocaleSwitcher: { body: `LocaleSwitcher {}` },
   Apps: { body: `Apps {}` },
-  Anchor: { body: `Anchor { "anchorText", to: "/x" }`, witness: "anchorText" },
+  Anchor: { body: `Anchor { "anchorText", to: "#x" }`, witness: "anchorText" },
   Image: { body: `Image { src: "/logo.png", alt: "LogoAlt" }`, witness: "/logo.png" },
   Avatar: { body: `Avatar { alt: "AvatarAlt" }`, witness: "AvatarAlt" },
   Dropdown: {
@@ -157,7 +157,7 @@ const PROBES: Readonly<Record<string, Probe>> = {
   Bold: { body: `Bold { "boldText" }`, witness: "boldText" },
   Italic: { body: `Italic { "italicText" }`, witness: "italicText" },
   InlineCode: { body: `InlineCode { "codeText" }`, witness: "codeText" },
-  Button: { body: `Button { "ButtonText", to: "/x" }`, witness: "ButtonText" },
+  Button: { body: `Button { "ButtonText", to: "#x" }`, witness: "ButtonText" },
   Stat: { body: `Stat { "StatLabel", "42" }`, witness: "StatLabel" },
   Badge: { body: `Badge { "badgeText" }`, witness: "badgeText" },
   Divider: { body: `Divider { label: "dividerLbl" }`, witness: "dividerLbl" },

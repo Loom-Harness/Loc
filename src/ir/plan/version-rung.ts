@@ -26,6 +26,7 @@
 
 import { operationVersionCheck, readsIfMatch } from "../enrich/version-check.js";
 import type { AggregateIR, ExprIR, OperationIR, SystemIR } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import { isCurrentTenantRead } from "../util/current-tenant.js";
 import { forEachContextExpr } from "../util/model-exprs.js";
 import { TENANT_OWNED_CAPABILITY } from "../util/tenant-stance.js";
@@ -142,11 +143,11 @@ function isDerived(e: ExprIR, derived: ReadonlySet<string>): boolean {
 function derivedTenancyExprs(aggs: readonly AggregateIR[]): Set<string> {
   const exprs = new Set<ExprIR>();
   for (const a of aggs) {
-    if (!a.contextFilterOrigins.includes(TENANT_OWNED_CAPABILITY)) continue;
-    a.contextFilters.forEach((f, i) => {
-      if (a.contextFilterOrigins[i] !== TENANT_OWNED_CAPABILITY) return;
+    if (!loweredAggregate(a).contextFilterOrigins.includes(TENANT_OWNED_CAPABILITY)) continue;
+    loweredAggregate(a).contextFilters.forEach((f, i) => {
+      if (loweredAggregate(a).contextFilterOrigins[i] !== TENANT_OWNED_CAPABILITY) return;
       exprs.add(f);
-      for (const arg of a.contextFilterRefs[i]?.args ?? []) exprs.add(arg);
+      for (const arg of loweredAggregate(a).contextFilterRefs[i]?.args ?? []) exprs.add(arg);
     });
     if (a.tenancyFloor) exprs.add(a.tenancyFloor);
     for (const st of a.contextStamps ?? []) {

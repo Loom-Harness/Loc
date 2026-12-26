@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { allContexts } from "../../src/ir/types/loom-ir.js";
+import { loweredAggregate } from "../../src/ir/types/lowered.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { printExpr } from "../../src/language/print/print-expr.js";
 import { parseString } from "../_helpers/parse.js";
@@ -225,7 +226,7 @@ describe("exists quantifier", () => {
     const { model } = await parseString(src, { validate: false });
     const ctx = allContexts(enrichLoomModel(lowerModel(model))).find((c) => c.name === "C")!;
     const doc = ctx.aggregates.find((a) => a.name === "Doc")!;
-    const node = doc.contextFilters.find((f) => f.kind === "exists");
+    const node = loweredAggregate(doc).contextFilters.find((f) => f.kind === "exists");
     // `deny write` admits no row: the row's never-null key tested against null.
     expect(node).toBeDefined();
     expect(JSON.stringify(node)).toContain('"lit":"null"');

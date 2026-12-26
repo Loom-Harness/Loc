@@ -21,6 +21,23 @@ system RowLists {
         }
       }
 
+      // A list chosen by a condition, in each place that answers or takes one.
+      aggregate Chosen has crud {
+        n: int
+        labels: string[]
+        extra: string[]?
+        derived shown: string[]? = n > 1 ? labels : extra
+        function pick(): string[]? = n > 2 ? labels : extra
+        operation swap(flag: bool, xs: string[]?) {
+          extra := flag ? xs : extra
+          labels += "swapped"
+        }
+        operation picked() {
+          extra := pick()
+          labels += "picked"
+        }
+      }
+
       aggregate Folded has crud {
         notes: string[]
         contains lines: Fold[]
@@ -76,6 +93,23 @@ system RowLists {
     A.destroyFlat(id: f.id)
   }
 
+  test e2e "a list chosen by a condition is its own as well" against d {
+    let c = A.createChosen(n: 1, labels: ["a"], extra: null)
+    expect(A.getChosenById(id: c.id).shown).toBe(null)
+    A.swapChosen(id: c.id, flag: true, xs: ["x"])
+    expect(A.getChosenById(id: c.id).shown.join("|")).toBe("x")
+    A.swapChosen(id: c.id, flag: false, xs: null)
+    expect(A.getChosenById(id: c.id).extra.join("|")).toBe("x")
+    A.updateChosen(id: c.id, n: 3)
+    expect(A.getChosenById(id: c.id).shown.join("|")).toBe("a|swapped|swapped")
+    A.pickedChosen(id: c.id)
+    let after = A.getChosenById(id: c.id)
+    expect(after.extra.join("|")).toBe("a|swapped|swapped")
+    expect(after.labels.join("|")).toBe("a|swapped|swapped|picked")
+    expect(A.listAllChosen().total).toBe(1)
+    A.destroyChosen(id: c.id)
+  }
+
   test e2e "so it is in an embedded and in a document row" against d {
     let e = A.createFolded(notes: ["n"])
     A.lineFolded(id: e.id, sku: "s")
@@ -103,6 +137,7 @@ system RowLists {
 
 language Domain {
   term Flat { plural: Flats }
+  term Chosen { plural: AllChosen }
   term Folded { plural: Foldeds }
   term Line { plural: Lines }
   term Fold { plural: Folds }

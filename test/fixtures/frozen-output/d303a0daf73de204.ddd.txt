@@ -10,7 +10,7 @@ system Broker {
           emit OrderRated { order: id, factor: newFactor, at: now() }
         }
       }
-      event OrderRated { order: Order id, factor: decimal, at: datetime }
+      published event OrderRated { order: Order id, factor: decimal, at: datetime }
       channel Rates { carries: OrderRated  delivery: broadcast  retention: log  key: order }
       workflow notify {
         create(code: string) {

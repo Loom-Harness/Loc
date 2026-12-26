@@ -13,9 +13,9 @@
 // discriminator — takes `rowScopeRestrictions`: the same scope, split at the
 // `contextFilters` boundaries, its tenancy restriction being the composite
 // above.  `rowScopeDiscriminator` is the TPH `kind` a read is scoped by and a
-// write stamps.  No emitter calls `readScopeFor` itself, nor reads the stored
-// `contextFilters` / `writeScopeFilter` the fact is built from
-// (`test/system/row-scope-census.test.ts`).
+// write stamps.  No emitter calls `readScopeFor` itself
+// (`test/system/row-scope-census.test.ts`), and the stored filters the fact is
+// built from are not on the type an emitter holds (`../types/lowered.ts`).
 
 import {
   type ReadBypass,
@@ -24,6 +24,7 @@ import {
   readScopeFor,
 } from "../enrich/read-scope.js";
 import type { AggregateIR, BoundedContextIR, ExprIR } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import { exprUsesCurrentUser } from "../types/queries.js";
 import type { AggPool } from "../util/inheritance.js";
 import { isDenyFilter } from "../util/tenant-stance.js";
@@ -94,7 +95,7 @@ export function rowScopeWriteGuard(
   agg: AggregateIR,
   opts: { split?: boolean } = {},
 ): WriteGuard | undefined {
-  const stored = agg.writeScopeFilter;
+  const stored = loweredAggregate(agg).writeScopeFilter;
   if (stored === undefined) return undefined;
   // `deny` replaces the whole write scope after the rules are composed.
   const predicate =
@@ -104,4 +105,14 @@ export function rowScopeWriteGuard(
     deniesAll: isDenyFilter(predicate),
     usesPrincipal: exprUsesCurrentUser(predicate),
   };
+}
+
+/** The `filter`s `agg` declares by hand, apart from the caller's reach: the
+ *  ones a row a conformance probe seeds has to satisfy.  A part of the row
+ *  scope, so no emitter renders it. */
+export function handWrittenRowFilters(agg: AggregateIR): ExprIR[] {
+  const stored = loweredAggregate(agg);
+  return stored.contextFilters.filter(
+    (_, i) => stored.contextFilterOrigins[i] === undefined && i !== stored.reachSlot,
+  );
 }

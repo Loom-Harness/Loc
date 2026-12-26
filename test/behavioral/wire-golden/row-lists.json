@@ -209,7 +209,7 @@
     {
       "seq": 10,
       "method": "POST",
-      "path": "/api/foldeds",
+      "path": "/api/allChosen",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -217,13 +217,198 @@
     },
     {
       "seq": 11,
+      "method": "GET",
+      "path": "/api/allChosen/{id}",
+      "status": 200,
+      "body": {
+        "extra": null,
+        "id": "<volatile:key>",
+        "labels": [
+          "a"
+        ],
+        "n": 1,
+        "shown": null
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/allChosen/{id}/swap",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/allChosen/{id}",
+      "status": 200,
+      "body": {
+        "extra": [
+          "x"
+        ],
+        "id": "<volatile:key>",
+        "labels": [
+          "a",
+          "swapped"
+        ],
+        "n": 1,
+        "shown": [
+          "x"
+        ]
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/allChosen/{id}/swap",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/allChosen/{id}",
+      "status": 200,
+      "body": {
+        "extra": [
+          "x"
+        ],
+        "id": "<volatile:key>",
+        "labels": [
+          "a",
+          "swapped",
+          "swapped"
+        ],
+        "n": 1,
+        "shown": [
+          "x"
+        ]
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/allChosen/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/allChosen/{id}",
+      "status": 200,
+      "body": {
+        "extra": [
+          "x"
+        ],
+        "id": "<volatile:key>",
+        "labels": [
+          "a",
+          "swapped",
+          "swapped"
+        ],
+        "n": 3,
+        "shown": [
+          "a",
+          "swapped",
+          "swapped"
+        ]
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/allChosen/{id}/picked",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/allChosen/{id}",
+      "status": 200,
+      "body": {
+        "extra": [
+          "a",
+          "swapped",
+          "swapped"
+        ],
+        "id": "<volatile:key>",
+        "labels": [
+          "a",
+          "swapped",
+          "swapped",
+          "picked"
+        ],
+        "n": 3,
+        "shown": [
+          "a",
+          "swapped",
+          "swapped",
+          "picked"
+        ]
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/allChosen",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "extra": [
+              "a",
+              "swapped",
+              "swapped"
+            ],
+            "id": "<volatile:key>",
+            "labels": [
+              "a",
+              "swapped",
+              "swapped",
+              "picked"
+            ],
+            "n": 3,
+            "shown": [
+              "a",
+              "swapped",
+              "swapped",
+              "picked"
+            ]
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 21,
+      "method": "DELETE",
+      "path": "/api/allChosen/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/foldeds",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 23,
       "method": "POST",
       "path": "/api/foldeds/{id}/line",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 12,
+      "seq": 24,
       "method": "GET",
       "path": "/api/foldeds/{id}",
       "status": 200,
@@ -253,14 +438,14 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 25,
       "method": "POST",
       "path": "/api/foldeds/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 14,
+      "seq": 26,
       "method": "GET",
       "path": "/api/foldeds",
       "status": 200,
@@ -291,14 +476,14 @@
       ]
     },
     {
-      "seq": 15,
+      "seq": 27,
       "method": "DELETE",
       "path": "/api/foldeds/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 16,
+      "seq": 28,
       "method": "POST",
       "path": "/api/wholes",
       "status": 201,
@@ -307,14 +492,14 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 29,
       "method": "POST",
       "path": "/api/wholes/{id}/line",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 18,
+      "seq": 30,
       "method": "GET",
       "path": "/api/wholes/{id}",
       "status": 200,
@@ -355,14 +540,14 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 31,
       "method": "POST",
       "path": "/api/wholes/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 20,
+      "seq": 32,
       "method": "GET",
       "path": "/api/wholes",
       "status": 200,
@@ -402,14 +587,14 @@
       ]
     },
     {
-      "seq": 21,
+      "seq": 33,
       "method": "DELETE",
       "path": "/api/wholes/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 22,
+      "seq": 34,
       "method": "PATCH",
       "path": "/api/flats",
       "status": 405,
@@ -423,7 +608,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 35,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -437,7 +622,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 36,
       "method": "POST",
       "path": "/api/flats",
       "status": 400,
@@ -451,7 +636,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 37,
       "method": "POST",
       "path": "/api/flats/{id}/take",
       "status": 404,
@@ -468,7 +653,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 38,
       "method": "POST",
       "path": "/api/flats/{id}/take",
       "status": 404,
@@ -485,7 +670,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 39,
       "method": "POST",
       "path": "/api/flats/{id}/take",
       "status": 404,
@@ -502,7 +687,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 40,
       "method": "POST",
       "path": "/api/flats/{id}/keep",
       "status": 422,

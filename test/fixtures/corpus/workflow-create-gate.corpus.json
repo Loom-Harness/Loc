@@ -25,7 +25,6 @@
       "route:GET /api/workflows/receipt_on_submit/instances": "autoFindAll",
       "route:GET /api/workflows/receipt_on_submit/instances/{id}": "getById",
       "route:POST /api/budgets/{id}/assign": "domainOp",
-      "route:POST /api/budgets/{id}/keep": "domainOp",
       "route:POST /api/budgets/{id}/label": "domainOp",
       "route:POST /api/budgets/{id}/spend": "domainOp",
       "route:POST /api/budgets/{id}/take": "domainOp",

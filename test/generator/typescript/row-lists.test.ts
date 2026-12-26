@@ -12,7 +12,7 @@ const source = (persistence: string, shape: string) => `
 system S {
   subdomain D {
     context C has handlers {
-      valueObject Addr { street: string  tags: string[]  derived all: string[] = tags }
+      valueObject Addr { street: string  tags: string[]  more: string[]?  derived all: string[] = tags }
       aggregate Order {
         status: string = "new"
         addr: Addr
@@ -119,15 +119,16 @@ describe("the emitted classes", () => {
     Order = load("c/order").Order;
     Addr = load("c/value-objects").Addr;
   });
-  const fresh = () => Order.create({ addr: new Addr("s", ["t"]), notes: ["n"] });
+  const fresh = () => Order.create({ addr: new Addr("s", ["t"], null), notes: ["n"] });
 
   it("keep no list their caller holds", () => {
     const tags = ["t"];
     const notes = ["n"];
-    const order = Order.create({ addr: new Addr("s", tags), notes });
+    const order = Order.create({ addr: new Addr("s", tags, tags), notes });
     tags.push("late");
     notes.push("late", "late");
     expect(order.addr.tags).toEqual(["t"]);
+    expect(order.addr.more).toEqual(["t"]);
     expect(order.notes).toEqual(["n"]);
 
     const later = ["a"];
@@ -141,6 +142,15 @@ describe("the emitted classes", () => {
     expect(order.lines[0].opt).toEqual(["a"]);
     order.hold(null);
     expect(order.maybe).toBeNull();
+  });
+
+  it("compare a list that may be absent", () => {
+    const addr = (more: string[] | null) => new Addr("s", [], more);
+    expect(addr(["a"]).equals(addr(["a"]))).toBe(true);
+    expect(addr(null).equals(addr(null))).toBe(true);
+    expect(addr(["a"]).equals(addr(["b"]))).toBe(false);
+    expect(addr(["a"]).equals(addr(null))).toBe(false);
+    expect(addr(null).equals(addr(["a"]))).toBe(false);
   });
 
   it("hand out no list of their own from a function or a derived member", () => {
