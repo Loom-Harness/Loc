@@ -99,7 +99,7 @@ context Projects {
 }
 ```
 
-A named rule's user-facing text is keyed by **what it is**, not by its wording: `<Ctx>.<Owner>.rule.<name>`, or `<Ctx>.<Agg>.<action>.rule.<name>` for a `precondition` of an aggregate action. The key is the wire `errors[].code` on all five backends, the client validators' code, and the catalog key — so rewording the English never orphans a translation. The English default is the name as a sentence (`withinBudget` → "Within budget"); a translator tree overrides it in `locales/en/<Ctx>.json`:
+A named rule's user-facing text is keyed by **what it is**, not by its wording: `<Ctx>.<Owner>.rule.<name>`, or `<Ctx>.<Agg>.<action>.rule.<name>` for a `precondition` of an aggregate action (and of a workflow's named `create`). The key is the wire `errors[].code` on all five backends, the client validators' code, and the catalog key — so rewording the English never orphans a translation. The English default is the name as a sentence (`withinBudget` → "Within budget"); a translator tree overrides it in `locales/en/<Ctx>.json`:
 
 ```json
 // locales/en/Projects.json
@@ -133,7 +133,7 @@ setError(target, { type: "server", message: localizeProblem(code ?? "field.rule"
 raise DomainError("A project cannot exceed its budget", "invariant", "Projects.Project.rule.withinBudget", "/total")
 ```
 
-The OWNER is the declaration whose rule namespace the name lives in: an aggregate (its invariants, its parts' invariants and every field `check` share one namespace), a value object, a command / query handler, or a workflow. Each action of an aggregate has a namespace of its own, so two operations may use one rule name: `precondition someQty: q > 0` in `reprice` and in `take` is `Catalog.Product.reprice.rule.someQty` and `Catalog.Product.take.rule.someQty` (an unnamed `create` or `destroy` goes by its keyword). A rule declared outside every bounded context files under `_system`.
+The OWNER is the declaration whose rule namespace the name lives in: an aggregate (its invariants, its parts' invariants and every field `check` share one namespace), a value object, a command / query handler, or a workflow. Each action of an aggregate has a namespace of its own, so two operations may use one rule name: `precondition someQty: q > 0` in `reprice` and in `take` is `Catalog.Product.reprice.rule.someQty` and `Catalog.Product.take.rule.someQty` (an unnamed `create` or `destroy` goes by its keyword). So has each named `create` of a workflow (`Catalog.Restock.nightly.rule.someQty`); a workflow's unnamed `create` and its `on` bodies share the workflow's own (`Catalog.Restock.rule.someQty`), so give rules a client must tell apart different names. A rule declared outside every bounded context files under `_system`.
 
 An **unnamed** rule answers a generic message and carries no code of its own: `field.rule` ("Invalid value") on the `errors[]` entry when the wire validator refuses it at one field, otherwise `problem.domain-floor` ("Business rule violated") — both overridable in `locales/en/_chrome.json`. A rule tripped at the domain floor always answers `problem.domain-floor` with that sentence as `detail`, even when it is single-field-shaped: the `detail` is the text of the body's own `code` (`floorRuleText`, `src/generator/_i18n/rule-text.ts`). Its source expression (`total >= 0`) never reaches a response.
 

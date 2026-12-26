@@ -7,12 +7,14 @@
 //
 //   <Ctx>.<Owner>.rule.<name>              (src/util/model-text-key.ts)
 //   <Ctx>.<Agg>.<action>.rule.<name>       a `precondition` of an aggregate action
+//   <Ctx>.<Workflow>.<start>.rule.<name>   a `precondition` of a named start
 //
 // The OWNER is the declaration whose rule namespace the name lives in: an
 // aggregate (its own invariants, its parts' invariants and every field `check`
 // share it), a value object, a command / query handler, or a workflow.  Each
 // action of an aggregate (`operation`, `create`, `destroy`) has a namespace of
-// its own, so two operations may use one rule name.  Names are unique per
+// its own, so two operations may use one rule name; so has each named `create` of
+// a workflow, whose unnamed `create` and `on` bodies share the workflow's.  Names are unique per
 // namespace (`loom.rule-name-duplicate`).
 //
 // Pure language layer: AST only.  The lowering (`src/ir/lower/rule-message.ts`)
@@ -36,6 +38,7 @@ import {
   isQueryHandler,
   isValueObject,
   isWorkflow,
+  isWorkflowCreateDecl,
   type PreconditionStmt,
   type Property,
 } from "./generated/ast.js";
@@ -71,14 +74,16 @@ export function ruleOwner(n: AstNode): RuleOwner | undefined {
   return undefined;
 }
 
-/** The action of its aggregate that a `precondition` is written in, by name: an
- *  unnamed `create` / `destroy` goes by its keyword.  `undefined` for a rule of
+/** The action of its aggregate, or the named start of its workflow, that a
+ *  `precondition` is written in, by name.  An aggregate's unnamed `create` /
+ *  `destroy` goes by its keyword.  `undefined` for a rule of
  *  the owner itself. */
 export function ruleAction(n: AstNode): string | undefined {
   for (let cur: AstNode | undefined = n; cur && !isOwner(cur); cur = cur.$container) {
     if (isOperation(cur)) return cur.name;
     if (isCreate(cur)) return cur.name ?? "create";
     if (isDestroy(cur)) return cur.name ?? "destroy";
+    if (isWorkflowCreateDecl(cur)) return cur.name;
   }
   return undefined;
 }

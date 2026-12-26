@@ -156,6 +156,28 @@ describe("rule keys — lowering", () => {
     });
   });
 
+  it("keys a workflow's precondition under its named start only", async () => {
+    const ir = await buildLoomModel(`system S { subdomain D { context Cat {
+      aggregate Product { qty: int }
+      event Low { p: Product id  n: int }
+      workflow Refill {
+        p: Product id
+        create(p: Product id, n: int) { precondition some: n > 0 }
+        create nightly(p: Product id, n: int) { precondition some: n > 1 }
+        on(l: Low) by l.p { precondition some: l.n > 0 }
+      }
+    } } }`);
+    const wf = ir.systems[0]!.subdomains[0]!.contexts[0]!.workflows[0]!;
+    const keys = [...(wf.creates ?? []), ...(wf.subscriptions ?? [])].flatMap((b) =>
+      b.statements.map((s) => (s.kind === "precondition" ? s.message?.key : undefined)),
+    );
+    expect(keys).toEqual([
+      "Cat.Refill.rule.some",
+      "Cat.Refill.nightly.rule.some",
+      "Cat.Refill.rule.some",
+    ]);
+  });
+
   it("keys a create's precondition under its name, or `create` where it has none", async () => {
     const ir = await buildLoomModel(
       wrap(`qty: int
