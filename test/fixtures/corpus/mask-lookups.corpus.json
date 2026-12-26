@@ -1,14 +1,25 @@
 {
-  "title": "The mask's gate on a lookup by a `mask unless` field: an `exists` in the `requires` or `when` of an operation, a create or a destroy",
+  "title": "The mask's gate on a lookup by a `mask unless` field: an `exists` in the `requires` or `when` of an operation, a create or a destroy; and a row rule that reads one through `exposed(…)`",
   "doc": "auth",
   "backends": [
     "node"
   ],
-  "note": "Node only: the frozen backends carry the same gate from the shared IR, and no leg boots this fixture on them.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "Node only: a row rule on data with no tenant is a post-freeze construct (`policy:levelWithoutTenant@context`).",
   "authzGate": {
-    "//": "A read mask redacts inside a 200; the fixture's own `test e2e` reads the row as both roles.",
+    "//": "A read mask redacts inside a 200; the fixture's own `test e2e` reads the row as both roles.  Whose memos a caller gets is asserted there too, with callers it names.",
     "find GET /api/badges": "maskIsNotAStatus",
-    "getById GET /api/badges/{id}": "maskIsNotAStatus"
+    "getById GET /api/badges/{id}": "maskIsNotAStatus",
+    "create POST /api/memos": "levelRuleByFixture",
+    "explicitHandler GET /api/memos": "levelRuleByFixture",
+    "explicitHandler GET /api/memos/{id}": "levelRuleByFixture",
+    "find GET /api/memos": "levelRuleByFixture",
+    "getById GET /api/memos/{id}": "levelRuleByFixture"
   },
   "authzLadder": {
     "//": [

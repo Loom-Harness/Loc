@@ -1,4 +1,5 @@
 d DELETE /api/lockers/{id} (refused)
+d GET /api/memos/{id} (no row)
 d POST /api/badges/{id}/enter (refused)
 d POST /api/badges/{id}/greet (refused)
 d POST /api/badges/{id}/hint (refused)

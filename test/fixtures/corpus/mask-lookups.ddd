@@ -4,10 +4,13 @@
 // has the value.  The caller the mask refuses gets 403 whatever value they
 // send.  A lookup by a clear field runs, and `exposed(…)` accepts one by the
 // masked field (`hint`).
+//
+// A row rule by a masked field is written `exposed(…)` (`Memo`): the callers it
+// is for read the rows it picks, with the field null.
 // The deployable platform is substituted per leg.
 system MaskLookups {
   roles { agent staff }
-  user { id: string  role: string }
+  user { id: string  role: string  desk: string }
 
   subdomain Office {
     context Rooms has handlers {
@@ -30,6 +33,12 @@ system MaskLookups {
         }
         destroy requires exists Badge as b where b.code == this.key { }
       }
+      aggregate Memo is optimisticallyConcurrent {
+        text: string
+        desk: string mask unless currentUser.role == agent
+        create(text: string, desk: string) { text := text  desk := desk }
+      }
+      policy { allow local on Memo as m where exposed(m.desk) == currentUser.desk }
     }
   }
 
@@ -46,7 +55,7 @@ system MaskLookups {
   }
 
   test e2e "a caller the mask refuses learns nothing from a lookup by the field" against d {
-    as { id: "a", role: "agent" }
+    as { id: "a", role: "agent", desk: "4" }
     let ada = OfficeApi.createBadge(name: "Ada", code: 71)
     let bo = OfficeApi.createBadge(name: "Bo", code: 71)
     OfficeApi.enterBadge(id: ada.id, guess: 71)
@@ -55,7 +64,7 @@ system MaskLookups {
     let locker = OfficeApi.createLocker(label: "L1", key: 71)
 
     // A right guess and a wrong one get the same answer.
-    as { id: "s", role: "staff" }
+    as { id: "s", role: "staff", desk: "4" }
     expect(OfficeApi.enterBadge(id: ada.id, guess: 71)).toThrow(403)
     expect(OfficeApi.enterBadge(id: ada.id, guess: 72)).toThrow(403)
     expect(OfficeApi.pairBadge(id: ada.id, why: "twins")).toThrow(403)
@@ -73,13 +82,27 @@ system MaskLookups {
     expect(OfficeApi.getLockerById(id: locker.id).label).toBe("L1")
     expect(OfficeApi.listLockers().total).toBe(1)
 
-    as { id: "a", role: "agent" }
+    as { id: "a", role: "agent", desk: "4" }
     OfficeApi.destroyLocker(id: locker.id)
     expect(OfficeApi.listLockers().total).toBe(0)
+  }
+
+  test e2e "a row rule by an exposed field picks the caller's rows and keeps the mask" against d {
+    as { id: "a", role: "agent", desk: "4" }
+    let mine = OfficeApi.createMemo(text: "mine", desk: "4")
+    let theirs = OfficeApi.createMemo(text: "theirs", desk: "5")
+    expect(OfficeApi.getMemoById(id: mine.id).desk).toBe("4")
+
+    as { id: "s", role: "staff", desk: "4" }
+    expect(OfficeApi.listMemos().total).toBe(1)
+    expect(OfficeApi.listMemos().items.first().text).toBe("mine")
+    expect(OfficeApi.listMemos().items.first().desk).toBeNull()
+    expect(OfficeApi.getMemoById(id: theirs.id)).toThrow(404)
   }
 }
 
 language Domain {
   term Badge { plural: Badges }
   term Locker { plural: Lockers }
+  term Memo { plural: Memos }
 }
