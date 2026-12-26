@@ -43,7 +43,7 @@ system Helpdesk {
     context Tickets has handlers {
       policy Staff(): bool = currentUser.id != ""
       aggregate Ticket has crud(requires: Staff) { open: bool  derived display: string = "t" }
-      policy { read Ticket requires true }
+      policy { read Ticket requires currentUser.id != "" }
     }
   }
   storage primary { type: postgres }
@@ -51,7 +51,7 @@ system Helpdesk {
   api SApi has routes(of: Support)
   ui Web has scaffold(subdomains: [Support], api: [SApi]) { framework: react  }
   deployable api { platform: node contexts: [Tickets] serves: SApi dataSources: [st] port: 8080 auth: required }
-  deployable web { platform: web design: shadcn targets: api ui: Web { SApi: api } port: 3007 auth: ui }
+  deployable web { platform: web design: mantine targets: api ui: Web { SApi: api } port: 3007 auth: ui }
 }`;
 }
 
