@@ -7,9 +7,8 @@
 // is matched by variant.  `e2eOperations` holds the answer of each route, so a
 // page and a `test e2e` read the same one.
 
-import type { ExprIR, PageIR, StmtIR, SystemIR, TypeIR, UiIR } from "../types/loom-ir.js";
+import type { ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
 import { detectAwaitedOp } from "../util/awaited-op.js";
-import { walkStmtsDeep } from "../util/walk.js";
 import { type E2eOperation, e2eOperations } from "./e2e-calls.js";
 
 type Contexts = Pick<SystemIR, "subdomains">;
@@ -72,21 +71,4 @@ export function awaitedAnswer(
   return {
     kind: named && writeAnswersNothing(sys, named.aggName, named.opName) ? "none" : "unknown",
   };
-}
-
-/** The bodies of `ui` that may await: its pages, components and stores. */
-export const awaitingHosts = (
-  ui: Pick<UiIR, "pages" | "components" | "stores">,
-): readonly Pick<PageIR, "actions">[] => [...ui.pages, ...ui.components, ...ui.stores];
-
-/** The api calls the actions of `hosts` await. */
-export function awaitedCallsOf(hosts: readonly Pick<PageIR, "actions">[]): PageApiCallExpr[] {
-  const out: PageApiCallExpr[] = [];
-  const visit = (s: StmtIR): void => {
-    if (s.kind !== "variant-match") return;
-    if (s.subject.kind === "call" && s.subject.callKind === "page-api-op") out.push(s.subject);
-  };
-  for (const host of hosts)
-    for (const a of host.actions) for (const s of a.body) walkStmtsDeep(s, visit);
-  return out;
 }

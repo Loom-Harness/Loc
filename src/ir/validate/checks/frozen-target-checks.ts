@@ -34,7 +34,7 @@ import { CONTRACT_VERBS } from "../../../util/repository-contract.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { carriesFieldMask } from "../../enrich/mask-members.js";
 import { switchLeavesHomeTenant } from "../../plan/access-record.js";
-import { awaitedCallsOf, awaitedWrite, awaitingHosts } from "../../plan/awaited-result.js";
+import { awaitedWrite } from "../../plan/awaited-result.js";
 import { isChangeAudited } from "../../plan/change-audit.js";
 import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
@@ -90,6 +90,7 @@ import type {
   UiIR,
 } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
+import { awaitedCallsOf, awaitingHosts } from "../../util/awaited-calls.js";
 import { allUiBodies, eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";

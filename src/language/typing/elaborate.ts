@@ -1442,7 +1442,17 @@ export class Elaborator {
     const first = e.suffixes[0];
     if (!isNameRef(e.head) || !first || !isMemberSuffix(first)) return undefined;
     const api = this.uiApiNamed(e.head.name, e);
-    return api ? this.apiOperationType(api, String(first.member), scope) : undefined;
+    if (!api) return undefined;
+    const opId = String(first.member);
+    // A page awaits what the route answers: a create, the new record's id.
+    for (const ctx of this.apiContexts(api))
+      for (const m of ctx.members) {
+        if (isAggregate(m) && opId === camelId(opCreate(m.name, restCreateOpName(m))))
+          return { kind: "id", target: m, name: m.name };
+        if (isCommandHandler(m) && m.returnType && opId === camelId(opHandler(m.name)))
+          return this.resolveType(m.returnType, scope);
+      }
+    return this.apiOperationType(api, opId, scope);
   }
 
   /** Whether the segment after an api's name is a declaration a page reads

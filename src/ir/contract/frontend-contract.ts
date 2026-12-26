@@ -23,7 +23,7 @@
 import { isBuiltinShared } from "../../util/builtin-type-names.js";
 import { inLanguageOf, snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
-import { awaitedCallsOf, awaitedWriteOf, awaitingHosts } from "../plan/awaited-result.js";
+import { awaitedWriteOf } from "../plan/awaited-result.js";
 import { createRequestRecord } from "../plan/create-request.js";
 import { instanceReadsOf } from "../plan/instance-view.js";
 import { linkOnlyRoutes } from "../plan/link-tenant.js";
@@ -58,6 +58,7 @@ import {
   type ApiOperationParamIR,
   operationCallName,
 } from "../util/api-surface.js";
+import { awaitedCallsOf, awaitingHosts } from "../util/awaited-calls.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import {
   type ContractResponse,

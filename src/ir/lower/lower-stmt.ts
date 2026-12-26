@@ -208,7 +208,8 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
     const subject = lowerExpr(stmt.subject, env);
     const subjectType = subject.kind === "ref" ? subject.type : passType(stmt.subject, env);
     const absenceSubject =
-      subjectType?.kind === "optional" ||
+      // A page's subject is an awaited call: its arm binds what came back.
+      (!env.ui && subjectType?.kind === "optional") ||
       (subject.kind === "ref" && env.locals.get(subject.name)?.absenceUnion === true);
     const arms = stmt.varArms.map((arm) => {
       const ok = isOkArm(arm.varType);
