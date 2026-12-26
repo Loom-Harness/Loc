@@ -20,7 +20,11 @@
 //      `loom.tenant-membership-erase-gate`: the job would leave the person's
 //      rows in place, and nobody would hear of it.
 //
-//      A gate of a sent command is an error: the send can never succeed.
+//      A gate of a sent command is an error, in this context or another: the
+//      send can never succeed.  So is the read gate of another context that a
+//      sent command's save asks before it stores a reference to a row there
+//      (`foreignReferences`): the save refuses the reference, though the row
+//      exists.
 //
 //   2. `loom.reactor-cause-claim` (warning) — a command sent under
 //      `with currentUser = cause` has a gate that reads a claim the stored copy
@@ -44,17 +48,25 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { membershipEraseWorkflow } from "../../../util/principal.js";
+import {
+  isLivePlatform,
+  liveHostedContexts,
+  withReadsBeforeWrites,
+} from "../../enrich/builtin-hosting.js";
 import { bodyGatePlan, callGates, createLadder, ladderGates } from "../../plan/gate-ladder.js";
 import { observerAppendTargets } from "../../plan/observers.js";
 import { claimOutsideCopy } from "../../plan/principal-copy.js";
 import { declaredReadObservers, readObserverAppendTargets } from "../../plan/read-observers.js";
+import { type ForeignReference, foreignReferences } from "../../plan/ref-scope.js";
 import { sentBody } from "../../plan/route-handler.js";
 import { workflowBodyReads } from "../../plan/tenant-scope.js";
 import {
   type AggregateIR,
   type BoundedContextIR,
+  type DeclaredSystemIR,
   type ExprIR,
   exprUsesCurrentUser,
+  type StmtIR,
   type SystemIR,
   type WorkflowStmtIR,
 } from "../../types/loom-ir.js";
@@ -62,7 +74,7 @@ import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { operationGates, type RequiresStmtIR } from "../../util/op-gates.js";
 import { systemRefuses } from "../../util/row-scope.js";
 import { reactorBodies } from "../../util/system-principal.js";
-import { hasTenantOwned } from "../../util/tenant-stance.js";
+import { hasTenantOwned, hasTenantRegistry } from "../../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -99,6 +111,16 @@ function sentAsUser(
   return inside;
 }
 
+/** The predicate `ctx`'s `policy { read X requires … }` line writes for
+ *  `aggregate`, as its author wrote it. */
+function readGateSource(
+  ctx: BoundedContextIR | undefined,
+  aggregate: string | undefined,
+): string | undefined {
+  const line = ctx?.policyReadGates.find((g) => g.aggregate === aggregate)?.source;
+  return line?.replace(/^.*?\brequires\s+/s, "");
+}
+
 /** `gate` with the predicate its `policy { read X requires … }` line writes as
  *  its source when it is the read gate of `readOf`; a read gate's own source is
  *  the refusal's label (`find byId`). */
@@ -107,8 +129,8 @@ function asWritten(
   readOf: string | undefined,
   ctx: BoundedContextIR,
 ): RequiresStmtIR {
-  const line = ctx.policyReadGates.find((g) => g.aggregate === readOf)?.source;
-  return line ? { ...gate, source: line.replace(/^.*?\brequires\s+/s, "") } : gate;
+  const source = readGateSource(ctx, readOf);
+  return source ? { ...gate, source } : gate;
 }
 
 /** The gates a record of `ctx` runs as its sender: its handler's own
@@ -130,6 +152,83 @@ function sentGates(record: string, ctx: BoundedContextIR): RequiresStmtIR[] {
     gates.push(...callGates(s, ctx, "request"));
   });
   return gates;
+}
+
+/** What a reactor reaches in other contexts, resolved for a live host. */
+export interface ReactorReach {
+  /** Another context of the system, as its host reads it (its read gates run
+   *  ahead of a sent handler's loads on a live one). */
+  contextOf(name: string): BoundedContextIR | undefined;
+  /** The references of an aggregate of the reactor's context that a save checks
+   *  with the other context's by-id read, each with that read's gate.  Empty on
+   *  a frozen host, which checks none. */
+  gatedReferences(agg: AggregateIR, ctx: BoundedContextIR): readonly ForeignReference[];
+}
+
+/** {@link ReactorReach} over the whole system `sys`. */
+export function reactorReach(sys: DeclaredSystemIR | undefined): ReactorReach {
+  if (!sys) return { contextOf: () => undefined, gatedReferences: () => [] };
+  const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+  const live = liveHostedContexts(sys);
+  const contextOf = (name: string): BoundedContextIR | undefined => {
+    const c = contexts.find((x) => x.name === name);
+    return c && withReadsBeforeWrites(c, live.has(name));
+  };
+  return {
+    contextOf,
+    gatedReferences: (agg, ctx) =>
+      sys.deployables
+        .filter((dep) => isLivePlatform(dep.platform) && dep.contextNames.includes(ctx.name))
+        .flatMap((dep) => foreignReferences(agg, ctx, contexts, { sys, dep }))
+        .filter((r) => {
+          const target = contextOf(r.context)?.aggregates.find((a) => a.name === r.target);
+          // A reference to the tenancy registry names a tenant: the save asks no
+          // read gate for it.
+          return (
+            r.gate !== undefined &&
+            (r.reach === "checked" || r.reach === "port") &&
+            target !== undefined &&
+            !hasTenantRegistry(target)
+          );
+        }),
+  };
+}
+
+/** Whether a supplied value is certainly there: a value that can be absent
+ *  leaves an optional reference empty, and an empty one is not checked. */
+function certainlyPresent(value: ExprIR): boolean {
+  if (value.kind === "literal") return value.lit !== "null";
+  if (value.kind === "member") return value.memberType.kind !== "optional";
+  if (value.kind === "ref") return value.type?.kind !== "optional";
+  return true;
+}
+
+/** The references of `agg` that `s` writes with a value: a create's fields, or
+ *  the fields an operation it calls assigns.  Root fields only, and not a list,
+ *  which may be empty. */
+function writtenReferences(
+  s: WorkflowStmtIR,
+  agg: AggregateIR,
+  refs: readonly ForeignReference[],
+): ForeignReference[] {
+  const values = new Map<string, ExprIR>();
+  const assigned = (body: readonly StmtIR[]): void => {
+    for (const st of body) {
+      if (st.kind === "assign" && st.target.segments.length === 1)
+        values.set(st.target.segments[0]!, st.value);
+    }
+  };
+  if (s.kind === "factory-let") {
+    assigned(canonicalCreate(agg)?.statements ?? []);
+    for (const f of s.fields) values.set(f.name, f.value);
+  } else if (s.kind === "op-call") {
+    assigned(agg.operations.find((o) => o.name === s.op)?.statements ?? []);
+  }
+  return refs.filter((r) => {
+    const value = values.get(r.field);
+    if (value === undefined || r.via.length > 0 || r.collection) return false;
+    return !r.optional || certainlyPresent(value);
+  });
 }
 
 export function validateSeedGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
@@ -198,12 +297,18 @@ export function validateReactorGates(
   ctx: BoundedContextIR,
   diags: LoomDiagnostic[],
   sys: SystemIR | undefined,
+  reach: ReactorReach,
   membership?: string,
 ): void {
   for (const wf of ctx.workflows ?? []) {
     for (const body of reactorBodies(wf)) {
       const reported = new Set<string>();
-      const report = (where: string, source: string, sent = false): void => {
+      const report = (
+        where: string,
+        source: string,
+        sent = false,
+        reference?: { field: string; target: string },
+      ): void => {
         if (reported.has(where)) return;
         reported.add(where);
         if (membership && wf.name === membershipEraseWorkflow(membership)) {
@@ -223,18 +328,44 @@ export function validateReactorGates(
         diags.push({
           severity: sent ? "error" : "warning",
           code: "loom.reactor-gate-unsatisfiable",
-          message: diagMessage("loom.reactor-gate-unsatisfiable", {
-            reactor: body.label,
-            event: body.event,
-            where,
-            gate: source,
-          }),
+          message: reference
+            ? diagMessage("loom.reactor-gate-unsatisfiable#reference", {
+                reactor: body.label,
+                event: body.event,
+                ...reference,
+                gate: source,
+              })
+            : diagMessage("loom.reactor-gate-unsatisfiable", {
+                reactor: body.label,
+                event: body.event,
+                where,
+                gate: source,
+              }),
           source: `${ctx.name}/${wf.name}`,
         });
       };
       const asUser = sentAsUser(body.statements);
       const asCause = sentAsUser(body.statements, "cause");
+      /** The references `s` saves, as the system principal, that another
+       *  context's read gate refuses. */
+      const reportReferences = (s: WorkflowStmtIR, saver: BoundedContextIR): void => {
+        if (s.kind !== "factory-let" && s.kind !== "op-call") return;
+        const agg = saver.aggregates.find((a) => a.name === s.aggName);
+        if (!agg) return;
+        for (const r of writtenReferences(s, agg, reach.gatedReferences(agg, saver))) {
+          if (!r.gate || !gateExcludesSystem(r.gate)) continue;
+          const target = `${r.context}.${r.target}`;
+          const field = `${agg.name}.${r.field}`;
+          report(
+            `the save of '${field}', which reads '${target}',`,
+            readGateSource(reach.contextOf(r.context), r.target) ?? `read ${r.target}`,
+            true,
+            { field, target },
+          );
+        }
+      };
       eachStmt(body.statements, (s) => {
+        if (!asUser.has(s)) reportReferences(s, ctx);
         if (s.kind === "requires") {
           if (gateExcludesSystem(s.expr)) report(`its own \`requires\``, s.source);
           return;
@@ -246,11 +377,21 @@ export function validateReactorGates(
           return;
         }
         if (s.kind === "send") {
-          if (!asUser.has(s) && s.context === ctx.name) {
-            for (const gate of sentGates(s.record, ctx)) {
+          const target = s.context === ctx.name ? ctx : reach.contextOf(s.context);
+          if (!asUser.has(s) && target) {
+            for (const gate of sentGates(s.record, target)) {
               if (gateExcludesSystem(gate.expr))
-                report(`the command '${s.record}'`, gate.source, true);
+                report(
+                  `the command '${target === ctx ? "" : `${target.name}.`}${s.record}'`,
+                  gate.source,
+                  true,
+                );
             }
+            const inner = sentBody(target, s.record)?.statements ?? [];
+            const innerUser = sentAsUser(inner);
+            eachStmt(inner, (b) => {
+              if (!innerUser.has(b)) reportReferences(b, target);
+            });
           }
           if (asCause.has(s) && s.context === ctx.name) {
             for (const gate of sentGates(s.record, ctx)) {

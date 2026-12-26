@@ -96,6 +96,7 @@ import {
 } from "./checks/query-checks.js";
 import { validateRateLimitReach } from "./checks/rate-limit-checks.js";
 import {
+  reactorReach,
   validateObserverGates,
   validateReactorGates,
   validateSeedGates,
@@ -506,9 +507,14 @@ function validateLoomModelIn(
   // storage gate (sharedTable is implemented for Hono only, v1).
   const backendPlatformsByContext = backendPlatformsHostingEachContext(loom);
   const systemOfContext = new Map<BoundedContextIR, SystemIR>();
+  /** The whole system a context is declared in, every other context included. */
+  const rawSystemOf = new Map<BoundedContextIR, EnrichedLoomModel["systems"][number]>();
   for (const sys of loom.systems) {
     for (const m of sys.subdomains)
-      for (const c of m.contexts) systemOfContext.set(c, contextView(sys, c.name));
+      for (const c of m.contexts) {
+        systemOfContext.set(c, contextView(sys, c.name));
+        rawSystemOf.set(c, sys);
+      }
   }
   // Per-context checks apply uniformly whether the context is
   // bundled in a system's modules or sits at the top level.
@@ -594,6 +600,7 @@ function validateLoomModelIn(
       withReadsBeforeWrites(c, live),
       diags,
       host,
+      reactorReach(rawSystemOf.get(c)),
       member?.context === c ? member.aggregate.name : undefined,
     );
     validateSeedGates(c, diags);
