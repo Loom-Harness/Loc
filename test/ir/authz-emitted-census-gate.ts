@@ -1,7 +1,8 @@
 // M-T9.41 — the tenancy / authz / masking proof on EMITTED CODE.
 //
 // The engine and its rationale are in `authz-emitted-census.ts`; the pinned
-// findings in `authz-emitted-census-pins.ts`.  This file is the gate:
+// findings in `authz-emitted-census-pins.ts`.  This file is the gate, which
+// `authz-emitted-census-<group>.test.ts` runs per group of variants:
 //
 //   1. THE SWEEPS, per censused source × per backend variant (node, the
 //      MikroORM adapter, .NET EF, the Dapper adapter, java, python, elixir):
@@ -36,7 +37,9 @@
 // census-local fixtures below that carry the historical leak shapes and every
 // gate class, which no corpus fixture combines.
 
-import { describe, expect, it } from "vitest";
+import { readdirSync } from "node:fs";
+import * as vitest from "vitest";
+import { expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { LoomModel } from "../../src/ir/types/loom-ir.js";
@@ -456,13 +459,45 @@ const checked = (r: SweepResult, agg: string) =>
 
 const TIMEOUT = 120_000;
 
+/** The census's test files, each over its own variants: `authz-emitted-census-<group>.test.ts`.
+ *  A cell is one (source, variant) pair and generating it is the cost, so the
+ *  groups share no cell and CI can run them on different shards. */
+const CENSUS_GROUPS = {
+  node: ["node", "mikroorm"],
+  dotnet: ["dotnet", "dapper"],
+  others: ["java", "python", "elixir"],
+} as const satisfies Record<string, readonly VariantId[]>;
+
+type Suite = (variants: readonly Variant[]) => void;
+const SUITES: { name: string; body: Suite }[] = [];
+/** Registers a block for every group's file.  Named `describe` so that the
+ *  blocks below read, and are formatted, as the suites they become. */
+const describe = (name: string, body: Suite): void => void SUITES.push({ name, body });
+
+/** Run every block below over one group's variants. */
+// biome-ignore lint/suspicious/noExportsInTest: a gate its `.test.ts` files call, not a test file.
+export function defineAuthzEmittedCensus(group: keyof typeof CENSUS_GROUPS): void {
+  const ids: readonly VariantId[] = CENSUS_GROUPS[group];
+  const variants = VARIANTS.filter((v) => ids.includes(v.id));
+  vitest.describe("the census's files cover every variant once", () => {
+    it("each variant is in one group, and each group has its file", () => {
+      expect(Object.values(CENSUS_GROUPS).flat().sort()).toEqual(VARIANTS.map((v) => v.id).sort());
+      const files = readdirSync(import.meta.dirname)
+        .map((f) => /^authz-emitted-census-(\w+)\.test\.ts$/.exec(f)?.[1])
+        .filter((g) => g !== undefined);
+      expect(files.sort()).toEqual(Object.keys(CENSUS_GROUPS).sort());
+    });
+  });
+  for (const s of SUITES) vitest.describe(s.name, () => s.body(variants));
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. The sweeps.
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe("M-T9.41 sweep S — every read of a filtered aggregate carries its conjuncts, in emitted code", () => {
+describe("M-T9.41 sweep S — every read of a filtered aggregate carries its conjuncts, in emitted code", (variants) => {
   for (const c of CASES.filter((x) => x.agg.length > 0)) {
-    for (const v of VARIANTS) {
+    for (const v of variants) {
       if (!declared(c, v)) continue;
       it(
         `${c.key} × ${v.id}`,
@@ -492,9 +527,9 @@ describe("M-T9.41 sweep S — every read of a filtered aggregate carries its con
   }
 });
 
-describe("M-T9.41 sweep G — every `requires` gate is emitted in a scope its surface names", () => {
+describe("M-T9.41 sweep G — every `requires` gate is emitted in a scope its surface names", (variants) => {
   for (const c of CASES.filter((x) => x.gates.length > 0)) {
-    for (const v of VARIANTS) {
+    for (const v of variants) {
       if (!declared(c, v)) continue;
       it(
         `${c.key} × ${v.id}`,
@@ -518,9 +553,9 @@ describe("M-T9.41 sweep G — every `requires` gate is emitted in a scope its su
 // Sweeps C read what the code CALLS, so only a TypeScript backend has them.  A gate
 // spelled in a function nobody calls, an act run without its gate in one body of
 // several, a store that ignores the scope it is opened with: text shows none.
-describe("M-T9.41 sweeps C — every act behind its gate, every handler complete, every store scoped (node)", () => {
+describe("M-T9.41 sweeps C — every act behind its gate, every handler complete, every store scoped (node)", (variants) => {
   for (const c of CASES) {
-    for (const v of VARIANTS.filter((x) => isNodeVariant(x.id))) {
+    for (const v of variants.filter((x) => isNodeVariant(x.id))) {
       if (!declared(c, v)) continue;
       it(
         `${c.key} × ${v.id}`,
@@ -540,9 +575,9 @@ describe("M-T9.41 sweeps C — every act behind its gate, every handler complete
   }
 });
 
-describe("M-T9.41 sweep M — `mask unless` closure: masked serializers, raw-serializer uses, history entries", () => {
+describe("M-T9.41 sweep M — `mask unless` closure: masked serializers, raw-serializer uses, history entries", (variants) => {
   for (const c of CASES.filter((x) => x.masks.length > 0)) {
-    for (const v of VARIANTS) {
+    for (const v of variants) {
       if (!declared(c, v)) continue;
       it(
         `${c.key} × ${v.id}`,
@@ -568,7 +603,7 @@ describe("M-T9.41 sweep M — `mask unless` closure: masked serializers, raw-ser
 // 2. Population vacuity + pin hygiene.
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe("M-T9.41 — the census reached what it claims to reach", () => {
+describe("M-T9.41 — the census reached what it claims to reach", (variants) => {
   it("the population carries every shape the sweeps are about", () => {
     const keys = CASES.map((c) => c.key);
     for (const expected of [
@@ -594,7 +629,7 @@ describe("M-T9.41 — the census reached what it claims to reach", () => {
     async () => {
       for (const key of ["census/leak-shapes", "census/gate-shapes"]) {
         const c = CASES.find((x) => x.key === key)!;
-        for (const v of VARIANTS) {
+        for (const v of variants) {
           const got = await cell(c, v);
           expect("refused" in got ? got.refused : [], `${key} × ${v.id} refused`).toEqual([]);
         }
@@ -606,7 +641,7 @@ describe("M-T9.41 — the census reached what it claims to reach", () => {
   it(
     "every variant censused every conjunct kind, every gate class and the mask closure",
     async () => {
-      for (const v of VARIANTS) {
+      for (const v of variants) {
         const t = {
           conjuncts: new Set<string>(),
           gateClasses: new Set<string>(),
@@ -1059,8 +1094,8 @@ const newFindings = (seeded: Finding[], clean: Finding[]): Finding[] => {
   return seeded.filter((f) => !before.has(findingKey(f)));
 };
 
-describe("M-T9.41 mutation proofs — the historical leaks re-seeded on EMITTED code, per variant", () => {
-  for (const v of VARIANTS) {
+describe("M-T9.41 mutation proofs — the historical leaks re-seeded on EMITTED code, per variant", (variants) => {
+  for (const v of variants) {
     it(
       `${v.id}: F2-ADP-1 — \`ignoring *\` lifting the deny carve-out is named at the \`everything\` read`,
       async () => {
@@ -1199,9 +1234,9 @@ const NOT_EMITTED: Readonly<Record<string, readonly string[]>> = {
   "tenant-links × mikroorm": ["loom.with-operation", "loom.observe-persistence-unsupported"],
 };
 
-describe("mutation proofs — a refusal the plan decides, taken out of the emitted code (node)", () => {
+describe("mutation proofs — a refusal the plan decides, taken out of the emitted code (node)", (variants) => {
   for (const [what, key, path, line] of PLANNED_REFUSALS) {
-    for (const v of VARIANTS.filter((x) => isNodeVariant(x.id))) {
+    for (const v of variants.filter((x) => isNodeVariant(x.id))) {
       const c = caseOf(`corpus/${key}`);
       if (!declared(c, v)) continue;
       it(
@@ -1234,9 +1269,9 @@ describe("mutation proofs — a refusal the plan decides, taken out of the emitt
 
 // The census finds a body's code by the name it is emitted under.  A name that
 // stops matching must read as a refusal lost, never as nothing owed.
-describe("reach — every body the plan gives a refusal is found, and a renamed one is missed (node)", () => {
+describe("reach — every body the plan gives a refusal is found, and a renamed one is missed (node)", (variants) => {
   for (const key of new Set(PLANNED_REFUSALS.map(([, k]) => k))) {
-    for (const v of VARIANTS.filter((x) => isNodeVariant(x.id))) {
+    for (const v of variants.filter((x) => isNodeVariant(x.id))) {
       const c = caseOf(`corpus/${key}`);
       if (!declared(c, v)) continue;
       it(
@@ -1291,7 +1326,7 @@ const REDIRECTED: Record<string, "scope" | "mask"> = {
   [IR_PIN_REASONS.maskIsNotAStatus]: "mask",
 };
 
-describe("M-T9.41 — the IR census's un-refusable pins are proven APPLIED on emitted code", () => {
+describe("M-T9.41 — the IR census's un-refusable pins are proven APPLIED on emitted code", (variants) => {
   const redirected = Object.entries(AUTHZ_GATE_PINS)
     .filter(([k]) => k.startsWith("corpus/"))
     .flatMap(([k, pins]) =>
@@ -1325,7 +1360,7 @@ describe("M-T9.41 — the IR census's un-refusable pins are proven APPLIED on em
           projected ? a.name === projected : aggregateSegment(a.name) === segment,
         );
         expect(agg, `no aggregate serves /api/${segment}`).toBeDefined();
-        for (const v of VARIANTS) {
+        for (const v of variants) {
           if (!declared(c, v)) continue;
           let proven: boolean;
           if (pin.kind === "scope") {

@@ -146,7 +146,7 @@ import { CORPUS } from "../fixtures/corpus/manifest.js";
  *  mask closure) that census finds applied on every backend the fixture
  *  declares — so a pin here can no longer hide an emission defect. */
 export const REDIRECTED_TO_EMITTED_CENSUS =
-  " — its APPLICATION is proved per backend on emitted code by `authz-emitted-census.test.ts` (M-T9.41)";
+  " — its APPLICATION is proved per backend on emitted code by `authz-emitted-census-gate.ts` (M-T9.41)";
 
 /**
  * Reason classes.  Shared constants rather than 84 hand-written sentences: the
