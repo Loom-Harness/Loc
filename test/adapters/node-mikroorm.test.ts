@@ -841,7 +841,7 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
     expect(repo).toContain("const shipping = shippingByParent.get(row.id) ?? null;");
     // Save diff-syncs: delete removed child rows, upsert current.
     expect(repo).toContain("await em.upsertMany(OrderLineRow, order.lines.map((orderLine) =>");
-    expect(repo).toContain("!currentOrderLineIds.has(r.id)");
+    expect(repo).toContain("!currentOrderLineIds.has(row.id)");
     expect(repo).toContain(
       "await em.nativeDelete(OrderLineRow, { id: { $in: removedOrderLineIds } });",
     );
