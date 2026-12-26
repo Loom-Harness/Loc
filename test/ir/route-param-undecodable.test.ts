@@ -109,7 +109,9 @@ describe("a path or query value is text", () => {
 
   it("refuses a value object a query record holds", async () => {
     const decls = `${vo}\n    query Ask { at: Spot }\n    queryHandler On(q: Ask): string extern;`;
-    expect((await refusals(sys(decls, GET)))[0]).toContain("'Spot' value object");
+    expect((await refusals(sys(decls, `route GET "/on" send C.Ask`)))[0]).toContain(
+      "'Spot' value object",
+    );
   });
 
   it("admits a list of scalars on the query, and a value object in a body", async () => {
@@ -118,7 +120,10 @@ describe("a path or query value is text", () => {
     ).toEqual([]);
     expect(
       await refusals(
-        sys(`${vo}\n    query On { e: Spot }  queryHandler On(q: On): string extern;`, POST),
+        sys(
+          `${vo}\n    query On { e: Spot }  queryHandler On(q: On): string extern;`,
+          `route POST "/on" send C.On`,
+        ),
       ),
     ).toEqual([]);
   });

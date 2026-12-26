@@ -97,16 +97,6 @@ export const messages = {
     `'${p.findName}' a paged queryHandler runs it through, where it collides with the paging query ` +
     `parameter '${p.key}' (${p.reserved}) — a duplicate parameter in every generated repository ` +
     `signature.  Rename the criterion parameter (e.g. '${p.param}Filter').`,
-  "loom.paged-param-reserved#query-handler": (p: {
-    name: unknown;
-    param: unknown;
-    key: unknown;
-    reserved: unknown;
-  }) =>
-    `queryHandler '${p.name}' returns a \`paged\` result, and its parameter '${p.param}' collides with ` +
-    `the paging query parameter '${p.key}' every paged read adds (${p.reserved}) — the request would ` +
-    `carry two values for one query key, and the generated handler / route signature a duplicate ` +
-    `parameter.  Rename the parameter (e.g. '${p.param}Filter').`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/api-checks.ts

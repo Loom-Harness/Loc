@@ -38,7 +38,7 @@ system S {
 }`;
 }
 
-/** A paged read whose own (handler) parameter is `param`. */
+/** A paged read whose query record holds the field `param`. */
 const findModel = (param: string, ret = "Thing paged") => handlerModel(param, "min", ret);
 
 async function reserved(src: string) {
@@ -51,15 +51,6 @@ describe("loom.paged-param-reserved", () => {
     expect([...PAGED_QUERY_PARAMS]).toEqual(["page", "pageSize", "sort", "dir"]);
   });
 
-  it.each([...PAGED_QUERY_PARAMS])("refuses a paged read parameter named '%s'", async (name) => {
-    const diags = await reserved(findModel(name));
-    expect(diags).toHaveLength(1);
-    expect(diags[0]!.severity).toBe("error");
-    expect(diags[0]!.message).toContain(`parameter '${name}'`);
-    expect(diags[0]!.message).toContain(`paging query parameter '${name}'`);
-    expect(diags[0]!.message).toContain("Rename the parameter");
-  });
-
   // Python / Elixir spell the control `page_size`; .NET Pascal-cases the query
   // record's properties — both collide just the same.
   it.each([
@@ -67,12 +58,12 @@ describe("loom.paged-param-reserved", () => {
     ["Dir", "dir"],
     ["Page", "page"],
   ])("refuses '%s' as the snake-equal twin of '%s'", async (name, key) => {
-    const diags = await reserved(findModel(name));
+    const diags = await reserved(recordModel(`${name}: int`));
     expect(diags).toHaveLength(1);
     expect(diags[0]!.message).toContain(`paging query parameter '${key}'`);
   });
 
-  it("does not fire on a NON-paged read with a parameter named 'page'", async () => {
+  it("does not fire on a NON-paged read with a field named 'page'", async () => {
     expect(await reserved(findModel("page", "Thing[]"))).toEqual([]);
   });
 
@@ -82,25 +73,15 @@ describe("loom.paged-param-reserved", () => {
     "direction",
     "rank",
     "pages",
-  ])("does not fire on a paged read parameter named '%s'", async (name) => {
+  ])("does not fire on a paged read's field named '%s'", async (name) => {
     expect(await reserved(findModel(name))).toEqual([]);
   });
 
-  it("refuses a paged queryHandler parameter that is a paging key", async () => {
-    const diags = await reserved(handlerModel("sort", "min"));
-    expect(diags).toHaveLength(1);
-    expect(diags[0]!.message).toContain("queryHandler 'ListRanked'");
-    expect(diags[0]!.message).toContain("parameter 'sort'");
-  });
-
   /** A paged handler over a `query` record with these further fields. */
-  const recordModel = (fields: string, arg = "query.min") =>
+  const recordModel = (fields: string, arg = "q.min") =>
     handlerModel("min", "min")
-      .replace(
-        "queryHandler ListRanked(min: int)",
-        `query ListRankedQuery { min: int  ${fields} }\n      queryHandler ListRanked(query: ListRankedQuery)`,
-      )
-      .replace("Thing.all(Ranked(min))", `Thing.all(Ranked(${arg}))`);
+      .replace("query ListRanked { min: int }", `query ListRanked { min: int  ${fields} }`)
+      .replace("Thing.all(Ranked(q.min))", `Thing.all(Ranked(${arg}))`);
 
   it.each([
     "page: int  pageSize: int",
@@ -119,14 +100,14 @@ describe("loom.paged-param-reserved", () => {
   });
 
   it("refuses a body that reads a paging field of its record", async () => {
-    const diags = await reserved(recordModel("page: int", "query.page"));
-    expect(diags.map((d) => d.message)).toEqual([expect.stringContaining("reads 'query.page'")]);
+    const diags = await reserved(recordModel("page: int", "q.page"));
+    expect(diags.map((d) => d.message)).toEqual([expect.stringContaining("reads 'q.page'")]);
   });
 
   it("refuses a sort field on a read that answers in its own order", async () => {
     const src = recordModel("page: int  sort: string")
       .replace("Thing paged", "Totals paged")
-      .replace("let r = Thing.all(Ranked(query.min))", "let r = Totals.all()")
+      .replace("let r = Thing.all(Ranked(q.min))", "let r = Totals.all()")
       .replace(
         "criterion Ranked",
         "projection Totals { name: string  n: int  from Thing as t group by t.name select name = t.name, n = count() }\n      criterion Ranked",
@@ -135,9 +116,9 @@ describe("loom.paged-param-reserved", () => {
     expect(diags.map((d) => d.message)).toEqual([expect.stringContaining("would sort nothing")]);
   });
 
-  it("leaves the parameters of a hand-written body alone", async () => {
+  it("leaves the record of a hand-written body alone", async () => {
     const src = handlerModel("page", "min").replace(
-      / \{\s*let r = Thing\.all\(Ranked\(page\)\)\s*return r\s*\}/,
+      / \{\s*let r = Thing\.all\(Ranked\(q\.page\)\)\s*return r\s*\}/,
       " extern",
     );
     expect(src).toContain("Thing paged extern");
