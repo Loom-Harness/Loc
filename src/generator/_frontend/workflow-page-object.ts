@@ -7,7 +7,7 @@ import type { AnyTypeScope } from "../../ir/util/reachable-types.js";
 import { snake, upperFirst } from "../../util/naming.js";
 import { contractHomes } from "../_walker/walker-model.js";
 import { fillBlock, type SelectStyle } from "./page-objects-builder.js";
-import { instancePageRoute } from "./workflow-landing.js";
+import { type WorkflowLanding, workflowLanding } from "./workflow-landing.js";
 
 /** What a workflow's page object renders from: the start form's params, the
  *  type scope they resolve in, and the identifier base of its request type.
@@ -19,8 +19,8 @@ export interface WorkflowPageObjectInput {
   readonly params: readonly { readonly name: string; readonly type: TypeIR }[];
   readonly scope: AnyTypeScope;
   readonly requestBase: string;
-  /** The instance page a submit lands on; absent, it lands on the index. */
-  readonly instanceRoute?: string;
+  /** The page a submit lands on. */
+  readonly landing: WorkflowLanding;
 }
 
 /** The input of workflow `name`, looked up first in `context`. */
@@ -45,9 +45,8 @@ export function workflowPageObjectsOfContract(
       served.find((w) => w.name === name);
     const scope = wf && homes.get(wf.context);
     if (!wf || !scope) return undefined;
-    const instanceRoute = instancePageRoute(wf, pageRoutes);
     return {
-      ...(instanceRoute ? { instanceRoute } : {}),
+      landing: workflowLanding(wf, pageRoutes),
       name: wf.name,
       params: wf.params ?? [],
       scope,
@@ -104,9 +103,7 @@ export function buildWorkflowPageObject(
   lines.push("");
   lines.push(`  async submit(): Promise<void> {`);
   lines.push(`    await this.page.getByTestId("workflow-${slug}-submit").click();`);
-  const landed = wf.instanceRoute
-    ? wf.instanceRoute.replaceAll("/", "\\/").replace(":id", "[^\\/]+")
-    : "\\/workflows";
+  const landed = landingPath(wf.landing).replaceAll("/", "\\/").replace(":id", "[^\\/]+");
   lines.push(`    await this.page.waitForURL(/${landed}$/);`);
   lines.push(`  }`);
   lines.push("");
@@ -117,4 +114,15 @@ export function buildWorkflowPageObject(
   lines.push(`  }`);
   lines.push(`}`);
   return lines.join("\n") + "\n";
+}
+
+function landingPath(landing: WorkflowLanding): string {
+  switch (landing.kind) {
+    case "instance":
+      return landing.route;
+    case "record":
+      return `/${landing.segment}/:id`;
+    case "index":
+      return "/workflows";
+  }
 }

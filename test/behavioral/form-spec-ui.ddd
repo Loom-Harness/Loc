@@ -228,6 +228,12 @@ system FormSpecUi {
     port: 3001
     auth: ui
   }
+
+  // The page object's submit waits for the page the form opens: the created
+  // record's.
+  test e2e "running a workflow that answers a record's id opens the record" against webApp {
+    ui.workflows.openProvider({ name: "Opened by a workflow" })
+  }
 }
 
 language Domain {
