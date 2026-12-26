@@ -18,7 +18,7 @@ import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikr
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { storePageLines } from "../../../generator/typescript/list-page.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
-import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
+import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
   type FoldTenancy,
@@ -105,7 +105,7 @@ export function buildProjectionStoreFile(
 function acrossTest(rungs: readonly ExprIR[]): string | undefined {
   if (rungs.length === 0) return undefined;
   return rungs
-    .map((r) => `(${renderTsExpr(r, { thisName: "this", principalExpr: "within.user" })})`)
+    .map((r) => `(${renderModuleExpr(r, { thisName: "this", principalExpr: "within.user" })})`)
     .join(" || ");
 }
 
