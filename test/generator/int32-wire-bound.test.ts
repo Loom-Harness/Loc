@@ -33,9 +33,8 @@
 // own `minimum`/`maximum` pair.
 //
 // ── `long` deliberately gets no twin ──────────────────────────────────────
-// It is a `bigint` column, and the int64 range it would declare is wider than
-// a JSON number carries exactly on either runtime. Publishing a bound nothing
-// enforces is the F21 mistake, one type over.
+// It is text on the wire (`longSchema`), so there is no number to bound, and a
+// frozen backend refuses one there: the field is in node's model alone.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
@@ -53,7 +52,7 @@ system S {
     context C has handlers, getHandler(of: ByQty) {
       aggregate Order has crud {
         qty: int
-        big: long
+        ${platform === "node" ? "big: long" : ""}
         label: string
       }
       criterion ByQty(qty: int) of Order = this.qty == qty
@@ -101,12 +100,11 @@ describe("node — a declared int carries its int4 bound onto the wire", () => {
     expect(routes).toContain("pageSize: z.coerce.number().int().min(1).max(500).default(20)");
   });
 
-  it("`long` stays unbounded — a bigint has no int32 bound to state", async () => {
+  it("a `long` is text, and has no int32 bound to state", async () => {
     const routes = await file("node", "/order.routes.ts");
     const big = routes.split("\n").find((l) => l.trim().startsWith("big:"));
     expect(big, "the long field is not emitted").toBeDefined();
-    expect(big as string).toContain("z.number().int()");
-    expect(big as string).not.toContain(`${INT32_MAX}`);
+    expect(big?.trim()).toBe("big: longSchema,");
   });
 });
 
@@ -125,14 +123,9 @@ describe("python — the Int32 alias carries the bound and the published format"
     expect(wire).toContain('WithJsonSchema({"type": "integer", "format": "int32"})');
   });
 
-  it("an int request field is annotated with it, a long is not", async () => {
+  it("an int request field is annotated with it", async () => {
     const routes = await file("python", "app/http/order_routes.py");
     expect(routes).toContain("qty: Int32");
-    // `long` is a `bigint` column and takes no int4 bound — but it does take the
-    // F17 numeric-type guard, so it is `WireInt`, not a bare `int`.  The point
-    // this case makes is unchanged: `long` must NOT get `Int32`'s range.
-    expect(routes).toContain("big: WireInt");
-    expect(routes).not.toContain("big: Int32");
   });
 
   it("a routed read's int query parameter is bounded too", async () => {
@@ -157,12 +150,10 @@ describe("the two backends that were already right are unmoved", () => {
   it("dotnet keeps a plain int — the binder is the enforcement", async () => {
     const dto = await file("dotnet", "Orders/Requests/OrderRequests.cs");
     expect(dto).toContain("int Qty");
-    expect(dto).toContain("long Big");
   });
 
   it("java keeps a plain int", async () => {
     const req = await file("java", "/CreateOrderRequest.java");
     expect(req).toContain("int qty");
-    expect(req).toContain("long big");
   });
 });

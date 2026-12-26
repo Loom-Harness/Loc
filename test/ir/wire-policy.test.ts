@@ -145,12 +145,13 @@ describe("wirePolicy — field reasons", () => {
 });
 
 describe("wirePolicy — ingress (D-NUMERIC-INGRESS-STRICT, #3880; #3721)", () => {
-  it("a numeric field accepts only a JSON number; money only its string form", () => {
-    for (const p of ["int", "long", "decimal"] as const)
-      expect(ingressFor(p).json, p).toBe("number");
+  it("a numeric field accepts only a JSON number; money and long only their string form", () => {
+    for (const p of ["int", "decimal"] as const) expect(ingressFor(p).json, p).toBe("number");
+    expect(ingressFor("long").json).toBe("string");
     expect(ingressFor("money").json).toBe("string");
     expect(ingressFor("money").shapeReason).toBe("money-grammar");
-    expect(ingressFor("int").rangeReason).toBe("integer-range");
+    for (const p of ["int", "long"] as const)
+      expect(ingressFor(p).rangeReason, p).toBe("integer-range");
   });
 
   it('`""` is a valid required string; nothing else admits it', () => {

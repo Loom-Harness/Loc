@@ -1,9 +1,10 @@
 // A3 math-intrinsic batch (stdlib) — compile gate for the .NET backend.
-// Exercises ALL 18 numeric catalogue rows ({int,long,decimal,money} ×
+// Exercises the numeric catalogue rows ({int,decimal,money} ×
 // abs/min/max + {decimal,money} × round/floor/ceil) in derived properties
 // and an operation body (in-memory rendering), plus queryable ops in `find
 // ... where` positions (the EF LINQ path, incl. the round query override
-// that drops MidpointRounding for translatability).
+// that drops MidpointRounding for translatability).  A `long` column is refused
+// on this frozen backend, so its rows are the live backend's alone.
 context Billing {
 
   aggregate Invoice is optimisticallyConcurrent {
@@ -13,24 +14,19 @@ context Billing {
     factor: decimal
     qty: int
     cap: int
-    big: long
-    bigCap: long
 
-    // abs — all four numeric receivers
+    // abs — every numeric receiver
     derived absAmount: money = amount.abs()
     derived absRate: decimal = rate.abs()
     derived absQty: int = qty.abs()
-    derived absBig: long = big.abs()
 
-    // min/max — all four numeric receivers (two-value LEAST/GREATEST)
+    // min/max — every numeric receiver (two-value LEAST/GREATEST)
     derived minAmount: money = amount.min(budget)
     derived maxAmount: money = amount.max(budget)
     derived minRate: decimal = rate.min(factor)
     derived maxRate: decimal = rate.max(factor)
     derived minQty: int = qty.min(cap)
     derived maxQty: int = qty.max(cap)
-    derived minBig: long = big.min(bigCap)
-    derived maxBig: long = big.max(bigCap)
 
     // round (both arities) / floor / ceil — decimal + money
     derived roundedAmount: money = amount.round(2)
@@ -53,7 +49,6 @@ context Billing {
   criterion InvoicesPricierThan(q: money) of Invoice = this.amount.round(2) > q
   criterion InvoicesWholeAbove(q: money) of Invoice = this.amount.round() > q
   criterion InvoicesByAbsQty(n: int) of Invoice = this.qty.abs() > n
-  criterion InvoicesByAbsBig(l: long) of Invoice = this.big.abs() > l
   criterion InvoicesCappedAt(q: money) of Invoice = this.amount.min(q) == q && this.amount.max(q) > q
   criterion InvoicesByRateBand(r: decimal) of Invoice = this.rate.floor() <= r && this.rate.ceil() >= r
   criterion InvoicesByQtyBand(n: int) of Invoice = this.qty.min(n) == n && this.qty.max(n) == n

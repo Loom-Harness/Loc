@@ -854,7 +854,7 @@ export interface WireIngress {
 
 const INGRESS: Readonly<Record<WirePrimitive, WireIngress>> = {
   int: { json: "number", emptyStringValid: false, rangeReason: "integer-range" },
-  long: { json: "string", emptyStringValid: false },
+  long: { json: "string", emptyStringValid: false, rangeReason: "integer-range" },
   decimal: { json: "number", emptyStringValid: false },
   money: {
     json: "string",
