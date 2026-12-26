@@ -5,7 +5,8 @@
 
 import type { ExprIR, StateFieldIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { provableStringType } from "../../../util/expr-body-type.js";
-import { valueObjectRowKey } from "../../_frontend/optional-member.js";
+import { containmentRowKey, readsPlainArray } from "../../_frontend/optional-member.js";
+import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { giveUp } from "../give-up.js";
 import { sentenceChromeName } from "../i18n-chrome.js";
 import {
@@ -29,6 +30,8 @@ import {
   slugify,
   stringNamed,
 } from "../shared/args.js";
+import { choosesElements } from "../shared/cell-body.js";
+import { viewOverDirectRead } from "../shared/direct-read.js";
 import { cellRowAggregate, extendRowScope, isMoneyField } from "../shared/row-field-type.js";
 import type { ClientPagingResult, ClientPagingSpec, PagerChrome, StateRef } from "../target.js";
 import type { WalkContext } from "../walker-core.js";
@@ -42,6 +45,7 @@ import {
   testidAttr,
   walk,
 } from "../walker-core.js";
+import { emitQueryView } from "./controls.js";
 
 /** `t()` returns a `string`, so the interpolation seam is told so — the two
  *  targets that read `exprType` then skip the redundant coercion around an
@@ -66,6 +70,17 @@ function refArgName(call: ExprIR & { kind: "call" }, name: string): string | und
   return v && v.kind === "ref" ? v.name : undefined;
 }
 
+/** Do these rows key on their position?  Those with no `id` do. */
+function keysOnIndex(rowsArg: ExprIR | undefined, ctx: WalkContext): boolean {
+  if (rowsArg?.kind !== "member") return false;
+  // `rows.items` of a paged list is its page of records, even where the
+  // aggregate has an `items` of its own.
+  if (rowsArg.receiverType.kind === "genericInstance") return false;
+  if (readsPlainArray(rowsArg, ctx)) return true;
+  const live = ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
+  return !live && containmentRowKey(rowsArg, ctx) !== undefined;
+}
+
 export function emitTable(
   call: ExprIR & { kind: "call" },
   ctx: WalkContext,
@@ -74,6 +89,8 @@ export function emitTable(
   const override = ctx.target.renderTable?.(call, ctx, depth);
   if (override != null) return override;
   const rowsArg = namedArgValue(call, "rows");
+  const view = viewOverDirectRead(call, rowsArg, ctx);
+  if (view) return emitQueryView(view, ctx, depth);
   let rowsExpr = rowsArg ? emitExpr(rowsArg, ctx) : "[]";
   // The bound rows expression before any sort/slice wrapping.  Sort and slice
   // both preserve nothing about it except count (sort reorders, slice narrows),
@@ -265,23 +282,22 @@ export function emitTable(
   const highlight = boolNamed(call, "highlight");
   const sticky = boolNamed(call, "sticky");
 
-  // `keyExpr:` named arg overrides the default
-  // `row.id` key.  Views with custom output (no `id` field on the
-  // row type) supply `keyExpr: "idx"` (or similar) so the
-  // `<Table.Tr key=…>` doesn't reference a non-existent field.
-  // String-literal arg only — emitted verbatim into the JSX
-  // expression.
+  // `key: r => r.item` names what tells one row from another.
   //
-  // Default key: a record's `id`, except for the rows of a value-object array
-  // (`product.breaks`), which are plain values with no `id` — on the reference
-  // framework those key on the row index.  The frozen frameworks keep `row.id`
-  // (their output is locked).
-  const keyExprArg = stringNamed(call, "keyExpr");
-  const rowsHaveNoId =
-    ctx.target.framework === "react" &&
-    rowsArg !== undefined &&
-    valueObjectRowKey(rowsArg, ctx) !== undefined;
-  const keyExpr = keyExprArg ?? (rowsHaveNoId ? "idx" : `${rowVar}.id`);
+  // Default key: a record's `id`.  The rows of a value-object array
+  // (`product.breaks`) are plain values with no `id`, and key on the row index;
+  // a contained part's rows do on a frozen target, whose output is locked.
+  const keyLam = lambdaArg(call, "key");
+  let keyJs: string | undefined;
+  if (keyLam?.body) {
+    const childCtx: WalkContext = {
+      ...ctx,
+      lambdaParams: extendLambdaParams(ctx, keyLam.param, rowVar),
+    };
+    keyJs = emitExpr(keyLam.body, childCtx);
+    propagateChildFlags(ctx, childCtx);
+  }
+  const keyExpr = keyJs ?? (keysOnIndex(rowsArg, ctx) ? "idx" : `${rowVar}.id`);
 
   // `rowTestid:` lambda computes a per-row testid.
   // The lambda's source-side param rebinds to `row` (the
@@ -411,7 +427,7 @@ function emitColumn(
     const childCtx: WalkContext = extendRowScope(ctx, accessorArg.param, rowVar, rowAggregate);
     const body = accessorArg.body;
     if (body) {
-      if (body.kind === "call") {
+      if (body.kind === "call" || choosesElements(body, childCtx)) {
         // A cell renders exactly ONE value into the row — never a sequence.
         cellJsx = walk(body, childCtx, depth, "value");
       } else if (body.kind === "literal" && body.lit === "string") {

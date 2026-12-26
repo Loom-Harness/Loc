@@ -82,6 +82,22 @@ describe("loom.table-paged-read", () => {
     expect(await flagged(sys(page(BARE.replace("listTasks()", "Task.all"))))).toHaveLength(1);
   });
 
+  it.each([
+    "TasksApi.listTasks()",
+    "Task.all",
+  ])("refuses a table that takes its rows straight from `%s`", async (read) => {
+    const [d, ...rest] = await flagged(sys(page(`Table { rows: ${read}, ${TITLE} }`)));
+    expect(rest).toEqual([]);
+    expect(d?.message).toContain(`\`${read}\``);
+    // No `data:` binding holds the page count, so there is nothing to patch in place.
+    expect(d?.fixHint && "patch" in d.fixHint).toBeFalsy();
+  });
+
+  it("leaves a table alone that reads the page it asks for", async () => {
+    const body = `Table { rows: TasksApi.listTasks(page: 2, pageSize: 5), ${TITLE} }`;
+    expect(await flagged(sys(page(body)))).toEqual([]);
+  });
+
   it("refuses it in a component", async () => {
     expect(await flagged(sys(`component Tasks(n: string) { body: ${BARE} }`))).toHaveLength(1);
   });

@@ -19,6 +19,7 @@
 // menu.  A link's gate is its page's own `requires` (`src/ir/plan/nav-link-gate.ts`),
 // so none is spelled here.
 
+import { apiContexts } from "../../../language/api-subdomain.js";
 import { projectNodes } from "../../../language/composed-roots.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import {
@@ -42,7 +43,6 @@ import {
   type Workflow,
 } from "../../../language/generated/ast.js";
 import { constantPageTitle, pageRoute } from "../../../language/page-link.js";
-import { apiContexts } from "../../../language/scaffold-api.js";
 import { apisInScope } from "../../../language/ui-apis.js";
 import { uiHosts, uiReadsThroughApis } from "../../../language/ui-hosts.js";
 import { humanize, plural, snake } from "../../../util/naming.js";

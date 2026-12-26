@@ -216,3 +216,51 @@ describe(`${CODE} — the target serves no covering api`, () => {
     expect(await hits(system({ scaffold: "", apiServes: "none" }))).toEqual([]);
   });
 });
+
+// An api of hand-written routes serves exactly those: a form on one of its
+// operations has its route, and `routes(of: …)` would serve more than was asked.
+describe(`${CODE} — an api of hand-written routes`, () => {
+  const seats = (page: string) => `
+system M {
+  subdomain D { context C has handlers {
+    error Gone { why: string }
+    aggregate Seat has crud { name: string
+      operation claim(): Seat or Gone { if name == "" { fail Gone { why: "x" } } name := "y" return this }
+    }
+  } }
+  api A { httpStatus Gone -> 409
+    route GET "/seats/{id}" send C.GetSeatById
+    route POST "/seats" send C.CreateSeat
+    route POST "/seats/{id}/claim" send C.ClaimSeat }
+  ui W { ${page} }
+  storage pg { type: postgres }
+  resource s { for: C, kind: state, use: pg }
+  deployable b { platform: node contexts: [C] dataSources: [s] serves: A port: 4000 }
+  deployable web { platform: web design: shadcn targets: b ui: W { A: b } port: 3000 }
+}
+language Domain { term Seat { plural: Seats } }
+`;
+  const errors = async (page: string) =>
+    (await diags(seats(page))).filter((d) => d.severity === "error").map((d) => d.code);
+
+  it("accepts a form on an operation the api routes", async () => {
+    expect(await errors(`page N { route: "/n" body: CreateForm { A.createSeat } }`)).toEqual([]);
+  });
+
+  it("resolves the context's error in a `match await` arm", async () => {
+    const page = `page P(id: Seat id) { route: "/p/:id" state { m: string = "" }
+      action go() { match await A.claimSeat(id: id) { Seat s => { m := s.name } Gone g => { m := g.why } } }
+      body: Button { "go", onClick: go } }`;
+    expect(await errors(page)).toEqual([]);
+  });
+
+  it("still refuses a form on an operation the api does not route", async () => {
+    const page = `page P(id: Seat id) { route: "/p/:id" body: DestroyForm { A.destroySeat } }`;
+    expect(await errors(page)).toEqual(["loom.destroy-form-of-unresolved"]);
+  });
+
+  it("still refuses a form that names the aggregate, which no route is known for", async () => {
+    const page = `page N { route: "/n" body: Stack { CreateForm { A.createSeat }, CreateForm { of: Seat } } }`;
+    expect(await errors(page)).toContain(CODE);
+  });
+});

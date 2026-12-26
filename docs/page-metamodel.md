@@ -993,7 +993,7 @@ the table below is the map.
 | `ProvenanceInfo(of:, field:)` | A "?" disclosure over a `provenanced` field's lineage (a native `<details>`/`<summary>`; [provenance.md](provenance.md)). Reads the co-located `<field>_provenance` lineage; scaffolded onto a provenanced field's detail row. Renders on **five of the six frontends** (all but Flutter) plus the Phoenix/HEEx server render — React/Vue/Svelte/Angular/Feliz off the JSON wire sibling; HEEx reads the string-keyed jsonb struct field server-side (`<%= if … %>`/`<%= for … %>`). |
 | `CodeBlock` | Syntax-highlighted code block. The highlighter is **vendored, not CDN-loaded**: a deployable with at least one `CodeBlock` gains a `highlight.js` dependency plus an emitted `src/lib/highlight.ts` (the 36-language `lib/common` bundle), so the app builds and runs air-gapped. It is loaded **lazily**: the module dynamic-imports the highlighter the first time an unhighlighted `pre code` appears, so it ships as its own chunk and a page with no code block never fetches it. An app without a `CodeBlock` gains neither, and a `language:` outside the bundled set degrades to plain text. `title:` is a user-visible slot — a caption above the sample, translated through the message catalog. The code SOURCE deliberately is not: translating code breaks it, so an untitled block leaves a page string-less. |
 | `Table`, `Column` | Tabular display (data lambda accessors). `Column` is the sub-element of `Table`/`DataGrid`. `filter: <state>` binds a client-side search box above the table; it renders on the six `walkBody` frontends and on a CLIENT-paged table only. On HEEx there is no filter seam (`loom.table-filter-unsupported`), and a server-paged table's rows are one server window, so a client filter there would narrow that page rather than the result set (`loom.table-filter-server-paged`) — and a `Table { rows: rows, filter: q }` over a paged `.all` has no pager, which is refused (`loom.table-paged-read`). |
-| `DataGrid` | **React, Vue, Svelte, Angular, Feliz.** Interactive grid over the same `Column` children — multi-column sort, per-column filters, column-visibility toggles, client pagination, optional row selection. Backed by [TanStack Table](https://tanstack.com/table); see §9.1 below. Sort, filter and pagination all run over the `rows:` it was handed — the grid issues no server read of its own. Using it on HEEx or Flutter is a permanent compile error (`loom.target-unsupported#datagrid`) — use `Table`, which sorts and pages on every frontend (its client `filter:` is the six `walkBody` frontends, client-paged only — see the `Table` row). |
+| `DataGrid` | **React, Vue, Svelte, Angular, Feliz.** Interactive grid over the same `Column` children — multi-column sort, per-column filters, column-visibility toggles, client pagination, optional row selection. Backed by [TanStack Table](https://tanstack.com/table); see §9.1 below. Sort, filter and pagination all run over the `rows:` it was handed — the grid issues no server read of its own; the `QueryView` around it reads the whole list (§9.1). Using it on HEEx or Flutter is a permanent compile error (`loom.target-unsupported#datagrid`) — use `Table`, which sorts and pages on every frontend (its client `filter:` is the six `walkBody` frontends, client-paged only — see the `Table` row). |
 | `For { each: T[], empty?: markup, item => markup }` | List comprehension — emits the item lambda's markup once per element. TSX lowers to a keyed `.map` + `<Fragment>`, Vue to `<template v-for :key>`, Svelte to a keyed `{#each}`, Angular to an `@for (… ; track …)` block, Phoenix LiveView to a `for … do … end` block. A child primitive (nest inside a layout container — it isn't a standalone page body); the list key is the loop index. The optional `empty:` arm is rendered when the collection is empty — Svelte's native `{:else}`, a TSX `length === 0 ? … : .map(…)` ternary, a Vue `v-if` sibling `<template>`, Angular's `@for`/`@empty` block, a HEEx `Enum.empty?/1` guard. |
 | `QueryView { of:, loading:, error:, forbidden?:, empty:, data:, single?:, paged?: }` | 4-arm query-state branching (collection or single-record), with an optional `forbidden:` arm that takes a 403 in place of `error:` (React with `shadcn` only). The `data:` binding also exposes the paged envelope's page metadata — see §9.2. |
 
@@ -1169,13 +1169,15 @@ contract*.
   primitive is built on. `Table` is server-driven on HEEx and carries real sort
   + pagination, so Phoenix is not left degraded.
 
-> **Note — a `DataGrid` sorts, filters and pages the rows it was handed, on
-> every target.** It issues no server read of its own: `pageSize:` is a client
-> page size, and the sort/filter/pagination row models run over `rows:`. Over a
-> paged `.all` (the default shape), `rows` is one server window, so the grid's
-> interactions apply *within that window*. This is the same wrinkle
-> `loom.table-filter-server-paged` gates for `Table { filter: … }`; there is no
-> equivalent gate on `DataGrid` today.
+> **Note — a grid loads every row the caller may read, so a large list belongs
+> in a paged `Table`.** The grid sorts, filters and pages in the browser, over
+> the `rows:` it was handed. On React, a `QueryView` over an api's list read
+> (`SalesApi.listOrders()`) whose rows go to a `DataGrid` therefore reads every
+> page of the list, 500 rows a request, and shows the grid when the last page
+> has answered; a page that fails is the view's `error:`. A read that passes a
+> page (`listOrders(page: p, pageSize: 50)`) or a `paged: true` view asks for
+> that page, and the grid works within it. The frozen frontends hand the grid the
+> first page of the list.
 
 **Svelte and Feliz drive `@tanstack/table-core` directly rather than an adapter.**
 The official `@tanstack/svelte-table` peers on Svelte 3/4 — it predates runes —

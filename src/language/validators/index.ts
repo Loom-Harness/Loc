@@ -16,6 +16,7 @@ export {
   checkFactoryCreateFieldTypes,
   checkFileUploadBinding,
   checkRecordTypeCalls,
+  checkTableKeys,
   checkUnpagedTables,
 } from "./builder-call.js";
 export { checkBypassPlacement } from "./bypass-placement.js";

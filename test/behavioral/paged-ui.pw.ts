@@ -44,7 +44,8 @@ async function sortBy(
   await expect(rankAt(page, 0)).toHaveText(String(expectedFirstRank));
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, info) => {
+  if (info.title.startsWith("a grid")) return;
   await page.goto("/widgets");
   // The rows arrive from the network; everything below is meaningless until
   // the first window has rendered.
@@ -148,4 +149,37 @@ test("a built-in enum value compares, and a badge takes any color", async ({ pag
     ),
   );
   expect(green).not.toBe(plain);
+});
+
+test("a grid sorts, filters and pages every row, not the first page of the list", async ({
+  page,
+}) => {
+  await page.goto("/widget-grid");
+  const grid = page.getByTestId("widget-grid");
+  await expect(grid.locator("tbody tr")).toHaveCount(25);
+  await expect(page.getByTestId("grid-total")).toHaveText(String(TOTAL));
+  await expect(grid).toContainText(`Page 1 of ${TOTAL / 25}`);
+
+  // A numeric column sorts highest first: rank 999 is on the far side of the
+  // list from its first page, and rank 0 comes with the second click.
+  const rank = grid.locator("tbody tr").first().locator("td").nth(1);
+  const sort = grid.getByRole("button", { name: /^Rank/ });
+  await sort.click();
+  await expect(rank).toHaveText(String(TOTAL - 1));
+  await sort.click();
+  await expect(rank).toHaveText("0");
+
+  // One row, from the far end of the list.
+  await grid.locator("thead input").first().fill("w0500");
+  await expect(grid.locator("tbody tr")).toHaveCount(1);
+  await expect(rank).toHaveText("499");
+});
+
+test("a grid whose list fails on a later page says so, and shows no shorter table", async ({
+  page,
+}) => {
+  await page.route(/\/api\/widgets\?.*page=2&/, (r) => r.fulfill({ status: 500, body: "{}" }));
+  await page.goto("/widget-grid");
+  await expect(page.getByText("The list could not be read")).toBeVisible();
+  await expect(page.getByTestId("widget-grid")).toHaveCount(0);
 });

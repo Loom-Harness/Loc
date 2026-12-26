@@ -28,6 +28,7 @@ import type {
   StateFieldIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { FORM_OPERAND_KIND } from "../../util/api-forms.js";
 import { aggregateSegment } from "../../util/api-surface.js";
 import { apisServedBy } from "../../util/routed-handler.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
@@ -130,6 +131,18 @@ function pickerTargets(
   });
 }
 
+/** The aggregate reference of a form written on an operation of a served api
+ *  (`CreateForm { SalesApi.createOrder }`).  Such an operation is one of the
+ *  api's routes, hand-written or generated (`loom.api-call-unknown-operation`
+ *  refuses any other), so the form has its route. */
+function routedFormOf(e: ExprIR, servedApis: ReadonlySet<string>): ExprIR | undefined {
+  if (e.kind !== "call" || FORM_OPERAND_KIND[e.name] === undefined) return undefined;
+  const operand = e.args.find((_, i) => !e.argNames?.[i]);
+  if (operand?.kind !== "call" || operand.callKind !== "page-api-op") return undefined;
+  if (!servedApis.has(operand.pageApiOp.apiName)) return undefined;
+  return e.args[e.argNames?.indexOf("of") ?? -1];
+}
+
 interface ScannedBody {
   state: StateFieldIR[];
   derived: DerivedIR[];
@@ -163,6 +176,7 @@ export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnost
     // An unknown `targets:` is refused elsewhere; nothing to compare against.
     if (!target) continue;
     const served = new Set(d.contextNames);
+    const servedApis = new Set(apisServedBy(target, sys.apis).map((a) => a.name));
     // A form's aggregate is the served context's where another shares its name.
     const servedFirst = [...contexts].sort(
       (a, z) => Number(served.has(z.name)) - Number(served.has(a.name)),
@@ -182,12 +196,14 @@ export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnost
       // A hosted context whose derived surface no served api mounts: the
       // aggregate has a client here and no route on the backend.
       const unrouted = new Map<string, { subdomain: string; aggregates: Set<string> }>();
-      const note = (aggName: string, site: string): void => {
+      // `routed`: the reader names an operation a served api routes, so no
+      // derived route is missing.
+      const note = (aggName: string, site: string, routed = false): void => {
         const declared = owners.get(aggName) ?? [];
         // A served context's declaration is the one the client binds.
         const bound = declared.find((c) => served.has(c.ctx));
         if (bound) {
-          if (selfHosted || derivedSurfaceOf(target, sys, bound.ctx).mounted) return;
+          if (routed || selfHosted || derivedSurfaceOf(target, sys, bound.ctx).mounted) return;
           const u = unrouted.get(bound.ctx) ?? {
             subdomain: bound.subdomain,
             aggregates: new Set<string>(),
@@ -222,10 +238,13 @@ export function validateUiReadsServed(sys: DeclaredSystemIR, diags: LoomDiagnost
         }
       };
       const scan = (site: string, s: ScannedBody): void => {
+        const routedOf = new Set<ExprIR>();
         const visit = (e: ExprIR): void => {
           notePickers(e);
+          const of = routedFormOf(e, servedApis);
+          if (of) routedOf.add(of);
           if (e.kind === "ref") {
-            if (e.refKind === "unknown") note(e.name, site);
+            if (e.refKind === "unknown") note(e.name, site, routedOf.has(e));
             return;
           }
           if (
