@@ -432,6 +432,12 @@ export function bodyCreatesNeedCurrentUser(
   return found;
 }
 
+/** True for a `requires` enrichment put on an operation because of a masked
+ *  field (`src/ir/enrich/mask-gates.ts`): the write of one, or a lookup by one.
+ *  It is no gate the author chose for the operation. */
+export const fromMask = (s: { maskWriteOf?: string; maskLookup?: true }): boolean =>
+  s.maskWriteOf !== undefined || s.maskLookup === true;
+
 /** The `requires` predicates that decide whether a caller may issue `op` AT
  *  ALL — what a frontend mirrors to hide an action trigger.  A mask WRITE gate
  *  (`maskWriteOf`, `src/ir/enrich/mask-gates.ts`) decides only whether this
