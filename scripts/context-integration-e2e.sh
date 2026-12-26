@@ -10,7 +10,8 @@
 # prove the test compiles, not that it round-trips through the DB.
 #
 # The node leg also runs `gated.ddd`: a generated test acts through the gated functions,
-# as the user it names (D-GATED-WRITES).
+# as the user it names (D-GATED-WRITES).  It runs both fixtures on both persistence
+# adapters.
 #
 # Usage:   scripts/context-integration-e2e.sh <node|python|dotnet|java|elixir>
 # Env:     PG_HOST (default 127.0.0.1), PG_PORT (default 5432) — the Postgres the
@@ -41,23 +42,34 @@ case "$BACKEND" in
   node)
     npm install
     TEST_DATABASE_URL="$libpq_url" npx vitest run test/ordering.integration.test.ts
-    # `gated.ddd`: the tests run as their own user, through the gated functions.  Its own
-    # database, because both projects migrate the one they are given.
-    GATED="$(mktemp -d)/proj"
-    node "$REPO_ROOT/bin/cli.js" generate system "$(dirname "$FIXTURE")/gated.ddd" -o "$GATED"
-    cd "$GATED/api"
-    npm install
-    npx tsc --noEmit -p .
-    DATABASE_URL="$libpq_url" node -e '
-      const { Client } = require("pg");
-      (async () => {
-        const c = new Client({ connectionString: process.env.DATABASE_URL });
-        await c.connect();
-        await c.query("DROP DATABASE IF EXISTS gated");
-        await c.query("CREATE DATABASE gated");
-        await c.end();
-      })();'
-    TEST_DATABASE_URL="${libpq_url%/app}/gated" npx vitest run test/till.integration.test.ts
+    # `gated.ddd`: the tests run as their own user, through the gated functions.  Then both
+    # fixtures on MikroORM, whose connection, runner and transaction the emitted test
+    # spells apart.  Each project has its own database, because each migrates the one it
+    # is given.
+    node_suite() { # <fixture> <persistence> <context> <database>
+      local ddd proj
+      ddd="$(mktemp).ddd"
+      proj="$(mktemp -d)/proj"
+      sed "s/platform: node/platform: node { persistence: $2 }/" "$(dirname "$FIXTURE")/$1.ddd" > "$ddd"
+      node "$REPO_ROOT/bin/cli.js" generate system "$ddd" -o "$proj"
+      cd "$proj/api"
+      npm install
+      npx tsc --noEmit -p .
+      DATABASE_URL="$libpq_url" node -e '
+        const { Client } = require("pg");
+        const name = process.argv[1];
+        (async () => {
+          const c = new Client({ connectionString: process.env.DATABASE_URL });
+          await c.connect();
+          await c.query(`DROP DATABASE IF EXISTS ${name}`);
+          await c.query(`CREATE DATABASE ${name}`);
+          await c.end();
+        })();' "$4"
+      TEST_DATABASE_URL="${libpq_url%/app}/$4" npx vitest run "test/$3.integration.test.ts"
+    }
+    node_suite gated drizzle till gated
+    node_suite gated mikroorm till gated_mikro
+    node_suite shop mikroorm ordering shop_mikro
     ;;
   python)
     uv sync

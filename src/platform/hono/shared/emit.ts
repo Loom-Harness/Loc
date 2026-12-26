@@ -2462,9 +2462,8 @@ export function generateTypeScriptForContexts(
         out.get(NODE_FILES.workflows) ?? "",
       ),
       // The project's own runner whenever it ships one (see `hasMigrations`).
-      ...(!usingMikro && (system.migrations?.length ?? 0) > 0
-        ? { migrator: NODE_MODULES.migrate }
-        : {}),
+      ...((system.migrations?.length ?? 0) > 0 ? { migrator: NODE_MODULES.migrate } : {}),
+      persistence: usingMikro ? "mikroorm" : "drizzle",
       // The auth layer is emitted below under the same condition.
       ...(authRequired && system.sys.user ? { user: testPrincipalShape(system.sys) } : {}),
     });
