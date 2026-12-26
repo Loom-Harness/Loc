@@ -21,7 +21,7 @@ import {
 import { orglessEventNames } from "../../../../ir/plan/event-org.js";
 import { bodyIsolation } from "../../../../ir/plan/index.js";
 import type { SystemTables } from "../../../../ir/plan/system-tables.js";
-import type { BoundedContextIR, ExprIR, SystemIR } from "../../../../ir/types/loom-ir.js";
+import type { BoundedContextIR, ExprIR, SystemIR, TypeIR } from "../../../../ir/types/loom-ir.js";
 import { walkExprDeep } from "../../../../ir/util/walk.js";
 import {
   OUTBOX_PURGE_INTERVAL_SECONDS,
@@ -137,6 +137,27 @@ function outboxPurgeStep(del: string): string[] {
   ];
 }
 
+/** Whether a durable event can hold a number that is not finite: a `decimal` or a
+ *  `money`, on its own or in a list or value object. */
+function durableEventsHoldFractions(
+  durable: ReadonlySet<string>,
+  contexts: readonly BoundedContextIR[],
+): boolean {
+  const valueObjects = contexts.flatMap((c) => c.valueObjects);
+  const entered = new Set<string>();
+  const holds = (t: TypeIR): boolean => {
+    if (t.kind === "optional") return holds(t.inner);
+    if (t.kind === "array") return holds(t.element);
+    if (t.kind === "primitive") return t.name === "decimal" || t.name === "money";
+    if (t.kind !== "valueobject" || entered.has(t.name)) return false;
+    entered.add(t.name);
+    return valueObjects.some((v) => v.name === t.name && v.fields.some((f) => holds(f.type)));
+  };
+  return contexts.some((c) =>
+    c.events.some((e) => durable.has(e.name) && e.fields.some((f) => holds(f.type))),
+  );
+}
+
 /** Transactional-outbox tier (docs/channels.md): events carried
  *  by a channel with `retention: log | work` are recorded in `_outbox`
  *  (same control-flow point the inline dispatch sat at) instead of being
@@ -174,9 +195,12 @@ export function emitOutboxMachinery(
     shared.length === 0
       ? raised
       : `(${JSON.stringify(shared)}.includes(event.type) ? ${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(${raised}) : ${raised})`;
+  // Checked while the write is open, so the caller of an event that cannot be
+  // stored is refused.
+  const event = durableEventsHoldFractions(durable, contexts) ? `${T.storable}(event)` : "event";
   const captured = carriesOrigin
-    ? `{ ...event, ${DELIVERY_ENVELOPE.originKey}: ${originOf} }`
-    : "event";
+    ? `{ ...${event}, ${DELIVERY_ENVELOPE.originKey}: ${originOf} }`
+    : event;
   // The relay's delivery of one drained row: the origin is split back off the
   // payload and the dispatch runs inside its system principal's frame.
   const redeliver = (indent: string): string[] =>
@@ -225,7 +249,7 @@ export function emitOutboxMachinery(
     out.push(...emitMikroOutboxMachinery(captured, redeliver, settles));
     return out;
   }
-  out.push(...emitDeliveryTable(delivery, carriesOrigin, originOf));
+  out.push(...emitDeliveryTable(delivery, carriesOrigin, event, originOf));
   out.push(``);
   out.push(`export function createOutboxDispatcher(`);
   out.push(`  db: ${TT.NodePgDatabase}<typeof ${TT.schema}>,`);
@@ -273,6 +297,8 @@ export function emitOutboxMachinery(
 function emitDeliveryTable(
   delivery: ReadonlyMap<string, readonly DeliveryRow[]>,
   carriesOrigin: boolean,
+  /** The event as the outbox stores it. */
+  stored: string,
   /** The expression reading a captured event's origin. */
   originOf = `${T.currentEventOrigin}()`,
 ): string[] {
@@ -310,9 +336,9 @@ function emitDeliveryTable(
   out.push(`  const messageId = ${T.randomUUID}();`);
   if (carriesOrigin) {
     out.push(`  const origin = ${originOf};`);
-    out.push(`  const payload = { ...event, ${DELIVERY_ENVELOPE.originKey}: origin };`);
+    out.push(`  const payload = { ...${stored}, ${DELIVERY_ENVELOPE.originKey}: origin };`);
   } else {
-    out.push(`  const payload = event;`);
+    out.push(`  const payload = ${stored};`);
   }
   out.push(`  return (DELIVERY_TARGETS[event.type] ?? []).map((t) => {`);
   out.push(`    const key = t.key?.(event);`);

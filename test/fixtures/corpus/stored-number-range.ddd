@@ -5,13 +5,15 @@
 //   - decimal: not finite — a division by zero is `Infinity`, `-Infinity` or
 //     `NaN`, each of which Postgres would store without an error.
 //
-// Each way a computed number reaches a row is asked once: an operation, a
+// Each way a computed number is stored is asked once: an operation, a
 // command handler, a workflow's own state, a folded projection's column, a
-// document-stored aggregate and an event of an event log.  A fold runs after the event is stored, so its refusal is not the caller's: the
+// document-stored aggregate, an event of an event log and one that is delivered.  A fold runs after the event is stored, so its refusal is not the caller's: the
 // request answers, and the projection keeps its last good row.
 system StoredNumberRange {
   subdomain Pay {
     context Payroll has handlers {
+      event Passed { employee: Employee id, by: decimal }
+      channel Passes { carries: Passed  delivery: queue  retention: log }
       event Rated { employee: Employee id, by: decimal, amount: money, bonus: decimal? }
       aggregate Employee is optimisticallyConcurrent {
         salary: money
@@ -24,6 +26,9 @@ system StoredNumberRange {
         operation split(by: decimal) { rate := rate / by }
         operation reach(by: decimal) { peak := rate / by }
         operation keep(by: decimal) { rates += rate / by }
+        operation pass(by: decimal) {
+          emit Passed { employee: this.id, by: rate / by }
+        }
         operation report(by: decimal, amount: money, bonus: decimal?) {
           emit Rated { employee: this.id, by: by, amount: amount, bonus: bonus }
         }
@@ -109,6 +114,10 @@ system StoredNumberRange {
     expect(PayApi.splitEmployee(id: none.id, by: 0)).toThrow(422)
     expect(PayApi.getEmployeeById(id: none.id).rate).toBe(0)
     expect(PayApi.listEmployees().total).toBe(3)
+    // An event that carries one is refused with its call, and is not stored.
+    expect(PayApi.passEmployee(id: e.id, by: 0)).toThrow(422)
+    expect(PayApi.passEmployee(id: none.id, by: 0)).toThrow(422)
+    PayApi.passEmployee(id: e.id, by: 2)
   }
 
   test e2e "a document and an event log refuse it too" against d {

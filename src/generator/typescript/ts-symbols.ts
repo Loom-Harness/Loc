@@ -182,6 +182,7 @@ const TS_SYM = {
   storedMoney: tsNamed(NODE_MODULES.storedNumbers, "storedMoney"),
   storedDecimal: tsNamed(NODE_MODULES.storedNumbers, "storedDecimal"),
   finite: tsNamed(NODE_MODULES.storedNumbers, "finite"),
+  storable: tsNamed(NODE_MODULES.storedNumbers, "storable"),
   AggregateNotFoundError: tsNamed(NODE_MODULES.errors, "AggregateNotFoundError"),
   ConcurrencyError: tsNamed(NODE_MODULES.errors, "ConcurrencyError"),
   SavePreconditionError: tsNamed(NODE_MODULES.errors, "SavePreconditionError"),
