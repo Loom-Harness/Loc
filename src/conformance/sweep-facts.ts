@@ -557,7 +557,9 @@ function requiresOf(
   stmts: readonly { readonly kind: string; readonly expr?: unknown; readonly maskOf?: unknown }[],
 ): ExprIR[] {
   return stmts.flatMap((s) =>
-    s.kind === "requires" && !("maskWriteOf" in s) && !("maskLookup" in s) ? [s.expr as ExprIR] : [],
+    s.kind === "requires" && !("maskWriteOf" in s) && !("maskLookup" in s)
+      ? [s.expr as ExprIR]
+      : [],
   );
 }
 
