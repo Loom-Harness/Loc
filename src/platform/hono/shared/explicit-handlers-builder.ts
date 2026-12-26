@@ -41,7 +41,6 @@
 // a loose schema.
 // ---------------------------------------------------------------------------
 
-import { readsLocalName } from "../../../generator/_imports/symbol.js";
 import {
   declareLocals,
   type TsDeclaration,
@@ -55,7 +54,7 @@ import {
   dispatchModule,
   NODE_MODULES,
 } from "../../../generator/typescript/layout.js";
-import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { T } from "../../../generator/typescript/ts-symbols.js";
 import type { HatchHost } from "../../../ir/plan/handler-hatch.js";
 import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
@@ -102,9 +101,6 @@ export function buildExplicitRoutesFile(
   api: Pick<ApiIR, "name" | "routeStatuses">,
   routes: readonly RouteIR[],
   contexts: readonly EnrichedBoundedContextIR[],
-  /** `persistence: mikroorm` — the router's `db` is an `EntityManager`, whose
-   *  transaction seam is `transactional`, not drizzle's `transaction`. */
-  usingMikro = false,
   /** The hosting deployable: the hand-written handler's plan reads it to
    *  decide whether the caller is on `ctx`. */
   hatchHost: HatchHost | undefined = undefined,
@@ -115,6 +111,8 @@ export function buildExplicitRoutesFile(
   /** Each record a send or a route dispatches (`<context>.<record>`), the
    *  workflow starts' among them. */
   sentRecords: ReadonlyMap<string, SentRecord> = new Map(),
+  /** The database of a context, on a deployable with several. */
+  databaseOf: (context: string) => string | undefined = () => undefined,
 ): string | undefined {
   const byName = new Map(contexts.map((c) => [c.name, c] as const));
   const routeBlocks: string[][] = [];
@@ -157,7 +155,6 @@ export function buildExplicitRoutesFile(
         r,
         h,
         ctx,
-        usingMikro,
         [],
         hatchHost,
         cacheHost,
@@ -172,6 +169,7 @@ export function buildExplicitRoutesFile(
             }
           : undefined,
         sentRecords,
+        databaseOf(ctx.name),
       ),
     );
   }
@@ -179,17 +177,7 @@ export function buildExplicitRoutesFile(
 
   const fn = `${DOMAIN_NAMES.ts.stem(api.name)}Routes`;
   const body: string[] = [];
-  // Signature — the route bodies reference `db`/`events`; underscore either if
-  // the emitted body never does (keeps the generated-code lint clean).
-  const routesText = routeBlocks.flat().join("\n");
-  const usesDb = readsLocalName(routesText, "db");
-  const usesEvents = readsLocalName(routesText, "events");
-  body.push(`export function ${fn}(`);
-  body.push(
-    `  ${usesDb ? "db" : "_db"}: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`},`,
-  );
-  body.push(`  ${usesEvents ? "events" : "_events"}: ${TT.DomainEventDispatcher},`);
-  body.push(`): ${T.OpenAPIHono} {`);
+  body.push(`export function ${fn}(): ${T.OpenAPIHono} {`);
   body.push(`  const app = ${T.newApp}();`);
   body.push("");
   for (const block of routeBlocks) {

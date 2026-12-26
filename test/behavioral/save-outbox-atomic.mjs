@@ -1,6 +1,7 @@
 // A document and an embedded save with a durable event, on the generated code
 // against PGlite: when the outbox record cannot be written, the row is not
-// written either.
+// written either.  The same holds for an event a handler raises itself, in a generated
+// body and in a hand-written one.
 //
 //   node save-outbox-atomic.mjs        (from test/behavioral, after `npm ci`)
 //
@@ -68,6 +69,17 @@ export async function run() {
       const owed = (await count("__outbox")).filter((r) => JSON.stringify(r).includes(created.body.id));
       check(\`\${table}: the row and its outbox record are written together\`, ok.status < 300 && written !== before && owed.length > 0, { status: ok.status, written, owed: owed.length });
     }
+    for (const route of ["/api/stocked", "/api/imported"]) {
+      const before = JSON.stringify(await count("carts"));
+      await pglite.exec(\`alter table "\${outboxSchema}".__outbox rename to outbox_away\`);
+      const failed = await post(route);
+      await pglite.exec(\`alter table "\${outboxSchema}".outbox_away rename to __outbox\`);
+      const after = JSON.stringify(await count("carts"));
+      check(\`\${route}: a handler whose own event cannot be recorded stores nothing\`, failed.status === 500 && after === before, { status: failed.status, before, after });
+      const ok = await post(route);
+      const owed = (await count("__outbox")).filter((r) => JSON.stringify(r).includes(ok.body.id ?? ok.body));
+      check(\`\${route}: the row and the handler's event are written together\`, ok.status < 300 && owed.length > 0, { ok, owed: owed.length });
+    }
   } finally {
     await booted?.stop();
     await pglite.close();
@@ -83,6 +95,20 @@ export async function runSaveOutboxChecks() {
   mkdirSync(workDir, { recursive: true });
   try {
     const src = join(HERE, "save-outbox-atomic.ddd");
+    mkdirSync(join(genDir, "d", "shopping"), { recursive: true });
+    writeFileSync(
+      join(genDir, "d", "shopping", "imported-handler-impl.ts"),
+      `import { newCart } from "./cart.gates";
+import type { ImportedCtx, ImportedResult } from "./imported-handler-contract";
+
+export async function importedImpl(_request: object, ctx: ImportedCtx): Promise<ImportedResult> {
+  const cart = await newCart(ctx.work, {});
+  await ctx.repositories.carts.insert(cart);
+  ctx.emit({ type: "CartTouched", cart: cart.id });
+  return cart.id;
+}
+`,
+    );
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const deplDir = join(genDir, "d");
     const entry = join(workDir, "entry.mts");

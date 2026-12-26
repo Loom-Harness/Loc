@@ -166,6 +166,12 @@ export function bodyIsolation(
   }
 }
 
+/** Whether a handler names its level itself (`isolation(…)`).  One it only has from its
+ *  data source is a default: sent from an open transaction, the handler runs at that
+ *  one's level. */
+export const namesIsolation = (h: CommandHandlerIR | QueryHandlerIR): boolean =>
+  "isolation" in h && h.isolation !== undefined;
+
 /** The level a `transactional` workflow pins on every transaction it opens. */
 function workflowLevel(
   wf: WorkflowIR,

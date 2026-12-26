@@ -123,8 +123,14 @@ export function guardsOf(body: Body, calls: NodeCalls): Guard[] {
 const UNLESS_REACTION = 'work.caller.kind !== "reaction"';
 
 /** What a closure run as someone else calls whom it runs for
- *  (`runAsPrincipal(…, async (currentUser) => …)`). */
+ *  (`runAsPrincipal(…, async (currentUser) => …)`, which a workflow's body calls). */
 const ACTS_AS = /^(?:currentUser|caller)$/;
+/** The two blocks that hand their body the `work` of another caller.  A transaction
+ *  hands one on for the same caller. */
+const SWITCHES = /^(?:inTenant|asPrincipal)$/;
+const forAnother = (fn: ts.SignatureDeclaration): boolean =>
+  fn.parameters.some((p) => ACTS_AS.test(p.name.getText())) ||
+  (ts.isCallExpression(fn.parent) && SWITCHES.test(fn.parent.expression.getText()));
 
 /** The guards every path to `at` has passed: above it, in a block around it. */
 function guardsAbove(body: Body, at: ts.Node, calls: NodeCalls): Guard[] {
@@ -132,12 +138,7 @@ function guardsAbove(body: Body, at: ts.Node, calls: NodeCalls): Guard[] {
   for (let n = at; n !== body.node.parent; n = n.parent) {
     around.add(n);
     // Another caller acts from here on: a guard outside judged someone else.
-    if (
-      n !== body.node &&
-      isFunction(n) &&
-      n.parameters.some((p) => ACTS_AS.test(p.name.getText()))
-    )
-      break;
+    if (n !== body.node && isFunction(n) && forAnother(n)) break;
   }
   return guardsOf(body, calls).filter((g) => {
     if (g.at.end > at.getStart()) return false;

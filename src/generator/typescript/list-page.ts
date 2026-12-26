@@ -48,7 +48,7 @@ export function storePageLines(p: StoredPage, usingMikro: boolean): string[] {
     const orderBy = p.order.map((c) => `${c}: "asc"`).join(", ");
     return [
       head,
-      `      const [rows, total] = await conn.fork({ keepTransactionContext: true }).findAndCount(${p.source}, ${p.where ?? "{}"}, { orderBy: { ${orderBy} }, limit: pageSize, offset: ${offset} });`,
+      `      const [rows, total] = await conn.findAndCount(${p.source}, ${p.where ?? "{}"}, { orderBy: { ${orderBy} }, limit: pageSize, offset: ${offset} });`,
       `      return { rows: ${p.rows}, total };`,
       "    },",
     ];

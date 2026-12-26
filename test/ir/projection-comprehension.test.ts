@@ -320,13 +320,14 @@ describe("projection comprehension — validation gates", () => {
 describe("projection comprehension — Hono emission", () => {
   it("emits a `/projections/<name>` route reading through the synthesised repo find + join map", async () => {
     const files = await generateSystemFiles(SYS("node"));
-    const qp = dotnetFile(files, "host/query-projections.ts");
+    const qp = dotnetFile(files, "host/query-projections.store.ts");
     expect(qp, "query-projections file emitted").toBeDefined();
     // The route is the written one, over the projection's paged reader.
     const http = dotnetFile(files, "/a/routes.ts");
     expect(http).toContain(`path: "/projections/orders_view"`);
     expect(http).toContain("await readQueryOrdersViewPage(");
-    expect(qp).toContain(`const OrdersViewResponse = z.array(OrdersViewRow)`);
+    const answer = dotnetFile(files, "host/query-projections.ts");
+    expect(answer).toContain(`const OrdersViewResponse = z.array(OrdersViewRow)`);
     // Sources rows via the synthesised repo find (repository-builder.ts).
     expect(qp).toContain("const rows = await repo.ordersView();");
     // `join Customer as c on o.customerId` → batched by-id load…
@@ -338,11 +339,11 @@ describe("projection comprehension — Hono emission", () => {
     // an absent join target fills the field with null instead of throwing.
     expect(qp).toContain("ordersViewWire(r, customerById.get(r.customerId as string))");
     const wire = dotnetFile(files, "host/query-projections.wire.ts");
-    expect(wire).toContain("customer: Customer | undefined,");
+    expect(wire).toContain("customer: ReadOnlyCustomer | undefined,");
     expect(wire).toContain("customerName: customer === undefined ? null : customer.name");
     // The synthesised find lands on the Order repository.
     const repo = dotnetFile(files, "/order.repository.ts");
-    expect(repo).toContain("async ordersView(): Promise<StoredOrder[]>");
+    expect(repo).toContain("async ordersView(): Promise<LoadedOrder[]>");
   });
 
   it("emits the Python twin — synthesised find + join map + alias select", async () => {

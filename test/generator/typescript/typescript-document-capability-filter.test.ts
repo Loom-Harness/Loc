@@ -41,7 +41,7 @@ async function repo(): Promise<string> {
 describe("node document capability filter (DEBT-02 slice 1)", () => {
   it("filters findManyByIds by the capability predicate", async () => {
     expect(await repo()).toContain(
-      "rows.map((row) => cartFromDoc(row.data as CartDoc, row.rowVersion)).filter((x) => (!x.isDeleted));",
+      "rows.map((row) => cartFromDoc(this.#work, row.data as CartDoc, row.rowVersion)).filter((x) => (!x.isDeleted));",
     );
   });
 
@@ -50,7 +50,7 @@ describe("node document capability filter (DEBT-02 slice 1)", () => {
     const files = await generateSystemFiles(noFilter);
     const key = [...files.keys()].find((k) => /shop\/cart\.repository\.ts$/.test(k))!;
     const r = files.get(key!)!;
-    expect(r).toContain("return cartFromDoc(row.data as CartDoc, row.rowVersion);");
+    expect(r).toContain("return cartFromDoc(this.#work, row.data as CartDoc, row.rowVersion);");
     expect(r).not.toContain("const rec =");
   });
 });
@@ -59,7 +59,7 @@ describe("node document capability filter (DEBT-02 slice 1)", () => {
 // DEBT-02 Slice B — a PRINCIPAL-referencing capability filter
 // (`filter this.tenantId == currentUser.tenantId`) on a `shape: document`
 // node aggregate.  The principal can't be a static predicate, so each in-app
-// document read binds `const currentUser = userOf(this.work.caller);` (fail-closed
+// document read binds `const currentUser = userOf(this.#work.caller);` (fail-closed
 // — throws when unauthenticated) and AND-s the principal predicate over the
 // rehydrated aggregate.  Requires `auth: required` + a system `user {}` block.
 // ---------------------------------------------------------------------------
@@ -104,21 +104,23 @@ describe("node document principal capability filter (DEBT-02 Slice B)", () => {
 
   it("binds the fail-closed principal in findById and gates the rehydrated aggregate", async () => {
     const r = await principalRepo();
-    expect(r).toContain("const currentUser = userOf(this.work.caller);");
-    expect(r).toContain("const rec = orderFromDoc(row.data as OrderDoc, row.rowVersion);");
+    expect(r).toContain("const currentUser = userOf(this.#work.caller);");
+    expect(r).toContain(
+      "const rec = orderFromDoc(this.#work, row.data as OrderDoc, row.rowVersion);",
+    );
     expect(r).toContain("if (!((rec.tenantId === currentUser.tenantId))) return null;");
   });
 
   it("binds the principal in findManyByIds and AND-s the in-app predicate", async () => {
     expect(await principalRepo()).toContain(
-      "rows.map((row) => orderFromDoc(row.data as OrderDoc, row.rowVersion)).filter((x) => (x.tenantId === currentUser.tenantId));",
+      "rows.map((row) => orderFromDoc(this.#work, row.data as OrderDoc, row.rowVersion)).filter((x) => (x.tenantId === currentUser.tenantId));",
     );
   });
 
   it("narrows the synthesized findAll by the principal predicate", async () => {
     const r = await principalRepo();
     expect(r).toContain(
-      "const all = rows.map((row) => orderFromDoc(row.data as OrderDoc, row.rowVersion));",
+      "const all = rows.map((row) => orderFromDoc(this.#work, row.data as OrderDoc, row.rowVersion));",
     );
     expect(r).toContain("all.filter((x) => (x.tenantId === currentUser.tenantId))");
   });
@@ -130,7 +132,7 @@ describe("node document principal capability filter (DEBT-02 Slice B)", () => {
     const start = r.indexOf("async findOrdersByCode(");
     expect(start).toBeGreaterThanOrEqual(0);
     const body = r.slice(start, r.indexOf("\n  async ", start + 1));
-    expect(body).toContain("const currentUser = userOf(this.work.caller);");
+    expect(body).toContain("const currentUser = userOf(this.#work.caller);");
     expect(body).toMatch(/x\.tenantId === currentUser\.tenantId[\s\S]*x\.code === c/);
   });
 });

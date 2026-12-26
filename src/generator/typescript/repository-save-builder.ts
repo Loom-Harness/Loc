@@ -67,7 +67,7 @@ import { DB, T } from "./ts-symbols.js";
 const N = DOMAIN_NAMES.ts;
 
 /** Who the rows of a save are stamped with. */
-export const STAMP = `${T.stampedBy}(this.work.caller)`;
+export const STAMP = `${T.stampedBy}(this.#work.caller)`;
 
 /** The rows each value-object collection of `owner` (the aggregate root or an
  *  entity part) writes to its child table: per collection, the list local, the
@@ -453,7 +453,7 @@ function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: s
   const onCreate = observesAt(agg, "create");
   const onUpdate = observesAt(agg, "update");
   if (!onCreate && !onUpdate) return { before: [], inTx: [] };
-  const principal = `${T.userOf}(this.work.caller)`;
+  const principal = `${T.userOf}(this.#work.caller)`;
   const create = observerStep(agg, "create", "aggregate", PERSISTED_NAME, principal);
   const update = observerStep(agg, "update", "aggregate", PERSISTED_NAME, principal);
   const call =
@@ -703,7 +703,7 @@ function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
     saveOpening(agg, ctx, "", false),
     `    const effect = aggregate.pullRuntimeEffect();`,
     `    const where = ${where};`,
-    `    await this.work.run(async (handle) => {`,
+    `    await this.#work.run(async (handle) => {`,
     `      const tx = ${T.sqlOf}<${DB}>(handle);`,
     arms.join("").replace(/^/gm, "  "),
     `    });`,

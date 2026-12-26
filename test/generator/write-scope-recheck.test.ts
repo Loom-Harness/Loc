@@ -166,7 +166,7 @@ function guardsBefore(text: string, guard: string, mutation: string): boolean {
 describe("node (Hono)", () => {
   it("a command handler re-checks inside a transaction", async () => {
     const h = await fileEnding("node", "books-api/routes.ts");
-    expect(h).toContain("await db.transaction(async (tx) => {");
+    expect(h).toContain("await work.transaction(async (work) => {");
     guardsBefore(h, "await ledgers.getById(l.id);", "await touchLedger(work, l");
   });
 });

@@ -123,18 +123,12 @@ export function renderIdempotencyStore(
 }
 
 /** `host/idempotency.ts`: the middleware that answers a repeated request. */
-export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): string {
-  // The call that opens a transaction, and a savepoint inside one.
-  const tx = persistence === "mikroorm" ? "transactional" : "transaction";
-  const levelType =
-    persistence === "mikroorm"
-      ? refType(tsNamed("@mikro-orm/postgresql", "IsolationLevel"))
-      : '"read uncommitted" | "read committed" | "repeatable read" | "serializable"';
-  const levelOption = `level === undefined ? undefined : { isolationLevel: level as ${levelType} }`;
+export function renderIdempotencyModule(
+  /** The deployable keeps state in several databases: the keys are in the first. */
+  several: boolean,
+): string {
   const store = (name: string): string => ref(tsNamed(NODE_MODULES.store, name));
   const methods = ["POST", "PUT", "PATCH", "DELETE"].filter(idempotentMethod);
-  const dbType =
-    persistence === "mikroorm" ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
   return [
     `// The request-key store: a request that carries an \`${EFFECT_KEY_HEADER}\``,
     `// header answers exactly once.  A repeat of the same request replays the first`,
@@ -159,7 +153,7 @@ export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): st
     `  return answerProblem(c, status, frameworkProblemFields(status, detail));`,
     `}`,
     ``,
-    `export function idempotencyKeys(db: ${dbType}, request: ${refType(tsNamed(NODE_MODULES.requestTransaction, "RequestTransaction"))}) {`,
+    `export function idempotencyKeys(db: ${refType(tsNamed(NODE_MODULES.store, "Db"))}) {`,
     `  const keys = ${ref(tsNamed(NODE_MODULES.idempotencyStore, "openRequestKeys"))}(db, ${store("systemScope")}("request keys"));`,
     `  let purgeAt = 0;`,
     `  return createMiddleware(async (c, next) => {`,
@@ -189,39 +183,39 @@ export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): st
     `    // Thrown to roll the request's transaction back.`,
     `    const undo = new Error("request rolled back");`,
     `    let takenOver = false;`,
-    `    let flush = async (): Promise<void> => {};`,
+    `    const outer = ${T.requestWork}(c)${several ? `.on(${T.DATABASES}[0].name)` : ""};`,
     `    // The level the route declares: the request's transaction runs at it, as the`,
     `    // handler's own would have.`,
-    `    const level = ${ref(tsNamed(NODE_MODULES.requestTransaction, "declaredIsolation"))}(matchedRoutes(c).map((r) => findTargetHandler(r.handler)));`,
+    `    const level = ${ref(tsNamed(NODE_MODULES.routeIsolation, "declaredIsolation"))}(matchedRoutes(c).map((r) => findTargetHandler(r.handler)));`,
     `    // A renewal that fails is retried by the next one.  A request whose snapshot`,
     `    // is fixed does not renew: the row it answers on would have changed under it.`,
     `    const renewal = level === "repeatable read" || level === "serializable"`,
     `      ? undefined`,
     `      : setInterval(() => void keys.renew(scope, key, token).catch(() => undefined), ${IDEMPOTENCY_RENEW_MS});`,
     `    try {`,
-    `      await db.${tx}(async (tx) => {`,
+    `      await outer.transaction(async (work) => {`,
     `        let ran = false;`,
     `        try {`,
     `          // A savepoint: a route that answers 4xx after a failed statement leaves`,
     `          // only it unusable, and the answer is still stored.`,
-    `          await tx.${tx}(async (savepoint) => {`,
-    `            ({ flush } = await request.run(savepoint, async () => {`,
-    `              await next();`,
-    `              ran = true;`,
-    `            }, level));`,
+    `          await work.transaction(async (work) => {`,
+    `            ${T.holdWork}(c, work);`,
+    `            await next();`,
+    `            ran = true;`,
     `          });`,
     `        } catch (err) {`,
-    `          if (!ran) throw err;`,
-    `          flush = async () => {};`,
+    `          // An answer that says it is done may not stand for work that was undone.`,
+    `          if (!ran || c.res.status < 400) throw err;`,
+    `        } finally {`,
+    `          ${T.holdWork}(c, outer);`,
     `        }`,
     `        const res = c.res;`,
     `        if (res.status >= 500) throw undo;`,
     `        const body = res.body === null ? null : await res.clone().text();`,
     `        const contentType = res.headers.get("content-type");`,
-    `        const own = ${ref(tsNamed(NODE_MODULES.idempotencyStore, "openRequestKeys"))}(tx, ${store("systemScope")}("request keys"));`,
-    `        takenOver = !(await own.answer(scope, key, token, res.status, contentType, body));`,
+    `        takenOver = !(await work.run((db) => ${ref(tsNamed(NODE_MODULES.idempotencyStore, "openRequestKeys"))}(db, ${store("systemScope")}("request keys")).answer(scope, key, token, res.status, contentType, body)));`,
     `        if (takenOver) throw undo;`,
-    `      }, ${levelOption});`,
+    `      }, level);`,
     `    } catch (err) {`,
     `      await keys.release(scope, key, token);`,
     `      if (err !== undo) throw err;`,
@@ -230,8 +224,6 @@ export function renderIdempotencyModule(persistence: "drizzle" | "mikroorm"): st
     `    } finally {`,
     `      clearInterval(renewal);`,
     `    }`,
-    `    // Events raised by the request go out once it has committed.`,
-    `    await flush();`,
     `  });`,
     `}`,
     ``,

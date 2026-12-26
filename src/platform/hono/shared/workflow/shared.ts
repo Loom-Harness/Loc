@@ -5,41 +5,32 @@ import { tsNamed } from "../../../../generator/_imports/ts.js";
 import type { LogEventKey } from "../../../../generator/_obs/log-events.js";
 import { renderHonoStoreLogCall } from "../../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME, tsRepoHandle } from "../../../../generator/_symbols/plan.js";
-import { authModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
+import { NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { rowsOf, type TsRenderContext } from "../../../../generator/typescript/render-expr.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import type { ListenerOrderKey } from "../../../../ir/plan/delivery.js";
-import { bodyCallGatesUseCurrentUser } from "../../../../ir/plan/gate-ladder.js";
 import {
   reposNeeded,
-  type SendIR,
-  sendPrincipal,
   sendsIn,
   serviceOpReadRepos,
   serviceReadRepos,
   withReadRepoRepos,
-  workflowNeedsCurrentUser,
 } from "../../../../ir/plan/index.js";
 import { queryMethodName } from "../../../../ir/plan/query-method.js";
 import { INSTANCE_NO_TENANT, workflowInstanceRowScope } from "../../../../ir/plan/route-scope.js";
 import { namesBound } from "../../../../ir/plan/workflow-names.js";
-import type { StartAnswer, WorkflowStart } from "../../../../ir/plan/workflow-start.js";
-import {
-  type BoundedContextIR,
-  type ExprIR,
-  exprUsesCurrentUser,
-  type IsolationLevel,
-  type SystemIR,
-  type WorkflowIR,
-  type WorkflowStmtIR,
+import type { StartAnswer } from "../../../../ir/plan/workflow-start.js";
+import type {
+  BoundedContextIR,
+  ExprIR,
+  SystemIR,
+  WorkflowIR,
+  WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
-import { bodyCreatesNeedCurrentUser } from "../../../../ir/util/op-gates.js";
-import { reactorNeedsPrincipal } from "../../../../ir/util/system-principal.js";
-import { facadeCreate } from "../../../../ir/util/workflow-own-state.js";
 import { noticeType } from "../../../../util/read-model-notice.js";
-import { pgIsolationLevel } from "../command-entry.js";
-import type { SendRendering, SendScope, SentRecord } from "../workflow-send-builder.js";
+import { raiseCollected, WORK } from "../body-frame.js";
+import type { SendRendering, SentRecord } from "../workflow-send-builder.js";
 
 /** A log line through the request's store, its accessor imported by use. */
 export const storeLog = (event: LogEventKey, fields: string): string =>
@@ -56,40 +47,21 @@ function hasSend(statements: readonly WorkflowStmtIR[]): boolean {
   return sendsIn(statements).length > 0;
 }
 
-/** True when a body sends a record whose dispatch takes the caller's user. */
-export function sendsNeedUser(
-  statements: readonly WorkflowStmtIR[],
-  records: ReadonlyMap<string, SentRecord>,
-): boolean {
-  return sendsIn(statements).some((s: SendIR) => records.get(`${s.context}.${s.record}`)?.usesUser);
-}
-
-/** The send rendering of one body: the scope its sends run on, or `undefined`
+/** The send rendering of one body: `undefined`
  *  when it sends nothing. */
 export function bodySends(
   statements: readonly WorkflowStmtIR[],
-  scope: SendScope,
   records: ReadonlyMap<string, SentRecord>,
   database?: string,
   answered?: SendRendering["answered"],
 ): SendRendering | undefined {
   return hasSend(statements)
     ? {
-        body: scope,
         records,
         ...(database === undefined ? {} : { database }),
         ...(answered ? { answered } : {}),
       }
     : undefined;
-}
-
-/** The principal a sent command's gate is checked against: the caller's user
- *  for a body a command starts, the system principal for a reaction
- *  (`sendPrincipal`).  Spelled as the `currentUser` binding of that body. */
-export function principalBinding(body: { reaction: boolean }, indent: string): string {
-  return sendPrincipal(body) === "system"
-    ? `${indent}const currentUser = ${T.systemPrincipal}();`
-    : `${indent}const currentUser = (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`;
 }
 
 /** How a start's body renders as its record's `dispatch<Record>`. */
@@ -100,66 +72,25 @@ export interface StartDispatch {
   /** The create's parameter when it takes the record whole (`create(cmd: X)`);
    *  absent when its parameters are the record's fields. */
   readonly whole?: string;
-  readonly usesUser: boolean;
   readonly answer: StartAnswer;
-}
-
-/** Whether a start's `dispatch<Record>` takes the caller's user: its body
- *  reads one, or sends a record whose dispatch does. */
-export function startUsesUser(
-  start: WorkflowStart,
-  ctx: BoundedContextIR,
-  records: ReadonlyMap<string, SentRecord>,
-): boolean {
-  const wf = start.body;
-  return (
-    limitReadsUser(wf) ||
-    workflowNeedsCurrentUser(wf, ctx) ||
-    bodyCallGatesUseCurrentUser(wf.statements, ctx, "start") ||
-    bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
-    sendsNeedUser(wf.statements, records)
-  );
 }
 
 /** The drizzle const of the transactional outbox (`schema.<const>`). */
 export const OUTBOX = TS_RUNTIME.outboxTable;
 
-/** Whether the count of the workflow's command create reads the caller. */
-export function limitReadsUser(wf: WorkflowIR): boolean {
-  return exprUsesCurrentUser(facadeCreate(wf)?.rateLimit?.key);
-}
-
 /** Announce an instance's key through the dispatcher, which holds it until the
  *  write commits (`workflowNotice`, `http/realtime.ts`). */
-export function announceInstance(wf: WorkflowIR, events: string, key: string): string {
+export function announceInstance(wf: WorkflowIR, key: string, pad: string): string {
   const org = workflowInstanceRowScope(wf)
-    ? `, ${RUN_SCOPE}.tenant ?? ${JSON.stringify(INSTANCE_NO_TENANT)}`
+    ? `, ${WORK}.caller.tenant ?? ${JSON.stringify(INSTANCE_NO_TENANT)}`
     : "";
-  return `  await ${events}.dispatch(${ref(tsNamed(NODE_MODULES.realtime, "workflowNotice"))}(${JSON.stringify(noticeType(wf.name))}, String(${key})${org}));`;
+  const notice = `${ref(tsNamed(NODE_MODULES.realtime, "workflowNotice"))}(${JSON.stringify(noticeType(wf.name))}, String(${key})${org})`;
+  return raiseCollected(pad, `[${notice}]`);
 }
 
 /** Deterministic handler-function name for an event subscription —
  *  `<workflow>On<Event>` for reactors, `<workflow>Start<Event>` for
  *  event-triggered creates. */
-/** A reactor has no request principal: it runs as the SYSTEM principal
- *  (ruling D1) — `auth/middleware.ts`'s `systemPrincipal()`, which carries the
- *  dispatching request's tenant and records its user as `causedBy`.  Bound only
- *  when the body (or an operation it calls, gate included) reads
- *  `currentUser`; before this the reactor referenced a `currentUser` nothing
- *  declared (tsc TS2304). */
-export function bindSystemPrincipal(
-  statements: WorkflowStmtIR[],
-  ctx: BoundedContextIR,
-  records: ReadonlyMap<string, SentRecord>,
-): string[] {
-  return reactorNeedsPrincipal(statements, ctx) ||
-    bodyCallGatesUseCurrentUser(statements, ctx, "in-process") ||
-    bodyCreatesNeedCurrentUser(statements, ctx) ||
-    sendsNeedUser(statements, records)
-    ? [principalBinding({ reaction: true }, "  ")]
-    : [];
-}
-
 export function handlerName(
   workflow: string,
   trigger: "on" | "create",
@@ -171,9 +102,6 @@ export function handlerName(
   const suffix = ordinal > 0 ? String(ordinal + 1) : "";
   return `${DOMAIN_NAMES.ts.stem(workflow)}${trigger === "on" ? "On" : "Start"}${DOMAIN_NAMES.ts.type(event)}${suffix}`;
 }
-
-/** The scope a body's run is opened with. */
-export const RUN_SCOPE = "__within";
 
 /** Repos referenced by a handler body — same derivation as
  *  `collectReposForWorkflow` but over a statement list + its saves (reactors /
@@ -192,17 +120,8 @@ export function collectReposFromStmts(
 // `paramExprs` / `thisName` in scope (the route handler and the saga handler
 // pass different bindings); the dispatch + `for-each` recursion live in the
 // spine.
-/** The loop that dispatches a body's collected events once it has succeeded.
- *  A body that raises an event across tenants (`crossOrgEmits`) dispatches each
- *  event in the frame it was raised in: the `with` block has closed by now. */
 /** No emit crosses tenants. */
 export const NO_CROSS_ORG: ReadonlySet<WorkflowStmtIR> = new Set();
-
-export function dispatchWorkflowEvents(indent: string, crossOrg: boolean): string {
-  return crossOrg
-    ? `${indent}for (const ev of workflowEvents) await ${ref(tsNamed(authModule("middleware"), "runAsRaised"))}(ev, () => events.dispatch(ev));`
-    : `${indent}for (const ev of workflowEvents) await events.dispatch(ev);`;
-}
 
 /** The variable a body holds a repository in: the repository stem, unless the
  *  body binds that name itself (`let buckets = Bucket.all(…)`), which would
@@ -307,37 +226,6 @@ export function collectReposForWorkflow(wf: {
 }[] {
   // A history is read by its own module, which opens the repository itself.
   return reposNeeded([wf.statements.filter((s) => s.kind !== "history-let")], wf.savesAtExit);
-}
-
-/** Drizzle-postgres `isolationLevel` enum values are space-cased
- *  lowercase strings.  Map DSL camelCase tokens onto them. */
-/** The transaction option pinning a level, spelled per adapter (drizzle's
- *  space-cased string, MikroORM's `IsolationLevel` enum), or `""` for the
- *  connection default. */
-export function transactionOpts(
-  isolation: IsolationLevel | undefined,
-  usingMikro: boolean,
-): string {
-  if (!isolation) return "";
-  return usingMikro
-    ? `, { isolationLevel: ${ref(tsNamed("@mikro-orm/postgresql", "IsolationLevel"))}.${mikroIsolationLevel(isolation)} }`
-    : `, { isolationLevel: "${pgIsolationLevel(isolation)}" }`;
-}
-
-/** MikroORM's `IsolationLevel` enum member for an IR isolation level — the
- *  mikroorm twin of `pgIsolationLevel` (`transactional`'s option is typed by
- *  the enum, so the string spelling does not type-check). */
-function mikroIsolationLevel(level: IsolationLevel): string {
-  switch (level) {
-    case "readUncommitted":
-      return "READ_UNCOMMITTED";
-    case "readCommitted":
-      return "READ_COMMITTED";
-    case "repeatableRead":
-      return "REPEATABLE_READ";
-    case "serializable":
-      return "SERIALIZABLE";
-  }
 }
 
 /** What wraps an expression that runs as one unit of work over `db`: nothing in a

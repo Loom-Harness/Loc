@@ -78,6 +78,10 @@ const WORDS: Readonly<Record<string, string>> = {
   xs: "items",
 };
 
+/** Locals whose inner binding keeps the word of the outer one: a transaction hands its
+ *  body the `work` to use, and shadowing puts the outer one out of reach. */
+const SHADOWS: ReadonlySet<string> = new Set(["__work"]);
+
 interface Token {
   readonly name: string;
   readonly start: number;
@@ -453,6 +457,13 @@ export function respell(src: string): Spelling {
   if (declarations.length === 0) return { reserved: src, text: src, edits: [] };
   const inside = (at: number, scope: Scope): boolean => at >= scope.from && at <= scope.to;
   for (const [n, d] of declarations.entries()) {
+    const outer = declarations
+      .slice(0, n)
+      .find((o) => SHADOWS.has(d.name) && o.name === d.name && inside(d.scope.from, o.scope));
+    if (outer) {
+      d.word = outer.word;
+      continue;
+    }
     const taken = new Set<string>();
     for (
       let i = firstAt(s.tokens, d.scope.from);

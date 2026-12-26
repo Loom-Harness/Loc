@@ -1903,10 +1903,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.workflow-send-handler"],
     note: "A send record's one catcher has a dispatch entry: a commandHandler or non-paged queryHandler in its context's dispatch module, a workflow create in the start entries `reachedWorkflowStarts` registers for every send; a paged handler is loom.workflow-send-handler (ruling 583).",
   },
-  "src/platform/hono/shared/workflow/state.ts#tenantOfUser": {
-    invariant:
-      "Instances carry a tenant only under a `tenancy using`, and there `tenantSourceOf` answers a source for every deployable: a claim, which names the member, or a header or path, which turns the tenant-switch gate on and with it the operating tenant.",
-  },
   "src/platform/hono/shared/workflow/statements.ts#act": {
     invariant:
       "Every builder of a body passes `acts` unless its statements hold no create, call or delete; only a statement of one of those kinds asks.",

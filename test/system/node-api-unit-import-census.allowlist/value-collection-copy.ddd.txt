@@ -1,3 +1,1 @@
-value-collection-copy.ddd d/rules-api/routes.ts host-schema host/schema
 value-collection-copy.ddd d/rules-api/routes.ts repository rules/ruleSet.repository
-value-collection-copy.ddd d/rules-api/ruleSet.routes.ts repository rules/ruleSet.repository

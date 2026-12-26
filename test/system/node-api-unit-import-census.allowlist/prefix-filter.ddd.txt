@@ -1,4 +1,2 @@
-prefix-filter.ddd d/docs-api/doc.routes.ts repository docs/doc.repository
 prefix-filter.ddd d/docs-api/routes.ts host-repository-ports host/repository-ports
-prefix-filter.ddd d/docs-api/routes.ts host-schema host/schema
 prefix-filter.ddd d/docs-api/routes.ts repository docs/doc.repository

@@ -837,3 +837,8 @@ Known divergences live as explicit, self-expiring waivers in
 [`test/_helpers/wire-waivers.ts`](../_helpers/wire-waivers.ts) — a waiver that
 stops matching fails the gate as **stale**, so a fix deletes its waiver in the
 same PR.
+
+## The ambient caller run
+
+`npm run test:ambient-caller` runs the corpus with a stranger in the request frame and
+names the cases whose answers depend on it: [`ambient-caller.md`](ambient-caller.md).

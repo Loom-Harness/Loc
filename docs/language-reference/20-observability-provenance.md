@@ -113,29 +113,13 @@ this._provTraces.push(lineage);     // history buffer, drained at save
 ```
 The buffer is emptied by `drainLineage()`, called inside the operation's save transaction so the history commits atomically:
 ```ts
-// <api>/order.routes.ts
-await db.transaction(async (tx) => {
-  const repoTx = new OrderRepository(tx, events);
-  const aggregate = await repoTx.getById(Ids.OrderId(id));
-  aggregate.reprice(body.qty, body.price);
-  await repoTx.save(aggregate);
-  const lineage = aggregate.drainLineage();
-  for (const entry of lineage) {
-    await tx.insert(schema.provenanceRecords).values({
-      traceId: randomUUID(),
-      snapshotId: entry.snapshotId,
-      targetType: entry.target.type,
-      field: entry.target.field,
-      inputs: entry.inputs,
-      computedValue: entry.computedValue,
-      at: new Date(),
-      correlationId: reqCtx?.correlationId ?? null,  // governance stamps —
-      scopeId: reqCtx?.scopeId ?? null,              // join to audit_records
-      actorId: reqCtx?.actorId ?? null,
-      parentId: reqCtx?.parentId ?? null,
-    });
-  }
-  // …
+// <context>/dispatch.ts
+await work.transaction(async (work) => {
+  const orders = new OrderRepository(work);
+  const order = await orders.getById(cmd.id);
+  const changedOrder = await repriceOrder(work, order, cmd.qty, cmd.price);
+  await orders.save(changedOrder);
+  await work.run((db) => openOrderHistory(db).lineage(order)); // one provenance_records row per entry
 });
 ```
 == dotnet

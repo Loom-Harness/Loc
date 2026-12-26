@@ -1,59 +1,18 @@
-// A workflow's stored state: the scope a run opens it under, and the values a fresh row starts at.
+// A workflow's stored state: why a run opens it, and the values a fresh row starts at.
 
 import { numericEncode } from "../../../../generator/_numeric/target.js";
 import { tsTodayCalendarDate } from "../../../../generator/typescript/codec-spelling.js";
 import { storedValueObject } from "../../../../generator/typescript/emit/value-objects.js";
 import { TS_NUMERIC } from "../../../../generator/typescript/numeric-codec.js";
 import { domainTypeRef } from "../../../../generator/typescript/render-module-expr.js";
-import { T as TS, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { requiredStateFields, stateZero } from "../../../../ir/plan/index.js";
-import { workflowInstanceRowScope } from "../../../../ir/plan/route-scope.js";
 import type { BoundedContextIR, TypeIR, WorkflowIR } from "../../../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../../../ir/util/reachable-types.js";
 import { codecStateFields } from "../workflow-store-builder.js";
-import { RUN_SCOPE } from "./shared.js";
 
 /** What started or continued an instance, as its scope states it. */
 export const reactionWhy = (wf: WorkflowIR, trigger: "on" | "create", event: string): string =>
   `${event} ${trigger === "create" ? "starts" : "continues"} ${wf.name}`;
-
-/** The tenant `user` works in: whose instances the store hands it, and whose trail
- *  the entry of an answered one belongs in. */
-export function tenantOfUser(
-  wf: WorkflowIR,
-  user: string,
-  tenantMember: string | undefined,
-): string {
-  if (tenantMember === undefined)
-    throw new Error(`internal: workflow '${wf.name}' has scoped instances but no tenant source`);
-  return `String(${user}.${tenantMember})`;
-}
-
-/** Binds the scope of whoever a body runs for, where the workflow's instances
- *  carry a tenant.  A reaction runs as the system user of the event's tenant; a
- *  sent start runs as the frame's principal, which a timer tick has none of. */
-export function runScopeLines(
-  wf: WorkflowIR,
-  by: "request" | "send" | { readonly reaction: string },
-  tenantMember: string | undefined,
-  indent: string,
-): string[] {
-  if (!workflowInstanceRowScope(wf)) return [];
-  const tenant = tenantOfUser(wf, "__user", tenantMember);
-  if (typeof by === "object")
-    return [
-      `${indent}const __user = ${TS.systemPrincipal}();`,
-      `${indent}const ${RUN_SCOPE} = ${TS.reactionScope}(__user, ${tenant}, ${JSON.stringify(by.reaction)});`,
-    ];
-  const user =
-    by === "request"
-      ? `${TS.requireCurrentUser}()`
-      : `(${TS.requestContext}()?.currentUser as ${TT.User} | undefined) ?? ${TS.systemPrincipal}()`;
-  return [
-    `${indent}const __user = ${user};`,
-    `${indent}const ${RUN_SCOPE} = ${TS.principalScope}(__user, ${tenant});`,
-  ];
-}
 
 /** The object literal that allocates a fresh workflow instance: the correlation
  *  key plus a typed default for each required (non-optional) non-key saga state

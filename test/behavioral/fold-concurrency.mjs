@@ -89,6 +89,11 @@ import { randomUUID } from "node:crypto";
 import * as P from ${J(join(dir, "host/projections.ts"))};
 import * as W from ${J(join(dir, "host/workflows.ts"))};
 import { createApp } from ${J(join(dir, "host/app.ts"))};
+import { reacting } from ${J(join(dir, "host/reactions.ts"))};
+
+// As the dispatchers call a listener: each on a work of its own.
+const silent = { dispatch: async () => {} };
+const listen = (db, listener, event) => reacting(db, silent, "a check", (work) => listener(work, event));
 
 export async function run() {
   ${open}
@@ -97,7 +102,7 @@ export async function run() {
     const orders = Array.from({ length: ${ORDERS} }, () => randomUUID());
     const place = async (order) => {
       const events = folds.map(() => ({ order, price: new Decimal("1.25")${claiming ? ", __eventId: randomUUID()" : ""} }));
-      const deliver = (shift) => folds.map((fold, i) => fold(replicas[(i + shift) % 2], events[i]));
+      const deliver = (shift) => folds.map((fold, i) => listen(replicas[(i + shift) % 2], fold, events[i]));
       await Promise.all([...deliver(0)${claiming ? ", ...deliver(1)" : ""}]);
     };
     // Twice per order: the first round starts the row, the second continues it.
@@ -109,11 +114,10 @@ export async function run() {
       "select count(*)::int as rows, sum(kept)::int as kept, sum(packed)::float8 as packed, sum(paid)::int as paid, sum(sent)::int as sent from shop.boards",
     );
     // The workflows' reactions, the two starts of an instance at once first.
-    const events = { dispatch: async () => {} };
     const failed = [];
     const together = async (order, handlers) => {
       const made = handlers.map(() => ({ order, price: new Decimal(1)${claiming ? ", __eventId: randomUUID()" : ""} }));
-      const deliver = (shift) => handlers.map((handle, i) => handle(replicas[(i + shift) % 2], events, made[i]));
+      const deliver = (shift) => handlers.map((handle, i) => listen(replicas[(i + shift) % 2], handle, made[i]));
       const runs = [...deliver(0)${claiming ? ", ...deliver(1)" : ""}];
       for (const r of await Promise.allSettled(runs)) if (r.status === "rejected") failed.push(String(r.reason?.cause ?? r.reason).slice(0, 200));
     };

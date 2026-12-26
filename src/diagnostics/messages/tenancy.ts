@@ -83,6 +83,16 @@ export const messages = {
     `deployable '${p.deployable}' serves tenant data but does not host the tenant registry ` +
     `'${p.registry}', which is \`softDeletable\`: it could not see that a tenant was closed and would go on ` +
     `serving it.  Host the registry's context here, or drop \`is softDeletable\` from '${p.registry}'.`,
+  "loom.tenancy-registry-remote-unsupported#block": (p: {
+    deployable: unknown;
+    registry: unknown;
+    context: unknown;
+    home: unknown;
+  }) =>
+    `deployable '${p.deployable}' hosts context '${p.context}', which enters a tenant with ` +
+    `\`with currentTenant = … { }\`, but not the tenant registry '${p.registry}': it could not tell whether that ` +
+    `tenant exists.  Move '${p.context}' to the deployable that hosts '${p.home}', or, in a listener, ` +
+    `declare the event \`is tenantOwned\`: the listener then runs in the event's tenant and needs no block.`,
   "loom.cross-tenant-emit-unpartnered": (p: { event: unknown; registry: unknown }) =>
     `'${p.event}' is raised in another tenant, which only a partner tenant may do, and the tenancy names no ` +
     `partners: every such emit would be refused.  Write \`partnership using <Aggregate>(manage: …)\` in the ` +
@@ -96,6 +106,10 @@ export const messages = {
     `belong to any tenant.  The row is an expression, so its tenant cannot be checked.  Give it a ` +
     `name with \`if let\` or \`for … in …\`, and remove it inside its tenant: ` +
     `\`with currentTenant = <row>.tenantId { … }\`.`,
+  "loom.cross-tenant-write#bound-outside": (p: { where: unknown; what: unknown }) =>
+    `'${p.what}' in ${p.where} removes, inside a tenant block, a row bound outside it, which may ` +
+    `belong to another tenant than the block.  The row is an expression, so its tenant cannot be ` +
+    `checked.  Give it a name with \`if let\` or \`for … in …\`, or read it inside the block.`,
   "loom.cross-tenant-rung-ungated": (p: { source: unknown }) =>
     `\`${p.source}\`: the registry rung lets the callers it admits into every tenant, so it ` +
     `must say which callers: add \`when <condition on currentUser>\`.`,

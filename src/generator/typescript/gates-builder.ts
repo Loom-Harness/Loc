@@ -31,6 +31,7 @@ import {
   ladderGates,
   operationLadder,
 } from "../../ir/plan/gate-ladder.js";
+import { asksWriteRules, tenantWrites } from "../../ir/plan/tenant-writes.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -57,6 +58,7 @@ import { refType, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { aggregateGatesModule, aggregateModule, barrel } from "./layout.js";
+import { openOnWork, repositoryRef } from "./open-repository.js";
 import { renderTsExpr, renderTsType } from "./render-expr.js";
 import { T, TT } from "./ts-symbols.js";
 
@@ -199,10 +201,18 @@ const exprsOf = (gates: readonly RequiresStmtIR[]): ExprIR[] =>
 const readsUser = (gates: readonly RequiresStmtIR[]): boolean =>
   exprsOf(gates).some(exprUsesCurrentUser);
 
+/** What names the tenant of a row of `agg`, as the trailing arguments of its record
+ *  (`tenantWrites`). */
+export function tenantArgs(agg: AggregateIR, ctx: BoundedContextIR): string {
+  const rule = tenantWrites(agg, ctx);
+  return rule === undefined ? "" : `, ${JSON.stringify(rule.field)}${rule.shared ? ", true" : ""}`;
+}
+
 /** The names a function binds or calls beside the operation's own parameters. */
 const FRAME = [
   "work",
   "_work",
+  "entryOf",
   "own",
   "patch",
   "onAllowed",
@@ -226,14 +236,21 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   // No model name holds a `$`, so the type parameter hides none.
   const taken = "Row$";
   const acted = `${TT.Acted}<${taken}, ${names.fresh}, ${names.changed}>`;
-  /** The work the act belongs to.  One that reads no user takes any caller's,
+  /** The work the act belongs to, which its mark on the row names.  One that reads no user takes any caller's,
    *  one that is nobody included. */
-  const frame = (readsUser: boolean, used: boolean): string =>
+  const frame = (readsUser: boolean, used = true): string =>
     `${used ? "work" : "_work"}: ${TT.HandedWork}<${readsUser ? `${TT.Actor}<${TT.User}>` : `${TT.Caller}<unknown>`}>`;
   /** The `work` a gate's `exists` opens its store on.  An act may be anybody's, so the
    *  type is let go: a store whose rows are a user's refuses nobody itself. */
   const existsWork = `${T.own}(work) as never`;
   const { readOnly } = names;
+  /** An act on a row the body read, ahead of its gates. */
+  const admits = (act: string): string[] =>
+    asksWriteRules(agg, ctx)
+      ? [
+          `await ${T.mayWrite}(work, ${row}, ${JSON.stringify(act)}, () => ${openOnWork(repositoryRef(A), existsWork)}.getById(${row}.id));`,
+        ]
+      : [];
   const ops = bodyOperations(agg);
   const body: string[] = [];
 
@@ -266,11 +283,13 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     name: string,
     gates: readonly RequiresStmtIR[],
     op?: OperationIR,
-    /** The gates read the row. */
-    ofRow = false,
+    /** The act whose gates read the row. */
+    rowAct?: string,
   ): void => {
     if (gates.length === 0) return;
     const reads = readsUser(gates);
+    const admit = rowAct === undefined ? [] : admits(rowAct);
+    const asks = reads || queries(exprsOf(gates));
     const read = new Set(gates.flatMap((g) => [...gateParams(g)]));
     const params = (op?.params ?? []).filter((p) => read.has(p.name));
     const masked = op && isMergePatchUpdate(op) ? gates.filter((g) => g.maskWriteOf) : [];
@@ -287,13 +306,13 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       ...flags,
     ];
     const sig = [
-      frame(reads, reads || queries(exprsOf(gates))),
-      ...(ofRow ? [`${row}: ${readOnly}`] : []),
+      frame(reads, asks || admit.length > 0),
+      ...(rowAct !== undefined ? [`${row}: ${readOnly}`] : []),
       ...(fields.length > 0 ? [`args: { ${fields.join("; ")} } = {}`] : []),
     ];
     body.push(
       "",
-      ...(ofRow
+      ...(rowAct !== undefined
         ? [
             "/** What refuses on the loaded row, ahead of a statement that would refuse",
             " *  otherwise.  The act checks it again. */",
@@ -303,6 +322,9 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
             " *  whether it exists.  The act checks it again. */",
           ]),
       `export async function ${name}(${sig.join(", ")}): Promise<void> {`,
+      // It marks no row, so it asks itself whose `work` this is; the write rules do too.
+      ...(asks && admit.length === 0 ? [`  ${T.entryOf}(work);`] : []),
+      ...admit.map((l) => `  ${l}`),
       ...(bound.length > 0 ? [`  const { ${bound.join(", ")} } = args;`] : []),
       ...gates.map(
         (g) =>
@@ -345,11 +367,11 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     body.push(
       "",
       `export async function ${names.create}(${[
-        frame(readsUser(gates) || passesUser, gates.length > 0 || passesUser),
+        frame(readsUser(gates) || passesUser),
         `input: ${TT.CreateInput}<typeof ${A}>`,
       ].join(", ")}): Promise<${names.fresh}> {`,
       ...gates.map((g) => `  ${check(g, input)}`),
-      `  return ${T.pass}(${A}.create(input${passesUser ? ", work.caller.user" : ""}), "new") as unknown as ${names.fresh};`,
+      `  return ${T.pass}(work, ${A}.create(input${passesUser ? ", work.caller.user" : ""}), "new"${tenantArgs(agg, ctx)}) as unknown as ${names.fresh};`,
       "}",
     );
   }
@@ -360,13 +382,12 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const all = [...gates.early, ...gates.late];
     // A `when` that queries is not in the domain method, so it runs here.
     const state = op.when && queries([op.when]) ? op.when : undefined;
-    const exprs = [...exprsOf(all), ...(state ? [state] : [])];
     const patch = isMergePatchUpdate(op);
     const passesUser = operationBodyUsesCurrentUser(op);
     const carried = patch ? provenancedPatchFields(op) : [];
     const params = op.params.map((p) => `${local(p.name)}: ${renderTsType(p.type)}`);
     rung(own.may, gates.early, op);
-    rung(own.mayRow, gates.late, op, true);
+    rung(own.mayRow, gates.late, op, own.run);
     if (patch) {
       body.push(
         "",
@@ -378,6 +399,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     }
     const pauses = pausesBeforeAct(op);
     const run = [
+      ...admits(own.run),
       ...(patch
         ? op.params.map(
             (p) =>
@@ -423,7 +445,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       : acted;
     const reads = readsUser(all) || passesUser;
     const sig = [
-      frame(reads, reads || queries(exprs)),
+      frame(reads),
       `${row}: ${taken}`,
       ...(patch ? [`patch: ${own.patch}`] : params),
       ...(pauses ? [ON_ALLOWED] : []),
@@ -434,7 +456,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         ? ["/** `onAllowed` runs between the gates and the act: an entry's version check. */"]
         : []),
       `export function ${own.run}<${taken} extends ${anyRow}>(${sig}): Promise<${answer}> {`,
-      `  return ${T.gatedAsync}(${row}, ${JSON.stringify(own.run)}, async () => {`,
+      `  return ${T.gatedAsync}(work, ${row}, ${JSON.stringify(own.run)}, async () => {`,
       ...run.map((l) => `    ${l}`),
       "  });",
       "}",
@@ -447,18 +469,19 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const all = [...gates.early, ...gates.late];
     const reads = readsUser(all);
     rung(names.mayDestroy, gates.early);
-    rung(names.mayDestroyRow, gates.late, undefined, true);
+    rung(names.mayDestroyRow, gates.late, undefined, names.destroy);
     body.push(
       "",
       `export type ${names.removed} = ${TT.Removed}<${readOnly}>;`,
       `export async function ${names.destroy}(${[
-        frame(reads, reads || queries(exprsOf(all))),
+        frame(reads),
         `${row}: ${held}`,
         ...(all.length > 0 ? [ON_ALLOWED] : []),
       ].join(", ")}): Promise<${names.removed}> {`,
+      ...admits(names.destroy).map((l) => `  ${l}`),
       ...all.map((g) => `  ${check(g, local)}`),
       ...(all.length > 0 ? ["  await onAllowed?.();"] : []),
-      `  return ${T.pass}(${row}, "removed") as unknown as ${names.removed};`,
+      `  return ${T.pass}(work, ${row}, "removed") as unknown as ${names.removed};`,
       "}",
     );
   }

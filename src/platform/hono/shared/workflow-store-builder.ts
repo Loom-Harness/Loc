@@ -32,9 +32,9 @@ import {
   eventRowClassOf,
   mikroWorkflowRowClass,
 } from "../../../generator/typescript/emit/mikroorm.js";
-import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { memoryPageLines, storePageLines } from "../../../generator/typescript/list-page.js";
-import { ownHandle } from "../../../generator/typescript/own-handle.js";
+import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import {
   hydrateFieldExpr,
@@ -59,6 +59,8 @@ import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
+import { WORK } from "./body-frame.js";
+import { eachOn, onLines } from "./store-on-work.js";
 import {
   emitWorkflowFoldHelpers,
   emitWorkflowStreamSerializers,
@@ -68,21 +70,19 @@ import {
 
 const N = DOMAIN_NAMES.ts;
 
+/** Who a store is opened for. */
+const STORE_CALLER = refType(tsNamed(authModule("callers"), "StoreCaller"));
+
 const storeName = (name: string): string => ref(tsNamed(NODE_MODULES.workflowStore, name));
 const instancesOpener = (wf: { name: string }): string => `open${N.type(wf.name)}Instances`;
 const runOpener = (wf: { name: string }): string => `open${N.type(wf.name)}Run`;
 
-/** `open<W>Instances(db, <caller>)`: the instances `caller` (a scope expression)
- *  may read.  The scope is dropped where the rows carry none. */
-export function openWorkflowInstances(wf: WorkflowIR, db: string, caller: string): string {
-  return `${storeName(instancesOpener(wf))}(${db}${workflowInstanceRowScope(wf) ? `, ${caller}` : ""})`;
-}
+/** `open<W>Instances(work)`: the instances the caller of `work` may read. */
+export const openWorkflowInstances = (wf: WorkflowIR, work = WORK): string =>
+  `${storeName(instancesOpener(wf))}(${work})`;
 
-/** `open<W>Run(db, <caller>)`: the instances a body works on, in the tenant it runs
- *  in. */
-export function openWorkflowRun(wf: WorkflowIR, db: string, caller: string): string {
-  return `${storeName(runOpener(wf))}(${db}${workflowInstanceRowScope(wf) ? `, ${caller}` : ""})`;
-}
+/** `open<W>Run(work)`: the instances a body works on, in the tenant it runs in. */
+export const openWorkflowRun = (wf: WorkflowIR): string => `${storeName(runOpener(wf))}(${WORK})`;
 
 /** The type of the state a body reads and assigns, `<W>State`. */
 export const workflowStateType = (wf: WorkflowIR): string =>
@@ -110,7 +110,7 @@ export function buildWorkflowStoreFile(
     "",
     ...(streams ? [...emitWorkflowStreamSerializers(ctx), ""] : []),
     ...kept.flatMap((wf) => [
-      ...(wf.eventSourced ? streamStore(wf, ctx, args) : rowStore(wf, ctx, args)),
+      ...eachOn(wf.eventSourced ? streamStore(wf, ctx, args) : rowStore(wf, ctx, args)),
       "",
     ]),
   ];
@@ -162,18 +162,12 @@ function handImports(
   ];
 }
 
-/** Who a body runs for: a signed-in caller, or the system user of an event's tenant.
- *  Never an anonymous caller: an instance belongs to its starter's tenant, so such a
- *  start is refused (`loom.anonymous-route-tenant-data`). */
-const runScope = (): string =>
-  `${TT.PrincipalScope}<${TT.User}> | ${refType(tsNamed(NODE_MODULES.store, "ReactionScope"))}<${TT.User}>`;
-
-/** The tenant a scope works in, as an instance stores it. */
+/** The tenant a caller works in, as an instance stores it. */
 function tenantLines(): string[] {
   return [
     "/** The tenant `within` works in.  An instance no tenant started, by a shared",
     " *  event or a timer, holds the empty name. */",
-    `function tenantOf(within: ${runScope()}): string {`,
+    `function tenantOf(within: ${STORE_CALLER}): string {`,
     `  return within.tenant ?? ${JSON.stringify(INSTANCE_NO_TENANT)};`,
     "}",
   ];
@@ -199,12 +193,6 @@ const holdLine = (wf: WorkflowIR, scoped: boolean): string =>
 const realHandle = (usingMikro: boolean): string =>
   usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof schema>`;
 
-/** The handle the opened store runs on.  An `EntityManager` answers a row it has
- *  loaded before from memory, and the server shares one: on a fork of its own a
- *  store reads what is stored, still in the caller's transaction. */
-const connLine = (wf: WorkflowIR, { usingMikro, databaseOf }: WorkflowStoreArgs): string =>
-  `  const conn = ${ownHandle(databaseOf(wf), `${T.sqlOf}<${realHandle(usingMikro)}>(db)`)}${usingMikro ? ".fork({ keepTransactionContext: true })" : ""};`;
-
 /** The tenants whose instances a caller reads, their own first: nobody reads a row
  *  whose tenant is unknown, and a tenant-less one only through a header gate on token
  *  permissions. */
@@ -212,9 +200,13 @@ function readableTenants(scope: WorkflowInstanceRowScope): string {
   const none = JSON.stringify(INSTANCE_NO_TENANT);
   const unknown = JSON.stringify(INSTANCE_UNKNOWN_TENANT);
   return scope.tenantlessReadable
-    ? `  const tenants = [tenantOf(within), ${none}].filter((o) => o !== ${unknown});`
-    : `  const tenants = [tenantOf(within)].filter((o) => o !== ${none} && o !== ${unknown});`;
+    ? `  const tenants = [tenantOf(caller), ${none}].filter((o) => o !== ${unknown});`
+    : `  const tenants = [tenantOf(caller)].filter((o) => o !== ${none} && o !== ${unknown});`;
 }
+
+/** An instance belongs to its starter's tenant, so nobody has none
+ *  (`loom.anonymous-route-tenant-data` refuses such a start). */
+const callerLine = `  const { caller } = work;\n  ${T.userOf}(caller);`;
 
 function instancesHead(
   wf: WorkflowIR,
@@ -222,10 +214,10 @@ function instancesHead(
   args: WorkflowStoreArgs,
 ): string[] {
   return [
-    `/** The ${wf.name} instances${scope ? ` \`within\` may read: its tenant's own${scope.tenantlessReadable ? ", and those no tenant started" : ""}` : ""}. */`,
-    `export function ${instancesOpener(wf)}(db: ${TT.Db}${scope ? `, within: ${TT.PrincipalScope}<${TT.User}>` : ""}) {`,
-    connLine(wf, args),
-    ...(scope ? [readableTenants(scope)] : []),
+    `/** The ${wf.name} instances${scope ? ` the caller of \`work\` may read: its tenant's own${scope.tenantlessReadable ? ", and those no tenant started" : ""}` : ""}. */`,
+    `export function ${instancesOpener(wf)}(work: ${STORE_WORK}) {`,
+    ...onLines(args.databaseOf(wf), realHandle(args.usingMikro), args.usingMikro),
+    ...(scope ? [callerLine, readableTenants(scope)] : []),
     "  return {",
   ];
 }
@@ -236,10 +228,10 @@ function runHead(
   args: WorkflowStoreArgs,
 ): string[] {
   return [
-    `/** The ${wf.name} instances a body works on${scope ? ", in the tenant `within` works in" : ""}. */`,
-    `export function ${runOpener(wf)}(db: ${TT.Db}${scope ? `, within: ${runScope()}` : ""}) {`,
-    connLine(wf, args),
-    ...(scope ? ["  const tenant = tenantOf(within);"] : []),
+    `/** The ${wf.name} instances a body works on${scope ? ", in the tenant the caller works in" : ""}. */`,
+    `export function ${runOpener(wf)}(work: ${STORE_WORK}) {`,
+    ...onLines(args.databaseOf(wf), realHandle(args.usingMikro), args.usingMikro),
+    ...(scope ? [callerLine, "  const tenant = tenantOf(caller);"] : []),
     "  return {",
   ];
 }

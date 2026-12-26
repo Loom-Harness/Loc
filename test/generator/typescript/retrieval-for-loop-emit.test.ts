@@ -37,7 +37,7 @@ describe("typescript generator — workflow for-loop + Repo.run", () => {
   it("renders the loop as for…of, sending once per row", async () => {
     const wf = (await generateBackendFiles(SRC, "node")).get("host/workflows.ts")!;
     expect(wf).toMatch(
-      /for \(const c of matched\) \{[^}]*dispatchDeactivateCustomer\([^)]*id: c\.id/,
+      /for \(const c of matched\) \{[^}]*dispatchDeactivateCustomer\(work, \{ id: c\.id/,
     );
   });
 });

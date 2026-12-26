@@ -16,7 +16,8 @@
 //     it, and its entry names it `service:Janitor` with its role.  So does
 //     `SweepLoaded`, whose account is loaded ahead of the Janitor's block.
 //     `SweepChanged` changes the account as the caller first.
-//   - `ChangeElsewhere` changes an account, then again in another tenant.
+//   - `ChangeElsewhere` changes an account, then again inside another tenant's
+//     block, which is refused: the account is not of that tenant.
 //   - `OpenElsewhere` creates an account in another tenant (`with currentTenant`).
 //   - `Board.announce` raises a shared event, whose reaction opens an account in the
 //     tenant it names.

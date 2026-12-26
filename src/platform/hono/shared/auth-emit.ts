@@ -23,7 +23,7 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { readOnlyListType, renderTsType } from "../../../generator/typescript/render-expr.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
-import { hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
+import { hostedAskedRegistry, hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
 import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import {
   type EffectivePermissionsPlan,
@@ -171,12 +171,24 @@ export function emitAuthFiles(
       },
       systemHasCrossOrgEmits(sys),
       closable ? orgless : undefined,
+      hostedAskedRegistry(sys, hostedContextNames) !== undefined,
       tenantSource?.kind === "path" ? [] : linkPaths,
       membershipFeed,
       callers,
     ),
   );
-  if (callers) out.set(authFile("callers"), renderCallers(callersPlan(sys, plan, closable)));
+  if (callers)
+    out.set(
+      authFile("callers"),
+      renderCallers(
+        callersPlan(
+          sys,
+          plan,
+          closable,
+          hostedAskedRegistry(sys, hostedContextNames) !== undefined,
+        ),
+      ),
+    );
   out.set(
     authFile("openapi-security"),
     renderOpenApiSecurity(
@@ -685,6 +697,8 @@ function renderMiddleware(
   /** Set when a tenant can be closed and this deployable hosts the registry: the
    *  routes that enter no tenant. */
   closedOrgless: readonly string[] | undefined,
+  /** Set when this deployable asks its registry whether a tenant may be entered. */
+  asksRegistry: boolean,
   linkPaths: readonly string[],
   membershipFeed: readonly string[],
   /** `callers.ts` shares the role tables and helpers. */
@@ -802,7 +816,10 @@ function linkTenant(c: Context): string | undefined {
       ].join("\n");
   // Without a membership aggregate the token's role is the caller's role, and
   // its catalogue grants join the token's permissions (`effectivePermissions`).
-  const tokenRoleGrants = grants?.source === "token-role" ? `\n  addTokenRoleGrants(user);` : "";
+  const granted = (statement: string): string =>
+    grants?.source === "token-role"
+      ? statement.replace(/const user: User = (\{.*\});/, "const user = withRoleGrants($1);")
+      : statement;
   // The same derivation for a principal built OUTSIDE a request (a context
   // integration test): no header, so the operating tenant is the home tenant.
   const buildPrincipal = tenantContext
@@ -1029,12 +1046,11 @@ async function bindPendingInvites(user: User): Promise<boolean> {
 export function membershipRoleMiddleware(roles: MembershipRoles) {
   bindOrgRoleLookup((userId, org, handle) => roles.roleOf(userId, org, handle));${admitsMember ? "\n  pendingBinder = (userId, email, name) => roles.bind(userId, email, name);" : ""}
   return createMiddleware<{ Variables: { currentUser: User${accessVar} } }>(async (c, next) => {
-    const caller = c.get("currentUser");
-    if (!caller) {
+    const user = c.get("currentUser");
+    if (!user) {
       await next();
       return;
     }
-    const user: User = { ...caller };
     const org = ${membershipOrgExpr};
     let role = user.isSystem === true || org === "" ? null : await roles.roleOf(String(user.${membershipIdField}), org);
     // The miss path binds the caller's pending invites first, and so does the
@@ -1053,10 +1069,10 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
       );
       if (!exempt${recordsAccess && admitsMember ? ' && c.get("accessEntry") !== true' : ""}) return membershipForbidden(c);
     }
-    (user as { role?: string | null }).role = role;${grants?.source === "membership" ? "\n    applyRolePermissions(user, role);" : ""}
+    const member = ${grants?.source === "membership" ? "withRole(user, role)" : "{ ...user, role } as User"};
     const frame = requestContext();
-    if (frame) frame.currentUser = user;
-    c.set("currentUser", user);
+    if (frame) frame.currentUser = member;
+    c.set("currentUser", member);
     await next();
   });
 }
@@ -1096,7 +1112,7 @@ export function routeKey(method: string, path: string): string {
   return \`\${method.toUpperCase()} \${path.replace(/:([A-Za-z0-9_]+)/g, "{$1}")}\`;
 }
 
-${tenantContextSeam}${closedOrgless === undefined ? "" : renderClosedOrgSeam(closedOrgless)}
+${tenantContextSeam}${asksRegistry ? renderTenantStateSeam() : ""}${closedOrgless === undefined ? "" : renderClosedOrgSeam(closedOrgless)}
 ${grants ? renderRoleGrantsSeam(grants, shared) : ""}
 /** Hono middleware that decodes the request's JWT into a User, attaches it
  *  to the ambient RequestContext (the one source of truth, readable by
@@ -1156,7 +1172,7 @@ export const authMiddleware = createMiddleware<{
   } catch (err) {
 ${oidc ? `    if (err instanceof ${T.ProviderUnavailable}) return err.answer(c);\n` : "    if (err instanceof MalformedDevClaimsError) return malformedDevClaims(c, err.message);\n"}    return unauthorized(c);
   }
-  ${buildUser}${tokenRoleGrants}
+  ${granted(buildUser)}
   // Attach the principal to the ambient frame (read by non-HTTP code via
   // requireCurrentUser) and to the Hono context (read by route handlers
   // that hold \`c\`).
@@ -1186,7 +1202,7 @@ export function requireCurrentUser(): User {
  *  \`requireCurrentUser()\` reader under it (tenant stamps, scope filters,
  *  gates) sees that principal. */
 export async function runAsUser<T>(claims: UserClaims, fn: () => Promise<T>): Promise<T> {
-  ${buildPrincipal}${tokenRoleGrants}
+  ${granted(buildPrincipal)}
   return requestContextStore.run(
     {
       correlationId: randomUUID(),
@@ -1208,7 +1224,7 @@ export async function runAsUser<T>(claims: UserClaims, fn: () => Promise<T>): Pr
  *  \`runAsUser\`) — a test body's \`as { … }\` line, after which every
  *  ambient-principal reader sees the new principal. */
 export async function actAsUser(claims: UserClaims): Promise<void> {
-  ${buildPrincipal}${tokenRoleGrants}
+  ${granted(buildPrincipal)}
   const ctx = requestContext();
   if (ctx == null) throw new Error("actAsUser needs an ambient frame — call it inside runAsUser.");
   ctx.currentUser = user;${
@@ -1218,30 +1234,41 @@ export async function actAsUser(claims: UserClaims): Promise<void> {
       : ""
   }
 }
-${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined, shared)}`;
+${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined, asksRegistry, shared)}`;
 }
 
-/** The closed-tenant section of the middleware module: the read `createApp` binds,
- *  the question every entry into a tenant asks, and the 403. */
+/** The registry read of the middleware module, which `createApp` binds. */
+function renderTenantStateSeam(): string {
+  return `
+/** Where a tenant stands in the registry (\`platform/orgs.store.ts\`), bound to
+ *  the database by \`createApp\`.  Read through \`handle\`, the transaction of the
+ *  body that asks, when there is one. */
+type TenantState = "open" | "closed" | "unknown";
+let tenantStates: ((org: string, handle?: unknown) => Promise<TenantState>) | null = null;
+export function bindTenantStates(f: (org: string, handle?: unknown) => Promise<TenantState>): void {
+  tenantStates = f;
+}
+
+async function tenantState(org: string, handle?: unknown): Promise<TenantState> {
+  if (tenantStates === null) throw new Error("the registry read is not bound");
+  return tenantStates(org, handle);
+}
+`;
+}
+
+/** The closed-tenant section of the middleware module: the question every request
+ *  and delivery into a tenant asks, and the 403. */
 function renderClosedOrgSeam(orgless: readonly string[]): string {
   return `
 /** The routes that enter no tenant, so a caller whose own tenant is closed still
  *  reaches them. */
 const ORGLESS_ENTRY_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(orgless)});
 
-/** The closed-tenant read (\`platform/orgs.store.ts\`), bound to the database
- *  by \`createApp\`. */
-let closedOrgs: ((org: string, handle?: unknown) => Promise<boolean>) | null = null;
-export function bindClosedOrgs(f: (org: string, handle?: unknown) => Promise<boolean>): void {
-  closedOrgs = f;
-}
-
 /** Is \`tenant\` closed: its registry row soft-deleted?  Read through \`handle\`, the
  *  transaction of the body that asks, when there is one.  No tenant is never closed. */
 export async function orgIsClosed(org: string | null, handle?: unknown): Promise<boolean> {
   if (org === null || org === "") return false;
-  if (closedOrgs === null) throw new Error("the closed-org read is not bound");
-  return closedOrgs(org, handle);
+  return (await tenantState(org, handle)) === "closed";
 }
 
 /** RFC 7807 403 for a request into a closed tenant — answered before the principal
@@ -1274,10 +1301,10 @@ const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = ${JSON.stringif
 /** Without a membership aggregate the token's \`role\` is the caller's role:
  *  its catalogue grants join the token's permissions.  A role outside the
  *  catalogue grants nothing. */
-${fn} addTokenRoleGrants(user: User): void {
-  const role = (user as { role?: unknown }).role;
+${fn} withRoleGrants(user: User): User {
+  const role: unknown = user.role;
   const extra = typeof role === "string" && Object.hasOwn(ROLE_GRANTS, role) ? ROLE_GRANTS[role] : [];
-  if (extra.length > 0) (user as { ${field}: readonly string[] }).${field} = [...new ${jsGlobal("Set")}([...(user.${field} ?? []), ...extra])];
+  return { ...user, ${field}: [...new ${jsGlobal("Set")}([...(user.${field} ?? []), ...extra])] };
 }
 `;
   }
@@ -1286,17 +1313,15 @@ ${fn} addTokenRoleGrants(user: User): void {
  *  serialized) so a frame in which the caller is no member restores them. */
 const TOKEN_PERMISSIONS: unique symbol = Symbol("tokenPermissions");
 
-/** Set \`user\`'s permissions for its role in the operating tenant: a member's
+/** \`user\` with its role in the operating tenant and the permissions it has there: a member's
  *  permissions are the role's grants, which replace the token's; a caller with
  *  no membership there (an exempt tenant-less route, a registry-rung entry, a
  *  \`with currentTenant\` frame in a tenant they do not belong to) keeps the
  *  token's.  A role outside the catalogue grants nothing. */
-${fn} applyRolePermissions(user: User, role: string | null): void {
-  const own = user as unknown as { [TOKEN_PERMISSIONS]?: string[] };
-  if (own[TOKEN_PERMISSIONS] === undefined) own[TOKEN_PERMISSIONS] = [...(user.${field} ?? [])];
-  const token = own[TOKEN_PERMISSIONS];
-  (user as { ${field}: readonly string[] }).${field} =
-    role === null ? [...token] : Object.hasOwn(ROLE_GRANTS, role) ? [...ROLE_GRANTS[role]] : [];
+${fn} withRole(user: User, role: string | null): User {
+  const token = (user as { [TOKEN_PERMISSIONS]?: readonly string[] })[TOKEN_PERMISSIONS] ?? user.${field} ?? [];
+  const ${field} = role === null ? [...token] : Object.hasOwn(ROLE_GRANTS, role) ? [...ROLE_GRANTS[role]] : [];
+  return { ...user, role, ${field}, [TOKEN_PERMISSIONS]: token } as User;
 }
 `;
 }
@@ -1319,6 +1344,7 @@ function renderSystemPrincipal(
   principals: PrincipalsSeam,
   crossOrg: boolean,
   closable: boolean,
+  asksRegistry: boolean,
   shared: boolean,
 ): string {
   const tenantContext = plan.gate;
@@ -1481,10 +1507,11 @@ function renderSystemPrincipal(
     " *  caller's membership role IN `x` (null when they are no member there).",
     " *  `fn` receives the frame's principal.  The entry writes one structured",
     " *  `tenant-override` log line (provider, value, site, `causedBy`) and says whether",
-    ...(closable
+    ...(asksRegistry
       ? [
           " *  the frame had a tenant before (`fromOrgless` false: it replaced one).",
-          " *  A closed org is not entered (403). */",
+          " *  A tenant that is closed, or has no registry row, is not entered (403, in",
+          " *  the same words: only the log says which it was). */",
         ]
       : [" *  the frame had a tenant before (`fromOrgless` false: it replaced one). */"]),
     "export async function runInOrg<T>(",
@@ -1495,12 +1522,12 @@ function renderSystemPrincipal(
     "  handle?: unknown,",
     "): Promise<T> {",
     "  const target = String(org);",
-    ...(closable
+    ...(asksRegistry
       ? [
-          "  if (await orgIsClosed(target, handle)) {",
-          `    ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: target, status: 403", T.requestLog)}`,
-          `    throw new ${T.ForbiddenError}("Forbidden: the tenant is closed");`,
-          "  }",
+          "  const state = await tenantState(target, handle);",
+          `  if (state === "closed") ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: target, status: 403", T.requestLog)}`,
+          `  if (state === "unknown") ${renderHonoStoreLogCall("orgUnknownDenied", "tenant_context: target, status: 403", T.requestLog)}`,
+          `  if (state !== "open") throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered");`,
         ]
       : []),
     "  const ctx = requestContext();",
@@ -1514,11 +1541,6 @@ function renderSystemPrincipal(
       : "    next = systemPrincipalFor({ tenant: target, causedBy, cause: before?.cause ?? null });",
     "  } else {",
     `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${tenantContext ? ", operatingTenant: target" : ""} };`,
-    ...(principals.keepsHome
-      ? [
-          `    ${copyFn("keepHomeTenant")}(next, ${copyFn("homeTenantOf")}(user as unknown as Record<string, unknown>));`,
-        ]
-      : []),
     ...(idField
       ? [
           principals.list.length > 0
@@ -1527,14 +1549,19 @@ function renderSystemPrincipal(
           "      // Asked inside the tenant's own frame: the membership read keeps its tenant",
           "      // floor, which there is this tenant.",
           "      const roleIn = orgRoleLookup;",
-          "      (next as { role?: string | null }).role = await requestContextStore.run(",
-          "        { ...ctx!, currentUser: { ...next } },",
+          "      // The role held in the tenant they come from is none there.",
+          `      const asking = ${grants?.source === "membership" ? "withRole(next, null)" : "{ ...next, role: null as string | null } as User"};`,
+          "      const role = await requestContextStore.run(",
+          "        { ...ctx!, currentUser: asking },",
           `        () => roleIn(String(user.${idField}), target, handle),`,
           "      );",
-          ...(grants?.source === "membership"
-            ? ["      applyRolePermissions(next, (next as { role?: string | null }).role ?? null);"]
-            : []),
+          `      next = ${grants?.source === "membership" ? "withRole(next, role)" : "{ ...next, role } as User"};`,
           "    }",
+        ]
+      : []),
+    ...(principals.keepsHome
+      ? [
+          `    ${copyFn("keepHomeTenant")}(next, ${copyFn("homeTenantOf")}(user as unknown as Record<string, unknown>));`,
         ]
       : []),
     "  }",
@@ -1582,7 +1609,12 @@ function tenantOfUser(tenantClaim: string | undefined, operating: boolean): stri
     : "null";
 }
 
-function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean): CallersPlan {
+function callersPlan(
+  sys: SystemIR,
+  plan: TenantContextPlan,
+  closable: boolean,
+  asksRegistry: boolean,
+): CallersPlan {
   const user = sys.user!;
   const claim = sys.tenancy?.claimField;
   const member = claim === undefined ? undefined : snakeToCamel(claim);
@@ -1598,6 +1630,7 @@ function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean):
     membership: membershipRole(sys) !== undefined,
     grants: effectivePermissions(sys)?.source,
     closable,
+    asksRegistry,
     crossTenant: systemHasCrossOrgEmits(sys),
     principals: usesWithUser(sys) || servicePrincipals(sys).length > 0,
     keepsHome: copiesHomeTenant(principalCopy(sys)),
@@ -2439,19 +2472,18 @@ function renderRunAsPrincipal(
   const recheck = grants?.source === "membership";
   const permsField = user.fields.find((f) => f.name === "permissions");
   const hasRole = user.fields.some((f) => f.name === PRINCIPAL_ROLE);
-  const setId = idField
-    ? `    (next as unknown as Record<string, unknown>)["${snakeToCamel(idField)}"] = id;`
-    : "    void id;";
-  const setRole =
-    hasRole || grants?.source === "membership"
-      ? "    (next as { role?: string | null }).role = role;"
-      : "";
-  const grant =
+  const own = [
+    ...(idField ? [idField === "id" ? "id" : `${snakeToCamel(idField)}: id`] : []),
+    ...(hasRole || grants !== undefined ? ["role"] : []),
+  ];
+  const fields = ["...systemPrincipalFor(origin)", "isSystem: false", ...own].join(", ");
+  const next = `{ ${fields} } as User`;
+  const build =
     grants === undefined
-      ? ""
+      ? next
       : grants.source === "membership"
-        ? "    applyRolePermissions(next, role);"
-        : "    addTokenRoleGrants(next);";
+        ? `withRole(${next}, role)`
+        : `withRoleGrants(${next})`;
   const table = Object.fromEntries(
     principals.list.map((p) => [p.id, { name: p.name, role: p.role }]),
   );
@@ -2477,21 +2509,12 @@ function renderRunAsPrincipal(
     "): Promise<T> {",
     "  const ctx = requestContext();",
     "  const origin = frameOrigin();",
-    "  const next: User = { ...systemPrincipalFor(origin), isSystem: false };",
-    "  // The block stays in the frame's tenant, so what it raises crosses as the frame's does.",
-    "  if (ctx?.currentUser != null) sendingOrg.set(next, sendingOrg.get(ctx.currentUser as object) ?? null);",
     "  let id: string | null = null;",
     "  let role: string | null = null;",
     ...(recheck ? ["  let ruleEntry: Record<string, unknown> | null = null;"] : []),
     '  if (principal === "cause") {',
     "    id = origin?.causedBy ?? null;",
     "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null) role = await orgRoleLookup(id, origin.tenant, handle);",
-    ...(principals.keepsHome
-      ? [
-          "    // The frame works in the event's tenant; the person's own is on their copy.",
-          `    if (origin?.cause != null) ${copyFn("keepHomeTenant")}(next, origin.cause.homeTenant);`,
-        ]
-      : []),
     ...(recheck
       ? [
           "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null && role === null) ruleEntry = await causeAdmittedByRule(origin, handle);",
@@ -2501,19 +2524,17 @@ function renderRunAsPrincipal(
     "    const found = Object.entries(SERVICE_PRINCIPALS).find(([, p]) => p.name === principal.service);",
     "    if (found !== undefined) [id, role] = [found[0], found[1].role];",
     "  }",
-    setId,
-    ...(setRole ? [setRole] : []),
-    ...(recheck && grant && permsField
+    recheck && permsField
+      ? `  const next = ruleEntry === null ? ${build} : ({ ${fields}, ${permsField.name}: Array.isArray(ruleEntry.permissions) ? [...ruleEntry.permissions] : [] } as User);`
+      : `  const next = ${build};`,
+    "  // The block stays in the frame's tenant, so what it raises crosses as the frame's does.",
+    "  if (ctx?.currentUser != null) sendingOrg.set(next, sendingOrg.get(ctx.currentUser as object) ?? null);",
+    ...(principals.keepsHome
       ? [
-          "  if (ruleEntry !== null) {",
-          `    (next as unknown as Record<string, unknown>)["${permsField.name}"] = Array.isArray(ruleEntry.permissions) ? [...ruleEntry.permissions] : [];`,
-          "  } else {",
-          `  ${grant}`,
-          "  }",
+          "  // The frame works in the event's tenant; the person's own is on their copy.",
+          `  if (principal === "cause" && origin?.cause != null) ${copyFn("keepHomeTenant")}(next, origin.cause.homeTenant);`,
         ]
-      : grant
-        ? [grant]
-        : []),
+      : []),
     "  (ctx?.log ?? baseLogger).info(",
     '    { event: "principal-override", principal: principal === "cause" ? "cause" : `service:${principal.service}`, site: entry.site, causedBy: origin?.causedBy ?? null },',
     '    "principal override",',

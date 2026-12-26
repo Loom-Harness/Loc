@@ -1,7 +1,3 @@
-error-codes.ddd d/shop-api/category.routes.ts repository shop/category.repository
-error-codes.ddd d/shop-api/product.routes.ts repository shop/product.repository
-error-codes.ddd d/shop-api/routes.ts host-schema host/schema
 error-codes.ddd d/shop-api/routes.ts repository shop/category.repository
 error-codes.ddd d/shop-api/routes.ts repository shop/product.repository
 error-codes.ddd d/shop-api/routes.ts repository shop/ticket.repository
-error-codes.ddd d/shop-api/ticket.routes.ts repository shop/ticket.repository

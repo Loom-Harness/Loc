@@ -1,11 +1,19 @@
-// Writes to a row a body read across tenants (docs/tenancy.md → "Writing to a
-// row read across tenants").
+// Writes to a row that may be of another tenant than the one the body writes in
+// (docs/tenancy.md → "Writing to a row inside a tenant block").
 //
-// `ignoring tenantOwned` (or `ignoring *`) widens a READ.  It admits no write:
-// a row it answered is changed, saved or removed only inside a
-// `with currentTenant = … { … }` block, and only when the row is of
-// that block's tenant.  The first half is refused at validation (`outside`);
-// the second is checked at run time where the write is (`guarded`).
+// A tenant-owned row is written by a caller of the row's own tenant.  Two rows
+// may be of another one:
+//
+//   - a row read with `ignoring tenantOwned` (or `ignoring *`).  The clause widens
+//     a READ and admits no write: the row is changed or removed only inside a
+//     `with currentTenant = … { … }` block, which is refused at validation
+//     (`outside`);
+//   - a row a block writes and did not bind itself: it was read or created in the
+//     tenant around the block, and the block's gates ask the caller's role in the
+//     block's tenant.
+//
+// Inside a block both are checked at run time where the write is (`guarded`): the
+// row must be of that block's tenant.
 
 import type {
   BoundedContextIR,
@@ -24,18 +32,20 @@ export type CrossTenantCtx = Pick<
   "aggregates" | "repositories" | "retrievals" | "domainServices"
 >;
 
-/** One write to a row read across tenants. */
+/** One write to a row that may be of another tenant. */
 export interface CrossTenantWrite {
   /** The binding that holds the row.  Absent when the write names the row by an
    *  expression (`remove(js.first)`): no binding is there to check. */
   readonly row?: string;
   /** What the statement does, for a message: `Job.close()`, `remove(j)`. */
   readonly what: string;
+  /** The row was not read across tenants: it is bound outside the block. */
+  readonly boundOutside?: true;
 }
 
 export interface CrossTenantWritePlan {
-  /** Writes outside every tenant block, and a write of a row no binding holds
-   *  wherever it stands. */
+  /** Writes that are refused: of a widened row outside every tenant block, and of
+   *  a row no binding holds wherever it stands. */
   readonly outside: readonly CrossTenantWrite[];
   /** Writes inside a block, by statement: the rows that must be of `tenant`. */
   readonly guarded: ReadonlyMap<
@@ -51,6 +61,12 @@ type Stance = { bypassAll?: boolean; bypassCaps?: readonly string[] } | undefine
 const dropsTenant = (s: Stance): boolean =>
   s?.bypassAll === true || (s?.bypassCaps ?? []).includes(TENANT_OWNED_CAPABILITY);
 
+/** Do the rows of `aggName` belong to a tenant? */
+function isTenantOwned(ctx: CrossTenantCtx, aggName: string): boolean {
+  const agg = ctx.aggregates.find((a) => a.name === aggName);
+  return agg !== undefined && hasTenantOwned(agg);
+}
+
 /** Does this read answer rows of other tenants?  The stance sits on the read
  *  itself, on the declared find it names, or on the retrieval it runs. */
 function readsAcrossTenants(
@@ -62,8 +78,7 @@ function readsAcrossTenants(
     retrievalName?: string | undefined;
   },
 ): boolean {
-  const agg = ctx.aggregates.find((a) => a.name === aggName);
-  if (!agg || !hasTenantOwned(agg)) return false;
+  if (!isTenantOwned(ctx, aggName)) return false;
   const find = ctx.repositories
     .find((r) => r.aggregateName === aggName)
     ?.finds.find((f) => f.name === read.method);
@@ -147,28 +162,73 @@ function serviceOp(services: readonly DomainServiceIR[], ref: { service: string;
   return services.find((s) => s.name === ref.service)?.operations.find((o) => o.name === ref.op);
 }
 
+/** The tenant block a row was bound in; undefined outside every block. */
+type Block = Extract<WorkflowStmtIR, { kind: "with-tenant" }> | undefined;
+
 interface Walk {
   readonly ctx: CrossTenantCtx;
+  /** The innermost tenant block the statement stands in. */
+  readonly block: Block;
+  /** The blocks the row under each name was bound in: several when a name may
+   *  hold one of several rows. */
+  readonly boundIn: Map<string, ReadonlySet<Block>>;
   /** The bindings in scope that hold a row (or rows) of any tenant. */
   readonly rows: Set<string>;
   /** Those of them the enclosing block already held. */
   readonly outer: ReadonlySet<string>;
 }
 
-const nested = (w: Walk): Walk => ({ ctx: w.ctx, rows: new Set(w.rows), outer: w.rows });
+const nested = (w: Walk, block: Block): Walk => ({
+  ctx: w.ctx,
+  block,
+  boundIn: new Map(w.boundIn),
+  rows: new Set(w.rows),
+  outer: w.rows,
+});
+
+/** The blocks the rows `e` mentions were bound in; `w`'s own when it mentions
+ *  none, since it then reads or makes the row here. */
+function blocksOf(w: Walk, ...es: readonly ExprIR[]): ReadonlySet<Block> {
+  const found = new Set<Block>();
+  for (const e of es) {
+    walkExprDeep(e, (n) => {
+      if (n.kind !== "ref" || !ROW_REFS.has(n.refKind)) return;
+      for (const b of w.boundIn.get(n.name) ?? []) found.add(b);
+    });
+  }
+  return found.size > 0 ? found : new Set([w.block]);
+}
+
+/** Does a write here to a row of `aggName` bound in `blocks` cross into the
+ *  block?  Outside every block there is one tenant, the frame's. */
+function crossesInto(w: Walk, aggName: string, blocks: ReadonlySet<Block>): boolean {
+  if (w.block === undefined || [...blocks].every((b) => b === w.block)) return false;
+  return isTenantOwned(w.ctx, aggName);
+}
 
 /** Bind `name`: a name bound again holds what it was last bound to.  A name the
  *  enclosing block holds a row under keeps its mark: the branches of one
  *  statement share a scope here, and the other branch may still mean that row. */
-function bind(w: Walk, name: string, acrossTenants: boolean): void {
+function bind(
+  w: Walk,
+  name: string,
+  acrossTenants: boolean,
+  blocks: ReadonlySet<Block> = new Set([w.block]),
+): void {
+  w.boundIn.set(name, new Set([...blocks, ...(w.boundIn.get(name) ?? [])]));
   if (acrossTenants) w.rows.add(name);
   else if (!w.outer.has(name)) w.rows.delete(name);
 }
 
 /** Bind the result of a call: it holds a row of any tenant when its type can
  *  hold a row and the call was given, or read, one. */
-function bindResult(w: Walk, result: CallResultBindingIR | undefined, across: boolean): void {
-  if (result) bind(w, result.name, holdsRow(result.type) && across);
+function bindResult(
+  w: Walk,
+  result: CallResultBindingIR | undefined,
+  across: boolean,
+  blocks: ReadonlySet<Block>,
+): void {
+  if (result) bind(w, result.name, holdsRow(result.type) && across, blocks);
 }
 
 /** What one statement binds and writes; a `Record` so a new statement kind has
@@ -206,33 +266,39 @@ const STMT: {
       s.op === "bound"
         ? s.retrievalArgs.some((x) => carries(w.ctx, x, w.rows))
         : readsAcrossTenants(w.ctx, s.aggName, read);
-    bind(body, s.var, across);
+    bind(body, s.var, across, s.op === "bound" ? blocksOf(w, ...s.retrievalArgs) : undefined);
     return [];
   },
   "for-each": (s, w, body) => {
-    bind(body, s.var, carries(w.ctx, s.iterable, w.rows));
+    bind(body, s.var, carries(w.ctx, s.iterable, w.rows), blocksOf(w, s.iterable));
     return [];
   },
   "variant-match": (s, w, body) => {
     const across = carries(w.ctx, s.subject, w.rows);
-    for (const arm of s.arms) if (arm.binding) bind(body, arm.binding, across);
+    const blocks = blocksOf(w, s.subject);
+    for (const arm of s.arms) if (arm.binding) bind(body, arm.binding, across, blocks);
     return [];
   },
   "expr-let": (s, w) => {
     // A value read off a row (`j.code`) is not the row.
-    bind(w, s.name, holdsRow(s.type) && carries(w.ctx, s.expr, w.rows));
+    bind(w, s.name, holdsRow(s.type) && carries(w.ctx, s.expr, w.rows), blocksOf(w, s.expr));
     return [];
   },
   "op-call": (s, w) => {
     const across = w.rows.has(s.target);
-    bindResult(w, s.result, across);
-    return across ? [{ row: s.target, what: `${s.aggName}.${s.op}()` }] : [];
+    const blocks = w.boundIn.get(s.target) ?? new Set([w.block]);
+    bindResult(w, s.result, across, blocks);
+    return across || crossesInto(w, s.aggName, blocks)
+      ? [{ row: s.target, what: `${s.aggName}.${s.op}()` }]
+      : [];
   },
   "repo-delete": (s, w) => {
-    if (!carries(w.ctx, s.entity, w.rows)) return [];
-    return s.entity.kind === "ref"
-      ? [{ row: s.entity.name, what: `remove(${s.entity.name})` }]
-      : [{ what: "remove(…)" }];
+    const across = carries(w.ctx, s.entity, w.rows);
+    if (!across && !crossesInto(w, s.aggName, blocksOf(w, s.entity))) return [];
+    if (s.entity.kind === "ref") {
+      return [{ row: s.entity.name, what: `remove(${s.entity.name})` }];
+    }
+    return [{ what: "remove(…)", ...(across ? {} : { boundOutside: true as const }) }];
   },
   // A service changes nothing, and a bare call drops what it gives back.
   "domain-service-call": () => [],
@@ -257,7 +323,7 @@ const STMT: {
   "with-user": () => [],
 };
 
-/** The cross-tenant writes of one body. */
+/** The writes of one body to rows that may be of another tenant. */
 export function crossTenantWrites(
   statements: readonly WorkflowStmtIR[],
   ctx: CrossTenantCtx,
@@ -265,8 +331,9 @@ export function crossTenantWrites(
   const outside: CrossTenantWrite[] = [];
   const guarded = new Map<WorkflowStmtIR, { org: ExprIR; rows: string[] }>();
   const rows = new Set<string>();
-  const visit = (s: WorkflowStmtIR, org: ExprIR | undefined, scope: Walk): void => {
-    const body = nested(scope);
+  const visit = (s: WorkflowStmtIR, scope: Walk): void => {
+    const org = scope.block?.org;
+    const body = nested(scope, s.kind === "with-tenant" ? s : scope.block);
     const writes = (STMT[s.kind] as (x: WorkflowStmtIR, w: Walk, body: Walk) => CrossTenantWrite[])(
       s,
       scope,
@@ -278,12 +345,17 @@ export function crossTenantWrites(
       else named.push(w.row);
     }
     if (org !== undefined && named.length > 0) guarded.set(s, { org, rows: named });
-    const inner = s.kind === "with-tenant" ? s.org : org;
-    walkWorkflowStmtChildren(s, { workflowStmt: (c) => visit(c, inner, body) });
+    walkWorkflowStmtChildren(s, { workflowStmt: (c) => visit(c, body) });
     for (const held of [scope, body]) for (const name of held.rows) rows.add(name);
   };
-  const top: Walk = { ctx, rows: new Set(), outer: new Set() };
-  for (const s of statements) visit(s, undefined, top);
+  const top: Walk = {
+    ctx,
+    block: undefined,
+    boundIn: new Map(),
+    rows: new Set(),
+    outer: new Set(),
+  };
+  for (const s of statements) visit(s, top);
   return { outside, guarded, rows };
 }
 

@@ -10,7 +10,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
 import { LogEvents } from "../../../generator/_obs/log-events.js";
-import { resourceModule } from "../../../generator/typescript/layout.js";
+import { NODE_MODULES, resourceModule } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import {
@@ -89,8 +89,19 @@ export function renderUploadStore(usingMikro: boolean, tables: SystemTables): st
 }
 
 /** `host/upload-cleanup.ts`. */
-export function renderUploadCleanup(o: { resource: string; sourceType: string }): string {
+export function renderUploadCleanup(o: {
+  resource: string;
+  sourceType: string;
+  /** The deployable keeps its state in several databases. */
+  several: boolean;
+}): string {
   const del = ref(tsNamed(resourceModule(o.sourceType), `${o.resource}$delete`));
+  // A look reads for the system, in no tenant.
+  const held = [
+    `${ref(tsNamed(NODE_MODULES.work, "withWork"))}(`,
+    o.several ? `(name) => ${T.onDatabase}(name as never, db)` : "db",
+    `, ${T.systemScope}("upload cleanup"), ${T.deliveryOf}(${T.NoopDomainEventDispatcher}), (work) => ${T.isHeld}(work, key))`,
+  ].join("");
   const failed = `${T.baseLogger}.${LogEvents.uploadCleanupFailed.level}({ event: ${JSON.stringify(LogEvents.uploadCleanupFailed.event)}, error: err instanceof Error ? err.message : String(err) });`;
   return lines(
     "// Auto-generated.",
@@ -109,7 +120,7 @@ export function renderUploadCleanup(o: { resource: string; sourceType: string })
     "    const due = await uploads.due(after);",
     "    for (const { key, marked } of due) {",
     "      after = key;",
-    `      if (await ${T.isHeld}(db, key)) await uploads.settle(key);`,
+    `      if (await ${held}) await uploads.settle(key);`,
     "      else if (!marked) await uploads.markUnheld(key);",
     "      else {",
     "        try {",

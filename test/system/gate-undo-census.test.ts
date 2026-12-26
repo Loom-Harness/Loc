@@ -124,13 +124,13 @@ const ROUTES = "d/desk-api/routes.ts";
 const GATES = "d/sales/order.gates.ts";
 const REPOSITORY = "d/sales/order.repository.ts";
 const WIRE = "d/sales/order.wire.ts";
-const QUERY_PROJECTIONS = "d/host/query-projections.ts";
+const QUERY_PROJECTIONS = "d/host/query-projections.store.ts";
 const FOLDS = "d/host/projections.ts";
+/** The reader the list route calls. */
+const FOLD_PAGE = "function readShipmentsPage(";
 const FOLD_STORE = "d/host/projections.store.ts";
 
 const inBody = (act: string) => `export async function dispatch${act}Order(`;
-/** Where the reader of every row and the reader of one page open the store. */
-const OPENS_SHIPMENTS = /openShipments\(db, principalScope\(.*?\)\)\)/g;
 
 // ── who refuses ─────────────────────────────────────────────────────────────
 
@@ -326,9 +326,12 @@ const ROWS: readonly Row[] = [
     on: "node",
     edits: [
       body("Reopen", "reopenOrder(work,", "reopenOrder(nobody,"),
-      body("Reopen", "(db: ", "(nobody: HandedWork<AnonymousScope>, db: "),
+      body(
+        "Reopen",
+        "(work: Work<StoreCaller>",
+        "(nobody: Work<AnonymousScope>, work: Work<StoreCaller>",
+      ),
       imports('import type { AnonymousScope } from "../platform/store";'),
-      imports('import type { HandedWork } from "../platform/work";'),
     ],
     refusedBy: ["tsc"],
   },
@@ -403,11 +406,11 @@ const ROWS: readonly Row[] = [
     undo: "a body reads the table itself",
     on: "node",
     edits: [
-      { file: DISPATCH, from: "import type * as schema", to: "import * as schema" },
+      imports('import * as schema from "./schema";'),
       body(
         "Ship",
         "const order = await orders.getById(cmd.id);",
-        "const order = await orders.getById(cmd.id);\n    await tx.select().from(schema.orders);",
+        "const order = await orders.getById(cmd.id);\n    await work.run((tx) => (tx as never as { select(): { from(t: unknown): Promise<void> } }).select().from(schema.orders));",
       ),
     ],
     refusedBy: ["generator", "census"],
@@ -418,8 +421,8 @@ const ROWS: readonly Row[] = [
     edits: [
       {
         file: "d/sales/bus.ts",
-        from: "import type { DomainEventDispatcher }",
-        to: 'import { orders as rows } from "./schema";\nimport type { DomainEventDispatcher }',
+        from: "import type { StoreCaller }",
+        to: 'import { orders as rows } from "./schema";\nimport type { StoreCaller }',
       },
     ],
     refusedBy: ["generator"],
@@ -429,7 +432,12 @@ const ROWS: readonly Row[] = [
     undo: "a projection reads without the row scope",
     on: "node",
     edits: [
-      { file: QUERY_PROJECTIONS, after: "readQueryOpenOrders(", from: /, orderScope\(\)/, to: "" },
+      {
+        file: QUERY_PROJECTIONS,
+        after: "readQueryOpenOrders(",
+        from: /, orderScope\(\{ by: work\.caller \}\)/,
+        to: "",
+      },
     ],
     refusedBy: ["census"],
   },
@@ -440,8 +448,8 @@ const ROWS: readonly Row[] = [
       {
         file: QUERY_PROJECTIONS,
         after: "readQueryOpenOrders(",
-        from: /, orderScope\(\)\)\);/,
-        to: "));\n  void orderScope();",
+        from: /, orderScope\(\{ by: work\.caller \}\)\)\);/,
+        to: "));\n  void orderScope({ by: work.caller });",
       },
     ],
     refusedBy: ["census"],
@@ -453,32 +461,27 @@ const ROWS: readonly Row[] = [
       {
         file: REPOSITORY,
         after: "async findById(",
-        from: ", orderScope({ by: this.work.caller })",
+        from: ", orderScope({ by: this.#work.caller })",
         to: "",
       },
     ],
     refusedBy: ["census"],
   },
   {
-    undo: "a store opened without its scope",
+    undo: "a store opened without a work",
     on: "node",
-    edits: [
-      {
-        file: FOLDS,
-        from: OPENS_SHIPMENTS,
-        to: "openShipments(db)",
-      },
-    ],
+    edits: [{ file: FOLDS, after: FOLD_PAGE, from: "openShipments(work)", to: "openShipments()" }],
     refusedBy: ["tsc", "census"],
   },
   {
-    undo: "a store opened with a scope that is cast",
+    undo: "a store opened with a work that is cast",
     on: "node",
     edits: [
       {
         file: FOLDS,
-        from: OPENS_SHIPMENTS,
-        to: "openShipments(db, null as never)",
+        after: FOLD_PAGE,
+        from: "openShipments(work)",
+        to: "openShipments(null as never)",
       },
     ],
     refusedBy: ["census"],
@@ -489,12 +492,17 @@ const ROWS: readonly Row[] = [
     edits: [
       {
         file: FOLDS,
-        from: OPENS_SHIPMENTS,
-        to: 'openShipments(db, systemScope("all"))',
+        after: FOLD_PAGE,
+        from: "openShipments(work)",
+        to: 'openShipments(work.as(systemScope("all")))',
       },
-      { file: FOLDS, from: "  principalScope,", to: "  principalScope,\n  systemScope," },
+      {
+        file: FOLDS,
+        from: "import type { Work }",
+        to: 'import { systemScope } from "../platform/store";\nimport type { Work }',
+      },
     ],
-    refusedBy: ["tsc"],
+    refusedBy: ["tsc", "generator"],
   },
   {
     undo: "a scoped store with one query outside its scope",
@@ -502,11 +510,17 @@ const ROWS: readonly Row[] = [
     edits: [
       {
         file: FOLD_STORE,
-        after: "async get(",
+        after: "    get(key: string)",
         from: /and\((eq\(.*?\)), visible\)/,
         to: "undefined",
       },
     ],
+    refusedBy: ["census"],
+  },
+  {
+    undo: "a scoped store that shows every tenant's rows",
+    on: "node",
+    edits: [{ file: FOLD_STORE, from: /const visible = .*/, to: "const visible = undefined;" }],
     refusedBy: ["census"],
   },
   {
@@ -516,26 +530,8 @@ const ROWS: readonly Row[] = [
       {
         file: FOLD_STORE,
         after: "function foldIntoShipments",
-        from: /, eq\(schema\.\w+\.tenantId, within\.tenant\)/,
+        from: /, eq\(schema\.\w+\.tenantId, tenant\)/,
         to: "",
-      },
-    ],
-    refusedBy: ["census"],
-  },
-  {
-    undo: "a scoped store that takes no scope",
-    on: "node",
-    edits: [
-      {
-        file: FOLD_STORE,
-        from: "openShipments(db: Db, within: PrincipalScope<User>)",
-        to: "openShipments(db: Db)",
-      },
-      { file: FOLD_STORE, from: /const visible = .*/, to: "const visible = undefined;" },
-      {
-        file: FOLDS,
-        from: /openShipments\(db, principalScope\(.*?\)\)\)/g,
-        to: "openShipments(db)",
       },
     ],
     refusedBy: ["census"],

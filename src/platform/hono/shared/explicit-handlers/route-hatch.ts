@@ -2,10 +2,11 @@
 
 import { refType, tsNamed } from "../../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../../generator/_symbols/plan.js";
-import { authModule, contextModules } from "../../../../generator/typescript/layout.js";
+import { contextModules } from "../../../../generator/typescript/layout.js";
 import { type HatchHost, handlerHatch } from "../../../../ir/plan/handler-hatch.js";
 import type { EnrichedBoundedContextIR, TypeIR } from "../../../../ir/types/loom-ir.js";
 import { typeLabel } from "../../../../ir/util/type-label.js";
+import { WORK } from "../body-frame.js";
 import {
   answerEmptyLine,
   answered,
@@ -41,13 +42,12 @@ import { CURRENT_USER_BIND, externImplRef, type Handler, handlerKebab } from "./
 export function hatchBody(at: {
   readonly h: Handler;
   readonly ctx: EnrichedBoundedContextIR;
-  readonly usingMikro: boolean;
   readonly hatchHost: HatchHost | undefined;
   readonly materialised: readonly Materialised[];
   readonly locals: RequestLocals;
   readonly answers: RouteAnswers;
 }): AnsweredBody {
-  const { h, ctx, usingMikro, hatchHost, materialised, answers } = at;
+  const { h, ctx, hatchHost, materialised, answers } = at;
   const { paramExprs, principalAtDoor } = at.locals;
   const { hasReturn, success } = answers;
   const out: string[] = [];
@@ -75,15 +75,15 @@ export function hatchBody(at: {
         value: own.value,
         inTx: { before: [...mask, ...own.before.map((l) => `    ${l}`)], last: own.inTx },
       };
-    const wire = answered(t, "__result", ctx, { name: h.name, on: "request" }, ctx.name, "written");
+    const wire = answered(t, "__result", ctx, h.name, ctx.name, "written");
     return { pre: [...mask, ...wire.pre.map((l) => `    ${l}`)], value: wire.value };
   };
   const wrapper = renderHatchWrapper(hatch, ctx, {
+    handler: h,
     implFn: externImplRef(ctx.name, h.name),
     ctxType: contractType(hatchCtxName(h)),
     requestType: contractType(hatchRequestName(h)),
     paramExprs,
-    usingMikro,
     errorAnswer: dispatched ? "dispatch" : "route",
     ...(h.returnType
       ? {
@@ -99,11 +99,8 @@ export function hatchBody(at: {
     ...(h.rateLimit ? { count: takeLine(h.rateLimit, ctx, paramExprs, "    ", dispatched) } : {}),
   });
   if (dispatched && only?.kind === "record" && record?.kind === "entity") {
-    const dispatch = dispatchFunction(h, ctx, record.name, only, wrapper, usingMikro);
-    const userArg = dispatch.usesUser
-      ? `, (__c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
-      : "";
-    const call = `${dispatchRef(ctx.name, record.name)}(db, events, ${DOMAIN_NAMES.ts.binding(only.name)}${userArg}${entryArg(h, ctx)})`;
+    const dispatch = dispatchFunction(h, ctx, record.name, only, wrapper);
+    const call = `${dispatchRef(ctx.name, record.name)}(${WORK}, ${DOMAIN_NAMES.ts.binding(only.name)}${entryArg(h, ctx)})`;
     if (hasReturn) {
       // The entry rolled a declared error back and returned it.
       out.push(

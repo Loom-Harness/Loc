@@ -72,6 +72,10 @@ import {
   walkStmtsDeep,
   walkWorkflowStmtsDeep,
 } from "../../src/ir/util/walk.js";
+import {
+  queryProjectionPageReaderName,
+  queryProjectionReaderName,
+} from "../../src/platform/hono/shared/projection-query-routes-builder.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../src/util/naming.js";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
@@ -502,7 +506,7 @@ function tsClassify(label: string): ReadKind | undefined {
 const NODE_PRINCIPAL = (claim: string): RegExp =>
   // `userOf(…)`: the user of the caller a repository, or a criterion's function, is given.
   new RegExp(
-    `\\b(?:requireCurrentUser\\(\\)|userOf\\((?:this\\.work\\.)?caller\\)|currentUser|__cu|user)\\??\\.${esc(claim)}\\b`,
+    `\\b(?:requireCurrentUser\\(\\)|userOf\\((?:(?:this\\.#?)?work\\.)?caller\\)|currentUser|__cu|user)\\??\\.${esc(claim)}\\b`,
   );
 
 const JAVA_METHOD =
@@ -1770,6 +1774,17 @@ const unescapeLiteral = (s: string): string => s.replace(/\\(.)/g, "$1");
 export const isNodeVariant = (variant: VariantId): boolean =>
   variant === "node" || variant === "mikroorm";
 
+/** The readers of the projections that read past a row filter (`ignoring …`): the read sweep
+ *  holds each to exactly the filters it keeps. */
+const unscopedReaders = (model: LoomModel): ReadonlySet<string> =>
+  new Set(
+    model.systems
+      .flatMap((s) => s.subdomains.flatMap((d) => d.contexts))
+      .flatMap((c) => c.projections ?? [])
+      .filter((p) => p.query !== undefined && (p.query.bypassAll || p.query.bypassCaps?.length))
+      .flatMap((p) => [queryProjectionReaderName(p), queryProjectionPageReaderName(p)]),
+  );
+
 /** The rules only a followed call can tell, over a node emission.  Empty when the
  *  app is sound: every act behind its gate (A), every handler running what it owes
  *  (B), every other refusal the plan decides (R), every scoped store narrowed (O),
@@ -1784,7 +1799,7 @@ export function nodeCallFindings(
     ...handlerGaps(files, model).map((f) => `B ${f}`),
     ...owedRefusals(nodeAppsOf(files), model).findings.map((f) => `R ${f}`),
     ...nodeAppsOf(files).flatMap((app) => [
-      ...storeScopes(app).findings.map((f) => `O ${f}`),
+      ...storeScopes(app, unscopedReaders(model)).findings.map((f) => `O ${f}`),
       ...droppedScopes(app).map((f) => `D ${f}`),
     ]),
   ];

@@ -3,7 +3,7 @@
 import { tsRepoHandle } from "../../../../generator/_symbols/plan.js";
 import { recordMembers } from "../../../../generator/typescript/record-wire.js";
 import { renderBodyType } from "../../../../generator/typescript/render-module-expr.js";
-import { T, T as TS } from "../../../../generator/typescript/ts-symbols.js";
+import { T as TS } from "../../../../generator/typescript/ts-symbols.js";
 import { isWorkflowSelfType } from "../../../../ir/plan/index.js";
 import { isScalarVariant, variantTag } from "../../../../ir/stdlib/unions.js";
 import type {
@@ -20,6 +20,7 @@ import {
   entryErrorTags,
 } from "../../../../ir/util/entry-result.js";
 import { repositoryName } from "../../../../util/naming.js";
+import { WORK } from "../body-frame.js";
 import {
   answered,
   answeredInTransaction,
@@ -48,7 +49,7 @@ export function taggedRecord(tag: string, rendered: string): string {
  *  re-branded: a bound union arm of an operation's result carries the aggregate's
  *  wire projection, whose id is a plain string. */
 export function savedRow(aggregate: string, rendered: string, repo: string): string {
-  return `await ${repo}.getById(${T.Ids}.${aggregate}Id(String(${rendered}.id)))`;
+  return `await ${repo}.getById(${TS.Ids}.${aggregate}Id(String(${rendered}.id)))`;
 }
 
 /** One answered value, tagged with the declared variant it produces: a payload /
@@ -107,6 +108,8 @@ export function workflowResultTs(
   return [...successes, refusalType(er, ctx)].join(" | ");
 }
 
+const MASK_USER_LINE = `const ${MASK_USER} = ${WORK}.caller.user ?? null;`;
+
 /** The serialized answer of `workflowResult`, its refusals answered already, and
  *  the lines it needs ahead of it. */
 export function serializedResult(
@@ -118,8 +121,8 @@ export function serializedResult(
 ): { pre: string[]; value: string } {
   const masked = answersMasked(t, ctx);
   return {
-    pre: masked ? [`    const ${MASK_USER} = ${TS.requireCurrentUser}();`] : [],
-    value: answered(t, "workflowResult", ctx, { name, on: "request" }, home).value,
+    pre: masked ? [`    ${MASK_USER_LINE}`] : [],
+    value: answered(t, "workflowResult", ctx, name, home).value,
   };
 }
 
@@ -141,7 +144,7 @@ export function serializedInTransaction(
     home,
   );
   if (!own) return undefined;
-  const mask = answersMasked(t, ctx) ? [`const ${MASK_USER} = ${TS.requireCurrentUser}();`] : [];
+  const mask = answersMasked(t, ctx) ? [MASK_USER_LINE] : [];
   return { ...own, before: [...mask, ...own.before] };
 }
 

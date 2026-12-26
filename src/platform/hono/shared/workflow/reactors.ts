@@ -6,8 +6,7 @@ import { statementSubRegions } from "../../../../generator/_trace/sourcemap.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
 import type { OpFragment } from "../../../../generator/typescript/emit/aggregate.js";
 import { obsModule } from "../../../../generator/typescript/layout.js";
-import { openRepository, repositoryRef } from "../../../../generator/typescript/open-repository.js";
-import { ownHandle } from "../../../../generator/typescript/own-handle.js";
+import { STORE_WORK } from "../../../../generator/typescript/open-repository.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { crossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import {
@@ -28,83 +27,71 @@ import type {
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
 import { workflowEmits } from "../../../../ir/util/walk.js";
+import {
+  bodyStores,
+  closeTransaction,
+  currentUserLine,
+  onDatabaseLine,
+  openTransaction,
+  raiseCollected,
+  WORK,
+  withoutUnread,
+} from "../body-frame.js";
 import { messageKeyBase } from "../effect-key-builder.js";
 import { type SentRecord, sendKeyLines } from "../workflow-send-builder.js";
 import { openWorkflowRun, workflowStateType } from "../workflow-store-builder.js";
 import {
   announceInstance,
-  bindSystemPrincipal,
   bodySends,
   collectReposFromStmts,
-  dispatchWorkflowEvents,
   homeOf,
   NO_CROSS_ORG,
-  RUN_SCOPE,
   renderOrderKey,
   repoHandles,
   storeLog,
-  transactionOpts,
-  wfDbType,
 } from "./shared.js";
-import { allocateLiteral, reactionWhy, runScopeLines } from "./state.js";
+import { allocateLiteral } from "./state.js";
 import { honoWorkflowStmtTarget, portKeyLines } from "./statements.js";
 
 /** The exported handler of a reaction (`reactionBoundary`): it runs
- *  `<fn>Apply` in one transaction, so a failure part-way through the body —
- *  after a loop saved a row, say — rolls every effect back.  The events the
- *  body's saves raise buffer in a deferred dispatcher and go out once the
- *  transaction has committed.  When the workflow claims in the consumer inbox
- *  and the event carries an id, the claim `(workflow:<name>, event_id)` runs
- *  first in the same transaction; a claim that inserts no row is a delivery
- *  already applied, here or on another replica. */
+ *  `<fn>Apply` in one transaction of the `work` it is given, so a failure part-way
+ *  through the body — after a loop saved a row, say — rolls every effect back, and
+ *  what the body raises goes out once the transaction has committed.  When the
+ *  workflow claims in the consumer inbox and the event carries an id, the claim
+ *  `(workflow:<name>, event_id)` runs first in the same transaction; a claim that
+ *  inserts no row is a delivery already applied, here or on another replica. */
 function emitReactionWrapper(
   fn: string,
   consumerKey: string | undefined,
   eventName: string,
   paramName: string,
-  usingMikro: boolean,
   /** The level the reaction's transaction pins (`bodyIsolation`). */
   isolation?: IsolationLevel,
-  /** The workflow's database, on a deployable with several: the reaction takes
-   *  its handle through `onDatabase` at entry, so the inbox claim and the body
-   *  run on it. */
+  /** The workflow's database, on a deployable with several: the inbox claim and
+   *  the body run on it. */
   database?: string,
 ): string[] {
-  const txOpts = transactionOpts(isolation, usingMikro);
-  const out = [
-    `export async function ${fn}(`,
-    `  ${database === undefined ? "db" : "__given"}: ${wfDbType(usingMikro)},`,
-    `  events: ${TT.DomainEventDispatcher},`,
-    `  ${paramName}: ${TT.Events}.${eventName},`,
-    `): Promise<void> {`,
-    ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
-  ];
-  if (consumerKey !== undefined) {
-    out.push(
-      `  const __eventId = (${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey};`,
-    );
-  }
-  out.push(`  const __deferred = ${T.deferredDispatcher}(events);`);
-  // The claim runs on the reaction's own transaction.
   const claimed =
     consumerKey === undefined
       ? []
       : [
-          `    if (__eventId !== undefined && !(await ${T.claimDelivery}(__tx, ${JSON.stringify(consumerKey)}, __eventId))) return;`,
+          `    if (__eventId !== undefined && !(await ${WORK}.run((db) => ${T.claimDelivery}(db, ${JSON.stringify(consumerKey)}, __eventId)))) return;`,
         ];
-  if (usingMikro) {
-    out.push(`  await db.transactional(async (__tx) => {`, ...claimed);
-    out.push(`    await ${fn}Apply(__tx, __deferred, ${paramName});`, `  }${txOpts});`);
-  } else {
-    out.push(
-      `  await db.transaction(async (__tx) => {`,
-      ...claimed,
-      `    const __db = __tx as unknown as ${TT.NodePgDatabase}<typeof ${TT.schema}>;`,
-    );
-    out.push(`    await ${fn}Apply(__db, __deferred, ${paramName});`, `  }${txOpts});`);
-  }
-  out.push(`  await __deferred.flush();`, `}`, ``);
-  return out;
+  return [
+    `export async function ${fn}(${database === undefined ? WORK : "__given"}: ${STORE_WORK}, ${paramName}: ${TT.Events}.${eventName}): Promise<void> {`,
+    ...onDatabaseLine("__given", database, "  "),
+    ...(consumerKey === undefined
+      ? []
+      : [
+          `  const __eventId = (${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey};`,
+        ]),
+    openTransaction("  "),
+    ...claimed,
+    `    await ${fn}Apply(${WORK}, ${paramName});`,
+    closeTransaction("  ", isolation),
+    `}`,
+    ``,
+  ];
 }
 
 /** What an event-started `create` does when its key already has an instance. */
@@ -128,7 +115,7 @@ function continueInstance(
   paramName: string,
 ): string[] {
   const runs = started.reactors.map(({ fn, command }) => {
-    const call = `${fn}Apply(db, events, ${paramName})`;
+    const call = `${fn}Apply(${WORK}, ${paramName})`;
     return command === undefined
       ? `    await ${call};`
       : `    await ${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${call});`;
@@ -145,11 +132,26 @@ function continueInstance(
   ];
 }
 
+/** The body of a reaction, as the function its transaction and its starter run. */
+function applyFunction(
+  fn: string,
+  paramName: string,
+  eventName: string,
+  body: readonly string[],
+): string[] {
+  const lines = [...currentUserLine(body, "  "), ...withoutUnread(body)];
+  const work = new RegExp(`\\b${WORK}\\b`).test(lines.join("\n")) ? WORK : "_work";
+  return [
+    `async function ${fn}Apply(${work}: ${STORE_WORK}, ${paramName}: ${TT.Events}.${eventName}): Promise<void> {`,
+    ...lines,
+    `}`,
+  ];
+}
+
 /** One reactor / event-create handler.  The inbound event instance binds as
  *  the body's event param directly (it is already domain-typed in-process —
- *  no wire→domain conversion, unlike the HTTP command path); repos are built
- *  on `db` with the re-entrant `events` dispatcher so a body `emit` re-routes
- *  to its own subscribers (choreography chains).
+ *  no wire→domain conversion, unlike the HTTP command path); what the
+ *  body emits goes to its own subscribers after the commit (choreography chains).
  *
  *  Both forms are **persisted** when the workflow has a correlation field: a
  *  `create` starter loads-or-allocates its row (allocate seeds the correlation
@@ -192,8 +194,6 @@ export function emitHandlerFn(
   tenancy?: Pick<SystemIR, "tenancy" | "subdomains">,
   /** A ui listens to this workflow's completion notice. */
   announced = false,
-  /** The principal's member naming its tenant (`runScopeLines`). */
-  tenantMember?: string,
 ): string[] {
   // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
@@ -202,26 +202,10 @@ export function emitHandlerFn(
   // transaction as the body's effects (`src/ir/plan/consumer-inbox.ts`): the
   // exported handler opens the transaction and claims, `<fn>Apply` runs the
   // body.  A frame with no event id applies directly.
-  // A body's sends join the reaction's transaction: its own `db` / `events`.
-  const sendsOfBody = bodySends(statements, { handle: "db", events: "events" }, records, database);
+  const sendsOfBody = bodySends(statements, records, database);
   if (!continues)
-    out.push(
-      ...emitReactionWrapper(
-        fn,
-        consumerKey,
-        eventName,
-        paramName,
-        usingMikro,
-        isolation,
-        database,
-      ),
-    );
-  out.push(`async function ${fn}Apply(`);
-  out.push(`  db: ${wfDbType(usingMikro)},`);
-  out.push(`  events: ${TT.DomainEventDispatcher},`);
-  out.push(`  ${paramName}: ${TT.Events}.${eventName},`);
-  out.push(`): Promise<void> {`);
-  out.push(...bindSystemPrincipal(statements, ctx, records));
+    out.push(...emitReactionWrapper(fn, consumerKey, eventName, paramName, isolation, database));
+  const wrapper = out.splice(0);
   out.push(...portKeyLines(statements, paramName, handlerKey));
   // The reaction's calls to other deployables, and its sends to another
   // database, are keyed under the id of the message that started it, so a
@@ -238,8 +222,7 @@ export function emitHandlerFn(
   if (persisted) {
     out.push(
       `  const __key = ${renderOrderKey(workflowOrderKey(wf, correlation, paramName) as ListenerOrderKey, noParams)};`,
-      ...runScopeLines(wf, { reaction: reactionWhy(wf, trigger, eventName) }, tenantMember, "  "),
-      `  const __run = ${openWorkflowRun(wf, "db", RUN_SCOPE)};`,
+      `  const __run = ${openWorkflowRun(wf)};`,
     );
     const scoped = workflowInstanceRowScope(wf) !== undefined;
     // A row stored before instances carried a tenant is never resumed
@@ -285,11 +268,8 @@ export function emitHandlerFn(
   }
   const reactorRepos = collectReposFromStmts(statements, ctx);
   const handleOf = repoHandles([statements], [{ name: paramName }]);
-  for (const r of reactorRepos) {
-    out.push(
-      `  const ${handleOf(r.repoName)} = ${openRepository(repositoryRef(r.aggName), "db", "events")};`,
-    );
-  }
+  const stores = bodyStores(handleOf);
+  out.push(...stores.open(reactorRepos, "  "));
   const stmtChunks = renderWorkflowStmtChunks(
     statements,
     honoWorkflowStmtTarget(
@@ -297,11 +277,9 @@ export function emitHandlerFn(
       bodyGatePlan(statements, ctx, "in-process"),
       noParams,
       byIdLoadScope({ statements, savesAtExit: [] }, ctx),
-      "db",
+      stores,
       thisName,
-      undefined,
       sendsOfBody,
-      true,
       bodyCrossOrg,
       handleOf,
       undefined,
@@ -321,16 +299,10 @@ export function emitHandlerFn(
     }
   }
   if (persisted) out.push(`  await __run.save(state);`);
-  if (persisted && announced) out.push(announceInstance(wf, "events", "__key"));
-  // A reactor runs inside its consumer-claim transaction: a durable emit's
-  // outbox row commits with the reactor's writes, the rest dispatch after.
-  if (hasEmit)
-    out.push(
-      `  workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, db)) ?? workflowEvents));`,
-    );
-  if (hasEmit) out.push(dispatchWorkflowEvents("  ", bodyCrossOrg.size > 0));
-  out.push(`}`);
-  return out;
+  if (persisted && announced) out.push(announceInstance(wf, "__key", "  "));
+  // Raised last, in the reaction's transaction: a durable one commits with its writes.
+  if (hasEmit) out.push(raiseCollected("  "));
+  return [...wrapper, ...applyFunction(fn, paramName, eventName, out)];
 }
 
 /** One reactor / event-create handler for an **event-sourced** workflow
@@ -362,8 +334,6 @@ export function emitEventSourcedHandlerFn(
   /** Source-map — see `emitWorkflowRoute`'s `opFragments`; same
    *  fragment-only discipline and construct id. */
   opFragments: OpFragment[] | undefined,
-  /** `persistence: mikroorm` — the `db` handle is the EntityManager. */
-  usingMikro: boolean,
   /** The handler's consumer-inbox key when it claims durably delivered
    *  events: the claim and the stream append commit together. */
   consumerKey: string | undefined,
@@ -378,32 +348,14 @@ export function emitEventSourcedHandlerFn(
   tenancy?: Pick<SystemIR, "tenancy" | "subdomains">,
   /** A ui listens to this workflow's completion notice. */
   announced = false,
-  /** The principal's member naming its tenant (`runScopeLines`). */
-  tenantMember?: string,
 ): string[] {
   // The body's emits that raise their event across tenants (`crossOrgEmits`).
   const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
   const out: string[] = [];
-  // A body's sends join the reaction's transaction: its own `db` / `events`.
-  const sendsOfBody = bodySends(statements, { handle: "db", events: "events" }, records, database);
+  const sendsOfBody = bodySends(statements, records, database);
   if (!continues)
-    out.push(
-      ...emitReactionWrapper(
-        fn,
-        consumerKey,
-        eventName,
-        paramName,
-        usingMikro,
-        isolation,
-        database,
-      ),
-    );
-  out.push(`async function ${fn}Apply(`);
-  out.push(`  db: ${wfDbType(usingMikro)},`);
-  out.push(`  events: ${TT.DomainEventDispatcher},`);
-  out.push(`  ${paramName}: ${TT.Events}.${eventName},`);
-  out.push(`): Promise<void> {`);
-  out.push(...bindSystemPrincipal(statements, ctx, records));
+    out.push(...emitReactionWrapper(fn, consumerKey, eventName, paramName, isolation, database));
+  const wrapper = out.splice(0);
   out.push(...portKeyLines(statements, paramName, handlerKey));
   // The reaction's calls to other deployables, and its sends to another
   // database, are keyed under the id of the message that started it, so a
@@ -418,8 +370,7 @@ export function emitEventSourcedHandlerFn(
     `  const __key = ${renderOrderKey(workflowOrderKey(wf, correlation, paramName) as ListenerOrderKey, noParams)};`,
   );
   out.push(
-    ...runScopeLines(wf, { reaction: reactionWhy(wf, trigger, eventName) }, tenantMember, "  "),
-    `  const __run = ${openWorkflowRun(wf, "db", RUN_SCOPE)};`,
+    `  const __run = ${openWorkflowRun(wf)};`,
     `  const __stored = await __run.load(__key as string);`,
     `  const state = __stored.state;`,
   );
@@ -445,15 +396,10 @@ export function emitEventSourcedHandlerFn(
   // pure-emit body that never reads it would leave it unused — `void` keeps the
   // generated-code lint clean either way (same pattern as the apply param).
   out.push(`  void state;`);
-  // The orchestrated repos are built on `db` with the re-entrant dispatcher, so
-  // a body `emit` re-routes (choreography chains).
   const reactorRepos = collectReposFromStmts(statements, ctx);
   const handleOf = repoHandles([statements], [{ name: paramName }]);
-  for (const r of reactorRepos) {
-    out.push(
-      `  const ${handleOf(r.repoName)} = ${openRepository(repositoryRef(r.aggName), "db", "events")};`,
-    );
-  }
+  const stores = bodyStores(handleOf);
+  out.push(...stores.open(reactorRepos, "  "));
   const stmtChunks = renderWorkflowStmtChunks(
     statements,
     honoWorkflowStmtTarget(
@@ -461,11 +407,9 @@ export function emitEventSourcedHandlerFn(
       bodyGatePlan(statements, ctx, "in-process"),
       noParams,
       byIdLoadScope({ statements, savesAtExit: [] }, ctx),
-      "db",
+      stores,
       "state",
-      undefined,
       sendsOfBody,
-      true,
       bodyCrossOrg,
       handleOf,
       undefined,
@@ -487,11 +431,8 @@ export function emitEventSourcedHandlerFn(
   // Append the workflow's OWN events (the ones it folds) to its stream,
   // gap-free; every emitted event (own + choreography) is then re-published.
   out.push(`  await __run.append(__key as string, workflowEvents);`);
-  if (announced) out.push(announceInstance(wf, "events", "__key"));
-  out.push(
-    `  workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, db)) ?? workflowEvents));`,
-  );
-  out.push(dispatchWorkflowEvents("  ", bodyCrossOrg.size > 0));
-  out.push(`}`);
-  return out;
+  if (announced) out.push(announceInstance(wf, "__key", "  "));
+  // Raised last, in the reaction's transaction: a durable one commits with its writes.
+  out.push(raiseCollected("  "));
+  return [...wrapper, ...applyFunction(fn, paramName, eventName, out)];
 }

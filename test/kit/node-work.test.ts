@@ -7,6 +7,7 @@ import { anonymousScope, type Db, principalScope, systemScope } from "~/platform
 import {
   type Delivery,
   type HandedWork,
+  LateStoreCall,
   own,
   type Raised,
   unboundedWork,
@@ -19,15 +20,15 @@ const tick = () => new Promise((r) => setTimeout(r, 1));
 type Fake = Db & { sql(text: string): Promise<void> };
 
 /** A database that logs `begin`, `commit`, `rollback` and each statement, with the
- *  depth it ran at: 0 is outside every transaction. */
+ *  depth it ran at: 0 is outside every transaction, and the isolation level asked for. */
 function fake(log: string[], name = ""): Db {
   const at = (depth: number): Fake => ({
     async sql(text: string) {
       await tick();
       log.push(`${name}${depth}:${text}`);
     },
-    async transaction(body: (tx: Db) => Promise<unknown>) {
-      log.push(`${name}${depth + 1}:begin`);
+    async transaction(body: (tx: Db) => Promise<unknown>, how?: { isolationLevel: string }) {
+      log.push(`${name}${depth + 1}:begin${how ? ` ${how.isolationLevel}` : ""}`);
       try {
         const answer = await body(at(depth + 1));
         log.push(`${name}${depth + 1}:commit`);
@@ -110,6 +111,23 @@ describe("a transaction", () => {
     ).rejects.toThrow(/cannot open inside one at the default level/);
   });
 
+  it("prefers a level only while no transaction is open", async () => {
+    const log: string[] = [];
+    const at = { unlessOpen: "repeatable read" };
+    await withWork(fake(log), ann, quiet, async (work) => {
+      await work.transaction(async () => {}, at);
+      await work.transaction((work) => work.transaction(async () => {}, at));
+    });
+    expect(log).toEqual([
+      "1:begin repeatable read",
+      "1:commit",
+      "1:begin",
+      "2:begin",
+      "2:commit",
+      "1:commit",
+    ]);
+  });
+
   const inside = {
     "a transaction": <T>(work: Work<unknown>, body: (work: Work<unknown>) => Promise<T>) =>
       body(work),
@@ -187,12 +205,27 @@ describe("a store kept past its work", () => {
         kept = work;
       }),
     );
-    await withWork(fake(log), bob, quiet, async () => {
-      await expect(sql(kept!, "acme's row")).rejects.toThrow(
-        /after the work it was opened for ended/,
-      );
+    // A later request that awaits the call has to answer it and roll back.
+    await expect(
+      withWork(fake(log), bob, quiet, (work) => work.transaction(() => sql(kept!, "acme's row"))),
+    ).rejects.toBeInstanceOf(LateStoreCall);
+    expect(log).toEqual(["1:begin", "1:commit", "1:begin", "1:rollback"]);
+  });
+
+  it("is refused by every call", async () => {
+    const log: string[] = [];
+    let kept!: Work<unknown>;
+    await withWork(fake(log), ann, delivery(log), async (work) => {
+      kept = work;
     });
-    expect(log).toEqual(["1:begin", "1:commit"]);
+    for (const call of [
+      sql(kept, "a"),
+      kept.transaction((work) => sql(work, "b")),
+      kept.raise([event("Late")]),
+      kept.apart(systemScope("audit"), (work) => sql(work, "c")),
+    ])
+      await expect(call).rejects.toBeInstanceOf(LateStoreCall);
+    expect(log).toEqual([]);
   });
 });
 
@@ -334,11 +367,8 @@ describe("a write apart", () => {
 });
 
 describe("several databases", () => {
-  const two = (log: string[]) =>
-    new Map([
-      ["shop", fake(log, "shop ")],
-      ["ledger", fake(log, "ledger ")],
-    ]);
+  const two = (log: string[]) => (name: string) =>
+    ["shop", "ledger"].includes(name) ? fake(log, `${name} `) : undefined;
 
   it("commit each by itself", async () => {
     const log: string[] = [];
@@ -390,6 +420,26 @@ describe("several databases", () => {
     ]);
   });
 
+  it("take no call from outside the open transaction, whichever they are on", async () => {
+    const log: string[] = [];
+    await withWork(two(log), ann, quiet, async (outer) => {
+      const bills = outer.on("ledger");
+      await outer.on("shop").transaction(async (work) => {
+        await expect(sql(bills, "bill")).rejects.toThrow(/use the `work` it hands its body/);
+        await sql(work.on("ledger"), "bill");
+        const orders = work;
+        await work.on("ledger").transaction(async () => {
+          await expect(sql(orders, "order")).rejects.toThrow(/use the `work` it hands its body/);
+        });
+      });
+      await sql(bills, "after");
+    });
+    expect(log.filter((l) => /bill|order|after/.test(l))).toEqual([
+      "ledger 0:bill",
+      "ledger 0:after",
+    ]);
+  });
+
   it("are not named in an app with one", async () => {
     await withWork(fake([]), ann, quiet, async (work) => {
       expect(() => work.on("sales")).toThrow("no database 'sales'");
@@ -432,7 +482,7 @@ describe("what a work is typed as", () => {
 
   it("is not made by hand", () => {
     // @ts-expect-error an object with a caller is not a work
-    expect(openRows({ caller: ann })).toBe("acme");
+    expect(() => openRows({ caller: ann })).toThrow("made by hand");
   });
 
   it("opens no transaction and names no other caller in hand-written code", () => {
@@ -456,10 +506,15 @@ describe("the work of code without an entry", () => {
 
   it("is on a database by name, in an app with several", async () => {
     const log: string[] = [];
-    const stores = (name: string) => fake(log, `${name} `);
-    const work = unboundedWork(fake(log), () => ann, quiet, stores).on("shop");
-    await work.transaction((work) => sql(work, "order"));
-    expect(log).toEqual(["shop 1:begin", "shop 1:order", "shop 1:commit"]);
+    const own = (name: string) => fake(log, `${name} `);
+    const connection = (name: string) => fake(log, `${name} beside `);
+    const work = unboundedWork(fake(log), () => ann, quiet, { own, connection }).on("shop");
+    await work.transaction(async (work) => {
+      // A store of the body says its database again, and is in the transaction.
+      await sql(work.on("shop"), "order");
+      await sql(work.on("ledger"), "bill");
+    });
+    expect(log).toEqual(["shop 1:begin", "shop 1:order", "ledger beside 0:bill", "shop 1:commit"]);
     expect(() => open([]).on("shop")).toThrow("no database 'shop'");
   });
 

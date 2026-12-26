@@ -1,7 +1,3 @@
-cache-by-id-scaffolded.ddd d/catalog-api/item.routes.ts repository catalog/item.repository
-cache-by-id-scaffolded.ddd d/catalog-api/note.routes.ts repository catalog/note.repository
-cache-by-id-scaffolded.ddd d/catalog-api/org.routes.ts repository directory/org.repository
-cache-by-id-scaffolded.ddd d/catalog-api/routes.ts host-schema host/schema
 cache-by-id-scaffolded.ddd d/catalog-api/routes.ts repository catalog/item.repository
 cache-by-id-scaffolded.ddd d/catalog-api/routes.ts repository catalog/note.repository
 cache-by-id-scaffolded.ddd d/catalog-api/routes.ts repository directory/org.repository

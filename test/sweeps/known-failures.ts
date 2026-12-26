@@ -40,14 +40,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["type/foldedProjection.money.opt"],
   },
 
-  // ── Node: `currentUser` ─────────────────────────────────────────────────
-  {
-    issue: "#7864",
-    what: "a workflow that reads it only in an argument or its answer",
-    error: /host\/workflows\.ts:\d+ TS2304 Cannot find name 'currentUser'/,
-    cells: ["currentUser/workflowReturn"],
-  },
-
   // ── Node: an author's name an emitter's own local takes ─────────────────
   {
     issue: "#7733",
@@ -56,10 +48,8 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
       /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2322|2339|2345|2349|2448|2451|2454|2698|2721|7006|7022|18047) /,
     cells: [
       "name/{workflowLet,workflowParam}.body",
-      "name/{workflowLet,workflowParam}.tx",
       "name/reactorLet.state",
-      "name/commandHandlerLet.tx",
-      "name/handlerParam.{params,tx}",
+      "name/handlerParam.params",
       "name/queryHandlerLet.params",
       "name/pagedHandlerParam.{hRepository,result}",
     ],
@@ -70,7 +60,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "a repository's variable, its aggregate's plural, meets the emitter's local",
     error:
       /(?:routes|dispatch|services)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2554|7006|7022) /,
-    cells: ["lowered/plural.{Db,Events,Query,R,Result,Tx,V}"],
+    cells: ["lowered/plural.{Query,R,Result,V}"],
   },
 
   // ── Node: a type name the modules it lands in already hold ──────────────

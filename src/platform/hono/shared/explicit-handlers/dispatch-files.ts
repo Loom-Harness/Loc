@@ -2,13 +2,8 @@
 
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed, tsPrivate } from "../../../../generator/_imports/ts.js";
-import {
-  authModule,
-  barrel,
-  contextFiles,
-  dispatchModule,
-} from "../../../../generator/typescript/layout.js";
-import { DB, TT } from "../../../../generator/typescript/ts-symbols.js";
+import { barrel, contextFiles, dispatchModule } from "../../../../generator/typescript/layout.js";
+import { STORE_WORK } from "../../../../generator/typescript/open-repository.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
@@ -30,7 +25,6 @@ function dispatchedHandlers(ctx: EnrichedBoundedContextIR): Handler[] {
 /** The `dispatch<Record>` entries of one context, in handler order. */
 function contextDispatchBlocks(
   ctx: EnrichedBoundedContextIR,
-  usingMikro: boolean,
   hatchHost: HatchHost | undefined,
   records: ReadonlyMap<string, SentRecord>,
 ): { handler: Handler; block: DispatchBlock }[] {
@@ -48,7 +42,6 @@ function contextDispatchBlocks(
       },
       h,
       ctx,
-      usingMikro,
       sink,
       hatchHost,
       undefined,
@@ -69,13 +62,12 @@ function contextDispatchBlocks(
  *  it, with the record's type.  Undefined when the context has none. */
 export function buildContextDispatchFile(
   ctx: EnrichedBoundedContextIR,
-  usingMikro: boolean,
   hatchHost: HatchHost | undefined = undefined,
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
   sentRecords: ReadonlyMap<string, SentRecord> = new Map(),
 ): { path: string; content: string; entries: DispatchBlock[] } | undefined {
-  const blocks = contextDispatchBlocks(ctx, usingMikro, hatchHost, sentRecords);
+  const blocks = contextDispatchBlocks(ctx, hatchHost, sentRecords);
   if (blocks.length === 0) return undefined;
   const body = blocks.flatMap(({ block }) => [
     "",
@@ -106,25 +98,13 @@ export function buildContextDispatchFile(
 export function buildContextBusFile(
   ctx: EnrichedBoundedContextIR,
   entries: readonly DispatchBlock[],
-  usingMikro: boolean,
 ): { path: string; content: string } {
-  const usesUser = entries.some((e) => e.usesUser);
-  const userType = `import("${authModule("user-types")}").User`;
   const home = dispatchModule(ctx.name);
   const record = (e: DispatchBlock): string => refType(tsNamed(home, e.record));
   const request = (e: DispatchBlock): string => `{ type: "${e.record}"; record: ${record(e)} }`;
-  const imports = [
-    "// Auto-generated.  Do not edit by hand.",
-    tsImportSlot(barrel("events")),
-    tsImportSlot("drizzle-orm/node-postgres"),
-    tsImportSlot(barrel("schema")),
-    tsImportSlot(home),
-  ];
-  const db = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
-  const user = usesUser ? `, currentUser?: ${userType}` : "";
+  const imports = ["// Auto-generated.  Do not edit by hand.", tsImportSlot(home)];
   const out: string[] = [...imports, ""];
   const results = tsPrivate("BusResults");
-  out.push(`type ${DB} = ${db};`, "");
   out.push(`/** Every request the ${ctx.name} bus accepts, tagged by its record. */`);
   out.push("export type BusRequest =");
   entries.forEach((e, i) => {
@@ -140,7 +120,7 @@ export function buildContextBusFile(
   }
   out.push("};", "");
   out.push(
-    `export async function send<R extends BusRequest>(db: ${DB}, events: ${TT.DomainEventDispatcher}, request: R${user}): Promise<${results}[R["type"]]> {`,
+    `export async function send<R extends BusRequest>(work: ${STORE_WORK}, request: R): Promise<${results}[R["type"]]> {`,
   );
   out.push(`  const bus: BusRequest = request;`);
   out.push(`  const tag = bus.type;`);
@@ -148,7 +128,7 @@ export function buildContextBusFile(
   for (const e of entries) {
     out.push(
       `    case "${e.record}":`,
-      `      return (await ${ref(tsNamed(home, e.fn))}(db, events, bus.record${e.usesUser ? ", currentUser" : ""})) as ${results}[R["type"]];`,
+      `      return (await ${ref(tsNamed(home, e.fn))}(work, bus.record)) as ${results}[R["type"]];`,
     );
   }
   out.push(`    default: {`);

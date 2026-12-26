@@ -14,6 +14,7 @@ import type {
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
 import { bodyActs } from "../body-acts.js";
+import { WORK } from "../body-frame.js";
 import {
   collectReposForWorkflow,
   mergeHandlerReadRepoRepos,
@@ -69,8 +70,6 @@ export function countedEntryLines(
     statements: h.statements,
     saves: h.savesAtExit,
     params: h.params,
-    handle: "db",
-    events: "events",
     handleOf,
   });
   const target = honoWorkflowStmtTarget(
@@ -78,11 +77,9 @@ export function countedEntryLines(
     plan,
     env.paramExprs,
     byIdLoadScope(h, ctx),
-    "db",
+    acts,
     "this",
     undefined,
-    undefined,
-    env.principal,
     env.crossOrg,
     handleOf,
     undefined,
@@ -94,7 +91,7 @@ export function countedEntryLines(
     ...renderWorkflowStmtChunks(gates, target, pad).flat(),
     ...target.gatesAhead(h.statements, pad),
   ];
-  const own = [...acts.open(repos, pad), ...acts.ownWork(pad)];
+  const own = acts.open(repos, pad);
   return {
     gates: gates.length,
     counts: true,
@@ -117,5 +114,5 @@ export function takeLine(
 ): string {
   const count = ref(tsNamed(NODE_MODULES.rateLimit, "countCall"));
   const key = renderExprWithParams(limit.key, paramExprs, "this", readScopeOf(ctx));
-  return `${pad}${inDispatch ? "if (__entry) " : ""}await ${count}(db, ${JSON.stringify(limit.bucket)}, String(${key}), ${limit.max}, ${limit.windowMs});`;
+  return `${pad}${inDispatch ? "if (__entry) " : ""}await ${WORK}.run((db) => ${count}(db, ${JSON.stringify(limit.bucket)}, String(${key}), ${limit.max}, ${limit.windowMs}));`;
 }

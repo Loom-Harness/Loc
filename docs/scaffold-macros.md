@@ -426,7 +426,7 @@ createRoute({
 async (c) => {
   const queryParams = c.req.valid("query");
   const code = queryParams.code;
-  const orders = new OrderRepository(db, events);
+  const orders = new OrderRepository(work);
   const x = (await orders.findByCode(code, { limit: 1 }))[0] ?? null;
   if (x === null) {
     throw new AggregateNotFoundError("not_found");

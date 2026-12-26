@@ -272,12 +272,10 @@ import * as notes from "./note.gates";
 import * as orders from "./order.gates";
 import * as seals from "./seal.gates";
 declare const asked: { count: number };
-// A work that stays open: its entry never settles.
-const open = (caller: any): any => {
-  let work;
-  void withWork({} as any, caller, {} as any, (opened) => { work = opened; return new Promise(() => {}); });
-  return work;
-};
+// One entry that stays open: it never settles.
+let entry: any;
+void withWork({} as any, null, {} as any, (opened) => { entry = opened; return new Promise(() => {}); });
+const open = (caller: any): any => entry.as(caller);
 const as = (role: string): any => open(principalScope({ id: role, role }, null));
 const system: any = open(reactionScope({ id: "", role: "", isSystem: true }, null, "test"));
 const nobodys: any = open(anonymousScope());
@@ -314,7 +312,7 @@ describe("the generated functions", () => {
   it("keep a changed row from being saved while a second act was not awaited", async () => {
     expect(
       await run(`const once = await orders.shipOrder(as("agent"), await order(), "DHL");
-return [await told(() => { orders.archiveOrder(system, once); assertPassed(once, "changed", "Order"); })];`),
+return [await told(() => { orders.archiveOrder(system, once); assertPassed(system, once, "changed", "Order"); })];`),
     ).toEqual(["archiveOrder was not awaited before the row was saved (UngatedRow)"]);
   });
 
@@ -395,9 +393,9 @@ return [
   it("keep a row from being saved while a queried gate is still open", async () => {
     expect(
       await run(
-        `const early = await told(() => { notes.relabelNote(as("agent"), note, "x"); assertPassed(note, "changed", "Order"); });
+        `const early = await told(() => { notes.relabelNote(as("agent"), note, "x"); assertPassed(system, note, "changed", "Order"); });
 await new Promise((done) => setTimeout(done, 5));
-return [early, await told(() => assertPassed(note, "new", "Order"))];`,
+return [early, await told(() => assertPassed(system, note, "new", "Order"))];`,
         true,
       ),
     ).toEqual(["relabelNote was not awaited before the row was saved (UngatedRow)", "ran"]);

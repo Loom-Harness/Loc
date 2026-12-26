@@ -828,16 +828,16 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
 const LEAK_AGG: Record<VariantId, Edit[]> = {
   node: [
     {
-      file: /host\/query-projections\.ts$/,
+      file: /host\/query-projections\.store\.ts$/,
       after: "export async function readQueryOrderVolume(",
-      from: ".where(orderScope())",
+      from: ".where(orderScope({ by: work.caller }))",
       to: "",
     },
   ],
   // A QueryBuilder read is filtered only through `qb.applyFilters(…)`.
   mikroorm: [
     {
-      file: /host\/query-projections\.ts$/,
+      file: /host\/query-projections\.store\.ts$/,
       after: "export async function readQueryOrderVolume(",
       from: "await qb.applyFilters({});",
       to: "",

@@ -19,7 +19,6 @@ import {
 import { contextModules, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import {
   namesServedRows,
-  type ReadsOn,
   recordedAnswer,
   recordsPart,
   recordsRow,
@@ -66,6 +65,7 @@ import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
 import { commandCreateResult, commandStarts } from "../../../ir/util/workflow-command-route.js";
 import { lines } from "../../../util/code-builder.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
+import { WORK } from "./body-frame.js";
 import {
   instanceAnswer,
   instanceRecord,
@@ -73,7 +73,7 @@ import {
   servedInstance,
   servedInstanceReads,
 } from "./instance-answer.js";
-import { projectionWireName, recordsProjection } from "./projection-builder.js";
+import { projectionRowWire, recordsProjection } from "./projection-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
@@ -114,7 +114,11 @@ function answerEnv(
         // A query-time projection's reader answers serialized rows.
         return p && isQueryTimeProjection(p)
           ? expr
-          : `${ref(tsNamed(NODE_MODULES.projections, projectionWireName({ name })))}(${expr}${recordsProjection({ name }, ctx) ? servedArg : ""})`;
+          : projectionRowWire(
+              p ?? { name, stateFields: [] },
+              expr,
+              recordsProjection({ name }, ctx) ? "recorded" : "answered",
+            );
       }
       const wf = kind === "workflow" && ctx.workflows.find((w) => w.name === name);
       if (wf) return instanceAnswer(expr, wf, ctx, home);
@@ -123,21 +127,15 @@ function answerEnv(
     // The history reader's entries are serialized (`history-query.ts`).
     auditEntry: (expr) => expr,
     // Whether, not how: the tenant the lines name is the serializer's own business.
-    servedArg: (record) => (servedRecord(record, ctx, ANY_TENANT) ? servedArg : ""),
+    servedArg: (record) => (servedRecord(record, ctx) ? servedArg : ""),
   };
 }
 
-const ANY_TENANT = "tenant";
-
 /** How the serializer of the record `name` names the instance it answers, where it is a
  *  workflow's and its reads are recorded. */
-function servedRecord(
-  name: string,
-  ctx: EnrichedBoundedContextIR,
-  tenantMember: string | undefined,
-): ServedLines | undefined {
+function servedRecord(name: string, ctx: EnrichedBoundedContextIR): ServedLines | undefined {
   const of = instanceRecordOf(name, ctx);
-  return of && servedInstance(of.wf, ctx, of.fields, tenantMember);
+  return of && servedInstance(of.wf, ctx, of.fields);
 }
 
 /** The aggregate that contains the part `name`, and whether the part is masked
@@ -185,32 +183,20 @@ function unwrapped(expr: string): string {
   return unwrapped(expr.slice(1, -1));
 }
 
-/** The handler an answer is read by, and the handle its record is written on. */
-export interface ReadAs {
-  readonly name: string;
-  readonly on: ReadsOn;
-}
-
-const recorded = (
-  { pre, value }: { pre: string[]; value: string },
-  read: ReadAs,
-): { pre: string[]; value: string } => ({
-  pre,
-  value: recordedAnswer(value, read.name, read.on),
-});
-
 /** The serialized answer of a body whose result `value` has type `t`, and the
  *  line it needs ahead of it. */
 export function answered(
   t: TypeIR,
   value: string,
   ctx: EnrichedBoundedContextIR,
-  read: ReadAs,
+  /** The handler the answer is read by. */
+  read: string,
   /** The context that declares the body, where `ctx` pools several. */
   home = ctx.name,
   body: BodyKind = "modelled",
 ): { pre: string[]; value: string } {
-  return recorded(serialized(t, value, ctx, home, body), read);
+  const { pre, value: wire } = serialized(t, value, ctx, home, body);
+  return { pre, value: recordedAnswer(wire, read, WORK) };
 }
 
 /** One row of a page, serialized.  It names what is recorded of it, and the route
@@ -261,7 +247,7 @@ export function answeredInTransaction(
     inTx: [
       // A callback does not keep that the errors are refused; a constant does.
       `const ${HELD} = ${result};`,
-      `__response = ${recordedAnswer(`__serialize(${HELD}${servedArg})`, name, "transaction")};`,
+      `__response = ${recordedAnswer(`__serialize(${HELD}${servedArg})`, name, WORK)};`,
     ],
     value: "__response",
   };
@@ -272,10 +258,11 @@ export function answeredPage(
   aggregate: string,
   page: string,
   ctx: EnrichedBoundedContextIR,
-  read: ReadAs,
+  /** The handler the answer is read by. */
+  read: string,
 ): string {
   const rows = `${kit("wirePage")}(${page}, (__e) => ${answerEnv(ctx).owned("aggregate", aggregate, "__e")})`;
-  return recordedAnswer(rows, read.name, read.on);
+  return recordedAnswer(rows, read, WORK);
 }
 
 /** Whether a handler that answers `t` redacts it for its caller. */
@@ -423,11 +410,8 @@ export function answeredArm(
   const variant = variants.find((v) => variantTag(v) === leaf.arm.tag);
   if (!variant) throw new Error(`internal: '${h.name}' declares no variant '${leaf.arm.tag}'`);
   // An expected-failure body answers inside its own transaction.
-  const read: ReadAs = { name: h.name, on: "transaction" };
-  return recorded(
-    inPlace(value, (at) => answerArm(variant, at, answerEnv(ctx))),
-    read,
-  );
+  const { pre, value: wire } = inPlace(value, (at) => answerArm(variant, at, answerEnv(ctx)));
+  return { pre, value: recordedAnswer(wire, h.name, WORK) };
 }
 
 /** The route's answer to a refusal: each error at its mapped status, its fields
@@ -471,17 +455,13 @@ const writtenRowName = (p: { name: string }): string => `${DOMAIN_NAMES.ts.stem(
 
 /** `<context>/record-wires.ts`: the serializers of the records `ctx`'s bodies
  *  answer, and of the projection rows its hand-written ones do. */
-export function contextRecordWires(
-  ctx: EnrichedBoundedContextIR,
-  /** The principal's member naming its tenant. */
-  tenantMember?: string,
-): string | null {
+export function contextRecordWires(ctx: EnrichedBoundedContextIR): string | null {
   const written = [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])].flatMap((h) =>
     h.extern && h.returnType ? answerNames(h.returnType, ctx) : [],
   );
   const parts = [
     renderRecordWires([...handlerAnswers(ctx), ...workflowAnswers(ctx)], ctx, (name) =>
-      servedRecord(name, ctx, tenantMember),
+      servedRecord(name, ctx),
     ),
     ...ctx.projections.filter((p) => written.includes(p.name)).map((p) => writtenRowWire(p, ctx)),
   ].filter((x) => x !== null);

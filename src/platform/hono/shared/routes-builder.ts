@@ -1,5 +1,5 @@
 import { ref } from "../../../generator/_imports/symbol.js";
-import { refType, tsDeclSlot, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { tsDeclSlot, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
 import {
   PROVENANCED_REQUEST_ERROR,
@@ -27,19 +27,16 @@ import {
   obsModule,
   repositoryModule,
 } from "../../../generator/typescript/layout.js";
-import { repositorySymbol } from "../../../generator/typescript/open-repository.js";
-import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
   answerHeld,
   recordedAnswer,
   recordsHistory,
-  workParam,
 } from "../../../generator/typescript/read-record.js";
 import {
   domainTypeRef,
   renderModuleExpr,
 } from "../../../generator/typescript/render-module-expr.js";
-import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { T } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import {
   chainSingleFieldNative,
@@ -50,7 +47,6 @@ import {
   takeSingleFieldChain,
 } from "../../../generator/zod-refine.js";
 import { createInputFields, wireCreateDefault } from "../../../ir/enrich/wire-projection.js";
-import { isChangeAudited } from "../../../ir/plan/change-audit.js";
 import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import {
   QUERY_PARAM_MISMATCH_MESSAGES,
@@ -93,11 +89,9 @@ import { type ApiOperationIR, relativeOpPath } from "../../../ir/util/api-surfac
 import { bytesType } from "../../../ir/util/bytes-type.js";
 import { emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
 import { partsChildrenFirst } from "../../../ir/util/containment-parent.js";
-import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import type { ClassifyContext, SingleFieldPattern } from "../../../ir/util/invariant-classify.js";
 import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { isMergePatchUpdate, ruleMembers } from "../../../ir/util/merge-patch.js";
-import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   enumPool,
   findValueObjectInScope,
@@ -109,7 +103,7 @@ import { fieldFixedMessage, reasonPhrase } from "../../../ir/util/wire-policy.js
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
+import { dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import {
   enumSchemaDecls,
@@ -132,16 +126,6 @@ import {
 // nesting, same casing.  The cross-check e2e test diffs the two specs to
 // catch drift.
 // ---------------------------------------------------------------------------
-
-/** Transaction wrapper for the audit / provenance history flush.  drizzle:
- *  `db.transaction`; mikroorm: the EntityManager's `db.transactional` (which
- *  opens a real DB transaction and threads its async context to the forked
- *  repo em — see the mikro repos' `keepTransactionContext` fork).  The callback
- *  var stays `tx` on both, so the repo construction + close line are shared.
- *  Also the transactional-workflow wrapper (`workflow-builder`). */
-export function txWrapperCall(usingMikro: boolean): string {
-  return usingMikro ? `db.transactional(async (tx) => {` : `db.transaction(async (tx) => {`;
-}
 
 // ── Response-boundary read masking (`mask unless`, authorization.md §5) ──
 // A masked aggregate routes every RESPONSE serialization through
@@ -206,12 +190,12 @@ function emitHistoryRoute(
   }
   // The reader resolves the row through the entity
   // read and serializes the trail.
-  out.push(`    const __entries = await ${historyReaderRef(agg)}(db, id);`);
+  out.push(`    const __entries = await ${historyReaderRef(agg)}(${T.requestWork}(c), id);`);
   // RS-27, same site class as the getById route above: history is a by-id read,
   // so its 404 carries the same sentence.
   out.push(`    if (!__entries) ${tsNotFoundThrow(agg.name, "id")}`);
   const entries = recorded
-    ? recordedAnswer(answerHeld("__entries"), `${agg.name}.history`, "handed")
+    ? recordedAnswer(answerHeld("__entries"), `${agg.name}.history`, `${T.requestWork}(c)`)
     : "__entries";
   out.push(`    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${entries}, 200);`);
   out.push(`  },`);
@@ -230,27 +214,7 @@ export function buildRoutesFile(
   agg: EnrichedAggregateIR,
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
-  emitProvenance = false,
-  // `persistence: mikroorm` — the audited / provenanced history flush runs on
-  // the MikroORM EntityManager (`db.transactional` + `em.insert(<Row>, …)`)
-  // instead of drizzle's `db.transaction` + `tx.insert(schema.<table>)`.  The
-  // drizzle default keeps `usingMikro = false`, so its output is byte-identical.
-  usingMikro = false,
-  /** The context's database, on a deployable keeping state in several
-   *  (`ownHandle`): the router's handle is taken through `onDatabase`. */
-  database?: string,
 ): string {
-  // A provenanced write needs the same save+flush transaction: the
-  // operation's `provenance_records` history rows must commit atomically
-  // with the state change.  Detected by presence of a write-site (mirrors
-  // emitProvenance), so an op that isn't provenanced keeps
-  // the plain non-transactional handler.
-  const provOps = emitProvenance
-    ? agg.operations.filter((o) => o.visibility === "public" && opHasProvSite(o))
-    : [];
-  // A router that may write history takes the database and the dispatcher.
-  const needsTx = provOps.length > 0;
-  const existsReads = existsReadAggregates(agg);
   // Entity history (docs/audit.md): a change-audited aggregate's trail is the
   // built-in store's, written by its observers.  Driven by the
   // enrichment-derived `historyFind`, so the read surface can never disagree
@@ -590,23 +554,7 @@ export function buildRoutesFile(
   // https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/validation-error-extension.md.
   lines.push("");
 
-  // The router.  Audited / provenanced aggregates also receive `db` +
-  // `events` so the operation can run its save + audit insert + provenance
-  // flush in one transaction.
-  const dbType = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
-  // A change-audited aggregate's history read queries the built-in store, so
-  // its router takes `db` as well (`routes.ts` mounts it with the same rule).
-  const routerParams =
-    needsTx || existsReads.length > 0 || isChangeAudited(agg)
-      ? `repo: ${refType(repositorySymbol(agg.name))}, db: ${dbType}, events: ${TT.DomainEventDispatcher}`
-      : `repo: ${refType(repositorySymbol(agg.name))}`;
-  const takesDb = routerParams.includes(", db: ");
-  const recorded = recordsHistory(agg, ctx) ? workParam() : "";
-  lines.push(
-    `export function ${lowerFirst(agg.name)}Routes(${database !== undefined && takesDb ? routerParams.replace(", db: ", ", __given: ") : routerParams}${recorded}): ${T.OpenAPIHono} {`,
-  );
-  if (database !== undefined && takesDb)
-    lines.push(`  const db = ${ownHandle(database, "__given")};`);
+  lines.push(`export function ${lowerFirst(agg.name)}Routes(): ${T.OpenAPIHono} {`);
   // `newApp()` from `./problem-details` constructs OpenAPIHono with the
   // shared validation `defaultHook` pre-wired — Zod parse failures emit
   // 422 ProblemDetails with `errors[]` for the frontend ACL.
@@ -649,18 +597,9 @@ export function buildRoutesFile(
   lines.push("");
   lines.push(`  return app;`);
   lines.push(`}`);
-  return pruneUnusedRouterDecls(`${lines.join("\n")}\n`);
-}
-
-/** A router whose routes the api's scaffolded handlers serve keeps only what it
- *  still reads: the schemas and imports no route names are dropped, and the
- *  repository parameter a route-less router never touches is underscored. */
-function pruneUnusedRouterDecls(src: string): string {
-  const pruned = dropUnusedModuleDecls(src);
-  const sig = /^export function \w+Routes\(repo: /m.exec(pruned);
-  if (!sig) return pruned;
-  const rest = blankTsLiterals(pruned.replace("(repo: ", "(_: "));
-  return /(?<![\w$.])repo\b/.test(rest) ? pruned : pruned.replace(/(Routes\()repo: /, "$1_repo: ");
+  // A router whose routes the api's scaffolded handlers serve keeps only what it still
+  // reads: the schemas and imports no route names are dropped.
+  return dropUnusedModuleDecls(`${lines.join("\n")}\n`);
 }
 
 /** A find whose return type is a discriminated union — inline `A or B` or a
