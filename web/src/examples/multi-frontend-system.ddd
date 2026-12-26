@@ -5,11 +5,6 @@
 // The playground previews every frontend: the picker above the preview
 // switches between them, and each one's API calls go to the backend its
 // `targets:` names.
-//
-// `site` is one front door over the back office and the operations console:
-// one origin, so one sign-in serves both, and the language chosen in one is
-// the language of the other.  Each lists the apps `site` offers through
-// `Apps {}`, each on its own `Launcher` page.
 
 system MultiFrontend {
   user {
@@ -37,20 +32,10 @@ system MultiFrontend {
   }
 
   ui Backoffice has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
-    page Launcher {
-      route: "/apps"
-      title: "Apps"
-      body: Stack { Apps {}, Text { "The apps behind this front door." } }
-    }
   }
 
   ui Ops has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
     framework: angular
-    page Launcher {
-      route: "/apps"
-      title: "Apps"
-      body: Stack { Apps {} }
-    }
   }
 
   ui Shop has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
@@ -106,16 +91,6 @@ system MultiFrontend {
     targets: admin
     ui: Kiosk { CatalogApi: admin }
     port: 3004
-  }
-
-  deployable site {
-    platform: gateway
-    port: 8080
-    gathers: [ backoffice at "/", ops at "/ops" ]
-    apps {
-      app backoffice label "Back office"
-      app ops label "Operations"
-    }
   }
 }
 

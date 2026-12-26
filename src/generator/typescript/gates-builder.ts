@@ -51,11 +51,11 @@ import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { gateForAnyPrincipal } from "../../ir/util/row-scope.js";
 import { lines } from "../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../util/naming.js";
-import { refType, tsNamed } from "../_imports/ts.js";
+import { refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { aggregateGatesModule, aggregateModule, barrel } from "./layout.js";
-import { renderTsExpr, renderTsType } from "./render-expr.js";
+import { renderModuleExpr, renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -239,7 +239,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     patch = false,
   ): string => {
     const expr = gateForAnyPrincipal(g.expr);
-    const pred = renderTsExpr(expr, {
+    const pred = renderModuleExpr(expr, {
       thisName: row,
       readOnlyThis: true,
       principalExpr: "work.caller.user",
@@ -321,7 +321,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const patch = isMergePatchUpdate(op);
     const passesUser = operationBodyUsesCurrentUser(op);
     const carried = patch ? provenancedPatchFields(op) : [];
-    const params = op.params.map((p) => `${local(p.name)}: ${renderTsType(p.type)}`);
+    const params = op.params.map((p) => `${local(p.name)}: ${renderModuleType(p.type)}`);
     const entry = operationEntryGates(op);
     early(own.may, entry, gatesReadParam(entry) ? params : []);
     if (patch) {
@@ -329,7 +329,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         "",
         "/** The fields to change; one left out keeps its value. */",
         `export interface ${own.patch} {`,
-        ...op.params.map((p) => `  ${N.field(p.name)}?: ${renderTsType(p.type)} | undefined;`),
+        ...op.params.map((p) => `  ${N.field(p.name)}?: ${renderModuleType(p.type)} | undefined;`),
         "}",
       );
     }
@@ -352,7 +352,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       `${T.recordDomainOperation}(${JSON.stringify(A)}, ${JSON.stringify(op.name)});`,
       ...(state
         ? [
-            `if (!(${renderTsExpr(state, { thisName: row, readOnlyThis: true, paramExpr: local, existsWork })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
+            `if (!(${renderModuleExpr(state, { thisName: row, readOnlyThis: true, paramExpr: local, existsWork })})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
           ]
         : []),
       `${op.returnType ? "const result = " : ""}${T.change}(${row}, ${JSON.stringify(own.run)}, () => writable(${row}).${N.method(lowerFirst(op.name))}(${[
@@ -411,14 +411,15 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     );
   }
 
-  const text = body.join("\n");
   return `${lines(
     "// Auto-generated.",
     // Bound plainly: a model may name an aggregate as the kit names a type.
     `import { ${A} } from "${aggregateModule(A)}";`,
-    ...modelImports(text, ctx),
+    tsImportSlot(barrel("value-objects")),
+    tsImportSlot(barrel("services")),
+    tsImportSlot("decimal.js"),
     "",
-    text,
+    ...body,
   )}\n`;
 }
 
@@ -429,19 +430,4 @@ function operationMembers(ops: readonly OperationIR[]): string {
     ...(op.extern ? [`check${upperFirst(op.name)}`] : []),
   ]);
   return members.length === 0 ? "never" : members.map((m) => JSON.stringify(m)).join(" | ");
-}
-
-/** The imports of the model names `text` spells. */
-function modelImports(text: string, ctx: EnrichedBoundedContextIR): string[] {
-  const code = text.replace(/"(?:[^"\\]|\\.)*"/g, '""');
-  const model = modelNames(ctx);
-  const used = (names: readonly string[]): string[] =>
-    [...new Set(names)].filter((n) => new RegExp(`(?<![\\w.])${n}\\b`).test(code)).sort();
-  const from = (names: readonly string[], module: string): string[] =>
-    names.length > 0 ? [`import { ${names.join(", ")} } from "${module}";`] : [];
-  return [
-    ...from(used(model.types), barrel("value-objects")),
-    ...from(used(model.services), barrel("services")),
-    ...(/(?<![\w.])Decimal\b/.test(code) ? ['import Decimal from "decimal.js";'] : []),
-  ];
 }

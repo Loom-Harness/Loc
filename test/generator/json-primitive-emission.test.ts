@@ -64,9 +64,13 @@ describe("json emission — Drizzle schema column", () => {
     const { renderSchema } = await import("../../src/generator/typescript/emit.js");
     const { systemTablesOf } = await import("../../src/ir/plan/system-tables.js");
     const ctx = await webhooksCtx();
-    const out = renderSchema(ctx, {
-      systemTables: systemTablesOf({ name: "api", platform: "node" }),
-    });
+    const out = spellMarkers(
+      renderSchema(ctx, {
+        systemTables: systemTablesOf({ name: "api", platform: "node" }),
+        ownEnum: () => true,
+        enumModule: (name) => name,
+      }),
+    );
     expect(out).toContain('payload: jsonb("payload")');
     expect(out).toContain('headers: jsonb("headers")');
   });

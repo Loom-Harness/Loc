@@ -11,7 +11,7 @@ import {
   isEnvAuthValue,
 } from "../../language/generated/ast.js";
 import { menuValue } from "../../language/validators/value-menus.js";
-import { lookupPreset } from "../../util/auth-providers.js";
+import { lookupPreset, OIDC_ENV_DEFAULTS } from "../../util/auth-providers.js";
 import type { AuthIR, AuthValueIR, ClaimMappingIR, OidcConfigIR } from "../types/loom-ir.js";
 
 function lowerAuthValue(v: AuthConfigValue | undefined): AuthValueIR | undefined {
@@ -26,12 +26,15 @@ export function lowerAuth(node: AuthBlock): AuthIR {
   const preset = node.provider ? lookupPreset(node.provider) : undefined;
   const oidcNode = node.oidc;
 
-  // Issuer: an explicit `oidc { issuer }` wins; otherwise a preset's
-  // fixed issuer (hosted IdPs).  Self-hosted presets leave it undefined
-  // and the validator requires the model to supply one.
-  const explicitIssuer = lowerAuthValue(oidcNode?.issuer);
+  // With a `provider:`, a value the model leaves out comes from the
+  // environment.  Without one the validator asks for it.
+  const fromEnv = (key: keyof typeof OIDC_ENV_DEFAULTS): AuthValueIR | undefined =>
+    preset ? { kind: "env", env: OIDC_ENV_DEFAULTS[key] } : undefined;
+
+  // Issuer: an explicit `oidc { issuer }` wins, then a hosted preset's own.
   const issuer: AuthValueIR | undefined =
-    explicitIssuer ?? (preset?.issuer ? { kind: "literal", value: preset.issuer } : undefined);
+    lowerAuthValue(oidcNode?.issuer) ??
+    (preset?.issuer ? { kind: "literal", value: preset.issuer } : fromEnv("issuer"));
 
   // Scopes: an explicit list overrides; otherwise the preset's defaults.
   const scopes =
@@ -39,9 +42,11 @@ export function lowerAuth(node: AuthBlock): AuthIR {
 
   const oidc: OidcConfigIR = {
     issuer,
-    clientId: lowerAuthValue(oidcNode?.clientId),
+    clientId: lowerAuthValue(oidcNode?.clientId) ?? fromEnv("clientId"),
     clientSecret: lowerAuthValue(oidcNode?.clientSecret),
-    audience: lowerAuthValue(oidcNode?.audience),
+    // A written `oidc { }` block with no `audience:` keeps the check optional
+    // (`loom.auth-oidc-no-audience`); with no block at all it is required.
+    audience: oidcNode ? lowerAuthValue(oidcNode.audience) : fromEnv("audience"),
     scopes,
   };
 

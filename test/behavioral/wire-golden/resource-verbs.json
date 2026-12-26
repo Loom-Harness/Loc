@@ -142,14 +142,28 @@
       "seq": 14,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 15,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 16,
       "method": "POST",
       "path": "/api/notes/{id}/update",
       "status": 404,
@@ -166,7 +180,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -175,7 +189,21 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/jobs/stats",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/jobs/stats",
+        "instance": "/api/jobs/stats",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
       "method": "GET",
       "path": "/api/jobs/stats",
       "status": 403,
@@ -189,7 +217,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 20,
       "method": "GET",
       "path": "/api/jobs/stats",
       "status": 200,
@@ -199,7 +227,21 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/jobs/backlog",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/jobs/backlog",
+        "instance": "/api/jobs/backlog",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
       "method": "GET",
       "path": "/api/jobs/backlog",
       "status": 403,
@@ -213,14 +255,28 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 23,
       "method": "GET",
       "path": "/api/jobs/backlog",
       "status": 200,
       "body": 2
     },
     {
-      "seq": 21,
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/note-keys?prefix=notes/",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/note-keys",
+        "instance": "/api/note-keys",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
       "method": "GET",
       "path": "/api/note-keys?prefix=notes/",
       "status": 200,
@@ -230,7 +286,7 @@
       ]
     },
     {
-      "seq": 22,
+      "seq": 26,
       "method": "GET",
       "path": "/api/note-keys?prefix=notes/",
       "status": 200,

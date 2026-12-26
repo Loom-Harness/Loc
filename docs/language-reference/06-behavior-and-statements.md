@@ -302,7 +302,7 @@ On `platform: node` a request that writes an existing row is refused at the firs
 5. `requires`, those that read no row first — 403
 6. version (`If-Match`) — 409
 7. `when` — 409
-8. preconditions and invariants — 409 / 422
+8. preconditions — 422; invariants after the body — 422 on a create or an update, 500 on any other operation
 
 So a `create` with an invalid body answers 422 even to a caller its `requires` would refuse with 403. A `create` has no row, so steps 3, 4, 6 and 7 do not apply. A frozen backend has no step 3 and runs the row-independent `requires` ahead of the load ([`../auth.md`](../auth.md)). The status, title and body of each refusal are in [Request refusals](14-apis-storage-resources-channels.md#request-refusals).
 
