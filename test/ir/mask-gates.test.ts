@@ -279,6 +279,27 @@ describe("mask write gate", () => {
     expect(await gates("same(v) with { n: 0 }")).toEqual([]);
   });
 
+  it("a copy of a computed value keeps the label of each field it does not name", async () => {
+    const ctx = "payload Card { a: int  b: int }  valueObject V { a: int  b: int }";
+    const gates = (from: string, read: string) =>
+      writeGates("set", {
+        agg: `function made(v: int): V = V { a: v, b: 0 }
+          operation set(x: int) { let c = Card { a: x, b: 0 }  let e = Card { a: 0, b: x }
+          let o = draft > 0 ? c : null  let d = (${from}) with { b: 1 }  pay := d.${read} }`,
+        ctx,
+      });
+    for (const from of ["draft > 0 ? c : c", "draft > 0 ? Card { a: x, b: 0 } : c", "made(x)"]) {
+      expect(await gates(from, "a"), from).toEqual(["pay"]);
+      expect(await gates(from, "b"), from).toEqual([]);
+    }
+    // Whether `o` is there is judged by all it holds, so the whole answer carries it.
+    expect(await gates("o ?? c", "a")).toEqual(["pay"]);
+    // The field that carried the caller's value is the one replaced.
+    expect(await gates("draft > 0 ? e : e", "b")).toEqual([]);
+    expect(await gates("draft > 0 ? e : e", "a")).toEqual([]);
+    expect(await gates("draft > 0 ? c : e", "a")).toEqual(["pay"]);
+  });
+
   it("an event the operation raises carries the value into the fold", async () => {
     const account = (
       body: string,

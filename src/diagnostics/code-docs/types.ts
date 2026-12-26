@@ -49,6 +49,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.precondition-not-bool":
     "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
   "loom.copy-not-a-value": "05-expressions.md#copy-with-changes--x-with---",
+  "loom.copy-in-e2e-test": "05-expressions.md#copy-with-changes--x-with---",
   "loom.copy-duplicate-field": "05-expressions.md#copy-with-changes--x-with---",
   "loom.assign-to-derived": "06-behavior-and-statements.md#assignment-----",
   "loom.assign-to-local": "06-behavior-and-statements.md#assignment-----",

@@ -133,6 +133,19 @@ describe("x with { … }", () => {
     expect(found[0]!.message).toContain(says);
   });
 
+  it.each([
+    "expect((r.addr with { street: s }).street).toBe(s)",
+    "A.goOrder(id: o, t: s, n: 1, a: r.addr with { street: s })",
+  ])("refuses it in a `test e2e` body, which holds no value of the model: %s", async (use) => {
+    const test = `test e2e "t" against d { let o = "1"  let s = "b"  let r = A.getOrderById(id: o)  ${use} }`;
+    const source = model("").replace("\n}\nlanguage", `\n  ${test}\n}\nlanguage`);
+    expect(source).toContain(test);
+    const { diagnostics } = await parseString(source, { validate: true });
+    expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.code)).toEqual([
+      "loom.copy-in-e2e-test",
+    ]);
+  });
+
   it("is the construction with every field given, each once", async () => {
     const e = await assigned("addr := a with { street: t } with { zip: null }");
     if (e.kind !== "call") throw new Error(e.kind);

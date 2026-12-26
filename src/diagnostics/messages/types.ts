@@ -433,6 +433,9 @@ export const messages = {
   "loom.copy-not-a-value#part": (p: { value: unknown; actual: unknown }) =>
     `'with { … }' makes a changed copy of a value object or a payload record, and '${p.value}' is a contained part ('${p.actual}'), which has an identity: ` +
     `\`${p.actual} { … }\` builds a new part, with a new id.`,
+  "loom.copy-in-e2e-test":
+    "'with { … }' can't be written in a 'test e2e' body: what a test reads is the JSON the server sent, not a value of the model. " +
+    "Write out the fields to send, as in '{ street: \"b\", zip: h.addr.zip }'.",
   "loom.copy-duplicate-field": (p: { name: unknown }) =>
     `'with { … }' names the field '${p.name}' twice, and it can hold one value.`,
   "loom.nullable-receiver#statement": (p: { where: unknown; name: unknown; use: unknown }) =>
