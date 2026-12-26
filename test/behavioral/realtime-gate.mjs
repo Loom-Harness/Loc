@@ -47,12 +47,12 @@ async function browser(app, role, onNotice) {
   const res = await app.fetch(
     new Request("http://x/api/realtime/events", {
       signal: abort.signal,
-      headers: { "x-dev-claims": claimsOf(role) },
+      headers: role ? { "x-dev-claims": claimsOf(role) } : {},
     }),
   );
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
-  const state = { status: res.status, seen: {} };
+  const state = { status: res.status, seen: {}, data: {} };
   let text = "";
   void (async () => {
     for (;;) {
@@ -60,8 +60,11 @@ async function browser(app, role, onNotice) {
       if (done) return;
       text += decoder.decode(value, { stream: true });
       const seen = {};
-      for (const l of text.split("\n")) {
+      const lines = text.split("\n");
+      for (const [i, l] of lines.entries()) {
         if (!l.startsWith("event: ") || l === "event: ping") continue;
+        const sent = lines.slice(i + 1, i + 3).find((d) => d.startsWith("data: {") && d.endsWith("}"));
+        if (sent) state.data[l.slice(7)] = JSON.parse(sent.slice(6));
         seen[l.slice(7)] = (seen[l.slice(7)] ?? 0) + 1;
       }
       state.seen = seen;
@@ -110,7 +113,10 @@ async function run(mod) {
       return r.ok ? (await r.json()).items[0]?.placed : r.status;
     });
     const clerk = await browser(booted.app, "clerk");
-    browsers.push(agent, clerk);
+    const visitor = await browser(booted.app);
+    browsers.push(agent, clerk, visitor);
+    const listing = await post("/api/listings", { title: "Room 4" });
+    await post(`/api/listings/${listing.id}/retitle`);
     const order = await post("/api/orders", { code: "O-1" });
     await post(`/api/orders/${order.id}/place`);
     await post("/api/workflows/review", { orderId: order.id });
@@ -158,6 +164,22 @@ async function run(mod) {
       "a notice arrives after the row it names is readable",
       agent.state.rowAtNotice >= 1,
       { agent: agent.state },
+    );
+    check(
+      "a visitor hears of the public aggregate's change, by its id and nothing else",
+      visitor.state.status === 200 &&
+        JSON.stringify(visitor.state.data.ListingChanged) === JSON.stringify({ type: "ListingChanged", listing: listing.id }),
+      { visitor: visitor.state },
+    );
+    check(
+      "a visitor hears of nothing else",
+      Object.keys(visitor.state.seen).join() === "ListingChanged",
+      { visitor: visitor.state },
+    );
+    check(
+      "a signed-in caller receives the public event with its payload",
+      agent.state.data.ListingChanged?.title === "Room 4" && clerk.state.data.ListingChanged?.title === "Room 4",
+      { agent: agent.state, clerk: clerk.state },
     );
     check(
       "an ungated event reaches both",

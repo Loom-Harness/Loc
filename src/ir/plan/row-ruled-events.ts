@@ -24,7 +24,8 @@ import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { walkStmtsDeep, workflowEmits } from "../util/walk.js";
 import { observersOf } from "./observers.js";
 
-function readIsRowRuled(ctx: BoundedContextIR, agg: AggregateIR): boolean {
+/** Some signed-in callers of the tenant may not read every row of `agg`. */
+export function readIsRowRuled(ctx: BoundedContextIR, agg: AggregateIR): boolean {
   return (ctx.policyReadLevels ?? []).some(
     (l) =>
       l.aggregate === agg.name &&
@@ -71,7 +72,7 @@ export function rowRuledEvents(ctx: BoundedContextIR): Map<string, readonly stri
 }
 
 /** The events a workflow raises, from any of its bodies. */
-function raisedByWorkflow(wf: WorkflowIR): Set<string> {
+export function raisedByWorkflow(wf: WorkflowIR): Set<string> {
   const bodies = [
     ...wf.creates.map((c) => c.statements),
     ...wf.subscriptions.map((s) => s.statements),

@@ -1,6 +1,8 @@
 // Runtime fixture for realtime-gate.mjs: what a read gate refuses does not reach
 // the same caller through the event stream.  An aggregate's event and a
-// workflow's event, each gated, beside an ungated one.
+// workflow's event, each gated, beside an ungated one.  `Listing` reads under
+// `requires true`, so a visitor who has not signed in hears of its change, and
+// of nothing else.
 system RealtimeGateSys {
   roles { agent }
   user { id: guid  role: string }
@@ -16,7 +18,16 @@ system RealtimeGateSys {
         create(text: string) { text := text }
         operation touch() { emit NoteTouched { note: id, text: text } }
       }
-      policy { read Order requires currentUser.role == agent }
+      aggregate Listing is optimisticallyConcurrent {
+        title: string
+        create(title: string) { title := title }
+        operation retitle() { emit ListingChanged { listing: id, title: title } }
+      }
+      policy {
+        read Order requires currentUser.role == agent
+        read Listing requires true
+      }
+      event ListingChanged { listing: Listing id  title: string }
       event OrderPlaced { order: Order id  code: string }
       event NoteTouched { note: Note id  text: string }
       event OrderReviewed { order: Order id }
@@ -40,7 +51,7 @@ system RealtimeGateSys {
         let rows = NoteBoard.all()
         return rows
       }
-      channel Lifecycle { carries: [OrderPlaced, NoteTouched, OrderReviewed]  delivery: broadcast  retention: ephemeral }
+      channel Lifecycle { carries: [OrderPlaced, NoteTouched, OrderReviewed, ListingChanged]  delivery: broadcast  retention: ephemeral }
       workflow Review requires currentUser.role == agent {
         orderId: Order id
         create(orderId: Order id) { emit OrderReviewed { order: orderId } }
@@ -91,6 +102,7 @@ system RealtimeGateSys {
 language Domain {
   term Order { plural: Orders }
   term Note { plural: Notes }
+  term Listing { plural: Listings }
   term Review { plural: Reviews }
   term OrderBoard { plural: OrderBoards }
   term NoteBoard { plural: NoteBoards }

@@ -3,6 +3,8 @@
 //
 //   loom.ui-listener-row-ruled-field  — a ui listener reads a field of an
 //                                       event whose source is row-ruled.
+//   loom.ui-listener-visitor-field    — the same read, in a ui a visitor uses
+//                                       without signing in.
 //   loom.ui-listener-tagged-field     — a ui listens to an event with a
 //                                       `sensitive(…)` field: the push writes no
 //                                       disclosure entry.
@@ -12,7 +14,9 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { requiresSignIn } from "../../plan/entry-surface.js";
 import { noticeEvents, rowRuledEvents } from "../../plan/row-ruled-events.js";
+import { visitorStreamTypes } from "../../plan/visitor-stream.js";
 import type { EnrichedLoomModel, EnrichedSystemIR, ExprIR } from "../../types/loom-ir.js";
 import { isMaterializedProjection } from "../../types/loom-ir.js";
 import { walkExprDeep } from "../../util/walk.js";
@@ -28,6 +32,42 @@ function readOff(e: ExprIR, bind: string): string | undefined {
     }
   });
   return found;
+}
+
+/** A visitor receives a public event as a notice (`visitorStreamTypes`), so a
+ *  ui served without sign-in over a backend that requires it reads no field. */
+function checkVisitorReads(
+  sys: EnrichedSystemIR,
+  contexts: EnrichedSystemIR["subdomains"][number]["contexts"],
+  noticed: ReadonlySet<string>,
+  diags: LoomDiagnostic[],
+): void {
+  const seen = new Set(contexts.flatMap((c) => [...visitorStreamTypes(c, sys).keys()]));
+  if (seen.size === 0) return;
+  const anonymousUis = new Set(
+    sys.deployables.flatMap((d) => {
+      const target = sys.deployables.find((t) => t.name === d.targetName) ?? d;
+      return d.uiName && !d.auth?.ui && requiresSignIn(target, sys) ? [d.uiName] : [];
+    }),
+  );
+  for (const ui of sys.uis.filter((u) => anonymousUis.has(u.name))) {
+    for (const n of ui.notifications ?? []) {
+      // A notice for everyone is refused below, whoever uses the ui.
+      if (!seen.has(n.eventType) || noticed.has(n.eventType)) continue;
+      const field = n.toasts.map((t) => readOff(t, n.bind)).find((f) => f !== undefined);
+      if (field === undefined) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.ui-listener-visitor-field",
+        message: diagMessage("loom.ui-listener-visitor-field", {
+          ui: ui.name,
+          event: n.eventType,
+          field,
+        }),
+        source: `${sys.name}/${ui.name}`,
+      });
+    }
+  }
 }
 
 export function validateRowRuledEvents(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
@@ -60,6 +100,7 @@ function checkRowRuledEvents(sys: EnrichedSystemIR, diags: LoomDiagnostic[]): vo
       });
     }
   }
+  checkVisitorReads(sys, contexts, noticed, diags);
   if (noticed.size === 0) return;
   for (const ui of sys.uis) {
     for (const n of ui.notifications ?? []) {

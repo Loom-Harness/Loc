@@ -62,6 +62,9 @@ export function buildRealtimeFile(
   /** Some events also reach each replica through a consumer of its own
    *  (`fansOutToReplicas`): the listeners' copy of one is not streamed. */
   fanOut = false,
+  /** What a visitor receives (`visitorStreamTypes`); empty where the stream
+   *  is the signed-in caller's alone, or nobody signs in. */
+  visitor: ReadonlyMap<string, readonly string[]> = new Map(),
 ): { routes: string; frames: string } | null {
   const types = [...realtimeEventTypes(ctx)].sort();
   const projections = readModelNotices(ctx, sys);
@@ -94,7 +97,10 @@ export function buildRealtimeFile(
     ...[...eventReadGates(ctx)].filter(([name]) => types.includes(name)),
     ...notices.filter(([, predicates]) => predicates.length > 0),
   ];
-  const gated = gates.length === 0 ? built : withAdmission(built, gates, plan.tenantScoped);
+  const admitting = gates.length === 0 ? built : withAdmission(built, gates, plan.tenantScoped);
+  // Ahead of the gates: a visitor has no principal for one to read.
+  const gated =
+    visitor.size === 0 ? admitting : withVisitors(admitting, visitor, plan.tenantScoped);
   // The listeners' copy of a fanned-out event carries `__streamed`.
   const admitted = fanOut
     ? gated.replace(
@@ -227,6 +233,60 @@ function realtimeAdmits(type: string, user: ${TT.User} | undefined): boolean {
       `      const sub: Subscriber = ${write}`,
       () =>
         `${principal}      const sub: Subscriber = ${write}        if (!realtimeAdmits(${frame}.type, ${user})) return;\n`,
+    );
+}
+
+/** A connection with no principal receives the plan's visitor types alone,
+ *  each as a notice: its type and the members named, never the payload. */
+function withVisitors(
+  source: string,
+  visitor: ReadonlyMap<string, readonly string[]>,
+  tenantScoped: boolean,
+): string {
+  const table = [...visitor]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([type, members]) => {
+      const key = /^\w+$/.test(type) ? type : JSON.stringify(type);
+      return `  ${key}: ${JSON.stringify(members)},`;
+    })
+    .join("\n");
+  const helper = `/** What a visitor, who has not signed in, receives: these types, each with
+ *  only these members beside \`type\`, all of them ids it may read. */
+const VISITOR_FRAMES: Readonly<Record<string, readonly string[]>> = {
+${table}
+};
+
+function visitorFrame(frame: object & { type: string }): ({ type: string } & Record<string, unknown>) | undefined {
+  const members = VISITOR_FRAMES[frame.type];
+  if (members === undefined) return undefined;
+  const notice: { type: string } & Record<string, unknown> = { type: frame.type };
+  for (const m of members) notice[m] = (frame as unknown as Record<string, unknown>)[m];
+  return notice;
+}
+
+`;
+  const write = tenantScoped ? "(frame) => {\n" : "(event) => {\n";
+  const frame = tenantScoped ? "frame" : "event";
+  const body = `      const sub: Subscriber = ${write}`;
+  // The room wire and an admission gate read the principal already.
+  const read = source.includes("const principal = ")
+    ? source
+    : source.replace(
+        body,
+        () =>
+          `      const principal = (c as unknown as { get(k: "currentUser"): unknown }).get("currentUser");\n${body}`,
+      );
+  return read
+    .replace("type Subscriber =", () => `${helper}type Subscriber =`)
+    .replace(
+      body,
+      () =>
+        `${body}        if (principal === undefined) {
+          const notice = visitorFrame(${frame});
+          if (notice !== undefined) void sseEvent(stream, notice.type, frameWire(notice));
+          return;
+        }
+`,
     );
 }
 

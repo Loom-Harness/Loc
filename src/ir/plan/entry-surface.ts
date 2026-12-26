@@ -106,6 +106,7 @@ import { usesTestClock } from "./test-clock.js";
 import { usesSendFaults, usesSettle } from "./test-delivery.js";
 import { servesSeatMember } from "./test-members.js";
 import { recordsUploads } from "./upload-records.js";
+import { visitorStreamTypes } from "./visitor-stream.js";
 import { sentHandlers } from "./workflow-route-status.js";
 
 /** Which surface an entry belongs to.
@@ -935,7 +936,11 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
 
     // Completion notices mount the stream too.
     if (realtimeEventTypes(ctx).size > 0 || announcedReadModels(ctx, sys).length > 0) {
+      // A visitor opens it where some of what it carries is public
+      // (`visitorStreamTypes`); a token it presents is still read.
+      const visitors = live && signIn && visitorStreamTypes(ctx, sys).size > 0;
       http("realtimeEvents", "get", `${API_BASE_PATH}/realtime/events`, {
+        ...(visitors ? { principal: "anonymous" as const } : {}),
         tenancy: tenancyOn && realtimeRoomPlan(ctx, sys).tenantScoped ? "callerTenant" : "none",
         owner: { context },
         maskPoints: [...realtimeEventTypes(ctx)].map((event) => ({
