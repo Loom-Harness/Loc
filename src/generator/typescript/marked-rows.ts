@@ -21,7 +21,7 @@ import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
-import { gateNames } from "./gates-builder.js";
+import { gateNames, tenantArgs } from "./gates-builder.js";
 import { aggregateGatesModule } from "./layout.js";
 import { deletesByRowVersion } from "./repository-guarded-write.js";
 import { EXPECTED_PARAM, expectedParam } from "./save-precondition-repo.js";
@@ -53,7 +53,8 @@ export const markLoaded = (
   ctx: BoundedContextIR,
   expr: string,
   work = "this.#work",
-): string => `${T.asLoaded}(${work}, ${expr}) as unknown as ${storedRowType(agg, ctx)}`;
+): string =>
+  `${T.asLoaded}(${work}, ${expr}${tenantArgs(agg, ctx)}) as unknown as ${storedRowType(agg, ctx)}`;
 
 /** `save`, and the head of the private write it shares with `insert`: `aggregate` is
  *  the instance the body writes, and `isNew` whether the row is not stored yet.  A row

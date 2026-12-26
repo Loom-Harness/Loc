@@ -29,6 +29,7 @@ import {
   ladderGates,
   operationLadder,
 } from "../../ir/plan/gate-ladder.js";
+import { tenantWrites } from "../../ir/plan/tenant-writes.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -188,10 +189,18 @@ const exprsOf = (gates: readonly RequiresStmtIR[]): ExprIR[] =>
 const readsUser = (gates: readonly RequiresStmtIR[]): boolean =>
   exprsOf(gates).some(exprUsesCurrentUser);
 
+/** What names the tenant of a row of `agg`, as the trailing arguments of its record
+ *  (`tenantWrites`). */
+export function tenantArgs(agg: AggregateIR, ctx: BoundedContextIR): string {
+  const rule = tenantWrites(agg, ctx);
+  return rule === undefined ? "" : `, ${JSON.stringify(rule.field)}${rule.shared ? ", true" : ""}`;
+}
+
 /** The names a function binds or calls beside the operation's own parameters. */
 const FRAME = [
   "work",
   "_work",
+  "entryOf",
   "own",
   "patch",
   "onAllowed",
@@ -262,12 +271,15 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   ): void => {
     if (gates.length === 0) return;
     const reads = readsUser(gates);
-    const sig = [frame(reads, reads || queries(exprsOf(gates))), ...params];
+    const asks = reads || queries(exprsOf(gates));
+    const sig = [frame(reads, asks), ...params];
     body.push(
       "",
       "/** What refuses before the row is loaded, so a refused caller cannot tell",
       " *  whether it exists.  The act checks it again. */",
       `export async function ${name}(${sig.join(", ")}): Promise<void> {`,
+      // It marks no row, so it asks itself whose `work` this is.
+      ...(asks ? [`  ${T.entryOf}(work);`] : []),
       ...gates.map((g) => `  ${check(g, local)}`),
       "}",
     );
@@ -305,7 +317,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         `input: ${TT.CreateInput}<typeof ${A}>`,
       ].join(", ")}): Promise<${names.fresh}> {`,
       ...gates.map((g) => `  ${check(g, input)}`),
-      `  return ${T.pass}(work, ${A}.create(input${passesUser ? ", work.caller.user" : ""}), "new") as unknown as ${names.fresh};`,
+      `  return ${T.pass}(work, ${A}.create(input${passesUser ? ", work.caller.user" : ""}), "new"${tenantArgs(agg, ctx)}) as unknown as ${names.fresh};`,
       "}",
     );
   }

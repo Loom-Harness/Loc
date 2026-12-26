@@ -17,6 +17,9 @@
 // The record also says in which entry (a request, a reaction, a run of a timer) a store
 // loaded the row or a gate made it.  That was for the entry's own caller, so a row kept
 // until a later entry is refused there, by its acts and by its stores.
+//
+// One entry can work in several tenants (`with currentTenant = …`), so a row that belongs
+// to a tenant is changed and stored by a caller of that tenant only (`ownRow`).
 import {
   entryOf,
   type HandedWork,
@@ -30,10 +33,22 @@ interface RowRecord {
   readonly acts: string[];
   /** The entry that loaded or made it. */
   readonly entry: object;
+  /** Set on a row that belongs to a tenant. */
+  readonly owner?: Owner | undefined;
   /** Undefined on a row as it was loaded. */
   passed?: Passed | undefined;
   /** The act that failed partway through changing the row. */
   partway?: string;
+}
+
+interface Owner {
+  /** The tenant the row names; empty on a row that is not stored yet. */
+  readonly tenant: () => unknown;
+  /** The tenant of the caller it was loaded or made for. */
+  readonly takenIn: string | null;
+  /** The write rules of its aggregate admit rows of another tenant, and its load checked
+   *  them for that caller. */
+  readonly shared: boolean;
 }
 
 const records = new WeakMap<object, RowRecord>();
@@ -53,24 +68,67 @@ const elsewhere = (what: string): UngatedRow =>
     `${what}: this row was not loaded or made in this request, or run of a reaction or a timer: load it again`,
   );
 
+const tenantOf = (work: HandedWork<unknown>): string | null =>
+  (work.caller as { tenant?: string | null } | null)?.tenant ?? null;
+
+const ownerOf = <Row extends object>(
+  work: HandedWork<unknown>,
+  row: Row,
+  field: keyof Row | undefined,
+  shared: boolean,
+): Owner | undefined =>
+  field === undefined
+    ? undefined
+    : { tenant: () => row[field], takenIn: tenantOf(work), shared };
+
+/** Refuses a row of another tenant than the caller of `work` works in.  A caller without a
+ *  tenant, such as the system in a timer's tick, is held to none. */
+function ownRow(work: HandedWork<unknown>, { owner, passed }: RowRecord, what: string): void {
+  const here = tenantOf(work);
+  if (owner === undefined || here === null) return;
+  const named = owner.tenant();
+  const fresh = passed === "new" || named == null || named === "";
+  // An id reads the same in either case.
+  if (!fresh && String(named).toLowerCase() === here.toLowerCase()) return;
+  if ((fresh || owner.shared) && (owner.takenIn === here || (fresh && owner.takenIn === null))) return;
+  throw new UngatedRow(
+    `${what}: this row belongs to another tenant than the one the caller works in`,
+  );
+}
+
 /** The record of `row` for an act of `work`.  A row of another entry was read, and perhaps
  *  changed, by what somebody else is allowed. */
 function heldBy(work: HandedWork<unknown>, row: object, act: string): RowRecord {
   const entry = entryOf(work);
   const record = records.get(row);
   if (record?.entry !== entry) throw elsewhere(act);
+  ownRow(work, record, act);
   return record;
 }
 
-/** Records that a store on `work` loaded `row`.  Only a store may import it. */
-export function asLoaded<Row extends object>(work: HandedWork<unknown>, row: Row): Row {
-  records.set(row, { entry: entryOf(work), acts: [] });
+/** Records that a store on `work` loaded `row`; `field` names its tenant.  Only a store may
+ *  import it. */
+export function asLoaded<Row extends object>(
+  work: HandedWork<unknown>,
+  row: Row,
+  field?: keyof Row,
+  shared = false,
+): Row {
+  records.set(row, { entry: entryOf(work), acts: [], owner: ownerOf(work, row, field, shared) });
   return row;
 }
 
-/** Records that a row's gate has passed.  Only a gates module may import it. */
-export function pass<Row extends object>(work: HandedWork<unknown>, row: Row, as: Passed): Row {
-  if (as === "new") records.set(row, { entry: entryOf(work), acts: [], passed: as });
+/** Records that a row's gate has passed; `field` names the tenant of a new one.  Only a
+ *  gates module may import it. */
+export function pass<Row extends object>(
+  work: HandedWork<unknown>,
+  row: Row,
+  as: Passed,
+  field?: keyof Row,
+  shared = false,
+): Row {
+  if (as === "new")
+    records.set(row, { entry: entryOf(work), acts: [], owner: ownerOf(work, row, field, shared), passed: as });
   else heldBy(work, row, `no gate makes it ${as}`).passed = as;
   return row;
 }
@@ -131,6 +189,7 @@ export function assertPassed(
       `a store takes a ${as} ${aggregate}, and this one is ${record?.passed ?? "as it was loaded"}: only the functions of its gates module change a row`,
     );
   if (record.entry !== entry) throw elsewhere(`a store does not take this ${aggregate}`);
+  ownRow(work, record, `a store does not take this ${aggregate}`);
 }
 
 /** The new row is stored: the next act on it makes it a changed one. */

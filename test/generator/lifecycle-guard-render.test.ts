@@ -90,7 +90,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         to: "\n}\n",
       },
       gate: 'if (!(((!work.caller.user.isSystem) && ((work.caller.user.permissions).includes("ops.manage"))) as boolean)) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: ["return Shipment.create("],
+      before: ["Shipment.create("],
     },
     destroy: {
       region: {

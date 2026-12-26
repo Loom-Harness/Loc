@@ -655,6 +655,11 @@ the log names them:
   answer 500 with `this row was not loaded or made in this request`. What one caller may
   read or change says nothing about the next one, so load the row again.
 
+A row that belongs to a tenant is changed and stored by a caller of that tenant only. A
+handler a workflow runs twice, the second time inside `with currentTenant = …`, gets a
+500 with `this row belongs to another tenant than the one the caller works in` for a row
+it kept from its first call.
+
 Use it when the *whole* handler is an outbound call (a payment gateway, a quote
 service, an external search) rather than a DSL-expressible load→mutate→save. For
 that, write a normal bodied `commandHandler` / `queryHandler`.
@@ -670,4 +675,4 @@ that, write a normal bodied `commandHandler` / `queryHandler`.
 
 It judges the `extern` implementations and every hand-written file they import, whatever the file is called. `--dry-run` and `--check` refuse as well; `--merge` only warns, because it is what brings a new stub into an old file. Nothing generated depends on what a hand-written file says.
 
-The check stops mistakes, not a determined author: `as any`, `as never` and a cast through a type of your own pass. It covers node only; the hand-written files of the other backends are not judged.
+Hand-written code is trusted code: it runs in the app's own process and could build a caller of its own if it set out to, so neither this check nor the ones at run time are a sandbox. The check stops mistakes, not a determined author: `as any`, `as never` and a cast through a type of your own pass. It covers node only; the hand-written files of the other backends are not judged.

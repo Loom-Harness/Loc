@@ -225,6 +225,55 @@ describe("the entry a row was changed in", () => {
   });
 });
 
+describe("a row that belongs to a tenant", () => {
+  const acme = "0a0a0a0a-0000-4000-8000-000000000001";
+  const globex = "0b0b0b0b-0000-4000-8000-000000000002";
+  const home = open(principalScope({ id: "gil" }, acme));
+  const inGlobex = home.as(principalScope({ id: "gil" }, globex));
+  const system = home.as(reactionScope({ id: "" }, null, "tick"));
+  const run = async () => undefined;
+  const another = /belongs to another tenant/;
+  const memo = (tenantId = acme) => ({ tenantId });
+
+  it("is changed, stored and removed by a caller of that tenant only", async () => {
+    const row = asLoaded(home, memo(), "tenantId");
+    expect(() => gatedAsync(inGlobex, row, "stampMemo", run)).toThrow(another);
+    expect(() => pass(inGlobex, row, "removed")).toThrow(another);
+    await gatedAsync(home, row, "stampMemo", run);
+    expect(() => assertPassed(inGlobex, row, "changed", "Memo")).toThrow(another);
+    expect(() => assertPassed(home, row, "changed", "Memo")).not.toThrow();
+    const upper = home.as(principalScope({ id: "gil" }, acme.toUpperCase()));
+    expect(() => assertPassed(upper, row, "changed", "Memo")).not.toThrow();
+  });
+
+  it("read across tenants is changed in its own", async () => {
+    const row = asLoaded(home, memo(globex), "tenantId");
+    expect(() => gatedAsync(home, row, "stampMemo", run)).toThrow(another);
+    await gatedAsync(inGlobex, row, "stampMemo", run);
+    expect(() => assertPassed(inGlobex, row, "changed", "Memo")).not.toThrow();
+  });
+
+  it("is held to no tenant by a caller without one", async () => {
+    const row = asLoaded(system, memo(globex), "tenantId");
+    await gatedAsync(system, row, "stampMemo", run);
+    expect(() => assertPassed(system, row, "changed", "Memo")).not.toThrow();
+  });
+
+  it("is stored where it was made", async () => {
+    const row = pass(home, memo(""), "new", "tenantId");
+    expect(() => assertPassed(inGlobex, row, "new", "Memo")).toThrow(another);
+    await gatedAsync(home, row, "stampMemo", run);
+    expect(() => assertPassed(home, row, "new", "Memo")).not.toThrow();
+  });
+
+  it("is changed where it was loaded, when a rule admits another tenant's rows", async () => {
+    const row = asLoaded(home, memo(globex), "tenantId", true);
+    await gatedAsync(home, row, "stampMemo", run);
+    const kept = asLoaded(home, memo(acme), "tenantId", true);
+    expect(() => gatedAsync(inGlobex, kept, "stampMemo", run)).toThrow(another);
+  });
+});
+
 describe("an act whose gate queries", () => {
   const settle = () => new Promise((done) => setTimeout(done, 0));
 

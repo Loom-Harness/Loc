@@ -224,6 +224,7 @@ const TS_SYM = {
   ResultOf: tsNamed(NODE_MODULES.row, "ResultOf"),
   gatedAsync: tsNamed(NODE_MODULES.gate, "gatedAsync"),
   own: tsNamed(NODE_MODULES.work, "own"),
+  entryOf: tsNamed(NODE_MODULES.work, "entryOf"),
   handOn: tsNamed(NODE_MODULES.work, "handOn"),
   mayRaiseOn: tsNamed(NODE_MODULES.work, "mayRaiseOn"),
   assertPassed: tsNamed(NODE_MODULES.gate, "assertPassed"),
