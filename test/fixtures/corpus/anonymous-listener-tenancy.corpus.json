@@ -94,5 +94,12 @@
     "explicitHandler POST /api/bookings/{id}/update": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/bookings/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/bookings": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 1,
+      "why": "the seed row (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }
