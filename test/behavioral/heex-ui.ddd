@@ -47,7 +47,7 @@ system HeexUiSystem {
     page Adjusters {
       route: "/adjusters"
       title: "Adjusters"
-      requires currentUser.role == adjuster
+      requires currentUser.role == adjuster || currentUser.role == admin
       body: Heading { "Adjusters only", level: 1, testid: "adjusters" }
     }
   }
