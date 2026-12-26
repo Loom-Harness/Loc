@@ -1187,7 +1187,8 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
     // Arithmetic: the fold's result is `unknown` for an invalid combination.
     const result = fold.result;
     const isList = (t: typeof lt) => (t.kind === "optional" ? t.inner : t).kind === "array";
-    if (result.kind === "unknown" && (isList(lt) || isList(rt))) {
+    const illTyped = result.kind === "unknown";
+    if (illTyped && (isList(lt) || isList(rt))) {
       const p = { op, left: typeToString(lt), right: typeToString(rt) };
       accept(
         "error",
@@ -1203,7 +1204,7 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
             }),
         { ...info, code: "loom.operator-operand-mismatch" },
       );
-    } else if (result.kind === "unknown") {
+    } else if (illTyped) {
       const isMoney = (t: typeof lt) => t.kind === "primitive" && t.name === "money";
       const isDate = (t: typeof lt) => t.kind === "primitive" && t.name === "date";
       const moneyHint =
