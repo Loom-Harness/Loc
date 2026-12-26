@@ -62,7 +62,13 @@ import { constructionSeededFields } from "../../construction-default.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { TS_NUMERIC } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
-import { renderTsExpr, renderTsType } from "../render-expr.js";
+import {
+  ownList,
+  ownListOf,
+  readOnlyListType,
+  renderTsExpr,
+  renderTsType,
+} from "../render-expr.js";
 import { domainTypeRef } from "../render-module-expr.js";
 import {
   declarationSubRegion,
@@ -617,7 +623,9 @@ function renderEntity(
     );
   }
   for (const f of e.fields) {
-    ctorAssignments.push(`    this.${tsBackingSlot(f.name)} = state.${f.name};`);
+    ctorAssignments.push(
+      `    this.${tsBackingSlot(f.name)} = ${ownList(`state.${f.name}`, f.type)};`,
+    );
   }
   for (const f of provFields) {
     ctorAssignments.push(
@@ -655,8 +663,9 @@ function renderEntity(
     );
   }
   for (const f of e.fields) {
+    const type = renderTsType(f.type);
     getters.push(
-      `  get ${DOMAIN_NAMES.ts.field(f.name)}(): ${renderTsType(f.type)} { return this.${tsBackingSlot(f.name)}; }`,
+      `  get ${DOMAIN_NAMES.ts.field(f.name)}(): ${e.isRoot ? type : readOnlyListType(type, f.type)} { return this.${tsBackingSlot(f.name)}; }`,
     );
   }
   for (const f of provFields) {
@@ -671,7 +680,7 @@ function renderEntity(
   }
   for (const d of e.derived) {
     getters.push(
-      `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${renderTsType(d.type)} { return ${renderTsExpr(d.expr)}; }`,
+      `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${renderTsType(d.type)} { return ${ownListOf(renderTsExpr(d.expr), d.expr, d.type)}; }`,
     );
   }
   // `JSON.stringify` would send every stored field, masked and `secret` ones
@@ -713,7 +722,9 @@ function renderEntity(
     // Expression form stays the single-line `{ return expr; }` (byte-identical);
     // block form (domain-services.md rev. 4) emits its lowered statements.
     if ("expr" in fn.body) {
-      return [`${head} { return ${renderTsExpr(fn.body.expr, foldCtx)}; }`];
+      return [
+        `${head} { return ${ownListOf(renderTsExpr(fn.body.expr, foldCtx), fn.body.expr, fn.returnType)}; }`,
+      ];
     }
     return [`${head} {`, renderTsStatements(fn.body.stmts, false, undefined, foldCtx), `  }`];
   });
