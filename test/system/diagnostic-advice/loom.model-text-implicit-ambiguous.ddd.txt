@@ -6,5 +6,6 @@ system S {
     context Beta has handlers { aggregate Gadget has crud { n: int } }
     context Home has handlers { aggregate Hub has crud { s: Status } }
   }
-  ui WebApp has scaffold(subdomains: [D]) { }
+  api Api has routes(of: D)
+  ui WebApp has pages(of: [Api]), home { }
 }

@@ -312,11 +312,11 @@ async function main() {
       const mutate = await import(pathToFileURL(resolve(process.env.LOOM_UI_MUTATE)).href);
       await mutate.default({ genDir, frontendDir: projDir, caseName: CASE });
     }
-    const emittedSpec = join(e2eDir, "HeexUiSystem.ui.spec.ts");
+    const emittedSpec = join(e2eDir, "smoke.spec.ts");
     // A missing emitted spec is the WHOLE point of the leg — never skip past it.
-    // (The i18n case has no `test e2e` block: its spec is the hand-written one.)
+    // (The i18n case drives its hand-written spec alone.)
     if (CASE === "ui" && !existsSync(emittedSpec)) {
-      throw new Error("the emitted HeexUiSystem.ui.spec.ts is absent — nothing to drive");
+      throw new Error("the emitted smoke.spec.ts is absent — nothing to drive");
     }
 
     // The LiveView socket lives in `priv/static/assets/app.js`.  Without it the

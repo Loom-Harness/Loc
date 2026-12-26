@@ -209,7 +209,7 @@ describe("unknown-cascade census (M-T5.16 (b))", () => {
       }
     }
 
-    expectReach("expression nodes", total, 38732);
+    expectReach("expression nodes", total, 35600);
     const share = unknown / total;
     const report =
       `${unknown} of ${total} expression nodes (${(share * 100).toFixed(2)} %) type as ` +

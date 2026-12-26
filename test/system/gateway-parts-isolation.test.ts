@@ -13,7 +13,8 @@ import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateGatewayFiles } from "../_helpers/generate.js";
 
-/** A page in each ui that renders the gateway's apps. */
+/** A page in each ui that renders the gateway's apps; the React one has pages
+ *  over the api too. */
 const LAUNCHER = `page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } }`;
 
 const model = (extraPart: boolean): string =>
@@ -23,11 +24,11 @@ system Gw {
     aggregate Product has crud { sku: string }
   } }
   ui Back has pages(of: [CatalogApi]), home { ${LAUNCHER} }
-  ui Shop has pages(of: [CatalogApi]), home { framework: vue ${LAUNCHER} }
-  ui Kiosk has pages(of: [CatalogApi]), home { framework: svelte ${LAUNCHER} }
-  ui Ops has pages(of: [CatalogApi]), home { framework: angular ${LAUNCHER} }
-  ui Fz has pages(of: [CatalogApi]), home { framework: feliz ${LAUNCHER} }
-  ui Mob has pages(of: [CatalogApi]), home { framework: flutter ${LAUNCHER} }
+  ui Shop { framework: vue ${LAUNCHER} }
+  ui Kiosk { framework: svelte ${LAUNCHER} }
+  ui Ops { framework: angular ${LAUNCHER} }
+  ui Fz { framework: feliz ${LAUNCHER} }
+  ui Mob { framework: flutter ${LAUNCHER} }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   api CatalogApi has routes(of: Catalog)
