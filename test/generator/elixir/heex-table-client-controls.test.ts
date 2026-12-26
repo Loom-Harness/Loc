@@ -64,15 +64,15 @@ const filterUi = (name: string): string => `  ui ${name} {
     page Listing {
       route: "/listing"
       state { q: string = "" }
-      body: QueryView(
+      body: QueryView {
         of: ShopApi.Product.all,
-        data: rows => Table(
-          Column("Sku", o => o.sku),
-          Column("Name", o => o.name),
+        data: rows => Table {
+          Column { "Sku", o => o.sku },
+          Column { "Name", o => o.name },
           rows: rows,
           filter: q
-        )
-      )
+        }
+      }
     }
   }
 `;

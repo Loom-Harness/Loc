@@ -45,7 +45,7 @@ system Ledgerfront {
           Text { i.label },
           Text { `Total {i.amount, number, ::currency/EUR}` },
           DateDisplay { i.issuedOn },
-          ProvenanceInfo(of: i, field: "total"),
+          ProvenanceInfo { of: i, field: "total" },
           Action { i.reprice }
         }
       }

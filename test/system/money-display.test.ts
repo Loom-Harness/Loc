@@ -103,7 +103,7 @@ system MoneyOps {
         of: BillingApi.Invoice.all,
         loading: Loader {},
         empty: Empty { "none" },
-        data: rows => Stack { For { each: rows, i => Money(i.total) } }
+        data: rows => Stack { For { each: rows, i => Money { i.total } } }
       }
     }
   }

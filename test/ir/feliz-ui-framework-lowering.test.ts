@@ -24,7 +24,7 @@ system S {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   ui WebApp {
-    page X { route: "/x"  body: Text("hi") }
+    page X { route: "/x"  body: Text { "hi" } }
   }
   deployable api { platform: node, contexts: [Orders], serves: SalesApi, port: 3000 }
   deployable web { platform: feliz design: corporate, targets: api, port: 3001, ui: WebApp }

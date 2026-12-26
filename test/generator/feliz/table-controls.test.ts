@@ -52,12 +52,12 @@ async function appFs(table: string, state = ""): Promise<string> {
   return [...files.entries()].find(([p]) => p.endsWith("src/App.fs"))![1];
 }
 
-const COLS = `Column("Name", p => p.name, sortable: true), Column("Qty", p => p.qty, sortable: true)`;
+const COLS = `Column { "Name", p => p.name, sortable: true }, Column { "Qty", p => p.qty, sortable: true }`;
 
 describe("feliz Table controls", () => {
   it("collects the control refs into the MVU Model exactly like a bound input", async () => {
     const fs = await appFs(
-      `Table(${COLS}, rows: rows, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 3, filter: q)`,
+      `Table { ${COLS}, rows: rows, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 3, filter: q }`,
     );
     // The `Set<Field>` Msg + update arm come from the SAME machinery a
     // `Field(bind:)` uses — `Table` just contributes four refs instead of one.
@@ -72,7 +72,7 @@ describe("feliz Table controls", () => {
   });
 
   it("renders a sortable header as a real button, not as header TEXT", async () => {
-    const fs = await appFs(`Table(${COLS}, rows: rows, sortKey: sortKey, sortDir: sortDir)`);
+    const fs = await appFs(`Table { ${COLS}, rows: rows, sortKey: sortKey, sortDir: sortDir }`);
     // Markup goes in the cell's children; the string-literal wrap would have
     // emitted the whole button as a label.
     expect(fs).toContain("Html.th [ prop.children [ Html.button [");
@@ -90,7 +90,7 @@ describe("feliz Table controls", () => {
   });
 
   it("sorts through a closed match over the sortable columns, comparing the FIELD", async () => {
-    const fs = await appFs(`Table(${COLS}, rows: rows, sortKey: sortKey, sortDir: sortDir)`);
+    const fs = await appFs(`Table { ${COLS}, rows: rows, sortKey: sortKey, sortDir: sortDir }`);
     // One arm per sortable column — an F# record cannot be indexed by the
     // runtime key, and comparing the field (not its string form) is what keeps
     // `qty` ordering numerically.
@@ -107,15 +107,15 @@ describe("feliz Table controls", () => {
     // `p => Money(p.qty)` is a call, not a member — there is no single row
     // property behind it, so the column stays a plain header.
     const fs = await appFs(
-      `Table(Column("Name", p => p.name, sortable: true), Column("Qty", p => Money(p.qty), sortable: true), ` +
-        `rows: rows, sortKey: sortKey, sortDir: sortDir)`,
+      `Table { Column { "Name", p => p.name, sortable: true }, Column { "Qty", p => Money { p.qty }, sortable: true }, ` +
+        `rows: rows, sortKey: sortKey, sortDir: sortDir }`,
     );
     expect(fs).toContain('| "name" -> compare a.name b.name');
     expect(fs).not.toContain("compare a.qty b.qty");
   });
 
   it("windows the page by INDEX (List.skip would raise past the end) and ceils in ints", async () => {
-    const fs = await appFs(`Table(${COLS}, rows: rows, page: pageNum, pageSize: 3)`);
+    const fs = await appFs(`Table { ${COLS}, rows: rows, page: pageNum, pageSize: 3 }`);
     expect(fs).toContain(
       "|> List.indexed |> List.filter (fun (i, _) -> i >= ((model.PageNum - 1) * 3) && i < model.PageNum * 3) |> List.map snd",
     );
@@ -135,7 +135,7 @@ describe("feliz Table controls", () => {
   });
 
   it("filters over the DISPLAYED columns, case-insensitively", async () => {
-    const fs = await appFs(`Table(${COLS}, rows: rows, filter: q)`);
+    const fs = await appFs(`Table { ${COLS}, rows: rows, filter: q }`);
     expect(fs).toContain(
       'let needle = (model.Q).Trim().ToLower() in needle = "" || ' +
         "([ string r.name; string r.qty ] |> List.exists (fun v -> v.ToLower().Contains(needle)))",
@@ -146,12 +146,12 @@ describe("feliz Table controls", () => {
   it("wraps the table + its controls in a real container, not adjacent expressions", async () => {
     // Two adjacent F# expressions sequence and discard the first, so a table
     // with siblings has to become a container — `joinRoots`.
-    const fs = await appFs(`Table(${COLS}, rows: rows, page: pageNum, pageSize: 3, filter: q)`);
+    const fs = await appFs(`Table { ${COLS}, rows: rows, page: pageNum, pageSize: 3, filter: q }`);
     expect(fs).toContain('Html.div [ prop.className "flex flex-col"; prop.children [ Html.input');
   });
 
   it("leaves a plain Table free of controls — no container, no pager, no sort", async () => {
-    const fs = await appFs(`Table(Column("Name", p => p.name), rows: rows)`);
+    const fs = await appFs(`Table { Column { "Name", p => p.name }, rows: rows }`);
     // The header is a user-visible slot (`columnHeader`, M-T1.11), so it rides
     // the F# translation runtime.  What this case pins is the absence of the
     // CONTROLS, not the spelling of the caption.
@@ -170,8 +170,8 @@ describe("feliz Table controls", () => {
     // no request ever reads, which is the exact silent failure the M-T1.1 slice
     // had to gate off.
     const fs = await appFs(
-      `Table(${COLS}, rows: rows, sortKey: sortKey, sortDir: sortDir, page: pageNum, ` +
-        `serverPaged: true, totalPages: 3)`,
+      `Table { ${COLS}, rows: rows, sortKey: sortKey, sortDir: sortDir, page: pageNum, ` +
+        `serverPaged: true, totalPages: 3 }`,
     );
     // No control params on the api fn, and no refetch arms.
     expect(fs).toContain("let allProducts () :");

@@ -196,7 +196,7 @@ const MATRIX: ReadonlyArray<{
     reason: /its body reads store 'cart'/,
     emitter: "feliz/component-emit.ts `renderOne` (`result.usedStores`)",
     ui: `${STORE}
-    component P() { body: Button(label: "+", onClick: cart.bump) }
+    component P() { body: Button { label: "+", onClick: cart.bump } }
     page Home { route: "/" body: Stack { P() } }`,
   },
   {

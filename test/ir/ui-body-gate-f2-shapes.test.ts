@@ -78,7 +78,7 @@ describe("F2 adversarial matrix", () => {
     ["workflow instances.all then call", page("", "", "placeOrder.instances.all.refetch()")],
     [
       "CreateForm onSubmit shell-local",
-      form("CreateForm(of: Order, onSubmit: v => create.mutateAsync(v))"),
+      form("CreateForm { of: Order, onSubmit: v => create.mutateAsync(v) }"),
     ],
   ];
   for (const [name, src] of admits) {

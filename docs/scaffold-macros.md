@@ -140,11 +140,11 @@ Each operation form on the Detail page names the api's write, and a `when`-gated
 its gate as the api's probe:
 
 ```ddd
-Modal(
-  OperationForm(SalesApi.shipOrder, testid: "orders-op-ship"),
+Modal {
+  OperationForm { SalesApi.shipOrder, testid: "orders-op-ship" },
   title: label(Order.ship),
-  trigger: Button(label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: !can SalesApi.shipOrder(id: id))
-)
+  trigger: Button { label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: !can SalesApi.shipOrder(id: id) }
+}
 ```
 
 ```tsx
@@ -155,14 +155,14 @@ const orderCanShip = useCanShipOrder(id);
 A write that answers `T or E` gets its result arms written out, a toast per variant:
 
 ```ddd
-OperationForm(SalesApi.shipOrder, onResult: r => match r {
+OperationForm { SalesApi.shipOrder, onResult: r => match r {
   Order => toast("Ship succeeded"),
   Rejected => toast("Ship failed: Rejected")
-}, testid: "orders-op-ship")
+}, testid: "orders-op-ship" }
 ```
 
 Inside the record's `QueryView`, the form acts on that record and opens on its current values, as
-`OperationForm(data.ship)` does. The trigger stays disabled until the probe answers. The pages render what
+`OperationForm { data.ship }` does. The trigger stays disabled until the probe answers. The pages render what
 `scaffold` renders over the same subdomain, apart from that gate. The create form, the removal actions,
 the history section and the Home tiles keep their `scaffold` spelling; workflow pages are not built. A
 frozen ui refuses the api calls (`loom.target-frozen-unsupported`).
@@ -198,10 +198,10 @@ policy { read Ticket requires currentUser.role == agent }
   columns follow in declaration order.  Detail still shows every field.
 
   ```ddd
-  Column("Ticket", o => Anchor(o.display, to: Tickets.Detail(o.id))),
-  Column("Status", o => EnumBadge(o.status), sortable: true, field: "status"),
-  Column("Customer", o => IdLink(o.customer, of: Customer), sortable: true, field: "customer"),
-  Column("Created At", o => DateDisplay(o.createdAt), sortable: true, field: "createdAt")
+  Column { "Ticket", o => Anchor { o.display, to: Tickets.Detail(o.id) } },
+  Column { "Status", o => EnumBadge { o.status }, sortable: true, field: "status" },
+  Column { "Customer", o => IdLink { o.customer, of: Customer }, sortable: true, field: "customer" },
+  Column { "Created At", o => DateDisplay { o.createdAt }, sortable: true, field: "createdAt" }
   ```
   ```tsx
   <Table.Td><Anchor component={RouterLink} to={("/tickets/" + row.id)}>{row.display}</Anchor></Table.Td>
@@ -210,7 +210,7 @@ policy { read Ticket requires currentUser.role == agent }
   has no `?sort=` key for it, and a LiveView row has no field to sort by).
 
 - **Derived values on Detail.** Each scalar `derived` renders read-only after
-  the stored fields (`KeyValueRow("Is Open", Text(data.isOpen ? "Yes" : "No"))`).
+  the stored fields (`KeyValueRow { "Is Open", Text { data.isOpen ? "Yes" : "No" } }`).
 
 - **Home cards.** Home links only to List pages with no `requires`.  A gated
   List stays reachable from the sidebar, which hides it per principal; Home is

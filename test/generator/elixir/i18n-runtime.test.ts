@@ -395,7 +395,7 @@ describe("Phoenix HEEx i18n — CLDR number and date formatting", () => {
         .replace('page Home {\n      route: "/"', 'page Home(id: Order id) {\n      route: "/:id"')
         .replace(
           'body: Heading { "Orders" }',
-          'body: QueryView { of: SalesApi.Order.byId(id), single: true, data: o => Stack { Heading { "Orders" }, ProvenanceInfo(of: o, field: "total") } }',
+          'body: QueryView { of: SalesApi.Order.byId(id), single: true, data: o => Stack { Heading { "Orders" }, ProvenanceInfo { of: o, field: "total" } } }',
         ),
     );
     const files = await generateSystemFiles(src);

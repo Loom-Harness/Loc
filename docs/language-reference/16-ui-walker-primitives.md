@@ -78,6 +78,8 @@ Positional **slots** are what a primitive renders positionally (`WALKER_PRIMITIV
 
 ## Arity, argument and placement gates
 
+A page element is written with braces, `Button { "Go", onClick: go }`. The spelling with parentheses, `Button("Go", onClick: go)`, is refused (`loom.page-element-parentheses`), and the error shows the braces form. Parentheses call what you declare or link to: a function, an api operation, a page (`to: Orders.Detail(o.id)`).
+
 Because every emitter reads args by name and by slot index, anything outside the vocabulary above used to vanish silently (while its string still landed in the i18n catalog). Each of these is now an error, proven with `ddd parse`:
 
 ```ddd

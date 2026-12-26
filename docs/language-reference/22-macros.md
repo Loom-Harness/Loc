@@ -248,17 +248,17 @@ ui WebApp has scaffold(subdomains: [Sales]) { }
 ui WebApp has scaffoldSubdomain(of: Sales) {
   page Home {                                  // ← singleton, emitted directly
     route: "/"
-    body: Stack(
-      Heading("Welcome", level: 2),
-      Text("Pick a section from the sidebar to start, or jump straight in below."),
-      Stack(
-        Card(
-          Heading("3 aggregates", level: 4),
-          Text("Manage records of each kind from the sidebar.")
-        )
-      ),
+    body: Stack {
+      Heading { "Welcome", level: 2 },
+      Text { "Pick a section from the sidebar to start, or jump straight in below." },
+      Stack {
+        Card {
+          Heading { "3 aggregates", level: 4 },
+          Text { "Manage records of each kind from the sidebar." }
+        }
+      },
       testid: "home"
-    )
+    }
   }
 }
 ```

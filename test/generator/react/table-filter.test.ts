@@ -41,9 +41,9 @@ async function genPage(body: string, state = `state { q: string = "" }`) {
 describe("Table client-side filter (React)", () => {
   it("a `filter:` ref emits a controlled search box + an inline .filter()", async () => {
     const files = await genPage(
-      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
-        Column("Name", o => o.name),
-        rows: rows, filter: q) }`,
+      `QueryView { of: SalesApi.Customer.all, data: rows => Table {
+        Column { "Name", o => o.name },
+        rows: rows, filter: q } }`,
     );
     const content = files.get("web/src/pages/x.tsx")!;
     // Controlled search input bound to the `q` state field.
@@ -66,9 +66,9 @@ describe("Table client-side filter (React)", () => {
 
   it("filter, sort and pagination compose: filter → sort → slice, pager counts the filtered set", async () => {
     const files = await genPage(
-      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
-        Column("Name", o => o.name, sortable: true),
-        rows: rows, filter: q, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 10) }`,
+      `QueryView { of: SalesApi.Customer.all, data: rows => Table {
+        Column { "Name", o => o.name, sortable: true },
+        rows: rows, filter: q, sortKey: sortKey, sortDir: sortDir, page: pageNum, pageSize: 10 } }`,
       `state { q: string = ""  sortKey: string = ""  sortDir: string = "asc"  pageNum: int = 1 }`,
     );
     const content = files.get("web/src/pages/x.tsx")!;
@@ -84,9 +84,9 @@ describe("Table client-side filter (React)", () => {
 
   it("a Table without `filter:` is unaffected (no search box, no .filter chain)", async () => {
     const files = await genPage(
-      `QueryView { of: SalesApi.Customer.all, data: rows => Table(
-        Column("Name", o => o.name),
-        rows: rows) }`,
+      `QueryView { of: SalesApi.Customer.all, data: rows => Table {
+        Column { "Name", o => o.name },
+        rows: rows } }`,
       `state { }`,
     );
     const content = files.get("web/src/pages/x.tsx")!;

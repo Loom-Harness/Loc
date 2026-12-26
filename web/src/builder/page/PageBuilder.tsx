@@ -41,7 +41,7 @@ function isValidExpr(text: string): boolean {
 // inside a handler block — the same no-link wrapping trick as isValidExpr.
 function isValidStmt(text: string): boolean {
   if (text.trim() === "") return false;
-  return parseDdd(`system S { ui U { page P { body: Button(onClick: e => {\n${text}\n}) } } }`).parserErrors.length === 0;
+  return parseDdd(`system S { ui U { page P { body: Button { onClick: e => {\n${text}\n} } } } }`).parserErrors.length === 0;
 }
 
 // If `stored` is a bare string literal (e.g. `"hi"`), return its inner text;

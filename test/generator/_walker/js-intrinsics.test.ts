@@ -78,7 +78,7 @@ async function genBoth(expr: string, framework = "react", backendDerived = false
         page X {
           route: "/x"
           state { s: string = "hi"  n: int = 1  d: decimal = 1.5 }
-          body: Text(${expr})
+          body: Text { ${expr} }
         }
       }
       resource ordersState { for: Orders, kind: state, use: pg }

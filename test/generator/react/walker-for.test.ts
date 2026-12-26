@@ -85,7 +85,7 @@ describe("walker primitive — For (list comprehension)", () => {
 
   it("renders the `empty:` arm as a `length === 0 ? … : .map(…)` ternary", async () => {
     const tsx = await emit(
-      `Stack { For { each: [1, 2], empty: Empty("Nothing here"), n => Heading { "x" } } }`,
+      `Stack { For { each: [1, 2], empty: Empty { "Nothing here" }, n => Heading { "x" } } }`,
     );
     expect(tsx).toContain("[1, 2].length === 0 ? (");
     expect(tsx).toContain("Nothing here");

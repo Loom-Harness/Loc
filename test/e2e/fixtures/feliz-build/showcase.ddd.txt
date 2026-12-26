@@ -229,14 +229,14 @@ system Storefront {
           loading: Text { "Loading…" },
           error:   Text { "Failed to load" },
           empty:   Text { "No products yet." },
-          data:    rows => Table(
-            Column("Name", p => p.name, sortable: true),
-            Column("Price", p => p.price, sortable: true),
+          data:    rows => Table {
+            Column { "Name", p => p.name, sortable: true },
+            Column { "Price", p => p.price, sortable: true },
             rows: rows,
             sortKey: sortKey, sortDir: sortDir,
             page: pageNum, pageSize: 3,
             filter: q,
-            testid: "product-table")
+            testid: "product-table" }
         },
         Button { "Back to products", to: "/products" }
       }
@@ -259,18 +259,18 @@ system Storefront {
           loading: Text { "Loading…" },
           error:   Text { "Failed to load" },
           empty:   Text { "No products yet." },
-          data:    rows => DataGrid(
-            Column("Name", p => p.name, sortable: true, filterable: true),
-            Column("Status", p => p.status, sortable: true),
+          data:    rows => DataGrid {
+            Column { "Name", p => p.name, sortable: true, filterable: true },
+            Column { "Status", p => p.status, sortable: true },
             // No accessorKey — renders through the projected row's
             // lazy markup thunk instead.
-            Column("Price", p => Money { p.price }),
+            Column { "Price", p => Money { p.price } },
             rows: rows,
             selection: selectedIds,
             multiSort: true,
             columnVisibility: true,
             pageSize: 25,
-            testid: "product-grid")
+            testid: "product-grid" }
         },
         Button { "Back to products", to: "/products" }
       }

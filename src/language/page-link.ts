@@ -8,12 +8,12 @@
 // and lowering (phase ⑤, which turns a resolved link into the page's route
 // string), so the two can never disagree about which page a link names.
 //
-// A name the ui already gives another meaning keeps it: a walker primitive, a
-// component or a ui function wins over a top-level page of the same name, and a
-// store wins over an area of the same name.
+// A name the ui already gives another meaning keeps it: a component or a ui
+// function wins over a top-level page of the same name, and a store wins over
+// an area of the same name.  A page element is written with braces, so
+// `Chart()` can only be the page.
 
 import { type AstNode, AstUtils } from "langium";
-import { isWalkerPrimitive } from "../util/walker-primitive-names.js";
 import {
   type Area,
   type BuilderCall,
@@ -99,7 +99,6 @@ export function namesArea(ui: Ui, head: string): boolean {
 
 /** True when a one-segment `Name(…)` already means something else in `ui`. */
 function nameTaken(ui: Ui, name: string): boolean {
-  if (isWalkerPrimitive(name)) return true;
   return ui.members.some((m) => (isComponent(m) || isUiFunction(m)) && m.name === name);
 }
 

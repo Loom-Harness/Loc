@@ -232,7 +232,7 @@ describe("loom.page-primitive-extra-children — what it must NOT flag", () => {
       await codes(`
         page X {
           route: "/x"
-          body: Stat { "vo", Stat("a", 1).label }
+          body: Stat { "vo", Stat { "a", 1 }.label }
         }
       `),
     ).not.toContain(CODE);

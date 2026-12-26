@@ -12,6 +12,7 @@ import type {
   BinaryChain,
   BodyProp,
   BoolLit,
+  BuilderCall,
   CallArg,
   CallSuffix,
   Component,
@@ -42,6 +43,7 @@ import type {
   UiMember,
   VariantArm,
 } from "../../language/generated/ast.js";
+import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
 import {
   mkActionDecl,
   mkArea,
@@ -74,7 +76,7 @@ import {
   mkTypeRef,
   mkVariantArm,
 } from "./_mk.js";
-import { typeAtom } from "./factories.js";
+import { builderCall, typeAtom } from "./factories.js";
 import { _currentOrigin, _setContainer, _tag } from "./factories-internals.js";
 
 // ---------------------------------------------------------------------------
@@ -247,18 +249,15 @@ export function variantMatch(
 // Call expressions — the building block of page bodies
 // ---------------------------------------------------------------------------
 
-/** A named call expression: `CreateForm(of: Order)` — `head` is the
- * callee name, `args` is a list of (optional-name, value) pairs.
- * Used to build body-prop calls and any other call-shaped
- * expression in macro output.
- *
- * Post grammar-flatten this emits a `PostfixChain` whose head is a
- * `NameRef(head)` and whose single suffix is a `CallSuffix` carrying
- * the args. */
+/** A page element `Stack { … }` or a named call `count(x)`: `head` is the name,
+ * `args` a list of (optional-name, value) pairs.  A built-in element is a
+ * `BuilderCall`, its one spelling (`loom.page-element-parentheses`); any other
+ * name is a call, a `PostfixChain` over a `NameRef` with one `CallSuffix`. */
 export function callExpr(
   head: string,
   args: Array<{ name?: string; value: Expression }>,
-): PostfixChain {
+): PostfixChain | BuilderCall {
+  if (isWalkerPrimitive(head)) return builderCall(head, args);
   const origin = _currentOrigin();
   const callee: NameRef = nameRefExpr(head);
   const callArgs: CallArg[] = args.map(({ name, value }) => {

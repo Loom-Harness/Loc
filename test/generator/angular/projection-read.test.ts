@@ -227,7 +227,7 @@ const LIST_SHAPED = SRC.replace(
   `        QueryView {
           of: SalesApi.SalesByStatus,
           empty: Text { "No rows" },
-          data: rows => Table(Column("Status", o => o.status), rows: rows)
+          data: rows => Table { Column { "Status", o => o.status }, rows: rows }
         },
         QueryView {
           of: SalesApi.SalesTotals,`,

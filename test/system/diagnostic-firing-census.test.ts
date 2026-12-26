@@ -1254,7 +1254,7 @@ system P {
     `    component Alert(msg: string) { body: Heading { msg, level: 3 } }
     page Home {
       route: "/"
-      body: Stack { Heading { "Home", level: 1 }, Alert("hi") }
+      body: Stack { Heading { "Home", level: 1 }, Alert { "hi" } }
     }`,
   ),
   "loom.component-unknown-arg": uiPages(
@@ -5130,7 +5130,7 @@ system S {
   api Api has routes(of: Sub)
   ui WebApp {
     framework: react
-    page Home { route: "/"  body: Stack { Tab("one") } }
+    page Home { route: "/"  body: Stack { Tab { "one" } } }
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -5200,8 +5200,8 @@ system GridOnFlutter {
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {
     framework: flutter
-    page X { route: "/x"  body: QueryView { of: SalesApi.Customer.all, data: rows => DataGrid(
-      Column("Name", o => o.name, sortable: true), rows: rows) } }
+    page X { route: "/x"  body: QueryView { of: SalesApi.Customer.all, data: rows => DataGrid {
+      Column { "Name", o => o.name, sortable: true }, rows: rows } } }
   }
   deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
   deployable web { platform: flutter, targets: api, port: 3001, ui: WebApp { SalesApi: api } }

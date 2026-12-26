@@ -71,14 +71,14 @@ system LifecycleGuardUi {
       route: "/shipment-admin/:id"
       body: Stack {
         Heading { "Shipment" },
-        DestroyForm(of: Shipment)
+        DestroyForm { of: Shipment }
       }
     }
     page CrateAdmin(id: Crate id) {
       route: "/crate-admin/:id"
       body: Stack {
         Heading { "Crate" },
-        DestroyForm(of: Crate)
+        DestroyForm { of: Crate }
       }
     }
   }

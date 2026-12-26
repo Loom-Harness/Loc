@@ -81,7 +81,7 @@ async function diags(ui: string) {
 const queryViewPage = (statValue: string) => `
   page X {
     route: "/x"
-    body: QueryView { of: A.Customer.all, data: rows => Stat("n", ${statValue}) }
+    body: QueryView { of: A.Customer.all, data: rows => Stat { "n", ${statValue} } }
   }`;
 
 describe("loom.frontend-collection-op-unsupported — the gate", () => {
@@ -120,7 +120,7 @@ describe("loom.frontend-collection-op-unsupported — the gate", () => {
       page X {
         route: "/x"
         state { tags: string[] = [] }
-        body: Text(string(tags.contains("x")))
+        body: Text { string(tags.contains("x")) }
       }`),
       "expected a typed `.contains` gated",
     ).toContain(CODE);
@@ -182,7 +182,7 @@ describe("loom.frontend-collection-op-unsupported — the gate", () => {
       await codes(`
       page X {
         route: "/x"
-        body: QueryView { of: A.Customer.all, paged: true, data: rows => Stat("n", rows.count) }
+        body: QueryView { of: A.Customer.all, paged: true, data: rows => Stat { "n", rows.count } }
       }`),
     ).toContain(CODE);
   });
@@ -218,7 +218,7 @@ system Demo {
   }
   api A has routes(of: S)
   ui Web {
-    page X { route: "/x"  body: QueryView { of: A.Customer.all, data: rows => Stat("n", rows.sum(o => o.tier)) } }
+    page X { route: "/x"  body: QueryView { of: A.Customer.all, data: rows => Stat { "n", rows.sum(o => o.tier) } } }
   }
   deployable phoenixApp { platform: elixir design: coreComponents  contexts: [C]  serves: A  ui: Web { A: phoenixApp }  port: 4000 }
 }`;
@@ -235,7 +235,7 @@ system Demo {
       page X {
         route: "/x"
         body: QueryView { of: A.Customer.all, data: rows =>
-          Stack(Stat("a", rows.first), Stat("b", rows.first), Stat("c", rows.sum(o => o.tier))) }
+          Stack { Stat { "a", rows.first }, Stat { "b", rows.first }, Stat { "c", rows.sum(o => o.tier) } } }
       }`)
     ).filter((d) => d.code === CODE);
     expect(found.map((d) => d.message.match(/`\.(\w+)`/)?.[1]).sort()).toEqual(["first", "sum"]);
@@ -267,7 +267,7 @@ system Demo {
       page X {
         route: "/x"
         derived n: int = [1, 2, 3].first
-        body: Text("x")
+        body: Text { "x" }
       }`),
     ).toContain(CODE);
     // `state` initialiser.
@@ -276,7 +276,7 @@ system Demo {
       page X {
         route: "/x"
         state { n: int = [1, 2, 3].first }
-        body: Text("x")
+        body: Text { "x" }
       }`),
     ).toContain(CODE);
     // Named action body — statements walk too.
@@ -286,7 +286,7 @@ system Demo {
         route: "/x"
         state { n: int = 0 }
         action bump() { n := [1, 2, 3].first }
-        body: Button("go", onClick: bump)
+        body: Button { "go", onClick: bump }
       }`),
     ).toContain(CODE);
   });
@@ -294,8 +294,8 @@ system Demo {
   it("covers a component body, not just a page", async () => {
     expect(
       await codes(`
-      component Totals(rows: Customer[]) { body: Stat("n", rows.first) }
-      page X { route: "/x"  body: Text("x") }`),
+      component Totals(rows: Customer[]) { body: Stat { "n", rows.first } }
+      page X { route: "/x"  body: Text { "x" } }`),
     ).toContain(CODE);
   });
 });
@@ -309,7 +309,7 @@ describe("loom.frontend-collection-op-unsupported — what it must NOT flag", ()
       await codes(`
       page X {
         route: "/x"
-        body: QueryView { of: A.Customer.all, data: rows => Table(Column("Name", o => o.name), rows: rows) }
+        body: QueryView { of: A.Customer.all, data: rows => Table { Column { "Name", o => o.name }, rows: rows } }
       }`),
     ).not.toContain(CODE);
   });
@@ -340,7 +340,7 @@ system Demo {
   api A has routes(of: S)
   ui Web {
     framework: react
-    page X { route: "/x"  requires currentUser.permissions.contains(permissions.read)  body: Text("x") }
+    page X { route: "/x"  requires currentUser.permissions.contains(permissions.read)  body: Text { "x" } }
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
@@ -483,7 +483,7 @@ describe("loom.frontend-collection-op-unsupported — store surfaces", () => {
     state { tags: string[] }
     ${member}
   }
-  page X { route: "/x"  body: Text("x") }`;
+  page X { route: "/x"  body: Text { "x" } }`;
 
   it("flags a refused collection op in a STORE ACTION body — the reported crash", async () => {
     expect(await codes(storeUi("action tidy() { tags := tags.distinct() }"))).toContain(CODE);
@@ -548,7 +548,7 @@ describe("loom.frontend-collection-op-unsupported — store surfaces", () => {
   store Cart {
     state { n: int = [1, 2, 3].first }
   }
-  page X { route: "/x"  body: Text("x") }`),
+  page X { route: "/x"  body: Text { "x" } }`),
     ).toContain(CODE);
   });
 
@@ -566,7 +566,7 @@ describe("loom.frontend-collection-op-unsupported — store surfaces", () => {
     state { tags: string[] }
     action shout() { tags := tags.map(t => t) }
   }
-  page X { route: "/x"  body: Text("x") }`;
+  page X { route: "/x"  body: Text { "x" } }`;
     expect(await codes(mapStore, "react", "web")).not.toContain(CODE);
     expect(await codes(mapStore, "flutter", "flutter")).not.toContain(CODE);
     expect(await codes(mapStore, "feliz", "feliz")).not.toContain(CODE);
@@ -580,7 +580,7 @@ describe("loom.frontend-collection-op-unsupported — store surfaces", () => {
     action add(t: string) { tags += t  n += 1 }
     action clear() { tags := [ ]  n := 0 }
   }
-  page X { route: "/x"  body: Text("x") }`),
+  page X { route: "/x"  body: Text { "x" } }`),
     ).not.toContain(CODE);
   });
 });
@@ -620,7 +620,7 @@ system Demo {
     expect(
       await projectionCodes(
         wholeTable,
-        `page P { route: "/"  body: QueryView { of: A.Totals, data: t => Stat("Total", Money(t.sum)) } }`,
+        `page P { route: "/"  body: QueryView { of: A.Totals, data: t => Stat { "Total", Money { t.sum } } } }`,
       ),
     ).not.toContain(CODE);
   });
@@ -629,7 +629,7 @@ system Demo {
     expect(
       await projectionCodes(
         grouped,
-        `page P { route: "/"  body: QueryView { of: A.ByStatus, data: rows => Stat("Total", rows.first) } }`,
+        `page P { route: "/"  body: QueryView { of: A.ByStatus, data: rows => Stat { "Total", rows.first } } }`,
       ),
     ).toContain(CODE);
   });
@@ -644,7 +644,7 @@ describe("loom.paged-envelope-unknown-member", () => {
   const pagedPage = (stat: string) => `
       page X {
         route: "/x"
-        body: QueryView { of: A.Customer.all, paged: true, data: rows => Stat("n", ${stat}) }
+        body: QueryView { of: A.Customer.all, paged: true, data: rows => Stat { "n", ${stat} } }
       }`;
 
   it("refuses a method the envelope does not have", async () => {
