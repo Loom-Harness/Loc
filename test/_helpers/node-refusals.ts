@@ -266,9 +266,11 @@ function entersTenant(body: Stated): boolean {
   return enters;
 }
 
+const BRIDGE = "platform/ambient-work.ts";
+
 /** What a `with currentTenant` block is handed to.  `with currentUser` has its own door
  *  and stays in the tenant.  A body with no door named here is a finding. */
-const TENANT_DOORS: ReadonlySet<string> = new Set(["runInOrg"]);
+const TENANT_DOORS: ReadonlySet<string> = new Set(["runInOrg", "inTenant"]);
 
 /** Every function a body enters another tenant through refuses one that is closed or
  *  not there. */
@@ -283,7 +285,13 @@ function openDoors(calls: NodeCalls, name: string, bodies: readonly Body[]): str
       .filter((d) => TENANT_DOORS.has(d.label)),
   );
   if (doors.length === 0) return [`${name}: no function takes it into the tenant`];
+  const refuses = (d: Body): boolean => guardsOf(d, calls).some((g) => !g.vacuous);
+  // The bridge hands the block on to the function that opens the frame.
+  const through = (d: Body): readonly Body[] =>
+    d.file === BRIDGE
+      ? d.calls.flatMap((c) => c.targets.flatMap((t) => calls.bodyOf(t) ?? []))
+      : [];
   return doors
-    .filter((d) => guardsOf(d, calls).every((g) => g.vacuous))
+    .filter((d) => !refuses(d) && !through(d).some(refuses))
     .map((d) => `${d.file}#${d.label}: enters a tenant that may be closed or not there`);
 }

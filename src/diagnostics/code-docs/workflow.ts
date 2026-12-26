@@ -52,12 +52,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.workflow-mutation-unsaved": "13-workflows.md#body-vocabulary",
   "loom.workflow-mutation-result-unmatched": "13-workflows.md#matching-a-mutating-calls-result",
 
-  // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
-  // Ruling D1 — reactors run as the system principal.
-  // The target-agnostic `match await` subject gate (audit F66) — the reference
-  // section that spells the one supported shape.
-  "loom.async-effect-subject-unsupported":
-    "15-ui-pages-structure.md#effect-markers-and-match-await",
   "loom.workflow-state-mask":
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
 };

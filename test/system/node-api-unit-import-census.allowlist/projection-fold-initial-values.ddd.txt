@@ -1,3 +1,1 @@
-projection-fold-initial-values.ddd d/reading-api/article.routes.ts repository reading/article.repository
-projection-fold-initial-values.ddd d/reading-api/routes.ts host-schema host/schema
 projection-fold-initial-values.ddd d/reading-api/routes.ts repository reading/article.repository

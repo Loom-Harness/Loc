@@ -81,7 +81,7 @@ describe("create body that reads currentUser (node)", () => {
   it("runs a workflow's send inside `with` as the block's principal", async () => {
     const files = await generateSystemFiles(SRC);
     const wf = file(files, "host/workflows.ts");
-    expect(wf).toMatch(/runInOrg\([^\n]*async \(currentUser\) => \{/);
+    expect(wf).toMatch(/inTenant\(work, [^\n]*async \(work\) => \{\n\s+await dispatch\w+\(work, /);
     expect(file(files, "/stamp.gates.ts")).toContain("Stamp.create(input, work.caller.user)");
   });
 

@@ -1,5 +1,2 @@
-dotnet-bcl-type-collision.ddd d/work-api/queue.routes.ts repository work/queue.repository
-dotnet-bcl-type-collision.ddd d/work-api/routes.ts host-schema host/schema
 dotnet-bcl-type-collision.ddd d/work-api/routes.ts repository work/queue.repository
 dotnet-bcl-type-collision.ddd d/work-api/routes.ts repository work/task.repository
-dotnet-bcl-type-collision.ddd d/work-api/task.routes.ts repository work/task.repository

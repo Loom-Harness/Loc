@@ -46,10 +46,14 @@ import { Tariff } from ${J(join(dir, "people/tariff.ts"))};
 import { TariffRepository } from ${J(join(dir, "people/tariff.repository.ts"))};
 import { runCommand } from ${J(join(dir, "platform/obs/command.ts"))};
 import { ambientWork } from ${J(join(dir, "platform/ambient-work.ts"))};
-import { pass } from ${J(join(dir, "platform/gate.ts"))};
+import { pass as mark } from ${J(join(dir, "platform/gate.ts"))};
+import { unboundedWork } from ${J(join(dir, "platform/work.ts"))};
 import { openAccountHistory, openTariffHistory } from ${J(join(dir, "people/history.store.ts"))};
 
 const A1 = ${J(A1)}, B1 = ${J(B1)};
+
+// A row as its gates module marks it, for a store without an entry.
+const pass = (row, as) => mark(unboundedWork(null, () => null, null), row, as);
 
 export async function run() {
   process.env.HISTORY_PSEUDONYM_KEY = ${J(KEY)};

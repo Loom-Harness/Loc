@@ -1,5 +1,2 @@
-projection-join.ddd d/orders-api/customer.routes.ts repository orders/customer.repository
-projection-join.ddd d/orders-api/order.routes.ts repository orders/order.repository
-projection-join.ddd d/orders-api/routes.ts host-schema host/schema
 projection-join.ddd d/orders-api/routes.ts repository orders/customer.repository
 projection-join.ddd d/orders-api/routes.ts repository orders/order.repository

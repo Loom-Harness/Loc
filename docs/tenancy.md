@@ -1746,9 +1746,8 @@ workflow remind {
 Inside `with currentTenant = o.tenantId { … }` the body runs in `o`'s tenant — `o.id` for a registry row, `o.tenantId` for a tenant-owned row — and what it creates or changes is saved at the block's end, in that tenant. A tenant-less body already runs as the system principal, so the block gives it a tenant and audits the entry. On node:
 
 ```ts
-await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
-  void currentUser;
-  await dispatchCreateReminder(db, events, { invoice: o.number, note: "repriced" });
+await inTenant(work, o.tenantId, { site: "Billing:1584" }, async (work) => {
+  await dispatchCreateReminder(work, { invoice: o.number, note: "repriced" });
 });
 ```
 
