@@ -339,32 +339,32 @@ const tableKey = (schema: string | null | undefined, name: string): string =>
 /** The tables a step provides, takes away and names, by qualified name.  Only
  *  a name another chain can also use matters: the target of a foreign key into
  *  another context, and a table that changes place. */
-function tablesOfStep(step: MigrationStep): { gives?: string; takes?: string; needs: string[] } {
+function tablesOfStep(step: MigrationStep): { gives?: string; takes?: string; mentions: string[] } {
   const target = (fk: FKShape | undefined): string[] =>
     fk?.refSchema ? [tableKey(fk.refSchema, fk.refTable)] : [];
   switch (step.op) {
     case "createTable":
       return {
         gives: tableKey(step.table.schema, step.table.name),
-        needs: step.table.foreignKeys.flatMap(target),
+        mentions: step.table.foreignKeys.flatMap(target),
       };
     case "dropTable":
-      return { takes: tableKey(step.schema, step.name), needs: [] };
+      return { takes: tableKey(step.schema, step.name), mentions: [] };
     case "renameTable": {
       const from = tableKey(
         step.fromSchema === undefined ? step.schema : step.fromSchema,
         step.from,
       );
-      return { gives: tableKey(step.schema, step.to), takes: from, needs: [from] };
+      return { gives: tableKey(step.schema, step.to), takes: from, mentions: [from] };
     }
     case "addColumn":
-      return { needs: [tableKey(step.schema, step.table), ...target(step.fk)] };
+      return { mentions: [tableKey(step.schema, step.table), ...target(step.fk)] };
     case "addForeignKey":
-      return { needs: [tableKey(step.schema, step.table), ...target(step.fk)] };
+      return { mentions: [tableKey(step.schema, step.table), ...target(step.fk)] };
     case "addIndex":
-      return { needs: [tableKey(step.schema, step.index.table)] };
+      return { mentions: [tableKey(step.schema, step.index.table)] };
     case "addCheck":
-      return { needs: [tableKey(step.schema, step.check.table)] };
+      return { mentions: [tableKey(step.schema, step.check.table)] };
     case "dropColumn":
     case "renameColumn":
     case "alterColumnNullable":
@@ -374,11 +374,11 @@ function tablesOfStep(step: MigrationStep): { gives?: string; takes?: string; ne
     case "dropIndex":
     case "dropCheck":
     case "dropForeignKey":
-      return { needs: [tableKey(step.schema, step.table)] };
+      return { mentions: [tableKey(step.schema, step.table)] };
     case "renameIndex":
     case "sqlComment":
     case "sqlExec":
-      return { needs: [] };
+      return { mentions: [] };
   }
 }
 
@@ -395,7 +395,7 @@ function generationWaits(
   const at = new Map(recorded.map((m, i) => [m, i] as const));
   const gives = (i: number, t: string): boolean => facts[i]!.some((f) => f.gives === t);
   const takes = (i: number, t: string): boolean => facts[i]!.some((f) => f.takes === t);
-  const names = (i: number, t: string): boolean => facts[i]!.some((f) => f.needs.includes(t));
+  const names = (i: number, t: string): boolean => facts[i]!.some((f) => f.mentions.includes(t));
   const waits = new Map<MigrationsIR, Set<MigrationsIR>>(recorded.map((m) => [m, new Set()]));
   for (const h of contexts) {
     h.migrations.forEach((m, n) => {
@@ -406,7 +406,7 @@ function generationWaits(
     const wait = (j: number): void => {
       if (j !== i) waits.get(m)!.add(recorded[j]!);
     };
-    for (const t of new Set(facts[i]!.flatMap((f) => f.needs))) {
+    for (const t of new Set(facts[i]!.flatMap((f) => f.mentions))) {
       if (gives(i, t)) continue;
       // The latest generation up to here that moved the table in or out: in,
       // it is the provider; out, or none, the next one that provides it is
