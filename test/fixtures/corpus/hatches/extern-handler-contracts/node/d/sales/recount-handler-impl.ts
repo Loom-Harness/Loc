@@ -1,10 +1,10 @@
 // Hand-written body the corpus ships for the node legs.  It declares its own
 // types, narrower than the model's (no `step`, no `ctx.emit`), as a body
 // written against an earlier model does.
-import type { OrderRepository } from "./order.repository";
+import type { HandedOrderRepository } from "./repository-ports";
 
 export interface RecountCtx {
-  repositories: { orders: OrderRepository };
+  repositories: { orders: HandedOrderRepository };
 }
 
 export async function recountImpl(request: { sku: string }, _ctx: RecountCtx): Promise<string> {

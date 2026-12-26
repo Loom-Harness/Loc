@@ -30,6 +30,7 @@ import type { HatchFile } from "../../util/hatch.js";
 import { UndeclaredNameError } from "../../util/undeclared-name.js";
 import { formerModuleLines, formerModules } from "../former-module.js";
 import { checkGenerated, GeneratedLineError, mergeGenerated } from "../generated-line.js";
+import { judgeHandWrittenFiles, refusalLines } from "../hand-written.js";
 import { loadSourceOverrides, loadTranslations } from "../i18n/index.js";
 import { readMigrationChain } from "../migrate.js";
 import { escapesOutDir } from "../output-containment.js";
@@ -530,6 +531,13 @@ async function runGenerate(
     return fail();
   }
 
+  const refusals = judgeHandWrittenFiles(outDir, rendered);
+  if (refusals.length > 0) {
+    for (const line of refusalLines(refusals)) console.error(line);
+    console.error("Nothing was written.");
+    return fail();
+  }
+
   // With no recorded chain the initial migration is derived from the model
   // afresh, so a model change rewrites a file a database may already have run.
   const recorded = fs.existsSync(path.join(path.dirname(path.resolve(file)), "migrations"));
@@ -647,9 +655,22 @@ function runGeneratedLine(
   const tree = new Map(rendered.files);
   for (const [p, h] of rendered.hatches) tree.set(p, h.stub);
   const again = `ddd generate system ${file} -o ${outDir} --merge`;
+  // A merge brings the new stub into an old hand-written file, so it never refuses
+  // one; what it leaves behind is what the next `generate` refuses.
+  const warnHandWritten = (): void => {
+    const left = judgeHandWrittenFiles(outDir, rendered);
+    if (left.length === 0) return;
+    console.warn(
+      `warning: the next \`ddd generate system\` will refuse ${left.length} thing(s) in the hand-written files:`,
+    );
+    for (const line of refusalLines(left)) console.warn(line);
+  };
   try {
     if (options.check) {
+      const refusals = judgeHandWrittenFiles(outDir, rendered);
+      for (const line of refusalLines(refusals)) console.error(line);
       const r = checkGenerated(outDir, tree);
+      if (r.upToDate && refusals.length > 0) return fail();
       if (r.upToDate) {
         console.log(`${outDir}: up to date with the model at HEAD.`);
         return { hadError: false };
@@ -664,6 +685,7 @@ function runGeneratedLine(
       ignore: loadLoomIgnore(outDir),
       version: LOOM_VERSION,
     });
+    warnHandWritten();
     const which = r.created ? "new generated commit" : "generated commit unchanged";
     if (r.alreadyMerged) {
       console.log(`${which} ${r.generated.slice(0, 12)}; already merged — nothing to do.`);

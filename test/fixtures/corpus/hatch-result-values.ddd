@@ -42,6 +42,9 @@ system HatchResultValues {
       queryHandler AmountOr(q: AmountOr): money or Declined extern;
       command Forgets { owner: string }
       commandHandler Forgets(cmd: Forgets): Account extern;
+      // Its body writes around the types; the store takes no row a gate has not passed.
+      command Slips { account: Account id  owner: string }
+      commandHandler Slips(cmd: Slips): Account id extern;
       query PayingRow { account: Account id }
       queryHandler PayingRow(q: PayingRow): Paying extern;
     }
@@ -59,6 +62,7 @@ system HatchResultValues {
     route GET "/quote-or/{n}" send Ledger.QuoteOr
     route GET "/amount-or/{n}" send Ledger.AmountOr
     route POST "/forgets" send Ledger.Forgets
+    route POST "/slips" send Ledger.Slips
     route GET "/paying-row/{account}" send Ledger.PayingRow
   }
   storage primary { type: postgres }
@@ -121,6 +125,13 @@ system HatchResultValues {
     let before = MoneyApi.listAccounts().total
     expect(MoneyApi.forgets(owner: "Lost")).toThrow(500)
     expect(MoneyApi.listAccounts().total).toBe(before)
+  }
+
+  test e2e "a row changed past the gated functions is not stored" against d {
+    as { id: "h", role: "hr" }
+    let a = MoneyApi.createAccount(owner: "Ada")
+    expect(MoneyApi.slips(account: a.id, owner: "Mallory")).toThrow(500)
+    expect(MoneyApi.getAccountById(id: a.id).owner).toBe("Ada")
   }
 
   test e2e "the aggregate and the projection beside them answer as before" against d {

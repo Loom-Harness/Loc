@@ -667,7 +667,7 @@ const FEATURES: readonly Feature[] = [
     // is a SECURITY hole (the value ships in the clear), so each marker is the
     // principal-guarded redaction itself.
     marker: {
-      node: "toWireMasked(employee: Employee, currentUser: User | null): unknown {",
+      node: "toWireMasked(employee: ReadOnlyEmployee, currentUser: User | null): unknown {",
       dotnet: 'is { } viewer && (viewer.Role == "admin")',
       java: "public static EmployeeResponse fromMasked(Employee value) {",
       python: "def to_wire_masked(self, employee: Employee) -> dict[str, object]:",
@@ -757,7 +757,7 @@ const FEATURES: readonly Feature[] = [
     name: "generic carrier (`paged` find return)",
     ddd: genericCarrierDdd,
     marker: {
-      node: "async all(page: number, pageSize: number, sort: string, dir: string): Promise<{ items: StoredOrder[]; page: number; pageSize: number; total: number; totalPages: number }>",
+      node: "async all(page: number, pageSize: number, sort: string, dir: string): Promise<{ items: LoadedOrder[]; page: number; pageSize: number; total: number; totalPages: number }>",
       dotnet:
         "public async Task<Paged<Order>> AllAsync(int page, int pageSize, string sort, string dir, CancellationToken cancellationToken = default)",
       java: "Paged<Order> findAllPaged(int page, int pageSize, String sort, String dir);",

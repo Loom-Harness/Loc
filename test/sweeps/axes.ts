@@ -227,11 +227,15 @@ const STORAGE: Readonly<Record<string, (t: string) => Point>> = {
   document: (t) => ({ body: holder(t), resource: "shape: { H: document }" }),
   embedded: (t) => ({ body: holder(t), resource: "shape: { H: embedded }" }),
   mikroorm: (t) => ({ body: holder(t), platform: "node { persistence: mikroorm }" }),
-  eventLog: (t) => ({
-    body: `event E { h: H id f: ${t} } aggregate H persistedAs: eventLog { f: ${t} create open(v: ${t}) { emit E { h: id, f: v } } apply(e: E) { f := e.f } }`,
+  eventLog: (t) => ({ body: stream(t), eventLog: true }),
+  eventLogMikroorm: (t) => ({
+    body: stream(t),
     eventLog: true,
+    platform: "node { persistence: mikroorm }",
   }),
 };
+const stream = (t: string): string =>
+  `event E { h: H id f: ${t} } aggregate H persistedAs: eventLog { f: ${t} create open(v: ${t}) { emit E { h: id, f: v } } apply(e: E) { f := e.f } destroy { } }`;
 const holder = (t: string): string =>
   `aggregate H is optimisticallyConcurrent has crud { f: ${t} contains lines: Line[] entity Line { label: string } }`;
 

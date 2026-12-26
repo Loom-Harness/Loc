@@ -169,8 +169,8 @@ The HTTP route (and any workflow op-call) calls the operation exactly like a non
 ```ts
 // <api>/order.routes.ts — the confirm route body (node)
 const aggregate = await repo.getById(Ids.OrderId(id));
-aggregate.confirm();   // preconditions → hook → invariants, all inside the method
-await repo.save(aggregate);
+// the gate, then the method: preconditions → hook → invariants
+await repo.save(await confirmOrder(work, aggregate));
 ```
 
 Around the hook the operation is a generated one: request parsing, `requires`, preconditions, invariants, the transaction, the tenant-scoped repository and audit apply as to any operation.
@@ -215,7 +215,7 @@ export async function getQuoteImpl(request: GetQuoteRequest, ctx: GetQuoteCtx): 
 ```ts
 // sales/get-quote-handler-contract.ts — generated
 export interface GetQuoteCtx {
-  repositories: { orders: OrderRepository };
+  repositories: { orders: OrderRepositoryPort }; // the reads; a command has `work` too, and stores what a gated function returned
 }
 export type GetQuoteRequest = { sku: string };
 export type GetQuoteResult = string;

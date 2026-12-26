@@ -7,7 +7,7 @@
 //
 //   - `create` writes the row and the api reads it back;
 //   - `Amend`, an `extern` handler whose hand-written body loads the entry and
-//     saves it changed, answers 409 `Immutable` and the row stands.
+//     saves it past the types, answers 409 `Immutable` and the row stands.
 system AppendOnlyLedger {
   subdomain Books {
     context Ledger has handlers {

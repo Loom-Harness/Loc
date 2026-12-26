@@ -232,7 +232,7 @@ describe("typescript generator — principal capability filter (DEBT-01)", () =>
     );
     // … so the repository needs no accessor, and no read method takes a currentUser param.
     expect(repo).not.toContain("requireCurrentUser");
-    expect(repo).toContain("async findById(id: Ids.AccountId): Promise<StoredAccount | null>");
+    expect(repo).toContain("async findById(id: Ids.AccountId): Promise<LoadedAccount | null>");
   });
 
   it("does not import requireCurrentUser when the filter is non-principal", async () => {

@@ -224,7 +224,7 @@ language Domain { term Order { plural: Orders } }
     const { files } = await emit(RETRIEVAL_SRC);
     const repo = files.get("api/o/order.repository.ts")!;
     expect(repo).toContain(
-      "async findBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<StoredOrder[]>",
+      "async findBulkOrders(min: number, page?: { offset?: number; limit?: number }): Promise<LoadedOrder[]>",
     );
     // where → FilterQuery (enum value + scalar $gte), page → limit/offset,
     // sort → orderBy.
@@ -412,14 +412,14 @@ language Domain { term Order { plural: Orders } }
     );
     // …so the plain read states only its own where…
     expect(repo).toContain(
-      'async findActive(customer: string, page?: { offset?: number; limit?: number }): Promise<StoredOrder[]> {\n    return this.#query(async (em) => {\n      const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
+      'async findActive(customer: string, page?: { offset?: number; limit?: number }): Promise<LoadedOrder[]> {\n    return this.#query(async (em) => {\n      const rows = await em.find(OrderRow, { customer: customer }, { limit: page?.limit, offset: page?.offset, orderBy: { id: "asc" } });',
     );
     // …and a read that bypasses it by name or with `*` switches that filter off.
     expect(repo).toContain(
-      'async findFirstOrdersWithDeletedIgnoringSoftDeletable(customer: string): Promise<StoredOrder | null> {\n    return this.#query(async (em) => {\n      const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
+      'async findFirstOrdersWithDeletedIgnoringSoftDeletable(customer: string): Promise<LoadedOrder | null> {\n    return this.#query(async (em) => {\n      const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
     );
     expect(repo).toContain(
-      'async findFirstOrdersReallyAllIgnoringAll(customer: string): Promise<StoredOrder | null> {\n    return this.#query(async (em) => {\n      const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
+      'async findFirstOrdersReallyAllIgnoringAll(customer: string): Promise<LoadedOrder | null> {\n    return this.#query(async (em) => {\n      const row = await em.findOne(OrderRow, { customer: customer }, { orderBy: { id: "asc" }, filters: { "softDeletable": false } });',
     );
   });
 });
@@ -1724,7 +1724,7 @@ language Domain { term Doc { plural: Docs } }
     const repo = files.get("api/o/doc.repository.ts")!;
     // The method whose signature names `User` — if this stops being emitted the
     // assertion below would pass vacuously, so pin it first.
-    expect(repo).toContain("toWireMasked(doc: Doc, currentUser: User | null)");
+    expect(repo).toContain("toWireMasked(doc: ReadOnlyDoc, currentUser: User | null)");
     expect(repo).toContain('import type { User } from "../platform/auth/user-types";');
   });
 });
