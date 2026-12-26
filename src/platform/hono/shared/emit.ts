@@ -1395,9 +1395,8 @@ export function generateTypeScriptForContexts(
     return owningCtx ? resolveContextSchema(owningCtx, system.sys) : undefined;
   };
   // Per-stream OWNING-context name — maps an event-sourced aggregate / workflow
-  // to the context that declares it, so the merged multi-context schema names
-  // each `<ctx>_events` log after its owner (matching the per-aggregate
-  // repository + migrations), not the merged context name.
+  // to the context that declares it, whose `<ctx>_events` log
+  // holds the stream.
   const resolveStreamContext = (streamName: string): string | undefined =>
     contexts.find(
       (c) =>
@@ -1494,7 +1493,8 @@ export function generateTypeScriptForContexts(
           .map((e) => [e.name, c.name] as const),
       ),
     );
-    const ownEnums = new Set(enumOwner.keys());
+    // The enums a column names and no hosted context declares.
+    const platformEnums = new Set<string>();
     const contextSchemas = contexts.map((c) => {
       const text = renderSchema(c, {
         systemTables,
@@ -1504,24 +1504,17 @@ export function generateTypeScriptForContexts(
           resolveDataSourceConfig(agg as (typeof c.aggregates)[number], c, system.sys),
         resolveWorkflowSchema,
         resolveProjectionSchema,
-        resolveStreamContext,
-        context: {
-          ownEnum: (n) => enumOwner.get(n) === c.name,
-          enumModule: (n) => {
-            const owner = enumOwner.get(n);
-            return owner ? contextModules(owner).schema : NODE_MODULES.platformSchema;
-          },
+        ownEnum: (n) => enumOwner.get(n) === c.name,
+        enumModule: (n) => {
+          const owner = enumOwner.get(n);
+          if (owner) return contextModules(owner).schema;
+          platformEnums.add(n);
+          return NODE_MODULES.platformSchema;
         },
       });
       return { c, text };
     });
-    const sharedEnums = enumPool(merged).filter(
-      (e) =>
-        !ownEnums.has(e.name) &&
-        contextSchemas.some(({ text }) =>
-          new RegExp(`\\b${lowerFirst(e.name)}Values\\b`).test(text),
-        ),
-    );
+    const sharedEnums = enumPool(merged).filter((e) => platformEnums.has(e.name));
     out.set(
       NODE_FILES.platformSchema,
       asModule(
