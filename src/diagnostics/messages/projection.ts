@@ -299,6 +299,10 @@ export const messages = {
     `projection '${p.name}': 'join' and 'group by' don't compose — a join is a ` +
     `by-id bulk load AFTER the query, so its columns can't participate in the SQL ` +
     `GROUP BY. Group by source columns only, or drop the 'group by'.`,
+  "loom.projection-groupby-join-invalid#whole-table": (p: { name: unknown }) =>
+    `projection '${p.name}': a 'join' and an aggregation over the whole source don't compose — ` +
+    `a join is a by-id bulk load AFTER the query, so its columns can't be aggregated in SQL. ` +
+    `Aggregate the source's own columns, or make the joined aggregate the 'from' source.`,
   "loom.projection-groupby-no-aggregate": (p: { name: unknown }) =>
     `projection '${p.name}' declares 'group by' but no aggregate 'select' ` +
     `(count/sum/avg/min/max) to compute per group — that is just DISTINCT. Add an ` +
