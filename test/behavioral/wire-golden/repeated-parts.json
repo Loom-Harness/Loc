@@ -1357,27 +1357,24 @@
       "seq": 48,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 49,
-      "method": "POST",
-      "path": "/api/jobs/{id}/fill",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Job {id} not found",
-        "instance": "/api/jobs/{id}/fill",
-        "params": {
-          "type": "C.Job"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "role": "agent"
       }
     },
     {
@@ -1417,6 +1414,23 @@
     {
       "seq": 52,
       "method": "POST",
+      "path": "/api/jobs/{id}/fill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Job {id} not found",
+        "instance": "/api/jobs/{id}/fill",
+        "params": {
+          "type": "C.Job"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 53,
+      "method": "POST",
       "path": "/api/jobs/{id}/drop",
       "status": 422,
       "body": {
@@ -1436,7 +1450,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 54,
       "method": "POST",
       "path": "/api/jobs",
       "status": 201,
@@ -1445,7 +1459,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 55,
       "method": "POST",
       "path": "/api/jobs/{id}/pick",
       "status": 403,
@@ -1459,14 +1473,14 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 56,
       "method": "POST",
       "path": "/api/jobs/{id}/pick",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 56,
+      "seq": 57,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_inner",
       "status": 403,
@@ -1480,14 +1494,14 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 58,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_inner",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 58,
+      "seq": 59,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_lines",
       "status": 403,
@@ -1501,14 +1515,14 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 60,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_lines",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 60,
+      "seq": 61,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_backup",
       "status": 403,
@@ -1522,14 +1536,14 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 62,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_backup",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 62,
+      "seq": 63,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_named",
       "status": 403,
@@ -1543,14 +1557,14 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 64,
       "method": "POST",
       "path": "/api/jobs/{id}/pick_named",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 64,
+      "seq": 65,
       "method": "POST",
       "path": "/api/jobs/{id}/rebox",
       "status": 403,
@@ -1564,7 +1578,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 66,
       "method": "POST",
       "path": "/api/jobs/{id}/rebox",
       "status": 204,
