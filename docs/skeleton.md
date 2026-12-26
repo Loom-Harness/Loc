@@ -101,6 +101,10 @@ mount(app, operations.writeOffInvoice, async ({ c, user, params }) => {
 
 A success is `reply(status, body, headers?)`: the status must be one the operation declares, and the body is shaped by its type (a field the type does not declare is dropped; one that does not match is a 500 naming the mismatch). A refusal is `problem(c, "<refusal>", detail, extra?)`, in the contract's problem shape.
 
+A body answers in no other way. A `Response` of its own (`c.json(row)`) would carry whatever is in the row past the contract's types, so it does not typecheck, and it is a 500 at run time. The exception is an operation that answers a redirect or a body that is not JSON: its stub says so, and it takes a `Response`.
+
+So a field the contract does not declare (`internal`, `secret`) cannot leave through a body. A masked field can: the contract declares it, and who may see it is a rule of the model. Blanking it is the body's work, and `ddd conform` judges it.
+
 ### Running it
 
 ```bash

@@ -8,12 +8,15 @@
 // is mounted exactly once with its brief above it, the agent's file is written
 // once, and a platform with no shell is refused.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { type Context, Hono } from "hono";
+import ts from "typescript";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { skeleton } from "../../src/api/index.js";
 import { SHELL_FILES } from "../../src/platform/hono/shared/skeleton-shell/index.js";
 import {
@@ -122,6 +125,120 @@ describe("skeleton form C", () => {
     expect(r.files).toEqual([]);
     expect(r.error).toMatch(/form C builds a node shell; deployable d is platform dotnet/);
   });
+});
+
+// What leaves a hand-written body.  The booted proof cannot show it: its fill is
+// right, and a wrong exit is refused before a server starts.
+describe("skeleton form C: a body answers through the contract's types", () => {
+  const dirs: string[] = [];
+  afterAll(() => {
+    for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
+  });
+
+  /** The shell of `source` on disk, with `bodies` mounted in `src/routes.ts`. */
+  const shell = async (source: string, bodies: string): Promise<string> => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "form-c-exits-"));
+    dirs.push(dir);
+    fs.symlinkSync(path.join(ROOT, "node_modules"), path.join(dir, "node_modules"), "dir");
+    for (const [p, content] of await filesOf(source, "c")) {
+      if (!/^(src\/|tsconfig\.json$|package\.json$)/.test(p)) continue;
+      fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true });
+      fs.writeFileSync(path.join(dir, p), content);
+    }
+    fs.writeFileSync(
+      path.join(dir, SHELL_FILES.routes),
+      `import type { Hono } from "hono";
+import { operations } from "./contract.js";
+import { mount, notImplemented, problem, reply } from "./http.js";
+export function routes(app: Hono): void {
+${bodies}
+}
+`,
+    );
+    return dir;
+  };
+
+  /** The lines of `src/routes.ts` the shell's own `tsc` refuses. */
+  const refused = (dir: string): string[] => {
+    const tsc = spawnSync(path.join(ROOT, "node_modules/.bin/tsc"), ["-p", dir], {
+      encoding: "utf8",
+    });
+    const lines = fs.readFileSync(path.join(dir, SHELL_FILES.routes), "utf8").split("\n");
+    // `src/db.ts` needs the `pg` types, which are not installed here.
+    const at = [...tsc.stdout.matchAll(/src\/routes\.ts\((\d+),/g)].map((m) => Number(m[1]));
+    return [...new Set(at)].map((n) => lines[n - 1]!.trim());
+  };
+
+  const row = '{ id: params.id, number: "N-1", passwordHash: "hash-1" }';
+
+  it("takes no `Response` of the body's own, at typecheck and at run time", async () => {
+    const own = `mount(app, operations.getInvoiceById, async ({ c, params }) => c.json(${row}));`;
+    const dir = await shell(
+      SOURCE,
+      `${own}
+mount(app, operations.destroyInvoice, async ({ c, params }) => problem(c, "not-found", params.id));
+mount(app, operations.listInvoices, async ({ c }) => notImplemented(c));`,
+    );
+    expect(refused(dir)).toEqual([own]);
+
+    const js = path.join(dir, "js");
+    for (const f of fs.readdirSync(path.join(dir, "src"))) {
+      const text = fs.readFileSync(path.join(dir, "src", f), "utf8");
+      const { outputText } = ts.transpileModule(text, {
+        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+      });
+      fs.mkdirSync(js, { recursive: true });
+      fs.writeFileSync(path.join(js, f.replace(/\.ts$/, ".js")), outputText);
+    }
+    const http = await import(pathToFileURL(path.join(js, "http.js")).href);
+    const op = {
+      method: "get",
+      path: "/row",
+      signIn: false,
+      params: z.object({}),
+      query: z.object({}),
+      body: null,
+      responses: { 200: z.object({ id: z.string() }) },
+      raw: false,
+    };
+    const answer = async (body: (r: { c: Context }) => unknown, over = {}) => {
+      const app = new Hono();
+      http.mount(app, { ...op, ...over }, async (r: { c: Context }) => body(r));
+      const res = await app.request("/row");
+      return { status: res.status, text: await res.text() };
+    };
+    const leaky = { id: "1", passwordHash: "hash-1" };
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const raw = await answer(({ c }) => c.json(leaky));
+    quiet.mockRestore();
+    expect(raw.status).toBe(500);
+    expect(raw.text).not.toContain("hash-1");
+    // `reply` keeps what the contract declares, and drops the rest.
+    expect(await answer(() => http.reply(200, leaky))).toEqual({ status: 200, text: '{"id":"1"}' });
+    expect((await answer(({ c }) => http.problem(c, "not-found", "gone"))).status).toBe(404);
+    // An answer the contract has no type for is the body's own.
+    const csv = await answer(({ c }) => c.text("id\n1"), { responses: {}, raw: true });
+    expect(csv).toEqual({ status: 200, text: "id\n1" });
+  }, 60_000);
+
+  it("takes one where the operation answers a redirect or a body that is not JSON", async () => {
+    for (const [fixture, contentType] of [
+      ["route-redirect", "redirect"],
+      ["route-reply", "text/csv"],
+    ] as const) {
+      const files = await filesOf(corpus(fixture), "c");
+      const stubs = files.get(SHELL_FILES.routes)!;
+      expect(stubs).toContain(`${contentType} (a \`Response\` of your own)`);
+      const ids = [...stubs.matchAll(/operations\.(\w+), .*\n\s*\/\/ answers (.*)/g)];
+      const own = ids.filter((m) => m[2]!.includes("of your own")).map((m) => m[1]!);
+      const typed = ids.find((m) => !m[2]!.includes("of your own"))![1]!;
+      const mounts = [...own, typed].map(
+        (id) => `mount(app, operations.${id}, async ({ c }) => c.body("x"));`,
+      );
+      expect(own.length).toBeGreaterThan(0);
+      expect(refused(await shell(corpus(fixture), mounts.join("\n")))).toEqual([mounts.at(-1)]);
+    }
+  }, 60_000);
 });
 
 describe("skeleton form C: the contract's schemas as zod", () => {

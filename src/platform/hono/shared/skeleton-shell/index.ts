@@ -94,6 +94,9 @@ interface OperationSpec {
   readonly body: unknown;
   /** Success statuses, each with its body schema (undefined: no body). */
   readonly responses: { status: number; schema: unknown }[];
+  /** The answers no record of the contract shapes: a redirect, or a body that
+   *  is not JSON, each as `<status> <content type>`. */
+  readonly raw: string[];
   readonly rules: unknown;
 }
 
@@ -120,13 +123,18 @@ function operationsOf(doc: OpenApiDoc): OperationSpec[] {
       if (content && !body) {
         throw new ShellSchemaError(`${id}: a request body that is not application/json`);
       }
-      const responses = Object.entries((op.responses ?? {}) as Record<string, Json>)
-        .filter(([s]) => Number(s) >= 200 && Number(s) < 300)
-        .map(([s, r]) => ({
-          status: Number(s),
-          schema: ((r.content as Json | undefined)?.["application/json"] as Json | undefined)
-            ?.schema,
-        }));
+      const responses: OperationSpec["responses"] = [];
+      const raw: string[] = [];
+      for (const [s, r] of Object.entries((op.responses ?? {}) as Record<string, Json>)) {
+        const status = Number(s);
+        if (!(status >= 200 && status < 400)) continue;
+        const answers = (r.content ?? {}) as Record<string, Json>;
+        const json = answers["application/json"];
+        const others = Object.keys(answers).filter((k) => k !== "application/json");
+        if (status >= 300) raw.push(`${status} redirect`);
+        else if (json || others.length === 0) responses.push({ status, schema: json?.schema });
+        raw.push(...others.map((k) => `${status} ${k}`));
+      }
       // Two routes to one handler can share an operationId; each is mounted,
       // so the later ones are keyed apart.
       const n = (seen.get(id) ?? 0) + 1;
@@ -140,6 +148,7 @@ function operationsOf(doc: OpenApiDoc): OperationSpec[] {
         query: pick("query"),
         body: body ? (body.schema ?? {}) : undefined,
         responses,
+        raw,
         rules: op["x-rules"],
       });
     }
@@ -512,6 +521,9 @@ export interface Operation {
   readonly body: z.ZodType | null;
   /** Each success status with its body's type (null: no body). */
   readonly responses: Readonly<Record<number, z.ZodType | null>>;
+  /** The operation also answers a redirect or a body that is not JSON, which
+   *  no type of the contract shapes. */
+  readonly raw: boolean;
 }
 
 /** What a body receives: the request, its caller and its validated inputs. */
@@ -554,6 +566,20 @@ export function reply<const S extends number, const B = undefined>(
   return new Answer(status, body as B, headers);
 }
 
+/** A refusal: what \`problem\` and \`notImplemented\` answer. */
+export class Refused {
+  constructor(readonly refusal: Response) {}
+}
+
+/** What a body may answer: a success the operation declares, or a refusal.  A
+ *  \`Response\` of your own (\`c.json(row)\`) carries whatever is in it past the
+ *  contract's types, so only an operation that answers a redirect or a body
+ *  that is not JSON takes one. */
+export type Answers<O extends Operation> =
+  | Reply<O>
+  | Refused
+  | (O["raw"] extends true ? Response : never);
+
 /** The refusals of the contract: status, \`code\` and \`title\` of each. */
 export const REFUSALS = {
 ${table.join("\n")}
@@ -567,23 +593,25 @@ export function problem(
   refusal: Refusal,
   detail: string,
   extra: Record<string, unknown> = {},
-): Response {
+): Refused {
   const r = REFUSALS[refusal];
-  return c.body(
-    JSON.stringify({ type: "about:blank", title: r.title, status: r.status, detail, instance: c.req.path, code: r.code, ...extra }),
-    r.status as ContentfulStatusCode,
-    { "content-type": "application/problem+json" },
+  return new Refused(
+    c.body(
+      JSON.stringify({ type: "about:blank", title: r.title, status: r.status, detail, instance: c.req.path, code: r.code, ...extra }),
+      r.status as ContentfulStatusCode,
+      { "content-type": "application/problem+json" },
+    ),
   );
 }
 
 /** The stub answer of a body nobody has written yet. */
-export function notImplemented(c: Context): Response {
+export function notImplemented(c: Context): Refused {
   return problem(c, "not-implemented", \`\${c.req.method} \${c.req.path} is not implemented\`);
 }
 
 /** The answer to a path the contract does not declare. */
 export function noRoute(c: Context): Response {
-  return problem(c, "no-route", \`no route \${c.req.method} \${c.req.path}\`);
+  return problem(c, "no-route", \`no route \${c.req.method} \${c.req.path}\`).refusal;
 }
 
 function pointerOf(path: ReadonlyArray<PropertyKey>): string {
@@ -607,7 +635,7 @@ function invalid(c: Context, input: unknown, error: z.ZodError, prefix: string):
       ? { pointer: pointerOf(path), message: issue.message, code: ${JSON.stringify(fieldCode("type-mismatch"))} }
       : { pointer: pointerOf(path), message: \`\${String(issue.path[issue.path.length - 1])} ${fieldSentenceSuffix("missing")}\`, code: ${JSON.stringify(fieldCode("missing"))} };
   });
-  return problem(c, "field-invalid", ${JSON.stringify(fieldInvalid)}, { errors });
+  return problem(c, "field-invalid", ${JSON.stringify(fieldInvalid)}, { errors }).refusal;
 }
 
 /** Mounts \`op\`: signs the caller in, validates the path, query and body,
@@ -615,7 +643,7 @@ function invalid(c: Context, input: unknown, error: z.ZodError, prefix: string):
 export function mount<O extends Operation>(
   app: Hono,
   op: O,
-  body: (req: Request<O>) => Promise<Reply<O> | Response>,
+  body: (req: Request<O>) => Promise<Answers<O>>,
 ): void {
   app.on(op.method.toUpperCase(), op.path, async (c) => {
     const header = c.req.header("authorization");
@@ -623,9 +651,9 @@ export function mount<O extends Operation>(
     if (header !== undefined) {
       const token = /^Bearer\\s+(.+)$/i.exec(header)?.[1];
       user = token ? await verifyToken(token) : null;
-      if (!user) return problem(c, "unauthenticated", "the bearer token does not verify");
+      if (!user) return problem(c, "unauthenticated", "the bearer token does not verify").refusal;
     } else if (op.signIn) {
-      return problem(c, "unauthenticated", "sign-in required");
+      return problem(c, "unauthenticated", "sign-in required").refusal;
     }
     const params = op.params.safeParse(c.req.param());
     if (!params.success) return invalid(c, c.req.param(), params.error, "");
@@ -636,30 +664,34 @@ export function mount<O extends Operation>(
       try {
         input = JSON.parse(await c.req.text());
       } catch {
-        return problem(c, "malformed-body", ${JSON.stringify(wireFixedDetail("malformed-body"))});
+        return problem(c, "malformed-body", ${JSON.stringify(wireFixedDetail("malformed-body"))}).refusal;
       }
       const parsed = op.body.safeParse(input);
       if (!parsed.success) return invalid(c, input, parsed.error, "");
       input = parsed.data;
     }
-    const answer = await body({
+    const answer: Answer<number, unknown> | Refused | Response = await body({
       c,
       user,
       params: params.data,
       query: query.data,
       body: input,
     } as Request<O>);
-    if (answer instanceof Response) return answer;
+    if (answer instanceof Refused) return answer.refusal;
+    const mismatch = (why: unknown): Response => {
+      console.error(\`\${c.req.method} \${c.req.path}: the answer does not match the contract\`, why);
+      return problem(c, ${JSON.stringify(ANSWER_MISMATCH)}, "the answer does not match the contract").refusal;
+    };
+    if (answer instanceof Response) {
+      return op.raw ? answer : mismatch("a body answers with \`reply\` or \`problem\`, not with a \`Response\`");
+    }
     for (const [name, value] of Object.entries(answer.answerHeaders)) c.header(name, value);
     const type = op.responses[answer.answerStatus];
     if (!type) return c.body(null, answer.answerStatus as 204);
     // The answer is shaped by the contract's type: a field the type does not
     // declare is dropped, and a body that does not match it is your bug.
     const shaped = type.safeParse(answer.answerBody);
-    if (!shaped.success) {
-      console.error(\`\${c.req.method} \${c.req.path}: the answer does not match the contract\`, shaped.error.issues);
-      return problem(c, ${JSON.stringify(ANSWER_MISMATCH)}, "the answer does not match the contract");
-    }
+    if (!shaped.success) return mismatch(shaped.error.issues);
     return c.json(shaped.data as object, answer.answerStatus as 200);
   });
 }
@@ -700,6 +732,7 @@ function contractTs(doc: OpenApiDoc, ops: readonly OperationSpec[]): string {
           `${r.status}: ${r.schema === undefined ? "null" : opSchema(r.schema, `${o.id}.${r.status}`)}`,
       )
       .join(", ")} },`,
+    `    raw: ${o.raw.length > 0},`,
     "  },",
   ]);
   return file(
@@ -727,9 +760,12 @@ function routesTs(input: SkeletonShellInput, ops: readonly OperationSpec[]): str
           `// ${o.method.toUpperCase()} ${o.path} — a read, no brief.`,
           ...(o.rules ? [`// x-rules: ${JSON.stringify(o.rules)}`] : []),
         ];
-    const answers = o.responses
-      .map((r) => (r.schema === undefined ? `${r.status}` : `${r.status} ${typeLabel(r.schema)}`))
-      .join(" | ");
+    const answers = [
+      ...o.responses.map((r) =>
+        r.schema === undefined ? `${r.status}` : `${r.status} ${typeLabel(r.schema)}`,
+      ),
+      ...o.raw.map((r) => `${r} (a \`Response\` of your own)`),
+    ].join(" | ");
     const inputs = [
       "c",
       "user",
@@ -753,7 +789,9 @@ function routesTs(input: SkeletonShellInput, ops: readonly OperationSpec[]): str
     "// types are checked before a body runs; the rules are yours: database",
     "// access (`pool` in ./db.js), tenant filters, `requires` checks,",
     "// invariants and masks, in the order each brief gives.  Answer a success",
-    "// with `reply(status, body)` and a refusal with `problem(c, …)`.",
+    "// with `reply(status, body)` and a refusal with `problem(c, …)`.  A",
+    "// field the contract does not declare is dropped on the way out; a",
+    "// masked one is declared, so blanking it is yours.",
     "//",
     "// The judge: `ddd conform` with `--suite tests/e2e` (see README.md).",
     `import type { Hono } from "hono";`,
