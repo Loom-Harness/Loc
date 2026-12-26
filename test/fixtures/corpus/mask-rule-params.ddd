@@ -22,13 +22,13 @@ system MaskRuleParams {
         price: int
         cost: int mask unless currentUser.role == hr
         derived margin: int = price - cost
-        invariant aboveCost: price >= cost
+        invariant aboveCost: price >= exposed(cost)
         operation reprice(to: int) {
-          precondition dearer: to > cost
+          precondition dearer: to > exposed(cost)
           price := to
         }
         operation discount(by: int) {
-          precondition keepsMargin: margin > by
+          precondition keepsMargin: exposed(margin) > by
           price := price - by
         }
       }

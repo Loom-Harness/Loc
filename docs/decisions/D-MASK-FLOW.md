@@ -2,7 +2,7 @@
 
 **Reference:** [ch 17 § `mask unless`](../language-reference/17-auth.md#mask-unless--field-read-redaction), [ch 03 § What `internal` and `secret` promise](../language-reference/03-domain-modeling.md#what-internal-and-secret-promise)
 
-**Status:** PINNED (owner rulings on `exposed(…)`, 2026-12-22, and on predicates that pick rows, 2026-12-26).
+**Status:** PINNED (owner rulings on `exposed(…)`, 2026-12-22, and on predicates that pick rows and on refusals, 2026-12-26).
 
 **Decision.** A field declared `mask unless <predicate>` protects its value, not
 only the place it is stored. One pass, `src/ir/enrich/mask-flow.ts`, says which
@@ -37,6 +37,19 @@ policy { allow local on Memo as m where exposed(m.desk) == currentUser.desk }
 ```ts
 // generated (node) — the rule in the query; `exposed` leaves no trace
 eq(schema.memos.desk, whose(use).desk)
+```
+
+**A refusal that a masked value decides** needs the caller held to the mask, by
+the body's own `requires` or by the gate the compiler adds to a masked write, or
+the read written `exposed(…)`; otherwise it is refused at compile time (owner,
+26 December 2026). It covers preconditions, gates, `when`, declared errors,
+value-object rules, invariants, and a row not found by a masked key. A caller who
+sees the outcome finds the value by trying. What can still be inferred is listed
+under [what a mask does not promise](../auth.md#where-a-masked-value-flows--the-visibility-taint):
+the effects of a branch, hand-written code, and a computation that fails.
+
+```ddd
+invariant aboveCost: price >= exposed(cost)   // without `exposed`: loom.mask-flow
 ```
 
 `exposed(expr)` accepts one value at the one place it is written. It warns on
@@ -83,9 +96,8 @@ value came from answers all of these with one analysis.
   has no field to mark.
 - *A 403 on every read a filter or a rule shapes.* It refuses exactly the callers
   the rule was written for, and the author finds out at run time.
-- *Refusing rules that depend on a masked value.* A caller who may set `price`
-  can learn about a masked `cost` through `invariant price >= cost`, but
-  refusing such rules would stop every unprivileged write. This is a documented
-  limit: [what a mask does not promise](../auth.md#where-a-masked-value-flows--the-visibility-taint).
+- *Leaving a rule's outcome alone.* It stops no unprivileged write, but a caller
+  who may set `price` finds a masked `cost` through `invariant price >= cost` in a
+  few calls. The author now writes that down, or gates the operation.
 
-**Enforced by:** `test/ir/mask-answers.test.ts`, `test/ir/mask-stores.test.ts`, `test/ir/mask-projections.test.ts`, `test/ir/mask-gates.test.ts`, `test/ir/mask-row-predicates.test.ts`, `test/system/mask-point-census.test.ts`
+**Enforced by:** `test/ir/mask-answers.test.ts`, `test/ir/mask-stores.test.ts`, `test/ir/mask-projections.test.ts`, `test/ir/mask-gates.test.ts`, `test/ir/mask-row-predicates.test.ts`, `test/ir/mask-refusals.test.ts`, `test/system/mask-point-census.test.ts`

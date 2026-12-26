@@ -115,7 +115,7 @@ export function maskedRowPredicates(
     };
     for (const access of ["read", "write"] as const) {
       for (const { rule, generated, e } of partsOf(agg, access, ctx, sys)) {
-        const label = conditionLabel(e, scope, (x, l) => waived.set(x, [...l.keys()]));
+        const label = conditionLabel(e, scope, new Set(), (x, l) => waived.set(x, [...l.keys()]));
         const vias = [...label].filter(([, p]) => !revealsToNobody(p)).map(([via]) => via);
         if (vias.length === 0) continue;
         found.set(`${agg.name} ${rule}`, { aggregate: agg.name, rule, vias, generated });

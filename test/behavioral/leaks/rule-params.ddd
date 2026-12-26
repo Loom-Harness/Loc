@@ -13,7 +13,7 @@ system LeakRuleParams {
         name: string
         price: int
         cost: int mask unless currentUser.role == hr
-        invariant aboveCost: price >= cost
+        invariant aboveCost: price >= exposed(cost)
       }
     }
   }

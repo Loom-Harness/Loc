@@ -1,0 +1,244 @@
+// Holds D-MASK-FLOW (docs/decisions/D-MASK-FLOW.md) for refusals
+// (`src/ir/plan/mask-refusals.ts`): a caller who sees whether a call is refused
+// finds a masked value by trying, so a refusal one decides needs the caller held
+// to the mask, or `exposed(…)`.  A refused model emits nothing, so no booted
+// tier can carry these.
+
+import { describe, expect, it } from "vitest";
+import { diagMessage } from "../../src/diagnostics/messages.js";
+import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { toLoomModel } from "../_helpers/ir.js";
+import { parseString } from "../_helpers/parse.js";
+
+const HR = "currentUser.role == hr";
+
+interface Shape {
+  /** Members of `P`, whose `cost` is masked. */
+  members?: string;
+  /** Members of the part `Line`, whose `floor` is masked. */
+  line?: string;
+  ctx?: string;
+}
+
+const model = ({ members = "", line = "", ctx = "" }: Shape) => `system S {
+  roles { hr staff }
+  user { id: guid  role: string }
+  subdomain Core { context Work has handlers {
+    aggregate Boss { name: string }
+    aggregate P is optimisticallyConcurrent, has crud {
+      name: string
+      price: int
+      cost: int mask unless ${HR}
+      boss: Boss id mask unless ${HR}
+      derived margin: int = price - cost
+      function pays(at: int): bool = at > cost
+      contains lines: Line[]
+      entity Line { qty: int  floor: int mask unless ${HR}  ${line} }
+      ${members}
+    }
+    error TooLow { asked: int }
+    valueObject Cash { amount: int  invariant amount >= 0 }
+    criterion Costing(n: int) of P = this.price == n
+    ${ctx}
+  } }
+  api WorkApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource state { for: Work, kind: state, use: pg }
+  deployable d { platform: node contexts: [Work] dataSources: [state] serves: WorkApi port: 4000 auth: required }
+}`;
+
+const refused = (unit: string, via: string) => diagMessage("loom.mask-flow#refused", { unit, via });
+const broken = (unit: string, via: string, rule: string) =>
+  diagMessage("loom.mask-flow#rule-refuses", { unit, via, rule });
+
+/** The mask errors of a model, and how many `exposed(…)` it accepts. */
+async function findings(shape: Shape): Promise<{ refused: string[]; exposed: number }> {
+  const { model: ast, errors } = await parseString(model(shape));
+  expect(errors).toEqual([]);
+  const all = validateLoomModel(toLoomModel(ast));
+  expect(all.filter((d) => d.code === "loom.mask-exposed-nothing")).toEqual([]);
+  return {
+    refused: all.filter((d) => d.code === "loom.mask-flow").map((d) => d.message),
+    exposed: all.filter((d) => d.code === "loom.mask-exposed").length,
+  };
+}
+
+const NOTHING = { refused: [], exposed: 0 };
+const handler = (body: string, header = "") => ({
+  ctx: `commandHandler Q(p: P id, by: int): int ${header} { let x = P.get(p)  ${body}  return 1 }`,
+});
+
+describe("a body's refusal that a masked value decides", () => {
+  it.each<[string, string, (read: string) => string]>([
+    ["a precondition", "P.cost", (c) => `operation go(to: int) { precondition to > ${c} }`],
+    [
+      "a `requires` on the row",
+      "P.cost",
+      (c) => `operation go() requires ${c} > 5 { name := "x" }`,
+    ],
+    ["a `when`", "P.cost", (c) => `operation go() when ${c} > 5 { name := "x" }`],
+    [
+      "a declared error",
+      "P.cost",
+      (c) =>
+        `operation go(to: int): int or TooLow { if to < ${c} { fail TooLow { asked: to } } return 1 }`,
+    ],
+    [
+      "a declared error after a return",
+      "P.cost",
+      (c) =>
+        `operation go(to: int): int or TooLow { if to >= ${c} { return 1 } fail TooLow { asked: to } }`,
+    ],
+    [
+      "a precondition after a return",
+      "P.cost",
+      (c) =>
+        `operation go(to: int): int { if to >= ${c} { return 1 } precondition to > 5 return 1 }`,
+    ],
+    [
+      "the rule of a value object",
+      "P.cost",
+      (c) => `operation go(to: int) { let c = Cash { amount: to - ${c} } }`,
+    ],
+  ])("%s", async (_, via, op) => {
+    const { refused: found } = await findings({ members: op("cost") });
+    expect(found).toContain(refused("P.go", via));
+    const accepted = await findings({ members: op("exposed(cost)") });
+    expect(accepted.refused).toEqual([]);
+    expect(accepted.exposed).toBeGreaterThan(0);
+  });
+
+  it.each<[string, string]>([
+    ["a derived", "precondition margin > by"],
+    ["a function", "precondition pays(by)"],
+    ["a sum over a part", "precondition lines.sum(l => l.floor) > by"],
+    ["a private operation it calls", "check(by)"],
+  ])("through %s", async (_, body) => {
+    const { refused: found } = await findings({
+      members: `private operation check(at: int) { precondition at > cost }  operation go(by: int) { ${body} }`,
+    });
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("Whether 'P.go' is refused");
+  });
+
+  it.each<[string, string, string]>([
+    ["a precondition", "precondition by > x.cost", "P.cost"],
+    [
+      "`.first` of rows it selected",
+      "let y = x.lines.where(l => l.floor > by).first",
+      "Line.floor",
+    ],
+    ["a load by a masked id", "let b = Boss.get(x.boss)", "P.boss"],
+    [
+      "a precondition behind another principal's gate",
+      `with currentUser = cause { precondition ${HR} && by > x.cost }`,
+      "P.cost",
+    ],
+  ])("in a handler: %s", async (_, body, via) => {
+    expect((await findings(handler(body))).refused).toEqual([refused("Q", via)]);
+    expect(await findings(handler(body, `requires ${HR}`))).toEqual(NOTHING);
+  });
+
+  it.each<[string, string]>([
+    [
+      "the caller is held to the mask",
+      `operation go(to: int) requires ${HR} { precondition to > cost }`,
+    ],
+    ["the refusal reads a clear field", "operation go(to: int) { precondition to > price }"],
+    ["a guard in the rule holds it", `operation go(to: int) { precondition ${HR} && to > cost }`],
+    ["the masked branch ends in no refusal", `operation go() { if cost > 5 { cost := 5 } }`],
+  ])("is none where %s", async (_, members) => {
+    expect(await findings({ members })).toEqual(NOTHING);
+  });
+
+  it("is one after a `match` that a masked value sent out of the body", async () => {
+    const shape = {
+      ctx: "payload Low { n: int }  payload High { n: int }",
+      members: `private operation side(to: int): Low or High {
+          if to < cost { return Low { n: 1 } }
+          return High { n: 2 }
+        }
+        operation go(to: int): int {
+          let r = side(to)
+          match r { Low l => { return 1 }  High h => { price := 1 } }
+          precondition to > 5
+          return 2
+        }`,
+    };
+    expect((await findings(shape)).refused).toContain(refused("P.go", "P.cost"));
+  });
+
+  it("is told of once, not by each body that calls the operation", async () => {
+    const shape = {
+      members: "operation go(to: int) { precondition to > cost }",
+      ...handler("x.go(by)"),
+    };
+    expect((await findings(shape)).refused).toEqual([refused("P.go", "P.cost")]);
+  });
+});
+
+describe("a rule of the entity that a masked value decides", () => {
+  const rule = "invariant above: price >= cost";
+
+  it("is refused for each operation that writes what it compares", async () => {
+    const members = `${rule}
+      operation reprice(to: int) { price := to }
+      operation rename(to: string) { name := to }
+      operation settle(to: int) requires ${HR} { price := to }`;
+    expect((await findings({ members })).refused).toEqual(
+      ["P.reprice", "P.update"].map((unit) => broken(unit, "P.cost", "price >= cost")),
+    );
+  });
+
+  it("is accepted where it says `exposed(…)`", async () => {
+    const members =
+      "invariant above: price >= exposed(cost)  operation reprice(to: int) { price := to }";
+    expect(await findings({ members })).toEqual({ refused: [], exposed: 1 });
+  });
+
+  it.each<[string, string]>([
+    ["reads only the masked field, whose writes are gated", "invariant cost > 0"],
+    ["compares it behind the mask", `invariant price >= cost when ${HR}`],
+  ])("is none where it %s", async (_, members) => {
+    expect(await findings({ members })).toEqual(NOTHING);
+  });
+
+  it("is refused in a guard, through a function and over a part", async () => {
+    const guard = "invariant price > 5 when cost > 5";
+    const fn = "function dear(): bool = price > cost  invariant dear()";
+    expect((await findings({ members: guard })).refused).toHaveLength(1);
+    expect((await findings({ members: fn })).refused).toHaveLength(1);
+    const part = {
+      line: "invariant qty >= floor",
+      members: "operation add(n: int) { lines += Line { qty: n, floor: cost } }",
+    };
+    expect((await findings(part)).refused).toContain(broken("P.add", "P.cost", "qty >= floor"));
+  });
+
+  it("is refused for a write a private operation does", async () => {
+    const members = `${rule}  private operation put(to: int) { price := to }  operation go(to: int) { put(to) }`;
+    expect((await findings({ members })).refused).toContain(
+      broken("P.go", "P.cost", "price >= cost"),
+    );
+  });
+
+  it("is refused where a handler calls the operation as another principal", async () => {
+    const members = `invariant above: price >= cost when ${HR}
+      operation reprice(to: int) requires ${HR} { price := to }`;
+    const calls = { members, ...handler("with currentUser = cause { x.reprice(by) }") };
+    const unit = "Q";
+    expect((await findings(calls)).refused).toContain(broken(unit, "P.cost", "price >= cost"));
+    const held = {
+      members,
+      ...handler("with currentUser = cause { x.reprice(by) }", `requires ${HR}`),
+    };
+    expect(await findings(held)).toEqual(NOTHING);
+  });
+
+  it("does not count a field the operation overwrites with a clear value", async () => {
+    const op = (gate: string) =>
+      `${rule}  operation reset(to: int) ${gate} { price := to  cost := 1 }`;
+    const own = (all: string[]) => all.filter((m) => m.includes("'P.reset'"));
+    expect(own((await findings({ members: op("") })).refused)).toEqual([]);
+  });
+});

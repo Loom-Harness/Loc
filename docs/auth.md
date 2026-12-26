@@ -1678,22 +1678,51 @@ A `provenanced` field is served with its lineage, which lists each input, so a
 write into one is refused (`loom.mask-flow`) even under `exposed(…)`: see
 [who can read a lineage](provenance.md#generated-runtime-hono).
 
-**What a mask does not promise: that the value cannot be inferred.**  Whether a
-call is refused, and with which declared error, may depend on a masked value;
-nothing else in an answer may.  A caller who may set `price` finds a masked
-`cost` through `invariant price >= cost` by trying prices, and several declared
-errors over different thresholds of `cost` narrow it faster, one step per call:
+**A refusal a masked value decides.**  A caller who sees whether a call is
+refused can find the value by trying: with `precondition to > cost`, the lowest
+`to` that passes is one above the cost.  So a refusal whose outcome a masked value
+decides, for a caller the mask refuses, is an error (`loom.mask-flow`):
+
+- a `precondition`, a `requires` or a `when` that reads it, directly or through a
+  `derived`, a `function` or a called operation;
+- a declared error, a `fail` or a not-found that a branch on it leads to;
+- the rule of a value object, a new part or a new row built from it;
+- `.first` of rows it selected, and a load by a masked id;
+- an `invariant` that compares it, for every operation that writes something the
+  invariant reads.  One over the masked field alone (`invariant cost > 0`) needs
+  nothing: writing that field takes the mask already.
+
+Hold the caller to the mask, or accept the refusal with `exposed(…)`:
 
 ```ddd
-operation offer(to: int): int or TooLow or FarTooLow {
-  if to < cost / 2 { fail FarTooLow { asked: to } }   // admitted: a refusal, and `asked` is the caller's own
-  if to < cost { fail TooLow { asked: to } }
-  return to
+price: int
+cost: int mask unless currentUser.role == hr
+invariant aboveCost: price >= exposed(cost)        // accepted: whoever sets `price` can find `cost`
+operation reprice(to: int) requires currentUser.role == hr {
+  precondition to > cost                           // held: only hr gets here
+  price := to
 }
 ```
 
-Refusing such rules would stop every caller the mask refuses from writing the
-row.  Where the value must not be inferable, gate the operation on the mask.
+```ts
+// generated (node) — `exposed` leaves parentheses; the refusal's `params` still name no cost to a caller the mask refuses
+if (!(this._price >= (this._cost))) throw new DomainError("Above cost", /* … */);
+```
+
+A `secret` may decide a refusal without `exposed(…)`: checking a guess against it
+is what it is for.
+
+**What a mask does not promise.**  A masked value can still be inferred from:
+
+- *what a call did.*  `if cost > 100 { emit Review { … } }` or
+  `if cost > 100 { price := 100 }` shows in the event or in the new price, and
+  a rule of the row may refuse what the branch wrote;
+- *hand-written code*: an `extern` operation, a port or a hatch that reads the
+  row can answer or refuse as it likes;
+- *a computation that fails*, such as `10 / (cost - by)` or a number out of
+  range.
+
+Where that matters, gate the operation on the mask.
 
 **Nor that a value stored in one call is held back in the next.**  The write
 gate follows what the caller sent through one call.  A value kept in a clear

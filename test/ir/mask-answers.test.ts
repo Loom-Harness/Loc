@@ -166,21 +166,25 @@ describe("an answer that keeps the masked value from the caller is admitted", ()
   });
 });
 
-describe("a refusal may depend on a masked value", () => {
+// The refusal itself is test/ir/mask-refusals.test.ts.
+describe("a refusal whose condition is accepted answers nothing else", () => {
   it.each([
     [
       "which error an `if` answers",
-      `operation bid(to: int): int or TooLow { if to < pay { fail TooLow { cost: to } } return to }`,
+      `operation bid(to: int): int or TooLow { if to < exposed(pay) { fail TooLow { cost: to } } return to }`,
     ],
     [
       "which of several errors",
       `operation bid(to: int): int or TooLow or FarTooLow {
-        if to < pay / 2 { fail FarTooLow { asked: to } }
-        if to < pay { fail TooLow { cost: to } }
+        if to < exposed(pay) / 2 { fail FarTooLow { asked: to } }
+        if to < exposed(pay) { fail TooLow { cost: to } }
         return to
       }`,
     ],
-    ["a precondition", `operation bid(to: int): int { precondition to >= pay  return to }`],
+    [
+      "a precondition",
+      `operation bid(to: int): int { precondition to >= exposed(pay)  return to }`,
+    ],
   ])("%s is admitted", async (_what, members) => {
     expect(await found("", members)).toEqual([]);
   });
@@ -189,7 +193,7 @@ describe("a refusal may depend on a masked value", () => {
     const hits = await found(
       "",
       `operation bid(to: int): int or TooLow {
-        if to < pay { fail TooLow { cost: to } }
+        if to < exposed(pay) { fail TooLow { cost: to } }
         return match { pay > 5 => 1  else => 2 }
       }`,
     );
@@ -203,7 +207,7 @@ describe("a refusal may depend on a masked value", () => {
           "int or TooLow",
           "let r = e.bid(4)  match r { int v => { return v }  TooLow t => { fail TooLow { cost: t.cost } } }",
         ),
-        `operation bid(to: int): int or TooLow { if to < pay { fail TooLow { cost: to } } return to }`,
+        `operation bid(to: int): int or TooLow { if to < exposed(pay) { fail TooLow { cost: to } } return to }`,
       ),
     ).toEqual([]);
   });
@@ -222,6 +226,10 @@ describe("an argument a rule names in its refusal", () => {
         source: "Work/Q",
         message: diagMessage("loom.mask-flow#echoed", { unit: "Q", via: "Emp.pay" }),
       },
+      {
+        source: "Work/Q",
+        message: diagMessage("loom.mask-flow#refused", { unit: "Q", via: "Emp.pay" }),
+      },
     ]);
   });
 
@@ -232,7 +240,7 @@ describe("an argument a rule names in its refusal", () => {
       }`,
       op,
     );
-    expect(hits.map((h) => h.source)).toEqual(["Work/Q"]);
+    expect(hits.map((h) => h.source)).toEqual(["Work/Q", "Work/Q"]);
   });
 
   it("is admitted when it is not, or when the caller is held to the mask", async () => {
@@ -264,17 +272,19 @@ describe("a value object whose rule names its values in its refusal", () => {
   ])("is refused when it is built from a masked field, %s", async (_, rule) => {
     const hits = await found(cash.replace("RULE", rule), cut("pay - by"));
     // The operation, and the generated handler that calls it.
-    expect(hits).toEqual(
-      ["Emp.cut", "CutEmp"].map((unit) => ({
-        source: `Work/${unit}`,
-        message: diagMessage("loom.mask-flow#echoed", { unit, via: "Emp.pay" }),
-      })),
-    );
+    const by = (slug: "echoed" | "refused", unit: string) => ({
+      source: `Work/${unit}`,
+      message: diagMessage(`loom.mask-flow#${slug}`, { unit, via: "Emp.pay" }),
+    });
+    expect(hits).toEqual([
+      by("echoed", "Emp.cut"),
+      by("echoed", "CutEmp"),
+      by("refused", "Emp.cut"),
+    ]);
   });
 
   it.each([
     ["the value is the caller's own", named, cut("by")],
-    ["the rule is unnamed, so its refusal has no `params`", "amount >= 0", cut("pay - by")],
     ["the caller is held to the mask", named, cut("pay - by", `requires ${HR}`)],
     ["the value is accepted", named, cut("exposed(pay - by)")],
   ])("is admitted when %s", async (_, rule, op) => {

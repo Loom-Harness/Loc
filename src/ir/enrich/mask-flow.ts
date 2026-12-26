@@ -10,10 +10,11 @@
 // into it.  A record built in the body keeps a label per field.
 //
 // A branch on a labelled value labels the result, since
-// `pay > 100 ? "high" : "low"` answers the comparison.  The exception is a
-// branch that decides whether a call is refused, and with which declared
-// error: that is a rule's outcome, like a `precondition`'s, and may depend on
-// a masked value.  The error's own fields are labelled like any other value.
+// `pay > 100 ? "high" : "low"` answers the comparison.  A branch that decides
+// whether a call is refused, and with which declared error, is told apart from
+// it, with every other rule's outcome: that is what the caller finds out by
+// trying (`refusalLabels`).  The error's own fields are labelled like any other
+// value.
 //
 // An answer is judged for the caller it goes to, never for the principal a `with`
 // block runs as.  The rule is held in two places, and neither covers the other:
@@ -43,7 +44,7 @@ import type {
 } from "../types/loom-ir.js";
 import { lineageInputs } from "../util/lineage-inputs.js";
 import { ruleParamRefs } from "../util/rule-params.js";
-import { walkExprChildren } from "../util/walk.js";
+import { walkExprChildren, walkWorkflowStmtsDeep } from "../util/walk.js";
 
 /** Masked member key → the predicate that reveals it, in first-read order. */
 export type Label = ReadonlyMap<string, ExprIR>;
@@ -115,6 +116,17 @@ export interface MaskSinks {
  *  qualifies it, so it never collides with a root member name. */
 export function partMemberKey(part: string, member: string): string {
   return `${part}.${member}`;
+}
+
+/** What a body does that a rule of an entity can refuse, beside a write of the
+ *  operation it is. */
+export interface RuleSinks {
+  /** An operation called for another principal than the caller, with the gates
+   *  the caller itself has passed. */
+  forOther: (owner: string, op: string, held: ReadonlySet<string>) => void;
+  /** A new row or part of `owner` built from values the caller may not read, by
+   *  field; `through` as in `Refusal`. */
+  built: (owner: string, carried: ReadonlyMap<string, Label>, through: string) => void;
 }
 
 /** The entity `t` names, through any optional. */
@@ -214,7 +226,33 @@ interface Frame {
   /** Told of the value an early `fail` in a workflow or handler body answers
    *  with: the body stops there, so its `returnValue` never carries it. */
   fail?: (carried: Label) => void;
+  /** Told of what a refusal was decided by: a rule's condition, and every
+   *  branch that led to it or past an earlier end of the body. */
+  refuse?: (decidedBy: Label, through: string) => void;
+  rules?: RuleSinks;
+  /** What decided that the body did not end before this statement. */
+  passed?: Label;
 }
+
+/** The bodies entered on the way here, as `Refusal.through` lists them. */
+const throughOf = (f: Frame): string => [...f.entered].join(" ");
+
+/** Report that the body may refuse the call here, on `cond` holding. */
+function refusal(f: Frame, cond: Label = NONE): void {
+  if (!f.refuse) return;
+  const by = union(cond, f.decidedBy, f.passed ?? NONE);
+  if (by.size > 0) f.refuse(by, throughOf(f));
+}
+
+/** Report the rule `e`, which refuses the call where it does not hold. */
+function rule(e: ExprIR, f: Frame): void {
+  if (f.refuse) refusal(f, whole(flowOf(e, f)));
+}
+
+/** `f` after a statement whose branches `selects` chose between, of which some
+ *  may have ended the body. */
+const past = (f: Frame, selects: Label, someEnd: boolean): Frame =>
+  f.refuse && someEnd && selects.size > 0 ? { ...f, passed: union(f.passed ?? NONE, selects) } : f;
 
 function withLocal(f: Frame, name: string, v: Flow): Frame {
   return { ...f, locals: new Map(f.locals).set(name, v) };
@@ -328,16 +366,46 @@ export function labelOf(
   return whole(flowOf(e, { ...alone(scope), ...sinks }));
 }
 
-/** `labelOf` for the caller the condition `e` is decided for: a member read
- *  where `e` has already found its mask to hold tells them nothing. */
-export function conditionLabel(e: ExprIR, scope: FlowScope, accept: MaskSinks["accept"]): Label {
+/** The gates a caller has passed where every one of `gates` admitted them. */
+export const heldBy = (gates: readonly ExprIR[]): ReadonlySet<string> =>
+  new Set(gates.flatMap(conjunctsOf).map(exprKey));
+
+/** `labelOf` for the caller the condition `e` is decided for, who has passed
+ *  the gates `held`.  A condition that `judges` another principal finds nothing
+ *  out about the caller; otherwise a member read where one of them, or `e` before it, has found its
+ *  mask to hold tells them nothing. */
+export function conditionLabel(
+  e: ExprIR,
+  scope: FlowScope,
+  held: ReadonlySet<string>,
+  accept: MaskSinks["accept"],
+  judges: "caller" | "other" = "caller",
+): Label {
   const sinks = { accept, store: () => {} };
-  return whole(flowOf(e, { ...alone(scope), sinks, held: new Set() }));
+  return whole(
+    flowOf(e, {
+      ...alone(scope),
+      sinks,
+      held,
+      ...(judges === "other" ? { judgesOther: true } : {}),
+    }),
+  );
 }
 
 /** The label of what `fn` answers when it is called with clear arguments. */
 export function functionLabel(fn: FunctionIR, scope: FlowScope): Label {
   return whole(callFunction(alone(scope), fn.name, undefined, fn, [], undefined));
+}
+
+/** Fill a new row or part of `owner`. */
+function build(f: Frame, owner: string, fields: readonly { name: string; value: ExprIR }[]): void {
+  const carried = new Map<string, Label>();
+  for (const x of fields) {
+    const v = flowOf(x.value, f);
+    store(f, { exit: "newRow", owner, field: x.name }, v);
+    if (whole(v).size > 0) carried.set(x.name, whole(v));
+  }
+  if (carried.size > 0) f.rules?.built(owner, carried, throughOf(f));
 }
 
 // ── Calls ────────────────────────────────────────────────────────────────────
@@ -406,8 +474,17 @@ function callOperation(
   if (!op) return mixed(args);
   if (op.extern) return plus(mixed(args), hidden(f, f.body!.contentOf(owner)));
   return enter(f, `${owner}.${name}()`, owner, op.params, args, argNames, (inner) =>
-    blockFlow(op.statements, inner),
+    operationFlow(op, inner),
   );
+}
+
+/** The gates of an operation run before its `when`, wherever they stand. */
+function operationFlow(op: OperationIR, f: Frame): Flow {
+  if (op.when && f.refuse) {
+    const gates = op.statements.flatMap((s) => (s.kind === "requires" ? [s.expr] : []));
+    rule(op.when, gates.reduce(holding, f));
+  }
+  return blockFlow(op.statements, f);
 }
 
 // ── Expressions ──────────────────────────────────────────────────────────────
@@ -462,6 +539,8 @@ function matchFlow(e: MatchIR, f: Frame, tags: readonly (ReturnTag | undefined)[
   if (e.otherwise) {
     arms.push({ selects: NONE, value: flowOf(e.otherwise, f), error: error(count) });
   }
+  const lastError = arms.map((a) => a.error).lastIndexOf(true);
+  if (lastError >= 0) refusal(f, union(...arms.slice(0, lastError + 1).map((a) => a.selects)));
   return choose(arms);
 }
 
@@ -511,6 +590,8 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       );
       if (e.isCollectionOp) {
         const by = mixed(args).own;
+        // The first of no rows is no value: the call is refused.
+        if (e.member === "first") refusal(f, receiver.own);
         if (e.member === "map" && args[0]) return plus(args[0], receiver.own);
         return KEEPS_ELEMENTS.has(e.member)
           ? plus(receiver, by)
@@ -643,9 +724,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       return CLEAN;
     }
     case "new":
-      for (const x of e.fields) {
-        store(f, { exit: "newRow", owner: e.partName, field: x.name }, flowOf(x.value, f));
-      }
+      build(f, e.partName, e.fields);
       return CLEAN;
     case "binary": {
       const left = whole(flowOf(e.left, f));
@@ -709,6 +788,10 @@ const branchesOf = (s: Extract<StmtIR, { kind: "if" | "variant-match" }>): StmtI
     ? [s.thenBody, s.elseBody ?? []]
     : [...s.arms.map((a) => a.body), s.elseBody ?? []];
 
+/** Whether some branch of `s` ends the body, and some does not. */
+const someEnds = (s: Extract<StmtIR, { kind: "if" | "variant-match" }>, f: Frame): boolean =>
+  branchesOf(s).some((b) => !endsOf(b, f).runsOn);
+
 /** Whether the choice between `branches` shows in the answered value: two of
  *  them may lead to one. */
 function choiceShows(branches: readonly StmtIR[][], f: Frame): boolean {
@@ -735,7 +818,7 @@ function echoValueObject(
   argNames: ArgNames,
   f: Frame,
 ): void {
-  if (!f.echo) return;
+  if (!f.echo && !f.refuse) return;
   const carried = new Map(
     vo.fields.map((field, i) => {
       const named = argNames?.indexOf(field.name) ?? -1;
@@ -747,9 +830,10 @@ function echoValueObject(
       carried.get(member) ?? labelOf(vo.derived.find((d) => d.name === member)?.expr, scope),
     functionOf: (_, name) => vo.functions.find((fn) => fn.name === name),
   };
-  for (const rule of vo.invariants) {
-    if (rule.message === undefined) continue;
-    for (const { ref } of ruleParamRefs(rule)) {
+  for (const inv of vo.invariants) {
+    refusal(f, labelOf(inv.expr, scope));
+    if (inv.message === undefined || !f.echo) continue;
+    for (const { ref } of ruleParamRefs(inv)) {
       const read = labelOf(ref, scope);
       if (read.size > 0) f.echo(read);
     }
@@ -773,6 +857,7 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
         break;
       }
       case "return":
+        if (s.value.kind !== "match" && returnsError(s, f)) refusal(f);
         add(
           s.value.kind === "match"
             ? matchFlow(
@@ -789,6 +874,7 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
         if (choiceShows(branchesOf(s), f)) selects = union(selects, cond);
         if (s.thenBody.length > 0) add(branchFlow(s.thenBody, holding(inner, s.cond)));
         if (s.elseBody) add(branchFlow(s.elseBody, inner));
+        f = past(f, cond, someEnds(s, f));
         break;
       }
       case "variant-match": {
@@ -799,13 +885,16 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
           add(branchFlow(a.body, a.binding ? withLocal(inner, a.binding, subject) : inner));
         }
         if (s.elseBody) add(branchFlow(s.elseBody, inner));
+        f = past(f, subject.own, someEnds(s, f));
         break;
       }
       case "precondition":
         echoRule(s, f);
+        rule(s.expr, f);
         f = holding(f, s.expr);
         break;
       case "requires":
+        rule(s.expr, f);
         f = holding(f, s.expr);
         break;
       case "expression":
@@ -864,6 +953,16 @@ function branchFlow(stmts: readonly StmtIR[], f: Frame): Flow | undefined {
 
 // ── Workflow and handler bodies ──────────────────────────────────────────────
 
+/** Whether a workflow statement holds one that ends the body: only a refusal
+ *  does. */
+function stops(s: WorkflowStmtIR): boolean {
+  let ends = false;
+  walkWorkflowStmtsDeep(s, (n) => {
+    if (n.kind === "fail" || n.kind === "not-found") ends = true;
+  });
+  return ends;
+}
+
 /** `f` after `stmts`: the names they bind and the gates they passed. */
 function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
   let f = outer;
@@ -871,38 +970,48 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
     f = withLocal(f, name, v);
   };
   const args = (es: readonly ExprIR[]): Flow => mixed(es.map((e) => flowOf(e, f)));
-  // A row is as hidden as the key it was found by.
+  // A row is as hidden as the key it was found by, and where there is none, the
+  // call is refused.
+  const one = (es: readonly ExprIR[]): Flow => {
+    const row = args(es);
+    refusal(f, row.own);
+    return row;
+  };
   for (const s of stmts) {
     switch (s.kind) {
       case "precondition":
       case "requires":
+        rule(s.expr, f);
         f = holding(f, s.expr);
         break;
       case "expr-let":
         bind(s.name, flowOf(s.expr, f));
         break;
       case "factory-let":
-        for (const x of s.fields) {
-          store(f, { exit: "newRow", owner: s.aggName, field: x.name }, flowOf(x.value, f));
-        }
+        build(f, s.aggName, s.fields);
         bind(s.name, CLEAN);
         break;
       case "repo-let":
-        bind(s.name, args(s.args));
+        bind(
+          s.name,
+          s.returnType.kind === "array" || s.returnType.kind === "optional"
+            ? args(s.args)
+            : one(s.args),
+        );
         break;
       case "repo-run":
         bind(s.name, args(s.retrievalArgs));
         break;
       case "history-let":
       case "event-stream-let":
-        bind(s.name, args([s.id]));
+        bind(s.name, one([s.id]));
         break;
       // Read the way their routes read them, masks applied.
       case "instance-let":
-        bind(s.name, args([...(s.read.op === "one" ? [s.read.key] : [])]));
+        bind(s.name, s.read.op === "one" ? one([s.read.key]) : CLEAN);
         break;
       case "projection-let": {
-        const key = args([...(s.read.op === "one" ? [s.read.key] : [])]);
+        const key = either(args(s.args ?? []), s.read.op === "one" ? one([s.read.key]) : CLEAN);
         // Applied for the principal the block runs as, not for the caller.
         const row = f.judgesOther ? f.body?.rowOf(s.projectionName) : undefined;
         const fields =
@@ -912,6 +1021,7 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
       }
       case "op-call": {
         const given = s.args.map((a) => flowOf(a, f));
+        if (f.judgesOther) f.rules?.forOther(s.aggName, s.op, f.held ?? new Set());
         const result = callOperation(f, s.aggName, s.op, given);
         if (s.result) bind(s.result.name, result);
         break;
@@ -938,12 +1048,15 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         const inner = inBranch(f, row.own);
         afterWorkflow(s.thenBody, withLocal(inner, s.var, row));
         afterWorkflow(s.elseBody ?? [], inner);
+        f = past(f, row.own, stops(s));
         break;
       }
       case "if": {
-        const inner = inBranch(f, whole(flowOf(s.cond, f)));
+        const cond = whole(flowOf(s.cond, f));
+        const inner = inBranch(f, cond);
         afterWorkflow(s.thenBody, holding(inner, s.cond));
         afterWorkflow(s.elseBody ?? [], inner);
+        f = past(f, cond, stops(s));
         break;
       }
       case "variant-match": {
@@ -953,6 +1066,7 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
           afterWorkflow(a.body, a.binding ? withLocal(inner, a.binding, subject) : inner);
         }
         afterWorkflow(s.elseBody ?? [], inner);
+        f = past(f, subject.own, stops(s));
         break;
       }
       case "with-tenant":
@@ -963,6 +1077,7 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         // Read even when nobody asks for the answer: it can accept or call out.
         const answers = whole(flowOf(s.value, f));
         f.fail?.(answers);
+        refusal(f);
         break;
       }
       case "assign":
@@ -974,8 +1089,10 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
           store(f, to, flowOf(x.value, f), x.value);
         }
         break;
-      case "repo-delete":
       case "not-found":
+        refusal(f);
+        break;
+      case "repo-delete":
         break;
       default: {
         const unhandled: never = s;
@@ -1046,6 +1163,73 @@ export function workflowAnswer(
   });
 }
 
+// ── What a refusal tells ─────────────────────────────────────────────────────
+
+/** One body that may refuse its caller. */
+export type RefusingBody =
+  | { operation: OperationIR; owner: string }
+  | {
+      unit: {
+        statements: readonly WorkflowStmtIR[];
+        returnValue?: ExprIR;
+        returnTags?: readonly ReturnTag[];
+      };
+    };
+
+/** What the refusals in one body, the asked one or one it calls, are decided
+ *  by. */
+export interface Refusal {
+  /** The called bodies it stands in, outermost first: `<Owner>.<name>()`,
+   *  separated by spaces.  Empty for the asked body itself. */
+  through: string;
+  decidedBy: Label;
+}
+
+/** What `body`'s refusals are decided by that its caller may not read: whoever
+ *  sees whether a call is refused finds out about it by trying.  `accept` is
+ *  told of each `exposed(…)`, `rules` of what an entity's rules can refuse. */
+export function refusalLabels(
+  body: RefusingBody,
+  scope: BodyScope,
+  accept: MaskSinks["accept"],
+  rules: RuleSinks,
+): Refusal[] {
+  const found = new Map<string, Label>();
+  const f: Frame = {
+    scope,
+    body: scope,
+    owner: "operation" in body ? body.owner : undefined,
+    locals: new Map(),
+    entered: new Set(),
+    decidedBy: NONE,
+    parts: new Map(),
+    held: new Set(),
+    sinks: { accept, store: () => {} },
+    rules,
+    refuse: (l, through) => {
+      found.set(through, union(found.get(through) ?? NONE, l));
+    },
+  };
+  if ("operation" in body) operationFlow(body.operation, f);
+  else {
+    const { statements, returnValue, returnTags } = body.unit;
+    const after = afterWorkflow(statements, f);
+    if (returnValue?.kind === "match") matchFlow(returnValue, after, returnTags);
+    else if (returnValue) flowOf(returnValue, after);
+  }
+  return [...found].map(([through, decidedBy]) => ({ through, decidedBy }));
+}
+
+/** The fields `op`, of `owner`, writes, whatever it writes into them. */
+export function writtenFields(
+  op: OperationIR,
+  owner: string,
+  appliers: readonly ApplyIR[],
+  names: Pick<BodyScope, "functionOf" | "operationOf" | "partOf">,
+): FieldRef[] {
+  return fieldWrites(op, owner, appliers, names, SENT);
+}
+
 // ── What a body leaves for somebody else ─────────────────────────────────────
 
 /** One body, in the statement family it is written in. */
@@ -1099,6 +1283,18 @@ export function callerWrites(
   appliers: readonly ApplyIR[],
   names: Pick<BodyScope, "functionOf" | "operationOf" | "partOf">,
 ): FieldRef[] {
+  return fieldWrites(op, owner, appliers, names, NONE);
+}
+
+/** The writes of `op` that carry something the caller sent, or that a branch on
+ *  it reaches.  `decidedBy` is what reached the operation itself. */
+function fieldWrites(
+  op: OperationIR,
+  owner: string,
+  appliers: readonly ApplyIR[],
+  names: Pick<BodyScope, "functionOf" | "operationOf" | "partOf">,
+  decidedBy: Label,
+): FieldRef[] {
   const written: FieldRef[] = [];
   const raised = new Map<string, Map<string, Flow>>();
   const key = (o: string | undefined, field: string): string => partMemberKey(o ?? owner, field);
@@ -1120,7 +1316,7 @@ export function callerWrites(
     owner,
     locals: new Map(op.params.map((p) => [p.name, { own: SENT }] as const)),
     entered: new Set([`${owner}.${op.name}()`]),
-    decidedBy: NONE,
+    decidedBy,
     parts: new Map(),
     callerSent: true,
     sinks: {

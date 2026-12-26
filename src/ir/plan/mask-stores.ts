@@ -35,6 +35,7 @@ import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk
 import { isNeverRead } from "../util/wire-access.js";
 import { brokerChannelBindings } from "./channel-bindings.js";
 import { secretFilters } from "./mask-filters.js";
+import { maskedRefusals } from "./mask-refusals.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
 import { projectionMaskReads } from "./projection-mask-reads.js";
 import { maskedRowPredicates } from "./row-predicate-masks.js";
@@ -518,6 +519,7 @@ export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exp
   for (const [e, members] of [
     ...exposedLookups(ctx, contextsOf(sys, ctx)),
     ...maskedRowPredicates(ctx, contextsOf(sys, ctx), sys).waived,
+    ...maskedRefusals(ctx).waived,
   ]) {
     waives.set(e, [...new Set([...(waives.get(e) ?? []), ...members])]);
   }

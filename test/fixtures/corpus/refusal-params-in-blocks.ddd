@@ -27,7 +27,7 @@ system RefusalParamsInBlocks {
         price: int
         cost: int mask unless currentUser.role == hr
         operation reprice(to: int) {
-          precondition dearer: to > cost
+          precondition dearer: to > exposed(cost)
           price := to
         }
       }

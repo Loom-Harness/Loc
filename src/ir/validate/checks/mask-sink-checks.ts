@@ -30,6 +30,7 @@ import { instanceRecordName } from "../../../util/instance-record.js";
 import { conjoins } from "../../enrich/mask-gates.js";
 import { maskedAnswers, servedSecretDerived } from "../../plan/mask-answers.js";
 import { secretFilters } from "../../plan/mask-filters.js";
+import { maskedRefusals } from "../../plan/mask-refusals.js";
 import {
   brokerAccepted,
   brokerMasks,
@@ -224,6 +225,21 @@ export function validateSecretFilters(
           ? diagMessage("loom.mask-flow#secret-key", { unit, via })
           : diagMessage("loom.mask-flow#secret-filter", { unit, via }),
       source,
+    });
+  }
+}
+
+/** A refusal a masked value decides, which tells it to whoever tries. */
+export function validateMaskedRefusals(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  for (const { unit, via, rule } of maskedRefusals(ctx).found) {
+    diags.push({
+      severity: "error",
+      code: "loom.mask-flow",
+      message:
+        rule === undefined
+          ? diagMessage("loom.mask-flow#refused", { unit, via })
+          : diagMessage("loom.mask-flow#rule-refuses", { unit, via, rule }),
+      source: `${ctx.name}/${unit}`,
     });
   }
 }

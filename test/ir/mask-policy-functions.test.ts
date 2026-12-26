@@ -82,9 +82,10 @@ describe("a policy function on a masked value", () => {
     expect(filtered.requires).toBeDefined();
   });
 
-  it("is admitted in an operation's gate, whose outcome may depend on it", async () => {
-    const op = "operation go() requires Over(this.pay) { name := name }";
-    expect((await built("", op)).refused).toEqual([]);
+  it("is refused in an operation's gate, unless it is `exposed(…)`", async () => {
+    const op = (gate: string) => `operation go() requires ${gate} { name := name }`;
+    expect((await built("", op("Over(this.pay)"))).refused).toEqual(["loom.mask-flow"]);
+    expect((await built("", op("exposed(Over(this.pay))"))).refused).toEqual([]);
   });
 
   it("hides the value it compared from a refusal's `params`", async () => {
