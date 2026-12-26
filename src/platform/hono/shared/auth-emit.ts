@@ -133,6 +133,8 @@ export function emitAuthFiles(
   /** Also write `platform/auth/callers.ts`, for a project whose entries hand their
    *  body a `work`. */
   callers = false,
+  /** A rule may refuse with `params` inside a `with currentTenant` block. */
+  refusesInBlocks = false,
 ): void {
   if (!sys.user) return;
   const membership = membershipRole(sys) !== undefined;
@@ -173,10 +175,12 @@ export function emitAuthFiles(
       closable ? orgless : undefined,
       tenantSource?.kind === "path" ? [] : linkPaths,
       membershipFeed,
+      refusesInBlocks,
       callers,
     ),
   );
-  if (callers) out.set(authFile("callers"), renderCallers(callersPlan(sys, plan, closable)));
+  if (callers)
+    out.set(authFile("callers"), renderCallers(callersPlan(sys, plan, closable, refusesInBlocks)));
   out.set(
     authFile("openapi-security"),
     renderOpenApiSecurity(
@@ -672,6 +676,8 @@ function renderMiddleware(
   closedOrgless: readonly string[] | undefined,
   linkPaths: readonly string[],
   membershipFeed: readonly string[],
+  /** A rule may refuse with `params` inside a `with currentTenant` block. */
+  refusesInBlocks: boolean,
   /** `callers.ts` shares the role tables and helpers. */
   shared = false,
 ): string {
@@ -1064,7 +1070,7 @@ import { randomUUID } from "node:crypto";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { matchedRoutes } from "hono/route";
-import { answersToThere, ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
+import { ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
 import { baseLogger } from "${obsModule("log")}";
 import { answerProblem } from "${NODE_MODULES.wire}";
 ${oidc ? "" : `import { MalformedDevClaimsError } from "${authModule("dev-stub")}";\n`}import { principalCopy } from "${authModule("principal-copy")}";
@@ -1194,7 +1200,7 @@ export async function actAsUser(claims: UserClaims): Promise<void> {
       : ""
   }
 }
-${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined, shared)}`;
+${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg, closedOrgless !== undefined, refusesInBlocks, shared)}`;
 }
 
 /** The closed-tenant section of the middleware module: the read `createApp` binds,
@@ -1295,6 +1301,7 @@ function renderSystemPrincipal(
   principals: PrincipalsSeam,
   crossOrg: boolean,
   closable: boolean,
+  refusesInBlocks: boolean,
   shared: boolean,
 ): string {
   const tenantContext = plan.gate;
@@ -1519,10 +1526,16 @@ function renderSystemPrincipal(
     '    "tenant override",',
     "  );",
     "  sendingOrg.set(next, before?.tenant ?? null);",
-    "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
+    ...(refusesInBlocks
+      ? [
+          "  // What a rule read in this tenant stays in it, whoever the answer goes to.",
+          `  const body = async (): Promise<T> => { try { return await fn(next); } catch (err) { throw ${T.withoutParams}(err); } };`,
+        ]
+      : ["  const body = (): Promise<T> => fn(next);"]),
+    "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, body);",
     principals.entersTenants
-      ? "  return requestContextStore.run({ ...ctx, currentUser: next, answersTo: answersToThere(ctx, next), actorId: next.isSystem ? (next.causedBy ?? null) : ctx.actorId }, () => fn(next));"
-      : "  return requestContextStore.run({ ...ctx, currentUser: next, answersTo: answersToThere(ctx, next) }, () => fn(next));",
+      ? "  return requestContextStore.run({ ...ctx, currentUser: next, actorId: next.isSystem ? (next.causedBy ?? null) : ctx.actorId }, body);"
+      : "  return requestContextStore.run({ ...ctx, currentUser: next }, body);",
     "}",
     ...renderRunAsPrincipal(
       user,
@@ -1558,7 +1571,12 @@ function tenantOfUser(tenantClaim: string | undefined, operating: boolean): stri
     : "null";
 }
 
-function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean): CallersPlan {
+function callersPlan(
+  sys: SystemIR,
+  plan: TenantContextPlan,
+  closable: boolean,
+  refusesInBlocks: boolean,
+): CallersPlan {
   const user = sys.user!;
   const claim = sys.tenancy?.claimField;
   const member = claim === undefined ? undefined : snakeToCamel(claim);
@@ -1579,6 +1597,7 @@ function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean):
     keepsHome: copiesHomeTenant(principalCopy(sys)),
     entersTenants: copiesOperatingTenant(principalCopy(sys)),
     registry: plan.registry !== undefined,
+    refusesInBlocks,
     causeMembers: ([PRINCIPAL_ROLE, "permissions"] as const).filter(named),
   };
 }
@@ -2504,7 +2523,7 @@ function renderRunAsPrincipal(
     "    log: baseLogger,",
     "  };",
     "  // A refusal in the block is answered to the caller, not to the principal it runs as.",
-    "  const answersTo = ctx?.answersTo ?? [ctx?.currentUser];",
+    "  const answersTo = ctx?.answersTo ?? { user: ctx?.currentUser };",
     "  return requestContextStore.run({ ...frame, currentUser: next, answersTo, actorId: id }, () => fn(next));",
     "}",
     ...(recheck ? renderCauseRecheck(user, registry) : []),
