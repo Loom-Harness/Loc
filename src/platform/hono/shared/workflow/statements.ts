@@ -531,7 +531,8 @@ export function honoWorkflowStmtTarget(
       // `with currentTenant = x { … }` → the body runs in a frame whose
       // operating tenant is `x`.  The frame's principal is handed to the body as `currentUser`, so every filter,
       // stamp, gate and mask below reads `x`.
-      const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;
+      const site =
+        st.origin?.kind === "source" ? `${home.name}:${st.origin.span.start}` : home.name;
       return [
         `${indent}await ${ref(tsNamed(authModule("middleware"), "runInOrg"))}(${renderArg(st.org)}, { site: ${JSON.stringify(site)} }, async (currentUser) => {`,
         `${indent}  void currentUser;`,
@@ -547,7 +548,8 @@ export function honoWorkflowStmtTarget(
       // `with currentUser = Janitor | cause { … }` → the body runs in a frame
       // whose principal is the service principal or the event's cause; the frame's principal is handed to the body as
       // `currentUser`.
-      const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;
+      const site =
+        st.origin?.kind === "source" ? `${home.name}:${st.origin.span.start}` : home.name;
       const principal =
         st.principal.kind === "service"
           ? `{ service: ${JSON.stringify(st.principal.name)} }`
