@@ -324,6 +324,7 @@ describe("a refusal in a tenant block", async () => {
   };
   const work = workOf(m.principalScope({ id: "ann", tenantId: "acme" }, "acme"));
   m.ambient.bindTenantStates(async () => "open");
+  m.bindCallerLookups({ stateOf: async () => "open" });
   const params = (run: Promise<unknown>): Promise<unknown> =>
     run.then(
       () => "ran",
