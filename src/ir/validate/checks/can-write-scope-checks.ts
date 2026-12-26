@@ -10,6 +10,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { EnrichedLoomModel, ExprIR } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { loweredAggregate } from "../../types/lowered.js";
 import { type Body, eachContextBody, entryName } from "../../util/bodies.js";
 import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -20,7 +21,9 @@ const awaits = (b: Body): boolean =>
 
 export function validateCanWriteScope(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
   for (const ctx of allContexts(loom)) {
-    const narrowed = new Set(ctx.aggregates.filter((a) => a.writeScopeFilter).map((a) => a.name));
+    const narrowed = new Set(
+      ctx.aggregates.filter((a) => loweredAggregate(a).writeScopeFilter).map((a) => a.name),
+    );
     if (narrowed.size === 0) continue;
     eachContextBody(ctx, { test: "a test's calls run the server's own answer" }, (b) => {
       const flagged = new Set<ExprIR>();

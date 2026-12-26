@@ -36,7 +36,7 @@ import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME, tsTableConst } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
-import { observerStep } from "./emit/observe.js";
+import { appendsMayRaise, observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { inviteGuardLines } from "./invite-guard.js";
@@ -471,22 +471,8 @@ function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: s
   const onUpdate = observesAt(agg, "update");
   if (!onCreate && !onUpdate) return { before: [], inTx: [] };
   const principal = `${T.userOf}(this.work.caller)`;
-  const create = observerStep(
-    agg,
-    "create",
-    "aggregate",
-    PERSISTED_NAME,
-    principal,
-    "pendingEvents",
-  );
-  const update = observerStep(
-    agg,
-    "update",
-    "aggregate",
-    PERSISTED_NAME,
-    principal,
-    "pendingEvents",
-  );
+  const create = observerStep(agg, "create", "aggregate", PERSISTED_NAME, principal);
+  const update = observerStep(agg, "update", "aggregate", PERSISTED_NAME, principal);
   const call =
     onCreate && onUpdate
       ? [`      if (persisted === null) ${create}`, `      else ${update}`]
@@ -495,7 +481,15 @@ function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: s
         : [`      if (persisted !== null) ${update}`];
   return {
     before: [`    const persisted = await this.findById(aggregate.id);`],
-    inTx: [...call, `      pendingEvents.push(...aggregate.pullEvents());`],
+    inTx: [
+      ...(appendsMayRaise(agg)
+        ? [
+            `      ${raiseLine(agg, rowTenantOf(agg), "pendingEvents.splice(0)", "aggregate.id as string")}`,
+          ]
+        : []),
+      ...call,
+      `      pendingEvents.push(...aggregate.pullEvents());`,
+    ],
   };
 }
 
@@ -528,13 +522,11 @@ function rootEntries(
 }
 
 /** The row an INSERT of `varExpr` writes. */
-export const insertedRow = (
+export function rootProjection(
   agg: EnrichedAggregateIR,
   varExpr: string,
   ctx: BoundedContextIR,
-): string => rootProjection(agg, varExpr, ctx);
-
-function rootProjection(agg: EnrichedAggregateIR, varExpr: string, ctx: BoundedContextIR): string {
+): string {
   return projectionObject(varExpr, rootEntries(agg, varExpr, ctx));
 }
 

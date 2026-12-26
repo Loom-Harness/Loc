@@ -12,11 +12,11 @@ import type {
   AggregateIR,
   BoundedContextIR,
   DeclaredSystemIR,
-  EnrichedAggregateIR,
   SystemIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../types/loom-ir.js";
+import { loweredAggregate } from "../../types/lowered.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import { TENANCY_SELF_SCOPE_ORIGIN, TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -84,7 +84,7 @@ export function validateContextFilterSupport(sys: DeclaredSystemIR, diags: LoomD
       const ctx = ctxByName.get(ctxName);
       if (!ctx) continue;
       for (const agg of ctx.aggregates) {
-        const filters = (agg as EnrichedAggregateIR).contextFilters ?? [];
+        const filters = loweredAggregate(agg).contextFilters;
         if (!filters.some((p) => exprUsesCurrentUser(p))) continue;
         diags.push({
           severity: "error",
@@ -247,7 +247,7 @@ export function validateFilterBypassSupport(
     const { agg, ctxName: aggCtxName } = bypassTarget(read, ctx);
     const caps = new Set(agg?.capabilities ?? []);
     const filterOrigins = new Set(
-      (agg?.contextFilterOrigins ?? []).filter((o): o is string => o != null),
+      (agg ? loweredAggregate(agg).contextFilterOrigins : []).filter((o): o is string => o != null),
     );
     // Per named capability: must be implemented AND contribute a filter.
     //    `ignoring *` skips both checks (it's keyed on nothing specific).
@@ -320,9 +320,7 @@ export function validateFilterBypassSupport(
  *  on an untenanted aggregate). */
 function droppedTenancyFilters(read: BypassRead, agg: AggregateIR | undefined): string[] {
   const origins = new Set(
-    ((agg as EnrichedAggregateIR | undefined)?.contextFilterOrigins ?? []).filter(
-      (o): o is string => o != null,
-    ),
+    (agg ? loweredAggregate(agg).contextFilterOrigins : []).filter((o): o is string => o != null),
   );
   const dropped: string[] = [];
   const named = (read.bypassCaps ?? []).includes(TENANT_OWNED_CAPABILITY);

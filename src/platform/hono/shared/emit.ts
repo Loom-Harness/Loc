@@ -168,6 +168,7 @@ import {
   routesApiOf,
   schedulerFile,
 } from "../../../generator/typescript/layout.js";
+import { portRowTypes } from "../../../generator/typescript/marked-rows.js";
 import {
   renderStoredNumbers,
   storedNumberFunctions,
@@ -1568,7 +1569,7 @@ export function generateTypeScriptForContexts(
       fields: payload?.fields ?? [],
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
-      ...(returnType ? { resultTs: structuralResultTs(returnType, answerRecords(ctx)) } : {}),
+      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx, answerRecords(ctx)) } : {}),
       ...resultRevival(returnType, answerContexts),
     });
   };
@@ -1584,7 +1585,6 @@ export function generateTypeScriptForContexts(
       ctx,
       dispatch: buildContextDispatchFile(
         ctx,
-        contexts,
         usingMikro,
         hatchHost,
         databaseOfContext(ctx.name),
@@ -1623,7 +1623,7 @@ export function generateTypeScriptForContexts(
       ...databaseOfRecord(start.context),
       ...(answer.kind === "result"
         ? {
-            resultTs: structuralResultTs(answer.type, answerRecords(ctx)),
+            resultTs: structuralResultTs(answer.type, ctx, answerRecords(ctx)),
             ...resultRevival(answer.type, answerContexts),
           }
         : answer.kind === "instance-id"
@@ -2175,7 +2175,7 @@ export function generateTypeScriptForContexts(
     // No-op (byte-identical) for a context with none.
     emitExternHandlerImpls(ctx, out, hatchHost);
     // What the context's read observers write for a served row.
-    const recorder = renderReadRecorder(ctx, authRequired, databaseOfContext(ctx.name));
+    const recorder = renderReadRecorder(ctx, authRequired);
     if (recorder) out.set(contextFiles(ctx.name).readRecorder, recorder);
     // The serializers of the records the context's handlers answer.
     const recordWires = contextRecordWires(ctx, callerTenant);
@@ -2376,7 +2376,10 @@ export function generateTypeScriptForContexts(
       }
       // Derive this aggregate's repository PORT from the concrete just emitted
       // (audit S7) — pooled into `domain/repository-ports.ts` below.
-      portSpecs.push({ aggName: agg.name, members: portMembersFromSource(repoContent) });
+      portSpecs.push({
+        aggName: agg.name,
+        members: portMembersFromSource(repoContent, portRowTypes(agg, ctx)),
+      });
       // Routes file — dispatched through the deployable's resolved style
       // adapter (the layered StyleAdapter by default; size-1 menu, so the
       // same object).

@@ -37,7 +37,7 @@ import {
   pagedReturnType,
   serializeField,
 } from "../repository-document-builder.js";
-import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
+import { implementedPorts, repoPortImportSlot } from "../repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { bindCaller, streamFindRows, streamRowFilter } from "../stream-row-filter.js";
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
@@ -178,7 +178,7 @@ export function renderMikroEventSourcedRepository(
   const readsStream = eventStreamReadAggregates(ctx).has(agg.name);
   const streamMasked = readsStream && eventStreamMasked(streamEvents);
   const body = lines(
-    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     ...mikroWorkMembers(database),
     "",
     `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)} | null> {`,

@@ -45,6 +45,7 @@ import type {
   PolicyReadLevelIR,
   SystemIR,
 } from "../../types/loom-ir.js";
+import { loweredAggregate } from "../../types/lowered.js";
 import { principalMembership, principalTerm } from "../../util/principal-term.js";
 import { OWN_CREATOR_FIELD } from "../../util/row-scope.js";
 import {
@@ -147,7 +148,10 @@ function checkRowRules(
       );
       continue;
     }
-    if (!hasTenantOwned(agg) && !agg.contextFilterOrigins.includes(TENANCY_SELF_SCOPE_ORIGIN)) {
+    if (
+      !hasTenantOwned(agg) &&
+      !loweredAggregate(agg).contextFilterOrigins.includes(TENANCY_SELF_SCOPE_ORIGIN)
+    ) {
       push(
         diags,
         ctx,
@@ -437,8 +441,8 @@ function checkScopeCycles(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void 
   for (const agg of ctx.aggregates) {
     const out = new Set<string>();
     for (const f of [
-      ...(agg.contextFilters ?? []),
-      ...(agg.writeScopeFilter ? [agg.writeScopeFilter] : []),
+      ...loweredAggregate(agg).contextFilters,
+      ...(loweredAggregate(agg).writeScopeFilter ? [loweredAggregate(agg).writeScopeFilter] : []),
     ]) {
       walkExprDeep(f, (x) => {
         if (x.kind === "exists") out.add(x.aggregate);

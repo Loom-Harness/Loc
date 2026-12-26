@@ -69,7 +69,7 @@ import {
   routesModule,
 } from "../layout.js";
 import { openRepository } from "../open-repository.js";
-import { recordsFoldedRows, recordsRow } from "../read-record.js";
+import { recordsFoldedRows, recordsHistory, recordsRow, requestWork } from "../read-record.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
@@ -546,7 +546,8 @@ export function renderHttpIndex(
       existsReadAggregates(a).length > 0 ||
       isChangeAudited(a);
     const repoArg = `${openRepository(`${a.name}Repository`, "db", "events")}`;
-    const args = needsTx ? `${repoArg}, db, events` : repoArg;
+    const recorded = hosted.some((c) => c.aggregates.includes(a) && recordsHistory(a, c));
+    const args = `${repoArg}${needsTx ? ", db, events" : ""}${recorded ? `, ${requestWork()}` : ""}`;
     return `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${lowerFirst(a.name)}Routes(${args}));`;
   });
   // Extern operations (extern (b)) re-home to aggregate-owned hooks
@@ -629,7 +630,7 @@ export function renderHttpIndex(
     ? `  app.route("${API_BASE_PATH}/workflows", ${T.workflowsRoutes}(db, events));`
     : null;
   const projectionMount = hasProjections
-    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}(db${hosted.some(recordsFoldedRows) ? ", events" : ""}));`
+    ? `  app.route("${API_BASE_PATH}/projections", ${T.projectionsRoutes}(db${hosted.some(recordsFoldedRows) ? `, ${requestWork()}` : ""}));`
     : null;
   // Query-time projection router — a second sub-app mounted at the same
   // `/projections` prefix (Hono merges routers by prefix); reads through the

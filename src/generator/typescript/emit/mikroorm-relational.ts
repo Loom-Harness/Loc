@@ -43,7 +43,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
 import { mikroInviteGuardLines } from "../invite-guard.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
-import { markedWrites, saveOpening, storedRowType } from "../marked-rows.js";
+import { insertAllMember, markedWrites, saveOpening, storedRowType } from "../marked-rows.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import {
@@ -58,7 +58,7 @@ import { deserializeField } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
 import { hydrateEntityExpr } from "../repository-find-hydrate.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
-import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
+import { implementedPorts, repoPortImportSlot } from "../repository-port-builder.js";
 import {
   projectFieldEntries,
   projectionObject,
@@ -753,12 +753,14 @@ export function renderMikroRepository(
   // same shared entries the drizzle root projection uses.  Empty for a plain
   // aggregate → byte-identical mikro output.
   const provEntries = provColumnEntries(agg.fields, "aggregate");
-  const saveProjection = projectionObject("aggregate", [
-    { fieldName: "id", expr: "aggregate.id as string" },
-    ...kindProjection,
-    ...scalarFields.flatMap((f) => projectFieldEntries(f, "aggregate", ctx)),
-    ...provEntries,
-  ]);
+  const projectionOf = (instance: string): string =>
+    projectionObject(instance, [
+      { fieldName: "id", expr: `${instance}.id as string` },
+      ...kindProjection,
+      ...scalarFields.flatMap((f) => projectFieldEntries(f, instance, ctx)),
+      ...provColumnEntries(agg.fields, instance),
+    ]);
+  const saveProjection = projectionOf("aggregate");
 
   // Persist-time audit stamping (node-persist-time-auditing): on an audited
   // aggregate the upsert payload is wrapped in `stampInsert(...)` so the audit
@@ -1128,7 +1130,7 @@ export function renderMikroRepository(
   ];
 
   const body = lines(
-    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     ...mikroWorkMembers(database),
     "",
     `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)} | null> {`,
@@ -1162,6 +1164,12 @@ export function renderMikroRepository(
     deleteMethod || null,
     "",
     markedWrites(agg, ctx),
+    ...insertAllMember(
+      agg,
+      ctx,
+      `this.#query((em) => em.insertMany(${row}, ROWS))`,
+      projectionOf("entry"),
+    ),
     ...findMethods.flatMap((m) => ["", m]),
     ...retrievalMethods.flatMap((m) => ["", m]),
     "",

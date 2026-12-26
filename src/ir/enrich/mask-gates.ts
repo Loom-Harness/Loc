@@ -42,6 +42,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import { fieldMask } from "../util/mask-of.js";
 import { TENANT_OWNED_CAPABILITY } from "../util/tenant-stance.js";
 import {
@@ -81,8 +82,8 @@ interface BypassStance {
 function carriedFilters(agg: AggregateIR, stance: BypassStance | undefined): ExprIR[] {
   // The caller's reach is what no `ignoring` drops (`rowScopeSplit`).
   const reach = agg.rowScopeSplit?.read?.reach;
-  const kept = (agg.contextFilters ?? []).filter(
-    (_, i) => !ignoringDrops(agg.contextFilterOrigins?.[i], stance),
+  const kept = loweredAggregate(agg).contextFilters.filter(
+    (_, i) => !ignoringDrops(loweredAggregate(agg).contextFilterOrigins[i], stance),
   );
   return reach && ignoringDrops(TENANT_OWNED_CAPABILITY, stance) ? [...kept, reach] : kept;
 }

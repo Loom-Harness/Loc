@@ -20,6 +20,7 @@ import {
   servedArg,
   servedParam,
   servedStateLines,
+  workParam,
 } from "../../../generator/typescript/read-record.js";
 import type { TsRenderContext } from "../../../generator/typescript/render-expr.js";
 import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
@@ -781,7 +782,7 @@ function emitProjectionRoutes(
   const anyGate = projections.some((p) => ladderPredicates(projectionLadder(p)).length > 0);
   const out = [
     ...projections.flatMap((p) => emitProjectionReaders(p, operatingScope, paged.has(p.name), ctx)),
-    `export function projectionsRoutes(db: ${TT.Db}${projections.some((p) => recordsProjection(p, ctx)) ? `, events: ${TT.DomainEventDispatcher}` : ""}): ${TS.OpenAPIHono} {`,
+    `export function projectionsRoutes(db: ${TT.Db}${projections.some((p) => recordsProjection(p, ctx)) ? workParam() : ""}): ${TS.OpenAPIHono} {`,
     `  const app = new ${TS.OpenAPIHono}();`,
     "",
   ];
@@ -827,7 +828,7 @@ function emitProjectionRoutes(
       ? `rows.map((row) => ${projectionWireName(p)}(row${servedArg}))`
       : `rows.map(${projectionWireName(p)})`;
     out.push(
-      `      return ${answer}(__c, ${recordedAnswer(`${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(${rows})`, p.name, "request")}, 200);`,
+      `      return ${answer}(__c, ${recordedAnswer(`${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(${rows})`, p.name, "handed")}, 200);`,
     );
     out.push(`    },`);
     out.push(`  );`);
@@ -858,7 +859,7 @@ function emitProjectionRoutes(
     // by-id read.
     out.push(`      if (!row) ${tsNotFoundThrow(T, "key")}`);
     const one = `${projectionWireName(p)}(row${recorded ? servedArg : ""})`;
-    out.push(`      return ${answer}(__c, ${recordedAnswer(one, p.name, "request")}, 200);`);
+    out.push(`      return ${answer}(__c, ${recordedAnswer(one, p.name, "handed")}, 200);`);
     out.push(`    },`);
     out.push(`  );`);
     if (!servesDerivedRoute(ctx, "get", `${base}/{key}`)) out.splice(byKeyAt);

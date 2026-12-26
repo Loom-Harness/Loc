@@ -144,7 +144,39 @@ export interface TsRenderContext {
   /** Text a resource client's helper renders as, `resource` absent for a typed
    *  call of another deployable's api (one client module holds them all). */
   clientHelper?: (helper: string, resource: string | undefined) => string;
+  /** The aggregates whose rows the code holds read-only (`ReadOnlyRow`).  A list of
+   *  such a row is copied where it is read as a value: whoever takes it is typed for a
+   *  list of its own, and would otherwise share the row's. */
+  readOnlyRows?: ReadonlySet<string>;
+  /** `thisName` is such a row. */
+  readOnlyThis?: boolean;
 }
+
+/** The aggregates of a context, for {@link TsRenderContext.readOnlyRows}. */
+export const rowsOf = (ctx: {
+  readonly aggregates: readonly { readonly name: string }[];
+}): ReadonlySet<string> => new Set(ctx.aggregates.map((a) => a.name));
+
+/** Whether `e` reads a list off a row held read-only. */
+function readsHeldList(e: ExprIR, ctx: TsRenderContext): boolean {
+  if (e.kind === "member")
+    return (
+      e.memberType.kind === "array" &&
+      e.receiverType.kind === "entity" &&
+      ctx.readOnlyRows?.has(e.receiverType.name) === true
+    );
+  return (
+    e.kind === "ref" &&
+    ctx.readOnlyThis === true &&
+    (e.refKind === "this-prop" || e.refKind === "this-derived") &&
+    e.type?.kind === "array"
+  );
+}
+const copied = (text: string, e: ExprIR, ctx: TsRenderContext): string =>
+  readsHeldList(e, ctx) ? `[...${text}]` : text;
+/** The receiver of a read or a collection operation: nothing takes the list there. */
+const uncopied = (text: string, receiver: ExprIR, ctx: TsRenderContext): string =>
+  readsHeldList(receiver, ctx) ? text.slice("[...".length, -1) : text;
 
 const typeName = (ctx: TsRenderContext, type: string): string => ctx.typeName?.(type) ?? type;
 
@@ -161,9 +193,10 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   escapeStringLiteral: (value) => JSON.stringify(value),
   literal: renderLiteral,
   id: (ctx) => (ctx.thisName === "this" ? "this._id" : `${ctx.thisName}.id`),
-  ref: renderRef,
-  member: renderMember,
-  methodCall: renderMethodCall,
+  ref: (e, ctx) => copied(renderRef(e, ctx), e, ctx),
+  member: (recv, e, ctx) => copied(renderMember(uncopied(recv, e.receiver, ctx), e), e, ctx),
+  methodCall: (recv, args, e, ctx) =>
+    renderMethodCall(uncopied(recv, e.receiver, ctx), args, e, ctx),
   call: renderCall,
   domainServiceCall(args, serviceRef) {
     // `Pricing.quote(cart, customer)` — the generated TS service module is an

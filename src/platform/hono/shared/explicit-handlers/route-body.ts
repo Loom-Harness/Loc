@@ -6,7 +6,6 @@ import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../../generator/_workflow/stmt-target.js";
 import { authModule } from "../../../../generator/typescript/layout.js";
-import { openRepository, repositoryRef } from "../../../../generator/typescript/open-repository.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { branchAnswer } from "../../../../ir/plan/branch-answer.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
@@ -31,6 +30,7 @@ import { workflowEmits } from "../../../../ir/util/walk.js";
 import { writeScopeContext } from "../../../../ir/util/write-scope-guards.js";
 import { FIND_ABSENT_DETAIL } from "../../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../../util/row-version.js";
+import { bodyActs } from "../body-acts.js";
 import {
   answerEmptyLine,
   answered,
@@ -207,18 +207,31 @@ export function routeBody(at: {
   const hasEmit = workflowEmits(h.statements).length > 0;
   if (hasEmit) head.push(`    const workflowEvents: ${TT.Events}.DomainEvent[] = [];`);
   const dispatchEmits = hasEmit ? [dispatchWorkflowEvents("    ", routeCrossOrg.size > 0)] : [];
-  for (const r of repos) {
-    out.push(
-      `    const ${handleOf(r.repoName)} = ${openRepository(repositoryRef(r.aggName), handle, dispatcher)};`,
-    );
-  }
   // Load → mutate → save body, rendered through the shared Hono workflow stmt
   // target (handlers carry no `this` state, so the default `thisName` is inert).
   const readScope = readScopeOf(ctx, handleOf);
-  const announcer = handlerAnnouncer(ctx, h.statements, h.savesAtExit, {
-    handle,
+  const versionLines = (pad: string): string[] =>
+    cc
+      ? concurrencyLines(cc, {
+          loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
+          id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
+          viaDispatch: !!dispatchesRecord,
+          sendsETag: !!routeCc,
+          pad,
+        })
+      : [];
+  const acts = bodyActs({
+    ctx,
+    statements: h.statements,
+    saves: h.savesAtExit,
+    params: h.params,
+    handle: handle,
+    events: dispatcher,
     handleOf,
+    ...(cc ? { versionCheck: { loadIndex: cc.loadIndex, lines: versionLines } } : {}),
   });
+  out.push(...acts.open(repos, "    "));
+  const announcer = handlerAnnouncer(ctx, h.statements, { handle: handle, handleOf, acts });
   const answer = branchAnswer(h.statements, h.returnValue);
   const carried = carriedLetLines(answer, ctx, "    ");
   out.push(...carried.head);
@@ -247,6 +260,8 @@ export function routeBody(at: {
           handleOf,
           undefined,
           answer,
+          undefined,
+          acts,
         ),
       ),
     ),
@@ -258,17 +273,7 @@ export function routeBody(at: {
   chunks.forEach((chunk, i) => {
     if (i < counted.gates) return;
     out.push(...chunk);
-    if (cc && i === cc.loadIndex) {
-      out.push(
-        ...concurrencyLines(cc, {
-          loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
-          id: renderExprWithParams(cc.idArg, paramExprs, "this", readScope),
-          viaDispatch: !!dispatchesRecord,
-          sendsETag: !!routeCc,
-          pad: "    ",
-        }),
-      );
-    }
+    if (i === cc?.loadIndex && !acts.checksVersionInAct) out.push(...versionLines("    "));
   });
   out.push(...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit), "    "));
   out.push(...carried.tail);
