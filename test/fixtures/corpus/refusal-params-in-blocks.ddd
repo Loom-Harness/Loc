@@ -20,6 +20,10 @@ system RefusalParamsInBlocks {
         name: string
       }
       policy { write Org requires currentUser.role == hr }
+      // The tenants the callers and the blocks name.
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+      }
     }
     context Shop has handlers, multitenancy {
       aggregate Product is optimisticallyConcurrent has crud {
@@ -90,19 +94,19 @@ system RefusalParamsInBlocks {
   }
 
   test e2e "a rule broken in a with block answers what the caller of the request may see" against d {
-    as { id: "hanna", tenantId: "acme", role: "hr" }
+    as { id: "hanna", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "hr" }
     let p = ShopApi.createProduct(name: "Lamp", price: 900, cost: 412)
     expect(ShopApi.asPayroll(product: p.id, to: 1)).toThrow(422)
-    expect(ShopApi.there(product: p.id, org: "acme", to: 1)).toThrow(422)
-    expect(ShopApi.thereAsPayroll(product: p.id, org: "acme", to: 1)).toThrow(422)
-    expect(ShopApi.asPayrollThere(product: p.id, org: "acme", to: 1)).toThrow(422)
+    expect(ShopApi.there(product: p.id, org: "00000000-0000-4000-8000-0000000000a1", to: 1)).toThrow(422)
+    expect(ShopApi.thereAsPayroll(product: p.id, org: "00000000-0000-4000-8000-0000000000a1", to: 1)).toThrow(422)
+    expect(ShopApi.asPayrollThere(product: p.id, org: "00000000-0000-4000-8000-0000000000a1", to: 1)).toThrow(422)
 
-    as { id: "cleo", tenantId: "acme", role: "clerk" }
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(ShopApi.getProductById(id: p.id).cost).toBe(null)
     expect(ShopApi.asPayroll(product: p.id, to: 1)).toThrow(422)
-    expect(ShopApi.there(product: p.id, org: "acme", to: 1)).toThrow(422)
-    expect(ShopApi.thereAsPayroll(product: p.id, org: "acme", to: 1)).toThrow(422)
-    expect(ShopApi.asPayrollThere(product: p.id, org: "acme", to: 1)).toThrow(422)
+    expect(ShopApi.there(product: p.id, org: "00000000-0000-4000-8000-0000000000a1", to: 1)).toThrow(422)
+    expect(ShopApi.thereAsPayroll(product: p.id, org: "00000000-0000-4000-8000-0000000000a1", to: 1)).toThrow(422)
+    expect(ShopApi.asPayrollThere(product: p.id, org: "00000000-0000-4000-8000-0000000000a1", to: 1)).toThrow(422)
 
     // The block still does its work.
     expect(ShopApi.asPayroll(product: p.id, to: 950)).toBe(1)
