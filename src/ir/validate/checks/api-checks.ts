@@ -8,7 +8,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { descriptorFor, } from "../../../platform/metadata.js";
+import { descriptorFor } from "../../../platform/metadata.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
 import { lowerFirst } from "../../../util/naming.js";

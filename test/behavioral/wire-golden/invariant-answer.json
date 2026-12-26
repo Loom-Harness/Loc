@@ -285,6 +285,24 @@
     {
       "seq": 18,
       "method": "GET",
+      "path": "/api/projections/spends",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "cart": "<uuid>",
+            "times": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
       "path": "/api/carts/{id}",
       "status": 200,
       "body": {
@@ -303,7 +321,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "GET",
       "path": "/api/carts",
       "status": 200,
@@ -331,14 +349,14 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 21,
       "method": "DELETE",
       "path": "/api/carts/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 21,
+      "seq": 22,
       "method": "PATCH",
       "path": "/api/carts",
       "status": 405,
@@ -352,7 +370,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 23,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -366,7 +384,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 24,
       "method": "POST",
       "path": "/api/carts",
       "status": 400,
@@ -380,7 +398,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 25,
       "method": "GET",
       "path": "/api/projections/spends/{id}",
       "status": 404,
@@ -394,7 +412,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 26,
       "method": "POST",
       "path": "/api/carts/{id}/update",
       "status": 404,

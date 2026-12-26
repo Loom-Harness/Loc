@@ -288,7 +288,7 @@ export async function judgeWorkflowOpensResult(page, origin) {
 }
 
 /** A refused form-less submit shows a toast and leaves the page as it was.
- *  `Lock.bump` breaks its invariant on the second run (422) and a held lock
+ *  `Lock.bump` refuses its second run (422) and a held lock
  *  refuses its delete (403): after each, the `refusal-toast` shows a message,
  *  the page is still the lock's desk, no crash banner shows, and the lock is
  *  unchanged on the server. */
