@@ -173,6 +173,20 @@
       "seq": 13,
       "method": "GET",
       "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
@@ -180,7 +194,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 15,
       "method": "POST",
       "path": "/api/accounts",
       "status": 201,
@@ -189,31 +203,16 @@
       }
     },
     {
-      "seq": 15,
-      "method": "GET",
-      "path": "/api/accounts/{id}",
-      "status": 200,
-      "body": {
-        "balance": 1,
-        "id": "<volatile:key>",
-        "rowVersion": 1,
-        "tenantId": "<volatile:key>"
-      }
-    },
-    {
       "seq": 16,
       "method": "GET",
       "path": "/api/accounts/{id}",
-      "status": 404,
+      "status": 401,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Account {id} not found",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/accounts/{id}",
         "instance": "/api/accounts/{id}",
-        "params": {
-          "type": "Ledger.Account"
-        },
-        "status": 404,
-        "title": "Not Found",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
@@ -231,6 +230,35 @@
     },
     {
       "seq": 18,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}",
+        "params": {
+          "type": "Ledger.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "balance": 1,
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 20,
       "method": "POST",
       "path": "/api/accounts",
       "status": 201,
@@ -239,14 +267,28 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/accounts/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/accounts/{id}/update",
+        "instance": "/api/accounts/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
       "method": "POST",
       "path": "/api/accounts/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 20,
+      "seq": 23,
       "method": "POST",
       "path": "/api/accounts/{id}/update",
       "status": 404,
@@ -263,14 +305,14 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 24,
       "method": "POST",
       "path": "/api/accounts/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 22,
+      "seq": 25,
       "method": "POST",
       "path": "/api/accounts",
       "status": 201,
@@ -279,7 +321,21 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 26,
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/accounts/{id}",
+        "instance": "/api/accounts/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
       "method": "DELETE",
       "path": "/api/accounts/{id}",
       "status": 404,
@@ -296,7 +352,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 28,
       "method": "DELETE",
       "path": "/api/accounts/{id}",
       "status": 204,

@@ -1841,27 +1841,26 @@
       "seq": 28,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "permissions": []
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 29,
-      "method": "POST",
-      "path": "/api/orders/{id}/bump",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/bump",
-        "params": {
-          "type": "Orders.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage"
+        ]
       }
     },
     {
@@ -1901,6 +1900,23 @@
     {
       "seq": 32,
       "method": "POST",
+      "path": "/api/orders/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/bump",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
       "path": "/api/orders",
       "status": 201,
       "body": {
@@ -1908,7 +1924,21 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/audit/trail",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/audit/trail",
+        "instance": "/api/audit/trail",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
       "method": "GET",
       "path": "/api/audit/trail",
       "status": 403,
@@ -1922,7 +1952,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 36,
       "method": "GET",
       "path": "/api/audit/trail",
       "status": 200,
@@ -2396,7 +2426,21 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/audit/disclosures?row=probe",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/audit/disclosures",
+        "instance": "/api/audit/disclosures",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
       "method": "GET",
       "path": "/api/audit/disclosures?row=probe",
       "status": 403,
@@ -2410,7 +2454,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 39,
       "method": "GET",
       "path": "/api/audit/disclosures?row=probe",
       "status": 200,
@@ -2423,7 +2467,21 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/orders/disclosures?row=probe",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/orders/disclosures",
+        "instance": "/api/orders/disclosures",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
       "method": "GET",
       "path": "/api/orders/disclosures?row=probe",
       "status": 403,
@@ -2437,7 +2495,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 42,
       "method": "GET",
       "path": "/api/orders/disclosures?row=probe",
       "status": 200,
@@ -2450,7 +2508,21 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/audit_entries/orders",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/audit_entries/orders",
+        "instance": "/api/audit_entries/orders",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
       "method": "GET",
       "path": "/api/audit_entries/orders",
       "status": 403,
@@ -2464,7 +2536,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 45,
       "method": "GET",
       "path": "/api/audit_entries/orders",
       "status": 200,
@@ -2938,7 +3010,21 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/audit_entries/orders/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/audit_entries/orders/{id}",
+        "instance": "/api/audit_entries/orders/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
       "method": "GET",
       "path": "/api/audit_entries/orders/{id}",
       "status": 403,
@@ -2952,7 +3038,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 48,
       "method": "GET",
       "path": "/api/audit_entries/orders/{id}",
       "status": 404,
@@ -2969,7 +3055,21 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/orders/{id}/history",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/orders/{id}/history",
+        "instance": "/api/orders/{id}/history",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 403,
@@ -2983,7 +3083,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 51,
       "method": "GET",
       "path": "/api/orders/{id}/history",
       "status": 200,

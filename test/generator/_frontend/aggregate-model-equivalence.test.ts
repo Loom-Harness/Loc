@@ -27,6 +27,7 @@ import { buildFrontendHost } from "../../../src/ir/contract/host.js";
 import type { AggregateIR, BoundedContextIR, TypeIR } from "../../../src/ir/types/loom-ir.js";
 import { frozenContractOperations } from "../../../src/ir/util/derived-operations.js";
 import { findValueObjectInScope } from "../../../src/ir/util/reachable-types.js";
+import { servedPerContext } from "../../../src/util/builtin-aggregates.js";
 import { expectReach } from "../../_helpers/census-reach.js";
 import { frontendAggregateOf } from "../../_helpers/enriched-frontend-builders.js";
 import { CONTRACT_FRAMEWORKS, trackedFrontendModels } from "../../_helpers/frontend-models.js";
@@ -111,6 +112,8 @@ async function cells(): Promise<Cell[]> {
           // The aggregates a frontend emits an api module for: every concrete
           // one, and a polymorphic read home (`ownTable`).
           for (const agg of ctx.aggregates) {
+            // Its module holds the response record alone, built from no model.
+            if (servedPerContext(agg)) continue;
             if (agg.isAbstract && agg.inheritanceUsing !== "ownTable") continue;
             out.push({
               file,

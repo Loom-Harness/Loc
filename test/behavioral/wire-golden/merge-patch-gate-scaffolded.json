@@ -304,14 +304,28 @@
       "seq": 24,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 25,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 26,
       "method": "POST",
       "path": "/api/budgets/{id}/update",
       "status": 404,
@@ -328,7 +342,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 27,
       "method": "POST",
       "path": "/api/vaults",
       "status": 201,
@@ -337,7 +351,21 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/vaults/{id}/update",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/vaults/{id}/update",
+        "instance": "/api/vaults/{id}/update",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
       "method": "POST",
       "path": "/api/vaults/{id}/update",
       "status": 403,
@@ -351,7 +379,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 30,
       "method": "POST",
       "path": "/api/vaults/{id}/update",
       "status": 403,

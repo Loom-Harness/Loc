@@ -15,6 +15,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "../migrations.md#a-new-folded-projection-states-its-initial-fill--loommigration-projection-fill",
   "loom.projection-read-placement": "13-workflows.md#body-vocabulary",
   "loom.projection-read-unpaged": "13-workflows.md#body-vocabulary",
+  "loom.projection-param-type": "10-repositories-and-queries.md#projection--the-read-model",
   "loom.projection-read-shape": "13-workflows.md#body-vocabulary",
   // --- src/language/validators/_shared.ts (M-T9.56 drain) -----------------
   "loom.paged-envelope-unknown-member": "04-type-system.md#paged",

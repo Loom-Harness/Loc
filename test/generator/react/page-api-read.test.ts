@@ -19,7 +19,7 @@ system Shop {
   resource orderState { for: Sales, kind: state, use: primary }
   deployable svc { platform: node, contexts: [Sales], dataSources: [orderState], serves: [SalesApi], port: 3000 }
   ui Web {
-    page P {
+    page P${route.includes("/:id") ? "(id: Order id)" : ""} {
       route: "${route}"
       ${use}
       body: QueryView { of: ${of}, data: rows => Text { "x" } }
@@ -75,7 +75,7 @@ const WRITE = (subject: string, route = "/orders/:id", state = "") =>
     storage primarySql { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primarySql }
     ui Web {
-      page OrderDetail {
+      page OrderDetail${route.includes("/:id") ? "(id: Order id)" : ""} {
         route: "${route}"
         state { message: string = ""${state} }
         action submit() {
@@ -129,7 +129,7 @@ system Shop {
   resource orderState { for: Sales, kind: state, use: primary }
   deployable svc { platform: node, contexts: [Sales], dataSources: [orderState], serves: [SalesApi], port: 3000 }
   ui Web {
-    page P {
+    page P(id: Order id) {
       route: "/p/:id"
       ${use}
       body: Text { ${text} }

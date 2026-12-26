@@ -296,8 +296,8 @@ what changed, when, and by whom. The scaffolded Detail page shows its History se
 this way, 20 entries at a time, and leaves the section out for a caller the read refuses:
 
 ```ddd
-page OrderHistory {
-  route: "/orders/{id}/history"
+page OrderHistory(id: Order id) {
+  route: "/orders/:id/history"
   state { entries: string[] }
   body: Stack {
     Timeline { of: entries }
