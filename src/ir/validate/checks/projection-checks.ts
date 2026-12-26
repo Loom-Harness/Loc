@@ -478,6 +478,17 @@ function validateQueryComprehension(
     });
   }
   if (grouped) validateGroupBy(ctx, proj, diags);
+  else if (selects.length > 0 && aggregating.length === selects.length && q.joins.length > 0) {
+    diags.push({
+      severity: "error",
+      code: "loom.projection-groupby-join-invalid",
+      message: diagMessage("loom.projection-groupby-join-invalid#whole-table", {
+        name: proj.name,
+      }),
+      source: `${ctx.name}/${proj.name}`,
+      origin: proj.origin,
+    });
+  }
   // A `select` fills a declared row field: its target must be one of them.  A
   // projection that declares none is a select-only row, whose fields ARE the
   // select targets.

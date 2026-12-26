@@ -971,7 +971,7 @@ Every backend does the same through its own serializer — .NET `domain.Select(d
 
 ### Whole-table aggregation — the singleton
 
-A `select` made only of aggregations (`count()` / `sum(col)` / `avg(col)` / `min(col)` / `max(col)`) is a **whole-table aggregation**: one SQL query, no rows rehydrated, and the read returns **one object** rather than a list. Aggregation arguments must be bare source columns (`sum(o.total)`, never `sum(o.total + o.tax)` — `loom.projection-aggregate-arg-not-columnar`).  `count` takes no argument — it counts rows, never a column's values — and the others take exactly one column; any other argument count is `loom.projection-aggregate-arity` (to count only the rows where a condition holds, narrow them with a `where` in a projection of their own).
+A `select` made only of aggregations (`count()` / `sum(col)` / `avg(col)` / `min(col)` / `max(col)`) is a **whole-table aggregation**: one SQL query, no rows rehydrated, and the read returns **one object** rather than a list. Aggregation arguments must be bare source columns (`sum(o.total)`, never `sum(o.total + o.tax)` — `loom.projection-aggregate-arg-not-columnar`).  `count` takes no argument — it counts rows, never a column's values — and the others take exactly one column; any other argument count is `loom.projection-aggregate-arity` (to count only the rows where a condition holds, narrow them with a `where` in a projection of their own).  A `join` does not compose with it: the joined rows are loaded by id after the query (`loom.projection-groupby-join-invalid`).
 
 ```ddd
 projection OrderVolume {

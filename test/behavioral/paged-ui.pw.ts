@@ -115,3 +115,37 @@ test("a column header sorts on the SERVER, by field and by direction", async ({ 
   await expect(nameAt(page, 0)).toHaveText("w0000");
   await expect(rankAt(page, 0)).toHaveText(String(TOTAL - 1));
 });
+
+test("a paged handler's rows page beside its own parameter", async ({ page }) => {
+  await page.goto("/ranked");
+  // Ranks 950..999 pass the handler's `least: 950`: 50 rows, three pages.
+  await expect(rows(page)).toHaveCount(PAGE_SIZE);
+  await expect(pager(page)).toContainText("Page 1 of 3");
+  const seen = new Set(await rows(page).locator("td:first-child").allTextContents());
+  const next = page.getByRole("button", { name: "Next" });
+  for (const [i, count] of [
+    [2, PAGE_SIZE],
+    [3, 10],
+  ] as const) {
+    await next.click();
+    await expect(pager(page)).toContainText(`Page ${i} of 3`);
+    await expect(rows(page)).toHaveCount(count);
+    for (const n of await rows(page).locator("td:first-child").allTextContents()) seen.add(n);
+  }
+  expect(seen.size).toBe(50);
+  await expect(next).toBeDisabled();
+});
+
+test("a built-in enum value compares, and a badge takes any color", async ({ page }) => {
+  await page.goto("/ranked");
+  await expect(rows(page)).toHaveCount(PAGE_SIZE);
+  // The seed alternates currencies, so either word alone would be a constant.
+  await expect(rows(page).getByText("euro").first()).toBeVisible();
+  await expect(rows(page).getByText("other").first()).toBeVisible();
+  const [green, plain] = await Promise.all(
+    ["badge-green", "badge-mauve"].map((id) =>
+      page.getByTestId(id).evaluate((e) => getComputedStyle(e).backgroundColor),
+    ),
+  );
+  expect(green).not.toBe(plain);
+});

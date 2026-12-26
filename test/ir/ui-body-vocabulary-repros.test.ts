@@ -148,3 +148,26 @@ describe("frontend-body register repros — each is refused at `ddd parse`", () 
     expect(app).toContain('actionToast (string ("hi"))');
   });
 });
+
+describe("a ui reads a record as the api answers it", () => {
+  const HIDDEN =
+    "aggregate Vault has crud { name: string  code: string internal  pin: string secret }";
+  const read = (field: string) =>
+    onePage(
+      "react",
+      "body: Stack { }",
+      HIDDEN,
+      `component Door(v: Vault) { body: Text { v.${field} } }`,
+    );
+
+  it.each(["code", "pin"])("refuses '%s', which no response carries", async (field) => {
+    const errors = (await validate(read(field))).diagnostics.filter((d) => d.severity === "error");
+    expect(errors.map((d) => d.code)).toEqual(["loom.unknown-member"]);
+    expect(errors[0]?.message).toContain("'VaultResponse'");
+  });
+
+  it("reads a field the response carries", async () => {
+    const errors = (await validate(read("name"))).diagnostics.filter((d) => d.severity === "error");
+    expect(errors).toEqual([]);
+  });
+});

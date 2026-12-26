@@ -143,6 +143,25 @@ system P {
     );
     expect(codes).not.toContain(CODE);
   });
+
+  // A body that reads the caller fails the same way as a gate: the module it is
+  // emitted into imports a `User` type an app without a sign-in does not have.
+  const BODIES: Record<string, string> = {
+    create: `aggregate Doc { title: string
+      create(title: string) { precondition currentUser.role == editor  title := title } }`,
+    operation: `aggregate Doc has crud { title: string  who: string = ""
+      operation sign() { who := currentUser.role } }`,
+    "command handler": `aggregate Doc has crud { title: string }
+      commandHandler Rename(doc: Doc id) {
+        let d = Doc.get(doc)
+        if currentUser.role == editor { d.update(title: "x") }
+      }`,
+  };
+
+  it.each(Object.entries(BODIES))("rejects a read in a %s body", async (_kind, agg) => {
+    expect(await codesFor(sys({ agg }))).toEqual([CODE]);
+    expect(await codesFor(sys({ agg, authBlock: true, depAuth: true }))).not.toContain(CODE);
+  });
 });
 
 // The READ-side sibling: a `mask unless` predicate is a caller check over

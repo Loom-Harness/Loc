@@ -34,6 +34,11 @@ system S {
       aggregate Bin has crud { label: string }
       criterion From(c: string) of Item = this.code >= c
       projection BySize { size: Size?  n: int  from Item as i  group by i.size  select size = i.size, n = count() }
+      event Binned { bin: Bin id }
+      projection Fill keyed by bin {
+        bin: Bin id  times: int  note: string?  cost: int mask unless currentUser.role == buyer
+        on(e: Binned) { times += 1 }
+      }
       queryHandler Some(c: string): Item paged { let r = Item.all(From(c)) return r }
       queryHandler One(code: string): Item? { return Item.findBy(code: code) }
       command Stock { code: string }
@@ -174,5 +179,15 @@ describe("a route whose body changes a row another request may have changed", ()
     ["changes a row that keeps no version", "/api/jot/{item}"],
   ])("declares none where the body %s", async (_what, path) => {
     expect(await statuses("post", path)).not.toContain("409");
+  });
+});
+
+describe("a row of a folded projection", () => {
+  it("requires each field a fold seeds, and answers null for an optional or masked one", async () => {
+    const row = (await document).components.schemas.FillResponse!;
+    expect(row.required).toEqual(["bin", "times"]);
+    expect(row.properties?.times?.type).toBe("integer");
+    expect(row.properties?.note?.type).toEqual(["string", "null"]);
+    expect(row.properties?.cost?.type).toEqual(["integer", "null"]);
   });
 });
