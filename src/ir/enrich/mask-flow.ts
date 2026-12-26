@@ -218,6 +218,8 @@ interface Frame {
   /** The fields of the stored part, or list of them, that a member holds; set with
    *  `callerSent`. */
   storedPart?: (owner: string | undefined, member: string) => readonly BuiltField[];
+  /** The expression of a derived member; set with `callerSent`. */
+  derivedOf?: (owner: string | undefined, member: string) => ExprIR | undefined;
   /** Set where `exposed(…)` hides nothing: an input of a lineage is recorded
    *  whatever a waiver around it accepts. */
   raw?: true;
@@ -489,6 +491,13 @@ const KEEPS_ELEMENTS: ReadonlySet<string> = new Set([
 /** A member of the body's own entity. */
 function storedMember(f: Frame, member: string): Flow {
   const v: Flow = { own: hidden(f, f.scope.memberLabel(f.owner, member)) };
+  // A derived member holds what its expression reads.
+  const derived = f.derivedOf?.(f.owner, member);
+  const name = `${f.owner}.${member}`;
+  if (derived && !f.entered.has(name)) {
+    const inside = { ...f, locals: new Map(), entered: new Set([...f.entered, name]) };
+    return either(v, flowOf(derived, inside));
+  }
   const built = f.storedPart?.(f.owner, member) ?? [];
   return built.length > 0 ? { ...v, built } : v;
 }
@@ -674,7 +683,10 @@ function flowOf(e: ExprIR, f: Frame): Flow {
         store(f, { exit: "newRow", owner: e.partName, field: x.name }, value);
         const labelled = whole(value).size > 0;
         built.push({ owner: e.partName, field: x.name, labelled });
-        built.push(...(value.built ?? []));
+        // The part the field holds is in a new place, and all of it is written where the
+        // caller chose which part it is.
+        for (const b of value.built ?? [])
+          built.push({ owner: b.owner, field: b.field, labelled: b.labelled || labelled });
       }
       return { own: NONE, built };
     }
@@ -1155,6 +1167,7 @@ export function callerWrites(
   names: Pick<BodyScope, "functionOf" | "operationOf" | "partOf"> & {
     /** The fields of the part `part`, and of the parts inside it. */
     fieldsOfPart: (part: string) => readonly FieldRef[];
+    derivedOf: (owner: string, member: string) => ExprIR | undefined;
   },
 ): FieldRef[] {
   const written: FieldRef[] = [];
@@ -1180,6 +1193,7 @@ export function callerWrites(
     decidedBy: NONE,
     parts: new Map(),
     callerSent: true,
+    derivedOf: (o, member) => names.derivedOf(o ?? owner, member),
     storedPart: (o, member) => {
       const part = names.partOf(o ?? owner, member);
       const stored = key(o, member);

@@ -35,6 +35,12 @@ system RepeatedParts {
         operation pick(x: int) { quote := x > 0 ? spare : quote }
         operation pickInner(x: int) { if (x > 0 && shelf != null) { box := Box { label: "n", inner: shelf.inner } } }
         operation pickLines(x: int) { lines := x > 0 ? others : lines }
+        // Through a derived, and into a part built around it.
+        derived backup: Quote? = spare
+        derived named: Quote[] = others.where(o => o.note != "p")
+        operation pickBackup(x: int) { quote := x > 0 ? backup : quote }
+        operation pickNamed(x: int) { lines := x > 0 ? named : lines }
+        operation rebox(x: int) { box := Box { label: "r", inner: x > 0 && shelf != null ? shelf.inner : null } }
         operation promote() { quote := spare }
         operation drop(note: string) { others := others.where(o => o.note != note) }
       }
@@ -151,12 +157,22 @@ system RepeatedParts {
     expect(A.pickJob(id: j.id, x: 1)).toThrow(403)
     expect(A.pickInnerJob(id: j.id, x: 1)).toThrow(403)
     expect(A.pickLinesJob(id: j.id, x: 1)).toThrow(403)
+    expect(A.pickBackupJob(id: j.id, x: 1)).toThrow(403)
+    expect(A.pickNamedJob(id: j.id, x: 1)).toThrow(403)
+    expect(A.reboxJob(id: j.id, x: 1)).toThrow(403)
     // Taking items out of the list they are in writes over nothing.
     A.dropJob(id: j.id, note: "p")
 
     as { id: "a", role: "agent" }
     let kept = A.getJobById(id: j.id)
     expect(kept.quote.cost).toBe(100)
+    expect(kept.box.inner.cost).toBe(7)
+    A.reboxJob(id: j.id, x: 1)
+    expect(A.getJobById(id: j.id).box.label).toBe("r")
+    A.pickNamedJob(id: j.id, x: 1)
+    expect(A.getJobById(id: j.id).lines.first().note).toBe("o")
+    A.pickBackupJob(id: j.id, x: 1)
+    expect(A.getJobById(id: j.id).quote.cost).toBe(5)
     expect(kept.lines.count()).toBe(1)
     expect(kept.others.count()).toBe(1)
     A.pickJob(id: j.id, x: 1)

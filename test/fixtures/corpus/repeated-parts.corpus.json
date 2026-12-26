@@ -56,6 +56,45 @@
           "unauthorized": 403,
           "authorized": 204
         }
+      },
+      {
+        "label": "a stored part through a derived",
+        "method": "POST",
+        "path": "/api/jobs/{id}/pick_backup",
+        "body": {
+          "x": 1
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "a stored list through a derived",
+        "method": "POST",
+        "path": "/api/jobs/{id}/pick_named",
+        "body": {
+          "x": 1
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "a stored part inside a part built around it",
+        "method": "POST",
+        "path": "/api/jobs/{id}/rebox",
+        "body": {
+          "x": 1
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
       }
     ]
   }

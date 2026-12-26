@@ -229,6 +229,7 @@ function writtenByCaller(agg: AggregateIR, op: OperationIR): FieldRef[] {
       entity(owner)?.contains.find((c) => c.name === member)?.partName ??
       entityNameOf(entity(owner)?.fields.find((f) => f.name === member)?.type),
     fieldsOfPart: (part) => fieldsOfPart(agg, part),
+    derivedOf: (owner, member) => entity(owner)?.derived.find((d) => d.name === member)?.expr,
   });
 }
 

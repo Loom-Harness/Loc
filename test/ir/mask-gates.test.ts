@@ -108,8 +108,10 @@ describe("mask write gate", () => {
   });
 
   describe("a replaced part carries its field gates", () => {
-    const parts = `contains main: Line?  contains spare: Line?  contains others: Line[]  contains box: Box?
-      entity Box { note: string  contains inner: Line? }
+    const parts = `contains main: Line?  contains spare: Line?  contains others: Line[]  contains box: Box?  contains twin: Box?  contains boxes: Box[]
+      derived other: Line? = spare  derived same: Line? = main  derived cheap: Line[] = others.where(l => l.label != "")
+      entity Box { note: string  contains inner: Line?  contains second: Line?
+        function got(): Line? = inner  derived seen: Line? = inner }
       function made(x: int): Line = Line { label: name, cost: x }`;
     const line = (cost: string) => `Line { label: t, cost: ${cost} }`;
     it.each([
@@ -127,15 +129,62 @@ describe("mask write gate", () => {
       ["a stored part inside a part", "if (x > 0 && box != null) { main := box.inner }"],
       ["an item of a list the caller picked", "main := lines.where(l => l.label == t).first()"],
       ["another stored list", "lines := x > 0 ? others : lines"],
+      ["a stored part a derived answers", "main := x > 0 ? other : main"],
+      ["one out of a derived list", "main := cheap.where(l => l.label == t).first()"],
+      ["a derived list", "lines := x > 0 ? cheap : lines"],
+      ["a part inside a part", 'box := Box { note: "n", inner: x > 0 ? spare : main }'],
+      [
+        "the same out of another part",
+        'box := Box { note: "n", inner: x > 0 && twin != null ? twin.inner : null }',
+      ],
+      [
+        "the same, where a branch chose",
+        'if (x > 0 && box != null) { box := Box { note: "n", inner: box.second } }',
+      ],
+      [
+        "a new part inside a part",
+        `box := Box { note: "n", inner: x > 0 ? ${line("1")} : ${line("0")} }`,
+      ],
+      ["a derived, by a branch", "if (x > 0) { main := other }"],
+      ["a swap", "let l = main  if (x > 0) { main := spare  spare := l }"],
+      ["the item an order picks", "main := others.sortBy(l => l.label == t ? 0 : 1).first()"],
+      ["the item a count picks", "main := others.skip(x).first()"],
+      ["a part of a list", "lines := others.take(x)"],
+      ["a stored part behind `??`", "main := (x > 0 ? spare : null) ?? main"],
+      ["a stored part with a part inside", "box := x > 0 ? twin : box"],
+      ["the same, picked from a list", "box := boxes.where(b => b.note == t).first()"],
+      ["a built part around a stored one", "box := x > 0 ? Box { note: name, inner: spare } : box"],
+      [
+        "a choice held by a local, inside a part",
+        'let i = x > 0 ? spare : main  box := Box { note: "n", inner: i }',
+      ],
+      ["what a part's function answers", "if (x > 0 && box != null) { main := box.got() }"],
+      ["what a part's derived answers", "if (x > 0 && box != null) { main := box.seen }"],
+      ["a part written before", "spare := main  if (x > 0) { main := spare }"],
+      [
+        "a list built from a stored one",
+        "lines := others.map(l => Line { label: l.label, cost: x > 0 ? l.cost : 0 })",
+      ],
+      [
+        "a part inside a picked one",
+        "let b = boxes.where(b => b.note == t).firstOrNull()  if (b != null) { main := b.inner }",
+      ],
+      [
+        "a part written unless the body stopped",
+        "if (x > 0) { return t }  main := spare  return t",
+      ],
       ["another list, one item longer", `lines := [${line("0")}] + ${line("x")}`],
     ])("%s", async (_, body) => {
-      const agg = `${parts}  operation set(x: int, t: string) { ${body} }`;
+      const agg = `${parts}  operation set(x: int, t: string)${body.includes("return") ? ": string" : ""} { ${body} }`;
       expect(await writeGates("set", { agg })).toEqual(["Line.cost"]);
     });
 
     it.each([
       ["a constant", `main := ${line("0")}`],
       ["a stored part nobody chose", "main := spare"],
+      ["a derived nobody chose", "main := other"],
+      ["a derived of the part itself", "main := x > 0 ? same : null"],
+      ["a part inside a part nobody chose", 'box := Box { note: "n", inner: spare }'],
       ["a stored part that stays where it is", "main := x > 0 ? main : null"],
       ["a removal", "main := null"],
       ["a removal of its holder", "box := null"],
