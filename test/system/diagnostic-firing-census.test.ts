@@ -7212,22 +7212,9 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // synthesised code.  No stdlib macro synthesises an ill-typed body, so the
   // pointed-at file registers one that does and asserts the wrapped message.
   "loom.macro-synthesised": "test/macro/macro-synthesised-diagnostic-range.test.ts",
-  // The body-walker GIVE-UP codes (M-T9.55).  Reachable from ordinary `.ddd`
-  // source — `Stack { CreateForm { } }` reaches one — but never out of
-  // `validate()`: they are attached in phase 8 by `giveUp()` and rendered into
-  // the emitted page as `codegen:unrendered [<code>] ...`, because codegen has no
-  // diagnostic channel.  The pointed-at file drives all four through all seven
-  // frontend targets and asserts each is produced (`MUST_EXERCISE`), so this
-  // pointer is the same kind of claim the macro trio's is.  They move to
-  // FIRING_FIXTURES the day `generate system` grows a give-up-reporting pass.
-  "loom.page-primitive-arg-missing": "test/generator/_walker/walker-declines-with-a-code.test.ts",
-  "loom.page-primitive-arg-invalid": "test/generator/_walker/walker-declines-with-a-code.test.ts",
-  // These two are NOT reachable by varying an argless page body, so they point
-  // at the tests that do reach them: a primitive that NAMES something the ui
-  // cannot serve (`CreateForm { of: "Ghost" }`, the corpus witness), and the
-  // per-FRONTEND porting gap, whose fire-points are the HEEx engine's
-  // unsupported-primitive arm and the two procedural packs' missing-renderer
-  // fallback.
+  // The body walker's give-up for a primitive that NAMES something the ui cannot
+  // serve.  It is attached while generating and reported by `generate system`,
+  // never by `validate()`; the pointed-at file drives it.
   "loom.page-ref-unreachable": "test/generator/_walker/walker-give-up-corpus-shapes.test.ts",
   // Phase ⑨ too: the ambiguous-rename refusal fires only when a BASELINE
   // snapshot diffs against a source that dropped+added columns the heuristic

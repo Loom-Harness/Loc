@@ -36,7 +36,6 @@ component Hero(
   eyebrow:        string,
   titleLine1:     string,
   titleLine2:     string,
-  titleGradient:  string,
   subtitle:       string
 ) {
   body: Container {
@@ -44,7 +43,7 @@ component Hero(
     Stack {
       Badge { eyebrow },
       Heading { titleLine1, level: 1 },
-      Heading { titleLine2, level: 1, gradient: titleGradient },
+      Heading { titleLine2, level: 1, gradient: "linear-gradient(120deg, #b58cff 0%, #6fd1ff 50%, #ffb98a 100%)" },
       Text { subtitle }
     },
     size: "xl"

@@ -327,10 +327,8 @@ export const messages = {
     `evaluate rather than degrade it to "always allowed", so this stops generation for all six.`,
 
   // --------------------------------------------------------------------
-  // The body-walker give-up codes: a construct the frontend body walker declines
-  // to render.  They are attached at the emission site (`giveUp()` in
-  // `src/generator/_walker/give-up.ts` writes the code into the
-  // `unrendered: [<code>] …` comment); the wording lives here like every other.
+  // The give-up codes: a construct the body walker does not render, named in the
+  // `unrendered: [<code>] …` comment (`src/generator/_walker/give-up.ts`).
   // --------------------------------------------------------------------
   "loom.page-primitive-arg-missing": (p: { name: unknown; arg: unknown }) =>
     `\`${p.name}\` was written without ${p.arg}, and every frontend reads that ` +
@@ -338,10 +336,16 @@ export const messages = {
     `all and leaves a \`unrendered:\` comment in its place.  The page still compiles; ` +
     `the region is simply empty on React, Vue, Svelte, Angular, Feliz, Flutter and Phoenix ` +
     `alike.  Supply the argument.`,
+  "loom.page-primitive-arg-missing#needs": (p: { name: unknown; arg: unknown }) =>
+    `\`${p.name}\` needs ${p.arg}.`,
   "loom.page-primitive-arg-invalid": (p: { name: unknown; expected: unknown }) =>
     `\`${p.name}\` has an argument the body walker cannot read: it expects ${p.expected}.  ` +
     `Any other shape is unreadable by every frontend emitter, so the primitive is replaced ` +
     `by a \`unrendered:\` comment and the region comes out empty on every target.`,
+  "loom.page-primitive-arg-invalid#icon-name": (p: { icon: unknown }) =>
+    `There is no icon \`${p.icon}\`. Pass your own with \`svg:\`.`,
+  "loom.page-primitive-arg-invalid#single-list":
+    "`single: true` shows one record, and this read answers a list. Read one record by id.",
   "loom.page-element-parentheses": (p: { braces: unknown }) =>
     `A page element is written with braces: \`${p.braces}\`.`,
   "loom.page-ref-unreachable": (p: { name: unknown; what: unknown }) =>
@@ -450,6 +454,9 @@ export const messages = {
     `The route "${p.route}" sets '${p.name}' twice. Rename one.`,
   "loom.page-primitive-arg-form": (p: { name: unknown; arg: unknown; form: unknown }) =>
     `\`${p.name}\` reads \`${p.arg}:\` as ${p.form}. Any other value is dropped.`,
+  "loom.page-primitive-arg-form#icon": (p: { arg: unknown }) =>
+    `\`Icon\` reads \`${p.arg}:\` as a string, written out. To let the caller choose the icon, ` +
+    `take it as a \`slot\`: \`component Row(icon: slot)\`, \`Row { icon: Icon { name: "check" } }\`.`,
   "loom.page-primitive-unknown-arg-value#bare-word": (p: Record<string, unknown>) =>
     `\`${p.name} { ${p.arg}: ${p.value} }\` is a bare word, which renders as the default. ` +
     `Write it as a string: one of ${p.known}.`,

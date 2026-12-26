@@ -57,6 +57,7 @@ import {
   checkTableFilterSupport,
 } from "./ui-collection-display-checks.js";
 import { checkUserComponentSupport } from "./ui-component-deferral-checks.js";
+import { checkPrimitiveNeeds } from "./ui-primitive-needs-checks.js";
 import {
   checkMarkupInCollectionLambda,
   checkMoneyInTextSlot,
@@ -332,6 +333,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkPrimitiveNamedArgs(page, pageWhere(page), diags);
         checkPrimitiveNamedArgValues(page, pageWhere(page), diags);
         checkPrimitiveArgForms(page, pageWhere(page), diags);
+        if (readsThroughApis) checkPrimitiveNeeds(page, pageWhere(page), diags);
         checkOfReadResolves(
           page,
           pageWhere(page),
@@ -426,6 +428,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkPrimitiveNamedArgs(host, shell.where, diags);
         checkPrimitiveNamedArgValues(host, shell.where, diags);
         checkPrimitiveArgForms(host, shell.where, diags);
+        if (readsThroughApis) checkPrimitiveNeeds(host, shell.where, diags);
         checkSubPrimitivePlacement(host, shell.where, diags);
       }
       for (const comp of ui.components) {
@@ -504,6 +507,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkPrimitiveNamedArgs(comp, `component '${comp.name}'`, diags);
         checkPrimitiveNamedArgValues(comp, `component '${comp.name}'`, diags);
         checkPrimitiveArgForms(comp, `component '${comp.name}'`, diags);
+        if (readsThroughApis) checkPrimitiveNeeds(comp, `component '${comp.name}'`, diags);
         checkSubPrimitivePlacement(comp, `component '${comp.name}'`, diags);
         checkDataGridSelection(comp.body, comp.state, `component '${comp.name}'`, diags);
         checkChartArgs(
@@ -591,8 +595,10 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
   }
   // A component declared outside every `ui` reads its own parameters and state.
   const noReads: MoneySlotCtx = { aggByName: new Map(), apiParamNames: new Set() };
-  for (const comp of loom.components)
+  for (const comp of loom.components) {
     checkMoneyInTextSlot(comp, `component '${comp.name}'`, noReads, diags);
+    checkPrimitiveArgForms(comp, `component '${comp.name}'`, diags);
+  }
 }
 
 /** …with ONE framework carved out.  The walker has no `exprLambda` seam: a

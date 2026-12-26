@@ -77,9 +77,8 @@ const page = (body: string, design = "shadcn", extra = "") => `system S {
 }
 language Domain { term Customer { plural: Customers } }`;
 
-/** A shared component whose icon is chosen at run time, which no target renders. */
-const HOLE = `component Glyph(glyph: string) { body: Icon { name: glyph } }
-${page(`Glyph { glyph: "bolt" }`)}`;
+/** A form per row of a list: its hook would need the row, which exists only in the loop. */
+const HOLE = page("For { each: rows, o => OperationForm { o.activate } }");
 
 async function reported(source: string) {
   const { model, errors } = await parseString(source);
@@ -91,7 +90,7 @@ describe("a page of a live ui that is not complete", () => {
   it("is an error on React with the shadcn pack, a warning on a frozen pack", async () => {
     const live = await reported(HOLE);
     expect(live.errors.map((e) => [e.code, e.path])).toEqual([
-      ["loom.page-primitive-arg-missing", "w/src/components/Glyph.tsx"],
+      ["loom.page-ref-unreachable", "w/src/pages/m.tsx"],
     ]);
     expect(live.warnings).toEqual([]);
     const frozen = await reported(HOLE.replace("design: shadcn", "design: mantine"));
