@@ -222,7 +222,7 @@ views: longSchema,
   `loom.target-frozen-unsupported`. Inside one body, such as
   `(b - a).toDays()`, a `long` works on every target.
 
-`File.size` is part of the fixed `FileRef` record and stays a JSON number.
+`File.size` is an `int`, so it is a JSON number.
 
 An integral **aggregate** (`sum(o.qty)`, `count()`) is a bigint in SQL. Its row
 field's declared type decides its range and its form: an `int` field is a JSON

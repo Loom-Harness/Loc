@@ -41,8 +41,8 @@ cross the wire as a float64, so one word would have two meanings.
   or to `long` is written as a `convert` node for the live targets
   (`src/ir/plan/long-widening.ts`).
 - A count or a sum takes the form of the row field it is declared as.
-- `File.size`, page counts and other runtime counters are no declared `long` and
-  stay numbers.
+- `File.size` is an `int`. Page counts and other runtime counters are no declared
+  `long` and stay numbers.
 - A `long` claim is read from a string or from a JSON number a double holds
   exactly.
 - A frozen target keeps its number form inside a body and refuses a `long` on
