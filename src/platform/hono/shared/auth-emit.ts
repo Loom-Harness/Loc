@@ -2344,8 +2344,9 @@ function stubValueForType(t: TypeIR): string {
         case "string":
           return `"admin"`;
         case "int":
-        case "long":
           return "0";
+        case "long":
+          return "0n";
         case "decimal":
         case "money":
           return `"0"`;

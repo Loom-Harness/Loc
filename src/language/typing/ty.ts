@@ -216,6 +216,9 @@ export function wireOf(t: Ty): Ty {
   switch (t.kind) {
     case "primitive": {
       if (t.name === "duration" || t.name === "AuditEntry") return t;
+      // A test reads and writes a `long` as the integer it is; the emitted suite
+      // spells it as the wire's digits (`src/system/e2e-long.ts`).
+      if (t.name === "long") return t;
       return SCALAR_WIRE_JSON[t.name] === "string" ? Ty.prim("string") : t;
     }
     case "id":

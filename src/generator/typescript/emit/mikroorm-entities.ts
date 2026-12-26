@@ -558,9 +558,8 @@ function mikroPropertyLine(c: MikroColumn): string {
     // native element column.
     parts.push(`columnType: "${c.columnType ?? mikroArrayColumnType(c.mikroType)}"`);
   } else if (c.columnType) parts.push(`columnType: "${c.columnType}"`);
-  // A `long` is a JS number on the wire and in the domain; MikroORM's
-  // `bigint` type hydrates a JS `BigInt` unless the property's runtime type
-  // says otherwise, and a `BigInt` reaches `JSON.stringify` and throws.
+  // A counter the runtime keeps reads as a number; MikroORM's `bigint` type
+  // hydrates a JS `BigInt` unless the property's runtime type says otherwise.
   if (!c.array && c.mikroType === "bigint" && c.tsType === "number") {
     parts.push(`runtimeType: "number"`);
   }
@@ -591,13 +590,13 @@ function mikroArrayColumnType(elementMikroType: string): string {
 }
 
 /** The per-element JS conversion `ArrayType` applies on read — the SAME value
- *  the element's scalar mikro type would hydrate (`long` is a JS number, as
- *  its scalar twin). An empty string is `ArrayType`'s identity default. */
+ *  the element's scalar mikro type would hydrate. An empty string is `ArrayType`'s identity default. */
 function mikroArrayToJs(elementMikroType: string): string {
   switch (elementMikroType) {
     case "integer":
-    case "bigint":
       return "(i) => +i";
+    case "bigint":
+      return "(i) => BigInt(i)";
     case "boolean":
       return '(i: string | boolean) => i === true || i === "t" || i === "true"';
     case "datetime":

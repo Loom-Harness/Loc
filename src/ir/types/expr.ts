@@ -364,6 +364,9 @@ export type ExprIR =
         target: PrimitiveName;
         from: PrimitiveName | undefined;
         value: ExprIR;
+        /** The value may be absent, and stays absent.  Only an implicit
+         *  widening (`src/ir/plan/long-widening.ts`) carries it. */
+        optional?: true;
       }
     /**
      * Duration constructor (A5 temporal, https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/stdlib.md) —

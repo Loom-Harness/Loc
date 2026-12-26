@@ -59,6 +59,7 @@ import {
   startsEmpty,
 } from "../state-type.js";
 import { renderReactDataGridChild } from "./data-grid-child.js";
+import { reactLongLeaves } from "./long-leaves.js";
 
 /** TSX-flavoured `WalkerTarget`.  Stateless and pure — no walker
  *  context is captured; every method takes the data it needs.  Consumed
@@ -82,6 +83,7 @@ export const tsxTarget: LiveWalkerTarget = {
 
   // --- Expression-syntax leaves (JS) — shared by all JSX-family frontends --
   ...jsExprLeaves,
+  ...reactLongLeaves,
 
   // --- State seam ---------------------------------------------------------
 

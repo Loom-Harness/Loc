@@ -463,7 +463,8 @@ function renderUIExpr(e: ExprIR, ctx: RenderCtx): string {
       // decimal.js `Decimal` — the emitted spec imports none.
       const v = renderUIExpr(e.value, ctx);
       if (e.target === "string") return `String(${v})`;
-      if (e.target === "long" || e.target === "decimal") {
+      if (e.target === "long") return `String(${v})`;
+      if (e.target === "decimal") {
         if (e.from === "money") return `Number(${v})`;
         return v;
       }
@@ -531,7 +532,7 @@ function renderLiteral(lit: string, value: string): string {
   // `money` rides as its exact decimal STRING (RS-12): a bare literal becomes a
   // JS number (`42.00` -> `42`), losing the written scale before it is typed
   // into the form.  `decimal` stays a bare number.
-  if (lit === "money") return JSON.stringify(value);
+  if (lit === "money" || lit === "long") return JSON.stringify(value);
   return value;
 }
 

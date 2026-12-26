@@ -14,13 +14,9 @@
 // route layer declares on an inbound `int` (`INT32_RANGE`) and python's `Int32`
 // annotation carries (`Field(ge=…, le=…)`).
 //
-// `long` is the RULED one.  It persists as `bigint`, and .NET/java/elixir carry
-// int64 exactly — but node stores it as a JS `number`
-// (`bigint(col, { mode: "number" })`), so it cannot represent anything past
-// 2^53−1.  `D-LONG-AVG-DEFAULTS` took option (a): DECLARE the safe-integer
-// ceiling and enforce it, rather than upgrade the representation (BigInt /
-// string wire) for a bound nobody has hit.  Hence ONE ceiling here, the way
-// `MONEY_WIRE_SCALE` governs both the money column and its wire form.
+// `long` persists as `bigint` and is int64 (`D-LONG-AVG-DEFAULTS`).  A JS
+// `number` is exact only to 2^53−1, so the bounds are `bigint`s here, node holds
+// a `long` as a `bigint`, and the wire carries its decimal text.
 
 /** Inclusive bounds of a declared `int` — Postgres `integer` / `format: int32`. */
 export const INT32_MIN = -2147483648;
@@ -37,25 +33,17 @@ export const INT32_MAX = 2147483647;
  *  reader, which reports the path but not the literal. */
 export const INTEGER_RANGE_MESSAGE = "Integer out of range";
 
-/** The declared ceiling of `long`: 2^53−1, the largest integer a JS `number`
- *  holds exactly (`Number.MAX_SAFE_INTEGER`).  Spelled as a literal rather than
- *  read off `Number` so the value that governs EMITTED source and the validator
- *  is a stated contract, not the generator host's runtime. */
-export const LONG_SAFE_MAX = 9007199254740991;
-export const LONG_SAFE_MIN = -9007199254740991;
+/** Inclusive bounds of a declared `long` — Postgres `bigint` / int64. */
+export const LONG_MIN = -(2n ** 63n);
+export const LONG_MAX = 2n ** 63n - 1n;
 
-/** The inclusive range a value of an integral kind must fall in to be carried
- *  exactly by every backend — the bound an integral READ refuses outside of,
- *  rather than silently narrowing (java's `intValue()` wrapped; node's
- *  `Number(...)` rounded). */
-export function integralWireRange(kind: "int" | "long"): { min: number; max: number } {
-  return kind === "int"
-    ? { min: INT32_MIN, max: INT32_MAX }
-    : { min: LONG_SAFE_MIN, max: LONG_SAFE_MAX };
-}
+/** The largest integer a JS `number` holds exactly.  A frozen target, which
+ *  refuses a `long` at its wire (`type:long@wire`), bounds one it computes with
+ *  by this range. */
+export const SAFE_INTEGER_MAX = 9007199254740991;
+export const SAFE_INTEGER_MIN = -9007199254740991;
 
-/** Whether an integer is inside the declared `long` ceiling — the one predicate
- *  the literal gate and the wire guards share. */
+/** Whether a JS `number` holds `value` exactly as an integer. */
 export function isExactInteger(value: number): boolean {
-  return Number.isInteger(value) && value >= LONG_SAFE_MIN && value <= LONG_SAFE_MAX;
+  return Number.isInteger(value) && value >= SAFE_INTEGER_MIN && value <= SAFE_INTEGER_MAX;
 }

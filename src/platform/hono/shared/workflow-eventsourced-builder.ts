@@ -63,9 +63,10 @@ function initialValueFor(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   const z = stateZero(t, ctx);
   switch (z.kind) {
     case "int":
-    case "long":
     case "decimal":
       return "0";
+    case "long":
+      return "0n";
     case "money":
       return `new ${T.Decimal}(0)`;
     case "bool":

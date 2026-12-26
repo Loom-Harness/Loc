@@ -14,6 +14,7 @@ import {
   e2eOperationOf,
   e2eOperations,
 } from "../ir/plan/e2e-calls.js";
+import { inSlot, withLongWidenings } from "../ir/plan/long-widening.js";
 import { seededOrgId, tenantSourceOf } from "../ir/plan/tenant-source.js";
 import { advancesTime } from "../ir/plan/test-clock.js";
 import { failedRecords, failsSends, settlesDelivery } from "../ir/plan/test-delivery.js";
@@ -55,6 +56,7 @@ import {
   TEST_RESET_TOKEN_ENV,
   TEST_SETTLE_PATH,
 } from "../util/test-reset.js";
+import { e2eLongBinary, e2eLongConvert, e2eLongSum, e2eMatcherOperands } from "./e2e-long.js";
 import { arrowBody, renderExpectStmt } from "./expect-stmt.js";
 
 // ---------------------------------------------------------------------------
@@ -139,12 +141,13 @@ export function e2eBaseEnvVar(deployableSlug: string): string {
 }
 
 export function renderE2EFile(
-  sys: DeclaredSystemIR,
+  declared: DeclaredSystemIR,
   modulesByName: Map<string, SubdomainIR>,
   devIdp?: DevIdpTokenSource,
 ): string | null {
   // UI tests go to a separate Playwright spec via the
   // ui-e2e-render path; the vitest api file only carries api tests.
+  const sys = withLongWidenings(declared);
   const apiTests = sys.e2eTests.filter((t) => t.kind === "api");
   if (apiTests.length === 0) return null;
   // A suite with no `as { … }` principal anywhere keeps the env-only header
@@ -450,7 +453,10 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
   if (s.kind === "expect") {
     const cached = renderCachedExpect(s.expr, ctx);
     if (cached) return cached;
-    return renderExpectStmt(s.expr, (e) => renderE2EExpr(e, ctx));
+    return renderExpectStmt(
+      s.expr,
+      e2eMatcherOperands(s.expr, (e) => renderE2EExpr(e, ctx)),
+    );
   }
   if (s.kind === "expect-throws") {
     // `expect(call).toThrow(N)` — the optional integer status (carried on the
@@ -593,6 +599,8 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
       const [l, r] = groupedOperands(e, (x) => renderE2EExpr(x, ctx));
       const shifted = renderInstantShift(e, l, r);
       if (shifted) return shifted;
+      const long = e2eLongBinary(l, r, e);
+      if (long) return long;
       return `${l} ${op} ${r}`;
     }
     case "ternary":
@@ -626,6 +634,8 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
       const temporal = temporalIntrinsic(e);
       if (temporal) return temporal(`(${recv})`, args);
       if (e.isCollectionOp) {
+        const long = e2eLongSum(`(${recv})`, args, e);
+        if (long) return long;
         const op = E2E_COLLECTION_RENDERERS[e.member];
         // Guarded rather than asserted: `isCollectionOp` is set by lowering
         // against the same catalogue this table is pinned to, so a miss is a
@@ -667,7 +677,9 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
       if (e.target === "string") {
         return `String(${v})`;
       }
-      if (e.target === "int" || e.target === "long" || e.target === "decimal") {
+      const long = e2eLongConvert(v, e);
+      if (long) return long;
+      if (e.target === "int" || e.target === "decimal") {
         // Unconditionally through `__num`, NOT gated on `e.from`: the source of
         // a conversion in an e2e body is a WIRE value, and whether it arrives as
         // a JSON number or a JSON string is a per-backend serialization choice
@@ -791,7 +803,8 @@ function renderLiteral(lit: string, value: string, moves?: boolean): string {
   // the literal comparable to a read-back value (`expect(o.total).toBe(
   // money("10.00"))`), which is a string on the wire.  `decimal` stays bare —
   // it rides as a JSON number.
-  if (lit === "money") return JSON.stringify(value);
+  // A `long` crosses as its digits for the same reason.
+  if (lit === "money" || lit === "long") return JSON.stringify(value);
   return value;
 }
 
@@ -895,8 +908,8 @@ function requestOf(
   let ifMatch: string | undefined;
   const values = call.args.flatMap((arg, i) => {
     const name = call.argNames[i];
-    const expr = renderE2EExpr(arg, ctx);
     const param = op.params.find((p) => p.name === name);
+    const expr = renderE2EExpr(param ? inSlot(arg, param.type, [op.context]) : arg, ctx);
     if (!param && name === E2E_IF_MATCH) {
       ifMatch = expr;
       return [];
@@ -1087,6 +1100,7 @@ const E2E_WIRE_HELPERS: ReadonlyArray<{ name: string; src: string }> = [
 // them NaN, so they pass through.
 function __cmpKey(v: unknown): unknown {
   if (typeof v !== "string" || v === "") return v;
+  if (/^-?[0-9]+$/.test(v)) return BigInt(v);
   const n = Number(v);
   return Number.isNaN(n) ? v : n;
 }`,

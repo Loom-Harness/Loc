@@ -18,8 +18,9 @@ import type { PrimitiveName, TypeIR } from "../../ir/types/loom-ir.js";
 //   - `decimal` → wire NUMBER (JSON float64) — lossy by design; the whole
 //                 point of `money` existing is the case that can't afford
 //                 this.
-//   - `int` / `long` → wire NUMBER (JSON integer) — exact in every backend's
-//                 native integral range.
+//   - `int`     → wire NUMBER (JSON integer).
+//   - `long`    → wire STRING of its decimal digits — int64 does not fit the
+//                 double a JSON number is read as.
 //
 // This is the GENERALIZATION of `aggregateCoercion`
 // (src/ir/util/projection-aggregate.ts) — that function answers the same
@@ -59,8 +60,8 @@ export function numericKindOf(t: TypeIR): NumericKind | null {
 
 /** The wire FORM a numeric kind takes, independent of backend syntax. */
 export interface WireCodec {
-  /** `"string"` for money (RS-12, fixed-scale) — `"number"` for the other
-   *  three (RS-24 for decimal; int/long are exact either way). */
+  /** `"string"` for money (RS-12, fixed-scale) and `long` (its digits);
+   *  `"number"` for decimal (RS-24) and int. */
   readonly wireForm: "string" | "number";
   /** Fixed fractional-digit count on the wire — money only. */
   readonly scale?: number;
@@ -79,13 +80,12 @@ export const NUMERIC_WIRE_CODEC: Readonly<Record<NumericKind, WireCodec>> = {
   long: wireCodecOf("long"),
 };
 
-/** A numeric kind's row, read off the IR `Codec` fact: a fixed-scale decimal
- *  is a wire string at its scale, every other numeric form a wire number. */
+/** A numeric kind's row, read off the IR `Codec` fact. */
 function wireCodecOf(kind: NumericKind): WireCodec {
   const wire = scalarCodec(kind).wire;
   return wire.form === "fixed-scale-decimal"
     ? { wireForm: "string", scale: wire.scale }
-    : { wireForm: "number" };
+    : { wireForm: wire.json === "string" ? "string" : "number" };
 }
 
 /** The wire codec for one numeric kind — a lookup, not a computation, so a
@@ -95,17 +95,3 @@ function wireCodecOf(kind: NumericKind): WireCodec {
 export function wireCodecFor(kind: NumericKind): WireCodec {
   return NUMERIC_WIRE_CODEC[kind];
 }
-
-// The EXACT RANGE of the two integral kinds lives in `src/util/numeric-range.ts`
-// — the AST validator needs the same numbers and `language → generator` is the
-// wrong direction for that import (M-T5.23).  Re-exported here so the read-
-// boundary emitters keep asking the numeric seam for it, as they do for
-// `MONEY_WIRE_SCALE`.
-export {
-  INT32_MAX,
-  INT32_MIN,
-  integralWireRange,
-  isExactInteger,
-  LONG_SAFE_MAX,
-  LONG_SAFE_MIN,
-} from "../../util/numeric-range.js";

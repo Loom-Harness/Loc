@@ -244,7 +244,7 @@ const REQUEST_PRIMITIVE: Record<WirePrimitive, string> = {
 
 const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   int: "z.number().int()",
-  long: "z.number().int()",
+  long: "longSchema",
   decimal: "z.number()",
   money: "moneySchema",
   string: "z.string()",
@@ -280,6 +280,7 @@ export function provenancedZod(valueZod: string): string {
  *  from `lib/schemas`.  The optional one reads a blank as `null` (P-UI-6). */
 export function formTextZod(kind: FormTextKind, optional: boolean): string {
   if (kind === "money") return optional ? "moneyTextOpt" : "moneyText";
+  if (kind === "long") return optional ? "longTextOpt" : "longText";
   return `${optional ? "formNumberOpt" : "formNumber"}(${JSON.stringify(kind)})`;
 }
 
@@ -324,6 +325,7 @@ export function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): s
     const element = peelCollection(t);
     const text = parsedTextKind(element);
     // A list of numbers is refused at its field, not at an item no input shows.
+    if (text === "long") return "longTextList";
     if (text && text !== "money") return `formNumberList(${JSON.stringify(text)})`;
     return `z.array(${zodForRequest(element, isRecord)})`;
   }

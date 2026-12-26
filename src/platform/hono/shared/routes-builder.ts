@@ -794,25 +794,8 @@ export const QUERY_BOOL = `z.preprocess((v) => (v === "true" || v === "1" ? true
  *  rejection the shared 422 `defaultHook` answers, and `.openapi({format})`
  *  makes the published shape match the two backends that were already right.
  *
- *  `long` carries the SAFE-INTEGER bound instead of an int64 one (M-T5.23 /
- *  `D-LONG-AVG-DEFAULTS`).  The earlier reading — "a bound nothing enforces is
- *  worse than none" — was right about int64 and wrong about the alternative:
- *  this backend stores `long` as a JS `number`
- *  (`bigint(col, { mode: "number" })`), so ±(2^53−1) is not an arbitrary
- *  narrowing, it is the exact range the backend can hold, and it IS enforceable
- *  because the value is already a JS number by the time zod sees it.  The
- *  ruling declared that ceiling rather than upgrade the representation.
- *
- *  MEASURED 2026-09-13 against the real deserializers, which is what decided
- *  the shape: zod 4's own `.int()` already refuses anything outside
- *  ±(2^53−1) (`Too big: expected int to be <=9007199254740991`), so the v5
- *  package enforced the ceiling by accident of its zod major — while v4 (zod
- *  `^3.25`, whose `.int()` is `Number.isInteger`) accepted `1e19` and wrote it
- *  into a bigint column.  `LONG_SAFE` makes the contract explicit on both, and
- *  as a `.refine` rather than `.min`/`.max` it is deliberately ENFORCED WITHOUT
- *  BEING PUBLISHED — the same call `NO_NUL` makes below: java/.NET/elixir carry
- *  int64 exactly and publish `format: int64`, and a node-only bound in the
- *  OpenAPI would make the SAME `.ddd` publish two different contracts. */
+ *  A `long` crosses as text (`T.longSchema`, `emit/long.ts`), so it publishes
+ *  `type: string, format: int64` and no bound. */
 /** The int4 range an `int` column has, as a zod chain fragment. Split out from
  *  the published format so a field that declares its OWN, tighter bound can
  *  drop the range and keep the format (see `INT32_RANGE` use below). */
@@ -841,16 +824,10 @@ const REQUEST_STRING = `z.string()${NO_NUL}`;
  *  zod's own text, which is both framework-worded and zod-major-specific
  *  ("Too big: expected number to be <=…" on 4, "Number must be less than or
  *  equal to …" on 3). */
-const INT32_BOUND = tsIntegerRange("int");
-const LONG_BOUND = tsIntegerRange("long");
+const INT32_BOUND = tsIntegerRange();
 const INT32_MIN_CALL = `.min(${INT32_BOUND.min}, ${JSON.stringify(fieldFixedMessage("integer-range"))})`;
 const INT32_MAX_CALL = `.max(${INT32_BOUND.max}, ${JSON.stringify(fieldFixedMessage("integer-range"))})`;
 const INT32_RANGE = `${INT32_MIN_CALL}${INT32_MAX_CALL}`;
-/** `long`'s enforced-but-unpublished safe-integer bound — see the block comment
- *  above.  A `.refine` is invisible to the OpenAPI emitter, so the published
- *  shape stays the plain integer every other backend publishes while this
- *  backend refuses the values it cannot carry exactly. */
-const LONG_SAFE = `.refine((n: number) => n >= ${LONG_BOUND.min} && n <= ${LONG_BOUND.max})`;
 /** The published `format`, WITHOUT the bound.  This is the whole RESPONSE
  *  half: a response value came out of the very `int4` column the bound
  *  describes, so validating it again buys nothing — but the published shape
@@ -885,9 +862,7 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   int: blankIsNoNumber(
     `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${INT32}`,
   ),
-  long: blankIsNoNumber(
-    `z.coerce.number(${queryMismatch("integer")}).int(${queryMismatch("integer")})${LONG_SAFE}`,
-  ),
+  long: T.longSchema,
   decimal: blankIsNoNumber(`z.coerce.number(${queryMismatch("decimal")})`),
   money: T.moneySchema,
   // A query string is the same Postgres `text` a body string is, so it gets
@@ -910,7 +885,7 @@ export const SORT_DIR_ZOD = `z.enum([${PAGED_DIRECTIONS.map((d) => JSON.stringif
 
 export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   int: `z.number().int()${INT32}`,
-  long: `z.number().int()${LONG_SAFE}`,
+  long: T.longSchema,
   decimal: "z.number()",
   money: T.moneySchema,
   string: REQUEST_STRING,
@@ -935,7 +910,7 @@ export const responseKeyZod = (t: TypeIR): string =>
 
 export const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   int: `z.number().int()${INT32_FORMAT}`,
-  long: "z.number().int()",
+  long: 'z.string().openapi({ format: "int64" })',
   decimal: "z.number()",
   money: 'z.string().openapi({ format: "decimal" })',
   string: "z.string()",
@@ -954,7 +929,6 @@ export const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
  *  publishes it as optional and nullable unless told otherwise. */
 const COERCED_PARAM_TYPE: Partial<Record<string, string>> = {
   int: 'type: "integer"',
-  long: 'type: "integer"',
   decimal: 'type: "number"',
   bool: 'type: "boolean"',
   datetime: 'type: "string", format: "date-time"',
@@ -1230,7 +1204,8 @@ export function emitWireSchema(
       // zod cannot describe to the OpenAPI emitter — re-declare the bounds so
       // `/openapi.json` still publishes the `minimum`/`maxLength`/`pattern`
       // the native checks did (a length in code points, per code-point.ts).
-      const meta = openapiLimitMeta(patterns);
+      // A `long` publishes text, which has no `minimum`.
+      const meta = f.base === T.longSchema ? undefined : openapiLimitMeta(patterns);
       if (meta) schema = `${schema}.openapi({ ${meta.join(", ")} })`;
     }
     // The NUL guard goes on LAST of the checks, after any declared regex or

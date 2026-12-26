@@ -121,6 +121,7 @@ export const NODE_FILES = {
   historyActors: "platform/audit/actors.store.ts",
   byIdCache: "platform/cache/by-id-cache.ts",
   libSchemas: "platform/lib/schemas.ts",
+  long: "platform/lib/long.ts",
   decimalSetup: "platform/lib/decimal-setup.ts",
   errors: "kernel/errors.ts",
   storedNumbers: "kernel/stored-numbers.ts",

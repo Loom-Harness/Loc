@@ -191,7 +191,8 @@ export function buildProjectionsApiModule(
   // A row that names no schema calls no form-text builder either, and the module
   // keeps the imports its header states.
   const src = declareLocals(lines.join("\n"), options.path ?? "src/api/projections.ts");
-  return hasMarkers(lines.slice(headerLength).join("\n"))
+  const rows = lines.slice(headerLength).join("\n");
+  return hasMarkers(rows) || rows.includes("longSchema")
     ? withFormTextImports(src, options.formTextImport ?? "../lib/form-text", schemasImport)
     : src;
 }

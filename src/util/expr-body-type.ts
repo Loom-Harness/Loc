@@ -96,8 +96,10 @@ export function bodyTypeOf(e: ExprIR): TypeIR | undefined {
       return { kind: "primitive", name: "string" };
     case "exists":
       return { kind: "primitive", name: "bool" };
-    case "convert":
-      return { kind: "primitive", name: e.target };
+    case "convert": {
+      const inner: TypeIR = { kind: "primitive", name: e.target };
+      return e.optional ? { kind: "optional", inner } : inner;
+    }
     case "ternary":
       return bodyTypeOf(e.then);
     case "coalesce":

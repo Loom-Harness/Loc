@@ -242,11 +242,11 @@ function realtimeAdmits(type: string, user: ${TT.User} | undefined): boolean {
 }
 
 /** Whether a value of `t` has a wire form `JSON.stringify` does not give it:
- *  a `datetime` or a `money`, at any depth. */
+ *  a `datetime`, a `money` or a `long`, at any depth. */
 function needsEncoding(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
   switch (t.kind) {
     case "primitive":
-      return t.name === "datetime" || t.name === "money";
+      return t.name === "datetime" || t.name === "money" || t.name === "long";
     case "optional":
       return needsEncoding(t.inner, ctx);
     case "array":

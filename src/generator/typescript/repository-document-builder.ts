@@ -554,9 +554,9 @@ export function inMemoryPagedTailLines(
  *  (`in-memory-run.ts`).
  *
  *  `Number(...)` covers every ordered scalar this backend represents as a
- *  number-like: int/long/decimal are numbers, money is a decimal.js `Decimal`
+ *  number-like: int/decimal are numbers, money is a decimal.js `Decimal`
  *  (numeric `valueOf`), bool coerces to 0/1, and a `Date` coerces to its epoch
- *  milliseconds.  Everything else (string, enum, json) orders as text — the
+ *  milliseconds.  A `long` compares as the `bigint` it is.  Everything else (string, enum, json) orders as text — the
  *  same two families the SQL `ORDER BY` collapses to. */
 export function inMemoryFieldCompare(agg: EnrichedAggregateIR, f: string): string {
   // A provenanced field orders as text: its value crosses as the carrier.
@@ -570,7 +570,6 @@ export function inMemoryFieldCompare(agg: EnrichedAggregateIR, f: string): strin
   const name = prim?.kind === "primitive" ? prim.name : undefined;
   const numeric =
     name === "int" ||
-    name === "long" ||
     name === "decimal" ||
     name === "money" ||
     name === "bool" ||
@@ -580,7 +579,9 @@ export function inMemoryFieldCompare(agg: EnrichedAggregateIR, f: string): strin
   // and enums by code point.
   const present = numeric
     ? "Number(keyA) - Number(keyB)"
-    : `((textA, textB) => ${codePointCompare("textA", "textB")})(String(keyA), String(keyB))`;
+    : name === "long"
+      ? "keyA < keyB ? -1 : keyA > keyB ? 1 : 0"
+      : `((textA, textB) => ${codePointCompare("textA", "textB")})(String(keyA), String(keyB))`;
   return `((keyA, keyB) => keyA == null ? (keyB == null ? 0 : 1) : keyB == null ? -1 : ${present})(a.${f}, b.${f})`;
 }
 
@@ -796,6 +797,7 @@ export function serializeField(t: TypeIR, accessor: string, ctx: EnrichedBounded
     if (t.name === "money") return `${T.finite}(${accessor}).toString()`;
     if (t.name === "decimal") return `${T.finite}(${accessor})`;
     if (t.name === "datetime") return `${accessor}.toISOString()`;
+    if (t.name === "long") return numericEncode(TS_NUMERIC, "long", "dto-map", accessor);
     return accessor;
   }
   if (t.kind === "id") return `${accessor} as string`;
@@ -838,6 +840,7 @@ export function deserializeField(
   if (t.kind === "primitive") {
     if (t.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-read", accessor);
     if (t.name === "datetime") return `new Date(${accessor})`;
+    if (t.name === "long") return numericEncode(TS_NUMERIC, "long", "repo-read", accessor);
     if (t.name === "decimal") return numericEncode(TS_NUMERIC, "decimal", "repo-read", accessor);
     return accessor;
   }
@@ -866,14 +869,14 @@ export function docFieldType(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
 }
 
 const asNumber = (): string => "number";
-/** Text in JSON: also money, an instant, an id and an enum. */
+/** Text in JSON: also money, a `long`, an instant, an id and an enum. */
 const asText = (): string => "string";
 
 type DocumentTable = PositionTable<"documentField", EnrichedBoundedContextIR, string>;
 
 const DOCUMENT_VALUE: DocumentTable["value"] = {
   int: asNumber,
-  long: asNumber,
+  long: asText,
   decimal: asNumber,
   bool: () => "boolean",
   json: () => "unknown",

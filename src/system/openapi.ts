@@ -280,9 +280,7 @@ function primitiveSchema(name: string, dir: Direction, used: Used): Schema {
         ? { type: "integer", format: "int32" }
         : { type: "integer", format: "int32", ...INT32 };
     case "long":
-      // The safe-integer ceiling is enforced, never published: a published
-      // bound would make the contract narrower than the int64 backends'.
-      return { type: "integer" };
+      return { type: "string", format: "int64" };
     case "decimal":
       return { type: "number" };
     case "money":

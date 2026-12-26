@@ -5,6 +5,7 @@
 
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { rowSetLambdaParam } from "../../../ir/util/collection-op-site.js";
+import { bodyTypeOf } from "../../../util/expr-body-type.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { detectDataAccess, noteAccessErrorType } from "../data-access.js";
@@ -981,10 +982,11 @@ function componentAttr(
     .trimStart();
 }
 
-/** A numeric literal given to a `money` prop is an amount, as it is in a
- *  `money` field: `Price { due: 5 }`. */
+/** A number given to a `money` or `long` prop is one, as it is in a field of
+ *  that type: `Price { due: 5 }`. */
 function asPropValue(expr: ExprIR, type: TypeIR | undefined): ExprIR {
   const declared = type?.kind === "optional" ? type.inner : type;
+  if (declared?.kind === "primitive" && declared.name === "long") return asLongProp(expr);
   if (declared?.kind !== "primitive" || declared.name !== "money") return expr;
   if (expr.kind === "literal" && (expr.lit === "int" || expr.lit === "decimal"))
     return { ...expr, lit: "money" };
@@ -993,6 +995,15 @@ function asPropValue(expr: ExprIR, type: TypeIR | undefined): ExprIR {
   return lit === "int" || lit === "decimal"
     ? { ...expr.operand, lit: "money", value: `-${value}` }
     : expr;
+}
+
+function asLongProp(expr: ExprIR): ExprIR {
+  const from = bodyTypeOf(expr);
+  const value = from?.kind === "optional" ? from.inner : from;
+  if (value?.kind !== "primitive" || value.name !== "int") return expr;
+  if (expr.kind === "literal") return { ...expr, lit: "long" };
+  const absent = from?.kind === "optional" ? { optional: true as const } : {};
+  return { kind: "convert", target: "long", from: "int", value: expr, ...absent };
 }
 
 /** Render a lambda passed to an `action`-typed component param as a TS

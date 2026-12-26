@@ -223,6 +223,10 @@ export function wireProjectionValue(
       return optional
         ? `(${expr} == null ? null : ${numericEncode(TS_NUMERIC, "money", "dto-map", expr)})`
         : numericEncode(TS_NUMERIC, "money", "dto-map", expr);
+    if (t.name === "long") {
+      const digits = numericEncode(TS_NUMERIC, "long", "dto-map", expr);
+      return optional ? `(${expr} == null ? null : ${digits})` : digits;
+    }
     // A file's address follows from its key: the one a row stores may come from
     // a client, or from before the routes moved.
     if (t.name === "File") {

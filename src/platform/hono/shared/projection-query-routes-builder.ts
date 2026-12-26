@@ -1,4 +1,5 @@
 import { groupOperand } from "../../../generator/_expr/grouping.js";
+import { isLong } from "../../../generator/_expr/js-long.js";
 import { ref } from "../../../generator/_imports/symbol.js";
 import {
   jsGlobal,
@@ -26,6 +27,7 @@ import {
   isNullishZod,
   nullishZod,
   tsIntegerRange,
+  tsLongRange,
 } from "../../../generator/typescript/codec-spelling.js";
 import { databaseUnavailableArmLines } from "../../../generator/typescript/database-unavailable-arm.js";
 import {
@@ -568,7 +570,13 @@ export function buildQueryProjectionsFile(
             "// Auto-generated.  Do not edit by hand.",
             tsImportSlot("decimal.js"),
             "",
-            tsDeclSlot([{ name: INT_WIRE_FN, lines: INT_WIRE_HELPER }], [""]),
+            tsDeclSlot(
+              [
+                { name: INT_WIRE_FN, lines: INT_WIRE_HELPER },
+                { name: LONG_WIRE_FN, lines: longWireHelper() },
+              ],
+              [""],
+            ),
             ...serializers,
           ].join("\n"),
   };
@@ -1504,7 +1512,12 @@ const classType = (agg: string): string => refType(tsNamed(aggregateModule(agg),
 const aggregateRowType = (
   aggregates: readonly AggregateSelect[],
   key: (field: string) => string,
-): string => `{ ${aggregates.map((a) => `${key(a.field)}: string | number | null`).join("; ")} }`;
+): string =>
+  `{ ${aggregates.map((a) => `${key(a.field)}: string | number${readsLong(a) ? " | bigint" : ""} | null`).join("; ")} }`;
+
+/** `min` / `max` of a `long` column comes back as the column's own type. */
+const readsLong = (a: AggregateSelect): boolean =>
+  isLong(a.type) && (a.aggregate.op === "min" || a.aggregate.op === "max");
 
 /** The type of one row of a grouped aggregation.  A transformed key is a raw SQL
  *  expression, which neither adapter types. */
@@ -1831,20 +1844,17 @@ function aggregateColumn(arg: ExprIR, sourceTable: string, col: ColumnOf): strin
  *  field means zero. */
 function coerceAggregate(sel: AggregateSelect, expr: string): string {
   const c = aggregateCoercion(sel);
-  // An INTEGRAL declared field (`int` / `long`, `count` included) is checked
-  // against its type's exact range rather than passed through `Number(...)`
-  // (M-T5.23 / `D-LONG-AVG-DEFAULTS`).  Two silent narrowings lived here:
-  // node stores `long` as a JS `number` (`bigint(col, { mode: "number" })`), so
-  // a `bigint` sum past 2^53 came back through `Number("9007199254740993")` as
-  // `…92`; and a `sum(int)`/`count(*)` — both bigints in SQL — shipped a value
-  // outside the `format: int32` the same field publishes.  The ruling unified
-  // the five backends on refusal: a value that does not fit is an ERROR (java
-  // wrapped, .NET's cast and python's `Int32` bound already failed).
+  // An integral declared field (`count` included) is checked against its type's
+  // range (`D-LONG-AVG-DEFAULTS`): `sum(int)` and `count(*)` are bigints in SQL,
+  // so a value can outgrow the `format: int32` the field publishes, and a sum of
+  // `long` is a `numeric`.  A value that does not fit is an error.
   const kind = numericKindOf(sel.type);
   if (kind === "int" || kind === "long") {
-    const { min, max } = tsIntegerRange(kind);
+    const { min, max } = tsIntegerRange();
     const checked = (e: string) =>
-      `${INT_WIRE}(${e}, ${min}, ${max}, ${JSON.stringify(sel.field)})`;
+      kind === "long"
+        ? `${LONG_WIRE}(${e}, ${JSON.stringify(sel.field)})`
+        : `${INT_WIRE}(${e}, ${min}, ${max}, ${JSON.stringify(sel.field)})`;
     // `count` is never optional (`AggregateCoercion.optional` excludes it), so
     // the null arm below is the `sum`/`min`/`max`-over-an-empty-table one.
     return c.optional ? `${expr} == null ? null : ${checked(expr)}` : checked(`${expr} ?? 0`);
@@ -1890,6 +1900,26 @@ const INT_WIRE_HELPER: readonly string[] = [
   "  return n;",
   "}",
 ];
+
+/** The emitted `__longWire` helper: an aggregate declared `long`, range-checked
+ *  and spelled as its digits. */
+const LONG_WIRE_FN = "__longWire";
+const LONG_WIRE = ref(tsLocal(LONG_WIRE_FN));
+function longWireHelper(): readonly string[] {
+  const { min, max } = tsLongRange();
+  return [
+    "/** A 64-bit aggregate's wire value; throws when it does not fit.",
+    " *",
+    " *  The driver answers a sum of bigints as the text of a `numeric`. */",
+    "function __longWire(value: unknown, field: string): string {",
+    `  const n = ${numericEncode(TS_NUMERIC, "long", "repo-read", "value as string | number | bigint")};`,
+    `  if (n < ${min} || n > ${max}) {`,
+    "    throw new Error(`projection field '${field}': integral aggregate ${String(value)} is outside the range of its declared type`);",
+    "  }",
+    `  return ${numericEncode(TS_NUMERIC, "long", "dto-map", "n")};`,
+    "}",
+  ];
+}
 
 /** The validated grouping key an expression names.  The validator pins every
  *  `group by` entry (and every key select) to a source column, optionally

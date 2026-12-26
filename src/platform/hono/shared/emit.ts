@@ -4,6 +4,7 @@ import {
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
+import { renderLongModule } from "../../../generator/typescript/emit/long.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import { attachCheckLines } from "../../../generator/typescript/file-keys.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
@@ -34,6 +35,7 @@ import {
   routedPolymorphicRead,
   workflowsDedupe,
 } from "../../../ir/plan/index.js";
+import { holdsLong } from "../../../ir/plan/long-widening.js";
 import {
   contextReadsCommand,
   observerAppendTargets,
@@ -2900,6 +2902,17 @@ export function generateTypeScriptForContexts(
 
   const storedNumbers = new Set([...out.values()].flatMap(storedNumberFunctions));
   if (storedNumbers.size > 0) out.set(NODE_FILES.storedNumbers, renderStoredNumbers(storedNumbers));
+
+  // A `long` has its JSON form from this module, so the app loads it first.
+  if ([...contexts, system.sys.user].some(holdsLong)) {
+    out.set(NODE_FILES.long, renderLongModule());
+    const app = out.get(NODE_FILES.hostApp);
+    if (app)
+      out.replace(
+        NODE_FILES.hostApp,
+        app.replace(/^import /m, `import "../platform/lib/long";\nimport `),
+      );
+  }
 
   // A typed api client reading a callee's money imports the schema helper too.
   const projectUsesMoney =

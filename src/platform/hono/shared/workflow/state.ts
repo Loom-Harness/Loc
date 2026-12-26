@@ -97,8 +97,9 @@ export function allocateLiteral(
 function defaultLiteralFor(t: TypeIR, ctx: BoundedContextIR): string {
   const z = stateZero(t, ctx);
   switch (z.kind) {
-    case "int":
     case "long":
+      return "0n";
+    case "int":
     // The saga state holds the DOMAIN form (`workflow-store-builder.ts` decodes the row).
     case "decimal":
       return "0";

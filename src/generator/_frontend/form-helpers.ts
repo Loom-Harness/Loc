@@ -322,11 +322,11 @@ export function initialValueTs(
   if (inner.kind === "primitive") {
     switch (inner.name) {
       case "int":
-      case "long":
       case "decimal":
         return "0";
+      case "long":
       case "money":
-        // A money input holds its text (the request schema parses it).
+        // A money or `long` input holds its text (the request schema parses it).
         return `"0"`;
       case "bool":
         return "false";

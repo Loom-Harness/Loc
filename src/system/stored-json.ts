@@ -27,7 +27,7 @@ import type {
 import { snake } from "../util/naming.js";
 
 /** A field's constant default as the JSON the document writer stores: numbers
- *  and booleans as themselves, `money` / `decimal` and everything else as text.
+ *  and booleans as themselves, `money` / `decimal` / `long` and everything else as text.
  *  Undefined when it has none, or not a constant one. */
 function defaultJson(f: FieldIR): string | undefined {
   const type = f.type.kind === "optional" ? f.type.inner : f.type;
@@ -39,7 +39,7 @@ function defaultJson(f: FieldIR): string | undefined {
   if (literal.kind !== "literal") return undefined;
   const text = `${e.kind === "unary" ? e.op : ""}${literal.value}`;
   const name = type.kind === "primitive" ? type.name : undefined;
-  return name === "int" || name === "long" || name === "bool" ? text : JSON.stringify(text);
+  return name === "int" || name === "bool" ? text : JSON.stringify(text);
 }
 
 /** The shape of an aggregate's (or part's) JSON object. */

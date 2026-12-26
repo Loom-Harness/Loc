@@ -201,6 +201,7 @@ import {
   type PayloadDecl,
   type SendRhs,
 } from "../generated/ast.js";
+import { isLongLiteral } from "../int-literal.js";
 import { originOf } from "../macro-origin.js";
 import { resolvePageLink } from "../page-link.js";
 import { sendAnswer } from "../send-result.js";
@@ -939,7 +940,7 @@ export class Elaborator {
       for (const h of e.holes) this.synth(h.value, scope);
       return Ty.prim("string");
     }
-    if (isIntLit(e)) return Ty.prim("int");
+    if (isIntLit(e)) return Ty.prim(isLongLiteral(e) ? "long" : "int");
     if (isDecLit(e)) return Ty.prim("decimal");
     if (isBoolLit(e)) return Ty.prim("bool");
     if (isNullLit(e)) return Ty.opt(Ty.never);

@@ -68,6 +68,7 @@ import {
   isValueObject,
   type TemplateStr,
 } from "../../language/generated/ast.js";
+import { intLiteralValue, isLongLiteral } from "../../language/int-literal.js";
 import {
   contextsReadBy,
   type ModelTextIndex,
@@ -1834,7 +1835,8 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
   if (!expr) return lit("null", "null");
   if (isStringLit(expr)) return lit("string", expr.value);
   if (isTemplateStr(expr)) return lowerTemplateString(expr, env);
-  if (isIntLit(expr)) return lit("int", String(expr.value));
+  if (isIntLit(expr))
+    return lit(isLongLiteral(expr) ? "long" : "int", String(intLiteralValue(expr)));
   if (isDecLit(expr)) return lit("decimal", expr.value);
   if (isPrimitiveConversion(expr)) {
     // `money("10.50")` — the string-arg LITERAL form.  One grammar rule now
@@ -3812,14 +3814,14 @@ function tryPromoteNumericLit(expr: Expression, target: PrimitiveName): ExprIR |
     return inner?.kind === "literal" ? { ...inner, value: `-${inner.value}` } : null;
   }
   if (target === "money") {
-    if (isIntLit(expr)) return lit("money", String(expr.value));
+    if (isIntLit(expr)) return lit("money", String(intLiteralValue(expr)));
     if (isDecLit(expr)) return lit("money", expr.value);
   }
   if (target === "long") {
-    if (isIntLit(expr)) return lit("long", String(expr.value));
+    if (isIntLit(expr)) return lit("long", String(intLiteralValue(expr)));
   }
   if (target === "decimal") {
-    if (isIntLit(expr)) return lit("decimal", String(expr.value));
+    if (isIntLit(expr)) return lit("decimal", String(intLiteralValue(expr)));
   }
   return null;
 }

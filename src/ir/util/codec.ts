@@ -34,8 +34,10 @@ import {
   INT32_MAX,
   INT32_MIN,
   INTEGER_RANGE_MESSAGE,
-  LONG_SAFE_MAX,
-  LONG_SAFE_MIN,
+  LONG_MAX,
+  LONG_MIN,
+  SAFE_INTEGER_MAX,
+  SAFE_INTEGER_MIN,
 } from "../../util/numeric-range.js";
 import type { PrimitiveName, TypeIR, ValueObjectIR } from "../types/loom-ir.js";
 import type { ColumnType } from "../types/migrations-ir.js";
@@ -55,6 +57,10 @@ export const MONEY_PRECISION = 19;
  *  optional leading `-` and an optional fraction — no grouping, exponent,
  *  leading `+` or surrounding whitespace, so `"12,50"` is never 1250. */
 export const MONEY_WIRE_GRAMMAR = "^-?[0-9]+(\\.[0-9]+)?$";
+
+/** The grammar a `long` wire string must match: ASCII digits with an optional
+ *  leading `-`.  An answer is canonical (no leading zero). */
+export const LONG_WIRE_GRAMMAR = "^-?[0-9]+$";
 
 // ---------------------------------------------------------------------------
 // The scalar codec
@@ -76,6 +82,9 @@ export type CodecPrimitive = Exclude<PrimitiveName, "duration" | "AuditEntry" | 
  *     the response boundary (RS-24); the request side keeps the wide type.
  *   - `integer`             — a JSON integer inside `[min, max]`; outside it is
  *     refused at the field with `rangeMessage` (RS-42).
+ *   - `integer-text`        — a JSON string of decimal digits inside
+ *     `[min, max]`, refused as an `integer` is; a JSON number is refused too,
+ *     because a client that writes one may have rounded it already.
  *   - `instant`             — ISO-8601 UTC with a `Z`: exactly
  *     `fractionDigits` fractional digits when the instant has a sub-second
  *     part, none on a whole second; extra input precision is TRUNCATED at
@@ -87,6 +96,14 @@ export type WireEncoding =
   | { form: "fixed-scale-decimal"; json: "string"; scale: number; grammar: string }
   | { form: "float64"; json: "number" }
   | { form: "integer"; json: "number"; min: number; max: number; rangeMessage: string }
+  | {
+      form: "integer-text";
+      json: "string";
+      min: bigint;
+      max: bigint;
+      grammar: string;
+      rangeMessage: string;
+    }
   | {
       form: "instant";
       json: "string";
@@ -111,7 +128,7 @@ export type WireEncoding =
 export interface MemoryHint {
   holds:
     | "int32"
-    | "int53"
+    | "int64"
     | "float64"
     | "exact-decimal"
     | "instant-ms"
@@ -159,17 +176,18 @@ const SCALARS: Readonly<Record<CodecPrimitive, ScalarCodec>> = {
   },
   long: {
     primitive: "long",
-    // D-LONG-AVG-DEFAULTS: the declared ceiling is 2^53−1 (node holds a JS
-    // number); the column is still `bigint`.
+    // D-LONG-AVG-DEFAULTS: int64, as text — a JSON number is read as a double
+    // by most clients and loses digits past 2^53.
     wire: {
-      form: "integer",
-      json: "number",
-      min: LONG_SAFE_MIN,
-      max: LONG_SAFE_MAX,
+      form: "integer-text",
+      json: "string",
+      min: LONG_MIN,
+      max: LONG_MAX,
+      grammar: LONG_WIRE_GRAMMAR,
       rangeMessage: INTEGER_RANGE_MESSAGE,
     },
     column: { kind: "bigint" },
-    memory: { holds: "int53", exactArithmetic: true },
+    memory: { holds: "int64", exactArithmetic: true },
     lineage: "wire",
   },
   decimal: {
@@ -285,10 +303,24 @@ export function moneyIntegerDigits(): number {
   return c.precision - c.scale;
 }
 
-/** The inclusive wire range of an integral scalar and the sentence a value
- *  outside it is refused with (RS-42). */
+/** The inclusive wire range of an `int` and the sentence a value outside it is
+ *  refused with (RS-42).  For `long` it answers how a frozen target, which
+ *  refuses one at its wire, bounds the ones it holds: a number to ±(2^53−1). */
 export function integerWire(name: "int" | "long"): WireOf<"integer"> {
-  return wireOf(name, "integer");
+  return name === "int"
+    ? wireOf("int", "integer")
+    : {
+        form: "integer",
+        json: "number",
+        min: SAFE_INTEGER_MIN,
+        max: SAFE_INTEGER_MAX,
+        rangeMessage: INTEGER_RANGE_MESSAGE,
+      };
+}
+
+/** `long`'s wire encoding: the int64 range and the ingress grammar. */
+export function longWire(): WireOf<"integer-text"> {
+  return wireOf("long", "integer-text");
 }
 
 /** `datetime`'s wire encoding — fraction digits and the whole-second form. */

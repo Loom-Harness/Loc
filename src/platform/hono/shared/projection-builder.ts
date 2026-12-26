@@ -1,3 +1,4 @@
+import { isLong } from "../../../generator/_expr/js-long.js";
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsDeclSlot, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
@@ -302,7 +303,7 @@ function tsRowSeed(sd: FoldRowSeed): string {
   }
   switch (sd.zero) {
     case "int":
-      return "0";
+      return isLong(sd.field.type) ? "0n" : "0";
     case "decimal":
     case "money":
       return `"0"`;
@@ -481,7 +482,7 @@ function accumulate(t: TypeIR | undefined, field: string, op: "+" | "-", value: 
   if (p?.kind === "primitive" && p.name === "decimal") {
     return numericEncode(TS_NUMERIC, "decimal", "repo-write", `Number(${cur} ?? 0) ${op} ${value}`);
   }
-  return `(${cur} ?? 0) ${op} ${value}`;
+  return `(${cur} ?? ${isLong(t) ? "0n" : "0"}) ${op} ${value}`;
 }
 
 function unwrapOptional(t: TypeIR | undefined): TypeIR | undefined {

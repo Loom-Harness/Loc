@@ -786,7 +786,7 @@ function recordRefsToEntities(t: TypeIR): TypeIR {
 
 const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   int: "z.number().int()",
-  long: "z.number().int()",
+  long: "longSchema",
   decimal: "z.number()",
   money: "moneySchema",
   string: "z.string()",

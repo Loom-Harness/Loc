@@ -28,7 +28,9 @@ import { OUTBOX_RELAY } from "../../../../generator/_channels/delivery-policy.js
 import { emitEnumSchema, zodForResponse } from "../../../../generator/_frontend/zod-schemas.js";
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
+import { numericEncode } from "../../../../generator/_numeric/target.js";
 import { SCHEMA_NAMES } from "../../../../generator/_symbols/plan.js";
+import { TS_NUMERIC } from "../../../../generator/typescript/numeric-codec.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { apiCallPrincipal } from "../../../../ir/enrich/hosting-facts.js";
 import {
@@ -88,9 +90,10 @@ function tsParamType(t: TypeIR): string {
   if (t.kind === "primitive") {
     switch (t.name) {
       case "int":
-      case "long":
       case "decimal":
         return "number";
+      case "long":
+        return "bigint";
       case "bool":
         return "boolean";
       // A `Date` serialises to the wire's ISO string.
@@ -148,7 +151,8 @@ function responseSchema(
 const MONEY_SCHEMA = "moneySchema";
 
 /** The reader of one callee field.  The callee's response schema, except that a
- *  `datetime` is read into the `Date` the caller's own domain holds. */
+ *  `datetime` is read into the `Date`, and a `long` into the `bigint`, the
+ *  caller's own domain holds. */
 function calleeZod(t: TypeIR, optional: boolean): string {
   let base = t;
   while (base.kind === "array" || base.kind === "optional") {
@@ -156,9 +160,14 @@ function calleeZod(t: TypeIR, optional: boolean): string {
   }
   // This module reads with plain zod, which has no `.openapi`.
   const zod = zodForResponse(t, optional).replace(/\.openapi\(\{ format: "[\w-]+" \}\)/g, "");
-  return base.kind === "primitive" && base.name === "datetime"
-    ? zod.replace("z.string()", "z.coerce.date()")
-    : zod;
+  if (base.kind !== "primitive") return zod;
+  if (base.name === "datetime") return zod.replace("z.string()", "z.coerce.date()");
+  if (base.name === "long")
+    return zod.replace(
+      "z.string()",
+      `z.string().transform((s) => ${numericEncode(TS_NUMERIC, "long", "find-param", "s")})`,
+    );
+  return zod;
 }
 
 /** The declarations `rows` name, pushed to `out` ahead of the schema that uses
