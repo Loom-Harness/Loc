@@ -75,6 +75,8 @@ export const TRIAGE: Readonly<Record<string, string>> = {
     "the paged form of `PayBand`; same table and same mask gate as its unpaged read, and `projection-source-mask` declares no tenancy (no `tenancy using`, no `tenantOwned`), so there is no floor to carry, and the read refuses a caller the mask refuses",
   "loom-ef-bypass-lifts-every-filter @ principal-read-filter/dotnet/d/Work/Infrastructure/Repositories/WorkOrderRepository.cs :: if (bypass.All) query = query.IgnoreQueryFilters();":
     "the runtime `bypass.All` path of a criterion read (`Repo.run` / `Repo.find … ignoring *`) on `WorkOrder`, which carries no `policy { deny }`, so `ignoring *` may lift every filter — the .NET repository emitter names the bypassable filters only when a deny carve-out must survive",
+  "loom-aggregation-without-tenant-floor-ts @ read-audit/node/d/host/query-projections.ts :: const [row] = await db.select({ visits: count() }).from(schema.visits);":
+    "`VisitTotals` counts `visits`; `read-audit` declares no tenancy (no `tenancy using`, no `tenantOwned`), so there is no floor to carry",
   'loom-aggregation-without-tenant-floor-ts @ row-rules-ignoring/node/d/host/query-projections.ts :: const [row] = await db.select({ orders: count() }).from(schema.orders).where(orderScope({ ignoring: ["tenantOwned"] }));':
     "the author wrote `ignoring tenantOwned` on this projection, which is what the fixture tests; its row rules still apply",
   "loom-ef-bypass-lifts-every-filter @ sast~leak-shapes/dotnet/d/Store/Infrastructure/Repositories/OrderRepository.cs :: var result = await _db.Orders.IgnoreQueryFilters().Where(new OrdersByCodeCriterion(c).ToExpression()).OrderBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);":

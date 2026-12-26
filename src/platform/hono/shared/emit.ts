@@ -169,7 +169,11 @@ import {
   schedulerFile,
 } from "../../../generator/typescript/layout.js";
 import { portRowTypes } from "../../../generator/typescript/marked-rows.js";
-import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import {
+  renderStoredNumbers,
+  storedNumberFunctions,
+  TS_NUMERIC,
+} from "../../../generator/typescript/numeric-codec.js";
 import { renderReadRecorder } from "../../../generator/typescript/read-record.js";
 import {
   type ReadScopeSpec,
@@ -229,6 +233,7 @@ import { hasReadObservers } from "../../../ir/plan/read-observers.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
+import { readsEveryTenant } from "../../../ir/plan/tenant-loop.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
@@ -259,7 +264,7 @@ import {
 } from "../../../ir/util/aggregate-flags.js";
 import { apiResourceBindings } from "../../../ir/util/api-resource-binding.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
-import { tenantContextPlan } from "../../../ir/util/current-tenant.js";
+import { registryContextName, tenantContextPlan } from "../../../ir/util/current-tenant.js";
 import {
   contextDatabase,
   type DatabaseBinding,
@@ -348,6 +353,7 @@ import {
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
 import { renderFileAddress } from "./file-address.js";
+import { buildFileEvents } from "./file-events-builder.js";
 import { buildFilesStore, buildFilesWire } from "./files-store-builder.js";
 import { answeredParts, answersInstance, contextRecordWires } from "./handler-answer.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
@@ -363,7 +369,7 @@ import {
   renderPurgeStore,
   renderPurgeTenantJob,
 } from "./ops-jobs-builder.js";
-import { renderOrgsStore } from "./orgs-store-builder.js";
+import { renderEveryTenant, renderOrgsStore } from "./orgs-store-builder.js";
 import { renderPartnersStore } from "./partners-store-builder.js";
 import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
@@ -378,7 +384,7 @@ import {
 } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
-import { resultRevival, structuralResultTs } from "./workflow-send-builder.js";
+import { answerRecords, resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
 /** The member of the principal naming the tenant it works in: the operating
@@ -1569,6 +1575,8 @@ export function generateTypeScriptForContexts(
     return database === undefined ? {} : { database };
   };
   const sentRecords = new Map<string, SentRecord>();
+  /** The contexts with the records their answers are spelled by. */
+  const answerContexts = contexts.map((c) => ({ ...c, payloads: answerRecords(c) }));
   const recordEntry = (
     ctx: EnrichedBoundedContextIR,
     record: string,
@@ -1584,8 +1592,8 @@ export function generateTypeScriptForContexts(
       fields: payload?.fields ?? [],
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
-      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx) } : {}),
-      ...resultRevival(returnType, contexts),
+      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx, answerRecords(ctx)) } : {}),
+      ...resultRevival(returnType, answerContexts),
     });
   };
   // A handler sends queries, so a dispatch entry's body names other entries,
@@ -1638,8 +1646,8 @@ export function generateTypeScriptForContexts(
       ...databaseOfRecord(start.context),
       ...(answer.kind === "result"
         ? {
-            resultTs: structuralResultTs(answer.type, ctx),
-            ...resultRevival(answer.type, contexts),
+            resultTs: structuralResultTs(answer.type, ctx, answerRecords(ctx)),
+            ...resultRevival(answer.type, answerContexts),
           }
         : answer.kind === "instance-id"
           ? { resultTs: renderTsType(answer.type) }
@@ -1895,6 +1903,8 @@ export function generateTypeScriptForContexts(
       out.set(NODE_FILES.uploadCleanup, renderUploadCleanup(fileUpload));
     }
   }
+  const fileEvents = buildFileEvents(contexts, fileUpload !== undefined);
+  if (fileEvents) writeStore(NODE_FILES.fileEvents, fileEvents);
   // The by-id read cache (`src/ir/plan/cache.ts`): one module per deployable,
   // imported by `host/app.ts` so its eviction wraps every repository.
   const cachedReads = system
@@ -2071,10 +2081,18 @@ export function generateTypeScriptForContexts(
           tenantSourceOf(system.sys, system.deployable),
         )
       : undefined;
-  if (system && (closable || admission)) {
+  // A job hosted here enters every tenant in turn.
+  const listsTenants = !!system && readsEveryTenant(system.sys, system.deployable.contextNames);
+  if (system && (closable || admission || listsTenants)) {
     writeStore(
       NODE_FILES.orgStore,
-      renderOrgsStore({ sys: system.sys, usingMikro, closable, admission }),
+      renderOrgsStore({ sys: system.sys, usingMikro, closable, admission, listsTenants }),
+    );
+  }
+  if (system && listsTenants) {
+    out.set(
+      NODE_FILES.everyTenant,
+      renderEveryTenant(databaseOfContext(registryContextName(system.sys))),
     );
   }
   const membership =
@@ -2584,6 +2602,10 @@ export function generateTypeScriptForContexts(
         apiClients: apiResourceBindings(system.deployable, system.sys).length > 0,
       }),
   );
+  // The multi-row writes a drizzle save makes.
+  if (system.deployable.persistence !== "mikroorm") {
+    out.set(NODE_FILES.batch, kitFile("node", NODE_FILES.batch));
+  }
   // Persist-time audit-stamp helper (node-persist-time-auditing): emitted once
   // per project when any served aggregate carries lifecycle stamps, so the
   // backend `save()` can stamp the audit columns from the ambient request
@@ -2844,7 +2866,13 @@ export function generateTypeScriptForContexts(
     const eventByName = new Map<string, EventIR>(merged.events.map((e) => [e.name, e]));
     out.set(
       NODE_FILES.scheduler,
-      renderTimerScheduler(ownedTimers, eventByName, systemTables, usesTestClock(system.sys)),
+      renderTimerScheduler(
+        ownedTimers,
+        eventByName,
+        systemTables,
+        usesTestClock(system.sys),
+        authRequired,
+      ),
     );
     writeStore(NODE_FILES.timerStore, renderTimerStore(ownedTimers, usingMikro, systemTables));
     // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
@@ -2892,6 +2920,9 @@ export function generateTypeScriptForContexts(
     ownedTimers.some(
       (ts) => brokerBoundChannelsCarrying(system.sys, system.deployable, ts.event).length > 0,
     );
+
+  const storedNumbers = new Set([...out.values()].flatMap(storedNumberFunctions));
+  if (storedNumbers.size > 0) out.set(NODE_FILES.storedNumbers, renderStoredNumbers(storedNumbers));
 
   // A typed api client reading a callee's money imports the schema helper too.
   const projectUsesMoney =
@@ -3299,7 +3330,7 @@ import { z } from "@hono/zod-openapi";
  * failures both surface as typed Zod issues — invalid input becomes
  * a 400 with the field name attached, not an uncaught throw.
  */
-export const moneySchema = z.string().transform((s: string, ctx: any) => {
+export const moneySchema = z.string().openapi({ format: "decimal" }).transform((s: string, ctx: any) => {
   if (!${TS_MONEY_GRAMMAR}.test(s)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,

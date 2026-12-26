@@ -1,0 +1,747 @@
+{
+  "case": "stored-number-range",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/employees",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/employees/{id}/estimate",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/employees/{id}/estimate",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/employees/{id}/estimate",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "cost": "1800000000000.0000",
+        "id": "<volatile:key>",
+        "peak": null,
+        "rate": 7,
+        "rates": [],
+        "rowVersion": 2,
+        "salary": "900000000000.0000"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/employees/{id}/split",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/employees/{id}/split",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "cost": "1800000000000.0000",
+        "id": "<volatile:key>",
+        "peak": null,
+        "rate": 7,
+        "rates": [],
+        "rowVersion": 2,
+        "salary": "900000000000.0000"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/employees/{id}/reach",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/employees/{id}/reach",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "cost": "1800000000000.0000",
+        "id": "<volatile:key>",
+        "peak": null,
+        "rate": 7,
+        "rates": [],
+        "rowVersion": 2,
+        "salary": "900000000000.0000"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/employees/{id}/keep",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/employees/{id}/keep",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "cost": "1800000000000.0000",
+        "id": "<volatile:key>",
+        "peak": null,
+        "rate": 7,
+        "rates": [],
+        "rowVersion": 2,
+        "salary": "900000000000.0000"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/employees/{id}/split",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/employees/{id}/reach",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/employees/{id}/keep",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "cost": "1800000000000.0000",
+        "id": "<volatile:key>",
+        "peak": 1.75,
+        "rate": 3.5,
+        "rates": [
+          1.75
+        ],
+        "rowVersion": 5,
+        "salary": "900000000000.0000"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "cost": "1800000000000.0000",
+        "id": "<volatile:key>",
+        "peak": 1.75,
+        "rate": 3.5,
+        "rates": [
+          1.75
+        ],
+        "rowVersion": 5,
+        "salary": "900000000000.0000"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "cost": "1800000000000.0000",
+        "id": "<volatile:key>",
+        "peak": 1.75,
+        "rate": 3.5,
+        "rates": [
+          1.75
+        ],
+        "rowVersion": 5,
+        "salary": "900000000000.0000"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/employees",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/employees/{id}/split",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/employees/{id}/split",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "cost": "0.0000",
+        "id": "<volatile:key>",
+        "peak": null,
+        "rate": -1,
+        "rates": [],
+        "rowVersion": 1,
+        "salary": "1.0000"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/employees",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/employees/{id}/split",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/employees/{id}/split",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "cost": "0.0000",
+        "id": "<volatile:key>",
+        "peak": null,
+        "rate": 0,
+        "rates": [],
+        "rowVersion": 1,
+        "salary": "1.0000"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/employees",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "cost": "1800000000000.0000",
+            "id": "<volatile:key>",
+            "peak": 1.75,
+            "rate": 3.5,
+            "rates": [
+              1.75
+            ],
+            "rowVersion": 5,
+            "salary": "900000000000.0000"
+          },
+          {
+            "cost": "0.0000",
+            "id": "<volatile:key>",
+            "peak": null,
+            "rate": -1,
+            "rates": [],
+            "rowVersion": 1,
+            "salary": "1.0000"
+          },
+          {
+            "cost": "0.0000",
+            "id": "<volatile:key>",
+            "peak": null,
+            "rate": 0,
+            "rates": [],
+            "rowVersion": 1,
+            "salary": "1.0000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/sheets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/sheets/{id}/split",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/sheets/{id}/split",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/sheets/{id}/divide",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/sheets/{id}/divide",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/sheets/{id}/split",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/sheets/{id}/divide",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/sheets/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "pay": "2.5000",
+        "rate": 3
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/sheets",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "pay": "2.5000",
+          "rate": 3
+        }
+      ]
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/meters",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/meters/{id}/split",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/meters/{id}/split",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/meters/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rate": 6
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/meters/{id}/split",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/meters/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rate": 3
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/meters",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "rate": 3
+        }
+      ]
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/employees",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/raise",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/raise",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "cost": "0.0000",
+        "id": "<volatile:key>",
+        "peak": null,
+        "rate": 6,
+        "rates": [],
+        "rowVersion": 1,
+        "salary": "1.0000"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/workflows/forecast",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/workflows/forecast",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/workflows/forecast/instances",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/raise",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "cost": "0.0000",
+        "id": "<volatile:key>",
+        "peak": null,
+        "rate": 3,
+        "rates": [],
+        "rowVersion": 2,
+        "salary": "1.0000"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/workflows/forecast",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/workflows/forecast/instances/{id}",
+      "status": 200,
+      "body": {
+        "employee": "<uuid>",
+        "pay": "3.0000"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/employees",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/employees/{id}/report",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/projections/totals/{id}",
+      "status": 200,
+      "body": {
+        "bonus": 1.5,
+        "employee": "<uuid>",
+        "paid": "5.0000",
+        "rate": 4
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/employees/{id}/report",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/projections/totals/{id}",
+      "status": 200,
+      "body": {
+        "bonus": null,
+        "employee": "<uuid>",
+        "paid": "7.0000",
+        "rate": 2
+      }
+    },
+    {
+      "seq": 50,
+      "method": "GET",
+      "path": "/api/projections/totals/{id}",
+      "status": 200,
+      "body": {
+        "bonus": null,
+        "employee": "<uuid>",
+        "paid": "7.0000",
+        "rate": 2
+      }
+    },
+    {
+      "seq": 51,
+      "method": "POST",
+      "path": "/api/employees/{id}/report",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 52,
+      "method": "GET",
+      "path": "/api/projections/totals",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bonus": null,
+            "employee": "<uuid>",
+            "paid": "7.0000",
+            "rate": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 53,
+      "method": "PATCH",
+      "path": "/api/employees",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/employees",
+        "instance": "/api/employees",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 54,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/employees",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/employees",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "GET",
+      "path": "/api/workflows/forecast/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Forecast {id} not found",
+        "instance": "/api/workflows/forecast/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "GET",
+      "path": "/api/projections/totals/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Totals {id} not found",
+        "instance": "/api/projections/totals/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 58,
+      "method": "POST",
+      "path": "/api/employees/{id}/estimate",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "months is required",
+            "pointer": "/months"
+          }
+        ],
+        "instance": "/api/employees/{id}/estimate",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

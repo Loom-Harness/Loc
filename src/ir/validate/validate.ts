@@ -24,6 +24,7 @@ import {
   validatePartConstructionOwner,
 } from "./checks/body-stmt-vocabulary.js";
 import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks.js";
+import { validateCanWriteScope } from "./checks/can-write-scope-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateCapabilitiesOnEventSourced } from "./checks/capability-event-sourced-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
@@ -688,6 +689,7 @@ function validateLoomModelIn(
   // (M-T5.1 A4) — a straight read is an unguarded dereference on all five.
   validateUnionReads(loom, diags);
   validateUnionReturnMatch(loom, diags);
+  validateCanWriteScope(loom, diags);
   validateExistsQuantifiers(loom, diags);
   validateUiBodies(loom, diags);
   // Page `requires` gates (audit D2) — the client-evaluable subset, refused

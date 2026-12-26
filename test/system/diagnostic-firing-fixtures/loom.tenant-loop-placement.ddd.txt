@@ -1,0 +1,24 @@
+system S {
+  roles { clerk }
+  user { id: string  tenantId: string  role: string }
+  subdomain D {
+    tenancy using Org
+    context Dir has handlers { aggregate Org has crud { name: string } policy { write Org requires currentUser.role == clerk } }
+    context W has handlers {
+      aggregate Run { label: string }
+      event Tick { run: Run id  at: datetime }
+      published command Go { run: Run id  at: datetime }
+      event Done is tenantOwned { at: datetime }
+      workflow Job {
+        run: Run id
+        create(e: Go) by e.run { for o in Org.all() { with currentTenant = o.id { emit Done { at: e.at } } } }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource a { for: Dir, kind: state, use: pg }
+  resource b { for: W, kind: state, use: pg }
+  timerSource t { for: Tick, cron: "0 0 * * *" }
+  api A has routes(of: D)
+  deployable d { platform: node contexts: [Dir, W] dataSources: [a, b] serves: A port: 3000 auth: required tenant: user.tenantId }
+}

@@ -140,8 +140,10 @@ export function enumJsonPlaces(
         }
         for (const f of agg.fields) {
           const base = f.type.kind === "optional" ? f.type.inner : f.type;
-          if (base.kind === "valueobject" && typeReaches(base, enumName, vos, new Set())) {
-            out.push(`  - ${table}.${snake(f.name)} (value object ${base.name})`);
+          // A single value object is leaf columns; only a list of them is JSON.
+          if (base.kind !== "array" || base.element.kind !== "valueobject") continue;
+          if (typeReaches(base, enumName, vos, new Set())) {
+            out.push(`  - ${table}.${snake(f.name)} (value objects ${base.element.name})`);
           }
         }
       }

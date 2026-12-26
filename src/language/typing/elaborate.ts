@@ -499,7 +499,12 @@ export class Elaborator {
       return;
     }
     if (isForStmt(node)) {
-      const it = this.synth(node.iterable, inner);
+      const registry = this.index.tenantLoopRegistry(node);
+      const read = this.synth(node.iterable, inner);
+      // `for o in Org.all()` lists every tenant, also from a context that does
+      // not see the registry's name.
+      const it = registry ? Ty.array(Ty.record({ of: "aggregate", ref: registry })) : read;
+      if (registry) this.types.set(node.iterable, it);
       const body = inner.child();
       body.bind(node.var, elementOf(it) ?? Ty.unknown("no-rule"), node, "let");
       this.visitBlock(node.body, body);

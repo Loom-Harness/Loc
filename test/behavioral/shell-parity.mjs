@@ -64,10 +64,10 @@ export const WAIVERS = [
   {
     target: "feliz",
     kind: "landmark-diff",
-    observed: "main\n",
+    observed: "navigation\nmain\n",
     issue: "#6667",
     expires: "2027-01-31",
-    reason: "the navbar is landmark-less divs and no sign-out control renders",
+    reason: "the menu is a navigation outside any banner, and no sign-out control renders",
   },
   {
     target: "flutter",

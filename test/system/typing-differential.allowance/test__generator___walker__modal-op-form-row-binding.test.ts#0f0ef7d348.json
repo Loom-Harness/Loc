@@ -1,3 +1,0 @@
-{
-  "test/generator/_walker/modal-op-form-row-binding.test.ts#0f0ef7d348 :: ir-differs": {"n": 1, "why": "calls that answer nothing, such as an operation, `toast` or `navigate` (never): the IR, which has no type for \"no value\", carries its string placeholder"}
-}
