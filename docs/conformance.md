@@ -211,8 +211,8 @@ difference.
 
 Java's spec is springdoc-inferred from source metadata
 (`src/generator/java/emit/openapi-docs.ts`): `@ApiResponse` per method for
-the success status and RFC 7807 error responses, `@Operation` for the
-`Workflow` operationId suffix, `@RequestBody` naming a param-less command's
+the success status and RFC 7807 error responses, `@Operation` for a workflow
+start's operationId, `@RequestBody` naming a param-less command's
 empty request, `@Schema(requiredProperties)` on records,
 `@Schema(enumAsRef = true)` on enums, and schema-only types for the problem
 body and an operation-return union's split. Each diff dimension is

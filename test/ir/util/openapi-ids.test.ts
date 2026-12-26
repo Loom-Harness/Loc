@@ -7,7 +7,6 @@ import {
   opGetById,
   opList,
   opOperation,
-  opWorkflow,
   snakeId,
 } from "../../../src/ir/util/openapi-ids.js";
 
@@ -30,7 +29,6 @@ describe("openapi-ids canonical tokens", () => {
     [opOperation("Project", "syncFromVcs"), "syncFromVcsProject", "sync_from_vcs_project"],
     [opFind("Project", "byName"), "byNameProject", "by_name_project"],
     [opFind("Build", "bySha"), "byShaBuild", "by_sha_build"],
-    [opWorkflow("registerProject"), "registerProjectWorkflow", "register_project_workflow"],
   ];
 
   for (const [tokens, expectCamel, expectSnake] of cases) {

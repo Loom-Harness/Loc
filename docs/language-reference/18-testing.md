@@ -315,7 +315,7 @@ A claim names a field of the system's `user { … }` block (`loom.test-principal
 
 #### Calling an operation
 
-An operation is a route the api writes, by hand or through `has routes(of: …)`, and its name is that of the handler the route reaches (its `operationId` in the OpenAPI document):
+An operation is a route the api writes, by hand or through `has routes(of: …)`, and its name is that of the handler the route reaches (its `operationId` in the OpenAPI document); a workflow's start is named by the record its `create` catches (`SalesApi.startFulfilment(…)`):
 
 ```ddd
 api A has routes(of: D) {

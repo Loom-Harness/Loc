@@ -33,6 +33,7 @@ import {
   SCHEMA_NAMES,
 } from "../generator/_symbols/plan.js";
 import { accessRecord, switchLeavesHomeTenant } from "../ir/plan/access-record.js";
+import { workflowStartOperation } from "../ir/plan/command-bus.js";
 import { contractComponents } from "../ir/plan/contract-components.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
@@ -141,7 +142,6 @@ import {
   opProjection,
   opProjectionGet,
   opProjectionList,
-  opWorkflow,
   opWorkflowInstanceById,
   opWorkflowInstances,
 } from "../util/openapi-ids.js";
@@ -1000,7 +1000,7 @@ function workflowRoutes(
       for (const st of workflowRouteErrorStatuses(wf, ctx, contexts)) responses[st] ??= problem(st);
       addOperation(doc, runPath, "post", {
         tags: ["workflows"],
-        operationId: camelId(opWorkflow(wf.name, beside)),
+        operationId: camelId(workflowStartOperation(wf)),
         requestBody: {
           content: json(ref(name)),
           required: !commandBodyOptional(request),
