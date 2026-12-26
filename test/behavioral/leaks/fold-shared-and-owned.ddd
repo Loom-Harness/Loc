@@ -1,4 +1,4 @@
-// Two folds side by side: `Board` folds an event of no tenant, so its rows are
+// Two folds side by side: `Overview` folds an event of no tenant, so its rows are
 // shared data and anyone may read them, directly or through `Glance`; `Totals`
 // folds a tenant's event, so its rows are read by that tenant only.
 system LeakFoldShared {
@@ -24,7 +24,7 @@ system LeakFoldShared {
       event Published { plan: Plan id  code: string }
       event Paid is tenantOwned { bill: Bill id  code: string  amount: int }
 
-      projection Board keyed by plan requires true {
+      projection Overview keyed by plan requires true {
         plan: Plan id
         code: string
         times: int = 0
@@ -36,7 +36,7 @@ system LeakFoldShared {
       projection Glance requires true {
         code: string
         times: int
-        from Board as b
+        from Overview as b
         select code = b.code, times = b.times
       }
       projection Totals keyed by bill {
@@ -68,7 +68,7 @@ language Domain {
   term Org { plural: Orgs }
   term Plan { plural: Plans }
   term Bill { plural: Bills }
-  term Board { plural: Boards }
+  term Overview { plural: Overviews }
   term Glance { plural: Glances }
   term Totals { plural: Totalses }
 }

@@ -34,17 +34,17 @@ system Rec {
       response Count { n: int }
       event Moved { at: datetime }
       error Refused { why: string }
-      queryHandler One(): Quote requires true extern;
-      queryHandler Many(): Quote[] requires true extern;
-      queryHandler Maybe(): Count? requires true extern;
-      queryHandler Page(): Count paged requires true extern;
-      queryHandler ASpan(): Span requires true extern;
-      queryHandler Event(): Moved requires true extern;
-      queryHandler Instants(): datetime[] requires true extern;
-      queryHandler Price(): money requires true extern;
-      queryHandler Mixed(): Count or datetime or Span or Refused requires true extern;
-      queryHandler Whole(): Employee requires true extern;
-      queryHandler Declared(): EmployeeResponse requires true extern;
+      queryHandler One(): Quote extern requires true;
+      queryHandler Many(): Quote[] extern requires true;
+      queryHandler Maybe(): Count? extern requires true;
+      queryHandler Page(): Count paged extern requires true;
+      queryHandler ASpan(): Span extern requires true;
+      queryHandler Event(): Moved extern requires true;
+      queryHandler Instants(): datetime[] extern requires true;
+      queryHandler Price(): money extern requires true;
+      queryHandler Mixed(): Count or datetime or Span or Refused extern requires true;
+      queryHandler Whole(): Employee extern requires true;
+      queryHandler Declared(): EmployeeResponse extern requires true;
     }
   }
   api StaffApi { route GET "/one" -> Staff.One }

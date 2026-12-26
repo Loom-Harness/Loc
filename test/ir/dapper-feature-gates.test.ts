@@ -81,7 +81,7 @@ const DOCUMENT_ORDER = ", shape: { Order: document }";
  *  the aggregate's repository, so it was persistence-neutral all along; the
  *  blanket refusal took it down anyway. */
 const PER_ROW_PROJECTION = `
-      projection Board {
+      projection Overview {
         rowId: Order id
         code: string
         from Order as o

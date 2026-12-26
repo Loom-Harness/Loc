@@ -16,8 +16,8 @@ const SRC = `system S {
   subdomain M {
     context C has handlers {
       aggregate Order is optimisticallyConcurrent { code: string }
-      commandHandler Place(code: string): Order id requires code != "" extern;
-      queryHandler Quote(code: string): string requires true extern;
+      commandHandler Place(code: string): Order id extern requires code != "";
+      queryHandler Quote(code: string): string extern requires true;
       commandHandler Plain(code: string): Order id extern;
     }
   }
@@ -41,9 +41,9 @@ describe("printing an extern handler", () => {
     expect(errors).toEqual([]);
     const printed = handlers(model).map((h) => printStructural(h));
     expect(printed[0]).toBe(
-      'commandHandler Place(code: string): Order id requires code != "" extern;',
+      'commandHandler Place(code: string): Order id extern requires code != "";',
     );
-    expect(printed[1]).toBe("queryHandler Quote(code: string): string requires true extern;");
+    expect(printed[1]).toBe("queryHandler Quote(code: string): string extern requires true;");
     expect(printed[2]).toBe("commandHandler Plain(code: string): Order id extern;");
   });
 

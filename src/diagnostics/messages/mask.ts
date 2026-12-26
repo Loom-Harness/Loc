@@ -22,14 +22,14 @@ export const messages = {
     `or a value object whose rule names it in the \`params\` of its refusal, so a refused call answers it. Hold the ` +
     `caller to the mask with \`requires\`, or check the value before the call.`,
   "loom.mask-flow#projected": (p: { name: unknown; src: unknown; vias: unknown }) =>
-    `projection '${p.name}' reads '${p.vias}' of its source '${p.src}', which a \`mask unless\` ` +
-    `hides and no projection row redacts. Leave it out, read it through the routes of '${p.src}', ` +
-    `or accept it with \`exposed(…)\`.`,
+    `projection '${p.name}' answers rows of its source '${p.src}' that a \`mask unless\` on ` +
+    `'${p.vias}' hides: it has no \`select\`, or a \`filter\` of '${p.src}' compares the field. ` +
+    `Write a \`select\`, whose masked values are null to a caller the mask refuses, or read ` +
+    `'${p.src}' through its own routes.`,
   "loom.mask-flow#joined": (p: { name: unknown; src: unknown; vias: unknown }) =>
-    `projection '${p.name}' reads '${p.vias}' through its join of '${p.src}'. A join redacts the ` +
-    `\`mask unless\` fields of the joined aggregate, not those of its contained parts, nor what its ` +
-    `filters compare. Leave it out, read it through the routes of '${p.src}', or accept a value you ` +
-    `select with \`exposed(…)\`.`,
+    `projection '${p.name}' joins '${p.src}', whose \`filter\` compares the \`mask unless\` field ` +
+    `'${p.vias}': a missing row tells what it holds. Drop the join, or read '${p.src}' through its ` +
+    `own routes.`,
   "loom.mask-flow#stored": (p: { unit: unknown; via: unknown; target: unknown }) =>
     `'${p.unit}' writes a value computed from the \`mask unless\` field '${p.via}' into '${p.target}', ` +
     `which does not carry that mask, so whoever reads '${p.target}' reads it in clear. A \`requires\` ` +

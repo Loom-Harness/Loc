@@ -79,6 +79,7 @@ import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { collectUiMessages, messageKey, pageKeyPrefix } from "../_walker/i18n-extract.js";
 import { walkerModelOfContract } from "../_walker/walker-model.js";
 import { renderAppsModule } from "./apps.js";
+import { withAttemptKeys } from "./attempt-key.js";
 import {
   E2E_TSCONFIG_JSON,
   e2ePackageJson,
@@ -305,7 +306,13 @@ export function generateReactFromContract(
   const emitCtx = {
     pageNames: pageCtx,
     valueObjects: valueObjectIndexOfContract(contract, contextNames),
-    workflowPageObject: workflowPageObjectsOfContract(contract, contextNames),
+    workflowPageObject: workflowPageObjectsOfContract(
+      contract,
+      contextNames,
+      livePack
+        ? new Map(ui.pages.flatMap((p) => (p.route ? [[p.name, p.route] as const] : [])))
+        : undefined,
+    ),
     pack,
     topLevelComponents: contractUi.components,
     authUi,
@@ -431,7 +438,9 @@ export function generateReactFromContract(
 
   // `authUi` computed above (before page emission, which consumes it for the
   // `page { requires … }` gate).  Drives the session client + route guard emits.
-  const kitClient = kitFile("react", "src/api/client.ts");
+  // A frozen pack keeps the client it was frozen with.
+  const kitSource = kitFile("react", "src/api/client.ts");
+  const kitClient = livePack ? withAttemptKeys(kitSource) : kitSource;
   out.set("src/api/client.ts", orgSwitch ? withTenantHeaders(kitClient) : kitClient);
   out.set(
     "src/api/client.params.ts",
