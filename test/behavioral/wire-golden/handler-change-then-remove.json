@@ -1,0 +1,777 @@
+{
+  "case": "handler-change-then-remove",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/accounts/{id}/close",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}",
+        "params": {
+          "type": "Accounts.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/projections/renames/{id}",
+      "status": 200,
+      "body": {
+        "account": "<uuid>",
+        "last": "closed"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/accounts/{id}/close",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}/close",
+        "params": {
+          "type": "Accounts.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/accounts/{id}/close-if",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}",
+        "params": {
+          "type": "Accounts.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/projections/renames/{id}",
+      "status": 200,
+      "body": {
+        "account": "<uuid>",
+        "last": "closing"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/accounts/{id}/close-if",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "closing",
+        "note": "",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/projections/renames/{id}",
+      "status": 200,
+      "body": {
+        "account": "<uuid>",
+        "last": "closing"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/accounts/{id}/close-in",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}",
+        "params": {
+          "type": "Accounts.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/projections/renames/{id}",
+      "status": 200,
+      "body": {
+        "account": "<uuid>",
+        "last": "closed inside"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/accounts/{id}/close-in",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "b",
+        "note": "",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/accounts/{id}/close-or",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}",
+        "params": {
+          "type": "Accounts.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/projections/renames/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Renames {id} not found",
+        "instance": "/api/projections/renames/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/accounts/{id}/close-or",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "kept",
+        "note": "",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/sweeps",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}",
+        "params": {
+          "type": "Accounts.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}",
+        "params": {
+          "type": "Accounts.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/projections/renames/{id}",
+      "status": 200,
+      "body": {
+        "account": "<uuid>",
+        "last": "swept"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/projections/renames/{id}",
+      "status": 200,
+      "body": {
+        "account": "<uuid>",
+        "last": "swept"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "gold",
+        "note": "",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/probes",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}",
+        "params": {
+          "type": "Accounts.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/accounts/{id}/settle-up",
+      "status": 200,
+      "body": {
+        "type": "string",
+        "value": "Ada"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}",
+        "params": {
+          "type": "Accounts.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/projections/renames/{id}",
+      "status": 200,
+      "body": {
+        "account": "<uuid>",
+        "last": "Ada"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/accounts/{id}/settle-up",
+      "status": 422,
+      "body": {
+        "code": "Accounts.Refused.message",
+        "detail": "Refused",
+        "instance": "/api/accounts/{id}/settle-up",
+        "params": {
+          "reason": "nobody settles nothing"
+        },
+        "reason": "nobody settles nothing",
+        "status": 422,
+        "title": "Refused",
+        "type": "/errors/refused"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "b",
+        "note": "",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/accounts/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/accounts/{id}/rename",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "z",
+        "note": "n",
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 49,
+      "method": "POST",
+      "path": "/api/accounts/{id}/settle",
+      "status": 200,
+      "body": {
+        "type": "string",
+        "value": "Bo"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "GET",
+      "path": "/api/projections/renames",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "account": "<uuid>",
+            "last": "closed"
+          },
+          {
+            "account": "<uuid>",
+            "last": "closing"
+          },
+          {
+            "account": "<uuid>",
+            "last": "closing"
+          },
+          {
+            "account": "<uuid>",
+            "last": "closed inside"
+          },
+          {
+            "account": "<uuid>",
+            "last": "kept"
+          },
+          {
+            "account": "<uuid>",
+            "last": "swept"
+          },
+          {
+            "account": "<uuid>",
+            "last": "swept"
+          },
+          {
+            "account": "<uuid>",
+            "last": "Ada"
+          },
+          {
+            "account": "<uuid>",
+            "last": "Bo"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 9,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 51,
+      "method": "GET",
+      "path": "/api/accounts",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "closing",
+            "note": "",
+            "rowVersion": 2
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "b",
+            "note": "",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "kept",
+            "note": "",
+            "rowVersion": 2
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "gold",
+            "note": "",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "b",
+            "note": "",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "z",
+            "note": "Bo",
+            "rowVersion": 4
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 6,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 52,
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/accounts",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "closing",
+            "note": "",
+            "rowVersion": 2
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "b",
+            "note": "",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "kept",
+            "note": "",
+            "rowVersion": 2
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "gold",
+            "note": "",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "b",
+            "note": "",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 54,
+      "method": "PATCH",
+      "path": "/api/accounts",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/accounts",
+        "instance": "/api/accounts",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/accounts",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "GET",
+      "path": "/api/projections/renames/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Renames {id} not found",
+        "instance": "/api/projections/renames/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 58,
+      "method": "POST",
+      "path": "/api/accounts/{id}/close-if",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "gone is required",
+            "pointer": "/gone"
+          }
+        ],
+        "instance": "/api/accounts/{id}/close-if",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

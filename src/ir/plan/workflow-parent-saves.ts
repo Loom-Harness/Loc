@@ -1,5 +1,5 @@
 // Which rows a body saves ahead of a nested statement, and what it then still
-// owes at its end.  Two rules place such a save.
+// owes at its end.  Three rules place such a save.
 //
 // PARENT FIRST: an aggregate the body creates, relative to the loops and
 // branches that write rows referencing it.
@@ -18,6 +18,12 @@
 // changed after the block: the list may be a loop's body, whose next turn enters
 // the block again.
 //
+// REMOVE: a row the body changed or created and then removes is saved just before
+// the statement that removes it, or before the loop or branch holding that one: the
+// change is recorded and raises its events while the row is still there, and a save
+// after the removal would find none.  A frozen target does not follow this rule: it
+// saves such a row at the list's end (`SaveRules`).
+//
 // Saving earlier moves the save, it does not repeat it: the exit (or branch
 // end) save of a parent nothing changes afterwards is dropped.  A parent an
 // operation changes after the loop keeps its exit save, which then writes the
@@ -29,13 +35,21 @@ import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { namesUsed } from "./workflow-names.js";
 import { nestedSaveScopes, type SaveEntry } from "./workflow-saves.js";
 
+/** Which rules place the early saves. */
+export interface SaveRules {
+  /** A row is saved before the statement that removes it.  Every live target. */
+  readonly beforeRemoval: boolean;
+}
+export const LIVE_SAVES: SaveRules = { beforeRemoval: true };
+export const FROZEN_SAVES: SaveRules = { beforeRemoval: false };
+
 /** What a statement list saves early and what it still saves at its end. */
 export interface ParentFirstSaves {
   /** Statement index → the entries saved immediately before that statement. */
   readonly before: ReadonlyMap<number, readonly SaveEntry[]>;
   /** What the list saves at its end: its own end saves without those that an
-   *  early save or a `with` block made needless, and what it changed after a
-   *  `with` block that saves the same row. */
+   *  early save, a `with` block or a removal made needless, and what it changed
+   *  after a `with` block or a removal of the same row. */
   readonly remaining: readonly SaveEntry[];
   /** Those of `before` and `remaining` that save a created row again only because a
    *  domain service was handed it since its last save: no statement of the body has
@@ -55,10 +69,16 @@ function writesRows(st: WorkflowStmtIR): boolean {
 const isWith = (st: WorkflowStmtIR): boolean =>
   st.kind === "with-user" || st.kind === "with-tenant";
 
-/** The saves the `with` blocks in `st` (itself or nested) stage, one per name. */
-function savedByWith(st: WorkflowStmtIR): SaveEntry[] {
+/** The rows `st` (itself or nested) settles, one entry per name: those its `with`
+ *  blocks save at their end, and those it removes.  Each is saved before `st` if it
+ *  is unsaved there. */
+function settledBy(st: WorkflowStmtIR, rules: SaveRules): SaveEntry[] {
   const out = new Map<string, SaveEntry>();
   const visit = (s: WorkflowStmtIR): void => {
+    if (rules.beforeRemoval && s.kind === "repo-delete" && s.entity.kind === "ref") {
+      const { name } = s.entity;
+      if (!out.has(name)) out.set(name, { aggName: s.aggName, name, repoName: s.repoName });
+    }
     for (const scope of nestedSaveScopes(s)) {
       if (isWith(s)) for (const e of scope.saves) if (!out.has(e.name)) out.set(e.name, e);
       scope.body.forEach(visit);
@@ -70,17 +90,27 @@ function savedByWith(st: WorkflowStmtIR): SaveEntry[] {
 
 /** True when `st` leaves `name` changed in memory and not saved: an operation
  *  called on it.  A nested body that saves it at its own end, as a branch, a
- *  `with` block and a list holding one do, leaves nothing; nor does a call whose
+ *  `with` block and a list holding one or a removal of it do, leaves nothing; nor does a call whose
  *  result can be an error, which the arms of its `match` save. */
-function leavesUnsaved(name: string, st: WorkflowStmtIR): boolean {
+function leavesUnsaved(name: string, st: WorkflowStmtIR, rules: SaveRules): boolean {
   if (st.kind === "op-call") return st.target === name && !isGuardedCall(st);
   const saves = (e: SaveEntry): boolean => e.name === name;
   return nestedSaveScopes(st).some(
     (scope) =>
       !scope.saves.some(saves) &&
-      !scope.body.some((s) => savedByWith(s).some(saves)) &&
-      scope.body.some((s) => leavesUnsaved(name, s)),
+      !scope.body.some((s) => settledBy(s, rules).some(saves)) &&
+      scope.body.some((s) => leavesUnsaved(name, s, rules)),
   );
+}
+
+/** True when `st` creates `name` or calls an operation on it, at any depth. */
+function writes(name: string, st: WorkflowStmtIR): boolean {
+  let found = false;
+  walkWorkflowStmtsDeep(st, (s) => {
+    if (s.kind === "factory-let" ? s.name === name : s.kind === "op-call" && s.target === name)
+      found = true;
+  });
+  return found;
 }
 
 /** True when `st` hands `name` to a domain service, at any depth. */
@@ -97,15 +127,16 @@ function passedToService(name: string, st: WorkflowStmtIR): boolean {
 export function parentFirstSaves(
   body: readonly WorkflowStmtIR[],
   saves: readonly SaveEntry[],
+  rules: SaveRules,
 ): ParentFirstSaves {
   const creates = body.some((st) => st.kind === "factory-let");
-  if (!creates && !body.some((st) => savedByWith(st).length > 0)) {
+  if (!creates && !body.some((st) => settledBy(st, rules).length > 0)) {
     return { before: new Map(), handedOnly: new Set(), remaining: saves };
   }
   const before = new Map<number, SaveEntry[]>();
   const bySave = new Map(saves.map((s) => [s.name, s]));
-  const byWith = new Map(body.flatMap(savedByWith).map((e) => [e.name, e]));
-  const names = new Set([...bySave.keys(), ...byWith.keys()]);
+  const settled = new Map(body.flatMap((st) => settledBy(st, rules)).map((e) => [e.name, e]));
+  const names = new Set([...bySave.keys(), ...settled.keys()]);
   const created = new Set<string>();
   const hoisted = new Set<string>();
   /** Created or changed since its last save, or handed to a service, which may have
@@ -114,8 +145,18 @@ export function parentFirstSaves(
   /** Of `unsaved`, those a statement of the body created or changed. */
   const written = new Set<string>();
   const handedOnly = new Set<SaveEntry>();
+  // A save of a row no statement of the list writes is of a change made ahead of the
+  // list: the arms of a `match` save what the call they match on changed.
+  for (const { name } of saves) {
+    if (body.some((st) => writes(name, st) || passedToService(name, st))) continue;
+    unsaved.add(name);
+    written.add(name);
+  }
   body.forEach((st, i) => {
-    const early = [...parentsReadBy(st, body.slice(0, i), hoisted, bySave), ...savedByWith(st)];
+    const early = [
+      ...parentsReadBy(st, body.slice(0, i), hoisted, bySave),
+      ...settledBy(st, rules).map((e) => bySave.get(e.name) ?? e),
+    ];
     for (const entry of early) {
       if (!unsaved.delete(entry.name)) continue;
       if (!written.delete(entry.name)) handedOnly.add(entry);
@@ -128,7 +169,7 @@ export function parentFirstSaves(
       written.add(st.name);
     }
     for (const name of names) {
-      if (leavesUnsaved(name, st)) {
+      if (leavesUnsaved(name, st, rules)) {
         unsaved.add(name);
         written.add(name);
       } else if (created.has(name) && passedToService(name, st)) {
@@ -136,10 +177,10 @@ export function parentFirstSaves(
       }
     }
   });
-  const placed = (name: string): boolean => hoisted.has(name) || byWith.has(name);
+  const placed = (name: string): boolean => hoisted.has(name) || settled.has(name);
   const remaining = [
     ...saves.filter((s) => !placed(s.name) || unsaved.has(s.name)),
-    ...[...byWith.values()].filter((e) => !bySave.has(e.name) && unsaved.has(e.name)),
+    ...[...settled.values()].filter((e) => !bySave.has(e.name) && unsaved.has(e.name)),
   ];
   for (const e of remaining) if (placed(e.name) && !written.has(e.name)) handedOnly.add(e);
   return { before, handedOnly, remaining };
@@ -167,8 +208,9 @@ function parentsReadBy(
 export function savesOwedAtExit(
   body: readonly WorkflowStmtIR[],
   saves: readonly SaveEntry[],
+  rules: SaveRules,
 ): readonly SaveEntry[] {
-  return parentFirstSaves(body, saves).remaining;
+  return parentFirstSaves(body, saves, rules).remaining;
 }
 
 function bodiesOf(st: WorkflowStmtIR): WorkflowStmtIR[] {
@@ -178,9 +220,9 @@ function bodiesOf(st: WorkflowStmtIR): WorkflowStmtIR[] {
 /** `st` with each of its bodies' end saves reduced to what that body still
  *  owes after its early saves (`parentFirstSaves`); a statement that nests no
  *  body is returned as is. */
-export function withParentFirstSaves(st: WorkflowStmtIR): WorkflowStmtIR {
+export function withParentFirstSaves(st: WorkflowStmtIR, rules: SaveRules): WorkflowStmtIR {
   const left = (body: readonly WorkflowStmtIR[], saves: readonly SaveEntry[]): SaveEntry[] => [
-    ...parentFirstSaves(body, saves).remaining,
+    ...parentFirstSaves(body, saves, rules).remaining,
   ];
   switch (st.kind) {
     case "for-each":
@@ -251,7 +293,7 @@ export function deferredCreates(
   saves: readonly SaveEntry[],
   trailing: readonly (ExprIR | undefined)[] = [],
 ): DeferredCreate[] {
-  const { before } = parentFirstSaves(body, saves);
+  const { before } = parentFirstSaves(body, saves, FROZEN_SAVES);
   const placedAt = new Map<string, number>();
   for (const [at, entries] of before) for (const e of entries) placedAt.set(e.name, at);
   const out: DeferredCreate[] = [];

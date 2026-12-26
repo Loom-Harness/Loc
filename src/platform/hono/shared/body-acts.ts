@@ -33,6 +33,7 @@ import { gatesReadParam, type HoistedGate } from "../../../ir/plan/gate-ladder.j
 import { lookupOp } from "../../../ir/plan/operation-lookup.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
+import { LIVE_SAVES } from "../../../ir/plan/workflow-parent-saves.js";
 import { nestedSaveScopes, type SaveEntry } from "../../../ir/plan/workflow-saves.js";
 import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../../../ir/types/loom-ir.js";
 import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
@@ -103,7 +104,7 @@ export interface BodyActs {
 
 export function bodyActs(env: ActEnv): BodyActs {
   const { ctx, statements } = env;
-  const plan = announcementPlan(statements, env.saves);
+  const plan = announcementPlan(statements, env.saves, LIVE_SAVES);
   const taken = new Set(
     [...namesBound([statements]), ...env.params.map((p) => p.name)].map((n) => N.binding(n)),
   );
@@ -140,7 +141,8 @@ export function bodyActs(env: ActEnv): BodyActs {
   const calls: Call[] = [];
   /** The create each act's row came from.  Two blocks beside each other may bind one
    *  name to two rows, so a name says which row only inside its statement list. */
-  const createOf = new Map<Call, Create>();
+  const createOf = new Map<Call | Remove, Create>();
+  const removals: Remove[] = [];
   const collect = (list: readonly WorkflowStmtIR[], outer: ReadonlyMap<string, Create>): void => {
     const visible = new Map(outer);
     for (const st of list) {
@@ -149,6 +151,13 @@ export function bodyActs(env: ActEnv): BodyActs {
         calls.push(st);
         const create = visible.get(st.target);
         if (create) createOf.set(st, create);
+      }
+      if (st.kind === "repo-delete" && st.entity.kind === "ref") {
+        const create = visible.get(st.entity.name);
+        if (create) {
+          removals.push(st);
+          createOf.set(st, create);
+        }
       }
       nestedSaveScopes(st).forEach((nested, i) => {
         const inside = new Map(visible);
@@ -185,8 +194,8 @@ export function bodyActs(env: ActEnv): BodyActs {
     });
     for (const st of acts) results.set(st, name);
   }
-  /** A created row that is stored and then changed again: acts after its insert take
-   *  the stored one. */
+  /** A created row that is stored and then changed again or removed: acts after its
+   *  insert take the stored one. */
   const stored = new Map<Create, string>();
   const changesStored = (st: Call): boolean =>
     plan.savesOf(st).some((s) => !inserted(s, st.target));
@@ -194,6 +203,11 @@ export function bodyActs(env: ActEnv): BodyActs {
     const create = createOf.get(st);
     if (create && !stored.has(create) && changesStored(st))
       stored.set(create, free(`stored${upperFirst(N.binding(st.target))}`));
+  }
+  for (const st of removals) {
+    const create = createOf.get(st)!;
+    if (!stored.has(create))
+      stored.set(create, free(`stored${upperFirst(N.binding(create.name))}`));
   }
   const rowOf = (st: Call): string => {
     const create = createOf.get(st);
@@ -327,7 +341,7 @@ export function bodyActs(env: ActEnv): BodyActs {
     remove: (st, row, indent) =>
       act(
         `await ${env.handleOf(st.repoName)}.remove(await ${fn(st.aggName, names(st.aggName).destroy)}`,
-        [theWork(), row],
+        [theWork(), stored.get(createOf.get(st) as Create) ?? row],
         st,
         ")",
         indent,

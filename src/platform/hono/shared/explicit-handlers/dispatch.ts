@@ -19,6 +19,7 @@ import {
   bodyIsolation,
   byIdLoadScope,
   handlerScope,
+  LIVE_SAVES,
   savesOwedAtExit,
 } from "../../../../ir/plan/index.js";
 import { entryLimits, gatesTakenAhead } from "../../../../ir/plan/rate-limit.js";
@@ -318,7 +319,9 @@ export function entryHandlerBody(
     return [...chunk, ...versionLines("      ")];
   });
   out.push(...announcer.queues("      "), ...body);
-  out.push(...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit), "      "));
+  out.push(
+    ...announcer.exitSaves(savesOwedAtExit(h.statements, h.savesAtExit, LIVE_SAVES), "      "),
+  );
   out.push(...carried.tail);
   out.push(
     ...entryResultLines(
