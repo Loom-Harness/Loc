@@ -115,7 +115,7 @@ export function rowReads<T extends WorkflowStmtTarget>(
       : of(DOMAIN_NAMES.ts.binding(row));
     return [
       ...read(row),
-      `${indent}const ${DOMAIN_NAMES.ts.binding(name)} = ${value} as unknown as { ${recordMembers(fields, ctx).join("; ")} }${many ? "[]" : ""};`,
+      `${indent}const ${DOMAIN_NAMES.ts.binding(name)} = ${value} as unknown as { ${recordMembers(fields, ctx, true).join("; ")} }${many ? "[]" : ""};`,
     ];
   };
   return {

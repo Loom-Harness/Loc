@@ -4,8 +4,10 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { livePages } from "../../_helpers/live-pages.js";
 
-const SRC = (design: string) => `
+const SRC = (design: string) =>
+  livePages(`
 system Acme {
   subdomain Sales {
     context S has handlers {
@@ -36,7 +38,7 @@ system Acme {
     design: ${design}
   }
 }
-`;
+`);
 
 describe("react Modal { open: <state> } — state-controlled dialog", () => {
   it("mantine renders a controlled <Modal opened/onClose> + useState for the flag", async () => {

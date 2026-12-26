@@ -67,6 +67,7 @@ import type {
   SystemIR,
 } from "../../ir/types/loom-ir.js";
 import { wireTypeInfo } from "../../ir/types/wire-types.js";
+import { operationNameOf } from "../../ir/util/declared-request.js";
 import { entryErrorTags, entryResult } from "../../ir/util/entry-result.js";
 import {
   normalizeHandlerReturn,
@@ -1140,7 +1141,7 @@ export function emitPyExplicitRouteRouter(
         vRoutes(slot.aggregate.name),
         slot.kind === "create"
           ? `Create${slot.aggregate.name}Request`
-          : `${DOMAIN_NAMES.python.type(slot.operation!.name)}${slot.aggregate.name}Request`,
+          : `${DOMAIN_NAMES.python.type(operationNameOf(ctx.payloads, slot.aggregate, slot.operation!.name))}Request`,
       );
     } else if (bodyParams.length > 0) {
       bodyModelName = `${h.name}Body`;

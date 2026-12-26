@@ -1,6 +1,6 @@
 # D-NO-PAGE-ARCHETYPES
 
-**Reference:** [ch 16 § The inventory](../language-reference/16-ui-walker-primitives.md#the-inventory), [ch 22 § `scaffold` family — UI](../language-reference/22-macros.md#scaffold-family--ui)
+**Reference:** [ch 16 § The inventory](../language-reference/16-ui-walker-primitives.md#the-inventory), [ch 22 § `pages(of: [Api])` and `home` — UI](../language-reference/22-macros.md#pagesof-api-and-home--ui)
 
 **Status:** PINNED.
 

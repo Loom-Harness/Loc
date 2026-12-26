@@ -372,7 +372,13 @@ export function schemaFromModule(
       return [
         withLineageColumns(
           agg,
-          embeddedTableForAggregate(agg, aggregateTableName(agg, pool), module.name),
+          embeddedTableForAggregate(
+            agg,
+            aggregateTableName(agg, pool),
+            module.name,
+            voLookup,
+            enumLookup,
+          ),
         ),
       ];
     }
@@ -1143,10 +1149,11 @@ function closeForeignKeyCycles(steps: readonly MigrationStep[]): MigrationStep[]
 }
 
 /** Embedded-children aggregate (`shape: embedded`): the root stays a
- *  normal queryable row — `id` plus its scalar / `X id` columns, exactly
- *  like the relational root — but each containment folds into a single
- *  JSONB column (the contained parts serialised inline) and reference
- *  collections fold into a JSONB id-array column.  No part tables, no
+ *  normal queryable row — `id` plus its scalar / `X id` columns and the leaf
+ *  columns of its value objects, exactly like the relational root — but each
+ *  containment folds into a single JSONB column (the contained parts
+ *  serialised inline), reference collections fold into a JSONB id-array
+ *  column and a value-object list into one `jsonb[]` column.  No part tables, no
  *  join tables.  This is the shape EF owned-types `.ToJson()`, Drizzle
  *  jsonb columns, and Phoenix embedded schemas all map to natively — one
  *  physical layout shared across every backend. */
@@ -1154,6 +1161,8 @@ function embeddedTableForAggregate(
   agg: AggregateIR,
   tableName: string,
   ownerModule: string,
+  voLookup: VoLookup,
+  enumLookup: EnumLookup,
 ): TableShape {
   const columns: ColumnShape[] = [{ name: "id", type: idColumnType(), nullable: false }];
   const foreignKeys: FKShape[] = [];
@@ -1163,9 +1172,13 @@ function embeddedTableForAggregate(
       columns.push({ name: snake(f.name), type: { kind: "json" }, nullable: !!f.optional });
       continue;
     }
-    const mapped = mapField(f);
-    columns.push(mapped.column);
-    if (mapped.fkRefTable) {
+    // The shape has no child tables, so a value-object list stays on the row.
+    const mappedColumns = isValueCollectionType(f.type)
+      ? [mapField(f)]
+      : columnsForField(f, voLookup, agg.name);
+    for (const mapped of mappedColumns) {
+      columns.push(mapped.column);
+      if (!mapped.fkRefTable) continue;
       foreignKeys.push({
         column: mapped.column.name,
         refTable: mapped.fkRefTable,
@@ -1188,7 +1201,21 @@ function embeddedTableForAggregate(
   // The root row carries the capability columns exactly as the relational
   // root does — `versioned`'s `DEFAULT 1` included.
   stampCapabilityColumns(agg, columns);
-  return { name: tableName, ownerModule, columns, primaryKey: ["id"], foreignKeys, indexes };
+  return {
+    name: tableName,
+    ownerModule,
+    columns,
+    primaryKey: ["id"],
+    foreignKeys,
+    indexes,
+    checks: finalizeChecks(
+      [
+        ...checksForFields(tableName, agg.fields, voLookup),
+        ...enumChecksForFields(tableName, agg.fields, voLookup, enumLookup),
+      ],
+      columns,
+    ),
+  };
 }
 
 /** Document-shaped aggregate (`shape: document`): the whole aggregate

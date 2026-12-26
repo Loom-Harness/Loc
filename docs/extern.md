@@ -640,6 +640,23 @@ context's repositories on the handler's transaction, so tenant scope, row rules
 and audit apply to every write as in a generated body; an error thrown by the
 body rolls the transaction back.
 
+A query handler that answers `T paged` builds the page itself, so its request also
+carries what the caller asked for: `page` and `pageSize` (bounded and defaulted as on
+a generated paged route), `sort` (any text, `""` by default) and `dir` (`"asc"`,
+`"desc"` or `""`). The route parses and publishes them as query parameters, and the
+page goes out as the body returned it. A field of one of those names that the handler
+or its record declares is the author's own. Only `platform: node` renders it; the
+frozen backends refuse such a handler (`loom.target-frozen-unsupported`).
+
+```ddd
+query QuotesUpTo { most: int }
+queryHandler QuoteList(q: QuotesUpTo): Quote paged extern;
+```
+
+```ts
+export type QuoteListRequest = { most: number; page: number; pageSize: number; sort: string; dir: string };
+```
+
 Use it when the *whole* handler is an outbound call (a payment gateway, a quote
 service, an external search) rather than a DSL-expressible load→mutate→save. For
 that, write a normal bodied `commandHandler` / `queryHandler`.

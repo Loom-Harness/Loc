@@ -792,7 +792,9 @@ export function serializeField(t: TypeIR, accessor: string, ctx: EnrichedBounded
     return `(${accessor} == null ? null : ${serializeField(t.inner, accessor, ctx)})`;
   }
   if (t.kind === "primitive") {
-    if (t.name === "money") return `${accessor}.toString()`;
+    // JSON has no form for a number that is not finite, so it is refused.
+    if (t.name === "money") return `${T.finite}(${accessor}).toString()`;
+    if (t.name === "decimal") return `${T.finite}(${accessor})`;
     if (t.name === "datetime") return `${accessor}.toISOString()`;
     return accessor;
   }
@@ -819,6 +821,8 @@ export function deserializeField(
   t: TypeIR,
   accessor: string,
   ctx: EnrichedBoundedContextIR,
+  /** How a value object's class, or an enum, is written where the read lands. */
+  typeName: (name: string) => string = (name) => name,
 ): string {
   if (t.kind === "optional") {
     // An OPTIONAL COLLECTION still hydrates to `[]`, never null (RS-8): the wire
@@ -830,8 +834,8 @@ export function deserializeField(
     // nullable jsonb COLUMN (mikroorm; .NET's dapper does the same in its own
     // emitter) round-tripped SQL NULL onto the wire.  A nullable SCALAR keeps
     // its null — only collections are coalesced.
-    if (t.inner.kind === "array") return deserializeField(t.inner, accessor, ctx);
-    return `(${accessor} == null ? null : ${deserializeField(t.inner, accessor, ctx)})`;
+    if (t.inner.kind === "array") return deserializeField(t.inner, accessor, ctx, typeName);
+    return `(${accessor} == null ? null : ${deserializeField(t.inner, accessor, ctx, typeName)})`;
   }
   if (t.kind === "primitive") {
     if (t.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-read", accessor);
@@ -840,20 +844,20 @@ export function deserializeField(
     return accessor;
   }
   if (t.kind === "id") return `${T.Ids}.${t.targetName}Id(${accessor})`;
-  if (t.kind === "enum") return `${accessor} as ${t.name}`;
+  if (t.kind === "enum") return `${accessor} as ${typeName(t.name)}`;
   if (t.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, t.name);
     if (!vo) return accessor;
     const args = vo.fields
-      .map((vf) => deserializeField(vf.type, `${accessor}.${vf.name}`, ctx))
+      .map((vf) => deserializeField(vf.type, `${accessor}.${vf.name}`, ctx, typeName))
       .join(", ");
-    return storedValueObject(vo, vo.name, args);
+    return storedValueObject(vo, typeName(vo.name), args);
   }
   if (t.kind === "array") {
     if (t.element.kind === "id") {
       return `(${accessor} ?? []).map((s: string) => ${T.Ids}.${t.element.targetName}Id(s))`;
     }
-    return `(${accessor} ?? []).map((x) => ${deserializeField(t.element, "x", ctx)})`;
+    return `(${accessor} ?? []).map((x) => ${deserializeField(t.element, "x", ctx, typeName)})`;
   }
   return accessor;
 }

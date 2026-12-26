@@ -18,12 +18,12 @@ import type { WalkerOperation } from "./walker-model.js";
  *  mutation hook's (an `addImport`, or a hoisted `actionMutations` entry). */
 export function opGateFor(
   ctx: WalkContext,
-  agg: { readonly name: string },
+  _agg: { readonly name: string },
   op: WalkerOperation,
   local = `can${upperFirst(op.name)}`,
 ): OpGateState | undefined {
   if (!op.gated) return undefined;
-  const hook = `useCan${upperFirst(op.name)}${agg.name}`;
+  const hook = `useCan${op.baseName}`;
   return {
     local,
     hook,

@@ -28,6 +28,7 @@ import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow, tsRuleParams } from "../../../../generator/typescript/wire-policy-ts.js";
 import { type BranchAnswer, branchAnswer } from "../../../../ir/plan/branch-answer.js";
 import { crossTenantWrites } from "../../../../ir/plan/cross-tenant-writes.js";
+import { bodyRaisedFilePaths } from "../../../../ir/plan/file-columns.js";
 import type { BodyGatePlan, HoistedGate } from "../../../../ir/plan/gate-ladder.js";
 import { importedStampFields } from "../../../../ir/plan/imported-stamps.js";
 import { type ByIdLoadScopes, bodyPorts, lookupOp } from "../../../../ir/plan/index.js";
@@ -338,6 +339,8 @@ export function honoWorkflowStmtTarget(
           (h) => hoistedGateLine(h, indent),
           indent,
         );
+  // The events of a body that acts for a caller; a reaction's were checked before.
+  const checked = gates.door === "in-process" ? {} : bodyRaisedFilePaths(ctx);
   return {
     gatesAhead: (statements, indent) =>
       statements.flatMap((st) => gatesAtLoad(gates.beforeLoad(st), false, indent)),
@@ -360,7 +363,18 @@ export function honoWorkflowStmtTarget(
         `type: "${st.eventName}"`,
         ...st.fields.map((f) => `${f.name}: ${renderArg(f.value)}`),
       ].join(", ");
-      if (!crossOrg.has(st)) return [`${indent}workflowEvents.push({ ${fieldList} });`];
+      // A caller's own file is checked before the event is raised with it.
+      const raise = (event: string): string[] =>
+        checked[st.eventName] === undefined
+          ? [`${indent}workflowEvents.push(${event});`]
+          : [
+              `${indent}{`,
+              `${indent}  const raised: ${TT.Events}.DomainEvent = ${event};`,
+              `${indent}  await ${T.admitEventFiles}(raised, ${handle});`,
+              `${indent}  workflowEvents.push(raised);`,
+              `${indent}}`,
+            ];
+      if (!crossOrg.has(st)) return raise(`{ ${fieldList} }`);
       // Raised inside a `with` block: the event is raised in the block's tenant,
       // on behalf of the tenant the block was entered from, so the two must be
       // partners (403 otherwise), and it keeps the block's origin for the
@@ -368,7 +382,7 @@ export function honoWorkflowStmtTarget(
       const mw = (name: string) => ref(tsNamed(authModule("middleware"), name));
       return [
         `${indent}if (!(await ${mw("crossOrgAllowed")}(${handle}, ${JSON.stringify(st.eventName)}))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to a tenant that is not a partner of the sending tenant`)});`,
-        `${indent}workflowEvents.push(${mw("raiseInFrame")}<${TT.Events}.DomainEvent>({ ${fieldList} }));`,
+        ...raise(`${mw("raiseInFrame")}<${TT.Events}.DomainEvent>({ ${fieldList} })`),
       ];
     },
     factoryLet: (st, indent) => {
@@ -456,6 +470,11 @@ export function honoWorkflowStmtTarget(
         `${indent}}`,
       ];
     },
+    forEachTenant: (st, indent, bodyLines) => [
+      `${indent}for await (const ${DOMAIN_NAMES.ts.binding(st.var)} of ${T.everyTenant}(${handle})) {`,
+      ...bodyLines,
+      `${indent}}`,
+    ],
     ifLet: (st, indent, thenLines, elseLines) => {
       // `if let o = Repo.find(<Criterion>) { … } else { … }` → run the shared
       // `findAllBy<Criterion>` retrieval with `limit: 1`, take the first row (or

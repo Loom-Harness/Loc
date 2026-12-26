@@ -58,7 +58,7 @@ system S {
       at: "sample",
       tags: [],
       home: { street: "sample" },
-      other: "sample",
+      other: "00000000-0000-4000-8000-000000000001",
       rowVersion: 1,
     });
   });

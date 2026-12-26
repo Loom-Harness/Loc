@@ -84,7 +84,7 @@ public sealed class OrdersController : ControllerBase
     [ProducesResponseType(typeof(ProblemResponse), 409, "application/problem+json")]
     [ProducesResponseType(typeof(ProblemResponse), 415, "application/problem+json")]
     [ProducesResponseType(typeof(ProblemResponse), 422, "application/problem+json")]
-    public async Task<IActionResult> AddLineOrder([FromRoute] Guid id, [FromBody] AddLineOrderRequest request)
+    public async Task<IActionResult> AddLine([FromRoute] Guid id, [FromBody] AddLineRequest request)
     {
         _log.LogInformation("{Event} aggregate={Aggregate} op={Op} id={Id}", "operation_invoked", "Order", "addLine", id);
         HttpMetrics.RecordDomainOperation("Order", "addLine");

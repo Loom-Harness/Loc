@@ -60,6 +60,7 @@ import { collectStoreReads, storeReservedNames } from "../../_walker/shared/stor
 import { renderActionHandlers, renderActionMutationArg } from "../../_walker/walker-core.js";
 import {
   emptyWalkerModel,
+  operationNameSuffix,
   type WalkerModel,
   type WalkerWorkflow,
   walkerAggregatesOf,
@@ -861,13 +862,13 @@ function renderFormOpWiring(
     state;
   const opPascal = upperFirst(op.name);
   const tplCtx = {
-    formGenerics: formGenericsFor(`${opPascal}${agg.name}Request`, state.formStateType),
+    formGenerics: formGenericsFor(`${op.baseName}Request`, state.formStateType),
     // Present iff a this-relative default seeded from the loaded record: the
     // component takes a `record: <recordType>` prop and its `defaultValues`
     // reads it (`record.<field>`).  Absent → no record prop (default path).
     recordVar: state.recordVar,
     recordType: state.recordType,
-    aggregateName: agg.name,
+    aggregateName: operationNameSuffix(op, agg.name),
     aggregateNameCamel: lowerFirst(agg.name),
     opName: op.name,
     opPascal,

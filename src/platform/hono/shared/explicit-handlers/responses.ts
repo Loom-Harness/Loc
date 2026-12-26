@@ -6,19 +6,19 @@ import { type TsDeclaration, tsLocal, tsNamed } from "../../../../generator/_imp
 import {
   discriminatedUnionZod,
   opUnionResponses,
+  type UnionMember,
   type UnionMemberField,
   unionMemberObjects,
+  unionMembers,
 } from "../../../../generator/_payload/union-wire.js";
-import { nullishZod } from "../../../../generator/typescript/codec-spelling.js";
 import { authModule, routesModule } from "../../../../generator/typescript/layout.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
+import { eventStreamUnionAggregate } from "../../../../ir/plan/event-stream.js";
 import { pagedReturn } from "../../../../ir/stdlib/generics.js";
 import type { EnrichedBoundedContextIR, RouteIR, TypeIR } from "../../../../ir/types/loom-ir.js";
 import { peelCollection, peelNullable, wireTypeInfo } from "../../../../ir/types/wire-types.js";
-import {
-  entityForResponse,
-  normalizeHandlerReturn,
-} from "../../../../ir/util/handler-contracts.js";
+import { normalizeHandlerReturn } from "../../../../ir/util/handler-contracts.js";
+import { eventStreamReadStmt } from "../../../../ir/util/paged-run.js";
 import { type RouteReplyPlan, routedErrorStatuses } from "../../../../ir/util/routed-handler.js";
 import {
   reasonPhrase,
@@ -26,9 +26,15 @@ import {
   wireStatus,
   wireTitle,
 } from "../../../../ir/util/wire-policy.js";
+import { EVENT_STREAM_META_FIELDS } from "../../../../util/event-stream.js";
 import { UndeclaredNameError } from "../../../../util/undeclared-name.js";
 import { MASK_USER } from "../handler-answer.js";
-import { type EntitySchemaName, zodForResponse, zodForResponseInner } from "../routes-builder.js";
+import {
+  type EntitySchemaName,
+  RESPONSE_UUID,
+  zodForResponse,
+  zodForResponseInner,
+} from "../routes-builder.js";
 import { pathParamZod } from "./request.js";
 import type { Handler } from "./shared.js";
 
@@ -43,97 +49,6 @@ export function maskBind(masked: boolean, host: "route" | "dispatch"): string[] 
   return [`    const ${MASK_USER} = ${user} ?? null;`];
 }
 
-/** The wire schema and TypeScript type of a handler result whose wire value is
- *  its in-memory value: a plain scalar, or a payload record of plain scalars
- *  (`CanResult { allowed }`).  Money and datetime encode on the wire, so they
- *  are not plain.  Undefined for any other result. */
-function scalarWire(
-  t: TypeIR | undefined,
-  ctx: EnrichedBoundedContextIR,
-): { schema: string; ts: string } | undefined {
-  if (t?.kind === "primitive") {
-    switch (t.name) {
-      case "string":
-      case "guid":
-        return { schema: zodForResponse(t, false), ts: "string" };
-      case "int":
-      case "long":
-        return { schema: zodForResponse(t, false), ts: "number" };
-      case "bool":
-        return { schema: zodForResponse(t, false), ts: "boolean" };
-      default:
-        return undefined;
-    }
-  }
-  if (t?.kind !== "entity" || t.declKind !== "payload") return undefined;
-  const rec = ctx.payloads.find((p) => p.name === t.name && !p.variants);
-  if (!rec || rec.fields.length === 0) return undefined;
-  const fields = rec.fields.map((f) => ({
-    name: f.name,
-    wire: f.optional ? undefined : scalarWire(f.type, ctx),
-  }));
-  if (fields.some((f) => !f.wire)) return undefined;
-  return {
-    schema: `z.object({ ${fields.map((f) => `${f.name}: ${f.wire!.schema}`).join(", ")} })`,
-    ts: `{ ${fields.map((f) => `${f.name}: ${f.wire!.ts}`).join("; ")} }`,
-  };
-}
-
-/** The response schema of a handler result made of declared records: the fields
- *  of a `payload` / `response` record, and lists and options of them.  The body
- *  answers the value as JSON spells it, which is what the schema names, so the
- *  answer is cast past its in-memory type (`never`).  Undefined for a result
- *  holding an aggregate, a projection row, a union or raw bytes: those answer
- *  through their own projections. */
-function recordAnswer(
-  t: TypeIR | undefined,
-  ctx: EnrichedBoundedContextIR,
-): { schema: string; ts: "never" } | undefined {
-  const as = (schema: string | undefined) =>
-    schema === undefined ? undefined : { schema, ts: "never" as const };
-  if (!t) return undefined;
-  switch (t.kind) {
-    case "optional": {
-      const inner = recordAnswer(t.inner, ctx);
-      return as(inner && nullishZod(inner.schema));
-    }
-    case "array": {
-      const inner = recordAnswer(t.element, ctx);
-      return as(inner && `z.array(${inner.schema})`);
-    }
-    case "id":
-    case "enum":
-    case "valueobject":
-      return as(zodForResponse(t, false));
-    case "primitive":
-      return t.name === "bytes" ? undefined : as(zodForResponse(t, false));
-    case "entity": {
-      if (t.declKind !== "payload" && t.declKind !== "response") return undefined;
-      const rec = ctx.payloads.find((p) => p.name === t.name && !p.variants);
-      if (!rec || rec.fields.length === 0 || entityForResponse(rec.name, ctx)) return undefined;
-      const fields: string[] = [];
-      for (const f of rec.fields) {
-        const wire = recordAnswer(f.type, ctx);
-        if (!wire) return undefined;
-        const zod =
-          f.optional && f.type.kind !== "optional" ? nullishZod(wire.schema) : wire.schema;
-        fields.push(`${f.name}: ${zod}`);
-      }
-      return as(`z.object({ ${fields.join(", ")} })`);
-    }
-    case "union":
-    case "genericInstance":
-    case "none":
-    case "slot":
-    case "action":
-      return undefined;
-    default: {
-      const unreachable: never = t;
-      return unreachable;
-    }
-  }
-}
-
 /** The workflow instance read a handler returns, if it returns one. */
 export function returnedInstanceRead(
   h: Handler,
@@ -142,22 +57,6 @@ export function returnedInstanceRead(
     (st): st is Extract<typeof st, { kind: "instance-let" }> =>
       st.kind === "instance-let" && h.returnValue?.kind === "ref" && h.returnValue.name === st.name,
   );
-}
-
-/** The schema and cast of a handler's own-spelled answer: a plain scalar or
- *  record of them as it is, any other record through `recordAnswer`.  A
- *  workflow instance read answers the instance schema instead. */
-export function declaredAnswer(
-  h: Handler,
-  ctx: EnrichedBoundedContextIR,
-): { schema: string; ts: string } | undefined {
-  if (h.extern || !h.returnValue || !h.returnType) return undefined;
-  const scalar = scalarWire(h.returnType, ctx);
-  if (scalar) return scalar;
-  if (returnedInstanceRead(h)) return undefined;
-  let t: TypeIR = h.returnType;
-  while (t.kind === "array" || t.kind === "optional") t = t.kind === "array" ? t.element : t.inner;
-  return t.kind === "entity" ? recordAnswer(h.returnType, ctx) : undefined;
 }
 
 /** The aggregate a handler's return resolves to, and whether it is a collection.
@@ -204,15 +103,67 @@ function carriedOwner(t: TypeIR, ctx: EnrichedBoundedContextIR): { name: string 
   return info.refKind === "entity" ? ownerOf(info.base, ctx) : undefined;
 }
 
+/** The declaration of a `<Carrier>Paged` response schema over one item's. */
+const pagedSchemaDecl = (name: string, item: string): string =>
+  `const ${name} = z.object({ items: z.array(${item}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${name}");`;
+
+/** The page an event-stream read answers: `<Aggregate>EventPaged` over the
+ *  stream's tagged union, whose every arm also carries the log row's members
+ *  (`EVENT_STREAM_META_FIELDS`), as the reference document declares them. */
+function eventStreamPage(
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+): { schema: string; declares: TsDeclaration } | undefined {
+  const paged = h.returnType && !h.extern ? pagedReturn(h.returnType) : null;
+  if (paged?.arg.kind !== "entity" || !eventStreamReadStmt(h)) return undefined;
+  const union = paged.arg.name;
+  const variants = ctx.payloads.find((p) => p.name === union)?.variants;
+  if (!variants || eventStreamUnionAggregate(ctx, union) === undefined) return undefined;
+  const meta = EVENT_STREAM_META_FIELDS.map(
+    (m): UnionMemberField => ({
+      name: m.name,
+      type: { kind: "primitive", name: m.type },
+      optional: false,
+      isId: false,
+    }),
+  );
+  const members = unionMembers([...variants], ctx).map(
+    (m): UnionMember => ({
+      tag: m.tag,
+      shape: "record",
+      fields: [...(m.shape === "record" ? m.fields : []), ...meta],
+    }),
+  );
+  const entity = entityResponseRef(ctx);
+  const arms = unionMemberObjects(
+    members,
+    (f) => zodForResponse(f.type, f.optional, entity),
+    (t) => zodForResponseInner(t, entity),
+  );
+  const item = `${union}Response`;
+  return {
+    schema: ref(tsLocal(paged.name)),
+    declares: {
+      name: paged.name,
+      lines: [
+        `const ${item} = ${discriminatedUnionZod(arms)}.openapi("${item}");`,
+        pagedSchemaDecl(paged.name, item),
+      ],
+    },
+  };
+}
+
 /** The `<Carrier>Paged` schema of a paged handler whose carrier is an aggregate
  *  or part entity: a reference to it, and its declaration where the api file
  *  has to write it.  The aggregate routes file exports it when a derived paged
- *  find answers the same carrier.  An event stream keeps the loose 200 body, and
- *  a history page names the audit module's. */
+ *  find answers the same carrier.  An event stream's page is over the stream's
+ *  tagged union, and a history page names the audit module's. */
 export function pagedSchema(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
 ): { schema: string; declares?: TsDeclaration } | undefined {
+  const stream = eventStreamPage(h, ctx);
+  if (stream) return stream;
   const paged = h.returnType ? pagedReturn(h.returnType) : null;
   const owner = paged ? carriedOwner(paged.arg, ctx) : undefined;
   if (!paged || !owner) return undefined;
@@ -227,9 +178,7 @@ export function pagedSchema(
     schema: ref(tsLocal(paged.name)),
     declares: {
       name: paged.name,
-      lines: [
-        `const ${paged.name} = z.object({ items: z.array(${items}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${paged.name}");`,
-      ],
+      lines: [pagedSchemaDecl(paged.name, items)],
     },
   };
 }
@@ -238,7 +187,7 @@ export function pagedSchema(
 export const createdIdSchema = (aggregate: string): TsDeclaration => ({
   name: `Create${aggregate}Response`,
   lines: [
-    `const Create${aggregate}Response = z.object({ id: z.string() }).openapi("Create${aggregate}Response");`,
+    `const Create${aggregate}Response = z.object({ id: ${RESPONSE_UUID} }).openapi("Create${aggregate}Response");`,
   ],
 });
 
@@ -248,7 +197,7 @@ export function failureSchemas(variants: TypeIR[], ctx: EnrichedBoundedContextIR
   const split = opUnionResponses(variants, ctx);
   const entity = entityResponseRef(ctx);
   const fieldZod = (f: UnionMemberField): string =>
-    f.isId ? "z.string()" : zodForResponse(f.type, f.optional, entity);
+    f.isId ? RESPONSE_UUID : zodForResponse(f.type, f.optional, entity);
   const members = unionMemberObjects(split.success, fieldZod, (t) =>
     zodForResponseInner(t, entity),
   );

@@ -252,6 +252,10 @@ const SORTED = [
    *  union-typed value re-dispatched — in one of its arms
    *  (`ReturnVariantIR.arms`, `EntryResultLeaf.nested`). */
   "result:nestedMatch@return",
+  /** A hand-written (`extern`) query handler answering `T paged`: its request
+   *  carries the paging controls (`writtenPageControls`,
+   *  `src/ir/util/paged-run.ts`). */
+  "result:pagedExtern@queryHandler",
   /** A command or query handler, or a workflow `create`, whose answered
    *  `return match { cond => value, …, else => value }` yields different
    *  variants of a `T or E` result: each arm answers its own tag
@@ -291,6 +295,9 @@ const SORTED = [
    *  body: the delivery hooks the reference renders
    *  (`src/ir/plan/test-delivery.ts`). */
   "stmt:settle@e2e",
+  /** `for o in Org.all() { … }` in a tenant-less body: the platform reads every
+   *  open tenant's id, page by page (`src/ir/plan/tenant-loop.ts`). */
+  "stmt:tenantLoop@workflow",
   /** An aggregate operation raising an event in another tenant (an `emit`
    *  inside its `with currentTenant = …` block): the save checks it
    *  against the partner rows and keeps its tenant

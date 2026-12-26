@@ -57,7 +57,7 @@ system FulfillmentSaga {
           emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          send MarkTrackedShipment { id: s.shipment }
+          send MarkTracked { id: s.shipment }
           attempts += 1
         }
       }
@@ -128,7 +128,7 @@ system FulfillmentSaga {
     // IN-PROCESS (`ship.markTracked()` inside `on(...)`); this is the first
     // time the route in front of it is driven, on an aggregate the client can
     // never create.
-    FulfillmentApi.markTrackedShipment(id: ship.id)
+    FulfillmentApi.markTracked(id: ship.id)
     let remarked = FulfillmentApi.getShipmentById(id: ship.id)
     expect(remarked.status).toBe("Tracked")
 

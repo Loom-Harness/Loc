@@ -45,7 +45,7 @@ export function hasOnlyLiveBackends(sys: Pick<SystemIR, "deployables">): boolean
 }
 
 /** The seed dataset carrying the demo tenant's registry row. */
-export const DEMO_TENANT_DATASET = "loomDemoTenant";
+export const DEMO_TENANT_DATASET = "demoTenant";
 
 /** The dev realm's user for a catalogue role, and the e-mail its token
  *  carries — the invite the demo tenant seeds names the same address. */

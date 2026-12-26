@@ -1361,6 +1361,10 @@ slot.
 
 ## 10. `scaffold` — the macro family
 
+On React with `shadcn` a ui builds its pages with `has pages(of: [SalesApi]), home`
+([scaffold-macros.md](scaffold-macros.md#pagesof-api-and-home--pages-built-from-the-apis-a-ui-calls)); the
+`scaffold` family below is for a ui a frozen target renders.
+
 Scaffolding is **not** a `ui` member keyword.  It is a macro applied through the
 universal `has` clause, expanded in AST phase ② — either on the `ui`
 declaration or as a `with …` line inside it:
@@ -1499,7 +1503,7 @@ rejects it.
 
 A ui's navigation is its frame's `nav:`: `frame: Frame { nav: Nav { NavLink { Orders.List() } } }`
 ([`language-reference/15-ui-pages-structure.md`](language-reference/15-ui-pages-structure.md#frames)).
-On React/`shadcn`, `scaffold(…)` and `pages(of: …)` write that frame as source
+On React/`shadcn`, `pages(of: …)` writes that frame as source
 ([`scaffold-macros.md`](scaffold-macros.md#the-scaffolded-frame)).  A ui with
 neither a `frame:` nor a scaffold that writes one renders the generated default
 shell, whose sidebar is derived:

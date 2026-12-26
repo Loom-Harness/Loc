@@ -266,6 +266,7 @@ export function emitVanillaApiControllers(
           agg,
           ctx.repositories.find((r) => r.aggregateName === agg.name),
           apiStatusContext(ctx),
+          ctx.payloads,
         );
     // A slot an explicit `route` claims is served by that route's controller
     // alone (D-EXPLICIT-ROUTE-WINS) — the controller action stays, the router
