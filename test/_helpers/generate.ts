@@ -152,6 +152,12 @@ export async function generateSystemFiles(
   return withHatchStubs(emission);
 }
 
+/** What `ddd generate system` reports about the pages of an accepted model. */
+export async function pageReports(source: string): Promise<ReturnType<typeof partitionGiveUps>> {
+  const emission = generateSystems(await assertGeneratable(source), withOverrides(source, {}));
+  return partitionGiveUps(emission.giveUps);
+}
+
 /** `ddd generate system` writes nothing when a page of a live ui is incomplete,
  *  so a test asserts on such output through {@link generateSystemFilesUnchecked}.
  *  A frozen ui's page errors stay: its output is locked as it is. */

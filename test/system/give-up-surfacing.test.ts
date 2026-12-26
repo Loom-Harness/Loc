@@ -18,9 +18,11 @@ import {
   NON_RUNNING_GIVE_UPS,
   partitionGiveUps,
 } from "../../src/system/give-up-report.js";
-import { generateSystems } from "../../src/system/index.js";
-import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/generate.js";
-import { parseString } from "../_helpers/parse.js";
+import {
+  generateSystemFiles,
+  generateSystemFilesUnchecked,
+  pageReports,
+} from "../_helpers/generate.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
 /** Two pages: one calls a method on a name nothing declares, one hosts a form
@@ -74,20 +76,14 @@ language Domain { term Customer { plural: Customers } }`;
 /** A form per row of a list: its hook would need the row, which exists only in the loop. */
 const HOLE = page("For { each: rows, o => OperationForm { o.activate } }");
 
-async function reported(source: string) {
-  const { model, errors } = await parseString(source);
-  expect(errors).toEqual([]);
-  return partitionGiveUps(generateSystems(model).giveUps);
-}
-
 describe("a page of a live ui that is not complete", () => {
   it("is an error on React with the shadcn pack, a warning on a frozen pack", async () => {
-    const live = await reported(HOLE);
+    const live = await pageReports(HOLE);
     expect(live.errors.map((e) => [e.code, e.path])).toEqual([
       ["loom.page-ref-unreachable", "w/src/pages/m.tsx"],
     ]);
     expect(live.warnings).toEqual([]);
-    const frozen = await reported(HOLE.replace("design: shadcn", "design: mantine"));
+    const frozen = await pageReports(HOLE.replace("design: shadcn", "design: mantine"));
     expect(frozen.errors).toEqual([]);
     expect(frozen.warnings).toHaveLength(1);
   });
@@ -97,7 +93,7 @@ describe("a page of a live ui that is not complete", () => {
   });
 
   it("is reported when its body is no page element and it gets no file", async () => {
-    const { errors } = await reported(page(`"hi"`));
+    const { errors } = await pageReports(page(`"hi"`));
     expect(errors).toEqual([
       {
         code: "loom.unknown-page-element",
@@ -110,7 +106,7 @@ describe("a page of a live ui that is not complete", () => {
   });
 
   it("reports nothing for a page without a body, and none for a complete one", async () => {
-    const { errors, warnings } = await reported(
+    const { errors, warnings } = await pageReports(
       page(`Text { "x" }`, "shadcn", ` page Bare { route: "/bare" }`),
     );
     expect([...errors, ...warnings]).toEqual([]);
