@@ -28,7 +28,7 @@ function shareAPath(a: RouteAt, b: RouteAt): boolean {
 }
 
 /** Whether `a` answers the requests that fit `b` as well. */
-export function answersBefore(a: RouteAt, b: RouteAt): boolean {
+function answersBefore(a: RouteAt, b: RouteAt): boolean {
   if (!shareAPath(a, b)) return false;
   const [x, y] = [segments(a.path), segments(b.path)];
   const i = x.findIndex((s, n) => isParam(s) !== isParam(y[n]!));
