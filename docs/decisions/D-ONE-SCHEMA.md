@@ -1,5 +1,7 @@
 # D-ONE-SCHEMA — every backend maps the one schema the shared migrations derive
 
+**Reference:** [ch 03 § `valueObject`](../language-reference/03-domain-modeling.md#valueobject)
+
 **Status:** PINNED.
 
 **Problem.** Deployables bound to one postgres `storage` share its database,
@@ -21,8 +23,10 @@ index carries the shared name. An emitter whose ORM wants a different layout
 adapts its mapping, never the schema.
 
 json columns appear only where the model asks for them: a `shape: document`
-aggregate's tree, an embedded aggregate's parts, the `json` field type, the audit
-before/after snapshots and file references. Those columns are part of the one
+aggregate's tree, an embedded aggregate's parts and its root's collections
+(a value-object list, a reference list; it has no child tables), the `json` field type, the audit
+before/after snapshots and file references. A single value object on an embedded
+root is its leaf columns, as on a relational one. Those columns are part of the one
 schema too, so every backend creates them identically; the shared-database leg
 measures `shape: embedded` and `shape: document` cases like any other.
 

@@ -46,7 +46,7 @@ const SHAPES = {
 };
 
 /** How each database is opened: two handles, `replicas`, as source of the bundle. */
-const OPENED = {
+export const OPENED = {
   pglite: (dir) => ({
     imports: `
 ${MIGRATOR_IMPORT}
@@ -92,6 +92,7 @@ const entrySource = (dir, database) => {
   return `
 ${imports}
 import { createApp } from ${J(join(dir, "host/app.ts"))};
+import { ambientWork } from ${J(join(dir, "platform/ambient-work.ts"))};
 ${Object.keys(SHAPES)
   .map((n) => `import { ${n} } from ${J(join(dir, `bank/${stem(n)}.ts`))};\nimport { ${n}Repository } from ${J(join(dir, `bank/${stem(n)}.repository.ts`))};`)
   .join("\n")}
@@ -103,7 +104,7 @@ export async function run() {
     const events = { dispatch: async () => {} };
     const shapes = { ${Object.keys(SHAPES).map((n) => `${n}: [${n}, ${n}Repository, ${n.startsWith("Versioned")}]`).join(", ")} };
     for (const [name, [Row, Repository, versioned]] of Object.entries(shapes)) {
-      const [here, there] = replicas.map((db) => new Repository(db, events));
+      const [here, there] = replicas.map((db) => new Repository(ambientWork(db, events)));
       const refused = async (row) => {
         const error = await here.save(row).then(() => "saved", (e) => e.constructor.name + ": " + e.message);
         return { error, back: (await there.findById(row.id)) !== null };

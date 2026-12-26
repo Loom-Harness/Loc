@@ -123,11 +123,11 @@ system Payroll {
 
       workflow closeMonth transactional {
         create(department: Department id) requires currentUser.role == hr || currentUser.role == admin {
-          send StartMonthDepartment { id: department }
+          send StartMonth { id: department }
           let staff = Employee.all(InDepartment(department), page: { offset: 0, limit: 500 })
           // The caller may read pay, and `payroll` is masked like it.
-          for e in staff { send AddCostDepartment { id: department, cost: exposed(e.salary + e.bonus) } }
-          send FinishMonthDepartment { id: department }
+          for e in staff { send AddCost { id: department, cost: exposed(e.salary + e.bonus) } }
+          send FinishMonth { id: department }
         }
       }
     }
@@ -139,7 +139,7 @@ system Payroll {
     // A hand-written explanation page: each provenanced value with its rule
     // in words, beside the lineage disclosure.  The lineage itself is opaque
     // to a page body, so the inputs come from ProvenanceInfo.
-    page ExplainEmployee {
+    page ExplainEmployee(id: Employee id) {
       route: "/employees/:id/explain"
       title: "How was this computed?"
       body: QueryView {
@@ -246,7 +246,7 @@ system Payroll {
             Column { "Rating", e => Text { e.rating } },
             Column { "Standing", e => Text { e.standing } },
             Column { "Why", e => ProvenanceInfo { of: e, field: "rating" } },
-            Column { "Details", e => Anchor { "Explain", to: "/employees/" + e.id + "/explain" } }
+            Column { "Details", e => Anchor { "Explain", to: ExplainEmployee(e.id) } }
           }
         },
         Heading { "Earning 100k or more", level: 2 },

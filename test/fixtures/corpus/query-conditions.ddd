@@ -1,0 +1,189 @@
+// Two query conditions a database decides, each answering what the same
+// expression answers in memory:
+//
+//   - `ids.contains(this.<col>)`: a column tested against a list the caller
+//     passes, `<col> IN (…)`.  An empty list matches no row, its negation every
+//     row; an empty value is in no list, so the negation matches it.
+//   - `this.<optional col>.contains(q)` with no null guard: a row with an empty
+//     value does not match, and matches the negation (ruling 172).
+//
+// The list is tested over text, a whole number, an exact amount, an enum, a
+// date, an id, an optional column and an `exists` row's column.
+system QueryConditions {
+  subdomain Core {
+    context Shop has handlers {
+      enum Kind { Retail, Trade }
+      aggregate Order has crud {
+        code: string
+        nick: string?
+        rank: int
+        total: money
+        kind: Kind
+        day: date
+        parent: Order id?
+      }
+      aggregate Line has crud {
+        order: Order id
+        sku: string
+      }
+
+      criterion Picked(ids: Order id[]) of Order = ids.contains(this.id)
+      criterion NotPicked(ids: Order id[]) of Order = !ids.contains(this.id)
+      criterion UnderAny(parents: Order id[]) of Order = parents.contains(this.parent)
+      criterion NickIn(nicks: string[]) of Order = nicks.contains(this.nick)
+      criterion NickNotIn(nicks: string[]) of Order = !nicks.contains(this.nick)
+      criterion RankIn(ranks: int[]) of Order = ranks.contains(this.rank)
+      criterion TotalIn(totals: money[]) of Order = totals.contains(this.total)
+      criterion KindIn(kinds: Kind[]) of Order = kinds.contains(this.kind)
+      criterion DayIn(days: date[]) of Order = days.contains(this.day)
+      criterion HasSku(skus: string[]) of Order =
+        exists Line as l where l.order == this.id && skus.contains(l.sku)
+      criterion NickHas(q: string) of Order = this.nick.contains(q)
+      criterion NickLacks(q: string) of Order = !this.nick.contains(q)
+      criterion NickLacksAnyCase(q: string) of Order = !this.nick.toLower().contains(q.toLower())
+      criterion NickNotFrom(q: string) of Order as o = !(o.nick.startsWith(q) || o.code == q)
+
+      queryHandler OrdersPicked(ids: Order id[]): string[] {
+        let r = Order.all(Picked(ids))
+        return r.map(o => o.code)
+      }
+      queryHandler OrdersNotPicked(ids: Order id[]): string[] {
+        let r = Order.all(NotPicked(ids))
+        return r.map(o => o.code)
+      }
+      queryHandler OrdersUnderAny(parents: Order id[]): string[] {
+        let r = Order.all(UnderAny(parents))
+        return r.map(o => o.code)
+      }
+      queryHandler OrdersNickIn(nicks: string[]): string[] {
+        let r = Order.all(NickIn(nicks))
+        return r.map(o => o.code)
+      }
+      queryHandler OrdersNickNotIn(nicks: string[]): string[] {
+        let r = Order.all(NickNotIn(nicks))
+        return r.map(o => o.code)
+      }
+      queryHandler OrdersRankIn(ranks: int[]): string[] {
+        let r = Order.all(RankIn(ranks))
+        return r.map(o => o.code)
+      }
+      queryHandler OrdersTotalIn(totals: money[]): string[] {
+        let r = Order.all(TotalIn(totals))
+        return r.map(o => o.code)
+      }
+      queryHandler OrdersKindIn(kinds: Kind[]): string[] {
+        let r = Order.all(KindIn(kinds))
+        return r.map(o => o.code)
+      }
+      queryHandler OrdersDayIn(days: date[]): string[] {
+        let r = Order.all(DayIn(days))
+        return r.map(o => o.code)
+      }
+      queryHandler OrdersHasSku(skus: string[]): string[] {
+        let r = Order.all(HasSku(skus))
+        return r.map(o => o.code)
+      }
+      queryHandler OrdersNickHas(q: string): string[] {
+        let r = Order.all(NickHas(q))
+        return r.map(o => o.code)
+      }
+      queryHandler OrdersNickLacks(q: string): string[] {
+        let r = Order.all(NickLacks(q))
+        return r.map(o => o.code)
+      }
+      queryHandler OrdersNickLacksAnyCase(q: string): string[] {
+        let r = Order.all(NickLacksAnyCase(q))
+        return r.map(o => o.code)
+      }
+      queryHandler OrdersNickNotFrom(q: string): string[] {
+        let r = Order.all(NickNotFrom(q))
+        return r.map(o => o.code)
+      }
+    }
+  }
+
+  api ShopApi has routes(of: Core) {
+    route POST "/orders/picked" -> Shop.OrdersPicked
+    route POST "/orders/not-picked" -> Shop.OrdersNotPicked
+    route POST "/orders/under-any" -> Shop.OrdersUnderAny
+    route POST "/orders/nick-in" -> Shop.OrdersNickIn
+    route POST "/orders/nick-not-in" -> Shop.OrdersNickNotIn
+    route POST "/orders/rank-in" -> Shop.OrdersRankIn
+    route POST "/orders/total-in" -> Shop.OrdersTotalIn
+    route POST "/orders/kind-in" -> Shop.OrdersKindIn
+    route POST "/orders/day-in" -> Shop.OrdersDayIn
+    route POST "/orders/has-sku" -> Shop.OrdersHasSku
+    route POST "/orders/nick-has" -> Shop.OrdersNickHas
+    route POST "/orders/nick-lacks" -> Shop.OrdersNickLacks
+    route POST "/orders/nick-lacks-any-case" -> Shop.OrdersNickLacksAnyCase
+    route POST "/orders/nick-not-from" -> Shop.OrdersNickNotFrom
+  }
+  storage primary { type: postgres }
+  resource shopState { for: Shop, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shop]
+    dataSources: [shopState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a list parameter and an unguarded optional column decide a query" against d {
+    let a = ShopApi.createOrder(code: "A", nick: "Blue whale", rank: 1, total: "10.50", kind: Retail, day: "2026-01-01", parent: null)
+    let b = ShopApi.createOrder(code: "B", nick: null, rank: 2, total: "20.00", kind: Trade, day: "2026-01-02", parent: a.id)
+    let c = ShopApi.createOrder(code: "C", nick: "red fox", rank: 3, total: "10.50", kind: Retail, day: "2026-01-03", parent: a.id)
+    let line = ShopApi.createLine(order: a.id, sku: "s1")
+    ShopApi.createLine(order: c.id, sku: "s2")
+
+    // An id list, its negation, and the empty list both ways.
+    expect(ShopApi.ordersPicked(ids: [a.id, c.id]).length).toBe(2)
+    expect(ShopApi.ordersPicked(ids: [b.id]).first()).toBe("B")
+    expect(ShopApi.ordersPicked(ids: []).length).toBe(0)
+    expect(ShopApi.ordersNotPicked(ids: [a.id, c.id]).first()).toBe("B")
+    expect(ShopApi.ordersNotPicked(ids: []).length).toBe(3)
+
+    // A list against an optional column: an empty value is in no list.
+    expect(ShopApi.ordersUnderAny(parents: [a.id]).length).toBe(2)
+    expect(ShopApi.ordersNickIn(nicks: ["red fox", "none"]).first()).toBe("C")
+    expect(ShopApi.ordersNickIn(nicks: ["red fox", "none"]).length).toBe(1)
+    expect(ShopApi.ordersNickNotIn(nicks: ["red fox"]).length).toBe(2)
+
+    // Every other element type.
+    expect(ShopApi.ordersRankIn(ranks: [2, 3, 9]).length).toBe(2)
+    expect(ShopApi.ordersTotalIn(totals: ["10.50"]).length).toBe(2)
+    expect(ShopApi.ordersTotalIn(totals: ["20"]).first()).toBe("B")
+    expect(ShopApi.ordersKindIn(kinds: [Trade]).first()).toBe("B")
+    expect(ShopApi.ordersDayIn(days: ["2026-01-03", "2026-01-01"]).length).toBe(2)
+
+    // Inside an `exists`, the empty list included.
+    expect(ShopApi.ordersHasSku(skus: ["s2", "s9"]).first()).toBe("C")
+    expect(ShopApi.ordersHasSku(skus: []).length).toBe(0)
+
+    // An unguarded text test: the empty nick does not match, and matches the
+    // negation.
+    expect(ShopApi.ordersNickHas(q: "whale").first()).toBe("A")
+    expect(ShopApi.ordersNickHas(q: "").length).toBe(2)
+    expect(ShopApi.ordersNickLacks(q: "whale").length).toBe(2)
+    expect(ShopApi.ordersNickLacks(q: "").first()).toBe("B")
+    expect(ShopApi.ordersNickLacksAnyCase(q: "blue").length).toBe(2)
+    // `!(nick starts with "red" || code == "red")`: A, and B with no nick.
+    expect(ShopApi.ordersNickNotFrom(q: "red").length).toBe(2)
+
+    // A value written later decides the next read.
+    ShopApi.updateOrder(id: b.id, code: "B", nick: "red kite", rank: 2, total: "20.00", kind: Trade, day: "2026-01-02", parent: a.id)
+    expect(ShopApi.ordersNickNotFrom(q: "red").first()).toBe("A")
+    expect(ShopApi.getOrderById(id: b.id).nick).toBe("red kite")
+    ShopApi.updateLine(id: line.id, order: a.id, sku: "s2")
+    expect(ShopApi.ordersHasSku(skus: ["s2"]).length).toBe(2)
+    expect(ShopApi.getLineById(id: line.id).sku).toBe("s2")
+    ShopApi.destroyLine(id: line.id)
+    expect(ShopApi.listLines().total).toBe(1)
+    ShopApi.destroyOrder(id: b.id)
+    expect(ShopApi.listOrders().total).toBe(2)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Line { plural: Lines }
+}

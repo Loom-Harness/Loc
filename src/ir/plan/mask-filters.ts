@@ -24,7 +24,9 @@ import type {
   SortTermIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import { eachContextBody } from "../util/bodies.js";
+import { fieldMask } from "../util/mask-of.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep,
@@ -89,7 +91,7 @@ export function secretFilters(
     const agg = home.aggregates.find((a) => a.name === owner);
     if (!agg || storedEventField(agg) !== member) return scopeOf(owner).memberLabel(owner, member);
     const vias = home.events.flatMap((e) => {
-      const shown = forApiRead(e.fields).filter((f) => !f.maskUnless);
+      const shown = forApiRead(e.fields).filter((f) => !fieldMask(f));
       return e.fields.filter((f) => !shown.includes(f)).map((f) => `${e.name}.${f.name}`);
     });
     for (const via of vias) inStoredEvent.add(via);
@@ -134,7 +136,7 @@ export function secretFilters(
     }
   }
   for (const a of ctx.aggregates) {
-    for (const f of a.contextFilters ?? []) predicate(a.name, a.name, f);
+    for (const f of loweredAggregate(a).contextFilters) predicate(a.name, a.name, f);
   }
 
   // A read by key compares each of the key's columns with its argument.

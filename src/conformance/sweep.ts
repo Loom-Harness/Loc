@@ -27,6 +27,10 @@
 //     value of it in the answer.
 //   - After every write call the whole database is compared with the state
 //     before it, whatever the answer was, then put back.
+//   - Every write a caller gets through is sent with a request key, and then
+//     the other callers send that key too: while the app still holds it, and
+//     once it has run out.  Another caller's key answers nothing about what was
+//     done under it.
 //
 // Limits, all reported: a bool or an enum carries no marker; a predicate
 // outside `eval.ts` is not judged; a route no caller ever got past the
@@ -38,6 +42,8 @@ import type { ExprIR, TypeIR } from "../ir/types/loom-ir.js";
 import { walkExprDeep } from "../ir/util/walk.js";
 import { snake } from "../util/naming.js";
 import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "../util/principal.js";
+import { isRuntimeTable } from "../util/runtime-tables.js";
+import { RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
 import { type EvalEnv, holds, mentionedLiterals, rowFieldsRead, userFieldsRead } from "./eval.js";
 import type { OpenApiDoc } from "./probes.js";
 import type { SweepFacts, TableFacts } from "./sweep-facts.js";
@@ -177,12 +183,15 @@ export function findingKey(f: Finding): string {
 export const INFRASTRUCTURE =
   /^\/(health|ready|metrics|info|openapi\.json|docs|__test\/|\*|$)|\/auth\/(login|callback|refresh|logout)$/;
 
+const REQUEST_KEY = RUNTIME_HEADERS.idempotencyKey;
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const MAX_CALLERS = 8;
 /** Ways of filling one route's parameters tried per caller. */
 const MAX_FILLS = 12;
 /** Rows of one table offered for a parameter that names it. */
 const MAX_ROWS = 3;
+/** Older than any app keeps a request key. */
+const KEY_RUN_OUT_MS = 8 * 24 * 3_600_000;
 /** Files of one column offered for a file key. */
 const MAX_FILES = 2;
 /** Where an app takes an upload, unless it mounts another `POST …/files`. */
@@ -340,6 +349,7 @@ class Sweep {
     await this.reads(callers);
     await this.askAbout(callers);
     await this.writes(callers);
+    await this.sharedKeys(callers);
     for (const l of listening) {
       const sent = this.sentBy.get(l.caller.name) ?? new Set();
       this.judge(l.stream.text(), l.caller, sent, `GET ${l.path}`, "stream");
@@ -941,7 +951,6 @@ class Sweep {
   }
 
   private async writes(callers: readonly SweepCaller[]): Promise<void> {
-    const db = this.host.db;
     // A row first seen after a write is taken for one the write made.
     this.note(await this.look(true), undefined);
     // Where nothing is put back, the callers who should be refused go first and
@@ -955,23 +964,89 @@ class Sweep {
     for (const route of deletesLast) {
       for (const caller of foreignFirst) {
         for (const req of this.fills(route, "A")) {
-          const a = await this.send(caller, req, undefined, route);
-          const after = await this.look();
-          const changes = diff(this.state, after);
-          if (a.status >= 200 && a.status < 300) this.reached.add(route.label);
-          this.collectNew(changes, caller);
-          // Creating a row answers its id, whoever may read the row later.
-          const created = changes.flatMap((c) =>
-            c.kind === "insert" ? markersIn([c.after!.id, c.after!.stream_id]) : [],
-          );
-          this.judgeAnswer(a, caller, req, route.label, created);
-          this.judgeChanges(changes, caller, req, a, route.label);
-          if (changes.length === 0) continue;
-          if (db) await db.restore(this.state);
-          else this.note(after, caller.tenant ?? undefined, caller.name);
+          await this.attack(route, caller, req);
         }
       }
     }
+  }
+
+  /** Send one write, judge its answer and what it changed, and put the
+   *  database back. */
+  private async attack(route: Route, caller: SweepCaller, req: SweepRequest): Promise<void> {
+    const a = await this.send(caller, req, undefined, route);
+    const after = await this.look();
+    const changes = diff(this.state, after);
+    if (a.status >= 200 && a.status < 300) this.reached.add(route.label);
+    this.collectNew(changes, caller);
+    // Creating a row answers its id, whoever may read the row later.
+    const created = changes.flatMap((c) =>
+      c.kind === "insert" ? markersIn([c.after!.id, c.after!.stream_id]) : [],
+    );
+    this.judgeAnswer(a, caller, req, route.label, created);
+    this.judgeChanges(changes, caller, req, a, route.label);
+    if (changes.length === 0) return;
+    if (this.host.db) await this.host.db.restore(this.state);
+    else this.note(after, caller.tenant ?? undefined, caller.name);
+  }
+
+  /** Two callers under one request key.  A caller of each tenant gets a write
+   *  through with a key, and every other caller then sends that key: with the
+   *  same request, and in the other tenant with one of his own.  The app refuses
+   *  a key it still holds for somebody else, which hides what lies behind that
+   *  check, so the same is asked once more with the key's row past its time. */
+  private async sharedKeys(callers: readonly SweepCaller[]): Promise<void> {
+    const db = this.host.db;
+    if (!db) {
+      this.undecided.add(
+        "a request key two callers share, because nothing is put back after a write",
+      );
+      return;
+    }
+    const seeded = this.state;
+    for (const route of this.routes.filter((r) => WRITE_METHODS.has(r.method))) {
+      const through = { A: undefined, B: undefined } as Record<"A" | "B", Through | undefined>;
+      for (const side of ["A", "B"] as const) through[side] = await this.getThrough(route, side);
+      for (const side of ["A", "B"] as const) {
+        const first = through[side];
+        if (!first) continue;
+        const { caller: holder, req, after } = first;
+        // What the holder's request wrote is his tenant's, and marks the answers.
+        this.note(after, side, holder.name);
+        const ranOut = withKeyRunOut(after, String(req.headers?.[REQUEST_KEY]));
+        for (const state of ranOut ? [after, ranOut] : [after]) {
+          await db.restore(state);
+          this.state = state;
+          for (const caller of callers) {
+            if (caller === holder) continue;
+            // A key the app still holds is refused before the request matters.
+            const heldKey = ranOut !== undefined && state === after;
+            const own =
+              !heldKey && caller.tenant && caller.tenant !== side && through[caller.tenant]?.req;
+            for (const r of own ? [req, { ...own, headers: req.headers }] : [req]) {
+              await this.attack(route, caller, r);
+            }
+          }
+        }
+        await db.restore(seeded);
+        this.state = seeded;
+      }
+    }
+  }
+
+  /** The first request of `side`'s callers that `route` accepts, sent with a
+   *  request key, and the state after it.  The database is put back. */
+  private async getThrough(route: Route, side: "A" | "B"): Promise<Through | undefined> {
+    const own = this.own.filter((c) => c.tenant === side);
+    for (const fill of this.fills(route, side)) {
+      for (const caller of own) {
+        const req = { ...fill, headers: { ...fill.headers, [REQUEST_KEY]: this.uuid() } };
+        const a = await this.send(caller, req, undefined, route);
+        const after = await this.look();
+        if (after !== this.state) await this.host.db!.restore(this.state);
+        if (a.status >= 200 && a.status < 300) return { caller, req, after };
+      }
+    }
+    return undefined;
   }
 
   private async findStreams(caller: SweepCaller): Promise<void> {
@@ -1037,15 +1112,7 @@ class Sweep {
       .map(([k, v]) => `${k}: ${v}`)
       .join("\n")}\n${a.body}`;
     const sent = new Set([...this.valuesIn(requestText(req)), ...created]);
-    this.judge(
-      text,
-      caller,
-      sent,
-      route,
-      "read",
-      `${req.method} ${req.path} answered ${a.status}`,
-      recordedIn(a.body),
-    );
+    this.judge(text, caller, sent, route, "read", asked(req, a), recordedIn(a.body));
   }
 
   private judge(
@@ -1242,7 +1309,7 @@ class Sweep {
         );
         continue;
       }
-      const where = `${req.method} ${req.path} answered ${a.status}`;
+      const where = asked(req, a);
       const done = c.kind === "insert" ? "created" : c.kind === "update" ? "changed" : "deleted";
       if (c.before) {
         const owner = this.owners.get(rowRef(c.table, c.key));
@@ -1575,7 +1642,9 @@ class Sweep {
   ): string {
     const q = params.flatMap((p) => {
       if (p.in !== "query") return [];
-      const s = this.resolve(p.schema) ?? {};
+      const declared = this.resolve(p.schema) ?? {};
+      // A list is asked for with one item of it.
+      const s = typeOf(declared) === "array" ? (this.resolve(declared.items) ?? {}) : declared;
       // Paging and sorting keep their defaults, and an optional filter is left
       // out, unless a refusal asked for it.
       const name = String(p.name);
@@ -1585,7 +1654,7 @@ class Sweep {
           ? pick(ids.named(name))
           : Array.isArray(s.enum)
             ? String(s.enum[0])
-            : isNumeric(s)
+            : isNumeric(s) || s.format === "decimal"
               ? "1"
               : typeOf(s) === "boolean"
                 ? "true"
@@ -1916,6 +1985,13 @@ interface IdPool {
   values(hint: string, path: readonly string[]): readonly string[];
 }
 
+/** A write one caller got through with a request key. */
+interface Through {
+  readonly caller: SweepCaller;
+  readonly req: SweepRequest;
+  readonly after: Snapshot;
+}
+
 interface Change {
   readonly kind: "insert" | "update" | "delete";
   readonly table: string;
@@ -1943,6 +2019,25 @@ function diff(a: Snapshot, b: Snapshot): Change[] {
   }
   return out;
 }
+
+/** `state` with the row that holds request key `key` past its time; `undefined`
+ *  when the app stored none.  The table is known by that row, whatever the app
+ *  calls it. */
+function withKeyRunOut(state: Snapshot, key: string): Snapshot | undefined {
+  for (const [name, rows] of state) {
+    if (!isRuntimeTable(bareTable(name))) continue;
+    const held = [...rows].find(([, row]) => row.key === key);
+    if (!held) continue;
+    const created_at = new Date(Date.now() - KEY_RUN_OUT_MS).toISOString();
+    const old = new Map([...rows, [held[0], { ...held[1], created_at }]]);
+    return new Map([...state, [name, old]]);
+  }
+  return undefined;
+}
+
+/** The request a finding's message names. */
+const asked = (req: SweepRequest, a: SweepAnswer) =>
+  `${req.method} ${req.path}${req.headers?.[REQUEST_KEY] ? " with another caller's request key" : ""} answered ${a.status}`;
 
 /** `amount_due` → `amountDue`: the field a column stores. */
 const fieldOf = (column: string) =>

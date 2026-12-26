@@ -1,5 +1,7 @@
 # D-SHARING — visibility composes from the tenancy default; row rules and shares add to it; relations are predicates
 
+**Reference:** [ch 17 § Sharing — `shareable`](../language-reference/17-auth.md#sharing--shareable), [ch 17 § Row rules, `when` and `own`](../language-reference/17-auth.md#row-rules-when-and-own)
+
 **Status:** PINNED (owner ruling, 2026-11-09). Builds on D-TENANCY-FLAT.
 Implementation is tracked on GitHub (the tenancy & identity epic).
 
@@ -61,8 +63,8 @@ already renders.
    reference a row the caller cannot read: its id is returned, and a dereferenced
    read of the target yields nothing, like any read of an invisible row.
 
-5. **`sharing` is a marker macro that emits plain Loom beside its host.**
-   `has sharing` on aggregate `X` tags `X` and emits (`src/macros/stdlib/sharing/`) an ordinary share aggregate (`XShare`), two policy
+5. **`sharing` is a macro that emits plain Loom beside its host.**
+   `has sharing` on aggregate `X` writes `is shareable` on `X` and emits (`src/macros/stdlib/sharing/`) an ordinary share aggregate (`XShare`), two policy
    functions (`XGranteeIsMe`, `XSharedWithMe`) and two rules (grantees read the
    shares addressed to them; `X` is readable where `XSharedWithMe`) — `unfold` ejects editable source; nothing is hidden machinery.
    Every emitted name carries `X`, so two shareable aggregates never collide; the

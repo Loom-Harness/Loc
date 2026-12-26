@@ -86,3 +86,30 @@ describe("loom.route-param-undecodable", () => {
     expect(got[0]).toContain(`from the ${from}`);
   });
 });
+
+describe("a path or query value is text", () => {
+  const GET = `route GET "/on" -> C.On`;
+  const vo = "valueObject Spot { x: int }";
+
+  it.each([
+    "e: Spot",
+    "e: Spot?",
+    "e: Spot[]",
+  ])("refuses a value object on the query: %s", async (param) => {
+    const got = await refusals(sys(`${vo}\n    queryHandler On(${param}): string extern;`, GET));
+    expect(got).toHaveLength(1);
+    expect(got[0]).toMatch(/^loom\.route-param-undecodable: .*'Spot' value object, from the query/);
+  });
+
+  it("refuses a value object a query record holds", async () => {
+    const decls = `${vo}\n    query Ask { at: Spot }\n    queryHandler On(q: Ask): string extern;`;
+    expect((await refusals(sys(decls, GET)))[0]).toContain("'Spot' value object");
+  });
+
+  it("admits a list of scalars on the query, and a value object in a body", async () => {
+    expect(await refusals(sys("queryHandler On(e: int[]): string extern;", GET))).toEqual([]);
+    expect(
+      await refusals(sys(`${vo}\n    queryHandler On(e: Spot): string extern;`, POST)),
+    ).toEqual([]);
+  });
+});

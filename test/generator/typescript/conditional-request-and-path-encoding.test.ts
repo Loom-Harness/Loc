@@ -130,7 +130,7 @@ describe("conditional requests — ETag out, If-Match in", () => {
     );
     const routes = fileEndingWith(files, "-api/routes.ts");
     const route = routes.slice(routes.indexOf('path: "/either/{id}"'));
-    const body = route.slice(0, route.indexOf("app.openapi("));
+    const body = route.slice(0, route.indexOf("serve(app,"));
     expect(body).toContain("concurrency.rowVersion = o.rowVersion;");
     expect(body.indexOf('c.header("etag"')).toBeGreaterThan(body.indexOf("410,"));
   });
@@ -156,7 +156,7 @@ describe("conditional requests — ETag out, If-Match in", () => {
     // the block runnable while every line under test stays the emitted one.
     const declared = problem
       .slice(problem.indexOf("export function versionETag"))
-      .split("/** Factory:")[0]!;
+      .split("/** A router with")[0]!;
     const block = declared
       .replace(
         "export function versionETag(version: number): string {",

@@ -65,13 +65,14 @@ class FakeDecimal {
 }
 const D = (s: string) => new FakeDecimal(s);
 
-/** The body of `invoiceWire(invoice: Invoice) { … }`, brace-balanced.  Fails
+/** The body of `invoiceWire(invoice: ReadOnlyInvoice) { … }`, brace-balanced.  Fails
  *  loudly if the method moves or is renamed — better than a gate that quietly
  *  stops reaching the thing it names. */
 function extractToWire(file: string): string {
-  const head = "invoiceWire(invoice: Invoice) {";
+  const head = "invoiceWire(invoice: ReadOnlyInvoice) {";
   const at = file.indexOf(head);
-  if (at < 0) throw new Error("invoiceWire(invoice: Invoice) not found in the emitted serializer");
+  if (at < 0)
+    throw new Error("invoiceWire(invoice: ReadOnlyInvoice) not found in the emitted serializer");
   let depth = 0;
   for (let i = at + head.length - 1; i < file.length; i++) {
     if (file[i] === "{") depth++;
@@ -109,7 +110,7 @@ describe("node per-row wire encoder — RS-12 (money) / RS-24 (decimal)", () => 
 
     const routes = get("/invoice.routes.ts");
     const start = routes.indexOf("export const InvoiceResponse = z.object({");
-    responseSchema = routes.slice(start, routes.indexOf("})", start));
+    responseSchema = routes.slice(start, routes.indexOf(`}).openapi("`, start));
   });
 
   /** What the client actually receives: the encoder's output through JSON. */
@@ -155,11 +156,13 @@ describe("node per-row wire encoder — RS-12 (money) / RS-24 (decimal)", () => 
     // The contract half: a change that moved BOTH the encoder and the schema to
     // a string decimal would still pass the value tests above — RS-24 says it
     // must not.
-    expect(responseSchema).toContain("amount: z.string(),");
+    expect(responseSchema).toContain('amount: z.string().openapi({ format: "decimal" }),');
     expect(responseSchema).toContain("taxRate: z.number(),");
-    expect(responseSchema).toContain("discount: z.string().nullish(),");
+    expect(responseSchema).toContain(
+      'discount: z.string().openapi({ format: "decimal" }).nullish(),',
+    );
     expect(responseSchema).toContain("surcharge: z.number().nullish(),");
-    expect(responseSchema).toContain("fees: z.array(z.string()),");
+    expect(responseSchema).toContain('fees: z.array(z.string().openapi({ format: "decimal" })),');
     expect(responseSchema).toContain("rates: z.array(z.number()),");
   });
 });

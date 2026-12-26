@@ -486,6 +486,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "Every backend renders workflow `send` / `step` (`stmt:send@workflow-body` is SUPPORTED on all five), and each attaches the optional `send` / `step` leaves to the target of every body that can hold one.",
   },
+  "src/generator/_workflow/stmt-target.ts#unrenderedTenantLoop": {
+    guardedBy: ["loom.target-frozen-unsupported"],
+    note: "A target without a `forEachTenant` leaf is a frozen backend, and the loop is refused there (`stmt:tenantLoop@workflow`).",
+  },
   "src/generator/angular/api-module.ts#responseRows": {
     invariant:
       "The contract carries a declared response record for every aggregate and part an Angular api module emits: the module is emitted only for a `clientAggregates` aggregate (one with a response record), and an exposed context declares one per aggregate and part; the workflows module asks only for aggregates with a record.",
@@ -837,6 +841,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Every ExprIR kind outside literal/ref/member/paren/binary is refused by name in the toast-subset gate.",
   },
 
+  "src/generator/elixir/render-expr.ts#readContextOf": {
+    invariant:
+      "A `repo-read` call is lowered only for a domain-service body (`matchRepoRead` runs only where the lowering environment carries the service's repositories), and renderOperation, the one renderer of those bodies, sets `boundedContext`. (src/ir/lower/lower-domain-service.ts, src/generator/elixir/domain-service-emit.ts#renderOperation)",
+  },
   "src/generator/elixir/render-expr.ts#renderCall": {
     guardedBy: [
       "loom.resource-verb-invalid",
@@ -1336,6 +1344,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The Java orchestrator writes every unit before it finalizes the project and never after; a later write is an orchestration bug no .ddd input moves. (src/generator/java/java-output.ts:55)",
   },
+  "src/generator/java/java-output.ts#spellingOf": {
+    invariant:
+      "An emitter defect, not an input: the source map asks only for units the same emission finalized.",
+  },
   "src/generator/java/layout.ts#ctxOf": {
     invariant:
       "Every per-declaration category is placed by our own emitter with the declaring aggregate's name, or while a hosted context is being emitted; no user input controls either. (src/generator/java/index.ts emitProjectFromContexts)",
@@ -1359,6 +1371,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "loom.resource-verb-invalid",
     ],
     note: "loom.projection-fold-impure now looks inside the VALUES of the pure fold kinds, so a resource op in a fold assignment is refused. Every other resource-op sits on a site RESOURCE_OP_SITES (src/ir/validate/checks/resource-op-positions.ts) declares legal — each proven to render with resourceClasses on all five backends (the dispatcher's event-starter / reactor bodies included) by test/system/resource-op-positions.test.ts — or is refused there (fail-closed); a raw verb on an in-system-bound api resource is loom.resource-verb-invalid#api-bound.",
+  },
+  "src/generator/java/render-expr.ts#renderCall$2": {
+    invariant:
+      "Lowering sets a call's `repoRead` only inside a domain-service operation, and that emitter always passes `queryMethod`. (src/generator/java/emit/domain-service.ts)",
   },
   "src/generator/java/render-expr.ts#renderMoneyBinary": {
     guardedBy: ["loom.operator-non-bool-operands"],
@@ -1460,6 +1476,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The orchestrator seals every merged module before writing; a leftover part is an emitter-side ordering bug, not reachable from valid IR.",
   },
+  "src/generator/python/py-output.ts#spellingOf": {
+    invariant:
+      "The generator asks only for a module it has just set: the fragment recorder runs after the seal over the modules it placed, and the dispatch and workflow recorders sit inside the branch that sets their file. (src/generator/python/index.ts)",
+  },
   "src/generator/python/query-projections-builder.ts#keyCol": {
     guardedBy: [
       "loom.projection-groupby-key-not-columnar",
@@ -1472,6 +1492,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "The only transform is startOfDay → 'datetime.startOfDay', which SQLALCHEMY_INTRINSIC_SQL defines. (src/ir/util/projection-aggregate.ts:126-137; src/generator/python/find-predicate.ts:121)",
   },
 
+  "src/generator/python/render-expr.ts#renderCall": {
+    invariant:
+      "A `repo-read` call is lowered only for a domain-service body (`matchRepoRead` runs only where the lowering environment carries the service's repositories), and the one renderer of those bodies sets `queryMethod`. (src/ir/lower/lower-domain-service.ts, src/generator/python/emit/domain-service.ts)",
+  },
   "src/generator/python/workflow-eventsourced-emit.ts#corrIdClass": {
     invariant:
       "esWorkflowFoldBlock is only emitted when wf.correlationField is set, and that field is always the unique id-typed state field (unlike Java, verified with g5-es-wf-nocorr-python.ddd which generates cleanly). (src/generator/python/dispatch-builder.ts:271-275; src/ir/lower/lower-workflow.ts:151-152)",
@@ -1493,6 +1517,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/python/workflow-send-emit.ts#sentOf": {
     guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],
     note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher (a workflow start) is refused on a frozen backend as loom.target-frozen-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
+  },
+  "src/generator/react/attempt-key.ts#withAttemptKeys": {
+    invariant:
+      "`withAttemptKeys` edits the checked-in React api client kit; only a kit edit that drops an anchor reaches the throw, never a .ddd input.",
   },
   "src/generator/react/from-contract.ts#generateReactFromContract": {
     guardedBy: ["loom.web-deployable-missing-ui"],
@@ -1616,6 +1644,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/generator/typescript/emit/mikroorm-filter.ts#predicateEntry": {
     invariant:
+      "A `<list>.contains(x)` whose value is no column of the row. `firstNonQueryableNode` (src/ir/validate/checks/shared.ts) admits a list membership only on a column, and an `exists` or a quantifier renders through the raw-SQL arm instead.",
+  },
+  "src/generator/typescript/emit/mikroorm-filter.ts#predicateEntry$2": {
+    invariant:
       "A `this.<refColl>.contains(x)` the queryable oracle admits names an aggregate root's own non-optional `X id[]` (loom.collection-field-unpersisted refuses the other positions), which always has an AssociationIR, and every whereToMikroFilter caller \u2014 context filters and the write-scope guard included \u2014 passes agg.associations, so containsMembershipFragment resolves it; every other shape is measured by test/system/predicate-position-census.test.ts.",
   },
   "src/generator/typescript/emit/mikroorm-filter.ts#rawPredicateEntry": {
@@ -1659,6 +1691,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
 
   "src/generator/typescript/layout.ts#nodeModuleResolver": {
     invariant:
+      "A body reaches a resource's verbs through a declared `resource`, whose `use:` links to a declared storage (an unknown one is a linking error), and the caller's table holds every declared resource. (src/generator/typescript/layout.ts)",
+  },
+  "src/generator/typescript/layout.ts#nodeModuleResolver$2": {
+    invariant:
       "Every `~@<kind>` an emitter spells comes from the layout module's own constructors (`barrel`, `aggregateModule`, …), whose kinds the resolver lists. (src/generator/typescript/layout.ts)",
   },
   "src/generator/typescript/layout.ts#owner": {
@@ -1676,6 +1712,18 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/typescript/layout.ts#pathForCategory$2": {
     invariant:
       "Every node emit site tags a `HonoArtifactCategory`; only a threaded style adapter returning another category reaches this, and it names the artifact rather than writing to an undefined path. (src/generator/typescript/layout.ts HonoArtifactCategory)",
+  },
+  "src/generator/typescript/raw-writers.ts#assertNoRawWriter": {
+    invariant:
+      "How a generated module answers is the emitter's choice, never the model's: `raw-writer-refusal.test.ts` holds that a model's own `json` or `redirect` is not read as one, and every corpus project is written through the rule.",
+  },
+  "src/generator/typescript/read-record.ts#servedGatheredLines": {
+    invariant:
+      "`gatheredRecord` (src/ir/plan/disclosures.ts) lists every row source of the projection, and a query-time projection always reads one `from`.",
+  },
+  "src/generator/typescript/read-record.ts#spell": {
+    invariant:
+      "The members of a disclosed field are the paths `carriedByEntity` (src/ir/plan/disclosures.ts) walked through this aggregate's own `contains`, so every step names a contained part.",
   },
   "src/generator/typescript/record-wire.ts#collect": {
     invariant:
@@ -1740,19 +1788,43 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "refineClauseFor/takeSingleFieldChain screen with classifyForWire + refineRenderable before rendering; renderRefineExpr has no other production caller. (src/generator/zod-refine.ts:320, :338-339)",
   },
 
+  "src/platform/hono/shared/body-acts.ts#aggregate": {
+    invariant:
+      "The name comes off a create, call, delete or save of the body, which lowering resolved in the body's own context; a cross-context one is refused before generation.",
+  },
+  "src/platform/hono/shared/body-acts.ts#save": {
+    invariant:
+      "The caller renders only a save with a write behind it, and a write is the row's create or an operation on it: the create is found among the save's writes, and an operation leaves a result here.",
+  },
   "src/platform/hono/shared/explicit-handlers-builder.ts#buildExplicitRoutesFile": {
     invariant:
       "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists, and that list holds every served route's `routedStart`, so a route reaching a start always finds its entry.",
   },
-  "src/platform/hono/shared/explicit-handlers-builder.ts#contextDispatchBlocks": {
+  "src/platform/hono/shared/explicit-handlers/answer-schema.ts#answerZod": {
+    invariant:
+      "`none`, `slot` and `action` are types of a page's component parameters and of a handler without an answer; a handler's return type parses as none of them, and the callers screen an absent one.",
+  },
+  "src/platform/hono/shared/explicit-handlers/answer-schema.ts#recordZod": {
+    invariant:
+      "The record is one the handler's own return type names, which lowering resolved in this context; an entity's `<Entity>Response` is normalised to its entity above the throw.",
+  },
+  "src/platform/hono/shared/explicit-handlers/answer-schema.ts#rowZod": {
+    invariant:
+      "`rowZod` receives the entity kinds that are not payload records, and the switch renders each of them but an event, whose answer stops earlier, where the contract document is composed (#8645).",
+  },
+  "src/platform/hono/shared/explicit-handlers/dispatch-files.ts#contextDispatchBlocks": {
     invariant:
       "`dispatchedHandlers` keeps exactly the handlers `emitRouteHandler` splices a dispatch entry out of (a non-extern, non-paged, non-expected-failure catcher of its record), so the entry is always emitted; a handler without one would be a bus entry the bus cannot call, which this check turns into a build failure instead of a silent gap.",
   },
-  "src/platform/hono/shared/explicit-handlers-builder.ts#emitPagedRunHandler": {
+  "src/platform/hono/shared/explicit-handlers/request.ts#pageControlZod": {
+    invariant:
+      "A caller passes a literal control name or one `writtenPageControls` lists, and that list holds the four cases of the switch.",
+  },
+  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler": {
     invariant:
       "The aggregate is the one the handler's own `X.history(id)` statement names, which lowering resolved in this context; no .ddd input reaches it.",
   },
-  "src/platform/hono/shared/explicit-handlers-builder.ts#emitPagedRunHandler$2": {
+  "src/platform/hono/shared/explicit-handlers/route.ts#emitPagedRunHandler$2": {
     invariant:
       "The paged route is emitted only for a handler `routedPagedRun` names, which is either a row read — an event stream or an audit trail (rendered above the throw) — or a paged run; no .ddd input reaches it.",
   },
@@ -1763,7 +1835,15 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "a handler's result names an aggregate, a part of one or a projection; a workflow's rows go out through `answersRaw`",
   },
+  "src/platform/hono/shared/handler-history.ts#saveLines": {
+    invariant:
+      "`parentFirstSaves` saves a row that a statement of the list created or changed since its last save, which `announcementPlan` records as a write of that save, or a created row a domain service was handed since, which `handedOnly` names and this function leaves out.",
+  },
   "src/platform/hono/shared/paged-list-route.ts#pagedListCall": {
+    invariant:
+      "Lowering makes an `instance-let` only for a workflow the handler's context declares, and the paged-shape gate runs over the same context.",
+  },
+  "src/platform/hono/shared/paged-list-route.ts#pagedProjection": {
     invariant:
       "Lowering makes a `projection-let` only for a projection the handler's context declares, and the paged-shape gate runs over the same context.",
   },
@@ -1840,18 +1920,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists before it passes that same list here, so each start has its entry.",
   },
-  "src/platform/hono/shared/workflow-builder.ts#historyLet": {
-    invariant:
-      "A `history-let` names a repository of the same context, and lowering takes its aggregate from that repository, so the aggregate is in `ctx.aggregates`.",
-  },
-  "src/platform/hono/shared/workflow-builder.ts#tenantOfUser": {
-    invariant:
-      "Instances carry a tenant only under a `tenancy using`, and there `tenantSourceOf` answers a source for every deployable: a claim, which names the member, or a header or path, which turns the tenant-switch gate on and with it the operating tenant.",
-  },
-  "src/platform/hono/shared/workflow-builder.ts#workflowResultTsType": {
-    guardedBy: ["loom.workflow-return-type-unsupported"],
-    note: "Reached only through commandCreateResult, whose type phase ④ admits only as an `X id` or a string/int/long/bool primitive (isSupportedWorkflowResult, src/language/validators/structural.ts).",
-  },
 
   "src/platform/hono/shared/workflow-eventsourced-builder.ts#renderApplierStmt": {
     guardedBy: [
@@ -1866,6 +1934,22 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/platform/hono/shared/workflow-send-builder.ts#send": {
     guardedBy: ["loom.workflow-send-handler"],
     note: "A send record's one catcher has a dispatch entry: a commandHandler or non-paged queryHandler in its context's dispatch module, a workflow create in the start entries `reachedWorkflowStarts` registers for every send; a paged handler is loom.workflow-send-handler (ruling 583).",
+  },
+  "src/platform/hono/shared/workflow/state.ts#tenantOfUser": {
+    invariant:
+      "Instances carry a tenant only under a `tenancy using`, and there `tenantSourceOf` answers a source for every deployable: a claim, which names the member, or a header or path, which turns the tenant-switch gate on and with it the operating tenant.",
+  },
+  "src/platform/hono/shared/workflow/statements.ts#act": {
+    invariant:
+      "Every builder of a body passes `acts` unless its statements hold no create, call or delete; only a statement of one of those kinds asks.",
+  },
+  "src/platform/hono/shared/workflow/statements.ts#historyLet": {
+    invariant:
+      "A `history-let` names a repository of the same context, and lowering takes its aggregate from that repository, so the aggregate is in `ctx.aggregates`.",
+  },
+  "src/platform/hono/shared/workflow/statements.ts#instanceLet": {
+    invariant:
+      "An `instance-let` names a workflow of the body's own context: lowering builds it from the resolved `W.instance(…)` / `W.instances()`, whose receiver is one.",
   },
   "src/platform/metadata.ts#descriptorFor": {
     guardedBy: ["loom.platform-unknown"],

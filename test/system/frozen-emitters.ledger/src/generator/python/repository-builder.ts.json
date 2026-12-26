@@ -1,0 +1,6 @@
+{
+  "kind": "flow-through",
+  "why": "Projection parameters are read through projectionQueryParams, the plan's list, because params left the ProjectionIR type.",
+  "reviewUntil": "2027-01-24",
+  "hash": "719cf99abf648b0ba3dc6b00156aac80859ff19224818c575b06df257bcbeb1c"
+}

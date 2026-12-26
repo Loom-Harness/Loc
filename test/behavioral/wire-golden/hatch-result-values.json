@@ -1,0 +1,553 @@
+{
+  "case": "hatch-result-values",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "GET",
+      "path": "/api/quoted/{id}",
+      "status": 200,
+      "body": {
+        "at": "<timestamp>",
+        "fee": {
+          "amount": "0.5000",
+          "since": "<timestamp>"
+        },
+        "note": null,
+        "total": "2.5000"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/quotes/{id}",
+      "status": 200,
+      "body": [
+        {
+          "at": "<timestamp>",
+          "fee": {
+            "amount": "0.5000",
+            "since": "<timestamp>"
+          },
+          "note": null,
+          "total": "2.5000"
+        }
+      ]
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/maybe/{id}",
+      "status": 200,
+      "body": null
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/maybe/{id}",
+      "status": 200,
+      "body": {
+        "at": "<timestamp>",
+        "fee": {
+          "amount": "0.5000",
+          "since": "<timestamp>"
+        },
+        "note": null,
+        "total": "2.5000"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/page/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "at": "<timestamp>",
+            "fee": {
+              "amount": "0.5000",
+              "since": "<timestamp>"
+            },
+            "note": null,
+            "total": "2.5000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/priced/{id}",
+      "status": 200,
+      "body": "2.5000"
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/dated/{id}",
+      "status": 200,
+      "body": "<timestamp>"
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/fees/{id}",
+      "status": 200,
+      "body": [
+        {
+          "amount": "0.5000",
+          "since": "<timestamp>"
+        }
+      ]
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/quote-or/{id}",
+      "status": 200,
+      "body": {
+        "at": "<timestamp>",
+        "fee": {
+          "amount": "0.5000",
+          "since": "<timestamp>"
+        },
+        "note": null,
+        "total": "2.5000",
+        "type": "Quote"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/quote-or/{id}",
+      "status": 409,
+      "body": {
+        "code": "Ledger.Declined.message",
+        "detail": "Declined",
+        "instance": "/api/quote-or/{id}",
+        "missing": "1.5000",
+        "params": {
+          "missing": "1.5000",
+          "until": "<timestamp>"
+        },
+        "status": 409,
+        "title": "Declined",
+        "type": "/errors/declined",
+        "until": "<timestamp>"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/amount-or/{id}",
+      "status": 200,
+      "body": {
+        "type": "money",
+        "value": "2.5000"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/amount-or/{id}",
+      "status": 409,
+      "body": {
+        "code": "Ledger.Declined.message",
+        "detail": "Declined",
+        "instance": "/api/amount-or/{id}",
+        "missing": "1.5000",
+        "params": {
+          "missing": "1.5000",
+          "until": "<timestamp>"
+        },
+        "status": 409,
+        "title": "Declined",
+        "type": "/errors/declined",
+        "until": "<timestamp>"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/up-to/{id}",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "at": "<timestamp>",
+            "fee": {
+              "amount": "0.5000",
+              "since": "<timestamp>"
+            },
+            "note": null,
+            "total": "1.5000"
+          },
+          {
+            "at": "<timestamp>",
+            "fee": {
+              "amount": "0.5000",
+              "since": "<timestamp>"
+            },
+            "note": null,
+            "total": "2.5000"
+          },
+          {
+            "at": "<timestamp>",
+            "fee": {
+              "amount": "0.5000",
+              "since": "<timestamp>"
+            },
+            "note": null,
+            "total": "3.5000"
+          },
+          {
+            "at": "<timestamp>",
+            "fee": {
+              "amount": "0.5000",
+              "since": "<timestamp>"
+            },
+            "note": null,
+            "total": "4.5000"
+          },
+          {
+            "at": "<timestamp>",
+            "fee": {
+              "amount": "0.5000",
+              "since": "<timestamp>"
+            },
+            "note": null,
+            "total": "5.5000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 5,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/up-to/{id}?page=3&pageSize=2",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "at": "<timestamp>",
+            "fee": {
+              "amount": "0.5000",
+              "since": "<timestamp>"
+            },
+            "note": null,
+            "total": "5.5000"
+          }
+        ],
+        "page": 3,
+        "pageSize": 2,
+        "total": 5,
+        "totalPages": 3
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/up-to/{id}?dir=desc&pageSize=1&sort=total",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "at": "<timestamp>",
+            "fee": {
+              "amount": "0.5000",
+              "since": "<timestamp>"
+            },
+            "note": null,
+            "total": "5.5000"
+          }
+        ],
+        "page": 1,
+        "pageSize": 1,
+        "total": 5,
+        "totalPages": 5
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/up-to/{id}?page=0",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.rule",
+            "message": "Too small: expected number to be >=1",
+            "pointer": "/page"
+          }
+        ],
+        "instance": "/api/up-to/{id}",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/paying-row/{id}",
+      "status": 200,
+      "body": {
+        "account": "<uuid>",
+        "paid": "2.5000"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/paying-row/{id}",
+      "status": 200,
+      "body": {
+        "account": "<uuid>",
+        "paid": null
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/accounts",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "owner": "Ada",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/forgets",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/forgets",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/accounts",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "owner": "Ada",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/accounts/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "owner": "Bob B.",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/accounts",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "owner": "Ada",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "owner": "Bob B.",
+            "rowVersion": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/projections/paying",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/projections/paying/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Paying {id} not found",
+        "instance": "/api/projections/paying/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 29,
+      "method": "PATCH",
+      "path": "/api/accounts",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/accounts",
+        "instance": "/api/accounts",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/accounts",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/projections/paying/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Paying {id} not found",
+        "instance": "/api/projections/paying/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/accounts/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Account {id} not found",
+        "instance": "/api/accounts/{id}/update",
+        "params": {
+          "type": "Ledger.Account"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

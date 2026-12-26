@@ -19,7 +19,7 @@ const MODEL = `system Shop {
   roles { admin grants [manage] }
   user { id: string  role: string  permissions: string[] }
   api SalesApi has routes(of: Core)
-  ui WebApp has scaffold(subdomains: [Core], api: [SalesApi]) {
+  ui WebApp has pages(of: [SalesApi]), home {
     on Sales.ReceiptIssued(e) { }
   }
   subdomain Core {
@@ -180,7 +180,7 @@ describe("rename — from a use site", () => {
     ["a create call argument", "Receipt.create(note: cmd", "note", "memo", "(note"],
     ["a construction key", "Line { qty: qty }", "qty", "count", "{ qty"],
     ["a macro argument", "routes(of: Core)", "Core", "Kernel"],
-    ["a macro argument naming an api", "api: [SalesApi]", "SalesApi", "ShopApi", "["],
+    ["a macro argument naming an api", "pages(of: [SalesApi])", "SalesApi", "ShopApi", "["],
     ["a traceability ref", "Core.Sales.Item.touch,", "Item", "Product"],
     ["a retrieval", "Item.all(ItemsByTitle)", "ItemsByTitle", "ByTitle"],
   ];

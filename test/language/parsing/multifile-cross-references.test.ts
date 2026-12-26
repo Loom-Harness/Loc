@@ -21,7 +21,7 @@ const events = {
   domain: `
     subdomain A { context Pa has handlers {
       published event Made { y: Xx id }
-      published event Tick { at: datetime, x: Xx id }
+      published event Tick { at: datetime }
       aggregate Xx has crud { n: int }
       channel Makes { carries: Made  delivery: broadcast  retention: ephemeral }
     } }`,
@@ -32,7 +32,7 @@ const events = {
       workflow W { k: Pa.Xx id
         create(e: Pa.Made) by e.y { }
         on(e: Pa.Made) by e.y { } }
-      workflow T { k: Pa.Xx id  create(e: Pa.Tick) by e.x { send CreateYy { n: 1 } } }
+      workflow T { on(e: Pa.Tick) { send CreateYy { n: 1 } } }
     } }`,
   deploy: `
     api A has routes(of: A)

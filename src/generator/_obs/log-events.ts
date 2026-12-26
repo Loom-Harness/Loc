@@ -13,7 +13,7 @@
 //
 // Per-backend renderers consume this catalog — Hono/pino in
 // `render-hono.ts`, .NET (`ILogger`) in `render-dotnet.ts`, Phoenix
-// (`Logger`) in `render-phoenix.ts`, Java (the emitted `CatalogLog`
+// (`Logger`) in `render-phoenix.ts`, Java (the emitted `StructuredLog`
 // facade) in `render-java.ts` — so the same event surfaces with
 // the same level + fields on every backend.  A log consumer (dashboard,
 // alert, `jq` query) sees one schema.  This is the `wireShape` pattern
@@ -216,6 +216,9 @@ export const LogEvents = {
   configMissing: { event: "config_missing", level: "error", fields: ["setting", "vars"] },
   outboxRelayStarted: { event: "outbox_relay_started", level: "info", fields: [] },
   outboxRelayError: { event: "outbox_relay_error", level: "warn", fields: ["error"] },
+  // The hourly deletion of uploads no row holds (docs/resources.md).
+  uploadsCleaned: { event: "uploads_cleaned", level: "info", fields: ["files"] },
+  uploadCleanupFailed: { event: "upload_cleanup_failed", level: "warn", fields: ["error"] },
 
   // Timer sources (scheduling.md §8, M-T4.1).  The infrastructure scheduler
   // that fires tick events on a wall-clock cadence.  Cross-backend parity —

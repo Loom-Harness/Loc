@@ -15,7 +15,6 @@ import type {
   ConnectionSource,
   Create,
   Criterion,
-  Deployable,
   Destroy,
   DomainService,
   EntityPart,
@@ -46,7 +45,6 @@ import type {
   TimerSource,
   TypeRef,
   Ui,
-  UserBlock,
   ValueObject,
 } from "../../language/generated/ast.js";
 import {
@@ -57,7 +55,6 @@ import {
   isAuthBlock,
   isBoundedContext,
   isChannel,
-  isChannelSource,
   isColumnStep,
   isCommandHandler,
   isComponent,
@@ -95,9 +92,9 @@ import {
   isServicePrincipal,
   isSolution,
   isSqlStep,
-  isStorage,
   isSubdomain,
   isSystem,
+  isSystemMember,
   isTestAdvance,
   isTestBlock,
   isTestCase,
@@ -191,6 +188,15 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { DEFAULT_SOURCE_LOCALE, lit } from "../types/loom-ir.js";
+import type {
+  LoweredAggregateIR,
+  LoweredDataSourceIR,
+  LoweredEnumIR,
+  LoweredEventIR,
+  LoweredPayloadIR,
+  LoweredSystemIR,
+  LoweredValueObjectIR,
+} from "../types/lowered.js";
 import { macroNameOf } from "../types/origin.js";
 import { type ApiOperationIR, operationCallName, routeSlot } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
@@ -472,36 +478,11 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     });
   }
   const systemNodes = allMembers.filter(isSystem);
-  // Every top-level system-scoped declaration across the import graph —
-  // domain (Tier 1: subdomain / context) plus deployment (Tier 2:
-  // deployable / storage / resource / ui / theme / user / api / layout /
-  // e2e).  These fold into the project's single system.
-  const topLevelSystemMembers = allMembers.filter(
-    (
-      m,
-    ): m is
-      | Subdomain
-      | BoundedContext
-      | Deployable
-      | Storage
-      | Resource
-      | ChannelSource
-      | Ui
-      | ThemeBlock
-      | UserBlock
-      | Api
-      | TestE2E =>
-      isSubdomain(m) ||
-      isBoundedContext(m) ||
-      isDeployable(m) ||
-      isStorage(m) ||
-      isResource(m) ||
-      isChannelSource(m) ||
-      isUi(m) ||
-      isThemeBlock(m) ||
-      isUserBlock(m) ||
-      isApi(m) ||
-      isTestE2E(m),
+  // Every top-level system-scoped declaration across the import graph folds
+  // into the project's single system.  The grammar's own union decides which
+  // ones, so no kind the validator reads there is left out.
+  const topLevelSystemMembers = allMembers.filter((m): m is Extract<typeof m, SystemMember> =>
+    isSystemMember(m),
   );
   const compose = systemNodes.length === 1;
 
@@ -997,7 +978,7 @@ function lowerSystem(
   const dataSources = members
     // A resource of an unknown kind is already an error; it binds nothing.
     .filter((m): m is Resource => m.$type === "Resource" && menuValue(m, "kind") !== undefined)
-    .map((d): DataSourceIR => {
+    .map((d): LoweredDataSourceIR => {
       // `use:` binds a physical `storage` OR an in-system `api` (M-T4.8).
       // Discriminate here rather than writing the ref name into
       // `storageName` for both — a storage lookup keyed by an api's name
@@ -1072,7 +1053,7 @@ function lowerSystem(
       }),
     );
   const adapters = members.filter(isAdapter).map((a) => lowerAdapter(a, { locals: new Map() }));
-  const built: DeclaredSystemIR = {
+  const built: LoweredSystemIR = {
     name: sys.name,
     subdomains,
     deployables,
@@ -1884,7 +1865,7 @@ function lowerLoadPath(p: LoadPath): LoadSegmentIR[] {
   return p.segments.map((seg) => ({ name: seg.name, collection: !!seg.collection }));
 }
 
-function lowerEnum(e: EnumDecl): EnumIR {
+function lowerEnum(e: EnumDecl): LoweredEnumIR {
   return {
     name: e.name,
     values: e.values.map((v) => v.name),
@@ -1894,7 +1875,7 @@ function lowerEnum(e: EnumDecl): EnumIR {
   };
 }
 
-function lowerValueObject(vo: ValueObject, env: Env): ValueObjectIR {
+function lowerValueObject(vo: ValueObject, env: Env): LoweredValueObjectIR {
   const inner = inValueObject(env, vo);
   const props = vo.members.filter(isProperty) as Property[];
   return {
@@ -1920,7 +1901,7 @@ function eventCapabilities(e: EventDecl): string[] {
   return [...new Set(names)].sort();
 }
 
-function lowerEvent(e: EventDecl, env: Env): EventIR {
+function lowerEvent(e: EventDecl, env: Env): LoweredEventIR {
   return {
     name: e.name,
     // A field lowers in the context env: its default is what a stored payload
@@ -1941,7 +1922,7 @@ function lowerEvent(e: EventDecl, env: Env): EventIR {
  *    - named union (P4):  `payload Foo = A or B`  → `variants` (each arm lowered
  *      as a type atom), empty `fields`.  The variant set is canonicalized only
  *      for identity/duplicate checks; the lowered list preserves source order. */
-function lowerPayload(p: PayloadDecl, env?: Env): PayloadIR {
+function lowerPayload(p: PayloadDecl, env?: Env): LoweredPayloadIR {
   if (p.variants.length > 0) {
     return {
       name: p.name,
@@ -1980,7 +1961,7 @@ function lowerAggregate(
   env: Env,
   contextLevelCaps: ContextLevelCapabilities = EMPTY_CONTEXT_CAPABILITIES,
   layout: DeclaredLayout = {},
-): AggregateIR {
+): LoweredAggregateIR {
   const inner = inAggregate(env, agg);
   const props = valueProperties(agg.members);
   const containments = lowerContainments(agg.members);

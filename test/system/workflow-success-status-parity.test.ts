@@ -76,7 +76,7 @@ const BACKENDS: {
   {
     platform: "node",
     handler: "host/workflows.ts",
-    serves: /return c\.body\(null, 204\);/,
+    serves: /return answerEmpty\(c, 204\);/,
     spec: "host/workflows.ts",
     declaredSuccess: (src) => successOf(sliceAfter(src, /responses: \{/), /^\s*(\d{3}): /gm),
   },
@@ -104,9 +104,9 @@ const BACKENDS: {
   },
   {
     platform: "python",
-    handler: "app/host/workflows_routes.py",
+    handler: "app/host/workflow_routes.py",
     serves: /return Response\(status_code=204\)/,
-    spec: "app/host/workflows_routes.py",
+    spec: "app/host/workflow_routes.py",
     declaredSuccess: (src) =>
       successOf(
         sliceAfter(src, /@router\.post\("\/place_order"/),
@@ -146,7 +146,7 @@ function sliceAfter(src: string, marker: RegExp): string {
   const next = rest
     .slice(1)
     .search(
-      /@PostMapping|@router\.(post|get)|\[HttpPost|\[HttpGet|app\.openapi\(|"\/workflows\/\w+\/|\n {2}def place_order\(/,
+      /@PostMapping|@router\.(post|get)|\[HttpPost|\[HttpGet|serve\(app,|"\/workflows\/\w+\/|\n {2}def place_order\(/,
     );
   return next === -1 ? rest : rest.slice(0, next + 1);
 }

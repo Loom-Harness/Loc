@@ -108,7 +108,7 @@ export function validateColumnlessProjectionSources(sys: SystemIR, diags: LoomDi
 //   node/mikroorm   `qb.where({ tenantId: … })`            not a property of OrderRow
 //   python          `OrderRow.tenant_id == …`              AttributeError / mypy
 //   elixir          `record.tenant_id`                     `mix compile` error
-//   dotnet/dapper   `WHERE tenant_id = @__cu_org`          Postgres 42703 at runtime
+//   dotnet/dapper   `WHERE tenant_id = @currentUserOrg`          Postgres 42703 at runtime
 //   dotnet/EF       — NOTHING —                            counts every tenant's rows
 //
 // The last row is why this is refused universally instead of being left to the
@@ -153,15 +153,19 @@ export function validateDocumentAggregationFilters(sys: SystemIR, diags: LoomDia
 // CROSS-CONTEXT repository-sourced projection — per backend.
 //
 // The per-row arm reads its source through a find synthesised on the source
-// aggregate's repository.  node, python and .NET synthesise those finds from
-// the projections declared in the aggregate's OWN context, so a projection in
-// another context calls a repository method that is never emitted.  java and
-// elixir resolve the source's home context and emit it.  The direct-table
+// aggregate's repository.  python and .NET synthesise those finds from the
+// projections declared in the aggregate's OWN context, so a projection in
+// another context calls a repository method that is never emitted.  node, java
+// and elixir resolve the source's home context and emit it.  The direct-table
 // arms (whole-table, grouped) and the workflow / projection sources read the
 // table themselves and are not affected.
 // ---------------------------------------------------------------------------
 
-const CROSS_CONTEXT_REPOSITORY_ARM_FAMILIES: ReadonlySet<string> = new Set(["java", "elixir"]);
+const CROSS_CONTEXT_REPOSITORY_ARM_FAMILIES: ReadonlySet<string> = new Set([
+  "node",
+  "java",
+  "elixir",
+]);
 
 export function validateCrossContextRepositoryProjections(
   sys: DeclaredSystemIR,

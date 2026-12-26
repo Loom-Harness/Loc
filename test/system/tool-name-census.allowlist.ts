@@ -45,12 +45,6 @@ export type ToolNameEntry = (
 export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
   // ── wire ────────────────────────────────────────────────────────
   {
-    name: "loomDemoTenant",
-    group: "wire",
-    step: 3,
-    note: "browser storage / cookie key, seed dataset name",
-  },
-  {
     name: "loom.session",
     group: "wire",
     step: 3,
@@ -61,82 +55,32 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
   { name: "com.loom", group: "config", step: 3 },
 
   // ── type ────────────────────────────────────────────────────────
-  { name: "Loom.Datetime", group: "type", step: 4 },
-  { name: "Loom.ValueObject", group: "type", step: 4 },
   { name: "LoomEventEnvelope", group: "type", step: 4 },
-  { name: "useLoomForm", group: "type", step: 5 },
-  { name: "LoomForm", group: "type", step: 5 },
   { name: "LoomOutbox", group: "type", step: 4 },
   { name: "LoomOutboxRow", group: "type", step: 4 },
-  { name: "LoomErrorHandler", group: "type", step: 4 },
   { name: "LoomOutboxMessage", group: "type", step: 4 },
   { name: "LoomOutboxRepository", group: "type", step: 4 },
-  { name: "LoomTable", group: "type", step: 5 },
-  { name: "LoomNavDrawer", group: "type", step: 5 },
-  { name: "LoomPage", group: "type", step: 5 },
-  { name: "LoomAura", group: "type", step: 5 },
   { name: "LoomEventOutbox", group: "type", step: 4 },
-  { name: "LoomChart", group: "type", step: 5 },
-  { name: "LoomQuery", group: "type", step: 5 },
-  { name: "LoomMoney", group: "type", step: 5 },
-  { name: "_LoomLocaleClient", group: "type", step: 5 },
 
   // ── helper ──────────────────────────────────────────────────────
-  {
-    pattern: "^loom_(event|lineage|prov_inputs|channels|kafka_sub)_\\d+$",
-    shows: "loom_<kind>_<n>",
-    group: "helper",
-    step: 4,
-    note: "Elixir generated locals / process names",
-  },
-  { name: "loom_l", group: "helper", step: 4 },
-  { name: "loom_r", group: "helper", step: 4 },
-  { name: "loom_e", group: "helper", step: 4 },
-  { name: "loom_c", group: "helper", step: 4 },
-  { name: "loom_state", group: "helper", step: 4 },
-  { name: "__loomPageTitle", group: "helper", step: 5 },
-  { name: "loomHttp", group: "helper", step: 5 },
   { name: "loomV", group: "helper", step: 4 },
   { name: "loomL", group: "helper", step: 4 },
   { name: "loomR", group: "helper", step: 4 },
-  { name: "seed_loom_demo_tenant", group: "helper", step: 4 },
-  { name: "loom_el", group: "helper", step: 4 },
-  { name: "seedLoomDemoTenant", group: "helper", step: 4 },
-  { name: "loomRefLabelProvider", group: "helper", step: 5 },
-  { name: "loomFmt$", group: "helper", step: 5 },
 
   // ── file ────────────────────────────────────────────────────────
   { name: "path:com/loom", group: "file", step: 3, note: "Java base package directory" },
-  { name: "path:loom_datetime", group: "file", step: 4 },
-  { name: "path:loom_value_object", group: "file", step: 4 },
-  { name: "path:loom_outbox", group: "file", step: 4 },
   { name: "path:LoomOutboxMessage", group: "file", step: 4 },
   { name: "path:LoomOutboxRepository", group: "file", step: 4 },
   { name: "path:LoomEventEnvelope", group: "file", step: 4 },
-  { name: "path:loom_table", group: "file", step: 5 },
   { name: "path:LoomEventOutbox", group: "file", step: 4 },
-  { name: "path:loom_chart", group: "file", step: 5 },
 
   // ── comment ─────────────────────────────────────────────────────
   { name: "Loom", group: "comment", step: 6, note: "prose" },
   { name: "loom", group: "comment", step: 6, note: "prose" },
   { name: "loom-", group: "comment", step: 6, note: "prose" },
   { name: "Loom-generated", group: "comment", step: 6, note: "prose" },
-  { name: "Loom-derived", group: "comment", step: 6, note: "prose" },
 
   // ── pending ─────────────────────────────────────────────────────
-  {
-    name: "x-loom",
-    group: "pending",
-    step: "pending-design",
-    note: "AsyncAPI extension key in contracts/asyncapi.yaml — #5993",
-  },
-  {
-    name: "loom-std",
-    group: "pending",
-    step: "pending-design",
-    note: "stdlib pseudo-source URI in debug/sourcemap.json — #5993",
-  },
   {
     name: "loomignore",
     group: "user",
@@ -151,18 +95,6 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
   },
   {
     name: "loom:sourcemap-end",
-    group: "pending",
-    step: "pending-design",
-    note: "tool marker / .loom/ reference — removed by #5993 (no read-back)",
-  },
-  {
-    name: "loom:unrendered",
-    group: "pending",
-    step: "pending-design",
-    note: "tool marker / .loom/ reference — removed by #5993 (no read-back)",
-  },
-  {
-    name: "loom.<diagnostic-code>",
     group: "pending",
     step: "pending-design",
     note: "tool marker / .loom/ reference — removed by #5993 (no read-back)",

@@ -25,6 +25,14 @@ describe("the table", () => {
       line: 'import { sqlOf } from "../platform/store";',
       admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
     },
+    "only the request-key middleware": {
+      line: 'import { answerReplay } from "../platform/wire";',
+      admits: ["host/idempotency.ts"],
+    },
+    "only the files store": {
+      line: 'import { release } from "../platform/wire";',
+      admits: ["host/files.store.ts"],
+    },
     "only a sign-in module (`platform/auth/`) redirects": {
       line: 'import { answerRedirect } from "../platform/wire";',
       admits: ["platform/auth/handshake.ts"],
@@ -41,25 +49,37 @@ describe("the table", () => {
       line: 'import { answerText } from "../platform/wire";',
       admits: ["host/app.ts"],
     },
+    "only the request-key store": {
+      line: 'import { storedAnswer } from "../platform/wire";',
+      admits: ["platform/idempotency.store.ts"],
+    },
     "only a gates module": {
       line: 'import { gatedAsync } from "../platform/gate";',
       admits: ["sales/order.gates.ts"],
     },
     "only `platform/auth/callers.ts`": {
       line: 'import { reactionScope } from "../platform/store";',
-      admits: ["platform/auth/callers.ts", "sales/order.test.ts", "host/projections.ts"],
+      admits: ["platform/auth/callers.ts", "platform/ambient-work.ts", "host/projections.ts"],
     },
     "only a module that starts work opens a store": {
       line: 'import { type Db, systemScope } from "../platform/store";',
-      admits: ["host/scheduler.ts", "sales/order.test.ts"],
+      admits: ["host/scheduler.ts"],
     },
     "only a module that starts work names": {
       line: 'import { reactionTo } from "../platform/auth/callers";',
-      admits: ["host/scheduler.ts", "sales/order.test.ts"],
+      admits: ["host/scheduler.ts"],
     },
     "only a module that starts work opens a `work`": {
       line: 'import { type Work, withWork } from "../platform/work";',
-      admits: ["host/app.ts", "sales/order.test.ts"],
+      admits: ["host/app.ts"],
+    },
+    "only the bridge for code": {
+      line: 'import { unboundedWork } from "../platform/work";',
+      admits: ["platform/ambient-work.ts"],
+    },
+    "only a store, or the recorder of a context's reads": {
+      line: 'import { systemFor } from "../platform/auth/callers";',
+      admits: ["sales/order.repository.ts", "sales/history.store.ts", "sales/read-recorder.ts"],
     },
     "only a store or a gates module": {
       line: 'import { own } from "../platform/work";',
@@ -68,6 +88,18 @@ describe("the table", () => {
     "only a store module (`*.store.ts`, `*.repository.ts`) says": {
       line: 'import { storedRow } from "../platform/row";',
       admits: ["sales/totals.store.ts", "sales/order.repository.ts"],
+    },
+    "only a context's history store": {
+      line: 'import { afterSettled } from "../platform/settled-writes";',
+      admits: ["sales/history.store.ts"],
+    },
+    "a new module takes the `work` of its entry": {
+      line: 'import { ambientWork } from "../platform/ambient-work";',
+      admits: ["sales/dispatch.ts", "host/app.ts", "sales/order.test.ts"],
+    },
+    "only the host app and the event relay": {
+      line: 'import { settling } from "../platform/settled-writes";',
+      admits: ["host/app.ts", "host/workflows.ts"],
     },
     "only a store module (`*.store.ts`, `*.repository.ts`) names": {
       line: 'import { orders } from "../sales/schema";',
@@ -91,6 +123,19 @@ describe("the table", () => {
   });
 });
 
+describe("a generated test", () => {
+  // It runs as the user it names; any other caller would be a way around a gate.
+  it.each([
+    'import { systemScope } from "../platform/store";',
+    'import { principalScope } from "../platform/store";',
+    'import { reactionTo } from "../platform/auth/callers";',
+    'import { systemFor } from "../platform/auth/callers";',
+    'import { withWork } from "../platform/work";',
+  ])("makes no caller: %s", (line) => {
+    expect(write("sales/order.test.ts", line)).toThrow();
+  });
+});
+
 describe("a door that takes any string", () => {
   // A context's api unit and its hand-written handlers reach the caller with
   // rows; neither may hand a string past the serializers.
@@ -107,6 +152,26 @@ describe("a door that takes any string", () => {
       "sales/place-order-handler-impl.ts",
     ])
       expect(write(file, line), file).toThrow(/^internal: .* imports/);
+  });
+});
+
+describe("a write that survives a rollback", () => {
+  // One queued from a body would outlive the transaction the body rolled back.
+  it.each([
+    "sales-api/order.routes.ts",
+    "sales/place-order-handler-impl.ts",
+    "sales/place-order.workflow.ts",
+    "sales/order.repository.ts",
+    "sales/totals.store.ts",
+    "host/workflows.ts",
+  ])("is queued by no body and no other store: %s", (file) => {
+    const line = 'import { afterSettled } from "../platform/settled-writes";';
+    expect(write(file, line)).toThrow(/imports 'afterSettled'.*only a context's history store/);
+  });
+
+  it("opens no unit from the history store", () => {
+    const line = 'import { settling } from "../platform/settled-writes";';
+    expect(write("sales/history.store.ts", line)).toThrow(/only the host app and the event relay/);
   });
 });
 

@@ -18,6 +18,7 @@ import {
   projectionGetHandlerName,
   projectionListHandlerName,
 } from "../../macros/stdlib/scaffold/_handlers-shared.js";
+import { operationBaseName } from "../../macros/stdlib/scaffold/_operation-names.js";
 import { pagedHandlerName } from "../../macros/stdlib/scaffold/_paged-shared.js";
 import { pluralsOf, termKey, upperFirst } from "../../util/naming.js";
 import { camelId, opHandler } from "../../util/openapi-ids.js";
@@ -165,7 +166,7 @@ function operationSpellings(target: AstNode, project: Project): ((name: string) 
       historyHandlerName,
       eventStreamHandlerName,
       ...[...operations, ...creates].map((o) => (n: string) => handlerName(o, n)),
-      ...operations.map((o) => (n: string) => canHandlerName(o, n)),
+      ...operations.map((o) => (n: string) => canHandlerName(handlerName(o, n))),
       ...project.criteria.flatMap((c) => criterionReads(undefined, c)),
       // The list read is named by the plural, which a declared term keeps.
       ...(project.plurals.has(termKey(target.name)) ? [] : [(n: string) => `List${n}`]),
@@ -173,8 +174,10 @@ function operationSpellings(target: AstNode, project: Project): ((name: string) 
   }
   if (isOperation(target)) {
     return aggregatesWith(target, project).flatMap((a) => [
-      (n: string) => handlerName(n, a.name),
-      (n: string) => canHandlerName(n, a.name),
+      // The old name and the new may differ in form: `touch` is `TouchItem`,
+      // `touchAll` is `TouchAll`.
+      (n: string) => operationBaseName(n, a),
+      (n: string) => canHandlerName(operationBaseName(n, a)),
     ]);
   }
   if (isCreate(target) && isAggregate(target.$container)) {

@@ -37,6 +37,8 @@ const InspectClaimResponse = z.object({
 
 A `response <Agg>Response` (or `<Part>Response`) record is that aggregate's (or part's) **read contract**: every backend's response DTO and response serializer renders its fields, in record order, after a leading `id`. `has handlers` writes one per aggregate and part. A context that a deployable hosts declares one for every aggregate and part, or is refused (`loom.hosted-context-without-records`); the quick fix adds `has handlers`, which opens no route by itself. A record written by hand may leave fields out, but each field it names must be a readable member of the aggregate (a field that is not `internal`/`secret`, a containment typed `<Part>Response`, or a `derived`) with that member's type and optionality (`loom.payload-response-field`). A masked member keeps its aggregate's `mask unless` on the record; a payload field cannot declare one itself (`loom.field-mask-on-payload`).
 
+A `response <W>Instance` record is the same contract for a workflow's instance: every answer of an instance carries the state fields the record names, and no others. Each must be a state field of the workflow, not `internal`/`secret`, with that field's type and optionality. The record may leave out the key the workflow is found by. A client that lists instances then has nothing to address one by, so name the key wherever a page of instances leads to a single one. Where reads are recorded (`observe onRead`), the record must name the key (`loom.disclosure-unnamed`). A frozen backend refuses a record without the key (`loom.target-frozen-unsupported`).
+
 ```ddd
 aggregate Employee is optimisticallyConcurrent { name: string  salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)  notes: string internal }
 response EmployeeResponse { name: string  salary: decimal }   // salary is nullable and redacted, as on the aggregate
@@ -50,6 +52,8 @@ export const EmployeeResponse = z.object({
   salary: z.number().nullish(),
 }).openapi("EmployeeResponse");
 ```
+
+A record value is assignable to another record with exactly the same field names, so a handler declared to return `B` may return an `A` of the same shape. A [named union](#named-union--payload-foo--a-or-b) slot stays nominal: it takes only its listed variants.
 
 ### Where a record resolves as a type
 
@@ -84,7 +88,7 @@ request: { body: { content: { "application/json": { schema: z.object({ code: z.s
 const cmd = { code: body.code, region: body.region };
 const o = Order.create({ code: cmd.code, region: cmd.region });
 await orders.save(o);
-return httpCtx.json(o.id as unknown, 200);
+return c.json(o.id as unknown, 200);
 ```
 == dotnet
 ```csharp
@@ -102,7 +106,7 @@ public async ValueTask<OrderId> Handle(PlaceCommand command, CancellationToken c
 // <context>/application/PlaceHandler.java
 public OrderId handle(String code, String region) {
     var o = Order.create(code, region);
-    ordersRepository.save(o);
+    orderRepository.save(o);
     return o.id();
 }
 ```
@@ -120,7 +124,7 @@ async def place(session: AsyncSession, code: str, region: str) -> OrderId:
 # lib/d/orders/handlers/place.ex
 def run(params) when is_map(params) do
   %{"code" => code, "region" => region} = params
-  with {:ok, o} <- Context.create_order(%{code: code, region: region}) do
+  with {:ok, o} <- Orders.create_order(%{code: code, region: region}) do
     {:ok, o.id}
   end
 end
@@ -255,7 +259,7 @@ A domain `error` record is **HTTP-blind** — it carries no status code. The api
 |---|---|---|---|---|
 | `NotFound` | 404 | | `Forbidden` | 403 |
 | `ParseError` | 400 | | `ValidationError` / `DomainError` | 422 |
-| `TransportFailure` / `UnexpectedStatus` / `DeserializeError` | 502 | | `UniquenessConflict` / `ConcurrencyConflict` / `Disallowed` / `ReferencedInUse` | 409 |
+| `TransportFailure` / `UnexpectedStatus` / `DeserializeError` | 502 | | `UniquenessConflict` / `ConcurrencyConflict` / `Disallowed` / `Referenced` | 409 |
 | *(any other, user-declared)* | 500 → `loom.unmapped-error-status` | | | |
 
 The four 409 names are the **structural-conflict built-ins** the framework raises itself (a tripped `unique (…)`, an optimistic-lock miss, a `when` state gate, an FK `RESTRICT`); declaring an `error` with one of those names shadows the framework's status and warns (`loom.reserved-structural-error-name` — a warning, not an error; the model still generates).
@@ -315,7 +319,7 @@ return switch (result) {
 == python
 ```python
 # app/<api>/<segment>.py
-result = found.reserve(body.sku)
+result = order.reserve(body.sku)
 if result["type"] == "OutOfStock":
     return JSONResponse(
         {**result, "type": "/errors/out-of-stock", "title": "Out Of Stock", "status": 409, "detail": "Out Of Stock", "instance": request.url.path},

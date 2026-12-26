@@ -16,6 +16,7 @@
 // tenant's rows therefore keeps the registry row, which is what says it is closed.
 
 import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../types/loom-ir.js";
+import { loweredAggregate } from "../types/lowered.js";
 import { classifyTenantStance } from "../util/tenant-stance.js";
 
 /** The flag of a soft-deleted row. */
@@ -51,7 +52,7 @@ export function closableRegistry(
     for (const context of sd.contexts) {
       const aggregate = context.aggregates.find((a) => a.name === name);
       if (aggregate)
-        return (aggregate.contextFilters ?? []).some(hidesSoftDeleted)
+        return loweredAggregate(aggregate).contextFilters.some(hidesSoftDeleted)
           ? { aggregate, context, closedField: SOFT_DELETE_FLAG }
           : undefined;
     }

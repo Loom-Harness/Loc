@@ -59,6 +59,7 @@ import {
   storeModelField,
 } from "./fs-expr.js";
 import { fsIdent, isFsKeyword } from "./fs-ident.js";
+import { loadedName } from "./spell-names.js";
 import { fsZeroValue } from "./type-fs.js";
 import {
   actionThenMsg,
@@ -337,7 +338,7 @@ function renderFormInputBody(
     // writes `Some fileRef` into the cell.  The name of the file already chosen
     // shows below the input, so a re-render after upload is visible.
     const pick = formFileSelectMsg(formField, fld.wireName);
-    const chosen = `Html.span [ prop.className "label-text-alt"; prop.text (match model.${formField}.${fld.fsName} with | Some __f -> __f.key | None -> "") ]`;
+    const chosen = `Html.span [ prop.className "label-text-alt"; prop.text (match model.${formField}.${fld.fsName} with | Some __file -> __file.key | None -> "") ]`;
     const input = `Html.input [ ${tidP}prop.className "file-input file-input-bordered w-full"; prop.type'.file; prop.onChange (fun (file: Browser.Types.File) -> dispatch (${pick} file))${onBlur}${aria} ]`;
     return wrap(`Html.div [ prop.className "w-full"; prop.children [ ${input}; ${chosen} ] ]`);
   }
@@ -642,7 +643,7 @@ export const felizTarget: WalkerTarget = {
   // The `data:` lambda param binds to the match arm the QueryView pack emits
   // (`| Loaded <binding> -> …`), so a read handle's data dereferences to that
   // binding directly (no `.data` — the arm already unwrapped the `Remote`).
-  renderQueryDataAccess: (handle) => lowerFirst(handle),
+  renderQueryDataAccess: (handle) => loadedName(handle),
   // The probe is a page-entry `Remote<bool>` Model field (`collectPageGateProbes`).
   renderOpGateDisabled: (field) => `(model.${field} = Loaded false)`,
   // The Elmish decoder SPLITS the paged envelope: the rows land in the read's
@@ -768,8 +769,8 @@ export const felizTarget: WalkerTarget = {
     if (!arg) return null;
     const recv = emitExpr(arg, ctx);
     const anchor =
-      'Html.a [ prop.className "link link-primary"; prop.href __f.url; prop.download __f.key; prop.text __f.key ]';
-    return `(match ${recv} with Some __f -> ${anchor} | None -> Html.text "—")`;
+      'Html.a [ prop.className "link link-primary"; prop.href __file.url; prop.download __file.key; prop.text __file.key ]';
+    return `(match ${recv} with Some __file -> ${anchor} | None -> Html.text "—")`;
   },
 
   // `ProvenanceInfo(of: <record>, field: "<name>")` → a native `<details>`
@@ -796,14 +797,14 @@ export const felizTarget: WalkerTarget = {
     const lineage = provenanceLineageRead(ofArg, String(fieldArg.value), ctx);
     const ruleLabel = localizedPageChromeValue(ctx, "provenanceRule");
     const valueLabel = localizedPageChromeValue(ctx, "provenanceValue");
-    const rule = `Html.div [ prop.children [ Html.dt [ prop.text ${ruleLabel} ]; Html.dd [ Html.code [ prop.text __p.snapshotId ] ] ] ]`;
-    const value = `Html.div [ prop.children [ Html.dt [ prop.text ${valueLabel} ]; Html.dd [ prop.text __p.computedValue ] ] ]`;
+    const rule = `Html.div [ prop.children [ Html.dt [ prop.text ${ruleLabel} ]; Html.dd [ Html.code [ prop.text __lineage.snapshotId ] ] ] ]`;
+    const value = `Html.div [ prop.children [ Html.dt [ prop.text ${valueLabel} ]; Html.dd [ prop.text __lineage.computedValue ] ] ]`;
     const inputRow =
-      "Html.div [ prop.children [ Html.dt [ prop.text __i.path ]; Html.dd [ prop.text __i.value ] ] ]";
-    const dl = `Html.dl [ prop.children (List.append [ ${rule}; ${value} ] [ for __i in __p.inputs -> ${inputRow} ]) ]`;
+      "Html.div [ prop.children [ Html.dt [ prop.text __input.path ]; Html.dd [ prop.text __input.value ] ] ]";
+    const dl = `Html.dl [ prop.children (List.append [ ${rule}; ${value} ] [ for __input in __lineage.inputs -> ${inputRow} ]) ]`;
     const howLabel = localizedPageChromeValue(ctx, "provenanceHowComputed");
     const details = `Html.details [ prop.className "app-provenance"; prop.children [ Html.summary [ prop.ariaLabel ${howLabel}; prop.text "?" ]; ${dl} ] ]`;
-    const match = `(match ${lineage} with Some __p -> ${details} | None -> Html.none)`;
+    const match = `(match ${lineage} with Some __lineage -> ${details} | None -> Html.none)`;
     return `Html.span [ prop.children [ ${match} ] ]`;
   },
 
@@ -837,14 +838,14 @@ export const felizTarget: WalkerTarget = {
     const tid = stringNamed(call, "testid");
     const tidP = tid ? `prop.custom("data-testid", "${tid}"); ` : "";
     const side = (v: string): string =>
-      `(match __c.${v} with Some __v -> string __v | None -> "—")`;
-    const changeRow = `Html.div [ prop.children [ Html.dt [ prop.text __c.field ]; Html.dd [ prop.text (${side("before")} + " → " + ${side("after")}) ] ] ]`;
-    const changes = `(if List.isEmpty __e.changes then Html.none else Html.dl [ prop.className "app-timeline-changes"; prop.children (__e.changes |> List.map (fun __c -> ${changeRow})) ])`;
-    const actor = `(match __e.actor with Some __a -> Html.span [ prop.className "app-timeline-actor"; prop.text __a ] | None -> Html.none)`;
-    const time = `Html.time [ prop.custom("dateTime", __e.at); prop.text __e.at ]`;
-    const action = `Html.span [ prop.className "app-timeline-action"; prop.text __e.action ]`;
+      `(match __change.${v} with Some __value -> string __value | None -> "—")`;
+    const changeRow = `Html.div [ prop.children [ Html.dt [ prop.text __change.field ]; Html.dd [ prop.text (${side("before")} + " → " + ${side("after")}) ] ] ]`;
+    const changes = `(if List.isEmpty __entry.changes then Html.none else Html.dl [ prop.className "app-timeline-changes"; prop.children (__entry.changes |> List.map (fun __change -> ${changeRow})) ])`;
+    const actor = `(match __entry.actor with Some __actor -> Html.span [ prop.className "app-timeline-actor"; prop.text __actor ] | None -> Html.none)`;
+    const time = `Html.time [ prop.custom("dateTime", __entry.at); prop.text __entry.at ]`;
+    const action = `Html.span [ prop.className "app-timeline-action"; prop.text __entry.action ]`;
     const entry = `Html.li [ prop.className "app-timeline-entry"; prop.children [ ${action}; ${time}; ${actor}; ${changes} ] ]`;
-    return `Html.orderedList [ ${tidP}prop.className "app-timeline"; prop.children (${entries} |> List.map (fun (__e: AuditEntry) -> ${entry})) ]`;
+    return `Html.orderedList [ ${tidP}prop.className "app-timeline"; prop.children (${entries} |> List.map (fun (__entry: AuditEntry) -> ${entry})) ]`;
   },
 
   // `Action { <instance>.<op> }` → a one-click operation button that DISPATCHES
@@ -1363,7 +1364,7 @@ export const felizTarget: WalkerTarget = {
   renderEnumLabelLookup: (entries, subject) =>
     `(match string (${subject}) with ${entries
       .map((e) => `| ${fsString(e.value)} -> ${e.label}`)
-      .join(" ")} | __v -> __v)`,
+      .join(" ")} | __value -> __value)`,
   // Raw text for markup TEXT position — F# string-body escaping (the pack
   // wraps it in `Html.text "…"` or `prop.text "…"`).
   escapeText: (text: string) => text.replace(/\\/g, "\\\\").replace(/"/g, '\\"'),
@@ -1390,7 +1391,7 @@ export const felizTarget: WalkerTarget = {
   // An absent record field is an F# `option`: map (or bind, when the member is
   // itself an option) through it.
   renderOptionalHop: ({ receiver, member, memberOptional }) =>
-    `(${receiver} |> Option.${memberOptional ? "bind" : "map"} (fun __o -> __o.${fsIdent(member)}))`,
+    `(${receiver} |> Option.${memberOptional ? "bind" : "map"} (fun __record -> __record.${fsIdent(member)}))`,
 
   renderOptionalBoolTest: (value) => ({
     absent: `(${value}).IsNone`,
@@ -1412,7 +1413,7 @@ export const felizTarget: WalkerTarget = {
         optional.inner.kind === "valueobject" && ctx
           ? optionalVoFieldType(optional.inner.name, member, ctx)
           : undefined;
-      return `(match ${receiver} with Some __o -> __o.${fsIdent(member)} | None -> ${fieldType ? fsZeroValue(fieldType) : '""'})`;
+      return `(match ${receiver} with Some __record -> __record.${fsIdent(member)} | None -> ${fieldType ? fsZeroValue(fieldType) : '""'})`;
     }
     switch (member) {
       case "length":
@@ -1550,7 +1551,7 @@ export const felizTarget: WalkerTarget = {
     // clamp) and in client mode it carries the whole filter+sort chain, so bind
     // it ONCE.  `let … in …` keeps that on one line, which the offside rule
     // needs here (§24).
-    const tp = "__tp";
+    const tp = "__totalPages";
     const go = (v: string) => `prop.onClick (fun _ -> dispatch (${setP} (string ${v})))`;
     const prev =
       `Html.button [ prop.className "btn btn-sm"; prop.type'.button; ` +
@@ -1593,8 +1594,8 @@ export const felizTarget: WalkerTarget = {
     if (columns.length === 0) return rowsExpr;
     const vals = columns.map((f) => `string r.${fsIdent(f)}`).join("; ");
     return (
-      `(${rowsExpr} |> List.filter (fun r -> let __q = (${q}).Trim().ToLower() in ` +
-      `__q = "" || ([ ${vals} ] |> List.exists (fun v -> v.ToLower().Contains(__q)))))`
+      `(${rowsExpr} |> List.filter (fun r -> let __needle = (${q}).Trim().ToLower() in ` +
+      `__needle = "" || ([ ${vals} ] |> List.exists (fun v -> v.ToLower().Contains(__needle)))))`
     );
   },
 

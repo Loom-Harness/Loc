@@ -123,10 +123,8 @@ describe("statement match — node", () => {
     expectBlock(src, [
       "if (o != null) {",
       "const x = o;",
-      'requestLog().info({ event: "operation_invoked", aggregate: "Order", op: "touch", id: x.id as string });',
-      'recordDomainOperation("Order", "touch");',
-      "x.touch();",
-      "await orders.save(x);",
+      "const changedX = await touchOrder(work, x);",
+      "await orders.save(changedX);",
       "} else {",
       'throw new AggregateNotFoundError("Order not found");',
       "}",
@@ -183,7 +181,7 @@ describe("statement match — dotnet / java / python handler and workflow bodies
 });
 
 // Phoenix renders the statement through its own body machinery: an operation
-// threads `record` through a value-producing `case` (the `if` statement's
+// threads the struct through a value-producing `case` (the `if` statement's
 // pattern), a domain service's tail `case` is its value, and a workflow /
 // handler / reactor body runs the `case` as one `{:ok, _} <- (…)` with-clause
 // whose arms end in `{:ok, _}`.  A union subject is the tagged tuple an
@@ -272,28 +270,28 @@ async function elixirFile(suffix: string): Promise<string> {
 }
 
 describe("statement match — elixir", () => {
-  it("an operation rebinds `record` through a `case` over the tagged tuple", async () => {
+  it("an operation rebinds the struct through a `case` over the tagged tuple", async () => {
     const src = await elixirFile("d/lib/d/sales.ex");
     expectBlock(src, [
-      "record = case Function.identity(q) do",
+      "order = case Function.identity(q) do",
       "{:ok, rc} ->",
-      "record = %{record | code: rc.code}",
-      "record",
+      "order = %{order | code: rc.code}",
+      "order",
       '{:error, "Rejected", _} ->',
-      "record",
+      "order",
       "end",
     ]);
   });
 
-  it("a `T?` subject is a presence `if` threading `record` on both sides", async () => {
+  it("a `T?` subject is a presence `if` threading the struct on both sides", async () => {
     const src = await elixirFile("d/lib/d/sales.ex");
     expectBlock(src, [
-      "record = if n != nil do",
-      "record = %{record | note: n}",
-      "record",
+      "order = if n != nil do",
+      "order = %{order | note: n}",
+      "order",
       "else",
-      'record = %{record | note: "none"}',
-      "record",
+      'order = %{order | note: "none"}',
+      "order",
       "end",
     ]);
   });
@@ -316,8 +314,8 @@ describe("statement match — elixir", () => {
       "if o != nil do",
       "x = o",
       'with _ <- (Logger.info("operation_invoked", event: "operation_invoked", aggregate: "Order", op: "touch", id: x.id); :telemetry.execute([:d, :domain, :operation], %{count: 1}, %{aggregate: "Order", op: "touch"})),',
-      "{:ok, x} <- Context.__apply_touch_order(x, %{}),",
-      "{:ok, _} <- Context.__save_order(x) do",
+      "{:ok, x} <- Sales.apply_touch_order(x, %{}),",
+      "{:ok, _} <- Sales.save_order(x) do",
       "{:ok, nil}",
       "else",
       "err -> err",

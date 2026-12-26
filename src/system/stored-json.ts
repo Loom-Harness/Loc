@@ -87,7 +87,8 @@ function containmentShape(
 }
 
 /** The JSON columns of `agg`'s own table: a document's `data`, or the parts
- *  and value objects an embedded aggregate folds in. */
+ *  and value-object lists an embedded aggregate folds in (a single value object
+ *  is leaf columns there, so the table has no column of the field's name). */
 export function storedJsonOf(
   agg: AggregateIR,
   ctx: EnrichedBoundedContextIR,
@@ -102,10 +103,9 @@ export function storedJsonOf(
     const type = storedTypeShape(f.type, ctx);
     const leaf = type.kind === "array" ? type.element : type;
     if (leaf.kind !== "record") return [];
-    const sqlArray =
-      table.columns.find((c) => c.name === snake(f.name))?.type.kind === "array"
-        ? { sqlArray: true as const }
-        : {};
+    const stored = table.columns.find((c) => c.name === snake(f.name));
+    if (!stored) return [];
+    const sqlArray = stored.type.kind === "array" ? { sqlArray: true as const } : {};
     return [{ ...at, column: snake(f.name), type, ...sqlArray }];
   });
   const parts = agg.contains.map(

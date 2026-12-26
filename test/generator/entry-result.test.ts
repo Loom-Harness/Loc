@@ -45,11 +45,11 @@ describe("expected-failure entry result — node", () => {
     const wf = await fileEnding("node", "host/workflows.ts");
     const pay = section(wf, 'path: "/pay"', 'path: "/hold"');
     expect(pay).toContain("schema: z.union([ProblemDetails, PaymentDeclinedProblem])");
-    expect(pay).toContain('if (workflowResult.type === "PaymentDeclined") throw rollback;');
+    expect(pay).toMatch(/type: "PaymentDeclined" \};\n\s+throw rollback;/);
     expect(pay).toContain(
       'if (!(workflowResult.type === "PaymentDeclined")) await deferredEvents.flush();',
     );
-    const answer = pay.indexOf("status: 409");
+    const answer = pay.indexOf("return answerProblem(c, 409,");
     const dispatch = pay.indexOf("for (const ev of workflowEvents)");
     expect(answer).toBeGreaterThan(0);
     expect(dispatch).toBeGreaterThan(answer);
@@ -58,8 +58,8 @@ describe("expected-failure entry result — node", () => {
 
   it("answers the correlated workflow's instance state for `return this`", async () => {
     const wf = await fileEnding("node", "host/workflows.ts");
-    const hold = section(wf, 'path: "/hold"', "app.openapi(");
-    expect(hold).toMatch(/type: "Hold", \.\.\.\(/);
+    const hold = section(wf, 'path: "/hold"', "serve(app,");
+    expect(hold).toContain('return answer(c, wireArm("Hold", holdInstanceWire(');
   });
 
   it("a commandHandler answers the aggregate arm through its serializer", async () => {
@@ -71,11 +71,11 @@ describe("expected-failure entry result — node", () => {
 
 describe("expected-failure entry result — Python", () => {
   it("answers the error at 409 (the 4xx rolls the request back) before dispatching", async () => {
-    const r = await fileEnding("python", "app/http/workflows_routes.py");
+    const r = await fileEnding("python", "app/http/workflow_routes.py");
     const pay = section(r, "async def pay_workflow(", "async def ");
     const answer = pay.indexOf("status_code=409");
     expect(answer).toBeGreaterThan(0);
-    expect(pay.indexOf("await dispatcher.dispatch(ev)")).toBeGreaterThan(answer);
+    expect(pay.indexOf("await dispatcher.dispatch(event)")).toBeGreaterThan(answer);
   });
 });
 

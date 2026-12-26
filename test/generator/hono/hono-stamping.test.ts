@@ -183,12 +183,12 @@ describe("Hono (node) generator — lifecycle stamps", () => {
     );
     // Insert branch: the seeded row (version: 1) is wrapped by stampInsert.
     expect(repo).toMatch(
-      /\.values\(order\._applyInsertStamps\(stampInsertOrder\(\{ id: order\.id as string,[\s\S]*?rowVersion: 1 \}\)\)/,
+      /\.values\(order\._applyInsertStamps\(stampInsertOrder\(\{ id: order\.id as string,[\s\S]*?rowVersion: 1 \}, stampedBy\(this\.work\.caller\)\)\)/,
     );
     // Update branch: the version-bumped row (version: expected + 1) is wrapped
     // by stampUpdate, and the write is guarded on the expected version.
     expect(repo).toMatch(
-      /\.set\(order\._applyUpdateStamps\(stampUpdateOrder\(\{ id: order\.id as string,[\s\S]*?rowVersion: expected \+ 1 \}\)\)/,
+      /\.set\(order\._applyUpdateStamps\(stampUpdateOrder\(\{ id: order\.id as string,[\s\S]*?rowVersion: expected \+ 1 \}, stampedBy\(this\.work\.caller\)\)\)/,
     );
     expect(repo).toContain("eq(schema.orders.rowVersion, expected)");
   });
@@ -201,9 +201,9 @@ describe("Hono (node) generator — lifecycle stamps", () => {
       expect(src).not.toContain("_stampOnCreate");
       expect(src).not.toContain("_stampOnUpdate");
     }
-    // The handler is just create → save.
+    // The handler is just create → insert.
     expect(dispatch).toMatch(
-      /const order = Order\.create\(\{[^}]*\}\);\s*\n\s*await orders\.save\(order\);/,
+      /const order = await newOrder\(work, \{[^}]*\}\);\s*\n\s*await orders\.insert\(order\);/,
     );
   });
 

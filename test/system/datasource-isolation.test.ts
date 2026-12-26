@@ -30,7 +30,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomer { id: customerId, amount: amount }
+              send AddCredit { id: customerId, amount: amount }
             }
     }
           }
@@ -69,7 +69,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomer { id: customerId, amount: amount }
+              send AddCredit { id: customerId, amount: amount }
             }
     }
           }
@@ -108,7 +108,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit {
       create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomer { id: customerId, amount: amount }
+              send AddCredit { id: customerId, amount: amount }
             }
     }
           }
@@ -145,7 +145,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomer { id: customerId, amount: amount }
+              send AddCredit { id: customerId, amount: amount }
             }
     }
           }
@@ -172,7 +172,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     // the transaction fn.
     expect(body).toMatch(/Repo\.transaction\(fn ->/);
     expect(body).toMatch(/Repo\.query!\("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"\)/);
-    expect(body).toMatch(/commit_result\(run_inner\(params, current_user\)\)/);
+    expect(body).toMatch(/unwrap_or_rollback\(do_run\(params, current_user\)\)/);
     // No Ash-style keyword opt.
     expect(body).not.toMatch(/isolation_level:/);
   });
@@ -193,7 +193,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomer { id: customerId, amount: amount }
+              send AddCredit { id: customerId, amount: amount }
             }
     }
           }
@@ -215,7 +215,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     const body = files.get(wf!)!;
     // No isolation set anywhere → byte-identical to the original bare wrap.
     expect(body).toMatch(
-      /Repo\.transaction\(fn -> commit_result\(run_inner\(params, current_user\)\) end\)/,
+      /Repo\.transaction\(fn -> unwrap_or_rollback\(do_run\(params, current_user\)\) end\)/,
     );
     expect(body).not.toMatch(/SET TRANSACTION ISOLATION LEVEL/);
   });
@@ -239,7 +239,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
           }
           workflow ${workflowHeader} {
             create(customerId: Customer id, amount: decimal) {
-              send AddCreditCustomer { id: customerId, amount: amount }
+              send AddCredit { id: customerId, amount: amount }
             }
           }
         }

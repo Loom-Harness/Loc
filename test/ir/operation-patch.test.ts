@@ -74,8 +74,8 @@ describe("patch(…)", () => {
     );
     const files = await generateSystemFiles(src);
     const dispatch = [...files].find(([k]) => k.endsWith("t/dispatch.ts"))?.[1] ?? "";
-    expect(dispatch).toContain("(cmd.title === undefined ? n.title : cmd.title), n.body)");
-    expect(dispatch).toContain("n.update(n.title, null)");
+    expect(dispatch).toContain("updateNote(work, n, { title: cmd.title })");
+    expect(dispatch).toContain("updateNote(work, n, { title: n.title, body: null })");
   });
 });
 
@@ -118,9 +118,7 @@ describe("n.patch(cmd)", () => {
     const files = await generateSystemFiles(handler("title: string?"));
     const all = [...files].filter(([k]) => k.startsWith("api/"));
     const text = (end: string): string => all.find(([k]) => k.endsWith(end))?.[1] ?? "";
-    expect(text("t/dispatch.ts")).toContain(
-      "n.patchAmend((cmd.title === undefined ? n.title : cmd.title))",
-    );
+    expect(text("t/dispatch.ts")).toContain("patchAmendNote(work, n, { title: cmd.title }");
     // Absence: the operation behind `patch` must not reach the HTTP surface,
     // where it would write past `update`'s gates.
     const served = [...files].filter(

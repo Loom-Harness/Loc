@@ -34,6 +34,7 @@
 
 import { build } from "esbuild";
 import { runOpsJobChecks } from "./ops-jobs.mjs";
+import { runUploadCleanupChecks } from "./upload-cleanup.mjs";
 import pg from "pg";
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -52,7 +53,9 @@ import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
 import { runMikroInstanceFreshnessChecks } from "./instance-freshness-mikroorm.mjs";
 import { reportChecks } from "./mikro-app.mjs";
 import { runWorkflowStoreChecksOnMikroorm } from "./workflow-stores.mjs";
+import { runRepositoryWorkChecks } from "./repository-work.mjs";
 import { runSaveAfterDeleteChecksOnPostgres } from "./save-after-delete.mjs";
+import { runSeedRefusedChecksOnPostgres } from "./seed-refused.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -569,12 +572,31 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("workflow-stores"))) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) storesFailed = 1;
 }
 
+// How a repository works through its `work` (repository-work.mjs): for its caller,
+// whoever the ambient frame names, and in one transaction.  Both adapters: the reader
+// beside an open transaction needs the real Postgres this leg has.
+let worksBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("repository-work"))) {
+  for (const adapter of ["drizzle", "mikroorm"]) {
+    process.stdout.write(`\n▶ repository-work  [${adapter}]\n`);
+    const ok = reportChecks(await runRepositoryWorkChecks({ databaseUrl: DATABASE_URL, adapter }));
+    worksBad ||= !ok;
+  }
+}
+
 // A deleted row stays deleted when a save races the delete (save-after-delete.mjs),
 // on both adapters: the race needs the real Postgres this leg has.
 let deletesBad = false;
 if (!EXTERNAL_BASE && (only.length === 0 || only.includes("save-after-delete"))) {
   process.stdout.write("\n▶ save-after-delete  [drizzle and mikroorm]\n");
   deletesBad = !reportChecks(await runSaveAfterDeleteChecksOnPostgres({ databaseUrl: DATABASE_URL }));
+}
+
+// A refused seed row stops the start and is named (seed-refused.mjs), on both adapters.
+let seedsBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("seed-refused"))) {
+  process.stdout.write("\n▶ seed-refused  [drizzle and mikroorm]\n");
+  seedsBad = !reportChecks(await runSeedRefusedChecksOnPostgres({ databaseUrl: DATABASE_URL }));
 }
 
 const wireBad = await wire.finish();
@@ -594,6 +616,19 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("ops-jobs"))) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) jobsFailed = 1;
 }
 
+// The deletion of uploads no row holds (upload-cleanup.mjs), on both adapters:
+// this leg has the Postgres its two databases need.
+let uploadsFailed = 0;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("upload-cleanup"))) {
+  process.stdout.write("\n▶ upload-cleanup\n");
+  const checks = await runUploadCleanupChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) uploadsFailed = 1;
+}
+
 // `npm run db:migrate` over two databases (db-migrate.mjs), on both adapters:
 // this leg has the Postgres it needs.
 let migrateFailed = 0;
@@ -609,7 +644,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || deadLettersBad || effectKeysBad || foldsBad || deletesBad || freshnessBad || filesFailed || storesFailed || jobsFailed || migrateFailed || keyedBad > 0
+  failed || worksBad || deadLettersBad || effectKeysBad || foldsBad || deletesBad || seedsBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0
     ? 1
     : 0,
 );

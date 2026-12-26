@@ -248,7 +248,7 @@ describe("python: keyword member names (python-reserved-words)", async () => {
     expect(read("app/http/sales_api_routes.py")).toContain(
       'def_: Annotated[WireStr, Path(alias="def")]',
     );
-    expect(routes).toContain("found.class_(body.except_)");
+    expect(routes).toContain("thing.class_(body.except_)");
     // Pydantic resolves a field validator by ATTRIBUTE, not alias: naming the
     // alias (`"lambda"`) is a PydanticUserError at import — uvicorn never boots.
     expect(routes).toContain('    @field_validator("lambda_", mode="wrap")');
@@ -259,9 +259,9 @@ describe("python: keyword member names (python-reserved-words)", async () => {
 
   it("the repository reads escaped attributes and writes declared keys", () => {
     const repo = read("app/db/repositories/thing_repository.py");
-    expect(repo).toContain('"def": aggregate.def_,');
-    expect(repo).toContain('"def": root.def_,');
-    expect(repo).toContain('"span": {"yield": root.span.yield_, "label": root.span.label}');
+    expect(repo).toContain('"def": thing.def_,');
+    expect(repo).toContain('"def": thing.def_,');
+    expect(repo).toContain('"span": {"yield": thing.span.yield_, "label": thing.span.label}');
     expect(repo).toContain("def_=row.def_,");
     // `?sort=def` resolves to the escaped ORM attribute.
     expect(repo).toContain('"def": "def_"');
@@ -495,7 +495,7 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
     expect(uncheckedInt(svc)).toContain("const class_ = new_ + default_;");
     const wf = read("api/host/workflows.ts");
     expect(wf).toContain("const class_ = body.class;");
-    expect(read("api/things/dispatch.ts")).toContain("Thing.create({ class: ");
+    expect(read("api/things/dispatch.ts")).toContain("newThing(work, { class: ");
   });
 
   it("escapes repository-read + criterion params, keeps the column and wire keys", () => {
@@ -504,7 +504,7 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
       "const inClassCriterion = (class_: string) => eq(schema.things.class, class_);",
     );
     expect(repo).toContain(
-      "  async findByClass(class_: string, new_: number, page?: { offset?: number; limit?: number }): Promise<Thing[]> {",
+      "  async findByClass(class_: string, new_: number, page?: { offset?: number; limit?: number }): Promise<StoredThing[]> {",
     );
     expect(repo).toContain("eq(schema.things.class, class_), gte(schema.things.new, new_)");
     expect(repo).toContain(".where(inClassCriterion(class_))");
@@ -554,7 +554,7 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
     expect(find("c/note.ts")).toContain("  public retitle(next: string): void {");
     expect(find("c/note.ts")).toContain("    const t = next;");
     expect(find("c/note.repository.ts")).toContain(
-      "  async findByTitle(title: string, page?: { offset?: number; limit?: number }): Promise<Note[]> {",
+      "  async findByTitle(title: string, page?: { offset?: number; limit?: number }): Promise<StoredNote[]> {",
     );
   });
 });

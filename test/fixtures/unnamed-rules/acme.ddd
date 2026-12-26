@@ -144,7 +144,7 @@ system Acme {
               create(customerId: string, productId: Products.Product id, quantity: int) {
                 precondition quantity > 0
                   let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
-                  send AddLineOrder { id: order, productId: productId, qty: quantity }
+                  send AddLine { id: order, productId: productId, qty: quantity }
               }
             }
         }
@@ -306,7 +306,7 @@ system Acme {
     test e2e "create then confirm an order with one line" against api verifies TC-002 {
         let prod = CatalogApi.createProduct(sku: "WIDGET-2", price: { amount: 5.00, currency: "USD" })
         let ord = SalesApi.createOrder(customerId: "cust-001", status: Draft, placedAt: "2024-01-01T00:00:00Z")
-        SalesApi.addLineOrder(id: ord.id, productId: prod.id, qty: 3)
+        SalesApi.addLine(id: ord.id, productId: prod.id, qty: 3)
         SalesApi.confirmOrder(id: ord.id)
         let read = SalesApi.getOrderById(id: ord.id)
         expect(read.status).toBe(Confirmed)

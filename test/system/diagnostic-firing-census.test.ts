@@ -767,7 +767,7 @@ system S {
   resource tasksState { for: TasksCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
   deployable tasksApi { platform: node, contexts: [TasksCtx], dataSources: [tasksState], serves: TasksApi, port: 3002 }
-  ui Web { page Board { route: "/board"
+  ui Web { page Overview { route: "/overview"
     action go() { match await NotesApi.createNote(title: "x", colour: "r") { } }
     body: Stack { Button { "Go", onClick: go } } } }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { NotesApi: api }, port: 3001 }
@@ -806,7 +806,7 @@ system S {
   resource tasksState { for: TasksCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
   deployable tasksApi { platform: node, contexts: [TasksCtx], dataSources: [tasksState], serves: TasksApi, port: 3002 }
-  ui Web { page Board { route: "/board"
+  ui Web { page Overview { route: "/overview"
     action go() { match await NotesApi.createNot(title: "x") { } }
     body: Stack { Button { "Go", onClick: go } } } }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { NotesApi: api }, port: 3001 }
@@ -821,7 +821,7 @@ system S {
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
-  ui Web { page Board { route: "/board"
+  ui Web { page Overview { route: "/overview"
     action go() { NotesApi.createNote(title: "x") }
     body: Stack { Button { "Go", onClick: go } } } }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { NotesApi: api }, port: 3001 }
@@ -836,9 +836,9 @@ system S {
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
-  ui Web { page Board { route: "/board"
+  ui Web { page Overview { route: "/overview"
     state { blocked: bool = true }
-    action go() { blocked := !(can NotesApi.createNote("x")) }
+    action go() { blocked := !(can NotesApi.createNote(id: "x")) }
     body: Stack { Button { "Go", onClick: go } } } }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { NotesApi: api }, port: 3001 }
 }
@@ -885,7 +885,7 @@ system S {
     aggregate Note has crud { title: string }
   } }
   api NotesApi has routes(of: Notes)
-  ui Web { page Board { route: "/board"
+  ui Web { page Overview { route: "/overview"
     use notes = NotesApi
     body: Stack { Text { "x" } } } }
 }
@@ -1169,6 +1169,26 @@ system S {
     aggregate Order has crud { total: int  operation close(n: int) { total := n } }
     queryHandler Q(id: Order id): bool { let o = Order.get(id)  let k = 1  return can k.close(1) }
   } }
+}`,
+  // A permission query inside a lambda, over rows a caller may read but not write.
+  "loom.can-write-scope": `
+system S {
+  roles { admin auditor }
+  user { id: string  tenantId: string  role: string }
+  subdomain D {
+    tenancy using Org
+    context Orders has handlers, multitenancy {
+      aggregate Org has crud { name: string }
+      aggregate Order has crud { total: int  operation close() when total > 0 { total := 0 } }
+      criterion Big(n: int) of Order = total > n
+      policy {
+        allow local on Order when currentUser.role == auditor
+        allow local on Order when currentUser.role == admin
+        allow write local on Order when currentUser.role == admin
+      }
+      queryHandler Q(n: int): bool { let os = Order.all(Big(n))  return os.any(o => can o.close()) }
+    }
+  }
 }`,
   "loom.capability-host-invalid": uiWith("timestamped", "is"),
   "loom.capability-shadowed-by-macro": `
@@ -3188,6 +3208,17 @@ system Beta {
       apply(e: Opened) { owner := e.owner }
     }
    `),
+  "loom.observe-gate-unsatisfiable": `
+system ObserveGate {
+  roles { admin }
+  user { id: guid  role: string }
+  subdomain D {
+    context Ord has handlers {
+      aggregate Line is appendOnly { note: string  create(note: string) requires currentUser.role == admin { } }
+      aggregate Order has crud { title: string  observe onUpdate { Line.create(note: title) } }
+    }
+  }
+}`,
   "loom.observe-persisted-on-create": repoOnly(`    event Bumped is tenantOwned { by: int }
     aggregate Order has crud {
       qty: int
@@ -3774,7 +3805,7 @@ system AccumOptional {
   subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id, n: int }
-    projection Board keyed by order {
+    projection Overview keyed by order {
       order: Order id
       seen: int?
       on(e: OrderPlaced) { seen += e.n }
@@ -3852,7 +3883,7 @@ system S {
   api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: node contexts: [Orders, Reports] dataSources: [st] serves: Api port: 3000 }
+  deployable api { platform: python contexts: [Orders, Reports] dataSources: [st] serves: Api port: 3000 }
 }`,
 
   // A ROW COUNT over a `shape: document` source — which the column gate above
@@ -3885,7 +3916,7 @@ system NoStart {
   subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
-    projection Board keyed by order {
+    projection Overview keyed by order {
       order: Order id
       placedAt: datetime
       on(e: OrderPlaced) { placedAt := e.at }
@@ -3893,7 +3924,7 @@ system NoStart {
   } }
 }`,
   // A fill step naming no projection.
-  "loom.projection-fill-invalid": `migration "add-board" { Missing empty }
+  "loom.projection-fill-invalid": `migration "add-overview" { Missing empty }
 ${repoOnly("    aggregate Thing has crud { name: string }")}`,
   // A projection joining a context of another subdomain (row 504).
   "loom.projection-foreign-source": `
@@ -3911,7 +3942,7 @@ system KeyAssign {
   subdomain S { context C has handlers {
     aggregate Order has crud { code: string }
     published event OrderPlaced is tenantOwned { order: Order id }
-    projection Board keyed by order {
+    projection Overview keyed by order {
       order: Order id
       placed: bool
       on(e: OrderPlaced) { order := e.order  placed := true }
@@ -3985,7 +4016,7 @@ system S {
       published event Accepted { quote: Quote id }
       channel L { carries: Accepted  delivery: broadcast  retention: ephemeral }
       policy { allow local on Quote as q when currentUser.role == customer where q.customerId == currentUser.customerId }
-      projection Board keyed by quote {
+      projection Overview keyed by quote {
         quote: Quote id
         on(e: Accepted) { }
       }
@@ -4111,7 +4142,7 @@ system S {
     workflow Settle {
       order: Order id
       st: string
-      on(e: OrderPaid) { st := "paid" }
+      on(e: OrderPaid) by e.order { st := "paid" }
     }
   } }
 }`,
@@ -4164,6 +4195,13 @@ system S {
     "  aggregate Order { code: string }\n" +
     "  workflow Tally eventSourced {\n    count: int\n  }\n} } }",
 
+  // The old order is the point of this fixture, so keep it as written.
+  "loom.removed-extern-last":
+    "system S { subdomain M { context C {\n" +
+    "  command Ping { n: int }\n" +
+    "  commandHandler OnPing(cmd: Ping): int requires cmd.n > 0 " +
+    "extern;\n} } }",
+
   // `implements` is the point of this fixture, so keep it as written.
   "loom.removed-implements":
     "system S { subdomain M { context C has handlers {\n" +
@@ -4203,6 +4241,19 @@ system S {
     "  aggregate Order { code: string }\n" +
     '  retrieval ByCode of Order { where: code == "a" }\n} } }',
 
+  // A page macro over the domain, on a React/shadcn ui.
+  "loom.removed-scaffold": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Order has crud { name: string }
+  } }
+  api SubApi has routes(of: Sub)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
+  ui Web has scaffold(subdomains: [Sub]) { framework: react }
+  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
+}`,
   // The string spelling of a permission is the point of this fixture, so keep it as written.
   "loom.removed-string-permission":
     "system S {\n" +
@@ -4742,35 +4793,6 @@ system S {
       n: int
       precondition onDelete persisted.n == n else Nope
     }`),
-  // A React/shadcn ui whose `scaffold(...)` names no api to read through.
-  "loom.scaffold-api-required": `
-system S {
-  subdomain Sub { context C has handlers {
-    aggregate Order has crud { name: string }
-  } }
-  api SubApi has routes(of: Sub)
-  storage db { type: postgres }
-  resource st { for: C, kind: state, use: db }
-  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
-  ui Web has scaffold(subdomains: [Sub]) { framework: react }
-  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
-}`,
-  // A scaffold whose listed apis route no context of one of its aggregates.
-  "loom.scaffold-api-unrouted": `
-system S {
-  subdomain Sub { context C has handlers {
-    aggregate Order has crud { name: string }
-  } }
-  subdomain Other { context D has handlers {
-    aggregate Item has crud { name: string }
-  } }
-  api SubApi has routes(of: Sub)
-  storage db { type: postgres }
-  resource st { for: C, kind: state, use: db }
-  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
-  ui Web has scaffold(subdomains: [Sub, Other], api: [SubApi]) { framework: react }
-  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web { SubApi: svc }, port: 3001 }
-}`,
   // A hand-written `command` holding the name the scaffold would give the
   // `ship` operation's handler.
   "loom.scaffold-name-taken": `
@@ -4797,6 +4819,17 @@ system S {
       apply(e: Opened) { owner := e.owner }
     }
     seed default { Account { owner: "seeded-alice" } }`),
+  "loom.seed-gate-unsatisfiable": `
+system SeedGate {
+  roles { admin }
+  user { id: guid  role: string }
+  subdomain D {
+    context Ord has handlers {
+      aggregate Rule { name: string  create(name: string) requires currentUser.role == admin { name := name } }
+      seed default { Rule { name: "a" } }
+    }
+  }
+}`,
   "loom.seed-raw-document-shape": layoutSystem(
     `aggregate Article has crud { title: string }
     seed wired raw { Article { id: "11111111-1111-1111-1111-111111111111", title: "Anchor" } }`,
@@ -6179,7 +6212,7 @@ system S {
   deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
   ui Web {
     framework: react
-    page Board { route: "/board"  body: QueryView { of: Order.all, data: rows => Text { "x" } } }
+    page Overview { route: "/overview"  body: QueryView { of: Order.all, data: rows => Text { "x" } } }
   }
   deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
 }`,
@@ -7005,7 +7038,7 @@ const UNREACHABLE_PINS: Record<string, string> = {
     "the grammar admits: the six `walkBody` targets declare `renderFilteredRows` + " +
     "`renderFilterInput`, and phoenixLiveView's `renderTable` override renders the equivalent " +
     '(the bound `<.input type="search">` plus ' +
-    "`LoomTable.filter_rows/2`).  The gate's SIBLING, `loom.table-filter-server-paged`, is the " +
+    "`DataTable.filter_rows/2`).  The gate's SIBLING, `loom.table-filter-server-paged`, is the " +
     "one that still bites and is driven by a fixture.  Checked by `LATENT_GATES`.",
   "loom.flutter-primitive-unsupported":
     "`FLUTTER_UNRENDERED_PRIMITIVES` is the EMPTY set — every page primitive has a Flutter " +
@@ -7069,7 +7102,7 @@ const UNREACHABLE_PINS: Record<string, string> = {
     "emitter: test/generator/flutter/action-navigate.test.ts drives the one arm a well-formed " +
     "`.ddd` can reach (`#navigate-route-param` — `navigate(<Page>)` at a page whose route " +
     "carries a `:param` the call supplies no value for) through a real `generate system`, and " +
-    "asserts both the `loom:unrendered` sentinel and that the broken " +
+    "asserts both the `codegen:unrendered` sentinel and that the broken " +
     "`navigateTo('/products/${id}')` interpolation is NOT emitted.  Re-test by deleting that " +
     "arm: the Dart then references an unbound `id`.",
 
@@ -7205,7 +7238,7 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // The body-walker GIVE-UP codes (M-T9.55).  Reachable from ordinary `.ddd`
   // source — `Stack { CreateForm { } }` reaches one — but never out of
   // `validate()`: they are attached in phase 8 by `giveUp()` and rendered into
-  // the emitted page as `loom:unrendered [<code>] ...`, because codegen has no
+  // the emitted page as `codegen:unrendered [<code>] ...`, because codegen has no
   // diagnostic channel.  The pointed-at file drives all four through all seven
   // frontend targets and asserts each is produced (`MUST_EXERCISE`), so this
   // pointer is the same kind of claim the macro trio's is.  They move to

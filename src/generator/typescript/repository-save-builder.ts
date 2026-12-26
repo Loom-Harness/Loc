@@ -36,11 +36,13 @@ import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME, tsTableConst } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
-import { observerStep } from "./emit/observe.js";
+import { appendsMayRaise, observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { inviteGuardLines } from "./invite-guard.js";
+import { saveOpening } from "./marked-rows.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
+import { inWork, raiseLine } from "./open-repository.js";
 import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { associationsOf } from "./repository-associations-builder.js";
@@ -50,7 +52,7 @@ import {
   repoTableName,
 } from "./repository-find-predicate.js";
 import { savePreconditionGuardedWrite } from "./repository-guarded-write.js";
-import { crossOrgSaveCheck, dispatchSavedEvent, inRowTenant } from "./row-tenant.js";
+import { crossOrgSaveCheck, rowTenantOf } from "./row-tenant.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -60,9 +62,12 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "./saved-version.js";
-import { T, TT } from "./ts-symbols.js";
+import { DB, T } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
+
+/** Who the rows of a save are stamped with. */
+export const STAMP = `${T.stampedBy}(this.work.caller)`;
 
 /** The rows each value-object collection of `owner` (the aggregate root or an
  *  entity part) writes to its child table: per collection, the list local, the
@@ -109,9 +114,8 @@ function valueCollectionSyncLines(
       "",
       `${indent}await tx.delete(schema.${vc.tableConst}).where(eq(schema.${vc.tableConst}.parentId, ${ownerIdExpr}));`,
       `${indent}const ${list} = ${items} ?? [];`,
-      `${indent}for (let i = 0; i < ${list}.length; i++) {`,
-      `${indent}  const e = ${list}[i]!;`,
-      `${indent}  await tx.insert(schema.${vc.tableConst}).values({ ${rowFields} });`,
+      `${indent}for (const __batch of ${T.batches}(${list}.map((e, i) => ({ ${rowFields} })))) {`,
+      `${indent}  await tx.insert(schema.${vc.tableConst}).values(__batch);`,
       `${indent}}`,
     ],
   );
@@ -151,8 +155,6 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     const currentIds = `__current${part.name}Ids__${nth}`;
     const removedIds = `__removed${part.name}Ids__${nth}`;
     const loopVar = `__${N.stem(part.name)}__${nth}`;
-    const rowVar = `__${N.stem(part.name)}Row__${nth}`;
-    const action = `__${N.stem(part.name)}Action__${nth}`;
     // A collection is already an array; a single containment becomes a 0-or-1
     // list so the same diff-sync (insert new / update existing / delete removed)
     // applies uniformly.
@@ -169,13 +171,27 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       `${indent}if (${removedIds}.length > 0) {`,
       `${indent}  await tx.delete(schema.${childTable}).where(and(eq(schema.${childTable}.parentId, ${ownerIdExpr}), inArray(schema.${childTable}.id, ${removedIds})));`,
       `${indent}}`,
-      `${indent}for (const ${loopVar} of ${itemsRef}) {`,
-      `${body}const ${rowVar} = ${entityProjection(part, loopVar, ctx, depth > 0 ? ownerIdExpr : undefined)};`,
-      `${body}await tx.insert(schema.${childTable}).values(${rowVar}).onConflictDoUpdate({ target: schema.${childTable}.id, set: ${rowVar} });`,
-      // Classify against the existing ids BEFORE the upsert tells us insert vs
-      // update with no second DB round-trip; ordering matters for the
-      // semantic (they reflect what was on disk, the
-      // upsert is happening now).
+      // Every child in one upsert per batch, then each child's own rows.
+      `${indent}for (const __batch of ${T.batches}(${itemsRef}.map((${loopVar}) => (${entityProjection(part, loopVar, ctx, depth > 0 ? ownerIdExpr : undefined)})))) {`,
+      `${body}await tx.insert(schema.${childTable}).values(__batch).onConflictDoUpdate({ target: schema.${childTable}.id, set: ${T.proposed}(schema.${childTable}, __batch[0]!) });`,
+      `${indent}}`,
+      ...perChild(part, { loopVar, existingIds, nth }, itemsRef, indent, depth),
+    ];
+  };
+  // What is written child by child after the upsert: the trace line, the
+  // child's value collections and its own containments.
+  const perChild = (
+    part: (typeof agg.parts)[number],
+    { loopVar, existingIds, nth }: { loopVar: string; existingIds: string; nth: number },
+    itemsRef: string,
+    indent: string,
+    depth: number,
+  ): string[] => {
+    const body = `${indent}  `;
+    const action = `__${N.stem(part.name)}Action__${nth}`;
+    const inner = [
+      // Classified against the ids read before the upsert: insert or update
+      // without a second round-trip.
       ...(emitTrace
         ? [
             `${body}const ${action} = ${existingIds}.has(${loopVar}.id as string) ? "update" : "insert";`,
@@ -188,8 +204,10 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       ...part.contains.flatMap((nested) =>
         syncContain(nested, loopVar, `${loopVar}.id`, body, depth + 1),
       ),
-      `${indent}}`,
     ];
+    return inner.length === 0
+      ? []
+      : [`${indent}for (const ${loopVar} of ${itemsRef}) {`, ...inner, `${indent}}`];
   };
   const containBlocks = agg.contains.flatMap((c) =>
     syncContain(c, "aggregate", "aggregate.id", "      ", 0),
@@ -206,11 +224,12 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     const targetCol = joinColumnName(assoc.targetFk);
     // `customerIds` and `customers` both read as customer ids.
     const stem = N.type(assoc.fieldName).replace(/Ids?$/, "");
-    const [stored, existingIds, currentIds, removedIds] = [
+    const [stored, existingIds, currentIds, removedIds, addedIds] = [
       `stored${stem}Rows`,
       `existing${stem}Ids`,
       `current${stem}Ids`,
       `removed${stem}Ids`,
+      `added${stem}Ids`,
     ];
     return [
       "",
@@ -221,9 +240,10 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       `      if (${removedIds}.length > 0) {`,
       `        await tx.delete(schema.${joinConst}).where(and(eq(schema.${joinConst}.${ownerCol}, aggregate.id), inArray(schema.${joinConst}.${targetCol}, ${removedIds})));`,
       `      }`,
-      `      for (const id of ${currentIds}) {`,
-      `        const row = { ${ownerCol}: aggregate.id as string, ${targetCol}: id };`,
-      `        await tx.insert(schema.${joinConst}).values(row).onConflictDoNothing({ target: [schema.${joinConst}.${ownerCol}, schema.${joinConst}.${targetCol}] });`,
+      // Only the pairs the table does not hold: an unchanged set writes nothing.
+      `      const ${addedIds} = [...${currentIds}].filter((id) => !${existingIds}.has(id));`,
+      `      for (const __batch of ${T.batches}(${addedIds}.map((id) => ({ ${ownerCol}: aggregate.id as string, ${targetCol}: id })))) {`,
+      `        await tx.insert(schema.${joinConst}).values(__batch).onConflictDoNothing({ target: [schema.${joinConst}.${ownerCol}, schema.${joinConst}.${targetCol}] });`,
       `      }`,
     ];
   });
@@ -280,8 +300,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       ...savePreconditionGuardedWrite(agg, {
         tableName,
         indent: "      ",
-        insertValues: audited ? stampInsertCall(agg, "rootRow") : "rootRow",
-        updateSet: audited ? stampUpdateCall(agg, "rootRow") : "rootRow",
+        insertValues: audited ? stampInsertCall(agg, "rootRow", STAMP) : "rootRow",
+        updateSet: audited ? stampUpdateCall(agg, "rootRow", STAMP) : "rootRow",
         kindPred,
       }),
       ...containBlocks,
@@ -299,8 +319,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       ...baseEntries,
       { fieldName: ROW_VERSION_FIELD, expr: "expected + 1" },
     ]);
-    const insertValues = audited ? stampInsertCall(agg, insertRow) : insertRow;
-    const updateSet = audited ? stampUpdateCall(agg, updateRow) : updateRow;
+    const insertValues = audited ? stampInsertCall(agg, insertRow, STAMP) : insertRow;
+    const updateSet = audited ? stampUpdateCall(agg, updateRow, STAMP) : updateRow;
     return [
       `      const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
       `      const existingRow = await tx.select({ id: schema.${tableName}.id }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
@@ -318,8 +338,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     ];
   }
 
-  const insertValues = audited ? stampInsertCall(agg, "rootRow") : "rootRow";
-  const updateSet = audited ? stampUpdateCall(agg, "rootRow") : "rootRow";
+  const insertValues = audited ? stampInsertCall(agg, "rootRow", STAMP) : "rootRow";
+  const updateSet = audited ? stampUpdateCall(agg, "rootRow", STAMP) : "rootRow";
   const byId = `eq(schema.${tableName}.id, aggregate.id)`;
   const updatedRow = kindPred ? `and(${byId}, ${kindPred})` : byId;
   return [
@@ -368,33 +388,33 @@ export function saveMethod(
   // and still get a guarded write (the tx body falls back to
   // `aggregate.version`).  A non-versioned aggregate's signature is
   // byte-identical to before.
-  const saveSig =
-    rowVersionGuarded(agg) || hasSavePreconditions(agg)
-      ? `  async save(aggregate: ${agg.name}${hasSavePreconditions(agg) ? expectedParam(agg) : ", expectedVersion?: number"}): Promise<void> {`
-      : `  async save(aggregate: ${agg.name}): Promise<void> {`;
-  // Transactional outbox (docs/channels.md):
-  // the pending events are drained BEFORE the write transaction opens so the
-  // dispatcher can record the DURABLE ones on the very `tx` handle the
-  // aggregate rows are written with — the outbox row then commits (or rolls
-  // back) atomically with the state change, closing the crash window between
-  // "aggregate saved" and "event owed".  `recordDurable` hands back the events
-  // that still need in-process delivery after commit; a dispatcher without the
-  // hook (no durable channel wired) returns every event, so the ephemeral
-  // at-most-once path is unchanged.
-  const drainLines = [
-    `    const pendingEvents = aggregate.pullEvents();`,
-    `    let dispatchAfterCommit = pendingEvents;`,
-  ];
-  const recordLine = [
-    ...(crossOrg ? [crossOrgSaveCheck("      ", "tx")] : []),
-    `      dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)")}) ?? pendingEvents;`,
-  ];
+  const saveSig = saveOpening(
+    agg,
+    ctx,
+    hasSavePreconditions(agg)
+      ? expectedParam(agg)
+      : rowVersionGuarded(agg)
+        ? ", expectedVersion?: number"
+        : "",
+  );
+  // Transactional outbox (docs/channels.md): the pending events are drained before
+  // the transaction opens and raised at its end, on its `work`.  The durable ones are
+  // recorded with the row, so they commit or roll back together; the others go out
+  // once the outermost transaction has committed.
+  const drainLines = [`    const pendingEvents = aggregate.pullEvents();`];
+  const raise = `      ${raiseLine(agg, rowTenantOf(agg), "pendingEvents", "aggregate.id as string")}`;
   const versioned = rowVersionGuarded(agg);
   // `observe` (src/ir/plan/observers.ts): the row as stored before the write
   // is loaded first (null for a new row), the observers run after the write
   // and before the outbox record, and what they emit joins the pending events.
   const observe = saveObserveLines(agg);
-  body.push(...observe.inTx);
+  const then = [
+    ...observe.inTx,
+    ...(crossOrg
+      ? [`      await work.run(async (tx) => {`, crossOrgSaveCheck("        ", "tx"), `      });`]
+      : []),
+    raise,
+  ];
   return lines(
     saveSig,
     ...attach,
@@ -406,60 +426,40 @@ export function saveMethod(
       ? [
           `    ${renderHonoStoreLogCall("txBegin", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
           `    try {`,
-          `      await this.db.transaction(async (tx) => {`,
-          ...body.map((l) => `  ${l}`),
-          ...recordLine.map((l) => `  ${l}`),
-          `      });`,
+          ...inWork(DB, "      ", "", deeper(body, 4), deeper(then, 2)),
           `      ${renderHonoStoreLogCall("txCommit", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
           `    } catch (txErr) {`,
           `      ${renderHonoStoreLogCall("txRollback", `aggregate: "${agg.name}", id: aggregate.id as string, error: txErr instanceof Error ? txErr.message : String(txErr)`)}`,
           `      throw txErr;`,
           `    }`,
         ]
-      : [`    await this.db.transaction(async (tx) => {`, ...body, ...recordLine, `    });`],
+      : inWork(DB, "    ", "", deeper(body, 2), then),
     versioned && applySavedVersion("    "),
     rowSaved("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
-    "",
-    `    for (const event of dispatchAfterCommit) {`,
-    // Read the event's OWN `type` discriminator.  This was
-    // `(event as object).constructor.name`, on the stated premise that it
-    // "is the emitted DomainEvent subclass name".  It is not: `events.ts`
-    // emits every event as an INTERFACE carrying a literal `type`
-    // (`interface CrateReady { readonly type: "CrateReady"; … }`) and the
-    // aggregates raise plain object literals — so `constructor.name` was
-    // `"Object"` for EVERY event on EVERY node repository.  The dispatcher
-    // switched correctly on `event.type` the whole time; only the log line
-    // beside it lied.  No compile tier can catch this: the wrong value is
-    // still a string.  It surfaced the first time a workflow subscriber was
-    // driven at runtime.
-    //
-    // The cast survives for the corner case the old comment did get right:
-    // an aggregate declaring no events makes `pullEvents()` return
-    // `never[]`, so the loop variable is `never`.  Field name is
-    // `event_type` (not `event`) so it doesn't collide with the envelope's
-    // `event` key.
-    `      ${renderHonoStoreLogCall("eventDispatched", `event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string`)}`,
-    `      await ${dispatchSavedEvent(agg, crossOrg)};`,
-    `    }`,
     `  }`,
   );
 }
 
-/** The transaction a single-row `save()` (document, embedded) writes in: the
- *  row and the outbox record of its events commit or roll back together, and
- *  `dispatchAfterCommit` holds what is still owed in process afterwards. */
+/** `body` with each line `by` spaces further in; a line of the list may hold several. */
+const deeper = (body: readonly (string | false | null | undefined)[], by: number): string[] =>
+  body
+    .filter((l): l is string => typeof l === "string")
+    .flatMap((l) => l.split("\n"))
+    .map((l) => (l.trim() === "" ? "" : " ".repeat(by) + l));
+
+/** The transaction a single-row `save()` (document, embedded) writes in: the row and
+ *  its events are stored together, and the events that are not durable go out once it
+ *  has committed. */
 export function saveTransaction(
   agg: EnrichedAggregateIR,
   inTx: readonly (string | false | null | undefined)[],
 ): (string | false | null | undefined)[] {
   return [
     `    const pendingEvents = aggregate.pullEvents();`,
-    `    let dispatchAfterCommit = pendingEvents;`,
-    `    await this.db.transaction(async (tx) => {`,
-    ...inTx,
-    `      dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)")}) ?? pendingEvents;`,
-    `    });`,
+    ...inWork(DB, "    ", "", deeper(inTx, 2), [
+      `      ${raiseLine(agg, rowTenantOf(agg), "pendingEvents", "aggregate.id as string")}`,
+    ]),
   ];
 }
 
@@ -470,23 +470,9 @@ function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: s
   const onCreate = observesAt(agg, "create");
   const onUpdate = observesAt(agg, "update");
   if (!onCreate && !onUpdate) return { before: [], inTx: [] };
-  const principal = `${T.requestContext}()?.currentUser as ${TT.User}`;
-  const create = observerStep(
-    agg,
-    "create",
-    "aggregate",
-    PERSISTED_NAME,
-    principal,
-    "pendingEvents",
-  );
-  const update = observerStep(
-    agg,
-    "update",
-    "aggregate",
-    PERSISTED_NAME,
-    principal,
-    "pendingEvents",
-  );
+  const principal = `${T.userOf}(this.work.caller)`;
+  const create = observerStep(agg, "create", "aggregate", PERSISTED_NAME, principal);
+  const update = observerStep(agg, "update", "aggregate", PERSISTED_NAME, principal);
   const call =
     onCreate && onUpdate
       ? [`      if (persisted === null) ${create}`, `      else ${update}`]
@@ -495,7 +481,15 @@ function saveObserveLines(agg: EnrichedAggregateIR): { before: string[]; inTx: s
         : [`      if (persisted !== null) ${update}`];
   return {
     before: [`    const persisted = await this.findById(aggregate.id);`],
-    inTx: [...call, `      pendingEvents.push(...aggregate.pullEvents());`],
+    inTx: [
+      ...(appendsMayRaise(agg)
+        ? [
+            `      ${raiseLine(agg, rowTenantOf(agg), "pendingEvents.splice(0)", "aggregate.id as string")}`,
+          ]
+        : []),
+      ...call,
+      `      pendingEvents.push(...aggregate.pullEvents());`,
+    ],
   };
 }
 
@@ -527,7 +521,12 @@ function rootEntries(
   ];
 }
 
-function rootProjection(agg: EnrichedAggregateIR, varExpr: string, ctx: BoundedContextIR): string {
+/** The row an INSERT of `varExpr` writes. */
+export function rootProjection(
+  agg: EnrichedAggregateIR,
+  varExpr: string,
+  ctx: BoundedContextIR,
+): string {
   return projectionObject(varExpr, rootEntries(agg, varExpr, ctx));
 }
 
@@ -587,13 +586,12 @@ function projectValueEntries(
   if (t.kind === "primitive") {
     if (t.name === "decimal") {
       // An optional decimal is `number | null` on the domain object —
-      // `String(null)` would persist the literal string "null".
+      // guarded, like the optional money below.
+      const write = numericEncode(TS_NUMERIC, "decimal", "repo-write", valueExpr);
       return [
         {
           fieldName,
-          expr: optional
-            ? `${valueExpr} === null ? null : String(${valueExpr})`
-            : `String(${valueExpr})`,
+          expr: optional ? `${valueExpr} === null ? null : ${write}` : write,
         },
       ];
     }
@@ -622,7 +620,7 @@ function projectValueEntries(
     const money = el.kind === "primitive" && el.name === "money";
     const dec = el.kind === "primitive" && el.name === "decimal";
     if (!money && !dec) return [{ fieldName, expr: valueExpr }];
-    const mapped = `${valueExpr}.map((__v) => ${money ? numericEncode(TS_NUMERIC, "money", "repo-write", "__v") : "String(__v)"})`;
+    const mapped = `${valueExpr}.map((__v) => ${numericEncode(TS_NUMERIC, money ? "money" : "decimal", "repo-write", "__v")})`;
     return [{ fieldName, expr: optional ? `${valueExpr} === null ? null : ${mapped}` : mapped }];
   }
   if (t.kind === "valueobject") {
@@ -691,17 +689,20 @@ function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
     const head = `${i === 0 ? "    if" : " else if"} (effect === ${JSON.stringify(op.name)}) {`;
     const stmt =
       op.effect.kind === "delete"
-        ? `      await this.db.delete(${runtime}).where(where);`
-        : `      await this.db.update(${runtime}).set({ ${Object.entries(op.effect.set)
+        ? `      await tx.delete(${runtime}).where(where);`
+        : `      await tx.update(${runtime}).set({ ${Object.entries(op.effect.set)
             .map(([col, v]) => `${camelizeSnake(col)}: ${v === null ? "null" : String(v)}`)
             .join(", ")} }).where(where);`;
     return [head, stmt, "    }"].join("\n");
   });
   return lines(
-    `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    saveOpening(agg, ctx),
     `    const effect = aggregate.pullRuntimeEffect();`,
     `    const where = ${where};`,
-    arms.join(""),
+    `    await this.work.run(async (handle) => {`,
+    `      const tx = ${T.sqlOf}<${DB}>(handle);`,
+    arms.join("").replace(/^/gm, "  "),
+    `    });`,
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `  }`,
   );

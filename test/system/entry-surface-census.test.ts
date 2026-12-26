@@ -234,7 +234,8 @@ describe("entry-surface census", () => {
     const kinds = (Object.keys(ENTRY_KINDS) as EntryKind[]).filter(
       (k) => k !== "uiHost" && !GATEWAY_KINDS.includes(k),
     );
-    // `info` is served by a live backend only; a frozen one has no such entry.
+    // `info` and the upload cleanup are a live backend's only; a frozen one has
+    // no such entry.
     // A live host serves a workflow's instance reads, a projection's reads and
     // an audited aggregate's history as explicit `route:` operations
     // (scaffolded query handlers), so those derived entries exist only on a
@@ -248,7 +249,12 @@ describe("entry-surface census", () => {
       "history",
     ];
     const servedOn = (b: MountedBackend, k: EntryKind) =>
-      k === "info" || k === "testClock" || k === "testSettle" || k === "testFailSend"
+      k === "info" ||
+      k === "uploadCleanup" ||
+      k === "testClock" ||
+      k === "testSettle" ||
+      k === "testFailSend" ||
+      k === "testMember"
         ? factsFor(b)?.frozen === false
         : !(DERIVED_ON_FROZEN.includes(k) && factsFor(b)?.frozen === false);
     const missing = BACKENDS.flatMap((b) =>

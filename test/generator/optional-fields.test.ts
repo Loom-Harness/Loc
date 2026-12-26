@@ -19,10 +19,12 @@
 import { describe, expect, it } from "vitest";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { livePages } from "../_helpers/live-pages.js";
 import { withPlurals } from "../_helpers/plurals.js";
 
 const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: string) =>
-  bindUiApis(`
+  livePages(
+    bindUiApis(`
   system OptFields {
     subdomain Core {
       context Tracking has handlers {
@@ -65,7 +67,8 @@ const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: strin
       design: ${design}
     }
   }
-`);
+`),
+  );
 
 describe.each([
   "angularMaterial",
@@ -148,7 +151,7 @@ describe.each(["shadcnSvelte", "flowbite"])("svelte optional fields — %s", (de
     // `values` is the stripped shape; the schema type still governs `submit`.
     expect(forms).toContain("export type FormValues<T>");
     expect(forms).toContain("values: FormValues<T>;");
-    expect(forms).toContain("submit(onValid: (vals: T) => Promise<void> | void)");
+    expect(forms).toContain("submit(onValid: (values: T) => Promise<void> | void)");
     // A File field is the one member that stays nullable — "nothing uploaded
     // yet" is a real state the form seeds as `null`.
     expect(forms).toContain("FileRefValue");

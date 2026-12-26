@@ -30,6 +30,7 @@ import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { barrel, contextModules, repositoryModule } from "../layout.js";
 import { openRepository } from "../open-repository.js";
+import { concreteName } from "../read-record.js";
 import { renderTsExpr, renderTsType } from "../render-expr.js";
 import { drizzleOp, drizzleScopeCallSymbol, repoTableName } from "../repository-find-predicate.js";
 import { T, TT } from "../ts-symbols.js";
@@ -65,11 +66,16 @@ export function hiddenKey(m: { name: string; call?: boolean }): string {
   return m.call ? `${m.name}()` : m.name;
 }
 
-/** The query of a projection of another context whose `from` aggregates this
+/** The member naming the concrete a row of an abstract base is. */
+export const CONCRETE = "__concrete";
+
+/** The query of a projection of another context whose `from` reads this
  *  context's rows: the statement the projection reader would run itself on one
  *  database. */
 export interface PortSourceRead {
   projection: string;
+  /** The port's method running it: `sourceMethod` unless named. */
+  method?: string;
   params: readonly { name: string; type: TypeIR }[];
   /** Statements ahead of `query`; `db` is the producer's handle. */
   setup: readonly string[];
@@ -79,6 +85,11 @@ export interface PortSourceRead {
 /** The port's method running projection `projection`'s `from` query. */
 export function sourceMethod(projection: string): string {
   return `${N.stem(projection)}Source`;
+}
+
+/** The port's method running one page of projection `projection`'s rows. */
+export function sourcePageMethod(projection: string): string {
+  return `${N.stem(projection)}SourcePage`;
 }
 
 type PortAggregate = ReadPortAggregate<EnrichedAggregateIR>;
@@ -224,6 +235,10 @@ function rowsLines(a: ReadPortRows<EnrichedAggregateIR>, e: PortEmission): strin
     const masked = a.masks.some((k) => maskCovers(k, m));
     return `${name}: ${masked ? `hidden.has(${JSON.stringify(hiddenKey(m))}) ? withheld : ${value}` : value}`;
   };
+  const members = [
+    ...a.members.map(entry),
+    ...(a.concretes ? [`${CONCRETE}: ${concreteName(agg, e.ctx, "r")}`] : []),
+  ];
   return [
     `  /** The ${agg.name} rows of \`ids\` the caller may read, by id, with the members the`,
     masks.length > 0
@@ -234,7 +249,7 @@ function rowsLines(a: ReadPortRows<EnrichedAggregateIR>, e: PortEmission): strin
     `    const found = ${gate ? `${gate} ? ${found} : []` : found};`,
     ...(masks.length > 0 ? ["    const hidden = new Set<string>();"] : []),
     ...masks.map((m) => `    if (!(${m.sees})) hidden.add(${JSON.stringify(m.key)});`),
-    `    const rows = new ${jsGlobal("Map")}(found.map((r) => [r.id as string, { ${a.members.map(entry).join(", ")} }]));`,
+    `    const rows = new ${jsGlobal("Map")}(found.map((r) => [r.id as string, { ${members.join(", ")} }]));`,
     masks.length > 0
       ? "    return { rows, hidden: hidden as ReadonlySet<string> };"
       : "    return { rows };",
@@ -246,8 +261,10 @@ function sourceLines(s: PortSourceRead, e: PortEmission): string[] {
   const text = [...s.setup, `    return await ${s.query};`];
   const usesCaller = text.some((l) => /\bcurrentUser\b/.test(l));
   return [
-    `  /** The rows projection ${s.projection} aggregates, computed in this database. */`,
-    `  async ${sourceMethod(s.projection)}(${s.params.map((p) => `${p.name}: ${paramType(p.type)}`).join(", ")}) {`,
+    s.method
+      ? `  /** The rows projection ${s.projection} reads. */`
+      : `  /** The rows projection ${s.projection} aggregates, computed in this database. */`,
+    `  async ${s.method ?? sourceMethod(s.projection)}(${s.params.map((p) => `${p.name}: ${paramType(p.type)}`).join(", ")}) {`,
     ...(usesCaller ? [`    const currentUser = ${T.requireCurrentUser}();`] : []),
     `    const db = ${handleOf(e)};`,
     ...text,

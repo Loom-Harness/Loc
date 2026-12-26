@@ -608,15 +608,18 @@ function emitSystem(
   for (const d of sys.deployables) {
     if (!platformFor(d.platform).mountsUi) continue;
     if (!d.uiName) continue;
-    // A frozen target keeps the spelling its output is locked to.
-    const framework = uiFrameworkOf(sys, d);
-    const frozen = isFrozenUi(sys, d);
+    // LiveView's spec, and a React ui's on a frozen platform, keep the
+    // spelling their output is locked to.
+    const facts = frameworkFacts(uiFrameworkOf(sys, d));
+    const frozen = facts?.frozen
+      ? facts.packFormat === "heex"
+      : platformFor(d.platform).facts.frozen;
     const uiSpec = renderUIE2EFile(
       sys,
       modulesByName,
       d,
       !frozen,
-      frameworkFacts(framework)?.dashedFiles ? kebabFile : (path) => path,
+      facts?.dashedFiles ? kebabFile : (path) => path,
     );
     if (uiSpec) {
       const slug = serviceSlug(d.name);
@@ -966,8 +969,7 @@ function renderPrometheusConfig(sys: DeclaredSystemIR): string {
     "#",
     "# A job with `authorization` scrapes a backend whose `GET /metrics` answers",
     `# only the scrape token (${RUNTIME_ENV.scrapeToken}, set on that service in`,
-    "# docker-compose.yml); this config and that service are emitted from the",
-    "# same model, so they agree.  The token here is a development value, like",
+    "# docker-compose.yml).  The token here is a development value, like",
     "# the stack's database password: a real deployment replaces it in both",
     "# places.  A job without one scrapes a backend that leaves /metrics open:",
     "# do not publish that port straight to the internet.",

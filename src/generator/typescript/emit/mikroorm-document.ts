@@ -24,7 +24,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
-import { ownHandle } from "../own-handle.js";
+import { markedWrites, saveOpening, storedRowType } from "../marked-rows.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import { renderTsType } from "../render-expr.js";
 import {
@@ -41,7 +41,7 @@ import {
   pagedReturnType,
 } from "../repository-document-builder.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
-import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
+import { implementedPorts, repoPortImportSlot } from "../repository-port-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import {
   applySavedVersion,
@@ -59,11 +59,18 @@ import {
   stampInsertCall,
   stampsOnUpdate,
 } from "./audit-stamp.js";
-import { mikroSaveDispatchLines, mikroSaveTxLines } from "./mikroorm-config.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
 import { mikroRowVersionDeleteMethod } from "./mikroorm-guarded-write.js";
 import { maskUserImport, rowRef, usesRawFragment } from "./mikroorm-shared.js";
+import {
+  mikroWorkMembers,
+  PENDING_EVENTS,
+  queryLines,
+  saveTransactionLines,
+  WORK_USER,
+  workStamp,
+} from "./mikroorm-work.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -108,7 +115,7 @@ export function renderMikroDocumentRepository(
   const capRec = documentCapabilityBody(agg, ctx, "rec");
   const capX = documentCapabilityBody(agg, ctx, "x");
   const principalBind = aggregateUsesPrincipalContextFilter(agg)
-    ? `    const currentUser = requireCurrentUser();`
+    ? `    const currentUser = ${WORK_USER};`
     : null;
 
   // Finds evaluate in-memory over the rehydrated read model (the read already
@@ -130,7 +137,8 @@ export function renderMikroDocumentRepository(
     const pred = findPredicate(agg, f, ctx);
     const isArray = f.returnType.kind === "array";
     const isOptional = f.returnType.kind === "optional";
-    const ret = isArray ? `${agg.name}[]` : isOptional ? `${agg.name} | null` : agg.name;
+    const stored = storedRowType(agg, ctx);
+    const ret = isArray ? `${stored}[]` : isOptional ? `${stored} | null` : stored;
     // Per-find capability predicate: the aggregate-wide `capX` above cannot see
     // THIS find's `ignoring <Cap>` / `ignoring *`, so reusing it here silently
     // re-applied a bypassed capability filter — the MikroORM twin of the
@@ -156,10 +164,9 @@ export function renderMikroDocumentRepository(
     const needsPrincipalBind = principalBind !== null && !findUsesCurrentUser(f);
     const loadLines = [
       ...(needsPrincipalBind ? [principalBind] : []),
-      `    const em = this.em.fork({ keepTransactionContext: true });`,
       // orderBy id — the document carrier's whole-table read is heap-ordered
       // without it, and an `update` moves the row.  See the drizzle/java note.
-      `    const rows = await em.find(${row}, {}, { orderBy: { id: "ASC" } });`,
+      `    const rows = await this.#query((em) => em.find(${row}, {}, { orderBy: { id: "ASC" } }));`,
       `    const all = rows.map((r) => ${fromDocOf("r")});`,
     ];
     // `find … paged` — no queryable columns on a document blob, so the page is
@@ -173,7 +180,7 @@ export function renderMikroDocumentRepository(
       );
       const L = inMemoryPagedLocals(f.params);
       return lines(
-        `  async ${f.name}(${pagedAll}): Promise<${pagedReturnType(agg.name)}> {`,
+        `  async ${f.name}(${pagedAll}): Promise<${pagedReturnType(storedRowType(agg, ctx))}> {`,
         ...loadLines,
         `    const ${L.matched} = ${pred ? `${allExpr}.filter(${pred})` : allExpr};`,
         ...inMemoryPagedTailLines(agg, L, f),
@@ -193,11 +200,15 @@ export function renderMikroDocumentRepository(
   // Criterion reads (`Repo.all(C(…))` / `Repo.find(C(…))`) call
   // `run<Retrieval>` whatever the saving shape — the same in-app runner the
   // drizzle document repository emits, over this adapter's id-ordered load.
-  const runMethods = documentRunMethods(agg, ctx, ({ all, rows, em }) => [
-    `    const ${em} = this.em.fork({ keepTransactionContext: true });`,
-    `    const ${rows} = await ${em}.find(${row}, {}, { orderBy: { id: "ASC" } });`,
-    `    const ${all} = ${rows}.map((r) => ${fromDocOf("r")});`,
-  ]);
+  const runMethods = documentRunMethods(
+    agg,
+    ctx,
+    ({ all, rows }) => [
+      `    const ${rows} = await this.#query((em) => em.find(${row}, {}, { orderBy: { id: "ASC" } }));`,
+      `    const ${all} = ${rows}.map((r) => ${fromDocOf("r")});`,
+    ],
+    WORK_USER,
+  );
 
   const docAudited = aggregateIsAudited(agg);
   const deleteMethod = !emitsDelete
@@ -206,7 +217,7 @@ export function renderMikroDocumentRepository(
       ? lines(...mikroRowVersionDeleteMethod(agg, { idType: idVar, row, cleanup: [] }))
       : lines(
           `  async delete(id: ${idVar}): Promise<void> {`,
-          `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string });`,
+          ...queryLines([`    await em.nativeDelete(${row}, { id: id as string });`]),
           `  }`,
         );
 
@@ -228,8 +239,10 @@ export function renderMikroDocumentRepository(
   // failed while drizzle passed.
   // Property SHORTHAND when unaudited (`data`, not `data: data`) so an
   // aggregate with no lifecycle stamps emits byte-identically to before.
-  const docData = docAudited ? `data: ${stampInsertCall(agg, "data")}` : "data";
-  const updateData = stampsOnUpdate(agg) ? `data: ${stampDocumentUpdateData(agg, "data")}` : "data";
+  const docData = docAudited ? `data: ${stampInsertCall(agg, "data", workStamp())}` : "data";
+  const updateData = stampsOnUpdate(agg)
+    ? `data: ${stampDocumentUpdateData(agg, "data", workStamp())}`
+    : "data";
   const saveLines = versioned
     ? [
         `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
@@ -254,67 +267,61 @@ export function renderMikroDocumentRepository(
       ];
 
   const body = lines(
-    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
-    `  private readonly em: ${TT.EntityManager};`,
-    `  private readonly events: ${TT.DomainEventDispatcher};`,
-    `  constructor(`,
-    `    em: ${TT.EntityManager},`,
-    `    events: ${TT.DomainEventDispatcher},`,
-    `  ) {`,
-    `    this.em = ${ownHandle(database, "em")};`,
-    `    this.events = events;`,
+    `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
+    ...mikroWorkMembers(database),
+    "",
+    `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
+    ...queryLines([
+      `    const row = await em.findOne(${row}, { id: id as string });`,
+      `    requestLog().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: !!row });`,
+      `    if (row === null) return null;`,
+      ...(capRec
+        ? [
+            ...(principalBind ? [principalBind] : []),
+            `    const rec = ${fromDocOf("row")};`,
+            `    if (!(${capRec})) return null;`,
+            `    return rec;`,
+          ]
+        : [`    return ${fromDocOf("row")};`]),
+    ]),
     `  }`,
     "",
-    `  async findById(id: ${idVar}): Promise<${agg.name} | null> {`,
-    `    const em = this.em.fork({ keepTransactionContext: true });`,
-    `    const row = await em.findOne(${row}, { id: id as string });`,
-    `    requestLog().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: !!row });`,
-    `    if (row === null) return null;`,
-    ...(capRec
-      ? [
-          ...(principalBind ? [principalBind] : []),
-          `    const rec = ${fromDocOf("row")};`,
-          `    if (!(${capRec})) return null;`,
-          `    return rec;`,
-        ]
-      : [`    return ${fromDocOf("row")};`]),
-    `  }`,
+    ...mikroBlobGetByIdLines(agg, ctx, idVar),
     "",
-    ...mikroBlobGetByIdLines(agg, idVar),
-    "",
-    `  async findManyByIds(ids: ${idVar}[]): Promise<${agg.name}[]> {`,
+    `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     ...(principalBind && capX ? [principalBind] : []),
-    `    const em = this.em.fork({ keepTransactionContext: true });`,
-    `    const rows = await em.find(${row}, { id: { $in: ids as string[] } });`,
-    `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
+    ...queryLines([
+      `    const rows = await em.find(${row}, { id: { $in: ids as string[] } });`,
+      `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
+    ]),
     `  }`,
     "",
     // The unbounded list read: every row, capability-filtered like the by-id reads.
-    `  async findAll(): Promise<${agg.name}[]> {`,
+    `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     ...(principalBind && capX ? [principalBind] : []),
-    `    const em = this.em.fork({ keepTransactionContext: true });`,
-    `    const rows = await em.find(${row}, {}, { orderBy: { id: "ASC" } });`,
-    `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
+    ...queryLines([
+      `    const rows = await em.find(${row}, {}, { orderBy: { id: "ASC" } });`,
+      `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
+    ]),
     `  }`,
     "",
-    versioned
-      ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
-      : `  async save(aggregate: ${agg.name}): Promise<void> {`,
+    saveOpening(agg, ctx, versioned ? ", expectedVersion?: number" : ""),
     ...attach,
     versioned && savedVersionDecl("    "),
-    ...mikroSaveTxLines(agg, [
+    PENDING_EVENTS,
+    ...saveTransactionLines(agg, [
       `    const data = ${N.stem(agg.name)}ToDoc(aggregate);`,
       ...saveLines,
     ]),
     versioned && applySavedVersion("    "),
     rowSaved("    "),
     `    requestLog().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
-    "",
-    ...mikroSaveDispatchLines(agg),
     `  }`,
     deleteMethod ? "" : null,
     deleteMethod || null,
+    "",
+    markedWrites(agg, ctx),
     ...findMethods.flatMap((m) => ["", m]),
     ...runMethods.flatMap((m) => ["", m]),
     "",
@@ -328,7 +335,7 @@ export function renderMikroDocumentRepository(
     // the crash-shaped failure of the one feature whose quiet failure is a leak.
     // Invisible until `field-mask` got its first runtime caller (#2468).
     // Mask-free aggregates emit nothing here and stay byte-identical.
-    ...(aggregateWireMasked(agg) ? ["", toWireMaskedMethod(agg, ctx.payloads)] : []),
+    ...(aggregateWireMasked(agg) ? ["", toWireMaskedMethod(agg, ctx)] : []),
     `}`,
     "",
     // Document (de)serialisers — module-level so they recurse into contained
@@ -379,7 +386,6 @@ export function renderMikroDocumentRepository(
       voImportLine,
       `import * as Ids from "${barrel("ids")}";`,
       tsImportSlot(NODE_MODULES.errors, { order: ["AggregateNotFoundError", "ConcurrencyError"] }),
-      `import type { DomainEventDispatcher } from "${barrel("events")}";`,
       docAudited && stampImportLine(agg, { update: stampsOnUpdate(agg) }),
       `import { requestLog } from "${obsModule("als")}";`,
       "",

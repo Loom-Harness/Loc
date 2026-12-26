@@ -60,7 +60,7 @@ export function javaHandlerAnnouncer(
           op.subject,
           op.announce,
           (i) => [
-            `${i}CatalogLog.event(${javaLogEvent(op.event)}, ${fields});`,
+            `${i}StructuredLog.event(${javaLogEvent(op.event)}, ${fields});`,
             `${i}${HTTP_METRICS_FIELD}.recordDomainOperation(${aggregate}, ${JSON.stringify(op.op)});`,
           ],
           indent,
@@ -70,7 +70,7 @@ export function javaHandlerAnnouncer(
         const w = auditedHandlerWrite(st, ctx);
         if (!w) return undefined;
         const subject = scope.local(w.subject);
-        const before = `__auditBefore${seq++}`;
+        const before = `__auditBefore__${seq++}`;
         const operationId =
           w.kind === "create"
             ? opCreate(w.aggregate)
@@ -92,7 +92,7 @@ export function javaHandlerAnnouncer(
           `${i}    RequestContext.correlationId(),`,
           `${i}    RequestContext.scopeId(),`,
           `${i}    RequestContext.parentId()));`,
-          `${i}CatalogLog.event(${javaLogEvent("auditRecorded")}, "action", ${JSON.stringify(w.action)}, "target", ${JSON.stringify(w.aggregate)}, "actor", RequestContext.actorId());`,
+          `${i}StructuredLog.event(${javaLogEvent("auditRecorded")}, "action", ${JSON.stringify(w.action)}, "target", ${JSON.stringify(w.aggregate)}, "actor", RequestContext.actorId());`,
         ];
         const snapshot = scope.snapshot(w.aggregate, subject);
         if (w.kind === "destroy") {

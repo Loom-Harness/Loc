@@ -25,6 +25,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
   "loom.api-status-unknown":
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
+  "loom.deployable-port-range": "02-systems-and-topology.md#deployable",
   "loom.deployable-origin": "14-apis-storage-resources-channels.md#redirects-and-origins",
   "loom.api-from-removed": "14-apis-storage-resources-channels.md#api",
 
@@ -80,4 +81,5 @@ export const anchors: Readonly<Record<string, string>> = {
     "14-apis-storage-resources-channels.md#serves-and-the-openapi-document",
   "loom.serves-route-duplicate":
     "14-apis-storage-resources-channels.md#serves-and-the-openapi-document",
+  "loom.storage-files-shared": "../resources.md#how-long-an-unused-upload-is-kept",
 };

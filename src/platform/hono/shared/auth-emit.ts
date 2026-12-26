@@ -37,7 +37,7 @@ import {
   orgAdmission,
 } from "../../../ir/plan/org-admission.js";
 import {
-  copiesHomeOrg,
+  copiesHomeTenant,
   copiesOperatingTenant,
   principalCopy,
 } from "../../../ir/plan/principal-copy.js";
@@ -166,7 +166,7 @@ export function emitAuthFiles(
       {
         list: servicePrincipals(sys),
         used: usesWithUser(sys),
-        keepsHome: copiesHomeOrg(principalCopy(sys)),
+        keepsHome: copiesHomeTenant(principalCopy(sys)),
         entersTenants: copiesOperatingTenant(principalCopy(sys)),
       },
       systemHasCrossOrgEmits(sys),
@@ -407,10 +407,9 @@ function hasClaimShape(value: unknown, kind: ClaimKind, optional: boolean): bool
     ? ` *  PREVIEW-ONLY under this system's \`auth { oidc }\` block: \`bootApp\` registers
  *  the OIDC verifier and calls this only under \`verifier: "dev-stub"\`, which
  *  \`index.ts\` never passes, so a running server ignores \`${RUNTIME_HEADERS.devClaims}\`.
- *  The Loom playground preview passes it, because no identity provider is
- *  reachable from its browser worker.  Locally,
+ *  It is for a host that reaches no identity provider.  Locally,
  *  sign in through the compose stack's bundled dev IdP.`
-    : ` *  Dev-only: the Loom playground (or curl) can override the claims by sending a
+    : ` *  Dev-only: a client can override the claims by sending a
  *  base64-encoded JSON object in \`${RUNTIME_HEADERS.devClaims}\`; absent the header the
  *  built-in identity is used, and a header that is present but does not decode
  *  to a JSON object is refused with 400.
@@ -708,7 +707,7 @@ function renderMiddleware(
   // by the operating-scope switch gate.
   // A header or path source names the tenant and has no home tenant.
   const named = plan.named;
-  const homeOrgExpr = !named && tenantClaim ? `String(claims.${tenantClaim} ?? "")` : `""`;
+  const homeTenantExpr = !named && tenantClaim ? `String(claims.${tenantClaim} ?? "")` : `""`;
   // A link-only route names its tenant in the query when no header did.
   const links = tenantContext ? linkPaths : [];
   const requestedHeader = `c.req.header(${JSON.stringify(
@@ -756,13 +755,13 @@ function linkTenant(c: Context): string | undefined {
   // own read scope), so it is bound to the ambient frame first.
   const buildUser = tenantContext
     ? [
-        `const homeOrg = ${homeOrgExpr};`,
+        `const homeTenant = ${homeTenantExpr};`,
         `  const requestedTenantContext = ${requestedExpr};`,
-        `  const homeUser: User = { ${claimsSpread}, operatingTenant: homeOrg };`,
+        `  const homeUser: User = { ${claimsSpread}, operatingTenant: homeTenant };`,
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
-        `  const operatingTenant = await tenantContextFor(homeOrg, requestedTenantContext${admitsMember ? `, String(claims.${idField ?? "id"}), homeUser` : ""});`,
-        '  if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeOrg);',
+        `  const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext${admitsMember ? `, String(claims.${idField ?? "id"}), homeUser` : ""});`,
+        '  if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);',
         ...refuseClosed("operatingTenant"),
         ...(recordsAccess
           ? [
@@ -773,10 +772,10 @@ function linkTenant(c: Context): string | undefined {
               ...(admitsMember
                 ? [
                     "  let viaAccess = false;",
-                    `  if (operatingTenant !== homeOrg && !(orgRegistry !== null && (await orgRegistry.isMember(String(claims.${idField ?? "id"}), operatingTenant)))) {`,
+                    `  if (operatingTenant !== homeTenant && !(orgRegistry !== null && (await orgRegistry.isMember(String(claims.${idField ?? "id"}), operatingTenant)))) {`,
                     "    viaAccess = true;",
                   ]
-                : ["  if (operatingTenant !== homeOrg) {"]),
+                : ["  if (operatingTenant !== homeTenant) {"]),
               `    const reason = (c.req.header("${ACCESS_REASON_HEADER}") ?? "").trim();`,
               '    if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);',
               `    await recordAccess(String(claims.${idField ?? "id"}), operatingTenant, reason);`,
@@ -790,7 +789,7 @@ function linkTenant(c: Context): string | undefined {
         arrayClaimDefaults.length > 0
           ? `const user: User = { ${claimsSpread} };`
           : `const user: User = claims;`,
-        ...refuseClosed(homeOrgExpr),
+        ...refuseClosed(homeTenantExpr),
       ].join("\n");
   // Without a membership aggregate the token's role is the caller's role, and
   // its catalogue grants join the token's permissions (`effectivePermissions`).
@@ -798,7 +797,7 @@ function linkTenant(c: Context): string | undefined {
   // The same derivation for a principal built OUTSIDE a request (a context
   // integration test): no header, so the operating tenant is the home tenant.
   const buildPrincipal = tenantContext
-    ? `const user: User = { ${claimsSpread}, operatingTenant: ${homeOrgExpr} };`
+    ? `const user: User = { ${claimsSpread}, operatingTenant: ${homeTenantExpr} };`
     : arrayClaimDefaults.length > 0
       ? `const user: User = { ${claimsSpread} };`
       : `const user: User = claims;`;
@@ -903,10 +902,10 @@ export function registerOrgRegistry(registry: OrgRegistry): void {
      : "no other tenant (this deployable does not host the registry),"
 }
  *  and \`null\` (refuse) otherwise — fail-closed. */
-async function tenantContextFor(homeOrg: string, requested: string | undefined${admitsMember ? ", userId: string, principal: User" : ""}): Promise<string | null> {
-  if (requested === undefined || requested === "") return homeOrg;
-  ${named ? "" : 'if (homeOrg === "") return null;'}
-  if (requested === homeOrg) return requested;
+async function tenantContextFor(homeTenant: string, requested: string | undefined${admitsMember ? ", userId: string, principal: User" : ""}): Promise<string | null> {
+  if (requested === undefined || requested === "") return homeTenant;
+  ${named ? "" : 'if (homeTenant === "") return null;'}
+  if (requested === homeTenant) return requested;
   ${
     !admission
       ? "return null;"
@@ -920,8 +919,8 @@ async function tenantContextFor(homeOrg: string, requested: string | undefined${
 
 /** RFC 7807 403 for a refused operating-scope switch — answered before the
  *  principal is attached, so no handler runs and nothing is written. */
-function tenantContextForbidden(c: Context, requested: string, homeOrg: string) {
-  ${renderHonoStoreLogCall("tenantContextDenied", 'tenant_context: requested, reason: homeOrg === "" ? "no_principal_scope" : "outside_scope", status: 403')}
+function tenantContextForbidden(c: Context, requested: string, homeTenant: string) {
+  ${renderHonoStoreLogCall("tenantContextDenied", 'tenant_context: requested, reason: homeTenant === "" ? "no_principal_scope" : "outside_scope", status: 403')}
   return answerProblem(
     c,
     403,
@@ -1067,7 +1066,7 @@ import { randomUUID } from "node:crypto";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { matchedRoutes } from "hono/route";
-import { ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
+import { answersToThere, ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
 import { baseLogger } from "${obsModule("log")}";
 import { answerProblem } from "${NODE_MODULES.wire}";
 ${oidc ? "" : `import { MalformedDevClaimsError } from "${authModule("dev-stub")}";\n`}import { principalCopy } from "${authModule("principal-copy")}";
@@ -1086,20 +1085,12 @@ export function routeKey(method: string, path: string): string {
 
 ${tenantContextSeam}${closedOrgless === undefined ? "" : renderClosedOrgSeam(closedOrgless)}
 ${grants ? renderRoleGrantsSeam(grants, shared) : ""}
-/** Hono middleware that decodes the request's JWT into a User, attaches it
- *  to the ambient RequestContext (the one source of truth, readable by
- *  non-HTTP code via \`requireCurrentUser()\`), and also stashes it on the
- *  Hono request scope under "currentUser" for HTTP-layer reads.  Bypass
- *  list matches the .NET side — framework endpoints stay anonymous so
- *  smoke tests + the OpenAPI cross-check don't need tokens. */
-/** RFC 7807 for a request that carried no valid credentials — the same envelope
- *  every other error on this API sends, rather than
- *  \`{"error":"unauthorized"}\` — a shape appearing nowhere else.
- *
- *  \`WWW-Authenticate\` is not decoration: RFC 9110 §15.5.2 makes it a MUST on
- *  every 401 ("at least one challenge applicable to the target resource"), and
- *  it is what tells a client HOW to authenticate rather than merely that it
- *  failed.  The challenge is the RFC 6750 §3 bearer form. */
+/** Decodes the request's JWT into a User and binds it twice: to the ambient
+ *  RequestContext, read by \`requireCurrentUser()\`, and to the request scope as
+ *  "currentUser".  Framework endpoints stay anonymous, so that a health check or
+ *  a client reading the OpenAPI document needs no token. */
+/** The 401 problem body.  \`WWW-Authenticate\` is required on every 401 (RFC 9110
+ *  §15.5.2): it tells the client how to authenticate. */
 function unauthorized(c: Context) {
   const detail = \`no valid credentials for \${c.req.method} \${c.req.path}\`;
   return answerProblem(
@@ -1155,8 +1146,7 @@ ${oidc ? `    if (err instanceof ${T.ProviderUnavailable}) return err.answer(c);
 });
 ${membership ? membershipMiddleware : ""}
 /** The verified principal for the current request, read from the ambient
- *  RequestContext — the analogue of .NET's ICurrentUserAccessor.User.
- *  Throws when no principal is bound, so anonymous / bypassed paths must
+ *  RequestContext.  Throws when no principal is bound, so anonymous / bypassed paths must
  *  not call it. */
 export function requireCurrentUser(): User {
   const user = requestContext()?.currentUser;
@@ -1504,7 +1494,7 @@ function renderSystemPrincipal(
     `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${tenantContext ? ", operatingTenant: target" : ""} };`,
     ...(principals.keepsHome
       ? [
-          `    ${copyFn("keepHomeOrg")}(next, ${copyFn("homeOrgOf")}(user as unknown as Record<string, unknown>));`,
+          `    ${copyFn("keepHomeTenant")}(next, ${copyFn("homeTenantOf")}(user as unknown as Record<string, unknown>));`,
         ]
       : []),
     ...(idField
@@ -1533,8 +1523,8 @@ function renderSystemPrincipal(
     "  sendingOrg.set(next, before?.tenant ?? null);",
     "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
     principals.entersTenants
-      ? "  return requestContextStore.run({ ...ctx, currentUser: next, actorId: next.isSystem ? (next.causedBy ?? null) : ctx.actorId }, () => fn(next));"
-      : "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
+      ? "  return requestContextStore.run({ ...ctx, currentUser: next, answersTo: answersToThere(ctx, next), actorId: next.isSystem ? (next.causedBy ?? null) : ctx.actorId }, () => fn(next));"
+      : "  return requestContextStore.run({ ...ctx, currentUser: next, answersTo: answersToThere(ctx, next) }, () => fn(next));",
     "}",
     ...renderRunAsPrincipal(
       user,
@@ -1588,7 +1578,7 @@ function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean):
     closable,
     crossTenant: systemHasCrossOrgEmits(sys),
     principals: usesWithUser(sys) || servicePrincipals(sys).length > 0,
-    keepsHome: copiesHomeOrg(principalCopy(sys)),
+    keepsHome: copiesHomeTenant(principalCopy(sys)),
     entersTenants: copiesOperatingTenant(principalCopy(sys)),
     registry: plan.registry !== undefined,
     causeMembers: ([PRINCIPAL_ROLE, "permissions"] as const).filter(named),
@@ -1798,8 +1788,8 @@ function aboutTheToken(err: unknown): boolean {
 // document, then cache a remote JWK set (jose refreshes + caches keys).
 // Only a SUCCESSFUL discovery is cached: a failed fetch resets the slot so
 // the next request retries — caching the rejected promise would poison
-// every later verify with a permanent 401 (e.g. one request racing the
-// IdP's boot/realm import; caught live by the parity 403 test).
+// every later verify with a permanent 401, for example when the first
+// request arrives before the identity provider has started.
 let jwksPromise: Promise<JWTVerifyGetKey> | null = null;
 async function getJwks(): Promise<JWTVerifyGetKey> {
   if (!jwksPromise) {
@@ -1821,17 +1811,10 @@ async function getJwks(): Promise<JWTVerifyGetKey> {
   return jwksPromise;
 }
 
-/** The token from the \`Authorization: Bearer\` header, or the HttpOnly
- *  \`session\` cookie /auth/callback issues (the browser flow).  Null when
- *  neither is present.
- *
- *  The cookie arm is not a convenience: the browser NEVER sees the raw token
- *  (it is HttpOnly), so a same-origin fetch and — crucially — the realtime SSE
- *  stream can only present the cookie.  \`EventSource\` cannot set a header by
- *  construction, so a header-only verifier 401s every generated SPA's realtime
- *  connection.  The other four backends already read this cookie; the rule is
- *  stated once in the shared realtime plan (RULE 2,
- *  src/ir/util/realtime-rooms.ts). */
+/** The token from the \`Authorization: Bearer\` header, or from the HttpOnly
+ *  \`session\` cookie /auth/callback issues; null when neither is present.  A
+ *  browser never sees the raw token, and \`EventSource\` cannot set a header, so
+ *  its requests carry only the cookie. */
 function bearer(req: Request): string | null {
   const header = req.headers.get("authorization") ?? req.headers.get("Authorization");
   const match = header ? /^Bearer\\s+(.+)$/i.exec(header) : null;
@@ -2021,7 +2004,7 @@ const REDIRECT_URI = process.env.OIDC_REDIRECT_URI ?? "http://localhost:3000${AU
 const POST_LOGIN = process.env.OIDC_POST_LOGIN_REDIRECT ?? "/";
 // Where a sign-in may return to: a same-origin relative path (never
 // \`//host\`), or an absolute URL whose origin is exactly one of
-// ${RETURN_ORIGINS_ENV} (src/util/return-to.ts).  Anything else returns to
+// ${RETURN_ORIGINS_ENV}.  Anything else returns to
 // POST_LOGIN.
 const RETURN_TO_PATH = new RegExp(${JSON.stringify(RETURN_TO_PATH_PATTERN)});
 const RETURN_TO_URL = new RegExp(${JSON.stringify(RETURN_TO_URL_PATTERN)});
@@ -2397,7 +2380,7 @@ function snakeToCamel(name: string): string {
  *  runs a `with currentUser = …` frame. */
 interface PrincipalsSeam {
   /** The caller's copy names their home tenant, so a frame that works in
-   *  another one keeps it (`copiesHomeOrg`). */
+   *  another one keeps it (`copiesHomeTenant`). */
   readonly keepsHome: boolean;
   /** The system has tenants, so a frame that enters one decides whether its
    *  cause goes with it (`CAUSE_WORKED_IN`). */
@@ -2477,7 +2460,7 @@ function renderRunAsPrincipal(
     ...(principals.keepsHome
       ? [
           "    // The frame works in the event's tenant; the person's own is on their copy.",
-          `    if (origin?.cause != null) ${copyFn("keepHomeOrg")}(next, origin.cause.homeOrg);`,
+          `    if (origin?.cause != null) ${copyFn("keepHomeTenant")}(next, origin.cause.homeTenant);`,
         ]
       : []),
     ...(recheck
@@ -2518,7 +2501,9 @@ function renderRunAsPrincipal(
     '    spanId: "",',
     "    log: baseLogger,",
     "  };",
-    "  return requestContextStore.run({ ...frame, currentUser: next, actorId: id }, () => fn(next));",
+    "  // A refusal in the block is answered to the caller, not to the principal it runs as.",
+    "  const answersTo = ctx?.answersTo ?? [ctx?.currentUser];",
+    "  return requestContextStore.run({ ...frame, currentUser: next, answersTo, actorId: id }, () => fn(next));",
     "}",
     ...(recheck ? renderCauseRecheck(user, registry) : []),
   ];
@@ -2547,7 +2532,7 @@ function renderCauseRecheck(
     "async function causeAdmittedByRule(origin: EventOrigin, handle?: unknown): Promise<Record<string, unknown>> {",
     "  const org = String(origin.tenant);",
     "  const copy = origin.cause ?? null;",
-    '  const homeOrg = copy === null || copy.homeOrg == null ? "" : String(copy.homeOrg);',
+    '  const homeTenant = copy === null || copy.homeTenant == null ? "" : String(copy.homeTenant);',
     "  const refuse = (): never => {",
     "    (requestContext()?.log ?? baseLogger).warn(",
     '      { event: "cause-not-admitted", org, causedBy: origin.causedBy ?? null },',
@@ -2557,18 +2542,18 @@ function renderCauseRecheck(
     "  };",
     ...(registry
       ? [
-          "  if (copy === null || orgRegistry === null || homeOrg === org) return refuse();",
+          "  if (copy === null || orgRegistry === null || homeTenant === org) return refuse();",
           "  const home: User = { ...systemPrincipalFor(null), isSystem: false, causeCopy: null };",
           ...slot(idField, "copy.id"),
-          ...slot(registry.tenantClaim, "homeOrg"),
+          ...slot(registry.tenantClaim, "homeTenant"),
           ...slot(PRINCIPAL_ROLE, "copy.role ?? null"),
           ...slot("permissions", "Array.isArray(copy.permissions) ? [...copy.permissions] : []"),
-          "  (home as { operatingTenant?: string }).operatingTenant = homeOrg;",
+          "  (home as { operatingTenant?: string }).operatingTenant = homeTenant;",
           "  const frame = requestContext();",
           "  const registryRead = orgRegistry;",
           "  const admitted = frame",
           "    ? await requestContextStore.run({ ...frame, currentUser: home }, () => registryRead.canRead(org, handle))",
-          "    : await runAsEventOrigin({ tenant: homeOrg, causedBy: null }, () => {",
+          "    : await runAsEventOrigin({ tenant: homeTenant, causedBy: null }, () => {",
           "        const f = requestContext();",
           "        return f ? requestContextStore.run({ ...f, currentUser: home }, () => registryRead.canRead(org, handle)) : Promise.resolve(false);",
           "      });",

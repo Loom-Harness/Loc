@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "#7712: the synthesised repository is named by the shared repositoryName (plural, else <Agg>Repository); output is unchanged for declared plurals (frozen-output lock). Supersedes the ReadRepo rename entry for these two files.",
-  "reviewUntil": "2027-01-21",
-  "hash": "2d19a5aef1adf54a63bc00e2b18ae85d543941c141b9c9e4e6121c5371a76e99"
+  "why": "An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
+  "reviewUntil": "2027-01-24",
+  "hash": "82a2f20119a78093cf6f8bf8f8e3a38d4321a3ffa5a75bd3fc51534f9db3484d"
 }

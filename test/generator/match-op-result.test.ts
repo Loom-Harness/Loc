@@ -71,7 +71,7 @@ function expectBlock(src: string, lines: string[]): void {
 describe("matched op result — node", () => {
   it("the command handler saves in the success-only `else`", async () => {
     const src = await fileOf("node", "d/a/routes.ts");
-    expectBlock(src, ["default: {", "await accounts.save(a);", "break;", "}"]);
+    expectBlock(src, ["default: {", "await accounts.save(changedA);", "break;", "}"]);
   });
 });
 
@@ -90,9 +90,9 @@ describe("matched op result — java", () => {
     expectBlock(src, ["var r = a.withdraw(amt);", "switch (r) {"]);
     expectBlock(src, [
       "case intOrInsufficient_Insufficient e -> {",
-      "accountsRepository.discard(a);",
+      "accountRepository.discard(a);",
     ]);
-    expectBlock(src, ["default -> {", "accountsRepository.save(a);"]);
+    expectBlock(src, ["default -> {", "accountRepository.save(a);"]);
     expect(src).toContain("import com.loom.d.ledger.domain.intOrInsufficient_Insufficient;");
   });
 });

@@ -13,6 +13,12 @@
 //
 //   gate         an `exists` gate reads on the transaction    → the wrapped `db`
 //   databases    a second database's rows are still its own   → its handle
+//   pool         more requests at once than the pool has connections, each saving
+//                in the second database what it checks in the first, all answer
+//                                 → `databaseHandle` is the request's transaction
+//   counted      a `rateLimited` count is taken before the transaction opens:
+//                a 500 keeps it, and more requests at once than the pool holds
+//                all pass                                     → `countsFirst`
 //
 //   DATABASE_URL=… node keyed-isolation.mjs      (from test/behavioral)
 //
@@ -64,8 +70,8 @@ async function freshDatabase(url, name) {
 
 /** Generate `source` for `persistence`, boot its deployable on an empty
  *  database (and an empty one for each variable in `extra`) and run `body`
- *  with a client for it. */
-async function booted(databaseUrl, persistence, source, { dir, name, extra = [] }, body) {
+ *  with a client for it, signed in with `claims`. */
+async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims, pool }, body) {
   const results = [];
   const check = (label, ok, detail) => results.push({ name: `${persistence}: ${label}`, ok: !!ok, detail });
   const genDir = mkdtempSync(join(tmpdir(), `loom-${name}-`));
@@ -81,9 +87,11 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [] 
     const out = join(genDir, "out");
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", out], { stdio: "pipe" });
     const deployable = join(out, dir);
+    if (pool && persistence === "mikroorm") limitMikroPool(deployable, pool);
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deployable, stdio: "pipe" });
     const url = await freshDatabase(databaseUrl, `${name}_${persistence}`);
-    const env = { ...process.env, DATABASE_URL: url };
+    const env = { ...process.env, DATABASE_URL: url, DEV_AUTH: "1" };
+    if (pool) env.DATABASE_POOL_MAX = String(pool);
     for (const variable of extra)
       env[variable] = await freshDatabase(databaseUrl, `${name}_${persistence}_${variable.toLowerCase()}`);
     const port = await probePort();
@@ -98,7 +106,12 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [] 
     const send = async (method, path, body, key) => {
       const res = await fetch(api + path, {
         method,
-        headers: { "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) },
+        headers: {
+          "content-type": "application/json",
+          ...(claims ? { "x-dev-claims": Buffer.from(JSON.stringify(claims)).toString("base64") } : {}),
+          ...(key ? { "idempotency-key": key } : {}),
+        },
+        signal: AbortSignal.timeout(20_000),
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { status: res.status, body: await res.text() };
@@ -112,6 +125,16 @@ async function booted(databaseUrl, persistence, source, { dir, name, extra = [] 
     rmSync(genDir, { recursive: true, force: true });
   }
   return results;
+}
+
+/** Cap the MikroORM deployable's pool at `max`.  (The drizzle host reads
+ *  `DATABASE_POOL_MAX`.) */
+function limitMikroPool(deployable, max) {
+  const config = join(deployable, "mikro-orm.config.ts");
+  const find = "clientUrl: process.env.DATABASE_URL,";
+  const source = readFileSync(config, "utf8");
+  if (!source.includes(find)) throw new Error("expected the pool's clientUrl in mikro-orm.config.ts");
+  writeFileSync(config, source.replace(find, `${find}\n  pool: { min: 0, max: ${max} },`));
 }
 
 const idOf = (res) => JSON.parse(res.body).id;
@@ -195,6 +218,65 @@ const checkGate = (databaseUrl, persistence) =>
     check("gate: an exists read under a key sees the transaction's own write", swapped.status === 204 && after.taken === true, { swapped, after, log: log() });
   });
 
+// A limit on a `serializable` start: every call of one caller writes one
+// counter row, and each writes its own seat.
+const COUNTED = `
+system KeyedCount {
+  subdomain Office {
+    context Desks has handlers {
+      aggregate Seat has crud {
+        uses: int
+        operation touch() { uses := uses + 1 }
+      }
+      command Touch { seat: Seat id }
+      commandHandler Touch(cmd: Touch): bool {
+        let s = Seat.get(cmd.seat)
+        s.touch()
+        return true
+      }
+      workflow Tick transactional(serializable) {
+        create(seat: Seat id, who: string)
+            requires who != "blocked" rateLimited(20, per: days(1), by: who) {
+          send Touch { seat: seat }
+        }
+      }
+    }
+  }
+  api DesksApi has routes(of: Office)
+  storage primary { type: postgres }
+  resource desksState { for: Desks, kind: state, use: primary }
+  deployable d { platform: __PLATFORM__ contexts: [Desks] dataSources: [desksState] serves: DesksApi port: 4000 }
+}
+language Domain { term Seat { plural: Seats } term Tick { plural: Ticks } }
+`;
+
+/** Keyed requests to a `rateLimited` entry: more of them at once than the pool
+ *  has connections, then one that fails, one replayed and one refused by the
+ *  gate ahead of the count. */
+const checkCounted = (databaseUrl, persistence) =>
+  booted(databaseUrl, persistence, COUNTED, { dir: "d", name: "keyed_count", pool: 2 }, async ({ url, post, check, log }) => {
+    const seats = [];
+    for (let i = 0; i < 15; i++) seats.push(idOf(await post("/seats", { uses: 0 })));
+    await query(url, `create table desks.seen(n int);
+      create function desks.slow() returns trigger language plpgsql as $f$ begin
+        if new.uses > 1 then raise exception 'refused by the test'; end if;
+        perform pg_sleep(0.2); return new; end $f$;
+      create trigger slow before update on desks.seats for each row execute function desks.slow()`);
+    const counted = async () => Number((await query(url, "select coalesce(sum(count), 0) as n from d.__rate_limit"))[0].n);
+    const tick = (seat, key) => post("/workflows/tick", { seat, who: "x" }, key);
+    const hung = new Promise((done) => setTimeout(() => done("hung"), 30_000).unref());
+
+    const all = await Promise.race([Promise.all(seats.map((seat, i) => tick(seat, `tick-${i}`))), hung]);
+    const statuses = all === "hung" ? all : all.map((r) => r.status);
+    check("counted: more requests at once than the pool holds all pass at serializable", all !== "hung" && statuses.every((n) => n === 204) && (await counted()) === 15, { statuses, log: log() });
+    const failed = await tick(seats[0], "tick-fails");
+    check("counted: a request that answers 500 keeps its count", failed.status === 500 && (await counted()) === 16, { failed, n: await counted() });
+    const replayed = await tick(seats[1], "tick-1");
+    check("counted: a replayed key counts nothing", replayed.status === 204 && (await counted()) === 16, { replayed, n: await counted() });
+    const refused = await post("/workflows/tick", { seat: seats[1], who: "blocked" }, "tick-blocked");
+    check("counted: a request the gate refuses counts nothing", refused.status === 403 && (await counted()) === 16, { refused, n: await counted() });
+  });
+
 /** A keyed request on a deployable keeping state in two databases. */
 const checkDatabases = (databaseUrl, persistence) =>
   booted(
@@ -216,11 +298,30 @@ const checkDatabases = (databaseUrl, persistence) =>
     },
   );
 
+/** Keyed requests that each hold a connection of the first database while the save
+ *  in the second reads the first again, through the producer's read port: three
+ *  times as many at once as either adapter's pool has connections. */
+const checkPool = (databaseUrl, persistence) =>
+  booted(
+    databaseUrl,
+    persistence,
+    readFileSync(join(REPO, "test", "fixtures", "corpus", "foreign-id-two-databases.ddd"), "utf8"),
+    { dir: "d", name: "keyed_pool", extra: ["DATABASE_URL_PG"], claims: { id: "mona", tenantId: "acme", role: "manager" } },
+    async ({ env, post, check, log }) => {
+      const customer = idOf(await post("/customers", { name: "Ada" }));
+      const save = (i) =>
+        post("/orders", { item: `i${i}`, customer, regions: [] }, `pool-${i}`).then((r) => r.status, (e) => e.name);
+      const answers = await Promise.all(Array.from({ length: 30 }, (_, i) => save(i)));
+      const [{ n }] = await query(env.DATABASE_URL_PG, "select count(*)::int as n from orders.orders");
+      check("pool: thirty keyed requests at once all answer, each with its row", answers.every((s) => s === 201) && n === 30, { answers, n, log: log() });
+    },
+  );
+
 /** The checks for both adapters, against the server `databaseUrl` names. */
 export async function runKeyedIsolationChecks(databaseUrl) {
   const results = [];
   for (const persistence of ["drizzle", "mikroorm"])
-    for (const check of [checkIsolation, checkGate, checkDatabases])
+    for (const check of [checkIsolation, checkGate, checkDatabases, checkPool, checkCounted])
       results.push(...(await check(databaseUrl, persistence)));
   return results;
 }

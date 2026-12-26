@@ -167,7 +167,7 @@ describe("node (Hono)", () => {
   it("a command handler re-checks inside a transaction", async () => {
     const h = await fileEnding("node", "books-api/routes.ts");
     expect(h).toContain("await db.transaction(async (tx) => {");
-    guardsBefore(h, "await ledgers.getById(l.id);", "l.touch();");
+    guardsBefore(h, "await ledgers.getById(l.id);", "await touchLedger(work, l");
   });
 });
 
@@ -188,7 +188,7 @@ describe("java", () => {
     expect(
       guardsBefore(
         await fileEnding("java", "/TouchOneHandler.java"),
-        "ledgersRepository.getById(l.id());",
+        "ledgerRepository.getById(l.id());",
         "l.touch();",
       ),
     ).toBe(true);

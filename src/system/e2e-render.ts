@@ -14,10 +14,11 @@ import {
   e2eOperationOf,
   e2eOperations,
 } from "../ir/plan/e2e-calls.js";
-import { routeSuccess } from "../ir/plan/route-success.js";
 import { seededOrgId, tenantSourceOf } from "../ir/plan/tenant-source.js";
 import { advancesTime } from "../ir/plan/test-clock.js";
 import { failedRecords, failsSends, settlesDelivery } from "../ir/plan/test-delivery.js";
+import { servesSeatMember } from "../ir/plan/test-members.js";
+import { e2ePrincipalsOfTest, memberRoleOf, tokenPrincipal } from "../ir/plan/test-principal.js";
 import type {
   BoundedContextIR,
   DeclaredSystemIR,
@@ -25,6 +26,7 @@ import type {
   ExprIR,
   Platform,
   SubdomainIR,
+  SystemIR,
   TestE2EIR,
   TestPrincipalIR,
   TestStmtIR,
@@ -36,12 +38,17 @@ import { walkExprDeep } from "../ir/util/walk.js";
 import { platformFor } from "../platform/registry.js";
 import { intrinsicKey } from "../util/intrinsics.js";
 import { escapeTsIdent } from "../util/naming.js";
-import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "../util/principal.js";
+import {
+  ACCESS_REASON_HEADER,
+  CURRENT_TENANT_HEADER,
+  INVITE_EMAIL_CLAIM,
+} from "../util/principal.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
 import { DURATION_UNIT_MS } from "../util/temporal.js";
 import {
   TEST_CLOCK_PATH,
   TEST_FAIL_SEND_PATH,
+  TEST_MEMBER_PATH,
   TEST_RESET_ENV,
   TEST_RESET_HEADER,
   TEST_RESET_PATH,
@@ -85,6 +92,8 @@ interface RenderCtx {
   /** Some block of the suite declares an `as { … }` principal, so every
    *  block sets the `__principal` slot (its own, or null). */
   principals?: boolean;
+  /** The system as the block's backend sees it: its one tenancy. */
+  view: SystemIR;
   /** Some block of the suite has an `in { tenant }` line, so every block resets
    *  the `__orgHeaders` slot. */
   tenantContexts?: boolean;
@@ -146,6 +155,10 @@ export function renderE2EFile(
   const tenantContexts = apiTests.some((t) => t.statements.some((s) => s.kind === "org-context"));
   const moves = apiTests.some((t) => advancesTime(t.statements));
   const delivers = apiTests.some((t) => actsOnDelivery(t.statements));
+  // The backends that keep the memberships some `as { role: … }` clause names.
+  const seated = sys.deployables
+    .filter((d) => carriesTestHooks(d) && servesSeatMember(deployableView(sys, d), d.contextNames))
+    .map((d) => serviceSlug(d.name));
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { describe, it, expect } from "vitest";`);
@@ -199,6 +212,7 @@ export function renderE2EFile(
     for (const d of compatible) {
       const ctx: RenderCtx = {
         sys,
+        view: deployableView(sys, d),
         deployable: d,
         operations: operationsOf(d),
         locals: new Set(),
@@ -230,7 +244,9 @@ export function renderE2EFile(
   }
   // Under sign-in, a principal some dev-realm user carries signs in as them.
   const signIns =
-    principals && sys.auth && devIdp?.users ? principalSignIns(apiTests, devIdp.users) : undefined;
+    principals && sys.auth && devIdp?.users
+      ? principalSignIns(sys, apiTests, devIdp.users)
+      : undefined;
   if (devIdp) {
     lines.push(
       signIns ? renderDevIdpBearerWithSignIns(devIdp, signIns) : renderDevIdpBearer(devIdp),
@@ -271,12 +287,16 @@ export function renderE2EFile(
     lines.push(tenantContexts ? throughOrgFetch(src) : src);
     lines.push("");
   }
-  if (moves || delivers) {
+  if (moves || delivers || seated.length > 0) {
     const hooked = sys.deployables.filter(carriesTestHooks).map((d) => serviceSlug(d.name));
     lines.push(hookHelper(hooked));
     lines.push("");
     if (moves) {
       lines.push(clockHelpers());
+      lines.push("");
+    }
+    if (seated.length > 0) {
+      lines.push(memberHelper(seated));
       lines.push("");
     }
     if (delivers) {
@@ -347,11 +367,12 @@ function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer =
   // dev-stub identity, sent as the `x-dev-claims` header of every request
   // below (null ⇒ the env principal).  Set before the reset so a body line's
   // switch never leaks into the next block.
-  if (ctx.principals) out.push(`  __principal = ${renderPrincipalClaims(t.principal)};`);
+  if (ctx.principals) out.push(`  __principal = ${renderPrincipalClaims(t.principal, ctx)};`);
   if (ctx.tenantContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
   out.push(`  await __resetState(base);`);
   if (ctx.moves) out.push(`  await __resetClocks();`);
   if (ctx.delivers) out.push(`  await __resetDelivery();`);
+  out.push(...seatMember(t.principal, ctx).map((l) => `  ${l}`));
   for (const s of t.statements) {
     const rendered = renderE2EStmt(s, ctx);
     if (rendered) out.push(...rendered.split("\n").map((l) => `  ${l}`));
@@ -495,7 +516,8 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
     // A body `as { … }` line: the requests after it carry these claims.
     // A new principal starts in its home tenant: the operating context resets.
     const reset = ctx.tenantContexts ? `\n__orgHeaders = {};\n__orgPath = "";` : "";
-    return `__principal = ${renderPrincipalClaims(s.principal)};${reset}`;
+    const seat = seatMember(s.principal, ctx).map((l) => `\n${l}`);
+    return `__principal = ${renderPrincipalClaims(s.principal, ctx)};${reset}${seat.join("")}`;
   }
   // A test statement we can't lower must fail generation loudly: silently
   // emitting a comment would drop the assertion and ship a green-but-empty
@@ -850,6 +872,7 @@ export const E2E_COLLECTION_RENDERERS: Record<string, E2ECollectionRenderer> = {
 interface SentValue {
   readonly name: string;
   readonly expr: string;
+  readonly list?: boolean;
 }
 
 /** The request a call sends, each argument where its operation reads it. */
@@ -879,7 +902,8 @@ function requestOf(
       return [];
     }
     if (!param) throw new Error(`e2e: '${spelled}' takes no argument '${name ?? i + 1}'`);
-    return [{ name: param.wire, expr, source: param.source }];
+    const kind = param.type.kind === "optional" ? param.type.inner.kind : param.type.kind;
+    return [{ name: param.wire, expr, source: param.source, list: kind === "array" }];
   });
   const sent = (source: E2eParam["source"]): SentValue[] =>
     values.filter((v) => v.source === source);
@@ -897,7 +921,7 @@ function requestOf(
   return {
     op,
     url,
-    target: query.length > 0 ? `__qs(${url}, ${objectOf(query)})` : url,
+    target: query.length > 0 ? withQuery(url, query) : url,
     sent,
     ...(ifMatch !== undefined ? { ifMatch } : {}),
   };
@@ -907,6 +931,10 @@ const objectOf = (values: readonly SentValue[]): string =>
   values.length === 0
     ? "{}"
     : `{ ${values.map((v) => `${/^[A-Za-z_$][\w$]*$/.test(v.name) ? v.name : JSON.stringify(v.name)}: ${v.expr}`).join(", ")} }`;
+
+/** The URL with its query string.  A list rides one key per element. */
+const withQuery = (url: string, query: readonly SentValue[]): string =>
+  `${query.some((v) => v.list) ? "__qsList" : "__qs"}(${url}, ${objectOf(query)})`;
 
 /** Emit the request a call sends. */
 function renderApiCall(call: E2eCall, ctx: RenderCtx): string {
@@ -960,7 +988,12 @@ function renderApiCall(call: E2eCall, ctx: RenderCtx): string {
   }
   if (op.method === "GET") {
     const query = sent("query");
-    const read = query.length > 0 ? `__getQuery(${url}, ${objectOf(query)})` : `__get(${url})`;
+    const read =
+      query.length === 0
+        ? `__get(${url})`
+        : query.some((v) => v.list)
+          ? `__get(${withQuery(url, query)})`
+          : `__getQuery(${url}, ${objectOf(query)})`;
     return op.rowsOnly ? `await __asPage(${read})` : `await ${read}`;
   }
   if (op.method === "POST" && (op.sendsRecord || body.length > 0 || ifMatch !== undefined)) {
@@ -1087,10 +1120,8 @@ function __distinct(v: unknown): unknown {
   },
   {
     name: "__contains",
-    src: `// Membership over a wire value — arrays and strings both answer \`contains\` in
-// the DSL, and an e2e body cannot tell them apart at generation time (every
-// expression there is placeholder-typed).  JS spells both \`includes\`, so the
-// dispatch is only about the receiver's runtime shape.
+    src: `// Membership over a wire value — arrays and strings both answer it, and
+// the value's runtime shape decides which one this is.
 function __contains(haystack: unknown, needle: unknown): boolean {
   if (typeof haystack === "string") return haystack.includes(String(needle));
   if (Array.isArray(haystack)) return haystack.includes(needle);
@@ -1099,17 +1130,8 @@ function __contains(haystack: unknown, needle: unknown): boolean {
   },
   {
     name: "__instant",
-    src: `// Canonical instant for a wire timestamp — what \`datetime(x)\` renders to.
-//
-// The five backends do NOT agree on the SPELLING of an instant: node emits
-// \`2026-08-01T00:00:00.000Z\` (\`Date#toISOString\`), and the others have each
-// carried a different fractional width at some point
-// (\`…00Z\`, \`…000000Z\`, \`…0000000Z\`).  The goldens normalize timestamps away, so
-// a test that pins one backend's spelling is pinning the wrong thing — the
-// contract an e2e body means to assert is the INSTANT.  Comparing through this
-// makes the assertion portable without weakening it: a wrong instant still
-// fails, and a wrong FORMAT is a separate (open) question the fixture comments
-// name rather than smuggle into an equality.
+    src: `// A wire timestamp as one canonical instant.  Two spellings of the same moment
+// (\`…00Z\` and \`…00.000Z\`) are equal; two different moments are not.
 function __instant(v: unknown): string {
   const d = new Date(String(v));
   if (Number.isNaN(d.getTime())) throw new Error(\`not a timestamp: \${JSON.stringify(v)}\`);
@@ -1120,18 +1142,8 @@ function __instant(v: unknown): string {
     // Emitted on demand (like the wire helpers above) so a suite that never
     // deletes carries no dead symbol for `test:biome-gen` to flag.
     name: "__delete",
-    src: `// Canonical destroy — \`DELETE /api/<aggs>/{id}\`.
-//
-// Unlike \`__post\` / \`__get\` this asserts the SUCCESS status, not just \`response.ok\`.
-// The derivation declares destroy with NO response type, and
-// \`test/ir/api-surface-parity.test.ts\` reads shape "none" (204, empty body) off
-// all five backends' own routers — Hono's \`204: { description: "No Content" }\`,
-// FastAPI's \`status_code=204\` with no \`response_model\`, Spring's \`void\`,
-// ASP.NET's bare \`[ProducesResponseType(204)]\`, Phoenix's
-// \`send_resp(conn, 204, "")\`.  A backend that answers 200-with-a-body still
-// satisfies \`response.ok\`, which is exactly how the canonical \`update\` route shipped a
-// 200 against a declared 204 (#2342) with every spec-vs-spec gate green.  So the
-// declared contract is checked here, where a real request can see it.
+    src: `// \`DELETE /api/<aggs>/{id}\`.  Checks for exactly 204 with an empty body, not
+// just \`response.ok\`: that is the declared answer of a delete.
 async function __delete(url: string, version?: unknown): Promise<__WireBody> {
   const response = await fetch(url, {
     method: "DELETE",
@@ -1304,16 +1316,47 @@ function __qs(url: string, params: Record<string, unknown>): string {
   return search.toString().length > 0 ? \`\${url}?\${search}\` : url;
 }`,
   },
+  {
+    name: "__qsList",
+    src: `// Append query params to a URL, a list as one key per element.
+function __qsList(url: string, params: Record<string, unknown>): string {
+  const search = new URLSearchParams();
+  for (const [k, v] of Object.entries(params ?? {})) {
+    for (const x of Array.isArray(v) ? v : [v]) {
+      if (x != null) search.append(k, String(x));
+    }
+  }
+  return search.toString().length > 0 ? \`\${url}?\${search}\` : url;
+}`,
+  },
 ];
 
 const BEARER_FROM_ENV = "const token = process.env.E2E_BEARER_TOKEN;";
 
 /** A principal's claims as the JSON object the dev-stub header carries —
  *  keyed by declared `user` field name — or `null` for no clause. */
-function renderPrincipalClaims(p: TestPrincipalIR | undefined): string {
+function renderPrincipalClaims(p: TestPrincipalIR | undefined, ctx: RenderCtx): string {
   if (!p) return "null";
   // A claim name is a `user` field name — always a bare identifier.
-  return `{ ${p.claims.map((c) => `${c.name}: ${JSON.stringify(c.value)}`).join(", ")} }`;
+  return `{ ${tokenPrincipal(ctx.view, p)
+    .claims.map((c) => `${c.name}: ${JSON.stringify(c.value)}`)
+    .join(", ")} }`;
+}
+
+/** The line that gives an `as { role: … }` principal its membership, where roles
+ *  are memberships. */
+function seatMember(p: TestPrincipalIR | undefined, ctx: RenderCtx): string[] {
+  const role = p && memberRoleOf(ctx.view, p);
+  if (!role) return [];
+  const claim = (name: string): string =>
+    JSON.stringify(p.claims.find((c) => c.name === name)?.value ?? null);
+  const member = [
+    `user: ${claim("id")}`,
+    `tenant: ${claim(ctx.view.tenancy!.claimField)}`,
+    `role: ${JSON.stringify(role.value)}`,
+    `email: ${claim(INVITE_EMAIL_CLAIM)}`,
+  ];
+  return [`await __seatMember({ ${member.join(", ")} });`];
 }
 
 const DEV_CLAIMS_FROM_ENV = "const claims = process.env.E2E_DEV_CLAIMS;";
@@ -1341,10 +1384,10 @@ function __orgFetch(url: string, init?: RequestInit): Promise<Response> {
 function hookHelper(deployables: readonly string[]): string {
   return `const __HOOKED = [${deployables.map((d) => `"${d}"`).join(", ")}];
 
-async function __hook(path: string, what: string, body: unknown): Promise<unknown[]> {
+async function __hook(path: string, what: string, body: unknown, on = __HOOKED): Promise<unknown[]> {
   const token = process.env.${TEST_RESET_TOKEN_ENV} ?? "";
   const answers: unknown[] = [];
-  for (const name of __HOOKED) {
+  for (const name of on) {
     const url = \`\${ENDPOINTS[name]}\${path}\`;
     if (token === "" || !__isLoopbackBase(url)) {
       throw new Error(
@@ -1360,6 +1403,16 @@ async function __hook(path: string, what: string, body: unknown): Promise<unknow
     answers.push(await response.json());
   }
   return answers;
+}`;
+}
+
+/** The suite's half of an `as { role: … }` principal. */
+function memberHelper(seated: readonly string[]): string {
+  return `// Roles are memberships: \`as { role: … }\` gives the person an active one.
+type __Member = { user: string; tenant: string; role: string; email: string | null };
+
+async function __seatMember(member: __Member): Promise<void> {
+  await __hook(${JSON.stringify(TEST_MEMBER_PATH)}, "\`as { role: … }\`", member, [${seated.map((d) => `"${d}"`).join(", ")}]);
 }`;
 }
 
@@ -1401,7 +1454,7 @@ type __Parked = { type: string; destination: string | null; error: string | null
 
 async function __settle(): Promise<__Parked[]> {
   const parked: __Parked[] = [];
-  // Twice over every backend: one's listener may raise work for another.
+  // Two passes: one service's listener may raise work for another.
   for (let pass = 0; pass < 2; pass++) {
     for (const answer of await __hook(${JSON.stringify(TEST_SETTLE_PATH)}, "\`settle\`", {})) {
       const { settled, parked: rows } = answer as { settled: boolean; parked: __Parked[] };
@@ -1470,12 +1523,17 @@ interface PrincipalSignIns {
 /** Each `as { … }` principal of the suite with the first dev-realm user whose
  *  token carries all the claims it names.  `demo` comes first in the realm, so
  *  a principal it satisfies signs in as it. */
-function principalSignIns(tests: readonly TestE2EIR[], available: DevIdpUser[]): PrincipalSignIns {
+function principalSignIns(
+  sys: DeclaredSystemIR,
+  tests: readonly TestE2EIR[],
+  available: DevIdpUser[],
+): PrincipalSignIns {
   const users: Record<string, DevIdpUser> = {};
-  const principals = tests.flatMap((t) => [
-    ...(t.principal ? [t.principal] : []),
-    ...t.statements.flatMap((s) => (s.kind === "principal" ? [s.principal] : [])),
-  ]);
+  const principals = tests.flatMap((t) => {
+    const target = sys.deployables.find((d) => d.name === t.deployableName);
+    const declared = e2ePrincipalsOfTest(t);
+    return target ? declared.map((p) => tokenPrincipal(deployableView(sys, target), p)) : declared;
+  });
   for (const principal of principals) {
     const claims = Object.fromEntries(principal.claims.map((c) => [c.name, c.value]));
     const match = available.find((u) =>
@@ -1654,16 +1712,9 @@ async function __ensureBearer(): Promise<void> {
 }
 
 const E2E_HELPERS = `
-// The parsed JSON body of one generated call.  A generated assertion reads
-// DECLARED wire fields straight off it (\`read.code\`, \`page.items[0].total\`),
-// and this project has no DTO types to import — the wire schemas live inside
-// the backend project, which the suite deliberately does not depend on (it
-// talks HTTP to a RUNNING service, possibly a different backend than the one
-// the types would come from).  So the JSON boundary is typed once, here, with
-// a name that says what it is.  Typing it \`unknown\` instead made EVERY emitted
-// assertion a \`TS18046: 'x' is of type 'unknown'\` error — the emitted \`e2e/\`
-// project did not type-check for any system, which nothing noticed because
-// nothing compiled it.
+// The parsed JSON body of one call.  Tests read wire fields straight off it
+// (\`read.code\`, \`page.items[0].total\`).  It is untyped because the suite talks
+// HTTP to a running service and does not import the backend's types.
 // biome-ignore lint/suspicious/noExplicitAny: the boundary of an untyped JSON wire; narrowing it would require importing the backend's DTOs, which is exactly the coupling this suite avoids.
 type __WireBody = any;
 
@@ -1671,12 +1722,11 @@ type __WireBody = any;
 // or the backend rejects it 401 before the assertion's real path
 // (create/validation/not-found) is ever reached.  The harness stays
 // provider-agnostic and supports both auth modes:
-//   • OIDC systems — forward a JWT from \`E2E_BEARER_TOKEN\` (the runner mints it).
+//   • OIDC systems — forward a JWT from \`E2E_BEARER_TOKEN\` (the runner supplies it).
 //   • dev-stub systems (no \`auth {}\` block) — inject \`${RUNTIME_HEADERS.devClaims}\`, a
 //     base64-encoded JSON of principal claims (keyed by declared \`user\` field,
-//     e.g. \`{"tenantId":"acme","role":"agent"}\`), which every backend's dev-stub
-//     verifier merges over its built-in identity.  This is the exact mechanism
-//     the tenancy-e2e isolation harness uses.  \`E2E_DEV_CLAIMS\` is the raw JSON;
+//     e.g. \`{"tenantId":"acme","role":"agent"}\`), which the backend's dev-stub
+//     verifier merges over its built-in identity.  \`E2E_DEV_CLAIMS\` is the raw JSON;
 //     an unset/empty value sends no header (auth-less systems ignore it anyway).
 function __authHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
@@ -1740,20 +1790,9 @@ const __resetUnavailable = new Set<string>();
 // Whether the "no reset token, shared state" warning has printed.
 let __resetTokenWarned = false;
 
-/** Print a warning without ever being the reason a suite fails.
- *
- *  Two hosts, two different gaps, both measured:
- *
- *    • under vitest, \`console\` output from a PASSING test is swallowed by the
- *      default reporter — and this warning prints exactly when the suite goes
- *      on to pass — so \`process.stderr\` is tried first;
- *    • under a harness that evaluates this file with a partial \`process\` shim,
- *      \`process.stderr\` is UNDEFINED, and reaching for \`.write\` on it threw
- *      "Cannot read properties of undefined" out of the reset and took 59 cases
- *      down with it.
- *
- *  So: try stderr, fall back to console, and swallow anything either throws.
- *  A diagnostic must never become the fault it was describing. */
+/** Prints a warning, and never fails the suite.  \`process.stderr\` comes first
+ *  because vitest hides the \`console\` output of a passing test; a host without
+ *  it gets \`console.warn\`. */
 function __warnOnce(message: string): void {
   try {
     const err = typeof process !== "undefined" ? process.stderr : undefined;

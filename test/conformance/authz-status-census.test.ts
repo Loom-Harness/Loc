@@ -122,6 +122,8 @@ type Producer403 = {
    *  discriminator (exception class / handler) so a regex that matched the bare
    *  number could not tell a moved arm from a vanished one. */
   statusAt: RegExp;
+  /** A call `file` must make for its arm to reach `envelopeFile`. */
+  producer?: string;
   /** The file carrying the shared 7807 envelope (may be the same file). */
   envelopeFile: string;
   /** Substrings that must appear in `envelopeFile` — the `type` and the
@@ -133,8 +135,11 @@ const SITES_403: Record<Platform, Producer403> = {
   node: {
     file: "/item.routes.ts",
     statusAt: /err instanceof ForbiddenError\)[\s\S]{0,400}?return problem\((\d+), "Forbidden"/,
-    envelopeFile: "/item.routes.ts",
-    envelope: ['type: "about:blank"', '"content-type": "application/problem+json"'],
+    // The local `problem` helper hands the arm to the kit's one refusal door,
+    // which writes the envelope.
+    producer: "=> answerProblem(c, status,",
+    envelopeFile: "platform/wire.ts",
+    envelope: ['type = "about:blank"', '"content-type": "application/problem+json"'],
   },
   python: {
     file: "http/problem.py",
@@ -172,7 +177,7 @@ const SITES_403: Record<Platform, Producer403> = {
  *  guard's (divergent) string, which is the whole point of asserting them apart. */
 const OP_DETAIL: Record<Platform, { file: string; at: RegExp }> = {
   node: {
-    file: "/s/dispatch.ts",
+    file: "/s/item.gates.ts",
     at: /ForbiddenError\("(Forbidden: currentUser\.level > 2)"\)/,
   },
   python: {
@@ -202,6 +207,10 @@ describe("M-T9.25 round 2, probe 2 — the 403 arm agrees on all five backends",
           `${platform}: no Forbidden→problem arm found — the fixture stopped covering it`,
         ).not.toBeNull();
         expect(Number(m![1]), `${platform}: the Forbidden arm does not answer 403`).toBe(403);
+
+        if (spec.producer) {
+          expect(await fileOf(platform, spec.file)).toContain(spec.producer);
+        }
 
         const env = await fileOf(platform, spec.envelopeFile);
         for (const marker of spec.envelope) {

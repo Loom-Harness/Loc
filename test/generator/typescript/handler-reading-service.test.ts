@@ -72,7 +72,7 @@ async function routes(): Promise<string> {
 function handlerBody(src: string, operationId: string): string {
   const start = src.indexOf(`operationId: "${operationId}"`);
   expect(start, `route ${operationId} not found`).toBeGreaterThanOrEqual(0);
-  const next = src.indexOf("app.openapi(", start + 1);
+  const next = src.indexOf("serve(app,", start + 1);
   return src.slice(start, next === -1 ? undefined : next);
 }
 
@@ -89,7 +89,9 @@ describe("node/Hono handler → reading domain service", () => {
 
   it("the handler CONSTRUCTS the port repository, even though its own body never reads it", async () => {
     const body = handlerBody(await routes(), "holderFree");
-    expect(body).toContain("const accounts = new AccountRepository(db, events);");
+    expect(body).toContain(
+      "const accounts: HandedAccountRepository = new AccountRepository(work);",
+    );
   });
 
   it("the service namespace is imported — it was TS2304 before", async () => {

@@ -2,7 +2,7 @@
 // can leave the caller's top-level tenant, is decided once, in
 // `src/ir/plan/access-record.ts`.  A backend or validator that spells the old
 // capability tag has re-derived the decision: it asks `accessRecord(sys)` /
-// `switchLeavesHomeOrg(sys)` instead.
+// `switchLeavesHomeTenant(sys)` instead.
 //
 // The only other readers of the tag are the expander, which refuses
 // `is accessRecord` written by hand, the constant it is spelled under, and the

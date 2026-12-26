@@ -858,7 +858,7 @@ page OrderDetail {
 
 It renders the same form as `OperationForm { of: Order, op: ship }`. Inside a `QueryView` whose `data`
 is a record of the write's aggregate, the form acts on that record and opens on its current values, as
-`OperationForm { data.ship }` does. In a `Modal`, the trigger's `disabled: !can SalesApi.shipOrder(id)` is
+`OperationForm { data.ship }` does. In a `Modal`, the trigger's `disabled: !can SalesApi.shipOrder(id: id)` is
 the form's gate; a form that names an api write adds no probe of its own. Naming an operation without
 calling it anywhere else, or naming a read, is `loom.api-call-argument`.
 
@@ -943,11 +943,11 @@ already uses that name: for a state cell or its setter, a parameter, a derived v
 lambda's row, or a member of a second store. An action the store does not declare is
 `loom.unresolved-action-ref`.
 
-A write that carries a `when` has a permission probe. `can SalesApi.shipOrder("o-1")` asks it, and a
+A write that carries a `when` has a permission probe. `can SalesApi.shipOrder(id: "o-1")` asks it, and a
 trigger gates on it explicitly:
 
 ```ddd
-Button { "Ship", onClick: ship, disabled: !(can SalesApi.shipOrder(order.id)) }
+Button { "Ship", onClick: ship, disabled: !(can SalesApi.shipOrder(id: order.id)) }
 ```
 
 ```tsx
@@ -961,8 +961,8 @@ The trigger stays disabled until the probe answers `allowed`.
 - `loom.api-call-unknown-operation`: the api routes no operation of that name.
 - `loom.api-call-argument`: an argument is positional, names no parameter, or a required parameter is
   missing.
-- `loom.api-call-unmatched`: an action calls a write and drops its result; a write is called as the
-  subject of `match await`.
+- `loom.api-call-unmatched`: a write is called anywhere but as the subject of `match await` — as a
+  statement, bound to a `let`, passed as an argument or read in the body.  Nothing would send it.
 - `loom.api-use-not-a-call`: a `use` handle names something other than a call on an api operation.
 - `loom.ui-binding-source-not-serving` / `loom.ui-binding-source-not-target`: the api is not served by
   the backend the page's frontend is generated against, so the call has no route to reach.
@@ -988,8 +988,8 @@ the table below is the map.
 | `Chart { of:, kind:, x:, y: }` | Line / bar series over a **grouped** query-time `projection` — `kind:` is `"line"` or `"bar"` (`loom.chart-kind-invalid`), `of:` must be a grouped projection (`loom.chart-of-not-grouped`), and the accessors must be simple row fields (`loom.chart-accessor-not-field`). Ships on every frontend, LiveView included (inline SVG there — no JS charting library). |
 | `Timeline { of: <entries> }` | A change-audited aggregate's history (the `AuditEntry` records served at `GET /<agg>/{id}/history`) as an ordered action / time / actor / field-change list. |
 | `Action(operation, then?)`, `Button { label, on? }` | Action primitives. |
-| `Modal { trigger, … }` | Disclosure surface — hosts an `OperationForm` (scaffold detail pages) or a state-controlled `open:` body. The state-controlled form ships on **all six frontends**. Flutter's dialogs are imperative (`showDialog` pushes a route), so there is no widget to conditionally render: it bridges through a generated `LoomModalHost` that drives `showDialog` on the flag's rising edge and reports dismissal back, keeping the page's state the single source of truth. `title:` is a user-visible slot on both shapes — it is the dialog's title, translated through the message catalog. The two shapes do not COMBINE on every target: `Modal { open: <stateBool>, OperationForm { … } }` renders on Angular, Feliz and HEEx (which drive the dialog from their own trigger) and collapses the whole modal to a comment on React/Vue/Svelte/Flutter, so it is a compile error there (`loom.modal-controlled-op-form-unsupported`) — use the trigger shape, which drives the dialog itself. |
-| `Money(value, currency?, decimals?, format?)`, `DateDisplay`, `EnumBadge`, `IdLink`, `FileLink` | Formatter primitives. `Money` renders the wire value **verbatim** by default — its own digits, locale-neutral, with no `Number()` coercion, no grouping separators, no currency symbol and no re-scaling, so a `NUMERIC(19,4)` value's 4th decimal is visible (Loom `money` has no currency dimension, so nothing may be invented for it). `decimals: n` re-scales the digit string to exactly *n* fraction digits, half-even — the backends' own rounding mode, never through a float. `currency: "EUR"` prefixes **the code you passed**, verbatim (`EUR 12.3456`). The contract is one shared implementation across all 15 design packs (`src/generator/_frontend/money-format.ts`; [design-packs.md](design-packs.md) § the money-display contract). Feliz renders the raw string and prefixes only a declared currency, so it matches by construction — it ignores `decimals:` on the verbatim path; Flutter follows the same contract through `LoomMoney.display` on the wire string. **`format: "locale"`** (or bare `format: locale`) is the opt-in locale mode: the same digits in the active locale's number conventions and currency placement (`1 234,50 €` in fr), formatted from the decimal string, never a float (`Intl.NumberFormat` on the JS frontends and Feliz, `intl`'s pattern on Flutter). Phoenix LiveView refuses it (`loom.target-unsupported#money-locale-format`). `Money(m)` over a built-in `Money` (`i.total`) shows `m.amount` with the code `m.currency`, a dash when an optional one is absent, and `format: "locale"` formats with `m.currency`; it renders on react + shadcn and a frozen design pack refuses it (`loom.target-frozen-unsupported`, `expr:moneyDisplay@ui`). |
+| `Modal { trigger, … }` | Disclosure surface — hosts an `OperationForm` (scaffold detail pages) or a state-controlled `open:` body. The state-controlled form ships on **all six frontends**. Flutter's dialogs are imperative (`showDialog` pushes a route), so there is no widget to conditionally render: it bridges through a generated `AppModalHost` that drives `showDialog` on the flag's rising edge and reports dismissal back, keeping the page's state the single source of truth. `title:` is a user-visible slot on both shapes — it is the dialog's title, translated through the message catalog. The two shapes do not COMBINE on every target: `Modal { open: <stateBool>, OperationForm { … } }` renders on Angular, Feliz and HEEx (which drive the dialog from their own trigger) and collapses the whole modal to a comment on React/Vue/Svelte/Flutter, so it is a compile error there (`loom.modal-controlled-op-form-unsupported`) — use the trigger shape, which drives the dialog itself. |
+| `Money(value, currency?, decimals?, format?)`, `DateDisplay`, `EnumBadge`, `IdLink`, `FileLink` | Formatter primitives. `Money` renders the wire value **verbatim** by default — its own digits, locale-neutral, with no `Number()` coercion, no grouping separators, no currency symbol and no re-scaling, so a `NUMERIC(19,4)` value's 4th decimal is visible (Loom `money` has no currency dimension, so nothing may be invented for it). `decimals: n` re-scales the digit string to exactly *n* fraction digits, half-even — the backends' own rounding mode, never through a float. `currency: "EUR"` prefixes **the code you passed**, verbatim (`EUR 12.3456`). The contract is one shared implementation across all 15 design packs (`src/generator/_frontend/money-format.ts`; [design-packs.md](design-packs.md) § the money-display contract). Feliz renders the raw string and prefixes only a declared currency, so it matches by construction — it ignores `decimals:` on the verbatim path; Flutter follows the same contract through `Money.display` on the wire string. **`format: "locale"`** (or bare `format: locale`) is the opt-in locale mode: the same digits in the active locale's number conventions and currency placement (`1 234,50 €` in fr), formatted from the decimal string, never a float (`Intl.NumberFormat` on the JS frontends and Feliz, `intl`'s pattern on Flutter). Phoenix LiveView refuses it (`loom.target-unsupported#money-locale-format`). `Money(m)` over a built-in `Money` (`i.total`) shows `m.amount` with the code `m.currency`, a dash when an optional one is absent, and `format: "locale"` formats with `m.currency`; it renders on react + shadcn and a frozen design pack refuses it (`loom.target-frozen-unsupported`, `expr:moneyDisplay@ui`). |
 | `ProvenanceInfo(of:, field:)` | A "?" disclosure over a `provenanced` field's lineage (a native `<details>`/`<summary>`; [provenance.md](provenance.md)). Reads the co-located `<field>_provenance` lineage; scaffolded onto a provenanced field's detail row. Renders on **five of the six frontends** (all but Flutter) plus the Phoenix/HEEx server render — React/Vue/Svelte/Angular/Feliz off the JSON wire sibling; HEEx reads the string-keyed jsonb struct field server-side (`<%= if … %>`/`<%= for … %>`). |
 | `CodeBlock` | Syntax-highlighted code block. The highlighter is **vendored, not CDN-loaded**: a deployable with at least one `CodeBlock` gains a `highlight.js` dependency plus an emitted `src/lib/highlight.ts` (the 36-language `lib/common` bundle), so the app builds and runs air-gapped. It is loaded **lazily**: the module dynamic-imports the highlighter the first time an unhighlighted `pre code` appears, so it ships as its own chunk and a page with no code block never fetches it. An app without a `CodeBlock` gains neither, and a `language:` outside the bundled set degrades to plain text. `title:` is a user-visible slot — a caption above the sample, translated through the message catalog. The code SOURCE deliberately is not: translating code breaks it, so an untitled block leaves a page string-less. |
 | `Table`, `Column` | Tabular display (data lambda accessors). `Column` is the sub-element of `Table`/`DataGrid`. `filter: <state>` binds a client-side search box above the table; it renders on the six `walkBody` frontends and on a CLIENT-paged table only. On HEEx there is no filter seam (`loom.table-filter-unsupported`), and a server-paged table's rows are one server window, so a client filter there would narrow that page rather than the result set (`loom.table-filter-server-paged`) — and a `Table { rows: rows, filter: q }` over a paged `.all` has no pager, which is refused (`loom.table-paged-read`). |
@@ -1346,20 +1346,24 @@ page Storefront { route: "/shop"
 
 ```elixir
 # lib/api_web/live/storefront_live.ex — the read the page NAMED
-case Api.Catalog.find_all_by_sellable_product() do
+case Catalog.page_products_sellable() do
   {:ok, items} -> assign(socket, :items, items)
   _ -> assign(socket, :items, :error)
 end
 ```
 
-`find_all_by_sellable_product/4` is the `defdelegate` the context module emits
+`page_products_sellable/4` is the `defdelegate` the context module emits
 beside `list_products/4`; a parameterised find (`of: Item.byState(Live)`) reaches
-`by_state_item/1` with the filter in its own parameter, not in `list/4`'s `page`
+`find_items_by_state/1` with the filter in its own parameter, not in `list/4`'s `page`
 slot.
 
 ---
 
 ## 10. `scaffold` — the macro family
+
+On React with `shadcn` a ui builds its pages with `has pages(of: [SalesApi]), home`
+([scaffold-macros.md](scaffold-macros.md#pagesof-api-and-home--pages-built-from-the-apis-a-ui-calls)); the
+`scaffold` family below is for a ui a frozen target renders.
 
 Scaffolding is **not** a `ui` member keyword.  It is a macro applied through the
 universal `has` clause, expanded in AST phase ② — either on the `ui`
@@ -1407,7 +1411,7 @@ identical to one the user could hand-write. The contract per page:
 | `<Agg>New` | Breadcrumbs · heading · `Card { CreateForm { of: <Agg> } }` — RHF + Zod + `useCreate<Agg>`, one input per required field. A field's declared default (`field: T = <expr>`) seeds that input when it is client-evaluable (constant / enum member); a default the server would otherwise fill (`now()`, `currentUser.<claim>`) is computed when the form opens and sent as shown (D-FORM-PREFILL); otherwise the input starts at the type-zero placeholder. |
 | `<Agg>Detail` | Breadcrumbs · heading · `QueryView { of: api.<Agg>.byId(id), single: true }` whose data card holds **three** sections: ① `KeyValueRow` per scalar field, then one read-only `KeyValueRow` per scalar `derived` value; ② one **operation control** per `public operation` — a button that opens a `Modal` hosting an auto-generated `OperationForm { data.<operation> }` (the operation referenced through the loaded record) bound to the `use<Op><Agg>` mutation hook (params dispatched by the same type rules as `CreateForm { of: }`).  A `when` gate disables the button while the state forbids the op; on an `auth: ui` frontend a `requires` that reads only `currentUser` hides it for a principal it refuses (an instance- or param-reading gate leaves it visible — the backend still answers 403); ③ one **related-entity list** per `contains` collection — a titled `Card { Table }` over `data.<containment>` with a `Column` per part field. |
 | `Home` | Welcome text, any dashboard KPI tiles, and one launcher card per aggregate whose List page is ungated — a gated List is reachable from the role-filtered sidebar, which Home (a static body) cannot mirror. |
-| `<Workflow>Workflow` | Breadcrumbs · heading · `Card { WorkflowForm { runs: <wf> } }`. |
+| `<Workflow>Workflow` | Breadcrumbs · heading · `Card { WorkflowForm { runs: <wf> } }`.  On React with the `shadcn` pack, a sent form of a workflow that has instance pages opens that instance's page (`/workflows/<wf>/instances/<key>`, the key being the field the form sends). |
 
 The Detail page's operations + related-entity lists are the
 platform-completeness proof for the modal/disclosure and nested-table
@@ -1499,7 +1503,7 @@ rejects it.
 
 A ui's navigation is its frame's `nav:`: `frame: Frame { nav: Nav { NavLink { Orders.List() } } }`
 ([`language-reference/15-ui-pages-structure.md`](language-reference/15-ui-pages-structure.md#frames)).
-On React/`shadcn`, `scaffold(…)` and `pages(of: …)` write that frame as source
+On React/`shadcn`, `pages(of: …)` writes that frame as source
 ([`scaffold-macros.md`](scaffold-macros.md#the-scaffolded-frame)).  A ui with
 neither a `frame:` nor a scaffold that writes one renders the generated default
 shell, whose sidebar is derived:

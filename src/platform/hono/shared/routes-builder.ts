@@ -1,6 +1,5 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsDeclSlot, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
-import { numericEncode } from "../../../generator/_numeric/target.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
 import {
   PROVENANCED_REQUEST_ERROR,
@@ -10,7 +9,6 @@ import {
   discriminatedUnionZod,
   opUnionResponses,
   type UnionMemberField,
-  type UnionMoneyKey,
   unionMemberObjects,
   unionMembers,
 } from "../../../generator/_payload/union-wire.js";
@@ -19,7 +17,6 @@ import {
   FILE_REF_ZOD,
   isNullishZod,
   nullishZod,
-  tsInstantWire,
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
 import { historyReaderRef } from "../../../generator/typescript/emit/history-query.js";
@@ -30,8 +27,14 @@ import {
   obsModule,
   repositoryModule,
 } from "../../../generator/typescript/layout.js";
-import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { repositorySymbol } from "../../../generator/typescript/open-repository.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
+import {
+  answerHeld,
+  recordedAnswer,
+  recordsHistory,
+  workParam,
+} from "../../../generator/typescript/read-record.js";
 import {
   domainTypeRef,
   renderModuleExpr,
@@ -68,7 +71,6 @@ import {
 } from "../../../ir/stdlib/generics.js";
 import { unionInstanceName, variantTag } from "../../../ir/stdlib/unions.js";
 import type {
-  AggregateIR,
   BoundedContextIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -93,6 +95,7 @@ import { emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
 import { partsChildrenFirst } from "../../../ir/util/containment-parent.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import type { ClassifyContext, SingleFieldPattern } from "../../../ir/util/invariant-classify.js";
+import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { isMergePatchUpdate, ruleMembers } from "../../../ir/util/merge-patch.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
@@ -130,9 +133,6 @@ import {
 // catch drift.
 // ---------------------------------------------------------------------------
 
-const repositorySymbol = (agg: Pick<AggregateIR, "name">) =>
-  tsNamed(repositoryModule(agg.name), `${agg.name}Repository`);
-
 /** Transaction wrapper for the audit / provenance history flush.  drizzle:
  *  `db.transaction`; mikroorm: the EntityManager's `db.transactional` (which
  *  opens a real DB transaction and threads its async context to the forked
@@ -165,11 +165,13 @@ function emitHistoryRoute(
    *  `forbidden` / `not-found` rungs here: the runtime answer comes from the
    *  router's shared arms, which resolve the same map. */
   statuses: Record<string, number> | undefined,
+  /** The aggregate's reads are recorded. */
+  recorded: boolean,
 ): string[] {
   const out: string[] = [];
   const findGate = ladderPredicates(findLadder(find))[0];
   const aggSlug = routeSegmentFor(agg.name);
-  out.push(`app.openapi(`);
+  out.push(`${T.serve}(app,`);
   out.push(`  createRoute({`);
   out.push(`    method: "get",`);
   out.push(`    path: "/{id}/history",`);
@@ -208,7 +210,10 @@ function emitHistoryRoute(
   // RS-27, same site class as the getById route above: history is a by-id read,
   // so its 404 carries the same sentence.
   out.push(`    if (!__entries) ${tsNotFoundThrow(agg.name, "id")}`);
-  out.push(`    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, __entries, 200);`);
+  const entries = recorded
+    ? recordedAnswer(answerHeld("__entries"), `${agg.name}.history`, "handed")
+    : "__entries";
+  out.push(`    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${entries}, 200);`);
   out.push(`  },`);
   out.push(`);`);
   return out;
@@ -395,7 +400,7 @@ export function buildRoutesFile(
       ),
     );
     lines.push(
-      `const Create${agg.name}Response = z.object({ id: z.string() }).openapi("Create${agg.name}Response");`,
+      `const Create${agg.name}Response = z.object({ id: ${RESPONSE_UUID} }).openapi("Create${agg.name}Response");`,
     );
     lines.push("");
   }
@@ -539,7 +544,7 @@ export function buildRoutesFile(
       ...agg.operations.flatMap((op) => (op.returnType ? [unionForFind(op.returnType, ctx)] : [])),
     ];
     const fieldZod = (f: UnionMemberField): string =>
-      f.isId ? "z.string()" : zodForResponse(f.type, f.optional);
+      f.isId ? RESPONSE_UUID : zodForResponse(f.type, f.optional);
     for (const u of unionReturns) {
       if (!u || unionSeen.has(u.name)) continue;
       unionSeen.add(u.name);
@@ -593,11 +598,12 @@ export function buildRoutesFile(
   // its router takes `db` as well (`routes.ts` mounts it with the same rule).
   const routerParams =
     needsTx || existsReads.length > 0 || isChangeAudited(agg)
-      ? `repo: ${refType(repositorySymbol(agg))}, db: ${dbType}, events: ${TT.DomainEventDispatcher}`
-      : `repo: ${refType(repositorySymbol(agg))}`;
+      ? `repo: ${refType(repositorySymbol(agg.name))}, db: ${dbType}, events: ${TT.DomainEventDispatcher}`
+      : `repo: ${refType(repositorySymbol(agg.name))}`;
   const takesDb = routerParams.includes(", db: ");
+  const recorded = recordsHistory(agg, ctx) ? workParam() : "";
   lines.push(
-    `export function ${lowerFirst(agg.name)}Routes(${database !== undefined && takesDb ? routerParams.replace(", db: ", ", __given: ") : routerParams}): ${T.OpenAPIHono} {`,
+    `export function ${lowerFirst(agg.name)}Routes(${database !== undefined && takesDb ? routerParams.replace(", db: ", ", __given: ") : routerParams}${recorded}): ${T.OpenAPIHono} {`,
   );
   if (database !== undefined && takesDb)
     lines.push(`  const db = ${ownHandle(database, "__given")};`);
@@ -615,7 +621,12 @@ export function buildRoutesFile(
     servesDerivedRoute(ctx, "get", `${API_BASE_PATH}/${routeSegmentFor(agg.name)}/{id}/history`)
   ) {
     lines.push(
-      ...emitHistoryRoute(agg, historyFind, ctx.structuralErrorStatuses).map((l) => `  ${l}`),
+      ...emitHistoryRoute(
+        agg,
+        historyFind,
+        ctx.structuralErrorStatuses,
+        recordsHistory(agg, ctx),
+      ).map((l) => `  ${l}`),
     );
     lines.push("");
   }
@@ -682,7 +693,7 @@ export function emitResponseDtoSchema(
   // so the schema, the OpenAPI spec and the wire agree by construction.
   for (const wf of responseWireFor(ctx.payloads, ent)) {
     if (wf.source === "id") {
-      lines.push(`  ${wf.name}: z.string(),`);
+      lines.push(`  ${wf.name}: ${responseKeyZod(wf.type)},`);
     } else {
       // A `mask unless` field is redacted to `null` for callers who fail the
       // predicate (see `toWireMasked`), so its response schema admits null —
@@ -690,7 +701,7 @@ export function emitResponseDtoSchema(
       // takes, so the OpenAPI required set agrees with the other backends
       // (a nullable property is not required on any of them).
       const z = zodForResponse(wf.type, wf.optional);
-      const masked = wf.maskUnless !== undefined && !isNullishZod(z) ? nullishZod(z) : z;
+      const masked = wireMaskable(wf) && !isNullishZod(z) ? nullishZod(z) : z;
       lines.push(`  ${wf.name}: ${masked},`);
     }
   }
@@ -913,16 +924,25 @@ export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   AuditEntry: "z.never()",
 };
 
-const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
+/** An id the server answers.  The format is published, not checked: what the
+ *  server sends is a uuid by construction. */
+export const RESPONSE_UUID = 'z.string().openapi({ format: "uuid" })';
+
+/** A read row's key as the server answers it: an id, or the text of any other
+ *  key type. */
+export const responseKeyZod = (t: TypeIR): string =>
+  t.kind === "id" ? RESPONSE_UUID : "z.string()";
+
+export const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   int: `z.number().int()${INT32_FORMAT}`,
   long: "z.number().int()",
   decimal: "z.number()",
-  money: "z.string()",
+  money: 'z.string().openapi({ format: "decimal" })',
   string: "z.string()",
   bool: "z.boolean()",
   datetime: "z.string()",
   date: "z.string()",
-  guid: "z.string()",
+  guid: RESPONSE_UUID,
   json: REQUIRED_JSON,
   File: FILE_REF_ZOD,
   // The entry schema the history route serves (`audit/history.ts`).
@@ -1057,8 +1077,12 @@ export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "b
 /** Response-side zod for a `TypeIR`.  Decimals are exposed as strings on
  *  the wire (JSON loses precision); datetimes as ISO strings; ids as
  *  plain strings.  Every other shape mirrors the request side. */
-export function zodForResponse(t: TypeIR, optional: boolean): string {
-  const z = zodForResponseInner(t);
+export function zodForResponse(
+  t: TypeIR,
+  optional: boolean,
+  entitySchema: EntitySchemaName = ownEntitySchema,
+): string {
+  const z = zodForResponseInner(t, entitySchema);
   // `zodForResponseInner` already appends `.nullish()` for a nullable type;
   // only add it for an `optional` field whose type isn't already nullable,
   // so an optional `T?` field doesn't emit `.nullish().nullish()`.
@@ -1066,26 +1090,35 @@ export function zodForResponse(t: TypeIR, optional: boolean): string {
   return optional && !alreadyNullable ? nullishZod(z) : z;
 }
 
-export function zodForResponseInner(t: TypeIR): string {
+/** How a module names the `<Entity>Response` schema of an aggregate or part. */
+export type EntitySchemaName = (entity: string) => string;
+
+/** In the routes file that declares it. */
+const ownEntitySchema: EntitySchemaName = (entity) => `${entity}Response`;
+
+export function zodForResponseInner(
+  t: TypeIR,
+  entitySchema: EntitySchemaName = ownEntitySchema,
+): string {
   const info = wireTypeInfo(t, "response");
-  if (info.isNullable) return nullishZod(zodForResponseInner(peelNullable(t)));
-  if (info.isCollection) return `z.array(${zodForResponseInner(peelCollection(t))})`;
+  if (info.isNullable) return nullishZod(zodForResponseInner(peelNullable(t), entitySchema));
+  if (info.isCollection) return `z.array(${zodForResponseInner(peelCollection(t), entitySchema)})`;
   switch (info.refKind) {
     case "primitive":
       return RESPONSE_PRIMITIVE[info.primitive!];
     case "id":
-      return "z.string()";
+      return RESPONSE_UUID;
     case "enum":
     case "valueObject":
       return wireSchemaRef(info.base);
     case "entity":
-      return `${info.base}Response`;
+      return entitySchema(info.base);
     case "provenanced":
       // `{ value, lineage }` — the value's own response zod plus the shared
       // nullable `ProvenanceLineage` object, keyed off the carrier's member
       // list so this route schema and every other target name the same two keys.
       return `z.object({ ${provenancedEntries(
-        zodForResponseInner(info.carried!),
+        zodForResponseInner(info.carried!, entitySchema),
         // Lazy: `.nullable()` on the registered schema itself would make the
         // shared component nullable (`nullishZod`).
         `z.lazy(() => ${provenanceLineageRef()}).nullable()`,
@@ -1347,26 +1380,4 @@ function unionWireToDomain(expr: string, variants: TypeIR[], ctx: BoundedContext
   const last = arms.pop()!;
   const chain = arms.map((a) => `u.type === ${a.tag} ? ${a.object} : `).join("");
   return `((u: any) => ${chain}${last.object})(${expr})`;
-}
-
-/** One `key: <encoded>` entry of a union variant's wire re-encode: a money
- *  leaf through the money codec, an instant leaf through the canonical instant
- *  spelling, a value object rebuilt as its own fields with those positions
- *  encoded in turn. */
-export function tsMoneyEntry(k: UnionMoneyKey, recv: string): string {
-  const access = `${recv}.${k.key}`;
-  const wire =
-    k.kind === "vo"
-      ? `{ ...${k.redacts ? `(${access} as unknown as { toJSON(): object }).toJSON()` : access}, ${k.fields.flatMap((f) => (f.money && tsNeedsEncode(f.money) ? [tsMoneyEntry(f.money, access)] : [])).join(", ")} }`
-      : k.kind === "instant"
-        ? tsInstantWire(access)
-        : numericEncode(TS_NUMERIC, "money", "dto-map", access);
-  return `${k.key}: ${k.optional ? `${access} == null ? null : ${wire}` : wire}`;
-}
-
-/** True when `k` is, or holds, a money or instant position — a value whose
- *  JS serialization is not its wire spelling. */
-export function tsNeedsEncode(k: UnionMoneyKey): boolean {
-  if (k.kind === "money" || k.kind === "instant") return true;
-  return k.fields.some((f) => f.money !== undefined && tsNeedsEncode(f.money));
 }

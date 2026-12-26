@@ -1,6 +1,8 @@
 import { type ReadOrderTerm, readSortFor } from "../../ir/enrich/read-scope.js";
 import { clientSortTieBreak, singleReadOrder } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
+import { projectionQueryParams } from "../../ir/plan/projection-params.js";
+import { queryMethodName } from "../../ir/plan/query-method.js";
 import {
   hasIgnoring,
   readFilterRestrictions,
@@ -35,6 +37,7 @@ import { responseMaskPlan, responseWireFor } from "../../ir/util/response-wire.j
 import { defaultSortOrder } from "../../ir/util/sortable-fields.js";
 import { ROW_VERSION_COLUMN } from "../../util/row-version.js";
 import { pyGuardedSaveTail } from "./guarded-save-py.js";
+import { childRow, childRows, childWord, instanceVar, localNamed } from "./instance-names.js";
 import { authModule, PYM, vAgg, vRow } from "./layout.js";
 import { pyRefAdmissionHelper, pyRefAdmissionLines } from "./ref-admission.js";
 import {
@@ -171,7 +174,7 @@ export const partRef = (agg: { name: string }, part: string): string => pyRef(vA
 //     events through the dispatcher, commits
 //   - `all()` loads + hydrates every root
 //   - `delete(id)` — only when the aggregate declares a canonical destroy
-//   - `to_wire(root)` — domain → wire dict projection from
+//   - `to_wire(order)` — domain → wire dict projection from
 //     `agg.wireShape` (the canonical ordered field list)
 //
 // User-declared finds (`find byX(...) where …`) land in S8.
@@ -283,8 +286,8 @@ export function writeGuardMethod(
   return [
     "",
     `    async def get_by_id_for_write(self, id: ${pyIdType(agg.name)}) -> ${aggRef(agg)}:`,
-    `        __ok = (await self._session.execute(${R.select}(${root}.id).where(${root}.id == id, ${writePred.expr}))).first()`,
-    "        if __ok is None:",
+    `        __writable = (await self._session.execute(${R.select}(${root}.id).where(${root}.id == id, ${writePred.expr}))).first()`,
+    "        if __writable is None:",
     `            ${pyNotFoundRaise(R.AggregateNotFoundError, agg.name, "id")}`,
     "        return await self.get_by_id(id)",
   ];
@@ -316,16 +319,16 @@ export function writeGuardInApp(agg: EnrichedAggregateIR): (string | null)[] {
       `        ${notFound}`,
     ];
   }
-  const pred = documentWriteScopeBody(agg, "found");
+  const pred = documentWriteScopeBody(agg, instanceVar(agg));
   return [
     "",
     sig,
     pred?.usesPrincipal ? `        current_user = ${R.require_current_user}()` : null,
-    "        found = await self.find_by_id(id)",
-    "        if found is None:",
+    `        ${instanceVar(agg)} = await self.find_by_id(id)`,
+    `        if ${instanceVar(agg)} is None:`,
     `            ${notFound}`,
     ...(pred ? [`        if not (${pred.expr}):`, `            ${notFound}`] : []),
-    "        return found",
+    `        return ${instanceVar(agg)}`,
   ];
 }
 
@@ -334,7 +337,7 @@ export function buildPyRepositoryFile(
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
 ): string {
-  const aggVar = "aggregate";
+  const aggVar = instanceVar(agg);
   // Reads name the aggregate's own row class: a TPH concrete's is the mapped
   // subclass of its root's, so SQLAlchemy adds the discriminator itself.
   // Every read restriction is the read-scope hook's (`app/platform/db/read_scope.py`).
@@ -367,31 +370,26 @@ export function buildPyRepositoryFile(
   // filter exactly as a declared find's does.
   const allPred = declaredAllFilterPredicate(agg, repo, ctx);
   const allWhere = `${whereClause(allPred)}${allFindIgnoring(repo)}`;
-  const allSortMap = sortableFields(agg)
-    .map((wf) => `${JSON.stringify(wf)}: ${JSON.stringify(N.prop(wf))}`)
-    .join(", ");
   const allMethodLines = pagedAll
     ? [
         `    async def all(self, page: int, page_size: int, sort: str, dir: str) -> ${R.PagedResult}[${aggRef(agg)}]:`,
         "        offset = (page - 1) * page_size",
-        `        _sort_columns = {${allSortMap}}`,
-        `        _sort_attr = ${pyClientSortColumn(root, '_sort_columns.get(sort, "id")', agg)}`,
-        `        _order = (_sort_attr.desc() if dir == "desc" else _sort_attr.asc(), ${pyOrderTerms(root, clientSortTieBreak())})`,
+        ...pyClientSortLines(root, agg),
         "        total = (",
         `            await self._session.execute(${R.select}(${R.func}.count()).select_from(${root})${allWhere})`,
         "        ).scalar_one()",
         "        total_pages = (total + page_size - 1) // page_size if page_size > 0 else 0",
         "        rows = (",
-        `            await self._session.execute(${R.select}(${root})${allWhere}.order_by(*_order).limit(page_size).offset(offset))`,
+        `            await self._session.execute(${R.select}(${root})${allWhere}.order_by(*__order_by).limit(page_size).offset(offset))`,
         "        ).scalars().all()",
-        `        items = ${hydrateListExpr(agg)}`,
+        `        items = ${hydrateListExpr(agg, "rows")}`,
         findExecutedLine(agg, "all", "total"),
         `        return ${R.PagedResult}(items=items, page=page, page_size=page_size, total=total, total_pages=total_pages)`,
       ]
     : [
         `    async def all(self) -> list[${aggRef(agg)}]:`,
         `        rows = (await self._session.execute(${R.select}(${root})${allWhere})).scalars().all()`,
-        `        return ${hydrateListExpr(agg)}`,
+        `        return ${hydrateListExpr(agg, "rows")}`,
       ];
 
   const body = lines(
@@ -409,14 +407,14 @@ export function buildPyRepositoryFile(
     "        return await self._hydrate(row)",
     "",
     `    async def get_by_id(self, id: ${pyIdType(agg.name)}) -> ${aggRef(agg)}:`,
-    "        found = await self.find_by_id(id)",
+    `        ${instanceVar(agg)} = await self.find_by_id(id)`,
     // aggregate_loaded (debug) — `found` is a bool so a downstream filter can
     // grep failed loads by (event="aggregate_loaded", found=false).  Mirrors the
     // Hono/.NET repo emission.
-    `        ${PY.log}("debug", "aggregate_loaded", aggregate=${JSON.stringify(agg.name)}, id=str(id), found=found is not None)`,
-    "        if found is None:",
+    `        ${PY.log}("debug", "aggregate_loaded", aggregate=${JSON.stringify(agg.name)}, id=str(id), found=${instanceVar(agg)} is not None)`,
+    `        if ${instanceVar(agg)} is None:`,
     `            ${pyNotFoundRaise(R.AggregateNotFoundError, agg.name, "id")}`,
-    "        return found",
+    `        return ${instanceVar(agg)}`,
     // The command-load path (authorization): a mutation route
     // loads through this when the aggregate's WRITE scope is narrower than its
     // READ scope.  A write-scope existence pre-guard runs first — a row the
@@ -430,7 +428,7 @@ export function buildPyRepositoryFile(
     "",
     `    async def find_many_by_ids(self, ids: list[${pyIdType(agg.name)}]) -> list[${aggRef(agg)}]:`,
     `        rows = (await self._session.execute(${R.select}(${root}).where(${root}.id.in_(list(ids))))).scalars().all()`,
-    `        return ${hydrateListExpr(agg)}`,
+    `        return ${hydrateListExpr(agg, "rows")}`,
     ...queryProjectionViews(agg, ctx).flatMap((v) => ["", viewFindMethod(agg, v, ctx)]),
     ...aggregateRetrievals(agg, ctx).flatMap((r) => ["", runMethod(agg, r, ctx)]),
     "",
@@ -470,15 +468,38 @@ function pyOrderTerms(
     .join(", ");
 }
 
-/** The ORDER BY operand of the caller's whitelisted `?sort=` attribute
- *  (`attr`): a text or enum column collates by code point like every other
- *  sort (`src/ir/plan/sort-order.ts`). */
-function pyClientSortColumn(root: string, attr: string, agg: EnrichedAggregateIR): string {
-  const collated = sortableFields(agg).filter((wf) => codePointSortFields(agg.fields).has(wf));
-  const col = `getattr(${root}, ${attr})`;
-  if (collated.length === 0) return col;
-  const names = collated.map((wf) => JSON.stringify(N.prop(wf))).join(", ");
-  return `(lambda __c: __c.collate("C") if ${attr} in {${names}} else __c)(${col})`;
+/** Binds `__order_by` to the terms of a paged read: the caller's whitelisted
+ *  `?sort=` column, then the `id` tie-break.  A text or enum column collates by
+ *  code point like every other sort (`src/ir/plan/sort-order.ts`).  An
+ *  unwhitelisted `sort` falls back to `id`, or to the read's `declared` order
+ *  (the route's `""` default). */
+function pyClientSortLines(root: string, agg: EnrichedAggregateIR, declared?: string): string[] {
+  const sortable = sortableFields(agg);
+  const collated = sortable.filter((wf) => codePointSortFields(agg.fields).has(wf));
+  const columns = sortable
+    .map((wf) => `${JSON.stringify(wf)}: ${JSON.stringify(N.prop(wf))}`)
+    .join(", ");
+  const byColumn = (key: string): string[] => [
+    `__column = getattr(${root}, ${key})`,
+    ...(collated.length > 0
+      ? [
+          `if sort in {${collated.map((wf) => JSON.stringify(wf)).join(", ")}}:`,
+          '    __column = __column.collate("C")',
+        ]
+      : []),
+    `__order_by = [__column.desc() if dir == "desc" else __column.asc(), ${pyOrderTerms(root, clientSortTieBreak())}]`,
+  ];
+  return [
+    `__sort_columns = {${columns}}`,
+    ...(declared
+      ? [
+          "if sort in __sort_columns:",
+          ...byColumn("__sort_columns[sort]").map((l) => `    ${l}`),
+          "else:",
+          `    __order_by = [${declared}]`,
+        ]
+      : byColumn('__sort_columns.get(sort, "id")')),
+  ].map((l) => `        ${l}`);
 }
 
 /** The method behind a widened single-row read (`find(C) ignoring …` /
@@ -525,50 +546,34 @@ export function relationalFindMethod(
     const sig = ["self", ...params, "page: int", "page_size: int", "sort: str", "dir: str"].join(
       ", ",
     );
-    // Server-side sort (M-T2.6): whitelist maps each wire key to its snake
-    // column attr; an unknown key falls back to `id` (stable default order).
-    const sortMap = sortableFields(agg)
-      .map((wf) => `${JSON.stringify(wf)}: ${JSON.stringify(N.prop(wf))}`)
-      .join(", ");
     const declaredTerms = defaultSortOrder(find.defaultSort);
     const declaredOrder = declaredTerms
       ? pyOrderTerms(root, declaredTerms, codePointSortFields(agg.fields))
       : undefined;
     return lines(
       `    async def ${N.op(find.name)}(${sig}) -> ${R.PagedResult}[${aggRef(agg)}]:`,
-      "        offset = (page - 1) * page_size",
-      `        _sort_columns = {${sortMap}}`,
-      ...(declaredOrder
-        ? [
-            // An unwhitelisted `sort` (the route's `""` default) takes the
-            // read's declared order (`defaultSortOrder`).
-            "        _sort_key = _sort_columns.get(sort)",
-            `        _order = (${pyClientSortColumn(root, "_sort_key", agg)}.desc() if dir == "desc" else ${pyClientSortColumn(root, "_sort_key", agg)}.asc(), ${pyOrderTerms(root, clientSortTieBreak())}) if _sort_key is not None else (${declaredOrder},)`,
-          ]
-        : [
-            `        _sort_attr = ${pyClientSortColumn(root, '_sort_columns.get(sort, "id")', agg)}`,
-            `        _order = (_sort_attr.desc() if dir == "desc" else _sort_attr.asc(), ${pyOrderTerms(root, clientSortTieBreak())})`,
-          ]),
-      `        total = (`,
+      "        __offset = (page - 1) * page_size",
+      ...pyClientSortLines(root, agg, declaredOrder),
+      `        __total = (`,
       `            await self._session.execute(${R.select}(${R.func}.count()).select_from(${root})${where})`,
       "        ).scalar_one()",
-      "        total_pages = (total + page_size - 1) // page_size if page_size > 0 else 0",
-      `        rows = (`,
-      `            await self._session.execute(${R.select}(${root})${where}.order_by(*_order).limit(page_size).offset(offset))`,
+      "        __total_pages = (__total + page_size - 1) // page_size if page_size > 0 else 0",
+      `        __rows = (`,
+      `            await self._session.execute(${R.select}(${root})${where}.order_by(*__order_by).limit(page_size).offset(__offset))`,
       "        ).scalars().all()",
-      `        items = ${hydrateListExpr(agg, bulkHydrate)}`,
-      findExecutedLine(agg, find.name, "total"),
-      `        return ${R.PagedResult}(items=items, page=page, page_size=page_size, total=total, total_pages=total_pages)`,
+      `        __items = ${hydrateListExpr(agg, "__rows", bulkHydrate)}`,
+      findExecutedLine(agg, find.name, "__total"),
+      `        return ${R.PagedResult}(items=__items, page=page, page_size=page_size, total=__total, total_pages=__total_pages)`,
     );
   }
   const sig = ["self", ...params].join(", ");
   if (isList) {
     return lines(
       `    async def ${N.op(find.name)}(${sig}) -> list[${aggRef(agg)}]:`,
-      `        rows = (await self._session.execute(${R.select}(${root})${where})).scalars().all()`,
-      `        items = ${hydrateListExpr(agg, bulkHydrate)}`,
-      findExecutedLine(agg, find.name, "len(items)"),
-      "        return items",
+      `        __rows = (await self._session.execute(${R.select}(${root})${where})).scalars().all()`,
+      `        __items = ${hydrateListExpr(agg, "__rows", bulkHydrate)}`,
+      findExecutedLine(agg, find.name, "len(__items)"),
+      "        return __items",
     );
   }
   // A natural-key `getBy` answers the find-absence 404, never a `None`.
@@ -606,7 +611,7 @@ export function relationalFindMethod(
  * relational branch uses, so an unknown `?sort=` key can never reach an
  * attribute name, and the default order is the id.
  *
- * `loadLines` binds `items`; `filteredExpr` is the caller's own comprehension
+ * `loadLines` binds `__items`; `filteredExpr` is the caller's own comprehension
  * over it, so each builder keeps its capability-filter composition.
  */
 export function pyInMemoryPagedFind(
@@ -614,43 +619,45 @@ export function pyInMemoryPagedFind(
   find: FindIR,
   opts: { sig: string; loadLines: readonly string[]; filteredExpr: string },
 ): string {
+  const self = instanceVar(agg);
+  const declaredLines = pyDeclaredOrderLines(find, self);
   const sortMap = sortableFields(agg)
     .map((wf) => `${JSON.stringify(wf)}: ${JSON.stringify(N.prop(wf))}`)
     .join(", ");
   return lines(
     `    async def ${N.op(find.name)}(${opts.sig}) -> ${R.PagedResult}[${aggRef(agg)}]:`,
     ...opts.loadLines,
-    `        matched = ${opts.filteredExpr}`,
-    "        total = len(matched)",
-    "        total_pages = (total + page_size - 1) // page_size if page_size > 0 else 0",
-    `        _sort_columns = {${sortMap}}`,
-    '        _sort_attr = _sort_columns.get(sort, "id")',
+    `        __matched = ${opts.filteredExpr}`,
+    "        __total = len(__matched)",
+    "        __total_pages = (__total + page_size - 1) // page_size if page_size > 0 else 0",
+    `        __sort_columns = {${sortMap}}`,
+    '        __sort_field = __sort_columns.get(sort, "id")',
     // An absent key sorts last ascending (first descending); text compares by
     // code point (`src/ir/plan/sort-order.ts`).  An unwhitelisted `sort` (the
     // route's `""` default) takes the read's declared order, one stable pass
     // per term from the last.
-    ...pyDeclaredOrderLines(find),
-    `        ${pyDeclaredOrderLines(find).length > 0 ? "else:\n            " : ""}matched = sorted(matched, key=lambda x: (lambda __k: (__k is None, __k))(getattr(x, _sort_attr)), reverse=dir == "desc")`,
-    "        offset = (page - 1) * page_size",
-    "        page_items = matched[offset : offset + page_size]",
-    findExecutedLine(agg, find.name, "len(page_items)"),
-    `        return ${R.PagedResult}(items=page_items, page=page, page_size=page_size, total=total, total_pages=total_pages)`,
+    ...declaredLines,
+    `        ${declaredLines.length > 0 ? "else:\n            " : ""}__matched = sorted(__matched, key=lambda ${self}: (lambda __key: (__key is None, __key))(getattr(${self}, __sort_field)), reverse=dir == "desc")`,
+    "        __offset = (page - 1) * page_size",
+    "        __page_items = __matched[__offset : __offset + page_size]",
+    findExecutedLine(agg, find.name, "len(__page_items)"),
+    `        return ${R.PagedResult}(items=__page_items, page=page, page_size=page_size, total=__total, total_pages=__total_pages)`,
   );
 }
 
 /** The `if` head and per-term passes of a paged in-memory read's declared
  *  order (`defaultSortOrder`), taken when the caller's `sort` names no
  *  whitelisted column; empty when the read declares none. */
-function pyDeclaredOrderLines(find: FindIR): string[] {
+function pyDeclaredOrderLines(find: FindIR, self: string): string[] {
   const declared = defaultSortOrder(find.defaultSort);
   if (!declared) return [];
   return [
-    "        if sort not in _sort_columns:",
+    "        if sort not in __sort_columns:",
     ...[...declared]
       .reverse()
       .map(
         (t) =>
-          `            matched = sorted(matched, key=lambda x: (lambda __k: (__k is None, __k))(x.${N.prop(t.field)}), reverse=${t.direction === "desc" ? "True" : "False"})`,
+          `            __matched = sorted(__matched, key=lambda ${self}: (lambda __key: (__key is None, __key))(${self}.${N.prop(t.field)}), reverse=${t.direction === "desc" ? "True" : "False"})`,
       ),
   ];
 }
@@ -701,7 +708,7 @@ export function queryProjectionViews(
     .map((p) => ({
       name: p.name,
       source: { kind: "aggregate" as const, name: agg.name },
-      params: p.params ?? [],
+      params: [...projectionQueryParams(p, ctx)],
       ...(p.query?.filter ? { filter: p.query.filter } : {}),
       ...(p.query?.bypassAll ? { bypassAll: true } : {}),
       ...(p.query?.bypassCaps ? { bypassCaps: p.query.bypassCaps } : {}),
@@ -742,10 +749,10 @@ function viewFindMethod(
   const viewSig = ["self", ...viewParams].join(", ");
   return lines(
     `    async def ${N.op(view.name)}(${viewSig}) -> list[${aggRef(agg)}]:`,
-    `        rows = (await self._session.execute(${R.select}(${root})${where})).scalars().all()`,
-    `        items = ${hydrateListExpr(agg)}`,
-    findExecutedLine(agg, view.name, "len(items)"),
-    "        return items",
+    `        __rows = (await self._session.execute(${R.select}(${root})${where})).scalars().all()`,
+    `        __items = ${hydrateListExpr(agg, "__rows")}`,
+    findExecutedLine(agg, view.name, "len(__items)"),
+    "        return __items",
   );
 }
 
@@ -762,7 +769,7 @@ export function runMethod(
   bulkHydrate = true,
 ): string {
   const root = schemaRow(rowClassName(agg.name));
-  const name = `run_${N.stem(retrieval.name)}`;
+  const name = N.op(queryMethodName(ctx, retrieval.name));
   // The runner appends its own `offset` / `limit` paging keywords (callers
   // pass them by name), so a criterion param of either name would be a
   // duplicate argument — a SyntaxError.  The colliding param is renamed in the
@@ -799,36 +806,38 @@ export function runMethod(
     `    async def ${name}(${params.join(", ")}) -> list[${aggRef(agg)}]:`,
     // A widened read's own retrieval (`… ignoring …`) drops the restrictions
     // its stance names; the shared retrieval carries none.
-    `        query = ${R.select}(${root})${whereClause(pred)}${orderBy}${pyIgnoringOption(retrieval)}`,
+    `        __query = ${R.select}(${root})${whereClause(pred)}${orderBy}${pyIgnoringOption(retrieval)}`,
     "        if offset is not None:",
-    "            query = query.offset(offset)",
+    "            __query = __query.offset(offset)",
     "        if limit is not None:",
-    "            query = query.limit(limit)",
-    "        rows = (await self._session.execute(query)).scalars().all()",
-    `        items = ${hydrateListExpr(agg, bulkHydrate)}`,
-    findExecutedLine(agg, name, "len(items)"),
-    "        return items",
+    "            __query = __query.limit(limit)",
+    "        __rows = (await self._session.execute(__query)).scalars().all()",
+    `        __items = ${hydrateListExpr(agg, "__rows", bulkHydrate)}`,
+    findExecutedLine(agg, name, "len(__items)"),
+    "        return __items",
   );
 }
 
 /** Retrieval runner over a carrier whose state is not queryable columns — the
- *  document blob and the event-sourced fold.  Same `run_<retrieval>` contract
+ *  document blob and the event-sourced fold.  Same contract
  *  as the relational {@link runMethod} (the handler calls it whatever the
  *  saving shape): the `where` is evaluated in-app over the rehydrated
- *  instances bound to `x`, AND-ed with the carrier's in-app capability
+ *  instances, AND-ed with the carrier's in-app capability
  *  predicate, then the `sort:` terms and the call-site
- *  `offset`/`limit` page apply to the list.  `loadLines` must bind `items` to
+ *  `offset`/`limit` page apply to the list.  `loadLines` must bind `__items` to
  *  every candidate instance. */
 export function pyInMemoryRunMethod(
   agg: EnrichedAggregateIR,
   retrieval: RetrievalIR,
+  ctx: EnrichedBoundedContextIR,
   opts: {
     loadLines: readonly string[];
-    /** The carrier's in-app capability conjunct over `x`, if any. */
+    /** The carrier's in-app capability conjunct over `instanceVar`, if any. */
     capability?: { expr: string; usesPrincipal: boolean } | null;
   },
 ): string {
-  const name = `run_${N.stem(retrieval.name)}`;
+  const name = N.op(queryMethodName(ctx, retrieval.name));
+  const self = instanceVar(agg);
   const renames = runnerParamRenames(retrieval.params.map((p) => p.name));
   const where = renames.size > 0 ? renameParamRefs(retrieval.where, renames) : retrieval.where;
   const params = [
@@ -839,7 +848,7 @@ export function pyInMemoryRunMethod(
     "offset: int | None = None",
     "limit: int | None = None",
   ];
-  const conds = [opts.capability?.expr, renderPyExpr(where, { thisName: "x" })]
+  const conds = [opts.capability?.expr, renderPyExpr(where, { thisName: self })]
     .filter((c): c is string => c != null)
     .map((c) => `(${c})`);
   // A capability or criterion naming `currentUser` reads the ambient
@@ -852,20 +861,20 @@ export function pyInMemoryRunMethod(
     .reverse()
     .map(
       (t) =>
-        `        result.sort(key=lambda x: (lambda __k: (__k is None, __k))(x.${t.path.map((s) => N.prop(s.name)).join(".")})${t.direction === "desc" ? ", reverse=True" : ""})`,
+        `        __result.sort(key=lambda ${self}: (lambda __key: (__key is None, __key))(${self}.${t.path.map((s) => N.prop(s.name)).join(".")})${t.direction === "desc" ? ", reverse=True" : ""})`,
     );
   return lines(
     `    async def ${name}(${params.join(", ")}) -> list[${aggRef(agg)}]:`,
     ...opts.loadLines,
     ...(bindPrincipal ? [`        current_user = ${R.require_current_user}()`] : []),
-    `        result = [x for x in items if ${conds.join(" and ")}]`,
+    `        __result = [${self} for ${self} in __items if ${conds.join(" and ")}]`,
     ...sorts,
     "        if offset is not None:",
-    "            result = result[offset:]",
+    "            __result = __result[offset:]",
     "        if limit is not None:",
-    "            result = result[:limit]",
-    findExecutedLine(agg, name, "len(result)"),
-    "        return result",
+    "            __result = __result[:limit]",
+    findExecutedLine(agg, name, "len(__result)"),
+    "        return __result",
   );
 }
 
@@ -911,11 +920,11 @@ function hydrateScalar(expr: string, t: TypeIR, optional: boolean): string {
   if (inner.kind === "id") return wrap(`${pyIdType(inner.targetName)}(${expr})`);
   if (inner.kind === "array") {
     if (inner.element.kind === "enum") {
-      return wrap(`[${pyVoOrEnum(inner.element.name)}(__v) for __v in ${expr}]`);
+      return wrap(`[${pyVoOrEnum(inner.element.name)}(__item) for __item in ${expr}]`);
     }
     if (inner.element.kind === "primitive" && inner.element.name === "decimal") {
       return wrap(
-        `[${numericEncode(PY_NUMERIC, "decimal", "repo-read", "__v")} for __v in ${expr}]`,
+        `[${numericEncode(PY_NUMERIC, "decimal", "repo-read", "__item")} for __item in ${expr}]`,
       );
     }
     return wrap(`list(${expr})`);
@@ -999,7 +1008,7 @@ export function hydrateField(rowVar: string, f: FieldIR, ctx: EnrichedBoundedCon
 }
 
 /** Reconstruct a value-object-collection list from its loaded child rows
- *  (`<field>_rows`).  Each row → the VO ctor over its flattened columns,
+ *  (`rows`).  Each row → the VO ctor over its flattened columns,
  *  read with the same `hydrateScalar` conversions as a single VO field; the
  *  ctor re-checks the VO invariant.  Elements are identity-less, so the list
  *  is rebuilt wholesale (ordinal order preserved by the SELECT's order_by). */
@@ -1007,12 +1016,14 @@ export function hydrateValueCollection(
   vc: ValueCollectionIR,
   rowVar: string,
   ctx: EnrichedBoundedContextIR,
+  /** The expression of the loaded rows. */
+  rows: string,
 ): string {
   const vo = findValueObjectInScope(ctx, vc.voName);
   const args = (vo?.fields ?? [])
     .map((vf) => hydrateScalar(`${rowVar}.${N.prop(vf.name)}`, vf.type, false))
     .join(", ");
-  return `[${pyVoOrEnum(vc.voName)}(${args}) for ${rowVar} in ${N.stem(vc.fieldName)}_rows]`;
+  return `[${pyVoOrEnum(vc.voName)}(${args}) for ${rowVar} in ${rows}]`;
 }
 
 /** True when the aggregate carries at least one child collection that
@@ -1029,7 +1040,7 @@ function hasChildCollections(agg: EnrichedAggregateIR): boolean {
   );
 }
 
-/** How a list-returning method hydrates its `rows`: aggregates with child
+/** How a list-returning method hydrates its rows: aggregates with child
  *  collections route through the bulk `_hydrate_many` (one `WHERE … IN` per
  *  child type instead of one SELECT per row); scalar-only aggregates keep the
  *  per-row comprehension (no N+1 to avoid).
@@ -1039,10 +1050,10 @@ function hasChildCollections(agg: EnrichedAggregateIR): boolean {
  *  reuse the shared find emitters yet load the whole aggregate from a single
  *  jsonb column (no per-row child SELECT → no `_hydrate_many` emitted).  Those
  *  callers pass `false` so the find methods stay on the per-row comprehension. */
-function hydrateListExpr(agg: EnrichedAggregateIR, bulkHydrate = true): string {
+function hydrateListExpr(agg: EnrichedAggregateIR, rows: string, bulkHydrate = true): string {
   return bulkHydrate && hasChildCollections(agg)
-    ? "await self._hydrate_many(rows)"
-    : "[await self._hydrate(row) for row in rows]";
+    ? `await self._hydrate_many(${rows})`
+    : `[await self._hydrate(row) for row in ${rows}]`;
 }
 
 /** TPH assert-narrow lines: a concrete kind's OWN columns are nullable on the
@@ -1067,10 +1078,33 @@ function tphAssertNarrow(
   return out;
 }
 
+/** The list of `vc`'s value objects, built from its loaded rows. */
+function valueCollectionOf(
+  owner: EnrichedAggregateIR | EnrichedEntityPartIR,
+  vc: ValueCollectionIR,
+  ctx: EnrichedBoundedContextIR,
+): string {
+  const { fieldName } = vc;
+  return hydrateValueCollection(vc, childRow(owner, fieldName), ctx, childRows(owner, fieldName));
+}
+
+/** The part or parts `owner` contains as `c`, built from their loaded rows. */
+function containedPartOf(
+  agg: EnrichedAggregateIR,
+  owner: EnrichedAggregateIR | EnrichedEntityPartIR,
+  c: ContainmentIR,
+): string {
+  const rows = childRows(owner, c.name);
+  const row = childRow(owner, c.name);
+  return c.collection
+    ? `[${hydratePartCall(agg, c.partName, row)} for ${row} in ${rows}]`
+    : `(${hydratePartCall(agg, c.partName, `${rows}[0]`)} if ${rows} else None)`;
+}
+
 type ConstructSink = { kind: "return" } | { kind: "append"; into: string };
 
 /** Build the `<Agg>._rehydrate(...)` construction from `row` + the in-scope
- *  `<collection>_rows` variables — the shared tail of `_hydrate` (one row) and
+ *  row lists (`childRows`) — the shared tail of `_hydrate` (one row) and
  *  `_hydrate_many` (bulk).  `ind` is the leading indent; `sink` is whether the
  *  built aggregate is returned or appended to a result list. */
 function buildAggConstruction(
@@ -1083,26 +1117,22 @@ function buildAggConstruction(
   for (const f of agg.fields) {
     if (isValueCollectionField(f)) {
       const vc = valueCollectionsFor(agg).find((c) => c.fieldName === f.name);
-      if (vc) kwargs.push(`${N.binding(f.name)}=${hydrateValueCollection(vc, "__r", ctx)}`);
+      if (vc) kwargs.push(`${N.binding(f.name)}=${valueCollectionOf(agg, vc, ctx)}`);
       continue;
     }
     if (isRefCollectionType(f.type)) {
       const assoc = assocFor(agg, f.name);
       if (!assoc) continue;
+      const link = childRow(agg, f.name);
       kwargs.push(
-        `${N.binding(f.name)}=[${pyIdType(assoc.targetAgg)}(__r.${assoc.targetFk}) for __r in ${N.stem(f.name)}_rows]`,
+        `${N.binding(f.name)}=[${pyIdType(assoc.targetAgg)}(${link}.${assoc.targetFk}) for ${link} in ${childRows(agg, f.name)}]`,
       );
       continue;
     }
     kwargs.push(`${N.binding(f.name)}=${hydrateField("row", f, ctx)}`);
   }
   for (const c of agg.contains) {
-    const v = N.stem(c.name);
-    kwargs.push(
-      c.collection
-        ? `${N.binding(c.name)}=[${hydratePartCall(agg, c.partName, "__r")} for __r in ${v}_rows]`
-        : `${N.binding(c.name)}=(${hydratePartCall(agg, c.partName, `${v}_rows[0]`)} if ${v}_rows else None)`,
-    );
+    kwargs.push(`${N.binding(c.name)}=${containedPartOf(agg, agg, c)}`);
   }
   const provFields = provenancedFieldsOf(agg);
   // Fast path: a plain `return <Agg>._rehydrate(...)` when nothing needs the
@@ -1115,7 +1145,8 @@ function buildAggConstruction(
       `${ind})`,
     ];
   }
-  const out: string[] = [`${ind}__agg = ${aggRef(agg)}._rehydrate(`];
+  const self = instanceVar(agg);
+  const out: string[] = [`${ind}${self} = ${aggRef(agg)}._rehydrate(`];
   out.push(...kwargs.map((k) => `${ind}    ${k},`));
   out.push(`${ind})`);
   // Restore co-located provenance lineage from the row's jsonb column — the
@@ -1123,12 +1154,12 @@ function buildAggConstruction(
   for (const f of provFields) {
     const col = provColumn(f.name);
     out.push(
-      `${ind}__agg._${col} = (`,
+      `${ind}${self}._${col} = (`,
       `${ind}    ${R.ProvLineage}.from_wire(row.${col}) if row.${col} is not None else None`,
       `${ind})`,
     );
   }
-  out.push(sink.kind === "return" ? `${ind}return __agg` : `${ind}${sink.into}.append(__agg)`);
+  out.push(sink.kind === "return" ? `${ind}return ${self}` : `${ind}${sink.into}.append(${self})`);
   return out;
 }
 
@@ -1139,9 +1170,9 @@ function hydrateMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR):
   // Load contained collections…
   for (const c of agg.contains) {
     const partRow = schemaRow(rowClassName(c.partName));
-    const v = N.stem(c.name);
+    const v = childRows(agg, c.name);
     out.push(
-      `        ${v}_rows = (`,
+      `        ${v} = (`,
       "            await self._session.execute(",
       `                ${R.select}(${partRow}).where(${partRow}.parent_id == row.id)`,
       "            )",
@@ -1153,9 +1184,9 @@ function hydrateMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR):
     const assoc = assocFor(agg, f.name);
     if (!assoc) continue;
     const joinRow = schemaRow(joinRowClassName(assoc));
-    const v = N.stem(f.name);
+    const v = childRows(agg, f.name);
     out.push(
-      `        ${v}_rows = (`,
+      `        ${v} = (`,
       "            await self._session.execute(",
       `                ${R.select}(${joinRow})`,
       `                .where(${joinRow}.${assoc.ownerFk} == row.id)`,
@@ -1167,9 +1198,9 @@ function hydrateMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR):
   // …and value-object-collection child rows (ordinal-ordered → VO list).
   for (const vc of valueCollectionsFor(agg)) {
     const vcRow = schemaRow(valueCollectionRowClassName(vc.childTable));
-    const v = N.stem(vc.fieldName);
+    const v = childRows(agg, vc.fieldName);
     out.push(
-      `        ${v}_rows = (`,
+      `        ${v} = (`,
       "            await self._session.execute(",
       `                ${R.select}(${vcRow})`,
       `                .where(${vcRow}.${vc.parentFk} == row.id)`,
@@ -1189,25 +1220,29 @@ function hydrateMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR):
  *  O(child-types).  Only emitted for aggregates with child collections. */
 function hydrateManyMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
   const root = schemaRow(rowClassName(agg.name));
+  const ids = localNamed(`${N.stem(agg.name)}_ids`);
   const out: string[] = [
     `    async def _hydrate_many(self, rows: ${R.Sequence}[${root}]) -> list[${aggRef(agg)}]:`,
     "        if not rows:",
     "            return []",
-    "        root_ids = [row.id for row in rows]",
+    `        ${ids} = [row.id for row in rows]`,
   ];
   // Bulk-load + group each contained collection by its parent id.
   for (const c of agg.contains) {
     const partRow = schemaRow(rowClassName(c.partName));
-    const v = N.stem(c.name);
+    const row = childRow(agg, c.name);
+    const word = childWord(agg, c.name);
+    const all = localNamed(`all_${word}_rows`);
+    const byParent = localNamed(`${word}_rows_by_parent`);
     out.push(
-      `        ${v}_all = (`,
+      `        ${all} = (`,
       "            await self._session.execute(",
-      `                ${R.select}(${partRow}).where(${partRow}.parent_id.in_(root_ids))`,
+      `                ${R.select}(${partRow}).where(${partRow}.parent_id.in_(${ids}))`,
       "            )",
       "        ).scalars().all()",
-      `        ${v}_by_parent: dict[object, list[${partRow}]] = {}`,
-      `        for __${v} in ${v}_all:`,
-      `            ${v}_by_parent.setdefault(__${v}.parent_id, []).append(__${v})`,
+      `        ${byParent}: dict[object, list[${partRow}]] = {}`,
+      `        for ${row} in ${all}:`,
+      `            ${byParent}.setdefault(${row}.parent_id, []).append(${row})`,
     );
   }
   // …reference-collection join rows (ordered by the target FK id).
@@ -1215,53 +1250,58 @@ function hydrateManyMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
     const assoc = assocFor(agg, f.name);
     if (!assoc) continue;
     const joinRow = schemaRow(joinRowClassName(assoc));
-    const v = N.stem(f.name);
+    const row = childRow(agg, f.name);
+    const word = childWord(agg, f.name);
+    const all = localNamed(`all_${word}_rows`);
+    const byParent = localNamed(`${word}_rows_by_parent`);
     out.push(
-      `        ${v}_all = (`,
+      `        ${all} = (`,
       "            await self._session.execute(",
       `                ${R.select}(${joinRow})`,
-      `                .where(${joinRow}.${assoc.ownerFk}.in_(root_ids))`,
+      `                .where(${joinRow}.${assoc.ownerFk}.in_(${ids}))`,
       `                .order_by(${joinRow}.${assoc.targetFk})`,
       "            )",
       "        ).scalars().all()",
-      `        ${v}_by_parent: dict[object, list[${joinRow}]] = {}`,
-      `        for __${v} in ${v}_all:`,
-      `            ${v}_by_parent.setdefault(__${v}.${assoc.ownerFk}, []).append(__${v})`,
+      `        ${byParent}: dict[object, list[${joinRow}]] = {}`,
+      `        for ${row} in ${all}:`,
+      `            ${byParent}.setdefault(${row}.${assoc.ownerFk}, []).append(${row})`,
     );
   }
   // …value-object-collection child rows (ordinal-ordered → VO list).
   for (const vc of valueCollectionsFor(agg)) {
     const vcRow = schemaRow(valueCollectionRowClassName(vc.childTable));
-    const v = N.stem(vc.fieldName);
+    const row = childRow(agg, vc.fieldName);
+    const word = childWord(agg, vc.fieldName);
+    const all = localNamed(`all_${word}_rows`);
+    const byParent = localNamed(`${word}_rows_by_parent`);
     out.push(
-      `        ${v}_all = (`,
+      `        ${all} = (`,
       "            await self._session.execute(",
       `                ${R.select}(${vcRow})`,
-      `                .where(${vcRow}.${vc.parentFk}.in_(root_ids))`,
+      `                .where(${vcRow}.${vc.parentFk}.in_(${ids}))`,
       `                .order_by(${vcRow}.ordinal)`,
       "            )",
       "        ).scalars().all()",
-      `        ${v}_by_parent: dict[object, list[${vcRow}]] = {}`,
-      `        for __${v} in ${v}_all:`,
-      `            ${v}_by_parent.setdefault(__${v}.${vc.parentFk}, []).append(__${v})`,
+      `        ${byParent}: dict[object, list[${vcRow}]] = {}`,
+      `        for ${row} in ${all}:`,
+      `            ${byParent}.setdefault(${row}.${vc.parentFk}, []).append(${row})`,
     );
   }
   out.push(`        result: list[${aggRef(agg)}] = []`, "        for row in rows:");
   out.push(...tphAssertNarrow(agg, ctx, "            "));
-  // Bind the same `<collection>_rows` locals `buildAggConstruction` expects,
+  const sliceRows = (field: string): string =>
+    `            ${childRows(agg, field)} = ${localNamed(`${childWord(agg, field)}_rows_by_parent`)}.get(row.id, [])`;
+  // Bind the same row lists `buildAggConstruction` expects,
   // this time sliced from the grouped maps instead of a fresh per-row SELECT.
   for (const c of agg.contains) {
-    const v = N.stem(c.name);
-    out.push(`            ${v}_rows = ${v}_by_parent.get(row.id, [])`);
+    out.push(sliceRows(c.name));
   }
   for (const f of agg.fields.filter((f) => isRefCollectionType(f.type))) {
     if (!assocFor(agg, f.name)) continue;
-    const v = N.stem(f.name);
-    out.push(`            ${v}_rows = ${v}_by_parent.get(row.id, [])`);
+    out.push(sliceRows(f.name));
   }
   for (const vc of valueCollectionsFor(agg)) {
-    const v = N.stem(vc.fieldName);
-    out.push(`            ${v}_rows = ${v}_by_parent.get(row.id, [])`);
+    out.push(sliceRows(vc.fieldName));
   }
   out.push(...buildAggConstruction(agg, ctx, "            ", { kind: "append", into: "result" }));
   out.push("        return result");
@@ -1301,9 +1341,9 @@ function partHydrateMethod(
   // Load each nested containment's child rows, keyed by THIS part's own id.
   for (const c of p.contains) {
     const nestedRow = schemaRow(rowClassName(c.partName));
-    const v = N.stem(c.name);
+    const v = childRows(p, c.name);
     out.push(
-      `        ${v}_rows = (`,
+      `        ${v} = (`,
       "            await self._session.execute(",
       `                ${R.select}(${nestedRow}).where(${nestedRow}.parent_id == row.id)`,
       "            )",
@@ -1315,7 +1355,7 @@ function partHydrateMethod(
   for (const vc of partValues) {
     const vcRow = schemaRow(valueCollectionRowClassName(vc.childTable));
     out.push(
-      `        ${N.stem(vc.fieldName)}_rows = (`,
+      `        ${childRows(p, vc.fieldName)} = (`,
       "            await self._session.execute(",
       `                ${R.select}(${vcRow})`,
       `                .where(${vcRow}.${vc.parentFk} == row.id)`,
@@ -1334,14 +1374,9 @@ function partHydrateMethod(
           return [`${N.binding(f.name)}=${hydrateField("row", f, ctx)}`];
         }
         const vc = partValues.find((c) => c.fieldName === f.name);
-        return vc ? [`${N.binding(f.name)}=${hydrateValueCollection(vc, "__r", ctx)}`] : [];
+        return vc ? [`${N.binding(f.name)}=${valueCollectionOf(p, vc, ctx)}`] : [];
       }),
-    ...p.contains.map((c) => {
-      const v = N.stem(c.name);
-      return c.collection
-        ? `${N.binding(c.name)}=[${hydratePartCall(agg, c.partName, "__r")} for __r in ${v}_rows]`
-        : `${N.binding(c.name)}=(${hydratePartCall(agg, c.partName, `${v}_rows[0]`)} if ${v}_rows else None)`;
-    }),
+    ...p.contains.map((c) => `${N.binding(c.name)}=${containedPartOf(agg, p, c)}`),
   ];
   out.push(
     `        return ${partRef(agg, p.name)}._rehydrate(`,
@@ -1365,7 +1400,7 @@ function persistScalar(expr: string, t: TypeIR, optional: boolean): string {
   }
   if (inner.kind === "array") {
     if (inner.element.kind === "primitive" && inner.element.name === "decimal") {
-      return wrap(`[${PY.Decimal}(str(__v)) for __v in ${expr}]`);
+      return wrap(`[${PY.Decimal}(str(__item)) for __item in ${expr}]`);
     }
     return wrap(`list(${expr})`);
   }
@@ -1486,7 +1521,7 @@ function saveMethod(
       `(${aggVar}.${provColumn(f.name)}.to_wire() if ${aggVar}.${provColumn(f.name)} is not None else None)`,
     ]);
   }
-  out.push("        root = {");
+  out.push("        __values = {");
   out.push(...rootPairs.map(([k, v]) => `            "${k}": ${v},`));
   out.push("        }");
   // TPH: the conflict branch of the upsert must only ever rewrite a row of
@@ -1508,21 +1543,21 @@ function saveMethod(
     const setEntries = rootPairs
       .map(([k]) => k)
       .filter((k) => k !== "id" && k !== ROW_VERSION_COLUMN)
-      .map((k) => `"${k}": root[${JSON.stringify(k)}]`);
+      .map((k) => `"${k}": __values[${JSON.stringify(k)}]`);
     setEntries.push(`"${ROW_VERSION_COLUMN}": ${root}.${ROW_VERSION_COLUMN} + 1`);
     out.push(
-      `        _expected = ${aggVar}.${ROW_VERSION_COLUMN} if expected_version is None else expected_version`,
+      `        __expected = ${aggVar}.${ROW_VERSION_COLUMN} if expected_version is None else expected_version`,
     );
-    out.push("        _guarded = await self._session.execute(");
+    out.push("        __guarded = await self._session.execute(");
     out.push(`            ${R.insert}(${root})`);
-    out.push("            .values(**root)");
+    out.push("            .values(**__values)");
     out.push("            .on_conflict_do_update(");
     out.push('                index_elements=["id"],');
     out.push(`                set_={${setEntries.join(", ")}},`);
     out.push(
       kindGuard
-        ? `                where=${R.and_}(${root}.${ROW_VERSION_COLUMN} == _expected, ${kindGuard}),`
-        : `                where=${root}.${ROW_VERSION_COLUMN} == _expected,`,
+        ? `                where=${R.and_}(${root}.${ROW_VERSION_COLUMN} == __expected, ${kindGuard}),`
+        : `                where=${root}.${ROW_VERSION_COLUMN} == __expected,`,
     );
     out.push("            )");
     out.push(
@@ -1539,29 +1574,24 @@ function saveMethod(
       // aggregate whose save-time preconditions replace the row-version guard,
       // and that guard (`_guard_update`) refuses a foreign TPH subtype's id
       // before this upsert can flip its `kind`.
-      `            ${R.insert}(${root}).values(**root).on_conflict_do_update(index_elements=["id"], set_=root)`,
+      `            ${R.insert}(${root}).values(**__values).on_conflict_do_update(index_elements=["id"], set_=__values)`,
     );
     out.push("        )");
   }
 
   // Diff-sync each contained collection (recursing into nested part-in-part
   // containments, each keyed by its DIRECT parent's id).
-  // Every level's locals share one function scope and are named by DEPTH
-  // (`child` at the root, `__c<depth>` below), so two containment edges at
-  // the same depth rebind one name across part types — a `child` rebound from
-  // `Line` to `Photo` is a mypy --strict `Incompatible types in assignment`
-  // (eval-closure item 15a).  Such a tree names each level by its containment
-  // PATH instead; a single chain keeps the historical names byte-identical.
-  const pathNames = containmentDepthCollides(agg);
+  // Every level's locals share one function scope, so each containment edge
+  // counts its own: two edges holding different part types never rebind one
+  // name, which mypy --strict refuses.
+  const edge = { n: 0 };
   for (const c of agg.contains) {
-    out.push(
-      ...syncContainment(agg, c, ctx, aggVar, `${aggVar}.id`, "        ", 0, pathNames ? "" : null),
-    );
+    out.push(...syncContainment(agg, agg, c, ctx, aggVar, "        ", edge));
   }
   // Diff-sync each reference-collection join table.
   for (const f of agg.fields.filter((f) => isRefCollectionType(f.type))) {
     const assoc = assocFor(agg, f.name);
-    if (assoc) out.push(...syncJoinTable(assoc, f, aggVar));
+    if (assoc) out.push(...syncJoinTable(agg, assoc, f, aggVar));
   }
   // Replace each value-object collection wholesale: the elements are
   // identity-less, so there is nothing to diff on.  Delete every child row
@@ -1570,7 +1600,7 @@ function saveMethod(
     out.push(...syncValueCollection(vc, ctx, aggVar));
   }
   if (ctx.events.length > 0) {
-    out.push("        for event in aggregate.pull_events():");
+    out.push(`        for event in ${aggVar}.pull_events():`);
     out.push(
       `            ${PY.log}("info", "event_dispatched", event_type=type(event).__name__, aggregate=${JSON.stringify(agg.name)}, id=str(${aggVar}.id))`,
     );
@@ -1595,20 +1625,20 @@ function saveMethod(
     out.push("                [");
     out.push("                    {");
     out.push(`                        "trace_id": str(${R.uuid4}()),`);
-    out.push('                        "snapshot_id": __lin.snapshot_id,');
-    out.push('                        "target_type": __lin.target.type,');
-    out.push('                        "field": __lin.target.field,');
+    out.push('                        "snapshot_id": __trace.snapshot_id,');
+    out.push('                        "target_type": __trace.target.type,');
+    out.push('                        "field": __trace.target.field,');
     out.push(
-      '                        "inputs": [{"path": __i.path, "value": __i.value} for __i in __lin.inputs],',
+      '                        "inputs": [{"path": __input.path, "value": __input.value} for __input in __trace.inputs],',
     );
-    out.push('                        "computed_value": __lin.computed_value,');
+    out.push('                        "computed_value": __trace.computed_value,');
     out.push(`                        "at": ${PY.datetime}.now(${PY.UTC}),`);
     out.push(`                        "correlation_id": ${R.correlation_id}(),`);
     out.push(`                        "scope_id": ${R.scope_id}(),`);
     out.push(`                        "actor_id": ${R.actor_id}(),`);
     out.push(`                        "parent_id": ${R.parent_id}(),`);
     out.push("                    }");
-    out.push("                    for __lin in __traces");
+    out.push("                    for __trace in __traces");
     out.push("                ],");
     out.push("            )");
     out.push(
@@ -1626,49 +1656,43 @@ function saveMethod(
 }
 
 /** Diff-sync one containment level and RECURSE into each part's own nested
- *  containments.  `ownerExpr` is the domain object holding this collection
- *  (`aggregate` at the root, the loop var `__c<depth>` for a nested level) and
- *  `ownerIdExpr` its id — child rows are reconciled against the DB rows whose
- *  direct-parent FK equals it.  `indent`/`depth` place + uniquify the emitted
- *  block so a two-level nest (`Order → Shipment[] → Label[]`) reads/writes each
- *  child under its DIRECT parent, not the aggregate root.  Root-level output is
- *  byte-identical (the FK column resolves to the root, `depth` 0, indent 8). */
+ *  containments.  `ownerExpr` is the domain object holding this collection (the
+ *  aggregate, or the loop variable of the enclosing level) — child rows are
+ *  reconciled against the DB rows whose direct-parent FK is its id.  `indent`
+ *  places the block, so a two-level nest (`Order → Shipment[] → Label[]`)
+ *  reads/writes each child under its DIRECT parent, not the aggregate root. */
 function syncContainment(
   agg: EnrichedAggregateIR,
+  /** What declares `c`: the aggregate, or a part of it. */
+  owner: EnrichedAggregateIR | EnrichedEntityPartIR,
   c: ContainmentIR,
   ctx: EnrichedBoundedContextIR,
   ownerExpr: string,
-  ownerIdExpr: string,
   indent: string,
-  depth: number,
-  /** The enclosing containment path (`""` at the root) when the aggregate has
-   *  more than one containment edge — every local this level binds is then
-   *  prefixed by it, so two sibling collections (or two same-named ones under
-   *  different parents) never rebind one name to a different part type.
-   *  `null` keeps the historical names (a single edge: byte-identical). */
-  pathPrefix: string | null = null,
+  edge: { n: number },
 ): string[] {
   const partRow = schemaRow(rowClassName(c.partName));
   const part = agg.parts.find((p) => p.name === c.partName);
-  const path =
-    pathPrefix === null ? null : pathPrefix ? `${pathPrefix}_${N.stem(c.name)}` : N.stem(c.name);
-  const v = path ?? N.stem(c.name);
-  // Depth 0 keeps the historical `child` / `child_row` / `__<v>_items` names so
-  // single-level containment output is byte-identical; nested levels uniquify.
-  const loopVar = path !== null ? `__${path}` : depth === 0 ? "child" : `__c${depth}`;
-  const rowVar = path !== null ? `__${path}_row` : depth === 0 ? "child_row" : `__c${depth}_row`;
-  const itemsVar =
-    path !== null ? `__${path}_items` : depth === 0 ? `__${v}_items` : `__${v}_items${depth}`;
+  const ownerIdExpr = `${ownerExpr}.id`;
+  const nested = owner !== agg;
+  const word = childWord(owner, c.name);
+  const n = edge.n++;
+  const loopVar = localNamed(word, n);
+  const rowVar = localNamed(`${word}_values`, n);
+  const itemsVar = localNamed(`${word}_items`, n);
+  const existing = localNamed(`existing_${word}_ids`, n);
+  const current = localNamed(`current_${word}_ids`, n);
+  const stale = localNamed(`stale_${word}_ids`, n);
   // FK column = the child's DIRECT parent (`shipment_id` for a nested Label,
   // `order_id` for a root-level Shipment) — matching the shared migration DDL.
   const fkCol = `${snake(directParentName(agg, c.partName, tableOwnerName(agg, ctx.aggregates)))}_id`;
   // A root-level part carries its correct parent id; a NESTED part is stamped
   // from TREE POSITION (the enclosing parent id in scope) — its construction-time
   // parent_id isn't reliable (a `new Label` inside `new Shipment` has no shipment
-  // id yet).  Depth 0 keeps `${loopVar}.parent_id` (byte-identical).
+  // id yet).
   const childPairs: Array<[string, string]> = [
     ["id", `${loopVar}.id`],
-    [fkCol, depth > 0 ? ownerIdExpr : `${loopVar}.parent_id`],
+    [fkCol, nested ? ownerIdExpr : `${loopVar}.parent_id`],
   ];
   for (const f of part?.fields ?? []) {
     if (isRefCollectionType(f.type) || isValueCollectionField(f)) continue;
@@ -1683,17 +1707,17 @@ function syncContainment(
     );
   }
   out.push(
-    `${indent}${v}_existing = (`,
+    `${indent}${existing} = (`,
     `${indent}    await self._session.execute(`,
     `${indent}        ${R.select}(${partRow}.id).where(${partRow}.parent_id == ${ownerIdExpr})`,
     `${indent}    )`,
     `${indent}).scalars().all()`,
-    `${indent}${v}_current = {${loopVar}.id for ${loopVar} in ${items}}`,
-    `${indent}${v}_stale = [__id for __id in ${v}_existing if __id not in ${v}_current]`,
-    `${indent}if ${v}_stale:`,
+    `${indent}${current} = {${loopVar}.id for ${loopVar} in ${items}}`,
+    `${indent}${stale} = [__item_id for __item_id in ${existing} if __item_id not in ${current}]`,
+    `${indent}if ${stale}:`,
     `${indent}    await self._session.execute(`,
     // A stale parent's own nested children cascade (the FK is ON DELETE CASCADE).
-    `${indent}        ${R.delete}(${partRow}).where(${partRow}.id.in_(${v}_stale))`,
+    `${indent}        ${R.delete}(${partRow}).where(${partRow}.id.in_(${stale}))`,
     `${indent}    )`,
     `${indent}for ${loopVar} in ${items}:`,
     `${indent}    ${rowVar} = {`,
@@ -1705,65 +1729,45 @@ function syncContainment(
   );
   // Each part's OWN value-object collections, replaced under this child's id.
   for (const vc of part ? valueCollectionsFor(part) : []) {
-    out.push(...syncValueCollection(vc, ctx, loopVar, `${indent}    `, true));
+    out.push(...syncValueCollection(vc, ctx, loopVar, `${indent}    `));
   }
   // Recurse: each part's OWN nested containments, keyed by this child's id.
-  for (const nested of part?.contains ?? []) {
-    out.push(
-      ...syncContainment(
-        agg,
-        nested,
-        ctx,
-        loopVar,
-        `${loopVar}.id`,
-        `${indent}    `,
-        depth + 1,
-        path,
-      ),
-    );
+  for (const inner of part?.contains ?? []) {
+    out.push(...syncContainment(agg, part!, inner, ctx, loopVar, `${indent}    `, edge));
   }
   return out;
 }
 
-/** True when two containment edges sit at the same depth of the aggregate's
- *  containment tree — the case the depth-named save locals collide on. */
-function containmentDepthCollides(agg: EnrichedAggregateIR): boolean {
-  let level: readonly ContainmentIR[] = agg.contains;
-  const seen = new Set<string>();
-  while (level.length > 0) {
-    if (level.length > 1) return true;
-    const next: ContainmentIR[] = [];
-    for (const c of level) {
-      if (seen.has(c.partName)) continue;
-      seen.add(c.partName);
-      next.push(...(agg.parts.find((p) => p.name === c.partName)?.contains ?? []));
-    }
-    level = next;
-  }
-  return false;
-}
-
-function syncJoinTable(assoc: AssociationIR, f: FieldIR, aggVar: string): string[] {
+function syncJoinTable(
+  agg: EnrichedAggregateIR,
+  assoc: AssociationIR,
+  f: FieldIR,
+  aggVar: string,
+): string[] {
   const joinRow = schemaRow(joinRowClassName(assoc));
-  const v = N.stem(f.name);
+  const word = childWord(agg, f.name);
+  const existing = localNamed(`existing_${word}_ids`);
+  const current = localNamed(`current_${word}_ids`);
+  const stale = localNamed(`stale_${word}_ids`);
+  const values = localNamed(`${word}_values`);
   return [
-    `        ${v}_current = [str(__t) for __t in ${aggVar}.${N.prop(f.name)}]`,
-    `        ${v}_existing = (`,
+    `        ${current} = [str(__target_id) for __target_id in ${aggVar}.${N.prop(f.name)}]`,
+    `        ${existing} = (`,
     "            await self._session.execute(",
     `                ${R.select}(${joinRow}.${assoc.targetFk}).where(${joinRow}.${assoc.ownerFk} == ${aggVar}.id)`,
     "            )",
     "        ).scalars().all()",
-    `        ${v}_stale = [__t for __t in ${v}_existing if __t not in ${v}_current]`,
-    `        if ${v}_stale:`,
+    `        ${stale} = [__target_id for __target_id in ${existing} if __target_id not in ${current}]`,
+    `        if ${stale}:`,
     "            await self._session.execute(",
     `                ${R.delete}(${joinRow}).where(`,
-    `                    ${joinRow}.${assoc.ownerFk} == ${aggVar}.id, ${joinRow}.${assoc.targetFk}.in_(${v}_stale)`,
+    `                    ${joinRow}.${assoc.ownerFk} == ${aggVar}.id, ${joinRow}.${assoc.targetFk}.in_(${stale})`,
     "                )",
     "            )",
-    `        for __t in ${v}_current:`,
-    `            pair = {"${assoc.ownerFk}": ${aggVar}.id, "${assoc.targetFk}": __t}`,
+    `        for __target_id in ${current}:`,
+    `            ${values} = {"${assoc.ownerFk}": ${aggVar}.id, "${assoc.targetFk}": __target_id}`,
     "            await self._session.execute(",
-    `                ${R.insert}(${joinRow}).values(**pair).on_conflict_do_nothing(`,
+    `                ${R.insert}(${joinRow}).values(**${values}).on_conflict_do_nothing(`,
     `                    index_elements=["${assoc.ownerFk}", "${assoc.targetFk}"]`,
     "                )",
     "            )",
@@ -1783,18 +1787,14 @@ function syncValueCollection(
   aggVar: string,
   /** Leading indent; a part's list syncs inside its containment loop. */
   ind = "        ",
-  /** A part's list names its loop variables for its child table, so a part's
-   *  `tags` never rebinds the root's `tags` loop variable to another type. */
-  isPart = false,
 ): string[] {
   const vcRow = schemaRow(valueCollectionRowClassName(vc.childTable));
   const vo = findValueObjectInScope(ctx, vc.voName);
-  // Loop variables are named per collection: one save method holds several
+  // The loop variable is named for its type: one save method holds several
   // loops, and `mypy --strict` rejects a name rebound to a different element type.
-  const field = isPart ? vc.childTable : N.stem(vc.fieldName);
-  const idx = `__i_${field}`;
-  const elem = `__e_${field}`;
-  // Flattened VO column kwargs: `amount=Decimal(str(__e_<field>.amount)), …`.
+  const idx = "__ordinal";
+  const elem = localNamed(N.stem(vc.voName));
+  // Flattened VO column kwargs: `amount=Decimal(str(money.amount)), …`.
   const voKwargs = (vo?.fields ?? []).map(
     (vf) => `${N.prop(vf.name)}=${persistScalar(`${elem}.${N.prop(vf.name)}`, vf.type, false)}`,
   );
@@ -1987,8 +1987,8 @@ export function wireValue(
     return optional ? `(None if ${expr} is None else ${obj})` : obj;
   }
   if (t.kind === "array") {
-    const inner = wireValue("__e", t.element, ctx, false);
-    const comp = inner === "__e" ? `list(${expr})` : `[${inner} for __e in ${expr}]`;
+    const inner = wireValue("__item", t.element, ctx, false);
+    const comp = inner === "__item" ? `list(${expr})` : `[${inner} for __item in ${expr}]`;
     return optional ? `(None if ${expr} is None else ${comp})` : comp;
   }
   if (t.kind === "entity") {
@@ -2046,7 +2046,7 @@ function wireProjection(
       const access = `${varExpr}.${N.prop(wf.name)}`;
       pairs.push(
         wf.type.kind === "array"
-          ? `"${wf.name}": [${helper}(__e) for __e in ${access}]`
+          ? `"${wf.name}": [${helper}(${localNamed(N.stem(partName))}) for ${localNamed(N.stem(partName))} in ${access}]`
           : `"${wf.name}": (None if ${access} is None else ${helper}(${access}))`,
       );
       continue;
@@ -2062,15 +2062,16 @@ export function toWireMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedConte
   // (M-T6.12) No trailing `<field>_provenance` pair any more: the lineage rides
   // inside the provenanced field's own value as the `Provenanced<T>` carrier,
   // folded by `wireValue`'s carrier branch.
+  const self = instanceVar(agg);
   return lines(
-    `    def to_wire(self, root: ${aggRef(agg)}) -> dict[str, object]:`,
+    `    def to_wire(self, ${self}: ${aggRef(agg)}) -> dict[str, object]:`,
     "        return {",
-    wireProjection(agg, "root", ctx).map((p) => `            ${p},`),
+    wireProjection(agg, self, ctx).map((p) => `            ${p},`),
     "        }",
   );
 }
 
-/** `to_wire_masked(root)` — the response serializer for an aggregate with
+/** `to_wire_masked(order)` — the response serializer for an aggregate with
  *  `mask unless` fields.  Projects the full wire dict via `to_wire`, then
  *  REDACTS each masked field to `None` unless the ambient principal satisfies
  *  the field's predicate (an unauthenticated `current_user() is None` always
@@ -2082,13 +2083,14 @@ export function toWireMaskedMethod(
   payloads: readonly PayloadIR[],
 ): string {
   const plan = responseMaskPlan(payloads, agg, agg.parts);
+  const self = instanceVar(agg);
   const body: (string | null)[] = [
-    `    def to_wire_masked(self, root: ${aggRef(agg)}) -> dict[str, object]:`,
-    `        d = self.to_wire(root)`,
-    `        _mask_user = ${R.current_user}()`,
+    `    def to_wire_masked(self, ${self}: ${aggRef(agg)}) -> dict[str, object]:`,
+    `        wire = self.to_wire(${self})`,
+    `        __viewer = ${R.current_user}()`,
   ];
-  if (plan) body.push(...redactWire(plan, "d", "        ", { n: 0 }));
-  body.push(`        return d`);
+  if (plan) body.push(...redactWire(plan, "wire", "        ", { n: 0 }));
+  body.push(`        return wire`);
   return lines(...body);
 }
 
@@ -2106,21 +2108,22 @@ function redactWire(
   const out: string[] = [];
   for (const f of plan.fields) {
     // `maskUnless` is a `current_user`-only predicate; render it against the
-    // narrowed `_mask_user` local (the `current-user` ref arm rewrites through
+    // narrowed `__viewer` local (the `current-user` ref arm rewrites through
     // `currentUserExpr`).  Guard the null caller before evaluating (fail-closed).
-    const pred = renderPyExpr(f.pred, { thisName: "self", currentUserExpr: "_mask_user" });
-    out.push(`${indent}if not (_mask_user is not None and (${pred})):`);
+    const pred = renderPyExpr(f.pred, { thisName: "self", currentUserExpr: "__viewer" });
+    out.push(`${indent}if not (__viewer is not None and (${pred})):`);
     // The WIRE key, not the snake_cased Python attribute name: `to_wire`
     // writes `"<wf.name>"` verbatim (only the attribute ACCESS is snaked), so
-    // `d[snake(name)]` would add a second key for a camelCase field and leave
+    // `wire[snake(name)]` would add a second key for a camelCase field and leave
     // the real one at its full value.
     out.push(`${indent}    ${target}[${JSON.stringify(f.name)}] = None`);
   }
   for (const c of plan.nested) {
-    const v = `_m${counter.n++}`;
+    // Named for the member it narrows; the counter keeps two levels apart.
+    const v = localNamed(N.stem(c.name), counter.n++);
     out.push(`${indent}${v} = ${target}[${JSON.stringify(c.name)}]`);
     if (c.collection) {
-      const e = `${v}_e`;
+      const e = localNamed(`${N.stem(c.name)}_item`, counter.n++);
       out.push(
         `${indent}if isinstance(${v}, list):`,
         `${indent}    for ${e} in ${v}:`,
@@ -2142,10 +2145,11 @@ export function partWireMethod(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
 ): string {
+  const self = instanceVar(p);
   return lines(
-    `    def _wire_${N.stem(p.name)}(self, e: ${partRef(agg, p.name)}) -> dict[str, object]:`,
+    `    def _wire_${N.stem(p.name)}(self, ${self}: ${partRef(agg, p.name)}) -> dict[str, object]:`,
     "        return {",
-    wireProjection(p, "e", ctx).map((pair) => `            ${pair},`),
+    wireProjection(p, self, ctx).map((pair) => `            ${pair},`),
     "        }",
   );
 }

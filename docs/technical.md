@@ -860,7 +860,7 @@ emitters that the registered package calls.
 | `platform/hono/shared/emit.ts` | Project shell + per-context orchestration: package.json, tsconfig, Dockerfile, certs/ dir, route mount, calls into the shared emitters below. |
 | `platform/hono/v5/pins.ts` | Dependency version pins owned by the registered Hono package (hono / zod / drizzle / pg / pino + dev deps). |
 | `platform/hono/shared/routes-builder.ts` | OpenAPIHono router per aggregate — full Zod schemas via wire-shape, routes for create / get-by-id / find-all / per-op / per-find, domain-error handler. |
-| `platform/hono/shared/workflow-builder.ts` | OpenAPIHono router + handler per declared workflow. |
+| `platform/hono/shared/workflow-builder.ts` + `workflow/*.ts` | OpenAPIHono router + handler per declared workflow. The builder assembles the files; `workflow/` holds one module per part: the route, the statements, the reactors, the state row, the instance readers, the outbox, the exits and the request schemas. |
 | `platform/hono/shared/auth-emit.ts` | JWT verifier hook + middleware when any deployable declares `auth: required`. |
 | `platform/hono/shared/observability-builder.ts` | Wires the `_obs/render-hono` instrumentation into the per-aggregate routes. |
 | `generator/typescript/emit.ts` | Top-level barrel called from `platform/hono/shared/emit.ts`. |
@@ -876,6 +876,8 @@ emitters that the registered package calls.
 | `generator/typescript/aggregate-wire.ts` | `<context>/<agg>.wire.ts` — the aggregate's pure serializers ([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)). |
 | `platform/hono/shared/*-store-builder.ts` | Store modules (`*.store.ts`) for rows that are not an aggregate's: folded projections, files, and the platform tables. |
 | `generator/typescript/restricted-imports.ts` | Which generated modules may import the serializer marks, the database handle and the tables. |
+| `generator/typescript/gates-builder.ts` | `<context>/<agg>.gates.ts` — the functions that change a row, each with its gate ([D-GATED-WRITES](decisions/D-GATED-WRITES.md)). |
+| `platform/hono/shared/body-acts.ts` | How a handler, workflow or reaction body calls those functions and saves what they return. |
 | `kit/node/platform/` | Real TypeScript copied into the generated app, such as `store.ts` and `wire.ts`, tested in `test/kit/`. |
 | `generator/typescript/repository-imports-builder.ts` | Imports the per-aggregate repository needs (drizzle ops, id types, etc.). |
 | `generator/typescript/extern-builder.ts` | Generated handler stubs for `extern` operations. |
@@ -889,7 +891,8 @@ finished import lines (`restricted-imports.ts`), two hold the row and the
 answer:
 
 - **Serializer modules** (`*.wire.ts`, `record-wires.ts`) are the only ones that
-  may mark a value as serialized ([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)).
+  may mark a value as serialized, and a handler route's `answer()` takes only a
+  marked value or a scalar ([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)).
 - **Store modules** (`*.store.ts`, `*.repository.ts`) are the ones that name a
   table and open the `Db` handle ([D-STORES](decisions/D-STORES.md)). The
   modules that also query are listed in `store-imports.ts`. Both rules are rows

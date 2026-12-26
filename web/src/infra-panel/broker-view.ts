@@ -1,6 +1,6 @@
 // Pure shaping for the Broker tab: which addresses a test message can go to,
 // what a dead-letter queue / topic is, consumer lag, and the CloudEvents
-// envelope a test publish carries (the generated `LoomEventEnvelope`).
+// envelope a test publish carries (the generated `EventEnvelope`).
 
 import type {
   BrokerInspectResult,

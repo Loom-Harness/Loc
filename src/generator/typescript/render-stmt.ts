@@ -1,4 +1,5 @@
 import type {
+  BoundedContextIR,
   ExprIR,
   MessageIR,
   PathIR,
@@ -17,7 +18,7 @@ import { type LiveStmtTarget, renderStmtChunksWith, renderStmtsWith } from "../_
 import { tsBackingSlot } from "../_symbols/plan.js";
 import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
-import { aggregateModule, authModule, obsModule } from "./layout.js";
+import { authModule, obsModule } from "./layout.js";
 import { tsProvSibling } from "./prov-names.js";
 import { renderTsExpr, renderTsExprWithMarks, type TsRenderContext } from "./render-expr.js";
 import { T } from "./ts-symbols.js";
@@ -60,7 +61,10 @@ export interface TraceCtx {
    *  named `precondition` then throws its `<Ctx>.<Owner>.rule.<name>` code and pointer
    *  along with the text.  Every other host (functions, domain services,
    *  event-sourced appliers) keeps the text-only throw. */
-  domainFloorCodes?: boolean;
+  domainFloorCodes?: BoundedContextIR;
+  /** The local an `emit` lands in, for a body with no aggregate to hold its
+   *  events: a read observer's. */
+  raised?: string;
   /** The entity whose members the body reads, for what a `precondition` may
    *  echo in its wire `params` (`tsRuleParams`). */
   owner?: Parameters<typeof tsRuleParams>[2];
@@ -296,7 +300,7 @@ function tsStmtTarget(
         const raise = ref(tsNamed(authModule("middleware"), "raiseInOrg"));
         return `${INDENT}this._events.push(${raise}<Events.DomainEvent>(${rx(s.inOrg)}, ${ev}));`;
       }
-      return `${INDENT}this._events.push(${ev});`;
+      return `${INDENT}${traceCtx.raised ?? "this._events"}.push(${ev});`;
     },
 
     call: (s) => {
@@ -306,18 +310,16 @@ function tsStmtTarget(
 
     expression: (s) => `${INDENT}${rx(s.expr)};`,
 
-    // An `observe` body's appended row: built by the target's factory (its
-    // defaults, create body and invariants run here) and handed back to the
-    // repository, which writes it on the observed save's transaction.
+    // A row an `observe` body appends, as plain data: the store it is handed back to
+    // creates it through the target's gated function, on the observed transaction.
     append: (s) => {
       const input = s.args.map((a) => `${a.name}: ${rx(a.value)}`).join(", ");
-      const factory = ref(tsNamed(aggregateModule(s.aggName), s.aggName));
       // An `AuditEntry` also takes what only the frame knows (`auditFrame`);
       // a value the observer passes itself wins.
       const audit = s.aggName === AUDIT_ENTRY_AGGREGATE;
       const frame = audit ? `...${ref(tsNamed(obsModule("command"), "auditFrame"))}(), ` : "";
-      const held = audit && auditOwner !== undefined ? `._heldBy(${auditOwner})` : "";
-      return `${INDENT}${OBSERVER_APPENDED}.push(${factory}.create({ ${frame}${input} })${held});`;
+      const held = audit && auditOwner !== undefined ? `, tenant: ${auditOwner}` : "";
+      return `${INDENT}${OBSERVER_APPENDED}.push({ into: ${JSON.stringify(s.aggName)}, input: { ${frame}${input} }${held} });`;
     },
 
     // `if (<cond>) { … } else { … }` — the branch bodies arrive rendered at
@@ -446,7 +448,9 @@ function precondition(
   // pointer THROUGH the throw, so the router's domain-floor answer
   // can add the `errors[]` entry the wire rung would have carried.
   const code = traceCtx.domainFloorCodes ? domainFloorCode(message) : undefined;
-  const params = code ? tsRuleParams({ expr }, rx, traceCtx.owner) : undefined;
+  const params = code
+    ? tsRuleParams({ expr }, rx, traceCtx.owner, traceCtx.domainFloorCodes!)
+    : undefined;
   const thrown = code
     ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer({ expr }))}${params ? `, ${params}` : ""})`
     : `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition")`;

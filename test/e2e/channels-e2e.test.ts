@@ -72,7 +72,7 @@ system Acme {
       published event OrderPlaced { order: Order id, at: datetime }
       // A timer tick, fired on salesApi and consumed only on shipApi: it must
       // ride the broker like any carried event, not the in-process dispatcher.
-      published event Beat { order: Order id, at: datetime }
+      published event Beat { at: datetime }
       channel Lifecycle { carries: [OrderPlaced, Beat], retention: ephemeral }
     }
   }
@@ -87,10 +87,10 @@ system Acme {
         create(p: Orders.OrderPlaced) by p.order {
           send CreateShipment { orderRef: p.order, status: "Pending" }
         }
-      }      aggregate Pulse has crud { at: datetime }
+      }
+      aggregate Pulse has crud { at: datetime }
       workflow OnBeat {
-        orderId: Orders.Order id
-        create(b: Orders.Beat) by b.order {
+        on(b: Orders.Beat) {
           send CreatePulse { at: b.at }
         }
       }

@@ -14,6 +14,14 @@ import { storedWire } from "../../../generator/typescript/instance-wire.js";
 import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { PAGE_PARAMS, wirePageCall } from "../../../generator/typescript/list-page.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import {
+  recordedAnswer,
+  recordsState,
+  servedArg,
+  servedParam,
+  servedStateLines,
+  workParam,
+} from "../../../generator/typescript/read-record.js";
 import type { TsRenderContext } from "../../../generator/typescript/render-expr.js";
 import { renderModuleExpr as renderTsExpr } from "../../../generator/typescript/render-module-expr.js";
 import { hydrateValueObjectColumns } from "../../../generator/typescript/repository-find-hydrate.js";
@@ -47,6 +55,7 @@ import type {
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isMaterializedProjection } from "../../../ir/types/loom-ir.js";
+import { declarerIn } from "../../../ir/util/merge-contexts.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import {
@@ -64,7 +73,7 @@ import {
   openProjectionStore,
   storedProjectionRow,
 } from "./projection-store-builder.js";
-import { zodForResponse } from "./routes-builder.js";
+import { responseKeyZod, zodForResponse } from "./routes-builder.js";
 import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -199,9 +208,9 @@ export function buildProjectionsFile(
  *  shape — the correlation field as an id string, then the state properties. */
 function emitResponseSchemas(p: ProjectionIR): string[] {
   const T = N.type(p.name);
-  const out = [`const ${T}Response = z.object({`];
+  const out = [`export const ${projectionRowSchemaName(p)} = z.object({`];
   for (const f of p.wireShape ?? []) {
-    if (f.source === "id") out.push(`  ${f.name}: z.string(),`);
+    if (f.source === "id") out.push(`  ${f.name}: ${responseKeyZod(f.type)},`);
     else out.push(`  ${f.name}: ${zodForResponse(f.type, true)},`);
   }
   out.push(`}).openapi("${T}Response");`);
@@ -323,6 +332,14 @@ function foldContext(p: ProjectionIR, decls?: EnrichedBoundedContextIR): TsRende
       if (t && decls && isFlattenedValueObject(t, decls))
         return hydrateValueObjectColumns(name, t, "state", decls);
       const prim = unwrapOptional(t);
+      if (
+        prim?.kind === "array" &&
+        prim.element.kind === "primitive" &&
+        (prim.element.name === "money" || prim.element.name === "decimal")
+      ) {
+        const element = numericEncode(TS_NUMERIC, prim.element.name, "repo-read", "__v");
+        return `(state.${name} ?? []).map((__v) => ${element})`;
+      }
       if (prim?.kind !== "primitive" || (prim.name !== "money" && prim.name !== "decimal"))
         return undefined;
       const column = `state.${name}`;
@@ -354,6 +371,17 @@ function renderFoldStep(
           ...voLeafValues(field, step.type, voFields, tmp).map(
             (l) => `  state.${l.prop} = ${l.value};`,
           ),
+        ].join("\n");
+      }
+      const stored = toColumn(step.type, "__value");
+      // An absent value of an optional field is stored as `null`; only a
+      // present one has a column text.
+      if (step.type?.kind === "optional" && stored !== "__value") {
+        return [
+          "  {",
+          `    const __value = ${rendered};`,
+          `    state.${field} = __value == null ? null : ${stored};`,
+          "  }",
         ].join("\n");
       }
       return `  state.${field} = ${toColumn(step.type, rendered)};`;
@@ -417,10 +445,20 @@ function voLeafValues(
  *  projection carrying a money column.  Every other type stores as-is and
  *  renders byte-identically. */
 function toColumn(t: TypeIR | undefined, value: string): string {
-  const p = unwrapOptional(t);
+  // An absent optional stays absent; a list converts element by element.
+  if (value === "null") return value;
+  if (t?.kind === "optional") {
+    const stored = toColumn(t.inner, value);
+    return stored === value ? value : `${value} == null ? null : ${stored}`;
+  }
+  if (t?.kind === "array") {
+    const element = toColumn(t.element, "__v");
+    return element === "__v" ? value : `(${value}).map((__v) => ${element})`;
+  }
+  const p = t;
   if (p?.kind !== "primitive") return value;
-  if (p.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-write", `(${value})`);
-  if (p.name === "decimal") return `String(${value})`;
+  if (p.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-write", value);
+  if (p.name === "decimal") return numericEncode(TS_NUMERIC, "decimal", "repo-write", value);
   return value;
 }
 
@@ -441,7 +479,7 @@ function accumulate(t: TypeIR | undefined, field: string, op: "+" | "-", value: 
     );
   }
   if (p?.kind === "primitive" && p.name === "decimal") {
-    return `String(Number(${cur} ?? 0) ${op} ${value})`;
+    return numericEncode(TS_NUMERIC, "decimal", "repo-write", `Number(${cur} ?? 0) ${op} ${value}`);
   }
   return `(${cur} ?? 0) ${op} ${value}`;
 }
@@ -579,7 +617,12 @@ function gateLines(p: ProjectionIR, pad: string): string[] {
 
 /** What a handler body reads a folded projection through (`P.all()` /
  *  `P.get(k)`), and the row's wire object. */
-function emitProjectionReaders(p: ProjectionIR, operatingScope: boolean, paged: boolean): string[] {
+function emitProjectionReaders(
+  p: ProjectionIR,
+  operatingScope: boolean,
+  paged: boolean,
+  ctx: EnrichedBoundedContextIR,
+): string[] {
   const db = TT.Db;
   const rowType = storedProjectionRow(p);
   // The principal is read once: whoever the frame runs as.
@@ -594,10 +637,10 @@ function emitProjectionReaders(p: ProjectionIR, operatingScope: boolean, paged: 
     "",
     ...(paged
       ? [
-          `export async function ${projectionPageReaderName(p)}(db: ${db}, ${PAGE_PARAMS}) {`,
+          `export async function ${projectionPageReaderName(p)}(db: ${db}, ${PAGE_PARAMS}${recordsProjection(p, ctx) ? servedParam() : ""}) {`,
           ...principal,
           `  const { rows, total } = await ${store}.page(page, pageSize);`,
-          `  return ${wirePageCall("rows", projectionWireName(p))};`,
+          `  return ${wirePageCall("rows", recordsProjection(p, ctx) ? `(row) => ${projectionWireName(p)}(row${servedArg})` : projectionWireName(p))};`,
           "}",
           "",
         ]
@@ -609,38 +652,84 @@ function emitProjectionReaders(p: ProjectionIR, operatingScope: boolean, paged: 
     "",
     // The one place a row leaves by: the read routes and every handler answer
     // through it, as the caller.
-    `export function ${projectionWireName(p)}(row: ${rowType}) {`,
-    `  return ${ref(tsNamed(NODE_MODULES.projectionWires, rowSerializerName(p)))}(row${projectionRowMasks(p).length > 0 ? `, ${TS.requireCurrentUser}()` : ""});`,
-    "}",
-    "",
+    ...exitOf(projectionWireName(p), rowSerializerName(p), recordsProjection(p, ctx)),
+    // What a body that only reads a row reads it through.
+    ...(recordsProjection(p, ctx) ? exitOf(projectionShownName(p), rowShownName(p), false) : []),
   ];
+
+  function exitOf(name: string, serializer: string, recorded: boolean): string[] {
+    const caller = projectionRowMasks(p).length > 0 ? `, ${TS.requireCurrentUser}()` : "";
+    return [
+      `export function ${name}(row: ${rowType}${recorded ? servedParam() : ""}) {`,
+      `  return ${ref(tsNamed(NODE_MODULES.projectionWires, serializer))}(row${caller}${recorded ? servedArg : ""});`,
+      "}",
+      "",
+    ];
+  }
 }
+
+/** Whether the rows of the folded projection `p` are recorded when they are
+ *  answered. */
+export const recordsProjection = (
+  p: { readonly name: string },
+  ctx: EnrichedBoundedContextIR,
+): boolean => recordsState({ kind: "projection", name: p.name }, declarerIn(ctx, "projections", p));
 
 /** `orderBoardRowWire`. */
 const rowSerializerName = (p: { name: string }): string => `${N.stem(p.name)}RowWire`;
 
+/** The same row, for a body that reads it and answers nothing of it. */
+const rowShownName = (p: { name: string }): string => `${N.stem(p.name)}RowShown`;
+
 /** The serializer of one stored row: the declared fields and no column beside
- *  them.  A masked one is null unless the caller satisfies its predicate. */
+ *  them.  A masked one is null unless the caller satisfies its predicate.  A
+ *  recorded row's names it to the answer it goes into. */
 function rowSerializer(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[] {
   const masks = new Map(projectionRowMasks(p).map((m) => [m.name, m.pred] as const));
-  const fields = (p.wireShape ?? []).map((f) => {
+  const passes = (field: string): string | undefined => {
+    const mask = masks.get(field);
+    return mask && renderTsExpr(mask, { thisName: "this", principalExpr: "currentUser" });
+  };
+  const shape = p.wireShape ?? [];
+  const fields = shape.map((f) => {
     if (f.source === "id") return `${f.name}: r.${f.name}`;
     // Every column is nullable: a row folded before the field was added holds
     // NULL in it, and the response declares each field so.
     const value = storedWire(f.name, f.type, true, false, ctx);
-    const mask = masks.get(f.name);
-    if (!mask) return `${f.name}: ${value}`;
-    const sees = renderTsExpr(mask, { thisName: "this", principalExpr: "currentUser" });
-    return `${f.name}: ${sees} ? ${value} : null`;
+    const sees = passes(f.name);
+    return sees === undefined ? `${f.name}: ${value}` : `${f.name}: ${sees} ? ${value} : null`;
   });
-  return [
-    `export function ${rowSerializerName(p)}(`,
+  const recorded = recordsProjection(p, ctx);
+  const head = (name: string, served: readonly string[]): string[] => [
+    `export function ${name}(`,
     `  r: ${storedProjectionRow(p)},`,
     ...(masks.size > 0 ? [`  currentUser: ${TT.User},`] : []),
+    ...served,
     ") {",
+  ];
+  const shown = [
+    ...head(recorded ? rowShownName(p) : rowSerializerName(p), []),
     `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({`,
     ...fields.map((f) => `    ${f},`),
     "  });",
+    "}",
+  ];
+  if (!recorded) return shown;
+  const key = p.correlationField;
+  const tenant = foldTenancyFor(p)?.metadata[0]?.field;
+  return [
+    ...shown,
+    "",
+    ...head(rowSerializerName(p), [`  ${servedParam().slice(2)},`]),
+    ...servedStateLines({ kind: "projection", name: p.name }, declarerIn(ctx, "projections", p), {
+      row: "r",
+      key: key!,
+      tenant: tenant && `r.${tenant}`,
+      fields: shape.map((f) => f.name),
+      passes,
+      nullable: (f) => f !== key,
+    }),
+    `  return ${rowShownName(p)}(r${masks.size > 0 ? ", currentUser" : ""});`,
     "}",
   ];
 }
@@ -648,6 +737,11 @@ function rowSerializer(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[]
 /** `read<P>Rows` — every row of a folded projection, under its read scope. */
 export function projectionRowsReaderName(p: { name: string }): string {
   return `read${N.type(p.name)}Rows`;
+}
+
+/** The zod schema of one row of a folded projection. */
+export function projectionRowSchemaName(p: { name: string }): string {
+  return `${N.type(p.name)}Response`;
 }
 
 /** `read<P>Page` — one page of the rows, by key, serialized for the caller. */
@@ -663,6 +757,12 @@ export function projectionRowReaderName(p: { name: string }): string {
 /** `<p>Wire` — a row as the projection's wire object. */
 export function projectionWireName(p: { name: string }): string {
   return `${N.stem(p.name)}Wire`;
+}
+
+/** `<p>Shown` — the same object, for a body that answers nothing of the row.
+ *  Only a recorded projection has one. */
+export function projectionShownName(p: { name: string }): string {
+  return `${N.stem(p.name)}Shown`;
 }
 
 /** The read routes — GET /<snake> (list) + /<snake>/{key} (by correlation id).
@@ -681,8 +781,8 @@ function emitProjectionRoutes(
   const answer = ref(tsNamed(NODE_MODULES.wire, "answer"));
   const anyGate = projections.some((p) => ladderPredicates(projectionLadder(p)).length > 0);
   const out = [
-    ...projections.flatMap((p) => emitProjectionReaders(p, operatingScope, paged.has(p.name))),
-    `export function projectionsRoutes(db: ${TT.Db}): ${TS.OpenAPIHono} {`,
+    ...projections.flatMap((p) => emitProjectionReaders(p, operatingScope, paged.has(p.name), ctx)),
+    `export function projectionsRoutes(db: ${TT.Db}${projections.some((p) => recordsProjection(p, ctx)) ? workParam() : ""}): ${TS.OpenAPIHono} {`,
     `  const app = new ${TS.OpenAPIHono}();`,
     "",
   ];
@@ -691,6 +791,7 @@ function emitProjectionRoutes(
     const slug = snake(p.name);
     const statuses = projectionRouteStatuses(p, ctx);
     const gated = statuses.list.length > 0;
+    const recorded = recordsProjection(p, ctx);
     const problemLine = (status: number): string =>
       `        ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
     // A read is mounted only where the deployable serves it
@@ -699,7 +800,7 @@ function emitProjectionRoutes(
     const base = `${API_BASE_PATH}/projections/${slug}`;
     // List.
     const listAt = out.length;
-    out.push(`  app.openapi(`);
+    out.push(`  ${TS.serve}(app,`);
     out.push(`    createRoute({`);
     out.push(`      method: "get",`);
     out.push(`      path: "/${slug}",`);
@@ -723,15 +824,18 @@ function emitProjectionRoutes(
     out.push(`    async (__c) => {`);
     out.push(...gateLines(p, "      "));
     out.push(`      const rows = await ${projectionRowsReaderName(p)}(db);`);
+    const rows = recorded
+      ? `rows.map((row) => ${projectionWireName(p)}(row${servedArg}))`
+      : `rows.map(${projectionWireName(p)})`;
     out.push(
-      `      return ${answer}(__c, ${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(rows.map(${projectionWireName(p)})), 200);`,
+      `      return ${answer}(__c, ${recordedAnswer(`${ref(tsNamed(NODE_MODULES.wire, "wireList"))}(${rows})`, p.name, "handed")}, 200);`,
     );
     out.push(`    },`);
     out.push(`  );`);
     if (!servesDerivedRoute(ctx, "get", base)) out.splice(listAt);
     // By key.
     const byKeyAt = out.length;
-    out.push(`  app.openapi(`);
+    out.push(`  ${TS.serve}(app,`);
     out.push(`    createRoute({`);
     out.push(`      method: "get",`);
     out.push(`      path: "/${slug}/{key}",`);
@@ -754,7 +858,8 @@ function emitProjectionRoutes(
     // RS-27 extends here — a projection row read by its correlation KEY is a
     // by-id read.
     out.push(`      if (!row) ${tsNotFoundThrow(T, "key")}`);
-    out.push(`      return ${answer}(__c, ${projectionWireName(p)}(row), 200);`);
+    const one = `${projectionWireName(p)}(row${recorded ? servedArg : ""})`;
+    out.push(`      return ${answer}(__c, ${recordedAnswer(one, p.name, "handed")}, 200);`);
     out.push(`    },`);
     out.push(`  );`);
     if (!servesDerivedRoute(ctx, "get", `${base}/{key}`)) out.splice(byKeyAt);
@@ -771,7 +876,7 @@ function emitProjectionRoutes(
   out.push(...databaseUnavailableArmLines());
   out.push(`    const traceId = c.get("requestId") ?? "";`);
   out.push(
-    `    const problem = (status: ${[...new Set(anyGate ? [forbiddenStatus, notFoundStatus, wireStatus("internal")] : [notFoundStatus, wireStatus("internal")])].sort((a, b) => a - b).join(" | ")}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": traceId });`,
+    `    const problem = (status: ${[...new Set(anyGate ? [forbiddenStatus, notFoundStatus, wireStatus("internal")] : [notFoundStatus, wireStatus("internal")])].sort((a, b) => a - b).join(" | ")}, title: string, detail: string, code: string, params?: Parameters<typeof problemParams>[2]) => ${TS.answerProblem}(c, status, { title, detail, code, ...problemParams(code, c.req.path, params) }, { "x-request-id": traceId });`,
   );
   if (anyGate) {
     // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;

@@ -41,7 +41,7 @@ ${channel}
         emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
       }
       on(s: ShipmentRequested) by s.order {
-        send MarkTrackedShipment { id: s.shipment }
+        send MarkTracked { id: s.shipment }
       }
     }
   }
@@ -196,7 +196,7 @@ describe("realtime rooms — .NET (tenant-scoped delivery)", () => {
     // The SSE endpoint joins the connecting principal's tenant room.
     const program = get(files, "backend/Program.cs");
     expect(program).toContain(
-      "var tenant = Backend.Kernel.RequestContext.Current?.CurrentUser is { } __rtUser ? __rtUser.TenantId.ToString() : null;",
+      "var tenant = Backend.Kernel.RequestContext.Current?.CurrentUser is { } viewer ? viewer.TenantId.ToString() : null;",
     );
     expect(program).toContain("var (id, reader) = hub.Subscribe(tenant);");
   });
@@ -257,6 +257,8 @@ describe("realtime SSE wire — .NET durable (retention: log) channels", () => {
     );
     // The repository's save calls RecordDurableAsync on that outer decorator.
     const repo = get(files, "Infrastructure/Repositories/OrderRepository.cs");
-    expect(repo).toContain("await _events.RecordDurableAsync(__pending, null, cancellationToken);");
+    expect(repo).toContain(
+      "await _events.RecordDurableAsync(pendingEvents, null, cancellationToken);",
+    );
   });
 });

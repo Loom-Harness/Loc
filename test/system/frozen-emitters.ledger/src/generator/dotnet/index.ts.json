@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "one word, tenant (#7204): the header, log fields, OpenAPI text and comments a frozen backend spells follow the shared names; nothing else in the emitted code changes",
-  "reviewUntil": "2027-01-22",
-  "hash": "ce53c37991f45c0cb712a45ef537a014d6efedb77ea14b62f85334e09e8d654b"
+  "why": "Projection parameters are read through projectionQueryParams, the plan's list, because params left the ProjectionIR type. On top: An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
+  "reviewUntil": "2027-01-24",
+  "hash": "2cc45efbfe8ceb9ea8e7e31a21b3016f5ef830742abf01d9faef676e7a00e64a"
 }

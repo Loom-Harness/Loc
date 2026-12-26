@@ -2,7 +2,7 @@
 // ABSENCE-SAFE.  Two value objects are equal when all their fields are; two
 // absent ones are equal; one absent and one present are not.  A target spells
 // the field-wise comparison in its own idiom (a generated `equals`, record
-// equality, a dataclass `__eq__`, `Loom.ValueObject.equal?`); a target whose
+// equality, a dataclass `__eq__`, `<App>.ValueObject.equal?`); a target whose
 // comparison is not already null-safe guards the absent side itself.
 
 import type { ExprIR, TypeIR } from "../types/loom-ir.js";

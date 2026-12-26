@@ -388,7 +388,7 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *
  *  18 -> 17 (wave C2 packet 2m): `loom.table-filter-unsupported` became a
  *  `seam`.  The HEEx engine now renders `Table { filter: … }` — the bound
- *  search box plus `LoomTable.filter_rows/2` — so `TABLE_FILTER_FRAMEWORKS`
+ *  search box plus `DataTable.filter_rows/2` — so `TABLE_FILTER_FRAMEWORKS`
  *  names every `framework:` the grammar admits and the arm is latent for a
  *  frontend nobody has written yet.  `diagnostic-firing-census.test.ts`
  *  re-derives that claim from the GRAMMAR on every run (`LATENT_GATES`,
@@ -527,6 +527,13 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  14 -> 15: `loom.observe-read-unsupported` joined.  `observe onRead` and
  *  `onDisclose` are checked, and the node response that would run them does not
  *  render yet, so it refuses them (#7283).
+ *
+ *  15 -> 14: `loom.observe-read-unsupported` left.  The node response records
+ *  what it serves (#7283).
+ *
+ *  14 -> 15: `loom.disclosure-dead-letter-unsupported` joined.  A dead letter's
+ *  `payload` shows a stored event, and its read is not recorded; where that
+ *  would hide a disclosure the model is refused (#8376).
  */
 const MAX_OPEN_GAPS = 14;
 

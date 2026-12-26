@@ -1,5 +1,7 @@
 # D-GENERATED-TESTS — a `.ddd` test means the same thing on every backend
 
+**Reference:** [ch 18 § `test "…"` — an in-process unit test](../language-reference/18-testing.md#test---an-in-process-unit-test), [ch 18 § Gates and the actor](../language-reference/18-testing.md#gates-and-the-actor)
+
 **Status:** PINNED (owner rulings 2026-11).
 
 **Question.** A `test` block is emitted to five test frameworks (vitest, xUnit +
@@ -31,6 +33,7 @@ table under `src/generator/_test/`. A test emitter never re-derives one.
 | a context-integration test | Starts from a clean store: each test runs in a transaction rolled back after it. |
 | the test actor | One actor, built from `user { … }`, identical in both tiers. The default has full access: a fixed id, a string claim's own name, every permission the catalogue declares for `permissions`, the first enum member, zero, `false`, the epoch, nothing for an optional claim. A test about authorization states its actor with `as { … }`. |
 | `requires` inside an operation, unit tier | Enforced on every backend: the default actor passes, `as { permissions: [] }` is refused. |
+| `requires` on a create or an operation, context-integration tier | On node both are judged for the test actor, as the entries judge a caller: a test that creates a row its actor may not create fails. |
 
 **Consequences.** A fact a test framework disagrees on is a bug in that
 framework's leaf table, fixed there. A new matcher, rejection kind or claim type

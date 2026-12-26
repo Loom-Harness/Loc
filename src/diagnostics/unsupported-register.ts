@@ -120,18 +120,19 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     site: "src/ir/validate/checks/observe-checks.ts#validateObservers",
     what:
       "an `observe` member on an aggregate a `persistence: mikroorm` node deployable hosts: the " +
-      "observer step renders in the drizzle repository's save and delete only",
+      "observer step renders in the drizzle repository's save and delete only.  A context with a " +
+      "read observer (`is readAudited`, `is disclosureAudited`) is refused there too " +
+      "(`read-observe-checks.ts`): a read is recorded through the drizzle repositories only",
     mission: "#7261",
   },
   {
-    code: "loom.observe-read-unsupported",
+    code: "loom.disclosure-dead-letter-unsupported",
     kind: "gap",
-    site: "src/ir/validate/checks/read-observe-checks.ts#validateReadObservers",
+    site: "src/ir/validate/checks/read-observe-checks.ts#validateDisclosures",
     what:
-      "an `observe onRead | onDisclose` member (`is readAudited`, `is disclosureAudited`) a live " +
-      "backend hosts: no generated read runs one, so a model using it is refused rather than " +
-      "served unrecorded",
-    mission: "#7283",
+      "a disclosure-audited context that opens its dead letters while a parked event holds a " +
+      "`sensitive(…)` field: a read of a dead letter's `payload` is not recorded",
+    mission: "#8376",
   },
   {
     code: "loom.datasource-several-databases-unsupported",
@@ -268,9 +269,9 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     site: "src/ir/validate/checks/projection-backend-checks.ts#validateCrossContextRepositoryProjections",
     what:
       "a per-row (repository-sourced) query-time projection reading an aggregate declared in " +
-      "ANOTHER context, on node / python / .NET: their repository emitters synthesise the source " +
+      "ANOTHER context, on python / .NET: their repository emitters synthesise the source " +
       "find only from projections in the aggregate's own context, so the route called a method " +
-      "never emitted.  java and elixir resolve the home context and emit it; the direct-table " +
+      "never emitted.  node, java and elixir resolve the home context and emit it; the direct-table " +
       "arms work everywhere.",
     mission: "#4595",
   },
@@ -457,7 +458,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "`GlobalKey<ScaffoldMessengerState>` installed on MaterialApp, the same shape " +
       "`navigate(…)` has used since Wave C1 packet 1e-ii, emitted use-driven off one marker so " +
       "a non-toasting app stays byte-identical.  A realtime handler's toast is IN the widget " +
-      "tree (`LoomRealtime`) and deliberately keeps `ScaffoldMessenger.maybeOf(context)`.  Both " +
+      "tree (`AppRealtime`) and deliberately keeps `ScaffoldMessenger.maybeOf(context)`.  Both " +
       "shapes emitted a `// TODO(flutter full-parity)` comment into the Dart before Wave C1 " +
       "1d-ii — the action was wired and silently did nothing." +
       "  Flutter is frozen, so the limit stands with no owning work while it is.",
@@ -603,7 +604,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "The six `walkBody` targets declare `renderFilteredRows` + `renderFilterInput`, and wave " +
       "HEEx's `renderTable` override renders the same pair — the bound " +
       '`<.input type="search">` (same `data-testid="table-filter"` the React seam uses) plus ' +
-      "`LoomTable.filter_rows/2` around the bound rows, which walks every row value " +
+      "`DataTable.filter_rows/2` around the bound rows, which walks every row value " +
       "case-insensitively exactly as React's `Object.values(row)` filter does.  No server-side " +
       "`list/4` filter param was needed: the client leg filters the bound list, and a " +
       "SERVER-paged table's filter is refused by the sibling code " +

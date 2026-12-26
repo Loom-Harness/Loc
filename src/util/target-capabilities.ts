@@ -4,7 +4,7 @@
 // A model that passes validation must never be degraded, misgenerated or crash
 // a generator.  That only holds if the validator knows, before emission, what
 // every target can render — so the knowledge lives HERE, once, rather than in
-// each emitter's `default:` arm, a `loom:unrendered` give-up, or a membership
+// each emitter's `default:` arm, a `unrendered:` give-up, or a membership
 // Set private to one validator check.
 //
 // SHAPE.  Every target (a `Platform`) carries a `TargetCapabilityTable`: for
@@ -994,7 +994,7 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
         "primitive:Chart@body": SUPPORTED,
         // No target renders the menu button yet; each lands with its packs.
         "primitive:Dropdown@body": refused("dropdown"),
-        // `LoomMoney.display` splices the digit string into `intl`'s pattern.
+        // `Money.display` splices the digit string into `intl`'s pattern.
         "primitive:Money-locale-format@body": SUPPORTED,
         "read:entity-history@body": SUPPORTED,
         "form:payload-array-param@workflow-form": SUPPORTED,

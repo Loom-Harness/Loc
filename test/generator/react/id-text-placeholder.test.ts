@@ -11,7 +11,7 @@ const src = `
       aggregate Payment is optimisticallyConcurrent, has crud { wallet: Wallet id }
     } }
     api A has routes(of: M)
-    ui W has scaffold(subdomains: [M], api: [A]) { }
+    ui W has pages(of: [A]), home { }
     storage db { type: postgres }
     resource st { for: C, kind: state, use: db }
     deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }

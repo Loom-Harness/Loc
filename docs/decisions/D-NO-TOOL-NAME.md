@@ -1,5 +1,7 @@
 # D-NO-TOOL-NAME — generated output carries no tool name
 
+**Reference:** none — naming rule for generated artefacts; nothing a model says or means
+
 **Status:** PINNED — the rule, the reserved table namespace, the owner's rulings on root namespaces, CSS and the clean break, and the old→new mapping below (signed by the owner). A row marked *default* is the default the owner signed; the train that renames it may revise it. Each rename train repeats the exact old and new names it lands in its PR.
 
 **Problem.** A generated project is code a team owns. The compiler's name in its tables, types, headers, environment variables, helpers, file names and comments marks it as tool output, leaks into wire contracts between deployables and into persisted data, and takes names a user's model can collide with.
@@ -15,6 +17,8 @@
 - **Out of scope:** `loom.*` diagnostic codes in the compiler's own reports, `LOOM_*` variables that gate this repository's test tiers, compiler-internal types, and names the user's own model spells (a system called `LoomLanding`).
 
 **Enforcement.** `test/system/tool-name-census.test.ts` (the `corpus` project) generates every tracked `.ddd` — a `__PLATFORM__` fixture on all five backends — plus the `ddd new` starter on every backend × design pack, and holds every tool-named name in the output against the shrink-only allowlist `test/system/tool-name-census.allowlist.ts`: a name no row covers fails, and a row nothing reaches fails as stale. `tool-name-census-fast.test.ts` runs a fixed sample in `npm test` and checks new names only. `test/_helpers/tool-name-scan.ts` defines what a name is.
+
+**Comments.** A comment in a generated project says what that app does and why, for the people who run it. It names no ticket or rule id, no file the project does not have, no other backend, and neither the compiler nor its playground. The two censuses read the comments of every Hono backend and every React app on the `shadcn` pack from the trees they already generate (`test/_helpers/comment-leak-scan.ts`); there is no allowlist. A comment the user wrote in the model is theirs and is skipped.
 
 **Dependencies.**
 - Runtime tables are renamed as a clean break: the new names apply, and an existing database gets them dropped and recreated under `--allow-destructive`. No rename path for them is built in `MigrationsIR`.
@@ -88,6 +92,10 @@ Steps refer to the rename lane: 2 tables, 3 wire names and deployment configurat
 | `Symbol("loom.session")` | svelte | `Symbol("auth.session")` | yes |
 | `loomDemoTenant` (seed dataset name) | tenancy registry demo | `demoTenant` | yes |
 | `loom-page`, `loom-sort` (LiveView `phx-click` events) | elixir | `__page`, `__sort`, reserved against a user `action` of that name by a diagnostic or the symbol plan | default; the owner may revise it in the train that renames it |
+| `LoomEventEnvelope` (envelope type) | node | `EventEnvelope`, reserved as a declaration name | yes |
+| `x-loom` (AsyncAPI extension key) | `contracts/asyncapi.yaml` | `x-messaging` | yes |
+| `loom-std` (stdlib pseudo-source URI) | `debug/sourcemap.json` | `memory:///std/<name>.ddd` | yes |
+| `loom:unrendered [loom.<code>]` (give-up marker) | every walker target | `codegen:unrendered [<code>]` | yes |
 
 ### Environment variables — step 3
 

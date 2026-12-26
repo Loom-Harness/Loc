@@ -52,7 +52,7 @@ export function renderVanillaProblemDetailsModule(
   /** Resolved statuses for the remaining rungs that reach `problem_response/4`
    *  — the `requires` authorization gate (`Forbidden`, 403 by default), the
    *  `when` state gate (`Disallowed`, 409) and the FK-restrict destroy
-   *  (`ReferencedInUse`, 409).  They are not written into a response body here;
+   *  (`Referenced`, 409).  They are not written into a response body here;
    *  they key the CATALOG-EVENT classifier below.  A literal
    *  `case status do 403 … 409 … 404` there silently reclassifies every
    *  remapped rung as `domain_error`; the defaults here are those same literal
@@ -217,7 +217,7 @@ export function renderVanillaProblemDetailsModule(
   const classifyArms = (
     [
       [forbiddenStatus, forbiddenArm],
-      // `Disallowed`, `UniquenessConflict` and `ReferencedInUse` all classify as
+      // `Disallowed`, `UniquenessConflict` and `Referenced` all classify as
       // the `disallowed` catalog event — matching the four non-elixir backends,
       // which choose the event at the THROW site (by exception class) and are
       // therefore immune to a status remap by construction.
@@ -544,7 +544,7 @@ ${responseFns}${danglingFn}${opInvariantFn}${sendValidationProblemFn}${bodyValue
   \`Plug.Exception.status/1\` says — measured on a booted app: a 400 carrying the
   bare reason phrase, with NO \`errors[]\` and no pointer.  So the app refused a request its own spec
   says answers 422, on a rung with nothing a client can bind to.  The
-  controller-edge \`__cast_path_id\` plug routes it here instead, so the answer is
+  controller-edge \`validate_path_id\` plug routes it here instead, so the answer is
   the same §3.2 \`errors[]\` envelope the body tier emits (\`pointer: "/id"\`) and
   the same 422 the other four backends already answer.
   """

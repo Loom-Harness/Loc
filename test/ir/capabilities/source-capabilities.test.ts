@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { AggregateIR, EnrichedLoomModel } from "../../../src/ir/types/loom-ir.js";
+import { loweredAggregate } from "../../../src/ir/types/lowered.js";
 import { buildHostedModel, buildLoomModel, responseRows } from "../../_helpers/ir.js";
 
 function findAgg(ir: EnrichedLoomModel, name: string): AggregateIR {
@@ -54,8 +55,8 @@ describe("source-level capabilities (hand-written, no macro)", () => {
       }
     `);
     const agg = findAgg(ir, "Doc");
-    expect(agg.contextFilters?.length).toBe(1);
-    const pred = agg.contextFilters![0]!;
+    expect(loweredAggregate(agg).contextFilters?.length).toBe(1);
+    const pred = loweredAggregate(agg).contextFilters![0]!;
     expect(pred.kind).toBe("unary");
     if (pred.kind === "unary") {
       expect(pred.op).toBe("!");
@@ -110,8 +111,8 @@ describe("source-level capabilities (hand-written, no macro)", () => {
     `);
     const hand = findAgg(handIR, "Order");
     const cap = findAgg(capIR, "Order");
-    expect(JSON.stringify(stripOrigin(hand.contextFilters))).toEqual(
-      JSON.stringify(stripOrigin(cap.contextFilters)),
+    expect(JSON.stringify(stripOrigin(loweredAggregate(hand).contextFilters))).toEqual(
+      JSON.stringify(stripOrigin(loweredAggregate(cap).contextFilters)),
     );
     expect(responseRows(handIR, hand).map((f) => f.name)).toEqual(
       responseRows(capIR, cap).map((f) => f.name),
@@ -140,8 +141,8 @@ describe("context-level propagation", () => {
     `);
     const order = findAgg(ir, "Order");
     const customer = findAgg(ir, "Customer");
-    expect(order.contextFilters?.length).toBe(1);
-    expect(customer.contextFilters?.length).toBe(1);
+    expect(loweredAggregate(order).contextFilters?.length).toBe(1);
+    expect(loweredAggregate(customer).contextFilters?.length).toBe(1);
   });
 
   it("context-level + aggregate-level capabilities concatenate", async () => {
@@ -162,7 +163,7 @@ describe("context-level propagation", () => {
     `);
     const order = findAgg(ir, "Order");
     // Two filters: one propagated from context, one declared locally.
-    expect(order.contextFilters?.length).toBe(2);
+    expect(loweredAggregate(order).contextFilters?.length).toBe(2);
   });
 });
 
@@ -185,8 +186,8 @@ describe("context-level filter propagation", () => {
         }
       }
     `);
-    expect(findAgg(ir, "Order").contextFilters?.length).toBe(1);
-    expect(findAgg(ir, "Customer").contextFilters?.length).toBe(1);
+    expect(loweredAggregate(findAgg(ir, "Order")).contextFilters?.length).toBe(1);
+    expect(loweredAggregate(findAgg(ir, "Customer")).contextFilters?.length).toBe(1);
   });
 });
 
@@ -202,7 +203,7 @@ describe("macro-call composition: `*ByDefault` context macros", () => {
     `);
     for (const name of ["Order", "Customer"]) {
       const agg = findAgg(ir, name);
-      expect(agg.contextFilters?.length).toBe(1);
+      expect(loweredAggregate(agg).contextFilters?.length).toBe(1);
       // `isDeleted` is the internal filter flag (a domain member); `deletedAt` is the API-read row.
       expect(agg.fields.map((f) => f.name)).toEqual(
         expect.arrayContaining(["isDeleted", "deletedAt"]),
@@ -231,7 +232,9 @@ describe("macro-call composition: `*ByDefault` context macros", () => {
     `);
     const orderD = findAgg(byDefault, "Order");
     const orderE = findAgg(explicit, "Order");
-    expect(JSON.stringify(orderD.contextFilters)).toEqual(JSON.stringify(orderE.contextFilters));
+    expect(JSON.stringify(loweredAggregate(orderD).contextFilters)).toEqual(
+      JSON.stringify(loweredAggregate(orderE).contextFilters),
+    );
     expect(responseRows(byDefault, orderD).map((f) => f.name)).toEqual(
       responseRows(explicit, orderE).map((f) => f.name),
     );

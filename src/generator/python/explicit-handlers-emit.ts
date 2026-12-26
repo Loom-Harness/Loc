@@ -50,6 +50,7 @@ import {
   serviceReadRepos,
 } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
+import { pageMethodName, queryMethodName } from "../../ir/plan/query-method.js";
 import { handlerMergePatchRecords, routedRequestSlot } from "../../ir/plan/request-slot.js";
 import { handlerConcurrency, routeConcurrency } from "../../ir/plan/route-concurrency.js";
 import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
@@ -66,6 +67,7 @@ import type {
   SystemIR,
 } from "../../ir/types/loom-ir.js";
 import { wireTypeInfo } from "../../ir/types/wire-types.js";
+import { operationNameOf } from "../../ir/util/declared-request.js";
 import { entryErrorTags, entryResult } from "../../ir/util/entry-result.js";
 import {
   normalizeHandlerReturn,
@@ -113,6 +115,7 @@ import {
   renderHatchCtxModule,
   renderHatchWrapper,
 } from "./hatch-wrapper.js";
+import { instanceVar, localNamed } from "./instance-names.js";
 import {
   apiFiles,
   contextFiles,
@@ -210,7 +213,7 @@ function recordParamNames(h: Handler, ctx: EnrichedBoundedContextIR): Set<string
 /** The request record a handler is dispatched through (`dispatchedRecord`,
  *  the bus entry it catches), on a handler with no `paged` carrier.
  *  A `T or E` handler's dispatch answers the same tagged result the handler does.  The handler module then
- *  also exports the record class and `dispatch_<record>(session, record,
+ *  also exports the record class and `handle_<record>(session, command,
  *  current_user=None)`, and the route calls that, the same entry node's
  *  `dispatch<Record>` is. */
 function dispatchRecord(h: Handler, ctx: EnrichedBoundedContextIR): PayloadIR | undefined {
@@ -219,16 +222,25 @@ function dispatchRecord(h: Handler, ctx: EnrichedBoundedContextIR): PayloadIR | 
   return entry ? ctx.payloads.find((p) => p.name === entry.record) : undefined;
 }
 
-const dispatchFn = (record: string): string => `dispatch_${DOMAIN_NAMES.python.stem(record)}`;
-const dispatchFnRef = (h: Handler, record: string): string =>
-  pyRef(vHandler(h.name), dispatchFn(record));
+/** The function that takes a record to its handler: `handle_<record>`, or
+ *  `handle_<record>` when a handler of the context carries that name. */
+function dispatchFn(ctx: EnrichedBoundedContextIR, record: string): string {
+  const stem = DOMAIN_NAMES.python.stem(record);
+  const name = `handle_${stem}`;
+  return [...ctx.commandHandlers, ...ctx.queryHandlers].some((h) => handlerFn(h.name) === name)
+    ? `dispatch_${stem}`
+    : name;
+}
+const dispatchFnRef = (ctx: EnrichedBoundedContextIR, h: Handler, record: string): string =>
+  pyRef(vHandler(h.name), dispatchFn(ctx, record));
 /** A hand-written handler's record class sits in its context module, which the
  *  impl imports; a bodied handler's in its own module. */
 const recordClassRef = (h: Handler, record: string): string =>
   pyRef(h.extern ? vImplCtx(h.name) : vHandler(h.name), record);
 
-/** The record class and `dispatch_<record>` appended to a handler module. */
+/** The record class and `handle_<record>` appended to a handler module. */
 function renderPyDispatch(
+  ctx: EnrichedBoundedContextIR,
   h: Handler,
   rec: PayloadIR,
   ret: string,
@@ -240,7 +252,7 @@ function renderPyDispatch(
     renderPyRecordClass(rec, patches),
     "",
     "",
-    renderPyDispatchFn(h, rec, ret, usesUser, checksVersion, patches),
+    renderPyDispatchFn(ctx, h, rec, ret, usesUser, checksVersion, patches),
   );
 }
 
@@ -258,8 +270,9 @@ function renderPyRecordClass(rec: PayloadIR, patches: boolean): string {
   );
 }
 
-/** `dispatch_<record>(session, record, current_user=None)`. */
+/** `handle_<record>(session, command, current_user=None)`. */
 function renderPyDispatchFn(
+  ctx: EnrichedBoundedContextIR,
   h: Handler,
   rec: PayloadIR,
   ret: string,
@@ -268,22 +281,23 @@ function renderPyDispatchFn(
   patches: boolean,
 ): string {
   const fields = rec.fields.map((f) => DOMAIN_NAMES.python.binding(f.name));
+  const record = rec.kind === "query" ? "query" : "command";
   const args = [
     "session",
-    ...fields.map((f) => `record.${f}`),
+    ...fields.map((f) => `${record}.${f}`),
     ...(usesUser ? ["current_user"] : []),
     ...(checksVersion ? ["expected_version=expected_version"] : []),
-    ...(patches ? ["patched=record.patched"] : []),
+    ...(patches ? [`patched=${record}.patched`] : []),
   ];
   const call = `${handlerFn(h.name)}(${args.join(", ")})`;
   const params = [
     `session: ${H.AsyncSession}`,
-    `record: ${rec.name}`,
+    `${record}: ${rec.name}`,
     ...(usesUser ? [`current_user: ${H.User} | None = None`] : []),
     ...(checksVersion ? ["expected_version: int | None = None"] : []),
   ];
   return lines(
-    `async def ${dispatchFn(rec.name)}(${params.join(", ")}) -> ${ret}:`,
+    `async def ${dispatchFn(ctx, rec.name)}(${params.join(", ")}) -> ${ret}:`,
     usesUser ? "    if current_user is None:" : null,
     usesUser
       ? `        raise PermissionError(${JSON.stringify(`${rec.name} needs an authenticated caller`)})`
@@ -334,6 +348,7 @@ function renderPyExternDispatch(
       thisName: "self",
       recordParamNames: recordParamNames(h, ctx),
       readRepoArgs: pyReadRepoResolver(ctx),
+      queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
     },
   });
   const rec = dispatchRecord(h, ctx);
@@ -346,7 +361,7 @@ function renderPyExternDispatch(
     "",
     `async def ${fnName}(${params}) -> ${ret}:`,
     body.join("\n"),
-    ...(rec ? ["", "", renderPyDispatchFn(h, rec, ret, usesUser, false, false)] : []),
+    ...(rec ? ["", "", renderPyDispatchFn(ctx, h, rec, ret, usesUser, false, false)] : []),
     "",
   );
 }
@@ -441,6 +456,7 @@ function renderPagedRunHandlerModule(
   const fnName = handlerFn(h.name);
   const run = pagedRunStmt(h, ctx);
   const repoVar = DOMAIN_NAMES.python.binding(run.repoName);
+  const self = instanceVar({ name: run.aggName });
   const dispatcherExpr = dispatcherFor(hasDispatch);
   // A `query` record param flattens to its fields (the handler's signature
   // carries them as locals), so `query.rgn` resolves to the bare field local.
@@ -476,13 +492,13 @@ function renderPagedRunHandlerModule(
     `async def ${fnName}(${sigParams}) -> dict[str, object]:`,
     ...gateLines,
     `    ${repoVar} = ${repoClassRef(run.aggName)}(session, ${dispatcherExpr})`,
-    `    result = await ${repoVar}.${DOMAIN_NAMES.python.op(pagedRunFindName(run))}(${callArgs})`,
+    `    __result = await ${repoVar}.${DOMAIN_NAMES.python.op(pageMethodName(ctx, run.aggName, pagedRunFindName(run)))}(${callArgs})`,
     "    return {",
-    `        "items": [${repoVar}.${runWire}(__e) for __e in result.items],`,
-    '        "page": result.page,',
-    '        "pageSize": result.page_size,',
-    '        "total": result.total,',
-    '        "totalPages": result.total_pages,',
+    `        "items": [${repoVar}.${runWire}(${self}) for ${self} in __result.items],`,
+    '        "page": __result.page,',
+    '        "pageSize": __result.page_size,',
+    '        "total": __result.total,',
+    '        "totalPages": __result.total_pages,',
     "    }",
   );
   return lines(
@@ -555,6 +571,7 @@ function renderHandlerModule(
     thisName: "self",
     recordParamNames: records,
     readRepoArgs: pyReadRepoResolver(ctx),
+    queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
   };
   const params = [
     `session: ${H.AsyncSession}`,
@@ -589,6 +606,7 @@ function renderHandlerModule(
   const normRet = er ? undefined : normalizeHandlerReturn(h.returnType, ctx);
   let projectRepoHandle: string | undefined;
   let projectIsCollection = false;
+  let projectVar = localNamed("row");
   // A `mask unless` aggregate redacts its response fields fail-closed
   // (authorization.md §5) — a handler that projects such an aggregate to a
   // RESPONSE routes through `to_wire_masked`.
@@ -602,6 +620,7 @@ function renderHandlerModule(
     // record (`payload`/`response`) is already its own wire body.
     if (info.refKind === "entity" && ctx.aggregates.some((a) => a.name === info.base)) {
       projectIsCollection = info.isCollection;
+      projectVar = instanceVar({ name: info.base });
       const projAgg = ctx.aggregates.find((a) => a.name === info.base);
       if (projAgg && aggregateWireMasked(projAgg)) projectWire = "to_wire_masked";
       for (const [repo, agg] of repos) {
@@ -698,8 +717,8 @@ function renderHandlerModule(
   const emitDispatchLines = hasEmit
     ? [
         `    dispatcher = ${dispatcherExpr}`,
-        "    for ev in workflow_events:",
-        "        await dispatcher.dispatch(ev)",
+        "    for __event in workflow_events:",
+        "        await dispatcher.dispatch(__event)",
       ]
     : [];
   // A `T?` entity return answers its miss as the find-absence 404: bind the
@@ -724,11 +743,11 @@ function renderHandlerModule(
   const returnExpr = returnValueExpr
     ? projRet
       ? projRet.many
-        ? `[${projWire}(__e) for __e in ${returnValueExpr}]`
+        ? `[${projWire}(__row) for __row in ${returnValueExpr}]`
         : `${projWire}(${returnValueExpr})`
       : projectRepoHandle
         ? projectIsCollection
-          ? `[${projectRepoHandle}.${projectWire}(__e) for __e in ${returnValueExpr}]`
+          ? `[${projectRepoHandle}.${projectWire}(${projectVar}) for ${projectVar} in ${returnValueExpr}]`
           : `${projectRepoHandle}.${projectWire}(${returnValueExpr})`
         : returnValueExpr
     : null;
@@ -781,7 +800,7 @@ function renderHandlerModule(
   const rec = dispatchRecord(h, ctx);
   if (rec) busSink?.push({ handler: h, record: rec.name, ret, usesUser });
   const def = `async def ${fnName}(${params}) -> ${ret}:\n${body}\n${
-    rec ? `\n\n${renderPyDispatch(h, rec, ret, usesUser, checksVersion, patches)}\n` : ""
+    rec ? `\n\n${renderPyDispatch(ctx, h, rec, ret, usesUser, checksVersion, patches)}\n` : ""
   }`;
 
   // Import scan: blank string literals, then look for whole-word references.
@@ -903,7 +922,7 @@ export function sentRecordResolver(
   };
 }
 
-/** One record dispatched through its handler module's `dispatch_<record>`. */
+/** One record dispatched through its handler module's `handle_<record>`. */
 interface PyBusEntry {
   handler: Handler;
   record: string;
@@ -943,7 +962,7 @@ function renderPyBus(ctx: EnrichedBoundedContextIR, entries: readonly PyBusEntry
     `async def send(session: ${H.AsyncSession}, request: BusRequest${user}) -> ${single ? entries[0]!.ret : "object"}:`,
     "    match request:",
     ...entries.flatMap((e) => {
-      const call = `${dispatchFnRef(e.handler, e.record)}(session, request${e.usesUser ? ", current_user" : ""})`;
+      const call = `${dispatchFnRef(ctx, e.handler, e.record)}(session, request${e.usesUser ? ", current_user" : ""})`;
       return [
         `        case ${cls(e)}():`,
         ...(e.ret === "None"
@@ -1122,7 +1141,7 @@ export function emitPyExplicitRouteRouter(
         vRoutes(slot.aggregate.name),
         slot.kind === "create"
           ? `Create${slot.aggregate.name}Request`
-          : `${DOMAIN_NAMES.python.type(slot.operation!.name)}${slot.aggregate.name}Request`,
+          : `${DOMAIN_NAMES.python.type(operationNameOf(ctx.payloads, slot.aggregate, slot.operation!.name))}Request`,
       );
     } else if (bodyParams.length > 0) {
       bodyModelName = `${h.name}Body`;
@@ -1165,7 +1184,7 @@ export function emitPyExplicitRouteRouter(
     // sends none.
     const patchedArg = request?.patched ? ["patched=frozenset(body.model_fields_set)"] : [];
     const versionArg = [
-      ...(ifMatch ? ["expected_version=_expected"] : []),
+      ...(ifMatch ? ["expected_version=__expected"] : []),
       ...(patches ? patchedArg : []),
     ];
     const callArgs = [
@@ -1175,10 +1194,10 @@ export function emitPyExplicitRouteRouter(
       ...versionArg,
     ].join(", ");
 
-    // A record-dispatched handler is called through its `dispatch_<record>`,
+    // A record-dispatched handler is called through its `handle_<record>`,
     // the record built from the same bound fields.
     const rec = dispatchRecord(h, ctx);
-    const callee = rec ? dispatchFnRef(h, rec.name) : handlerFnRef(h.name);
+    const callee = rec ? dispatchFnRef(ctx, h, rec.name) : handlerFnRef(h.name);
     const calleeArgs = rec
       ? [
           "session",
@@ -1187,7 +1206,7 @@ export function emitPyExplicitRouteRouter(
             ...(patches ? patchedArg : []),
           ].join(", ")})`,
           ...(usesUser ? ["current_user"] : []),
-          ...(ifMatch ? ["expected_version=_expected"] : []),
+          ...(ifMatch ? ["expected_version=__expected"] : []),
         ].join(", ")
       : callArgs;
     const method = r.method.toLowerCase();
@@ -1215,7 +1234,7 @@ export function emitPyExplicitRouteRouter(
           `@router.${method}("${path}", operation_id="${opId}"${responses})`,
           `async def ${routeName}(${sig}) -> ${ANY}:`,
           usesUser ? PY_USER_BIND : null,
-          ifMatch ? `    _expected = ${H.parse_if_match}(request)` : null,
+          ifMatch ? `    __expected = ${H.parse_if_match}(request)` : null,
           `    result = await ${callee}(${calleeArgs})`,
           ...entryErrorPyLines(er, ctx, "result", H.JSONResponse, "    "),
           `    return result`,
@@ -1231,7 +1250,7 @@ export function emitPyExplicitRouteRouter(
           `@router.${method}("${path}", status_code=${created.status}, response_model=${createdModel}, operation_id="${opId}"${responses})`,
           `async def ${routeName}(${sig}) -> dict[str, object]:`,
           usesUser ? PY_USER_BIND : null,
-          ifMatch ? `    _expected = ${H.parse_if_match}(request)` : null,
+          ifMatch ? `    __expected = ${H.parse_if_match}(request)` : null,
           `    result = await ${callee}(${calleeArgs})`,
           `    return {"id": result}`,
         ),
@@ -1253,7 +1272,7 @@ export function emitPyExplicitRouteRouter(
           // routes — `schema: z.unknown()` — so the two specs agree.
           `async def ${routeName}(${sig}) -> ${ANY}:`,
           usesUser ? PY_USER_BIND : null,
-          ifMatch ? `    _expected = ${H.parse_if_match}(request)` : null,
+          ifMatch ? `    __expected = ${H.parse_if_match}(request)` : null,
           `    result = await ${callee}(${calleeArgs})`,
           `    return result`,
         ),
@@ -1264,7 +1283,7 @@ export function emitPyExplicitRouteRouter(
           `@router.${method}("${path}", status_code=204, operation_id="${opId}"${responses})`,
           `async def ${routeName}(${sig}) -> ${H.Response}:`,
           usesUser ? PY_USER_BIND : null,
-          ifMatch ? `    _expected = ${H.parse_if_match}(request)` : null,
+          ifMatch ? `    __expected = ${H.parse_if_match}(request)` : null,
           `    await ${callee}(${calleeArgs})`,
           `    return ${H.Response}(status_code=204)`,
         ),

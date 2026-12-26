@@ -27,7 +27,7 @@ import { build, transform } from "esbuild";
 import { execFileSync, fork } from "node:child_process";
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, fileProbesOf, otherTenantCredentials, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
 import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
@@ -48,9 +48,11 @@ import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
 import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
 import { runTenantGateChecks } from "./tenant-gate.mjs";
+import { runTestMemberHookChecks } from "./test-member-hook.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runClosedOrgChecks } from "./closed-org.mjs";
 import { runHandlerHistoryChecks } from "./handler-history.mjs";
+import { runCallerCopyRenameChecks } from "./caller-copy-rename.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runHistoryReadGateChecks } from "./history-read-gate.mjs";
 import { runHistoryStoreChecks } from "./history-store.mjs";
@@ -58,9 +60,12 @@ import { runMembershipDefaultDenyChecks } from "./membership-default-deny.mjs";
 import { runNestedSensitiveChecks } from "./nested-sensitive.mjs";
 import { runWorkflowStoreChecks } from "./workflow-stores.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
-import { runSaveAfterDeleteChecks } from "./save-after-delete.mjs";
 import { runFoldConcurrencyChecks } from "./fold-concurrency.mjs";
+import { runSaveAfterDeleteChecks } from "./save-after-delete.mjs";
+import { runSeedRefusedChecks } from "./seed-refused.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
+import { runEventlogDestroyChecks } from "./eventlog-destroy.mjs";
+import { runTimerPrincipalChecks } from "./timer-principal.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
 import { runSaveOutboxChecks } from "./save-outbox-atomic.mjs";
 import { runReactorEmitChecks } from "./reactor-emits.mjs";
@@ -77,11 +82,14 @@ import { runFileAccessChecks } from "./file-access.mjs";
 import { runFileLinkChecks } from "./file-link.mjs";
 import { runMaskedReaderChecks } from "./masked-readers.mjs";
 import { runRequestDedupeChecks } from "./request-dedupe.mjs";
+import { closeFastHost, compareFastRun, comparesFast, FAST_CASES, runFastRunChecks } from "./fast-run.mjs";
 import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
 // this leg relied on it being on by default, so it now opts in explicitly.
 optInTestReset();
+// The generated `/openapi.json` answers a scrape credential only.
+process.env.SCRAPE_TOKEN ??= "behavioural-scrape";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -253,6 +261,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
 ${recorderPreamble()}
 ${MIGRATOR_IMPORT}
 ${SCHEMA_AGREEMENT_IMPORT}
+import { servedDocumentGaps } from ${J(join(HERE, "served-document.mjs"))};
 import { loadApiTests } from ${J(join(REPO, "web/src/testing/run-api-tests.ts"))};
 import { createHarness, runTests } from ${J(join(REPO, "web/src/testing/harness.ts"))};
 import { computeVerification } from ${J(join(REPO, "src/verify/verification.ts"))};
@@ -322,6 +331,13 @@ export async function run() {
     ${authMode === "oidc" ? `for (const r of await probeCodeFlow({ request: (p, init) => app.fetch(new Request("http://localhost:3000" + p, init)), oidc: ${J({ issuer: oidc?.issuer, principals: oidc?.principals, token: oidc?.token, idToken: oidc?.idToken })}, sessionDepth: true })) out.push(r);` : ""}
   }
 
+  // The document the app serves, held against the reference its model renders.
+  {
+    const __served = await (await app.fetch(new Request("http://localhost:3000/openapi.json", { headers: { authorization: "Bearer " + process.env.SCRAPE_TOKEN } }))).json();
+    const __reference = JSON.parse(readFileSync(${J(join(deplDir, "..", "contracts", `${basename(deplDir)}.openapi.json`))}, "utf8"));
+    const __gaps = servedDocumentGaps(__served, __reference);
+    out.push({ tier: "probe", name: "the served document answers what the reference declares", status: __gaps.length === 0 ? "pass" : "fail", ...(__gaps.length === 0 ? {} : { error: __gaps.join("\\n") }) });
+  }
   const req = createRequire(import.meta.url);
   for (const uf of UNIT_FILES) {
     const built = await esbuildBuild({ entryPoints: [uf], bundle: true, format: "cjs", platform: "node", packages: "external", alias: { vitest: SHIM }, write: false, logLevel: "silent" });
@@ -428,6 +444,10 @@ function assertRunnerBounded(caseName, ms) {
   );
   process.exit(1);
 }
+
+/** What the current case's normal run answered; the fast run is compared with it. */
+let normal = null;
+let fastFailed = 0;
 
 /** Load the typed feature corpus (`test/fixtures/corpus/manifest.ts`) via a
  *  one-shot esbuild bundle — the SAME single source of truth the generation and
@@ -538,6 +558,7 @@ async function runCase(c) {
     // A gated broker counts the backend's boot from here (the worker boots it).
     fakes.backendStarting();
     const out = await runInWorker(bundle, fakes.env);
+    normal = { results: out.results, waits: !!outboxDrain?.settle };
     return { ...out, effects: await fakes.effects() };
   } finally {
     await fakes?.stop();
@@ -585,6 +606,11 @@ const exampleCases = JSON.parse(readFileSync(join(HERE, "corpus.json"), "utf8"))
 // a case fails the leg on every shard rather than passing with a hole.
 const SHARD = parseShard(process.env.LOOM_BH_SHARD);
 const allCases = [...features, ...shared, ...exampleCases];
+const unknownFast = [...FAST_CASES].filter((n) => !allCases.some((c) => c.name === n));
+if (unknownFast.length) {
+  process.stdout.write(`\n✗ fast-run.mjs names no such case: ${unknownFast.join(", ")}\n`);
+  process.exit(1);
+}
 const slices = partition(allCases, SHARD.count);
 const splitProblems = coverageProblems(allCases, slices);
 if (splitProblems.length) {
@@ -659,8 +685,18 @@ for (const c of corpus) {
   // static coverage gates require goldens only of e2e-declaring cases.  One
   // rule, all seven legs.
   const t0 = Date.now();
+  normal = null;
   await loop.run(c, runCase, { header: "node", compareWire: declaresE2e(c.source), extra: requirementFailures });
   assertRunnerBounded(c.name, Date.now() - t0);
+  // The same model through `ddd test`'s in-process run gets the same verdicts.
+  if (normal && comparesFast(c.name)) {
+    const fast = await compareFastRun(c, normal);
+    for (const p of fast.problems) process.stdout.write(`  ✗ [fast] ${p}\n`);
+    for (const w of fast.waited) process.stdout.write(`  ○ [fast] needs a \`settle\`, which this leg's own wait hides: ${w}\n`);
+    for (const r of fast.skips) process.stdout.write(`  ○ [fast] ${r.name}: ${r.reason}\n`);
+    if (fast.problems.length === 0) process.stdout.write(`  ⟐ fast run: same verdicts${fast.waited.length > 0 ? " otherwise" : ""} (${fast.ms} ms)\n`);
+    else fastFailed = 1;
+  }
 }
 
 await oidc?.stop();
@@ -669,6 +705,17 @@ await oidc?.stop();
 // delivery and rollback on the generated relay, which no `test e2e` block can
 // drive (it needs a stopped relay, a redelivery and a poison event).
 let deliveryFailed = 0;
+// `ddd test` agrees with the normal run on tests that FAIL (fast-run.mjs).
+if (runsCheck("fast-run")) {
+  process.stdout.write("\n▶ fast-run\n");
+  const checks = await runFastRunChecks(runCase);
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.some((c) => !c.ok)) fastFailed = 1;
+}
+await closeFastHost();
 // A single-row save and its outbox record commit together (save-outbox-atomic.mjs).
 if (runsCheck("save-outbox-atomic")) {
   process.stdout.write("\n▶ save-outbox-atomic\n");
@@ -691,6 +738,28 @@ if (runsCheck("consumed-fold")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// `destroy` removes an event-sourced row's stream (eventlog-destroy.mjs).
+if (runsCheck("eventlog-destroy")) {
+  process.stdout.write("\n▶ eventlog-destroy\n");
+  const checks = await runEventlogDestroyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A timer's listener runs as the system principal (timer-principal.mjs).
+if (runsCheck("timer-principal")) {
+  process.stdout.write("\n▶ timer-principal\n");
+  const checks = await runTimerPrincipalChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 if (runsCheck("delivery-relay")) {
   process.stdout.write("\n▶ delivery-relay\n");
   const checks = await runDeliveryChecks();
@@ -698,7 +767,7 @@ if (runsCheck("delivery-relay")) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
   }
-  deliveryFailed = checks.length === 0 || checks.some((c) => !c.ok) ? 1 : 0;
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
 // A publish ahead of the broker connection waits for it (redis-publish-ready.mjs).
@@ -784,6 +853,18 @@ if (runsCheck("membership-default-deny")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// The member-seating test hook (test-member-hook.mjs): an app started as it
+// ships has no such route, which a suite that needs the hook cannot show.
+if (runsCheck("test-member-hook")) {
+  process.stdout.write("\n▶ test-member-hook\n");
+  const checks = await runTestMemberHookChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The closed-tenant checks (closed-tenant.mjs): the switch header, the live stream and
 // the log line, counter and outbox row of a dropped delivery, which no
 // `test e2e` block can reach.
@@ -802,6 +883,18 @@ if (runsCheck("closed-org")) {
 if (runsCheck("history-store")) {
   process.stdout.write("\n▶ history-store\n");
   const checks = await runHistoryStoreChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The rename of a field of the caller's copy, on stored rows
+// (caller-copy-rename.mjs).
+if (runsCheck("caller-copy-rename")) {
+  process.stdout.write("\n▶ caller-copy-rename\n");
+  const checks = await runCallerCopyRenameChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -1003,11 +1096,11 @@ if (runsCheck("browser-backplane")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
-// A row whose delete was answered stays deleted (save-after-delete.mjs): the case
-// saves a row it loaded before the delete, which a `test e2e` block cannot.
-if (runsCheck("save-after-delete")) {
-  process.stdout.write("\n▶ save-after-delete\n");
-  const checks = await runSaveAfterDeleteChecks();
+// Folds of one row that run at once are each kept (fold-concurrency.mjs): the
+// case calls the folds together, which a `test e2e` block cannot.
+if (runsCheck("fold-concurrency")) {
+  process.stdout.write("\n▶ fold-concurrency\n");
+  const checks = await runFoldConcurrencyChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -1015,11 +1108,23 @@ if (runsCheck("save-after-delete")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
-// Folds of one row that run at once are each kept (fold-concurrency.mjs): the
-// case calls the folds together, which a `test e2e` block cannot.
-if (runsCheck("fold-concurrency")) {
-  process.stdout.write("\n▶ fold-concurrency\n");
-  const checks = await runFoldConcurrencyChecks();
+// A seed row the database makes its gate refuse stops the start (seed-refused.mjs),
+// which no case that boots can say.
+if (runsCheck("seed-refused")) {
+  process.stdout.write("\n▶ seed-refused\n");
+  const checks = await runSeedRefusedChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A row whose delete was answered stays deleted (save-after-delete.mjs): the case
+// saves a row it loaded before the delete, which a `test e2e` block cannot.
+if (runsCheck("save-after-delete")) {
+  process.stdout.write("\n▶ save-after-delete\n");
+  const checks = await runSaveAfterDeleteChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
@@ -1065,7 +1170,7 @@ if (only.length === 0 || only.includes("tenant-gate")) {
 const wireBad = await wire.finish();
 
 process.exit(
-  loop.finish(wireBad, reqFailing ? `, ${reqFailing} requirement(s) FAILING` : "") || deliveryFailed,
+  loop.finish(wireBad, reqFailing ? `, ${reqFailing} requirement(s) FAILING` : "") || deliveryFailed || fastFailed,
 );
 
 /** A schema module's source with the modules it re-exports (`export * from`)

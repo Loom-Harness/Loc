@@ -10,6 +10,7 @@ import {
   platformBackendOwnedBy,
 } from "../../../util/target-capabilities.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, TypeIR } from "../../types/loom-ir.js";
+import { listMembership } from "../../util/list-membership.js";
 import { isParamTerm } from "../../util/param-term.js";
 import { principalMembership, principalTerm } from "../../util/principal-term.js";
 import { durationCtorOperand, isDatetimeTypedIR } from "../../util/temporal.js";
@@ -312,6 +313,13 @@ function isColumnRooted(e: ExprIR): boolean {
   return isColumnRef(e);
 }
 
+/** `this.<col>` / `this.<vo>.<sub>` read directly, with nothing computed over
+ *  it. */
+function isPlainColumn(e: ExprIR): boolean {
+  if (e.kind === "paren") return isPlainColumn(e.inner);
+  return e.kind !== "method-call" && isColumnRef(e);
+}
+
 /** A column-rooted expression whose value is the primitive `bool` — the one
  *  shape that is a whole predicate on its own (`where this.active`,
  *  `where this.flags.active`).  A NON-column boolean (a `bool` parameter, a
@@ -382,6 +390,7 @@ const PREDICATE_COMPARE_OPS: ReadonlySet<string> = new Set(["==", "!=", "<", "<=
  *    - a comparison with at least one COLUMN-rooted operand,
  *    - a column-rooted `bool` standing alone (`where this.active`),
  *    - `this.<refColl>.contains(<value>)` membership,
+ *    - `<list parameter>.contains(this.<col>)` membership,
  *    - a bool-returning queryable intrinsic (`where this.path.startsWith(p)`),
  *    - an authorization / tenancy filter sentinel,
  *  combined with `&&` / `||` / `!` / parentheses.  Everything inside those
@@ -431,6 +440,7 @@ export function firstNonQueryablePredicate(
   if (isColumnRootedBool(inner)) return null;
   if (isParamTerm(inner)) return null;
   if (isRowColumn(inner) && isBoolTyped(inner)) return null;
+  if (listMembership(inner)) return firstNonQueryableNode(inner);
   if (inner.kind === "method-call") {
     // `this.<refColl>.contains(x)` membership and a bool-returning queryable
     // intrinsic are both whole predicates; `firstNonQueryableNode` owns the
@@ -518,6 +528,24 @@ function wholeValueObjectColumn(field: string, type: TypeIR): string | null {
   );
 }
 
+/** A WHOLE `<VO>[]` or `<Agg> id[]` field read as a query operand
+ *  (`this.tags == t`) — refused, or null for any other type.  Such a list is
+ *  stored in a child or join table, so the aggregate's own table has no column
+ *  to compare.  A reference list is queried by membership
+ *  (`this.refs.contains(x)`). */
+function wholeStoredApartList(field: string, type: TypeIR): string | null {
+  const inner = type.kind === "optional" ? type.inner : type;
+  if (inner.kind !== "array") return null;
+  const element = inner.element.kind;
+  if (element !== "valueobject" && element !== "id") return null;
+  const rewrite =
+    element === "id" ? `; test membership instead ('this.${field}.contains(<id>)')` : "";
+  return (
+    `whole list 'this.${field}' — its elements are stored in their own table, not in a column ` +
+    `of the aggregate's${rewrite}`
+  );
+}
+
 /** A WHOLE value object nested inside a value-object field
  *  (`this.meta.inner == i`) — refused, or null for any other leaf type.  The
  *  query surface reaches exactly one level below a value-object field
@@ -596,8 +624,9 @@ export function firstNonQueryableNode(e: ExprIR): string | null {
       // would let an internal-error throw replace a clean diagnostic
       // if it ever became reachable.)
       if (e.refKind === "this-prop" && e.type) {
-        const vo = wholeValueObjectColumn(e.name, e.type);
-        if (vo) return vo;
+        const whole =
+          wholeValueObjectColumn(e.name, e.type) ?? wholeStoredApartList(e.name, e.type);
+        if (whole) return whole;
       }
       if (
         e.refKind === "param" ||
@@ -664,7 +693,11 @@ export function firstNonQueryableNode(e: ExprIR): string | null {
       //                                renderer threads a `currentUser`
       //                                parameter so the access becomes
       //                                a plain JS / C# value reference.
-      if (e.receiver.kind === "this") return wholeValueObjectColumn(e.member, e.memberType);
+      if (e.receiver.kind === "this")
+        return (
+          wholeValueObjectColumn(e.member, e.memberType) ??
+          wholeStoredApartList(e.member, e.memberType)
+        );
       if (
         e.receiver.kind === "member" &&
         e.receiver.receiver.kind === "this" &&
@@ -687,8 +720,21 @@ export function firstNonQueryableNode(e: ExprIR): string | null {
       // (The `deep` / DENY authorization filter sentinels are NOT `method-call`
       // nodes — they are the discriminated `authz-filter` kind, admitted in its
       // own arm below.)
+      // `ids.contains(this.<col>)` — membership of a column in a list
+      // parameter, `<col> IN (…)`.
+      {
+        const listed = listMembership(e);
+        if (listed) {
+          if (isRowColumn(listed.value) || isPlainColumn(listed.value))
+            return firstNonQueryableNode(listed.value);
+          return (
+            `'${listed.list.name}.contains(…)' on something other than a column — a list ` +
+            `membership is '<column> IN (…)', so it reads 'this.<field>'`
+          );
+        }
+      }
       // Membership over a reference collection — `this.<refColl>.contains(x)`
-      // — is the one collection op we admit: it lowers to an EXISTS-style
+      // — is the one collection op over a column we admit: it lowers to an EXISTS-style
       // subquery against the field's join table.  Everything else
       // (`.count`, `.any`, `.where`, …) still needs richer SQL we don't
       // emit, so stays rejected.

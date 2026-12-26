@@ -1066,7 +1066,7 @@ projection and workflow-state tables.
 - The audit and provenance logs: append-only history of what was written at
   the time. Rewriting it would falsify the record.
 - JSON storage — a `shape: document` aggregate's `data`, an embedded
-  containment, a value object collapsed to one column — and the payloads of an
+  containment or value-object list — and the payloads of an
   event-sourced stream's log. Their layout is each backend's serialisation, and
   an event log is the immutable history its state, folded from (it is read by
   stream, never queried by value). A rename whose enum reaches one is announced
@@ -1758,8 +1758,8 @@ columns **forced nullable** and de-duplicated by name. A TPH concrete's containe
 parts FK to the shared base table. See [`inheritance.md`](inheritance.md).
 
 **Other persistence shapes.** `shape: document` → a `(id, data jsonb, version int)`
-triple; `shape: embedded` → a queryable root row with one JSONB column per
-containment; `persistedAs: eventLog` and `persistedAs: eventLog` workflows → an append-only
+triple; `shape: embedded` → a queryable root row (a value object is its leaf
+columns, as on a relational root) with one JSONB column per containment; `persistedAs: eventLog` and `persistedAs: eventLog` workflows → an append-only
 `<name>_events` stream keyed by `(stream_id, version)`. Correlation-bearing
 workflows get a state table; a durable channel adds the deployable's outbox
 (`__outbox` on node). A deployable hosting a context whose folds or workflow handlers can receive a durably
@@ -1844,6 +1844,30 @@ event continues it. An event that would have continued it is dropped, or starts
 a new instance, and logs `workflow_instance_unresumed`. Drain the sagas that
 matter before upgrading.
 
+## Renamed fields of the stored caller copy
+
+The [copy of the caller](auth.md#the-copy-of-the-caller--principalcopy) is
+stored as JSON, so renaming one of its fields is a data step of the chain. For
+the stores the compiler owns (the audit log's `actor`, and the origin in an
+outbox row and its payload), `ddd migrate add` records the step once per chain
+and keeps every value (`src/system/caller-copy-renames.ts`).
+
+**Upgrade note: `homeOrg` is now `homeTenant`.** A model that stores
+`currentUser.copy` in a `json` field of its own renames the key there itself:
+the compiler does not search a model's own columns.
+
+```ddd
+aggregate Trail { action: string  actor: json }
+// …
+migration "trail-home-tenant" {
+  sql "UPDATE sales.trails SET actor = (actor - 'homeOrg') || jsonb_build_object('homeTenant', actor->'homeOrg') WHERE jsonb_exists(actor, 'homeOrg')"
+}
+```
+
+A query, report or log filter outside the model that reads `homeOrg` from these
+columns or from the `audit_recorded` log line has to read `homeTenant` too.
+<!-- gate: `test/system/caller-copy-renames.test.ts` -->
+
 ## The Postgres SQL renderer
 
 `renderPgStep(step)` ([`src/generator/sql-pg.ts`](../src/generator/sql-pg.ts))
@@ -1885,7 +1909,7 @@ database could not replay them; `generate system` refuses them with
 | .NET / EF Core | `Migrations/<chain>/<slug>.cs` (`migrationBuilder.Sql(...)`), plus the chain's migrations DbContext `<Name>ContextMigrations` / `<Name>DeployableMigrations` and its registration extension | `Database.Migrate()` on each chain's DbContext | `"<schema>".__EFMigrationsHistory` (`MigrationsHistoryTable`) |
 | .NET / Dapper | `Migrations/<chain>/<slug>.cs` (a `SchemaMigration` with its `Chain` and `Statements`) | `DbSchema.EnsureAsync` (see below) | `"<schema>"._migrations` |
 | Phoenix / Ecto | `priv/repo/migrations/<chain>/<ts>_create_<table>.exs` | `Release.migrate()` (the release's boot, and the project's `mix ecto.migrate` alias): `Ecto.Migrator.run(…, prefix: <schema>)` per chain | `"<schema>".schema_migrations` |
-| Java / Spring | `src/main/resources/db/migration/<chain>/V<v>__<Mod>_<Name>.sql` | one Flyway run per chain (`MigrationCatalogConfig`'s `FlywayMigrationStrategy`: the auto-configured settings, the chain's folder and schema) | `"<schema>".flyway_schema_history` |
+| Java / Spring | `src/main/resources/db/migration/<chain>/V<v>__<Mod>_<Name>.sql` | one Flyway run per chain (`MigrationLoggingConfig`'s `FlywayMigrationStrategy`: the auto-configured settings, the chain's folder and schema) | `"<schema>".flyway_schema_history` |
 | Python / FastAPI | `migrations/<chain>/<tag>.sql`; `migrations/chains.json` | `run_migrations()` from the FastAPI lifespan, chain by chain | `"<schema>"._migrations` |
 
 The .NET migrations DbContexts map no entity: each owns its chain's migrations
@@ -2132,7 +2156,7 @@ of which stored values were computed rather than entered.
 [RS-38](conformance-semantics.md) (wave C5 moment 5b, ledger `F2-W-06`) moved
 the Phoenix backend's declared `datetime` columns from `:utc_datetime` — Ecto's
 `timestamp(0)`, SECOND precision — to `timestamptz`, the microsecond column the
-other four backends already used, read through the `Loom.Datetime` Ecto type
+other four backends already used, read through the `<App>.Datetime` Ecto type
 (milliseconds on the wire). The MigrationsIR did not change: the column is still
 a `datetime`, and phase ⑨ derives **no** migration step for it. What changed is
 how the elixir migration emitter *renders* that column type, so:

@@ -23,7 +23,11 @@ workflow fulfillment {
 
 A workflow with no id-shaped state field keeps no instance row, so a command `create` that assigns its state (`workflow Tally { total: int  create(n: int) { total := n } }`) is `loom.workflow-uncorrelated-state-write`, and one that reads it (`precondition total == 0`) is `loom.workflow-uncorrelated-state-read` — declare a correlation field and pass it to the create, or drop the state. A workflow with event consumers but no id-shaped state field is `loom.workflow-correlation-required`; two id-shaped fields is `loom.correlation-field-ambiguous`. An `persistedAs: eventLog` workflow needs exactly one even with no event consumers (only a command `create`), because the correlation field is its event stream's key — both codes apply to it the same way. The correlation field surfaces a read model — each backend emits `GET /api/workflows/<wf>/instances` + `/{id}` returning the instance state (`FulfillmentInstanceResponse { orderId, attempts }`), which clients read to inspect in-flight instances.
 
+Under a tenancy an instance is keyed by (tenant, correlation key), so the same key in two tenants is two instances. An instance carries the operating tenant of the request that started it, or the tenant of the starting event; an event with no tenant starts an instance with none.
+
 ### `requires` on the header — the instance-read gate
+
+The instance list and the by-id read are handlers that `has handlers` writes and `routes(of:)` serves at `GET /workflows/<workflow>/instances` and `…/instances/{id}`; an api that lists no route for them serves neither.
 
 `workflow Name … requires <expr> { … }` guards **those two reads only**, not the commands. It runs before any instance is loaded, so it may reference `currentUser` and constants and nothing else — an instance field or repository call is `loom.workflow-gate-not-current-user`. To gate a *command*, put a `requires` in the `create` body (or on the entry header), where the instance is bound.
 
@@ -38,11 +42,11 @@ workflow fulfillment requires currentUser.role == supervisor {
 ::: tabs backend
 == node
 ```ts
-// host/workflows.ts — GET /api/workflows/fulfillment/instances
-const currentUser = (httpCtx as unknown as { get(k: "currentUser"): User }).get("currentUser");
-if (!(currentUser.role === "supervisor")) throw new ForbiddenError("Forbidden: workflow fulfillment instances");
-const rows = await db.select().from(schema.fulfillments);
-return httpCtx.json(rows as unknown as z.infer<typeof FulfillmentInstanceListResponse>, 200);
+// <api>/routes.ts — route GET "/workflows/fulfillment/instances", listed by routes(of:)
+const currentUser = (c as unknown as { get(k: "currentUser"): User }).get("currentUser");
+if (!((!currentUser.isSystem) && (currentUser.role === "supervisor"))) throw new ForbiddenError("Forbidden: workflow fulfillment instances");
+const result = await readFulfillmentInstancePage(db, query.page, query.pageSize);
+return c.json(result, 200);
 ```
 == dotnet
 ```csharp
@@ -74,7 +78,8 @@ public List<FulfillmentInstanceResponse> allFulfillmentInstances() {
 def fulfillment_instances(conn, _params) do
   current_user = Map.get(conn.assigns, :current_user)
   if not (current_user.role == "supervisor") do
-    ProblemDetails.problem_response(conn, 403, "Forbidden", "Forbidden: workflow fulfillment instances")
+    ProblemDetails.problem_response(conn, 403, "Forbidden", "Forbidden: workflow fulfillment instances", "problem.forbidden")
+    # the response detail is "Forbidden"; the gate text is only logged
   else
     data = Enum.map(ApiElixir.Repo.all(ApiElixir.Sales.Workflows.FulfillmentState), fn row -> %{orderId: row.order_id, attempts: row.attempts} end)
     json(conn, data)
@@ -82,6 +87,8 @@ def fulfillment_instances(conn, _params) do
 end
 ```
 ::: end
+
+Under a tenancy the instance reads answer the caller's own tenant's instances first and then apply the header `requires`. An instance with no tenant is readable only when that gate reads token permissions alone. A workflow has no `policy` levels of its own.
 
 ## `create` — starters
 
@@ -122,21 +129,21 @@ The handler logs `workflow_started`, runs the body — reads, then its sends in 
 == node
 ```ts
 // host/workflows.ts — POST /api/workflows/place_order
-async (httpCtx) => {
-  const body = httpCtx.req.valid("json");
+async (c) => {
+  const body = c.req.valid("json");
   const customerId = Ids.CustomerId(body.customerId);
   const placedAt = body.placedAt;
   const workflowEvents: Events.DomainEvent[] = [];
-  const __deferred = deferredDispatcher(events);
+  const deferredEvents = deferredDispatcher(events);
   const customers = new CustomerRepository(db, events);
   const customer = await customers.getById(customerId);
   await db.transaction(async (tx) => {
-    const order = (await dispatchCreateOrderCommand(tx, __deferred, { customerId: customerId, status: OrderStatus.Draft, placedAt: placedAt })) as unknown as Ids.OrderId;
+    const order = (await dispatchCreateOrder(tx, deferredEvents, { customerId: customerId, status: OrderStatus.Draft, placedAt: placedAt })) as unknown as Ids.OrderId;
     workflowEvents.push({ type: "OrderPlaced", order: order, at: placedAt });
   });
-  await __deferred.flush();
+  await deferredEvents.flush();
   for (const ev of workflowEvents) await events.dispatch(ev);
-  return httpCtx.body(null, 204);
+  return c.body(null, 204);
 }
 ```
 == dotnet
@@ -144,51 +151,51 @@ async (httpCtx) => {
 // <Context>/Application/Workflows/PlaceOrderHandler.cs — Mediator command handler
 public async ValueTask<Unit> Handle(PlaceOrderCommand command, CancellationToken cancellationToken)
 {
-    var _workflowEvents = new List<IDomainEvent>();
+    var newEvents = new List<IDomainEvent>();
     using var __deferral = DomainEventDeferral.Begin();
-    await using var tx = await _uow.BeginTransactionAsync(cancellationToken);
+    await using var tx = await _unitOfWork.BeginTransactionAsync(cancellationToken);
     try
     {
         var customer = await _customers.GetByIdAsync(command.CustomerId, cancellationToken);
         var order = await _sender.Send(new CreateOrderCommand(command.CustomerId, OrderStatus.Draft, command.PlacedAt), cancellationToken);
-        _workflowEvents.Add(new OrderPlaced(Order: order, At: command.PlacedAt));
+        newEvents.Add(new OrderPlaced(Order: order, At: command.PlacedAt));
         await tx.CommitAsync(cancellationToken);
     }
     catch { await tx.RollbackAsync(cancellationToken); throw; }
     await __deferral.FlushAsync(cancellationToken);
-    foreach (var ev in _workflowEvents)
+    foreach (var ev in newEvents)
         await _events.DispatchAsync(ev, cancellationToken);
     return Unit.Value;
 }
 ```
 == python
 ```python
-# app/host/workflows_routes.py — POST /api/workflows/place_order
+# app/host/workflow_routes.py — POST /api/workflows/place_order
 async def place_order_workflow(body: PlaceOrderRequest, session: SessionDep) -> Response:
     customer_id = CustomerId(body.customerId)
     placed_at = body.placedAt
     customers = CustomerRepository(session, make_dispatcher(session))
     workflow_events: list[DomainEvent] = []
     await customers.get_by_id(customer_id)
-    order = await send_sales(session, CreateOrderCommand(customer_id=customer_id, status=OrderStatus.Draft, placed_at=placed_at))
+    order = await send_sales(session, CreateOrder(customer_id=customer_id, status=OrderStatus.Draft, placed_at=placed_at))
     workflow_events.append(OrderPlaced(order=order, at=placed_at))
     dispatcher = make_dispatcher(session)
-    for ev in workflow_events:
-        await dispatcher.dispatch(ev)
+    for event in workflow_events:
+        await dispatcher.dispatch(event)
     return Response(status_code=204)
 ```
 == java
 ```java
 // <context>/application/SalesWorkflows.java — @Service, class-level @Transactional
 public void placeOrder(PlaceOrderRequest request) {
-    try (var __frame = RequestContext.openChild()) {
-        CatalogLog.event("workflow_started", "info", "workflow", "placeOrder");
+    try (var frame = RequestContext.openChild()) {
+        StructuredLog.event("workflow_started", "info", "workflow", "placeOrder");
         var customerId = new CustomerId(request.customerId());
         var placedAt = Instant.parse(request.placedAt());
-        var customer = customersRepository.getById(customerId);
-        OrderId order = salesBus.send(new CreateOrderCommand(customerId, OrderStatus.Draft, placedAt));
+        var customer = customerRepository.getById(customerId);
+        OrderId order = salesBus.send(new CreateOrder(customerId, OrderStatus.Draft, placedAt));
         eventPublisher.publishEvent(new OrderPlaced(order, placedAt));
-        CatalogLog.event("workflow_completed", "info", "workflow", "placeOrder");
+        StructuredLog.event("workflow_completed", "info", "workflow", "placeOrder");
     }
 }
 ```
@@ -199,9 +206,9 @@ def run(params, current_user) when is_map(params) do
   ApiElixir.Platform.RequestContext.with_child_frame(fn ->
   Logger.info("workflow_started", event: "workflow_started", workflow: "placeOrder")
   %{"customerId" => customer_id, "placedAt" => placed_at} = params
-  with {:ok, _customer} <- Context.get_customer(customer_id),
-       {:ok, order} <- ApiElixir.WorkflowSends.join(fn -> Context.Bus.join({:create_order_command, %{"customerId" => customer_id, "status" => :Draft, "placedAt" => placed_at}}, current_user) end) do
-    Context.Dispatcher.AfterCommit.dispatch(%Context.Events.OrderPlaced{order: order, at: placed_at})
+  with {:ok, _customer} <- Sales.get_customer(customer_id),
+       {:ok, order} <- ApiElixir.WorkflowSends.join(fn -> Sales.Bus.join({:create_order, %{"customerId" => customer_id, "status" => :Draft, "placedAt" => placed_at}}, current_user) end) do
+    Sales.Dispatcher.AfterCommit.dispatch(%Sales.Events.OrderPlaced{order: order, at: placed_at})
     Logger.info("workflow_completed", event: "workflow_completed", workflow: "placeOrder")
     {:ok, order}
   end
@@ -239,14 +246,14 @@ workflow openAccount {
 ```ts
 // host/workflows.ts — the 200 is typed from the declared result
 responses: { 200: { description: "OK", content: { "application/json": { schema: z.string() } } }, … },
-async (httpCtx) => {
+async (c) => {
   …
   let workflowResult!: string;
   await db.transaction(async (tx) => {
-    const account = (await dispatchCreateAccountCommand(tx, __deferred, { owner: owner, number: number, balance: 0 })) as unknown as Ids.AccountId;
+    const account = (await dispatchCreateAccount(tx, deferredEvents, { owner: owner, number: number, balance: 0 })) as unknown as Ids.AccountId;
     workflowResult = account;
   });
-  return httpCtx.json(workflowResult, 200);
+  return c.json(workflowResult, 200);
 }
 ```
 == dotnet
@@ -270,11 +277,11 @@ return Ok(result.Value);
 ```
 == python
 ```python
-# app/host/workflows_routes.py
+# app/host/workflow_routes.py
 @router.post("/open_account", status_code=200, operation_id="openAccountWorkflow", …)
 async def open_account_workflow(body: OpenAccountRequest, session: SessionDep) -> str:
     …
-    account = await send_banking(session, CreateAccountCommand(owner=owner, number=number, balance=0))
+    account = await send_banking(session, CreateAccount(owner=owner, number=number, balance=0))
     workflow_result = account
     return workflow_result
 ```
@@ -283,7 +290,7 @@ async def open_account_workflow(body: OpenAccountRequest, session: SessionDep) -
 // <context>/application/BankingWorkflows.java — the service returns the wire value
 public UUID openAccount(OpenAccountRequest request) {
     …
-    AccountId account = bankingBus.send(new CreateAccountCommand(owner, number, 0));
+    AccountId account = bankingBus.send(new CreateAccount(owner, number, 0));
     var workflowResult = account.value();
     return workflowResult;
 }
@@ -296,7 +303,7 @@ public UUID openAccount(@Valid @RequestBody OpenAccountRequest request) {
 == elixir
 ```elixir
 # lib/d/banking/workflows/open_account.ex — the declared result closes the `with` chain
-with {:ok, account} <- D.WorkflowSends.join(fn -> Context.Bus.join({:create_account_command, %{"owner" => owner, "number" => number, "balance" => 0}}, current_user) end) do
+with {:ok, account} <- D.WorkflowSends.join(fn -> Banking.Bus.join({:create_account, %{"owner" => owner, "number" => number, "balance" => 0}}, current_user) end) do
   {:ok, account}
 end
 # lib/d_web/<api>/workflows_controller.ex
@@ -398,16 +405,16 @@ await db.transaction(async (tx) => {
 }
 if (!(workflowResult.type === "PaymentDeclined")) await deferredEvents.flush();
 if (workflowResult.type === "PaymentDeclined") {
-  return httpCtx.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, detail: "Payment Declined", instance: httpCtx.req.path }, 409, { "content-type": "application/problem+json" });
+  return c.json({ ...workflowResult, type: "/errors/payment-declined", title: "Payment Declined", status: 409, detail: "Payment Declined", instance: c.req.path }, 409, { "content-type": "application/problem+json" });
 }
 for (const ev of workflowEvents) await events.dispatch(ev);
-return httpCtx.json(workflowResult as unknown as z.infer<typeof ReceiptOrPaymentDeclinedSuccess>, 200);
+return c.json(workflowResult as unknown as z.infer<typeof ReceiptOrPaymentDeclinedSuccess>, 200);
 ```
 == dotnet
 ```csharp
 // <Context>/Application/Workflows/PayHandler.cs — answers the Application.EntryResults union
 using var __deferral = DomainEventDeferral.Begin();
-await using var tx = await _uow.BeginTransactionAsync(cancellationToken);
+await using var tx = await _unitOfWork.BeginTransactionAsync(cancellationToken);
 try
 {
     …
@@ -434,7 +441,7 @@ default:
 ```
 == python
 ```python
-# app/host/workflows_routes.py — the 4xx answer rolls the request's session back
+# app/host/workflow_routes.py — the 4xx answer rolls the request's session back
 workflow_result: dict[str, object] = {}
 if r["type"] == "int":
     left = cast(int, r["value"])
@@ -449,8 +456,8 @@ if workflow_result["type"] == "PaymentDeclined":
         media_type="application/problem+json",
     )
 dispatcher = make_dispatcher(session)
-for ev in workflow_events:
-    await dispatcher.dispatch(ev)
+for event in workflow_events:
+    await dispatcher.dispatch(event)
 return workflow_result
 ```
 == java
@@ -467,10 +474,10 @@ if (workflowResult instanceof ReceiptOrPaymentDeclinedResponse_PaymentDeclined) 
     return workflowResult;           // the AFTER_COMMIT reactors never see its events
 }
 // api/LedgerWorkflowsController.java
-if (result instanceof ReceiptOrPaymentDeclinedResponse_PaymentDeclined __e) {
+if (result instanceof ReceiptOrPaymentDeclinedResponse_PaymentDeclined e) {
     var problem = ProblemDetail.forStatus(409);
     …
-    problem.setProperty("available", __e.available());
+    problem.setProperty("available", e.available());
     return ResponseEntity.status(409).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);
 }
 return ResponseEntity.ok(result);
@@ -479,14 +486,14 @@ return ResponseEntity.ok(result);
 ```elixir
 # Workflows.Pay — inside PostCommit.transaction(fn -> Repo.transaction(…) end)
 with {:ok, a} <- …,
-     r <- Context.withdraw_account(a, %{"amt" => amt}),
+     r <- Accounts.withdraw_account(a, %{"amt" => amt}),
      {:ok, _} <- (case Function.identity(r) do … end) do
   (case Function.identity(r) do
      {:ok, %{value: left}} -> {:ok, {"Receipt", %{left: left}}}
      {:error, "Insufficient", e} -> {:error, {:variant, "PaymentDeclined", %{available: amt - e.needed}}}
    end)
 end
-# commit_result({:error, reason}) rolls the transaction back.
+# unwrap_or_rollback({:error, reason}) rolls the transaction back.
 
 # WorkflowsController
 def respond_entry(conn, {:ok, {"Receipt", v}}), do: json(conn, Map.put(v, :type, "Receipt"))
@@ -547,7 +554,7 @@ var one = workflowInstanceReads.findOrderFulfillmentInstance(orderId.value())
 ```
 == python
 ```python
-# app/<context>/service.py — readers from app/host/workflows_routes.py
+# app/<context>/service.py — readers from app/host/workflow_routes.py
 one = await read_order_fulfillment_instance(session, str(order_id))
 if one is None:
     raise AggregateNotFoundError(f"OrderFulfillment {order_id} not found")
@@ -555,7 +562,7 @@ if one is None:
 == elixir
 ```elixir
 # lib/d/fulfillment/handlers/fulfillment_attempts.ex — readers in D.Fulfillment.WorkflowInstanceReads
-with {:ok, one} <- (case Context.WorkflowInstanceReads.order_fulfillment_instance(order_id) do
+with {:ok, one} <- (case Fulfillment.WorkflowInstanceReads.order_fulfillment_instance(order_id) do
        nil -> {:error, {:not_found, "OrderFulfillment #{order_id} not found"}}
        row -> {:ok, row}
      end) do
@@ -605,7 +612,7 @@ queryHandler BoardRow(accountId: Account id): AccountBoard {
 // <api>/routes.ts — readers and the wire step exported from host/projections.ts
 const one = await readAccountBoardRow(db, accountId);
 if (!one) throw new AggregateNotFoundError(`AccountBoard ${accountId} not found`);
-return httpCtx.json(accountBoardWire(one) as unknown, 200);
+return c.json(accountBoardWire(one) as unknown, 200);
 ```
 == dotnet
 ```csharp
@@ -625,7 +632,7 @@ public AccountBoardResponse handle(AccountId accountId) {
 ```
 == python
 ```python
-# app/<context>/service.py — readers from app/host/projections_routes.py
+# app/<context>/service.py — readers from app/host/projection_routes.py
 async def board_row(session: AsyncSession, account_id: AccountId) -> dict[str, object]:
     one = await read_account_board_row(session, str(account_id))
     if one is None:
@@ -636,7 +643,7 @@ async def board_row(session: AsyncSession, account_id: AccountId) -> dict[str, o
 ```elixir
 # lib/d/ledger/handlers/board_row.ex — readers in D.Ledger.ProjectionReads; the routes
 # controller serializes the row through account_board_wire/1
-with {:ok, one} <- (case Context.ProjectionReads.account_board_row(account_id) do
+with {:ok, one} <- (case Ledger.ProjectionReads.account_board_row(account_id) do
        nil -> {:error, {:not_found, "AccountBoard #{account_id} not found"}}
        row -> {:ok, row}
      end) do
@@ -662,7 +669,7 @@ workflow Labeller {
 const o = (await orders.findByCode(c, { limit: 1 }))[0] ?? null;
 const text = o !== null ? o.status : "missing";
 await db.transaction(async (tx) => {
-  await dispatchCreateNoteCommand(tx, __deferred, { text: text });
+  await dispatchCreateNote(tx, deferredEvents, { text: text });
 });
 ```
 
@@ -682,13 +689,13 @@ workflow Bump {
 // host/workflows.ts (node)
 const p = await provs.getById(x);
 await db.transaction(async (tx) => {
-  const provs = new ProvRepository(tx, __deferred);
+  const provs = new ProvRepository(tx, deferredEvents);
   if (p.rank > 0) {
-    await dispatchBumpProvCommand(tx, __deferred, { id: x });
+    await dispatchBumpProv(tx, deferredEvents, { id: x });
   }
   const after = await provs.getById(x);
   if (after.bumps >= 2) {
-    await dispatchCreateNoteCommand(tx, __deferred, { text: "bumped twice" });
+    await dispatchCreateNote(tx, deferredEvents, { text: "bumped twice" });
   }
 });
 ```
@@ -728,7 +735,7 @@ queryHandler CountBig(n: int): int { return Item.all(Big(n)).count }
 ```ts
 // node — the read is the hoisted `let`, the answer reads off it
 const readItems = await items.findBig(n);
-return httpCtx.json(readItems.length as unknown, 200);
+return c.json(readItems.length as unknown, 200);
 ```
 
 A read the statement evaluates only on some paths — inside a lambda, on the right of `&&` / `||` / `??`, in a `?:` branch or in a `match` arm — is not hoisted, because running it ahead of the statement would run it where the source does not (a `get` throws on a miss). It is rejected with `loom.workflow-inline-repository-call`:
@@ -779,11 +786,11 @@ switch (r.type) {
 switch (r) {
     case intOrInsufficient_int leftCarrier -> {
         var left = leftCarrier.value();
-        accountsRepository.save(a);
-        for (var __e : a.pullEvents()) eventPublisher.publishEvent(__e);
+        accountRepository.save(a);
+        for (var e : a.pullEvents()) eventPublisher.publishEvent(e);
     }
     case intOrInsufficient_Insufficient e -> {
-        accountsRepository.discard(a);
+        accountRepository.discard(a);
         throw new AggregateNotFoundException("Resource not found");
     }
 }
@@ -813,7 +820,7 @@ workflow fulfil {
 // host/workflows.ts
 function fulfilSlaDays(priority: number): number { return priority > 5 ? 1 : 5; }
 // …
-await dispatchScheduleShipmentOrderCommand(tx, __deferred, { id: orderId, days: fulfilSlaDays(order.priority) });
+await dispatchScheduleShipmentOrder(tx, deferredEvents, { id: orderId, days: fulfilSlaDays(order.priority) });
 ```
 == dotnet
 ```csharp
@@ -824,18 +831,18 @@ await _sender.Send(new ScheduleShipmentOrderCommand(command.OrderId, FulfilFunct
 ```
 == python
 ```python
-# app/host/workflows_routes.py
+# app/host/workflow_routes.py
 def fulfil_sla_days(priority: int) -> int:
     return (1 if priority > 5 else 5)
 # …
-await send_c(session, ScheduleShipmentOrderCommand(id=order_id, days=fulfil_sla_days(order.priority)))
+await send_c(session, ScheduleShipmentOrder(id=order_id, days=fulfil_sla_days(order.priority)))
 ```
 == java
 ```java
 // <context>/application/CWorkflows.java
 private int fulfilSlaDays(int priority) { return priority > 5 ? 1 : 5; }
 // …
-cBus.send(new ScheduleShipmentOrderCommand(orderId, this.fulfilSlaDays(order.priority())));
+cBus.send(new ScheduleShipmentOrder(orderId, this.fulfilSlaDays(order.priority())));
 ```
 == elixir
 ```elixir
@@ -850,7 +857,7 @@ Both body forms ship: `= expr` and `{ return … }` emit the same helper on all 
 
 ## `on(e: Event)` — the event reactor
 
-`on(param: Event) [by <expr>] { body }` reacts to a fact dispatched from outside the workflow. Routing keys off the correlation field: the `by` expression must yield the correlation field's id type (`loom.correlation-type-mismatch`), or — if `by` is omitted — the event must carry a field named like the correlation field (`loom.correlation-uninferrable`). A `channel` is **not** required: an `on(e: E)` is itself the subscription, and an in-process handler in the same deployable as the emitter is dispatched whether or not a channel carries the event (**D-PROJECTION-IMPLICIT-SUB**). A `channel` is what makes delivery cross-deployable, and its required `retention:` decides durability: an event carried only by `retention: ephemeral` channels has at-most-once listeners, this one included, and a `work` or `log` channel keeps them durable — so a saga's bus is `work`.
+`on(param: Event) [by <expr>] { body }` reacts to a fact dispatched from outside the workflow. In a stateful workflow every `on` entry names its key with `by`, even where the event has a field named like the correlation field (`loom.correlation-uninferrable`), and the expression yields the correlation field's id type (`loom.correlation-type-mismatch`). A stateless workflow's `on` entries take no `by`. A reaction never `send`s a start command: it `emit`s an event that the other workflow's `create(e: …) by …` takes (`loom.workflow-send-placement`). A `channel` is **not** required: an `on(e: E)` is itself the subscription, and an in-process handler in the same deployable as the emitter is dispatched whether or not a channel carries the event (**D-PROJECTION-IMPLICIT-SUB**). A `channel` is what makes delivery cross-deployable, and its required `retention:` decides durability: an event carried only by `retention: ephemeral` channels has at-most-once listeners, this one included, and a `work` or `log` channel keeps them durable — so a saga's bus is `work`.
 
 ```ddd
 channel sagaBus { carries: [OrderPlaced, PaymentReceived, Settled]  retention: work }
@@ -864,6 +871,14 @@ workflow fulfillment {
     send MarkSettledOrder { id: orderId }   // orderId = the loaded instance's correlation
   }
 }
+```
+
+A consumer (`on`, or an event-triggered `create`) of an event that **more than one** channel of the context carries is warned about (`loom.reactor-channel-ambiguous`): in-process dispatch records the first channel by declaration order. Carry the event on one channel.
+
+```ddd
+channel a { carries: [OrderPlaced]  retention: work }
+channel b { carries: [OrderPlaced]  retention: work }
+// warning loom.reactor-channel-ambiguous on a workflow that consumes OrderPlaced
 ```
 
 The reactor lowers to a handler that **loads or allocates** the persisted saga-instance row by correlation key, then runs the body; a missing instance on an `on` reactor drops + logs `event_unrouted`. The per-context in-process dispatcher fans each emitted event to every matching reactor / starter.
@@ -906,7 +921,7 @@ export async function fulfillmentOnPaymentReceived(
     requestLog().warn({ event: "event_unrouted", workflow: "fulfillment", event_type: "PaymentReceived", key: key });
     return;
   }
-  await dispatchMarkSettledOrderCommand(db, events, { id: state.orderId });
+  await dispatchMarkSettledOrder(db, events, { id: state.orderId });
   await saveFulfillment(db, state);
 }
 
@@ -936,6 +951,14 @@ export function createInProcessDispatcher(db: NodePgDatabase<typeof schema>): Do
 
 The other four backends emit the same load-or-allocate shape over a backend-mapped saga-state row (a Mediator notification handler on .NET, a dispatcher-routed coroutine on Python, a dispatch method on Java, a `Workflows.<Wf>.On<Event>` module on Phoenix); only the Node handler is excerpted here for length. Per-backend shapes: [`../workflow.md`](../workflow.md) §"Generated code".
 
+A reaction reads the event's declared fields and nothing else about the delivery: there is no `EventMeta`.
+
+### Delivery, retries and dead letters
+
+On a durable channel (`retention: work` / `log`) the event is written to the outbox with the change that raised it, and the HTTP reply does not wait for its listeners (a projection fold, a workflow `on`, an event-started `create`). A failing delivery is retried with backoff under one retry policy, which the model does not write, and then its row parks as a dead letter. Delivery is ordered per listener and per `by` key, and a parked row holds back the later rows of that key. Keyless listeners, and different listeners, have no order between them.
+
+A parked delivery is a row of the built-in [`DeadLetter`](10-repositories-and-queries.md#the-built-in-deadletter) aggregate, gated by `policy { read DeadLetter … }` / `write DeadLetter …`. `d.retry()` gives it a fresh attempt budget and the relay delivers it as its original origin; `d.discard()` drops it, and the rows it held back are delivered. A tenant sees only its own dead letters; the delivery of an event with no tenant belongs to none.
+
 ## Stateless reactions
 
 A workflow that declares **no state field** keeps no instance: nothing to correlate, nothing to persist, nothing to read back. Its `on(e: Event)` handlers are *stateless reactions* — each event runs the body once, in its own transaction, with no `by`, no `create` starter, no state table, no instance reads and no command route. Statelessness is derived from the absent fields; there is no keyword.
@@ -958,14 +981,14 @@ export async function shipOnPlacementOnOrderPlaced(db, events, e: Events.OrderPl
   await deferredEvents.flush();
 }
 async function shipOnPlacementOnOrderPlacedApply(db, events, e: Events.OrderPlaced): Promise<void> {
-  await dispatchCreateShipmentCommand(db, events, { orderRef: e.ref, status: "Pending" });
+  await dispatchCreateShipment(db, events, { orderRef: e.ref, status: "Pending" });
 }
 ```
 == java
 ```java
 public void onShipOnPlacementOnOrderPlaced(OrderPlaced e) {
     try (var _ = RequestContext.openChild()) {
-        ordersBus.send(new CreateShipmentCommand(e.ref(), "Pending"));
+        ordersBus.send(new CreateShipment(e.ref(), "Pending"));
     }
 }
 ```
@@ -993,11 +1016,10 @@ A `timerSource` is system-scope — the clock twin of `channelSource`: it fires 
 
 ```ddd
 context Orders {
-  event SweepTick { sweep: Sweep id, at: datetime }   // the tick: a fact carrying the fire time
+  event SweepTick { at: datetime }                    // the tick: the fire time and nothing else
   channel Ticks { carries: SweepTick  retention: ephemeral }
   workflow sweepRun {
-    sweep: Sweep id
-    create(t: SweepTick) by t.sweep { … }             // ordinary event-triggered starter
+    on(t: SweepTick) { … }                            // keyless reaction
   }
 }
 
@@ -1009,7 +1031,7 @@ Gates (`src/language/validators/timer.ts` for the cadence, `src/ir/validate/chec
 | Code | Raised when |
 |---|---|
 | `loom.timer-cadence` | both `cron:` and `every:`, neither, a malformed cron, an `every:` under the 1000 ms floor, or an `every:` that is cleanly cron-expressible (`every: 5m` → *write `cron: "*/5 * * * *"`*). `every:` is for what cron can't say: sub-minute, or non-dividing (`7m`, `90m`). |
-| `loom.timer-event-shape` | the `for:` event is also emitted by domain logic (**error** — a tick must be infrastructure-emitted only), or it has no `at: datetime` field (**warning** — the reactor can't read the fire time). |
+| `loom.timer-event-shape` | the `for:` event is also emitted by domain logic (**error** — a tick must be infrastructure-emitted only), declares a field other than `at: datetime` (**error** — a tick is listened to without a key), or has no `at: datetime` field (**warning** — the reactor can't read the fire time). |
 | `loom.timer-needs-state` | the owning deployable's platform binds no relational state, or no database-backed deployable owns the event's context. Single-fire across replicas needs a Postgres-backed ledger. |
 | `loom.timer-source-unbound` | no workflow reacts to the event (**warning**) — the timer fires into the void. |
 | `loom.removed-timer-clause` | an `in:` or `overlap:` clause is written: a timer has neither, and a `cron:` is read in UTC |
@@ -1036,7 +1058,7 @@ The `cron:` runners, per backend:
 const queue = "timer_nightly";
 await boss.createQueue(queue);
 await boss.work(queue, async () => {
-  await events.dispatch({ type: "SweepTick", order: Ids.newOrderId(), at: new Date() });
+  await events.dispatch({ type: "SweepTick", at: new Date() });
   baseLogger.info({ event: "timer_fired", timer: "nightly" });
 });
 await boss.schedule(queue, "0 2 * * *", {}, { retryLimit: 3, retryBackoff: true });
@@ -1047,7 +1069,7 @@ await boss.schedule(queue, "0 2 * * *", {}, { retryLimit: 3, retryBackoff: true 
 public async Task ExecuteAsync()
 {
     try {
-        await _events.DispatchAsync(new SweepTick(SweepId.New(), DateTime.UtcNow), CancellationToken.None);
+        await _events.DispatchAsync(new SweepTick(DateTime.UtcNow), CancellationToken.None);
         _log.LogInformation("{Event} timer={Timer}", "timer_fired", "sweep");
     } catch (Exception ex) {
         _log.LogError(ex, "{Event} timer={Timer} error={Error}", "timer_emit_failed", "sweep", ex.Message);
@@ -1062,7 +1084,7 @@ public async Task ExecuteAsync()
 @timer_app.task(queueing_lock="timer:sweep", retry=RetryStrategy(max_attempts=3, exponential_wait=2))
 async def _timer_sweep(timestamp: int) -> None:
     async with session_factory() as session, session.begin():
-        await make_dispatcher(session).dispatch(SweepTick(sweep=new_sweep_id(), at=datetime.now(UTC)))
+        await make_dispatcher(session).dispatch(SweepTick(at=datetime.now(UTC)))
     log("info", "timer_fired", timer="sweep", boundary=timestamp)
 ```
 == java
@@ -1070,10 +1092,10 @@ async def _timer_sweep(timestamp: int) -> None:
 // SweepTimerJob.java — JobRunr recurring job
 public void execute() {
     try {
-        events.publishEvent(new SweepTick(SweepId.newId(), Instant.now()));
-        CatalogLog.event("timer_fired", "info", "timer", "sweep");
+        events.publishEvent(new SweepTick(Instant.now()));
+        StructuredLog.event("timer_fired", "info", "timer", "sweep");
     } catch (RuntimeException err) {
-        CatalogLog.event("timer_emit_failed", "error", "timer", "sweep", "error", String.valueOf(err.getMessage()));
+        StructuredLog.event("timer_emit_failed", "error", "timer", "sweep", "error", String.valueOf(err.getMessage()));
         throw err; // let JobRunr's automatic retry engage
     }
 }
@@ -1086,7 +1108,7 @@ use Oban.Worker, queue: :timers, max_attempts: 3,
 
 @impl Oban.Worker
 def perform(%Oban.Job{args: %{"boundary" => _boundary}}) do
-  event = %D.Orders.Events.SweepTick{sweep: UUIDv7.generate(), at: DateTime.utc_now()}
+  event = %D.Orders.Events.SweepTick{at: DateTime.utc_now()}
   D.Orders.Dispatcher.dispatch(event)
   Logger.info("timer_fired", event: "timer_fired", timer: @timer_name)
   :ok
@@ -1212,6 +1234,12 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
 
 `rateLimited(n, per: <duration>, by: <key>)` in the header of a `commandHandler`, `queryHandler` or workflow command `create` admits `n` calls per window for one value of `by:`, and answers 429 with `Retry-After` past it. It comes after the `requires` gates. A hand-written (`extern`) handler takes it too: the generated wrapper counts.
 
+The order of an entry is: the gates that read only the request, then the count in its own statement, then the body's transaction. So on `platform: node`:
+
+- a repeat of an `Idempotency-Key` answers the stored result and is not counted again;
+- a request that such a gate refuses is not counted;
+- a request that fails after its count (a 5xx, a rolled-back body) keeps the count.
+
 ```ddd
 commandHandler ImportOrders(cmd: Import)
     requires currentUser.role == manager
@@ -1247,7 +1275,7 @@ aggregate Report rateLimited(20, per: minutes(1), by: currentUser.id) has crud {
 ```
 
 ```ts
-// node, dispatchExportReportCommand
+// node, dispatchExportReport
 if (!(currentUser.role === "agent")) throw new ForbiddenError(…);
 if (__entry) await countCall(db, "Ops.Report.export", String(currentUser.id), 5, 3600000);
 const __response = await db.transaction(async (tx) => { … o.export(); … });
@@ -1260,7 +1288,7 @@ const __response = await db.transaction(async (tx) => { … o.export(); … });
 
 ## `transactional` & isolation
 
-Every workflow block is one transaction, and no keyword asks for it: its state row, the commands it sends into its own database and its durable emits' outbox rows commit together or not at all. A block without `transactional` holds no transaction while it reads: it opens one at the first command it sends, or a short one at its end when it sends none. `transactional` holds the transaction from the body's first read instead, for a check-then-act across rows. A bare `transactional` keyword wraps the whole body in one DB transaction (one EF `BeginTransactionAsync` / one Drizzle `db.transaction` / a `@Transactional` method / a session transaction). It accepts an optional SQL-92 isolation level — `readUncommitted` · `readCommitted` · `repeatableRead` · `serializable` — emitted explicitly only when supplied; bare `transactional` keeps the connection default. A `transactional` workflow that sends nothing, emits nothing and writes no state is `loom.transactional-no-effect` (warning); an isolation level outside the keyword is `loom.isolation-requires-transactional`.
+Every workflow block is one transaction, and no keyword asks for it: its state row, the commands it sends into its own database and its durable emits' outbox rows commit together or not at all. A block of a workflow with state holds its transaction from loading the instance, so two requests for one instance, or a request and a reaction, take turns. A block without state and without `transactional` holds no transaction while it reads: it opens one at the first command it sends, or a short one at its end when it sends none. `transactional` holds the transaction from the body's first read instead, for a check-then-act across rows. A bare `transactional` keyword wraps the whole body in one DB transaction (one EF `BeginTransactionAsync` / one Drizzle `db.transaction` / a `@Transactional` method / a session transaction). It accepts an optional SQL-92 isolation level — `readUncommitted` · `readCommitted` · `repeatableRead` · `serializable` — emitted explicitly only when supplied; bare `transactional` keeps the connection default. A `transactional` workflow that sends nothing, emits nothing and writes no state is `loom.transactional-no-effect` (warning); an isolation level outside the keyword is `loom.isolation-requires-transactional`.
 
 A command handler is one transaction too, and pins its level with `commandHandler Reserve(cmd: Reserve) isolation(serializable) { … }`; without it the state data source's `isolationLevel:` applies. A handler sent from a workflow runs in the block's transaction, so naming a level that transaction does not have is refused (`loom.workflow-send-isolation`). The frozen backends refuse `isolation(…)` (`clause:isolation@commandHandler`).
 
@@ -1282,14 +1310,14 @@ The isolation level is threaded into each backend's native transaction API, for 
 // host/workflows.ts — POST /api/workflows/transfer_credit
 await db.transaction(async (tx) => {
   if (!(amount > 0)) throw new DomainError("Business rule violated", "precondition");
-  await dispatchDeductCreditCustomerCommand(tx, __deferred, { id: payer, amount: amount });
-  await dispatchAddCreditCustomerCommand(tx, __deferred, { id: payee, amount: amount });
+  await dispatchDeductCreditCustomer(tx, deferredEvents, { id: payer, amount: amount });
+  await dispatchAddCreditCustomer(tx, deferredEvents, { id: payee, amount: amount });
 }, { isolationLevel: "serializable" });
 ```
 == dotnet
 ```csharp
 // <Context>/Application/Workflows/TransferCreditHandler.cs
-await using var tx = await _uow.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+await using var tx = await _unitOfWork.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 try
 {
     if (!(command.Amount > 0)) throw new DomainException("Invalid value");
@@ -1301,7 +1329,7 @@ catch { await tx.RollbackAsync(cancellationToken); throw; }
 ```
 == python
 ```python
-# app/host/workflows_routes.py — POST /api/workflows/transfer_credit
+# app/host/workflow_routes.py — POST /api/workflows/transfer_credit
 async def transfer_credit_workflow(body: TransferCreditRequest, session: SessionDep) -> Response:
     await session.connection(execution_options={"isolation_level": "SERIALIZABLE"})
     payer = CustomerId(body.payer)
@@ -1309,8 +1337,8 @@ async def transfer_credit_workflow(body: TransferCreditRequest, session: Session
     amount = body.amount
     if not (amount > 0):
         raise DomainError("Invalid value")
-    await send_sales(session, DeductCreditCustomerCommand(id=payer, amount=amount))
-    await send_sales(session, AddCreditCustomerCommand(id=payee, amount=amount))
+    await send_sales(session, DeductCreditCustomer(id=payer, amount=amount))
+    await send_sales(session, AddCreditCustomer(id=payee, amount=amount))
     return Response(status_code=204)
 ```
 == java
@@ -1322,8 +1350,8 @@ public void transferCredit(TransferCreditRequest request) {
     var payee = new CustomerId(request.payee());
     var amount = request.amount();
     if (!(amount > 0)) throw new DomainException("Invalid value");
-    salesBus.send(new DeductCreditCustomerCommand(payer, amount));
-    salesBus.send(new AddCreditCustomerCommand(payee, amount));
+    salesBus.send(new DeductCreditCustomer(payer, amount));
+    salesBus.send(new AddCreditCustomer(payee, amount));
 }
 ```
 ::: end
@@ -1357,7 +1385,7 @@ const prev = (await files$get("orders/x"));
 ```
 == python
 ```python
-# app/host/workflows_routes.py
+# app/host/workflow_routes.py
 from app.resources.s3 import files_get, files_put
 # …
 target = OrderId(body.target)
@@ -1376,6 +1404,14 @@ public void archiveOrder(ArchiveOrderRequest request) {
 ::: end
 
 The dev `docker-compose` gains a sidecar per object-store / queue / smtp-mailer storage (MinIO for `s3`, `rabbitmq`, **Mailpit** for `smtp`); deployables with no such resource are byte-identical. See [`../resources.md`](../resources.md) for the kind × verb × backend matrix and interface selection.
+
+A `queryHandler` may read through a resource but not change one: an effect verb, or a port `effect`, there is the error `loom.effect-in-query`. The `loom.effect-in-transaction` hint fires in a `create` and an `on` block as in a command handler. A port is called the same way as a resource verb ([Externs](21-externs.md#port-and-adapter)).
+
+`<queue>.stats()` answers `{ depth, consumers }`, and `policy { read <resource> requires … }` gates it and the other read verbs; a gated resource is read from a handler only ([`../resources.md`](../resources.md#reading-a-queues-counters-and-a-stores-keys)).
+
+A raw `api` verb (`get` / `post` over a `storage restApi`) sends and receives JSON, appends its path to the base URL, and fails the body on any non-2xx answer. A mail the mailer refuses or cannot deliver answers 502 `problem.upstream-failed`.
+
+A typed call (`resource … { kind: api, use: <Api> }`) is tried again on a network error, a 5xx or a 429, up to five attempts with the same request; any other 4xx is final. In a workflow `create` or `on` block a mutating typed call also carries an `Idempotency-Key` effect key, `<base>:<resource>.<operation>:<position>`, so a repeat of the body sends the same keys in the same order. The base is made from the message's id and the handler in an event-started block; in a command `create` from the request's `Idempotency-Key`, its caller and the workflow, or a fresh id when the request has none. A call that fails for good fails the body: the transaction rolls back, and a reaction's delivery is retried, then dead-letters.
 
 ## Reaching a workflow from elsewhere
 

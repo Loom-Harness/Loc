@@ -6,12 +6,18 @@
 // `always` entry names one and every `none` entry names none is checked by the
 // sweep in `route-scope-census.test.ts`.  This file holds the readers:
 //
-//   readers   every file that reads a field's `maskUnless` is listed in
+//   readers   every file that reads a field's mask predicate is listed in
 //             `READERS` with what it does with it.  Which VALUES are hidden is
 //             the label flow's answer (`src/ir/enrich/mask-flow.ts`): a file
 //             that works it out from the masked fields and a walk of its own
 //             sees only the shapes its author thought of.  A new reader fails
-//             here until it says why it needs the predicate itself.
+//             here until it says why it needs the predicate itself.  No
+//             emitter is one: `FieldIR` and `WireField` do not carry the
+//             predicate outside `src/ir/` (`src/ir/types/lowered.ts`), so
+//             `tsc` refuses the read, and an emitter is handed the predicate by
+//             the plan (`seenWhen`) or asks only whether there is one
+//             (`declaresMask`, `wireMaskable`).  Frozen emitters are outside
+//             the scan.
 //   rendered  every mask-point kind has, in `RENDERERS`, the emitter files that
 //             redact it on the live backends, with
 //             the post-freeze construct every frozen one refuses it under
@@ -44,8 +50,10 @@ type Waiver = { deferred: string; reviewUntil: string; blockedBy: string };
  *  with `loom.target-frozen-unsupported` under `refusedOnFrozen`. */
 type LiveRenderers = { live: readonly string[]; refusedOnFrozen: PostFreezeConstruct };
 
-/** A read of a field's own mask. */
-const READS_MASK = /\.maskUnless\b|\bcarriesFieldMask\b/;
+/** A read of the predicate: off a lowered node, or through the plan's
+ *  functions that answer it. */
+const READS_MASK =
+  /\.maskUnless\b|\bfieldMask\b|\bwireMask\b|\bmaskedWireFields\b|\bcarriesFieldMask\b/;
 
 /** What a file does with a field's mask. */
 type ReaderRole =
@@ -53,23 +61,13 @@ type ReaderRole =
   | "flow"
   /** Hands the declaration on: lowering, a wire record, a list of bodies. */
   | "carries"
-  /** Renders a predicate or its nullable type; the plan or the wire record
-   *  chose the field. */
-  | "renders"
   /** Checks or reports the declaration itself, not where a value goes. */
   | "declaration"
   /** Probes a generated system for the promise. */
   | "probes";
 
-/** How many files render a predicate they read off a field.  A renderer should
- *  be handed the predicate by the plan's mask point, so this may only shrink:
- *  lower it with each file that stops. */
-const MAX_RENDERERS = 4;
-
 const READERS: Readonly<Record<string, ReaderRole>> = {
-  "src/conformance/probes.ts": "probes",
   "src/conformance/sweep-facts.ts": "probes",
-  "src/generator/_payload/union-wire.ts": "renders",
   "src/ir/enrich/enrichments.ts": "carries",
   "src/ir/enrich/mask-gates.ts": "flow",
   "src/ir/enrich/mask-members.ts": "flow",
@@ -77,6 +75,7 @@ const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/ir/plan/cache.ts": "declaration",
   "src/ir/plan/history-actor.ts": "flow",
   "src/ir/plan/mask-filters.ts": "flow",
+  "src/ir/util/mask-of.ts": "carries",
   "src/ir/plan/mask-points.ts": "flow",
   "src/ir/plan/mask-scope.ts": "flow",
   "src/ir/plan/mask-stores.ts": "flow",
@@ -97,9 +96,6 @@ const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/ir/validate/checks/storage-inheritance-checks.ts": "declaration",
   "src/ir/validate/checks/target-capability-checks.ts": "declaration",
   "src/ir/validate/checks/tenant-scope-checks.ts": "declaration",
-  "src/platform/hono/shared/routes-builder.ts": "renders",
-  "src/platform/mock/shape.ts": "renders",
-  "src/system/openapi.ts": "renders",
 };
 
 interface Readers {
@@ -187,7 +183,7 @@ const STORED_EVENT_READERS: Readonly<Record<string, StoredEventReader>> = {
   "src/generator/typescript/event-stream-read.ts": "answers",
   "src/generator/typescript/repository-eventsourced-builder.ts": "folds",
   "src/platform/hono/shared/outbox-store-builder.ts": "delivers",
-  "src/platform/hono/shared/workflow-builder.ts": "delivers",
+  "src/platform/hono/shared/workflow/outbox.ts": "delivers",
   "src/platform/hono/shared/workflow-eventsourced-builder.ts": "folds",
 };
 
@@ -225,12 +221,20 @@ describe("mask-point census: the plan decides where masks apply", () => {
         "or list the file in READERS with its role",
     ).toEqual([]);
     expect(
-      Object.values(READERS).filter((role) => role === "renders").length,
-      "a new renderer takes the predicate from the plan; a removed one lowers MAX_RENDERERS",
-    ).toBe(MAX_RENDERERS);
-    expect(
       Object.keys(READERS).filter((f) => !readers.includes(f)),
       "listed, but reads no mask: delete the entry",
+    ).toEqual([]);
+  });
+
+  it("readers: no live file outside src/ir/ names the field", () => {
+    // The type refuses `field.maskUnless`; an emitter that declares the member
+    // on a type of its own could still destructure it, so the bare name is
+    // refused too.
+    const files = SCANNED.filter((d) => d !== "src/ir").flatMap(liveSourceFiles);
+    expectReach("live files outside src/ir/", files.length, 100);
+    expect(
+      files.filter((f) => /\bmaskUnless\b/.test(code(f))),
+      "take the predicate from the plan (`seenWhen`) or ask `declaresMask` / `wireMaskable`",
     ).toEqual([]);
   });
 

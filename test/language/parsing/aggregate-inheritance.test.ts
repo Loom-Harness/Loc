@@ -586,7 +586,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(paths.some((p) => /party\.routes/i.test(p))).toBe(true);
     const idx = files.get("api/host/app.ts") ?? "";
     expect(idx).toMatch(
-      /app\.route\("\/api\/parties", partyRoutes\(new PartyRepository\(db, events\)\)\)/,
+      /app\.route\("\/api\/parties", partyRoutes\(new PartyRepository\(ambientWork\(db, events\)\)\)\)/,
     );
     // …but on Hono it DOES emit the polymorphic read home: the `Party` union
     // + a read-only `PartyRepository` that delegates to the concrete repos
@@ -604,7 +604,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     const reader = files.get("api/parties/party.repository.ts") ?? "";
     expect(reader).toMatch(/export class PartyRepository/);
     // Constructs the concrete repos and delegates.
-    expect(reader).toMatch(/new CustomerRepository\(db, events\)/);
+    expect(reader).toMatch(/new CustomerRepository\(work\)/);
     expect(reader).toMatch(/async findAll\(\): Promise<Party\[\]>/);
     expect(reader).toMatch(/this\.customerRepo\.all\(\)/);
     // findById tries each concrete in turn.
@@ -685,7 +685,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(reader).toMatch(/ICustomerRepository/);
     expect(reader).toMatch(/ISupplierRepository/);
     expect(reader).toMatch(
-      /result\.AddRange\(\(await _customerRepo\.All\(cancellationToken\)\)\.Select\(/,
+      /result\.AddRange\(\(await _customers\.AllAsync\(cancellationToken\)\)\.Select\(/,
     );
     expect(reader).not.toMatch(/SaveAsync/);
     // EF excludes the base from the model so each concrete maps standalone.

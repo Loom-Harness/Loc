@@ -30,7 +30,7 @@ system Money {
 
       valueObject Rate { factor: decimal  label: string }
 
-      event OrderRated { order: Order id, factor: decimal, at: datetime }
+      published event OrderRated { order: Order id, factor: decimal, at: datetime }
 
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string
@@ -104,7 +104,7 @@ system Broker {
           emit OrderRated { order: id, factor: newFactor, at: now() }
         }
       }
-      event OrderRated { order: Order id, factor: decimal, at: datetime }
+      published event OrderRated { order: Order id, factor: decimal, at: datetime }
       channel Rates { carries: OrderRated  delivery: broadcast  retention: log  key: order }
       workflow notify {
         create(code: string) {
@@ -205,7 +205,7 @@ describe("M-T6.46 — java response decimal narrows to double", () => {
     // Optional narrows behind a null guard (the component is `Double`).
     expect(resp).toContain("value.margin() == null ? null : (value.margin()).doubleValue()");
     // `decimal[]` narrows per element.
-    expect(resp).toContain("value.samples().stream().map(__x -> __x.doubleValue()).toList()");
+    expect(resp).toContain("value.samples().stream().map(item -> item.doubleValue()).toList()");
   });
 
   it("narrows a decimal on a value object nested in a response, not on its request twin", async () => {

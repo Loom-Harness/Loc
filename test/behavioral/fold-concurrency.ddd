@@ -22,7 +22,7 @@ system FoldConcurrency {
       event Sent { order: Order id }
       channel Durable { carries: Kept  delivery: queue  retention: work }
       channel Live { carries: [Packed, Paid, Sent]  delivery: broadcast  retention: ephemeral }
-      projection Board keyed by order {
+      projection Overview keyed by order {
         order: Order id
         kept: int
         packed: money
@@ -44,6 +44,14 @@ system FoldConcurrency {
         on(e: Paid) by e.order { paid := paid + 1 }
         on(e: Sent) by e.order { sent := sent + 1 }
       }
+      // Continued by requests as well as by a reaction.
+      workflow Visit {
+        orderId: Order id
+        visits: int
+        paid: int
+        create(orderId: Order id, n: int) { visits := visits + n }
+        on(e: Paid) by e.order { paid := paid + 1 }
+      }
       event Counted { order: Order id }
       workflow Ledger persistedAs: eventLog {
         order: Order id
@@ -52,6 +60,13 @@ system FoldConcurrency {
         create byPacked(e: Packed) by e.order { emit Counted { order: e.order } }
         on(e: Paid) by e.order { emit Counted { order: e.order } }
         apply(c: Counted) { total := total + 1 }
+      }
+      event Called { order: Order id }
+      workflow Log persistedAs: eventLog {
+        orderId: Order id
+        calls: int
+        create(orderId: Order id) { emit Called { order: orderId } }
+        apply(c: Called) { calls := calls + 1 }
       }
     }
   }
@@ -69,7 +84,9 @@ system FoldConcurrency {
 
 language Domain {
   term Order { plural: Orders }
-  term Board { plural: Boards }
+  term Overview { plural: Overviews }
   term Tally { plural: Tallies }
   term Ledger { plural: Ledgers }
+  term Visit { plural: Visits }
+  term Log { plural: Logs }
 }

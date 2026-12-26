@@ -105,14 +105,21 @@ function conditionedBy(chain: ts.Node, holds: (e: ts.CallExpression) => boolean)
   return false;
 }
 
+/** Called with nothing it should drop: no argument, or only whose rows. */
+const dropsNothing = (args: readonly ts.Expression[]): boolean =>
+  args.every(
+    (a) =>
+      ts.isObjectLiteralExpression(a) &&
+      a.properties.every((p) => ts.isPropertyAssignment(p) && p.name.getText() === "by"),
+  );
+
 /** The table's own row scope, as a repository reads it: a function of
- *  `read-scopes.ts` that compares the tenant of this very table, called with
- *  nothing it should drop. */
+ *  `read-scopes.ts` that compares the tenant of this very table. */
 const behindReadScope = (q: Query, calls: NodeCalls): boolean =>
   conditionedBy(
     chainOf(q.at),
     (e) =>
-      e.arguments.length === 0 &&
+      dropsNothing(e.arguments) &&
       calls
         .declarationsOf(e.expression)
         .some(
@@ -157,24 +164,26 @@ const readsUnownedInstances = (chain: ts.Node): boolean =>
     );
   });
 
+/** A row only a repository or a gated function answers: a marked type of a gates module.
+ *  The class, or the read-only row without its mark, is no proof that a read admitted it. */
+const isHeldRow = (p: ts.ParameterDeclaration, calls: NodeCalls): boolean =>
+  p.type !== undefined &&
+  (ts.isUnionTypeNode(p.type) ? [...p.type.types] : [p.type]).every(
+    (t) =>
+      ts.isTypeReferenceNode(t) &&
+      /^(?:Loaded|Changed|New|Stored)/.test(t.typeName.getText()) &&
+      calls
+        .declarationsOf(t.typeName)
+        .some((d) => d.getSourceFile().fileName.endsWith(".gates.ts")),
+  );
+
 /** Whether a query keeps to a row its method was handed: it reads by that row's id,
- *  or writes what the row says.  The parameter is of an aggregate's class, and only
- *  a repository read or a create answers one, so the row was admitted already.  That last part is a
- *  convention until the repositories answer `Stored<…>` rows (#7878, W1b and W1c):
- *  from then on the parameter must be typed `Stored…`, `New…` or `Changed…`, and one
- *  typed as the class is a finding. */
+ *  or writes what the row says. */
 function keepsToHeldRow(q: Query, calls: NodeCalls): boolean {
   let method: ts.Node | undefined = q.at.parent;
   while (method && !ts.isFunctionLike(method)) method = method.parent;
   if (!method) return false;
-  const held = new Set<ts.Node>(
-    method.parameters.filter(
-      (p) =>
-        p.type !== undefined &&
-        ts.isTypeReferenceNode(p.type) &&
-        calls.declarationsOf(p.type.typeName).some(ts.isClassDeclaration),
-    ),
-  );
+  const held = new Set<ts.Node>(method.parameters.filter((p) => isHeldRow(p, calls)));
   if (held.size === 0) return false;
   const chain = chainOf(q.at);
   if (calledName(q.at)?.getText() === "insert") return uses(chain, held, calls);

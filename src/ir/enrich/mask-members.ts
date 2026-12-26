@@ -13,6 +13,8 @@ import type {
   FunctionIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import type { LoweredAggregateIR } from "../types/lowered.js";
+import { fieldMask } from "../util/mask-of.js";
 import {
   exprKey,
   type FlowScope,
@@ -53,13 +55,13 @@ export function conjoinPredicates(preds: readonly ExprIR[]): ExprIR | undefined 
 /** What hides a field, absent when every reader of its row may read it. */
 type Hides = (f: FieldIR) => ExprIR | undefined;
 
-const masked: Hides = (f) => f.maskUnless;
+const masked: Hides = fieldMask;
 
 /** A `secret` is served to nobody. */
 export const secretToAll: Hides = (f) => (f.access === "secret" ? NOBODY : undefined);
 
 type MaskSource = Pick<AggregateIR, "fields" | "derived" | "functions"> &
-  Partial<Pick<AggregateIR, "contextFilters" | "contextFilterOrigins" | "parts">>;
+  Partial<Pick<LoweredAggregateIR, "contextFilters" | "contextFilterOrigins" | "parts">>;
 
 /** True when an aggregate carries a `mask unless` field anywhere on its wire —
  *  on the root, or on any contained part.  The gate every "is this read
@@ -69,10 +71,7 @@ export function carriesFieldMask(agg: {
   fields: readonly FieldIR[];
   parts?: readonly EntityPartIR[];
 }): boolean {
-  return (
-    agg.fields.some((f) => f.maskUnless) ||
-    (agg.parts ?? []).some((p) => p.fields.some((f) => f.maskUnless))
-  );
+  return agg.fields.some(fieldMask) || (agg.parts ?? []).some((p) => p.fields.some(fieldMask));
 }
 
 /** Every masked member of every contained part of `agg`, keyed
@@ -211,14 +210,10 @@ export function partContentMask(
  *  with no principal check): a `sensitive(...)` field, a `mask unless` or a
  *  `secret` one.  Read by `synthesizeInspect` and by every backend that decides
  *  whether to emit its own redacting inspect hook. */
-export function fieldRedactedInInspect(f: {
-  sensitivity?: readonly string[];
-  maskUnless?: ExprIR;
-  access?: FieldIR["access"];
-}): boolean {
+export function fieldRedactedInInspect(f: FieldIR): boolean {
   return (
     (!!f.sensitivity && f.sensitivity.length > 0) ||
-    f.maskUnless !== undefined ||
+    fieldMask(f) !== undefined ||
     f.access === "secret"
   );
 }

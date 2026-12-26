@@ -1,6 +1,6 @@
 {
-  "kind": "byte-identical",
-  "why": "The derived operation list moves to ir/util/derived-operations.ts; only import paths change (frozen-output lock unchanged)",
-  "reviewUntil": "2027-01-23",
-  "hash": "697fc5d37887a7c3ce3712556cada956a2071e4ac699684cef57564aa22f6f43"
+  "kind": "flow-through",
+  "why": "The delete-refused built-in is named Referenced; the frozen emitters look its status up by the new name and spell it in comments (#8601). On top: An operation's request type and operationId are read from its declared record (short name where unambiguous, #7750). Renames only: output equals the old output with the long names rewritten.",
+  "reviewUntil": "2027-01-24",
+  "hash": "cbe299433cf3768ff07af982eadef74e57a54a812ebd48400cba51f4e5b74d6d"
 }

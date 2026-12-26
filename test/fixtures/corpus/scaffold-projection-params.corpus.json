@@ -21,17 +21,17 @@
         "issue": "#7243",
         "expect": "fail",
         "tests": {
-          "declared params filter every arm, and are checked like inputs": "Error: GET http://localhost:4000/api/"
+          "declared params filter every arm, and are checked like inputs": "projections/by_tier\\?tier=gold → 4"
         },
-        "reason": "a frozen backend renders no scaffolded projection read: the e2e's handler calls reach no route"
+        "reason": "a frozen backend requires an optional parameter of a projection read: the request that leaves `note` out is refused"
       },
       "python": {
         "issue": "#7243",
         "expect": "fail",
         "tests": {
-          "declared params filter every arm, and are checked like inputs": "Error: GET http://localhost:4000/api/"
+          "declared params filter every arm, and are checked like inputs": "projections/by_tier\\?tier=gold → 4"
         },
-        "reason": "a frozen backend renders no scaffolded projection read: the e2e's handler calls reach no route"
+        "reason": "a frozen backend requires an optional parameter of a projection read: the request that leaves `note` out is refused"
       },
       "elixir": {
         "issue": "#7243",

@@ -137,7 +137,7 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
     );
     // The route still names every field — the wire has a value for each.
     const dispatch = findFile(files, /catalog\/dispatch\.ts$/i)!;
-    expect(dispatch).toMatch(/Counter\.create\(\{ count: cmd\.count, label: cmd\.label \}\)/);
+    expect(dispatch).toMatch(/newCounter\(work, \{ count: cmd\.count, label: cmd\.label \}\)/);
     // The DOMAIN factory now owns the default too: an omittable input is `?` and
     // materializes its declared value, so `Counter.create({})` is legal in-process
     // (a seed, a unit test, another aggregate) and applies 0 / "untitled".
@@ -168,8 +168,8 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
     expect(domain).toMatch(
       /public static Counter Create\(int\? count = null, string\? label = null\)/,
     );
-    expect(domain).toMatch(/e\.Count = count \?\? 0;/);
-    expect(domain).toMatch(/e\.Label = label \?\? "untitled";/);
+    expect(domain).toMatch(/counter\.Count = count \?\? 0;/);
+    expect(domain).toMatch(/counter\.Label = label \?\? "untitled";/);
   });
 
   it("Phoenix: defaulted fields carry an Ecto `default:` so they are optional input", async () => {

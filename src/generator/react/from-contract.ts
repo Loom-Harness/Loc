@@ -79,6 +79,7 @@ import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { collectUiMessages, messageKey, pageKeyPrefix } from "../_walker/i18n-extract.js";
 import { walkerModelOfContract } from "../_walker/walker-model.js";
 import { renderAppsModule } from "./apps.js";
+import { withAttemptKeys } from "./attempt-key.js";
 import {
   E2E_TSCONFIG_JSON,
   e2ePackageJson,
@@ -247,7 +248,7 @@ export function generateReactFromContract(
     const finds = clientFinds(contract, agg.name, host.serves);
     out.set(
       `src/api/${lowerFirst(agg.name)}.ts`,
-      buildApiModule(contractAggregate(contract, agg.name, finds), {
+      buildApiModule(contractAggregate(contract, agg.name, finds, "routed"), {
         finds,
         history: servesHistory(contract, agg.name),
         operations: contract.wire.operations,
@@ -292,7 +293,7 @@ export function generateReactFromContract(
   pack.setChromeI18n(i18nEnabled);
   const packChrome = packChromeCatalog(pack.manifest, { ownFrame: replacesShell(ui) });
   const formScope = {
-    model: walkerModelOfContract(contract, contextNames, "contexts"),
+    model: walkerModelOfContract(contract, contextNames, "contexts", "routed"),
     sentences: pack.manifest.sentenceChrome ?? [],
     implicitModelText: tsxTarget.modelTextImplicitSites === true,
     pickerLabels: livePack ? ("all" as const) : undefined,
@@ -305,15 +306,21 @@ export function generateReactFromContract(
   const emitCtx = {
     pageNames: pageCtx,
     valueObjects: valueObjectIndexOfContract(contract, contextNames),
-    workflowPageObject: workflowPageObjectsOfContract(contract, contextNames),
+    workflowPageObject: workflowPageObjectsOfContract(
+      contract,
+      contextNames,
+      livePack
+        ? new Map(ui.pages.flatMap((p) => (p.route ? [[p.name, p.route] as const] : [])))
+        : undefined,
+    ),
     pack,
     topLevelComponents: contractUi.components,
     authUi,
     sourcemap: options.sourcemap,
     ...(options.sourceOrigins ? { sourceOrigins: options.sourceOrigins } : {}),
     i18nEnabled,
-    walkerModel: walkerModelOfContract(contract, contextNames),
-    frontendAggregate: frontendAggregatesOfContract(contract),
+    walkerModel: walkerModelOfContract(contract, contextNames, "aggregates", "routed"),
+    frontendAggregate: frontendAggregatesOfContract(contract, "routed"),
   };
   if (i18nEnabled) {
     // The source-language catalog, then every TRANSLATED catalog `ddd i18n`
@@ -431,7 +438,9 @@ export function generateReactFromContract(
 
   // `authUi` computed above (before page emission, which consumes it for the
   // `page { requires … }` gate).  Drives the session client + route guard emits.
-  const kitClient = kitFile("react", "src/api/client.ts");
+  // A frozen pack keeps the client it was frozen with.
+  const kitSource = kitFile("react", "src/api/client.ts");
+  const kitClient = livePack ? withAttemptKeys(kitSource) : kitSource;
   out.set("src/api/client.ts", orgSwitch ? withTenantHeaders(kitClient) : kitClient);
   out.set(
     "src/api/client.params.ts",
@@ -834,9 +843,9 @@ export function generateReactFromContract(
   emitShellFiles(pack, out, { brand: brandTokens(host.theme) });
   emitShellGlobs(pack, out);
 
-  // Value-object `==` in a page body renders `loomValueEquals(…)`; define it
+  // Value-object `==` in a page body renders `valueEquals(…)`; define it
   // in every finished file that calls it (`_frontend/value-equals.ts`).
-  emitJsValueEqualsHelpers(out);
+  emitJsValueEqualsHelpers(out, "__valueEquals__0");
 
   // Path-prefix transform — applied once at the end so the per-page
   // emitters, pack shellFiles, shellGlobs, e2e harness, and every

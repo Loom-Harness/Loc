@@ -388,7 +388,8 @@ export const landingModel = (landing: string, name: string): string =>
   system({ ...LANDINGS[landing]!(name), user: true });
 
 /** The type names of the modules that mention the neutral type: what each
- *  imports or declares, less the names `source` declares. */
+ *  imports or declares, and the JavaScript class `Error` where it uses that,
+ *  less the names `source` declares. */
 export function landedNames(source: string, files: ReadonlyMap<string, string>): string[] {
   const own = new Set(
     [
@@ -401,7 +402,8 @@ export function landedNames(source: string, files: ReadonlyMap<string, string>):
   for (const [f, text] of files) {
     if (!f.endsWith(".ts") || !new RegExp(`\\b${NEUTRAL_TYPE}\\b`).test(text)) continue;
     const declared = [...text.matchAll(DECLARATIONS)].map((m) => m[1]!);
-    for (const n of [...bindingsOf(text), ...declared])
+    const globals = blankTsLiterals(text).match(/\bError\b/g) ?? [];
+    for (const n of [...bindingsOf(text), ...declared, ...globals])
       if (/^[A-Z]\w*$/.test(n) && !n.includes(NEUTRAL_TYPE) && !own.has(n)) out.add(n);
   }
   return [...out].sort();
@@ -444,8 +446,37 @@ function kitExports(): string[] {
     .map((m) => m[1]!);
 }
 
-const bindingsOf = (text: string): string[] =>
-  [...text.matchAll(BINDINGS)].flatMap((m) =>
+/** The parameters of every function and method with typed ones: the text up to
+ *  each `name:` of a list, whatever its types hold. */
+function parametersOf(text: string): string[] {
+  const out: string[] = [];
+  for (const head of text.matchAll(PARAMETER_LISTS)) {
+    let depth = 0;
+    let start = head.index + head[0].length;
+    for (let at = start; at < text.length; at++) {
+      const c = text[at]!;
+      if ("([{<".includes(c)) depth++;
+      else if (c === ")" && depth === 0) {
+        out.push(text.slice(start, at));
+        break;
+      } else if (")]}".includes(c) || (c === ">" && text[at - 1] !== "=")) depth--;
+      else if (c === "," && depth === 0) {
+        out.push(text.slice(start, at));
+        start = at + 1;
+      }
+    }
+  }
+  return out.flatMap(
+    (p) => /^\s*(?:(?:private|public|protected|readonly)\s+)*(\w+)\??\s*:/.exec(p)?.[1] ?? [],
+  );
+}
+
+const PARAMETER_LISTS =
+  /\bfunction\s*\w*\s*(?:<[^(]*>)?\(|^\s+(?:(?:private|public|protected|static|async)\s+)*\w+\((?=\s*(?:(?:private|public|readonly)\s+)*\w+\??\s*:)|\basync\s*\((?=\s*\w+\??\s*:)/gm;
+
+const bindingsOf = (text: string): string[] => [
+  ...parametersOf(text),
+  ...[...text.matchAll(BINDINGS)].flatMap((m) =>
     m
       .slice(1)
       .flatMap((group) => group?.split(",") ?? [])
@@ -456,7 +487,8 @@ const bindingsOf = (text: string): string[] =>
           .pop()!
           .trim(),
       ),
-  );
+  ),
+];
 
 /** The names the emitters write, from one harvest project per slot: `values`
  *  are bound in the modules the slots' code lands in, `types` are bound or

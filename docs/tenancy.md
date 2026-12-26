@@ -25,10 +25,11 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 
 ```ddd
 system Billder {
-  user { id: guid  email: string  tenantId: string }
+  user { id: guid  email: string  tenantId: string  permissions: string[] }
 
   subdomain Billing {
     tenancy using Organization                  // the registry
+    permissions { orgFound }
     context Catalog has handlers {                              // shared data: no marker
       aggregate Plan is optimisticallyConcurrent { code: string  monthlyPrice: decimal }
     }
@@ -37,13 +38,13 @@ system Billder {
     }
     context Accounts has handlers {
       // The registry — named by `tenancy using`, no tenancy marker.  `has crud` is not
-      // decoration: the signup bootstrap two sections down turns on `POST
+      // decoration: the founding bootstrap two sections down turns on `POST
       // /tenants` existing, and an aggregate with no `create` emits a
       // read-only API.  `tenancy-owned.ddd` — the fixture that pins the
       // bootstrap end-to-end — declares it the same way.
       aggregate Organization is optimisticallyConcurrent, has crud { name: string }
-      // Founding a tenant is gated like any write; `true` is self-service signup.
-      policy { write Organization requires true }
+      // Founding a tenant is gated by a token permission: the new row has no tenant to hold a role in.
+      policy { write Organization requires currentUser.permissions.contains(permissions.orgFound) }
     }
   }
   storage primary { type: postgres }
@@ -71,7 +72,9 @@ system Billder {
   registry rung), so with no membership only a registry rung admits a caller,
   and such an entry carries `x-access-reason`.  The deployable needs
   `auth: required` and hosts the registry
-  (`loom.tenancy-registry-remote-unsupported` otherwise). Such a deployable has
+  (`loom.tenancy-registry-remote-unsupported` otherwise, which holds for a claim on a
+  deployable that serves tenant data too: a tenant is looked up in the registry). A
+  deployable that names its tenant by header or path has
   no home tenant and `x-tenant-context` is not used on it; a path source serves
   tenant-less routes outside the `/<tenant id>` prefix. The contract records the
   source as `x-tenant-source`, and `in { tenant: acme }` in a `test e2e` (`acme`
@@ -230,7 +233,7 @@ aggregate Organization is optimisticallyConcurrent { name: string }   // you wri
 ```ts
 // node — <context>/organization.repository.ts (generated)
 async all(): Promise<Organization[]> {
-  const rootRows = await this.db.select().from(schema.tenants)
+  const tenantRows = await this.db.select().from(schema.tenants)
     .where(eq(schema.organizations.id, requireCurrentUser().tenantId));
   ...
 }
@@ -239,11 +242,13 @@ async all(): Promise<Organization[]> {
 So `GET /tenants/<own id>` → 200, `GET /tenants/<other id>` →
 404 (existence hidden), and the list contains exactly your own tenant.
 
-**Claim-less signup bootstrap.** Filters never gate creates and the registry
-carries no stamp, so `POST /tenants` works for any authenticated
-principal — including one whose token has **no (or a foreign) tenant claim**.
+**Founding needs no tenant claim.** Filters never gate creates and the registry
+carries no stamp, so `POST /tenants` admits any principal who passes the
+create's gate — including one whose token has **no (or a foreign) tenant claim**.
+Tenants are created by seed data or by a system admin; there is no self-service
+sign-up.
 The created tenant's `id` is then a valid `tenantId` claim value (that's the
-identity), closing the signup loop: create tenant → issue token with
+identity), closing the loop: create tenant → issue token with
 `tenantId = <tenant id>` → read it back. Pinned end-to-end by
 `test/e2e/tenancy-isolation.test.ts` (`LOOM_TENANCY_E2E=1`).
 
@@ -282,7 +287,7 @@ Per-backend registry read scope (each row compile-gated by the corpus legs over
 | .NET (EF Core) | `HasQueryFilter("IdFilter", x => x.Id == __SelfScopeId_Organization_0)`, a hoisted `OrganizationId?` member | `Guid.TryParse(…) ? new OrganizationId(g) : null` → `= NULL` |
 | elixir (Ecto) | `fragment("? = ?", record.id, ^…)` — cast in Elixir, compared on the uuid column so the PK index still serves it | `Ecto.UUID.cast/1` → `nil` → `= NULL` |
 | python (SQLAlchemy) | `OrganizationRow.id == user.guid_claim("tenant_id")`, a `with_loader_criteria` the read-scope hook (`app/host/read_scope.py`) builds from the request principal on every ORM read (`false()` with no principal) | `guid_claim` → `None` → `IS NULL` |
-| java (Spring/JPA) | an auto-enabled, by-key `@Filter(name = "Organization_tenancy", condition = "id = :__cuTenantIdAsUuid")` on the entity, the claim a `@ParamDef` whose resolver reads the request principal per query — so every query of the entity carries it, `@Query` finds, Criteria and Spring Data's own `findAll`/`existsById` alike | `<claim>AsUuid()` → `null` → `= NULL` |
+| java (Spring/JPA) | an auto-enabled, by-key `@Filter(name = "Organization_tenancy", condition = "id = :currentUserTenantIdAsUuid")` on the entity, the claim a `@ParamDef` whose resolver reads the request principal per query — so every query of the entity carries it, `@Query` finds, Criteria and Spring Data's own `findAll`/`existsById` alike | `<claim>AsUuid()` → `null` → `= NULL` |
 
 The derived filter is provenance-tagged `tenancy` in
 `contextFilterOrigins`. `tenancy` is not a capability, so a named
@@ -299,8 +304,8 @@ with a **uuid** tenancy claim, `00000000-0000-4000-8000-00000000de40`
 matches no registry row. A matching first-boot registry
 row ships through the ordinary seed path: enrichment appends a `raw` seed row
 (`id` = that uuid, a synthetic value for every other required scalar
-column) in its own dataset, `loomDemoTenant`, and the generated dev compose
-sets `SEED_DATA: "loomDemoTenant"` on the backend hosting the registry. Like
+column) in its own dataset, `demoTenant`, and the generated dev compose
+sets `SEED_DATA: "demoTenant"` on the backend hosting the registry. Like
 every non-`default` dataset it runs only when `SEED_DATA` names it, so a
 production boot never inserts a demo tenant. A registry whose required columns
 have no obvious synthetic value (a value object, an `X id` reference, a list),
@@ -450,7 +455,7 @@ half follows the declaration while the row column stays `tenantId`.
 | .NET (EF Core) | `HasQueryFilter(x => x.TenantId == RequestContext.Current!.CurrentUser!.TenantId)` | the `AuditableInterceptor` (a `SaveChangesInterceptor`) sets `Property(x => x.TenantId).CurrentValue = RequestContext.Current!.CurrentUser!.TenantId` on `Added` |
 | elixir (Ecto) | a `Repo.prepare_query/3` clause on the schema, fail-closed `^(current_user && current_user.tenant_id)` against the read's `current_user:` or the ambient principal; raises when neither is set (`Repo.async/1` carries it into a task) | `Ecto.Changeset.put_change(:tenant_id, current_user && current_user.tenant_id)` |
 | python (FastAPI/SQLAlchemy) | one `do_orm_execute` hook (`app/host/read_scope.py`) adds `with_loader_criteria(<Row>, <Row>.tenant_id == user.tenant_id)` to every ORM read; `false()` with no principal | `self._tenant_id = current_user.tenant_id` in the create factory |
-| java (Spring/JPA) | an auto-enabled `@Filter(condition = "tenant_id = :__cuTenantId")` on the entity (a TPH hierarchy's on its root), the claim a per-query `@ParamDef` resolver; `ignoring tenantOwned` disables it for that read | `@PrePersist` hook reading `CurrentUserAccessor.currentOrNull()`, setting `this.tenantId = currentUser.tenantId()` |
+| java (Spring/JPA) | an auto-enabled `@Filter(condition = "tenant_id = :currentUserTenantId")` on the entity (a TPH hierarchy's on its root), the claim a per-query `@ParamDef` resolver; `ignoring tenantOwned` disables it for that read | `@PrePersist` hook reading `CurrentUserAccessor.currentOrNull()`, setting `this.tenantId = currentUser.tenantId()` |
 
 Every stamp refuses a create whose principal carries an empty claim with a 403
 (`ForbiddenError` / `ForbiddenException`), so a row never lands with no tenant.
@@ -880,7 +885,7 @@ workflow sweepRun {
   sweep: Sweep id
   create(t: SweepTick) by t.sweep {
     let js = Job.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
-    for j in js { with currentTenant = j.tenantId { send CloseJobCommand { id: j.id } } }
+    for j in js { with currentTenant = j.tenantId { send CloseJob { id: j.id } } }
   }
 }
 ```
@@ -1011,9 +1016,9 @@ tenancy sees it, so its project is the one a model with only that tenancy gives:
 
 ```ts
 // clinics/platform/auth/middleware.ts
-const homeOrg = String(claims.clinicId ?? "");
+const homeTenant = String(claims.clinicId ?? "");
 // labs/platform/auth/middleware.ts
-const homeOrg = String(claims.labId ?? "");
+const homeTenant = String(claims.labId ?? "");
 ```
 
 The IR keeps the two apart by type: the declared system (`DeclaredSystemIR`) has
@@ -1148,8 +1153,8 @@ subdomain Core {
   the registry row, and a tenant with no row is not closed. Declare the registry
   `has crud(updateOnly: true)`.
 - **Where.** The deployable that hosts the registry answers whether a tenant is
-  closed. A deployable that serves tenant data without hosting a `softDeletable`
-  registry is refused (`loom.tenancy-registry-remote-unsupported`): it could not see
+  closed. A listener-only deployable that hosts tenant data without a `softDeletable`
+  registry is refused too (`loom.tenancy-registry-remote-unsupported`): it could not see
   the closing. Closing renders on `platform: node` and is refused on frozen targets
   (`loom.target-frozen-unsupported`).
 
@@ -1195,7 +1200,7 @@ two decisions, and the time between them is the operator's.
 | Tenant-owned rows and their parts, event streams, the tenant's folds and workflow instances, memberships, partner links and shares the tenant holds | Deleted, in every database of the deployable |
 | The tenant's delivery rows, dead letters included | Deleted |
 | The lineage of its `provenanced` fields ([`provenance.md`](provenance.md#how-long-lineage-is-kept)) | Deleted |
-| Uploaded files those rows hold | Deleted, unless a row that stays holds the file too |
+| Uploaded files those rows hold, and the tenant's uploads no row holds | Deleted, unless a row that stays holds the file too |
 | Audit entries and access records | Kept: only the [audit retention](boundaries.md#retention-and-offboarding) removes them, by age |
 | The registry row | Kept: it says the tenant is closed |
 | Another tenant's rows and shared data, also where they name the tenant (a partner link or a share that points to it) | Kept, and counted in the output |
@@ -1214,7 +1219,7 @@ without `--confirm`):
 - `kept` counts, by table, the rows that are left and still name the tenant's id.
 - `unattributed` counts lineage rows, of any tenant, from before they named one.
 - `not_covered` names the places this deployable has that the job does not reach:
-  uploads no row holds, queues, brokers, sent mail, a redis cache, request-key
+  uploads from before they were recorded, queues, brokers, sent mail, a redis cache, request-key
   answers, the databases of other deployables, and backups and logs.
 - In each database the rows go in one statement, all or none. A row outside the
   tenant that refers to one of its rows makes it fail, and nothing is deleted.
@@ -1256,7 +1261,7 @@ api PeopleApi has routes(of: Core)
 ```ts
 // node: people/tenant.repository.ts — the match ANDs with the registry's read scope
 const searchOrgsMatchCriterion = (q: string) => sql`strpos(${sql`lower(${schema.tenants.name})`}, ${q.toLowerCase()}) > 0`;
-const rootRows = await this.db.select().from(schema.tenants)
+const tenantRows = await this.db.select().from(schema.tenants)
   .where(and(searchOrgsMatchCriterion(q), orgScope())).orderBy(orderBy, asc(schema.tenants.id)).limit(pageSize).offset(offset);
 ```
 
@@ -1312,7 +1317,8 @@ An `emit` inside `with currentTenant = x { … }` raises its event in
 tenant `x` on behalf of the tenant the block was entered from. When the two tenants
 differ, the emit crosses tenants, and it passes only while they are partners:
 `x` holds a partner row naming the sending tenant, as the rows stand inside the
-emitting transaction. Between tenants that are not partners the emit is refused
+emitting transaction. A tenancy with no `partnership using` entry has no partner
+rows, so there such an emit is an error (`loom.cross-tenant-emit-unpartnered`). Between tenants that are not partners the emit is refused
 (403) and the body's work rolls back. A block entered from no tenant (a timer
 tick, a reaction to a shared event) sends from no tenant, so nothing is checked.
 
@@ -1323,7 +1329,7 @@ body's events are recorded and dispatched.
 A delivery between tenants carries only the system and the sending tenant. The
 sending user stays behind: the event reaches `x` with no `causedBy` and no copy
 of the raiser, so its reaction's save is stamped by the system id, the copy of
-the reaction's principal names the sending tenant as `homeOrg` with `causedBy`
+the reaction's principal names the sending tenant as `homeTenant` with `causedBy`
 null, and `with currentUser = cause { … }` there has no cause, as on a timer
 tick. The sending side's `cross_org_emit` audit line keeps `causedBy`. An event
 raised on a row of another tenant (a write through a share) is delivered the same
@@ -1339,7 +1345,7 @@ commandHandler PingHandler(cmd: Ping): int {
   return 1
 }
 workflow Notify {
-  on(e: Pinged) { send CreateNoticeCommand { text: e.text } }   // runs in `cmd.to`
+  on(e: Pinged) { send CreateNotice { text: e.text } }   // runs in `cmd.to`
 }
 ```
 
@@ -1682,8 +1688,8 @@ no masked field, since no caller's mask applies to a broadcast
 A reaction to a timer tick or a shared event is **tenant-less**: it runs
 as the system principal with no tenant, whichever tenant raised the event (its
 frame, the outbox row and the channel envelope all carry no tenant). It reads
-every registry row, so a per-tenant job iterates the registry, and every
-tenant's rows under `ignoring tenantOwned`, and does tenant work — creates a tenant-owned row,
+every registry row, and every tenant's rows under `ignoring tenantOwned`, and does
+tenant work — creates a tenant-owned row,
 raises a tenant event, sends a command — only inside a tenant scope block
 (`loom.tenantless-tenant-work`). A command whose handler touches shared data
 only, and raises shared events only, does no tenant work, so it may be sent
@@ -1696,7 +1702,7 @@ workflow remind {
   create(e: PlanRepriced) by e.plan {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
-      with currentTenant = o.tenantId { send CreateReminderCommand { invoice: o.number, note: "repriced" } }
+      with currentTenant = o.tenantId { send CreateReminder { invoice: o.number, note: "repriced" } }
     }
   }
 }
@@ -1707,9 +1713,48 @@ Inside `with currentTenant = o.tenantId { … }` the body runs in `o`'s tenant �
 ```ts
 await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
   void currentUser;
-  await dispatchCreateReminderCommand(db, events, { invoice: o.number, note: "repriced" });
+  await dispatchCreateReminder(db, events, { invoice: o.number, note: "repriced" });
 });
 ```
+
+### A job for every tenant
+
+A tenant-less body loops over the tenants themselves with `for o in <Registry>.all()`
+and enters each one:
+
+```ddd
+workflow Nightly {
+  run: Run id
+  create(t: NightTick) by t.run {
+    for o in Org.all() {
+      with currentTenant = o.id { send Ledger.CloseDay { day: t.at } }
+    }
+  }
+}
+```
+
+On node:
+
+```ts
+for await (const o of everyTenant(db)) {
+  await runInOrg(o.id, { site: "Directory:2000" }, async (currentUser) => {
+    void currentUser;
+    await dispatchCloseDay(db, events, { day: t.at }, currentUser);
+  }, db);
+}
+```
+
+- The platform reads the ids, page by page, and skips a [closed
+  tenant](#closing-a-tenant). No repository answers the loop, so no policy on the
+  registry applies to it, and the registry may sit in another context of the same
+  deployable.
+- `o` has its `id` and nothing else (`loom.tenant-loop-field`). Load the row
+  inside the block when the job needs more.
+- The loop runs only in a body that has no tenant (`loom.tenant-loop-placement`).
+  A request works in its caller's tenant, so it cannot list the others.
+- The reaction is one transaction: when one tenant's work fails, no tenant's
+  work is kept. To let each tenant succeed or fail on its own, raise an event in
+  the block and do the work in its listener, which runs once per tenant.
 
 ### The `with` statement
 
@@ -1730,9 +1775,10 @@ names the home tenant.
 
 ```ddd
 system TenantContext {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: string  permissions: string[] }
   subdomain Core {
     tenancy using Org
+    permissions { orgFound }
     context Books {
       aggregate Account is tenantOwned, optimisticallyConcurrent has crud {   // filter + stamp: currentTenant
         label: string
@@ -1740,7 +1786,7 @@ system TenantContext {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      policy { write Org requires true }   // any signed-in caller may found a tenant
+      policy { write Org requires currentUser.permissions.contains(permissions.orgFound) }
     }
   }
   // … an `auth: required`, `tenant: user.tenantId` deployable hosting Books
@@ -1752,18 +1798,18 @@ system TenantContext {
 
 ```ts
 // node — auth/middleware.ts (generated)
-async function tenantContextFor(homeOrg: string, requested: string | undefined): Promise<string | null> {
-  if (requested === undefined || requested === "") return homeOrg;
-  if (homeOrg === "") return null;
-  if (requested === homeOrg) return requested;
+async function tenantContextFor(homeTenant: string, requested: string | undefined): Promise<string | null> {
+  if (requested === undefined || requested === "") return homeTenant;
+  if (homeTenant === "") return null;
+  if (requested === homeTenant) return requested;
   return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;
 }
 // …
-const homeUser: User = { ...claims, operatingTenant: homeOrg };
+const homeUser: User = { ...claims, operatingTenant: homeTenant };
 const frame = requestContext();
 if (frame) frame.currentUser = homeUser;           // the admission read runs as the caller
-const operatingTenant = await tenantContextFor(homeOrg, requestedTenantContext);
-if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeOrg);
+const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext);
+if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);
 const user: User = { ...homeUser, operatingTenant };
 
 // <ctx>/read-scopes.ts — the floor anchors on the operating tenant
@@ -1803,7 +1849,7 @@ neutral catalog (`tenant_context_denied`, `warn`, fields `tenant_context` / `rea
 |---|---|---|---|
 | node (Hono) | `authMiddleware` | `registerOrgRegistry` in `host/boot.ts` (drizzle `orgScope()` / MikroORM filters) | `User.operatingTenant` |
 | .NET | `UserMiddleware` | `I<Registry>Repository.GetByIdAsync` (EF query filters / Dapper scope) | `User.OperatingTenant` |
-| Java (Spring) | `UserFilter` | `OrgRegistry.canRead` → `<Registry>Repository.findById` (Hibernate filters) | record component `operatingTenant()`, set via `User.inOrg(…)` |
+| Java (Spring) | `UserFilter` | `TenantAccess.canRead` → `<Registry>Repository.findById` (Hibernate filters) | record component `operatingTenant()`, set via `User.inTenant(…)` |
 | Python (FastAPI) | `AuthMiddleware` | an ORM `select` under the home principal (the `do_orm_execute` read scope) | `user.operating_tenant` (off `asdict()` / `/auth/me`) |
 | Elixir (Phoenix) | the `Auth` plug, `tenant_context_gate/2` | `<Registry>Repository.find_by_id/2` with the home principal | `current_user.operating_tenant` (seeded on every principal the plug builds) |
 
@@ -1887,7 +1933,7 @@ x-access-reason: billing                                                 → a s
 
 ```ts
 // auth/middleware.ts (generated)
-if (operatingTenant !== homeOrg) {
+if (operatingTenant !== homeTenant) {
   const reason = (c.req.header("x-access-reason") ?? "").trim();
   if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);
   await recordAccess(String(claims.id), operatingTenant, reason);
@@ -1913,7 +1959,7 @@ the home-tenant switch and concurrency are the `accessRecord` case of the node
 
 A change-audited row's history (`GET /<aggregates>/{id}/history`,
 [`audit.md`](audit.md)) names each entry's actor. The audit row keeps only the
-copy of the principal (`id`, `homeOrg`, `operatingTenant`, …), never a name. In a
+copy of the principal (`id`, `homeTenant`, `operatingTenant`, …), never a name. In a
 system whose tenancy block binds `membership using Member(…)` the name is
 looked up when the history is **read**, from the membership rows of the tenant
 that owns the viewed row, and is never written back: renaming a member renames
@@ -1946,7 +1992,7 @@ Each actor resolves to one of four kinds, tried in this order:
 
 ```json
 [
-  { "action": "create", "actor": { "id": "carol", "homeOrg": "A1", "operatingTenant": "A1", "kind": "member", "name": "Carol Member", … } },
+  { "action": "create", "actor": { "id": "carol", "homeTenant": "A1", "operatingTenant": "A1", "kind": "member", "name": "Carol Member", … } },
   { "action": "update", "actor": { "kind": "pseudonym", "id": "actor_ab01a1e662c59349c4572827", "name": null, "role": null, "reason": "ticket-42" } },
   { "action": "update", "actor": { "id": "erin", "kind": "unknown", "name": null, … } }
 ]

@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "the mutating tier of a domainService is refused (loom.domain-service-changes-aggregate), so the frozen emitters lose its rendering; the live-let fact counts the workflow's own answer, so python keeps a returned send bound; the elixir workflow dispatcher answers a sent handler's missing row with 404; the .NET handler of a sent command imports the services its gates call, and a workflow route keeps If-Match from the handlers it sends to; a .NET workflow guards every load, since the row's operations now run in the handler it sends to; a java workflow's result switch reads a sent handler's wire union",
-  "reviewUntil": "2027-01-22",
-  "hash": "15eb1e6eecbaa11dda5756ae5fb82b5977d0c52e0ca6a6f1c69cfe1222fedcf4"
+  "why": ".NET files its own command as <Op>; a written handler named by the operation alone keeps the <Op><Agg> class stem so it does not replace it (#7750).",
+  "reviewUntil": "2027-01-24",
+  "hash": "07e41dfb87e5606c8bfc28efa52ac0f7a0950fb4ee26e523100ec91cd71fac8a"
 }

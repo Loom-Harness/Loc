@@ -93,7 +93,7 @@ export type { DenialRung };
 
 /** The resolved HTTP status for a denial rung — the api's `httpStatus` override
  *  if the author declared one, else the `STDLIB_ERROR_STATUS` default.  The same
- *  call shape the structural-conflict rungs (`ReferencedInUse`, …) already use,
+ *  call shape the structural-conflict rungs (`Referenced`, …) already use,
  *  so no rung of the ladder is a hardcoded literal any more. */
 export function denialStatus(rung: DenialRung, overrides?: ErrorStatusMap): number {
   return exStatus(RUNG_CLASS[rung], overrides);
@@ -110,7 +110,7 @@ export function denialTitle(rung: DenialRung, overrides?: ErrorStatusMap): strin
 /** A whole `ProblemDetails.problem_response(conn, <status>, <title>, <detail>)`
  *  call for one rung — the single place a denial's status/title pair is spelled,
  *  so a call site can't half-resolve one of them.  `detailExpr` is emitted
- *  VERBATIM (an Elixir expression: a bound `detail` variable, `guard_msg`, or an
+ *  VERBATIM (an Elixir expression: a bound `detail` variable, `__message`, or an
  *  already-quoted literal).  `problemModule` lets a call site that hasn't
  *  `alias`d the module spell it fully (`<App>Web.Platform.ProblemDetails`). */
 export function denialResponse(

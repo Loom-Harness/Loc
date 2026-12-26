@@ -105,9 +105,6 @@ const OUTBOX_CAPTURE: Waiver = {
 
 /** Today's hand-derived copies: file → rule → row.  Only ever lowered. */
 const LEDGER: Record<string, Record<string, Row>> = {
-  "src/generator/typescript/emit/mikroorm-event-sourced.ts": {
-    "durable-gate": { count: 1, waiver: OUTBOX_CAPTURE },
-  },
   "src/generator/typescript/emit/routes.ts": {
     consumer: {
       count: 1,
@@ -121,9 +118,6 @@ const LEDGER: Record<string, Record<string, Row>> = {
     "durable-gate": { count: 1, waiver: OUTBOX_CAPTURE },
   },
   "src/generator/typescript/emit/schema.ts": {
-    "durable-gate": { count: 1, waiver: OUTBOX_CAPTURE },
-  },
-  "src/generator/typescript/repository-eventsourced-builder.ts": {
     "durable-gate": { count: 1, waiver: OUTBOX_CAPTURE },
   },
   "src/platform/hono/shared/emit.ts": { "durable-gate": { count: 1, waiver: OUTBOX_CAPTURE } },

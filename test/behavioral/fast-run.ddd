@@ -1,0 +1,52 @@
+// Read by the `fast-run` check (fast-run.mjs): tests that pass beside tests that
+// FAIL, so the check sees both verdicts come back from both runs.  Not a corpus
+// case — the corpus holds only tests that pass.
+language Domain { term Order { plural: Orders } }
+
+requirement US-1 { type: UserStory title: "Orders" }
+requirement AC-1 parent US-1 { type: AcceptanceCriteria title: "A total is never negative" }
+requirement AC-2 parent US-1 { type: AcceptanceCriteria title: "An order can be raised" }
+
+testCase TC-1 verifies AC-1 {}
+testCase TC-2 verifies AC-2 {}
+
+system FastRun {
+  subdomain Sales {
+    context Ordering has handlers {
+      aggregate Order has crud {
+        total: int
+        invariant totalNotNegative: total >= 0
+        operation raise(by: int) { total := total + by }
+
+        test "a negative total is refused" verifies TC-1 {
+          expect(Order.create(total: -1)).toThrow()
+        }
+        test "raising adds" verifies TC-2 {
+          let order = Order.create(total: 1)
+          order.raise(2)
+          expect(order.total).toBe(4)
+        }
+      }
+    }
+  }
+
+  api OrderingApi has routes(of: Sales)
+  storage pg { type: postgres }
+  resource orderingState { for: Ordering, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Ordering]
+    dataSources: [orderingState]
+    serves: OrderingApi
+    port: 3000
+  }
+
+  test e2e "an order reads back" against d {
+    let order = OrderingApi.createOrder(total: 5)
+    expect(OrderingApi.getOrderById(id: order.id).total).toBe(5)
+  }
+  test e2e "an order reads back wrong" against d verifies TC-2 {
+    let order = OrderingApi.createOrder(total: 5)
+    expect(OrderingApi.getOrderById(id: order.id).total).toBe(6)
+  }
+}

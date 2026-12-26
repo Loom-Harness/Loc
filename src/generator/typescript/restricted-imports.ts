@@ -20,7 +20,7 @@ import {
   NODE_FILES,
   NODE_MODULES,
 } from "./layout.js";
-import { MAKES_ITS_CALLER, UNCONVERTED } from "./store-imports.js";
+import { MAKES_ITS_CALLER, ON_THE_BRIDGE, UNCONVERTED } from "./store-imports.js";
 
 /** Modules that are not stores and keep the tables for good. */
 const WIRING: ReadonlySet<string> = new Set([
@@ -36,6 +36,8 @@ const WIRING: ReadonlySet<string> = new Set([
 
 /** Modules that start work, so they say who it is for. */
 const ENTRIES: ReadonlySet<string> = new Set([
+  NODE_FILES.claimDelivery,
+  NODE_FILES.everyTenant,
   NODE_FILES.hostApp,
   NODE_FILES.hostBoot,
   NODE_FILES.idempotency,
@@ -45,7 +47,10 @@ const ENTRIES: ReadonlySet<string> = new Set([
   NODE_FILES.purgeTenant,
   NODE_FILES.rateLimit,
   NODE_FILES.scheduler,
+  NODE_FILES.seed,
+  NODE_FILES.sendOnce,
   NODE_FILES.sendResultPurge,
+  NODE_FILES.uploadCleanup,
 ]);
 
 const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
@@ -54,6 +59,8 @@ const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 const KINDS = {
   /** `*.store.ts`, `*.repository.ts`: reads and writes its rows. */
   store: isStoreFile,
+  /** `host/files.store.ts`: asks whether the caller may read a stored object. */
+  filesStore: (path) => path === NODE_FILES.filesStore,
   /** `*.wire.ts`, `record-wires.ts`: turns a row into an answer. */
   serializer: isSerializerFile,
   /** `*.gates.ts`: acts on an aggregate's row. */
@@ -62,18 +69,34 @@ const KINDS = {
   tables: (path) => ["read-scopes.ts", "schema.ts", "entities.ts"].includes(base(path)),
   /** Opens the connection, or writes before anyone can call. */
   wiring: (path) => WIRING.has(path),
+  /** The request-key middleware, which replays a stored answer. */
+  idempotency: (path) => path === NODE_FILES.idempotency,
   /** The sign-in modules: they redirect, and refuse with a plain body. */
   auth: (path) => path.startsWith(authFile("x").slice(0, -"x.ts".length)),
   /** The host app: its probes, metrics and test hooks answer for no context. */
   hostApp: (path) => path === NODE_FILES.hostApp,
+  /** `<context>/history.store.ts`: what happened to the context's rows. */
+  historyStore: (path) => base(path) === "history.store.ts",
+  /** `<context>/read-recorder.ts`: writes what the read observers leave. */
+  readRecorder: (path) => base(path) === "read-recorder.ts",
+  /** Runs a request, or a delivered event, as one unit of work. */
+  settles: (path) => path === NODE_FILES.hostApp || path === NODE_FILES.workflows,
   /** Starts work: a request, a tick, a delivered event. */
   entry: (path) => ENTRIES.has(path),
   /** Says who a request, a reaction or a `with` block runs as. */
   callers: (path) => path === authFile("callers"),
-  /** The generated project's own tests. */
+  /** The store of the request keys, which reads a stored answer. */
+  idempotencyStore: (path) => path === NODE_FILES.idempotencyStore,
+  /** Opens a `work` for code that is not handed one yet. */
+  bridge: (path) => path === NODE_FILES.ambientWork,
+  /** The generated project's own tests.  One runs as the user it names (`runAsUser`), and
+   *  opens its `work` over the bridge for them: it can make no other caller, so no test is
+   *  a way around a gate. */
   test: (path) => path.endsWith(".test.ts"),
   /** Still waits for its store. */
   unconverted: (path) => UNCONVERTED.some((u) => u.file.test(path)),
+  /** Still opens its repositories for the ambient caller. */
+  onTheBridge: (path) => ON_THE_BRIDGE.some((m) => m.file.test(path)),
   /** Still says itself who it runs for. */
   makesItsCaller: (path) => MAKES_ITS_CALLER.some((m) => m.file.test(path)),
 } as const satisfies Record<string, (path: string) => boolean>;
@@ -107,6 +130,13 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     only: ["serializer"],
     why: "only a serializer module (`*.wire.ts`, `record-wires.ts`) marks a value as serialized",
   },
+  {
+    // The mark `answerBytes` asks for: the caller may read the object.
+    from: kit("wire"),
+    names: ["release"],
+    only: ["filesStore"],
+    why: "only the files store (`host/files.store.ts`) releases a stored object",
+  },
   // The answers that take a raw string: a route that could import one could
   // write `JSON.stringify(row)` past the door.
   {
@@ -134,6 +164,20 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only the host app (`host/app.ts`, the metrics exposition) answers text: it takes any string",
   },
   {
+    // It takes a stored body as a string, past the door.
+    from: kit("wire"),
+    names: ["answerReplay"],
+    only: ["idempotency"],
+    why: "only the request-key middleware replays a stored answer",
+  },
+  {
+    // Whoever can mark a row can replay anything.
+    from: kit("wire"),
+    names: ["storedAnswer"],
+    only: ["idempotencyStore"],
+    why: "only the request-key store marks a row as a stored answer",
+  },
+  {
     from: kit("store"),
     names: ["sqlOf"],
     only: ["store"],
@@ -151,27 +195,47 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     // gate, or for another tenant's user.
     from: kit("store"),
     names: ["principalScope", "reactionScope", "anonymousScope"],
-    only: ["callers", "test", "makesItsCaller"],
+    only: ["callers", "bridge", "makesItsCaller"],
     why: "only `platform/auth/callers.ts` says which user a body runs for",
   },
   {
     // Neither runs for a user, so no gate applies to what they open.
     from: kit("store"),
     names: ["tenantScope", "systemScope"],
-    only: ["entry", "test"],
+    only: ["entry"],
     why: "only a module that starts work opens a store for a tenant or for the system",
+  },
+  {
+    // The system, for a row no body asked for: what an observer appends, the record of an
+    // override.
+    from: callersModule,
+    names: ["systemFor"],
+    only: ["store", "readRecorder"],
+    why: "only a store, or the recorder of a context's reads, creates a row of its own accord",
   },
   {
     from: callersModule,
     names: ["requestCaller", "reactionTo"],
-    only: ["entry", "test"],
+    only: ["entry"],
     why: "only a module that starts work names its caller",
   },
   {
     from: kit("work"),
     names: ["withWork"],
-    only: ["entry", "test"],
+    only: ["entry"],
     why: "only a module that starts work opens a `work`",
+  },
+  {
+    from: kit("work"),
+    names: ["unboundedWork"],
+    only: ["bridge"],
+    why: "only the bridge for code without an entry opens a `work` that never ends",
+  },
+  {
+    from: kit("ambientWork"),
+    names: ["ambientWork"],
+    only: ["onTheBridge", "test"],
+    why: "a new module takes the `work` of its entry; the list of those that do not yet only shrinks",
   },
   {
     // The whole `work` behind the narrow one hand-written code holds.
@@ -186,6 +250,20 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["storedRow", "isStored"],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) says whether a row is stored",
+  },
+  {
+    // Its write survives a rollback, the one way around all-or-nothing.
+    from: kit("settledWrites"),
+    names: ["afterSettled"],
+    only: ["historyStore"],
+    why: "only a context's history store (`history.store.ts`) queues a write that survives a rollback",
+  },
+  {
+    // Whoever opened the unit would decide when such writes are made.
+    from: kit("settledWrites"),
+    names: ["settling", "settledWrites"],
+    only: ["settles"],
+    why: "only the host app and the event relay (`host/workflows.ts`) run a unit of work",
   },
   {
     // The tables themselves, and the barrels that join each context's.  A type

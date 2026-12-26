@@ -64,6 +64,20 @@ describe("separators — optional comma, order-free blocks, trailing commas", ()
     expect(warnings.join("\n")).toContain("comma after some members");
   });
 
+  it.each([
+    ["enum", "enum K { a, b c }"],
+    ["valueObject", "valueObject V { a: int, b: int c: int }"],
+    ["event", "event E { a: int, b: int c: int }"],
+    ["payload", "published payload P { a: int, b: int c: int }"],
+    ["aggregate", "aggregate G { a: int, b: int c: int }"],
+  ])("flags mixed commas in a `%s`, and neither way of writing it whole", async (word, decl) => {
+    const mixed = async (d: string) =>
+      (await parseString(`context C { ${d} }`)).warnings.filter((w) => w.includes("puts a comma"));
+    expect(await mixed(decl)).toEqual([expect.stringContaining(`This '${word}' block`)]);
+    expect(await mixed(decl.replaceAll(",", ""))).toEqual([]);
+    expect(await mixed(decl.replace(/ c(?=:| )/, ", c"))).toEqual([]);
+  });
+
   it("reports a missing and a duplicate clause of an order-free block", async () => {
     const dup = await parseString(
       system(",").replace("type: postgres", "type: postgres, type: redis"),

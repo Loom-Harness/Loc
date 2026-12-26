@@ -73,7 +73,8 @@ const store = {
     if (c) c.lockedUntil = Date.now() + IDEMPOTENCY_CLAIM_MS;
   },
   async find(_scope: string, key: string) {
-    return claims.get(key);
+    const c = claims.get(key);
+    return c && { request_hash: c.request_hash, answer: c.status === null ? undefined : c };
   },
   async release(_scope: string, key: string, token: string) {
     if (owned(key, token)) claims.delete(key);
@@ -97,8 +98,11 @@ const connection = {
   transaction: (work: (tx: unknown) => Promise<unknown>) => work(connection),
 };
 const request = {
-  async run(_db: unknown, work: () => Promise<void>) {
-    await work();
+  async run(
+    transact: (route: (tx: unknown) => Promise<void>) => Promise<void>,
+    work: () => Promise<void>,
+  ) {
+    await transact(() => work());
     return { flush: async () => {} };
   },
 };
@@ -121,9 +125,17 @@ async function load(): Promise<Middleware> {
     "hono/factory": { createMiddleware: (m: Middleware) => m },
     "hono/route": { matchedRoutes: () => [] },
     "hono/utils/handler": { findTargetHandler: () => undefined },
-    "../platform/request-transaction": { declaredIsolation: () => level },
+    "../platform/request-transaction": {
+      declaredIsolation: () => level,
+      declaresCount: () => false,
+    },
     "../platform/effect-keys": run("d/platform/effect-keys.ts", { "node:crypto": crypto }),
-    "../platform/problem-details": { frameworkProblemBody: (s: number, d: string) => `${s} ${d}` },
+    "../platform/problem-details": { frameworkProblemFields: () => ({}) },
+    "../platform/wire": {
+      answerProblem: (_c: unknown, status: number) => new Response(null, { status }),
+      answerReplay: (stored: { status: number; body: string }) =>
+        new Response(stored.body, { status: stored.status }),
+    },
     "../platform/idempotency.store": { openRequestKeys: () => store },
     "../platform/store": { systemScope: () => ({}) },
   });

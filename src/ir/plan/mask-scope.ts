@@ -2,7 +2,9 @@
 // (`src/ir/enrich/mask-flow.ts`).
 
 import { type BodyScope, entityNameOf, type Label, labelOf, NOBODY } from "../enrich/mask-flow.js";
+import { conjoinPredicates } from "../enrich/mask-members.js";
 import type { BoundedContextIR, DerivedIR, ExprIR, FieldIR, FunctionIR } from "../types/loom-ir.js";
+import { fieldMask } from "../util/mask-of.js";
 
 /** A record whose fields a body can read or write. */
 interface Holder {
@@ -27,14 +29,14 @@ export interface MaskScope extends BodyScope {
 type Hides = (f: FieldIR) => ExprIR | undefined;
 
 /** What hides a declared field, whichever record declares it. */
-const hiddenByDeclaration: Hides = (f) => (f.access === "secret" ? NOBODY : f.maskUnless);
+const hiddenByDeclaration: Hides = (f) => (f.access === "secret" ? NOBODY : fieldMask(f));
 
 /** The scope of `ctx`'s bodies.  `forOthers` asks for a value somebody else
  *  reads later: an event's masks count there, where the stream the present
- *  caller reads has them applied already.  A projection's row is redacted only
- *  when it is answered whole, so a column a body takes off it carries its mask
- *  either way.  `hides` follows another property than the mask.  `unwaived`
- *  reads through `exposed(…)`. */
+ *  caller reads has them applied already.  A projection's row and a workflow's
+ *  instance are redacted only when they are answered whole, so a column a body
+ *  takes off one carries its mask either way.  `hides` follows another property
+ *  than the mask.  `unwaived` reads through `exposed(…)`. */
 export function maskScope(
   ctx: BoundedContextIR,
   opts: { forOthers?: true; hides?: Hides; unwaived?: true } = {},
@@ -52,7 +54,7 @@ export function maskScope(
     new Map([...hs].reverse().map((h) => [h.name, h] as const));
   const entities: readonly Holder[] = [...ctx.aggregates, ...parts, ...ctx.valueObjects];
   const written = byName([...entities, ...rows, ...states]);
-  const read = opts.forOthers ? written : byName([...entities, ...projected]);
+  const read = opts.forOthers ? written : byName([...entities, ...projected, ...states]);
   const errors = new Set(ctx.payloads.filter((p) => p.kind === "error").map((p) => p.name));
   const known = new Map<string, Label>();
 
@@ -112,6 +114,22 @@ export function maskScope(
       );
     },
     isError: (tag) => errors.has(tag),
+    rowOf(projection) {
+      const p = ctx.projections.find((x) => x.name === projection);
+      const { rowMasks = [], joinMasks = [] } = p?.query ?? {};
+      if (!p || rowMasks.length + joinMasks.length === 0) return undefined;
+      const labelled = new Map<string, ExprIR>();
+      for (const { field, seenWhen } of [...rowMasks, ...joinMasks]) {
+        const other = labelled.get(field);
+        labelled.set(field, conjoinPredicates([...(other ? [other] : []), seenWhen])!);
+      }
+      return new Map(
+        p.stateFields.map(({ name }) => {
+          const seenWhen = labelled.get(name);
+          return [name, seenWhen ? new Map([[`${projection}.${name}`, seenWhen]]) : NONE] as const;
+        }),
+      );
+    },
     partOf(owner, member) {
       const entity = aggregates.get(owner) ?? parts.find((p) => p.name === owner);
       const contained = entity?.contains.find((c) => c.name === member)?.partName;

@@ -1,3 +1,6 @@
+// The generated gated functions (D-GATED-WRITES): what a handler can write against
+// them, and what they do when they run.
+
 import ts from "typescript";
 import { beforeAll, describe, expect, it } from "vitest";
 import { gateNames } from "../../../src/generator/typescript/gates-builder.js";
@@ -84,15 +87,17 @@ beforeAll(async () => {
 const PRELUDE = `
 import type { Actor } from "../platform/row";
 import type { User } from "../platform/auth/user-types";
-import { anonymousScope, type Db, tenantScope } from "../platform/store";
+import type { Caller, TenantScope } from "../platform/store";
+import type { HandedWork } from "../platform/work";
 import * as ledgers from "./ledger.gates";
 import { Note } from "./note";
 import * as notes from "./note.gates";
 import { Order } from "./order";
 import * as orders from "./order.gates";
 interface Store<L, N, R> { save(row: L): Promise<void>; insert(row: N): Promise<void>; remove(row: R): Promise<void> }
-declare const caller: Actor<User>;
-declare const db: Db;
+declare const work: HandedWork<Actor<User>>;
+declare const nobodys: HandedWork<Extract<Caller<User>, { kind: "anonymous" }>>;
+declare const tenants: HandedWork<TenantScope>;
 declare const order: orders.LoadedOrder;
 declare const note: notes.LoadedNote;
 declare const ledger: ledgers.LoadedLedger;
@@ -123,7 +128,7 @@ describe("a hand-written handler", () => {
     const read = "const read = (rows: readonly orders.ReadOnlyOrder[]) => rows.length;";
     expect(
       verdict(`${read}
-  read([order, await orders.newOrder(caller, db, { code: "A" }), {} as Order]);`),
+  read([order, await orders.newOrder(work, { code: "A" }), {} as Order]);`),
     ).toBe("ok");
     expect(
       verdict(`${read}\n  const row = {} as orders.ReadOnlyOrder;\n  await orderStore.save(row);`),
@@ -132,19 +137,19 @@ describe("a hand-written handler", () => {
   it("compiles when it goes through the functions", () => {
     expect(
       verdict(`
-  const fresh = await orders.newOrder(caller, db, { code: "A" });
-  await orderStore.insert(await orders.shipOrder(caller, db, fresh, "DHL"));
-  const shipped = await orders.shipOrder(caller, db, order, "DHL", () => {});
-  const { row, result } = await orders.reopenOrder(caller, db, shipped);
+  const fresh = await orders.newOrder(work, { code: "A" });
+  await orderStore.insert(await orders.shipOrder(work, fresh, "DHL"));
+  const shipped = await orders.shipOrder(work, order, "DHL", () => {});
+  const { row, result } = await orders.reopenOrder(work, shipped);
   const code: string = result;
   await orderStore.save(row);
-  await orderStore.remove(await orders.destroyOrder(caller, db, row));
-  await orderStore.remove(await orders.destroyOrder(caller, db, order));
-  await noteStore.save(await notes.updateNote(caller, db, note, { size: 3, secret: null }));
-  await noteStore.save(await notes.publishNote(caller, db, await notes.relabelNote(caller, db, note, code)));
-  await ledgers.addLedger(caller, db, ledger, 3);
-  await ledgers.newLedger(caller, db, { owner: "o" });
-  await orders.reopenOrder(anonymousScope(), db, order); // reads no user
+  await orderStore.remove(await orders.destroyOrder(work, row));
+  await orderStore.remove(await orders.destroyOrder(work, order));
+  await noteStore.save(await notes.updateNote(work, note, { size: 3, secret: null }));
+  await noteStore.save(await notes.publishNote(work, await notes.relabelNote(work, note, code)));
+  await ledgers.addLedger(work, ledger, 3);
+  await ledgers.newLedger(work, { owner: "o" });
+  await orders.reopenOrder(nobodys, order); // reads no user
   if (orders.isOrder(note as unknown)) return;`),
     ).toBe("ok");
   });
@@ -152,33 +157,29 @@ describe("a hand-written handler", () => {
   it.each([
     [
       "forgets to await an act",
-      `orders.shipOrder(caller, db, order, "x"); await orderStore.save(order);`,
+      `orders.shipOrder(work, order, "x"); await orderStore.save(order);`,
       "TS2345",
     ],
     [
       "saves an act it did not await",
-      `await orderStore.save(orders.shipOrder(caller, db, order, "x"));`,
+      `await orderStore.save(orders.shipOrder(work, order, "x"));`,
       "TS2345",
     ],
     ["saves a row nothing changed", `await orderStore.save(order);`, "TS2345"],
     [
       "saves a new row an act ran on",
-      `await orderStore.save(await orders.shipOrder(caller, db, await orders.newOrder(caller, db, { code: "A" }), "x"));`,
+      `await orderStore.save(await orders.shipOrder(work, await orders.newOrder(work, { code: "A" }), "x"));`,
       "TS2345",
     ],
     ["runs an operation on the row", `order.ship("DHL");`, "TS2339"],
     ["runs an ungated operation on the row", `order.reopen();`, "TS2339"],
-    ["leaves the caller out", `await orders.shipOrder(db, order, "DHL");`, "TS2554"],
-    ["acts for nobody", `await orders.shipOrder(anonymousScope(), db, order, "DHL");`, "TS2345"],
+    ["leaves the work out", `await orders.shipOrder(order, "DHL");`, "TS2554"],
+    ["acts for nobody", `await orders.shipOrder(nobodys, order, "DHL");`, "TS2345"],
+    ["acts for a tenant", `await orders.shipOrder(tenants, order, "DHL");`, "TS2345"],
     [
-      "acts for a tenant",
-      `await orders.shipOrder(tenantScope("t", "why"), db, order, "DHL");`,
-      "TS2345",
-    ],
-    [
-      "copies the caller with another role",
-      `await orders.newOrder({ ...caller, user: { id: "x", role: "agent" } }, db, { code: "A" });`,
-      "TS2345",
+      "makes a work for another role",
+      `await orders.newOrder({ caller: { ...work.caller, user: { id: "x", role: "agent" } } }, { code: "A" });`,
+      "TS2322",
     ],
     ["saves an unchecked new row", `await orderStore.save(Order.create({ code: "A" }));`, "TS2345"],
     [
@@ -188,24 +189,24 @@ describe("a hand-written handler", () => {
     ],
     [
       "acts on an unchecked new row",
-      `await orders.reopenOrder(caller, db, Order.create({ code: "A" }));`,
+      `await orders.reopenOrder(work, Order.create({ code: "A" }));`,
       "TS2345",
     ],
     ["removes an unchecked row", `await orderStore.remove(order);`, "TS2345"],
     [
       "removes a row it never stored",
-      `await orders.destroyOrder(caller, db, await orders.newOrder(caller, db, { code: "A" }));`,
+      `await orders.destroyOrder(work, await orders.newOrder(work, { code: "A" }));`,
       "TS2345",
     ],
     [
       "saves a row it let go",
-      `await orderStore.save(await orders.destroyOrder(caller, db, order));`,
+      `await orderStore.save(await orders.destroyOrder(work, order));`,
       "TS2345",
     ],
     ["changes a list in place", `note.tags.push("x");`, "TS2339"],
     [
       "sends a field the update lacks",
-      `await notes.updateNote(caller, db, note, { sise: 3 });`,
+      `await notes.updateNote(work, note, { sise: 3 });`,
       "TS2353",
     ],
     ["runs an event-sourced operation on the row", `ledger.add(3);`, "TS2339"],
@@ -219,7 +220,7 @@ describe("a hand-written handler", () => {
     ["narrows by the class", `if (order instanceof Order) order.ship("DHL");`],
     [
       "forgets to await a second act",
-      `const once = await orders.shipOrder(caller, db, order, "x"); orders.archiveOrder(caller, db, once); await orderStore.save(once);`,
+      `const once = await orders.shipOrder(work, order, "x"); orders.archiveOrder(work, once); await orderStore.save(once);`,
     ],
   ])("still compiles when it %s", (_what, body) => {
     expect(verdict(body)).toBe("ok");
@@ -239,6 +240,9 @@ async function run(body: string, sealed = false): Promise<unknown> {
     }).outputText;
     const require = (spec: string): Record<string, unknown> => {
       if (spec === "uuidv7") return { uuidv7: () => String(++ids) };
+      // The acts log and count; the packages behind that are absent here.
+      if (spec.endsWith("/platform/obs/als")) return { requestLog: () => ({ info: () => {} }) };
+      if (spec.endsWith("/platform/obs/metrics")) return { recordDomainOperation: () => {} };
       const to = new URL(`${spec}.ts`, `http://x/${file}`).pathname.slice(1);
       if (to === "desk/seal.repository.ts")
         return {
@@ -262,18 +266,25 @@ async function run(body: string, sealed = false): Promise<unknown> {
     "desk/x.ts",
     `import { assertSettled } from "../platform/gate";
 import { anonymousScope, principalScope, reactionScope } from "../platform/store";
+import { withWork } from "../platform/work";
 import * as ledgers from "./ledger.gates";
 import * as notes from "./note.gates";
 import * as orders from "./order.gates";
 import * as seals from "./seal.gates";
 declare const asked: { count: number };
-const as = (role: string): any => principalScope({ id: role, role }, null);
-const system: any = reactionScope({ id: "", role: "", isSystem: true }, null, "test");
-const db: any = {};
-const order = (code = "A"): Promise<any> => orders.newOrder(system, db, { code });
+// A work that stays open: its entry never settles.
+const open = (caller: any): any => {
+  let work;
+  void withWork({} as any, caller, {} as any, (opened) => { work = opened; return new Promise(() => {}); });
+  return work;
+};
+const as = (role: string): any => open(principalScope({ id: role, role }, null));
+const system: any = open(reactionScope({ id: "", role: "", isSystem: true }, null, "test"));
+const nobodys: any = open(anonymousScope());
+const order = (code = "A"): Promise<any> => orders.newOrder(as("agent"), { code });
 const told = async (f: () => unknown) => { try { await f(); return "ran"; } catch (e) { return (e as Error).message.split(":")[0]; } };
 export async function main() {
-  const note: any = await notes.newNote(as("agent"), db, { title: "t", size: 1, tags: ["a"] });
+  const note: any = await notes.newNote(as("agent"), { title: "t", size: 1, tags: ["a"] });
   ${body}
 }`,
   );
@@ -281,29 +292,29 @@ export async function main() {
 }
 
 describe("the generated functions", () => {
-  it("judge a signed-in caller's create, and let a reaction's through", async () => {
+  it("judge every caller's create, a reaction's included", async () => {
     expect(
       await run(`return [
-  await told(() => orders.newOrder(as("agent"), db, { code: "A" })),
-  await told(() => orders.newOrder(as("manager"), db, { code: "A" })),
-  await told(() => orders.newOrder(system, db, { code: "A" })),
+  await told(() => orders.newOrder(as("agent"), { code: "A" })),
+  await told(() => orders.newOrder(as("manager"), { code: "A" })),
+  await told(() => orders.newOrder(system, { code: "A" })),
 ];`),
-    ).toEqual(["ran", "Forbidden", "ran"]);
+    ).toEqual(["ran", "Forbidden", "Forbidden"]);
   });
 
   it("judge a create by a caller who is nobody", async () => {
     expect(
       await run(`return [
-  await told(() => seals.newSeal(anonymousScope(), db, { category: "bad" })),
-  await told(() => seals.newSeal(anonymousScope(), db, { category: "good" })),
+  await told(() => seals.newSeal(nobodys, { category: "bad" })),
+  await told(() => seals.newSeal(nobodys, { category: "good" })),
 ];`),
     ).toEqual(["Forbidden", "ran"]);
   });
 
   it("keep a changed row from being saved while a second act was not awaited", async () => {
     expect(
-      await run(`const once = await orders.shipOrder(as("agent"), db, await order(), "DHL");
-return [await told(() => { orders.archiveOrder(system, db, once); assertSettled(once); })];`),
+      await run(`const once = await orders.shipOrder(as("agent"), await order(), "DHL");
+return [await told(() => { orders.archiveOrder(system, once); assertSettled(once); })];`),
     ).toEqual(["archiveOrder was not awaited before the row was saved"]);
   });
 
@@ -311,13 +322,13 @@ return [await told(() => { orders.archiveOrder(system, db, once); assertSettled(
     expect(
       await run(`const o = await order(), held = await order("hold");
 return [
-  await told(() => orders.shipOrder(as("agent"), db, o, "DHL")), o.carrier,
-  await told(() => orders.shipOrder(as("manager"), db, o, "UPS")), o.carrier,
-  await told(() => orders.shipOrder(as("agent"), db, held, "DHL")),
-  await told(() => orders.discountOrder(as("agent"), db, o, 10)), o.percent,
-  await told(() => orders.discountOrder(as("agent"), db, o, 11)), o.percent,
-  await told(() => orders.mayDiscountOrder(as("agent"), db, 11)),
-  await told(() => orders.archiveOrder(system, db, o)), o.carrier,
+  await told(() => orders.shipOrder(as("agent"), o, "DHL")), o.carrier,
+  await told(() => orders.shipOrder(as("manager"), o, "UPS")), o.carrier,
+  await told(() => orders.shipOrder(as("agent"), held, "DHL")),
+  await told(() => orders.discountOrder(as("agent"), o, 10)), o.percent,
+  await told(() => orders.discountOrder(as("agent"), o, 11)), o.percent,
+  await told(() => orders.mayDiscountOrder(as("agent"), 11)),
+  await told(() => orders.archiveOrder(system, o)), o.carrier,
 ];`),
     ).toEqual([
       "ran",
@@ -340,10 +351,10 @@ return [
       await run(`const o = await order();
 const stale = () => { throw new Error("stale"); };
 return [
-  await told(() => orders.shipOrder(as("manager"), db, o, "DHL", stale)),
-  await told(() => orders.shipOrder(as("agent"), db, o, "DHL", stale)), o.carrier,
-  await told(() => orders.destroyOrder(as("agent"), db, o, stale)),
-  await told(() => orders.destroyOrder(as("manager"), db, o, stale)),
+  await told(() => orders.shipOrder(as("manager"), o, "DHL", stale)),
+  await told(() => orders.shipOrder(as("agent"), o, "DHL", stale)), o.carrier,
+  await told(() => orders.destroyOrder(as("agent"), o, stale)),
+  await told(() => orders.destroyOrder(as("manager"), o, stale)),
 ];`),
     ).toEqual(["Forbidden", "stale", "", "Forbidden", "stale"]);
   });
@@ -351,17 +362,17 @@ return [
   it("merge a patch, and judge a masked field only when it is sent", async () => {
     expect(
       await run(`return [
-  await told(() => notes.updateNote(as("agent"), db, note, { size: 5 })), note.title, note.size, note.tags,
-  await told(() => notes.updateNote(as("agent"), db, note, { size: 9, secret: "s" })), note.size,
-  await told(() => notes.updateNote(as("agent"), db, note, { size: 9, secret: null })), note.size,
+  await told(() => notes.updateNote(as("agent"), note, { size: 5 })), note.title, note.size, note.tags,
+  await told(() => notes.updateNote(as("agent"), note, { size: 9, secret: "s" })), note.size,
+  await told(() => notes.updateNote(as("agent"), note, { size: 9, secret: null })), note.size,
 ];`),
     ).toEqual(["ran", "t", 5, ["a"], "Forbidden", 5, "Forbidden", 5]);
   });
 
   it("ask the database once, for a gate and for a state rule", async () => {
     const body = `return [
-  await told(() => notes.relabelNote(as("agent"), db, note, "x")), note.title, asked.count,
-  await told(() => notes.publishNote(as("agent"), db, note)), note.size, asked.count,
+  await told(() => notes.relabelNote(as("agent"), note, "x")), note.title, asked.count,
+  await told(() => notes.publishNote(as("agent"), note)), note.size, asked.count,
 ];`;
     expect(await run(body)).toEqual(["ran", "x", 1, "ran", 100, 2]);
     expect(await run(body, true)).toEqual([
@@ -377,7 +388,7 @@ return [
   it("keep a row from being saved while a queried gate is still open", async () => {
     expect(
       await run(
-        `const early = await told(() => { notes.relabelNote(as("agent"), db, note, "x"); assertSettled(note); });
+        `const early = await told(() => { notes.relabelNote(as("agent"), note, "x"); assertSettled(note); });
 await new Promise((done) => setTimeout(done, 5));
 return [early, await told(() => assertSettled(note))];`,
         true,
@@ -387,10 +398,10 @@ return [early, await told(() => assertSettled(note))];`,
 
   it("run an event-sourced create and its operations", async () => {
     expect(
-      await run(`const l: any = await ledgers.newLedger(system, db, { owner: "o" });
+      await run(`const l: any = await ledgers.newLedger(system, { owner: "o" });
 return [
-  await told(() => ledgers.addLedger(as("agent"), db, l, 100)), l.total,
-  await told(() => ledgers.addLedger(as("agent"), db, l, 1)), l.total,
+  await told(() => ledgers.addLedger(as("agent"), l, 100)), l.total,
+  await told(() => ledgers.addLedger(as("agent"), l, 1)), l.total,
 ];`),
     ).toEqual(["ran", 100, "Forbidden", 100]);
   });
@@ -402,6 +413,7 @@ describe("the names", () => {
     const taken = [
       "Acted",
       "Actor",
+      "HandedWork",
       "Changed",
       "Caller",
       "Patch",
@@ -423,7 +435,7 @@ ${taken
     (n) => `aggregate ${n} {
   code: string
   create(code: string) requires currentUser.role == agent { code := code }
-  operation touch(caller: string, db: int): string requires currentUser.role == agent && !exists Seal as z where z.category == this.code { code := caller  return code }
+  operation touch(work: string, db: int): string requires currentUser.role == agent && !exists Seal as z where z.category == this.code { code := work  return code }
   destroy requires currentUser.role == manager { }
 }`,
   )

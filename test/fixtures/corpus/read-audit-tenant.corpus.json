@@ -1,0 +1,53 @@
+{
+  "title": "a read's audit entry belongs to the tenant of the row it is about, and names the person a service principal read for",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends refuse a read observer with `loom.target-frozen-unsupported`.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "A read is recorded through the drizzle repositories; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "a read observer renders on drizzle only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
+  },
+  "apiCaller": {
+    "//": "The reads and writes this fixture does not call are other fixtures' subject.",
+    "uncalled": {
+      "route:GET /api/orders": "autoFindAll",
+      "route:GET /api/orders/{id}": "getById",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow"
+    }
+  },
+  "authzGate": {
+    "create POST /api/orders": "sharedTenancyIdentity",
+    "explicitHandler GET /api/audit_entries": "trailGate",
+    "explicitHandler GET /api/audit_entries/{id}": "trailGate",
+    "explicitHandler GET /api/orders": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders/anywhere/{title}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/trail/{row}": "trailGate",
+    "find GET /api/audit_entries": "trailGate",
+    "find GET /api/orders": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/audit_entries/{id}": "trailGate",
+    "getById GET /api/orders/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/pack": "tenancyProvenByFixture",
+    "explicitHandler POST /api/orders/{id}/pack": "tenancyProvenByFixture"
+  }
+}

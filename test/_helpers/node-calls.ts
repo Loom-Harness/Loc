@@ -337,10 +337,15 @@ export function calledName(call: ts.CallExpression): ts.Node | undefined {
 /** What names a route's handler: its `operationId`, else its path. */
 function routeLabel(call: ts.CallExpression): string | undefined {
   const e = call.expression;
-  if (!ts.isPropertyAccessExpression(e)) return undefined;
-  if (!["openapi", "get", "post", "put", "patch", "delete"].includes(e.name.text)) return undefined;
+  // `serve(app, createRoute({ … }), handler)`, or a plain `app.get("/path", handler)`.
+  const served = ts.isIdentifier(e) && e.text === "serve";
+  if (!served) {
+    if (!ts.isPropertyAccessExpression(e)) return undefined;
+    if (!["get", "post", "put", "patch", "delete"].includes(e.name.text)) return undefined;
+  }
   if (!call.arguments.some(isFunction)) return undefined;
-  const first = call.arguments[0]!;
+  const first = call.arguments[served ? 1 : 0];
+  if (!first) return undefined;
   if (ts.isStringLiteral(first)) return first.text;
   let label: string | undefined;
   const find = (n: ts.Node): void => {

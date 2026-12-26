@@ -48,6 +48,7 @@ const FIXTURES = [
   "projection-abstract-base",
   "shareable",
   "tenant-membership",
+  "tenant-with",
   "ref-in-process-held",
   "ref-in-process-target",
 ] as const;
@@ -74,10 +75,14 @@ const PROBE: Record<Backend, { file: (agg: string) => RegExp; probe: string }> =
     file: (a) => new RegExp(`/${lowerFirst(a)}\\.repository\\.ts$`),
     probe: "throw danglingReferenceError()",
   },
-  dotnet: { file: (a) => new RegExp(`/${a}Repository\\.cs$`), probe: "__admit0Found" },
+  dotnet: {
+    file: (a) => new RegExp(`/${a}Repository\\.cs$`),
+    probe: "knownCount != admitted.Count",
+  },
   java: {
     file: (a) => new RegExp(`/${a}RepositoryImpl\\.java$`),
-    probe: "_admitReferences(aggregate)",
+    // The call at the start of a statement, not the method's declaration.
+    probe: "\n        admitReferences(",
   },
   python: {
     file: (a) => new RegExp(`/${snake(a)}_repository\\.py$`),
@@ -85,7 +90,7 @@ const PROBE: Record<Backend, { file: (agg: string) => RegExp; probe: string }> =
   },
   vanilla: {
     file: (a) => new RegExp(`/${snake(a)}_repository\\.ex$`),
-    probe: "__admit_references()",
+    probe: "admit_references()",
   },
 };
 

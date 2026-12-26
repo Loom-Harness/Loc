@@ -26,14 +26,7 @@ import {
   PG_REFERENCED_IN_USE_SQLSTATES,
   PG_UNIQUE_VIOLATION,
 } from "../../_persistence/pg-sqlstate.js";
-import {
-  camelId,
-  type OpIdTokens,
-  opDestroy,
-  opFind,
-  opGetById,
-  opOperation,
-} from "../../_symbols/plan.js";
+import { camelId, type OpIdTokens, opDestroy, opFind, opGetById } from "../../_symbols/plan.js";
 import type { ReturnUnionSpec } from "../cqrs/controller.js";
 import { CS_NAME, sortedCsUsings } from "../cs-symbols.js";
 import { ROLE_ROOT } from "../layout.js";
@@ -83,7 +76,7 @@ function producesProblem(
   indent = "    ",
   /** Resolver for the structural-conflict built-ins (M-T3.4a) — threads the
    *  api's `httpStatus` overrides so `destroy`'s FK-restrict 409
-   *  (`ReferencedInUse`) declaration moves in lockstep with its runtime arm.
+   *  (`Referenced`) declaration moves in lockstep with its runtime arm.
    *  Omitted ⇒ literal 409 (byte-identical default). */
   resolve?: (name: string) => number,
 ): string[] {
@@ -146,6 +139,8 @@ export interface ControllerShape {
   destroyApiOp?: ApiOperationIR;
   publicOps: Array<{
     name: string;
+    /** The class of the request body (`AddLineRequest`). */
+    requestName: string;
     routeSlug?: string;
     /** The derived `kind: "operation"` entry this action renders — route
      *  template + declared error statuses come from it. */
@@ -252,7 +247,7 @@ export interface ControllerShape {
   extraUsings?: readonly string[];
   /** App-wide resolved HTTP statuses for the structural-conflict built-ins
    *  (M-T3.4a) — the api's `httpStatus` override map, each defaulting to 409.
-   *  Drives the destroy FK-restrict arm (`ReferencedInUse`) + its OpenAPI
+   *  Drives the destroy FK-restrict arm (`Referenced`) + its OpenAPI
    *  declaration, and the per-op `when`/versioned 409 declarations
    *  (`Disallowed` / `ConcurrencyConflict`). Undefined ⇒ 409 everywhere
    *  (byte-identical default). */
@@ -326,7 +321,7 @@ export function renderController(
   // through the api's `httpStatus` override map, defaulting each to 409. With
   // no override the resolved value is 409, so output stays byte-identical.
   const resolveStruct = wireStatusResolver(shape.structuralStatuses);
-  // FK-restrict destroy → 409 by default, or the `httpStatus ReferencedInUse`
+  // FK-restrict destroy → 409 by default, or the `httpStatus Referenced`
   // override. The default keeps the `Conflict(...)` helper (its 409 == the
   // resolved value, byte-identical); an override switches to `StatusCode(...)`
   // so the HTTP status matches the remapped value the OpenAPI declaration
@@ -494,10 +489,10 @@ export function renderController(
                   `        new ${shape.createRequestValidator}()${FLUENT}.ValidateAndThrow(request);`,
                 ]
               : []),
-            `        var cmd = new Create${agg.name}Command(`,
+            `        var __command = new Create${agg.name}Command(`,
             ...createBody,
             "        );",
-            "        var id = await _mediator.Send(cmd);",
+            "        var id = await _mediator.Send(__command);",
             // aggregate_created — business narrative, after the Mediator
             // command's Send resolves with the new id.  Mirrors the Hono
             // emission so cross-backend log consumers see the same event +
@@ -570,7 +565,7 @@ export function renderController(
         ? [
             `    [HttpDelete${routeTemplate(shape.destroyApiOp!)}]`,
             "    [ProducesResponseType(204)]",
-            // The derived set already resolved `ReferencedInUse` through the
+            // The derived set already resolved `Referenced` through the
             // httpStatus map — the same `resolveStruct` the runtime arm below
             // still uses, so declaration and runtime stay in lockstep.
             ...derivedProblemDecls(shape.destroyApiOp!),
@@ -688,7 +683,7 @@ export function renderOperationActionBlock(
   const responseDecls = [successDecl, ...derivedProblemDecls(op.apiOp)];
   const dispatchTail = ru
     ? [
-        "        var result = await _mediator.Send(cmd);",
+        "        var result = await _mediator.Send(__command);",
         "        switch (result)",
         "        {",
         ...ru.arms.flatMap((a) => {
@@ -741,8 +736,8 @@ export function renderOperationActionBlock(
     : rs
       ? // Scalar return (BUG-003): the handler already projected the domain value
         // to its wire type, so return it raw at 200.
-        ["        var result = await _mediator.Send(cmd);", "        return Ok(result);"]
-      : ["        await _mediator.Send(cmd);", "        return NoContent();"];
+        ["        var result = await _mediator.Send(__command);", "        return Ok(result);"]
+      : ["        await _mediator.Send(__command);", "        return NoContent();"];
   // The side-effect-free can_<op> companion (criterion.md use site 2):
   // GET → loads the aggregate, evaluates the `when` predicate, returns
   // `{ allowed }` so a UI can enable/disable the action without invoking it.
@@ -770,7 +765,7 @@ export function renderOperationActionBlock(
     ...responseDecls,
     // An operation that takes a parameter reads a JSON body; one that takes none
     // reads no body and answers any request, whatever its content type.
-    `    public async Task<IActionResult> ${actionName(opOperation(agg.name, op.name))}([FromRoute] ${shape.idClrType} id${op.paramNames.length > 0 ? `, [FromBody] ${upperFirst(op.name)}${agg.name}Request request` : ""})`,
+    `    public async Task<IActionResult> ${actionName(op.apiOp.idTokens)}([FromRoute] ${shape.idClrType} id${op.paramNames.length > 0 ? `, [FromBody] ${op.requestName} request` : ""})`,
     "    {",
     // VO-invariant → 422: validate the wire request before constructing the
     // throwing domain VOs, so a malformed VO field is a 422 not a 400.
@@ -788,7 +783,7 @@ export function renderOperationActionBlock(
       { name: "id", valueExpr: "id" },
     ])}`,
     `        ${CS_NAME.HttpMetrics}.RecordDomainOperation("${agg.name}", "${op.name}");`,
-    `        var cmd = new ${upperFirst(op.name)}Command(`,
+    `        var __command = new ${upperFirst(op.name)}Command(`,
     ...cmdBody,
     "        );",
     ...dispatchTail,
@@ -976,7 +971,6 @@ export function renderExceptionFilter(
     v: string,
     code: string,
     pointer: string,
-    problemVar: string,
   ): string => {
     return `
         if (${match})
@@ -986,8 +980,8 @@ export function renderExceptionFilter(
               { name: "status", valueExpr: `${domainStatus}` },
             ])}
             global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("domain_error");
-            context.HttpContext.Response.Headers["x-request-id"] = trace_id;
-            var ${problemVar} = new ${CS_NAME.ProblemDetails}
+            context.HttpContext.Response.Headers["x-request-id"] = traceId;
+            var problem = new ${CS_NAME.ProblemDetails}
             {
                 Type = "about:blank",
                 Title = ${csTitle("domain-floor", overrides)},
@@ -998,21 +992,21 @@ export function renderExceptionFilter(
             // The rule's catalog code (its identity key, or the generic key of
             // an unnamed one) names both the body and its one errors[] entry;
             // the values the rule read ride as params.
-            var ${problemVar}Code = ${code} ?? ${csCode("domain-floor")};
-            ${problemVar}.Extensions["code"] = ${problemVar}Code;
-            var ${problemVar}Entry = new ${CS_OBJ_DICT}
+            var code = ${code} ?? ${csCode("domain-floor")};
+            problem.Extensions["code"] = code;
+            var error = new ${CS_OBJ_DICT}
             {
                 ["pointer"] = ${pointer},
                 ["message"] = ${v}.Message,
-                ["code"] = ${problemVar}Code,
+                ["code"] = code,
             };
             if (${v}.RuleParams is { Count: > 0 })
             {
-                ${problemVar}.Extensions["params"] = ${v}.RuleParams;
-                ${problemVar}Entry["params"] = ${v}.RuleParams;
+                problem.Extensions["params"] = ${v}.RuleParams;
+                error["params"] = ${v}.RuleParams;
             }
-            ${problemVar}.Extensions["errors"] = new object[] { ${problemVar}Entry };
-            context.Result = new ObjectResult(${problemVar})
+            problem.Extensions["errors"] = new object[] { error };
+            context.Result = new ObjectResult(problem)
             {
                 StatusCode = ${domainStatus},
                 ContentTypes = { "application/problem+json" },
@@ -1023,11 +1017,10 @@ export function renderExceptionFilter(
   };
   const valueObjectInvariantArm = options?.valueObjectInvariants
     ? domainFloorErrorsArm(
-        "context.Exception is ValueObjectInvariantException voe",
-        "voe",
-        "voe.RuleCode",
+        "context.Exception is ValueObjectInvariantException valueObjectError",
+        "valueObjectError",
+        "valueObjectError.RuleCode",
         '""',
-        "voProblem",
       )
     : "";
   // The named domain-floor rule (M-T1.11 (c)) — only a `DomainException`
@@ -1035,11 +1028,10 @@ export function renderExceptionFilter(
   // plain domain-floor arm below, unchanged.
   const domainFloorCodeArm = options?.domainFloorCodes
     ? domainFloorErrorsArm(
-        `context.Exception is ${CS_NAME.DomainException} dfe && dfe.RuleCode != null`,
-        "dfe",
-        "dfe.RuleCode",
-        'dfe.RulePointer ?? ""',
-        "dfProblem",
+        `context.Exception is ${CS_NAME.DomainException} ruleViolation && ruleViolation.RuleCode != null`,
+        "ruleViolation",
+        "ruleViolation.RuleCode",
+        'ruleViolation.RulePointer ?? ""',
       )
     : "";
   // Persistence selection (D-REALIZATION-AXES): the EF adapter surfaces a
@@ -1077,8 +1069,8 @@ export function renderExceptionFilter(
           usingDapper
             ? ""
             : `
-            || (context.Exception is Microsoft.EntityFrameworkCore.DbUpdateException dre
-                && dre.InnerException is Npgsql.PostgresException { SqlState: ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)} })`
+            || (context.Exception is Microsoft.EntityFrameworkCore.DbUpdateException updateFailure
+                && updateFailure.InnerException is Npgsql.PostgresException { SqlState: ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)} })`
         })
         {
             ${renderDotnetLogCall("domainError", [
@@ -1086,7 +1078,7 @@ export function renderExceptionFilter(
               { name: "status", valueExpr: `${domainStatus}` },
             ])}
             global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("domain_error");
-            context.Result = Problem(context, ${wireStatus("dangling-reference", overrides)}, ${csTitle("dangling-reference", overrides)}, ${csFixedDetail("dangling-reference")}, trace_id, ${csCode("dangling-reference")}${csTypeParamsArg("dangling-reference", hasRouteTypes)});
+            context.Result = Problem(context, ${wireStatus("dangling-reference", overrides)}, ${csTitle("dangling-reference", overrides)}, ${csFixedDetail("dangling-reference")}, traceId, ${csCode("dangling-reference")}${csTypeParamsArg("dangling-reference", hasRouteTypes)});
             context.ExceptionHandled = true;
             return;
         }`
@@ -1106,7 +1098,7 @@ export function renderExceptionFilter(
               { name: "status", valueExpr: `${uniquenessStatus}` },
             ])}
             global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("disallowed");
-            context.Result = Problem(context, ${uniquenessStatus}, ${csTitle("unique-conflict", overrides)}, ${csFixedDetail("unique-conflict")}, trace_id, ${csCode("unique-conflict")}${csTypeParamsArg("unique-conflict", hasRouteTypes)});
+            context.Result = Problem(context, ${uniquenessStatus}, ${csTitle("unique-conflict", overrides)}, ${csFixedDetail("unique-conflict")}, traceId, ${csCode("unique-conflict")}${csTypeParamsArg("unique-conflict", hasRouteTypes)});
             context.ExceptionHandled = true;
             return;
         }`
@@ -1161,7 +1153,7 @@ export function renderExceptionFilter(
               { name: "status", valueExpr: `${concurrencyStatus}` },
             ])}
             global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("conflict");
-            context.Result = Problem(context, ${concurrencyStatus}, ${csTitle("version-conflict", overrides)}, __conflictDetail, trace_id, ${csCode("version-conflict")}${csTypeParamsArg("version-conflict", hasRouteTypes)});
+            context.Result = Problem(context, ${concurrencyStatus}, ${csTitle("version-conflict", overrides)}, __conflictDetail, traceId, ${csCode("version-conflict")}${csTypeParamsArg("version-conflict", hasRouteTypes)});
             context.ExceptionHandled = true;
             return;
         }`
@@ -1189,7 +1181,7 @@ ${savePreconditionProblems
               { name: "status", valueExpr: "__spStatus" },
             ])}
             global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("conflict");
-            context.HttpContext.Response.Headers["x-request-id"] = trace_id;
+            context.HttpContext.Response.Headers["x-request-id"] = traceId;
             var __spProblem = new ${CS_NAME.ProblemDetails}
             {
                 Type = __spType,
@@ -1218,7 +1210,7 @@ ${savePreconditionProblems
               { name: "error", valueExpr: "xn.Message" },
               { name: "status", valueExpr: `${wireStatus("not-implemented")}` },
             ])}
-            context.Result = Problem(context, ${wireStatus("not-implemented")}, ${csTitle("not-implemented")}, ${csFixedDetail("not-implemented")}, trace_id, ${csCode("not-implemented")});
+            context.Result = Problem(context, ${wireStatus("not-implemented")}, ${csTitle("not-implemented")}, ${csFixedDetail("not-implemented")}, traceId, ${csCode("not-implemented")});
             context.ExceptionHandled = true;
             return;
         }`
@@ -1254,7 +1246,7 @@ ${onExceptionHead}
         // the structured log line without scraping headers.  Empty
         // string when no Activity is active (e.g. middleware errors
         // before the pipeline starts).
-        var trace_id = Activity.Current?.TraceId.ToString() ?? "";${
+        var traceId = Activity.Current?.TraceId.ToString() ?? "";${
           usesValidators
             ? `
         // FluentValidation arm — runs FIRST because validation
@@ -1264,10 +1256,10 @@ ${onExceptionHead}
         // Entity, the standard for input-shape errors).  Shape matches
         // Hono's defaultHook output byte-for-byte so the frontend
         // ACL's \`applyServerErrors\` works against either backend.
-        if (context.Exception is FluentValidation.ValidationException fv)
+        if (context.Exception is FluentValidation.ValidationException validation)
         {
             ${csFieldInvalidProblem("context.HttpContext.Request.Path", "            ", "problem")}
-            problem.Extensions["errors"] = fv.Errors
+            problem.Extensions["errors"] = validation.Errors
                 .Select(e =>
                 {
                     var err = new Dictionary<string, object>
@@ -1296,7 +1288,7 @@ ${onExceptionHead}
               { name: "status", valueExpr: `${wireStatus("field-invalid")}` },
             ])}
             global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("domain_error");
-            context.HttpContext.Response.Headers["x-request-id"] = trace_id;
+            context.HttpContext.Response.Headers["x-request-id"] = traceId;
             context.Result = ${csFieldInvalidResult("problem", "            ")};
             context.ExceptionHandled = true;
             return;
@@ -1309,105 +1301,105 @@ ${onExceptionHead}
         // downstream of the parse) nor a domain rule.  Same 422 + errors[]
         // envelope as both, so a price of "12,50" reads identically on .NET
         // and on Hono's zod moneySchema hook.
-        if (context.Exception is ${CS_NAME.WireFormatException} wfe)
+        if (context.Exception is ${CS_NAME.WireFormatException} wireFormat)
         {
-            ${csFieldInvalidProblem("context.HttpContext.Request.Path", "            ", "wireProblem")}
+            ${csFieldInvalidProblem("context.HttpContext.Request.Path", "            ", "problem")}
             // Anonymous type rather than Dictionary<,>: this arm is emitted
             // unconditionally, and System.Collections.Generic is only imported
             // when the project has validators.
-            var wireEntry = new ${CS_OBJ_DICT}
+            var error = new ${CS_OBJ_DICT}
             {
-                ["pointer"] = wfe.FieldPointer,
-                ["message"] = wfe.Message,
-                ["code"] = wfe.Code,
+                ["pointer"] = wireFormat.FieldPointer,
+                ["message"] = wireFormat.Message,
+                ["code"] = wireFormat.Code,
             };
-            if (wfe.Params is { Count: > 0 }) wireEntry["params"] = wfe.Params;
-            wireProblem.Extensions["errors"] = new[] { wireEntry };
+            if (wireFormat.Params is { Count: > 0 }) error["params"] = wireFormat.Params;
+            problem.Extensions["errors"] = new[] { error };
             ${renderDotnetLogCall("domainError", [
               { name: "message", valueExpr: csTitle("field-invalid") },
               { name: "status", valueExpr: `${wireStatus("field-invalid")}` },
             ])}
             global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("domain_error");
-            context.HttpContext.Response.Headers["x-request-id"] = trace_id;
-            context.Result = ${csFieldInvalidResult("wireProblem", "            ")};
+            context.HttpContext.Response.Headers["x-request-id"] = traceId;
+            context.Result = ${csFieldInvalidResult("problem", "            ")};
             context.ExceptionHandled = true;
             return;
         }
-        if (context.Exception is ${CS_NAME.ForbiddenException} fe)
+        if (context.Exception is ${CS_NAME.ForbiddenException} forbidden)
         {
             ${renderDotnetLogCall("forbidden", [
-              { name: "message", valueExpr: "fe.Message" },
+              { name: "message", valueExpr: "forbidden.Message" },
               { name: "status", valueExpr: `${forbiddenStatus}` },
             ])}
             global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("forbidden");
-            context.Result = Problem(context, ${forbiddenStatus}, ${csTitle("forbidden", overrides)}, ${forbiddenDetail}, trace_id, ${csCode("forbidden")});
+            context.Result = Problem(context, ${forbiddenStatus}, ${csTitle("forbidden", overrides)}, ${forbiddenDetail}, traceId, ${csCode("forbidden")});
             context.ExceptionHandled = true;
             return;
         }
-        if (context.Exception is ${CS_NAME.DisallowedException} dx)
+        if (context.Exception is ${CS_NAME.DisallowedException} disallowed)
         {
             ${renderDotnetLogCall("disallowed", [
-              { name: "message", valueExpr: "dx.Message" },
+              { name: "message", valueExpr: "disallowed.Message" },
               { name: "status", valueExpr: `${disallowedStatus}` },
             ])}
             global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("disallowed");
-            context.Result = Problem(context, ${disallowedStatus}, ${csTitle("state-gate", overrides)}, dx.Message, trace_id, ${csCode("state-gate")}${csTypeParamsArg("state-gate", hasRouteTypes)});
+            context.Result = Problem(context, ${disallowedStatus}, ${csTitle("state-gate", overrides)}, disallowed.Message, traceId, ${csCode("state-gate")}${csTypeParamsArg("state-gate", hasRouteTypes)});
             context.ExceptionHandled = true;
             return;
         }${danglingRefArm}${uniqueConflictArm}${concurrencyConflictArm}${savePreconditionArm}${valueObjectInvariantArm}${domainFloorCodeArm}
         // A domain-floor rejection (precondition / invariant) is 422 —
         // the request is well-formed, the domain refuses it on semantic
         // grounds.  400 stays for a malformed request.
-        if (context.Exception is ${CS_NAME.DomainException} de)
+        if (context.Exception is ${CS_NAME.DomainException} domainError)
         {
             ${renderDotnetLogCall("domainError", [
-              { name: "message", valueExpr: "de.Message" },
+              { name: "message", valueExpr: "domainError.Message" },
               { name: "status", valueExpr: `${domainStatus}` },
             ])}
             global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("domain_error");
-            context.Result = Problem(context, ${domainStatus}, ${csTitle("domain-floor", overrides)}, de.Message, trace_id, ${csCode("domain-floor")});
+            context.Result = Problem(context, ${domainStatus}, ${csTitle("domain-floor", overrides)}, domainError.Message, traceId, ${csCode("domain-floor")});
             context.ExceptionHandled = true;
             return;
         }
         // RS-48: a \`checked(...)\` integer \`+ - *\` left its int32 / int64 range.
-        if (context.Exception is System.OverflowException ofe)
+        if (context.Exception is System.OverflowException overflow)
         {
             ${renderDotnetLogCall("domainError", [
-              { name: "message", valueExpr: "ofe.Message" },
+              { name: "message", valueExpr: "overflow.Message" },
               { name: "status", valueExpr: `${overflowStatus}` },
             ])}
             global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("domain_error");
-            context.Result = Problem(context, ${overflowStatus}, ${csTitle("arithmetic-overflow", overrides)}, ${csFixedDetail("arithmetic-overflow")}, trace_id, ${csCode("arithmetic-overflow")});
+            context.Result = Problem(context, ${overflowStatus}, ${csTitle("arithmetic-overflow", overrides)}, ${csFixedDetail("arithmetic-overflow")}, traceId, ${csCode("arithmetic-overflow")});
             context.ExceptionHandled = true;
             return;
         }
-        if (context.Exception is ${CS_NAME.AggregateNotFoundException} nf)
+        if (context.Exception is ${CS_NAME.AggregateNotFoundException} notFound)
         {
             ${renderDotnetLogCall("notFound", [{ name: "status", valueExpr: `${notFoundStatus}` }])}
             global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("not_found");
-            context.Result = Problem(context, ${notFoundStatus}, ${csTitle("not-found", overrides)}, nf.Message, trace_id, ${csCode("not-found")}${csTypeParamsArg("not-found", hasRouteTypes)});
+            context.Result = Problem(context, ${notFoundStatus}, ${csTitle("not-found", overrides)}, notFound.Message, traceId, ${csCode("not-found")}${csTypeParamsArg("not-found", hasRouteTypes)});
             context.ExceptionHandled = true;
             return;
         }
-        if (context.Exception is ExternHandlerException xh)
+        if (context.Exception is ExternHandlerException externFailure)
         {
             // 500 — the user handler threw, which is an internal
             // failure from the framework's POV, so the body is
             // sanitized to "internal" like every other 500 arm.
             //
-            // Deliberately NOT xh.Message: it interpolates the INNER
+            // Deliberately NOT externFailure.Message: it interpolates the INNER
             // exception the user handler threw — driver text, URLs,
             // connection strings — into a public, potentially
             // unauthenticated response.  Operators lose nothing: aggregate,
             // op and the full inner exception all reach the catalog's
             // extern_handler_threw event below.  Same shape the Hono
             // onError arm emits.
-            ${renderDotnetLogCallWithException("externHandlerThrew", "xh", [
-              { name: "aggregate", valueExpr: "xh.AggName" },
-              { name: "op", valueExpr: "xh.OpName" },
-              { name: "error", valueExpr: "xh.Message" },
+            ${renderDotnetLogCallWithException("externHandlerThrew", "externFailure", [
+              { name: "aggregate", valueExpr: "externFailure.AggName" },
+              { name: "op", valueExpr: "externFailure.OpName" },
+              { name: "error", valueExpr: "externFailure.Message" },
             ])}
-            context.Result = Problem(context, ${wireStatus("internal")}, ${csTitle("internal")}, ${csFixedDetail("internal")}, trace_id, ${csCode("internal")}, new ${CS_OBJ_DICT} { ["requestId"] = trace_id });
+            context.Result = Problem(context, ${wireStatus("internal")}, ${csTitle("internal")}, ${csFixedDetail("internal")}, traceId, ${csCode("internal")}, new ${CS_OBJ_DICT} { ["requestId"] = traceId });
             context.ExceptionHandled = true;
             return;
         }${externNotImplementedArm}
@@ -1418,7 +1410,7 @@ ${onExceptionHead}
           { name: "error", valueExpr: "context.Exception.Message" },
           { name: "status", valueExpr: `${wireStatus("internal")}` },
         ])}
-        context.Result = Problem(context, ${wireStatus("internal")}, ${csTitle("internal")}, ${csFixedDetail("internal")}, trace_id, ${csCode("internal")}, new ${CS_OBJ_DICT} { ["requestId"] = trace_id });
+        context.Result = Problem(context, ${wireStatus("internal")}, ${csTitle("internal")}, ${csFixedDetail("internal")}, traceId, ${csCode("internal")}, new ${CS_OBJ_DICT} { ["requestId"] = traceId });
         context.ExceptionHandled = true;
     }
 
@@ -1465,15 +1457,12 @@ ${hasRouteTypes ? csAggregateTypeParamsMembers(routeTypes) : ""}
     // \`ProblemDetailsDefaults\`, which stamps the rfc9110 \`type\` URI and leaves
     // \`instance\` null — the exact divergence \`Problem(...)\` above exists to
     // avoid.
-    // (The logger parameter is spelled \`_log\` so the catalog log line below is
-    // the SAME rendered call as the filter arms above — one catalog renderer,
-    // one event shape, whether the 404 came through MVC or a minimal API.)
-    public static Microsoft.AspNetCore.Http.IResult NotFoundProblem(Microsoft.AspNetCore.Http.HttpContext http, ILogger<DomainExceptionFilter> _log, string detail)
+    public static Microsoft.AspNetCore.Http.IResult NotFoundProblem(Microsoft.AspNetCore.Http.HttpContext http, ILogger<DomainExceptionFilter> log, string detail)
     {
-        var trace_id = Activity.Current?.TraceId.ToString() ?? "";
-        ${renderDotnetLogCall("notFound", [{ name: "status", valueExpr: `${notFoundStatus}` }])}
+        var traceId = Activity.Current?.TraceId.ToString() ?? "";
+        ${renderDotnetLogCall("notFound", [{ name: "status", valueExpr: `${notFoundStatus}` }]).replace("_log.", "log.")}
         global::${ns}.${ROLE_ROOT.Observability}.HttpMetrics.RecordDomainFault("not_found");
-        http.Response.Headers["x-request-id"] = trace_id;
+        http.Response.Headers["x-request-id"] = traceId;
         return Microsoft.AspNetCore.Http.Results.Json(new ${CS_NAME.ProblemDetails}
         {
             Type = "about:blank",
@@ -1490,14 +1479,14 @@ ${hasRouteTypes ? csAggregateTypeParamsMembers(routeTypes) : ""}
     // the refusal is the same problem body as every other unreadable request
     // rather than the bodiless framework 400 that \`UseStatusCodePages\` would
     // fill with the bare reason phrase.
-    public static Microsoft.AspNetCore.Http.IResult MissingFilePartProblem(Microsoft.AspNetCore.Http.HttpContext http, ILogger<DomainExceptionFilter> _log)
+    public static Microsoft.AspNetCore.Http.IResult MissingFilePartProblem(Microsoft.AspNetCore.Http.HttpContext http, ILogger<DomainExceptionFilter> log)
     {
-        var trace_id = Activity.Current?.TraceId.ToString() ?? "";
+        var traceId = Activity.Current?.TraceId.ToString() ?? "";
         ${renderDotnetLogCall("clientError", [
           { name: "error", valueExpr: csLit(MISSING_FILE_PART_DETAIL) },
           { name: "status", valueExpr: `${wireStatus("malformed-body")}` },
-        ])}
-        http.Response.Headers["x-request-id"] = trace_id;
+        ]).replace("_log.", "log.")}
+        http.Response.Headers["x-request-id"] = traceId;
         return Microsoft.AspNetCore.Http.Results.Json(new ${CS_NAME.ProblemDetails}
         {
             Type = "about:blank",

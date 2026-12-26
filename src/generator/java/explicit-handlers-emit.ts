@@ -48,6 +48,7 @@ import {
   reposNeeded,
 } from "../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
+import { pageMethodName, queryMethodName } from "../../ir/plan/query-method.js";
 import { handlerMergePatchRecords, routedRequestSlot } from "../../ir/plan/request-slot.js";
 import { handlerConcurrency, routeConcurrency } from "../../ir/plan/route-concurrency.js";
 import { resolveRoute, sentHandler } from "../../ir/plan/route-handler.js";
@@ -64,6 +65,7 @@ import type {
   TypeIR,
 } from "../../ir/types/loom-ir.js";
 import { wireTypeInfo } from "../../ir/types/wire-types.js";
+import { operationNameOf } from "../../ir/util/declared-request.js";
 import {
   domainServicesCalled,
   isReadingServiceOp,
@@ -237,6 +239,7 @@ function handlerRenderCtx(
   return {
     thisName: "this",
     serviceReading,
+    queryMethod: (retrieval) => queryMethodName(ctx, retrieval),
     ...(records.size > 0 ? { recordParams: records } : {}),
     ...resources,
   };
@@ -400,7 +403,7 @@ function renderPagedRunHandlerClass(
     usesUser ? `        var currentUser = currentUserAccessor.user();` : null,
     ...gateLines,
     // The whole collection pages through the repository's own list read.
-    `        return ${repoField(agg)}.${pagedRunReadsList(run) ? "findAllPaged" : pagedRunFindName(run)}(${callArgs});`,
+    `        return ${repoField(agg)}.${pagedRunReadsList(run) ? "findAllPaged" : pageMethodName(ctx, agg, pagedRunFindName(run))}(${callArgs});`,
     `    }`,
     `}`,
     ``,
@@ -538,7 +541,7 @@ function renderHandlerClass(
     new Set([...methodNames, ...locals.values()]),
   );
   // The write's `If-Match` precondition (`handlerConcurrency`): the client's
-  // tag, passed in as `ifMatch` by a route that read the header, is compared
+  // tag, passed in as `expectedVersion` by a route that read the header, is compared
   // with the loaded row's version right after the load.
   const cc = handlerConcurrency(ctx, h);
   const checksVersion = !!cc?.readsIfMatch;
@@ -566,7 +569,7 @@ function renderHandlerClass(
     cc?.readsIfMatch && i === cc.loadIndex
       ? [
           ...chunk,
-          `        if (ifMatch != null && ${boundLocal(renderCtx, cc.loadedVar)}.${ROW_VERSION_FIELD}() != ifMatch) throw new ${javaRef("org.springframework.orm", "ObjectOptimisticLockingFailureException")}(${javaProjectRef(cc.aggregate.name)}.class, ${renderJavaExpr(cc.idArg, renderCtx)}.value());`,
+          `        if (__expectedVersion != null && ${boundLocal(renderCtx, cc.loadedVar)}.${ROW_VERSION_FIELD}() != __expectedVersion) throw new ${javaRef("org.springframework.orm", "ObjectOptimisticLockingFailureException")}(${javaProjectRef(cc.aggregate.name)}.class, ${renderJavaExpr(cc.idArg, renderCtx)}.value());`,
         ]
       : chunk,
   );
@@ -592,9 +595,9 @@ function renderHandlerClass(
     ...(answersFailure ? [] : drainLines),
     ...(hasEmit
       ? [
-          `        for (var __ev : __events) {`,
-          `            CatalogLog.event(${javaLogEvent("eventDispatched")}, "event_type", __ev.getClass().getSimpleName());`,
-          `            ${EVENT_PUBLISHER}.publishEvent(__ev);`,
+          `        for (var __event : __events) {`,
+          `            StructuredLog.event(${javaLogEvent("eventDispatched")}, "event_type", __event.getClass().getSimpleName());`,
+          `            ${EVENT_PUBLISHER}.publishEvent(__event);`,
           `        }`,
         ]
       : []),
@@ -729,10 +732,10 @@ function renderHandlerClass(
     ].filter((l): l is string => l !== null);
   });
 
-  // CatalogLog is only referenced when the body renders an `emit` (the shared
+  // StructuredLog is only referenced when the body renders an `emit` (the shared
   // spine logs event_dispatched there); a plain load/mutate/save handler leaves
   // it out so the import header stays tight.
-  const usesCatalog = [...bodyLines, ...saveLines].some((l) => l.includes("CatalogLog"));
+  const usesCatalog = [...bodyLines, ...saveLines].some((l) => l.includes("StructuredLog"));
 
   // `<resourcesPkg>.*` — the wildcard the workflow leg uses, gated on the
   // RENDERED body actually naming a resource-client class so an unused import
@@ -798,7 +801,7 @@ function renderHandlerClass(
     hasEmit ? projectTypesImport(basePkg) : null,
     projectTypesImport(basePkg),
     projectTypesImport(basePkg),
-    usesCatalog ? `import ${configPkg(basePkg)}.CatalogLog;` : null,
+    usesCatalog ? `import ${configPkg(basePkg)}.StructuredLog;` : null,
     usesMetrics ? `import ${configPkg(basePkg)}.HttpMetrics;` : null,
     ``,
     `@Service`,
@@ -813,7 +816,7 @@ function renderHandlerClass(
           `        ${retType === "void" ? "" : "return "}handle(${[...flat.map((p) => localOf(locals, p.name)), ...(patches ? ["patched"] : []), "null"].join(", ")});`,
           `    }`,
           ``,
-          `    public ${retType} handle(${[params, "Integer ifMatch"].filter((s) => s !== "").join(", ")}) {`,
+          `    public ${retType} handle(${[params, "Integer __expectedVersion"].filter((s) => s !== "").join(", ")}) {`,
         ]
       : []),
     usesUser ? `        var currentUser = currentUserAccessor.user();` : null,
@@ -1016,17 +1019,17 @@ function javaDispatchRecord(h: Handler, ctx: EnrichedBoundedContextIR): PayloadI
 }
 
 /** Whether a rendered handler class takes the client's `If-Match` (the
- *  `handle(…, Integer ifMatch)` overload `handlerConcurrency` asks for). */
+ *  `handle(…, Integer __expectedVersion)` overload `handlerConcurrency` asks for). */
 function handlerChecksVersion(
   handlerFiles: readonly { name: string; content: string }[],
   h: Handler,
 ): boolean {
   const content = handlerFiles.find((f) => f.name === `${h.name}Handler.java`)?.content;
-  return !!content && /\n {4}public .+? handle\([^)]*Integer ifMatch\) \{/.test(content);
+  return !!content && /\n {4}public .+? handle\([^)]*Integer __expectedVersion\) \{/.test(content);
 }
 
-/** `<Ctx>Dispatch.java` plus one Java record per dispatched request record:
- *  `dispatch.shipOrder(new ShipOrder(id, carrier))` runs the record's handler,
+/** `<Ctx>MessageRouter.java` plus one Java record per dispatched request record:
+ *  `router.dispatch(new ShipOrder(id, carrier))` runs the record's handler,
  *  which reads the caller from its own `CurrentUserAccessor`.  The route calls
  *  the same entry. */
 function javaDispatchFiles(
@@ -1091,8 +1094,10 @@ function javaDispatchFiles(
       ``,
     ),
   }));
-  const cls = javaDispatchClass(ctx.name);
+  const cls = javaMessageRouterClass(ctx.name);
   const field = (h: Handler) => `${DOMAIN_NAMES.java.stem(h.name)}Handler`;
+  const message = (h: Handler) =>
+    (ctx.queryHandlers ?? []).some((q) => q === h) ? "query" : "command";
   const dispatcher = lines(
     `package ${appPkg};`,
     ``,
@@ -1109,23 +1114,23 @@ function javaDispatchFiles(
     ...entries.flatMap(({ h, rec, ret }) => {
       // A hand-written handler takes the record itself.
       const args = h.extern
-        ? ["record"]
+        ? [message(h)]
         : [
-            ...rec.fields.map((f) => `record.${DOMAIN_NAMES.java.binding(f.name)}()`),
-            ...(handlerMergePatchRecords(ctx, h).size > 0 ? ["record.patched()"] : []),
+            ...rec.fields.map((f) => `${message(h)}.${DOMAIN_NAMES.java.binding(f.name)}()`),
+            ...(handlerMergePatchRecords(ctx, h).size > 0 ? [`${message(h)}.patched()`] : []),
           ];
       const call = `${field(h)}.handle(${args.join(", ")})`;
       const versioned = handlerChecksVersion(handlerFiles, h);
-      const versionedCall = `${field(h)}.handle(${[...args, "ifMatch"].join(", ")})`;
+      const versionedCall = `${field(h)}.handle(${[...args, "__expectedVersion"].join(", ")})`;
       return [
         ``,
-        `    public ${ret} ${javaDispatchMethod(rec.name)}(${rec.name} record) {`,
+        `    public ${ret} dispatch(${rec.name} ${message(h)}) {`,
         ret === "void" ? `        ${call};` : `        return ${call};`,
         `    }`,
         ...(versioned
           ? [
               ``,
-              `    public ${ret} ${javaDispatchMethod(rec.name)}(${rec.name} record, Integer ifMatch) {`,
+              `    public ${ret} dispatch(${rec.name} ${message(h)}, Integer __expectedVersion) {`,
               ret === "void" ? `        ${versionedCall};` : `        return ${versionedCall};`,
               `    }`,
             ]
@@ -1150,13 +1155,13 @@ function javaDispatchFiles(
     ``,
     `@Service`,
     `public class ${busCls} {`,
-    `    private final ${cls} dispatch;`,
+    `    private final ${cls} router;`,
     ``,
-    `    public ${busCls}(${cls} dispatch) {`,
-    `        this.dispatch = dispatch;`,
+    `    public ${busCls}(${cls} router) {`,
+    `        this.router = router;`,
     `    }`,
     ...entries.flatMap(({ rec, ret }) => {
-      const call = `dispatch.${javaDispatchMethod(rec.name)}(request)`;
+      const call = `router.dispatch(request)`;
       return [
         ``,
         `    public ${ret} send(${rec.name} request) {`,
@@ -1167,11 +1172,11 @@ function javaDispatchFiles(
     ``,
     `    public Object send(${request} request) {`,
     `        return switch (request) {`,
-    ...entries.map(({ rec, ret }) => {
-      const call = `dispatch.${javaDispatchMethod(rec.name)}(r)`;
+    ...entries.map(({ h, rec, ret }) => {
+      const call = `router.dispatch(${message(h)})`;
       return ret === "void"
-        ? `            case ${rec.name} r -> { ${call}; yield null; }`
-        : `            case ${rec.name} r -> ${call};`;
+        ? `            case ${rec.name} ${message(h)} -> { ${call}; yield null; }`
+        : `            case ${rec.name} ${message(h)} -> ${call};`;
     }),
     `        };`,
     `    }`,
@@ -1206,19 +1211,14 @@ function javaRequestInterface(
     : base;
 }
 
-/** `<Ctx>Bus`, the typed bus over `<Ctx>Dispatch`. */
+/** `<Ctx>Bus`, the typed bus over `<Ctx>MessageRouter`. */
 function javaBusClass(context: string): string {
   return `${DOMAIN_NAMES.java.type(context)}Bus`;
 }
 
-/** `<Ctx>Dispatch`, the bean a context's request records are dispatched through. */
-function javaDispatchClass(context: string): string {
-  return `${DOMAIN_NAMES.java.type(context)}Dispatch`;
-}
-
-/** The dispatch bean's method for a record (`ShipOrder` → `shipOrder`). */
-function javaDispatchMethod(record: string): string {
-  return DOMAIN_NAMES.java.method(DOMAIN_NAMES.java.stem(record));
+/** `<Ctx>MessageRouter`, the bean a context's request records are dispatched through. */
+function javaMessageRouterClass(context: string): string {
+  return `${DOMAIN_NAMES.java.type(context)}MessageRouter`;
 }
 
 const HTTP_ANNOT: Record<string, string> = {
@@ -1506,12 +1506,12 @@ export function emitExplicitRouteController(
     const h = routed.handler;
     const handlerName = `${h.name}Handler`;
     // A record-dispatched handler is called through its context's
-    // `<Ctx>Dispatch` bean, the record built from the bound fields.
+    // `<Ctx>MessageRouter` bean, the record built from the bound fields.
     const dispatched = javaDispatchRecord(h, ctx);
     const field = dispatched
-      ? DOMAIN_NAMES.java.stem(javaDispatchClass(ctx.name))
+      ? DOMAIN_NAMES.java.stem(javaMessageRouterClass(ctx.name))
       : DOMAIN_NAMES.java.stem(handlerName);
-    injected.set(dispatched ? javaDispatchClass(ctx.name) : handlerName, field);
+    injected.set(dispatched ? javaMessageRouterClass(ctx.name) : handlerName, field);
 
     // paged-run queryHandler: a GET whose criterion params ride the query
     // string alongside page/pageSize/sort/dir; calls the handler bean (→ domain
@@ -1612,7 +1612,7 @@ export function emitExplicitRouteController(
       const dto =
         slot.kind === "create"
           ? `Create${slotAgg.name}Request`
-          : `${DOMAIN_NAMES.java.type(slot.operation!.name)}${slotAgg.name}Request`;
+          : `${DOMAIN_NAMES.java.type(operationNameOf(ctx.payloads, slotAgg, slot.operation!.name))}Request`;
       if (slot.kind === "create") {
         const fields = es ? slotAgg.creates![0]!.params : createInputFields(slotAgg);
         for (const f of fields) requestArgs.set(f.name, createFieldValue(f, "body", es));
@@ -1623,7 +1623,7 @@ export function emitExplicitRouteController(
       }
       if (requestFields.some((f) => wireToDomainGuards(f.type))) usesWireParse = true;
       responsePkgs.add(responsePkgOf(slotAgg.name));
-      for (const v of javaCommandValidatorNames(slotAgg, valueObjectPool(ctx))) {
+      for (const v of javaCommandValidatorNames(slotAgg, valueObjectPool(ctx), ctx.payloads)) {
         if (v.requestType === dto) binders.set(v.requestType, v.className);
       }
       actionParamParts.push(`@${javaRef("jakarta.validation", "Valid")} @RequestBody ${dto} body`);
@@ -1676,7 +1676,7 @@ export function emitExplicitRouteController(
       : h.extern
         ? `new ${javaHatchRequestType(h, handlerHatch(h, ctx, undefined)!)}(${handleArgs})`
         : `${handleArgs}${versionArg}`;
-    const handle = dispatched ? javaDispatchMethod(dispatched.name) : "handle";
+    const handle = dispatched ? "dispatch" : "handle";
     // A query always returns; a command returns only with an explicit type.  A
     // scaffolded read declares `<Agg>Response` — normalise to the entity the
     // handler actually returns so the boundary projection fires on it

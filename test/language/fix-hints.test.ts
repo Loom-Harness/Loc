@@ -363,6 +363,33 @@ describe("fix-hints", () => {
     expect(fixed).toContain("Field { bind: draft }");
   });
 
+  it("link-path-string: a path becomes the typed link to the page of that route", async () => {
+    const fixed = await closesTheLoop(
+      `system Shop {
+  subdomain Sales {
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud { name: string }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  api ShopApi has routes(of: Sales)
+  ui Admin {
+    page Home { route: "/" body: Anchor { "Board", to: "/b/" + "one" } }
+    area Back {
+      page Board(id: string) { route: "/b/:id" body: Text { id } }
+    }
+  }
+  deployable api { platform: node contexts: [Orders] dataSources: [st] serves: ShopApi port: 3000 }
+  deployable web { platform: web design: shadcn targets: api ui: Admin port: 3001 }
+}
+`,
+      "loom.link-path-string",
+      { kind: "replace-text", op: "replace" },
+    );
+    expect(fixed).toContain('to: Back.Board("one")');
+  });
+
   it("unknown-name: no hint when the validator computed no suggestion", async () => {
     // `zzzzzzzz` is nowhere near an in-scope name, so `suggest` returns
     // undefined, no `data` is attached, and the provider stays silent.

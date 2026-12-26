@@ -1,7 +1,6 @@
 import type { Bypassing, CriterionReified, Filtered, ReadGated } from "./context.js";
 import type { ExprIR } from "./expr.js";
-import type { FieldIR, ParamIR, WireField } from "./members.js";
-import type { StmtIR } from "./stmt.js";
+import type { FieldIR, WireField } from "./members.js";
 import type { Sourced, TypeIR } from "./types.js";
 import type { Correlating } from "./workflow.js";
 
@@ -15,10 +14,6 @@ import type { Correlating } from "./workflow.js";
  *  `wireShape` read surface, state-table migration). */
 export interface ProjectionIR extends Sourced, Correlating {
   name: string;
-  /** Query parameters — a query-time projection may be parameterised
-   *  (`projection OrdersInRegion(region: string) …`), exactly like a
-   *  criterion / retrieval.  Empty for the folded flavor. */
-  params: ParamIR[];
   /** The read-model schema — the fold-target columns and the wire shape.
    *  Lowered with the same `lowerField` as aggregate / workflow state. */
   stateFields: FieldIR[];
@@ -113,6 +108,16 @@ export interface ProjectionQueryIR extends Bypassing, ReadGated, Filtered, Crite
    *  of its member NAME (the column is TEXT everywhere, per `mapTypeToColumn`),
    *  not by declaration position.  Absent ⇒ not grouped. */
   groupBy?: ExprIR[];
+  /** The row fields a mask hides, each with the predicate a caller must satisfy
+   *  to see it (`projectionReadMasks`, `src/ir/enrich/projection-read-masks.ts`).
+   *  Stored by enrichment because the source may be declared in another
+   *  context, which neither a backend emitting one context nor a description of
+   *  the row can see.  Absent when nothing is hidden. */
+  rowMasks?: { field: string; seenWhen: ExprIR }[];
+  /** The same for what a masked member of a joined aggregate hides.  The join
+   *  nulls those where it loads the row, so no row computation reads this: it
+   *  tells what a row carries.  Absent when nothing is hidden. */
+  joinMasks?: { field: string; seenWhen: ExprIR }[];
   /** Bulk-load plan derived from the `join` clauses — the `auxiliaries` shape
    *  built for by-id follows, populated by reading the
    *  DECLARED `join`s. */
@@ -204,6 +209,4 @@ export interface ProjectionOnIR {
    *  runtime then routes by `e.<correlationField>` (the key field is required
    *  present on every subscribed event). */
   correlation?: ExprIR;
-  /** The fold body — pure assignments / derivations against the row (`this`). */
-  statements: StmtIR[];
 }

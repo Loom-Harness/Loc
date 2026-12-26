@@ -1,0 +1,65 @@
+// Single value objects on the root of a `shape: embedded` aggregate.  The root
+// is a normal row, so each is its leaf columns there, as on a relational root;
+// only the contained part folds into JSON.
+system EmbeddedRootValues {
+  subdomain Shop {
+    context Sales has handlers {
+      enum Zone { Inner, Outer }
+      valueObject Geo { lat: decimal  lng: decimal }
+      valueObject Address { street: string  zone: Zone  geo: Geo? }
+      aggregate Parcel has crud {
+        code: string
+        origin: Address
+        via: Address?
+        contains stops: Stop[]
+        entity Stop { sku: string }
+        operation addStop(sku: string) { stops += Stop { sku: sku } }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary, shape: { Parcel: embedded } }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "value objects on an embedded root round-trip" against d {
+    let p = ShopApi.createParcel(code: "P1",
+      origin: { street: "Quai \"3\"", zone: Outer, geo: { lat: 1.5, lng: -2.25 } })
+    let read = ShopApi.getParcelById(id: p.id)
+    expect(read.origin.street).toBe("Quai \"3\"")
+    expect(read.origin.zone).toBe(Outer)
+    expect(read.origin.geo.lng).toBe(-2.25)
+    expect(read.via).toBeNull()
+
+    // A write of a part's JSON leaves the root's columns alone.
+    ShopApi.addStop(id: p.id, sku: "A")
+    let stopped = ShopApi.getParcelById(id: p.id)
+    expect(stopped.stops.length).toBe(1)
+    expect(stopped.origin.geo.lat).toBe(1.5)
+
+    // An update sets the optional one and clears the nested one.
+    ShopApi.updateParcel(id: p.id, code: "P1",
+      origin: { street: "Dock", zone: Inner },
+      via: { street: "Hub", zone: Outer, geo: { lat: 0, lng: 0 } })
+    let moved = ShopApi.getParcelById(id: p.id)
+    expect(moved.origin.geo).toBeNull()
+    expect(moved.via.street).toBe("Hub")
+    expect(moved.via.geo.lat).toBe(0)
+    expect(moved.stops.length).toBe(1)
+
+    expect(ShopApi.listParcels().length).toBe(1)
+    ShopApi.destroyParcel(id: p.id)
+    expect(ShopApi.getParcelById(id: p.id)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Parcel { plural: Parcels }
+  term Stop { plural: Stops }
+}

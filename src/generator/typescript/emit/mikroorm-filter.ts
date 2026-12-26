@@ -10,12 +10,18 @@ import { existsScopePredicates } from "../../../ir/enrich/read-scope.js";
 import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import { orderingCollatesByCodePoint } from "../../../ir/plan/sort-order.js";
-import type { AssociationIR, EnrichedAggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
+import type {
+  AssociationIR,
+  EnrichedAggregateIR,
+  EnrichedBoundedContextIR,
+  ExprIR,
+} from "../../../ir/types/loom-ir.js";
 import { orientComparison } from "../../../ir/util/comparison-operands.js";
 import {
   idColumnVsOperatingTenant,
   idColumnVsTenantColumn,
 } from "../../../ir/util/current-tenant.js";
+import { type ListMembership, listMembership } from "../../../ir/util/list-membership.js";
 import { isParamTerm } from "../../../ir/util/param-term.js";
 import { principalMembership, principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
@@ -26,10 +32,17 @@ import { MAKE_INTERVAL_ARG, temporalInterval } from "../../_expr/pg-interval.js"
 import { pgRoundHalfEven } from "../../_expr/pg-intrinsics.js";
 import { renderPrincipalMembership, renderPrincipalTest } from "../../_expr/principal-term.js";
 import { QueryEmissionRefusal, refuseOutOfVocabulary } from "../../_expr/target.js";
-import { spellMarkers } from "../../_imports/symbol.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
-import { columnTypeOf, filterOperand, isTextOperandColumn, mayBeNull } from "../filter-operand.js";
+import {
+  columnTypeOf,
+  filterListOperand,
+  filterOperand,
+  isTextOperandColumn,
+  mayBeNull,
+} from "../filter-operand.js";
+import { storedRowType } from "../marked-rows.js";
+import { spelledForCaller } from "../open-repository.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
 import {
@@ -39,6 +52,7 @@ import {
 } from "../repository-find-predicate.js";
 import { T } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
+import { WORK_USER } from "./mikroorm-work.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -376,6 +390,13 @@ function boundValue(value: ExprIR, rendered: string, column: ExprIR): string {
   return filterOperand(type, rendered, mayBeNull(value));
 }
 
+/** The list of a membership test, each value in the form the column takes. */
+function listValues(m: ListMembership, acc: string): string {
+  const list = filterValue(m.list, acc);
+  const type = columnTypeOf(m.value);
+  return type ? filterListOperand(type, list) : list;
+}
+
 function filterValue(e: ExprIR, acc: string): string {
   switch (e.kind) {
     case "ref":
@@ -544,6 +565,13 @@ function predicateEntry(
   // column this file emits.
   const membership = containsMembershipFragment(inner, acc, assocs);
   if (membership) return rawEntry(membership, "[]");
+  // `ids.contains(this.<col>)` — the column is one of a bound list.
+  const listed = listMembership(inner);
+  if (listed) {
+    const col = thisFieldColumn(listed.value);
+    if (col === null) throw new Error("mikroorm: unsupported list membership in find");
+    return `${col}: { $in: ${listValues(listed, acc)} }`;
+  }
   // A principal term (`currentUser.role == agent`) reads no column, so it
   // has no FilterQuery key: it is decided in JS against the principal and
   // enters the query as a constant raw condition, built inside the object
@@ -717,7 +745,7 @@ export function whereToMikroFilter(
   assocs: readonly AssociationIR[] = [],
   aggs: readonly EnrichedAggregateIR[] = [],
 ): string {
-  return spellMarkers(mikroFilterSymbols(e, acc, assocs, aggs));
+  return spelledForCaller(mikroFilterSymbols(e, acc, assocs, aggs));
 }
 
 // ---------------------------------------------------------------------------
@@ -797,13 +825,12 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
   const pred = rawPredicateSql(e.where, sub);
   if (pred === null) return null;
   terms.push(pred);
-  // The quantified aggregate's own read scope, over its own alias, reading the
-  // AMBIENT principal: the enclosing read may not have threaded one.
+  // The quantified aggregate's own read scope, over its own alias, for the user the
+  // enclosing read compares with.
   const own: ExistsSqlScope = {
     ...sc,
     outer: alias,
     rows,
-    acc: `${T.requireCurrentUser}()`,
     aggs: pool,
     assocs: inner.associations ?? [],
   };
@@ -935,6 +962,16 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
         const test = renderPrincipalMembership(held, sc.acc, (v) => filterValue(v, sc.acc));
         return test === null ? null : `\${${test} ? "1 = 1" : "1 = 0"}`;
       }
+      // `ids.contains(<row>.<col>)`: a placeholder per listed value, since a
+      // raw fragment binds values, not arrays; an empty list matches nothing.
+      const listed = listMembership(e);
+      if (listed) {
+        const col = rawColumnSql(listed.value, sc);
+        if (col === null) return null;
+        const list = listValues(listed, sc.acc);
+        sc.params.push(`...${list}`);
+        return `\${${list}.length === 0 ? "1 = 0" : "${col} in (" + ${list}.map(() => "?").join(", ") + ")"}`;
+      }
       // `this.<refColl>.contains(x)` inside a quantifier's predicate: the join
       // table correlated to the filtered row, `x` a value or a quantified
       // row's column.
@@ -1045,7 +1082,7 @@ function mikroWriteScopeFilter(
 ): string | null {
   const guard = rowScopeWriteGuard(agg, { split: true });
   if (!guard) return null;
-  return whereToMikroFilter(guard.predicate, AMBIENT_PRINCIPAL, agg.associations, aggs);
+  return whereToMikroFilter(guard.predicate, WORK_USER, agg.associations, aggs);
 }
 
 /** The `getById` body lines for a QUERYABLE-COLUMN shape (relational /
@@ -1054,21 +1091,19 @@ function mikroWriteScopeFilter(
 
 export function mikroGetByIdLines(
   agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
   idVar: string,
   rowClass: string,
-  /** The context's aggregates — resolves an `exists` in the write scope. */
-  aggs: readonly EnrichedAggregateIR[] = [],
 ): readonly string[] {
-  const writeFilter = mikroWriteScopeFilter(agg, aggs);
+  const writeFilter = mikroWriteScopeFilter(agg, ctx.aggregates);
   const guard = writeFilter
     ? [
-        `    const em = this.em.fork({ keepTransactionContext: true });`,
-        `    const inScope = await em.count(${rowClass}, { $and: [{ id: id as string }, ${writeFilter}] });`,
+        `    const inScope = await this.#query((em) => em.count(${rowClass}, { $and: [{ id: id as string }, ${writeFilter}] }));`,
         `    if (inScope === 0) ${tsNotFoundThrow(agg.name, "id")}`,
       ]
     : [];
   return [
-    `  async getById(id: ${idVar}): Promise<${agg.name}> {`,
+    `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
     ...guard,
     `    const found = await this.findById(id);`,
     `    if (!found) ${tsNotFoundThrow(agg.name, "id")}`,
@@ -1082,14 +1117,18 @@ export function mikroGetByIdLines(
  *  IN-APP over the loaded aggregate — the same place those shapes already
  *  evaluate their capability read filters. */
 
-export function mikroBlobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): readonly string[] {
+export function mikroBlobGetByIdLines(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+  idVar: string,
+): readonly string[] {
   const notFound = tsNotFoundThrow(agg.name, "id");
   // `deny write` → the in-app form is the constant `false`, so no row is ever
   // writable: answer not-found without loading (and without emitting the
   // `if (!(false))` a constant-condition lint would flag).
   if (writeScopeDeniesAll(agg)) {
     return [
-      `  async getById(id: ${idVar}): Promise<${agg.name}> {`,
+      `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
       `    // policy { deny write on ${agg.name} } — no row is in write scope.`,
       `    ${notFound}`,
       `  }`,
@@ -1098,10 +1137,10 @@ export function mikroBlobGetByIdLines(agg: EnrichedAggregateIR, idVar: string): 
   const pred = documentWriteScopeBody(agg, "found");
   const bind =
     pred && rowScopeWriteGuard(agg, { split: true })?.usesPrincipal
-      ? [`    const currentUser = requireCurrentUser();`]
+      ? [`    const currentUser = ${WORK_USER};`]
       : [];
   return [
-    `  async getById(id: ${idVar}): Promise<${agg.name}> {`,
+    `  async getById(id: ${idVar}): Promise<${storedRowType(agg, ctx)}> {`,
     ...bind,
     `    const found = await this.findById(id);`,
     `    if (!found) ${notFound}`,

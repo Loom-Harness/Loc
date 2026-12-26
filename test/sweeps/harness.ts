@@ -123,6 +123,10 @@ export function programsOf(projects: readonly Project[], count: number): Project
 /** Names per model.  A model's cost grows faster than its size. */
 const NAMES_PER_MODEL = 12;
 
+/** Models of `NAMES_PER_MODEL` names per TypeScript program.  Eight of the
+ *  largest take a program past 2 GB, the heap a sweep's worker gets. */
+const NAME_MODELS = 4;
+
 /** Every cell's verdict, in the order given. */
 export async function sweep(
   cells: readonly Cell[],
@@ -197,16 +201,26 @@ export function typeErrors(
     worlds.set(world, [...(worlds.get(world) ?? []), p]);
   }
   const checker = checkerFor(kind, projects);
+  /** The compiler itself throws on some programs (`Debug Failure`).  That is one
+   *  project's failure, so the program is split until it is found. */
+  const check = (some: readonly Project[]): void => {
+    try {
+      for (const e of checker.check(some)) {
+        add(e.id, `${e.file}:${e.line} TS${e.code} ${e.message}`);
+      }
+    } catch (e) {
+      checker.newWorld();
+      if (some.length === 1) add(some[0]!.id, `the compiler throws: ${(e as Error).message}`);
+      else for (const p of some) check([p]);
+      checker.newWorld();
+    }
+  };
   for (const p of projects) {
     for (const i of checker.undeclaredImports(p)) add(p.id, `undeclared package: ${i}`);
   }
   for (const world of worlds.values()) {
     checker.newWorld();
-    for (const program of programsOf(world, batch)) {
-      for (const e of checker.check(program)) {
-        add(e.id, `${e.file}:${e.line} TS${e.code} ${e.message}`);
-      }
-    }
+    for (const program of programsOf(world, batch)) check(program);
   }
   return out;
 }
@@ -260,7 +274,7 @@ async function sweepSlots(
     for (let i = 0; i < rest.length; i += NAMES_PER_MODEL)
       joint.push(group(slot, rest.slice(i, i + NAMES_PER_MODEL)));
   }
-  const first = await sweep([...alone, ...joint.map((s) => s.cell)], "node", BATCH / 5);
+  const first = await sweep([...alone, ...joint.map((s) => s.cell)], "node", NAME_MODELS);
   const verdicts = new Map(first.map((o) => [o.id, o]));
   const out: Outcome[] = alone.map((c) => verdicts.get(c.id)!);
   const retry: Cell[] = [];
@@ -283,7 +297,7 @@ async function sweepSlots(
       for (const o of await sweep(
         shrunk.map((g) => g.cell),
         "node",
-        BATCH / 5,
+        NAME_MODELS,
       ))
         verdicts.set(o.id, o);
     groups = shrunk;

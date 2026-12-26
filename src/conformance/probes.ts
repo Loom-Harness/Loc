@@ -41,6 +41,7 @@ import {
 import type { ProbeSubject } from "../ir/plan/probe-requirements.js";
 import { PROMISE_OF_RULE_KIND, type ProbeRuleKind, type PromiseId } from "../ir/plan/promises.js";
 import type { RowScopeVia } from "../ir/plan/route-scope.js";
+import { handWrittenRowFilters } from "../ir/plan/row-scope.js";
 import { tenantSourceOf } from "../ir/plan/tenant-source.js";
 import type {
   AggregateIR,
@@ -254,6 +255,7 @@ export const ENTRY_KIND_PROBES = {
   testReset: { none: "the harness contract's optional reset entry (H5), not a model rule" },
   testClock: { none: "the harness contract's optional test clock (H6), not a model rule" },
   testSettle: { none: "a test-suite hook (`settle`), not a model rule" },
+  testMember: { none: "a test-suite hook (`as { role: … }`), not a model rule" },
   testFailSend: { none: "a test-suite hook (`fail send`), not a model rule" },
   authMe: {
     none: "sign-in infrastructure outside the reference document; its 401 is the authn probes' on every api entry",
@@ -275,6 +277,7 @@ export const ENTRY_KIND_PROBES = {
   brokerConsumer: { none: "not reachable over HTTP; needs a broker drive (#6379)" },
   outboxRelay: { none: "not reachable over HTTP; needs settle and fault injection (#6379)" },
   inboxPurge: { none: "not reachable over HTTP; needs a test clock (#6379)" },
+  uploadCleanup: { none: "not reachable over HTTP; needs a test clock (#6379)" },
 } as const satisfies Record<EntryKind, Decision>;
 
 /** Entry kinds whose answer no probe reads for a masked value, because the
@@ -819,7 +822,7 @@ class Generator {
     if (!found) return [];
     return responseMaskedFields(found.agg, found.ctx.payloads ?? []).map((f) => ({
       name: f.name,
-      ...(f.maskUnless ? { pred: f.maskUnless } : {}),
+      pred: f.seenWhen,
     }));
   }
 
@@ -896,12 +899,8 @@ class Generator {
    *  an aggregate with no tenant (`reachSlot`). */
   private ownFilters(aggregate: string): ExprIR[] {
     const agg = this.findAggregate(aggregate)?.agg;
-    return (agg?.contextFilters ?? []).filter(
-      (_, i) =>
-        agg!.contextFilterOrigins[i] === undefined &&
-        i !== agg!.reachSlot &&
-        rowFieldsRead(agg!.contextFilters[i]!).size + userFieldsRead(agg!.contextFilters[i]!).size >
-          0,
+    return (agg ? handWrittenRowFilters(agg) : []).filter(
+      (f) => rowFieldsRead(f).size + userFieldsRead(f).size > 0,
     );
   }
 
@@ -1745,13 +1744,12 @@ class Generator {
       // A change-audited row's history shows its values as recorded, under the
       // gate of `read AuditEntry`: it masks nothing.
       const payloads = found.ctx.payloads ?? [];
-      const masked = (
+      const masked =
         point.kind === "history" && maskedHistoryFields(payloads, found.agg).length === 0
           ? []
-          : responseMaskedFields(found.agg, payloads)
-      ).filter((f) => f.maskUnless);
+          : responseMaskedFields(found.agg, payloads);
       for (const field of masked) {
-        const pred = field.maskUnless!;
+        const pred = field.seenWhen;
         const rule: ProbeRule = {
           kind: "mask",
           statement: `mask: ${point.aggregate}.${field.name} mask unless ${printGateExpr(pred)}`,

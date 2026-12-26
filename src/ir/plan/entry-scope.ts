@@ -45,6 +45,7 @@ const ENTRY_SCOPES = {
   testClock: "none",
   testSettle: "none",
   testFailSend: "none",
+  testMember: "none",
   authMe: "none",
   authLogin: "none",
   authCallback: "none",
@@ -57,12 +58,14 @@ const ENTRY_SCOPES = {
   workflowEventStart: "reaction",
   // A fold writes the row of the event's tenant and reads for nobody.
   projectionFold: "tenant",
-  // Their own rows are the platform's: timer claims, the inbox, the outbox.
+  // Their own rows are the platform's: timer claims, the inbox, the outbox,
+  // the uploads.
   // What a tick or a message starts is a reactor's entry.
   timer: "system",
   brokerConsumer: "system",
   outboxRelay: "system",
   inboxPurge: "system",
+  uploadCleanup: "system",
 } as const satisfies Record<EntryKind, EntryScope>;
 
 /** The kind of scope `entry` makes, or undefined when it opens no store. */

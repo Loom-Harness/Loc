@@ -9,6 +9,9 @@
 # structurally blind to: `tsc --noEmit` / `mix compile` / `gradle testClasses`
 # prove the test compiles, not that it round-trips through the DB.
 #
+# The node leg also runs `gated.ddd`: a generated test acts through the gated functions,
+# as the user it names (D-GATED-WRITES).
+#
 # Usage:   scripts/context-integration-e2e.sh <node|python|dotnet|java|elixir>
 # Env:     PG_HOST (default 127.0.0.1), PG_PORT (default 5432) — the Postgres the
 #          URL-driven backends read; the elixir leg uses config/test.exs
@@ -38,6 +41,23 @@ case "$BACKEND" in
   node)
     npm install
     TEST_DATABASE_URL="$libpq_url" npx vitest run test/ordering.integration.test.ts
+    # `gated.ddd`: the tests run as their own user, through the gated functions.  Its own
+    # database, because both projects migrate the one they are given.
+    GATED="$(mktemp -d)/proj"
+    node "$REPO_ROOT/bin/cli.js" generate system "$(dirname "$FIXTURE")/gated.ddd" -o "$GATED"
+    cd "$GATED/api"
+    npm install
+    npx tsc --noEmit -p .
+    DATABASE_URL="$libpq_url" node -e '
+      const { Client } = require("pg");
+      (async () => {
+        const c = new Client({ connectionString: process.env.DATABASE_URL });
+        await c.connect();
+        await c.query("DROP DATABASE IF EXISTS gated");
+        await c.query("CREATE DATABASE gated");
+        await c.end();
+      })();'
+    TEST_DATABASE_URL="${libpq_url%/app}/gated" npx vitest run test/till.integration.test.ts
     ;;
   python)
     uv sync

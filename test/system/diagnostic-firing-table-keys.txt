@@ -51,6 +51,7 @@ loom.callable-modifier-not-allowed-here
 loom.can-args
 loom.can-operation
 loom.can-receiver
+loom.can-write-scope
 loom.capability-host-invalid
 loom.capability-shadowed-by-macro
 loom.channel-retention-missing
@@ -291,6 +292,7 @@ loom.nullable-receiver
 loom.observe-body-effect
 loom.observe-body-statement
 loom.observe-event-log
+loom.observe-gate-unsatisfiable
 loom.observe-persisted-on-create
 loom.observe-persistence-unsupported
 loom.op-form-needs-route-id
@@ -372,6 +374,7 @@ loom.removed-backfill-equals
 loom.removed-binding-shape-scalar
 loom.removed-cross-tenant
 loom.removed-event-sourced
+loom.removed-extern-last
 loom.removed-implements
 loom.removed-layout
 loom.removed-macro-name
@@ -380,6 +383,7 @@ loom.removed-repository
 loom.removed-resource-kind
 loom.removed-resource-knob
 loom.removed-retrieval-where-colon
+loom.removed-scaffold
 loom.removed-string-permission
 loom.removed-string-role
 loom.removed-tenancy-by
@@ -454,12 +458,11 @@ loom.save-precondition-event-sourced
 loom.save-precondition-expr-invalid
 loom.save-precondition-token-ambiguous
 loom.save-precondition-unknown-error
-loom.scaffold-api-required
-loom.scaffold-api-unrouted
 loom.scaffold-name-taken
 loom.seed-abstract-aggregate
 loom.seed-dataset-name-collision
 loom.seed-eventsourced-no-create
+loom.seed-gate-unsatisfiable
 loom.seed-raw-document-shape
 loom.seed-raw-eventsourced
 loom.seed-tenant-owned-needs-raw

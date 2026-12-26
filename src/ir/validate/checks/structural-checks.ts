@@ -1,3 +1,4 @@
+import { loweredUniqueKey } from "../../types/lowered.js";
 import { forEachModelExpr } from "../../util/model-exprs.js";
 
 // -------------------------------------------------------------------------
@@ -9,8 +10,10 @@ import { forEachModelExpr } from "../../util/model-exprs.js";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { isStdlibError, STRUCTURAL_CONFLICT_ERRORS } from "../../../util/error-defaults.js";
 import { bodyTypeOf } from "../../../util/expr-body-type.js";
+import { snake } from "../../../util/naming.js";
 import { tableNameFor } from "../../../util/storage-names.js";
 import { buildCreateInput } from "../../enrich/wire-projection.js";
+import { SHARED_UNITS } from "../../plan/code-layout.js";
 import { formResultSitesOf } from "../../plan/form-result.js";
 import { awaitsNothing, foldedEventNames, writeAnswersNothing } from "../../plan/index.js";
 import type {
@@ -111,6 +114,16 @@ export function validateWorkspaceUniqueness(
   // in the file map.
   const ctxSeen = new Set<string>();
   for (const c of allContexts(loom)) {
+    // A context is one folder of the generated project, beside these.
+    const unit = SHARED_UNITS.find((u) => u === snake(c.name));
+    if (unit)
+      diags.push({
+        severity: "error",
+        code: "loom.reserved-context-name",
+        source: `context ${c.name}`,
+        origin: c.origin,
+        message: diagMessage("loom.reserved-context-name", { name: c.name, unit }),
+      });
     if (ctxSeen.has(c.name)) {
       diags.push({
         severity: "error",
@@ -232,8 +245,8 @@ export function validateUniqueColumns(loom: EnrichedLoomModel, diags: LoomDiagno
       // the declaring base reports those, so one declaration reports once.
       const inherited = ancestorUniqueKeySet(agg, ctx.aggregates);
       for (const uk of agg.uniqueKeys) {
-        if (inherited.has(uk.columns.join(","))) continue;
-        for (const col of uk.columns) {
+        if (inherited.has(loweredUniqueKey(uk).columns.join(","))) continue;
+        for (const col of loweredUniqueKey(uk).columns) {
           const field = byName.get(col);
           if (!field) continue; // unknown-field already reported at AST level
           const base = field.type.kind === "optional" ? field.type.inner : field.type;
@@ -275,7 +288,7 @@ export function validateUniqueTpcBase(loom: EnrichedLoomModel, diags: LoomDiagno
           origin: agg.origin,
           message: diagMessage("loom.unique-tpc-not-hierarchy-wide", {
             name: agg.name,
-            columns: uk.columns.join(", "),
+            columns: loweredUniqueKey(uk).columns.join(", "),
             concretes: concretes.map((c) => tableNameFor(c.name)).join(", "),
           }),
         });
@@ -318,7 +331,7 @@ export function validateUnmappedErrorStatuses(
 
 /** Guard the structural-conflict built-in names (M-T3.4a / expressible-builtins
  *  §"Reserved-name cleanup"). `UniquenessConflict` / `ConcurrencyConflict` /
- *  `Disallowed` / `ReferencedInUse` now carry framework meaning: their status
+ *  `Disallowed` / `Referenced` now carry framework meaning: their status
  *  flows through the `httpStatus` mapper and defaults to 409. A user-declared
  *  `error` of the same name would silently inherit that 409 default (and its
  *  `httpStatus` line would double as a structural-conflict override), so warn —

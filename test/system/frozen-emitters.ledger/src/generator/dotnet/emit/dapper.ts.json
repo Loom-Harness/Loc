@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "one word, tenant (#7204): the header, log fields, OpenAPI text and comments a frozen backend spells follow the shared names; nothing else in the emitted code changes",
-  "reviewUntil": "2027-01-22",
-  "hash": "93822c6fe217f511040a3e8c002961937b3bc8c705b037c938e4b9d63b726b9f"
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. Also #6133: the shared migration now creates leaf columns for a single value object on an embedded root, so Dapper maps it through its existing leaf-column path instead of one JSON column.",
+  "reviewUntil": "2027-01-23",
+  "hash": "40be664f81c5faabf47bcc99957ec08a404fb347f93c392ad401644e4778d8ee"
 }

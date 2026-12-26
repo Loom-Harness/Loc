@@ -104,8 +104,8 @@ describe("corpus: walker-give-up-shapes", () => {
         wrong.push(`${why}: no give-up carrying "${text}" in the emitted page`);
         continue;
       }
-      const found = GIVE_UP_RE.exec(line)?.[1];
-      if (found !== code) wrong.push(`${why}: expected ${code}, emitted ${found ?? "<no code>"}`);
+      const found = `loom.${GIVE_UP_RE.exec(line)?.[1]}`;
+      if (found !== code) wrong.push(`${why}: expected ${code}, emitted ${found}`);
     }
     expect(wrong).toEqual([]);
   }, 60_000);

@@ -160,7 +160,7 @@ export function buildDomainDiagram(sys: DeclaredSystemIR): string {
   }
 
   return lines(
-    `%% Loom domain diagram — generated from the IR, do not edit by hand.`,
+    `%% Domain diagram — generated from the IR, do not edit by hand.`,
     `%% System: ${sys.name}`,
     `classDiagram`,
     `  direction LR`,
@@ -270,7 +270,7 @@ export function buildWorkflowDiagram(sys: DeclaredSystemIR): string {
 
   if (workflows.length === 0) {
     return lines(
-      `%% Loom workflow diagram — generated from the IR, do not edit by hand.`,
+      `%% Workflow diagram — generated from the IR, do not edit by hand.`,
       `%% System: ${sys.name}`,
       `flowchart TD`,
       `  none["No workflows declared in this system."]`,
@@ -278,7 +278,7 @@ export function buildWorkflowDiagram(sys: DeclaredSystemIR): string {
   }
 
   return lines(
-    `%% Loom workflow diagram — generated from the IR, do not edit by hand.`,
+    `%% Workflow diagram — generated from the IR, do not edit by hand.`,
     `%% System: ${sys.name}`,
     `flowchart TD`,
     workflows.map(({ ctx, wf }, wi) => workflowSubgraph(ctx, wf, wi)),
@@ -475,7 +475,7 @@ export function buildErDiagram(sys: DeclaredSystemIR): string {
   }
 
   return lines(
-    `%% Loom ER diagram — generated from the IR, do not edit by hand.`,
+    `%% ER diagram — generated from the IR, do not edit by hand.`,
     `%% System: ${sys.name}`,
     `erDiagram`,
     entities,
@@ -496,7 +496,7 @@ export function buildSequenceDiagram(sys: DeclaredSystemIR): string {
   }
 
   const head = [
-    `%% Loom sequence diagram — generated from the IR, do not edit by hand.`,
+    `%% Sequence diagram — generated from the IR, do not edit by hand.`,
     `%% System: ${sys.name}`,
     `sequenceDiagram`,
   ];
@@ -675,7 +675,7 @@ const nid = (...parts: string[]): string =>
 
 export function buildDeploymentDiagram(sys: DeclaredSystemIR): string {
   const head = [
-    `%% Loom deployment diagram — generated from the IR, do not edit by hand.`,
+    `%% Deployment diagram — generated from the IR, do not edit by hand.`,
     `%% System: ${sys.name}`,
     `flowchart LR`,
   ];

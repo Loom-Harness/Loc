@@ -1,3 +1,4 @@
+// Holds D-TYPED-EXITS (docs/decisions/D-TYPED-EXITS.md).
 // The node kit's answer door (`kit/node/platform/wire`).  What must NOT compile
 // is stated with `@ts-expect-error`: `npm run test:typecheck` (project
 // `kit/node/tsconfig.json`) fails when one of those lines starts to compile.
@@ -10,6 +11,7 @@ import {
   answerEmpty,
   answerProblem,
   noValue,
+  release,
   type Snapshot,
   snapshot,
   type Wire,
@@ -98,7 +100,7 @@ describe("node kit: answer", () => {
 describe("node kit: answerBytes", () => {
   const bytes = new Uint8Array([9, 0, 255, 128, 9]).subarray(1, 4);
   const stored = (contentType: string) =>
-    reply((c) => answerBytes(c, { body: bytes, contentType }));
+    reply((c) => answerBytes(c, release({ body: bytes, contentType })));
 
   it("sends the bytes of a view, not of the buffer behind it, and lets nothing keep them", async () => {
     const res = await stored("image/png");
@@ -139,6 +141,16 @@ describe("node kit: answerBytes", () => {
     const res = await stored(contentType);
     expect(res.headers.get("content-type")).toBe("application/octet-stream");
     expect(res.headers.get("content-disposition")).toBe("attachment");
+  });
+
+  it("does not compile for an object the files store did not release", () => {
+    const rejected = (c: Context) => [
+      // @ts-expect-error an object read from the store, and no more
+      answerBytes(c, { body: bytes, contentType: "text/plain" }),
+      // @ts-expect-error a released object with other bytes spread over it
+      answerBytes(c, { ...release({ body: bytes, contentType: "text/plain" }), body: bytes }),
+    ];
+    expect(rejected).toBeTypeOf("function");
   });
 });
 

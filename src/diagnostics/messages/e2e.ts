@@ -85,6 +85,13 @@ export const messages = {
     `dropped by the backend and the block would run with its dev-stub value.`,
   "loom.e2e-advance-placement": (p: { test: unknown }) =>
     `test '${p.test}': 'advance' moves a running backend's clock: write it in a 'test e2e' against one.`,
+  "loom.e2e-principal-member": (p: { missing: unknown; aggregate: unknown }) =>
+    `\`as { role: … }\` gives the test's person an active '${p.aggregate}' row with that role, so the clause ` +
+    `also names the person and the tenant.  Add: ${p.missing}.`,
+  "loom.e2e-principal-member#field": (p: { field: unknown; aggregate: unknown }) =>
+    `\`as { role: … }\` gives the test's person an active '${p.aggregate}' row, and a test row has no value for ` +
+    `'${p.aggregate}.${p.field}', which is required and has no default.  Give '${p.field}' a default, or declare ` +
+    `the member in a \`seed default raw\` block and drop \`role\` from the clause.`,
   "loom.e2e-principal-ui": (p: { test: unknown }) =>
     `'test e2e' '${p.test}' drives a ui (Playwright) and declares an 'as { … }' principal — ` +
     `the browser session signs in once per suite, so a per-block principal is not ` +

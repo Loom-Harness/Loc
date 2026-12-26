@@ -1,10 +1,10 @@
-// A still-referenced DELETE answers `ReferencedInUse` (409 by default) on all
+// A still-referenced DELETE answers `Referenced` (409 by default) on all
 // five backends — including a model that declares no `unique (...)` key.
 //
 // A cross-aggregate `X id` field becomes a FK column with `ON DELETE RESTRICT`
 // (`src/system/migrations-builder.ts`), so hard-deleting a row another aggregate
 // still points at fails at the database with Postgres SQLSTATE 23503.  Every
-// backend is supposed to translate that into the resolved `ReferencedInUse`
+// backend is supposed to translate that into the resolved `Referenced`
 // status — and four do it unconditionally: hono maps 23503 on the delete route,
 // EF's `DbUpdateException` is caught in the .NET destroy action, python rescues
 // `IntegrityError`, elixir rescues `Ecto.ConstraintError` of type `:foreign_key`.
@@ -126,14 +126,14 @@ const EXPECTED: Record<
     port: 4105,
     exts: ["_controller.ex"],
     needles: [
-      "fk_error in Ecto.ConstraintError",
-      "fk_error.type == :foreign_key",
+      "error in Ecto.ConstraintError",
+      "error.type == :foreign_key",
       '"Project is still referenced and cannot be deleted."',
     ],
   },
 };
 
-describe("a still-referenced delete resolves to ReferencedInUse on all five backends", () => {
+describe("a still-referenced delete resolves to Referenced on all five backends", () => {
   for (const [name, spec] of Object.entries(EXPECTED)) {
     it(`${name} maps the FK-restrict violation without a unique key in the model`, async () => {
       const files = await generateSystemFiles(systemFor(spec.platform, spec.port));

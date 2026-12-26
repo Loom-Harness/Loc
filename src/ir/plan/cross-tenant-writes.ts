@@ -42,6 +42,8 @@ export interface CrossTenantWritePlan {
     WorkflowStmtIR,
     { readonly org: ExprIR; readonly rows: readonly string[] }
   >;
+  /** Every name the body binds to a row of any tenant. */
+  readonly rows: ReadonlySet<string>;
 }
 
 type Stance = { bypassAll?: boolean; bypassCaps?: readonly string[] } | undefined;
@@ -208,7 +210,8 @@ const STMT: {
     return [];
   },
   "for-each": (s, w, body) => {
-    bind(body, s.var, carries(w.ctx, s.iterable, w.rows));
+    // A tenant loop hands out ids, never a row another tenant owns.
+    bind(body, s.var, s.over === "rows" && carries(w.ctx, s.iterable, w.rows));
     return [];
   },
   "variant-match": (s, w, body) => {
@@ -262,6 +265,7 @@ export function crossTenantWrites(
 ): CrossTenantWritePlan {
   const outside: CrossTenantWrite[] = [];
   const guarded = new Map<WorkflowStmtIR, { org: ExprIR; rows: string[] }>();
+  const rows = new Set<string>();
   const visit = (s: WorkflowStmtIR, org: ExprIR | undefined, scope: Walk): void => {
     const body = nested(scope);
     const writes = (STMT[s.kind] as (x: WorkflowStmtIR, w: Walk, body: Walk) => CrossTenantWrite[])(
@@ -277,8 +281,20 @@ export function crossTenantWrites(
     if (org !== undefined && named.length > 0) guarded.set(s, { org, rows: named });
     const inner = s.kind === "with-tenant" ? s.org : org;
     walkWorkflowStmtChildren(s, { workflowStmt: (c) => visit(c, inner, body) });
+    for (const held of [scope, body]) for (const name of held.rows) rows.add(name);
   };
   const top: Walk = { ctx, rows: new Set(), outer: new Set() };
   for (const s of statements) visit(s, undefined, top);
-  return { outside, guarded };
+  return { outside, guarded, rows };
+}
+
+/** Whether `body` answers a row it read across tenants, or something off one. */
+export function answersAcrossTenants(
+  body: { readonly statements: readonly WorkflowStmtIR[]; readonly returnValue?: ExprIR },
+  ctx: CrossTenantCtx,
+): boolean {
+  return (
+    body.returnValue !== undefined &&
+    carries(ctx, body.returnValue, crossTenantWrites(body.statements, ctx).rows)
+  );
 }

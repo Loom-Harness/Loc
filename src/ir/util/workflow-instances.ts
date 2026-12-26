@@ -15,13 +15,19 @@ export function emitsInstanceRoutes(wf: WorkflowIR): boolean {
   return !!wf.correlationField;
 }
 
-/** The correlation field's wire row (`source: "id"`) on an observable
- *  workflow's `instanceWireShape` — its id targetName + value type drive the
- *  `/instances/{id}` path-param type on every backend. */
+/** The correlation field of an observable workflow as a wire row (`source: "id"`)
+ *  — its id targetName + value type drive the `/instances/{id}` path-param type on
+ *  every backend.  Read off the state: the instance's record may leave the key out. */
 export function workflowCorrWireField(wf: WorkflowIR): WireField {
-  const corr = (wf.instanceWireShape ?? []).find((f) => f.source === "id");
+  const corr = (wf.stateFields ?? []).find((f) => f.name === wf.correlationField);
   if (!corr) {
     throw new Error(`workflow-instances: '${wf.name}' has no id-shaped instance field`);
   }
-  return corr;
+  return {
+    name: corr.name,
+    type: corr.type,
+    optional: corr.optional,
+    source: "id",
+    access: "token",
+  };
 }

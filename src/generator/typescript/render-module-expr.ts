@@ -1,7 +1,8 @@
-import type { ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
+import type { BoundedContextIR, ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { ref } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";
-import { barrel } from "./layout.js";
+import { readOnlyRow } from "./gates-builder.js";
+import { barrel, resourceClientModule, resourceModule } from "./layout.js";
 import { renderTsExpr, renderTsType, type TsRenderContext } from "./render-expr.js";
 
 /** The module that declares a value object or an enum. */
@@ -28,10 +29,24 @@ export const MODULE_TYPES = domainTypesFrom(inBarrel);
 /** A reference to the namespace of a domain service of the hosted context. */
 const domainServiceRef = (service: string): string => ref(tsNamed(barrel("services"), service));
 
-/** `renderTsExpr` for a module whose imports are derived from use: every
- *  domain type and domain service the expression names is written as a symbol. */
+/** What `renderTsExpr` spells the names of other modules with, for a module
+ *  whose imports are derived from use: a domain type, a domain service and a
+ *  resource client are written as symbols. */
+export const MODULE_NAMES: Pick<TsRenderContext, "typeName" | "serviceName" | "clientHelper"> = {
+  ...MODULE_TYPES,
+  serviceName: domainServiceRef,
+  clientHelper: (helper, resource) =>
+    ref(
+      tsNamed(
+        resource === undefined ? resourceModule("api-clients") : resourceClientModule(resource),
+        helper,
+      ),
+    ),
+};
+
+/** `renderTsExpr` for such a module. */
 export function renderModuleExpr(e: ExprIR, ctx: TsRenderContext = { thisName: "this" }): string {
-  return renderTsExpr(e, { ...MODULE_TYPES, serviceName: domainServiceRef, ...ctx });
+  return renderTsExpr(e, { ...MODULE_NAMES, ...ctx });
 }
 
 /** `renderTsType` for such a module: a value object or an enum is a reference
@@ -40,4 +55,14 @@ export function renderModuleType(t: TypeIR, home: DomainTypeHome = inBarrel): st
   return renderTsType(t, (kind, name) =>
     kind === "entity" ? name : refType(tsNamed(home(name), name)),
   );
+}
+
+/** `renderModuleType` for a body, which holds an aggregate read-only and imports no
+ *  class of one. */
+export function renderBodyType(t: TypeIR, ctx: BoundedContextIR): string {
+  return renderTsType(t, (kind, name) => {
+    if (kind !== "entity") return refType(tsNamed(inBarrel(name), name));
+    const agg = ctx.aggregates.find((a) => a.name === name);
+    return agg ? readOnlyRow(agg, ctx) : name;
+  });
 }

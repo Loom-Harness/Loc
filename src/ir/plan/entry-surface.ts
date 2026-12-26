@@ -60,6 +60,7 @@ import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.j
 import { realtimeEventTypes } from "../util/channels.js";
 import { commandedOperation, type HandlerAction, handlerAction } from "../util/handler-action.js";
 import { lifecycleGates, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
+import { declaringContext } from "../util/projection-source.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
@@ -88,7 +89,6 @@ import {
   projectionLadder,
   routedGates,
 } from "./gate-ladder.js";
-import { declaringContext } from "./gathered-read.js";
 import type { EntryMasks, MaskPoint } from "./mask-points.js";
 import { announcedReadModels } from "./read-model-notices.js";
 import { contextOperations } from "./repo-polymorphic.js";
@@ -104,6 +104,8 @@ import {
 } from "./route-scope.js";
 import { usesTestClock } from "./test-clock.js";
 import { usesSendFaults, usesSettle } from "./test-delivery.js";
+import { servesSeatMember } from "./test-members.js";
+import { recordsUploads } from "./upload-records.js";
 import { sentHandlers } from "./workflow-route-status.js";
 
 /** Which surface an entry belongs to.
@@ -336,6 +338,15 @@ export const ENTRY_KINDS = {
     writes: "none",
     reads: "none",
   },
+  testMember: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+    reads: "none",
+  },
   testClock: {
     role: "infrastructure",
     via: "http",
@@ -502,6 +513,15 @@ export const ENTRY_KINDS = {
     reads: "none",
   },
   inboxPurge: {
+    role: "internal",
+    via: "boot",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+    reads: "none",
+  },
+  uploadCleanup: {
     role: "internal",
     via: "boot",
     rows: "none",
@@ -760,6 +780,9 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   }
   if (live && usesSendFaults(sys)) {
     http("testFailSend", "post", RUNTIME_ROUTES.testFailSend, { principal: "anonymous" });
+  }
+  if (live && signIn && servesSeatMember(sys, d.contextNames)) {
+    http("testMember", "post", RUNTIME_ROUTES.testMember, { principal: "anonymous" });
   }
 
   if (signIn) {
@@ -1073,6 +1096,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   }
   if (plan.hasOutbox) internal("outboxRelay", { via: "boot" }, {}, "none");
   if (deployableNeedsInbox(contexts, plan)) internal("inboxPurge", { via: "boot" }, {}, "none");
+  if (recordsUploads(d, sys)) internal("uploadCleanup", { via: "boot" }, {}, "none");
 
   return { deployable: d.name, entries };
 }

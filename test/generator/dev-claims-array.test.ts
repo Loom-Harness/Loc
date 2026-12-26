@@ -68,10 +68,10 @@ describe("dev-stub claim mapper carries a declared string[] claim", () => {
   it("python reads the array claim, still reads the string claim, and skips the int", async () => {
     const src = stubSource(await filesFor("python"), /app\/main\.py$/);
     expect(src).toContain('claims.get("permissions")');
-    expect(src).toContain("isinstance(_e, str) for _e in _v");
-    expect(src).toContain('overrides["permissions"] = list(_v)');
+    expect(src).toContain("isinstance(item, str) for item in claim");
+    expect(src).toContain('overrides["permissions"] = list(claim)');
     // Unbroken: the string claim keeps its own str-guarded arm.
-    expect(src).toContain('elif isinstance((_v := claims.get("id")), str):');
+    expect(src).toContain('elif isinstance((claim := claims.get("id")), str):');
     // Narrowness: `seat: int` is not a carryable shape, so no arm exists.
     expect(src).not.toContain('claims.get("seat")');
   });

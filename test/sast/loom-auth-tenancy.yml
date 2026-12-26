@@ -61,7 +61,7 @@ rules:
       every ORM SELECT, aggregates included; the one way a read leaves it is the
       `ignoring` execution option (an `ignoring` clause) naming `tenantOwned`, `tenancy` or `*`.
     paths:
-      include: ["**/query_projections_routes.py"]
+      include: ["**/query_projection_routes.py"]
     pattern-regex: '\.select_from\(\w+Row\)(?:(?!\n\s*\n)[\s\S]){0,400}?\bignoring=frozenset\(\{[^}]*"(?:\*|tenantOwned|tenancy)"'
     metadata: { family: forbidden, leak: A1 }
 
@@ -90,7 +90,7 @@ rules:
       `:all`, `:tenant_owned` or `:tenancy`.
     paths:
       include: ["**/query_projections/*.ex"]
-    pattern-regex: '\b(?:count|sum|avg|min|max)\((?:(?!\n\s*\n)[\s\S]){0,400}?\bRepo\.(?:one|all)\([^\n]*skip_filters: (?::all\b|\[[^\]]*:(?:tenant_owned|tenancy)\b)'
+    pattern-regex: '\b(?:count|sum|avg|min|max)\((?:(?!\n\s*\n)[\s\S]){0,400}?\bRepo(?:Records)?\.(?:one|all)\([^\n]*skip_filters: (?::all\b|\[[^\]]*:(?:tenant_owned|tenancy)\b)'
     metadata: { family: forbidden, leak: A1 }
 
   # ------------------------------------------------------------------- auth --

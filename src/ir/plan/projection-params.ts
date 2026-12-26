@@ -22,13 +22,14 @@
 //
 // How a backend spells the check (a zod schema, a pydantic annotation, a typed
 // action parameter, an explicit Elixir checker) stays idiomatic; WHICH check
-// applies does not.  `test/system/projection-params-census.test.ts` holds every
-// backend's query-projection emitter to reading its parameters through
-// `projectionQueryParams`.
+// applies does not.  `params` is not on the `ProjectionIR` that code outside
+// `src/ir/` holds (`types/lowered.ts`), so an emitter that reads the declared
+// list does not compile: `projectionQueryParams` is what it can ask.
 // ---------------------------------------------------------------------------
 
 import { integerWire } from "../enrich/codec.js";
 import type { BoundedContextIR, ProjectionIR, TypeIR } from "../types/loom-ir.js";
+import { loweredProjection } from "../types/lowered.js";
 import { wireTypeInfo } from "../types/wire-types.js";
 import { enumPool } from "../util/reachable-types.js";
 
@@ -126,7 +127,7 @@ export function projectionQueryParams(
   p: ProjectionIR,
   ctx: BoundedContextIR,
 ): readonly ProjectionQueryParam[] {
-  return p.params.map((param) => ({
+  return loweredProjection(p).params.map((param) => ({
     name: param.name,
     type: param.type,
     required: !wireTypeInfo(param.type, "request").isNullable,

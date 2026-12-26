@@ -40,7 +40,7 @@ import { sqlRestrictionIdent } from "../sql-ident.js";
 const N = DOMAIN_NAMES.java;
 
 /** The local holding the token field's writer value. */
-const EXPECTED_LOCAL = "__expected";
+const EXPECTED_LOCAL = "__expectedVersion";
 
 /** The Java value a field's writer value binds as: an enum is stored as its
  *  constant name (its codec's wire spelling when a constant had to be mangled)
@@ -100,9 +100,7 @@ function args(g: SavePreconditionSql | null): string {
 
 /** True when the repository's writes take the version the client named: some
  *  precondition compares a `token` field against the stored row. */
-export function takesExpectedVersion(
-  agg: Pick<AggregateIR, "fields" | "savePreconditions">,
-): boolean {
+export function takesExpectedVersion(agg: AggregateIR): boolean {
   return savePreconditionTokenField(agg) !== undefined;
 }
 
@@ -110,7 +108,7 @@ export function takesExpectedVersion(
  *  statement, one counts the rows a probe matches. */
 export function guardHelperLines(): string[] {
   return [
-    `    private int _guardRun(String sql, Object... args) {`,
+    `    private int _runGuard(String sql, Object... args) {`,
     `        var q = em.createNativeQuery(sql).setFlushMode(jakarta.persistence.FlushModeType.COMMIT);`,
     `        for (int i = 0; i < args.length; i++) q.setParameter(i + 1, args[i]);`,
     `        return q.executeUpdate();`,
@@ -157,7 +155,7 @@ export function guardMethodLines(agg: AggregateIR, write: SaveWrite, ctx: JpaGua
           `        var ${EXPECTED_LOCAL} = expectedVersion != null ? expectedVersion : aggregate.${N.prop(token.name)}();`,
         ]
       : []),
-    `        if (_guardRun(${statement(`UPDATE ${qualified} SET id = id ${where}`, guard)}, ${args(guard)}) > 0) return;`,
+    `        if (_runGuard(${statement(`UPDATE ${qualified} SET id = id ${where}`, guard)}, ${args(guard)}) > 0) return;`,
     `        if (!_guardHolds(${JSON.stringify(`SELECT count(*) FROM ${qualified} ${where}`)}, __id)) return;`,
     ...steps,
     `    }`,

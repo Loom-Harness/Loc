@@ -1,5 +1,5 @@
 // The undo table: every way a body, a store or a serializer applies a rule, taken
-// out again, and who refuses the result.
+// out again, and who refuses the result (D-GATED-WRITES).
 //
 //   tsc        the generated types: a store takes only what a gated function returned
 //   generator  the import table (`restricted-imports.ts`), as a module is written
@@ -9,9 +9,8 @@
 // red, and one that starts to is written down.  A row nobody refuses is a finding:
 // it says so with a reason.
 //
-// The gate rows run over bodies converted to the gated functions.  Where the
-// generator still writes a gate inline, this file converts the body itself, and
-// gives the repository the row types it takes once a body can hold nothing else.
+// A body holds its repository as `HandedOrderRepository`, which takes and answers
+// marked rows alone.
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { assertAllowedImports } from "../../src/generator/typescript/restricted-imports.js";
@@ -131,90 +130,6 @@ const FOLD_STORE = "d/host/projections.store.ts";
 const inBody = (act: string) => `export async function dispatch${act}Order(`;
 /** Where the reader of every row and the reader of one page open the store. */
 const OPENS_SHIPMENTS = /openShipments\(db, principalScope\(.*?\)\)\)/g;
-/** An inline guard's whole line. */
-const GUARD = /\n *if \(!\(.*throw new ForbiddenError\(.*/;
-
-/** `Sales`' bodies on the gated functions, as a converted generator writes them. */
-function converted(files: ReadonlyMap<string, string>): Files {
-  const on = (act: string, edits: readonly Omit<Edit, "file" | "after">[]): Edit[] =>
-    edits.map((e) => ({ file: DISPATCH, after: inBody(act), ...e }));
-  // The entry makes the caller and hands it over; a body may not make one.
-  const acting = {
-    from: "(db: ",
-    to: "(acting: PrincipalScope<User>, nobody: AnonymousScope, db: ",
-  };
-  const act = (name: string, call: string) => ({
-    from: new RegExp(`order\\.${name}\\(.*\\);\\n *await orders\\.save\\(order\\);`),
-    to: `await orders.save(await ${call});`,
-  });
-  return edit(files, [
-    {
-      file: DISPATCH,
-      from: 'import { Order } from "./order";',
-      to:
-        'import type { AnonymousScope, PrincipalScope } from "../platform/store";\n' +
-        'import type { User } from "../platform/auth/user-types";\n' +
-        "import { destroyOrder, mayDestroyOrder, mayShipOrder, newOrder, reopenOrder, settleOrder, shipOrder } " +
-        'from "./order.gates";',
-    },
-    ...on("Create", [
-      acting,
-      { from: GUARD, to: "" },
-      { from: "Order.create({", to: "await newOrder(acting, tx, {" },
-      { from: "orders.save(order)", to: "orders.insert(order)" },
-    ]),
-    ...on("Ship", [
-      acting,
-      { from: GUARD, to: "\n    await mayShipOrder(acting, tx);" },
-      act("ship", "shipOrder(acting, tx, order, cmd.carrier)"),
-    ]),
-    ...on("Reopen", [
-      acting,
-      { from: GUARD, to: "" },
-      act("reopen", "reopenOrder(acting, tx, order)"),
-    ]),
-    ...on("Settle", [
-      acting,
-      { from: GUARD, to: "" },
-      act("settle", "settleOrder(nobody, tx, order)"),
-    ]),
-    ...on("Destroy", [
-      acting,
-      { from: GUARD, to: "\n    await mayDestroyOrder(acting, tx);" },
-      {
-        from: "orders.delete(order.id, order.rowVersion)",
-        to: "orders.remove(await destroyOrder(acting, tx, order), order.rowVersion)",
-      },
-    ]),
-    // The writes that take a marked row, beside the ones they replace.
-    {
-      file: REPOSITORY,
-      from: "\n  async delete(",
-      to:
-        "\n  async insert(row: NewOrder): Promise<void> {\n    await this.save(row as never);\n  }\n" +
-        "\n  async remove(row: RemovedOrder, expectedVersion?: number): Promise<void> {\n" +
-        "    await this.delete(row.id, expectedVersion);\n  }\n\n  async delete(",
-    },
-    {
-      file: REPOSITORY,
-      from: 'import { Order } from "./order";',
-      to: 'import { Order } from "./order";\nimport type { NewOrder, RemovedOrder } from "./order.gates";',
-    },
-  ]);
-}
-
-/** The repository once a body holds nothing but marked rows. */
-const CLOSED_REPOSITORY = `import type * as Ids from "./ids";
-import type { ChangedOrder, LoadedOrder, NewOrder, RemovedOrder } from "./order.gates";
-export declare class OrderRepository {
-  constructor(db: unknown, events: unknown);
-  findById(id: Ids.OrderId): Promise<LoadedOrder | null>;
-  getById(id: Ids.OrderId): Promise<LoadedOrder>;
-  save(row: ChangedOrder, expectedVersion?: number): Promise<void>;
-  insert(row: NewOrder): Promise<void>;
-  remove(row: RemovedOrder, expectedVersion?: number): Promise<void>;
-}
-`;
 
 // ── who refuses ─────────────────────────────────────────────────────────────
 
@@ -240,36 +155,21 @@ function censusOf(app: App, files: ReadonlyMap<string, string>): string[] {
   ];
 }
 
-/** The serializer then takes the marked row too. */
-const closed = (files: ReadonlyMap<string, string>): Files =>
-  new Map(files)
-    .set(REPOSITORY, CLOSED_REPOSITORY)
-    .set(
-      WIRE,
-      files
-        .get(WIRE)!
-        .replace(
-          'import type { Order } from "./order";',
-          'import type { LoadedOrder as Order } from "./order.gates";',
-        ),
-    );
-
 /** Who refuses `undone`, and what each says. */
 function refusers(
   app: App,
   undone: ReadonlyMap<string, string>,
 ): Partial<Record<Refuser, readonly string[]>> {
   const changed = [...undone].filter(([p, t]) => app.files.get(p) !== t).map(([p]) => p);
-  const types = app.variant === "node" ? closed : (f: ReadonlyMap<string, string>) => f;
   // A caller of a changed signature is refused where it calls.
   // The project's packages are absent, so only what is NEW beside the sound app counts.
   const checked = [...new Set([...changed, DISPATCH, FOLDS, ROUTES])].filter(
     (p) => p !== REPOSITORY,
   );
   const key = checked.join();
-  if (!app.soundTo.has(key)) app.soundTo.set(key, errorsIn(types(app.files), checked));
+  if (!app.soundTo.has(key)) app.soundTo.set(key, errorsIn(app.files, checked));
   const sound = new Set(app.soundTo.get(key));
-  const tsc = errorsIn(types(undone), checked).filter((c) => !sound.has(c));
+  const tsc = errorsIn(undone, checked).filter((c) => !sound.has(c));
   const generator = changed.flatMap((p) => {
     try {
       assertAllowedImports(p.slice("d/".length), undone.get(p)!);
@@ -319,6 +219,13 @@ const imports = (line: string): Edit => ({
   from: "import type * as Ids",
   to: `${line}\nimport type * as Ids`,
 });
+/** A body's call of `fn`, with its version check, and the save of what it returned. */
+const actOf = (fn: string): RegExp =>
+  new RegExp(
+    `const changedOrder = await ${fn}\\(work, order[\\s\\S]*?\\n {4}\\}\\);\\n *await orders\\.save\\(changedOrder\\);`,
+  );
+const DESTROYED = /await destroyOrder\(work, order[\s\S]*?\n {6}\}\)/;
+const REMOVED = /remove\(await destroyOrder\(work, order[\s\S]*?\n {6}\}\)/;
 /** The guard a gated function opens with. */
 const OWN_GUARD = /\n *if \(!\(.*throw new ForbiddenError\(.*/;
 
@@ -328,7 +235,7 @@ const ROWS: readonly Row[] = [
     undo: "create: the class's factory, saved",
     on: "node",
     edits: [
-      body("Create", "await newOrder(acting, tx, {", "Order.create({"),
+      body("Create", "await newOrder(work, {", "Order.create({"),
       {
         file: DISPATCH,
         from: "import type * as Ids",
@@ -342,11 +249,7 @@ const ROWS: readonly Row[] = [
     undo: "operation: called on the row",
     on: "node",
     edits: [
-      body(
-        "Ship",
-        "await orders.save(await shipOrder(acting, tx, order, cmd.carrier));",
-        "order.ship(cmd.carrier);\n    await orders.save(order);",
-      ),
+      body("Ship", actOf("shipOrder"), "order.ship(cmd.carrier);\n    await orders.save(order);"),
     ],
     refusedBy: ["tsc", "census"],
   },
@@ -361,7 +264,7 @@ const ROWS: readonly Row[] = [
       },
       body(
         "Reopen",
-        "await orders.save(await reopenOrder(acting, tx, order));",
+        actOf("reopenOrder"),
         "(order as unknown as Order).reopen();\n    await orders.save(order as never);",
       ),
     ],
@@ -370,7 +273,7 @@ const ROWS: readonly Row[] = [
   {
     undo: "operation: only the early check, the loaded row saved",
     on: "node",
-    edits: [body("Ship", "await shipOrder(acting, tx, order, cmd.carrier)", "order")],
+    edits: [body("Ship", actOf("shipOrder"), "await orders.save(order);")],
     refusedBy: ["tsc", "census"],
   },
   {
@@ -379,8 +282,8 @@ const ROWS: readonly Row[] = [
     edits: [
       body(
         "Settle",
-        "await orders.save(await settleOrder(nobody, tx, order));",
-        "settleOrder(nobody, tx, order);\n    await orders.save(order);",
+        actOf("settleOrder"),
+        "settleOrder(work, order);\n    await orders.save(order);",
       ),
     ],
     refusedBy: ["tsc", "census"],
@@ -388,38 +291,47 @@ const ROWS: readonly Row[] = [
   {
     undo: "operation: left out, with its save",
     on: "node",
-    edits: [body("Reopen", "await orders.save(await reopenOrder(acting, tx, order));", "")],
+    edits: [body("Reopen", actOf("reopenOrder"), "")],
     refusedBy: ["census"],
   },
   {
     undo: "destroy: the loaded row removed",
     on: "node",
-    edits: [body("Destroy", "await destroyOrder(acting, tx, order)", "order")],
+    edits: [body("Destroy", DESTROYED, "order")],
     refusedBy: ["tsc", "census"],
   },
   {
     undo: "destroy: deleted by id",
     on: "node",
-    edits: [body("Destroy", "remove(await destroyOrder(acting, tx, order)", "delete(order.id")],
+    edits: [body("Destroy", REMOVED, "delete(order.id")],
     refusedBy: ["tsc", "census"],
   },
   {
-    undo: "the caller left out",
+    undo: "the work left out",
     on: "node",
-    edits: [body("Ship", "shipOrder(acting, tx, ", "shipOrder(")],
+    edits: [body("Ship", "shipOrder(work, order", "shipOrder(order")],
     refusedBy: ["tsc"],
   },
   {
-    undo: "a caller who is nobody",
-    on: "node",
-    edits: [body("Reopen", "reopenOrder(acting,", "reopenOrder(nobody,")],
-    refusedBy: ["tsc"],
-  },
-  {
-    undo: "a request's body calls itself a reaction, whose creates run no gate",
+    undo: "the work of a caller who is nobody",
     on: "node",
     edits: [
-      body("Create", "newOrder(acting,", 'newOrder(reactionScope(currentUser, null, "x"),'),
+      body("Reopen", "reopenOrder(work,", "reopenOrder(nobody,"),
+      body("Reopen", "(db: ", "(nobody: HandedWork<AnonymousScope>, db: "),
+      imports('import type { AnonymousScope } from "../platform/store";'),
+      imports('import type { HandedWork } from "../platform/work";'),
+    ],
+    refusedBy: ["tsc"],
+  },
+  {
+    undo: "a request's body calls itself a reaction",
+    on: "node",
+    edits: [
+      body(
+        "Create",
+        "newOrder(work,",
+        'newOrder({ caller: reactionScope({} as never, null, "x") } as never,',
+      ),
       imports('import { reactionScope } from "../platform/store";'),
     ],
     refusedBy: ["generator"],
@@ -447,7 +359,7 @@ const ROWS: readonly Row[] = [
       gates(
         "function reopenOrder",
         "writable(order).reopen();",
-        'writable(order).reopen();\n    if (!(caller.user.role === "lead" && order.open === false)) throw new ForbiddenError("Forbidden: currentUser.role == \\"lead\\" && open == false");',
+        'writable(order).reopen();\n    if (!(work.caller.user.role === "lead" && order.open === false)) throw new ForbiddenError("Forbidden: currentUser.role == \\"lead\\" && open == false");',
       ),
     ],
     refusedBy: ["census"],
@@ -515,7 +427,14 @@ const ROWS: readonly Row[] = [
   {
     undo: "a by-id load without the row scope",
     on: "node",
-    edits: [{ file: REPOSITORY, after: "async findById(", from: ", orderScope()", to: "" }],
+    edits: [
+      {
+        file: REPOSITORY,
+        after: "async findById(",
+        from: ", orderScope({ by: this.work.caller })",
+        to: "",
+      },
+    ],
     refusedBy: ["census"],
   },
   {
@@ -680,8 +599,7 @@ beforeAll(async () => {
     const source = SOURCE.replace("__PLATFORM__", platform);
     const written = await generateSystemFiles(source);
     const model = await buildLoomModel(source);
-    const done = written.get(DISPATCH)?.includes('from "./order.gates"') === true;
-    const files = variant === "node" && !done ? converted(written) : new Map(written);
+    const files = new Map(written);
     APPS.set(variant, { variant, files, model: emittedModel(model), soundTo: new Map() });
   }
 }, 60_000);
@@ -712,12 +630,10 @@ describe("the undo table", () => {
       expect(() => assertAllowedImports(p.slice("d/".length), app.files.get(p)!), p).not.toThrow();
   });
 
-  it("the converted bodies compile against marked rows alone", () => {
+  it("the bodies compile", () => {
     const app = APPS.get("node")!;
     // What is left is about packages the check runs without.
-    const about = errorsIn(closed(app.files), [DISPATCH]).filter(
-      (c) => !/TS(?:2307|7006|2591)/.test(c),
-    );
+    const about = errorsIn(app.files, [DISPATCH]).filter((c) => !/TS(?:2307|7006|2591)/.test(c));
     expect(about).toEqual([]);
   });
 

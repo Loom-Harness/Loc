@@ -1,6 +1,6 @@
 // The still-referenced delete at the request door has one answer:
 // `referencedDeleteAnswer` (`src/ir/plan/referenced-delete.ts`), the
-// `ReferencedInUse` refusal a delete through a command handler's
+// `Referenced` refusal a delete through a command handler's
 // `Repo.remove(o)` answers.  A door that spells the refusal itself drifts from
 // the plan (a delete left to the app-wide arm answers the dangling-reference
 // 422 where the plan says 409), so this census holds, over the reference
@@ -61,7 +61,9 @@ describe("referenced-delete census", () => {
   });
 
   it("every handler body the node emitter renders answers a still-referenced delete", () => {
-    const src = code("src/platform/hono/shared/explicit-handlers-builder.ts");
+    const src = ["dispatch.ts", "route.ts", "route-body.ts"]
+      .map((f) => code(`src/platform/hono/shared/explicit-handlers/${f}`))
+      .join("\n");
     // Each `renderWorkflowStmtChunks(h.statements, <target>, …)` call: the
     // target is written in place, or read off the local declared nearest above.
     const calls = [

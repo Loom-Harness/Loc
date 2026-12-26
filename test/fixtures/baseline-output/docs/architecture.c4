@@ -1,4 +1,4 @@
-// Loom architecture model (LikeC4) — generated from the IR, do not edit by hand.
+// Architecture model (LikeC4) — generated from the IR, do not edit by hand.
 // System: Acme
 
 specification {
@@ -10,7 +10,7 @@ specification {
 
 model {
   Acme = system 'Acme' {
-    description 'Loom-generated system'
+    description 'Generated system'
     api = container 'api' {
       technology 'dotnet'
       Products = component 'Products'

@@ -42,6 +42,7 @@ import {
   servedOperations,
 } from "../../../ir/util/api-surface.js";
 import { emitsRestCreate as sharedEmitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
+import { commandAudited } from "../../../ir/util/command-audited.js";
 import { deriveAggregateOperations } from "../../../ir/util/derived-operations.js";
 import { isMergePatchUpdate, mergePatchFields } from "../../../ir/util/merge-patch.js";
 import { createBodyStatements, isPermissionQueryOp } from "../../../ir/util/op-gates.js";
@@ -265,6 +266,7 @@ export function emitVanillaApiControllers(
           agg,
           ctx.repositories.find((r) => r.aggregateName === agg.name),
           apiStatusContext(ctx),
+          ctx.payloads,
         );
     // A slot an explicit `route` claims is served by that route's controller
     // alone (D-EXPLICIT-ROUTE-WINS) — the controller action stays, the router
@@ -895,8 +897,8 @@ ${cuBind}${canCuBind}${gated}
   // insert/delete (parity with the Hono/Python/.NET/Java lifecycle audit).
   // create → before:null / after=wire(created), recorded AFTER the insert;
   // destroy → before=wire(loaded) / after:null, recorded BEFORE the delete.
-  const auditCreate = (agg.creates ?? []).some((c) => c.audited);
-  const auditDestroy = (agg.destroys ?? []).some((d) => d.audited);
+  const auditCreate = (agg.creates ?? []).some((c) => commandAudited(c));
+  const auditDestroy = (agg.destroys ?? []).some((d) => commandAudited(d));
   const createMeta = createAuditMeta(agg);
   const destroyMeta = destroyAuditMeta(agg);
 
@@ -994,15 +996,15 @@ ${createCuBind}    case ${ctxModule}.create_${aggSnake}(params${createActor}) do
   // `Ecto.ConstraintError` (type `:foreign_key`).  Left unhandled that is a
   // 500 against the 409 the OpenAPI declares, and against what every other
   // backend serves.  So rescue the ConstraintError and serve the resolved
-  // `ReferencedInUse` status (409 by
-  // default, or the `httpStatus ReferencedInUse -> <Code>` override).  A non-FK
+  // `Referenced` status (409 by
+  // default, or the `httpStatus Referenced -> <Code>` override).  A non-FK
   // constraint can't fire on a delete, so any other type reraises (keeps its
   // 500).  Mirrors the Hono 23503 → 409 arm.
   const referencedInUseStatus = exStatus("referenced-in-use", ctx.structuralErrorStatuses);
   const fkRestrictRescue = `
   rescue
-    fk_error in Ecto.ConstraintError ->
-      if fk_error.type == :foreign_key do
+    __error in Ecto.ConstraintError ->
+      if __error.type == :foreign_key do
         ProblemDetails.problem_response(
           conn,
           ${referencedInUseStatus},
@@ -1011,7 +1013,7 @@ ${createCuBind}    case ${ctxModule}.create_${aggSnake}(params${createActor}) do
           ${exCode("referenced-in-use")}
         )
       else
-        reraise(fk_error, __STACKTRACE__)
+        reraise(__error, __STACKTRACE__)
       end`;
   // The CRUD `delete` action is emitted only when the aggregate exposes a REST
   // delete surface (a reachable `destroy` op).  Without it the action, its

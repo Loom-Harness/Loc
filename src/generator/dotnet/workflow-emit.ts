@@ -64,6 +64,7 @@ import { anyRouteReadsIfMatch } from "../../ir/enrich/version-check.js";
 import { valueObjectParams } from "../../ir/plan/value-object-params.js";
 import { sendsIn } from "../../ir/plan/workflow-sends.js";
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
+import { commandAudited } from "../../ir/util/command-audited.js";
 import { errorStatuses } from "../../ir/util/openapi-errors.js";
 import { collectReachableTypes } from "../../ir/util/reachable-types.js";
 import { mapExprChildren, workflowEmits } from "../../ir/util/walk.js";
@@ -91,6 +92,7 @@ import {
   type WorkflowStmtTarget,
 } from "../_workflow/stmt-target.js";
 import { dotnetResourceAdapterFor, resourceClassName } from "./adapters/resource-clients.js";
+import { reservedLocal } from "./cs-names.js";
 import {
   csIdValueClrType,
   csSchemaRequiredAttr,
@@ -114,7 +116,7 @@ import {
   entryUnionName,
   renderEntryUnionFile,
 } from "./entry-result-emit.js";
-import { csFindMethodName } from "./find-method-name.js";
+import { csFindMethodName, csQueryMethodStem } from "./find-method-name.js";
 import { ROLE_ROOT } from "./layout.js";
 import { csFilterBypassArg, csReadOwnParams } from "./local-names.js";
 import type { CsRenderContext } from "./render-expr.js";
@@ -610,9 +612,11 @@ function injectUnitOfWork(
   ctorAssigns: string[],
   ns: string,
 ): void {
-  fields.push(`    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork _uow;`);
-  ctorParamPairs.push(`global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork uow`);
-  ctorAssigns.push("_uow = uow");
+  fields.push(
+    `    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork _unitOfWork;`,
+  );
+  ctorParamPairs.push(`global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork unitOfWork`);
+  ctorAssigns.push("_unitOfWork = unitOfWork");
 }
 
 /** A reaction's body lines (8-space indent) wrapped in
@@ -626,7 +630,7 @@ function reactionTransaction(
 ): string[] {
   const levelArg = level ? `${CS.IsolationLevel}.${csIsolationLevel(level)}, ` : "";
   return [
-    `        await _uow.RunInTransactionAsync(${levelArg}async () =>`,
+    `        await _unitOfWork.RunInTransactionAsync(${levelArg}async () =>`,
     "        {",
     ...inner.map((l) => (l === "" ? l : `    ${l}`)),
     "        }, cancellationToken);",
@@ -789,7 +793,7 @@ function renderEventReactorHandler(
   // see the tab-in note below), so declaration and drain sit at the same
   // method level and the buffer may lead the statements.  `renderHandler`'s
   // twin must NOT do this; see the note there.
-  if (usage.hasEmit) stmtLines.push("        var _workflowEvents = new List<IDomainEvent>();");
+  if (usage.hasEmit) stmtLines.push("        var __newEvents = new List<IDomainEvent>();");
   // A reactor has no request principal: it runs as the SYSTEM principal
   // (ruling D1), carrying the dispatching request's tenant and recording its
   // user as `CausedBy`.  Bound only when the body — or an operation it calls,
@@ -907,7 +911,7 @@ function renderEventReactorHandler(
   if (persisted && eventSourced) {
     // Append the workflow's own (folded) emitted events to its stream,
     // gap-free, then SaveChanges.  Every emit in an event-sourced workflow has
-    // an applier (the A1 discipline), so all `_workflowEvents` are own-events;
+    // an applier (the A1 discipline), so all `__newEvents` are own-events;
     // they are also re-published below for choreography.
     if (usage.hasEmit) {
       const recordCls = esEventRecordClass(wf, ownerOf);
@@ -916,7 +920,7 @@ function renderEventReactorHandler(
       stmtLines.push(
         `        var __version = await _eventStore.MaxVersionAsync("${st}", __sid, cancellationToken);`,
       );
-      stmtLines.push("        foreach (var __ev in _workflowEvents)");
+      stmtLines.push("        foreach (var __ev in __newEvents)");
       stmtLines.push("        {");
       stmtLines.push("            __version++;");
       stmtLines.push(`            _eventStore.Append(new ${recordCls}`);
@@ -942,7 +946,7 @@ function renderEventReactorHandler(
   // inbox inside that transaction.  The emit buffer stays outside both, so its
   // events dispatch after the commit.
   {
-    const bufferDecl = "        var _workflowEvents = new List<IDomainEvent>();";
+    const bufferDecl = "        var __newEvents = new List<IDomainEvent>();";
     let inner = stmtLines.filter((l) => l !== bufferDecl);
     if (claims) {
       inner = [
@@ -961,7 +965,7 @@ function renderEventReactorHandler(
   let body = stmtLines.join("\n") + "\n";
   if (usage.hasEmit) {
     body +=
-      `        foreach (var ev in _workflowEvents)\n` +
+      `        foreach (var ev in __newEvents)\n` +
       `            await _events.DispatchAsync(ev, cancellationToken);\n`;
   }
   // CS1998 (async method without await) is fatal under /warnaserror.  Saves,
@@ -1061,7 +1065,7 @@ function renderCsEsBranch(
     return renderExprWithEventParam(e, paramName, resourceClasses, "state");
   };
   const lines: string[] = [];
-  if (usage.hasEmit) lines.push("        var _workflowEvents = new List<IDomainEvent>();");
+  if (usage.hasEmit) lines.push("        var __newEvents = new List<IDomainEvent>();");
   const stmtChunks = renderWorkflowStmtChunks(
     resolved.statements,
     csWorkflowStmtTarget(
@@ -1100,7 +1104,7 @@ function renderCsEsBranch(
     const stateCls = workflowStateClass(wf);
     lines.push(
       `        var __version = await _eventStore.MaxVersionAsync("${st}", __sid, cancellationToken);`,
-      "        foreach (var __ev in _workflowEvents)",
+      "        foreach (var __ev in __newEvents)",
       "        {",
       "            __version++;",
       `            _eventStore.Append(new ${recordCls}`,
@@ -1114,7 +1118,7 @@ function renderCsEsBranch(
       "            });",
       "        }",
       "        await _eventStore.SaveChangesAsync(cancellationToken);",
-      "        foreach (var ev in _workflowEvents)",
+      "        foreach (var ev in __newEvents)",
       "            await _events.DispatchAsync(ev, cancellationToken);",
     );
   }
@@ -1531,9 +1535,11 @@ function renderHandler(
     // `global::`-anchor: a deployable named `api` makes `ns === "Api"`, and a
     // bare `Api.Domain...` inside `Api.Application.Workflows` would mis-resolve
     // the leading `Api` (CS0234).
-    fields.push(`    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork _uow;`);
-    ctorParamPairs.push(`global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork uow`);
-    ctorAssigns.push("_uow = uow");
+    fields.push(
+      `    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork _unitOfWork;`,
+    );
+    ctorParamPairs.push(`global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork unitOfWork`);
+    ctorAssigns.push("_unitOfWork = unitOfWork");
   }
   if (usesUser) {
     fields.push("    private readonly ICurrentUserAccessor _currentUser;");
@@ -1619,12 +1625,12 @@ function renderHandler(
 
   // Statement rendering.
   const stmtLines: string[] = [];
-  // `_workflowEvents` is declared by the BODY ASSEMBLY below, not here.  A
+  // `__newEvents` is declared by the BODY ASSEMBLY below, not here.  A
   // `transactional` workflow wraps `stmtLines` in `try { … }`, while the drain
-  // (`foreach (var ev in _workflowEvents)`) runs AFTER the try/catch so it
+  // (`foreach (var ev in __newEvents)`) runs AFTER the try/catch so it
   // dispatches only on commit.  Declaring the buffer among the statements
   // therefore scoped it to the `try`, and the drain could not see it — CS0103
-  // ("The name '_workflowEvents' does not exist in the current context") on
+  // ("The name '__newEvents' does not exist in the current context") on
   // every `transactional` workflow whose body emits an event.  The
   // non-transactional path could not reach it: there `stmtLines` and the drain
   // are already at the same method level.
@@ -1738,9 +1744,9 @@ function renderHandler(
     // A durable workflow emit is owed with the workflow's writes: its outbox
     // row commits with `tx`, and only the remaining events dispatch after.
     durableCapture: () => [
-      "        var __afterCommit = new List<IDomainEvent>(await tx.CaptureDurableAsync(_events, _workflowEvents, cancellationToken));",
-      "        _workflowEvents.Clear();",
-      "        _workflowEvents.AddRange(__afterCommit);",
+      "        var __afterCommit = new List<IDomainEvent>(await tx.CaptureDurableAsync(_events, __newEvents, cancellationToken));",
+      "        __newEvents.Clear();",
+      "        __newEvents.AddRange(__afterCommit);",
     ],
     // The result is read where the body's locals are in scope — inside the
     // `try` of a transactional workflow, so it is the value the commit made
@@ -1795,7 +1801,7 @@ function renderHandler(
     ],
     entryErrorAnswer: () => (errTest ? [`        if (${errTest}) return workflowResult;`] : []),
     emitDispatch: () => [
-      "        foreach (var ev in _workflowEvents)",
+      "        foreach (var ev in __newEvents)",
       "            await _events.DispatchAsync(ev, cancellationToken);",
     ],
   };
@@ -1817,12 +1823,12 @@ function renderHandler(
   // the drain (after the try/catch, so it dispatches only on commit) can see
   // it.  Emitted for both paths, keeping the non-transactional output
   // byte-identical to where the declaration used to lead `stmtLines`.
-  if (usage.hasEmit) body += "        var _workflowEvents = new List<IDomainEvent>();\n";
+  if (usage.hasEmit) body += "        var __newEvents = new List<IDomainEvent>();\n";
   if (result) body += `        ${resultCs} workflowResult = default!;\n`;
   if (inTx) {
     const beginCall = effectiveIsolation
-      ? `_uow.BeginTransactionAsync(${CS.IsolationLevel}.${csIsolationLevel(effectiveIsolation)}, cancellationToken)`
-      : `_uow.BeginTransactionAsync(cancellationToken)`;
+      ? `_unitOfWork.BeginTransactionAsync(${CS.IsolationLevel}.${csIsolationLevel(effectiveIsolation)}, cancellationToken)`
+      : `_unitOfWork.BeginTransactionAsync(cancellationToken)`;
     // Aggregate events raised by the body's saves buffer in this scope and
     // dispatch only after CommitAsync (banking-eval B-04); a rollback
     // disposes the scope unflushed.  See `DomainEventDeferral` (common.ts).
@@ -1986,7 +1992,7 @@ export function csWorkflowStmtTarget(
   // namer per rendered body hands out a distinct name to every wrap — see
   // `MaskNamer` in dto-mapping.ts.
   const maskNames = maskNamer();
-  // The `Run<Name>Async` method's own `bypass` / `cancellationToken` names —
+  // The `<Query>Async` method's own `bypass` / `cancellationToken` names —
   // each yields to a same-named retrieval param, so a call passing them by
   // name must spell the yielded name.
   const runOwnParams = (retrievalName: string) =>
@@ -2010,9 +2016,9 @@ export function csWorkflowStmtTarget(
       "(null, 1)",
       `${runOwnParams(retrievalName).ct}: cancellationToken`,
     ].join(", ");
-    const hits = `__${name}Hits`;
+    const hits = reservedLocal("matches", name);
     return [
-      `${indent}var ${hits} = await ${fieldName}.Run${DOMAIN_NAMES.csharp.type(retrievalName)}Async(${callArgs});`,
+      `${indent}var ${hits} = await ${fieldName}.${csQueryMethodStem(ctx, retrievalName)}Async(${callArgs});`,
       `${indent}var ${name} = ${hits}.Count > 0 ? ${hits}[0] : null;`,
     ];
   };
@@ -2037,7 +2043,7 @@ export function csWorkflowStmtTarget(
       const args = st.fields
         .map((f) => `${DOMAIN_NAMES.csharp.prop(f.name)}: ${renderArg(f.value)}`)
         .join(", ");
-      return [`${indent}_workflowEvents.Add(new ${st.eventName}(${args}));`];
+      return [`${indent}__newEvents.Add(new ${st.eventName}(${args}));`];
     },
     factoryLet: (st, indent) => {
       // The Create(...) factory's parameters are emitted in camelCase
@@ -2153,7 +2159,7 @@ export function csWorkflowStmtTarget(
       // so the row's scope / parent ids are already set; `_audit.Stage` adds it
       // to the scoped AppDbContext, flushed by the aggregate's SaveAsync.
       const agg = ctx.aggregates.find((a) => a.name === st.aggName);
-      if (audit && op?.audited && agg) {
+      if (audit && commandAudited(op) && agg) {
         const n = auditSeq++;
         const before = `__wfAuditBefore${n}`;
         const after = `__wfAuditAfter${n}`;
@@ -2259,7 +2265,7 @@ export function csWorkflowStmtTarget(
     },
     repoRun: (st, indent) => {
       // `Repo.run(<Retrieval>(args), page?)` → the generated
-      // `Run<Name>Async(args, page?, cancellationToken)` repository method.
+      // `<Query>Async(args, page?, cancellationToken)` repository method.
       const fieldName = `_${st.repoName.charAt(0).toLowerCase() + st.repoName.slice(1)}`;
       const args = st.retrievalArgs.map(renderArg);
       if (st.page) {
@@ -2278,7 +2284,7 @@ export function csWorkflowStmtTarget(
       // positional token would bind to `page`.  Named, it skips the defaults.
       const callArgs = [...args, ...bypassArgs, `${own.ct}: cancellationToken`].join(", ");
       return [
-        `${indent}var ${st.name} = await ${fieldName}.Run${DOMAIN_NAMES.csharp.type(st.retrievalName)}Async(${callArgs});`,
+        `${indent}var ${st.name} = await ${fieldName}.${csQueryMethodStem(ctx, st.retrievalName)}Async(${callArgs});`,
       ];
     },
     saveBefore: (entries, indent) =>
@@ -2460,8 +2466,8 @@ export function csWorkflowStmtTarget(
         } else {
           out.push(
             ...section(
-              `case ${carrier} __${arm.binding}Carrier:`,
-              `var ${arm.binding} = __${arm.binding}Carrier.Value;`,
+              `case ${carrier} ${reservedLocal("carrier", arm.binding)}:`,
+              `var ${arm.binding} = ${reservedLocal("carrier", arm.binding)}.Value;`,
               armLines[i]!,
               arm.savesInArm,
               ends,
@@ -2675,13 +2681,13 @@ function renderController(
         : "";
     const send =
       result && er && result.type.kind === "union"
-        ? `        var result = await _mediator.Send(cmd);\n` +
+        ? `        var result = await _mediator.Send(__command);\n` +
           entryControllerAnswer(er, result.type, ctx, ns, "result", "        ").join("\n") +
           "\n"
         : result
-          ? `        var result = await _mediator.Send(cmd);\n` +
+          ? `        var result = await _mediator.Send(__command);\n` +
             `        return Ok(result${result.type.kind === "id" ? ".Value" : ""});\n`
-          : `        await _mediator.Send(cmd);\n` + `        return NoContent();\n`;
+          : `        await _mediator.Send(__command);\n` + `        return NoContent();\n`;
     blocks.push(
       `    [HttpPost("${snake(wf.name)}")]\n` +
         success +
@@ -2689,7 +2695,7 @@ function renderController(
         `    public async Task<IActionResult> ${DOMAIN_NAMES.csharp.type(camelId(opWorkflow(wf.name)))}([FromBody] ${DOMAIN_NAMES.csharp.type(wf.name)}Request request)\n` +
         `    {\n` +
         (wireValidator ? `        new ${wireValidator}().ValidateAndThrow(request);\n` : "") +
-        `        var cmd = new ${DOMAIN_NAMES.csharp.type(wf.name)}Command(\n            ${cmdArgs});\n` +
+        `        var __command = new ${DOMAIN_NAMES.csharp.type(wf.name)}Command(\n            ${cmdArgs});\n` +
         clearIfMatch +
         send +
         `    }\n`,
@@ -2865,8 +2871,8 @@ function renderInstancesController(
         listBody =
           `        await using var conn = await _db.OpenConnectionAsync();\n` +
           `        var __rows = (await conn${CS.Dapper}.QueryAsync<${rec}>(new CommandDefinition("SELECT ${cols} FROM ${table} WHERE stream_type = @st ORDER BY stream_id, version", new { st = "${st}" }))).ToList();\n` +
-          `        var rows = __rows.GroupBy(e => e.StreamId).Select(g => ${stateCls}._FromEvents(new ${corrId}(${csIdFromString("g.Key", corrClr)}), g.Select(${stateCls}.RowToEvent).ToList()));\n` +
-          `        return Ok(rows.Select(x => new ${SCHEMA_NAMES.instanceResponse(wf.name)}(${proj("x")})));\n`;
+          `        var states = __rows.GroupBy(row => row.StreamId).Select(stream => ${stateCls}._FromEvents(new ${corrId}(${csIdFromString("stream.Key", corrClr)}), stream.Select(${stateCls}.RowToEvent).ToList()));\n` +
+          `        return Ok(states.Select(x => new ${SCHEMA_NAMES.instanceResponse(wf.name)}(${proj("x")})));\n`;
         byIdBody =
           `        var __sid = id.ToString();\n` +
           `        await using var conn = await _db.OpenConnectionAsync();\n` +
@@ -2881,8 +2887,8 @@ function renderInstancesController(
         const eventSet = esEventDbSet(wf, ownerOf);
         listBody =
           `        var __rows = await _db.${eventSet}${CS.EfCore}.AsNoTracking().Where(e => e.StreamType == "${st}").OrderBy(e => e.StreamId).ThenBy(e => e.Version).ToListAsync();\n` +
-          `        var rows = __rows.GroupBy(e => e.StreamId).Select(g => ${stateCls}._FromEvents(new ${corrId}(${csIdFromString("g.Key", corrClr)}), g.Select(${stateCls}.RowToEvent).ToList()));\n` +
-          `        return Ok(rows.Select(x => new ${SCHEMA_NAMES.instanceResponse(wf.name)}(${proj("x")})));\n`;
+          `        var states = __rows.GroupBy(row => row.StreamId).Select(stream => ${stateCls}._FromEvents(new ${corrId}(${csIdFromString("stream.Key", corrClr)}), stream.Select(${stateCls}.RowToEvent).ToList()));\n` +
+          `        return Ok(states.Select(x => new ${SCHEMA_NAMES.instanceResponse(wf.name)}(${proj("x")})));\n`;
         byIdBody =
           `        var __sid = id.ToString();\n` +
           `        var __rows = await _db.${eventSet}${CS.EfCore}.AsNoTracking().Where(e => e.StreamType == "${st}" && e.StreamId == __sid).OrderBy(e => e.Version).ToListAsync();\n` +
@@ -2942,7 +2948,7 @@ function renderInstancesController(
       body
         .replace(/\b_db\b/g, "db")
         .replace(miss, "return null;")
-        .replace(/return Ok\((rows\.Select\(.*\))\);\n$/, "return $1.ToList();\n")
+        .replace(/return Ok\(((?:rows|states)\.Select\(.*\))\);\n$/, "return $1.ToList();\n")
         .replace(/return Ok\((new .*)\);\n$/, "return $1;\n");
     readerBlocks.push(
       `    public static async Task<IReadOnlyList<${SCHEMA_NAMES.instanceResponse(wf.name)}>> ${instancesReadMethod(wf)}(${dbParam} db)\n` +

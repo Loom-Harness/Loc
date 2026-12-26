@@ -154,7 +154,8 @@ function calleeZod(t: TypeIR, optional: boolean): string {
   while (base.kind === "array" || base.kind === "optional") {
     base = base.kind === "array" ? base.element : base.inner;
   }
-  const zod = zodForResponse(t, optional);
+  // This module reads with plain zod, which has no `.openapi`.
+  const zod = zodForResponse(t, optional).replace(/\.openapi\(\{ format: "[\w-]+" \}\)/g, "");
   return base.kind === "primitive" && base.name === "datetime"
     ? zod.replace("z.string()", "z.coerce.date()")
     : zod;
@@ -251,14 +252,18 @@ export function emitApiClientModule(
   // Plain fields, not constructor parameter properties: the generated project
   // compiles under `erasableSyntaxOnly` so it runs under Node type-stripping.
   out.push(...effectKeyScope());
-  out.push(`export class RemoteCallError extends Error {`);
+  out.push(`export class RemoteCallError extends ${T.UpstreamFailed} {`);
   out.push(`  readonly resource: string;`);
   out.push(`  readonly operationId: string;`);
   out.push(`  readonly status: number;`);
   out.push(`  /** The api-call step that failed, as a run's failure names it. */`);
   out.push(`  readonly step: string;`);
   out.push(`  constructor(resource: string, operationId: string, status: number, step: string) {`);
-  out.push("    super(`in-system call ${resource}.${operationId} failed with status ${status}`);");
+  out.push(`    super(resource, operationId, status);`);
+  out.push(
+    "    this.message = `in-system call ${resource}.${operationId} failed with status ${status}`;",
+  );
+  out.push(`    this.name = "RemoteCallError";`);
   out.push(`    this.resource = resource;`);
   out.push(`    this.operationId = operationId;`);
   out.push(`    this.status = status;`);
@@ -282,7 +287,7 @@ export function emitApiClientModule(
     out.push(
       // The fallback serves a caller run outside compose: the callee's declared
       // port is the one compose publishes on the host.
-      `export const ${b.resource.name}BaseUrl = process.env.${envVar} ?? "http://localhost:${b.server.port}";`,
+      `export const ${b.resource.name}BaseUrl = process.env.${envVar} || "http://localhost:${b.server.port}";`,
     );
     out.push(``);
 
@@ -377,7 +382,9 @@ export function emitApiClientModule(
       const keyed = idempotentMethod(op.method);
       const step = JSON.stringify(apiCallStepName(b.resource.name, op.id));
       out.push(keyed ? `  const key = nextEffectKey(${step});` : `  nextEffectKey(${step});`);
-      out.push(`  const res = await remoteFetch(url, {`);
+      out.push(
+        `  const res = await ${T.upstreamCall}(${JSON.stringify(b.resource.name)}, ${JSON.stringify(op.id)}, () => remoteFetch(url, {`,
+      );
       out.push(`    method: ${JSON.stringify(op.method.toUpperCase())},`);
       if (bodyParams.length > 0) {
         const payload = wholeShapeBody
@@ -393,7 +400,7 @@ export function emitApiClientModule(
           `    headers: { ${[forward ? "...callerCredentialHeaders()" : "", keyed ? "...keyHeader(key)" : ""].filter(Boolean).join(", ")} },`,
         );
       }
-      out.push(`  });`);
+      out.push(`  }));`);
       if (absentAgg) {
         // The absent variant is a VALUE, not a failure: `match o { Order x =>
         // …, else => … }` narrows on presence.  Every OTHER non-2xx is still a
@@ -401,7 +408,10 @@ export function emitApiClientModule(
         out.push(`  if (res.status === 404) return null;`);
       }
       out.push(
-        `  if (!res.ok) throw new RemoteCallError(${JSON.stringify(b.resource.name)}, ${JSON.stringify(op.id)}, res.status, ${step});`,
+        `  if (!res.ok) {`,
+        `    ${T.requestLog}().error({ event: "port_call_failed", port: ${JSON.stringify(b.resource.name)}, op: ${JSON.stringify(op.id)}, error: \`status \${res.status}\` });`,
+        `    throw new RemoteCallError(${JSON.stringify(b.resource.name)}, ${JSON.stringify(op.id)}, res.status, ${step});`,
+        `  }`,
       );
       if (parseSchema) {
         // Parse at the boundary: the callee's wire shape is a contract, and a

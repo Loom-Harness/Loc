@@ -112,14 +112,14 @@ describe("workflow create(…): T — every backend answers 200 with the value",
   const cases: Record<Backend, (text: string) => void> = {
     node: (t) => {
       expect(t).toContain(
-        `200: { description: "OK", content: { "application/json": { schema: z.string() } } },`,
+        `200: { description: "OK", content: { "application/json": { schema: z.string().openapi({ format: "uuid" }) } } },`,
       );
       expect(t).toContain("workflowResult = account;");
-      expect(t).toContain("return c.json(workflowResult, 200);");
+      expect(t).toContain("return answer(c, workflowResult as string, 200);");
       // transactional: the value is read INSIDE the tx callback.
       expect(t).toMatch(/workflowResult = sourceNow\.balance;\n\s+\}\);/);
       // the result-less sibling keeps its 204.
-      expect(t).toContain("return c.body(null, 204);");
+      expect(t).toContain("return answerEmpty(c, 204);");
     },
     dotnet: (t) => {
       expect(t).toContain(": ICommand<AccountId>;");

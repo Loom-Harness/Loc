@@ -41,11 +41,11 @@ import {
 } from "../_expr/target.js";
 import { ref as importRef } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
-import { tsBackingSlot, tsRepoHandle } from "../_symbols/plan.js";
+import { tsBackingSlot, tsBinding, tsRepoHandle } from "../_symbols/plan.js";
 import { type LiveTypeTarget, renderTypeWith } from "../_type/target.js";
 import { renderChangesCall } from "./emit/snapshot.js";
 import { obsModule, repositoryModule } from "./layout.js";
-import { openRepository } from "./open-repository.js";
+import { openOnWork, openRepository } from "./open-repository.js";
 import { T, TT } from "./ts-symbols.js";
 
 // ---------------------------------------------------------------------------
@@ -80,6 +80,8 @@ export interface TsRenderContext {
    *  that already holds one — a read through the outer pool would wait on the
    *  transaction's own connection. */
   existsHandle?: string;
+  /** The `work` it reads on instead, in code that is handed one. */
+  existsWork?: string;
   /** Read-repo handle expressions to PREPEND to a `domain-service` call's
    *  arguments (domain-services.md rev. 4 — the `reading` tier).  A
    *  `reading` service operation takes one read-repo parameter per repository
@@ -117,6 +119,9 @@ export interface TsRenderContext {
   /** The read-repo handles a bare sibling call takes ahead of its arguments, as
    *  `readRepoArgs` answers for a call through a service's name. */
   freeCallPorts?: (name: string) => string[];
+  /** The variable the body holds a repository in, where it binds the
+   *  repository's own handle (`tsRepoHandle`) itself. */
+  repoHandle?: (repoName: string) => string;
   /** Text a `this` field READ renders as, where the receiver holds a stored
    *  column rather than the domain value (a projection fold's read-model row,
    *  whose money and decimal columns are strings). */
@@ -132,21 +137,66 @@ export interface TsRenderContext {
    *  module whose imports are derived spells it as a symbol (`domainTypeRef`);
    *  unset, the bare name the file imports by hand. */
   typeName?: (type: string) => string;
+  /** The test that the caller may write the row a permission query asks about, or
+   *  undefined where every row it reads is one it may write.  Set in the bodies
+   *  that hold repositories, which are asynchronous. */
+  mayWrite?: (row: { aggName: string; row?: string }) => string | undefined;
+  /** Text a resource client's helper renders as, `resource` absent for a typed
+   *  call of another deployable's api (one client module holds them all). */
+  clientHelper?: (helper: string, resource: string | undefined) => string;
+  /** The aggregates whose rows the code holds read-only (`ReadOnlyRow`).  A list of
+   *  such a row is copied where it is read as a value: whoever takes it is typed for a
+   *  list of its own, and would otherwise share the row's. */
+  readOnlyRows?: ReadonlySet<string>;
+  /** `thisName` is such a row. */
+  readOnlyThis?: boolean;
 }
+
+/** The aggregates of a context, for {@link TsRenderContext.readOnlyRows}. */
+export const rowsOf = (ctx: {
+  readonly aggregates: readonly { readonly name: string }[];
+}): ReadonlySet<string> => new Set(ctx.aggregates.map((a) => a.name));
+
+/** Whether `e` reads a list off a row held read-only. */
+function readsHeldList(e: ExprIR, ctx: TsRenderContext): boolean {
+  if (e.kind === "member")
+    return (
+      e.memberType.kind === "array" &&
+      e.receiverType.kind === "entity" &&
+      ctx.readOnlyRows?.has(e.receiverType.name) === true
+    );
+  return (
+    e.kind === "ref" &&
+    ctx.readOnlyThis === true &&
+    (e.refKind === "this-prop" || e.refKind === "this-derived") &&
+    e.type?.kind === "array"
+  );
+}
+const copied = (text: string, e: ExprIR, ctx: TsRenderContext): string =>
+  readsHeldList(e, ctx) ? `[...${text}]` : text;
+/** The receiver of a read or a collection operation: nothing takes the list there. */
+const uncopied = (text: string, receiver: ExprIR, ctx: TsRenderContext): string =>
+  readsHeldList(receiver, ctx) ? text.slice("[...".length, -1) : text;
 
 const typeName = (ctx: TsRenderContext, type: string): string => ctx.typeName?.(type) ?? type;
 
 const DEFAULT: TsRenderContext = { thisName: "this" };
 
 const TS_TARGET: LiveExprTarget<TsRenderContext> = {
+  // `can o.op()`: the operation's gates, then the write scope its load applies.
+  intercept: (e, ctx) => {
+    const probe = e.kind === "paren" && e.can ? ctx.mayWrite?.(e.can) : undefined;
+    return e.kind === "paren" && probe ? `(${renderTsExpr(e.inner, ctx)} && ${probe})` : undefined;
+  },
   // TS double-quoted string literals don't interpolate — JSON's escaping
   // (`"`, `\`, control chars) is already correct TS syntax (_expr/target.ts).
   escapeStringLiteral: (value) => JSON.stringify(value),
   literal: renderLiteral,
   id: (ctx) => (ctx.thisName === "this" ? "this._id" : `${ctx.thisName}.id`),
-  ref: renderRef,
-  member: renderMember,
-  methodCall: renderMethodCall,
+  ref: (e, ctx) => copied(renderRef(e, ctx), e, ctx),
+  member: (recv, e, ctx) => copied(renderMember(uncopied(recv, e.receiver, ctx), e), e, ctx),
+  methodCall: (recv, args, e, ctx) =>
+    renderMethodCall(uncopied(recv, e.receiver, ctx), args, e, ctx),
   call: renderCall,
   domainServiceCall(args, serviceRef) {
     // `Pricing.quote(cart, customer)` — the generated TS service module is an
@@ -259,11 +309,18 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   // domain-expression position consumes one today; emit a TS array literal
   // so unexpected uses still compile.
   list: (elements) => `[${elements.join(", ")}]`,
-  // An in-app `exists`: the gate's handler holds `db` + `events` (the router's
-  // transactional signature), so the quantified aggregate's repository is
-  // constructed in place, as a workflow does.
-  existsRead: (e, args, ctx) =>
-    `((await ${openRepository(importRef(tsNamed(`${repositoryModule(e.aggregate)}`, `${e.aggregate}Repository`)), ctx.existsHandle ?? "db", "events")}.${e.read.find}(${args.join(", ")})) !== null)`,
+  // An in-app `exists` opens the quantified aggregate's repository in place: on the
+  // `work` of a gated function, or on the `db` + `events` a handler holds.
+  existsRead: (e, args, ctx) => {
+    const repository = importRef(
+      tsNamed(repositoryModule(e.aggregate), `${e.aggregate}Repository`),
+    );
+    const opened =
+      ctx.existsWork === undefined
+        ? openRepository(repository, ctx.existsHandle ?? "db", "events")
+        : openOnWork(repository, ctx.existsWork);
+    return `((await ${opened}.${e.read.find}(${args.join(", ")})) !== null)`;
+  },
 };
 
 export function renderTsExpr(e: ExprIR, ctx: TsRenderContext = DEFAULT): string {
@@ -337,16 +394,17 @@ function renderRef(e: RefExpr, ctx: TsRenderContext): string {
       // expression-level pattern binding, so the binding is an alias of the
       // scrutinee — render the subject text installed in `ctx.matchBindings`
       // (falls back to the bare name if the side-channel is missing).
-      return ctx.matchBindings?.get(e.name) ?? e.name;
+      return ctx.matchBindings?.get(e.name) ?? tsBinding(e.name);
     case "let":
+      // Locals introduced inside the body, spelled as their declaration is
+      // (`let new` → `new_`).
+      return tsBinding(e.name);
     case "lambda":
-      // Locals introduced inside the body; escape keyword collisions so the
-      // use matches the (also-escaped) binding (`let new` → `new_`).
       return escapeTsIdent(e.name);
     case "param":
       // A parameter BINDING escapes a reserved word (`class` → `class_`) at
       // its declaration, so the use escapes the same way.
-      return ctx.paramExpr?.(e.name) ?? escapeTsIdent(e.name);
+      return ctx.paramExpr?.(e.name) ?? tsBinding(e.name);
     case "this-prop":
       // Inside the aggregate class: read the private backing field.
       // Outside (projection reads, e.g. row `r`): use the public
@@ -494,7 +552,19 @@ function renderMethodCall(
 // `orders.where(λ).count` means one thing in an aggregate `derived` and in a
 // page body — including the money / value-object equality special-cases the
 // arms carry.  `Decimal` is spelled through this backend's import symbol.
-export const TS_COLLECTION_RENDERERS = jsCollectionRenderers(T.Decimal);
+const JS_COLLECTIONS = jsCollectionRenderers(T.Decimal);
+export const TS_COLLECTION_RENDERERS: typeof JS_COLLECTIONS = {
+  ...JS_COLLECTIONS,
+  // TypeScript types a literal list as the union of the members written, and
+  // `includes` accepts only that union: asking a `StepKind` whether it is one
+  // of `[Start, End]` would not compile.  A comparison does.
+  contains: (recv, args, e) => {
+    const call = JS_COLLECTIONS.contains!(recv, args, e);
+    return e?.receiver.kind === "list" && call === `${recv}.includes(${args[0]})`
+      ? `${recv}.some((__x) => __x === ${args[0]})`
+      : call;
+  },
+};
 export { isDescendingSort } from "../_expr/js-collection-ops.js";
 
 /** True iff a `sum` reduction's numeric type is `decimal` — the λ-body type
@@ -593,7 +663,8 @@ function renderCall(
       // the response parsed at the boundary.  Awaited inline so it composes in
       // any expression position, exactly like `resource-op`.
       const op = e.remoteApiOp!;
-      return `(await ${op.resourceName}$${op.operationId}(${argList}))`;
+      const helper = `${op.resourceName}$${op.operationId}`;
+      return `(await ${ctx.clientHelper?.(helper, undefined) ?? helper}(${argList}))`;
     }
     case "resource-op": {
       // A verb call on an ambient resource handle.  The
@@ -601,7 +672,8 @@ function renderCall(
       // helper that owns the SDK mapping; the call site is uniform and
       // awaited inline so it composes in any expression position.
       const op = e.resourceOp!;
-      return `(await ${op.resourceName}$${op.verb}(${argList}))`;
+      const helper = `${op.resourceName}$${op.verb}`;
+      return `(await ${ctx.clientHelper?.(helper, op.resourceName) ?? helper}(${argList}))`;
     }
     case "domain-service": {
       // `Pricing.quote(cart, customer)` — generated TS service namespace.  A
@@ -633,7 +705,7 @@ function renderCall(
       // instead of being dropped for the whole-table read.  A single-result
       // `find` takes the first row (`((…)[0] ?? null)`), mirroring the if-let render.
       const read = e.repoRead!;
-      const handle = tsRepoHandle(read.repo);
+      const handle = (ctx.repoHandle ?? tsRepoHandle)(read.repo);
       if (read.retrievalName) {
         if (!ctx.queryMethod) {
           throw new Error(
@@ -795,6 +867,12 @@ function renderBinary(
     const eq = `((__l, __r) => __l === null || __r === null ? __l === __r : __l.equals(__r))(${left}, ${right})`;
     return e.op === "==" ? eq : `!${eq}`;
   }
+  // An ordering of two texts or instants where a side may be absent answers
+  // false for the absent side, as the numeric orderings do (`numericOpPlan`).
+  // TypeScript refuses `<` on a `T | null`.
+  if (ORDERINGS.has(e.op) && (isAbsentOrdered(e.leftType) || isAbsentOrdered(e.rightType))) {
+    return `((__l, __r) => __l !== null && __r !== null && __l ${e.op} __r)(${left}, ${right})`;
+  }
   // Equality comparisons in TS: prefer === / !==
   const opPrint = e.op === "==" ? "===" : e.op === "!=" ? "!==" : e.op;
   return tsCheckedInt(`${left} ${opPrint} ${right}`, checkedBinaryKind(e));
@@ -925,6 +1003,15 @@ const FLIPPED_ORDERING: Record<string, BinOp | undefined> = {
   ">": "<",
   ">=": "<=",
 };
+
+const ORDERINGS: ReadonlySet<BinOp> = new Set(["<", "<=", ">", ">="]);
+
+/** A `string?` / `datetime?` / `date?` operand: no `numericOpPlan` arm covers
+ *  its absent side. */
+function isAbsentOrdered(t: TypeIR | undefined): boolean {
+  if (t?.kind !== "optional" || t.inner.kind !== "primitive") return false;
+  return ["string", "datetime", "date", "guid"].includes(t.inner.name);
+}
 
 const RELATIONAL_MONEY_METHOD: Record<string, string | undefined> = {
   "<": "lt",

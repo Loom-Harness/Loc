@@ -72,7 +72,11 @@ import { findUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
 import { idColumnVsOperatingTenant } from "../../../ir/util/current-tenant.js";
-import { type PrincipalTerm, principalTerm } from "../../../ir/util/principal-term.js";
+import {
+  type PrincipalOperand,
+  type PrincipalTerm,
+  principalTerm,
+} from "../../../ir/util/principal-term.js";
 import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { isRefCollectionType, refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { defaultSortOrder, sortableFields } from "../../../ir/util/sortable-fields.js";
@@ -154,15 +158,15 @@ const DAPPER_FIND_LOCALS = [
   "__roots",
   "__one",
 ];
-/** The locals a Dapper `Run<Name>Async` retrieval method declares for itself. */
+/** The locals a Dapper `<Query>Async` retrieval method declares for itself. */
 const DAPPER_RETRIEVAL_LOCALS = [
   "conn",
   "__caps",
   "sql",
-  "p",
-  "pg",
-  "lim",
-  "off",
+  "parameters",
+  "window",
+  "take",
+  "skip",
   "rows",
   "__roots",
 ];
@@ -538,7 +542,7 @@ function composeValueObject(
  *  the per-child loop variable for a contained part's field); `owner` names
  *  the table owner a value-object collection's child table is named for.  On
  *  an embedded aggregate's root row (`embeddedRoot`) the shared schema keeps a
- *  value object as one jsonb column and a value-object list as `jsonb[]`. */
+ *  value-object list as one `jsonb[]` column. */
 export function fieldColumns(
   f: FieldIR,
   vos: ValueObjectScope,
@@ -557,24 +561,6 @@ export function fieldColumns(
     case "id":
       return [scalarColumn(type, col, prop, acc, nullable, read)];
     case "valueobject": {
-      if (embeddedRoot) {
-        return [
-          {
-            col,
-            sql: JSON_SQL,
-            nullable,
-            rowCs: nullable ? "string?" : "string",
-            cast: JSON_CAST,
-            save: nullable
-              ? `${acc} is null ? null : System.Text.Json.JsonSerializer.Serialize(${acc})`
-              : `System.Text.Json.JsonSerializer.Serialize(${acc})`,
-            stateProp: prop,
-            hydrate: nullable
-              ? `${read} is null ? (${type.name}?)null : System.Text.Json.JsonSerializer.Deserialize<${type.name}>(${read})!`
-              : `System.Text.Json.JsonSerializer.Deserialize<${type.name}>(${read})!`,
-          },
-        ];
-      }
       const leaves = voLeaves(f.name, f.type, vos);
       if (leaves.length === 0) {
         throw new Error(`dapper: value object '${type.name}' not in scope (validator gap)`);
@@ -1223,7 +1209,7 @@ export function whereToSql(e: ExprIR, sqlCtx?: WhereSqlCtx): string {
     }
     case "method-call": {
       // `this.<refColl>.contains(x)` → EXISTS join subquery, the raw-SQL
-      // mirror of EF's `_db.<JoinDbSet>.Any(__j => __j.owner == x.Id && …)`.
+      // mirror of EF's `_db.<JoinDbSet>.Any(link => link.owner == x.Id && …)`.
       // Detection is structural (receiverType `array<id>`, `this.<field>`
       // receiver resolving to an AssociationIR) so a regular collection
       // `.contains` never reaches here — those aren't queryable predicates.
@@ -1415,8 +1401,8 @@ function guidClaimParam(member: string): string {
  *  statements of one method (a paged find binds it in both the COUNT and the
  *  PAGE object), and a declaration expression repeated in one scope is CS0128. */
 const CLAIM_GUID_HELPER =
-  "    private static Guid? __ClaimGuid(string? __s) => " +
-  "Guid.TryParse(__s, out var __g) ? __g : (Guid?)null;";
+  "    private static Guid? __ClaimGuid(string? __text) => " +
+  "Guid.TryParse(__text, out var __parsed) ? __parsed : (Guid?)null;";
 
 /** `CLAIM_GUID_HELPER` when any of `refs` binds through it, else nothing. */
 export function claimGuidHelperLines(refs: readonly FilterPrincipalRef[]): string[] {
@@ -1566,9 +1552,26 @@ function principalTermValue(pt: PrincipalTerm, base: string): string {
   return `(${test})`;
 }
 
+/** What a principal term tests, as words: `RoleIsManager`, `RegionIsNotNull`. */
+function principalTermWords(pt: PrincipalTerm): string {
+  const word = (o: PrincipalOperand): string => {
+    if (o.kind === "claim") return N.prop(o.field);
+    if (o.kind === "null") return "Null";
+    const text = o.expr.kind === "literal" ? o.expr.value : renderCsExpr(o.expr);
+    const last = text.split(".").at(-1)!;
+    return last
+      .split(/[^A-Za-z0-9]+/)
+      .map(upperFirst)
+      .join("");
+  };
+  const [subject, object] = pt.left.kind === "claim" ? [pt.left, pt.right] : [pt.right, pt.left];
+  return `${word(subject)}${pt.op === "==" ? "Is" : "IsNot"}${word(object)}`;
+}
+
 /** The Dapper parameter a principal term binds.  Derived from the term's own
  *  text, so the SQL renderer and the binding collector name it identically
- *  and two references to the same term share one parameter. */
+ *  and two references to the same term share one parameter.  The leading words
+ *  say what it tests, and `spellCsSqlParams` keeps them alone. */
 function principalTermParam(pt: PrincipalTerm): string {
   const text = principalTermValue(pt, "u");
   let h = 0x811c9dc5;
@@ -1576,7 +1579,7 @@ function principalTermParam(pt: PrincipalTerm): string {
     h ^= text.charCodeAt(i);
     h = Math.imul(h, 0x01000193) >>> 0;
   }
-  return `__pt_${h.toString(16).padStart(8, "0")}`;
+  return `__pt_${principalTermWords(pt)}__${h.toString(16).padStart(8, "0")}`;
 }
 
 /** Dedup principal refs by param name (a claim referenced by both a capability
@@ -1597,6 +1600,18 @@ function renderParams(params: ParamIR[], extra: readonly string[] = [], usesUser
     ...(usesUser ? ["User currentUser"] : []),
     `CancellationToken ${csReadOwnParams(params.map((p) => p.name)).ct} = default`,
   ].join(", ");
+}
+
+/** The SQL placeholders a read binds beside its declared `params` (`@take`,
+ *  `@skip`), each numbered past a parameter of that name.  Npgsql matches a
+ *  placeholder without regard to case. */
+function sqlPlaceholders(params: readonly ParamIR[]): (word: string) => string {
+  const taken = new Set(params.map((p) => p.name.toLowerCase()));
+  return (word) => {
+    let name = word;
+    for (let k = 2; taken.has(name); k++) name = `${word}${k}`;
+    return name;
+  };
 }
 
 /** The Dapper audit staging seam (audit-and-logging.md).
@@ -2219,6 +2234,7 @@ export function renderDapperRepository(
     // Postgres as `WHERE status = 1` against a text column — `operator does not
     // exist: text = integer`, a 500 at the route.  The SAVE path in this same
     // file spells `.ToString()` for the same reason.
+    const placeholder = sqlPlaceholders(f.params);
     const paramFields = f.params.map((p) => {
       const pt = p.type.kind === "optional" ? p.type.inner : p.type;
       // The anon-object member name stays the DECLARED name (Dapper binds it to
@@ -2252,8 +2268,8 @@ export function renderDapperRepository(
     const allFindParams = [...paramFields, ...findPrincFields];
     const paramObj = allFindParams.length > 0 ? `, new { ${allFindParams.join(", ")} }` : "";
     // Comma-prefixed binding suffix for the find's own `where` params PLUS its
-    // principal params — appended inside the paged rows query's `new { __take,
-    // __offset, … }`.  The page query's SQL carries the same predicate as the
+    // principal params — appended inside the paged rows query's `new { take,
+    // skip, … }`.  The page query's SQL carries the same predicate as the
     // COUNT (via `fromClause`), so it MUST bind the same params, or a paged find
     // with a `where this.f == x` throws on an unbound `@x` at runtime.
     const allFindParamsSuffix = allFindParams.length > 0 ? `, ${allFindParams.join(", ")}` : "";
@@ -2307,7 +2323,7 @@ export function renderDapperRepository(
           : []),
         `        var ${L("total")} = await ${L("conn")}.ExecuteScalarAsync<int>(new CommandDefinition(${csSqlLiteral(`SELECT COUNT(*) ${fromClause}`)}${paramObj}, cancellationToken: ${ct}));`,
         `        var ${L("totalPages")} = pageSize > 0 ? (int)System.Math.Ceiling((double)${L("total")} / pageSize) : 0;`,
-        `        var ${L("rows")} = await ${L("conn")}.QueryAsync<${ROW}>(new CommandDefinition($"SELECT ${colList} ${csSqlInterpolated(fromClause)} ORDER BY ${declaredOrder ? `{${L("orderClause")}}` : `{${L("sortColumn")}} {${L("sortDir")}}, ${dapperOrderSql(clientSortTieBreak())}`} LIMIT @__take OFFSET @__offset", new { __take = pageSize, __offset = ${L("offset")}${allFindParamsSuffix} }, cancellationToken: ${ct}));`,
+        `        var ${L("rows")} = await ${L("conn")}.QueryAsync<${ROW}>(new CommandDefinition($"SELECT ${colList} ${csSqlInterpolated(fromClause)} ORDER BY ${declaredOrder ? `{${L("orderClause")}}` : `{${L("sortColumn")}} {${L("sortDir")}}, ${dapperOrderSql(clientSortTieBreak())}`} LIMIT @${placeholder("take")} OFFSET @${placeholder("skip")}", new { ${placeholder("take")} = pageSize, ${placeholder("skip")} = ${L("offset")}${allFindParamsSuffix} }, cancellationToken: ${ct}));`,
         ...(hasContains
           ? [
               `        var ${L("items")} = await HydrateAsync(${L("conn")}, ${L("rows")}.ToList(), ${ct});`,
@@ -2400,7 +2416,7 @@ export function renderDapperRepository(
     );
   });
 
-  // Retrieval bundles → `Run<Name>Async`, parameterised SQL (where + sort +
+  // Retrieval bundles → `<Query>Async`, parameterised SQL (where + sort +
   // call-site offset/limit paging).  The `where` is the inlined predicate
   // (criterion bodies included) rendered by `whereToSql`.
   const retrievalMethods = retrievals.map((r) => {
@@ -2412,6 +2428,7 @@ export function renderDapperRepository(
       DAPPER_RETRIEVAL_LOCALS,
     );
     const own = csReadOwnParams(r.params.map((p) => p.name));
+    const placeholder = sqlPlaceholders(r.params);
     // As on the find path: a refusal is `loom.query-emission-invalid`, not a stub.
     const whereSql = whereToSql(r.where, sqlCtx);
     // The declared terms with the `id` tie-break, or `id` alone (`readOrderFor`).
@@ -2447,7 +2464,7 @@ export function renderDapperRepository(
               : n;
         // The DynamicParameters KEY stays the declared name (it is the `@<name>`
         // placeholder in the SQL); only the C# local holding the bag may move.
-        return `        ${L("p")}.Add("${p.name}", ${val});`;
+        return `        ${L("parameters")}.Add("${p.name}", ${val});`;
       }),
       // Principal params (`__cu_<claim>`) — the refs of the capability filters
       // the retrieval keeps plus any its own `where` carries — bound from the
@@ -2460,22 +2477,22 @@ export function renderDapperRepository(
         ...collectFilterPrincipalRefs([r.where], pool),
       ]).map(
         (pr) =>
-          `        ${L("p")}.Add("${pr.param}", ${principalValue(pr, AMBIENT_CURRENT_USER)});`,
+          `        ${L("parameters")}.Add("${pr.param}", ${principalValue(pr, AMBIENT_CURRENT_USER)});`,
       ),
     ];
     return lines(
-      `    public async Task<IReadOnlyList<${agg.name}>> Run${name}Async(${renderRetrievalParamsWithCt(r.params)})`,
+      `    public async Task<IReadOnlyList<${agg.name}>> ${name}Async(${renderRetrievalParamsWithCt(r.params)})`,
       `    {`,
       `        ${dapperOpenConn(ns, L("conn"), own.ct)}`,
       ...bypassLines,
-      `        var ${L("p")} = new DynamicParameters();`,
+      `        var ${L("parameters")} = new DynamicParameters();`,
       ...paramAdds,
-      `        if (${own.page} is { } ${L("pg")})`,
+      `        if (${own.page} is { } ${L("window")})`,
       `        {`,
-      `            if (${L("pg")}.limit is { } ${L("lim")}) { ${L("sql")} += " LIMIT @__lim"; ${L("p")}.Add("__lim", ${L("lim")}); }`,
-      `            if (${L("pg")}.offset is { } ${L("off")}) { ${L("sql")} += " OFFSET @__off"; ${L("p")}.Add("__off", ${L("off")}); }`,
+      `            if (${L("window")}.limit is { } ${L("take")}) { ${L("sql")} += " LIMIT @${placeholder("take")}"; ${L("parameters")}.Add("${placeholder("take")}", ${L("take")}); }`,
+      `            if (${L("window")}.offset is { } ${L("skip")}) { ${L("sql")} += " OFFSET @${placeholder("skip")}"; ${L("parameters")}.Add("${placeholder("skip")}", ${L("skip")}); }`,
       `        }`,
-      `        var ${L("rows")} = await ${L("conn")}.QueryAsync<${ROW}>(new CommandDefinition(${L("sql")}, ${L("p")}, cancellationToken: ${own.ct}));`,
+      `        var ${L("rows")} = await ${L("conn")}.QueryAsync<${ROW}>(new CommandDefinition(${L("sql")}, ${L("parameters")}, cancellationToken: ${own.ct}));`,
       ...(hasContains
         ? hasAssoc
           ? [
@@ -2729,7 +2746,7 @@ export function renderDapperDocumentRepository(
   /** The aggregate's context pool — the read-scope fact resolves the `extends`
    *  chain through it.  Defaults to the aggregate alone. */
   pool: readonly EnrichedAggregateIR[] = [agg],
-  /** Context retrievals over this aggregate — each a `Run<Name>Async`
+  /** Context retrievals over this aggregate — each a `<Query>Async`
    *  answered in memory (`inMemoryRunMethodLines`). */
   retrievals: readonly RetrievalIR[] = [],
 ): string {
@@ -3026,7 +3043,7 @@ export function renderDapperDocumentRepository(
       deleteMethod ? "" : null,
       deleteMethod || null,
       ...findMethods.flatMap((m) => ["", m]),
-      // Criterion reads (`Run<Name>Async`): the port declares one per retrieval
+      // Criterion reads (`<Query>Async`): the port declares one per retrieval
       // whatever the saving shape, so the blob answers it in-app over a RAW
       // load, re-applying each restriction the call-site bypass keeps.
       ...inMemoryRunMethodLines(agg, retrievals, {
@@ -3065,7 +3082,7 @@ export function renderDapperEventSourcedRepository(
   extraUsings: readonly string[] = [],
   /** The context's aggregates — the pool the stream-tenancy fact resolves in. */
   pool: AggPool = [],
-  /** Context retrievals over this aggregate — each a `Run<Name>Async`
+  /** Context retrievals over this aggregate — each a `<Query>Async`
    *  answered in memory (`inMemoryRunMethodLines`). */
   retrievals: readonly RetrievalIR[] = [],
   /** The context routes events through the transactional outbox: the append
@@ -3105,12 +3122,12 @@ export function renderDapperEventSourcedRepository(
   const idValue = csValueTypeForId();
   const parseId =
     idValue === "Guid"
-      ? "System.Guid.Parse(__g.Key)"
+      ? "System.Guid.Parse(__stream.Key)"
       : idValue === "int"
-        ? "int.Parse(__g.Key)"
+        ? "int.Parse(__stream.Key)"
         : idValue === "long"
-          ? "long.Parse(__g.Key)"
-          : "__g.Key";
+          ? "long.Parse(__stream.Key)"
+          : "__stream.Key";
   const rowToEventArms = eventNames.map(
     (e) =>
       `            "${e}" => System.Text.Json.JsonSerializer.Deserialize<${e}>(__r.data, __json)!,`,
@@ -3252,8 +3269,8 @@ export function renderDapperEventSourcedRepository(
       `        var __out = new List<${agg.name}>();`,
       "        foreach (var __id in ids)",
       "        {",
-      "            var __a = await GetByIdAsync(__id, cancellationToken);",
-      "            if (__a != null) __out.Add(__a);",
+      "            var __loaded = await GetByIdAsync(__id, cancellationToken);",
+      "            if (__loaded != null) __out.Add(__loaded);",
       "        }",
       "        return __out;",
       "    }",
@@ -3323,15 +3340,15 @@ export function renderDapperEventSourcedRepository(
       "            .GroupBy(__r => __r.stream_id)",
       ...(tenancy
         ? [
-            "            .Select(__g =>",
+            "            .Select(__stream =>",
             "            {",
-            `                var __inst = ${agg.name}._FromEvents(new ${agg.name}Id(${parseId}), __g.Select(RowToEvent).ToList());`,
-            `                __inst._AdoptStreamTenant(${metaCols.map((c) => `__g.First().${c}`).join(", ")});`,
+            `                var __inst = ${agg.name}._FromEvents(new ${agg.name}Id(${parseId}), __stream.Select(RowToEvent).ToList());`,
+            `                __inst._AdoptStreamTenant(${metaCols.map((c) => `__stream.First().${c}`).join(", ")});`,
             "                return __inst;",
             "            })",
           ]
         : [
-            `            .Select(__g => ${agg.name}._FromEvents(new ${agg.name}Id(${parseId}), __g.Select(RowToEvent).ToList()))`,
+            `            .Select(__stream => ${agg.name}._FromEvents(new ${agg.name}Id(${parseId}), __stream.Select(RowToEvent).ToList()))`,
           ]),
       "            .ToList();",
       "    }",
@@ -3345,7 +3362,7 @@ export function renderDapperEventSourcedRepository(
       "        };",
       "    }",
       ...findMethods.flatMap((m) => ["", m]),
-      // Criterion reads (`Run<Name>Async`): a stream has no state columns, so
+      // Criterion reads (`<Query>Async`): a stream has no state columns, so
       // the folded aggregates answer it in memory, like the declared finds.
       ...inMemoryRunMethodLines(agg, retrievals, {
         loadAll: (ct) => [`var __all = await _LoadAllAsync(${ct});`],

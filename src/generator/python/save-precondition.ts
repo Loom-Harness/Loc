@@ -40,6 +40,7 @@ import {
 } from "../_persistence/save-precondition-sql.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { qIdent } from "../sql-pg.js";
+import { instanceVar } from "./instance-names.js";
 import { PYM } from "./layout.js";
 import { hasStamp } from "./stamp-call.js";
 
@@ -54,24 +55,20 @@ const X = {
 } as const;
 
 /** The local holding the token field's writer value. */
-const EXPECTED_LOCAL = "_expected";
+const EXPECTED_LOCAL = "__expected";
 
 /** The attribute the aggregate snapshots itself into before a persist-time stamp. */
 export const SAVE_WRITER_ATTR = "_save_writer";
 
 /** True when a repository write of `agg` takes the version the client named:
  *  some precondition compares a `token` field against the stored row. */
-export function takesExpectedVersion(
-  agg: Pick<AggregateIR, "fields" | "savePreconditions">,
-): boolean {
+export function takesExpectedVersion(agg: AggregateIR): boolean {
   return savePreconditionTokenField(agg) !== undefined;
 }
 
 /** True when the aggregate must remember its pre-stamp values: a guarded update
  *  reads a writer field and an `onUpdate` stamp may rewrite one before save. */
-export function capturesSaveWriter(
-  agg: Pick<AggregateIR, "fields" | "savePreconditions" | "contextStamps">,
-): boolean {
+export function capturesSaveWriter(agg: AggregateIR): boolean {
   return savePreconditionWriterFields(agg, "update").length > 0 && hasStamp(agg, "update");
 }
 
@@ -135,16 +132,17 @@ export function guardMethodLines(g: PyGuardCtx, write: SaveWrite): string[] {
   const leaves = leavesFor(g);
   const isUpdate = write === "update";
   const snapshot = isUpdate && capturesSaveWriter(agg);
-  const writer = isUpdate ? (snapshot ? "__w" : "aggregate") : "__w";
+  const self = instanceVar(agg);
+  const writer = isUpdate ? (snapshot ? "__writer" : self) : "__writer";
   const host = hostFor(writer);
   const guard = savePreconditionSql(agg, write, host, leaves);
   if (!guard) return [];
   const token = savePreconditionTokenField(agg);
-  const idExpr = isUpdate ? "aggregate.id" : "id";
+  const idExpr = isUpdate ? `${self}.id` : "id";
   const kindScope = g.kind ? `${row}.kind == ${JSON.stringify(g.kind)}, ` : "";
   const readsWriter = savePreconditionWriterFields(agg, write).length > 0;
   const params = isUpdate
-    ? [`aggregate: ${g.aggClass}`, ...(token ? ["expected_version: int | None"] : [])]
+    ? [`${self}: ${g.aggClass}`, ...(token ? ["expected_version: int | None"] : [])]
     : [
         `id: ${g.idType}`,
         ...(readsWriter ? [`loaded: ${g.aggClass} | None`] : []),
@@ -156,35 +154,35 @@ export function guardMethodLines(g: PyGuardCtx, write: SaveWrite): string[] {
     if (!step.probe) return [`        ${raise(step.error)}`];
     const probe = savePreconditionSql(agg, write, host, leaves, step.probe)!;
     return [
-      `        _probe = await self._session.execute(`,
+      `        __probe = await self._session.execute(`,
       `            ${X.select}(${X.func}.count()).select_from(${row}).where(${row}.id == ${idExpr}, ${kindScope}${clause(probe)})`,
       `        )`,
-      `        if not _probe.scalar_one():`,
+      `        if not __probe.scalar_one():`,
       `            ${raise(step.error)}`,
     ];
   });
   return lines(
     `    async def _guard_${write}(self, ${params.join(", ")}) -> None:`,
     snapshot
-      ? `        __w = aggregate.${SAVE_WRITER_ATTR} or aggregate`
+      ? `        __writer = ${self}.${SAVE_WRITER_ATTR} or ${self}`
       : readsWriter && !isUpdate
-        ? `        __w = loaded if loaded is not None else await self.get_by_id(id)`
+        ? `        __writer = loaded if loaded is not None else await self.get_by_id(id)`
         : null,
-    snapshot ? `        aggregate.${SAVE_WRITER_ATTR} = None` : null,
+    snapshot ? `        ${self}.${SAVE_WRITER_ATTR} = None` : null,
     token
       ? `        ${EXPECTED_LOCAL} = expected_version if expected_version is not None else ${writer}.${N.prop(token.name)}`
       : null,
-    `        _held = await self._session.execute(`,
+    `        __held = await self._session.execute(`,
     `            ${X.update}(${row})`,
     `            .where(${row}.id == ${idExpr}, ${kindScope}${clause(guard)})`,
     `            .values(id=${row}.id)`,
     `            .returning(${row}.id)`,
     `            .execution_options(synchronize_session=False)`,
     `        )`,
-    `        if _held.first() is not None:`,
+    `        if __held.first() is not None:`,
     `            return`,
-    `        _stored = await self._session.execute(${X.select}(${row}.id).where(${row}.id == ${idExpr}))`,
-    `        if _stored.first() is None:`,
+    `        __stored = await self._session.execute(${X.select}(${row}.id).where(${row}.id == ${idExpr}))`,
+    `        if __stored.first() is None:`,
     `            return`,
     ...steps,
     ``,

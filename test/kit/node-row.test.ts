@@ -1,5 +1,5 @@
 // The node kit's row marks (`kit/node/platform/row`) and the wait for an act
-// whose gate queries (`kit/node/platform/gate`).  What must NOT compile is
+// whose gate queries (`kit/node/platform/gate`), which D-GATED-WRITES rests on.  What must NOT compile is
 // stated with `@ts-expect-error`: `npm run test:typecheck` fails when one of
 // those lines starts to compile.
 import { describe, expect, it } from "vitest";
@@ -53,6 +53,26 @@ describe("a marked row", () => {
     store.remove(loaded);
     // @ts-expect-error
     store.remove(fresh);
+  });
+
+  it("may have a field named like a mark", () => {
+    class Parcel {
+      loaded = false;
+      changed = 1;
+      fresh = "f";
+      removed: Date | null = null;
+    }
+    type ParcelRow = ReadOnlyRow<Parcel>;
+    // A mark that were a plain field would make each of these `never`.
+    const parcel = new Parcel() as Parcel & Loaded<ParcelRow>;
+    const loadedField: boolean = parcel.loaded;
+    const changedField: number = (parcel as unknown as Changed<ParcelRow>).changed;
+    const freshField: string = (parcel as unknown as New<ParcelRow>).fresh;
+    const removedField: Date | null = (parcel as unknown as Removed<ParcelRow>).removed;
+    expect([loadedField, changedField, freshField, removedField]).toEqual([false, 1, "f", null]);
+    // @ts-expect-error the fields do not stand in for the mark
+    const unmarked: Loaded<ParcelRow> = new Parcel();
+    expect(unmarked.loaded).toBe(false);
   });
 
   it("is not made by hand or by copying", () => {

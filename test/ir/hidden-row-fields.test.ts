@@ -19,7 +19,7 @@ import { theSystem } from "../_helpers/system-view.js";
 const model = (context: string, system = "", sources = "", routes = "", stores = "") => `system S {
   user { id: guid  role: string }
   subdomain Core { context Work has handlers {
-    event Rung { note: Note id  text: string  tone: string secret  volume: int internal }
+    published event Rung { note: Note id  text: string  tone: string secret  volume: int internal }
     aggregate Note has crud { text: string
       operation ring(tone: string) { emit Rung { note: id, text: text, tone: tone, volume: 1 } } }
     ${context}
@@ -64,14 +64,79 @@ describe("a field no read answers", () => {
     ],
     ["a record's field", "response Slip { t: string secret }", "loom.mask-row-field Work/Slip.t"],
     [
-      "a state field read off an instance",
-      `${WATCH} queryHandler Q(note: Note id): int { let w = Watch.instance(note)  return w.weight }`,
-      "loom.mask-row-field Work/Q",
+      "a `secret` state field answered off an instance",
+      `workflow Watch { noteId: Note id  heard: string secret
+        create(r: Rung) by r.note { heard := r.tone } }
+      queryHandler Q(note: Note id): string { let w = Watch.instance(note)  return w.heard }`,
+      "loom.mask-flow Work/Q",
     ],
   ])("cannot be %s", async (_, context, at) => {
     const hits = await refused(context);
     expect(hits.length).toBeGreaterThan(0);
     for (const hit of hits) expect(hit.startsWith(at)).toBe(true);
+  });
+
+  // `has handlers` declares the record itself, so the author's own stands alone here.
+  it("cannot be named by the record an instance is answered as", async () => {
+    const context = `workflow Watch { noteId: Note id  heard: string secret  loud: int internal
+        create(r: Rung) by r.note { heard := r.tone  loud := 1 } }
+      response NoteResponse { text: string }
+      response WatchInstance { noteId: Note id  heard: string  loud: int }
+      queryHandler Q(note: Note id): WatchInstance { let w = Watch.instance(note)  return w }`;
+    const { model: ast, errors } = await parseString(
+      model(context, "", "", '{ route GET "/q/{note}" -> Work.Q }')
+        .replace("Work has handlers", "Work")
+        .replace(" has crud", "")
+        .replace("has routes(of: Core) ", ""),
+    );
+    expect(errors).toEqual([]);
+    const hits = validateLoomModel(await toLoomModel(ast)).filter((d) => d.severity === "error");
+    expect(hits.map((d) => `${d.code} ${d.source}`)).toEqual([
+      "loom.mask-row-field Work/WatchInstance.heard",
+      "loom.mask-row-field Work/WatchInstance.loud",
+    ]);
+  });
+
+  // The rows a handler answers whole; a workflow's instance has its own case.  `has handlers` declares the
+  // records itself, so the author's own stand alone here.
+  it.each([
+    [
+      "an aggregate",
+      `response NoteResponse { text: string  pin: string }
+      response LineResponse { size: int }
+      queryHandler Q(note: Note id): NoteResponse { let n = Note.get(note)  return n }`,
+      ["loom.payload-response-field Work/NoteResponse"],
+    ],
+    [
+      "a part",
+      `response LineResponse { size: int  maker: string }
+      response NoteResponse { text: string }
+      queryHandler Q(note: Note id): LineResponse[] { let n = Note.get(note)  return n.lines }`,
+      ["loom.payload-response-field Work/LineResponse"],
+    ],
+    [
+      "a projection",
+      `projection P keyed by note { note: Note id  tone: string secret  on(r: Rung) { tone := r.tone } }
+      response NoteResponse { text: string }
+      response LineResponse { size: int }
+      response Tone { tone: string }
+      queryHandler Q(note: Note id): Tone { let r = P.get(note)  return Tone { tone: r.tone } }`,
+      ["loom.mask-flow Work/Q"],
+    ],
+  ])("cannot be named by a record %s is answered as", async (_, context, at) => {
+    const { model: ast, errors } = await parseString(
+      model(context)
+        .replace("Work has handlers", "Work")
+        .replace(
+          "aggregate Note has crud { text: string",
+          `aggregate Note { text: string  pin: string secret
+            contains lines: Line[]  entity Line { size: int  maker: string secret }`,
+        )
+        .replace(/api WorkApi.*/, 'api WorkApi { route GET "/q/{note}" -> Work.Q }'),
+    );
+    expect(errors).toEqual([]);
+    const hits = validateLoomModel(await toLoomModel(ast)).filter((d) => d.severity === "error");
+    expect(hits.map((d) => `${d.code} ${d.source}`)).toEqual(at);
   });
 
   it.each([
@@ -81,8 +146,8 @@ describe("a field no read answers", () => {
       "projection P keyed by note { note: Note id  n: int internal  on(r: Rung) { n := r.volume } }",
     ],
     [
-      "another state field, read off an instance",
-      `${WATCH} queryHandler Q(note: Note id): int { let w = Watch.instance(note)  return w.seen }`,
+      "an `internal` state field, read off an instance",
+      `${WATCH} queryHandler Q(note: Note id): int { let w = Watch.instance(note)  return w.weight }`,
     ],
   ])("may be %s", async (_, context) => {
     expect(await refused(context)).toEqual([]);

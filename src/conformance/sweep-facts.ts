@@ -24,12 +24,15 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
+import { fieldMask } from "../ir/util/mask-of.js";
+import { declaredRoleGrants } from "../ir/util/role-names.js";
+import { aggregatesAskedByScopes } from "../ir/util/scope-asks.js";
 import {
   classifyTenantStance,
   eventOrg,
   TENANT_OWNED_TENANT_ID_FIELD,
 } from "../ir/util/tenant-stance.js";
-import { walkExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../ir/util/walk.js";
+import { walkExprChildren, walkWorkflowStmtsDeep } from "../ir/util/walk.js";
 import { ACCESS_RECORD, AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
 import { routeSegmentFor, tableNameFor } from "../util/storage-names.js";
@@ -288,7 +291,7 @@ export function sweepFacts(
       ? {
           membership: {
             table: tableNameFor(sys.tenancy.bindings.membership),
-            roles: Object.fromEntries((sys.roles ?? []).map((r) => [r.name, r.grants])),
+            roles: declaredRoleGrants(sys),
           },
         }
       : {}),
@@ -306,17 +309,7 @@ export function sweepFacts(
  *  answers by declaration. */
 function asksOf(ctx: BoundedContextIR, contexts: readonly BoundedContextIR[]): AskedRow[] {
   const gated = new Set(contexts.flatMap((c) => c.policyReadGates.map((g) => g.aggregate)));
-  for (const c of contexts) {
-    const scopes = [
-      ...c.aggregates.flatMap((a) => a.contextFilters ?? []),
-      ...c.policyRowRules.map((r) => r.where),
-      ...[...c.policyReadLevels, ...c.policyWriteLevels].map((l) => l.where),
-    ];
-    for (const s of scopes)
-      walkExprDeep(s, (e) => {
-        if (e.kind === "exists") gated.delete(e.aggregate);
-      });
-  }
+  for (const name of aggregatesAskedByScopes(contexts)) gated.delete(name);
   const out: AskedRow[] = [];
   const ask = (about: string, e: ExprIR): void => {
     if (e.kind === "paren" && e.exposed) return;
@@ -492,13 +485,14 @@ function hiddenColumns(
   return fields.flatMap((f) => {
     if (sys.tenancy && f.name === TENANT_OWNED_TENANT_ID_FIELD) return [];
     const never = f.access === "secret" || f.access === "internal";
-    if (!never && !f.maskUnless) return voHiddenColumns(f.name, f.type, valueObjects);
+    const seenWhen = fieldMask(f);
+    if (!never && !seenWhen) return voHiddenColumns(f.name, f.type, valueObjects);
     const scalar = markerScalar(f.type);
     return [
       {
         field: f.name,
         column: snake(f.name),
-        ...(never || !f.maskUnless ? {} : { unless: f.maskUnless }),
+        ...(never || !seenWhen ? {} : { unless: seenWhen }),
         ...(scalar ? { scalar } : {}),
       },
     ];

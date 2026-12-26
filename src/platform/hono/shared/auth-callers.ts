@@ -6,6 +6,8 @@
 //   reactionTo(origin, why)                the caller of a reaction to an event
 //   inTenant(work, org, …, body)           `with currentTenant = org { … }`
 //   asPrincipal(work, …, body)             `with currentUser = Janitor | cause { … }`
+//   systemFor(caller, why)                 the system, for a row a store creates of its
+//                                          own accord because of what the caller did
 //   raisedBy(caller, events, rowTenant)    the origin each event carries
 //
 // What a frame has to look up before it opens (the caller's role in the tenant,
@@ -17,6 +19,47 @@ import { authModule, NODE_MODULES, obsModule } from "../../../generator/typescri
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { wireStatus } from "../../../ir/util/wire-policy.js";
 import { lines } from "../../../util/code-builder.js";
+
+/** The module of an app without a sign-in: everything runs for nobody, in no tenant. */
+export function renderAnonymousCallers(): string {
+  return `${lines(
+    "// Auto-generated.",
+    "// Who a body runs for: nobody signs in to this app.",
+    `import { type AnonymousScope, anonymousScope } from "${NODE_MODULES.store}";`,
+    `import type { Raised } from "${NODE_MODULES.work}";`,
+    "",
+    "export type Anyone = AnonymousScope;",
+    "/** Who a store is opened for. */",
+    "export type StoreCaller = AnonymousScope;",
+    "",
+    "/** The caller of a reaction, and of the first-boot seed: nobody. */",
+    "export const reactionTo = (_origin: null, _why: string): AnonymousScope => anonymousScope();",
+    "",
+    "/** Who a store creates a row of its own accord as: nobody. */",
+    "export const systemFor = (_caller: Anyone, _why: string): AnonymousScope => anonymousScope();",
+    "",
+    "/** `events`, raised for nobody.  The third argument is the row's tenant in an app that",
+    " *  has them. */",
+    "export function raisedBy<E extends { readonly type: string }>(",
+    "  _caller: Anyone,",
+    "  events: readonly E[],",
+    "  _rowTenant?: undefined,",
+    '  on?: Raised["on"],',
+    "): Raised[] {",
+    "  return events.map((event) => ({ event, origin: null, ...(on ? { on } : {}) }));",
+    "}",
+    "",
+    "/** Nobody: a row is stamped with the system's id. */",
+    "export interface StampedBy {",
+    "  readonly currentUser: null;",
+    "  readonly actorId: null;",
+    "}",
+    "",
+    "export function stampedBy(_caller: Anyone): StampedBy {",
+    "  return { currentUser: null, actorId: null };",
+    "}",
+  )}\n`;
+}
 
 /** What the model decides about the module. */
 export interface CallersPlan {
@@ -37,7 +80,7 @@ export interface CallersPlan {
   /** A body runs as another principal, or the system declares one. */
   readonly principals: boolean;
   /** The caller's copy names their home tenant, so a frame that works in another
-   *  one keeps it (`copiesHomeOrg`). */
+   *  one keeps it (`copiesHomeTenant`). */
   readonly keepsHome: boolean;
   /** The system has tenants, so a system caller that enters one keeps its cause only
    *  when they worked there (`enteringCause`). */
@@ -95,31 +138,33 @@ export function renderCallers(plan: CallersPlan): string {
     "// Who a body runs for.  Every function takes the caller it is about; none reads an",
     "// ambient one.  `inTenant` and `asPrincipal` are the two `with` blocks.",
     'import { randomUUID } from "node:crypto";',
-    'import type { Context } from "hono";',
+    `import type { AnswerContext } from "${NODE_MODULES.wire}";`,
     `import { requestContext, requestContextStore, requestLog } from "${obsModule("als")}";`,
     `import { baseLogger } from "${obsModule("log")}";`,
     `import { anonymousScope, type Caller, type PrincipalScope, principalScope, type ReactionScope, reactionScope } from "${NODE_MODULES.store}";`,
     `import type { Raised, Work } from "${NODE_MODULES.work}";`,
     `import { ${fromMiddleware.join(", ")} } from "${authModule("middleware")}";`,
-    `import { ${plan.entersTenants ? "enteringCause, " : ""}${plan.keepsHome ? "homeOrgOf, keepHomeOrg, " : ""}principalCopy } from "${authModule("principal-copy")}";`,
+    `import { ${plan.entersTenants ? "enteringCause, " : ""}${plan.keepsHome ? "homeTenantOf, keepHomeTenant, " : ""}principalCopy } from "${authModule("principal-copy")}";`,
     `import type { User${plan.tenantMembers.some((m) => m.cast.includes("UserClaims")) ? ", UserClaims" : ""} } from "${authModule("user-types")}";`,
     "",
     "/** A caller whose tenant-owned rows a store may read or write. */",
     "export type SignedIn = PrincipalScope<User> | ReactionScope<User>;",
     "export type Anyone = Caller<User>;",
+    "/** Who a store is opened for. */",
+    "export type StoreCaller = SignedIn;",
     ...renderLookups(asked),
     "",
     "const tenantOf = (user: User): string | null =>",
     `  ${plan.tenantOf};`,
     "",
     "/** The caller of a request: the signed-in user, or nobody. */",
-    "export function requestCaller(c: Context): Anyone {",
+    "export function requestCaller(c: AnswerContext): Anyone {",
     '  const user = (c as unknown as { get(key: "currentUser"): User | undefined }).get("currentUser");',
     "  return user === undefined ? anonymousScope() : principalScope(user, tenantOf(user));",
     "}",
     "",
     "/** The work the entry opened, on a route that is reached signed in only. */",
-    "export function requestWork(c: Context): Work<SignedIn> {",
+    "export function requestWork(c: AnswerContext): Work<SignedIn> {",
     '  const work = (c as unknown as { get(key: "work"): Work<Anyone> | undefined }).get("work");',
     '  if (work === undefined) throw new Error("no work is open for this route");',
     '  if (work.caller.kind === "anonymous") throw new Error("this route is reached signed in only");',
@@ -171,6 +216,12 @@ export function renderCallers(plan: CallersPlan): string {
     "  return delivered(origin, caller.enteredFrom ?? null, origin.tenant);",
     "}",
     "",
+    "/** The system, for a row a store creates of its own accord because of what `caller`",
+    " *  did.  A gate judges it as it does a reaction. */",
+    "export function systemFor(caller: Anyone, why: string): ReactionScope<User> {",
+    "  return reactionTo(originOf(caller), why);",
+    "}",
+    "",
     "/** `events`, raised by `caller` on a row of `rowTenant`, or into it: a second",
     " *  crossing when that is not the tenant the caller works in.  A row not stamped",
     " *  yet names none, and is the caller's own. */",
@@ -178,12 +229,13 @@ export function renderCallers(plan: CallersPlan): string {
     "  caller: Anyone,",
     "  events: readonly E[],",
     "  rowTenant?: unknown,",
+    '  on?: Raised["on"],',
     "): Raised[] {",
     "  let origin = originOf(caller);",
     "  const here = origin?.tenant ?? null;",
     '  const into = rowTenant == null || rowTenant === "" ? here : String(rowTenant);',
     "  if (into !== null && into !== here) origin = delivered(origin, here, into);",
-    "  return events.map((event) => ({ event, origin }));",
+    "  return events.map((event) => ({ event, origin, ...(on ? { on } : {}) }));",
     "}",
     "",
     "/** `events` every tenant shares: their reactions run in no tenant. */",
@@ -195,9 +247,33 @@ export function renderCallers(plan: CallersPlan): string {
     ...renderInTenant(plan),
     ...(plan.principals ? renderAsPrincipal(plan, asksCause) : []),
     "",
+    "/** The user of `caller`.  Nobody has none, whatever its type says while the ambient",
+    " *  bridge stands in for an entry. */",
+    "export function userOf(caller: SignedIn): User {",
+    '  if ((caller as Anyone).kind === "anonymous") throw new Error("currentUser is not available: nobody signed in to this work");',
+    "  return caller.user;",
+    "}",
+    "",
+    "/** Who a row is stamped with: the principal its columns read, and the id of the user",
+    " *  behind the write, null for the system's own. */",
+    "export interface StampedBy {",
+    "  readonly currentUser: User | null;",
+    "  readonly actorId: string | null;",
+    "}",
+    "",
+    "/** The stamp of a write by `caller`. */",
+    "export function stampedBy(caller: Anyone): StampedBy {",
+    '  if (caller.kind === "anonymous") return { currentUser: null, actorId: null };',
+    "  const { user } = caller;",
+    plan.idField
+      ? `  const id = user.isSystem ? user.causedBy : user.${plan.idField};`
+      : "  const id = user.causedBy;",
+    "  return { currentUser: user, actorId: id == null ? null : String(id) };",
+    "}",
+    "",
     "/** The tenant an insert is stamped with; `refusal` says what the caller lacks. */",
     "export function stampedTenant(caller: SignedIn, refusal: string): string {",
-    `  if (caller.tenant === null || caller.tenant === "") throw new ${T.ForbiddenError}(refusal);`,
+    `  if (caller.tenant == null || caller.tenant === "") throw new ${T.ForbiddenError}(refusal);`,
     "  return caller.tenant;",
     "}",
     "",
@@ -206,6 +282,7 @@ export function renderCallers(plan: CallersPlan): string {
     "export function logFrame<T>(actorId: string | null, body: () => Promise<T>): Promise<T> {",
     "  const frame = requestContext() ?? {",
     "    correlationId: randomUUID(),",
+    "    currentUser: null,",
     '    locale: "en",',
     "    startedAt: Date.now(),",
     "    scopeId: randomUUID(),",
@@ -316,7 +393,9 @@ function renderInTenant(plan: CallersPlan): string[] {
     "  } else {",
     `    const user: User = { ...caller.user${members} };`,
     ...(plan.keepsHome
-      ? ["    keepHomeOrg(user, homeOrgOf(caller.user as unknown as Record<string, unknown>));"]
+      ? [
+          "    keepHomeTenant(user, homeTenantOf(caller.user as unknown as Record<string, unknown>));",
+        ]
       : []),
     '    next = caller.kind === "reaction"',
     "      ? reactionScope(user, target, entry.site, enteredFrom)",
@@ -381,7 +460,7 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
     ...(plan.keepsHome
       ? [
           "    // The block works in the event's tenant; the person's own is on their copy.",
-          "    if (origin?.cause != null) keepHomeOrg(user, origin.cause.homeOrg);",
+          "    if (origin?.cause != null) keepHomeTenant(user, origin.cause.homeTenant);",
         ]
       : []),
     ...(plan.membership
@@ -426,7 +505,7 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
 function renderCauseAdmitted(plan: CallersPlan): string[] {
   const home = [
     ...(plan.idField ? [`    ["${plan.idField}"]: copy.id,`] : []),
-    ...plan.tenantMembers.map((m) => `    ["${m.name}"]: homeOrg,`),
+    ...plan.tenantMembers.map((m) => `    ["${m.name}"]: homeTenant,`),
     ...(plan.causeMembers.includes("role") ? ['    ["role"]: copy.role ?? null,'] : []),
     ...(plan.causeMembers.includes("permissions")
       ? ['    ["permissions"]: Array.isArray(copy.permissions) ? [...copy.permissions] : [],']
@@ -445,15 +524,15 @@ function renderCauseAdmitted(plan: CallersPlan): string[] {
     ...(plan.registry
       ? [
           "  const copy = origin.cause ?? null;",
-          '  const homeOrg = copy === null || copy.homeOrg == null ? "" : String(copy.homeOrg);',
-          "  if (copy !== null && homeOrg !== org) {",
+          '  const homeTenant = copy === null || copy.homeTenant == null ? "" : String(copy.homeTenant);',
+          "  if (copy !== null && homeTenant !== org) {",
           "    const user = {",
           "    ...systemPrincipalFor(null),",
           "    isSystem: false,",
           "    causeCopy: null,",
           ...home,
           "    } as unknown as User;",
-          '    const home = principalScope(user, homeOrg === "" ? null : homeOrg);',
+          '    const home = principalScope(user, homeTenant === "" ? null : homeTenant);',
           "    if (await lookups().admits(work.as(home), org)) return copy;",
           "  }",
         ]

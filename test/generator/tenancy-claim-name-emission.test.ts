@@ -36,12 +36,14 @@ async function emitted(platform: string, match: RegExp): Promise<string> {
 describe("tenancy claim name — emitted principal reads follow the declaration", () => {
   it("node: the floor and stamp read the operating tenant, homed on the DECLARED claim", async () => {
     const repo = await emitted("node", /invoice\.repository\.ts$/);
-    expect(repo).toContain("eq(schema.invoices.tenantId, requireCurrentUser().operatingTenant)");
-    expect(repo).not.toContain("requireCurrentUser().tenantId");
+    expect(repo).toContain(
+      "eq(schema.invoices.tenantId, userOf(this.work.caller).operatingTenant)",
+    );
+    expect(repo).not.toContain(").tenantId)");
     const stamp = await emitted("node", /audit-stamp\.ts$/);
     expect(stamp).toContain("tenantId: currentUser.operatingTenant");
     const gate = await emitted("node", /auth\/middleware\.ts$/);
-    expect(gate).toContain('const homeOrg = String(claims.orgId ?? "");');
+    expect(gate).toContain('const homeTenant = String(claims.orgId ?? "");');
   });
 
   it("every backend keeps the ROW column named `tenantId` (the capability owns it)", async () => {

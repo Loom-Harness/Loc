@@ -2,6 +2,8 @@
 // component is the one the reference OpenAPI names (`<Record>Response`), and a
 // named union is the tagged `type` wire (`_payload/union-wire.ts`).
 
+import { ref } from "../../../generator/_imports/symbol.js";
+import { type TsDeclaration, tsLocal } from "../../../generator/_imports/ts.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
 import type { BoundedContextIR, PayloadIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { wholeRecordName } from "../../../ir/util/request-record.js";
@@ -13,7 +15,9 @@ const recordSchemaName = (name: string): string => `${name}Body`;
 /** `zodFor`, with a whole record validated by its declared schema. */
 export function bodyZod(t: TypeIR, ctx: BoundedContextIR): string {
   const name = wholeRecordName(t, ctx);
-  return name === undefined ? zodFor(t) : zodFor(t).replace("z.unknown()", recordSchemaName(name));
+  return name === undefined
+    ? zodFor(t)
+    : zodFor(t).replace("z.unknown()", ref(tsLocal(recordSchemaName(name))));
 }
 
 /** The field types a record's schema names: its own, or each union arm's. */
@@ -35,6 +39,13 @@ function variantRecord(
   if (v.kind === "entity") return ctx.payloads.find((x) => x.name === v.name)?.fields;
   return undefined;
 }
+
+/** The declaration of record `record`'s schema, for a module that places it
+ *  through `tsDeclSlot`. */
+export const recordSchema = (record: PayloadIR, ctx: BoundedContextIR): TsDeclaration => ({
+  name: recordSchemaName(record.name),
+  lines: [recordSchemaDecl(record, ctx)],
+});
 
 /** `const <Record>Body = …` — declared after the enum and value-object schemas
  *  it names. */

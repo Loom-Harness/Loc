@@ -56,7 +56,7 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {          // starts on the foreign event
-          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
     }
@@ -658,7 +658,7 @@ another tenant — reaches `x` with no user: its origin has no `causedBy` and no
 copy of the raiser, and names the sending tenant (`sentFrom`, on the delivery
 row; a broker envelope carries neither the user nor the sending tenant). The reaction's
 save is stamped by the system id, the copy of its principal reports the
-sending tenant as `homeOrg` and `causedBy` null, and
+sending tenant as `homeTenant` and `causedBy` null, and
 `with currentUser = cause { … }` there has no cause, as on a timer tick (the
 block's principal holds no id, role or permission, so only an `isSystem` gate
 admits it). The sending side keeps the user: its `cross_org_emit` audit line
@@ -669,8 +669,8 @@ names `causedBy`.
 workflow Fulfil {
   orderId: Order id
   create(p: OrderPlaced) by p.order {           // runs in the tenant that placed the order
-    let s: Shipment id = send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
-    send DispatchShipmentCommand { id: s }       // its handler's gate: requires currentUser.isSystem
+    let s: Shipment id = send CreateShipment { orderRef: p.order, status: "Pending" }
+    send DispatchShipment { id: s }       // its handler's gate: requires currentUser.isSystem
   }
 }
 ```

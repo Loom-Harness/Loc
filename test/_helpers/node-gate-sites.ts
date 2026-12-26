@@ -120,7 +120,7 @@ export function guardsOf(body: Body, calls: NodeCalls): Guard[] {
 }
 
 /** The one condition a gated create's guards may sit under. */
-const UNLESS_REACTION = 'caller.kind !== "reaction"';
+const UNLESS_REACTION = 'work.caller.kind !== "reaction"';
 
 /** What a closure run as someone else calls whom it runs for
  *  (`runAsPrincipal(…, async (currentUser) => …)`). */
@@ -164,7 +164,9 @@ function bareAct(call: Call, rows: ReadonlySet<string>): string | undefined {
     const split = /^(\w+)Base$/.exec(declared)?.[1];
     const owner = split && !rows.has(declared) && rows.has(split) ? split : declared;
     const name = d.name.getText();
-    const store = REPOSITORY.exec(owner)?.[1];
+    const named = REPOSITORY.exec(owner)?.[1];
+    // A body holds the repository of `Order` as `HandedOrderRepository`.
+    const store = named && !rows.has(named) ? named.replace(/^Handed/, "") : named;
     if (store !== undefined) {
       if (name === "delete" || name === "remove") return `destroy ${store}`;
     } else if (rows.has(owner) && !name.startsWith("_") && name !== "pullEvents") {

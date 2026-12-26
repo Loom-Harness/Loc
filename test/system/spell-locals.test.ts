@@ -2,7 +2,15 @@
 // generated apps are read whole by `reserved-local-census.test.ts`; the cases
 // here are the ones a renamer gets wrong without breaking the text.
 import { describe, expect, it } from "vitest";
-import { respell, spelledOffset, spellLocals } from "../../src/generator/_symbols/ts-locals.js";
+import { spellBlockLocals } from "../../src/generator/_symbols/block-locals.js";
+import { spellFileLocals } from "../../src/generator/_symbols/component-locals.js";
+import { tsBinding } from "../../src/generator/_symbols/plan.js";
+import {
+  authorLocal,
+  respell,
+  spelledOffset,
+  spellLocals,
+} from "../../src/generator/_symbols/ts-locals.js";
 
 describe("spellLocals", () => {
   it("keeps an object key spelled like a local, and renames its value", () => {
@@ -108,5 +116,109 @@ describe("spelledOffset", () => {
     const at = spelling.reserved.indexOf("tail");
     expect(spelling.text.slice(spelledOffset(spelling, at))).toBe("tail;");
     expect(spelledOffset(spelling, 0)).toBe(0);
+  });
+});
+
+describe("spellFileLocals", () => {
+  it.each<[string, string, string, string]>([
+    [
+      "a script local the template reads",
+      "a.vue",
+      "<script setup>\nconst __orders__1 = q();\n</script>\n<template>{{ __orders__1.data }}</template>",
+      "<script setup>\nconst orders = q();\n</script>\n<template>{{ orders.data }}</template>",
+    ],
+    [
+      "a local whose word the script uses",
+      "a.svelte",
+      "<script>\nconst orders = 1;\nconst __orders__1 = q();\n</script>\n{__orders__1.data}",
+      "<script>\nconst orders = 1;\nconst orders2 = q();\n</script>\n{orders2.data}",
+    ],
+  ])("spells %s", (_what, file, source, spelled) => {
+    expect(spellFileLocals(file, source)).toBe(spelled);
+  });
+});
+
+describe("spellBlockLocals", () => {
+  it.each<[string, "fsharp" | "dart", string, string]>([
+    [
+      "an F# binding",
+      "fsharp",
+      "let f x =\n  let __total__0 = x + 1\n  __total__0",
+      "let f x =\n  let total = x + 1\n  total",
+    ],
+    [
+      "an F# binding whose word is a parameter",
+      "fsharp",
+      "let f total =\n  let __total__0 = total + 1\n  __total__0",
+      "let f total =\n  let total2 = total + 1\n  total2",
+    ],
+    [
+      "a Dart local read in an interpolation",
+      "dart",
+      "void f() {\n  final __total__0 = 1;\n  print('${__total__0}');\n}",
+      "void f() {\n  final total = 1;\n  print('${total}');\n}",
+    ],
+    [
+      "a Dart local that is spread",
+      "dart",
+      "List f() {\n  final __rows__0 = g();\n  return [...__rows__0.items];\n}",
+      "List f() {\n  final rows = g();\n  return [...rows.items];\n}",
+    ],
+  ])("spells %s", (_what, target, source, spelled) => {
+    expect(spellBlockLocals(source, target)).toBe(spelled);
+  });
+});
+
+// Spelling is the whole of it: that a generated project with such a binding
+// compiles is the names sweep's claim, and that it runs is
+// `node-data-safety.ddd`'s.
+describe("an author's binding under a name the emitter writes", () => {
+  const events = authorLocal("events");
+  const result = authorLocal("result");
+
+  it("marks only the names an emitter writes", () => {
+    expect(tsBinding("events")).toBe(events);
+    expect(tsBinding("orders")).toBe("orders");
+    expect(tsBinding("new")).toBe("new_");
+  });
+
+  it.each<[string, string, string]>([
+    [
+      "kept as written where the emitter's name is not read",
+      `function f() { const ${events} = load(); return ${events}; }`,
+      "function f() { const events = load(); return events; }",
+    ],
+    [
+      "numbered where the emitter's name is read in its scope",
+      `function f(events: D) { const ${events} = load(events); return ${events}; }`,
+      "function f(events: D) { const events2 = load(events); return events2; }",
+    ],
+    [
+      "read under the model's key in a shorthand",
+      `function f(events: D) { const { id, ${events} } = body; use(events, { ${events} }); }`,
+      "function f(events: D) { const { id, events: events2 } = body; use(events, { events: events2 }); }",
+    ],
+    [
+      "a plain shorthand where it keeps its name",
+      `function f() { const { ${events} } = body; return { ${events} }; }`,
+      "function f() { const { events } = body; return { events }; }",
+    ],
+    [
+      "the name itself where nothing here declares it, as a key, or in a string",
+      `send({ ${events}: a.${events}, why: "${events}" }, ${events});`,
+      'send({ events: a.events, why: "events" }, events);',
+    ],
+    [
+      "ahead of an emitter's temporary of the same word",
+      `const __response = run(() => { const ${result} = g(); return ${result}; }); use(__response);`,
+      "const result2 = run(() => { const result = g(); return result; }); use(result2);",
+    ],
+    [
+      "two bindings kept apart by the emitter's own suffix",
+      `const ${events} = 1; const ${events}Repo = 2;`,
+      "const events = 1; const eventsRepo = 2;",
+    ],
+  ])("%s", (_name, src, spelled) => {
+    expect(spellLocals(src)).toBe(spelled);
   });
 });

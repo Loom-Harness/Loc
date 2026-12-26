@@ -60,6 +60,8 @@ import type {
   SystemIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
+import { commandAudited } from "../../../ir/util/command-audited.js";
+import { operationIdOf } from "../../../ir/util/declared-request.js";
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import { singleFieldConstraints } from "../../../ir/util/invariant-classify.js";
 import { aggregateHasMergePatchUpdate } from "../../../ir/util/merge-patch.js";
@@ -75,7 +77,7 @@ import {
 } from "../../../util/naming.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { namedRuleText } from "../../_i18n/rule-text.js";
-import { camelId, opOperation } from "../../_symbols/plan.js";
+import { camelId } from "../../_symbols/plan.js";
 import { statementSubRegions } from "../../_trace/sourcemap.js";
 import { opUsesCurrentUser, stmtUsesParam } from "../domain/predicates.js";
 import { platformModule } from "../layout.js";
@@ -1080,7 +1082,7 @@ export function renderDocNamedOpFunction(
   // embed's SNAKE_CASE struct fields instead, so a document aggregate's audit
   // history disagreed with both its own `GET /{id}` body and the other four
   // backends' snapshots (ledger M-T6.2-s14, document arm).
-  const hasAudit = op.audited === true;
+  const hasAudit = commandAudited(op);
   const appModule = facadeMod.split(".")[0]!;
   const auditBeforeBind = hasAudit
     ? [`    audit_before = ${wireSnapshot("row", true, appModule)}`]
@@ -1106,12 +1108,12 @@ export function renderDocNamedOpFunction(
       ? staging
         ? [
             "",
-            `    after_save = fn ${hasAudit ? "saved" : "_saved"} ->`,
+            `    __after_save = fn ${hasAudit ? "saved" : "_saved"} ->`,
             ...(hasAudit
               ? [
                   auditRecordCall({
                     appModule,
-                    operationId: camelId(opOperation(agg.name, op.name)),
+                    operationId: camelId(operationIdOf(ctx.payloads, agg, op.name)),
                     action: op.name,
                     targetType: aggPascal,
                     targetId: "saved.id",
@@ -1123,7 +1125,7 @@ export function renderDocNamedOpFunction(
               : ["      :ok"]),
             "    end",
             "",
-            "    {:ok, %{row | data: record}, [after_save | staged]}",
+            "    {:ok, %{row | data: record}, [__after_save | __callbacks]}",
           ]
         : ["", "    {:ok, %{row | data: record}}"]
       : hasAudit
@@ -1139,7 +1141,7 @@ export function renderDocNamedOpFunction(
             "        {:ok, saved} ->",
             auditRecordCall({
               appModule,
-              operationId: camelId(opOperation(agg.name, op.name)),
+              operationId: camelId(operationIdOf(ctx.payloads, agg, op.name)),
               action: op.name,
               targetType: aggPascal,
               targetId: "saved.id",
@@ -1212,12 +1214,12 @@ export function renderDocNamedOpFunction(
   return `  @doc "${doc}"
   @spec ${fnName}(${aggModule}.t(), map()${staging ? ", list()" : ""}) ::
           ${okSpec} | ${errSpec}${denialSpec}
-  def ${fnName}(%${aggModule}{} = row, params${staging ? ", staged" : ""}${actorParam}) when is_map(params) do
+  def ${fnName}(%${aggModule}{} = row, params${staging ? ", __callbacks" : ""}${actorParam}) when is_map(params) do
 ${bodyContent}
   end`;
 }
 
-/** `__save_<agg>(row, inserted \\ false)` for a document aggregate — the one
+/** `__save_<agg>(row, new? \\ false)` for a document aggregate — the one
  *  write of a row a workflow body changed in memory (`save-plan.ts`).  The
  *  embed diffs against the STORED document, re-read here, because the handle
  *  already carries the new one; the lock filters on the version the handle
@@ -1235,13 +1237,13 @@ export function renderDocSaveFunction(
   const fn = saveFnName(agg.name);
   const v = ROW_VERSION_COLUMN;
   const version = savesLockVersion(agg)
-    ? `        |> Ecto.Changeset.change(%{})\n        |> Ecto.Changeset.optimistic_lock(:${v}, fn v -> if inserted, do: v, else: v + 1 end)`
-    : `        |> Ecto.Changeset.change(%{${v}: if(inserted, do: row.${v}, else: row.${v} + 1)})`;
+    ? `        |> Ecto.Changeset.change(%{})\n        |> Ecto.Changeset.optimistic_lock(:${v}, fn version -> if new?, do: version, else: version + 1 end)`
+    : `        |> Ecto.Changeset.change(%{${v}: if(new?, do: row.${v}, else: row.${v} + 1)})`;
   if (!staged) {
     return `  @doc "The one write of the \`${upperFirst(agg.name)}\` a workflow body changed in memory — one version bump."
   @spec ${fn}(${aggModule}.t(), boolean()) ::
           {:ok, ${aggModule}.t()} | {:error, Ecto.Changeset.t() | :conflict}
-  def ${fn}(%${aggModule}{} = row, inserted \\\\ false) do
+  def ${fn}(%${aggModule}{} = row, new? \\\\ false) do
     case ${platformModule(appModule, "RepoRecords")}.get(${aggModule}, row.id) do
       nil ->
         {:error, :conflict}
@@ -1257,7 +1259,7 @@ ${version}
   return `  @doc "The one write of the \`${upperFirst(agg.name)}\` a workflow body changed in memory — one version bump — and the work its apply steps staged, in one transaction."
   @spec ${fn}(${aggModule}.t(), boolean(), [(${aggModule}.t() -> term())]) ::
           {:ok, ${aggModule}.t()} | {:error, Ecto.Changeset.t() | term()}
-  def ${fn}(%${aggModule}{} = row, inserted \\\\ false, staged \\\\ []) do
+  def ${fn}(%${aggModule}{} = row, new? \\\\ false, callbacks \\\\ []) do
     case ${platformModule(appModule, "RepoRecords")}.get(${aggModule}, row.id) do
       nil ->
         {:error, :conflict}
@@ -1303,7 +1305,7 @@ export function renderDocReturningOpFunction(
   const appModule = facadeMod.split(".")[0]!;
   const actorParam = opUsesCurrentUser(op) ? ", current_user \\\\ nil" : "";
 
-  const hasAudit = op.audited === true;
+  const hasAudit = commandAudited(op);
   // One linear body + its persist/return tail.  For a body that branches per
   // path (`op-tree.ts`) this runs once per leaf, over that path as its own
   // linear operation; a linear body is its own single leaf.
@@ -1355,7 +1357,7 @@ export function renderDocReturningOpFunction(
     const auditCall = hasAudit
       ? auditRecordCall({
           appModule,
-          operationId: camelId(opOperation(agg.name, op.name)),
+          operationId: camelId(operationIdOf(ctx.payloads, agg, op.name)),
           action: op.name,
           targetType: aggPascal,
           targetId: "saved.id",

@@ -1,3 +1,2 @@
-d GET /api/workflows/mark_card/instances/{id} (no row)
 d GET /api/workflows/trace_both/instances/{id} (no row)
 d GET /api/workflows/trace_refused/instances/{id} (no row)

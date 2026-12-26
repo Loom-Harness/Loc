@@ -2,6 +2,7 @@
 // exhaustive child-walker (`src/ir/util/walk.ts`).  This is a value import from
 // `ir/types` → `ir/util`; the reverse edge (walk.ts → loom-ir.ts) is `import
 // type` only (erased at emit), so no runtime cycle forms.
+
 import type { RepoOp } from "../../util/repository-contract.js";
 import {
   walkExprDeep,
@@ -17,6 +18,7 @@ import {
 import type { AggregateIR } from "./aggregate.js";
 import type { BoundedContextIR, FindIR, ValueObjectIR } from "./context.js";
 import type { ExprIR } from "./expr.js";
+import { loweredAggregate } from "./lowered.js";
 import type { EntityPartIR, FunctionBodyIR, OperationIR, ParamIR } from "./members.js";
 import type {
   EnrichedAggregateIR,
@@ -316,8 +318,8 @@ export function queryProjectionUsesCurrentUser(proj: ProjectionIR): boolean {
  *  read methods (findById / findAll / each find), threaded from the route's
  *  `c.get("currentUser")`.  (DEBT-01; the Hono/Drizzle analogue of EF Core's
  *  closure-captured `HasQueryFilter`.) */
-export function aggregateUsesPrincipalContextFilter(agg: { contextFilters: ExprIR[] }): boolean {
-  return agg.contextFilters.some(exprUsesCurrentUser);
+export function aggregateUsesPrincipalContextFilter(agg: AggregateIR): boolean {
+  return loweredAggregate(agg).contextFilters.some(exprUsesCurrentUser);
 }
 
 export function stmtUsesCurrentUser(s: StmtIR): boolean {

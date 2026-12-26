@@ -21,6 +21,7 @@
 
 import { storedEventField } from "../../util/builtin-aggregates.js";
 import type { AggregateIR } from "../types/loom-ir.js";
+import { fieldMask } from "./mask-of.js";
 
 /** The ordered list of field names a paged list may be sorted by — `id` first,
  *  then the declared scalar and enum properties in declaration order.  Always
@@ -43,7 +44,7 @@ export function sortableFields(agg: AggregateIR): string[] {
     if (f.name === storedEvent) continue;
     const access = f.access ?? "editable";
     if (access === "token" || access === "secret" || access === "internal") continue;
-    if (f.maskUnless || f.provenanced) continue;
+    if (fieldMask(f) || f.provenanced) continue;
     if (f.type.kind === "primitive" || f.type.kind === "enum") out.push(f.name);
   }
   return out;

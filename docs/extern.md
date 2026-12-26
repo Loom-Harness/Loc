@@ -312,7 +312,7 @@ hook you own.  One file is generated per aggregate that declares an extern op:
 
 - **`<Agg>Extern`** (`.../<context>/domain/<Agg>Extern.java`) — a **hatch**
   class co-located with the aggregate (SAME package → it reaches the entity's
-  package-private fields + `_raiseEvent` natively; Java never had the .NET/Hono
+  package-private fields + `raiseEvent` natively; Java never had the .NET/Hono
   S10 setter leak, so no widening is needed).  One `static` method per extern op,
   taking the loaded aggregate.  Scaffolded once with a loud-throwing stub, then
   **yours** — a `generate system` re-run never overwrites it.
@@ -326,7 +326,7 @@ flow as the other backends):
 public void confirm() {
     if (!(this.isMutable())) throw new DomainException("Business rule violated");
     OrderExtern.confirm(this);   // ← delegate to the co-located hook
-    this._assertInvariants();    // ← invariants re-run, always
+    this.assertInvariants();    // ← invariants re-run, always
 }
 ```
 
@@ -344,9 +344,9 @@ final class OrderExtern {
 
     static void confirm(Order order) {
         // Reaches Order's package-private fields directly; raise events via
-        // order._raiseEvent(...).  The framework re-asserts invariants + saves.
+        // order.raiseEvent(...).  The framework re-asserts invariants + saves.
         order.status = OrderStatus.Confirmed;
-        order._raiseEvent(new OrderConfirmed(order.id(), java.time.Instant.now()));
+        order.raiseEvent(new OrderConfirmed(order.id(), java.time.Instant.now()));
         // throw new UnsupportedOperationException("extern operation `confirm` …");
     }
 }
@@ -392,7 +392,7 @@ other public operation:
 ```ddd
 workflow PlaceAndConfirm {
   create(orderId: Order id) {
-    send ConfirmOrderCommand { id: orderId }   // confirm() is extern — the aggregate runs the dance
+    send ConfirmOrder { id: orderId }   // confirm() is extern — the aggregate runs the dance
   }
 }
 ```
@@ -424,7 +424,7 @@ subdomain Sales {
 
     // The signature is the contract; the impl is yours.  The body, when
     // there is one, holds only the `requires` gates checked before it runs.
-    commandHandler PlaceOrder(code: string): Order id requires code != "" extern;
+    commandHandler PlaceOrder(code: string): Order id extern requires code != "";
     queryHandler   GetQuote(sku: string): string extern;   // external read-projection
   }
 }
@@ -445,11 +445,50 @@ way. Any other statement belongs in the impl file
 `loom.handler-missing-body`. The gate renders on node; a frozen backend refuses
 it (`loom.target-frozen-unsupported`).
 
-A result that holds an aggregate — `T`, `T?`, `T[]`, `T paged`, or an arm of
-`T or E` — is answered as its response record, not as the object the impl
-returned: the impl hands back domain objects, and on node the wrapper projects
-them through the repository's wire projection, which nulls every `mask unless`
-field the caller may not read.
+On node the impl returns **domain values** and never writes the wire form. The
+generated route puts them on the wire as it does a bodied handler's: an amount at
+its fixed scale, an instant in its canonical spelling, a value object without its
+`secret` fields, and every `mask unless` field the caller may not read as null.
+`<Name>Result` says what to return:
+
+| Declared result | What the impl returns |
+|---|---|
+| `Order`, or its record `OrderResponse` | the `Order` it loaded or created |
+| `Order[]`, `Order?`, `Order paged` | `Order[]`, `Order \| null`, `{ items: Order[], page, pageSize, total, totalPages }` |
+| `Summary`, a record or projection row | an object with its fields: a `Decimal`, a `Date`, a value object's class |
+| `money`, `datetime`, `Price` | `Decimal`, `Date`, the class `Price` |
+| `Order or Summary or OutOfStock` | one variant, tagged by its `type`: `{ type: "Order", value: order }`, `{ type: "Summary", ...fields }`, `{ type: "OutOfStock", sku }` |
+
+In a variant, a record's or value object's fields stand beside `type`; anything
+else goes under `value`. A result that does not fit is a `tsc` error in the impl.
+`<Name>Result` spells an aggregate `ReadOnlyOrder`, the row without its
+operations; an `Order` fits it, and so does a row a repository loaded.
+
+A body that returns nothing where a value is promised (`return found[0]!`) breaks its
+contract: the request fails with a 500, its writes roll back, and the log names the
+handler. To answer 404, throw `AggregateNotFoundError`; to answer `null`, declare the
+result optional.
+
+A body written before the route serialized its result returned an aggregate's
+fields beside `type`. It returns the row now:
+
+```ddd
+queryHandler Either(id: Employee id): Employee or Gone extern;
+```
+
+```ts
+// before
+return { type: "Employee", id: e.id, name: e.name, salary: e.salary, rowVersion: e.rowVersion };
+// after
+return { type: "Employee", value: e };
+```
+
+The old form does not compile, and neither does a value already spelled for the
+wire (`"2.5000"` for a `money`): `tsc` reports it at the `return`, or at the call
+in the generated route when the body declares its own result type. A second,
+larger change to hand-written handlers follows: a repository answers read-only
+rows, and `ctx` gains `work`, which a body passes on to the functions that act on
+them. Adapt a body to the results only, and leave the rest until then.
 
 An `extern` handler may declare an expected failure, `T or E`, like a bodied
 one. The impl returns one variant, tagged by its `type`; an `error` variant
@@ -486,7 +525,7 @@ a user-owned impl instead of a DSL-lowered body:
 | Hono | the route (or the record's `dispatch<Record>` entry) runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.emit` raised — inside a log event and a span | `<context>/<kebab>-handler-impl.ts` — `throw new NotImplementedError(...)`, answered 501 `problem.not-implemented`; its `<Name>Ctx`, `<Name>Request` and `<Name>Result` types are generated beside it in `<kebab>-handler-contract.ts` (records they name in `record-types.ts`) |
 | .NET | the Mediator handler runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.Emit` raised — inside a log event and an `Activity`; it ctor-injects `I<Name>Handler`, the port whose one method takes the generated `<Name>Request` and `<Name>Ctx` (`Repositories`, `Emit`, `CurrentUser` when the host requires sign-in), declared beside it in `<Context>/Application/Handlers/I<Name>Handler.cs`; Scrutor registers the `[ExternHandler]` impl + a startup verify | `<Context>/Application/Handlers/<Name>ExternHandler.cs` — `Handle(request, ctx, cancellationToken)` throwing `ExternNotImplementedException`, answered 501 `problem.not-implemented` |
 | Java | the `@Service` handler runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.emit` raised — inside a log event and a span; it ctor-injects `<Name>Port` (Spring auto-wires), whose one method takes the request (the dispatched record, else a generated `<Name>Input`) and `<Name>Ctx` (`repositories()`, `emit`, `currentUser()` when the host requires sign-in), generated beside it | `<Name>HandlerImpl.java` — `handle(request, ctx)` throwing `NotImplementedException`, answered 501 `problem.not-implemented` |
-| Python | `app/<context>/service.py` (and the record's `dispatch_<record>`) runs the generated wrapper — gates, the request's session as the unit of work, the call as `(request, ctx)`, then the events `ctx.emit` raised — inside a log event and a span; the request class and `<Name>Ctx` (`repositories`, `emit`, `current_user` when the host requires sign-in) are generated beside it in `app/<context>/impl/<snake>_ctx.py` | `app/<context>/impl/<snake>_impl.py` — `async def <snake>_impl(request, ctx)` raising `ExternNotImplementedError`, answered 501 `problem.not-implemented` |
+| Python | `app/<context>/service.py` (and the record's `handle_<record>`) runs the generated wrapper — gates, the request's session as the unit of work, the call as `(request, ctx)`, then the events `ctx.emit` raised — inside a log event and a span; the request class and `<Name>Ctx` (`repositories`, `emit`, `current_user` when the host requires sign-in) are generated beside it in `app/<context>/impl/<snake>_ctx.py` | `app/<context>/impl/<snake>_impl.py` — `async def <snake>_impl(request, ctx)` raising `ExternNotImplementedError`, answered 501 `problem.not-implemented` |
 | Elixir | `Handlers.<Name>.run` runs the generated wrapper — gates, the ambient `Repo.transaction` for a command, the call as `handle(request, ctx)`, commit, then the events `ctx.emit` raised, dispatched by `<App>.Platform.PostCommit` — inside a log event and an OpenTelemetry span; the request (an atom-keyed map of the record's fields, or of the declared parameters) and `ctx` (`repositories`, `emit`, `current_user` when the host requires sign-in) are typed by the generated `<Name>Port` behaviour in `handlers/<snake>_port.ex`; `Application.get_env` lets config swap the impl | `lib/<app>/<ctx>/handlers/<snake>_impl.ex` — `@behaviour <Name>Port`, `handle(request, ctx)` raising `NotImplementedError`, answered 501 `problem.not-implemented` |
 
 The impl file's path is **deterministic and stable** — a rename would orphan
@@ -532,6 +571,23 @@ declared parameters as one object keyed by name. `ctx.repositories` are the
 context's repositories on the handler's transaction, so tenant scope, row rules
 and audit apply to every write as in a generated body; an error thrown by the
 body rolls the transaction back.
+
+A query handler that answers `T paged` builds the page itself, so its request also
+carries what the caller asked for: `page` and `pageSize` (bounded and defaulted as on
+a generated paged route), `sort` (any text, `""` by default) and `dir` (`"asc"`,
+`"desc"` or `""`). The route parses and publishes them as query parameters, and the
+page goes out as the body returned it. A field of one of those names that the handler
+or its record declares is the author's own. Only `platform: node` renders it; the
+frozen backends refuse such a handler (`loom.target-frozen-unsupported`).
+
+```ddd
+query QuotesUpTo { most: int }
+queryHandler QuoteList(q: QuotesUpTo): Quote paged extern;
+```
+
+```ts
+export type QuoteListRequest = { most: number; page: number; pageSize: number; sort: string; dir: string };
+```
 
 Use it when the *whole* handler is an outbound call (a payment gateway, a quote
 service, an external search) rather than a DSL-expressible load→mutate→save. For

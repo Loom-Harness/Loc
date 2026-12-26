@@ -40,9 +40,7 @@ import type {
   EnrichedLoomModel,
   EnrichedSystemIR,
   EnumIR,
-  EventIR,
   ExprIR,
-  FieldIR,
   MessageIR,
   PayloadIR,
   RouteBindingIR,
@@ -52,6 +50,7 @@ import type {
   ValueObjectIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection } from "../types/loom-ir.js";
+import type { LoweredEventIR, LoweredFieldIR, LoweredPayloadIR } from "../types/lowered.js";
 import {
   type ApiOperationIR,
   type ApiOperationParamIR,
@@ -65,7 +64,7 @@ import {
 } from "../util/declared-response.js";
 import { exposedContexts } from "../util/exposed-contexts.js";
 import { classifyForWire } from "../util/invariant-classify.js";
-import { joinReadFieldNames } from "../util/join-read.js";
+import { nullableSelectFields } from "../util/join-read.js";
 import { forEachUiExpr } from "../util/model-exprs.js";
 import { clientActionGates, maskedPatchParams } from "../util/op-gates.js";
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
@@ -80,6 +79,7 @@ import {
   workflowResultSegment,
   workflowRunPath,
 } from "../util/workflow-command-route.js";
+import { commandCreateKeyParam } from "../util/workflow-own-state.js";
 import { drop, keep, list, type Rule, record, union } from "./allowlist.js";
 import { componentRule, exprRule, messageRule, typeRule, uiRule } from "./ui-spec.js";
 
@@ -181,6 +181,9 @@ export interface ContractWorkflow {
   /** The route segment of the aggregate a successful start created, when the
    *  start route answers with its id. */
   resultSegment?: string;
+  /** The body param that keys the started instance, on a startable workflow with
+   *  an instance surface. */
+  instanceKey?: string;
   /** The start route's path below the api base, on a start served by a named
    *  `create` (`/workflows/<wf>/<name>`); absent when it is `/workflows/<wf>`. */
   runPath?: string;
@@ -333,7 +336,7 @@ const field = record<ContractField>("ContractField", {
   optional: keep,
   default: exprRule,
 });
-const fieldIR = record<FieldIR>("FieldIR", {
+const fieldIR = record<LoweredFieldIR>("FieldIR", {
   name: keep,
   type: typeRule,
   optional: keep,
@@ -423,6 +426,7 @@ const workflowRule = record<ContractWorkflow>("ContractWorkflow", {
   context: keep,
   params: list(paramRule),
   resultSegment: keep,
+  instanceKey: keep,
   runPath: keep,
   requestBase: keep,
   instance: list(
@@ -454,6 +458,7 @@ const apiRule = record<ApiIR>("ApiIR", {
   urlStyle: keep,
   errorStatuses: (v) => ({ ...(v as Record<string, number>) }),
   routeStatuses: drop,
+  baseReadSlots: drop,
   routes: list(
     record<RouteIR>("RouteIR", {
       origin: drop,
@@ -484,7 +489,7 @@ const responseRule = record<ContractResponse>("ContractResponse", {
   ),
 });
 
-const payloadRule = record<PayloadIR>("PayloadIR", {
+const payloadRule = record<LoweredPayloadIR>("PayloadIR", {
   name: keep,
   kind: keep,
   fields: list(fieldIR),
@@ -499,7 +504,7 @@ const payloadRule = record<PayloadIR>("PayloadIR", {
   }),
 });
 
-const eventRule = record<EventIR>("EventIR", {
+const eventRule = record<LoweredEventIR>("EventIR", {
   name: keep,
   fields: list(fieldIR),
   origin: drop,
@@ -671,6 +676,8 @@ function buildFrontendContractIn(
       const command = emitsCommandRoute(wf);
       const resultSegment = command ? workflowResultSegment(wf) : undefined;
       const runPath = command ? workflowRunPath(wf) : undefined;
+      const instanceKey =
+        command && wf.instanceWireShape ? commandCreateKeyParam(wf)?.name : undefined;
       const instanceReads = instanceReadsOf(ctx, wf.name);
       workflows.push(
         as(
@@ -687,6 +694,7 @@ function buildFrontendContractIn(
                 }
               : {}),
             ...(resultSegment !== undefined ? { resultSegment } : {}),
+            ...(instanceKey !== undefined ? { instanceKey } : {}),
             ...(runPath !== undefined && runPath !== `/workflows/${snake(wf.name)}`
               ? { runPath }
               : {}),
@@ -726,7 +734,7 @@ function buildFrontendContractIn(
         );
       }
       if (!isFrontendReadableProjection(proj)) continue;
-      const joined = joinReadFieldNames(proj);
+      const joined = nullableSelectFields(proj);
       projections.push(
         as(
           projectionRule,

@@ -46,6 +46,7 @@ import {
   reposNeeded,
   writesAudited,
 } from "../../ir/plan/index.js";
+import { pageMethodName } from "../../ir/plan/query-method.js";
 import {
   handlerMergePatchRecords,
   requestSlotOf,
@@ -67,6 +68,7 @@ import type {
   TypeIR,
 } from "../../ir/types/loom-ir.js";
 import { wireTypeInfo } from "../../ir/types/wire-types.js";
+import { operationNameOf } from "../../ir/util/declared-request.js";
 import { domainServicesCalled } from "../../ir/util/domain-service-read-repos.js";
 import { entryResult } from "../../ir/util/entry-result.js";
 import {
@@ -93,7 +95,7 @@ import { walkWorkflowStmtsDeep, workflowEmits } from "../../ir/util/walk.js";
 import { writeScopeContext } from "../../ir/util/write-scope-guards.js";
 import { rewrite } from "../../util/emission-sink.js";
 import { hatchStub } from "../../util/hatch.js";
-import { plural } from "../../util/naming.js";
+import { plural, upperFirst } from "../../util/naming.js";
 import { explicitRoutePath } from "../_api/explicit-route-mount.js";
 import { HOOK_CONTRACT_NOTE } from "../_hatch-note.js";
 import { spellMarkers } from "../_imports/symbol.js";
@@ -104,6 +106,7 @@ import {
   createRequestFieldsOf,
   operationCommandArgs,
 } from "./cqrs/controller.js";
+import { renameCsBindings } from "./cs-names.js";
 import { DotnetOutputMap } from "./cs-output.js";
 import { CS_NAME, sortedCsUsings } from "./cs-symbols.js";
 import {
@@ -315,21 +318,21 @@ ${recordBinding(h, ctx, kind, recName, retCs)}`;
  *  itself reports a record with no handler only when it is sent).  Empty for
  *  a handler no record is dispatched through. */
 function recordBinding(
-  h: Handler,
+  h: Handler & { written?: string },
   ctx: EnrichedBoundedContextIR,
   kind: "Command" | "Query",
   recName: string,
   retCs: string | undefined,
 ): string {
-  if (!dispatchedRecord(ctx, h.name)) return "";
+  if (!dispatchedRecord(ctx, h.written ?? h.name)) return "";
   const handlerName = `${DOMAIN_NAMES.csharp.type(h.name)}Handler`;
   const iface = kind === "Command" ? "ICommandHandler" : "IQueryHandler";
   return `
-file static class ${recName}Binding
+file static class ${recName}HandlerCheck
 {
-    private static void Handler<THandler>() where THandler : ${iface}<${recName}, ${retCs ?? "Unit"}> { }
+    private static void Requires<THandler>() where THandler : ${iface}<${recName}, ${retCs ?? "Unit"}> { }
 
-    private static void Check() => Handler<${handlerName}>();
+    private static void Check() => Requires<${handlerName}>();
 }
 `;
 }
@@ -389,7 +392,7 @@ function renderHandlerClass(
   // resolves the actor through the injected accessor, as the workflow and
   // paged-run handlers do.
   const usesUser = handlerNeedsCurrentUser(h, ctx);
-  // An `emit` collects onto `_workflowEvents`, dispatched through the injected
+  // An `emit` collects onto `__newEvents`, dispatched through the injected
   // dispatcher once the body (and any transaction) has succeeded — the
   // workflow handler's event sink.
   const hasEmit = workflowEmits(h.statements).length > 0;
@@ -420,7 +423,7 @@ function renderHandlerClass(
     ...(audits ? ["    private readonly IAuditWriter _audit;"] : []),
     ...(logs ? [`    private readonly ILogger<${handlerName}> _log;`] : []),
     ...(needsUow
-      ? [`    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork _uow;`]
+      ? [`    private readonly global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork _unitOfWork;`]
       : []),
     ...(hasEmit ? ["    private readonly IDomainEventDispatcher _events;"] : []),
     ...(readsHistory ? ["    private readonly IMediator _mediator;"] : []),
@@ -434,7 +437,7 @@ function renderHandlerClass(
     ...(usesUser ? ["ICurrentUserAccessor currentUser"] : []),
     ...(audits ? ["IAuditWriter audit"] : []),
     ...(logs ? [`ILogger<${handlerName}> log`] : []),
-    ...(needsUow ? [`global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork uow`] : []),
+    ...(needsUow ? [`global::${ns}.${ROLE_ROOT.Domain}.Common.IUnitOfWork unitOfWork`] : []),
     ...(hasEmit ? ["IDomainEventDispatcher events"] : []),
     ...(readsHistory ? ["IMediator mediator"] : []),
     ...(readsInstances ? [`${instanceDb} readDb`] : []),
@@ -447,7 +450,7 @@ function renderHandlerClass(
     ...(usesUser ? ["_currentUser = currentUser"] : []),
     ...(audits ? ["_audit = audit"] : []),
     ...(logs ? ["_log = log"] : []),
-    ...(needsUow ? ["_uow = uow"] : []),
+    ...(needsUow ? ["_unitOfWork = unitOfWork"] : []),
     ...(hasEmit ? ["_events = events"] : []),
     ...(readsHistory ? ["_mediator = mediator"] : []),
     ...(readsInstances ? ["_readDb = readDb"] : []),
@@ -543,11 +546,11 @@ function renderHandlerClass(
         : "        return Unit.Value;";
   const userLines = [
     ...(usesUser ? ["        var currentUser = _currentUser.User;"] : []),
-    ...(hasEmit ? ["        var _workflowEvents = new List<IDomainEvent>();"] : []),
+    ...(hasEmit ? ["        var __newEvents = new List<IDomainEvent>();"] : []),
   ];
   const dispatchLines = hasEmit
     ? [
-        "        foreach (var ev in _workflowEvents)",
+        "        foreach (var ev in __newEvents)",
         "            await _events.DispatchAsync(ev, cancellationToken);",
       ]
     : [];
@@ -557,7 +560,7 @@ function renderHandlerClass(
           ...userLines,
           `        ${ret} handlerResult = default!;`,
           "        using var __deferral = DomainEventDeferral.Begin();",
-          "        await using var tx = await _uow.BeginTransactionAsync(cancellationToken);",
+          "        await using var tx = await _unitOfWork.BeginTransactionAsync(cancellationToken);",
           "        try",
           "        {",
           ...[
@@ -600,7 +603,7 @@ function renderHandlerClass(
             // the transaction — and returned after the commit and the drain.
             ...(h.returnValue ? [`        ${ret} handlerResult = default!;`] : []),
             "        using var __deferral = DomainEventDeferral.Begin();",
-            "        await using var tx = await _uow.BeginTransactionAsync(cancellationToken);",
+            "        await using var tx = await _unitOfWork.BeginTransactionAsync(cancellationToken);",
             "        try",
             "        {",
             ...[
@@ -664,7 +667,7 @@ function renderHandlerClass(
     ? `\nusing System.Collections.Generic;\nusing ${ns}.${ROLE_ROOT.Domain}.Events;`
     : "";
 
-  return `// Auto-generated.
+  const source = `// Auto-generated.
 using System.Threading;
 using System.Threading.Tasks;
 using Mediator;
@@ -686,6 +689,7 @@ ${body}
     }
 }
 `;
+  return kind === "Query" ? renameCsBindings(source, { command: "__query" }) : source;
 }
 
 /** Recover the synthesized `repo-run` statement of a paged-run queryHandler
@@ -815,8 +819,8 @@ ${ctor}
 
     public async ValueTask<Paged<${agg}Response>> Handle(${DOMAIN_NAMES.csharp.type(h.name)}Query query, CancellationToken cancellationToken)
     {
-${gateLines.map((l) => `${l}\n`).join("")}        var domain = await ${field}.${csFindMethodName(pagedRunFindName(run))}(${callArgs}, cancellationToken);
-        return new Paged<${agg}Response>(domain.Items.Select(d => ${projectEntityExpr("d", aggIR, ctx)}).ToList(), domain.Page, domain.PageSize, domain.Total, domain.TotalPages);
+${gateLines.map((l) => `${l}\n`).join("")}        var __page = await ${field}.${csFindMethodName(pageMethodName(ctx, agg, pagedRunFindName(run)))}(${callArgs}, cancellationToken);
+        return new Paged<${agg}Response>(__page.Items.Select(d => ${projectEntityExpr("d", aggIR, ctx)}).ToList(), __page.Page, __page.PageSize, __page.Total, __page.TotalPages);
     }
 }
 `;
@@ -1124,6 +1128,10 @@ export function sentRecordResolver(
  *  record that no longer exists (CS1729), so its types take the `<Name>Entry`
  *  stem and both slices stand.
  *
+ *  An operation's handler named by the operation alone (`AddLine`) would land on
+ *  the operation's own slice and replace the handler the auto controller sends
+ *  to, so its stem is `<Name><Agg>`.
+ *
  *  Pure over `out`: the controller emitter asks again after the handlers are
  *  written and gets the same answer — the path then holds this handler's own
  *  record (superseded) or the auto slice's (escaped). */
@@ -1147,12 +1155,21 @@ function handlerSlice(
   const standsIn =
     existing === undefined ||
     (shape !== undefined && shape === recordShape(finalizedLike(out, render(h))));
-  const name = standsIn ? h.name : `${h.name}Entry`;
+  const own = shortOperationAggregate(h, ctx);
+  const name = own !== undefined ? `${h.name}${own}` : standsIn ? h.name : `${h.name}Entry`;
   return {
     record: `${home}/${DOMAIN_NAMES.csharp.type(name)}${kind}.cs`,
     handler: `${home}/${DOMAIN_NAMES.csharp.type(name)}Handler.cs`,
-    typed: name === h.name ? h : { ...h, name },
+    typed: name === h.name ? h : { ...h, name, ...(own !== undefined ? { written: h.name } : {}) },
   };
+}
+
+/** The aggregate whose operation `h` is named by alone, or undefined. */
+function shortOperationAggregate(h: Handler, ctx: EnrichedBoundedContextIR): string | undefined {
+  const agg = ctx.aggregates.find((a) => a.name === primaryAgg(h));
+  const op = agg?.operations.find((o) => upperFirst(o.name) === h.name);
+  if (!agg || !op || operationNameOf(ctx.payloads, agg, op.name) !== h.name) return undefined;
+  return agg.name;
 }
 
 /** `text` spelled the way `out` finalizes a unit — so a rendered record
@@ -1408,7 +1425,7 @@ export function emitExplicitRouteController(
       const dto =
         slot.kind === "create"
           ? `Create${aggName}Request`
-          : `${DOMAIN_NAMES.csharp.type(slot.operation!.name)}${aggName}Request`;
+          : `${DOMAIN_NAMES.csharp.type(operationNameOf(ctx.payloads, slot.aggregate, slot.operation!.name))}Request`;
       nsUsings.add(`${ns}.${ROLE_ROOT.Application}.${plural(aggName)}.Requests`);
       actionParamParts.push(`[FromBody] ${dto} request`);
     } else if (bodyParams.length > 0) {

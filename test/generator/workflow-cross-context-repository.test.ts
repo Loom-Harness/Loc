@@ -59,7 +59,6 @@ system CrossContextTest {
           let tech = Technician.get(assignTo)
           let wo = WorkOrder.get(workOrderId)
           precondition tech.skills.count > 0
-          wo.assign()
         }
       }
     }
@@ -119,11 +118,11 @@ const BACKENDS: {
     platform: "java",
     file: "/DispatchWorkflows.java",
     dangling: "var tech = Technicians.get(assignTo);",
-    sibling: "var wo = workOrdersRepository.getById(workOrderId);",
+    sibling: "var wo = workOrderRepository.getById(workOrderId);",
   },
   {
     platform: "python",
-    file: "api/app/http/workflows_routes.py",
+    file: "api/app/http/workflow_routes.py",
     dangling: "tech = Technicians.get(assign_to)",
     sibling: "WorkOrderRepository",
   },
@@ -134,7 +133,7 @@ const BACKENDS: {
     // Phoenix routes the local load through the context module rather than the
     // repository directly — the contrast is the same: a resolved call vs an
     // unbound snake-cased local.
-    sibling: "{:ok, wo} <- (case Context.get_work_order(work_order_id) do",
+    sibling: "{:ok, wo} <- (case Dispatch.get_work_order(work_order_id) do",
   },
 ];
 

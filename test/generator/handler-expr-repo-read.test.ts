@@ -89,8 +89,8 @@ const CASES: { backend: string; path: string; expect: string[]; never: string[] 
   {
     backend: "python",
     path: "apy/app/application/count_big.py",
-    expect: ["read_items = await items.run_find_all_by_big(n)", "return len(read_items)"],
-    never: ["for __x in Items"],
+    expect: ["read_items = await items.find_big(n)", "return len(read_items)"],
+    never: [" in Items"],
   },
   {
     backend: "python",
@@ -101,40 +101,37 @@ const CASES: { backend: string; path: string; expect: string[]; never: string[] 
   {
     backend: "java",
     path: "aj/src/main/java/com/loom/aj/application/workflows/CountBigHandler.java",
-    expect: ["var readItems = itemsRepository.runFindAllByBig(n);", "return readItems.size();"],
+    expect: ["var readItems = itemRepository.findBig(n);", "return readItems.size();"],
     never: ["allMatch"],
   },
   {
     backend: "java",
     path: "aj/src/main/java/com/loom/aj/application/workflows/SkuOfHandler.java",
-    expect: ["var readItems = itemsRepository.getById(itemId);", "return readItems.sku();"],
+    expect: ["var readItems = itemRepository.getById(itemId);", "return readItems.sku();"],
     never: ["Items.get"],
   },
   {
     backend: "dotnet",
     path: "ad/Application/Items/Queries/CountBigHandler.cs",
-    expect: [
-      "var readItems = await _items.RunFindAllByBigAsync(command.N",
-      "return readItems.Count;",
-    ],
+    expect: ["var readItems = await _items.FindBigAsync(query.N", "return readItems.Count;"],
     never: ["(Items).All("],
   },
   {
     backend: "dotnet",
     path: "ad/Application/Items/Queries/GetItemBySkuHandler.cs",
-    expect: ["var readItems = await _items.GetBySku(command.Sku", "return readItems;"],
+    expect: ["var readItems = await _items.GetBySkuAsync(query.Sku", "return readItems;"],
     never: ["Items.GetBy("],
   },
   {
     backend: "elixir",
     path: "ae/lib/ae/shop/handlers/count_big.ex",
-    expect: ["{:ok, read_items} <- Context.run_find_all_by_big_item(n)", "Enum.count(read_items)"],
+    expect: ["{:ok, read_items} <- Shop.find_items_big(n)", "Enum.count(read_items)"],
     never: ["Enum.all?(items"],
   },
   {
     backend: "elixir",
     path: "ae/lib/ae/shop/handlers/sku_of.ex",
-    expect: ["{:ok, read_items} <- (case Context.get_item(item_id)", "{:ok, read_items.sku}"],
+    expect: ["{:ok, read_items} <- (case Shop.get_item(item_id)", "{:ok, read_items.sku}"],
     never: ["items.get_by_id"],
   },
 ];

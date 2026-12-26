@@ -43,10 +43,12 @@ import {
 } from "../../../ir/util/api-surface.js";
 import { AUDIT_ENTRY_TYPE, auditEntryWireShape } from "../../../ir/util/audit-history.js";
 import { commandBodyOptional } from "../../../ir/util/command-body.js";
+import { declaredOperationCommandFor, operationIdOf } from "../../../ir/util/declared-request.js";
 import { deriveAggregateOperations } from "../../../ir/util/derived-operations.js";
 import { entryResult } from "../../../ir/util/entry-result.js";
 import { foreignValueTypeSeeds, foreignValueTypes } from "../../../ir/util/foreign-event-types.js";
 import { normalizeHandlerReturn, requestRecordFor } from "../../../ir/util/handler-contracts.js";
+import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
 import { isPermissionQueryOp } from "../../../ir/util/op-gates.js";
 import { errorStatuses, type OpErrorKind, PROBLEM_JSON } from "../../../ir/util/openapi-errors.js";
@@ -78,7 +80,6 @@ import {
   opGetById,
   opHandler,
   opList,
-  opOperation,
   opWorkflow,
   opWorkflowInstanceById,
   opWorkflowInstances,
@@ -118,7 +119,7 @@ import { emitsRestDelete } from "./rest-surface.js";
 function servesCreate(ctx: EnrichedBoundedContextIR, agg: EnrichedAggregateIR): boolean {
   if (isAbstractBase(agg)) return false;
   const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
-  return deriveAggregateOperations(agg, repo, apiStatusContext(ctx)).some(
+  return deriveAggregateOperations(agg, repo, apiStatusContext(ctx), ctx.payloads).some(
     (o) => o.kind === "create",
   );
 }
@@ -259,7 +260,7 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
     ...allAggregates
       .filter(({ ctx, agg }) => servesCreate(ctx, agg))
       .map(({ agg }): RequestComponentOwner => ({ kind: "create", aggregate: agg.name })),
-    ...allAggregates.flatMap(({ agg }) =>
+    ...allAggregates.flatMap(({ ctx, agg }) =>
       agg.operations
         .filter((o) => o.visibility === "public")
         .map(
@@ -267,6 +268,7 @@ export function emitOpenApiSpec(args: OpenApiEmitArgs): OpenApiEmitResult {
             kind: "operation",
             aggregate: agg.name,
             operation: op.name,
+            record: declaredOperationCommandFor(ctx.payloads, agg, op.name)?.name,
           }),
         ),
     ),
@@ -667,7 +669,7 @@ function errorResponses(
   refs: SchemaRefs,
   guarded = false,
   /** Structural-conflict resolver — routes the destroy FK-restrict
-   *  409 (`ReferencedInUse`) through the `httpStatus` mapper so the OpenAPI
+   *  409 (`Referenced`) through the `httpStatus` mapper so the OpenAPI
    *  declaration moves with the runtime arm.  Omitted ⇒ literal 409. */
   resolve?: (name: string) => number,
   /** Body facts the `kind` cannot carry — `readsAggregate` for the workflow
@@ -789,7 +791,7 @@ function apiOperations(
     const specRepo = ctx.repositories.find((r) => r.aggregateName === agg.name);
     const derivedOps = isAbstractBase(agg)
       ? []
-      : deriveAggregateOperations(agg, specRepo, apiStatusContext(ctx));
+      : deriveAggregateOperations(agg, specRepo, apiStatusContext(ctx), ctx.payloads);
     const notFoundStatus = denialStatus("notFound", denialOverrides(ctx));
     const served = servedOperationEntries(agg, derivedOps);
     const opPath = (o: ApiOperationIR): string => `/${aggSlug}${relativeOpPath(o)}`;
@@ -922,7 +924,7 @@ function apiOperations(
         method: "post",
         path: opPath(entry),
         summary: `${op.name} on ${agg.name}`,
-        operationId: camelId(opOperation(agg.name, op.name)),
+        operationId: camelId(operationIdOf(ctx.payloads, agg, op.name)),
         tags,
         parameters: [pathIdParam()],
         // An operation that takes no parameter reads no body.
@@ -1430,7 +1432,7 @@ function wireFieldsToProps(
   return fields.map((f) => ({
     name: f.name,
     type: f.type,
-    optional: f.optional || f.maskUnless !== undefined,
+    optional: f.optional || wireMaskable(f),
   }));
 }
 
