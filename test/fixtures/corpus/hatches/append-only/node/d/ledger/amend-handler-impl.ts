@@ -1,20 +1,13 @@
 // Hand-written body the corpus ships for the node behavioural leg: it loads an
 // entry and saves it with a changed memo.  The aggregate is `appendOnly`, so
 // the store refuses the UPDATE and the handler answers `Immutable` (409).
-import type * as Ids from "./ids";
-import type { EntryRepository } from "./entry.repository";
-import type * as Events from "./events";
-import { Entry } from "./entry";
+import type { AmendCtx, AmendRequest, AmendResult } from "./amend-handler-contract";
 
-export interface AmendCtx {
-  repositories: { entries: EntryRepository };
-  emit(event: Events.DomainEvent): void;
-}
-
-export async function amendImpl(request: { entryId: Ids.EntryId; memo: string }, ctx: AmendCtx): Promise<Ids.EntryId> {
-  const entry = await ctx.repositories.entries.getById(request.entryId);
-  await ctx.repositories.entries.save(
-    Entry._rehydrate({ id: entry.id, memo: request.memo, amount: entry.amount, rowVersion: entry.rowVersion }),
-  );
+export async function amendImpl(request: AmendRequest, ctx: AmendCtx): Promise<AmendResult> {
+  const { entries } = ctx.repositories;
+  const entry = await entries.getById(request.entryId);
+  // No operation changes an entry, so nothing makes what `save` takes: the cast is
+  // what a body has to write to get this far.
+  await entries.save(entry as never);
   return entry.id;
 }
