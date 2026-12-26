@@ -1,0 +1,6 @@
+{
+  "title": "members named `toJSON` — the class keeps the name, the wire keeps the declared one",
+  "doc": "language",
+  "backends": ["node"],
+  "note": "The node entity class declares a `toJSON` that refuses `JSON.stringify`, so a model's member of that name is spelled another way inside the class. The claim is that nothing outside the class sees the difference. Only node declares that method."
+}

@@ -660,13 +660,10 @@ function renderEntity(
     );
   }
   // `JSON.stringify` would send every stored field, masked and `secret` ones
-  // included, so an exit that forgot the serializer fails instead.  A model's own
-  // member of that name keeps it.
-  const named = [...e.fields, ...e.contains, ...e.derived, ...e.operations, ...e.functions];
-  if (!named.some((m) => m.name === "toJSON")) {
-    const refusal = JSON.stringify(`${e.name} is answered through its serializer`);
-    getters.push(`  toJSON(): never { throw new Error(${refusal}); }`);
-  }
+  // included, so an exit that forgot the serializer fails instead.  The class
+  // owns the name: a model's own `toJSON` member is spelled around it.
+  const refusal = JSON.stringify(`${e.name} is answered through its serializer`);
+  getters.push(`  toJSON(): never { throw new Error(${refusal}); }`);
   // Host-language debug-string hooks delegate to the `inspect` getter
   // emitted by the loop above.  Two slots: `toString()` for
   // `String(x)` / `${x}` interpolation, and `util.inspect.custom` for

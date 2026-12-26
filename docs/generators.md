@@ -1221,7 +1221,8 @@ A second table, `escapeTargetMember`, holds names a target reserves as a class
 MEMBER although they are legal bindings — TS `constructor` and `then` (an
 operation named `then` makes every aggregate a thenable, so `await
 repo.getById(…)` breaks), the public methods of a generated TS entity class
-(`pullEvents`, `drainLineage`, `pullRuntimeEffect`, `toString`), and Dart's
+(`pullEvents`, `drainLineage`, `pullRuntimeEffect`, `toString`, and the
+`toJSON` that refuses `JSON.stringify`), and Dart's
 inherited `Object` members (`hashCode`, `toString`, `noSuchMethod`,
 `runtimeType`).
 

@@ -612,13 +612,15 @@ export function pythonBuiltins(): readonly string[] {
  *  with a trailing underscore at the member declaration and every use. */
 const RESERVED_MEMBERS: Partial<Record<IdentTarget, ReadonlySet<string>>> = {
   /** Also the public methods a generated entity class declares itself: those its
-   *  repository drains, and the `toString` that answers `inspect`. */
+   *  repository drains, the `toString` that answers `inspect`, and the `toJSON`
+   *  that refuses `JSON.stringify`. */
   ts: new Set([
     "constructor",
     "drainLineage",
     "pullEvents",
     "pullRuntimeEffect",
     "then",
+    "toJSON",
     "toString",
   ]),
   /** Dart: the members every class inherits from `Object`.  `toString` /
@@ -640,7 +642,14 @@ export function escapeTargetMember(target: IdentTarget, name: string): string {
  *  `.constructor` is the class anyway.  Only the class-member spelling is
  *  escaped — the wire key, column name and plain-object keys stay as declared. */
 const RESERVED_FIELD_MEMBERS: Partial<Record<IdentTarget, ReadonlySet<string>>> = {
-  ts: new Set(["constructor", "drainLineage", "pullEvents", "pullRuntimeEffect", "toString"]),
+  ts: new Set([
+    "constructor",
+    "drainLineage",
+    "pullEvents",
+    "pullRuntimeEffect",
+    "toJSON",
+    "toString",
+  ]),
 };
 
 /** `name` as the instance-member (getter / read) spelling of a field in `target`. */
