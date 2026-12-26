@@ -20,6 +20,7 @@ system ActionUi {
         }
         operation release() { claims := 0 }
         operation close() { claims := 0 }
+        operation settle() { claims := 9 }
         operation widen(by: int): int { claims := claims + by  return claims }
       }
       response Ticket { number: int, holder: string }
@@ -71,6 +72,9 @@ system ActionUi {
         match await DeskApi.count(prefix: word) {
           int n => { said := `count {string(n)}`  Log.note(n) }
         }
+      }
+      action settle(id: Seat id) {
+        match await DeskApi.settleSeat(id: id) { Ok => { said := "settled" } }
       }
       action spell(w: string) { word := w }
     }
@@ -198,7 +202,11 @@ system ActionUi {
         QueryView {
           of: DeskApi.getSeatById(id: id),
           single: true,
-          data: s => Button { "Take", onClick: Till.take(s.id), testid: "take" }
+          data: s => Stack {
+            Button { "Take", onClick: Till.take(s.id), testid: "take" },
+            Button { "Settle", onClick: Till.settle(s.id), testid: "settle" },
+            Text { string(s.claims), testid: "claims" }
+          }
         },
         Button { "Count", onClick: Till.count, testid: "store-count" },
         Button { "Count through the page", onClick: count, testid: "page-count" },

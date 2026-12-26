@@ -153,6 +153,12 @@ export async function actionProbe(page, origin) {
     await says("said", "count 3");
     await says("last", "3");
   });
+  await check("a store action's write shows on the page", async () => {
+    await shared();
+    await at("settle").click();
+    await says("said", "settled");
+    await says("claims", "9");
+  });
   await check("a store action without `else` shows the message and runs no arm", async () => {
     await shared();
     await at("gone").click();
