@@ -32,7 +32,7 @@
 // (`test/system/principal-copy-census.test.ts`).
 
 import { principalIdField } from "../../util/principal.js";
-import type { ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
+import type { ExprIR, SystemIR, TypeIR, UserIR } from "../types/loom-ir.js";
 import { principalIdType } from "../util/row-scope.js";
 import { walkExprDeep } from "../util/walk.js";
 
@@ -48,6 +48,22 @@ export const PRINCIPAL_COPY_FIELDS = [
 ] as const;
 
 export type PrincipalCopyField = (typeof PRINCIPAL_COPY_FIELDS)[number];
+
+/** The members the node system principal carries under names the language does
+ *  not reserve: each is the name the generated `User` type gives it.  A claim may
+ *  take such a name; the member then carries a `$`, which no claim can spell. */
+export interface SystemSlots {
+  /** The copy of the user whose request started the chain. */
+  readonly causeCopy: string;
+  /** The tenant a delivery between two tenants was sent from. */
+  readonly sentFrom: string;
+}
+
+export function systemSlots(user: UserIR | undefined): SystemSlots {
+  const taken = new Set((user?.fields ?? []).flatMap((f) => [f.name, lowerCamel(f.name)]));
+  const slot = (name: keyof SystemSlots): string => (taken.has(name) ? `$${name}` : name);
+  return { causeCopy: slot("causeCopy"), sentFrom: slot("sentFrom") };
+}
 
 /** The id the system principal carries in the copy and in a `createdBy` /
  *  `updatedBy` stamp with no user behind it (ruling 252). */
@@ -112,7 +128,9 @@ export function principalCopy(
     permissions: { request: claim("permissions"), system: { kind: "absent" } },
     homeTenant: {
       request: homeOf(claim(sys.tenancy?.claimField)),
-      system: sys.tenancy ? { kind: "member", member: "sentFrom" } : { kind: "absent" },
+      system: sys.tenancy
+        ? { kind: "member", member: systemSlots(user).sentFrom }
+        : { kind: "absent" },
     },
     operatingTenant: { request: operating, system: operating },
     isSystem: { request: { kind: "flag", value: false }, system: { kind: "flag", value: true } },
@@ -137,6 +155,9 @@ export function claimOutsideCopy(
   });
   return found;
 }
+
+const lowerCamel = (name: string): string =>
+  name.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 
 const homeOf = (s: CopySource): CopySource => (s.kind === "member" ? { ...s, kind: "home" } : s);
 

@@ -703,9 +703,11 @@
       "path": "/api/auth/me",
       "status": 200,
       "body": {
+        "causeCopy": null,
         "id": "<volatile:key>",
         "permissions": [],
         "role": "admin",
+        "sentFrom": null,
         "tenantId": "<volatile:key>"
       }
     },

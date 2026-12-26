@@ -129,11 +129,13 @@
       "path": "/api/auth/me",
       "status": 200,
       "body": {
+        "causeCopy": null,
         "email": null,
         "emailVerified": null,
         "id": "<volatile:key>",
         "permissions": [],
         "role": null,
+        "sentFrom": null,
         "tenantId": "<volatile:key>"
       }
     }

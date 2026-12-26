@@ -39,7 +39,11 @@ import {
   observerAppendTargets,
   observersRead,
 } from "../../../ir/plan/observers.js";
-import { principalCopy, systemPrincipalIdValue } from "../../../ir/plan/principal-copy.js";
+import {
+  principalCopy,
+  systemPrincipalIdValue,
+  systemSlots,
+} from "../../../ir/plan/principal-copy.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
 import {
@@ -2545,6 +2549,7 @@ export function generateTypeScriptForContexts(
       signIn: authRequired,
       crossTenant: authRequired && systemHasCrossOrgEmits(system.sys),
       several: allDatabases.length > 1,
+      sentFromMember: systemSlots(system.sys.user).sentFrom,
     });
   if (authRequired) {
     const surface = entrySurface({ deployable: system.deployable, contexts, sys: system.sys });
@@ -2664,7 +2669,12 @@ export function generateTypeScriptForContexts(
   ) {
     out.set(
       obsFile("command"),
-      renderCommandModule(authRequired && principalCopy(system.sys) !== undefined, recordsReads),
+      renderCommandModule(
+        authRequired && principalCopy(system.sys) !== undefined
+          ? systemSlots(system.sys.user)
+          : undefined,
+        recordsReads,
+      ),
     );
   }
   // Per-module Postgres migrations + journal — emitted whenever the system

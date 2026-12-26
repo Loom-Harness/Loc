@@ -15,6 +15,7 @@
 
 import { auditRowTenant } from "../../../ir/plan/audit-snapshot.js";
 import { observerAppendTargets, observersAt, observesAt } from "../../../ir/plan/observers.js";
+import type { SystemSlots } from "../../../ir/plan/principal-copy.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -255,15 +256,19 @@ export function writeAppendedMethodLines(
  *  the same `command`; a write outside any command (a first-boot seed) reads
  *  `isPublic` false.  `currentPrincipalCopy()` is `currentUser.copy`: the copy
  *  of the bound principal, or null when none is bound — always null on a
- *  deployable with no sign-in (`auth` false).  `reads`: the module also carries
+ *  deployable with no sign-in (no `slots`).  `reads`: the module also carries
  *  what a read recorder runs in. */
-export function renderCommandModule(auth: boolean, reads: boolean): string {
+export function renderCommandModule(
+  /** The system principal's member names; undefined on a module with no caller. */
+  slots: SystemSlots | undefined,
+  reads: boolean,
+): string {
   return [
     "// Auto-generated.  Do not edit by hand.",
     'import { AsyncLocalStorage } from "node:async_hooks";',
     'import { randomUUID } from "node:crypto";',
     'import type { MiddlewareHandler } from "hono";',
-    ...(auth ? [`import { principalCopy } from "${authModule("principal-copy")}";`] : []),
+    ...(slots ? [`import { principalCopy } from "${authModule("principal-copy")}";`] : []),
     `import { requestContext } from "${obsModule("als")}";`,
     "",
     "/** The invocation an observer runs in (`command` in an `observe` body). */",
@@ -283,7 +288,7 @@ export function renderCommandModule(auth: boolean, reads: boolean): string {
     "  return commandStore.run({ name, id: randomUUID(), isPublic: true }, fn);",
     "}",
     "",
-    ...(reads ? recordOfReadLines(auth) : []),
+    ...(reads ? recordOfReadLines(slots) : []),
     "/** A route's middleware: the rest of the request runs as one invocation of `name`. */",
     "export function command(name: string): MiddlewareHandler {",
     "  return (_c, next) => runCommand(name, next);",
@@ -296,7 +301,7 @@ export function renderCommandModule(auth: boolean, reads: boolean): string {
     "",
     "/** What an `AuditEntry` takes from the request it is written in. */",
     "export function auditFrame(): { operatingTenant: string | null; correlationId: string | null } {",
-    ...(auth
+    ...(slots
       ? [
           "  const ctx = requestContext();",
           "  const user = ctx?.currentUser as { operatingTenant?: string } | null | undefined;",
@@ -309,7 +314,7 @@ export function renderCommandModule(auth: boolean, reads: boolean): string {
     "",
     "/** `currentUser.copy`: the copy of the bound principal, or null. */",
     "export function currentPrincipalCopy(): Record<string, unknown> | null {",
-    ...(auth
+    ...(slots
       ? [
           "  const user = requestContext()?.currentUser as Record<string, unknown> | null | undefined;",
           "  return user == null ? null : principalCopy(user);",
@@ -321,16 +326,16 @@ export function renderCommandModule(auth: boolean, reads: boolean): string {
 }
 
 /** What `<context>/read-recorder.ts` runs in. */
-function recordOfReadLines(auth: boolean): string[] {
+function recordOfReadLines(slots: SystemSlots | undefined): string[] {
   return [
     "/** Run the record of a read: in the command that made it, else as one invocation of `name`. */",
     "export function runRead<T>(name: string, fn: () => Promise<T>): Promise<T> {",
     "  return commandStore.getStore() ? fn() : runCommand(name, fn);",
     "}",
     "",
-    ...(auth
+    ...(slots
       ? [
-          "type Reader = Record<string, unknown> & { isSystem?: boolean; causedBy?: string | null; causeCopy?: Record<string, unknown> | null };",
+          `type Reader = Record<string, unknown> & { isSystem?: boolean; causedBy?: string | null; ${slots.causeCopy}?: Record<string, unknown> | null };`,
           "",
           "/** The person behind the read, as a record keeps them: the caller, also where a",
           " *  block runs as a service principal for them.  `null` for an anonymous caller.",
@@ -344,7 +349,7 @@ function recordOfReadLines(auth: boolean): string[] {
           '  if (!("causedBy" in user)) return principalCopy(user);',
           "  if (user.causedBy == null) return undefined;",
           "  const copy = principalCopy(user);",
-          "  return String(copy.id) === user.causedBy ? copy : (user.causeCopy ?? { ...copy, id: user.causedBy });",
+          `  return String(copy.id) === user.causedBy ? copy : (user.${slots.causeCopy} ?? { ...copy, id: user.causedBy });`,
           "}",
           "",
         ]

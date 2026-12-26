@@ -40,6 +40,7 @@ import {
   copiesHomeTenant,
   copiesOperatingTenant,
   principalCopy,
+  systemSlots,
 } from "../../../ir/plan/principal-copy.js";
 import {
   type ServicePrincipalPlan,
@@ -548,7 +549,8 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
   // The system principal's two built-in slots (ruling D1): OPTIONAL, so a
   // request principal is built and serialized exactly as before (`/auth/me`
   // is unchanged) — only `systemPrincipal()` (auth/middleware.ts) sets them.
-  const systemSlots = [
+  const slots = systemSlots(user);
+  const systemSlotLines = [
     "  /** `currentUser.isSystem` — true only on the system principal an event",
     "   *  reactor runs as; absent (false) on every request principal. */",
     "  isSystem?: boolean;",
@@ -557,14 +559,14 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
     "  causedBy?: string | null;",
     "  /** The copy of the originating user on the system principal: what a",
     "   *  `with currentUser = cause` delivery re-checks a registry rule with. */",
-    "  causeCopy?: Record<string, unknown> | null;",
+    `  ${slots.causeCopy}?: Record<string, unknown> | null;`,
     "  /** On the system principal of a delivery between two orgs: the tenant it",
     "   *  was sent from.  Null within one tenant. */",
-    "  sentFrom?: string | null;",
+    `  ${slots.sentFrom}?: string | null;`,
   ];
   const userDecl = [
     "export interface User extends UserClaims {",
-    ...systemSlots,
+    ...systemSlotLines,
     ...(tenantContext
       ? [
           "  /** The request's OPERATING org (`currentTenant`) — the",
@@ -1299,6 +1301,7 @@ function renderSystemPrincipal(
   closable: boolean,
   shared: boolean,
 ): string {
+  const slots = systemSlots(user);
   const tenantContext = plan.gate;
   const idField = actorIdField(user);
   const entries = user.fields.map((f) => {
@@ -1366,8 +1369,8 @@ function renderSystemPrincipal(
     `    tenant: ${tenantOf},`,
     `    causedBy: ${causedByOf},`,
     "    actor: principalCopy(user as unknown as Record<string, unknown>),",
-    "    cause: user.isSystem ? (user.causeCopy ?? null) : principalCopy(user as unknown as Record<string, unknown>),",
-    "    ...(user.isSystem && user.sentFrom != null ? { sentFrom: user.sentFrom } : {}),",
+    `    cause: user.isSystem ? (user.${slots.causeCopy} ?? null) : principalCopy(user as unknown as Record<string, unknown>),`,
+    `    ...(user.isSystem && user.${slots.sentFrom} != null ? { sentFrom: user.${slots.sentFrom} } : {}),`,
     "  };",
     "}",
     "",
@@ -1383,8 +1386,8 @@ function renderSystemPrincipal(
     ...tenantSlots,
     "    isSystem: true,",
     "    causedBy: origin?.causedBy ?? null,",
-    "    causeCopy: origin?.cause ?? null,",
-    "    sentFrom: origin?.sentFrom ?? null,",
+    `    ${slots.causeCopy}: origin?.cause ?? null,`,
+    `    ${slots.sentFrom}: origin?.sentFrom ?? null,`,
     "  };",
     "}",
     "",
@@ -1581,6 +1584,7 @@ function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean):
     keepsHome: copiesHomeTenant(principalCopy(sys)),
     entersTenants: copiesOperatingTenant(principalCopy(sys)),
     registry: plan.registry !== undefined,
+    slots: systemSlots(user),
     causeMembers: ([PRINCIPAL_ROLE, "permissions"] as const).filter(named),
   };
 }
@@ -2543,7 +2547,7 @@ function renderCauseRecheck(
     ...(registry
       ? [
           "  if (copy === null || orgRegistry === null || homeTenant === org) return refuse();",
-          "  const home: User = { ...systemPrincipalFor(null), isSystem: false, causeCopy: null };",
+          `  const home: User = { ...systemPrincipalFor(null), isSystem: false, ${systemSlots(user).causeCopy}: null };`,
           ...slot(idField, "copy.id"),
           ...slot(registry.tenantClaim, "homeTenant"),
           ...slot(PRINCIPAL_ROLE, "copy.role ?? null"),
