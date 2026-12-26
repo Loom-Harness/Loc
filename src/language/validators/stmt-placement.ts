@@ -91,7 +91,7 @@ import {
   isPostfixChain,
   isProjectionOn,
   isQueryHandler,
-  isSendStmt,
+  isSendRhs,
   isServicePrincipal,
   isStepStmt,
   isStore,
@@ -267,10 +267,11 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
       });
       continue;
     }
-    // `send` — a workflow or handler body only.  Outside one no lowerer has a
-    // form for it; a handler sending a command is refused at phase ⑦
+    // `send` — a workflow or handler body only, as a statement or bound by a
+    // `let`: both hold a `SendRhs`.  Outside one no lowerer has a form for it;
+    // a handler sending a command is refused at phase ⑦
     // (`workflow-send-checks.ts`).
-    if (isSendStmt(node)) {
+    if (isSendRhs(node)) {
       if (zoneOf(node) === "workflow") continue;
       accept(
         "error",

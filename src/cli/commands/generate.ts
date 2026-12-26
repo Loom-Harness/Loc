@@ -28,6 +28,7 @@ import {
 } from "../../system/skeleton.js";
 import type { HatchFile } from "../../util/hatch.js";
 import { UndeclaredNameError } from "../../util/undeclared-name.js";
+import { formerModuleLines, formerModules } from "../former-module.js";
 import { checkGenerated, GeneratedLineError, mergeGenerated } from "../generated-line.js";
 import { judgeHandWrittenFiles, refusalLines } from "../hand-written.js";
 import { loadSourceOverrides, loadTranslations } from "../i18n/index.js";
@@ -515,10 +516,18 @@ async function runGenerate(
     console.error(
       `${file}: ${missing.length} escape-hatch file(s) the model calls for do not exist yet:`,
     );
-    for (const p of missing) console.error(`  ${p}`);
-    console.error(
-      `Run \`ddd scaffold ${file} -o ${outDir}\` to write them (only missing files are written), then generate again.`,
-    );
+    let unwritten = 0;
+    for (const p of missing) {
+      console.error(`  ${p}`);
+      const found = formerModules(outDir, p);
+      if (found.length === 0) unwritten++;
+      for (const line of formerModuleLines(p, found)) console.error(line);
+    }
+    if (unwritten > 0) {
+      console.error(
+        `Run \`ddd scaffold ${file} -o ${outDir}\` to write them (only missing files are written), then generate again.`,
+      );
+    }
     return fail();
   }
 
@@ -629,6 +638,20 @@ function runGeneratedLine(
   options: RunOptions,
   fail: () => RunResult,
 ): RunResult {
+  // A stub merged beside a module of another form would take its place.
+  const displaced = missingHatches(outDir, rendered.hatches, loadLoomIgnore(outDir)).filter(
+    (p) => formerModules(outDir, p).length > 0,
+  );
+  if (displaced.length > 0) {
+    console.error(
+      `${file}: escape-hatch file(s) the model calls for are not where it expects them:`,
+    );
+    for (const p of displaced) {
+      console.error(`  ${p}`);
+      for (const line of formerModuleLines(p, formerModules(outDir, p))) console.error(line);
+    }
+    return fail();
+  }
   const tree = new Map(rendered.files);
   for (const [p, h] of rendered.hatches) tree.set(p, h.stub);
   const again = `ddd generate system ${file} -o ${outDir} --merge`;
@@ -700,7 +723,15 @@ async function runScaffold(file: string, outDir: string, options: RunOptions = {
   }
   const ig = loadLoomIgnore(outDir);
   const missing = missingHatches(outDir, hatches, ig);
+  let written = 0;
   for (const relPath of missing) {
+    const found = formerModules(outDir, relPath);
+    if (found.length > 0) {
+      console.log(`  not written        ${relPath}`);
+      for (const line of formerModuleLines(relPath, found)) console.log(line);
+      continue;
+    }
+    written++;
     if (options.dryRun) {
       console.log(`  would write        ${relPath}`);
       continue;
@@ -712,7 +743,7 @@ async function runScaffold(file: string, outDir: string, options: RunOptions = {
   }
   const present = hatches.size - missing.length;
   console.log(
-    `${options.dryRun ? "Would write" : "Wrote"} ${missing.length} hatch file(s) in ${outDir}, already present: ${present}`,
+    `${options.dryRun ? "Would write" : "Wrote"} ${written} hatch file(s) in ${outDir}, already present: ${present}`,
   );
   await writeTestStubs(rendered.loom, rendered.sourceTexts, options);
 }

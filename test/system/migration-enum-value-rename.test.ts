@@ -218,7 +218,7 @@ describe("enum value rename — the migration chain", () => {
   it("projection and saga state tables are columns too, and are updated", async () => {
     const extra = `
     event Placed { order: Order id  status: Status }
-    projection Board keyed by order {
+    projection Overview keyed by order {
       order: Order id
       status: Status
       on(e: Placed) {
@@ -228,7 +228,7 @@ describe("enum value rename — the migration chain", () => {
     const v1 = SYS(V1, extra);
     const v2 = `${SYS(V2, extra)}\n${RENAME}`;
     const sqls = execs((await evolve(v1, v2)).second);
-    expect(sqls.some((s) => /"boards?" SET "status" = 'Pending'/.test(s))).toBe(true);
+    expect(sqls.some((s) => /"overviews?" SET "status" = 'Pending'/.test(s))).toBe(true);
   });
 
   it("names the JSON places it cannot rewrite (a document-shaped aggregate)", async () => {

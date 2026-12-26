@@ -580,7 +580,7 @@ function emitProjectFromContexts(
   }
   place("DomainEvent.java", "event", renderDomainEventInterface(basePkg));
   // The `DataIntegrityViolationException` advice carries BOTH integrity arms —
-  // 23503 (still referenced → `ReferencedInUse`) and 23505 (unique breach →
+  // 23503 (still referenced → `Referenced`) and 23505 (unique breach →
   // `UniquenessConflict`) — so it must be emitted when EITHER can fire.  Gating
   // the whole handler on `unique (...)` keys alone is what made a model with a
   // cross-aggregate reference and no unique key answer 500 on a still-referenced

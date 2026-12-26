@@ -48,3 +48,14 @@ export function projectionSourceAggregate<
   const agg = ctx?.aggregates.find((a) => a.name === p.query!.source);
   return ctx && agg ? { agg, ctx } : undefined;
 }
+
+/** The context declaring aggregate `name`: `host` first, then the others in
+ *  order. */
+export function declaringContext<C extends Pick<BoundedContextIR, "name" | "aggregates">>(
+  name: string,
+  host: C,
+  contexts: readonly C[],
+): C | undefined {
+  const declares = (c: C) => c.aggregates.some((a) => a.name === name);
+  return declares(host) ? host : contexts.find(declares);
+}

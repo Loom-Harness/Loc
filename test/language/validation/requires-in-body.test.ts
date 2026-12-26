@@ -91,18 +91,18 @@ describe("loom.requires-in-body", () => {
     expect(await codes(out)).toEqual([]);
   });
 
-  it("an extern handler's gate body becomes `requires … extern;`", async () => {
+  it("an extern handler's gate body becomes `extern requires …;`", async () => {
     const src = system(`      query Q { sku: string }
       queryHandler GetQuote(q: Q): string extern { requires q.sku != "X" }`);
     expect(await codes(src)).toEqual(["loom.requires-in-body"]);
     const out = await fixed(src);
-    expect(out).toContain(`queryHandler GetQuote(q: Q): string requires q.sku != "X" extern;`);
+    expect(out).toContain(`queryHandler GetQuote(q: Q): string extern requires q.sku != "X";`);
     expect(await codes(out)).toEqual([]);
   });
 
   it("types a handler's header gate", async () => {
     const src = system(`      query Q { sku: string }
-      queryHandler GetQuote(q: Q): string requires q.sku extern;`);
+      queryHandler GetQuote(q: Q): string extern requires q.sku;`);
     expect(await codes(src)).toEqual(["loom.requires-not-bool"]);
   });
 });

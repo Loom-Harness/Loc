@@ -107,13 +107,14 @@
     {
       "seq": 10,
       "method": "GET",
-      "path": "/api/workflows/night_run/instances",
+      "path": "/api/night_sweeps",
       "status": 200,
       "body": {
         "items": [
           {
+            "id": "<volatile:key>",
             "ranAt": "<timestamp>",
-            "sweep": "<uuid>"
+            "rowVersion": 1
           }
         ],
         "page": 1,
@@ -125,13 +126,14 @@
     {
       "seq": 11,
       "method": "GET",
-      "path": "/api/workflows/poll_run/instances",
+      "path": "/api/poll_sweeps",
       "status": 200,
       "body": {
         "items": [
           {
+            "id": "<volatile:key>",
             "ranAt": "<timestamp>",
-            "sweep": "<uuid>"
+            "rowVersion": 1
           }
         ],
         "page": 1,
@@ -152,17 +154,19 @@
     {
       "seq": 13,
       "method": "GET",
-      "path": "/api/workflows/night_run/instances",
+      "path": "/api/night_sweeps",
       "status": 200,
       "body": {
         "items": [
           {
+            "id": "<volatile:key>",
             "ranAt": "<timestamp>",
-            "sweep": "<uuid>"
+            "rowVersion": 1
           },
           {
+            "id": "<volatile:key>",
             "ranAt": "<timestamp>",
-            "sweep": "<uuid>"
+            "rowVersion": 1
           }
         ],
         "page": 1,
@@ -174,17 +178,19 @@
     {
       "seq": 14,
       "method": "GET",
-      "path": "/api/workflows/poll_run/instances",
+      "path": "/api/poll_sweeps",
       "status": 200,
       "body": {
         "items": [
           {
+            "id": "<volatile:key>",
             "ranAt": "<timestamp>",
-            "sweep": "<uuid>"
+            "rowVersion": 1
           },
           {
+            "id": "<volatile:key>",
             "ranAt": "<timestamp>",
-            "sweep": "<uuid>"
+            "rowVersion": 1
           }
         ],
         "page": 1,

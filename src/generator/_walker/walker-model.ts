@@ -125,6 +125,9 @@ export interface WalkerWorkflow {
   /** On a startable workflow: the route segment of the aggregate a successful
    *  start created, when the start route answers with its id. */
   readonly resultSegment?: string;
+  /** On a startable workflow with an instance surface: the param that keys the
+   *  started instance. */
+  readonly instanceKey?: string;
   /** On a startable workflow: the identifier base of its client surface
    *  (`<base>Request`, `use<base>Workflow`), minted against every aggregate
    *  request the frontend's contexts export (`ir/util/request-names.ts`). */
@@ -295,6 +298,7 @@ export function walkerModelOfContract(
         params: wf.params ?? [],
         startable: wf.params !== undefined,
         ...optionalSegment(wf.resultSegment),
+        ...(wf.instanceKey !== undefined ? { instanceKey: wf.instanceKey } : {}),
         ...(wf.requestBase !== undefined ? { requestBase: wf.requestBase } : {}),
       },
       home,

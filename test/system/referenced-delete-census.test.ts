@@ -1,6 +1,6 @@
 // The still-referenced delete at the request door has one answer:
 // `referencedDeleteAnswer` (`src/ir/plan/referenced-delete.ts`), the
-// `ReferencedInUse` refusal a delete through a command handler's
+// `Referenced` refusal a delete through a command handler's
 // `Repo.remove(o)` answers.  A door that spells the refusal itself drifts from
 // the plan (a delete left to the app-wide arm answers the dangling-reference
 // 422 where the plan says 409), so this census holds, over the reference

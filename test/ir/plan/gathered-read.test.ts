@@ -6,7 +6,6 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import {
   appliesProducerPolicy,
-  declaringContext,
   gatheredRead,
   joinedMembers,
   producerReadContract,
@@ -16,6 +15,7 @@ import {
 } from "../../../src/ir/plan/gathered-read.js";
 import { readPorts } from "../../../src/ir/plan/read-port.js";
 import type { BoundedContextIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
+import { declaringContext } from "../../../src/ir/util/projection-source.js";
 import { parseValid } from "../../_helpers/parse.js";
 import { theSystem } from "../../_helpers/system-view.js";
 
