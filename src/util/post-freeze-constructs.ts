@@ -12,6 +12,9 @@ const SORTED = [
   /** `CreateForm { of: …, then: … }`: what the page does after a create,
    *  in place of opening the new record. */
   "arg:createFormThen@ui",
+  /** `FileLink { …, label: … }`: the link's text, in place of the file's own
+   *  name. */
+  "arg:fileLinkLabel@ui",
   /** A `QueryView`'s `forbidden:` arm: what the page shows, in place of
    *  `error:`, when the server refuses the read (403). */
   "arm:forbidden@QueryView",

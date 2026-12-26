@@ -1,3 +1,4 @@
+import { FILE_REF_TS } from "../../util/file-ref.js";
 import type { WireDecodeTarget } from "../_channels/wire-codec.js";
 import { numericEncode } from "../_numeric/target.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
@@ -27,7 +28,6 @@ import { TT } from "./ts-symbols.js";
 /** The fixed `FileRef` object a `File` field crosses as — must stay the same
  *  spelling `renderTsType` emits for the field's declared type, or the
  *  assertion below would not satisfy it. */
-const FILE_REF_TS = "{ url: string; key: string; contentType: string; size: number }";
 
 export const TS_WIRE_DECODE: WireDecodeTarget = {
   lang: "typescript",

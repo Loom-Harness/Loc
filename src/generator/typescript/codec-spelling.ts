@@ -22,6 +22,7 @@ import {
 } from "../../ir/enrich/codec.js";
 import type { TypeIR } from "../../ir/types/loom-ir.js";
 import type { ColumnType } from "../../ir/types/migrations-ir.js";
+import { FILE_REF_ZOD as FILE_REF_MEMBERS_ZOD } from "../../util/file-ref.js";
 import { isLocalSchemaRef } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
@@ -215,8 +216,7 @@ export function tsEnvelopeInstant(dateExpr: string): string {
 /** The served-spec shape of a `File` field: the named `FileRef` component every
  *  backend publishes (dotnet / java / python reference it too), never an
  *  anonymous inline object. */
-export const FILE_REF_ZOD =
-  'z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() }).openapi("FileRef")';
+export const FILE_REF_ZOD = `${FILE_REF_MEMBERS_ZOD}.openapi("FileRef")`;
 
 /** A bare reference to the registered response schema of an aggregate or a
  *  contained part. */

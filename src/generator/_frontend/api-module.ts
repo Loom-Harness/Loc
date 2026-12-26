@@ -22,6 +22,7 @@ import {
   type ScopeEnum,
 } from "../../ir/util/reachable-types.js";
 import { AUDIT_ENTRY_TYPE, AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
+import { FROZEN_FILE_REF_ZOD } from "../../util/file-ref.js";
 import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
@@ -795,7 +796,7 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   date: "z.string()",
   guid: "z.string()",
   json: "z.unknown()",
-  File: "z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int() })",
+  File: FROZEN_FILE_REF_ZOD,
   // The entry schema the module defines when it serves a history read.
   AuditEntry: AUDIT_ENTRY_TYPE,
 };

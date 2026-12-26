@@ -13,6 +13,7 @@ import { classifyPage } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { PACK_FAMILY_FACTS, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
 import { emissionSink } from "../../util/emission-sink.js";
+import { withFileNames } from "../../util/file-ref.js";
 import { humanize, kebabFile, lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import {
   BASELINE_SECURITY_HEADERS,
@@ -872,7 +873,8 @@ export function generateReactFromContract(
   const pathPrefix = options.pathPrefix ?? "";
   // The locals the emitters reserve are spelled as words (`_symbols/ts-locals.ts`).
   for (const [path, content] of [...out])
-    if (/\.tsx?$/.test(path)) out.replace(path, spellLocals(content));
+    if (/\.tsx?$/.test(path))
+      out.replace(path, spellLocals(livePack ? withFileNames(content) : content));
   if (pathPrefix === "") return out;
   const prefixed = emissionSink("generator/react/from-contract");
   for (const [path, content] of out) {

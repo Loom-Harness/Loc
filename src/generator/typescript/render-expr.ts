@@ -13,6 +13,7 @@ import type { BinOp, ExprIR, LiteralKind, TypeIR } from "../../ir/types/loom-ir.
 import { isPrincipalIsSystem } from "../../ir/util/system-principal.js";
 import { MONEY } from "../../util/builtin-type-names.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
+import { FILE_REF_TS } from "../../util/file-ref.js";
 import { intrinsicKey } from "../../util/intrinsics.js";
 import type { MoneyOp } from "../../util/money-algebra.js";
 import { escapeTsIdent, lowerFirst, workflowFnCamel } from "../../util/naming.js";
@@ -1204,7 +1205,7 @@ const TS_TYPE_TARGET: LiveTypeTarget = {
         return "unknown";
       case "File":
         // Passive wire-only leaf — the fixed FileRef reference object.
-        return "{ url: string; key: string; contentType: string; size: number }";
+        return FILE_REF_TS;
       case "AuditEntry":
         // The entry record the history route serves (`audit/history.ts`).
         return TT.AuditEntry;

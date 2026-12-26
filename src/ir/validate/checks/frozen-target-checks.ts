@@ -299,6 +299,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "arg:fileLinkLabel@ui": {
+    label: "`FileLink`'s `label:`",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      forEachUiExpr(ui, ({ expr, source }) => {
+        if (expr.kind === "call" && expr.name === "FileLink" && expr.argNames?.includes("label"))
+          uses.push({ what: source, source, origin: expr.origin });
+      });
+      return uses;
+    },
+  },
   "arm:forbidden@QueryView": {
     label: "a `forbidden:` arm on `QueryView`",
     ui: (ui) => {

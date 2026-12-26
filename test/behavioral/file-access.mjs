@@ -11,6 +11,9 @@
 //                and stores nothing
 //   raised       an event a body raises itself is held to the same rules
 //   transaction  the lookup sees the rows its own transaction saved
+//   name         a file keeps the name it was uploaded under, cleaned; it is in no
+//                key and no header, a mask hides it, a later save cannot change it,
+//                and it goes when the file does
 //   kept         a row keeps the key it holds through an update by someone else
 //   answer       a download carries the stored bytes under the stored type, opens in
 //                place only what a browser shows as it is, and is not kept.  Checked
@@ -43,6 +46,7 @@ const J = JSON.stringify;
 const ann = { id: "ann", tenantId: "acme", role: "hr", cleared: true };
 const annStaff = { ...ann, role: "staff", cleared: false };
 const bo = { id: "bo", tenantId: "acme", role: "hr", cleared: true };
+const annUncleared = { ...ann, cleared: false };
 const gus = { id: "gus", tenantId: "globex", role: "hr", cleared: true };
 
 /** The header naming `user` to the development sign-in. */
@@ -53,7 +57,7 @@ async function answerChecks({ call, check }) {
   // What a download carries.  The request asks for another type each time.
   const served = async (type, bytes) => {
     const form = new FormData();
-    form.set("file", new Blob([bytes], { type }), "a.bin");
+    form.set("file", new Blob([bytes], { type }), "Zażółć 1.bin");
     const up = await call("/api/files", { method: "POST", headers: claims(ann), body: form });
     const file = await up.json();
     const down = await call(file.url + "?contentType=text/html", {
@@ -63,11 +67,13 @@ async function answerChecks({ call, check }) {
     return {
       up: [up.status, Object.keys(file).join()], status: down.status,
       bytes: [...new Uint8Array(await down.arrayBuffer())].join(), type: header("content-type"),
+      name: file.name, named: decodeURIComponent(file.url + file.key + J([...down.headers])).includes("1.bin"),
       disposition: header("content-disposition"), sniff: header("x-content-type-options"), cache: header("cache-control"),
     };
   };
   const png = await served("image/png", new Uint8Array([137, 0, 255, 10]));
-  check("answer: an upload names its file", J(png.up) === J([201, "url,key,contentType,size"]), png);
+  check("answer: an upload names its file", J(png.up) === J([201, "url,key,contentType,size,name"]), png);
+  check("name: as uploaded, in no address and no header", png.name === "Zażółć 1.bin" && !png.named, png);
   check("answer: the stored bytes", png.status === 200 && png.bytes === "137,0,255,10", png);
   check("answer: the stored type, whatever the request asks", png.type === "image/png", png);
   check("answer: an image opens in place", png.disposition === "inline", png);
@@ -92,9 +98,9 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
       const text = await res.text();
       return { status: res.status, body: text === "" ? null : JSON.parse(text) };
     };
-    const upload = async (user) => {
+    const upload = async (user, name = "a.txt") => {
       const form = new FormData();
-      form.set("file", new Blob(["bytes"], { type: "text/plain" }), "a.txt");
+      form.set("file", new Blob(["bytes"], { type: "text/plain" }), name);
       const res = await call("/api/files", { method: "POST", headers: claims(user), body: form });
       return await res.json();
     };
@@ -161,7 +167,7 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
     }
     // What bo, another user of the tenant, is told about a file ann saved with
     // an address, a type and a size of her own.
-    const forged = (f) => ({ ...f, url: "https://evil.example/x", contentType: "text/fake", size: 999999 });
+    const forged = (f) => ({ ...f, url: "https://evil.example/x", contentType: "text/fake", size: 999999, name: "/etc/\u202Eb.txt" });
     const told = async (path, pick) => pick((await send(bo, "GET", path)).body ?? {});
     const facts = async (where, save, pick) => {
       const f = await upload(ann);
@@ -169,6 +175,7 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
       const seen = await told(path, pick);
       const same = (a, b) => ["url", "key", "contentType", "size"].every((k) => a?.[k] === b[k]);
       check("facts: " + where, same(seen, f), { uploaded: f, seen });
+      check("name: cleaned in " + where, seen?.name === "b.txt", { seen });
       return { f, path };
     };
     const at = (path, body) => async (f) => path + "/" + (await create(ann, path, body(f)));
@@ -196,12 +203,60 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
       folded = await told("/api/projections/led_proof/" + opened.path.split("/").pop(), (r) => r.proof);
       if (!folded) await new Promise((next) => setTimeout(next, 200));
     }
+    check("name: cleaned in a row folded from the event", folded?.name === "b.txt", { folded });
     check("facts: a row folded from the event", folded?.url === opened.f.url && folded?.size === opened.f.size, { folded });
 
     // A kept key keeps its facts: the client's are not taken on a later save.
-    await act(plain.path + "/update", { title: "r", many: [], atts: [], main: forged(plain.f) });
+    await act(plain.path + "/update", { title: "r", many: [], atts: [], main: { ...forged(plain.f), name: "c.txt" } });
     const again = await told(plain.path, (r) => r.main);
     check("facts: a kept file", J([again?.url, again?.size]) === J([plain.f.url, plain.f.size]), { again });
+
+    check("name: a kept file keeps it", again?.name === "b.txt", { again });
+
+    for (const [sent, shown] of [
+      ["C:\\Users\\ann\\scan.pdf", "scan.pdf"], ["../../etc/passwd", "passwd"],
+      ["a\u0007\u200B\u2028b.txt", "ab.txt"], ["\u202Egpj.exe", "gpj.exe"], ["  a b.txt  ", "a b.txt"],
+      ["..", undefined], ["x/", undefined], ["\u202E", undefined], ["", undefined],
+      ["😀".repeat(300), "😀".repeat(255)], ['<b>"&.txt', '<b>"&.txt'],
+    ]) {
+      const f = await upload(ann);
+      const id = await create(ann, "/api/rels", { title: "r", many: [], atts: [], main: { ...f, name: sent } });
+      const seen = await told("/api/rels/" + id, (r) => r.main);
+      check("name: " + J(sent).slice(0, 40) + " is shown as " + J(shown)?.slice(0, 40), seen?.key === f.key && seen.name === shown, { seen });
+    }
+    const slashed = await upload(ann, "..\\..\\evil\u202E.txt");
+    check("name: an upload answers the cleaned one", slashed.name === "evil.txt", { slashed });
+
+    // A row stored before a file kept its name has none, and no save gives it one.
+    const relId = plain.path.split("/").pop();
+    await query("update work.rels set main = main - 'name' where id = $1", [relId]);
+    const nameless = await told(plain.path, (r) => r.main);
+    await act(plain.path + "/update", { title: "r", many: [], atts: [], main: { ...plain.f, name: "late.txt" } });
+    const still = await told(plain.path, (r) => r.main);
+    check("name: a file stored without one has none", nameless?.key === plain.f.key && !("name" in nameless) && !("name" in still), { nameless, still });
+
+    // The mask hides the whole file, its name with it.
+    const sealed = await upload(ann, "salary of bo.pdf");
+    const sealedAt = "/api/docs/" + (await create(ann, "/api/docs", { title: "s", sealed }));
+    const cleared_ = await send(ann, "GET", sealedAt);
+    const uncleared_ = [await send(annUncleared, "GET", sealedAt), await send(annUncleared, "GET", "/api/docs")];
+    check("name: a mask hides it", cleared_.body?.sealed?.name === "salary of bo.pdf"
+      && uncleared_.every((r) => r.status === 200) && uncleared_[0].body.sealed === null && !J(uncleared_).includes("salary of bo"), { cleared_, uncleared_ });
+
+    // Nothing but the file's own value holds the name, so it goes with the file.
+    const personal = await upload(ann, "bo kowalski.pdf");
+    const holder = "/api/rels/" + (await create(ann, "/api/rels", { title: "r", many: [], atts: [], main: personal }));
+    const tables = (await query("select table_schema || '.' || table_name as t from information_schema.tables where table_type = 'BASE TABLE' and table_schema not in ('pg_catalog', 'information_schema')")).rows;
+    const holding = async () => {
+      const found = [];
+      for (const { t } of tables) {
+        if ((await query(`select 1 from ${t} r where r::text like '%kowalski%' limit 1`)).rows.length > 0) found.push(t);
+      }
+      return found;
+    };
+    const named = await holding();
+    await act(holder + "/update", { title: "r", many: [], atts: [], main: null });
+    check("name: erased with the file", J(named) === J(["work.rels"]) && (await holding()).length === 0, { named, after: await holding() });
 
     // A row stored before the server wrote the address answers the right one.
     await query(`update work.rels set main = jsonb_set(main, '{url}', '"https://evil.example/old"') where id = $1`, [plain.path.split("/").pop()]);

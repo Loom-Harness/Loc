@@ -603,20 +603,23 @@ ui WebApp has pages(of: [CoreApi]), home { }
 <RouterLink to={`/project/${ row.project }`}><RefLabel path="/project/" id={ row.project }><IdValue id={ row.project } /></RefLabel></RouterLink>
 ```
 
-`FileLink { a.attachment }` is a native download anchor over a `File` value (`{ url, key, contentType, size }`), null-guarded for `File?`:
+`FileLink { a.attachment }` is a native download anchor over a `File` value (`{ url, key, contentType, size, name? }`), null-guarded for `File?`. Its text is `label:` when there is one, else the file's own name, else "Download"; the browser saves the file under its own name. `label:` renders on the reference pair and is refused elsewhere (`loom.target-frozen-unsupported`); a frozen target shows the key:
 
 ```ddd
 page Doc(id: Attachment id) {
   route: "/docs/:id"
   body: QueryView { of: Docs.Attachment.byId(id), single: true,
-    data: a => Stack { Heading { a.title, level: 2 }, FileLink { a.attachment } } }
+    data: a => Stack { Heading { a.title, level: 2 }, FileLink { a.attachment }, FileLink { a.attachment, label: "Signed copy" } } }
 }
 ```
 
 ```tsx
 // react
 {attachment.data.attachment ? (
-  <a href={attachment.data.attachment.url} download>{attachment.data.attachment.key}</a>
+  <a href={attachment.data.attachment.url} download={attachment.data.attachment.name ?? true}>{attachment.data.attachment.name ?? t("chrome.download", "Download")}</a>
+) : <span>—</span>}
+{attachment.data.attachment ? (
+  <a href={attachment.data.attachment.url} download={attachment.data.attachment.name ?? true}>{t("Web.Doc.fileLinkLabel.…", "Signed copy")}</a>
 ) : <span>—</span>}
 ```
 

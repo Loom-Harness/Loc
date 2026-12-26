@@ -30,6 +30,7 @@ system FileAccess {
       aggregate Doc is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         body: File?
+        sealed: File? mask unless currentUser.cleared
         att: Attach?
         contains pages: DocPage[]
         operation addPage(scan: File) { pages += DocPage { scan: scan } }

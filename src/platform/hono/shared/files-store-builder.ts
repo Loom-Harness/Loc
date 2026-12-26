@@ -65,6 +65,7 @@ import { tableOwnerName } from "../../../ir/util/inheritance.js";
 import { byIdRouteFind, isAlwaysDenyGate } from "../../../ir/util/read-gates.js";
 import { resolveDataSourceConfig } from "../../../ir/util/resolve-datasource.js";
 import { lines } from "../../../util/code-builder.js";
+import { FILE_REF_TS } from "../../../util/file-ref.js";
 
 export interface FilesStoreOptions {
   contexts: readonly EnrichedBoundedContextIR[];
@@ -177,8 +178,8 @@ export function buildFilesWire(): string {
     tsImportSlot(NODE_MODULES.wire),
     "",
     "/** A stored file as its uploader is told of it.  Its address follows from its key. */",
-    "export function fileWire(file: { key: string; contentType: string; size: number }) {",
-    `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({ url: ${fileUrlExpr("file")}, key: file.key, contentType: file.contentType, size: file.size });`,
+    "export function fileWire(file: { key: string; contentType: string; size: number; name?: string | undefined }) {",
+    `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({ url: ${fileUrlExpr("file")}, key: file.key, contentType: file.contentType, size: file.size, ...(file.name === undefined ? {} : { name: file.name }) });`,
     "}",
   )}\n`;
 }
@@ -360,8 +361,18 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       `  return !uploader || owner === digest(uuid, ${idOf});`,
       "}",
       "",
+      "/** A file's own name as a page may show it: its last path part, without control or",
+      " *  direction-changing characters, 255 at most; none when nothing is left.  It is",
+      " *  text from outside: no key, path or header is built from it. */",
+      "function shownFileName(name: unknown): string | undefined {",
+      '  if (typeof name !== "string") return undefined;',
+      '  const last = name.split(/[\\\\/]/).pop() ?? "";',
+      '  const shown = [...last.replace(/[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Zl}\\p{Zp}]/gu, "").trim()].slice(0, 255).join("");',
+      '  return shown === "" || shown === "." || shown === ".." ? undefined : shown;',
+      "}",
+      "",
       "/** Store an upload and name it for the caller. */",
-      `export async function uploadFile(${o.uploads ? "db" : "_db"}: ${TT.Db}, bytes: Uint8Array, contentType: string) {`,
+      `export async function uploadFile(${o.uploads ? "db" : "_db"}: ${TT.Db}, bytes: Uint8Array, contentType: string, name: string) {`,
       "  const user = principal();",
       "  const uuid = randomUUID();",
       `  const key = \`\${digest(uuid, ${tenantOf})}~\${digest(uuid, ${idOf})}~\${uuid}\`;`,
@@ -372,10 +383,10 @@ export function buildFilesStore(o: FilesStoreOptions): string {
           ]
         : []),
       `  await ${put}(key, bytes, contentType);`,
-      "  return { key, contentType, size: bytes.byteLength };",
+      "  return { key, contentType, size: bytes.byteLength, name: shownFileName(name) };",
       "}",
       "",
-      "interface FileRef { url: string; key: string; contentType: string; size: number }",
+      `type FileRef = ${FILE_REF_TS};`,
       "",
       "/** The `File`s at `path` of a row or its wire value: the objects themselves. */",
       "function filesAt(path: readonly string[], holder: unknown): FileRef[] {",
@@ -413,7 +424,8 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       " *  kept.  `sent` is where the events the save sends on hold one, by event",
       " *  name: a key there may also be one the row holds or takes.  The client",
       " *  names a file by its key alone: its address, type and size are written here,",
-      " *  from the stored row or the object store. */",
+      " *  from the stored row or the object store.  A file the row holds keeps the name",
+      " *  stored with it; a new one takes the name it is sent with. */",
       "export async function admitFiles(",
       "  paths: readonly (readonly string[])[],",
       "  row: unknown,",
@@ -446,6 +458,9 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       `      throw new ${T.DomainError}("a file must be one you uploaded, or one you may read");`,
       "    }",
       `    Object.assign(file, { url: ${fileUrlExpr("file")}, contentType: facts.contentType, size: facts.size });`,
+      "    const name = shownFileName(own ? own.name : file.name);",
+      "    if (name === undefined) delete file.name;",
+      "    else file.name = name;",
       "  };",
       "  // Field by field: a key moved to another field is a new one there, so it",
       "  // cannot slip past the mask of the field it came from.",

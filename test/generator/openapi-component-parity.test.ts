@@ -34,6 +34,8 @@ function pick(files: Map<string, string>, re: RegExp): string {
 describe("File field references the FileRef component", () => {
   it("node: the zod object registers as FileRef", async () => {
     const r = pick(await generateSystemFiles(sys("node")), /product\.routes\.ts$/);
-    expect(r).toContain('contentType: z.string(), size: z.number().int() }).openapi("FileRef")');
+    expect(r).toContain(
+      'size: z.number().int(), name: z.string().optional() }).openapi("FileRef")',
+    );
   });
 });

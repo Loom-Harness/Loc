@@ -180,6 +180,11 @@ const FILE_REF: Schema = {
   },
   required: ["url", "key", "contentType", "size"],
 };
+/** A live backend keeps the uploaded file's own name. */
+const NAMED_FILE_REF: Schema = {
+  ...FILE_REF,
+  properties: { ...(FILE_REF.properties as Record<string, Schema>), name: { type: "string" } },
+};
 
 /** The RFC 9457 problem body every error status answers with. */
 const PROBLEM_DETAILS: Schema = {
@@ -300,7 +305,7 @@ function primitiveSchema(name: string, dir: Direction, used: Used): Schema {
     case "json":
       return {};
     case "File":
-      return FILE_REF;
+      return used.live ? NAMED_FILE_REF : FILE_REF;
     case "AuditEntry":
       used.audit = true;
       return ref("AuditEntry");

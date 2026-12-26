@@ -477,6 +477,14 @@ Finding the rows that hold a key reads an index in every table except one with a
 ([`migrations.md`](migrations.md#how-ir-maps-to-tables)). For many files on a
 large table, use a contained part with one `File` each.
 
+A file keeps the `name` it was uploaded under, as part of its value: a mask hides
+it with the file, and it goes when the file does. The name comes from the
+uploader, so the server keeps its last path part without control or
+direction-changing characters, 255 characters at most, and builds no key, path or
+header from it. A later save does not rename a file the row already holds; one
+stored without a name has none.
+<!-- gate: `test/behavioral/file-access.mjs` -->
+
 The save is where a new key is checked, before anything is written. A field keeps
 the keys it already stores, whoever saves the row; a key moved to another field is
 a new one there.

@@ -123,6 +123,7 @@ const SLOT_EMITTERS: Readonly<Record<string, readonly string[]>> = {
   navSection: ["frame.ts"],
   navLink: ["frame.ts"],
   modalTitle: ["forms.ts"],
+  fileLinkLabel: ["file-link.ts"],
   iconLabel: ["icon.ts"],
   codeBlockTitle: ["code-block.ts"],
   // The three slots the per-file regex waved through (C8).
