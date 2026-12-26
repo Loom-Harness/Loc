@@ -22,6 +22,7 @@
 //     handler and `disclosuresRoute(of: Order)` its route.
 system ChangeAuditedSys {
   user { id: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     permissions { manage }
 

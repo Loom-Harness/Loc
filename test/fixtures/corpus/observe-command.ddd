@@ -13,6 +13,7 @@
 //   - the actor is the caller who sent the request.
 system ObserveCommandSys {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     context Orders has handlers {
       aggregate Trail is appendOnly, optimisticallyConcurrent {

@@ -30,6 +30,7 @@
 // substituted per leg.
 system TenantLinks {
   user { id: string  tenantId: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Ops {
     permissions { manage }

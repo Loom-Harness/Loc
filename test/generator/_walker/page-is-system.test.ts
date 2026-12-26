@@ -62,6 +62,7 @@ const model = (t: Target) =>
   bindUiApis(`
 system Freight {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Sales has handlers {
       aggregate Quote has crud {

@@ -56,6 +56,7 @@ function system(opts: {
 system Shop {
   roles { staff admin }
   user { id: string role: string permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Warehouse {
     permissions { manage }
     context Stock has handlers {

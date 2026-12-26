@@ -1,6 +1,7 @@
 version 0
 system S {
   user { id: string permissions: string[] tenantId: string dept: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org
     permissions { found }

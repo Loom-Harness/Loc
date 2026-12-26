@@ -19,6 +19,7 @@ async function load(
   const { model, errors } = await parseString(`system S {
   roles { clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops { context Halls has handlers {
     aggregate Booking has crud { room: string  floor: int }
     aggregate Desk has crud { label: string ${desk} }

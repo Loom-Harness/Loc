@@ -21,7 +21,7 @@ import {
 // `tenancy-owned.ddd` (`tenancy using Organization` + a
 // `is tenantOwned` aggregate), boots it against a throwaway postgres
 // (migrations apply at boot), then runs the shared isolation + registry
-// bootstrap assertions driving two principals via `x-dev-claims`.
+// bootstrap assertions driving two principals via their signed tokens.
 //
 // The assertion sequence lives in support/tenancy-isolation-harness.ts and is
 // backend-agnostic; the sibling files (…-dotnet / -python / -java / -elixir)

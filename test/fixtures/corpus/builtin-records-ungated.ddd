@@ -7,6 +7,7 @@
 system UngatedBuiltinRecords {
   roles { agent }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Vault has handlers {
       aggregate Note is optimisticallyConcurrent, has crud {

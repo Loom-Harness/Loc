@@ -26,6 +26,7 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 ```ddd
 system Billder {
   user { id: guid  email: string  tenantId: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Billing {
     tenancy using Organization                  // the registry
@@ -317,7 +318,7 @@ declares a `permissions { }` block: it carries every declared permission (the
 `<subdomain>.<name>` runtime strings) through whichever claim `permissions`
 reads — the flat user attribute, or realm roles when it is mapped onto
 `realm_access.roles`. Every other id-typed claim (`agentId: Agent id?`) is
-seeded with the all-zero uuid the dev stub uses, and the realm's user profile
+seeded with the all-zero uuid, and the realm's user profile
 sets `unmanagedAttributePolicy: ENABLED`, so a claim attribute granted later
 through the admin console survives into the token.
 

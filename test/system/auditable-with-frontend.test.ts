@@ -36,6 +36,7 @@ const WITH_PRINCIPAL = (frontend: string) => {
   return bindUiApis(`
 system AuditUi {
   user { id: string  email: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Shop { context Shop has handlers {
     aggregate Widget is timestamped, attributed has crud { code: string }
   } }

@@ -22,7 +22,9 @@ import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helper
  *  `data:` lambda so the buttons live in the page LiveView.  `auth` toggles
  *  `auth: required` on the deployable; `gate` overrides `confirm`'s `requires`. */
 function system(opts: { auth: boolean; gate?: string }): string {
-  const authBits = opts.auth ? "  user { id: string  role: string }\n" : "";
+  const authBits = opts.auth
+    ? "  user { id: string  role: string }\n  auth { provider: keycloak  enforcement: opt }\n"
+    : "";
   const deployAuth = opts.auth ? "    auth: required\n" : "";
   const gateClause = opts.gate ?? "requires currentUser.role == manager";
   return `

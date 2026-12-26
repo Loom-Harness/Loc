@@ -21,6 +21,7 @@
 system EventStream {
   roles { agent }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     permissions { manage }
     context Banking has handlers {

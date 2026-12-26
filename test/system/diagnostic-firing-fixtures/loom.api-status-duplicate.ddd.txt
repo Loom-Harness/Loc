@@ -1,6 +1,7 @@
 version 0
 system S {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context C has handlers {
       aggregate Order has crud { code: string }

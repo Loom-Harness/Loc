@@ -11,6 +11,7 @@
 system RefusalParamsInBlocks {
   roles { hr clerk }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   user Payroll { role: hr }
 
   subdomain Core {

@@ -27,6 +27,7 @@ system LifecycleGuardUi {
     id: string
     role: string
   }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Ops {
     context Warehouse has handlers {

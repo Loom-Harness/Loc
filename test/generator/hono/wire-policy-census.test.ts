@@ -88,7 +88,7 @@ const WAIVERS: { file: string; line: string; reason: string }[] = [
     file: "src/platform/hono/shared/auth-emit.ts",
     line: "*",
     reason:
-      "the auth surface (OIDC callback/refresh, dev-claims header, current-tenant switch, 401) is its own contract (docs/auth.md), not a request-input refusal",
+      "the auth surface (OIDC callback/refresh, current-tenant switch, 401) is its own contract (docs/auth.md), not a request-input refusal",
   },
 ];
 

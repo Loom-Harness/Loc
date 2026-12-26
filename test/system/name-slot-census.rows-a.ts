@@ -20,7 +20,7 @@ ${members}`,
     ctx,
   );
 
-const authWith = (clauses: string, provider = "google"): string =>
+const authWith = (clauses: string, provider = "auth0"): string =>
   sys(`  user { id: string }
   auth { provider: ${provider}, oidc { issuer: env("I") clientId: env("C") } ${clauses} }`);
 

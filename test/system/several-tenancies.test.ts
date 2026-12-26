@@ -105,11 +105,7 @@ describe("the conformance gate", () => {
 describe("the bundled dev sign-in", () => {
   // Compose-only wiring: no booted tier reads the realm back.
   it("puts each demo user in its tenant in every tenancy", async () => {
-    const src = twoTenancies(["Clinic", "Lab"]).replace(
-      "roles { owner }",
-      'roles { owner }\n  auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") } }',
-    );
-    const files = await generateSystemFiles(src);
+    const files = await generateSystemFiles(twoTenancies(["Clinic", "Lab"]));
     const { users } = JSON.parse(files.get("keycloak/realm.json")!) as {
       users: { username: string; attributes: Record<string, string[]> }[];
     };

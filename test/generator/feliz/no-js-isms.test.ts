@@ -176,6 +176,7 @@ system Shop {
 const CURRENT_USER = `
 system Shop {
   user { id: string  email: string }
+  auth { provider: keycloak  enforcement: opt }
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     context Cat has handlers {

@@ -1,0 +1,3 @@
+{
+  "test/generator/handler-principal.test.ts#c6a17e265a :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

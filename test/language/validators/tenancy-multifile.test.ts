@@ -51,6 +51,7 @@ const main = (tenantClause: string): string => `
 import "./model/dom.ddd"
 system T {
   user { id: guid, role: string, orgId: string }
+  auth { provider: keycloak  enforcement: opt }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api {

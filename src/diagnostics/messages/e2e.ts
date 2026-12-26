@@ -6,7 +6,6 @@
 // `DIAGNOSTIC_MESSAGES`, and `test/system/diagnostic-catalog.test.ts` fails on a
 // key filed under the wrong family.
 
-import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 import { didYouMean, type MessageEntry } from "./_shared.js";
 
 export const segments = ["e2e"] as const;
@@ -79,10 +78,10 @@ export const messages = {
     "`toBeVisible()` on the field that should or should not be there. To pin the WIRE " +
     "spelling, move the assertion to a block targeting a BACKEND deployable, where a real " +
     "response body carries one.",
-  "loom.e2e-principal-claim-not-carried": (p: { name: unknown }) =>
-    `A 'test e2e' principal travels in the dev-stub '${RUNTIME_HEADERS.devClaims}' header, which ` +
-    `carries only 'string' and 'string[]' claims (optional or not) — '${p.name}' would be ` +
-    `dropped by the backend and the block would run with its dev-stub value.`,
+  "loom.e2e-principal-without-auth": (p: { test: unknown; system: unknown }) =>
+    `'test e2e' '${p.test}' runs as a named caller (\`as { … }\`), but system '${p.system}' has no ` +
+    `\`auth\` block, so its backends sign nobody in and would answer every caller alike.  Add ` +
+    `\`auth { provider: keycloak }\`, or drop the clause.`,
   "loom.e2e-advance-placement": (p: { test: unknown }) =>
     `test '${p.test}': 'advance' moves a running backend's clock: write it in a 'test e2e' against one.`,
   "loom.e2e-principal-member": (p: { missing: unknown; aggregate: unknown }) =>

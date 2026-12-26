@@ -14,6 +14,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const model = (members: string, platform = "node") => `
 system S {
   user { id: string  role: string  team: string?  tags: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     context C has handlers {
       command Go { k: string }
@@ -185,6 +186,7 @@ describe("a rateLimited clause no request reaches", () => {
     const parsed = await parseString(`
 system S {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     context C has handlers {
       command Go { k: string }

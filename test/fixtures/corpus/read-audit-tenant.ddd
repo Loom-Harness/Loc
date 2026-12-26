@@ -13,6 +13,7 @@
 system ReadAuditTenant {
   roles { clerk auditor janitor }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   user Janitor { role: janitor }
   subdomain Shop {
     tenancy using Org

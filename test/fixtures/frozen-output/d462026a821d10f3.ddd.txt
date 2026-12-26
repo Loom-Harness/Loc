@@ -18,6 +18,7 @@
 system TenantClaimName {
   roles { admin }
   user { id: guid  orgId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Organization

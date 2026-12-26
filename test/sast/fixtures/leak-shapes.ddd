@@ -13,6 +13,7 @@
 system LeakShapes {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Vault {
     tenancy using Organization

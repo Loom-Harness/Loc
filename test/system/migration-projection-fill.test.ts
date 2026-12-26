@@ -22,7 +22,7 @@ const BOARD = `projection OrderBoard keyed by order {
 const model = (opts: { projection?: string; step?: string; tenancy?: boolean } = {}): string => `
 ${opts.step ? `migration "add-board" { ${opts.step} }` : ""}
 system Shop {
-  ${opts.tenancy ? "user { id: string  tenantId: string }" : ""}
+  ${opts.tenancy ? "user { id: string  tenantId: string }  auth { provider: keycloak  enforcement: opt }" : ""}
   subdomain Core {
     ${opts.tenancy ? "tenancy using Org\n    context Orgs has handlers { aggregate Org { name: string } }" : ""}
     context Sales has ${opts.tenancy ? "multitenancy, " : ""}handlers {

@@ -20,6 +20,7 @@ const src = (policy: string) => `
 system Sys {
   roles { agent }
   user { id: string role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context Tickets has handlers {
       aggregate Ticket is changeAudited has crud { subject: string open: bool }

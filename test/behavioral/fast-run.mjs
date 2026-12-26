@@ -12,6 +12,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { RUNNER_CLAIMS } from "./principals.mjs";
 
 const out = (p) => new URL(`../../out/${p}`, import.meta.url).href;
@@ -32,9 +33,9 @@ export const FAST_CASES = new Set([
 
 export const comparesFast = (name) => process.env.LOOM_BH_FAST === "all" || FAST_CASES.has(name);
 
-/** What the leg's OIDC principal carries beyond the runner's claims
- *  (oidc-mock.mjs), by `user` field: the fast run signs in without an issuer. */
-const OIDC_CLAIMS = {
+/** What the leg's named persona carries (oidc-mock.mjs), by `user` field, for a
+ *  model that keeps it instead of the tier's own callers. */
+const PERSONA_CLAIMS = {
   "auth-oidc": {
     id: "00000000-0000-0000-0000-000000000000",
     agentId: "agent-1",
@@ -76,7 +77,7 @@ let host;
  *  answered apart, in `waited`; a case that must agree in full cannot be one. */
 export async function compareFastRun(c, normal) {
   host ??= createFastHost({ keepWarm: true });
-  const loaded = await loadMigratableSource(c.source);
+  const loaded = await loadMigratableSource(withAuthBlock(c.source));
   if (loaded.error) return { problems: [`the fast run refuses the model: ${loaded.error[0]?.message}`], waited: [], skips: [] };
   const emission = generateSystemsFromLoom(loaded.loom, {});
   // What run.mjs has on disk: the case's own implementations, else the stubs.
@@ -84,7 +85,7 @@ export async function compareFastRun(c, normal) {
     const own = c.hatches ? join(c.hatches, path) : undefined;
     return { path, content: own && existsSync(own) ? readFileSync(own, "utf8") : h.stub };
   });
-  const claims = { ...RUNNER_CLAIMS, ...OIDC_CLAIMS[c.name] };
+  const claims = { ...RUNNER_CLAIMS, ...PERSONA_CLAIMS[c.name] };
   const report = await host.run({ ...loaded, emission }, { claims, implementations });
   const results = normal.results.filter((r) => r.tier === "api" || r.tier === "unit");
   const all = verdictDifferences(results, report.results);

@@ -1329,7 +1329,6 @@ function withSecurity(
   if (!requiresSignIn(d, sys)) return components;
   // A route answered without sign-in (`anonymousRoutes`) carries no security.
   const anonymous = new Set(anonymousRoutes(entrySurface({ deployable: d, contexts, sys })));
-  const oidc = !!sys.auth;
   const source = tenantSourceOf(sys, d);
   const named = source && source.kind !== "claim" ? source : undefined;
   // A header or path source is the switch: `x-tenant-context` stays only where the
@@ -1338,7 +1337,7 @@ function withSecurity(
   // A switch out of the home tenant must say why (`x-access-reason`), else 400.
   const accessReason =
     tenantContext && accessRecord(sys) !== undefined && switchLeavesHomeTenant(sys);
-  const requirement = oidc ? [{ bearerAuth: [] }, { sessionCookie: [] }] : [{ bearerAuth: [] }];
+  const requirement = [{ bearerAuth: [] }, { sessionCookie: [] }];
   // A link-only route also reads the tenant from the query, on the backends that do.
   const linkPaths = new Set(
     tenantContext && factsFor(d.platform)?.frozen === false
@@ -1377,7 +1376,7 @@ function withSecurity(
   }
   components.securitySchemes = {
     bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
-    ...(oidc ? { sessionCookie: { type: "apiKey", in: "cookie", name: "session" } } : {}),
+    sessionCookie: { type: "apiKey", in: "cookie", name: "session" },
   };
   if (tenantContext) {
     components.parameters = {

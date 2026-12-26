@@ -20,6 +20,7 @@ type Framework = "react" | "vue" | "svelte" | "angular" | "feliz" | "flutter";
 
 const DOMAIN = `
   user { id: string  role: string  customerId: Customer id? }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sup { context T has handlers {
     enum St { Open, Closed }
     aggregate Customer has crud {

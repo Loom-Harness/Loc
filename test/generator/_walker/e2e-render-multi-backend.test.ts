@@ -216,16 +216,12 @@ describe("e2e expansion — count assertion", () => {
 // unset — so an auth-less system's output is unaffected.
 // ---------------------------------------------------------------------------
 describe("e2e harness — principal forwarding", () => {
-  it("threads both E2E_BEARER_TOKEN (OIDC) and E2E_DEV_CLAIMS (dev-stub) onto POST and GET, without hardcoding a provider", async () => {
+  it("threads E2E_BEARER_TOKEN onto POST and GET, without hardcoding a provider", async () => {
     const e2e = (await generateSystemFiles(BANK)).get("e2e/Bank.e2e.test.ts")!;
     // The bearer token is read from the env and only becomes an Authorization
     // header when present (auth-less runs send nothing).
     expect(e2e).toContain("const token = process.env.E2E_BEARER_TOKEN;");
     expect(e2e).toContain("if (token) headers.authorization = `Bearer ${token}`;");
-    // The dev-stub principal is base64-encoded into x-dev-claims, the exact
-    // channel every backend's dev-stub verifier merges over its built-in identity.
-    expect(e2e).toContain("const claims = process.env.E2E_DEV_CLAIMS;");
-    expect(e2e).toContain('headers["x-dev-claims"] = Buffer.from(claims).toString("base64");');
     // POST merges the auth header alongside content-type; GET carries it too.
     expect(e2e).toContain('headers: { "content-type": "application/json", ...authHeaders() }');
     expect(e2e).toContain("await fetch(url, { headers: authHeaders() });");

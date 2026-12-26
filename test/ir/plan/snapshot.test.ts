@@ -21,6 +21,7 @@ const system = (platform: string, body: string): string => `
 system S {
   roles { doctor }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Care {
     sensitivity { health }
     context Clinic has handlers {

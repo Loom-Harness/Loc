@@ -20,6 +20,7 @@
 // granted to it is the caller's own.
 system Sharing {
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Catalog {
     context Shop has handlers {
       aggregate Category is optimisticallyConcurrent, has crud {

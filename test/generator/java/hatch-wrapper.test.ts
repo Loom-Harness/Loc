@@ -29,6 +29,7 @@ import { parseString } from "../../_helpers/parse.js";
 const src = (auth: boolean): string => `
 system S {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     command Place { code: string }
     query Quote { sku: string }

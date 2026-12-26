@@ -20,6 +20,7 @@ const source = (framework: string) => `
 system Cu {
   roles { admin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S { context C has handlers {
     aggregate Note has crud { body: string }
     policy { read Note requires true }

@@ -16,6 +16,7 @@
 system EphemeralListenersSys {
   roles { operator }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {

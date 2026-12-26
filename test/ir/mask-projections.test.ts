@@ -15,6 +15,7 @@ const MASK = "mask unless currentUser.role == hr";
 const model = (projection: string, members: string) => `system S {
   roles { hr staff }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     context C has handlers {
       aggregate Desk has crud { name: string  boss: Emp id }
@@ -156,6 +157,7 @@ describe("a row read as another principal", () => {
   const system = (own: string, sibling: string) => `system S {
     roles { hr staff }
     user { id: string  role: string }
+    auth { provider: keycloak  enforcement: opt }
     user Payroll { role: hr }
     subdomain M {
       context C has handlers {

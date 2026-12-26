@@ -30,6 +30,7 @@ export function maskedFieldsSource(framework: MaskedFieldsFramework): string {
 system Ledgers {
   roles { auditor }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Books {
     context Accounts has handlers {
       aggregate Ledger has crud {

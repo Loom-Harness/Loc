@@ -299,9 +299,9 @@ A test that cannot run this way is listed with the reason, never as passed:
 - any test of a model with an extern implementation it cannot find. `-o <dir>`
   names the generated tree that holds yours.
 
-What the run does differently from a deployed app: requests are signed in as the
-development user (`--claims '{"role":"agent"}'` sets its claims), brokers are in
-memory, and the database starts from the model as it is, so a change whose
+What the run does differently from a deployed app: tokens come from an
+identity provider inside the run (`--claims '{"role":"agent"}'` sets the claims of
+the caller a test without `as` runs as), brokers are in memory, and the database starts from the model as it is, so a change whose
 migration is not recorded yet is testable.  Listeners run after the reply, as
 when deployed: a test that reads what one writes needs a `settle` first.
 

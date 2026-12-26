@@ -6,6 +6,7 @@ system IgnoringOnCreate {
   user {
     id: string
   }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ledger {
     context Books has handlers {
       aggregate Entry is timestamped, attributed, optimisticallyConcurrent has crud {

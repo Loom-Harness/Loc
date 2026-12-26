@@ -24,6 +24,7 @@
 // every BACKEND leg iterates.
 system FormSpecUi {
   user { id: string  region: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Cover {
     context Cover has handlers {

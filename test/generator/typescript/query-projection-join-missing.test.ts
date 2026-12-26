@@ -146,6 +146,7 @@ describe("a join chained off a masked key", () => {
     const files = await generateSystemFiles(`
       system MaskedKeySys {
         user { id: guid  desk: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Sales { context Orders has handlers {
           aggregate Region has crud { title: string }
           aggregate Customer has crud {

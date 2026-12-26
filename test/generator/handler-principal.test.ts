@@ -43,6 +43,7 @@ const handWritten = (platform: string, withUser = true): string => `
 system Sys {
   roles { agent }
   user { id: string role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context Tickets has handlers {
       aggregate Ticket has crud { subject: string open: bool }
@@ -68,6 +69,7 @@ const scaffolded = (platform: string): string => `
 system Sys {
   roles { agent }
   user { id: string role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context Tickets has handlers, getHandler(of: BySubject) {
       aggregate Ticket { subject: string open: bool }
@@ -180,6 +182,7 @@ describe("a routed handler that reads currentUser binds it", () => {
 system Ten {
   roles { agent }
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Organization
     context Orders has handlers, getHandler(of: ByCode) {

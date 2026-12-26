@@ -225,6 +225,7 @@ Under an `auth: required` deployable the repositories read the request principal
 ```ddd
 system P {
   user { id: guid  tenantId: string  roles: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S { tenancy using Org  context C has handlers {
     aggregate Org has crud { name: string }
     aggregate Note is tenantOwned has crud { text: string }
@@ -394,7 +395,7 @@ await postIfMatch(`${base}/api/notes/${n.id}/update`, { text: "second" }, read.v
 // …which sends  if-match: "<version>"  — the quoted entity-tag every backend parses
 ```
 
-The stale write answers 409 with the `detail` `"Note <id> was modified by another request"` on every backend ([RS-40](../conformance-semantics.md)). On an operation whose route reads no `If-Match`, `ifMatch` is `loom.e2e-call-argument`, rather than being dropped. A workflow start takes it too — `NotesApi.startRenameBoth(…, ifMatch: v)` — to send a header the workflow's saves must ignore: a body is not a request about one row, so each row it loaded is checked against the version its own handle loaded. The suite reads its base URL from `E2E_<DEPLOYABLE>_BASE` (defaulting to the compose port) and forwards a principal when the target is `auth: required` — `E2E_BEARER_TOKEN` (OIDC) or `E2E_DEV_CLAIMS` (base64-JSON into `x-dev-claims`), unless the block declares its own (below).
+The stale write answers 409 with the `detail` `"Note <id> was modified by another request"` on every backend ([RS-40](../conformance-semantics.md)). On an operation whose route reads no `If-Match`, `ifMatch` is `loom.e2e-call-argument`, rather than being dropped. A workflow start takes it too — `NotesApi.startRenameBoth(…, ifMatch: v)` — to send a header the workflow's saves must ignore: a body is not a request about one row, so each row it loaded is checked against the version its own handle loaded. The suite reads its base URL from `E2E_<DEPLOYABLE>_BASE` (defaulting to the compose port) and signs its caller in when the target is `auth: required`: `E2E_BEARER_TOKEN`, or a token minted from the compose stack's Keycloak, unless the block declares its own caller (below).
 
 A `toThrow(<status>)` no rejection can carry is `loom.e2e-impossible-status`: a status outside 400–599, or 404 for an id that is not a UUID, which is refused as malformed (422).
 
@@ -418,12 +419,12 @@ test e2e "a viewer sees the note redacted and cannot close" against d as { role:
 ```
 
 ```ts
-// e2e/H.e2e.test.ts — the claims ride the dev-stub header of every request below
+// e2e/H.e2e.test.ts: every request below carries the token of the block's caller
 let principal: Record<string, unknown> | null = null;
 function authHeaders(): Record<string, string> {
   …
-  const claims = principal !== null ? JSON.stringify(principal) : process.env.E2E_DEV_CLAIMS;
-  if (claims) headers["x-dev-claims"] = Buffer.from(claims).toString("base64");
+  const token = principal !== null ? principalToken(principal) : process.env.E2E_BEARER_TOKEN;
+  if (token) headers.authorization = `Bearer ${token}`;
   return headers;
 }
 
@@ -439,7 +440,7 @@ it("a viewer sees the note redacted and cannot close against d", async () => {
 });
 ```
 
-Every dev-stub verifier merges the header over its built-in identity, so the clause sets only the claims it names. The header carries `string` and `string[]` claims only, optional or not (a clause that omits an optional claim runs as a principal lacking it), so any other claim in an e2e principal is `loom.e2e-principal-claim-not-carried`; a system with `auth { oidc }` verifies bearer tokens and ignores the header, so the clause there is a token minted for exactly its claims — `ddd conform --suite` mints one per distinct clause and hands the suite a map in `E2E_PRINCIPAL_TOKENS` (a block whose principal has no token fails with the claims it lacks one for), and any `string`, `guid`, `X id` or `string[]` claim is settable; and a `ui` (Playwright) block signs in once per suite, so it takes no per-block principal (`loom.e2e-principal-ui`). A block with no clause in a suite that uses one runs as the env principal.
+The clause's claims replace those of the default principal, so it names only what differs: a claim it leaves out keeps the default, which for `permissions` is every declared permission (a caller without any is `permissions: []`) and for an optional claim is none. The caller's token carries exactly these claims. `ddd test`, the playground and `ddd conform --suite` mint one per distinct clause; a suite run against the compose stack signs in as the realm user who carries the clause's claims, or takes a map in `E2E_PRINCIPAL_TOKENS`, and a block whose principal has no token fails naming its claims. In a system with no `auth` block nobody signs in, so the clause is `loom.e2e-principal-without-auth`. A `ui` (Playwright) block signs in once per suite, so it takes no per-block principal (`loom.e2e-principal-ui`). A block with no clause runs as the suite's own caller.
 
 **Seating a member — `as { …, role: clerk }`.** Where the tenancy binds a membership (`membership using …`), `currentUser.role` is the caller's membership row, not a claim. A clause that names a `role` therefore gives the person one active membership with that role in the tenant it names, before the block's next request:
 

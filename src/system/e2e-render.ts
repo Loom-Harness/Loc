@@ -257,22 +257,16 @@ export function renderE2EFile(
     ? E2E_HELPERS.replace(BEARER_FROM_ENV, BEARER_FROM_ENV_OR_DEV_IDP)
     : E2E_HELPERS;
   if (principals) {
-    if (sys.auth) {
-      // Sign-in: the principal is a minted token, never the dev-stub header.
-      const env = devIdp
-        ? "process.env.E2E_BEARER_TOKEN || __devIdpBearer"
-        : "process.env.E2E_BEARER_TOKEN";
-      helpers = helpers.replace(
-        devIdp ? BEARER_FROM_ENV_OR_DEV_IDP : BEARER_FROM_ENV,
-        `const token = __principal !== null ? __principalToken(__principal) : ${env};`,
-      );
-      lines.push(PRINCIPAL_SLOT);
-      lines.push("");
-      lines.push(signIns ? PRINCIPAL_TOKEN_DEV_IDP : PRINCIPAL_TOKEN);
-    } else {
-      helpers = helpers.replace(DEV_CLAIMS_FROM_ENV, DEV_CLAIMS_FROM_PRINCIPAL);
-      lines.push(PRINCIPAL_SLOT);
-    }
+    const env = devIdp
+      ? "process.env.E2E_BEARER_TOKEN || __devIdpBearer"
+      : "process.env.E2E_BEARER_TOKEN";
+    helpers = helpers.replace(
+      devIdp ? BEARER_FROM_ENV_OR_DEV_IDP : BEARER_FROM_ENV,
+      `const token = __principal !== null ? __principalToken(__principal) : ${env};`,
+    );
+    lines.push(PRINCIPAL_SLOT);
+    lines.push("");
+    lines.push(signIns ? PRINCIPAL_TOKEN_DEV_IDP : PRINCIPAL_TOKEN);
     lines.push("");
   }
   if (tenantContexts) {
@@ -363,9 +357,8 @@ function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer =
   // knows its own `base` (one block replays against every compatible backend,
   // each with its own database), and this leaves the describe/it structure —
   // and therefore the test NAMES that `verifies` joins on — untouched.
-  // The block's principal: the claims its `as { … }` clause overrides on the
-  // dev-stub identity, sent as the `x-dev-claims` header of every request
-  // below (null ⇒ the env principal).  Set before the reset so a body line's
+  // The block's principal: the claims its `as { … }` clause sets, which name the
+  // token every request below carries (null ⇒ the runner's own).  Set before the reset so a body line's
   // switch never leaks into the next block.
   if (ctx.principals) out.push(`  __principal = ${renderPrincipalClaims(t.principal, ctx)};`);
   if (ctx.tenantContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
@@ -1333,7 +1326,7 @@ function __qsList(url: string, params: Record<string, unknown>): string {
 
 const BEARER_FROM_ENV = "const token = process.env.E2E_BEARER_TOKEN;";
 
-/** A principal's claims as the JSON object the dev-stub header carries —
+/** A principal's claims as the JSON object its token is found by —
  *  keyed by declared `user` field name — or `null` for no clause. */
 function renderPrincipalClaims(p: TestPrincipalIR | undefined, ctx: RenderCtx): string {
   if (!p) return "null";
@@ -1358,10 +1351,6 @@ function seatMember(p: TestPrincipalIR | undefined, ctx: RenderCtx): string[] {
   ];
   return [`await __seatMember({ ${member.join(", ")} });`];
 }
-
-const DEV_CLAIMS_FROM_ENV = "const claims = process.env.E2E_DEV_CLAIMS;";
-const DEV_CLAIMS_FROM_PRINCIPAL =
-  "const claims = __principal !== null ? JSON.stringify(__principal) : process.env.E2E_DEV_CLAIMS;";
 
 const AUTH_HEADERS_RETURN = "  return headers;\n}\n\n// ── Test isolation";
 const ORG_HEADERS_RETURN =
@@ -1481,10 +1470,8 @@ async function __resetDelivery(): Promise<void> {
 
 /** The running block's principal slot — emitted only for a suite that
  *  declares an `as { … }` principal. */
-const PRINCIPAL_SLOT = `// The claims the running block's \`as { … }\` principal sets over the dev-stub
-// identity (keyed by declared \`user\` field), or null when it declares none —
-// then \`E2E_DEV_CLAIMS\` applies.  Every dev-stub verifier merges the header
-// over its built-in identity, so a block asserts what a SECOND principal sees.
+const PRINCIPAL_SLOT = `// The claims the running block's \`as { … }\` principal sets (keyed by declared
+// \`user\` field), or null when it declares none.
 let __principal: Record<string, unknown> | null = null;`;
 /** Under sign-in a block's principal is the token `ddd conform --suite` minted
  *  for exactly its claims, found by the claims' JSON with keys in code-unit
@@ -1573,8 +1560,7 @@ const BEARER_FROM_ENV_OR_DEV_IDP = "const token = process.env.E2E_BEARER_TOKEN |
  *  runs against `docker compose up` with nothing exported first.
  *
  *  It stands aside whenever the caller chose a principal: an explicit
- *  `E2E_BEARER_TOKEN` wins, `E2E_DEV_CLAIMS` means a dev-stub target (the
- *  playground preview), and `E2E_DEV_IDP=off` opts out outright.  A realm that
+ *  `E2E_BEARER_TOKEN` wins, and `E2E_DEV_IDP=off` opts out outright.  A realm that
  *  is still importing answers 404/connection-refused for a few seconds after
  *  `up`, hence the short retry; the failure names the remedies. */
 function renderDevIdpBearerWithSignIns(src: DevIdpTokenSource, signIns: PrincipalSignIns): string {
@@ -1609,7 +1595,7 @@ let __devIdpBearer = "";${users}
 
 async function __ensureBearer(): Promise<void> {${mintPrincipals}
   if (__devIdpBearer !== "") return;
-  if (process.env.E2E_BEARER_TOKEN || process.env.E2E_DEV_CLAIMS) return;
+  if (process.env.E2E_BEARER_TOKEN) return;
   if (process.env.E2E_DEV_IDP === "off") return;
   __devIdpBearer = await __mintToken(
     process.env.E2E_OIDC_USERNAME ?? "demo",
@@ -1666,7 +1652,7 @@ let __devIdpBearer = "";
 
 async function __ensureBearer(): Promise<void> {
   if (__devIdpBearer !== "") return;
-  if (process.env.E2E_BEARER_TOKEN || process.env.E2E_DEV_CLAIMS) return;
+  if (process.env.E2E_BEARER_TOKEN) return;
   if (process.env.E2E_DEV_IDP === "off") return;
   const body = new URLSearchParams({
     grant_type: "password",
@@ -1721,19 +1707,12 @@ type __WireBody = any;
 // When the target system requires auth, every request must carry a principal
 // or the backend rejects it 401 before the assertion's real path
 // (create/validation/not-found) is ever reached.  The harness stays
-// provider-agnostic and supports both auth modes:
-//   • OIDC systems — forward a JWT from \`E2E_BEARER_TOKEN\` (the runner supplies it).
-//   • dev-stub systems (no \`auth {}\` block) — inject \`${RUNTIME_HEADERS.devClaims}\`, a
-//     base64-encoded JSON of principal claims (keyed by declared \`user\` field,
-//     e.g. \`{"tenantId":"acme","role":"agent"}\`), which the backend's dev-stub
-//     verifier merges over its built-in identity.  \`E2E_DEV_CLAIMS\` is the raw JSON;
-//     an unset/empty value sends no header (auth-less systems ignore it anyway).
+// provider-agnostic: it forwards the JWT in \`E2E_BEARER_TOKEN\`, which the
+// runner supplies.  Unset, no header is sent (a system without sign-in needs none).
 function __authHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
   const token = process.env.E2E_BEARER_TOKEN;
   if (token) headers.authorization = \`Bearer \${token}\`;
-  const claims = process.env.E2E_DEV_CLAIMS;
-  if (claims) headers["${RUNTIME_HEADERS.devClaims}"] = Buffer.from(claims).toString("base64");
   return headers;
 }
 

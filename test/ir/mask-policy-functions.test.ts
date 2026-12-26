@@ -16,6 +16,7 @@ async function built(context: string, members = "") {
   const { model, errors } = await parseString(`system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     policy Over(amount: int): bool = amount > 100
     policy Told(amount: int): bool = currentUser.role == hr || Over(amount)

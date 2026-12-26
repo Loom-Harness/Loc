@@ -149,11 +149,12 @@ export function createFastHost(options: FastHostOptions = {}): FastHost {
                   suites: bundle.suites,
                   base: BASE,
                   slug: api.slug,
+                  ...(api.signIn ? { signIn: api.signIn } : {}),
                   migrations: migrationStatements(plan.files, api),
                 },
               }
             : {}),
-          env: runEnv(api, input),
+          env: runEnv(api),
         },
         ran,
         options.timeoutMs ?? 60_000,
@@ -260,16 +261,14 @@ export function migrationStatements(files: ReadonlyMap<string, string>, api: Api
   });
 }
 
-function runEnv(api: ApiPlan | undefined, input: RunTestsInput): Record<string, string> {
+function runEnv(api: ApiPlan | undefined): Record<string, string> {
   if (!api) return {};
   return {
     [api.baseEnv]: BASE,
     // The database is this run's own, so the suite may empty it between tests.
     [TEST_RESET_ENV]: "1",
     [TEST_RESET_TOKEN_ENV]: randomBytes(16).toString("hex"),
-    // The app signs requests in with its development user, not an identity
-    // provider, so the suite asks none for a token.
+    // The runner mints the suite's tokens; it asks no other provider for one.
     E2E_DEV_IDP: "off",
-    ...(input.claims ? { E2E_DEV_CLAIMS: JSON.stringify(input.claims) } : {}),
   };
 }

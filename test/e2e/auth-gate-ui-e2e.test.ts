@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { forReferencePair } from "../_helpers/api-reads.js";
 import { sampleWireBody, type WireOpenApiDocument } from "../_helpers/wire-sample.js";
+import { start as startIssuer } from "../support/fakes/oidc.mjs";
 import { hasDocker as dockerAvailable } from "./support/docker-probe.js";
 import { type HexMirror, startHexMirror } from "./support/hex-mirror.js";
 import { mixDepsGet, mixLocalInstall } from "./support/mix-retry.js";
@@ -281,14 +282,9 @@ describe.skipIf(!ENABLED)("auth UI-gate runtime smoke", () => {
 //   + a postgres:16 sidecar + `mix deps.get / ecto.create / ecto.migrate /
 //   phx.server` on :4000, then curl from the host (--network host).
 //
-// The generated dev stub authenticates LiveViews out of the box: LiveAuth
-// falls back to the SAME built-in admin the :api plug grants every request
-// (so the empty browser session no longer 302s to /login), and config.exs
-// carries the `live_view: [signing_salt]` the dead-render needs.  So this leg
-// boots the emitted project AS-IS — no cookie minting, no config patch — and
-// the curls carry no session cookie at all.  (Both gaps were generator bugs
-// fixed in the same PR as this assertion; before the fix this leg needed two
-// test-local workarounds.)
+// The app signs its caller in through the emulated identity provider, which
+// answers as one admin without a login page: `signIn()` follows the generated
+// login redirects and keeps the session cookie they set.
 //
 // With the one fixed admin identity this proves BOTH gate branches per site:
 //   GET /public → 200, sidebar shows nav-public + nav-admin (admin sees admin
@@ -318,6 +314,28 @@ describe.skipIf(!PHX_RUN)("auth UI-gate runtime smoke (phoenix / server-rendered
   const pgName = `loom-gate-pg-${process.pid}`;
   const phxName = `loom-gate-phx-${process.pid}`;
   let phxLog = "";
+  const APP = "http://localhost:4000";
+  let issuer: Awaited<ReturnType<typeof startIssuer>> | undefined;
+
+  /** Follow the generated login redirects; the cookie header of the session. */
+  async function signIn(): Promise<string> {
+    const jar = new Map<string, string>();
+    const cookie = () => [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
+    let url = `${APP}/api/auth/login`;
+    for (let hop = 0; hop < 10; hop++) {
+      const res = await fetch(url, { redirect: "manual", headers: { cookie: cookie() } });
+      for (const set of res.headers.getSetCookie()) {
+        const [pair] = set.split(";");
+        const at = pair.indexOf("=");
+        jar.set(pair.slice(0, at), pair.slice(at + 1));
+      }
+      const next = res.headers.get("location");
+      if (next === null) throw new Error(`sign-in stopped at ${url}: ${res.status}`);
+      url = new URL(next, url).href;
+      if (url === `${APP}/`) return cookie();
+    }
+    throw new Error("sign-in did not finish in 10 redirects");
+  }
 
   function sh(cmd: string, opts: Parameters<typeof execSync>[1] = {}): string {
     return execSync(cmd, { encoding: "utf-8", timeout: 900_000, ...opts }) as string;
@@ -394,8 +412,25 @@ describe.skipIf(!PHX_RUN)("auth UI-gate runtime smoke (phoenix / server-rendered
 
     // 3. Fetch deps + create/migrate the DB + boot phx.server (background),
     //    inside the elixir image with the hex mirror's docker args + shell
-    //    prefix.  No cookie minting / config patching — the generated dev stub
-    //    authenticates LiveViews as the built-in admin on its own.
+    //    prefix, trusting the emulated identity provider.
+    issuer = await startIssuer({
+      personas: [
+        {
+          username: "admin",
+          claims: { sub: "00000000-0000-4000-8000-0000000000aa", role: "admin" },
+        },
+      ],
+      autoLogin: "admin",
+      audience: "loom-gate",
+    });
+    const signInEnv = {
+      ...issuer.env,
+      OIDC_REDIRECT_URI: `${APP}/api/auth/callback`,
+      OIDC_POST_LOGIN_REDIRECT: `${APP}/`,
+      SECURE_TRANSPORT: "off",
+      NO_PROXY: "127.0.0.1,localhost",
+      no_proxy: "127.0.0.1,localhost",
+    };
     phxLog = path.join(workDir, "phx.log");
     const bootCmd =
       `${shellPrefix}${mixLocalInstall()} && ` +
@@ -412,6 +447,7 @@ describe.skipIf(!PHX_RUN)("auth UI-gate runtime smoke (phoenix / server-rendered
       "-e MIX_ENV=dev",
       "-e PORT=4000",
       `-e DATABASE_URL=${dbUrl}`,
+      ...Object.entries(signInEnv).map(([k, v]) => `-e '${k}=${v}'`),
       ELIXIR_IMAGE,
       `bash -c '${bootCmd}'`,
     ].join(" ");
@@ -431,6 +467,7 @@ describe.skipIf(!PHX_RUN)("auth UI-gate runtime smoke (phoenix / server-rendered
       }
     }
     mirror?.stop();
+    void issuer?.stop();
     if (workDir) {
       try {
         fs.rmSync(workDir, { recursive: true, force: true });
@@ -442,11 +479,9 @@ describe.skipIf(!PHX_RUN)("auth UI-gate runtime smoke (phoenix / server-rendered
 
   it("phoenix: server-rendered menu + page-guard gate by role", { timeout: 120_000 }, async () => {
     try {
-      // No cookie: the generated dev stub authenticates the LiveView as the
-      // built-in admin out of the box (the fix — previously this 302'd to
-      // /login).  /public renders 200 as admin, proving dev-session seeding.
-      const pub = await fetch("http://localhost:4000/public");
-      expect(pub.status, "dev stub renders /public as built-in admin (no login)").toBe(200);
+      const headers = { cookie: await signIn() };
+      const pub = await fetch(`${APP}/public`, { headers });
+      expect(pub.status, "/public renders for the signed-in admin").toBe(200);
       const pubHtml = await pub.text();
       // Sidebar shows the admin link but hides the super link — both gate
       // branches in one render (admin sees admin, admin is not superadmin).
@@ -455,12 +490,12 @@ describe.skipIf(!PHX_RUN)("auth UI-gate runtime smoke (phoenix / server-rendered
       expect(pubHtml).not.toContain('data-testid="nav-super"');
 
       // /admin — the page-guard ALLOWS admin: renders the page, no redirect.
-      const adm = await fetch("http://localhost:4000/admin");
+      const adm = await fetch(`${APP}/admin`, { headers });
       expect(adm.status).toBe(200);
       expect(await adm.text()).toContain("Admin Area");
 
       // /super — the page-guard DENIES a non-superadmin: 302 back to "/".
-      const sup = await fetch("http://localhost:4000/super", { redirect: "manual" });
+      const sup = await fetch(`${APP}/super`, { headers, redirect: "manual" });
       expect(sup.status).toBe(302);
       expect(sup.headers.get("location")).toBe("/");
     } catch (err) {

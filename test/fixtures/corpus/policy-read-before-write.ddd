@@ -20,6 +20,7 @@
 system PolicyReadBeforeWrite {
   roles { agent clerk }
   user { id: string  role: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org

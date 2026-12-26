@@ -34,6 +34,7 @@ async function diags(source: string) {
 const reactor = (gate: string, trigger = "create(e: Shipped) by e.order") => `
 system S {
   user { id: guid  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     permissions { close }
     context Ord has handlers {
@@ -73,6 +74,7 @@ describe("loom.seed-gate-unsatisfiable", () => {
   const seeded = (gate: string, raw = "") => `
 system S {
   user { id: guid  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     permissions { close }
     context Ord has handlers {
@@ -126,6 +128,7 @@ describe("loom.observe-gate-unsatisfiable", () => {
   ) => `
 system S {
   user { id: guid  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     permissions { close }
     context Ord has handlers {
@@ -289,6 +292,7 @@ describe("currentUser.isSystem — the language surface", () => {
 const timer = (read: "scoped" | "anyTenant" | "findScoped" | "findAnyTenant") => `
 system Sweeper {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     tenancy using Organization
     context Jobs has handlers {

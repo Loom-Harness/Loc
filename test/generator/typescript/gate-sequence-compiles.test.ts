@@ -13,6 +13,7 @@ language Domain { term Note { plural: Notes } }
 system Desk {
   roles { agent manager }
   user { id: string  role: string  team: string? }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context Notes has handlers {
       policy IsAgent(): bool = currentUser.role == agent

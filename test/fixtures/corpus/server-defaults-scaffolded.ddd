@@ -12,6 +12,7 @@
 // sends `owner` keeps the value it sent.
 system ServerDefaultsScaffolded {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Desk {
     context Support has handlers {

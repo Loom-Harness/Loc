@@ -243,6 +243,7 @@ describe("parsing & validation of examples", () => {
           role: string
           tenantId: string
         }
+        auth { provider: keycloak  enforcement: opt }
 
         subdomain Sales {
           context Orders has handlers {

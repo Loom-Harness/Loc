@@ -1,16 +1,18 @@
 import { NodeFileSystem } from "langium/node";
 import { parseHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
+import { bootRequiredAuthEnv } from "../../src/generator/_auth/boot-required.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
+import { KNOWN_PROVIDERS } from "../../src/util/auth-providers.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { diagText } from "../_helpers/diagnostics.js";
 
 // ---------------------------------------------------------------------------
 // `auth { … }` block (D-AUTH-OIDC) — grammar + provider-preset lowering +
-// the auth validator rules.  Covers the raw-issuer (keycloak) path, a
-// hosted preset (google) resolving its issuer, claim mapping, and every
+// the auth validator rules.  Covers the raw-issuer (keycloak) path, what a
+// provider reads from the environment, claim mapping, and every
 // negative diagnostic the validator emits.
 // ---------------------------------------------------------------------------
 
@@ -19,17 +21,17 @@ const parse = parseHelper<Model>(services.Ddd);
 
 async function parseModel(
   src: string,
-): Promise<{ model: Model; errors: string[]; warningCodes: string[] }> {
+): Promise<{ model: Model; errors: string[]; warnings: string[] }> {
   const doc = await parse(src, { validation: true });
   const diags = doc.diagnostics ?? [];
   return {
     model: doc.parseResult.value,
     errors: diags.filter((d) => d.severity === 1).map(diagText),
-    // CR1-b's `loom.auth-oidc-no-audience` is a WARNING, so it needs its own
-    // slice; `errors` above would never contain it.
-    warningCodes: diags.filter((d) => d.severity === 2).map((d) => String(d.code ?? "")),
+    warnings: diags.filter((d) => d.severity === 2).map(diagText),
   };
 }
+
+const fromEnv = (env: string) => ({ kind: "env", env });
 
 const USER = `user {
     id: string
@@ -72,40 +74,42 @@ describe("auth block — parsing & lowering", () => {
     expect(auth.oidc.scopes).toContain("openid");
   });
 
-  it("resolves a hosted preset's fixed issuer (google)", async () => {
-    const { model, errors } = await parseModel(
-      system(`auth {
-        provider: google
-        oidc { clientId: env("CLIENT_ID") }
-      }`),
+  it("reads every provider's issuer from the environment, and keeps a written one", async () => {
+    for (const provider of KNOWN_PROVIDERS) {
+      const { model, errors } = await parseModel(system(`auth { provider: ${provider} }`));
+      expect(errors, provider).toEqual([]);
+      const auth = lowerModel(model).systems[0]!.auth!;
+      expect(auth.oidc.issuer, provider).toEqual(fromEnv("OIDC_ISSUER"));
+      expect(auth.oidc.scopes, provider).toEqual(["openid", "email", "profile"]);
+      expect(auth.sessions).toBe("cookie");
+      expect(auth.enforcement).toBe("denyByDefault");
+    }
+    const written = await parseModel(
+      system(
+        `auth { provider: entra  oidc { issuer: "https://idp.internal"  scopes: ["openid", "api://desk/use"] } }`,
+      ),
     );
-    expect(errors).toEqual([]);
-    const auth = lowerModel(model).systems[0]!.auth!;
-    expect(auth.oidc.issuer).toEqual({ kind: "literal", value: "https://accounts.google.com" });
-    // defaults: sessions=cookie, enforcement=denyByDefault (the language
-    // default since M-T3.1; it was `opt`)
-    expect(auth.sessions).toBe("cookie");
-    expect(auth.enforcement).toBe("denyByDefault");
+    expect(written.errors).toEqual([]);
+    const { oidc } = lowerModel(written.model).systems[0]!.auth!;
+    expect(oidc.issuer).toEqual({ kind: "literal", value: "https://idp.internal" });
+    expect(oidc.scopes).toEqual(["openid", "api://desk/use"]);
   });
 
-  it("an explicit oidc.issuer overrides the preset", async () => {
-    const { model, errors } = await parseModel(
-      system(`auth {
-        provider: google
-        oidc { issuer: "https://idp.internal", clientId: env("CLIENT_ID") }
-      }`),
-    );
-    expect(errors).toEqual([]);
-    const auth = lowerModel(model).systems[0]!.auth!;
-    expect(auth.oidc.issuer).toEqual({ kind: "literal", value: "https://idp.internal" });
+  // Their access tokens cannot pass the verifier, so every sign-in would be 401.
+  it("refuses a provider whose access token no server can check", async () => {
+    for (const [provider, why] of [
+      ["google", "a Google access token is opaque"],
+      ["cognito", "carries no `aud` claim"],
+    ] as const) {
+      const { errors } = await parseModel(system(`auth { provider: ${provider} }`));
+      expect(errors, provider).toHaveLength(1);
+      expect(errors[0]).toContain(why);
+    }
   });
-
-  const fromEnv = (env: string) => ({ kind: "env", env });
 
   it("reads what a provider's block leaves out from the environment", async () => {
-    const { model, errors, warningCodes } = await parseModel(system("auth { provider: keycloak }"));
+    const { model, errors } = await parseModel(system("auth { provider: keycloak }"));
     expect(errors).toEqual([]);
-    expect(warningCodes).not.toContain("loom.auth-oidc-no-audience");
     const auth = lowerModel(model).systems[0]!.auth!;
     expect(auth.oidc).toMatchObject({
       issuer: fromEnv("OIDC_ISSUER"),
@@ -115,30 +119,22 @@ describe("auth block — parsing & lowering", () => {
     expect(auth.enforcement).toBe("denyByDefault");
   });
 
-  it("keeps a hosted provider's own issuer, and every value the model writes", async () => {
-    const hosted = await parseModel(system("auth { provider: google }"));
-    expect(hosted.errors).toEqual([]);
-    expect(lowerModel(hosted.model).systems[0]!.auth!.oidc).toMatchObject({
-      issuer: { kind: "literal", value: "https://accounts.google.com" },
-      clientId: fromEnv("OIDC_CLIENT_ID"),
-    });
+  it("keeps every value the model writes beside a provider", async () => {
     const partial = await parseModel(
       system(`auth { provider: keycloak, oidc { clientId: "desk" } }`),
     );
     expect(partial.errors).toEqual([]);
-    // A written block says nothing of an audience, so the check stays optional.
-    expect(partial.warningCodes).toContain("loom.auth-oidc-no-audience");
     const oidc = lowerModel(partial.model).systems[0]!.auth!.oidc;
     expect(oidc.issuer).toEqual(fromEnv("OIDC_ISSUER"));
     expect(oidc.clientId).toEqual({ kind: "literal", value: "desk" });
-    expect(oidc.audience).toBeUndefined();
+    expect(oidc.audience).toEqual(fromEnv("OIDC_AUDIENCE"));
   });
 
   it("lowers `auth: ui` on a deployable to ui mode", async () => {
     // (React `ui:`/`targets:` diagnostics are orthogonal — lowering runs
     // regardless; this asserts the `auth: ui` mode itself lowers.)
     const { model } = await parseModel(
-      system(`auth { provider: google, oidc { clientId: env("CID") } }
+      system(`auth { provider: auth0, oidc { clientId: env("CID") } }
       deployable web { platform: web design: mantine, auth: ui }`),
     );
     const dep = lowerModel(model).systems[0]!.deployables.find((d) => d.name === "web")!;
@@ -173,39 +169,44 @@ describe("auth block — validation", () => {
     }
   });
 
-  // CR1-b / P0-4.  `audience:` is optional, but its default is UNSAFE: with no
-  // audience the verifier validates signature / iss / exp and then accepts the
-  // token — including one the SAME issuer minted for a different client.  A
-  // warning, not an error: single-client deployments are a legitimate shape and
-  // every backend can still be switched on with OIDC_AUDIENCE at deploy time.
-  // What is not legitimate is the silence — before this the word "audience"
-  // appeared in no validator, no IR check and no message in the catalog.
-  it("warns when oidc declares no audience (the aud check is then skipped)", async () => {
-    const { errors, warningCodes } = await parseModel(
-      system(`auth { provider: keycloak, oidc { issuer: "https://idp", clientId: env("C") } }`),
-    );
-    expect(errors).toEqual([]);
-    expect(warningCodes).toContain("loom.auth-oidc-no-audience");
+  // The verifiers check `aud` against this value and the boot check requires it,
+  // so a form that lost it would accept a token minted for any other client.
+  it("reads the audience from the environment in every form that names none", async () => {
+    for (const block of [
+      "provider: keycloak",
+      'provider: keycloak  oidc { clientId: "desk" }',
+      'provider: auth0  oidc { clientId: env("C") }',
+      'oidc { issuer: "https://idp"  clientId: env("C") }',
+    ]) {
+      const { model, errors, warnings } = await parseModel(system(`auth { ${block} }`));
+      expect(errors, block).toEqual([]);
+      expect(warnings, block).toEqual([]);
+      const auth = lowerModel(model).systems[0]!.auth!;
+      expect(auth.oidc.audience, block).toEqual(fromEnv("OIDC_AUDIENCE"));
+      expect(bootRequiredAuthEnv(auth), block).toContainEqual({
+        setting: "audience",
+        vars: ["OIDC_AUDIENCE"],
+      });
+    }
   });
 
-  it("does NOT warn once an audience is declared (literal or env)", async () => {
-    for (const audience of ['"acme-api"', 'env("OIDC_AUDIENCE")']) {
-      const { errors, warningCodes } = await parseModel(
-        system(
-          `auth { provider: keycloak, oidc { issuer: "https://idp", clientId: env("C"), audience: ${audience} } }`,
-        ),
+  it("keeps an audience the model writes", async () => {
+    for (const [written, lowered] of [
+      ['"acme-api"', { kind: "literal", value: "acme-api" }],
+      ['env("API_AUD")', { kind: "env", env: "API_AUD" }],
+    ] as const) {
+      const { model, errors } = await parseModel(
+        system(`auth { provider: keycloak  oidc { audience: ${written} } }`),
       );
       expect(errors).toEqual([]);
-      expect(warningCodes, `audience: ${audience} should silence the warning`).not.toContain(
-        "loom.auth-oidc-no-audience",
-      );
+      expect(lowerModel(model).systems[0]!.auth!.oidc.audience).toEqual(lowered);
     }
   });
 
   it("rejects a claim mapping onto an unknown user field", async () => {
     const { errors } = await parseModel(
       system(`auth {
-        provider: google
+        provider: auth0
         oidc { clientId: env("C") }
         claims: { nope: "x" }
       }`),
@@ -215,8 +216,8 @@ describe("auth block — validation", () => {
 
   it("rejects two auth blocks in one system", async () => {
     const { errors } = await parseModel(
-      system(`auth { provider: google, oidc { clientId: env("C") } }
-      auth { provider: google, oidc { clientId: env("C") } }`),
+      system(`auth { provider: auth0, oidc { clientId: env("C") } }
+      auth { provider: auth0, oidc { clientId: env("C") } }`),
     );
     expect(errors.some((e) => e.includes("more than one 'auth"))).toBe(true);
   });

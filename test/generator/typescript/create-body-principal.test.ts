@@ -11,6 +11,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system S {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context C has handlers {

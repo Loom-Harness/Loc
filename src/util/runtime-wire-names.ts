@@ -16,8 +16,6 @@ import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "./principal.js";
 export const RUNTIME_HEADERS = {
   /** The shared secret the test-reset route requires. */
   testResetToken: "x-test-reset-token",
-  /** The dev-stub principal a caller asserts while `DEV_AUTH=1`. */
-  devClaims: "x-dev-claims",
   /** The RabbitMQ retry counter a consumer stamps on a re-published message.
    *  RabbitMQ's own `x-delivery-count` (quorum queues) is a different counter. */
   deliveryAttempts: "x-delivery-attempts",
@@ -68,8 +66,6 @@ export const RUNTIME_ENV = {
   secureTransport: "SECURE_TRANSPORT",
   /** Serves the OpenAPI UI. */
   openapiUi: "OPENAPI_UI",
-  /** `1` turns on the dev-stub verifier (every request is a built-in identity). */
-  devAuth: "DEV_AUTH",
   /** Names the seed datasets applied at first boot. */
   seed: "SEED_DATA",
   /** The database the generated Java integration tests run against — not

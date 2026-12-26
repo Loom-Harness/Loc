@@ -59,8 +59,6 @@ const TS_SYM = {
   runInRowTenant: tsNamed(authModule("middleware"), "runInRowTenant"),
   withOpenApiSecurity: tsNamed(authModule("openapi-security"), "withOpenApiSecurity"),
   registerOidcVerifier: tsNamed(authModule("oidc"), "registerOidcVerifier"),
-  registerDevStubVerifier: tsNamed(authModule("dev-stub"), "registerDevStubVerifier"),
-  devStubClaims: tsNamed(authModule("dev-stub"), "devStubClaims"),
   sessionToken: tsNamed(authModule("session-cookie"), "sessionToken"),
   setSessionCookie: tsNamed(authModule("session-cookie"), "setSessionCookie"),
   clearSessionCookie: tsNamed(authModule("session-cookie"), "clearSessionCookie"),

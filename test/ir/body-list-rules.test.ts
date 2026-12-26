@@ -7,6 +7,7 @@ import { validate } from "../../src/api/index.js";
 const model = (members: string) => `
 system S {
   user { id: string  tenantId: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org
     context Billing has handlers {
