@@ -228,7 +228,7 @@ describe("provenanced — TypeScript emission", () => {
     expect(files.has("api/kernel/provenance.ts")).toBe(true);
     expect(files.get("api/kernel/provenance.ts")!).toContain("export interface ProvLineage");
     const cart = files.get("api/c/cart.ts")!;
-    expect(cart).toContain('import { type ProvLineage } from "../kernel/provenance";');
+    expect(cart).toContain('import type { ProvLineage } from "../kernel/provenance";');
     // co-located backing field + getter + history buffer + drain
     expect(cart).toContain("private _totalProvenance: ProvLineage | null;");
     expect(cart).toContain("get totalProvenance(): ProvLineage | null");

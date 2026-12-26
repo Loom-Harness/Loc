@@ -25,6 +25,7 @@ import type { ColumnType } from "../../ir/types/migrations-ir.js";
 import { isLocalSchemaRef } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
+import { T } from "./ts-symbols.js";
 
 // ---------------------------------------------------------------------------
 // Columns — drizzle and MikroORM
@@ -39,25 +40,25 @@ function drizzleColumn(c: ColumnType, colName: string): string {
   const name = JSON.stringify(colName);
   switch (c.kind) {
     case "int":
-      return `integer(${name})`;
+      return `${T.integer}(${name})`;
     case "bigint":
-      return `bigint(${name}, { mode: "number" })`;
+      return `${T.bigint}(${name}, { mode: "number" })`;
     case "decimal":
       return c.precision !== undefined && c.scale !== undefined
-        ? `numeric(${name}, { precision: ${c.precision}, scale: ${c.scale} })`
-        : `numeric(${name})`;
+        ? `${T.numeric}(${name}, { precision: ${c.precision}, scale: ${c.scale} })`
+        : `${T.numeric}(${name})`;
     case "text":
-      return `text(${name})`;
+      return `${T.text}(${name})`;
     case "bool":
-      return `boolean(${name})`;
+      return `${T.boolean}(${name})`;
     case "date":
-      return `date(${name}, { mode: "string" })`;
+      return `${T.date}(${name}, { mode: "string" })`;
     case "datetime":
-      return `timestamp(${name}, { withTimezone: true })`;
+      return `${T.timestamp}(${name}, { withTimezone: true })`;
     case "uuid":
-      return `uuid(${name})`;
+      return `${T.uuid}(${name})`;
     case "json":
-      return `jsonb(${name})`;
+      return `${T.jsonb}(${name})`;
     case "bigserial":
     case "array":
       throw new Error(`codec-spelling: '${c.kind}' is not a scalar column`);
@@ -74,7 +75,7 @@ export function drizzleScalarColumn(name: CodecPrimitive, colName: string): stri
  *  `bigserial` read in `number` mode. */
 export function drizzleRuntimeColumn(c: ColumnType, colName: string): string {
   return c.kind === "bigserial"
-    ? `bigserial(${JSON.stringify(colName)}, { mode: "number" })`
+    ? `${T.bigserial}(${JSON.stringify(colName)}, { mode: "number" })`
     : drizzleColumn(c, colName);
 }
 

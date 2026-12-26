@@ -60,7 +60,10 @@ export type SymbolTarget = "ts" | "csharp" | "java" | "python" | "elixir";
 /** The names the node emitters write by hand into a function that also holds
  *  the author's bindings: their parameters, their locals, and the helpers they
  *  import by hand.  The names sweep (`test/sweeps/names.ts`) harvests every
- *  name of the generated modules, so one missing here fails there. */
+ *  name of the generated modules, so one missing here fails there.
+ *
+ *  The names of `src/util/reserved-type-names.ts` are refused as type names on
+ *  every target; these are accepted, and numbered in a scope that clashes. */
 const TS_EMITTER_NAMES: ReadonlySet<string> = new Set([
   "body",
   "db",
