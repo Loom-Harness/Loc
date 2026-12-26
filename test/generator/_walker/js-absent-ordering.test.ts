@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { renderJsAbsentOrdering } from "../../../src/generator/_walker/js-expr-leaves.js";
 import type { BinOp, ExprIR, PrimitiveName, TypeIR } from "../../../src/ir/types/loom-ir.js";
+import { errorsIn } from "../../_helpers/generated-tsc.js";
 
 const prim = (name: PrimitiveName): TypeIR => ({ kind: "primitive", name });
 const opt = (name: PrimitiveName): TypeIR => ({ kind: "optional", inner: prim(name) });
@@ -56,5 +57,22 @@ describe("an ordering with an absent side on React", () => {
     expect(render("<", prim("int"), prim("int"))).toBeNull();
     expect(render("==", opt("int"), prim("int"))).toBeNull();
     expect(render("<", opt("money"), prim("money"))).toBeNull();
+  });
+
+  // `long` is a `bigint` where the page holds it as one.
+  it.each<[PrimitiveName, string]>([
+    ["int", "number"],
+    ["long", "number"],
+    ["long", "bigint"],
+    ["decimal", "number"],
+    ["string", "string"],
+  ])("type-checks for %s held as %s", (type, held) => {
+    const app = new Map(
+      ORDERINGS.map((op, i) => [
+        `o${i}.ts`,
+        `export const f = (l: ${held} | null | undefined, r: ${held}): boolean => ${render(op, opt(type), prim(type))};`,
+      ]),
+    );
+    expect(errorsIn(app, [...app.keys()])).toEqual([]);
   });
 });

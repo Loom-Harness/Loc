@@ -371,11 +371,11 @@
       "path": "/api/members",
       "status": 422,
       "body": {
-        "code": "People.Member.rule.emailMustBeGiven",
+        "code": "People.Member.create.rule.emailMustBeGiven",
         "detail": "Email must be given",
         "errors": [
           {
-            "code": "People.Member.rule.emailMustBeGiven",
+            "code": "People.Member.create.rule.emailMustBeGiven",
             "message": "Email must be given",
             "params": {
               "email": null
