@@ -143,6 +143,7 @@
       "path": "/api/auth/me",
       "status": 200,
       "body": {
+        "causeCopy": null,
         "email": null,
         "emailVerified": null,
         "id": "<volatile:key>",
@@ -150,6 +151,7 @@
           "ops.manage"
         ],
         "role": null,
+        "sentFrom": null,
         "tenantId": "<volatile:key>"
       }
     }

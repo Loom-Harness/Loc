@@ -33,6 +33,7 @@ import {
   type AggregateNames,
   componentPropTsType,
   type PropValueObject,
+  paramPropTsType,
   takeMoneyPropImport,
 } from "../../_frontend/component-prop-type.js";
 import {
@@ -1339,6 +1340,10 @@ export function renderUserComponentFile(
     if (isSlotShape(p.type)) {
       return "ReactNode";
     }
+    // A live pack types the callback by its declared argument.
+    if (actionShape(p.type) && !isBuiltinFrozenPack(pack.manifest.name)) {
+      return paramPropTsType(p, aggregatesByName, dtoImports, valueObjects);
+    }
     // `action` / `action(Order)` → void callback (Tier 2); the arg
     // maps by the same wire-DTO rule as a data param.
     const action = actionShape(p.type);
@@ -1474,6 +1479,8 @@ export function renderExternComponentProps(
    *  index in reach the shared layer's floor fires, which is the intended
    *  behaviour for an unvalidated model. */
   valueObjects: ReadonlyMap<string, PropValueObject> = new Map(),
+  /** A live design pack types a callback by its declared argument. */
+  livePack = false,
 ): string {
   const dtoImports = new Map<string, string>(); // DTO type → api module
   const wireType = (t: ParamIR["type"]): string => {
@@ -1491,6 +1498,9 @@ export function renderExternComponentProps(
       return wireType(p.type);
     }
     if (isSlotShape(p.type)) return "ReactNode";
+    if (actionShape(p.type) && livePack) {
+      return paramPropTsType(p, aggregatesByName, dtoImports, valueObjects);
+    }
     // `action` / `action(Order)` → a void callback the component fires
     // (Tier 2); the arg type maps by the same wire-DTO rule as a data
     // param, so the hand-written widget sees `(order: OrderResponse) =>
