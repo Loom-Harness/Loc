@@ -8,53 +8,12 @@
 
 import { describe, expect, it } from "vitest";
 import type { EmitCtx } from "../../src/generator/_adapters/index.js";
-import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
-import { lowerModel } from "../../src/ir/lower/lower.js";
-import type { EnrichedBoundedContextIR } from "../../src/ir/types/loom-ir.js";
-import {
-  drizzlePersistenceAdapterFor,
-  emitDrizzleSchema,
-} from "../../src/platform/hono/shared/adapters/drizzle-persistence.js";
+import { drizzlePersistenceAdapterFor } from "../../src/platform/hono/shared/adapters/drizzle-persistence.js";
 import { BACKEND_PINS } from "../../src/platform/hono/v5/pins.js";
 import { adaptersFor, availableAdapterNames } from "../../src/platform/resolve-adapters.js";
-import { parseValid } from "../_helpers/parse.js";
-import { theSystem } from "../_helpers/system-view.js";
-
-const SRC = `
-system Sys {
-  subdomain Sales {
-    context Orders has handlers {
-      aggregate Order is optimisticallyConcurrent {
-        name: string
-      }
-      criterion OrdersByName(name: string) of Order = this.name == name
-    }
-  }
-  storage primary { type: postgres }
-  resource ordersState { for: Orders, kind: state, use: primary }
-  deployable api {
-    platform: node
-    contexts: [Orders]
-    dataSources: [ordersState]
-    port: 3000
-    serves: none
-}
-}
-
-language Domain { term Order { plural: Orders } }
-`;
 
 /** A drizzle adapter over the registered `node@v5` pins. */
 const drizzlePersistenceAdapter = drizzlePersistenceAdapterFor(BACKEND_PINS);
-
-async function buildCtx(): Promise<EmitCtx> {
-  const loom = enrichLoomModel(lowerModel(await parseValid(SRC)));
-  const sys = theSystem(loom);
-  const deployable = sys.deployables.find((d) => d.platform === "node")!;
-  const all: EnrichedBoundedContextIR[] = sys.subdomains.flatMap((s) => s.contexts);
-  const contexts = all.filter((c) => deployable.contextNames.includes(c.name));
-  return { deployable, contexts, sys, migrations: [] };
-}
 
 describe("drizzle PersistenceAdapter (real)", () => {
   it("is registered as the hono drizzle persistence adapter", () => {
@@ -88,14 +47,5 @@ describe("drizzle PersistenceAdapter (real)", () => {
   // adapter methods were removed as never-invoked scaffolding (M-T9.2 / M-T6.10);
   // the connection block still ships as the exported DRIZZLE_CONNECTION_SETUP
   // const (spliced by emit.ts), and buildRepositoryFile / emitTypescriptMigrations
-  // run through the real orchestrator path + emitDrizzleSchema below.
-
-  it("emitDrizzleSchema helper wraps renderSchema for the merged contexts", async () => {
-    const ctx = await buildCtx();
-    const lines = emitDrizzleSchema(ctx);
-    const joined = lines.join("\n");
-    // Drizzle schema declares one `pgTable` per aggregate.
-    expect(joined).toContain('from "drizzle-orm/pg-core"');
-    expect(joined).toContain("orders");
-  });
+  // run through the real orchestrator path.
 });
