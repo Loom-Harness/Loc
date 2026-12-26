@@ -81,6 +81,9 @@ export interface TraceCtx {
   /** The operation's declared return type, annotating the pre-assert temp so a
    *  tagged union arm keeps its literal `type`. */
   assertReturnType?: string;
+  /** The union variants whose return discards the operation's writes (its
+   *  `error` variants): no assert runs before one. */
+  discardingReturns?: ReadonlySet<string>;
   /** The operation's emits that raise their event in another tenant
    *  (`aggregateCrossOrgEmits`): each is tagged with the tenant it is raised in,
    *  which the save checks and dispatches it in. */
@@ -380,7 +383,8 @@ function tsStmtTarget(
       // the value verbatim.
       const v = rx(s.value);
       const ret = (value: string): string =>
-        traceCtx.assertBeforeReturn
+        traceCtx.assertBeforeReturn &&
+        !(s.variantTag && traceCtx.discardingReturns?.has(s.variantTag))
           ? `${INDENT}{ const __ret: ${traceCtx.assertReturnType ?? "unknown"} = ${value}; ${traceCtx.assertBeforeReturn}; return __ret; }`
           : `${INDENT}return ${value};`;
       if (!s.variantTag) return ret(v);

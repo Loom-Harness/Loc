@@ -605,7 +605,7 @@ A request on an aggregate row is refused in one order, decided once in
 | 5 | leading `requires` that reads the row (a field, a derived, a call to the aggregate's own function); the write scope | 403 / 404 |
 | 6 | version (`If-Match`) | 409 |
 | 7 | `when` | 409 |
-| 8 | preconditions, invariants | 409 / 422 |
+| 8 | preconditions, invariants | 422; 500 for an invariant an operation body breaks |
 
 On a merge-patch `update` (RS-47 in `conformance-semantics.md`) a `requires`
 that reads a parameter reads the merged value — the stored one when the body
@@ -648,7 +648,7 @@ too.  The order is:
 | 6 | leading `requires` that reads the row | 403 |
 | 7 | version (`If-Match`) | 409 |
 | 8 | `when` | 409 |
-| 9 | preconditions, invariants | 409 / 422 |
+| 9 | preconditions, invariants | 422; 500 for an invariant an operation body breaks |
 
 ```ddd
 policy { read Item requires currentUser.role == manager }

@@ -731,9 +731,6 @@ system DevPlatform {
             body: Stack {
                 Heading { "Build board", level: 2 },
                 Text { "Build status overview" },
-                // The apps the `site` gateway serves beside this one, fetched
-                // from the gateway at run time.
-                Apps {},
                 testid: "builds-board"
             }
         }
@@ -799,21 +796,6 @@ system DevPlatform {
         ui: Admin { AccountsApi: api }
         port: 3003
         design: shadcn
-    }
-
-    // One front door over the two frontends that share `api`: `/api` goes
-    // to the backend, `/admin` to the admin bundle (built under that path),
-    // and the root to the ops console.
-    deployable site {
-        platform: gateway
-        port: 8090
-        gathers: [ opsWeb at "/", adminWeb at "/admin" ]
-        // The apps the gateway offers, in this order; the Ops ui's
-        // `Apps {}` shows them.
-        apps {
-            app opsWeb label "Operations"
-            app adminWeb label "Admin"
-        }
     }
 
     // -----------------------------------------------------------------

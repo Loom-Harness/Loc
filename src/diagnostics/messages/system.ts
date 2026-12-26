@@ -45,6 +45,16 @@ export const messages = {
     `'${p.operation}'.  A page names an operation by its operationId (\`shipOrder\`, \`getOrderById\`, ` +
     `\`canShipOrder\`); check the spelling, or route the operation in the api (\`has routes(of: …)\` writes every ` +
     `route of a subdomain).`,
+  "loom.api-call-unknown-operation#form": (p: {
+    form: unknown;
+    api: unknown;
+    operation: unknown;
+    nearest?: unknown;
+  }) =>
+    `\`${p.form} { ${p.api}.${p.operation} }\`: api '${p.api}' routes no operation named '${p.operation}'. ` +
+    (p.nearest
+      ? `Did you mean \`${p.api}.${p.nearest}\`?`
+      : `Check the spelling, or route it in the api.${p.form === "WorkflowForm" ? " A workflow that only an event starts has no start to call." : ""}`),
   "loom.api-call-unknown-operation#list-read": (p: {
     site: unknown;
     api: unknown;
@@ -522,6 +532,10 @@ export const messages = {
     `api '${p.name}' declares 'httpStatus ${p.record} -> ${p.code}', a redirect, but route '${p.label}' sends '${p.record}' with no \`header "Location"\` in its reply. A redirect names its target: bind a result field to it (\`reply { url: header "Location" }\`).`,
   "loom.deployable-origin": (p: { name: unknown; origin: unknown }) =>
     `deployable '${p.name}' lists origin "${p.origin}", which is not an origin. Write the scheme and host, and the port if any, with no path: "https://shop.example".`,
+  "loom.api-status-error-code": (p: { name: unknown; record: unknown; code: unknown }) =>
+    `api '${p.name}' answers the error '${p.record}' with ${p.code}. An error's status is from 400 to 599.`,
+  "loom.api-status-duplicate": (p: { api: unknown; record: unknown }) =>
+    `api '${p.api}' has two 'httpStatus ${p.record}' lines, and only the last applies. Remove one.`,
   "loom.api-status-unknown": (p: { name: unknown; record: unknown }) =>
     `api '${p.name}' declares 'httpStatus ${p.record} -> …', but '${p.record}' is neither an error record this api can return nor a record one of its routes sends. Name an 'error' record (or a stdlib error such as NotFound) to set its status, or the command record of a route ('route POST "/x" send Ctx.${p.record}') to declare 201.`,
 

@@ -172,6 +172,8 @@ const TS_SYM = {
   HTTPException: tsNamed("hono/http-exception", "HTTPException"),
   OpenAPIHono: tsNamed("@hono/zod-openapi", "OpenAPIHono"),
   DomainError: tsNamed(NODE_MODULES.errors, "DomainError"),
+  assertKept: tsNamed(NODE_MODULES.errors, "assertKept"),
+  InvariantError: tsNamed(NODE_MODULES.errors, "InvariantError"),
   AggregateNotFoundError: tsNamed(NODE_MODULES.errors, "AggregateNotFoundError"),
   ConcurrencyError: tsNamed(NODE_MODULES.errors, "ConcurrencyError"),
   SavePreconditionError: tsNamed(NODE_MODULES.errors, "SavePreconditionError"),

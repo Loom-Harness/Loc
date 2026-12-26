@@ -181,7 +181,7 @@ system Payroll {
       }
     }
 
-    page ExplainDepartment {
+    page ExplainDepartment(id: Department id) {
       route: "/departments/:id/explain"
       title: "How was this computed?"
       body: QueryView {

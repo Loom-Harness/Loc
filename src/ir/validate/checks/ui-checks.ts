@@ -18,6 +18,7 @@ export {
 export { validateUiPageIdentity } from "./ui-page-identity-checks.js";
 
 import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
+import { camelId } from "../../../util/openapi-ids.js";
 import { frameworksWithScope } from "../../../util/target-capabilities.js";
 import type {
   AggregateIR,
@@ -27,6 +28,7 @@ import type {
   ProjectionIR,
 } from "../../types/loom-ir.js";
 import { allAggregates, allContexts } from "../../types/loom-ir.js";
+import { operationIdOf } from "../../util/declared-request.js";
 import { pagedFindRoutes } from "../../util/paged-find-routes.js";
 import {
   groupedProjectionNames,
@@ -49,6 +51,7 @@ import {
   checkFixedSlotArity,
   checkFrontendCollectionOps,
   checkOperationFormShape,
+  checkPrimitiveArgForms,
   checkPrimitiveNamedArgs,
   checkPrimitiveNamedArgValues,
   checkTableFilterSupport,
@@ -118,6 +121,15 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
   }
   const readableProjections = readableProjectionNames(allContexts(loom));
   const workflowStarts = new Map<string, string>();
+  const operationCalls = new Map(
+    allContexts(loom).flatMap((c) =>
+      c.aggregates.flatMap((a) =>
+        a.operations.map(
+          (o) => [`${a.name}.${o.name}`, camelId(operationIdOf(c.payloads, a, o.name))] as const,
+        ),
+      ),
+    ),
+  );
   for (const sys of loom.systems) {
     for (const api of sys.apis) {
       for (const op of routeOperationsOf(api.routes, allContexts(loom))) {
@@ -319,6 +331,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkOperationFormShape(page, pageWhere(page), diags);
         checkPrimitiveNamedArgs(page, pageWhere(page), diags);
         checkPrimitiveNamedArgValues(page, pageWhere(page), diags);
+        checkPrimitiveArgForms(page, pageWhere(page), diags);
         checkOfReadResolves(
           page,
           pageWhere(page),
@@ -359,6 +372,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
               projectionNames,
               listProjections,
               workflowStarts,
+              operationCalls,
               allWorkflowNames: workflowNames,
             },
             diags,
@@ -411,6 +425,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         };
         checkPrimitiveNamedArgs(host, shell.where, diags);
         checkPrimitiveNamedArgValues(host, shell.where, diags);
+        checkPrimitiveArgForms(host, shell.where, diags);
         checkSubPrimitivePlacement(host, shell.where, diags);
       }
       for (const comp of ui.components) {
@@ -480,6 +495,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
               projectionNames,
               listProjections,
               workflowStarts,
+              operationCalls,
               allWorkflowNames: workflowNames,
             },
             diags,
@@ -487,6 +503,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         }
         checkPrimitiveNamedArgs(comp, `component '${comp.name}'`, diags);
         checkPrimitiveNamedArgValues(comp, `component '${comp.name}'`, diags);
+        checkPrimitiveArgForms(comp, `component '${comp.name}'`, diags);
         checkSubPrimitivePlacement(comp, `component '${comp.name}'`, diags);
         checkDataGridSelection(comp.body, comp.state, `component '${comp.name}'`, diags);
         checkChartArgs(

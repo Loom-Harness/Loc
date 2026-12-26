@@ -8,6 +8,8 @@
 // binding (`loom.ui-binding-*`), which every api a ui names must have.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { nearestName } from "../../../util/edit-distance.js";
+import { lowerFirst } from "../../../util/naming.js";
 import {
   formArmForeignReads,
   formResultSitesOf,
@@ -19,6 +21,7 @@ import {
   pageLinksOf,
   routeReadRefusal,
 } from "../../plan/page-calls.js";
+import { routeContext, routeHandlerName } from "../../plan/route-handler.js";
 import type { DeclaredSystemIR, ExprIR, TypeIR } from "../../types/loom-ir.js";
 import { listReadCallName } from "../../util/api-surface.js";
 import { pageRouteOperationsOf } from "../../util/route-operations.js";
@@ -165,6 +168,30 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
             site: c.site,
             api: c.api,
             operation: c.operation,
+          }),
+          source: `${ui.name}/${c.site}`,
+        });
+        continue;
+      }
+      if (c.unroutedForm) {
+        const routes = sys.apis.find((a) => a.name === c.api)?.routes ?? [];
+        const writes = routes
+          .filter((r) => r.method !== "GET")
+          .flatMap((r) => {
+            if (r.binding.kind === "send") return [lowerFirst(r.binding.record)];
+            const ctx = contexts.find((x) => x.name === routeContext(r));
+            const handler = ctx && routeHandlerName(r, ctx);
+            return handler ? [lowerFirst(handler)] : [];
+          });
+        const nearest = nearestName(c.operation, writes);
+        once({
+          severity: "error",
+          code: "loom.api-call-unknown-operation",
+          message: diagMessage("loom.api-call-unknown-operation#form", {
+            form: c.unroutedForm,
+            api: c.api,
+            operation: c.operation,
+            nearest,
           }),
           source: `${ui.name}/${c.site}`,
         });

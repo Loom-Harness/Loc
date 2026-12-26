@@ -419,6 +419,8 @@ export function checkDestroyFormOf(
       const names = e.argNames ?? [];
       let of: ExprIR | undefined;
       for (let i = 0; i < e.args.length; i++) if (names[i] === "of") of = e.args[i];
+      // `DestroyForm { SalesApi.destroyOrdr }` is `loom.api-call-unknown-operation`'s.
+      if (of === undefined && e.args[0]?.kind === "member") return;
       if (of === undefined || of.kind !== "ref") {
         const shape = destroyFormOfShape(of);
         push(`shape:${shape}`, {
@@ -1164,8 +1166,13 @@ export interface AggregateShapedNames {
   readonly listProjections: ReadonlySet<string>;
   /** Each workflow's start, as the operation a served api names it. */
   readonly workflowStarts: ReadonlyMap<string, string>;
+  /** Each routed operation (`Order.addLine`), as the api names its call. */
+  readonly operationCalls: ReadonlyMap<string, string>;
   readonly allWorkflowNames: ReadonlySet<string>;
 }
+
+const operationCall = (agg: string, op: string, names: AggregateShapedNames): string =>
+  names.operationCalls.get(`${agg}.${op}`) ?? camelId(opOperation(agg, op));
 
 /** The api operation an aggregate-shaped spelling stands for, written as the
  *  page would call it. */
@@ -1182,7 +1189,7 @@ function apiForm(root: string, member: string, names: AggregateShapedNames): str
   if (member === "byId") return `SalesApi.${camelId(opGetById(root))}(id: id)`;
   if (member === "create") return `SalesApi.${camelId(opCreate(root))}(…)`;
   if (member === "history") return `SalesApi.get${root}History(id: id)`;
-  return `SalesApi.${camelId(opOperation(root, member))}(id: id, …)`;
+  return `SalesApi.${operationCall(root, member, names)}(id: id, …)`;
 }
 
 /** Whether `e` names an aggregate, a workflow's instances or a projection where
@@ -1257,7 +1264,7 @@ function formSpelling(
     if (agg && op) {
       return {
         spelling: `OperationForm { of: ${agg}, op: ${op} }`,
-        form: `OperationForm { SalesApi.${camelId(opOperation(agg, op))} }`,
+        form: `OperationForm { SalesApi.${operationCall(agg, op, names)} }`,
       };
     }
   }
