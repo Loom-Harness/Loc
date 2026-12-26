@@ -178,10 +178,11 @@ function renderTestsCore(
     }
   });
   body.push(`});`);
-  const lines: string[] = [];
-  lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { describe, it, expect } from "vitest";`);
-  lines.push(...TEST_BODY_SLOTS);
+  const lines: string[] = [
+    "// Auto-generated.  Do not edit by hand.",
+    'import { describe, it, expect } from "vitest";',
+    ...TEST_BODY_SLOTS,
+  ];
   const helpers = uses.rejection || uses.gate || uses.value;
   lines.push(...(helpers ? [...domainRejectionPrelude(uses), ""] : [""]));
   if (defaultPrincipal) {

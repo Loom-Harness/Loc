@@ -8,7 +8,8 @@
 // converted entry removes its uses; the last one deletes this file, and then `tsc`
 // finds any place that was missed.
 
-import { jsGlobal } from "../../../generator/_imports/ts.js";
+import { ref } from "../../../generator/_imports/symbol.js";
+import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import {
@@ -16,7 +17,6 @@ import {
   authModule,
   NODE_FILES,
   NODE_MODULES,
-  obsModule,
 } from "../../../generator/typescript/layout.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { lines } from "../../../util/code-builder.js";
@@ -34,6 +34,22 @@ export function emitWorkFiles(
   if (!plan.signIn) out.set(authFile("callers"), renderAnonymousCallers());
 }
 
+/** What this module takes from the store, the callers and the frame. */
+const N = {
+  SignedIn: refType(tsNamed(authModule("callers"), "SignedIn")),
+  AnonymousScope: refType(tsNamed(NODE_MODULES.store, "AnonymousScope")),
+  anonymousScope: ref(tsNamed(NODE_MODULES.store, "anonymousScope")),
+  principalScope: ref(tsNamed(NODE_MODULES.store, "principalScope")),
+  reactionScope: ref(tsNamed(NODE_MODULES.store, "reactionScope")),
+  Db: refType(tsNamed(NODE_MODULES.store, "Db")),
+  currentEventOrigin: ref(tsNamed(authModule("middleware"), "currentEventOrigin")),
+  runAsEventOrigin: ref(tsNamed(authModule("middleware"), "runAsEventOrigin")),
+  runAsRaised: ref(tsNamed(authModule("middleware"), "runAsRaised")),
+  EventOrigin: refType(tsNamed(authModule("middleware"), "EventOrigin")),
+  User: refType(tsNamed(authModule("user-types"), "User")),
+  requestContext: T.requestContext,
+} as const;
+
 function renderAmbientWork(plan: {
   /** The deployable has a sign-in, so a frame may name a caller. */
   readonly signIn: boolean;
@@ -42,24 +58,12 @@ function renderAmbientWork(plan: {
   /** It keeps state in several databases. */
   readonly several: boolean;
 }): string {
-  const W = `Work<${plan.signIn ? "SignedIn" : "AnonymousScope"}>`;
+  const W = `Work<${plan.signIn ? N.SignedIn : N.AnonymousScope}>`;
   return `${lines(
     "// Auto-generated.",
     "// The `work` of code that is not handed one yet: the ambient frame's caller, and",
     "// the dispatcher its events went to before.",
-    ...(plan.signIn
-      ? [
-          `import { requestContext } from "${obsModule("als")}";`,
-          `import { anonymousScope, type Db, principalScope, reactionScope } from "${NODE_MODULES.store}";`,
-          `import { type Delivery, type Raised, unboundedWork, type Work } from "${NODE_MODULES.work}";`,
-          `import type { SignedIn } from "${authModule("callers")}";`,
-          `import { currentEventOrigin, type EventOrigin, runAsEventOrigin${plan.crossTenant ? ", runAsRaised" : ""} } from "${authModule("middleware")}";`,
-          `import type { User } from "${authModule("user-types")}";`,
-        ]
-      : [
-          `import { type AnonymousScope, anonymousScope, type Db } from "${NODE_MODULES.store}";`,
-          `import { type Delivery, type Raised, unboundedWork, type Work } from "${NODE_MODULES.work}";`,
-        ]),
+    `import { type Delivery, type Raised, unboundedWork, type Work } from "${NODE_MODULES.work}";`,
     "",
     "/** What the code before `work` dispatches through. */",
     "interface Dispatcher<E> {",
@@ -73,30 +77,30 @@ function renderAmbientWork(plan: {
           " *  nobody.  The type says signed in, as the code before `work` assumes, and nobody",
           " *  does not get by on it: a read whose scope names the user is refused, and so is",
           " *  storing a row that names no tenant. */",
-          "function ambientCaller(): SignedIn {",
-          "  const user = (requestContext()?.currentUser ?? undefined) as User | undefined;",
-          "  if (user === undefined) return anonymousScope() as never;",
+          `function ambientCaller(): ${N.SignedIn} {`,
+          `  const user = (${N.requestContext}()?.currentUser ?? undefined) as ${N.User} | undefined;`,
+          `  if (user === undefined) return ${N.anonymousScope}() as never;`,
           "  // The origin says which tenant this one was entered from, which the user does not:",
           "  // without it, what the caller raises here would carry them across.",
-          "  const { tenant, sentFrom = null } = currentEventOrigin()!;",
-          "  if (!user.isSystem) return principalScope(user, tenant, sentFrom);",
+          `  const { tenant, sentFrom = null } = ${N.currentEventOrigin}()!;`,
+          `  if (!user.isSystem) return ${N.principalScope}(user, tenant, sentFrom);`,
           "  const enteredFrom = sentFrom === (user.sentFrom ?? null) ? null : sentFrom;",
-          '  return reactionScope(user, tenant, "the ambient caller", enteredFrom);',
+          `  return ${N.reactionScope}(user, tenant, "the ambient caller", enteredFrom);`,
           "}",
           "",
           "/** Run `body` in the frame of `origin`: the ambient one when it is in the same",
           " *  tenant, so what a request causes stays in the request's log. */",
           "function within<T>(origin: unknown, body: () => Promise<T>): Promise<T> {",
-          "  const raisedIn = origin as EventOrigin | null;",
-          "  const here = currentEventOrigin()?.tenant ?? null;",
+          `  const raisedIn = origin as ${N.EventOrigin} | null;`,
+          `  const here = ${N.currentEventOrigin}()?.tenant ?? null;`,
           "  if (raisedIn === null || (raisedIn.tenant ?? null) === here) return body();",
-          "  return runAsEventOrigin(raisedIn, body);",
+          `  return ${N.runAsEventOrigin}(raisedIn, body);`,
           "}",
         ]
       : ["const within = <T>(_origin: unknown, body: () => Promise<T>): Promise<T> => body();"]),
     "",
     "/** The `work` over `db`, which may be an open transaction, for whoever the frame names. */",
-    "export function ambientWork<E extends { readonly type: string }, H extends Db>(",
+    `export function ambientWork<E extends { readonly type: string }, H extends ${N.Db}>(`,
     "  db: H,",
     "  events: Dispatcher<E>,",
     `): ${W} {`,
@@ -118,7 +122,7 @@ function renderAmbientWork(plan: {
     `      if (on) ${renderHonoStoreLogCall("eventDispatched", "event_type: event.type, aggregate: on.aggregate, id: on.id", T.requestLog)}`,
     "      return within(origin, () =>",
     plan.crossTenant
-      ? "        runAsRaised(event, () => events.dispatch(event as E)),"
+      ? `        ${N.runAsRaised}(event, () => events.dispatch(event as E)),`
       : "        events.dispatch(event as E),",
     "      );",
     "    },",
@@ -130,7 +134,7 @@ function renderAmbientWork(plan: {
     "      throw error;",
     "    },",
     "  };",
-    `  return unboundedWork(db, ${plan.signIn ? "ambientCaller" : "anonymousScope"}, delivery${plan.several ? `, (name) => ${T.onDatabase}(name as never, db)` : ""});`,
+    `  return unboundedWork(db, ${plan.signIn ? "ambientCaller" : N.anonymousScope}, delivery${plan.several ? `, (name) => ${T.onDatabase}(name as never, db)` : ""});`,
     "}",
   )}\n`;
 }

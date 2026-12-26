@@ -53,7 +53,7 @@ export function renderIdempotencyStore(
           .filter((x): x is { p: string } => typeof x !== "string")
           .map((x) => x.p)
           .join(", ")}], "all", conn.getTransactionContext())) as unknown[]`
-      : `(await conn.execute(sql\`${parts.map((x) => (typeof x === "string" ? x : `\${${x.p}}`)).join("")}\`)).rows as unknown[]`;
+      : `(await conn.execute(${T.sql}\`${parts.map((x) => (typeof x === "string" ? x : `\${${x.p}}`)).join("")}\`)).rows as unknown[]`;
   // A statement: the query run for its effect only.
   const run = (parts: Query): string =>
     rows(parts).replace(/^\((await .*)\)(?:\.rows)? as unknown\[\]$/s, "$1");
@@ -61,7 +61,6 @@ export function renderIdempotencyStore(
   return [
     `// The request keys: one row per claimed key, naming its caller by digest.  Keys`,
     `// are kept ${IDEMPOTENCY_KEY_TTL_HOURS} hours.`,
-    ...(mikro ? [] : [`import { sql } from "drizzle-orm";`]),
     ``,
     `interface Row {`,
     `  request_hash: string;`,

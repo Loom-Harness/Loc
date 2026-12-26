@@ -437,22 +437,14 @@ export function renderContextIntegrationTest(
   // `createInProcessDispatcher` does not exist, so the no-op stands in.
   const cascade = ctx.workflows.length > 0 && opts.inProcessDispatcher;
 
-  const lines: string[] = [];
-  lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { describe, it, expect, beforeAll } from "vitest";`);
-  lines.push(`import { Pool } from "pg";`);
-  lines.push(`import { TransactionRollbackError } from "drizzle-orm";`);
-  lines.push(`import { drizzle } from "drizzle-orm/node-postgres";`);
-  lines.push(
-    `import { migrate } from ${JSON.stringify(opts.migrator ?? "drizzle-orm/node-postgres/migrator")};`,
-  );
-  lines.push(`import * as schema from "${barrel("schema")}";`);
-  if (cascade) {
-    lines.push(`import { createInProcessDispatcher } from "${NODE_MODULES.workflows}";`);
-  } else {
-    lines.push(`import { NoopDomainEventDispatcher } from "${barrel("events")}";`);
-  }
-  lines.push(...TEST_BODY_SLOTS);
+  const migrate = ref(tsNamed(opts.migrator ?? "drizzle-orm/node-postgres/migrator", "migrate"));
+  const Pool = tsNamed("pg", "Pool");
+  const lines: string[] = [
+    "// Auto-generated.  Do not edit by hand.",
+    'import { describe, it, expect, beforeAll } from "vitest";',
+    `import * as schema from "${barrel("schema")}";`,
+    ...TEST_BODY_SLOTS,
+  ];
   if (uses.rejection || uses.gate || uses.value) lines.push(...domainRejectionPrelude(uses, true));
   if (bodyStr.includes(TEST_PRINCIPAL_CALL)) {
     // The principal a currentUser-reading operation takes: the one the test
@@ -475,14 +467,14 @@ export function renderContextIntegrationTest(
   // Rollback per test is the one isolation the plan answers; a new answer
   // fails this line at compile time until the emitter renders it.
   integrationIsolation(ctx).kind satisfies "rollback-per-test";
-  lines.push("let pool: Pool;");
+  lines.push(`let pool: ${refType(Pool)};`);
   lines.push("");
   lines.push(`beforeAll(async () => {`);
   lines.push(
-    `  pool = new Pool({ connectionString: process.env.${RUNTIME_ENV.testDatabaseUrl} ?? "postgres://postgres:postgres@localhost:5432/${opts.database}" });`,
+    `  pool = new ${ref(Pool)}({ connectionString: process.env.${RUNTIME_ENV.testDatabaseUrl} ?? "postgres://postgres:postgres@localhost:5432/${opts.database}" });`,
   );
   lines.push(
-    `  await migrate(drizzle(pool, { schema }), { migrationsFolder: "./${NODE_FILES.migrations}" });`,
+    `  await ${migrate}(${T.drizzle}(pool, { schema }), { migrationsFolder: "./${NODE_FILES.migrations}" });`,
   );
   lines.push(`});`);
   lines.push("");
@@ -491,13 +483,13 @@ export function renderContextIntegrationTest(
     " *  from the database the migrations left.  The repositories' own transactions",
     " *  become savepoints inside it. */",
     "async function isolated(body: () => Promise<void>): Promise<void> {",
-    "  const db = drizzle(pool, { schema });",
+    `  const db = ${T.drizzle}(pool, { schema });`,
     "  await db",
     "    .transaction(async (tx) => {",
     "      const scoped = tx as unknown as typeof db;",
     cascade
-      ? "      const events = createInProcessDispatcher(scoped);"
-      : "      const events = NoopDomainEventDispatcher;",
+      ? `      const events = ${ref(tsNamed(NODE_MODULES.workflows, "createInProcessDispatcher"))}(scoped);`
+      : `      const events = ${T.NoopDomainEventDispatcher};`,
     `      ${acts ? "" : "const "}${work} = ${T.ambientWork}(scoped, events);`,
     `      repos = { ${usedAggs
       .map((a) => `${lowerFirst(a.name)}: ${openOnWork(repositoryRef(a.name), work)}`)
@@ -506,7 +498,7 @@ export function renderContextIntegrationTest(
     "      tx.rollback();",
     "    })",
     "    .catch((err: unknown) => {",
-    "      if (!(err instanceof TransactionRollbackError)) throw err;",
+    `      if (!(err instanceof ${ref(tsNamed("drizzle-orm", "TransactionRollbackError"))})) throw err;`,
     "    });",
     "}",
   );

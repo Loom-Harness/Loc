@@ -33,7 +33,7 @@ import { renderHonoBaseLogCall } from "../../_obs/render-hono.js";
 import { historyActorStatements } from "../../_persistence/history-actor-sql.js";
 import { authModule, NODE_MODULES, obsModule } from "../layout.js";
 import { renderModuleExpr } from "../render-module-expr.js";
-import { TT } from "../ts-symbols.js";
+import { T, TT } from "../ts-symbols.js";
 
 /** The per-project `platform/audit/actors.store.ts` module. */
 export function renderHistoryActorsModule(
@@ -62,9 +62,9 @@ export function renderHistoryActorsModule(
         `async function run(db: ${Db}, text: string, params: unknown[]): Promise<Row[]> {`,
         "  const { text: flat, values } = expand(text, params);",
         '  const chunks = flat.split("?");',
-        '  let query = sql.raw(chunks[0] ?? "");',
+        `  let query = ${T.sql}.raw(chunks[0] ?? "");`,
         "  values.forEach((v, i) => {",
-        '    query = sql`${query}${v}${sql.raw(chunks[i + 1] ?? "")}`;',
+        `    query = ${T.sql}\`\${query}\${v}\${${T.sql}.raw(chunks[i + 1] ?? "")}\`;`,
         "  });",
         `  return (await ${conn}.execute(query)).rows as Row[];`,
         "}",
@@ -102,13 +102,6 @@ export function renderHistoryActorsModule(
         ]),
     'import { createHmac } from "node:crypto";',
     `import { baseLogger } from "${obsModule("log")}";`,
-    ...(usingMikro || !readsRows ? [] : ['import { sql } from "drizzle-orm";']),
-    ...(st.members
-      ? [
-          `import type { User } from "${authModule("user-types")}";`,
-          `import { requestContext } from "${obsModule("als")}";`,
-        ]
-      : []),
     "",
     ...(readsRows ? ["type Row = Record<string, unknown>;", ""] : []),
     ...(st.members ? [`const MEMBERS = ${J(st.members)};`] : []),
@@ -164,7 +157,7 @@ export function renderHistoryActorsModule(
       ? [
           `  const ids = [...new ${jsGlobal("Set")}(actors.flatMap((a) => (a ? [a.id] : [])))];`,
           "  if (ids.length === 0) return [...entries];",
-          "  const currentUser = (requestContext()?.currentUser ?? null) as User | null;",
+          `  const currentUser = (${T.requestContext}()?.currentUser ?? null) as ${refType(tsNamed(authModule("user-types"), "User"))} | null;`,
           "",
           "  // One read of the viewed tenant's memberships for every distinct actor; an",
           "  // active row wins over a left one.",

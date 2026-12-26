@@ -14,11 +14,29 @@
 // whether it is closed, whether it is a partner) is read through the `work` it
 // opens on, so it sees the body's own transaction and is asked as the new caller.
 
+import { ref } from "../../../generator/_imports/symbol.js";
+import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { authModule, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { wireStatus } from "../../../ir/util/wire-policy.js";
 import { lines } from "../../../util/code-builder.js";
+
+const middleware = (name: string): string => ref(tsNamed(authModule("middleware"), name));
+const copies = (name: string): string => ref(tsNamed(authModule("principal-copy"), name));
+
+/** What this module takes from the middleware and from the principal copy. */
+const N = {
+  EventOrigin: refType(tsNamed(authModule("middleware"), "EventOrigin")),
+  SERVICE_PRINCIPALS: middleware("SERVICE_PRINCIPALS"),
+  systemPrincipalFor: middleware("systemPrincipalFor"),
+  applyRolePermissions: middleware("applyRolePermissions"),
+  addTokenRoleGrants: middleware("addTokenRoleGrants"),
+  enteringCause: copies("enteringCause"),
+  homeTenantOf: copies("homeTenantOf"),
+  keepHomeTenant: copies("keepHomeTenant"),
+  principalCopy: copies("principalCopy"),
+} as const;
 
 /** The module of an app without a sign-in: everything runs for nobody, in no tenant. */
 export function renderAnonymousCallers(): string {
@@ -128,13 +146,6 @@ const lookups = (plan: CallersPlan): Lookup[] =>
 export function renderCallers(plan: CallersPlan): string {
   const asked = lookups(plan);
   const asksCause = plan.principals && plan.grants === "membership";
-  const fromMiddleware = [
-    "type EventOrigin",
-    ...(plan.principals ? ["SERVICE_PRINCIPALS"] : []),
-    "systemPrincipalFor",
-    ...(plan.grants === "membership" ? ["applyRolePermissions"] : []),
-    ...(plan.grants === "token-role" && plan.principals ? ["addTokenRoleGrants"] : []),
-  ];
   return `${lines(
     "// Auto-generated.",
     "// Who a body runs for.  Every function takes the caller it is about; none reads an",
@@ -145,9 +156,7 @@ export function renderCallers(plan: CallersPlan): string {
     `import { baseLogger } from "${obsModule("log")}";`,
     `import { anonymousScope, type Caller, type PrincipalScope, principalScope, type ReactionScope, reactionScope } from "${NODE_MODULES.store}";`,
     `import type { Raised, Work } from "${NODE_MODULES.work}";`,
-    `import { ${fromMiddleware.join(", ")} } from "${authModule("middleware")}";`,
-    `import { ${plan.entersTenants ? "enteringCause, " : ""}${plan.keepsHome ? "homeTenantOf, keepHomeTenant, " : ""}principalCopy } from "${authModule("principal-copy")}";`,
-    `import type { User${plan.tenantMembers.some((m) => m.cast.includes("UserClaims")) ? ", UserClaims" : ""} } from "${authModule("user-types")}";`,
+    `import type { User } from "${authModule("user-types")}";`,
     "",
     "/** A caller whose tenant-owned rows a store may read or write. */",
     "export type SignedIn = PrincipalScope<User> | ReactionScope<User>;",
@@ -176,8 +185,8 @@ export function renderCallers(plan: CallersPlan): string {
     "/** The caller of a reaction to an event from `origin`: the system, in the tenant",
     " *  the event was raised in.  No origin (a timer's tick) and an event shared by",
     " *  every tenant have none, which matches no tenant-owned row. */",
-    "export function reactionTo(origin: EventOrigin | null, why: string): ReactionScope<User> {",
-    "  return reactionScope(systemPrincipalFor(origin), origin?.tenant ?? null, why);",
+    `export function reactionTo(origin: ${N.EventOrigin} | null, why: string): ReactionScope<User> {`,
+    `  return reactionScope(${N.systemPrincipalFor}(origin), origin?.tenant ?? null, why);`,
     "}",
     "",
     "/** The user a write is recorded under: whoever caused it when the system writes. */",
@@ -191,10 +200,10 @@ export function renderCallers(plan: CallersPlan): string {
     "",
     "/** Who `caller` is, the user included: for `cause` and an audit line.  An event",
     " *  carries what `raisedBy` answers instead. */",
-    "function identityOf(caller: Anyone): EventOrigin | null {",
+    `function identityOf(caller: Anyone): ${N.EventOrigin} | null {`,
     '  if (caller.kind === "anonymous") return null;',
     "  const { user, tenant } = caller;",
-    "  const copy = principalCopy(user as unknown as Record<string, unknown>);",
+    `  const copy = ${N.principalCopy}(user as unknown as Record<string, unknown>);`,
     "  return {",
     "    tenant,",
     "    causedBy: actorOf(caller),",
@@ -206,13 +215,13 @@ export function renderCallers(plan: CallersPlan): string {
     "",
     "/** The origin of an event that goes from tenant `from` into `to`: between two",
     " *  tenants only the system and the sending one, so no user crosses. */",
-    "function delivered(origin: EventOrigin | null, from: string | null, to: string): EventOrigin {",
+    `function delivered(origin: ${N.EventOrigin} | null, from: string | null, to: string): ${N.EventOrigin} {`,
     '  if (from === null || from === "" || from === to) return { ...(origin ?? { causedBy: null }), tenant: to };',
     "  return { tenant: to, causedBy: null, actor: null, cause: null, sentFrom: from };",
     "}",
     "",
     "/** The origin of what `caller` raises in the tenant it works in. */",
-    "export function originOf(caller: Anyone): EventOrigin | null {",
+    `export function originOf(caller: Anyone): ${N.EventOrigin} | null {`,
     "  const origin = identityOf(caller);",
     '  if (caller.kind === "anonymous" || origin === null || origin.tenant === null) return origin;',
     "  return delivered(origin, caller.enteredFrom ?? null, origin.tenant);",
@@ -354,7 +363,7 @@ function renderMayRaise(plan: CallersPlan): string[] {
 
 function renderInTenant(plan: CallersPlan): string[] {
   const members = plan.tenantMembers.map((m) => `, ${m.name}: target${m.cast}`).join("");
-  const isMember = plan.principals ? " && !Object.hasOwn(SERVICE_PRINCIPALS, id)" : "";
+  const isMember = plan.principals ? ` && !Object.hasOwn(${N.SERVICE_PRINCIPALS}, id)` : "";
   return [
     "",
     "/** `with currentTenant = org { … }`: the same caller, working in `org`.  The user",
@@ -385,18 +394,18 @@ function renderInTenant(plan: CallersPlan): string[] {
     '  if (caller.kind === "anonymous" || caller.user.isSystem) {',
     ...(plan.entersTenants
       ? [
-          "    const kept = enteringCause(identityOf(caller), enteredFrom, target);",
-          "    next = reactionScope(systemPrincipalFor({ tenant: target, ...kept }), target, entry.site, enteredFrom);",
+          `    const kept = ${N.enteringCause}(identityOf(caller), enteredFrom, target);`,
+          `    next = reactionScope(${N.systemPrincipalFor}({ tenant: target, ...kept }), target, entry.site, enteredFrom);`,
         ]
       : [
           '    const cause = caller.kind === "anonymous" ? null : (caller.user.causeCopy ?? null);',
-          "    next = reactionScope(systemPrincipalFor({ tenant: target, causedBy, cause }), target, entry.site, enteredFrom);",
+          `    next = reactionScope(${N.systemPrincipalFor}({ tenant: target, causedBy, cause }), target, entry.site, enteredFrom);`,
         ]),
     "  } else {",
     `    const user: User = { ...caller.user${members} };`,
     ...(plan.keepsHome
       ? [
-          "    keepHomeTenant(user, homeTenantOf(caller.user as unknown as Record<string, unknown>));",
+          `    ${N.keepHomeTenant}(user, ${N.homeTenantOf}(caller.user as unknown as Record<string, unknown>));`,
         ]
       : []),
     ...(plan.membership && plan.idField
@@ -407,7 +416,7 @@ function renderInTenant(plan: CallersPlan): string[] {
           "      const asking = principalScope<User>({ ...user }, target, enteredFrom);",
           "      const role = await lookups().roleIn(work.as(asking), id);",
           "      (user as { role?: string | null }).role = role;",
-          ...(plan.grants === "membership" ? ["      applyRolePermissions(user, role);"] : []),
+          ...(plan.grants === "membership" ? [`      ${N.applyRolePermissions}(user, role);`] : []),
           "    }",
         ]
       : []),
@@ -439,9 +448,9 @@ function renderInTenant(plan: CallersPlan): string[] {
 function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
   const grant =
     plan.grants === "membership"
-      ? "applyRolePermissions(user, role);"
+      ? `${N.applyRolePermissions}(user, role);`
       : plan.grants === "token-role"
-        ? "addTokenRoleGrants(user);"
+        ? `${N.addTokenRoleGrants}(user);`
         : undefined;
   const permissions = asksCause && plan.causeMembers.includes("permissions");
   return [
@@ -460,7 +469,7 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
     "  const origin = identityOf(caller);",
     "  const tenant = origin?.tenant ?? null;",
     '  const enteredFrom = caller.kind === "anonymous" ? null : (caller.enteredFrom ?? null);',
-    "  const user: User = { ...systemPrincipalFor(origin), isSystem: false };",
+    `  const user: User = { ...${N.systemPrincipalFor}(origin), isSystem: false };`,
     "  let id: string | null = null;",
     "  let role: string | null = null;",
     ...(asksCause ? ["  let admitted: Record<string, unknown> | null = null;"] : []),
@@ -469,7 +478,7 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
     ...(plan.keepsHome
       ? [
           "    // The block works in the event's tenant; the person's own is on their copy.",
-          "    if (origin?.cause != null) keepHomeTenant(user, origin.cause.homeTenant);",
+          `    if (origin?.cause != null) ${N.keepHomeTenant}(user, origin.cause.homeTenant);`,
         ]
       : []),
     ...(plan.membership
@@ -483,7 +492,7 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
         ]
       : []),
     "  } else {",
-    "    const found = Object.entries(SERVICE_PRINCIPALS).find(([, p]) => p.name === principal.service);",
+    `    const found = Object.entries(${N.SERVICE_PRINCIPALS}).find(([, p]) => p.name === principal.service);`,
     "    if (found !== undefined) [id, role] = [found[0], found[1].role];",
     "  }",
     plan.idField ? `  (user as unknown as Record<string, unknown>)["${plan.idField}"] = id;` : "",
@@ -527,7 +536,7 @@ function renderCauseAdmitted(plan: CallersPlan): string[] {
     " *  so a relayed event lands in the dead letters.  Answers the cause's copy. */",
     "async function causeAdmitted(",
     "  work: Work<Anyone>,",
-    "  origin: EventOrigin,",
+    `  origin: ${N.EventOrigin},`,
     "  org: string,",
     "): Promise<Record<string, unknown>> {",
     ...(plan.registry
@@ -536,7 +545,7 @@ function renderCauseAdmitted(plan: CallersPlan): string[] {
           '  const homeTenant = copy === null || copy.homeTenant == null ? "" : String(copy.homeTenant);',
           "  if (copy !== null && homeTenant !== org) {",
           "    const user = {",
-          "    ...systemPrincipalFor(null),",
+          `    ...${N.systemPrincipalFor}(null),`,
           "    isSystem: false,",
           "    causeCopy: null,",
           ...home,

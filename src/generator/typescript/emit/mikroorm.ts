@@ -9,7 +9,6 @@
 
 export {
   MIKRO_DEPS,
-  MIKRO_INDEX_IMPORTS,
   MIKRO_ORM_VERSION,
   mikroConnectionSetup,
   renderMikroConfig,

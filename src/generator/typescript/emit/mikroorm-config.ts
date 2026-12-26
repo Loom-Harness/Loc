@@ -5,7 +5,8 @@
 // -------------------------------------------------------------------------
 
 import { lines } from "../../../util/code-builder.js";
-import { barrel, NODE_MODULES, obsModule } from "../layout.js";
+import { barrel, obsModule } from "../layout.js";
+import { T } from "../ts-symbols.js";
 
 // ---------------------------------------------------------------------------
 // mikro-orm.config.ts — the standard MikroORM config module.
@@ -83,16 +84,8 @@ export function renderMikroConfig(
  *  chain creates (applied by `db/migrate.ts` right after), exposing the
  *  EntityManager as `db`. */
 export function mikroConnectionSetup(): readonly string[] {
-  return [`const orm = await MikroORM.init(mikroConfig);`, `const db = orm.em;`];
+  return [`const orm = await ${T.MikroORM}.init(${T.mikroConfig});`, `const db = orm.em;`];
 }
-
-/** Drizzle import lines in index.ts to swap out, and the MikroORM ones to swap
- *  in, when the deployable selects mikroorm. */
-
-export const MIKRO_INDEX_IMPORTS: readonly string[] = [
-  `import { MikroORM } from "@mikro-orm/postgresql";`,
-  `import mikroConfig from "${NODE_MODULES.mikroConfig}";`,
-];
 
 /** package.json dependency rows (JSON-shaped, like the drizzle adapter). */
 

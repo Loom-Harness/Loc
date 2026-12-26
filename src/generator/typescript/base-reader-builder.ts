@@ -68,6 +68,7 @@ import {
   openOnWork,
   openRepository,
   queryMember,
+  repositoryRef,
   STORE_WORK,
   workMember,
 } from "./open-repository.js";
@@ -539,15 +540,6 @@ export function buildBaseRoutesFile(
   );
 }
 
-/** The `createApp` imports of a routed polymorphic read: its router and its
- *  reader. */
-export function baseRoutesImports(base: EnrichedAggregateIR): string[] {
-  return [
-    `import { ${N.stem(base.name)}Routes } from "${routesModule(base.name)}";`,
-    `import { ${base.name}Repository } from "${repositoryModule(base.name)}";`,
-  ];
-}
-
 /** The base-read handler's opening lines: bind the principal when a gate or a
  *  mask reads it, then every concrete's list-read gate, each with the
  *  `Forbidden: find <name>` label that concrete's own route answers. */
@@ -605,5 +597,5 @@ function byIdRouteLines(
 
 /** The `createApp` mount line for a routed polymorphic read. */
 export function baseRoutesMount(base: EnrichedAggregateIR, records: boolean): string {
-  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${N.stem(base.name)}Routes(${openRepository(`${base.name}Repository`, "db", "events")}${records ? `, ${requestWork()}` : ""}));`;
+  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${ref(tsNamed(routesModule(base.name), `${N.stem(base.name)}Routes`))}(${openRepository(repositoryRef(base.name), "db", "events")}${records ? `, ${requestWork()}` : ""}));`;
 }

@@ -126,7 +126,6 @@ export function renderPurgeStore(jobs: OpsJobs): string {
   return lines(
     `// What the operator jobs read and delete.  A purge is one statement: it deletes`,
     `// from every table or from none, and answers how many rows went from each.`,
-    ...(tenant?.files ? [`import { createHash } from "node:crypto";`] : []),
     ``,
     `interface TableRows {`,
     `  table: string;`,
@@ -332,27 +331,21 @@ export function renderJobDatabases(jobs: OpsJobs): string {
   });
   const config = several
     ? `${ref(tsNamed(NODE_MODULES.mikroConfig, "mikroConfigFor"))}(url, name)`
-    : "{ ...mikroConfig, clientUrl: url }";
+    : `{ ...${T.mikroConfig}, clientUrl: url }`;
   const open = mikro
     ? [
-        `      const orm = await MikroORM.init(${config});`,
+        `      const orm = await ${T.MikroORM}.init(${config});`,
         `      closers.push(() => orm.close());`,
         `      databases.set(name, orm.em);`,
       ]
     : [
-        `      const pool = new pg.Pool({ connectionString: url });`,
+        `      const pool = new ${T.pg}.Pool({ connectionString: url });`,
         `      closers.push(() => pool.end());`,
-        `      databases.set(name, drizzle(pool));`,
+        `      databases.set(name, ${T.drizzle}(pool));`,
       ];
   return lines(
     `// The databases an operator job works on, each opened as the role that owns its`,
     `// tables: the runtime role may not delete from an append-only table.`,
-    ...(mikro
-      ? [
-          `import { MikroORM } from "@mikro-orm/postgresql";`,
-          ...(several ? [] : [`import mikroConfig from "${NODE_MODULES.mikroConfig}";`]),
-        ]
-      : [`import { drizzle } from "drizzle-orm/node-postgres";`, `import pg from "pg";`]),
     ``,
     `const DATABASES = [`,
     ...rows,

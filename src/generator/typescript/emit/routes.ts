@@ -12,7 +12,6 @@ import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
 import {
-  aggregatesHaveSavePreconditions,
   aggregatesHaveUniqueKeys,
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
@@ -55,7 +54,7 @@ import { ref } from "../../_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { renderHonoBaseLogCall, renderHonoLogCall } from "../../_obs/render-hono.js";
 import { CHAIN_MANIFEST } from "../../_persistence/chain-folders.js";
-import { baseRoutesImports, baseRoutesMount } from "../base-reader-builder.js";
+import { baseRoutesMount } from "../base-reader-builder.js";
 import { databaseUnavailableArmLines } from "../database-unavailable-arm.js";
 import { indexRowTooLargeArm } from "../index-row-arm.js";
 import {
@@ -64,11 +63,10 @@ import {
   NODE_MODULES,
   obsFile,
   obsModule,
-  repositoryModule,
   resourceModule,
   routesModule,
 } from "../layout.js";
-import { openRepository } from "../open-repository.js";
+import { openRepository, repositoryRef } from "../open-repository.js";
 import { recordsFoldedRows, recordsHistory, recordsRow, requestWork } from "../read-record.js";
 import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
@@ -520,16 +518,11 @@ export function renderHttpIndex(
   // Abstract bases (aggregate-inheritance.md) own only the shared TPH table —
   // no domain module, repository, or routes — so they're never mounted here.
   const aggregates = ctx.aggregates.filter((a) => !a.isAbstract);
-  const aggregateImports = aggregates.flatMap((a) => [
-    `import { ${lowerFirst(a.name)}Routes } from "${routesModule(a.name)}";`,
-    `import { ${a.name}Repository } from "${repositoryModule(a.name)}";`,
-  ]);
   // Polymorphic base reads (aggregate-inheritance.md) — the paged
   // `GET /api/<bases>` of each abstract base whose read is routed, on either
   // persistence adapter.
   const hosted = mergedFrom(ctx);
   const routedBases = ctx.aggregates.filter((a) => a.isAbstract && !!routedPolymorphicRead(a, ctx));
-  const baseImports = routedBases.flatMap(baseRoutesImports);
   const baseRoutes = routedBases.map((b) =>
     baseRoutesMount(
       b,
@@ -545,10 +538,10 @@ export function renderHttpIndex(
       a.operations.some((o) => o.visibility === "public" && opHasProvSite(o)) ||
       existsReadAggregates(a).length > 0 ||
       isChangeAudited(a);
-    const repoArg = `${openRepository(`${a.name}Repository`, "db", "events")}`;
+    const repoArg = `${openRepository(repositoryRef(a.name), "db", "events")}`;
     const recorded = hosted.some((c) => c.aggregates.includes(a) && recordsHistory(a, c));
     const args = `${repoArg}${needsTx ? ", db, events" : ""}${recorded ? `, ${requestWork()}` : ""}`;
-    return `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${lowerFirst(a.name)}Routes(${args}));`;
+    return `  app.route("${API_BASE_PATH}/${routeSegmentFor(a.name)}", ${ref(tsNamed(routesModule(a.name), `${lowerFirst(a.name)}Routes`))}(${args}));`;
   });
   // Extern operations (extern (b)) re-home to aggregate-owned hooks
   // implemented by a scaffold-once subclass — a missing implementation is a
@@ -765,15 +758,6 @@ export function renderHttpIndex(
   if (rootNeedsConcurrency) rootProblemStatuses.add(rootConcurrencyStatus);
   if (fileUpload) rootProblemStatuses.add(UPSTREAM_FAILED.status);
   const rootProblemUnion = [...rootProblemStatuses].sort((a, b) => a - b).join(" | ");
-  const rootLadderErrorClasses = [
-    "AggregateNotFoundError",
-    ...(rootNeedsConcurrency ? ["ConcurrencyError"] : []),
-    ...(aggregatesHaveSavePreconditions(ctx.aggregates) ? ["SavePreconditionError"] : []),
-    "DisallowedError",
-    "DomainError",
-    "ExternHandlerError",
-    "ForbiddenError",
-  ];
   const rootDomainLadder = [
     // The request middleware mounts on THIS app (`app.use("*", …)`), so a fault
     // from a mounted sub-app has a request id to correlate on — same read, same
@@ -856,11 +840,9 @@ export function renderHttpIndex(
       // fault answered by a sub-router, or the fault counters under-report by
       // whichever router forgot its ladder.
       `import { recordDomainFault, registry } from "${obsModule("metrics")}";`,
-      `import { ${rootLadderErrorClasses.join(", ")} } from "${NODE_MODULES.errors}";`,
+      tsImportSlot(NODE_MODULES.errors),
       baseLoggerImport,
       ...authImport,
-      ...aggregateImports,
-      ...baseImports,
       tsImportSlot(NODE_MODULES.workflows),
       tsImportSlot(NODE_MODULES.realtime),
       tsImportSlot(NODE_MODULES.projections),

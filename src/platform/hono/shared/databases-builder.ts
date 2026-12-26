@@ -16,7 +16,7 @@
 //     own code opened on it — is kept, so the context's writes stay in the
 //     transaction that holds them.
 
-import { NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { TT } from "../../../generator/typescript/ts-symbols.js";
 import type { DeployableIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import type { DatabaseBinding } from "../../../ir/util/databases.js";
 import { contextDatabase, databaseEnvs, databasesOf } from "../../../ir/util/databases.js";
@@ -36,18 +36,7 @@ export function renderDatabasesModule(
     "// The databases this deployable keeps state in.  A transaction never spans",
     "// two of them: a context's code runs on its own database (`onDatabase`), and",
     "// a transaction opened there stays on it.",
-    ...(usingMikro
-      ? [
-          `import type { EntityManager } from "@mikro-orm/postgresql";`,
-          "",
-          "type Db = EntityManager;",
-        ]
-      : [
-          `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
-          `import type * as schema from "${NODE_MODULES.hostSchema}";`,
-          "",
-          "type Db = NodePgDatabase<typeof schema>;",
-        ]),
+    `type Db = ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`};`,
     "",
     "/** Every database, the first one first, with the variables naming its",
     " *  runtime and migrator connections. */",

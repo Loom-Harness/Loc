@@ -39,6 +39,8 @@ import { renderModuleExpr } from "../render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "../render-stmt.js";
 import { TT } from "../ts-symbols.js";
 
+const principalCopy = ref(tsNamed(authModule("principal-copy"), "principalCopy"));
+
 const EVENTS: readonly ObserveEventIR[] = ["create", "update", "delete"];
 
 const METHOD: Record<ObserveEventIR, string> = {
@@ -251,7 +253,6 @@ export function renderCommandModule(auth: boolean, reads: boolean): string {
     'import { AsyncLocalStorage } from "node:async_hooks";',
     'import { randomUUID } from "node:crypto";',
     'import type { MiddlewareHandler } from "hono";',
-    ...(auth ? [`import { principalCopy } from "${authModule("principal-copy")}";`] : []),
     `import { requestContext } from "${obsModule("als")}";`,
     "",
     "/** The invocation an observer runs in (`command` in an `observe` body). */",
@@ -300,7 +301,7 @@ export function renderCommandModule(auth: boolean, reads: boolean): string {
     ...(auth
       ? [
           "  const user = requestContext()?.currentUser as Record<string, unknown> | null | undefined;",
-          "  return user == null ? null : principalCopy(user);",
+          `  return user == null ? null : ${principalCopy}(user);`,
         ]
       : ["  return null;"]),
     "}",
@@ -329,9 +330,9 @@ function recordOfReadLines(auth: boolean): string[] {
           "  if (user == null) return null;",
           "  if (user.isSystem) return undefined;",
           "  // Only a frame entered on someone's behalf keeps a cause.",
-          '  if (!("causedBy" in user)) return principalCopy(user);',
+          `  if (!("causedBy" in user)) return ${principalCopy}(user);`,
           "  if (user.causedBy == null) return undefined;",
-          "  const copy = principalCopy(user);",
+          `  const copy = ${principalCopy}(user);`,
           "  return String(copy.id) === user.causedBy ? copy : (user.causeCopy ?? { ...copy, id: user.causedBy });",
           "}",
           "",

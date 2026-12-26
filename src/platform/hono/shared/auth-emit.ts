@@ -9,7 +9,7 @@ import {
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
 import { ref } from "../../../generator/_imports/symbol.js";
-import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
@@ -1069,7 +1069,7 @@ import { matchedRoutes } from "hono/route";
 import { ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
 import { baseLogger } from "${obsModule("log")}";
 import { answerProblem } from "${NODE_MODULES.wire}";
-${oidc ? "" : `import { MalformedDevClaimsError } from "${authModule("dev-stub")}";\n`}import { principalCopy } from "${authModule("principal-copy")}";
+import { principalCopy } from "${authModule("principal-copy")}";
 import type { User, UserClaims } from "${authModule("user-types")}";
 import { verifyUserOrThrow } from "${authModule("verifier")}";
 
@@ -1137,7 +1137,7 @@ export const authMiddleware = createMiddleware<{
   try {
     claims = await verifyUserOrThrow(c.req.raw);
   } catch (err) {
-${oidc ? `    if (err instanceof ${T.ProviderUnavailable}) return err.answer(c);\n` : "    if (err instanceof MalformedDevClaimsError) return malformedDevClaims(c, err.message);\n"}    return unauthorized(c);
+${oidc ? `    if (err instanceof ${T.ProviderUnavailable}) return err.answer(c);\n` : `    if (err instanceof ${ref(tsNamed(authModule("dev-stub"), "MalformedDevClaimsError"))}) return malformedDevClaims(c, err.message);\n`}    return unauthorized(c);
   }
   ${buildUser}${tokenRoleGrants}
   // Attach the principal to the ambient frame (read by non-HTTP code via
@@ -1585,7 +1585,14 @@ function callersPlan(
   return {
     tenantOf: tenantOfUser(claim, plan.gate),
     tenantMembers: [
-      ...(member ? [{ name: member, cast: ` as unknown as UserClaims["${member}"]` }] : []),
+      ...(member
+        ? [
+            {
+              name: member,
+              cast: ` as unknown as ${refType(tsNamed(authModule("user-types"), "UserClaims"))}["${member}"]`,
+            },
+          ]
+        : []),
       ...(plan.gate ? [{ name: "operatingTenant", cast: "" }] : []),
     ],
     idField: id === null ? null : snakeToCamel(id),

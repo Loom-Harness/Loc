@@ -236,14 +236,12 @@ export function emitApiClientModule(
   sys: SystemIR,
 ): string[] {
   if (bindings.length === 0) return [];
-  const out: string[] = [];
+  const out: string[] = ['import { z } from "zod";', ""];
   // A callee that requires auth receives the caller's own credential, captured
   // per request by `forwardCallerCredential` (mounted after the auth
   // middleware) and replayed on every call to it.  A deployable whose callees
   // are all open captures nothing.
   const forwarding = bindings.some((b) => apiCallPrincipal(b.server) === "forward-caller");
-  out.push(`import { z } from "zod";`);
-  out.push(``);
   out.push(...JOIN_URL_TS);
   if (forwarding) out.push(...callerCredentialCapture(accessRecord(sys) !== undefined));
   out.push(`/** Raised when an in-system call answers with a status the callee's`);
