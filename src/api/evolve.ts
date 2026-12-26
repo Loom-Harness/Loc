@@ -344,6 +344,9 @@ function diffSystems(
   for (const mig of evo.deltas) {
     for (const s of mig.steps) {
       if (s.op !== "dropForeignKey") continue;
+      // Another chain's key, dropped with the table it points at: its holder's
+      // own steps say what happens to the reference.
+      if (!mig.baseline?.tables.some((t) => t.name === s.table && t.schema === s.schema)) continue;
       // A key pointed at another table is replaced, not lost.
       if (
         mig.steps.some(

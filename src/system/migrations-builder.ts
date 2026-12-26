@@ -4355,6 +4355,116 @@ function buildMigrationsIn(
   return out;
 }
 
+/** `deltas` with each foreign key another chain holds into a table that goes
+ *  released by the chain that lets the table go.  A key lives in its holder's
+ *  chain, which may apply after the target's, and Postgres refuses to drop a
+ *  table a key still points at.  Two ways for the table to go:
+ *
+ *   - `dropTable`: the key is dropped ahead of it.  The holder's own diff drops
+ *     its column or key too, whichever chain applies first.
+ *   - renamed to a reshape's backup: Postgres carries the key along, so every
+ *     new row would have to name a row of the backup.  The key is dropped and,
+ *     when the holder keeps the reference, added again on the fresh table with
+ *     the stored rows unchecked, as `reshapeFkRepoints` does within a chain. */
+export function releaseForeignKeys(deltas: readonly MigrationDelta[]): MigrationDelta[] {
+  const held = deltas.flatMap((holder) =>
+    (holder.baseline?.tables ?? []).flatMap((table) =>
+      table.foreignKeys.flatMap((fk) =>
+        fk.refSchema === undefined ? [] : [{ holder, table, fk }],
+      ),
+    ),
+  );
+  if (held.length === 0) return [...deltas];
+  const into = (delta: MigrationDelta, schema: string | undefined, name: string) =>
+    held.filter((h) => h.holder !== delta && h.fk.refSchema === schema && h.fk.refTable === name);
+  /** Holder → the columns whose key the reshaped chain now points elsewhere. */
+  const repointed = new Map<MigrationDelta, Set<string>>();
+  const released = deltas.map((delta) => {
+    const steps: MigrationStep[] = [];
+    const added: MigrationStep[] = [];
+    for (const step of delta.steps) {
+      if (step.op === "dropTable") {
+        for (const { table, fk } of into(delta, step.schema, step.name)) {
+          steps.push({
+            op: "dropForeignKey",
+            table: table.name,
+            schema: table.schema,
+            column: fk.column,
+          });
+        }
+      } else if (
+        step.op === "renameTable" &&
+        isReshapeBackup(step.to) &&
+        !isReshapeBackup(step.from)
+      ) {
+        for (const { holder, table, fk } of into(delta, step.schema, step.from)) {
+          // The holder as its own generation leaves it: that one goes first
+          // when it renames the table (`generationWaits`).
+          const place = placeAfter(holder, table, fk.column);
+          steps.push({ op: "dropForeignKey", ...place });
+          const kept = holder.next.tables
+            .find((t) => t.schema === place.schema && t.name === place.table)
+            ?.foreignKeys.find((f) => f.column === place.column);
+          if (!kept) continue;
+          added.push({
+            op: "addForeignKey",
+            table: place.table,
+            schema: place.schema,
+            fk: kept,
+            validate: false,
+          });
+          const keys = repointed.get(holder) ?? new Set<string>();
+          repointed.set(holder, keys.add(repointKey(place.schema, place.table, place.column)));
+        }
+      }
+      steps.push(step);
+    }
+    return steps.length === delta.steps.length ? delta : { ...delta, steps: [...steps, ...added] };
+  });
+  return released.map((delta, i) => {
+    const keys = repointed.get(deltas[i]!);
+    if (!keys) return delta;
+    const steps = withoutRepointedKeys([...delta.steps], keys);
+    return steps.length === delta.steps.length
+      ? delta
+      : {
+          ...delta,
+          steps: [
+            ...steps,
+            {
+              op: "sqlComment" as const,
+              comment: `the reshaped table's migration points the foreign key at its new shape`,
+            },
+          ],
+        };
+  });
+}
+
+/** Where `delta` leaves `column` of `table`, which its baseline holds. */
+function placeAfter(
+  delta: MigrationDelta,
+  table: TableShape,
+  column: string,
+): { table: string; schema: string | undefined; column: string } {
+  let at = { table: table.name, schema: table.schema, column };
+  for (const s of delta.steps) {
+    if (s.op === "renameTable") {
+      const from = s.fromSchema === undefined ? s.schema : (s.fromSchema ?? undefined);
+      if (s.from === at.table && from === at.schema) {
+        at = { ...at, table: s.to, schema: s.schema };
+      }
+    } else if (
+      s.op === "renameColumn" &&
+      s.table === at.table &&
+      s.schema === at.schema &&
+      s.from === at.column
+    ) {
+      at = { ...at, column: s.to };
+    }
+  }
+  return at;
+}
+
 /** `tables` with every foreign key into a relocated table naming the table where
  *  this generation leaves it, relative to where it leaves the key's own table.
  *  `comments` names each key of a table that stays put whose target's schema or
