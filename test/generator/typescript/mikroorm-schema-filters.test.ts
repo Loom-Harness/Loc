@@ -122,10 +122,10 @@ describe("mikroorm repositories — reads state only their own where", () => {
     expect(cars).toContain('{ orderBy: { id: "asc" }, filters: { "tenantOwned": false } }');
     // …each on its own widened read…
     expect(cars).toContain(
-      "async findFirstByPlateIgnoringSoftDeletable(p: string): Promise<StoredCar | null> {",
+      "async findFirstByPlateIgnoringSoftDeletable(p: string): Promise<LoadedCar | null> {",
     );
     expect(cars).toContain(
-      "async findFirstByPlateIgnoringTenantOwned(p: string): Promise<StoredCar | null> {",
+      "async findFirstByPlateIgnoringTenantOwned(p: string): Promise<LoadedCar | null> {",
     );
     // …while the plain criterion read states no switch at all.
     expect(cars).toMatch(
@@ -136,12 +136,8 @@ describe("mikroorm repositories — reads state only their own where", () => {
   it("bypasses the read filters on the writes it scopes by id", async () => {
     const f = await emitted("inheritance-read-restrictions");
     const drivers = file(f, "/driver.repository.ts");
-    // A soft-deleted row is still the row: the existence probe must see it, or
-    // the save would INSERT a duplicate key.
-    expect(drivers).toContain(
-      "em.findOne(DriverRow, { id: driver.id as string }, { filters: false })",
-    );
-    expect(drivers).toContain("{ filters: false });");
+    // A soft-deleted row is still the row: a save of it must find it.
+    expect(drivers).toMatch(/em\.nativeUpdate\(DriverRow, [^\n]*, \{ filters: false \}\);/);
     const trucks = file(f, "/truck.repository.ts");
     expect(trucks).toMatch(
       /nativeDelete\(TruckRow, \{ id: id as string, [^\n]*\}, \{ filters: false \}\)/,

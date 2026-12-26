@@ -12,7 +12,7 @@ import { ruleCode, ruleText } from "../../_i18n/rule-text.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { barrel, NODE_MODULES } from "../layout.js";
-import { renderTsExpr, type TsRenderContext } from "../render-expr.js";
+import { ownList, readOnlyListType, renderTsExpr, type TsRenderContext } from "../render-expr.js";
 import { type DomainTypeHome, domainTypesFrom, renderModuleType } from "../render-module-expr.js";
 import { renderTsStatements } from "../render-stmt.js";
 import { T } from "../ts-symbols.js";
@@ -67,6 +67,7 @@ function renderValueObject(
   const exprCtx: TsRenderContext = { thisName: "this", ...domainTypesFrom(home) };
   const expr = (e: ExprIR): string => renderTsExpr(e, exprCtx);
   const type = (t: TypeIR): string => renderModuleType(t, home);
+  const fieldType = (t: TypeIR): string => readOnlyListType(type(t), t);
   // Explicit field declarations + constructor assignments, not TypeScript
   // parameter properties — the latter is non-erasable sugar the type
   // checker must desugar, which Node's `--experimental-strip-types` /
@@ -74,7 +75,7 @@ function renderValueObject(
   // (`ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`); see docs/debugging.md
   // (the generated TypeScript must stay erasable). Semantically identical output otherwise.
   const fieldDecls = v.fields.map(
-    (f) => `  readonly ${DOMAIN_NAMES.ts.field(f.name)}: ${type(f.type)};`,
+    (f) => `  readonly ${DOMAIN_NAMES.ts.field(f.name)}: ${fieldType(f.type)};`,
   );
   // A constructor PARAMETER is a binding, so a field named after a reserved
   // word (`yield`, a strict-mode reserved word in every ES module) binds under
@@ -82,10 +83,11 @@ function renderValueObject(
   // a legal TS property (eval item 6, ruling D2).
   const ctorParams = v.fields.map(
     (f, i) =>
-      `    ${DOMAIN_NAMES.ts.binding(f.name)}: ${type(f.type)}${i < v.fields.length - 1 ? "," : ""}`,
+      `    ${DOMAIN_NAMES.ts.binding(f.name)}: ${fieldType(f.type)}${i < v.fields.length - 1 ? "," : ""}`,
   );
   const ctorAssignments = v.fields.map(
-    (f) => `    this.${DOMAIN_NAMES.ts.field(f.name)} = ${DOMAIN_NAMES.ts.binding(f.name)};`,
+    (f) =>
+      `    this.${DOMAIN_NAMES.ts.field(f.name)} = ${ownList(DOMAIN_NAMES.ts.binding(f.name), f.type)};`,
   );
   // Invariant violations throw DomainError, not a bare Error (S9): a VO
   // tripping on request input must surface through the ProblemDetails
@@ -212,8 +214,11 @@ function fieldEquals(a: string, b: string, t: TypeIR): string {
         `${b}[__i]!`,
         t.element,
       )}))`;
-    case "optional":
-      return `(${a} === null || ${b} === null ? ${a} === ${b} : ${fieldEquals(a, b, t.inner)})`;
+    case "optional": {
+      // `tsc` forgets in the callback of a list's `every` that `b` is there.
+      const there = t.inner.kind === "array" ? `${b}!` : b;
+      return `(${a} === null || ${b} === null ? ${a} === ${b} : ${fieldEquals(a, there, t.inner)})`;
+    }
     default:
       return `${a} === ${b}`;
   }

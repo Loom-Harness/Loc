@@ -45,14 +45,14 @@ describe("typescript generator — single-result read hydrates in place", () => 
     // off the same rows (mirroring the array branch).
     expect(warehouses).toContain("const warehouseIds = warehouseRows.map((row) => row.id);");
     expect(warehouses).toMatch(
-      /const result = storedRow\(Warehouse\._rehydrate\(\{[\s\S]*warehouseRows\[0\]!/,
+      /const result = Warehouse\._rehydrate\(\{[\s\S]*warehouseRows\[0\]!/,
     );
     expect(warehouses).toContain('find: "findByCode", rows: 1');
 
     // A child-less aggregate becomes a single query (no `skuIds` / bulk-load).
     const skus = method(files.get("inventory/sku.repository.ts")!, "findByName");
     expect(skus).not.toContain("await this.findById(");
-    expect(skus).toMatch(/const result = storedRow\(Sku\._rehydrate\(\{[\s\S]*skuRows\[0\]!/);
+    expect(skus).toMatch(/const result = Sku\._rehydrate\(\{[\s\S]*skuRows\[0\]!/);
     expect(skus).not.toContain("const skuIds");
   });
 });
