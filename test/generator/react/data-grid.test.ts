@@ -66,7 +66,7 @@ describe("DataGrid — child-component emission", () => {
 
   it("renders the child at the call site, inside the QueryView slot", async () => {
     const page = await genPage(GRID);
-    expect(page).toContain("<CustomersGrid rows={customer.data.items} />");
+    expect(page).toContain("<CustomersGrid rows={allCustomer.data} />");
   });
 
   it("names the grid a table when the page has the grid's name", async () => {
@@ -92,7 +92,7 @@ describe("DataGrid — child-component emission", () => {
     expect(page).toContain("export default function CustomersGrid()");
     // The child took the next name instead of colliding.
     expect(page).toContain("function CustomersTable<T extends object>");
-    expect(page).toContain("<CustomersTable rows={customer.data.items} />");
+    expect(page).toContain("<CustomersTable rows={allCustomer.data} />");
   });
 
   it("names the component off `testid:` without stuttering", async () => {
@@ -216,7 +216,7 @@ describe("DataGrid — row selection", () => {
       "function SelGrid<T extends object>({ rows, onSelectionChange }: " +
         "{ rows: readonly T[]; onSelectionChange: (ids: string[]) => void }) {",
     );
-    expect(page).toContain("<SelGrid rows={customer.data.items} onSelectionChange={setPicked} />");
+    expect(page).toContain("<SelGrid rows={allCustomer.data} onSelectionChange={setPicked} />");
     // The page still owns the id list.
     expect(page).toContain("const [picked, setPicked] = useState<string[]>([]);");
   });
