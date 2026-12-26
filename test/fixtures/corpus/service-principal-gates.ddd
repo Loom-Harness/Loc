@@ -123,6 +123,8 @@ system ServicePrincipalGates {
     as { id: "gus", role: "guest", permissions: [] }
     expect(DeskApi.confirmBooking(id: paid.id, amount: 8)).toThrow(403)
     expect(DeskApi.loaded(id: paid.id)).toThrow(403)
+    expect(DeskApi.cancelBooking(id: trial.id)).toThrow(403)
+    expect(DeskApi.destroyBooking(id: trial.id)).toThrow(403)
     DeskApi.confirmPublic(id: paid.id, amount: 5)
     // A refusal in the block is the route's 403, and nothing it did is kept.
     expect(DeskApi.cancelPublic(id: paid.id)).toThrow(403)

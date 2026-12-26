@@ -69,6 +69,9 @@ system ServicePrincipalAnonymous {
     expect(b.amount).toBe(2)
     DeskApi.confirmPublic(id: b.id, amount: 4)
     expect(DeskApi.getBookingById(id: b.id).amount).toBe(4)
+    let own = DeskApi.createBooking(guest: "ann")
+    DeskApi.confirmBooking(id: own.id, amount: 6)
+    expect(DeskApi.getBookingById(id: own.id).amount).toBe(6)
   }
 }
 language Domain { term Booking { plural: Bookings } }
