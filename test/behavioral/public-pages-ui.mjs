@@ -118,30 +118,73 @@ export async function publicPagesProbe(browser, origin) {
   });
 
   // ---- the session ends ---------------------------------------------------
-  const expire = async () => {
-    const at = new URL(origin).hostname;
-    const cookies = await context.cookies();
-    await context.clearCookies({ name: "refresh" });
-    for (const c of cookies.filter((x) => x.name === "session")) {
-      await context.addCookies([{ ...c, domain: at, value: "expired.token.value" }]);
-    }
+  /** Make the access token a dead one; `renewable` keeps what renews it. */
+  const expire = async ({ renewable = false } = {}) => {
+    if (!renewable) await context.clearCookies({ name: "refresh" });
+    await context.addCookies([
+      { name: "session", value: "expired.token.value", url: origin, httpOnly: true, sameSite: "Lax" },
+    ]);
   };
+  // A read is fresh for 5 seconds; coming back to a tab re-reads a stale one.
+  const readAgain = async (...tabs) => {
+    await page.waitForTimeout(5500);
+    await Promise.all(
+      tabs.map((t) => t.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))),
+    );
+  };
+  await check("two tabs that renew at once both stay signed in", async () => {
+    const other = await context.newPage();
+    for (const t of [page, other]) {
+      await t.goto(`${origin}/`);
+      await t.getByText(/^hello (?!visitor)./).waitFor();
+    }
+    await expire({ renewable: true });
+    const read = (t) =>
+      t.waitForResponse((r) => new URL(r.url()).pathname === "/api/notices" && r.status() === 200);
+    const answers = Promise.all([read(page), read(other)]);
+    await readAgain(page, other);
+    await answers;
+    await page.waitForTimeout(1000);
+    for (const t of [page, other]) {
+      if (!(await t.getByText(/^hello (?!visitor)./).isVisible())) throw new Error("a tab is signed out");
+    }
+    await page.reload();
+    await page.getByText(/^hello (?!visitor)./).waitFor();
+    await other.close();
+  });
   await check("an ended session leaves the public page up, as nobody, with its data", async () => {
     await page.goto(`${origin}/`);
     await page.getByText(/^hello (?!visitor)./).waitFor();
+    await page.getByRole("link", { name: "Notices", exact: true }).click();
+    await page.getByTestId("notices-list").getByText("fair on sunday", { exact: true }).waitFor();
+    await page.goBack();
+    await page.getByText(/^hello (?!visitor)./).waitFor();
     await expire();
-    // A read is fresh for 5 seconds; coming back to the tab re-reads a stale one.
-    await page.waitForTimeout(5500);
-    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+    // The page asks again as nobody: the dead cookie is gone from the request.
+    const again = page.waitForResponse(
+      async (r) =>
+        new URL(r.url()).pathname === "/api/notices" &&
+        r.status() === 200 &&
+        !/session=/.test((await r.request().allHeaders()).cookie ?? ""),
+    );
+    await readAgain(page);
+    await again;
     await shown(page, "hello visitor").waitFor();
     await shown(page, "fair on sunday").waitFor();
     await page.getByTestId("sign-in").waitFor();
   });
+  await check("what the ended session had read is not shown to the visitor", async () => {
+    // No answer comes for the list, so rows on it would be the ones read before.
+    const unanswered = (route) => new Promise(() => void route);
+    await page.route("**/api/notices*", unanswered);
+    await page.getByRole("link", { name: "Notices", exact: true }).click();
+    await page.getByTestId("notices-list").waitFor();
+    await page.waitForTimeout(1000);
+    await gone(page, "fair on sunday");
+    await page.unroute("**/api/notices*", unanswered);
+  });
   await check("a dead session cookie does not keep a visitor off a public page", async () => {
     await expire();
-    await context.addCookies([
-      { name: "session", value: "expired.token.value", url: origin, httpOnly: true, sameSite: "Lax" },
-    ]);
     await page.goto(`${origin}/`);
     await shown(page, "hello visitor").waitFor();
     await shown(page, "fair on sunday").waitFor();

@@ -1,0 +1,103 @@
+// A `requires true` route knows a caller who presents a token, and nobody else
+// (docs/auth.md → "Routes answered without sign-in").  `public-routes.mjs` calls
+// these routes as every kind of caller, which a `test e2e` block, with its one
+// signed-in principal, cannot.
+//
+//   - `Notice` is shared data anyone may read and write.  Its `phone` mask is a
+//     NEGATIVE test, which a caller known by name alone would pass.
+//   - `flag` raises a tenant event, whose listener writes a tenant's row: the event
+//     goes into the caller's own tenant, and into none for nobody.
+//   - `Hello` tests `currentUser` before it reads it.
+//   - `Hook` binds the raw body, whose signature its handler would judge.
+//   - `GetPrivate` has no gate, so it needs sign-in and nothing more, and its path
+//     fits the public by-id read's pattern too.
+system PublicRoutes {
+  roles { admin  clerk }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth {
+    enforcement: opt
+    oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") }
+    sessions: cookie
+  }
+  subdomain Core {
+    tenancy using Org {
+      membership using Member(manage: membersManage, profileReaders: MemberProfileReader)
+    }
+    sensitivity { pii }
+    permissions { membersManage  blind }
+    context Town has handlers {
+      aggregate Org is softDeletable, optimisticallyConcurrent has crud(updateOnly: true) {
+        name: string
+        create(name: string) { name := name }
+      }
+      policy MemberProfileReader(): bool = currentUser.email != null
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      aggregate Notice is attributed, optimisticallyConcurrent has crud {
+        title: string
+        phone: string? mask unless !currentUser.permissions.contains(blind)
+        operation flag() { emit NoticeFlagged { notice: this.id, title: this.title } }
+      }
+      event NoticeFlagged is tenantOwned { notice: Notice id  title: string }
+      aggregate Task is tenantOwned, optimisticallyConcurrent has crud { title: string }
+      workflow following {
+        notice: Notice id
+        create(e: NoticeFlagged) by e.notice { send CreateTask { title: e.title } }
+      }
+      query Hello { greeting: string }
+      response HelloAnswer { text: string }
+      queryHandler SayHello(q: Hello): HelloAnswer requires true {
+        return HelloAnswer { text: currentUser != null ? currentUser.id : q.greeting }
+      }
+      command Hook { payload: bytes(max: 1000)  source: string }
+      commandHandler TakeHook(c: Hook): string requires true { return c.source }
+      query Traced { trace: string }
+      queryHandler TakeTraced(q: Traced): HelloAnswer requires true {
+        return HelloAnswer { text: currentUser != null ? currentUser.id : q.trace }
+      }
+      query Private { }
+      queryHandler GetPrivate(q: Private): HelloAnswer { return HelloAnswer { text: "inside" } }
+      policy {
+        write Org requires currentUser.tenantId != ""
+        allow on Org when currentUser.id == "sam"
+        read AccessRecord requires currentUser.role == admin
+        read Notice requires true
+        write Notice requires true
+        read Task requires currentUser.id != ""
+      }
+      seed default raw {
+        Org { id: "a0000000-0000-4000-8000-000000000001", name: "A1", isDeleted: false }
+        Org { id: "a0000000-0000-4000-8000-000000000002", name: "A2", isDeleted: false }
+        Member { id: "00000000-0000-4000-8000-0000000000a1", tenantId: "a0000000-0000-4000-8000-000000000001", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a2", tenantId: "a0000000-0000-4000-8000-000000000001", user: "carl", role: "clerk", name: "Carl", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a3", tenantId: "a0000000-0000-4000-8000-000000000002", user: "dora", role: "admin", name: "Dora", status: "active" }
+      }
+    }
+  }
+  api TownApi has routes(of: Core) {
+    route GET "/hello" -> Town.SayHello
+    route POST "/hook" send Town.Hook { payload: raw body, source: header "X-Source" }
+    route GET "/traced" send Town.Traced { trace: header "X-Trace" }
+    route GET "/notices/private" -> Town.GetPrivate
+  }
+  storage primary { type: postgres }
+  resource state { for: Town, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Town]
+    dataSources: [state]
+    serves: TownApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Notice { plural: Notices }
+  term Task { plural: Tasks }
+  term following { plural: followings }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+}

@@ -1,0 +1,89 @@
+// Public pages (`requires true` under `auth: ui`) beside signed-in ones, in the
+// shapes no browser fixture has: the generated shell instead of a ui frame, a
+// hand-written frame, a live-event handler, a create form that prefills a field
+// from the session, an operation button behind a gate, and a component shared by
+// both kinds of page.  The LOOM_TS_BUILD shard tscs the emitted `web/` and `api/`:
+// `currentUser` may be null in all of these, so an untested read does not compile.
+//
+// `test/behavioral/public-pages-ui.ddd` runs in a browser.
+system PublicPages {
+  roles { agent }
+  user { id: string  role: string  email: string }
+  auth {
+    enforcement: opt
+    oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") }
+    sessions: cookie
+    claims: { role: "realm_access.roles" }
+  }
+  subdomain Town {
+    context Board has handlers {
+      published event NoticePosted { notice: Notice id }
+      channel Live { carries: NoticePosted  delivery: broadcast  retention: ephemeral }
+      aggregate Notice is optimisticallyConcurrent, has crud {
+        title: string
+        contact: string = currentUser.email
+        operation close() requires currentUser.role == agent { title := "closed" }
+        operation post() { emit NoticePosted { notice: this.id } }
+      }
+      query Hello { greeting: string }
+      response HelloAnswer { text: string }
+      queryHandler SayHello(q: Hello): HelloAnswer requires true {
+        return HelloAnswer { text: currentUser != null ? currentUser.email : q.greeting }
+      }
+      policy { read Notice requires true }
+    }
+  }
+  storage primary { type: postgres }
+  resource boardState { for: Board, kind: state, use: primary }
+  api BoardApi has routes(of: Town) { route GET "/hello" -> Board.SayHello }
+  deployable api {
+    platform: node
+    contexts: [Board]
+    serves: BoardApi
+    dataSources: [boardState]
+    port: 8080
+    auth: required
+  }
+  ui Site {
+    on Board.NoticePosted(e) { refetch(Notice) }
+    component Who() {
+      derived name: string = currentUser != null ? currentUser.email : "nobody"
+      body: Text { name }
+    }
+    page Home {
+      route: "/"
+      title: "Home"
+      requires true
+      action enter() { signIn() }
+      body: Stack {
+        Who {},
+        Button { "Sign in", onClick: enter },
+        CreateForm { BoardApi.createNotice }
+      }
+    }
+    page One(id: Notice id) {
+      route: "/one/:id"
+      title: "One"
+      requires true
+      body: QueryView { of: BoardApi.getNoticeById(id: id), single: true, data: n => Stack { Text { n.title }, Modal { trigger: Button { "Close" }, title: "Close", OperationForm { BoardApi.closeNotice } } } }
+    }
+    page Desk { route: "/desk" title: "Desk" body: Stack { Who {}, Text { currentUser.email } } }
+    page Boss { route: "/boss" title: "Boss" requires currentUser.role == agent body: Text { "boss" } }
+    area Hall {
+      frame: extern from "./frames/Hall"
+      page Stand { route: "/hall" title: "Hall" requires true body: Who {} }
+    }
+  }
+  deployable web {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: Site { BoardApi: api }
+    port: 3001
+    auth: ui
+  }
+}
+
+language Domain {
+  term Notice { plural: Notices }
+}

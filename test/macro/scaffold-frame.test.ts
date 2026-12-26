@@ -145,6 +145,19 @@ describe("the scaffolded frame", () => {
     expect(await printedUi(system({ auth: true }))).toContain("signOut()");
   });
 
+  it("offers sign-in to a visitor when a page of the ui is public", async () => {
+    const open = await printedUi(
+      system({
+        auth: true,
+        body: `page Welcome { route: "/welcome" requires true body: Text { "hi" } }`,
+      }),
+    );
+    expect(open).toMatch(/currentUser == null \?/);
+    expect(open).toContain("signIn()");
+    expect(open).toContain("signOut()");
+    expect(await printedUi(system({ auth: true }))).not.toContain("signIn()");
+  });
+
   it("offers the tenant switch only when the tenancy binds a membership the header can switch", async () => {
     const member = { auth: true, tenancy: MEMBERSHIP, tenant: "tenant: user.tenantId" };
     const frame = await frameOf(member);

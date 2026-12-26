@@ -39,7 +39,7 @@ The split is **read vs write**, not "no state." A **render-tree lambda** — a
 `Table`/`Column` accessor, a `For`/`.map`/`.filter` callback, a `data:` renderer
 — is a *pure projection*: given a bound item, it returns a value or markup. It
 may read anything and compute freely; it may not perform an effect. An **effect**
-— mutating `state`/`store`, `navigate`/`toast`/`signOut`/`emit` — lives in a named
+— mutating `state`/`store`, `navigate`/`toast`/`signOut`/`signIn`/`emit` — lives in a named
 `action`, referenced by name from the control (`onClick: bump`). Effects inside
 an `action` body are unrestricted; the rule only governs lambdas in the view.
 
@@ -273,6 +273,31 @@ export default function Account() {
 
 Frozen targets refuse it with `loom.target-frozen-unsupported`.
 
+## signIn()
+
+`signIn()` starts the sign-in and comes back to the page it was called on. It takes
+no arguments and stands where `signOut()` does (`loom.action-sign-in`). It is for a
+[public page](auth.md#public-pages), where nobody may be signed in; every other page
+asks for sign-in by itself.
+
+```ddd
+component Account() {
+  action enter() { signIn() }
+  action leave() { signOut() }
+  body: currentUser == null ? Button { "Sign in", onClick: enter }
+                            : Button { "Sign out", onClick: leave }
+}
+```
+
+```tsx
+import { signIn, signOut } from "../auth/session";
+
+export default function Account() {
+  const currentUser = (useOptionalSession()?.user ?? null) as Record<string, any> | null;
+  const enter = () => { signIn(); };
+  …
+```
+
 ## The effect marker
 
 A **bare** (un-`await`ed) remote mutating call in an action body has an invisible
@@ -286,7 +311,7 @@ action confirm() {
 ```
 
 Reads (`byId`, finders), sibling-action calls, pure helpers, and view-effects
-(`navigate` / `toast` / `signOut`) are **not** flagged.
+(`navigate` / `toast` / `signOut` / `signIn`) are **not** flagged.
 
 ## Parameter defaults — `param: T = <expr>`
 

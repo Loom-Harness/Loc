@@ -251,7 +251,7 @@ To embed a list in a larger custom body, compose `QueryView` + `Table` directly
 |---|---|
 | `route:` | Path-with-`:params`. Path params bind to typed parameters. |
 | `title:` | String expression, may interpolate page data. |
-| `requires` | Auth predicate — same syntax as on operations. On a frontend with `auth: ui`, the page renders a client-side `<Forbidden/>` guard (evaluated against the session user) — the mirror of the backend's 403. Gates are `currentUser`-only (see [auth.md](auth.md)). |
+| `requires` | Auth predicate — same syntax as on operations. On a frontend with `auth: ui`, the page renders a client-side `<Forbidden/>` guard (evaluated against the session user) — the mirror of the backend's 403. Gates are `currentUser`-only (see [auth.md](auth.md)). `requires true` makes the page public: it shows without sign-in ([public pages](auth.md#public-pages)). |
 | `state { … }` | Reactive local fields (see §6). Multiple blocks merge. |
 | `derived <n>: T = <expr>` | Named computed binding over params / state (§6). |
 | `action <n>(…) { … }` | Named effect handler — the only place effects may live (§8). |

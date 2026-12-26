@@ -97,7 +97,7 @@ export default function Home() {
 
 (User-visible strings route through the `t()` catalog — see [the i18n translator workflow](../tools.md#i18n-translator-workflow-ddd-i18n).)
 
-Other `PageProp`s: `title:` (an expression, so it may interpolate), `requires <expr>` (auth gate — renders a client-side `<Forbidden/>` guard on `auth: ui` frontends; see [`../auth.md`](../auth.md)), `state { … }` / `derived` / `action` (below), and the SEO props `description:` / `ogImage:` / `canonical:` (plain string literals, projected into `index.html`).
+Other `PageProp`s: `title:` (an expression, so it may interpolate), `requires <expr>` (auth gate — renders a client-side `<Forbidden/>` guard on `auth: ui` frontends, and `requires true` shows the page without sign-in; see [`../auth.md`](../auth.md#public-pages)), `state { … }` / `derived` / `action` (below), and the SEO props `description:` / `ogImage:` / `canonical:` (plain string literals, projected into `index.html`).
 
 **Route parameters.** `route:` takes a `STRING`; declared parameters (`page OrderConsole(customerId: string)`) type the framework's route-param hook, and every declared name the body references is destructured from it. `id` is magic: a `/…/:id` route binds `id` (and instance-op effects and `OperationForm` resolve against it) even when the page declares no parameter list.
 
@@ -285,7 +285,7 @@ export default function Counter() {
 
 `action name(params) { stmts }` names a handler so it can be referenced by identity instead of an inline lambda — positionally distinct from the `action(T)` param type and the `Action {}` render primitive (`loom.action-out-of-position` guards the slot). `+=` / `-=` are **type-driven**: arithmetic on a scalar target, append/remove on a collection target (`tags += newTag` → `[...tags, newTag]`). Nested writes (`draft.zip := v`) rebuild immutably on React, mutate in place on Vue/Svelte.
 
-`signOut()` is a view effect like `navigate()` and `toast()`. Only a page or component `action` body may call it (`loom.action-sign-out`), and the deployable mounting the ui declares `auth: ui`.
+`signOut()` is a view effect like `navigate()` and `toast()`. Only a page or component `action` body may call it (`loom.action-sign-out`), and the deployable mounting the ui declares `auth: ui`. `signIn()` is its counterpart on a public page, under the same rules (`loom.action-sign-in`).
 
 **What a ui body may hold.** A page, component or store body is checked against one vocabulary before any frontend sees it:
 
@@ -649,9 +649,9 @@ export interface FrameProps { children: ReactNode; session: null; locale: string
 export default function BottomTabs({ children, path }: FrameProps) { … }
 ```
 
-`session` is `null` when the ui has no sign-in; with `auth: ui` it is `FrameSession | null` (`{ user, signOut }`). `locale` is the active locale tag (the source locale when the ui has no catalog).
+`session` is `null` when the ui has no sign-in; with `auth: ui` it is `FrameSession | null` (`{ user, signOut }`), null for a visitor on a [public page](../auth.md#public-pages). `locale` is the active locale tag (the source locale when the ui has no catalog).
 
-A `NavLink` to a page that declares `requires` renders only while the signed-in user passes that gate, so a menu does not advertise a page the user is refused. It applies under `auth: ui`, where the page's own guard runs, and the link reads the same `currentUser`; until the session is known nothing of the frame renders, so a gated link never flashes.
+A `NavLink` to a page that declares `requires` renders only while the signed-in user passes that gate, so a menu does not advertise a page the user is refused. It applies under `auth: ui`, where the page's own guard runs, and the link reads the same `currentUser`; until the session is known nothing of the frame renders, so a gated link never flashes. A visitor on a public page passes no gate that reads `currentUser`.
 
 ```ddd
 page Console { route: "/console" title: "Console" requires currentUser.role == admin body: Text { "…" } }

@@ -1882,6 +1882,69 @@ The validator surfaces a friendly diagnostic for any disallowed use.
 > the OIDC authorization-code handshake when an `auth { oidc { … } }` block
 > is present.
 
+## Public pages
+
+A page with `requires true` on a ui with `auth: ui` shows without sign-in. Every
+other page needs it: one with another gate, one with no gate, and an address no
+page has. React with the `shadcn` pack renders public pages; a frozen target
+refuses them (`loom.target-frozen-unsupported`).
+
+```ddd
+ui Site {
+  frame: Frame { banner: { end: Account {} } }
+  component Account() {
+    action enter() { signIn() }
+    action leave() { signOut() }
+    body: currentUser == null ? Button { "Sign in", onClick: enter }
+                              : Button { "Sign out", onClick: leave }
+  }
+  page Home { route: "/" requires true body: Stack {
+    currentUser != null ? Text { currentUser.name } : Text { "Guest" },
+    QueryView { of: BoardApi.listNotices(),                     // read Notice requires true
+                data: rows => For { rows, n => Text { n.title } } }
+  } }
+  page Desk { route: "/desk" body: Text { "desk" } }            // needs sign-in
+}
+deployable web { platform: web  design: shadcn  targets: api  ui: Site  port: 3001  auth: ui }
+```
+
+```tsx
+// src/pages/home.tsx — nobody may be signed in
+const currentUser = (useOptionalSession()?.user ?? null) as Record<string, any> | null;
+…
+{(currentUser !== null) ? (<p>{currentUser.name}</p>) : (<p>{t("…", "Guest")}</p>)}
+
+// src/auth/AuthGate.tsx — sign-in stands before the closed pages only
+if (state.kind === "anon" && !isOpen(pathname)) { return ( … Sign in … ); }
+```
+
+**`currentUser` may be null** on a public page, and in every component it renders
+and every frame or sub-frame around it, also where a page behind sign-in uses them
+too. A read that nothing tested is a compile error that names the public page
+(`loom.current-user-may-be-absent`). The test and the read stand in one expression:
+`currentUser != null ? … : …`, `currentUser != null && …`, or a `match` arm. A menu
+link and an operation's button that a gate hides are hidden from a visitor.
+
+**A closed page asks for sign-in on its own address**, in place of the page and its
+frame, and signing in comes back to it. A visitor who follows a link from a public
+page to a closed one gets the same.
+
+**When the session ends** under a public page, the page stays. `currentUser` becomes
+null, the data read for the user is dropped, and what is on screen is read again as
+a visitor. A write the ended session refused is not sent again: it was meant as the
+signed-in user, so the page shows the error.
+
+**A scaffolded list can be public.** The scaffold copies the gate of
+`policy { read Notice requires true }` onto the aggregate's list page, so that page
+shows without sign-in, as its read does. The new, edit and detail pages have no gate
+and need it. To keep the list behind sign-in, declare the page yourself without
+`requires`.
+
+The data is the api's to protect: a public page that reads a route behind sign-in
+gets a 401 there and shows the read's `error:` arm to a visitor. A `requires true`
+route may not reach tenant-owned rows
+([Routes answered without sign-in](#routes-answered-without-sign-in)).
+
 ## Row rules leaving the aggregate
 
 An aggregate with an `own` rule, or a `local` rule narrowed by `when` or
@@ -2923,9 +2986,50 @@ exactly when it reaches one of the routes the entry surface marks anonymous
   tenant, so such a route reaches no tenant-owned rows and starts no workflow
   that keeps an instance: `loom.anonymous-route-tenant-data`).
 
-The match is on the route the router dispatched (method and path pattern), in
+The match is on the route that answers the request (method and path pattern), in
 the path's canonical spelling, and the served OpenAPI document marks no
-security on those operations.  The frozen backends keep their fixed list of
+security on those operations. Another route whose pattern also fits the path does
+not count.
+
+**A `requires true` route knows a signed-in caller.** The infrastructure routes in
+the list above never look at a token; on a `requires true` route the request decides:
+
+| The request | The caller |
+| --- | --- |
+| no token and no session cookie | nobody |
+| a valid token | bound, as on any other route |
+| a valid token of someone who is no member of the tenant they name, or whose tenant is closed | nobody: no role, no tenant, no access record |
+| a token that is expired, forged or for another audience | 401 |
+| a token, while the identity provider cannot be reached | 503 |
+
+So a handler there may read `currentUser` once it has tested it; a read nothing
+tested is refused, and so is any read in a row filter, an operation body, an
+`observe` block or a server default (`loom.currentuser-not-in-request-scope`):
+
+```ddd
+queryHandler SayHello(q: Hello): HelloAnswer requires true {
+  return HelloAnswer { text: currentUser != null ? currentUser.name : q.greeting }
+}
+```
+
+```ts
+// board/dispatch.ts
+const currentUser = (caller ?? null) as User | null;
+return helloAnswerWire({ text: currentUser !== null ? currentUser.name : q.greeting });
+```
+
+A `mask unless` field is redacted for nobody and judged for a known caller, a stamp
+records them, and an event they raise belongs to their tenant. For nobody the
+event belongs to none. The answer varies by credential (`Vary: Authorization,
+Cookie`), and a known caller's is `Cache-Control: private, no-store`.
+
+A `send` route that binds the raw body (a webhook) judges its sender itself, so no
+token is read there and `currentUser` is refused. The dev stub takes a request
+without `x-dev-claims` for nobody on these routes. A verifier of your own names what
+it reads a credential from as the second argument of `registerUserVerifier`; without
+it, that is the `Authorization` header or the session cookie.
+
+The frozen backends keep their fixed list of
 infrastructure paths (`/health`, `/ready`, `/openapi.json`, `/swagger`) and
 sign the caller in on a `requires true` route too: a known difference that
 fails closed (an anonymous caller gets 401 there).
