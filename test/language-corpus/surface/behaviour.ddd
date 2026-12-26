@@ -1,16 +1,22 @@
 // Surface fixture: domain behaviour no shipped model writes — `destroy`, a
 // save `precondition`, `exists` as a gate, a query handler that reads with
 // `if let` and answers `notFound`, a `match` statement over a union result,
-// and the statement and value forms of a variant `match` over a parse result.
+// the statement and value forms of a variant `match` over a parse result, and a
+// value object replaced by a copy `with` one field changed.
 version 0
 
 system Library {
   context Lending {
     error Immutable {}
+    valueObject Place { room: string  row: int }
 
     aggregate Shelf is optimisticallyConcurrent {
       label: string
-      create(label: string)
+      place: Place
+      create(label: string, place: Place)
+      operation moveTo(room: string) {
+        place := place with { room: room }
+      }
     }
 
     aggregate Book is optimisticallyConcurrent {
