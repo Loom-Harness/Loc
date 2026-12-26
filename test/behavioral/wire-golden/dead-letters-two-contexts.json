@@ -691,27 +691,24 @@
       "seq": 53,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 54,
-      "method": "POST",
-      "path": "/api/notes/{id}/ring",
-      "status": 404,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Note {id} not found",
-        "instance": "/api/notes/{id}/ring",
-        "params": {
-          "type": "Halls.Note"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "role": "agent"
       }
     },
     {
@@ -751,6 +748,23 @@
     {
       "seq": 57,
       "method": "POST",
+      "path": "/api/notes/{id}/ring",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}/ring",
+        "params": {
+          "type": "Halls.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 58,
+      "method": "POST",
       "path": "/api/notes/{id}/hear",
       "status": 422,
       "body": {
@@ -770,7 +784,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 59,
       "method": "POST",
       "path": "/api/notes",
       "status": 201,
@@ -779,42 +793,28 @@
       }
     },
     {
-      "seq": 59,
-      "method": "GET",
-      "path": "/api/dead_letters/halls",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/dead_letters/halls",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 60,
       "method": "GET",
       "path": "/api/dead_letters/halls",
-      "status": 403,
+      "status": 401,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/dead_letters/halls",
         "instance": "/api/dead_letters/halls",
-        "status": 403,
-        "title": "Forbidden",
+        "status": 401,
+        "title": "Unauthorized",
         "type": "about:blank"
       }
     },
     {
       "seq": 61,
       "method": "GET",
-      "path": "/api/dead_letters/halls/{id}",
+      "path": "/api/dead_letters/halls",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/halls/{id}",
+        "instance": "/api/dead_letters/halls",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -823,6 +823,34 @@
     {
       "seq": 62,
       "method": "GET",
+      "path": "/api/dead_letters/halls",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/halls",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 63,
+      "method": "GET",
+      "path": "/api/dead_letters/halls/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/dead_letters/halls/{id}",
+        "instance": "/api/dead_letters/halls/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 64,
+      "method": "GET",
       "path": "/api/dead_letters/halls/{id}",
       "status": 403,
       "body": {
@@ -835,42 +863,14 @@
       }
     },
     {
-      "seq": 63,
-      "method": "POST",
-      "path": "/api/dead_letters/halls/{id}/retry",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/dead_letters/halls/{id}/retry",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 64,
-      "method": "POST",
-      "path": "/api/dead_letters/halls/{id}/retry",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/dead_letters/halls/{id}/retry",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 65,
-      "method": "POST",
-      "path": "/api/dead_letters/halls/{id}/discard",
+      "method": "GET",
+      "path": "/api/dead_letters/halls/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/halls/{id}/discard",
+        "instance": "/api/dead_letters/halls/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -879,6 +879,62 @@
     {
       "seq": 66,
       "method": "POST",
+      "path": "/api/dead_letters/halls/{id}/retry",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/dead_letters/halls/{id}/retry",
+        "instance": "/api/dead_letters/halls/{id}/retry",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 67,
+      "method": "POST",
+      "path": "/api/dead_letters/halls/{id}/retry",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/halls/{id}/retry",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 68,
+      "method": "POST",
+      "path": "/api/dead_letters/halls/{id}/retry",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/halls/{id}/retry",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 69,
+      "method": "POST",
+      "path": "/api/dead_letters/halls/{id}/discard",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/dead_letters/halls/{id}/discard",
+        "instance": "/api/dead_letters/halls/{id}/discard",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 70,
+      "method": "POST",
       "path": "/api/dead_letters/halls/{id}/discard",
       "status": 403,
       "body": {
@@ -891,70 +947,14 @@
       }
     },
     {
-      "seq": 67,
-      "method": "GET",
-      "path": "/api/dead_letters/sales_desk",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/dead_letters/sales_desk",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 68,
-      "method": "GET",
-      "path": "/api/dead_letters/sales_desk",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/dead_letters/sales_desk",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 69,
-      "method": "GET",
-      "path": "/api/dead_letters/sales_desk/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/dead_letters/sales_desk/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 70,
-      "method": "GET",
-      "path": "/api/dead_letters/sales_desk/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/dead_letters/sales_desk/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 71,
       "method": "POST",
-      "path": "/api/dead_letters/sales_desk/{id}/retry",
+      "path": "/api/dead_letters/halls/{id}/discard",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/dead_letters/sales_desk/{id}/retry",
+        "instance": "/api/dead_letters/halls/{id}/discard",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -962,6 +962,104 @@
     },
     {
       "seq": 72,
+      "method": "GET",
+      "path": "/api/dead_letters/sales_desk",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/dead_letters/sales_desk",
+        "instance": "/api/dead_letters/sales_desk",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 73,
+      "method": "GET",
+      "path": "/api/dead_letters/sales_desk",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/sales_desk",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 74,
+      "method": "GET",
+      "path": "/api/dead_letters/sales_desk",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/sales_desk",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 75,
+      "method": "GET",
+      "path": "/api/dead_letters/sales_desk/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/dead_letters/sales_desk/{id}",
+        "instance": "/api/dead_letters/sales_desk/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 76,
+      "method": "GET",
+      "path": "/api/dead_letters/sales_desk/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/sales_desk/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 77,
+      "method": "GET",
+      "path": "/api/dead_letters/sales_desk/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/sales_desk/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 78,
+      "method": "POST",
+      "path": "/api/dead_letters/sales_desk/{id}/retry",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/dead_letters/sales_desk/{id}/retry",
+        "instance": "/api/dead_letters/sales_desk/{id}/retry",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 79,
       "method": "POST",
       "path": "/api/dead_letters/sales_desk/{id}/retry",
       "status": 403,
@@ -975,7 +1073,35 @@
       }
     },
     {
-      "seq": 73,
+      "seq": 80,
+      "method": "POST",
+      "path": "/api/dead_letters/sales_desk/{id}/retry",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/sales_desk/{id}/retry",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 81,
+      "method": "POST",
+      "path": "/api/dead_letters/sales_desk/{id}/discard",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/dead_letters/sales_desk/{id}/discard",
+        "instance": "/api/dead_letters/sales_desk/{id}/discard",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 82,
       "method": "POST",
       "path": "/api/dead_letters/sales_desk/{id}/discard",
       "status": 403,
@@ -989,7 +1115,7 @@
       }
     },
     {
-      "seq": 74,
+      "seq": 83,
       "method": "POST",
       "path": "/api/dead_letters/sales_desk/{id}/discard",
       "status": 403,
