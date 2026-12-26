@@ -47,5 +47,12 @@
     "explicitHandler POST /api/few-in": "tenancyProvenByFixture",
     "explicitHandler POST /api/rate-in": "tenancyProvenByFixture",
     "explicitHandler POST /api/raise-around": "tenancyProvenByFixture"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the two seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }
