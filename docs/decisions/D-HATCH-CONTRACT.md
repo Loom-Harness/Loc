@@ -21,7 +21,8 @@ parameters receives them as one object keyed by name.
   exactly as they do in a generated body. They sit under one key, not beside
   `emit`, so a repository name can never shadow another member;
 - `emit(event)` — raises the owning context's own events; the wrapper
-  buffers them and dispatches them after commit;
+  buffers them and dispatches them after commit. Node records a durable one in the
+  unit of work, so it commits with the write it is about (`D-WRITE-TX`);
 - `currentUser` — the caller (`D-CTX-SHAPE`), present exactly when the
   hosting deployable requires sign-in (`auth: required` and the system
   declares a `user`, `requiresSignIn`). Without sign-in no caller is
@@ -54,7 +55,7 @@ The generated wrapper runs, in order:
    before anything else;
 2. **unit of work** — the transaction `bodyIsolation` gives the handler: a
    command handler holds one, a query handler none; the hand-written body reads
-   and writes inside it;
+   and writes inside it, and a store call it does not await rolls it back on node;
 3. **call** — the hand-written body; an unimplemented body answers 501. A
    handler declared `T or E` returns one variant; an `error` variant (the
    step's `declaredErrors`) keeps nothing — the unit of work rolls back, no

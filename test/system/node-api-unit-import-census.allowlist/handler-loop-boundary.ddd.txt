@@ -1,7 +1,4 @@
-handler-loop-boundary.ddd d/stock-api/bin.routes.ts repository stock/bin.repository
-handler-loop-boundary.ddd d/stock-api/item.routes.ts repository stock/item.repository
 handler-loop-boundary.ddd d/stock-api/routes.ts host-repository-ports host/repository-ports
-handler-loop-boundary.ddd d/stock-api/routes.ts host-schema host/schema
 handler-loop-boundary.ddd d/stock-api/routes.ts other stock/item.gates
 handler-loop-boundary.ddd d/stock-api/routes.ts repository stock/bin.repository
 handler-loop-boundary.ddd d/stock-api/routes.ts repository stock/item.repository

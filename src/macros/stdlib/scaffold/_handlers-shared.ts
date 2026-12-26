@@ -875,10 +875,9 @@ const HANDLER_NAMES: ReadonlySet<string> = new Set([
   "cmd",
   "query",
   "result",
+  "work",
   "db",
   "events",
-  "tx",
-  "deferredEvents",
 ]);
 
 /** The name a handler binds the record it works on to: the aggregate's own

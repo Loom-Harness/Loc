@@ -202,7 +202,7 @@ field is **not** persisted as a column on the owner table.
 
 - `app.use("*", cors())` (permissive; pin in `.loomignore` for prod)
 - `app.get("/health", ...)`
-- `app.route("/<plural>", <agg>Routes(new <Agg>Repository(db, events)))`
+- `app.route("/<plural>", <agg>Routes())`
 - `app.doc("/openapi.json", { openapi: "3.1.0", … })`
 
 ---

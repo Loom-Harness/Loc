@@ -1,7 +1,3 @@
-event-org.ddd d/core-api/invoice.routes.ts repository billing/invoice.repository
-event-org.ddd d/core-api/org.routes.ts repository directory/org.repository
-event-org.ddd d/core-api/plan.routes.ts repository plans/plan.repository
-event-org.ddd d/core-api/routes.ts host-schema host/schema
 event-org.ddd d/core-api/routes.ts repository billing/invoice.repository
 event-org.ddd d/core-api/routes.ts repository directory/org.repository
 event-org.ddd d/core-api/routes.ts repository plans/plan.repository

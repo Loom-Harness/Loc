@@ -201,7 +201,6 @@ import {
   forwardsCallerCredential,
 } from "../../../ir/enrich/hosting-facts.js";
 import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
-import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
 import { declaredBytesAllowance } from "../../../ir/plan/body-limit.js";
@@ -232,6 +231,7 @@ import {
 import { hasReadObservers } from "../../../ir/plan/read-observers.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
+import { servicePrincipals, usesWithUser } from "../../../ir/plan/service-principals.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { readsEveryTenant } from "../../../ir/plan/tenant-loop.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
@@ -383,7 +383,7 @@ import {
   renderSendResultStore,
 } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
-import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
+import { buildWorkflowsFile, type SentRecord } from "./workflow-builder.js";
 import { answerRecords, resultRevival, structuralResultTs } from "./workflow-send-builder.js";
 import { buildWorkflowStoreFile, workflowStateType } from "./workflow-store-builder.js";
 
@@ -1323,8 +1323,6 @@ export function generateTypeScriptForContexts(
     merged,
     foreignIdNames,
     foreignEvents: foreignConsumedEvents,
-    keepEventFrame: eventsKeepOriginFrame(merged),
-    ormTransactionContext: system.deployable.persistence === "mikroorm",
     layout,
   })) {
     out.set(path, content);
@@ -1461,6 +1459,21 @@ export function generateTypeScriptForContexts(
     databases && name !== undefined
       ? contextDatabase(system.sys, system.deployable, name)?.name
       : undefined;
+  /** The tenant registry's database, on a deployable with several. */
+  const registryDatabase = databaseOfContext(registryContextName(system.sys));
+  /** Repositories, the bodies of handlers and workflows, the reads of a projection and a
+   *  request with a key run on a `work`. */
+  const usesWork =
+    contexts.some(
+      (c) =>
+        c.aggregates.length +
+          (c.commandHandlers ?? []).length +
+          (c.queryHandlers ?? []).length +
+          c.workflows.length +
+          c.projections.length >
+        0,
+    ) ||
+    (!!system && keepsIdempotencyStore(system.deployable, system.sys));
   /** A request or a delivery may leave a write that survives its rollback. */
   const settles = contexts.some(recordsOverrides);
   /** The name of the context declaring the item `name` of a kind. */
@@ -1591,18 +1604,12 @@ export function generateTypeScriptForContexts(
   const sentRecords = new Map<string, SentRecord>();
   /** The contexts with the records their answers are spelled by. */
   const answerContexts = contexts.map((c) => ({ ...c, payloads: answerRecords(c) }));
-  const recordEntry = (
-    ctx: EnrichedBoundedContextIR,
-    record: string,
-    fn: string,
-    usesUser: boolean,
-  ): void => {
+  const recordEntry = (ctx: EnrichedBoundedContextIR, record: string, fn: string): void => {
     const payload = ctx.payloads.find((p) => p.name === record);
     const returnType = handlerFor(ctx, record)?.returnType;
     sentRecords.set(`${ctx.name}.${record}`, {
       module: dispatchModule(ctx.name),
       fn,
-      usesUser,
       fields: payload?.fields ?? [],
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
@@ -1610,35 +1617,13 @@ export function generateTypeScriptForContexts(
       ...resultRevival(returnType, answerContexts),
     });
   };
-  // A handler sends queries, so a dispatch entry's body names other entries,
-  // and takes the caller's user when one it sends does.  Query sends form no
-  // cycle (`loom.query-send-cycle`), so the rounds settle.
   for (const ctx of contexts)
     for (const b of busEntries(ctx))
-      if (b.handler.form !== "workflow-create")
-        recordEntry(ctx, b.record, `dispatch${b.record}`, false);
-  const buildDispatchFiles = () =>
-    contexts.map((ctx) => ({
-      ctx,
-      dispatch: buildContextDispatchFile(
-        ctx,
-        usingMikro,
-        hatchHost,
-        databaseOfContext(ctx.name),
-        sentRecords,
-      ),
-    }));
-  let dispatchFiles = buildDispatchFiles();
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const { ctx, dispatch } of dispatchFiles)
-      for (const e of dispatch?.entries ?? []) {
-        if (sentRecords.get(`${ctx.name}.${e.record}`)?.usesUser === e.usesUser) continue;
-        recordEntry(ctx, e.record, e.fn, e.usesUser);
-        changed = true;
-      }
-    if (changed) dispatchFiles = buildDispatchFiles();
-  }
+      if (b.handler.form !== "workflow-create") recordEntry(ctx, b.record, `dispatch${b.record}`);
+  const dispatchFiles = contexts.map((ctx) => ({
+    ctx,
+    dispatch: buildContextDispatchFile(ctx, hatchHost, databaseOfContext(ctx.name), sentRecords),
+  }));
   // A record whose one catcher is a workflow `create` dispatches by starting
   // the workflow: its `dispatch<Record>` lives beside the workflow routes.
   // Only the starts a send or a served route reaches are rendered.
@@ -1654,7 +1639,6 @@ export function generateTypeScriptForContexts(
     sentRecords.set(`${start.context}.${start.record}`, {
       module: NODE_MODULES.workflows,
       fn: `dispatch${start.record}`,
-      usesUser: false,
       fields: sentRecord(ctx, start.record)?.fields ?? [],
       ...(facadeCreate(start.body)?.rateLimit ? { counted: true } : {}),
       ...databaseOfRecord(start.context),
@@ -1668,24 +1652,10 @@ export function generateTypeScriptForContexts(
           : {}),
     });
   }
-  // A start takes the caller's user when its body, or a start it sends, reads
-  // one: settled once no start changes.
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const start of workflowStarts) {
-      const key = `${start.context}.${start.record}`;
-      const entry = sentRecords.get(key)!;
-      const ctx = contexts.find((c) => c.name === start.context)!;
-      if (entry.usesUser || !startUsesUser(start, ctx, sentRecords)) continue;
-      sentRecords.set(key, { ...entry, usesUser: true });
-      changed = true;
-    }
-  }
   // `fail send`: each send asks the fault switch under its record's name.
   if (usesSendFaults(system.sys)) {
     for (const [key, entry] of sentRecords) sentRecords.set(key, { ...entry, fault: key });
   }
-  const callerTenant = system.sys && tenantMemberOf(system.sys, system.deployable);
   // `http/workflows.ts` also carries the outbox machinery, so a deployable
   // with an outbox tier and no workflow still emits it.
   if (merged.workflows.length > 0 || chPlan.hasOutbox) {
@@ -1711,7 +1681,6 @@ export function generateTypeScriptForContexts(
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
       new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
       settles,
-      callerTenant,
     );
     out.set(NODE_FILES.workflows, workflowsContent);
     // The instances a workflow's own routes answer, where no record says the same.
@@ -1722,7 +1691,7 @@ export function generateTypeScriptForContexts(
           wf,
           merged,
           workflowStateType(wf),
-          servedInstance(wf, merged, wf.instanceWireShape ?? [], callerTenant),
+          servedInstance(wf, merged, wf.instanceWireShape ?? []),
         ),
       );
     if (wires.length > 0)
@@ -1777,12 +1746,6 @@ export function generateTypeScriptForContexts(
       system.sys,
       delivery,
       chPlan.runsBrokerConsumer,
-      !!system.sys &&
-        tenantContextPlan(
-          system.sys,
-          system.deployable.contextNames,
-          tenantSourceOf(system.sys, system.deployable),
-        ).gate,
       noticed,
     );
     if (folds) {
@@ -1835,7 +1798,10 @@ export function generateTypeScriptForContexts(
       (p) => databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
       portSources,
     );
-    if (built) out.set(NODE_FILES.queryProjections, built.readers);
+    if (built) {
+      out.set(NODE_FILES.queryProjections, built.routes);
+      out.set(NODE_FILES.queryProjectionStore, built.readers);
+    }
     if (built?.wires) out.set(NODE_FILES.queryProjectionWires, built.wires);
   }
   // Explicit transport layer (unfoldable-api-derivation.md, A2): one router
@@ -1845,7 +1811,7 @@ export function generateTypeScriptForContexts(
   for (const { ctx, dispatch } of dispatchFiles) {
     if (!dispatch) continue;
     out.set(dispatch.path, dispatch.content);
-    const bus = buildContextBusFile(ctx, dispatch.entries, usingMikro);
+    const bus = buildContextBusFile(ctx, dispatch.entries);
     out.set(bus.path, bus.content);
   }
   const explicitRouters: { fn: string; module: string; mountPath: string }[] = [];
@@ -1856,11 +1822,11 @@ export function generateTypeScriptForContexts(
       api,
       api.routes,
       contexts,
-      usingMikro,
       hatchHost,
       { sys: system.sys, deployable: system.deployable },
       emitTrace,
       sentRecords,
+      databaseOfContext,
     );
     if (!content) continue;
     const slug = lowerFirst(api.name);
@@ -1914,7 +1880,10 @@ export function generateTypeScriptForContexts(
     out.set(NODE_FILES.filesWire, buildFilesWire());
     if (uploadCleanup) {
       writeStore(NODE_FILES.uploadStore, renderUploadStore(usingMikro, systemTables));
-      out.set(NODE_FILES.uploadCleanup, renderUploadCleanup(fileUpload));
+      out.set(
+        NODE_FILES.uploadCleanup,
+        renderUploadCleanup({ ...fileUpload, several: databases !== undefined }),
+      );
     }
   }
   const fileEvents = buildFileEvents(contexts, fileUpload !== undefined);
@@ -1953,6 +1922,7 @@ export function generateTypeScriptForContexts(
       systemTables,
       apiTitle: system ? `${system.sys.name} ${system.deployable.name}` : "API",
       ...(databases ? { severalDatabases: true } : {}),
+      ...(usesWork ? { opensWork: true } : {}),
       ...(system && !system.migrations?.length ? { noMigrator: true } : {}),
       ...(system && usesTestClock(system.sys)
         ? { testClock: { timerTables: claimedTimerTables(system, systemTables) } }
@@ -2086,7 +2056,7 @@ export function generateTypeScriptForContexts(
   }
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
-    out.set(NODE_FILES.idempotency, renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle"));
+    out.set(NODE_FILES.idempotency, renderIdempotencyModule(databases !== undefined));
     writeStore(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
@@ -2116,10 +2086,7 @@ export function generateTypeScriptForContexts(
     );
   }
   if (system && listsTenants) {
-    out.set(
-      NODE_FILES.everyTenant,
-      renderEveryTenant(databaseOfContext(registryContextName(system.sys))),
-    );
+    out.set(NODE_FILES.everyTenant, renderEveryTenant(registryDatabase));
   }
   const membership =
     authRequired && system
@@ -2224,10 +2191,10 @@ export function generateTypeScriptForContexts(
     // No-op (byte-identical) for a context with none.
     emitExternHandlerImpls(ctx, out, hatchHost);
     // What the context's read observers write for a served row.
-    const recorder = renderReadRecorder(ctx, authRequired);
+    const recorder = renderReadRecorder(ctx, authRequired, databaseOfContext(ctx.name));
     if (recorder) out.set(contextFiles(ctx.name).readRecorder, recorder);
     // The serializers of the records the context's handlers answer.
-    const recordWires = contextRecordWires(ctx, callerTenant);
+    const recordWires = contextRecordWires(ctx);
     if (recordWires)
       out.set(
         contextFiles(ctx.name).recordWires,
@@ -2315,7 +2282,7 @@ export function generateTypeScriptForContexts(
         const put = (category: "history-wire" | "history-query", text: string): void =>
           place(ctx.name, category, agg.name, text, agg.origin, construct);
         put("history-wire", renderHistoryWire(ctx, agg));
-        put("history-query", renderHistoryQuery(ctx, agg, usingMikro, databaseOfContext(ctx.name)));
+        put("history-query", renderHistoryQuery(ctx, agg, databaseOfContext(ctx.name)));
       }
       const eventStreamWire = buildEventStreamWireFile(agg, ctx);
       if (eventStreamWire)
@@ -2584,16 +2551,24 @@ export function generateTypeScriptForContexts(
     }
   }
 
-  // Every repository works through a `work`.
-  const usesWork = merged.aggregates.length > 0;
   // MikroORM's row filters stand on the tables and ask the manager for the caller.
   if (usesWork && usingMikro)
     out.set(NODE_FILES.callerFilters, kitFile("node", NODE_FILES.callerFilters));
+  if (usesWork) out.set(NODE_FILES.lateStoreCalls, kitFile("node", NODE_FILES.lateStoreCalls));
   if (usesWork)
     emitWorkFiles(out, {
       signIn: authRequired,
       crossTenant: authRequired && systemHasCrossOrgEmits(system.sys),
       several: allDatabases.length > 1,
+      doorReads: [
+        registryDatabase,
+        databaseOfContext(membershipRole(system.sys)?.context.name),
+      ].filter((name) => name !== undefined),
+      reacts:
+        merged.eventSubscriptions.length > 0 ||
+        merged.projections.some((p) => isMaterializedProjection(p) && p.handlers.length > 0),
+      principals:
+        authRequired && (usesWithUser(system.sys) || servicePrincipals(system.sys).length > 0),
     });
   if (authRequired) {
     const surface = entrySurface({ deployable: system.deployable, contexts, sys: system.sys });
@@ -2858,12 +2833,11 @@ export function generateTypeScriptForContexts(
     out.set(NODE_FILES.testFaults, kitFile("node", NODE_FILES.testFaults));
   }
 
-  // The request transaction ships as kit source wherever something imports it:
-  // the key middleware, and a route that declares its isolation level.
-  const requestModule = `/${NODE_FILES.requestTransaction.replace(/\.ts$/, "")}"`;
-  if ([...out.values()].some((text) => text.includes(requestModule))) {
-    out.set(NODE_FILES.requestTransaction, kitFile("node", NODE_FILES.requestTransaction));
-  }
+  // The declared isolation levels ship as kit source wherever something imports them:
+  // the key middleware, and a route that declares its own.
+  const isolationModule = `/${NODE_FILES.routeIsolation.replace(/\.ts$/, "")}"`;
+  if ([...out.values()].some((text) => text.includes(isolationModule)))
+    out.set(NODE_FILES.routeIsolation, kitFile("node", NODE_FILES.routeIsolation));
 
   // The write-only marks ship where a schema has such a member, the reply writer
   // where a route has a `reply { … }` block, and `serve()` where there is a route.
@@ -3021,6 +2995,7 @@ export function generateTypeScriptForContexts(
   out.set("vitest.config.ts", renderVitestConfig(projectImportsDecimalJs));
   const entryConfig: ProjectEntryConfig = {
     systemTables,
+    usesWork,
     runMigrationsAtBoot: hasMigrations,
     userShape: authRequired ? system.sys.user : undefined,
     resourceImports,
@@ -3071,6 +3046,7 @@ export function generateTypeScriptForContexts(
       out.get(NODE_FILES.projections) ?? "",
     ),
     orgAdmission: admission,
+    ...(registryDatabase === undefined ? {} : { registryDatabase }),
     dropsClosedOrgs: closable !== undefined,
     ...(databases ? { databases } : {}),
   };
@@ -3644,6 +3620,8 @@ interface ProjectEntryConfig {
   /** Some body sends to another database (`keepsSendResults`). */
   readonly sendResultPurge: boolean;
   readonly uploadCleanup: boolean;
+  /** Some store is opened on a `work`. */
+  readonly usesWork: boolean;
   readonly hasRealtime: boolean;
   readonly oidc: boolean;
   readonly hasTimers: boolean;
@@ -3661,6 +3639,8 @@ interface ProjectEntryConfig {
   /** What admits a tenant other than the caller's own on this deployable, when it
    *  signs callers in: boot binds the gate's reads to the db. */
   readonly orgAdmission?: OrgAdmission;
+  /** The tenant registry's database, on a deployable with several. */
+  readonly registryDatabase?: string;
   /** A tenant can be closed (`hostedClosableRegistry`): every delivery path runs
    *  behind `dropClosedOrgs`. */
   readonly dropsClosedOrgs: boolean;
@@ -3774,7 +3754,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         `${middleware("registerOrgRegistry")}({`,
         usingMikro
           ? `  canRead: (org) => ${orgsStore("orgReadable")}(db, org),`
-          : `  canRead: (org, handle) => ${orgsStore("orgReadable")}((handle ?? db) as typeof db, org),`,
+          : `  canRead: (org, handle) => ${orgsStore("orgReadable")}(${cfg.registryDatabase === undefined ? "(handle ?? db) as typeof db" : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(cfg.registryDatabase)}, handle)`}, org),`,
         ...(admission.membership
           ? [
               `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(db, ${T.systemScope}("tenant gate")).isActive(user, org),`,
@@ -4114,6 +4094,9 @@ ${indentBlock(body)}}
  *  start-up wiring lives in `boot.ts`, which the playground runs too. */
 function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
   const { runMigrationsAtBoot, resourceImports, usingMikro, nativePort } = cfg;
+  const late = cfg.usesWork
+    ? `// A store that hand-written code uses after its request is logged, not fatal.\n${ref(tsNamed(NODE_MODULES.lateStoreCalls, "surviveLateStoreCalls"))}();\n\n`
+    : "";
   // Side-effect imports for the resource-client modules (objectStore /
   // queue / api) so their clients instantiate at boot.  Empty for
   // deployables with no such resources.
@@ -4214,7 +4197,7 @@ async function shutdown(signal: string): Promise<void> {
   ${usingMikro ? closeOrms : endPools}
   process.exit(0);
 }
-process.on("SIGTERM", () => void shutdown("SIGTERM"));
+${late}process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));
 `;
 }

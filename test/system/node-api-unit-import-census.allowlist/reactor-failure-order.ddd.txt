@@ -1,5 +1,2 @@
-reactor-failure-order.ddd d/desk-api/routes.ts host-schema host/schema
 reactor-failure-order.ddd d/desk-api/routes.ts repository desk/survey.repository
 reactor-failure-order.ddd d/desk-api/routes.ts repository desk/ticket.repository
-reactor-failure-order.ddd d/desk-api/survey.routes.ts repository desk/survey.repository
-reactor-failure-order.ddd d/desk-api/ticket.routes.ts repository desk/ticket.repository

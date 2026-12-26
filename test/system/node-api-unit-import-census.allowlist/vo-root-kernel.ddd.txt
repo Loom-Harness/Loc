@@ -1,3 +1,1 @@
-vo-root-kernel.ddd d/freight-api/routes.ts host-schema host/schema
 vo-root-kernel.ddd d/freight-api/routes.ts repository routing/shipment.repository
-vo-root-kernel.ddd d/freight-api/shipment.routes.ts repository routing/shipment.repository
