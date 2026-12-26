@@ -17,6 +17,9 @@ const inBarrel: DomainTypeHome = () => barrel("value-objects");
 export const domainTypeRef = (type: string, home: DomainTypeHome = inBarrel): string =>
   ref(tsNamed(home(type), type));
 
+/** A reference to the namespace of a domain service of the hosted context. */
+const domainServiceRef = (service: string): string => ref(tsNamed(barrel("services"), service));
+
 /** What `renderTsExpr` spells its domain types with, for a module that takes
  *  them from `home`. */
 export const domainTypesFrom = (home: DomainTypeHome): Pick<TsRenderContext, "typeName"> => ({
@@ -26,8 +29,12 @@ export const domainTypesFrom = (home: DomainTypeHome): Pick<TsRenderContext, "ty
 /** The same, taking them from the importing file's barrel. */
 export const MODULE_TYPES = domainTypesFrom(inBarrel);
 
-/** A reference to the namespace of a domain service of the hosted context. */
-const domainServiceRef = (service: string): string => ref(tsNamed(barrel("services"), service));
+/** The context a statement body of such a module renders under. */
+export const MODULE_BODY: TsRenderContext = {
+  thisName: "this",
+  ...MODULE_TYPES,
+  serviceName: domainServiceRef,
+};
 
 /** What `renderTsExpr` spells the names of other modules with, for a module
  *  whose imports are derived from use: a domain type, a domain service and a

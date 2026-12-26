@@ -1,8 +1,8 @@
-import type { BoundedContextIR, EventIR, TypeIR } from "../../../ir/types/loom-ir.js";
+import type { BoundedContextIR, EventIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { barrel } from "../layout.js";
-import { renderTsType } from "../render-expr.js";
+import { renderModuleType } from "../render-module-expr.js";
 
 // ---------------------------------------------------------------------------
 // `events.ts` — one interface per event (with a tagged `type` literal),
@@ -12,32 +12,12 @@ import { renderTsType } from "../render-expr.js";
 /** A context's (or the kernel's) event interfaces and the union `DomainEvent`
  *  of them.  The dispatcher boundary is the kernel's (`renderEventsKernel`). */
 export function renderEvents(ctx: BoundedContextIR, opts: { union?: boolean } = {}): string {
-  const voImports = new Set<string>();
-  const enumImports = new Set<string>();
-  let usesDecimal = false;
-  const visit = (t: TypeIR): void => {
-    if (t.kind === "valueobject") voImports.add(t.name);
-    if (t.kind === "enum") enumImports.add(t.name);
-    // The `money` primitive renders as decimal.js `Decimal` — needs an import.
-    if (t.kind === "primitive" && t.name === "money") usesDecimal = true;
-    if (t.kind === "array") visit(t.element);
-    if (t.kind === "optional") visit(t.inner);
-  };
-  for (const ev of ctx.events) for (const f of ev.fields) visit(f.type);
-  const voList = [...voImports];
-  const enumList = [...enumImports];
-
   return (
     lines(
       "// Auto-generated.",
-      usesDecimal ? 'import Decimal from "decimal.js";' : null,
+      tsImportSlot("decimal.js"),
       tsImportSlot(barrel("ids")),
-      voList.length > 0
-        ? `import type { ${voList.join(", ")} } from "${barrel("value-objects")}";`
-        : null,
-      enumList.length > 0
-        ? `import type { ${enumList.join(", ")} } from "${barrel("value-objects")}";`
-        : null,
+      tsImportSlot(barrel("value-objects")),
       ...ctx.events.flatMap(renderEvent),
       opts.union === false ? null : domainEventUnion(ctx.events),
     ) + "\n"
@@ -90,7 +70,7 @@ function renderEvent(ev: EventIR): string[] {
   return [
     `export interface ${ev.name} {`,
     `  readonly type: "${ev.name}";`,
-    ...ev.fields.map((f) => `  readonly ${f.name}: ${renderTsType(f.type)};`),
+    ...ev.fields.map((f) => `  readonly ${f.name}: ${renderModuleType(f.type)};`),
     "}",
     "",
   ];
