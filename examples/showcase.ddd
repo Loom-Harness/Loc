@@ -750,11 +750,15 @@ system DevPlatform {
                 DestroyForm { ProjectsApi.destroyProject },
                 WorkflowForm { ProjectsApi.startRegisterProject },
                 QueryView {
-                    of: ProjectsApi.listProjects(),
+                    of: ProjectsApi.getProjectById(id: id),
+                    single: true,
                     loading: Skeleton { count: 1 },
                     error: Alert { "err" },
                     empty: Empty { "none" },
-                    data: rows => For { each: rows, row => Text { row.name } }
+                    data: row => Stack {
+                        Action { row.archive },
+                        For { each: ["draft", "final"], stage => Badge { stage } }
+                    }
                 }
             }
         }
