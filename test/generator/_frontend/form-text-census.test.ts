@@ -98,7 +98,8 @@ function fixtureFor(c: Case): string {
         "    platform: node\n",
         `    platform: elixir\n    ui: WebApp { CoverApi: api }\n    design: ${c.pack}\n`,
       )
-      .replace(/ {2}deployable webApp \{[\s\S]*?\n {2}\}\n/, "");
+      .replace(/ {2}deployable webApp \{[\s\S]*?\n {2}\}\n/, "")
+      .replace(/ {2}test e2e [^\n]* against webApp \{[\s\S]*?\n {2}\}\n/, "");
   }
   return applyFrontend(FIXTURE, c.framework, c.pack || undefined);
 }

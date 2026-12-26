@@ -75,7 +75,8 @@ export function themedFixture(c: ThemeCase, theme: Partial<Record<ThemeToken, st
         "    platform: node\n",
         `    platform: elixir\n    ui: WebApp { CoverApi: api }\n    design: ${c.pack}\n`,
       )
-      .replace(/ {2}deployable webApp \{[\s\S]*?\n {2}\}\n/, "");
+      .replace(/ {2}deployable webApp \{[\s\S]*?\n {2}\}\n/, "")
+      .replace(/ {2}test e2e [^\n]* against webApp \{[\s\S]*?\n {2}\}\n/, "");
   } else {
     src = applyFrontend(FIXTURE, c.framework, c.pack || undefined);
   }
