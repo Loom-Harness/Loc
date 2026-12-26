@@ -18,9 +18,9 @@
 // An answer is judged for the caller it goes to, never for the principal a `with`
 // block runs as.  The rule is held in two places, and neither covers the other:
 // here a model is refused when a body answers a value its caller may not read
-// (`judgesOther` marks such a block); `answerMayCarry`
-// (`kit/node/platform/obs/als.ts`) decides at run time, by who is asking, whether
-// the `params` of a refused rule carry one.
+// (`judgesOther` marks such a block); at run time a refused rule answers no
+// `params` from such a block (`withoutParams`), and elsewhere `answerMayCarry`
+// (`kit/node/platform/obs/als.ts`) decides by who is asking whether they carry one.
 //
 // Nothing is stored on the IR (Derive, don't stamp): a label is computed where
 // it is asked for.

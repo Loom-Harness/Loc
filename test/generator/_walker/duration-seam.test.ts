@@ -81,17 +81,19 @@ async function emit(platform: string, framework = platform): Promise<string> {
 const JS_MS_FORM = `((7) * ${DURATION_UNIT_MS.days})`;
 
 describe("the JS frontends keep the millisecond-number form byte-for-byte", () => {
-  // Structural half: the fallback is reached because NEITHER seam is
-  // implemented, so no JS output can have changed shape.
+  // Structural half: the three frozen ones implement neither temporal seam, so
+  // their output cannot have changed shape.  React spells a duration the same
+  // way and implements `exprTemporalBinary` alone: its datetime is ISO text,
+  // which `+` would concatenate.
   for (const [name, target] of [
     ["react", tsxTarget],
     ["vue", vueTarget],
     ["svelte", svelteTarget],
     ["angular", angularTarget],
   ] as const) {
-    it(`${name} implements neither temporal seam, so it takes the walker fallback`, () => {
+    it(`${name} takes the walker fallback for a duration`, () => {
       expect(target.exprDuration).toBeUndefined();
-      expect(target.exprTemporalBinary).toBeUndefined();
+      expect(target.exprTemporalBinary === undefined).toBe(name !== "react");
       // The money seam (M-T1.21) is the third of the same family, and the JS
       // frontends DO implement it (#3263): a decimal.js `Decimal`'s `===`
       // compares references and its `<` orders `valueOf()` strings, so money

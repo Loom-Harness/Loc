@@ -7,7 +7,7 @@ import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { rowSetLambdaParam } from "../../../ir/util/collection-op-site.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { detectDataAccess, noteAccessErrorType } from "../data-access.js";
+import { type DataAccess, detectDataAccess, noteAccessErrorType } from "../data-access.js";
 import { giveUp, giveUpNotice } from "../give-up.js";
 import { skipsEntityHistoryRead } from "../history-read.js";
 import { localizedAriaLabelAttr, localizedNamedValue, localizedText } from "../i18n-emit.js";
@@ -806,6 +806,9 @@ export function emitQueryView(
           ? new Map([...(ctx.listRowAggregates ?? []), [data.param, listAgg]])
           : ctx.listRowAggregates,
         pagedEnvelopeBindings: childPagedEnvelopeBindings,
+        projectionRows: readsProjectionRows(ofArg, listDetected, ctx)
+          ? new Set([...(ctx.projectionRows ?? []), data.param])
+          : shadow(ctx.projectionRows, data.param),
         // A non-`single` `data:` param IS a collection, however the target
         // spells the access — but it carries no array `TypeIR` (lowering leaves
         // UI-primitive lambda params at the `string` placeholder), so a
@@ -859,6 +862,21 @@ export function emitQueryView(
     testidAttr: testidAttr(call, ctx),
     styleAttr: styleAttr(call, ctx),
   });
+}
+
+/** The read answers rows of a projection, by its own name or over a route. */
+function readsProjectionRows(
+  ofArg: ExprIR,
+  detected: DataAccess | null | undefined,
+  ctx: WalkContext,
+): boolean {
+  if (detected?.kind === "projection")
+    return ctx.listShapedProjections?.has(detected.aggregateName) === true;
+  if (ofArg.kind !== "call" || ofArg.callKind !== "page-api-op") return false;
+  let row = ofArg.pageApiOp.responseType;
+  if (row?.kind === "genericInstance") row = row.arg;
+  else if (row?.kind === "array") row = row.element;
+  return row?.kind === "entity" && row.declKind === "projection";
 }
 
 export function emitUserComponent(

@@ -367,8 +367,9 @@ export function walkerModelOfContract(
     createInvariants: (_home, aggregate) =>
       w.operations.find((o) => o.aggregate === aggregate.name && o.kind === "create")?.invariants ??
       [],
-    isErrorRecord: (home, name) =>
-      w.records.some((r) => r.name === name && r.kind === "error" && r.context === home.name),
+    isErrorRecord: (_home, name) =>
+      // A root-level `error` is one record, carried under one context only.
+      !aggregates.has(name) && w.records.some((r) => r.name === name && r.kind === "error"),
     modelTextOwner: (typeName, home) => {
       if (home) {
         const d = declares(home.name, typeName);
