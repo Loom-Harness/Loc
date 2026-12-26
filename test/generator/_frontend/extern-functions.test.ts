@@ -257,6 +257,6 @@ describe("buildExternFunctionShim", () => {
   it("names the signature module after the function, matching the emitted file path", () => {
     const shim = buildExternFunctionShim(fn({ name: "score" }));
     expect(shim).toContain('from "./score.signature"');
-    expect(shim).toContain("Loom owns this + './score.signature'");
+    expect(shim).toContain("The generator owns this + './score.signature'");
   });
 });

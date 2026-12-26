@@ -69,10 +69,10 @@ describe("KeyValueRow primitive", () => {
     expect(tsx).toMatch(/<KeyValueRow [^>]*\bdata-testid="row-status"/);
   });
 
-  it("loom:unrendered missing value emits a visible placeholder, no crash", async () => {
+  it("unrendered: missing value emits a visible placeholder, no crash", async () => {
     const tsx = await emit(`KeyValueRow { "Status" }`);
     expect(tsx).toMatch(
-      /<KeyValueRow label=\{t\("[^"]*", "Status"\)\}>\{\/\* loom:unrendered \[loom\.page-primitive-arg-missing\] missing value \*\/\}<\/KeyValueRow>/,
+      /<KeyValueRow label=\{t\("[^"]*", "Status"\)\}>\{\/\* codegen:unrendered \[page-primitive-arg-missing\] missing value \*\/\}<\/KeyValueRow>/,
     );
   });
 
@@ -90,7 +90,7 @@ describe("KeyValueRow primitive", () => {
 
 // A computed VALUE in the child slot (`a + b`, `string(n)`, `-n`, `(a + b)`)
 // renders as an interpolated expression, exactly as `Text` / `Stat` render the
-// same source; it used to degrade to a `loom:unrendered` comment, leaving the
+// same source; it used to degrade to a `codegen:unrendered` comment, leaving the
 // row without children (TS2741 at build).  String tier by necessity: the
 // absence of the give-up sentinel is not observable once the page compiles.
 describe("KeyValueRow value slot — computed expressions", () => {
@@ -115,7 +115,7 @@ describe("KeyValueRow value slot — computed expressions", () => {
       }
     `);
     const tsx = files.get("web/src/pages/p.tsx")!;
-    expect(tsx).not.toContain("loom:unrendered");
+    expect(tsx).not.toContain("codegen:unrendered");
     expect(tsx).toContain("{String(clicks)}</KeyValueRow>");
     expect(tsx).toContain("{(a + b)}</KeyValueRow>");
     expect(tsx).toContain("{(-a)}</KeyValueRow>");

@@ -45,7 +45,7 @@ system Helpdesk {
         create(t: SlaTick) by t.sweep {
           let due = Ticket.all(OverdueTickets(t.at))
           for ticket in due {
-            send FlagBreachedTicket { id: ticket.id }
+            send FlagBreached { id: ticket.id }
           }
         }
       }

@@ -305,8 +305,8 @@ with a **uuid** tenancy claim, `00000000-0000-4000-8000-00000000de40`
 matches no registry row. A matching first-boot registry
 row ships through the ordinary seed path: enrichment appends a `raw` seed row
 (`id` = that uuid, a synthetic value for every other required scalar
-column) in its own dataset, `loomDemoTenant`, and the generated dev compose
-sets `SEED_DATA: "loomDemoTenant"` on the backend hosting the registry. Like
+column) in its own dataset, `demoTenant`, and the generated dev compose
+sets `SEED_DATA: "demoTenant"` on the backend hosting the registry. Like
 every non-`default` dataset it runs only when `SEED_DATA` names it, so a
 production boot never inserts a demo tenant. A registry whose required columns
 have no obvious synthetic value (a value object, an `X id` reference, a list),

@@ -124,16 +124,16 @@ describe("e2e payload — an unknown key in an OPERATION body", () => {
   it("refuses the misspelled parameter (probe 4)", async () => {
     expect(
       await codesFor(
-        `let w = SalesApi.createWidget(${FULL})  SalesApi.applyDiscountWidget(id: w.id, amt: money("1.00"))`,
+        `let w = SalesApi.createWidget(${FULL})  SalesApi.applyDiscount(id: w.id, amt: money("1.00"))`,
       ),
     ).toEqual(["loom.e2e-call-argument"]);
   });
 
   it("names the operation and its real parameter list", async () => {
     const [msg] = await messagesFor(
-      `let w = SalesApi.createWidget(${FULL})  SalesApi.applyDiscountWidget(id: w.id, amt: money("1.00"))`,
+      `let w = SalesApi.createWidget(${FULL})  SalesApi.applyDiscount(id: w.id, amt: money("1.00"))`,
     );
-    expect(msg).toContain("SalesApi.applyDiscountWidget(…)");
+    expect(msg).toContain("SalesApi.applyDiscount(…)");
     expect(msg).toContain("'amt'");
     expect(msg).toContain("It takes: id, amount");
   });
@@ -141,7 +141,7 @@ describe("e2e payload — an unknown key in an OPERATION body", () => {
   it("NON-VACUITY: the declared parameter is clean", async () => {
     expect(
       await codesFor(
-        `let w = SalesApi.createWidget(${FULL})  SalesApi.applyDiscountWidget(id: w.id, amount: money("1.00"))`,
+        `let w = SalesApi.createWidget(${FULL})  SalesApi.applyDiscount(id: w.id, amount: money("1.00"))`,
       ),
     ).toEqual([]);
   });
@@ -457,7 +457,7 @@ describe("e2e payload — the gate defers where it has no ground truth", () => {
   it("says nothing about a value whose type it does not know", async () => {
     expect(
       await codesFor(
-        `let w = SalesApi.createWidget(${FULL})  let g = SalesApi.getWidgetById(id: w.id)  SalesApi.applyDiscountWidget(id: w.id, amount: g.price)`,
+        `let w = SalesApi.createWidget(${FULL})  let g = SalesApi.getWidgetById(id: w.id)  SalesApi.applyDiscount(id: w.id, amount: g.price)`,
       ),
     ).toEqual([]);
   });
@@ -576,13 +576,13 @@ const MADE = `let w = SalesApi.createWidget(${FULL})`;
 describe("e2e payload — a missing required operation parameter", () => {
   it("refuses an empty body and no body, which would 422 before the rule under test", async () => {
     expect(
-      await codesFor(`${MADE}  expect(SalesApi.applyDiscountWidget(id: w.id)).toThrow(422)`),
+      await codesFor(`${MADE}  expect(SalesApi.applyDiscount(id: w.id)).toThrow(422)`),
     ).toEqual(["loom.e2e-call-argument"]);
-    expect(await codesFor(`${MADE}  SalesApi.applyDiscountWidget(id: w.id)`)).toEqual([
+    expect(await codesFor(`${MADE}  SalesApi.applyDiscount(id: w.id)`)).toEqual([
       "loom.e2e-call-argument",
     ]);
-    const [msg] = await messagesFor(`${MADE}  SalesApi.applyDiscountWidget(id: w.id)`);
-    expect(msg).toContain("'SalesApi.applyDiscountWidget(…)' leaves out 'amount'");
+    const [msg] = await messagesFor(`${MADE}  SalesApi.applyDiscount(id: w.id)`);
+    expect(msg).toContain("'SalesApi.applyDiscount(…)' leaves out 'amount'");
   });
 
   it("refuses a create with no body at all", async () => {
@@ -621,7 +621,7 @@ describe("e2e calls — an argument the request never carries", () => {
             aggregate Bin has crud { n: int  operation bump() { n := n + 1 } }
           } }
           api A has routes(of: D)
-          ui W has scaffold(subdomains: [D], api: [A]) { }
+          ui W has pages(of: [A]), home { }
           storage pg { type: postgres }
           resource st { for: C, kind: state, use: pg }
           deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }

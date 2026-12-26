@@ -28,7 +28,7 @@ system MembershipForm {
     }
   }
   api PeopleApi has routes(of: Core)
-  ui Admin has scaffold(subdomains: [Core], api: [PeopleApi]) {
+  ui Admin has pages(of: [PeopleApi]), home {
   }
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }

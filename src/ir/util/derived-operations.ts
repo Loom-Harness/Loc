@@ -5,7 +5,15 @@
 // (`ir/plan/routed-api-operations.ts`).  `test/system/derived-surface-census.test.ts`
 // holds the import list.
 
-import type { AggregateIR, BoundedContextIR, RepositoryIR, SystemIR } from "../types/loom-ir.js";
+import { upperFirst } from "../../util/naming.js";
+import { camelId } from "../../util/openapi-ids.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  PayloadIR,
+  RepositoryIR,
+  SystemIR,
+} from "../types/loom-ir.js";
 import {
   type ApiOperationIR,
   type ApiStatusContext,
@@ -13,6 +21,7 @@ import {
   operationCallName,
   routeSlot,
 } from "./api-surface.js";
+import { operationNameOf } from "./declared-request.js";
 import {
   commandOperation,
   createOperation,
@@ -32,14 +41,23 @@ export function deriveAggregateOperations(
   agg: AggregateIR,
   repo: RepositoryIR | undefined,
   statuses?: ApiStatusContext,
+  /** The context's records: an operation and its permission query go by the
+   *  name its declared record states. */
+  payloads: readonly PayloadIR[] = [],
 ): ApiOperationIR[] {
+  const named = (op: ApiOperationIR | undefined): ApiOperationIR | undefined => {
+    const name = op?.operation?.name;
+    if (!op || !name || operationNameOf(payloads, agg, name) !== upperFirst(name)) return op;
+    const tokens = op.kind === "gateProbe" ? ["can", name] : [name];
+    return { ...op, id: camelId(tokens), idTokens: tokens };
+  };
   return [
     createOperation(agg, statuses),
     getByIdOperation(agg, repo, statuses),
     destroyOperation(agg, repo, statuses),
     ...(agg.operations ?? []).flatMap((op) => [
-      commandOperation(agg, repo, op, statuses),
-      gateProbeOperation(agg, repo, op, statuses),
+      named(commandOperation(agg, repo, op, statuses)),
+      named(gateProbeOperation(agg, repo, op, statuses)),
     ]),
     // Registered last: the root path cannot be shadowed by `/{id}`.
     listOperation(agg, repo, statuses),
@@ -80,7 +98,7 @@ export function deriveContextOperations(ctx: BoundedContextIR): ApiOperationIR[]
     // deriving routes for it would type calls nothing serves.
     if (agg.isAbstract) continue;
     const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
-    out.push(...deriveAggregateOperations(agg, repo, statuses));
+    out.push(...deriveAggregateOperations(agg, repo, statuses, ctx.payloads));
   }
   return out;
 }

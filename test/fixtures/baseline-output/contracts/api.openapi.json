@@ -700,7 +700,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddLineOrderRequest"
+                "$ref": "#/components/schemas/AddLineRequest"
               }
             }
           },
@@ -1497,7 +1497,7 @@
   },
   "components": {
     "schemas": {
-      "AddLineOrderRequest": {
+      "AddLineRequest": {
         "type": "object",
         "properties": {
           "productId": {

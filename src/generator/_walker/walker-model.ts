@@ -40,6 +40,7 @@ import {
   type ScopeValueObject,
   type TypeScope,
 } from "../../ir/util/reachable-types.js";
+import { upperFirst } from "../../util/naming.js";
 import { type FormSpecEnv, formSpecEnvOf } from "../_frontend/form-spec.js";
 import { containedPart, recordDerivedFields, recordFields } from "./record-fields.js";
 
@@ -95,6 +96,10 @@ export interface WalkerParam {
 
 export interface WalkerOperation {
   readonly name: string;
+  /** What the client's hook and request type are named after: `<Op><Agg>`,
+   *  or the operation alone (`AddLine`) where the frontend follows the routed
+   *  name. */
+  readonly baseName: string;
   readonly visibility: string;
   /** The route segment it is posted to (`/<tag>/{id}/<segment>`). */
   readonly segment: string;
@@ -271,6 +276,7 @@ export function walkerModelOfContract(
   contract: FrontendContract,
   contextNames: readonly string[],
   reach: WalkerReach = "aggregates",
+  naming: OperationNaming = "qualified",
 ): WalkerModel {
   const w = contract.wire;
   const served = new Set(contextNames);
@@ -283,7 +289,7 @@ export function walkerModelOfContract(
   for (const a of servedAggregates) {
     const home = homeByName.get(a.context);
     if (!home) continue;
-    aggregates.set(a.name, { agg: contractAggregateOf(contract, a), home });
+    aggregates.set(a.name, { agg: contractAggregateOf(contract, a, naming), home });
   }
   const workflows = new Map<string, { wf: WalkerWorkflow; home: WalkerHome }>();
   for (const wf of w.workflows) {
@@ -396,10 +402,34 @@ function asField(f: ContractField): FieldIR {
 export const optionalSegment = (resultSegment: string | undefined) =>
   resultSegment !== undefined ? { resultSegment } : {};
 
+/** `routed`: a client name follows the route's, short where the route's is.
+ *  `qualified`: always `<Op><Agg>`, which the frozen frontends are locked to. */
+export type OperationNaming = "routed" | "qualified";
+
+export function operationClientBase(
+  o: { readonly id: string; readonly opName?: string },
+  aggName: string,
+  naming: OperationNaming,
+): string {
+  const op = upperFirst(o.opName ?? "");
+  return naming === "routed" && o.id === o.opName ? op : `${op}${aggName}`;
+}
+
+/** The aggregate half of the `{{opPascal}}{{aggregateName}}` pair a pack
+ *  template names an operation's form with: empty where the operation's base
+ *  name is the operation alone. */
+export function operationNameSuffix(op: WalkerOperation, aggName: string): string {
+  return op.baseName === upperFirst(op.name) ? "" : aggName;
+}
+
 /** The walker's view of an aggregate the contract carries: the record is its
  *  declared response, each part's its own, and its operations the ones an
  *  api serves. */
-function contractAggregateOf(contract: FrontendContract, a: ContractAggregate): WalkerAggregate {
+function contractAggregateOf(
+  contract: FrontendContract,
+  a: ContractAggregate,
+  naming: OperationNaming,
+): WalkerAggregate {
   const w = contract.wire;
   const partNames = new Set(a.parts ?? []);
   const ops = w.operations.filter((o) => o.aggregate === a.name);
@@ -426,6 +456,7 @@ function contractAggregateOf(contract: FrontendContract, a: ContractAggregate): 
         const defaults = new Map((o.paramDefaults ?? []).map((d) => [d.name, d.value]));
         return {
           name: o.opName as string,
+          baseName: operationClientBase(o, a.name, naming),
           visibility: "public",
           segment: o.path.slice(o.path.lastIndexOf("/") + 1),
           ifMatch: o.ifMatch === true,

@@ -46,7 +46,7 @@ system MultiBackendStore {
 
   test e2e "an order with value objects and a part reads back as written" against d {
     let o = OrdersApi.createOrder(code: "A-1", total: { amount: 40, currency: "EUR" }, lead: { days: 3 })
-    OrdersApi.addLineOrder(id: o.id, sku: "S-1", qty: 2)
+    OrdersApi.addLine(id: o.id, sku: "S-1", qty: 2)
     expect(OrdersApi.getOrderById(id: o.id).total.amount).toBe(40)
     expect(OrdersApi.getOrderById(id: o.id).lead.days).toBe(3)
     expect(OrdersApi.getOrderById(id: o.id).lines.count).toBe(1)

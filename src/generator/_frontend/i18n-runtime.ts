@@ -275,7 +275,7 @@ export function renderI18nModule(
         `  { tag: ${JSON.stringify(e.tag)}, name: ${JSON.stringify(e.name)}, dir: ${JSON.stringify(e.dir)} },`,
     )
     .join("\n");
-  return `// Generated translation runtime (Loom i18n).
+  return `// Generated translation runtime (i18n).
 // Locale negotiation + reactive-state store + source-language lookup with a
 // per-key fallback + ICU message formatting via \`intl-messageformat\`.
 // A \`locales/<tag>.json\` file beside the .ddd is imported and registered in

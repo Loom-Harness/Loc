@@ -24,7 +24,7 @@ interface Opts {
   billing?: boolean;
 }
 
-const HEADER = "has scaffold(subdomains: [Sales], api: [SalesApi])";
+const HEADER = "has pages(of: [SalesApi]), home";
 
 const system = (o: Opts = {}): string =>
   bindUiApis(`
@@ -102,8 +102,8 @@ describe("the scaffolded frame", () => {
         area Orders { page New { route: "/orders/new" body: Text { "x" } } }
         page Ask { route: "/ask/:topic" body: Text { "x" } }`,
     });
-    const nav = frame.slice(frame.indexOf("nav:"));
-    const testids = [...nav.matchAll(/testid: "([^"]+)"/g)].map((m) => m[1]);
+    const nav = frame.slice(frame.indexOf("nav:"), frame.indexOf('testid: "nav-sidebar"') + 25);
+    const testids = [...nav.matchAll(/testid: "(nav-[^"]+)"/g)].map((m) => m[1]);
     expect(testids.sort()).toEqual(
       [
         "nav-sidebar",
@@ -176,7 +176,7 @@ describe("the scaffolded frame", () => {
     const printed = (await printedUi(src)).replace(` ${HEADER}`, "");
     const at = src.indexOf("  ui Web");
     const unfolded = `${src.slice(0, at)}${printed}\n${src.slice(src.indexOf("  deployable fe"))}`;
-    expect(unfolded).not.toContain("has scaffold(");
+    expect(unfolded).not.toContain("has pages(");
     const before = webOf(await generateSystemFiles(src));
     const after = new Map(webOf(await generateSystemFiles(unfolded)));
     expect(before.length).toBeGreaterThan(0);
@@ -186,7 +186,7 @@ describe("the scaffolded frame", () => {
   it("ejects the same regions with unfold as the expansion writes", async () => {
     const r = await unfoldMacro(
       system({ auth: true, tenancy: MEMBERSHIP, tenant: "tenant: user.tenantId" }),
-      "scaffold",
+      "pages",
       "Web",
     );
     if (!("edits" in r)) throw new Error(JSON.stringify(r));
@@ -195,7 +195,7 @@ describe("the scaffolded frame", () => {
       "OrgSwitch { mine: SalesApi.myMemberships, others: SalesApi.searchOrgs }",
     );
     expect(text).toContain("component SessionMenu()");
-    // The per-aggregate pages stay behind their own macro; the menu lists them.
+    // The menu lists the pages, `home`'s among them.
     expect(text).toContain("Orders.List()");
     expect(text).toContain("WorkflowsIndex()");
   });
@@ -225,17 +225,19 @@ describe("the scaffolded frame", () => {
     expect(await frameOf({ body })).not.toContain("/card");
   });
 
-  it("writes one frame that links both when two calls scaffold one ui", async () => {
-    const frame = await frameOf({
-      header:
-        "has scaffold(aggregates: [Order], api: [SalesApi]), scaffold(workflows: [placeOrder], api: [SalesApi])",
-    });
+  it("writes one frame that links what every macro of the header wrote", async () => {
+    const frame = await frameOf({ header: "has home, pages(of: [SalesApi])" });
     expect(frame.match(/frame:/g)).toHaveLength(1);
     expect(frame).toContain("nav-orders");
     expect(frame).toContain("nav-workflow-place_order");
   });
 
   it("writes nothing for a frozen ui", async () => {
-    expect(await frameOf({ design: "mantine" })).toBe("");
+    expect(
+      await frameOf({
+        design: "mantine",
+        header: "has scaffold(subdomains: [Sales], api: [SalesApi])",
+      }),
+    ).toBe("");
   });
 });

@@ -24,7 +24,7 @@ system S {
     }
   } }
   api QApi has routes(of: D)
-  ui W has scaffold(subdomains: [D], api: [QApi]) { }
+  ui W has pages(of: [QApi]), home { }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
 

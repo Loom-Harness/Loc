@@ -5,10 +5,12 @@ import type {
   ExprIR,
   InvariantIR,
   OperationIR,
+  PayloadIR,
   TypeIR,
   ValueObjectIR,
 } from "../../ir/types/loom-ir.js";
 import { emitsRestCreate } from "../../ir/util/canonical-lifecycle.js";
+import { operationNameOf } from "../../ir/util/declared-request.js";
 import {
   type ClassifyContext,
   classifyForWire,
@@ -334,7 +336,10 @@ function voRequestFields(
  *  and got a validator against it anyway.  Both halves are `emitsRestCreate`
  *  now, and the params follow the same event-sourced create-action override
  *  the record uses, so the rules can only name fields the record declares. */
-function requestParamSets(agg: AggregateIR): {
+function requestParamSets(
+  agg: AggregateIR,
+  payloads: readonly PayloadIR[],
+): {
   name: string;
   params: { name: string; type: TypeIR; default?: ExprIR }[];
   patch?: boolean;
@@ -362,7 +367,7 @@ function requestParamSets(agg: AggregateIR): {
   for (const op of agg.operations) {
     if (op.visibility !== "public" || op.params.length === 0) continue;
     sets.push({
-      name: `${upperFirst(op.name)}${agg.name}Request`,
+      name: `${operationNameOf(payloads, agg, op.name)}Request`,
       params: op.params.map((p) => ({ name: p.name, type: p.type })),
       patch: isMergePatchUpdate(op),
     });
@@ -387,9 +392,10 @@ export function renderRequestValidators(
   agg: AggregateIR,
   vos: readonly ValueObjectIR[],
   ns: string,
+  payloads: readonly PayloadIR[],
 ): string | null {
   return renderRequestValidatorFile(
-    requestParamSets(agg),
+    requestParamSets(agg, payloads),
     vos,
     ns,
     `${ns}.${ROLE_ROOT.Application}.${plural(agg.name)}.Requests`,
@@ -818,6 +824,7 @@ export function hasAnyWireValidator(
    *  VO-only aggregate must count as "has a wire validator" too.  Defaults to
    *  none for callers that predate the VO path (behaviour-preserving). */
   vos: readonly ValueObjectIR[] = [],
+  payloads: readonly PayloadIR[] = [],
 ): boolean {
   // Cheap re-render under a sentinel namespace — `nonEmpty` is a
   // pure function of the IR, so the work is bounded by the actual
@@ -828,7 +835,7 @@ export function hasAnyWireValidator(
     if (op.visibility !== "public") continue;
     if (renderOperationValidator(agg, op, fakeNs).nonEmpty) return true;
   }
-  return renderRequestValidators(agg, vos, fakeNs) != null;
+  return renderRequestValidators(agg, vos, fakeNs, payloads) != null;
 }
 
 /** Renders the generic Mediator pipeline behavior class.  One copy

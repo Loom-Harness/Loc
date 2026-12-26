@@ -83,6 +83,7 @@ import {
   walk,
 } from "../walker-core.js";
 import type { WalkerAggregate, WalkerHome } from "../walker-model.js";
+import { operationNameSuffix } from "../walker-model.js";
 import { emitActionThen } from "./controls.js";
 import { selectPlaceholderAttr } from "./inputs.js";
 
@@ -460,18 +461,13 @@ function emitFormOfOperationByName(
     );
   }
   const opLabel = opModelText(ctx, home, agg.name, op.name);
-  addImport(
-    ctx,
-    `../api/${lowerFirst(agg.name)}`,
-    `${upperFirst(op.name)}${agg.name}Request`,
-    `use${upperFirst(op.name)}${agg.name}`,
-  );
+  addImport(ctx, `../api/${lowerFirst(agg.name)}`, `${op.baseName}Request`, `use${op.baseName}`);
   ctx.collectedTestids.add(testidNamespace);
   ctx.collectedTestids.add(`${testidNamespace}-form`);
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
   // The request schema carries every param, a masked merge-patch key the form
   // leaves out included, so its money fields decide the generics.
-  const opFormStateType = formStateTypeFor(`${upperFirst(op.name)}${agg.name}`, op.params, home);
+  const opFormStateType = formStateTypeFor(op.baseName, op.params, home);
   if (opFormStateType) addTypeImport(ctx, `../api/${lowerFirst(agg.name)}`, opFormStateType);
   const gate = autoGate ? opGateFor(ctx, agg, op) : undefined;
   if (gate) addImport(ctx, `../api/${lowerFirst(agg.name)}`, gate.hook);
@@ -506,7 +502,7 @@ function emitFormOfOperationByName(
   return renderBareOperationFormTrigger(
     ctx,
     opLabel?.markup ?? humanize(op.name),
-    agg.name,
+    operationNameSuffix(op, agg.name),
     op.name,
     gate,
   );
@@ -1175,12 +1171,7 @@ function emitFormOfOperation(
     wordChoices(op.invariants),
   );
   const opLabel = opModelText(ctx, home, agg.name, op.name);
-  addImport(
-    ctx,
-    `../api/${lowerFirst(agg.name)}`,
-    `${upperFirst(op.name)}${agg.name}Request`,
-    `use${upperFirst(op.name)}${agg.name}`,
-  );
+  addImport(ctx, `../api/${lowerFirst(agg.name)}`, `${op.baseName}Request`, `use${op.baseName}`);
   // The threaded record prop is typed as the aggregate's response type
   // (`<Agg>Response`).  When the instance is a function-top param (a component
   // prop) the shell's props-interface channel already imports it — importing it
@@ -1194,7 +1185,7 @@ function emitFormOfOperation(
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
   // The request schema carries every param, a masked merge-patch key the form
   // leaves out included, so its money fields decide the generics.
-  const opFormStateType = formStateTypeFor(`${upperFirst(op.name)}${agg.name}`, op.params, home);
+  const opFormStateType = formStateTypeFor(op.baseName, op.params, home);
   if (opFormStateType) addTypeImport(ctx, `../api/${lowerFirst(agg.name)}`, opFormStateType);
   const gate = autoGate ? opGateFor(ctx, agg, op) : undefined;
   if (gate) addImport(ctx, `../api/${lowerFirst(agg.name)}`, gate.hook);
@@ -1245,7 +1236,7 @@ function emitFormOfOperation(
   return renderBareOperationFormTrigger(
     ctx,
     opLabel?.markup ?? humanize(op.name),
-    agg.name,
+    operationNameSuffix(op, agg.name),
     op.name,
     gate,
   );
@@ -1489,7 +1480,8 @@ export function emitModal(
   const modal = renderPrimitive(ctx, "primitive-modal", {
     label,
     emphasisPrimary: triggerPrimary,
-    aggregateName: opState?.kind === "operation" ? opState.agg.name : "",
+    aggregateName:
+      opState?.kind === "operation" ? operationNameSuffix(opState.op, opState.agg.name) : "",
     opPascal: upperFirst(opName),
     opCamel: escapeTsIdent(lowerFirst(opName)),
     testidAttr: testidAttr(triggerArg, ctx),

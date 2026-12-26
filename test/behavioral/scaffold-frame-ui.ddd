@@ -47,7 +47,7 @@ system ScaffoldFrameUi {
   api PeopleApi has routes(of: Core)
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
-  ui Web has scaffold(subdomains: [Core], api: [PeopleApi]) {
+  ui Web has pages(of: [PeopleApi]), home {
     page Board {
       route: "/board"
       title: "Notes board"

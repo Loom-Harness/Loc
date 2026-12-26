@@ -159,8 +159,9 @@ the shared units `host/`, `platform/` and `kernel/`.  For a deployable hosting
 └── catalog-api/product.routes.ts
 ```
 
-A context's derived routes live in the first served api that exposes it; a
-deployable that serves no api puts them in `api/`.  The layout is decided in
+A context's per-aggregate route files live in the first served api that exposes
+it; a deployable that serves no api puts them in `api/`.  The routes themselves
+are mounted from each api's `routes.ts`.  The layout is decided in
 one module, `src/generator/typescript/layout.ts`.
 
 - `save(aggregate)` — upsert root, diff-sync each contained collection

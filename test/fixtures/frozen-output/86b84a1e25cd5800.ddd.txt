@@ -285,7 +285,7 @@ system DevPlatform {
               create(name: string, visibility: Visibility) requires currentUser.permissions.contains(permissions.manageProjects) {
                   precondition nameIsRequired: name.length > 0
                   let proj: Project id = send CreateProject { name: name, visibility: visibility, active: true, sequence: 0, budget: 0.0, createdAt: now() }
-                  send AddPipelineProject { id: proj, label: "default" }
+                  send AddPipeline { id: proj, label: "default" }
               }
             }
 
@@ -294,7 +294,7 @@ system DevPlatform {
             workflow resolveProject {
               create(name: string) {
                   if let p = Project.findBy(name: name) {
-                      send AddPipelineProject { id: p.id, label: "resolved" }
+                      send AddPipeline { id: p.id, label: "resolved" }
                   } else {
                       notFound
                   }
@@ -306,7 +306,7 @@ system DevPlatform {
               create(needle: string) {
                   let matched = Project.all(ByActiveName(needle), page: { offset: 0, limit: 100 })
                   for p in matched {
-                      send AddPipelineProject { id: p.id, label: "scan" }
+                      send AddPipeline { id: p.id, label: "scan" }
                   }
                   let adhoc = Project.all(ActiveNamed(needle), sort: [sequence desc], page: { offset: 0, limit: 100 })
               }
@@ -344,7 +344,7 @@ system DevPlatform {
             workflow touchActive {
               create(needle: string) {
                   if let p = Project.find(ActiveNamed(needle)) {
-                      send AddPipelineProject { id: p.id, label: "found" }
+                      send AddPipeline { id: p.id, label: "found" }
                   } else {
                       notFound "no active project"
                   }
@@ -740,7 +740,7 @@ system DevPlatform {
     }
 
     // ----- UI 3: scaffold-only (sugar binding target, no api params) -----
-    ui Admin has scaffold(subdomains: [Accounts], api: [AccountsApi]) {
+    ui Admin has pages(of: [AccountsApi]), home {
     }
 
     // ----- DataSources: per-(context, kind) bindings to physical storages -----
