@@ -345,14 +345,28 @@
       "seq": 19,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 20,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent"
+      }
+    },
+    {
+      "seq": 21,
       "method": "POST",
       "path": "/api/orders/{id}/relay",
       "status": 422,
@@ -373,33 +387,12 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 22,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 22,
-      "method": "POST",
-      "path": "/api/orders/{id}/relay",
-      "status": 422,
-      "body": {
-        "code": "Shop.Order.rule.cheap",
-        "detail": "Cheap",
-        "errors": [
-          {
-            "code": "Shop.Order.rule.cheap",
-            "message": "Cheap",
-            "pointer": ""
-          }
-        ],
-        "instance": "/api/orders/{id}/relay",
-        "status": 422,
-        "title": "Unprocessable Entity",
-        "type": "about:blank"
       }
     },
     {
@@ -446,6 +439,27 @@
     },
     {
       "seq": 25,
+      "method": "POST",
+      "path": "/api/orders/{id}/relay",
+      "status": 422,
+      "body": {
+        "code": "Shop.Order.rule.cheap",
+        "detail": "Cheap",
+        "errors": [
+          {
+            "code": "Shop.Order.rule.cheap",
+            "message": "Cheap",
+            "pointer": ""
+          }
+        ],
+        "instance": "/api/orders/{id}/relay",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 403,
@@ -459,7 +473,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 27,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -470,7 +484,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 28,
       "method": "GET",
       "path": "/api/orders",
       "status": 403,
@@ -484,7 +498,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 29,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -518,7 +532,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 30,
       "method": "POST",
       "path": "/api/orders",
       "status": 403,
@@ -532,7 +546,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 31,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -541,7 +555,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 32,
       "method": "POST",
       "path": "/api/orders/{id}/close-here",
       "status": 403,
@@ -555,7 +569,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 33,
       "method": "POST",
       "path": "/api/orders/{id}/close-here",
       "status": 422,
@@ -584,7 +598,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 34,
       "method": "POST",
       "path": "/api/orders/{id}/close-as",
       "status": 403,
@@ -598,7 +612,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 35,
       "method": "POST",
       "path": "/api/orders/{id}/close-as",
       "status": 422,
@@ -619,7 +633,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 36,
       "method": "POST",
       "path": "/api/orders/{id}/cap-as",
       "status": 403,
@@ -633,7 +647,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 37,
       "method": "POST",
       "path": "/api/orders/{id}/cap-as",
       "status": 422,
@@ -654,7 +668,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 38,
       "method": "POST",
       "path": "/api/orders/{id}/few-as",
       "status": 403,
@@ -668,7 +682,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 39,
       "method": "POST",
       "path": "/api/orders/{id}/few-as",
       "status": 422,
@@ -689,7 +703,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 40,
       "method": "POST",
       "path": "/api/orders/{id}/close-around",
       "status": 403,
@@ -703,7 +717,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 41,
       "method": "POST",
       "path": "/api/orders/{id}/close-around",
       "status": 422,
@@ -732,7 +746,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 42,
       "method": "POST",
       "path": "/api/orders/{id}/close",
       "status": 403,
@@ -746,7 +760,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 43,
       "method": "POST",
       "path": "/api/orders/{id}/close",
       "status": 422,
