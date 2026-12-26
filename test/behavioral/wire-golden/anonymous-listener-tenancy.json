@@ -14,7 +14,7 @@
     {
       "seq": 1,
       "method": "GET",
-      "path": "/api/entries",
+      "path": "/api/entries?dir=asc&sort=who",
       "status": 200,
       "body": {
         "items": [
@@ -57,7 +57,7 @@
     {
       "seq": 3,
       "method": "GET",
-      "path": "/api/bookings",
+      "path": "/api/bookings?dir=asc&sort=who",
       "status": 200,
       "body": {
         "items": [],

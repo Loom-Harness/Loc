@@ -61,13 +61,13 @@ system AnonymousListenerTenancy {
   test e2e "a public booking reaches its tenant through both listeners" against d {
     DeskApi.createRequest(org: "acme", who: "ann")
     as { id: "ann", tenantId: "acme", role: "clerk" }
-    expect(DeskApi.listEntries().total).toBe(1)
+    expect(DeskApi.listEntries(sortKey: "who", sortDir: "asc").total).toBe(1)
     as { id: "alice", tenantId: "acme", role: "clerk" }
     let mine = DeskApi.listBookings(sortKey: "who", sortDir: "asc")
     expect(mine.items.where(b => b.who == "queued ann").count).toBe(1)
     expect(mine.items.where(b => b.who == "inline ann").count).toBe(1)
     as { id: "bob", tenantId: "globex", role: "clerk" }
-    expect(DeskApi.listBookings().total).toBe(0)
+    expect(DeskApi.listBookings(sortKey: "who", sortDir: "asc").total).toBe(0)
   }
 }
 
