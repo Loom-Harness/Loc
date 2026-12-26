@@ -5,6 +5,7 @@
 system FoldRow {
   roles { agent clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain People {
     context Staff has handlers {
       enum Tier { Gold Silver }

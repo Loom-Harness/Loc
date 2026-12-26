@@ -17,6 +17,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const MASKED = `system S {
   roles { hr }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C has handlers {

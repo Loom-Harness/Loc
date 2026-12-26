@@ -96,7 +96,7 @@ import {
   TEST_RESET_TOKEN_ENV,
 } from "../../util/test-reset.js";
 import { UUID_WIRE_PATTERN } from "../../util/uuid-wire.js";
-import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV, devClaimFields } from "../_auth/dev-claims.js";
+import { requiredAuth } from "../_auth/required-auth.js";
 import { DEBIAN_CERTS_BLOCK, NODE_CERTS_BLOCK, NPM_INSTALL_BLOCK } from "../_docker/node-stage.js";
 import { embedSpaInto } from "../_frontend/embedded-spa.js";
 import { hasDomainFloorMessages } from "../_i18n/domain-floor.js";
@@ -119,7 +119,7 @@ import { generateReactForContexts } from "../react/index.js";
 import { generateSvelteForContexts } from "../svelte/index.js";
 import { generateVueForContexts } from "../vue/index.js";
 import { emitPythonApiClients } from "./api-client.js";
-import { actorIdAttr, emitPyAuthFiles, renderPyStubUserKwargs } from "./auth-emit.js";
+import { actorIdAttr, emitPyAuthFiles } from "./auth-emit.js";
 import {
   abstractBasesOf,
   buildPyBaseReaderFile,
@@ -182,7 +182,7 @@ import { componentRef } from "./openapi-responses-py.js";
 import { PYTHON_PINS } from "./pins.js";
 import { buildPyProjectionsFile } from "./projections-builder.js";
 import { PyOutputMap } from "./py-output.js";
-import { PY, pyIdType } from "./py-symbols.js";
+import { pyIdType } from "./py-symbols.js";
 import { buildPyQueryProjectionsFile } from "./query-projections-builder.js";
 import { buildPyReadScopeFile, PY_INSTALL_READ_SCOPE } from "./read-scope-builder.js";
 import { buildPyRealtimeFile } from "./realtime-builder.js";
@@ -660,10 +660,9 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   // resolves to `current_user.<attr>`.  Only meaningful under auth; principal
   // stamps without auth are gated upstream (loom.stamp-principal-without-auth).
   const principalIdAttr = authRequired && args.sys.user ? actorIdAttr(args.sys.user) : undefined;
-  // An `auth { oidc }` block drives the generated OIDC verifier + handshake;
-  // absent it, the dev stub keeps a fresh stack callable out of the box.
-  const oidc = authRequired ? args.sys.auth : undefined;
-  if (authRequired && args.sys.user)
+  // The `auth { … }` block drives the generated verifier + handshake.
+  const oidc = authRequired ? requiredAuth(args.sys) : undefined;
+  if (oidc && args.sys.user)
     emitPyAuthFiles(
       args.sys.user,
       out,
@@ -721,7 +720,6 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       hasSeeds,
       hasEmbeddedSpa,
       startsRelay,
-      !!oidc,
       explicitRouteApis,
       hasTimers,
       hasChannels,
@@ -1562,7 +1560,6 @@ const M = {
   User: pyRef(authModule("user"), "User"),
   assert_user_verifier_registered: pyRef(authModule("verifier"), "assert_user_verifier_registered"),
   register_user_verifier: pyRef(authModule("verifier"), "register_user_verifier"),
-  MalformedDevClaimsError: pyRef(authModule("verifier"), "MalformedDevClaimsError"),
   register_oidc_verifier: pyRef(authModule("oidc"), "register_oidc_verifier"),
   auth_oidc_router: pyRef(authModule("oidc"), "router", "auth_oidc_router"),
   close_channel_transports: pyRef(PYM.channels, "close_channel_transports"),
@@ -1591,7 +1588,6 @@ function renderMain(
   hasSeeds = false,
   hasEmbeddedSpa = false,
   startsRelay = false,
-  oidc = false,
   explicitRouteApis: string[] = [],
   hasTimers = false,
   hasChannels = false,
@@ -1619,34 +1615,6 @@ function renderMain(
   const staticSubpathGuard = staticSubpathGuardLines(staticSubpaths);
   const hasStaticSubpathGuard = staticSubpathGuard.length > 0;
   const authRequired = authUser != null;
-  // Dev-stub verifier (Hono index.ts parity): accepts every request as
-  // a built-in admin user with EMPTY permissions so the generated
-  // stack boots out of the box, while permission-guarded surfaces
-  // still deny.  REPLACE in production via register_user_verifier.
-  const stubKwargs = authUser ? renderPyStubUserKwargs(authUser) : "";
-  // Dev-claims override (x-dev-claims): keyed by the DECLARED field name
-  // (e.g. `tenantId`), written onto the User's snake_case attribute
-  // (`tenant_id`) — the header contract is the declared name, matching the
-  // node/java (camelCase) and dotnet/elixir (explicit-map) stubs.  Carryable
-  // shapes come from the shared classifier, not a local filter; skipped
-  // entirely when the user declares no carryable field.
-  const pyClaimFields = devClaimFields(authUser?.fields);
-  const pyDevClaims = authRequired && !oidc && pyClaimFields.length > 0;
-  const pyDecodeDevClaims = [
-    `def _decode_dev_claims(injected: str) -> dict[str, ${PY.Any}]:`,
-    '    """Decode the header as a base64 JSON OBJECT, or raise',
-    "    MalformedDevClaimsError (the auth middleware answers it 400).",
-    '    """',
-    "    try:",
-    `        claims = ${PY.json}.loads(${M.base64}.b64decode(injected))`,
-    "    except ValueError as err:",
-    `        raise ${M.MalformedDevClaimsError}() from err`,
-    "    if not isinstance(claims, dict):",
-    `        raise ${M.MalformedDevClaimsError}()`,
-    "    return claims",
-    "",
-    "",
-  ];
   return lines(
     `"""FastAPI application entrypoint.`,
     "",
@@ -1689,7 +1657,7 @@ function renderMain(
           "",
         ]
       : []),
-    ...(oidc
+    ...(authRequired
       ? [
           "# OIDC verifier — validates the IdP's tokens against its",
           "# JWKS and maps the configured claims onto User.  Auto-registered here.",
@@ -1698,82 +1666,7 @@ function renderMain(
           "",
           "",
         ]
-      : authRequired
-        ? [
-            `# Dev-stub verifier — with ${DEV_AUTH_ENV}=1, accepts every request as a`,
-            "# built-in admin user (EMPTY permissions, so permission-guarded surfaces",
-            "# still deny); without it, refuses every request (401).  A development",
-            "# login, never a production one.",
-            `_DEV_AUTH = os.environ.get("${DEV_AUTH_ENV}") == "1"`,
-            "",
-            "",
-            ...(pyDevClaims
-              ? [
-                  "# Dev-only: override string claims (e.g. tenantId) by sending a",
-                  `# base64-encoded JSON object in \`${RUNTIME_HEADERS.devClaims}\` — the same`,
-                  "# injection the Hono dev stub honours (dotnet/java/elixir parity).",
-                  "# REPLACE for production by calling register_user_verifier(...) with a",
-                  "# JWT-decoding implementation, ideally from a non-regenerated module.",
-                  ...pyDecodeDevClaims,
-                  `async def _dev_stub_verifier(request: ${M.Request}) -> ${M.User} | None:`,
-                  "    if not _DEV_AUTH:",
-                  "        return None",
-                  `    user = ${M.User}(${stubKwargs})`,
-                  `    injected = request.headers.get("${RUNTIME_HEADERS.devClaims}")`,
-                  "    if not injected:",
-                  "        return user",
-                  "    claims = _decode_dev_claims(injected)",
-                  `    overrides: dict[str, ${PY.Any}] = {}`,
-                  // Header key = declared field name; attr = its snake_case form.
-                  // A list claim is element-checked too: a mixed array would
-                  // otherwise land non-str items in a `list[str]` field.
-                  // A JSON null is the claim ABSENT (src/util/dev-claims.ts):
-                  // an optional claim becomes None, a required one leaves the
-                  // header describing no principal (→ 401, as OIDC answers a
-                  // token that lacks it).
-                  ...pyClaimFields.flatMap(({ field: f, kind, optional }) => [
-                    `    if "${f.name}" in claims and claims["${f.name}"] is None:`,
-                    optional
-                      ? `        overrides["${snake(f.name)}"] = None`
-                      : "        return None",
-                    ...(kind === "stringList"
-                      ? [
-                          `    elif isinstance((claim := claims.get("${f.name}")), list) and all(`,
-                          "        isinstance(item, str) for item in claim",
-                          "    ):",
-                          `        overrides["${snake(f.name)}"] = list(claim)`,
-                        ]
-                      : [
-                          `    elif isinstance((claim := claims.get("${f.name}")), str):`,
-                          `        overrides["${snake(f.name)}"] = claim`,
-                        ]),
-                  ]),
-                  `    return ${M.replace}(user, **overrides) if overrides else user`,
-                ]
-              : [
-                  "# REPLACE for production by calling register_user_verifier(...) with a",
-                  "# JWT-decoding implementation, ideally from a non-regenerated module.",
-                  ...pyDecodeDevClaims,
-                  `async def _dev_stub_verifier(request: ${M.Request}) -> ${M.User} | None:`,
-                  "    if not _DEV_AUTH:",
-                  "        return None",
-                  "    # No declared claim is carryable, but a malformed header still refuses.",
-                  `    injected = request.headers.get("${RUNTIME_HEADERS.devClaims}")`,
-                  "    if injected:",
-                  "        _decode_dev_claims(injected)",
-                  `    return ${M.User}(${stubKwargs})`,
-                ]),
-            "",
-            "",
-            `${M.register_user_verifier}(_dev_stub_verifier)`,
-            "if _DEV_AUTH:",
-            '    log("warn", "auth_dev_stub_registered")',
-            "else:",
-            `    log("error", "auth_dev_stub_disabled", reason=${JSON.stringify(DEV_AUTH_DISABLED_LOG)})`,
-            "",
-            "",
-          ]
-        : []),
+      : []),
     '_PORT = int(os.environ.get("PORT", "8000"))',
     "",
     "",
@@ -1888,7 +1781,7 @@ function renderMain(
     // router's prefix): the frontend guard probes `${API_BASE_URL}/auth/me`
     // and the handshake redirect lands at `/api/auth/callback`.
     authRequired ? `app.include_router(${M.auth_router})` : null,
-    oidc ? `app.include_router(${M.auth_oidc_router})` : null,
+    authRequired ? `app.include_router(${M.auth_oidc_router})` : null,
     "",
     "",
     `@app.get("/health")`,

@@ -13,6 +13,7 @@ const STORE = "d/platform/rate-limit.store.ts";
 const source = (o: { limit?: string; platform?: string; two?: boolean } = {}) => `
 system S {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     ${o.two ? "context Other has handlers { aggregate Thing has crud { label: string } }" : ""}
     context C {

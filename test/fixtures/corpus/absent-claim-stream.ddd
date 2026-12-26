@@ -5,6 +5,7 @@
 // The deployable platform is substituted per leg.
 system AbsentClaimStream {
   user { id: string  tenantId: string  desk: string? }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Shop {
     tenancy using Org

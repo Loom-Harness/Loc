@@ -105,7 +105,7 @@ describe("oidcSetup — the realm and personas a boot hands the identity provide
     ).toBeNull();
   });
 
-  it("boots the OIDC verifier only on deployables that name an issuer, and only with a setup", async () => {
+  it("hands the boot its personas, and none for a system that signs nobody in", async () => {
     const { setup } = await exampleSetup();
     const backends = [
       {
@@ -119,15 +119,13 @@ describe("oidcSetup — the realm and personas a boot hands the identity provide
       slug === "api" ? { OIDC_ISSUER: ISSUER } : {};
     const place = () => ({ dataDir: ":memory:", island: null });
     const withIdp = bootPlan(backends, plan, [], place, env, [], setup).plan;
-    expect(withIdp.backends[0]?.verifier).toBe("configured");
     expect(withIdp.oidc?.personas.map((p) => p.username)).toEqual([
       "demo",
       "demo-admin",
       "demo-other",
     ]);
-    const stub = bootPlan(backends, plan, [], place, env, [], null).plan;
-    expect(stub.backends[0]?.verifier).toBeUndefined();
-    expect(stub.oidc).toBeUndefined();
+    const anonymous = bootPlan(backends, plan, [], place, env, [], null).plan;
+    expect(anonymous.oidc).toBeUndefined();
   });
 });
 

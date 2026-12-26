@@ -15,6 +15,7 @@ const HR = "currentUser.role == hr";
 const model = (context: string, members = "") => `system S {
   roles { hr staff }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core { context Work has handlers {
     aggregate Emp has crud {
       name: string
@@ -298,6 +299,7 @@ describe("a masked column of a projection's row", () => {
   const refusals = async (handler: string) => {
     const source = `system S {
       roles { hr staff }  user { id: guid  role: string }
+      auth { provider: keycloak  enforcement: opt }
       subdomain Core { context Work has handlers { ${context} ${handler} } }
       api WorkApi has routes(of: Core)
       storage pg { type: postgres }  resource state { for: Work, kind: state, use: pg }

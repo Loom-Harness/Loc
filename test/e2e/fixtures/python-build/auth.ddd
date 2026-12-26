@@ -11,6 +11,7 @@ system AuthSys {
     permissions: string[]
     customerId: string
   }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Sales {
     permissions { ordersCancel }

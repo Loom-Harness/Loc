@@ -1,0 +1,45 @@
+// A REQUIRED id-typed user claim: `customerId: Customer id` in the system's
+// `user { … }` block.  `auth-id-claim.ddd` covers the optional spelling.
+//
+// The emitted id is a nominal type on three of the five backends, so a value
+// for it goes through the type's construction syntax: node's branded
+// `CustomerId`, .NET's `readonly record struct CustomerId(Guid)`, Java's id
+// record.  A raw scalar does not compile on the first two and is a null id on
+// the third, so the compile tier is this fixture's oracle: the token verifier
+// and the system principal each build one.
+//
+// The optional claim beside it (`referrerId`) may be null.
+system RequiredIdShop {
+  user {
+    id: string
+    role: string
+    permissions: string[]
+    // The claim under test: an aggregate id, NOT optional.
+    customerId: Customer id
+    referrerId: Customer id?
+  }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Sales {
+    context Shopping has handlers {
+      aggregate Customer is optimisticallyConcurrent, has crud {
+        name: string
+        active: bool
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource shopState { for: Shopping, kind: state, use: primary }
+  api ShopApi has routes(of: Sales)
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shopping]
+    serves: ShopApi
+    dataSources: [shopState]
+    port: 4000
+    auth: required
+  }
+}
+
+language Domain {
+  term Customer { plural: Customers }
+}

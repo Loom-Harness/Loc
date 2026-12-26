@@ -1602,7 +1602,7 @@ TestBlock:
 // validation against the declared fields — the user block may live in another
 // file); the value is an `Expression` so the printer and lowering reuse the
 // literal vocabulary, and the AST validator narrows it to a string literal or a
-// list of string literals.  Absent, the test runs as the dev-stub principal.
+// list of string literals.  Absent, the test runs as the default principal.
 TestPrincipal:
     'as' '{'
         (claims+=TestPrincipalClaim (','? claims+=TestPrincipalClaim)* ','?)?

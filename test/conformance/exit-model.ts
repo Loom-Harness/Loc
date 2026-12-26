@@ -3,10 +3,8 @@
 // fixture does not carry.
 //
 //   - `auth { oidc … }`: the harness contract's credentials are a mock OIDC
-//     issuer only.  The fixture authenticates through the
-//     dev-stub, and a server generated without an `oidc` block has no issuer
-//     setting to point at the gate's issuer.  `enforcement: opt` keeps every
-//     read the fixture serves open, as it is without an `auth` block.
+//     issuer only.  `enforcement: opt` keeps every read the fixture serves
+//     open.
 //   - `Note.secret … mask unless`: a masked field, so a dropped mask can be
 //     planted and caught.
 //   - `Ticket` with a read gate and a gated `destroy`: a delete passes the
@@ -20,6 +18,7 @@
 // Each addition is appended to the fixture's text, never edited into it, so
 // the committed fixture stays the one the corpus legs run.
 
+import { AUTH_BLOCK } from "../../scripts/codemod-auth-block.mjs";
 import { withPlurals } from "../_helpers/plurals.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
@@ -66,16 +65,15 @@ const NOTE_ROUTE = `    route GET "/notes/titled/{t}" -> Billing.NotesTitled
 /** The exit fixture's node source with the gate's additions. */
 export function exitGateSource(): string {
   const base = corpusSourceFor("tenancy-gated", "node");
-  const user = "  user { id: guid  tenantId: string  role: string }\n";
   const api = "  api BillingApi has routes(of: Core) {\n";
   const billing = "    context Billing has handlers, multitenancy {\n";
-  if (!base.includes(user) || !base.includes(billing) || !base.includes(api)) {
+  if (!base.includes(AUTH_BLOCK) || !base.includes(billing) || !base.includes(api)) {
     throw new Error("tenancy-gated changed shape: update test/conformance/exit-model.ts");
   }
   return withPlurals(
     base
       .replace("roles { agent }", "roles { agent clerk }")
-      .replace(user, user + AUTH)
+      .replace(AUTH_BLOCK, AUTH.trim())
       .replace(billing, billing + BILLING_ADDITIONS)
       .replace(api, api + NOTE_ROUTE),
   );

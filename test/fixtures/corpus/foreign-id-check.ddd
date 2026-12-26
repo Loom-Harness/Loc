@@ -19,6 +19,7 @@
 system ForeignIdCheck {
   roles { manager }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Sales {
     tenancy using Org

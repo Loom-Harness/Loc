@@ -35,6 +35,7 @@ const system = (platform: string) => `
   system DocPolicy {
     roles { admin }
     user { id: guid  role: string  tenantId: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain S {
       tenancy using Org
       context C has handlers {

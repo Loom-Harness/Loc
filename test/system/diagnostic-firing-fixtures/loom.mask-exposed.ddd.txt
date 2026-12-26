@@ -1,6 +1,7 @@
 // One masked write accepted where it is made.
 system S {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate P has crud {
       cost: int mask unless currentUser.role == "a"

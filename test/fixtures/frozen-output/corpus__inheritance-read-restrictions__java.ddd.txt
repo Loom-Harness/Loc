@@ -37,6 +37,7 @@
 // leg the day it starts passing, so the fix deletes its own entry.
 system InheritanceReadRestrictions {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Fleet {
     tenancy using Organization

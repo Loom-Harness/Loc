@@ -37,7 +37,7 @@ is its short entry page. The UI's design background is in
 | 14 | [APIs, storage, resources & channels](14-apis-storage-resources-channels.md) | `api`, `storage`, `resource`, `channel`, `channelSource`. |
 | 15 | [UI: pages & structure](15-ui-pages-structure.md) | `ui`, `page`, `component`, `area`, `state`, `derived`, `action`, `frame`, `scaffold`. |
 | 16 | [UI: the walker primitive library](16-ui-walker-primitives.md) | Layout/display/input/action/formatter primitives, `Form`, `match`, `For`, `QueryView`. |
-| 17 | [Authentication & authorization](17-auth.md) | `user`, `auth` (OIDC providers, PKCE, refresh rotation), `permissions … implies …`, `policy { allow / deny … }` and named policy functions, `requires` in all five positions, `mask unless`, `currentUser`, `sensitive` fields, tenancy stances, the dev-stub verifier. |
+| 17 | [Authentication & authorization](17-auth.md) | `user`, `auth` (OIDC providers, PKCE, refresh rotation), `permissions … implies …`, `policy { allow / deny … }` and named policy functions, `requires` in all five positions, `mask unless`, `currentUser`, `sensitive` fields, tenancy stances, OIDC or no auth. |
 | 18 | [Testing](18-testing.md) | `test`, `test e2e`, matchers, automatic api/ui dispatch. |
 | 19 | [Requirements & traceability](19-requirements-traceability.md) | `requirement`, `solution`, `testCase`, `verifies`/`covers`, `ddd verify`. |
 | 20 | [Observability & provenance](20-observability-provenance.md) | The catalog envelope, `provenanced`, `ddd snapshot`. |

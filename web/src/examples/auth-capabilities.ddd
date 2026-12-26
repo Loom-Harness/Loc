@@ -33,6 +33,7 @@ system Helpdesk {
     permissions: string[]
     tenantId: string
   }
+  auth { provider: keycloak  enforcement: opt }
 
   // `tenantScoped` — a user-declared capability: the multi-tenant read filter,
   // applied per aggregate via `is tenantScoped` (the typed replacement for the

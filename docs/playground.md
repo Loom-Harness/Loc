@@ -181,8 +181,6 @@ the browser's answers, each announced at warn level in the runtime log:
 
 | Option | Preview behaviour | Why |
 |---|---|---|
-| `verifier: "configured"` — `auth { oidc }` | the generated OIDC verifier, against the infra worker's identity provider (below) | the preview checks real tokens: signature, issuer, audience, expiry |
-| `verifier: "dev-stub"` — every other system, or the Auth tab's *Dev stub* switch | the dev stub and its `x-dev-claims` header | an `auth: required` system without `auth { oidc }` has no other verifier |
 | `channelTransport` — channels | every `channelSource` binding rides the infra worker's emulated broker (below) through a stateless facade per deployable | no real redis / rabbitmq / kafka in a browser |
 | `infra: "in-process"` — `cron:` timers | an in-process loop at each cron boundary (`timer_cron_in_process`) instead of pg-boss | pg-boss opens its own Postgres connection, which PGlite cannot give it; no durability, retry or cross-replica single-fire |
 | `infra: "in-process"` — `every:` timers | unchanged: each poll claims its period in `__timer`, so two deployables sharing a storage fire once per period | the claim is one autocommitted statement, which PGlite's single connection runs between the tick's writes |
@@ -299,7 +297,7 @@ cleared, and is dropped on a re-boot.
 
 ### The identity provider
 
-A system with `auth { oidc }` boots its generated OIDC verifier against an
+A system with an `auth` block boots its generated OIDC verifier against an
 identity provider in the infra worker (the emulation core's
 `createOidcProvider`, wrapped by `src/runtime/infra/oidc.ts`). It serves
 discovery, the JWKS and a token endpoint under the issuer each backend's compose
@@ -311,9 +309,8 @@ mappers mint. See [`auth.md`](auth.md#playground-the-in-browser-identity-provide
 for what a token carries.
 
 The **Auth** tab picks a persona, edits its claims and mints a token; the API
-console and the preview send it as `Authorization: Bearer …`. Its *Verifier*
-switch boots the dev stub instead (on the next boot), for the
-`x-dev-claims` workflow. The signing key lives as long as the infra
+console and the preview send it as `Authorization: Bearer …`. The Tests
+tab's API suite mints its own tokens from the same provider. The signing key lives as long as the infra
 worker, so a token survives a re-boot.
 
 The Infrastructure panel's **OIDC** tab lists the realm and its personas, and
@@ -497,7 +494,7 @@ a spurious read-only banner.
 
 ## Runtime & evolution surfaces
 
-The dock's **Runtime** tab has four sub-views once the backend is booted: **API** (the spec-driven endpoint console), **Database** (the SQL console + Reset), **Tables** (read-only — `information_schema.tables` across every generated schema, click a table for its first 50 rows; a *Users* strip beside it names the identities requests carry: the generated dev stub's built-in identity and the Auth tab's override, or — under the OIDC verifier — that the Auth tab's minted token is the identity) and **Requests** (every OpenAPI operation with the number of requests it served, matched from the runtime log's `request_end` lines by `web/src/backend/route-match.ts`; unmatched paths collect in a *404s* list). Every raw runtime error — a boot failure, a 4xx/5xx body, a dispatch that produced no response — carries one line of interpretation and a *See Output → Runtime logs* link above the raw text. **Runtime logs** also shows what a deployable logs outside any request — its channel consumers, the outbox relay, its timers — batched every 100 ms and tagged with the deployable (`setBackgroundFlush` in `web/src/runtime/console-tee.ts`).
+The dock's **Runtime** tab has four sub-views once the backend is booted: **API** (the spec-driven endpoint console), **Database** (the SQL console + Reset), **Tables** (read-only — `information_schema.tables` across every generated schema, click a table for its first 50 rows; a *Users* strip beside it names the persona requests are signed in as, with its claims) and **Requests** (every OpenAPI operation with the number of requests it served, matched from the runtime log's `request_end` lines by `web/src/backend/route-match.ts`; unmatched paths collect in a *404s* list). Every raw runtime error — a boot failure, a 4xx/5xx body, a dispatch that produced no response — carries one line of interpretation and a *See Output → Runtime logs* link above the raw text. **Runtime logs** also shows what a deployable logs outside any request — its channel consumers, the outbox relay, its timers — batched every 100 ms and tagged with the deployable (`setBackgroundFlush` in `web/src/runtime/console-tee.ts`).
 
 The **Migrations** tab compares the live source with a baseline (*Last save* by default, or any commit pinned from History) and draws the schema as a table diagram tinted by the pending migration — added green, changed amber, removed red, untouched dimmed (`web/src/layout/migration-tint.ts` over the evolution worker's `tables` + per-step `table`) — beside the migration SQL. A destructive change renders as the gate `ddd migrate add` raises: the `--allow-destructive` flag and the data it would drop. The comparison runs when the tab opens; **Refresh** re-runs it.
 

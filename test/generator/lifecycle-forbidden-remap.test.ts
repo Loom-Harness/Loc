@@ -38,6 +38,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string, apiBody: string) => `
 system Gated {
   user { id: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     permissions { manage }
     context Sales has handlers {

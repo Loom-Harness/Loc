@@ -34,6 +34,7 @@ describe("java generator — lifecycle stamps (persist-time JPA auditing)", () =
     // null-safe so a non-request (seed / system) save stays unstamped.
     const claim = `system TS {
       user { id: guid  tenantId: string }
+      auth { provider: keycloak  enforcement: opt }
       subdomain D { context Ledger has handlers {
         stamp onCreate { tenantId := currentUser.tenantId }
         aggregate Account is optimisticallyConcurrent {

@@ -13,7 +13,6 @@ import {
   tableLabel,
   type UserTable,
 } from "./tables-query";
-import { usersState } from "./users";
 
 // The read-only Tables sub-view of the Runtime tab (M-T8.22 slice 3; the
 // model-driven family's "see your data" view — Encore, Prisma Studio).
@@ -185,47 +184,42 @@ function ErrorRow({
   );
 }
 
-// The identities requests carry — the generated dev stub's built-in one
-// and the Auth tab's override — beside the tables, so "why does this row
-// say created_by admin" answers itself.
+// Whom requests are signed in as, beside the tables, so "why does this row say
+// created_by …" answers itself.
 function UsersStrip({ ctx }: { ctx: LayoutCtx }): JSX.Element {
-  const state = usersState(ctx.generateSuccess?.files ?? [], ctx.authStub, ctx.oidc.active);
+  const { setup, token } = ctx.oidc;
   return (
     <Stack gap={4} mt="xs" data-testid="runtime-users">
       <Text size="xs" fw={700} tt="uppercase">
         {RUNTIME_USERS.heading}
       </Text>
-      {state.kind === "none" ? (
+      {!token ? (
         <Text size="xs" c="dimmed">
-          {RUNTIME_USERS.none}
-        </Text>
-      ) : state.kind === "oidc" ? (
-        <Text size="xs" c="dimmed">
-          {RUNTIME_USERS.oidc}
+          {setup ? RUNTIME_USERS.signedOut : RUNTIME_USERS.none}
         </Text>
       ) : (
-        state.identities.map((id) => (
-          <Box
-            key={id.kind}
-            p={6}
-            data-testid={`runtime-user-${id.kind}`}
-            style={{ border: "1px solid var(--mantine-color-default-border)", borderRadius: 4 }}
-          >
-            <Badge size="xs" variant="light" color={id.kind === "override" ? "green" : "gray"} mb={4}>
-              {id.kind === "override" ? RUNTIME_USERS.override : RUNTIME_USERS.builtIn}
-            </Badge>
-            <Stack gap={0}>
-              {Object.entries(id.claims).map(([k, v]) => (
-                <Text key={k} size="xs" ff="monospace" truncate title={`${k}: ${v}`}>
+        <Box
+          p={6}
+          data-testid="runtime-user"
+          style={{ border: "1px solid var(--mantine-color-default-border)", borderRadius: 4 }}
+        >
+          <Badge size="xs" variant="light" color="green" mb={4}>
+            {token.persona}
+          </Badge>
+          <Stack gap={0}>
+            {Object.entries(token.claims).map(([k, v]) => {
+              const text = typeof v === "string" ? v : JSON.stringify(v);
+              return (
+                <Text key={k} size="xs" ff="monospace" truncate title={`${k}: ${text}`}>
                   <Text span c="dimmed">
                     {k}:
                   </Text>{" "}
-                  {v}
+                  {text}
                 </Text>
-              ))}
-            </Stack>
-          </Box>
-        ))
+              );
+            })}
+          </Stack>
+        </Box>
       )}
     </Stack>
   );

@@ -640,7 +640,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 49,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -648,23 +648,6 @@
         "id": "<volatile:key>",
         "role": "agent",
         "tenantId": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 49,
-      "method": "POST",
-      "path": "/api/requests/{id}/submit",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Request {id} not found",
-        "instance": "/api/requests/{id}/submit",
-        "params": {
-          "type": "Desk.Request"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
       }
     },
     {
@@ -703,6 +686,23 @@
     },
     {
       "seq": 52,
+      "method": "POST",
+      "path": "/api/requests/{id}/submit",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Request {id} not found",
+        "instance": "/api/requests/{id}/submit",
+        "params": {
+          "type": "Desk.Request"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 53,
       "method": "POST",
       "path": "/api/budgets/{id}/update",
       "status": 403,

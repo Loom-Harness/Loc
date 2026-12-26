@@ -15,6 +15,7 @@ system SupportPermission {
     clerk grants [ordersRead]
   }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Shop {
     tenancy using Org { membership using Member(manage: membersManage) }

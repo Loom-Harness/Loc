@@ -24,6 +24,7 @@
 system InheritanceReadGates {
   roles { auditor agent }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Fleet {
     context Fleet has handlers {

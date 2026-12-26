@@ -1,6 +1,7 @@
 
 system BypassShop {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   capability owned {
     tenantId: string

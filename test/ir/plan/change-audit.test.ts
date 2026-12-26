@@ -19,6 +19,7 @@ const observer = (event: string, target: string) => `
 const source = (header: string, observers: string) => `
 system S {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     context Orders has handlers {
       aggregate Order ${header} {

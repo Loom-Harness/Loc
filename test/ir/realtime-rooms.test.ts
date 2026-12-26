@@ -112,6 +112,7 @@ function tenantSys(backendPlatform: string): string {
   return bindUiApis(`
 system TenantRt {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Organization
     context Fulfillment has handlers {
@@ -163,6 +164,7 @@ describe("realtime rooms parity (`loom.realtime-tenant-broadcast` retired)", () 
 const CLASSIFY_SYS = `
 system Classify {
   user { id: guid  orgId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Organization
     context Billing has handlers {

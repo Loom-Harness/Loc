@@ -296,6 +296,7 @@ ${body("B")}
     const shared = `
 system S {
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain O {
     tenancy using Org
     context Sales has handlers {
@@ -383,6 +384,7 @@ system S {
     const src = `
 system S {
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain O {
     tenancy using Org
     context Sales has handlers {

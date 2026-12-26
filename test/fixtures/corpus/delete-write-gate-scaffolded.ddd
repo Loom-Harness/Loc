@@ -9,6 +9,7 @@
 system DeleteWriteGateScaffolded {
   roles { agent auditor manager }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Sales {
     context Orders has handlers {

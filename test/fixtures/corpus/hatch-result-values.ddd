@@ -8,6 +8,7 @@
 system HatchResultValues {
   roles { hr staff }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Money {
     context Ledger has handlers {
       valueObject Fee { amount: money  since: datetime  basis: string secret }

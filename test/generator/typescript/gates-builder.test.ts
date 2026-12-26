@@ -11,6 +11,7 @@ const SOURCE = `
 system S {
   roles { agent manager }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     context Desk has handlers {
       aggregate Order {

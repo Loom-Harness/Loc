@@ -108,7 +108,7 @@ describe.skipIf(!ENABLED).each(MODELS)("conformance gate on the $name model (nod
   // A database per model: each server migrates its own schema.
   const database = DB.replace(/\/([^/?]*)(\?|$)/, `/$1_${model.name}$2`);
   const config = (): HarnessConfig => ({
-    harnessContract: 1,
+    harnessContract: 5,
     baseUrl: `http://127.0.0.1:${PORT}`,
     server: {
       command: "npx tsx host/index.ts",
@@ -118,6 +118,7 @@ describe.skipIf(!ENABLED).each(MODELS)("conformance gate on the $name model (nod
         DATABASE_URL: database,
         OIDC_ISSUER: "{issuer}",
         OIDC_CLIENT_ID: "{clientId}",
+        OIDC_AUDIENCE: "{audience}",
         SECURE_TRANSPORT: "false",
         // Lets the gate read the app's own document beside the reference.
         SCRAPE_TOKEN: "exit-proof",

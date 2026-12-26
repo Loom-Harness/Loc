@@ -22,9 +22,13 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "`routedPolymorphicRead(base, ctx)` draws its variants from `ctx.aggregates`, so every variant names an aggregate of that ctx; no .ddd input reaches the throw.",
   },
 
-  "src/generator/_auth/dev-stub-id.ts#devStubIdExpr": {
+  "src/generator/_auth/required-auth.ts#requiredAuth": {
+    guardedBy: ["loom.auth-block-required"],
+  },
+
+  "src/generator/_auth/zero-id.ts#zeroIdExpr": {
     invariant:
-      "Exhaustive `never` default over the closed dev-stub language union; tsc proves no other value. (src/generator/_auth/dev-stub-id.ts:88)",
+      "Exhaustive `never` default over the closed language union; tsc proves no other value.",
   },
 
   "src/generator/_channels/wire-codec.ts#decodeValue": {

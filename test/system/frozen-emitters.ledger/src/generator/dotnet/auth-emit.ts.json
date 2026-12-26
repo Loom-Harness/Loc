@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
-  "reviewUntil": "2027-01-23",
-  "hash": "5dac585f44cd1a480edf35d0b67e5bc86a237954a1b5f3a2b63688e088a281eb"
+  "why": "Every model names an audience, so the arm that skipped the aud check is gone; the output of a declared audience is unchanged",
+  "reviewUntil": "2027-01-25",
+  "hash": "705029d8ef324c7d39a42764b2c9a200bbdeaef8a760146e5bd33ffcc5fa025f"
 }

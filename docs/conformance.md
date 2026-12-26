@@ -54,11 +54,11 @@ ddd conform model.ddd --config harness.json --json conformance.json
 
 ```json
 {
-  "harnessContract": 1,
+  "harnessContract": 5,
   "baseUrl": "http://127.0.0.1:4000",
   "server": {
     "command": "./bin/server",
-    "env": { "PORT": "4000", "OIDC_ISSUER": "{issuer}", "OIDC_CLIENT_ID": "{clientId}" }
+    "env": { "PORT": "4000", "OIDC_ISSUER": "{issuer}", "OIDC_CLIENT_ID": "{clientId}", "OIDC_AUDIENCE": "{audience}" }
   }
 }
 ```

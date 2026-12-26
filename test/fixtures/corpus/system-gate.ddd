@@ -8,6 +8,7 @@
 // deployable platform is substituted per leg.
 system SystemGate {
   user { id: string  tenantId: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     tenancy using Org

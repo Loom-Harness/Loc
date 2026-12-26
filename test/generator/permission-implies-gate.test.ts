@@ -10,6 +10,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const system = (gatePerm: string) => `
 system P {
   user { id: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { read, edit implies read, approve implies edit }
     context C has handlers {

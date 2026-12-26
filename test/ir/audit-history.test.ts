@@ -33,6 +33,7 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = `system S {
   roles { hr }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     permissions { unmask }
     context C has handlers {
@@ -222,7 +223,7 @@ describe("entity history — a trail nobody may read", () => {
 
 describe("entity history — denyByDefault", () => {
   const withEnforcement = (src: string) =>
-    src.replace("  user {", "  auth { enforcement: denyByDefault }\n  user {");
+    src.replace("enforcement: opt", "enforcement: denyByDefault");
 
   const codesFor = async (src: string): Promise<string[]> => {
     const { model } = await parseString(src, { validate: false });

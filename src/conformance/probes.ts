@@ -100,7 +100,7 @@ export type Caller =
   /** A token for `principal` that the server must refuse. */
   | {
       readonly principal: string;
-      readonly token: "forged" | "expired" | "wrong-issuer" | "malformed";
+      readonly token: "forged" | "expired" | "wrong-issuer" | "wrong-audience" | "malformed";
     };
 
 /** One check on one answer.  Strings may hold `{{var}}` placeholders. */
@@ -1039,7 +1039,13 @@ class Generator {
     ];
     // The token variants on one entry per deployable: the verifier is shared.
     if (!this.probes.some((p) => p.rule.kind === "authn" && p.steps.length > 1)) {
-      for (const token of ["forged", "expired", "wrong-issuer", "malformed"] as const) {
+      for (const token of [
+        "forged",
+        "expired",
+        "wrong-issuer",
+        "wrong-audience",
+        "malformed",
+      ] as const) {
         steps.push({
           role: "attack",
           as: { principal: "p", token },

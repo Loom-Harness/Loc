@@ -90,7 +90,7 @@ export function system(p: Point): string {
     ...(files ? ["fs"] : []),
   ];
   return bindUiApis(`system M {
-  ${p.user ? "user { id: guid name: string permissions: string[] }" : ""}
+  ${p.user ? "user { id: guid name: string permissions: string[] }  auth { provider: keycloak  enforcement: opt }" : ""}
   subdomain D { ${p.user ? "permissions { manage }" : ""} context C has handlers {
     ${vocabulary(p.body, p.ui ?? false)}
     ${p.body}

@@ -17,6 +17,7 @@
 system RowRulesIgnoring {
   roles { buyer  admin  guest }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Shop {
     tenancy using Org

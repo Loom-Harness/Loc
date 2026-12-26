@@ -3,7 +3,7 @@
 // mutation.  The generated aggregate opens a controlled mutation
 // surface (field setters, raise_event, assert_invariants), the
 // handlers module carries the typed registry + boot verify (with a
-// no-op dev-stub so a fresh project boots), and the route runs
+// no-op implementation so a fresh project boots), and the route runs
 // load → check_<op> → handler → assert_invariants → save.
 system ExternSys {
   subdomain Sales {

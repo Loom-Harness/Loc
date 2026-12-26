@@ -1,6 +1,6 @@
 // A typed in-system call to an `auth: required` callee forwards the caller's
 // own credential: every backend captures the inbound bearer token (or the
-// `session` cookie, or the dev-stub claims header) in its request-scoped
+// `session` cookie) in its request-scoped
 // carrier and copies it onto the call.  A callee without `auth: required` gets
 // no credential, and the caller emits none of the carrier.  A call with no
 // request principal to forward is refused in phase ⑦.
@@ -25,6 +25,7 @@ const model = (opts: {
 }): string => `
 system S {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Net { context Orgs has handlers { aggregate Org has crud { name: string }  } }
   subdomain Shop { context Sales has handlers {
     aggregate Sale has crud { label: string }
@@ -95,11 +96,10 @@ describe("typed api call — the caller's credential is forwarded to an auth-req
     });
   }
 
-  it("all backends read the same headers: Authorization, else the session cookie, plus dev claims", async () => {
+  it("all backends read the same headers: Authorization, else the session cookie", async () => {
     for (const platform of PLATFORMS) {
       const files = await callerFiles(platform, true);
       expect(files, platform).toMatch(/"session"/);
-      expect(files, platform).toMatch(/x-dev-claims/);
       expect(files, platform).toMatch(/Bearer /);
     }
   });

@@ -43,6 +43,7 @@ the two:
 ```ddd
 system Shop {
   user { id: string  email: string }                       // the principal …
+  auth { provider: keycloak  enforcement: opt }
   subdomain S { context S has handlers {
     aggregate Widget is attributed has crud { code: string }
   } }

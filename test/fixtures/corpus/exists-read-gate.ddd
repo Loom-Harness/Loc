@@ -5,6 +5,7 @@
 system ExistsReadGate {
   roles { agent guest }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Halls has handlers {
       aggregate Booking has crud { room: string  holder: string }

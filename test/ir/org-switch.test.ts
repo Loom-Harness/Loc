@@ -23,6 +23,7 @@ const model = (opts: {
 }) =>
   bindUiApis(`system S {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin grants [membersManage] }
   subdomain Core {
     ${opts.tenancy ?? "tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }"}

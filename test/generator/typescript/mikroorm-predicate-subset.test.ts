@@ -44,7 +44,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 const system = (body: string, opts?: { auth?: boolean }) => `
   system S {
-    ${opts?.auth === false ? "" : "user { id: guid  tenantId: string }"}
+    ${opts?.auth === false ? "" : "user { id: guid  tenantId: string }  auth { provider: keycloak  enforcement: opt }"}
     subdomain D {
       context C has handlers {
         ${body}

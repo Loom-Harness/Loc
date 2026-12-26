@@ -2,7 +2,7 @@
 //
 // A domain unit test calls an operation that reads `currentUser` with no
 // request around it, and a context-integration test binds an ambient principal
-// for the repositories it drives.  Both run as ONE principal: the dev-stub
+// for the repositories it drives.  Both run as ONE principal: the default
 // identity, built from the system's `user { … }` block field by field, with a
 // test's `as { … }` claims replacing the fields they name.  Every claim the
 // block declares is present at its declared type, so an operation reading
@@ -22,6 +22,7 @@
 
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import type {
+  DeclaredSystemIR,
   EnumIR,
   FieldIR,
   SystemIR,
@@ -30,6 +31,7 @@ import type {
   TestStmtIR,
   TypeIR,
 } from "../types/loom-ir.js";
+import { deployableView } from "../util/tenancy-view.js";
 import { membershipRole } from "./membership-role.js";
 
 /** The fixed identity the default principal carries. */
@@ -48,7 +50,9 @@ export interface TestPrincipalShape {
 /** The shape of a system's test principal.  "All permissions" is the whole
  *  catalogue, every subdomain's `permissions { … }` block: holding every
  *  permission is holding the closure of every `implies`. */
-export function testPrincipalShape(sys: SystemIR | undefined): TestPrincipalShape {
+export function testPrincipalShape(
+  sys: Pick<SystemIR, "user" | "subdomains"> | undefined,
+): TestPrincipalShape {
   return {
     fields: sys?.user?.fields ?? [],
     permissions: [
@@ -73,7 +77,7 @@ export type PrincipalValue =
   | { kind: "enum"; name: string; member: string }
   /** A list claim; `element` is the declared element type. */
   | { kind: "list"; element: TypeIR; values: PrincipalValue[] }
-  /** An optional claim nothing sets, or a type with no dev-stub value. */
+  /** An optional claim nothing sets, or a type with no default. */
   | { kind: "absent" };
 
 export interface PrincipalClaim {
@@ -83,7 +87,7 @@ export interface PrincipalClaim {
 }
 
 /** The principal a test runs as: every `user { … }` field, in declared order,
- *  at its dev-stub value or the value `overrides` gives it. */
+ *  at its default value or the value `overrides` gives it. */
 export function testPrincipal(
   shape: TestPrincipalShape,
   overrides?: TestPrincipalIR,
@@ -258,6 +262,12 @@ export function e2ePrincipals(sys: SystemIR): Map<string, TestPrincipalIR> {
     }
   }
   return out;
+}
+
+/** `e2ePrincipals` of every tenancy the declared system has: each test's callers
+ *  as the deployable it runs against sees them. */
+export function declaredE2ePrincipals(sys: DeclaredSystemIR): Map<string, TestPrincipalIR> {
+  return new Map(sys.deployables.flatMap((d) => [...e2ePrincipals(deployableView(sys, d))]));
 }
 
 export { e2ePrincipalsOfTest };

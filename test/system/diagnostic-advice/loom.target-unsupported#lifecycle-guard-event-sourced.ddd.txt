@@ -1,6 +1,7 @@
 // advice: in a `commandHandler` whose header carries the `requires`
 system S {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin }
   subdomain D { context C has handlers {
     event Opened { acct: Account id, owner: string }

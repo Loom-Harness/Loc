@@ -350,6 +350,7 @@ describe("the emitters never see an instance-reading create guard", () => {
         `
 system P {
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context Orders {
       aggregate Order is optimisticallyConcurrent {

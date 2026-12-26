@@ -6,6 +6,7 @@
 system ResourceVerbs {
   roles { agent }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Desk has handlers {
       aggregate Note is optimisticallyConcurrent, has crud { text: string }

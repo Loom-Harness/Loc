@@ -11,6 +11,7 @@
 system MaskLookups {
   roles { agent staff }
   user { id: string  role: string  desk: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Office {
     context Rooms has handlers {

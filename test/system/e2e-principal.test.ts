@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 // ---------------------------------------------------------------------------
-// `test e2e … as { … }` (#3469): a block's principal travels as the dev-stub
-// `x-dev-claims` header of every request it sends, and an `as { … }` body
+// `test e2e … as { … }` : every request a block sends carries its
+// principal's token, and an `as { … }` body
 // line switches it for the requests after it — so a model-level test asserts
 // a `requires` 403 and a `mask unless` redaction under a second principal.
 // ---------------------------------------------------------------------------
@@ -12,6 +12,7 @@ const SRC = `
 system H {
   roles { agent admin }
   user { id: guid  role: string  roles: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context Desk has handlers {
       aggregate Ticket is optimisticallyConcurrent, has crud {
@@ -62,7 +63,7 @@ describe("e2e: per-block principal", () => {
     const f = await suite(SRC);
     expect(f).toContain("let principal: Record<string, unknown> | null = null;");
     expect(f).toContain(
-      "const claims = principal !== null ? JSON.stringify(principal) : process.env.E2E_DEV_CLAIMS;",
+      "const token = principal !== null ? principalToken(principal) : process.env.E2E_BEARER_TOKEN || devIdpBearer;",
     );
     const viewer = f.slice(f.indexOf("a viewer sees the note redacted"));
     expect(viewer).toContain(
@@ -90,16 +91,11 @@ describe("e2e: per-block principal", () => {
       ),
     );
     expect(f).not.toMatch(/\bprincipal(?:Token)?\s*[=(:]/);
-    expect(f).toContain("const claims = process.env.E2E_DEV_CLAIMS;");
+    expect(f).toContain("const token = process.env.E2E_BEARER_TOKEN || devIdpBearer;");
   });
 
-  it("under sign-in a block's principal is a minted token, never the dev-stub header", async () => {
-    const f = await suite(
-      SRC.replace(
-        "  deployable d",
-        '  auth { enforcement: opt  oidc { issuer: "https://idp.example.com/realms/x"  clientId: "web" } }\n  deployable d',
-      ),
-    );
+  it("a block's principal is a minted token", async () => {
+    const f = await suite(SRC);
     expect(f).toContain("function principalToken(");
     expect(f).toContain(
       "const token = principal !== null ? principalToken(principal) : process.env.E2E_BEARER_TOKEN",
@@ -107,6 +103,5 @@ describe("e2e: per-block principal", () => {
     // The bundled realm's users are tried; `E2E_PRINCIPAL_TOKENS` overrides them.
     expect(f).toContain("no dev-realm user carries those claims");
     expect(f).toContain("E2E_PRINCIPAL_TOKENS");
-    expect(f).not.toContain("JSON.stringify(principal) : process.env.E2E_DEV_CLAIMS");
   });
 });

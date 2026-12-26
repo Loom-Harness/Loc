@@ -5,6 +5,7 @@
 system QuerySend {
   roles { manager }
   user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     permissions { unmask }
     context Sales has handlers {

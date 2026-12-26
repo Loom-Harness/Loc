@@ -139,16 +139,21 @@ system Helpdesk {
     expect(aud[0]!.config["access.token.claim"]).toBe("true");
   });
 
-  it("emits no audience mapper when the auth block declares none", async () => {
+  it("mints the client's own id as the audience when the auth block names none", async () => {
     const files = await filesFor(system(KEYCLOAK));
     const realm = JSON.parse(files.get("keycloak/realm.json")!) as {
-      clients: { protocolMappers?: { protocolMapper: string; name: string }[] }[];
+      clients: {
+        clientId: string;
+        protocolMappers?: { protocolMapper: string; config: Record<string, string> }[];
+      }[];
     };
-    const mappers = realm.clients[0]!.protocolMappers ?? [];
-    expect(mappers.filter((m) => m.protocolMapper === "oidc-audience-mapper")).toEqual([]);
-    // The claim mappers ARE expected here — this fixture declares
-    // `user { id role }`, and `role` is a claim Keycloak mints only with one.
-    expect(mappers.map((m) => m.name)).toEqual(["claim-role"]);
+    const client = realm.clients[0]!;
+    const aud = (client.protocolMappers ?? []).filter(
+      (m) => m.protocolMapper === "oidc-audience-mapper",
+    );
+    expect(aud.map((m) => m.config["included.client.audience"])).toEqual([client.clientId]);
+    // What each token-verifying service then expects.
+    expect(files.get("docker-compose.yml")!).toContain(`OIDC_AUDIENCE: "${client.clientId}"`);
   });
 
   // ---------------------------------------------------------------------------
@@ -240,7 +245,9 @@ system FieldOps {
       users: { attributes?: Record<string, string[]>; realmRoles?: string[] }[];
     };
     const byClaim = new Map(
-      (realm.clients[0]!.protocolMappers ?? []).map((m) => [m.config["claim.name"], m.config]),
+      (realm.clients[0]!.protocolMappers ?? [])
+        .filter((m) => m.config["claim.name"] !== undefined)
+        .map((m) => [m.config["claim.name"], m.config]),
     );
     const attrs = realm.users[0]!.attributes ?? {};
 
@@ -327,12 +334,11 @@ system FieldOps {
   });
 
   // A hosted preset's real IdP is not something `docker compose up` can sign
-  // in to on a developer's laptop, and with an `auth { oidc }` block the
-  // backends no longer accept the dev-claims header — so the local stack gets
-  // the same bundled realm, and the backend is repointed at it by env.
-  it("bundles Keycloak for a hosted provider (google) too", async () => {
+  // in to on a developer's laptop, and a backend accepts nothing but a signed
+  // token, so the local stack gets the same bundled realm, and the backend is repointed at it by env.
+  it("bundles Keycloak for a hosted provider (auth0) too", async () => {
     const files = await filesFor(
-      system(`auth { provider: google  oidc { clientId: env("OIDC_CLIENT_ID") } }`),
+      system(`auth { provider: auth0  oidc { clientId: env("OIDC_CLIENT_ID") } }`),
     );
     const compose = files.get("docker-compose.yml")!;
     expect(compose).toContain("keycloak:");
@@ -340,8 +346,11 @@ system FieldOps {
     expect(files.has("keycloak/realm.json")).toBe(true);
   });
 
-  it("does not bundle Keycloak without an auth block", async () => {
-    const files = await filesFor(system(""));
+  it("does not bundle Keycloak where nobody signs in", async () => {
+    const open = system("")
+      .replace(" auth: required", "")
+      .replaceAll(" requires currentUser.role == agent", " requires true");
+    const files = await filesFor(open);
     expect(files.get("docker-compose.yml")!).not.toContain("keycloak:");
     expect(files.has("keycloak/realm.json")).toBe(false);
   });

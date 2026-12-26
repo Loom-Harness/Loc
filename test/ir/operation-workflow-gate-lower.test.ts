@@ -12,6 +12,7 @@ const SRC = `
   system Sys {
     roles { agent admin }
     user { id: string role: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain S {
       context Tickets has handlers {
         aggregate Ticket is optimisticallyConcurrent {

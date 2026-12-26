@@ -1,13 +1,6 @@
-import { audienceDeclared, audienceUnsetReason } from "../../../generator/_auth/audience.js";
+import { audienceUnsetReason } from "../../../generator/_auth/audience.js";
 import { bootRequiredAuthEnv } from "../../../generator/_auth/boot-required.js";
 import { claimShapes, UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
-import {
-  DEV_AUTH_ENV,
-  DEV_CLAIMS_HEADER,
-  MALFORMED_DEV_CLAIMS_DETAIL,
-  nodeDevClaimFields,
-} from "../../../generator/_auth/dev-claims.js";
-import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
@@ -81,7 +74,6 @@ import {
   RETURN_TO_URL_PATTERN,
   SIGN_IN_FAILED_PARAM,
 } from "../../../util/return-to.js";
-import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import {
   SECURE_TRANSPORT_ENV,
   SECURE_TRANSPORT_OFF_VALUES,
@@ -98,14 +90,11 @@ import { type CallersPlan, renderCallers } from "./auth-callers.js";
 //   auth/verifier.ts   — registry + helper for the user-supplied
 //                        verifier function
 //   auth/middleware.ts — Hono middleware mounted in http/index.ts
-//   auth/oidc.ts       — (OIDC only) the generated `jose`-backed token
-//                        verifier filling the verifier seam (D-AUTH-OIDC)
-//   auth/handshake.ts  — (OIDC only) the /auth/login|callback|logout
-//                        redirect handlers
+//   auth/oidc.ts       — the generated `jose`-backed token verifier filling
+//                        the verifier seam (D-AUTH-OIDC); boot registers it
+//   auth/handshake.ts  — the /auth/login|callback|logout redirect handlers
 //
-// Without an `auth { … }` block the user calls `registerUserVerifier(fn)`
-// by hand (index.ts ships a permissive dev stub).  With one, the
-// generated OIDC verifier is registered automatically.  The routes the
+// The routes the
 // middleware answers without sign-in are the plan's (`anonymousRoutes`).
 // ---------------------------------------------------------------------------
 
@@ -136,9 +125,9 @@ export function emitAuthFiles(
   /** A rule may refuse with `params` inside a `with currentTenant` block. */
   refusesInBlocks = false,
 ): void {
-  if (!sys.user) return;
+  if (!sys.user || !sys.auth) return;
   const membership = membershipRole(sys) !== undefined;
-  const oidc = sys.auth;
+  const auth = sys.auth;
   // The tenancy claim field, when the system declares `tenancy using …`.
   const tenantClaim = sys.tenancy?.claimField;
   // The operating-scope facts (`currentTenant`): the switch gate is
@@ -156,7 +145,6 @@ export function emitAuthFiles(
     authFile("middleware"),
     renderMiddleware(
       sys.user,
-      !!oidc,
       tenantClaim,
       plan,
       anonymous,
@@ -192,39 +180,19 @@ export function emitAuthFiles(
     );
   out.set(
     authFile("openapi-security"),
-    renderOpenApiSecurity(
-      !!oidc,
-      plan.gate,
-      closable,
-      tenantSource?.kind === "path" ? [] : linkPaths,
-    ),
+    renderOpenApiSecurity(plan.gate, closable, tenantSource?.kind === "path" ? [] : linkPaths),
   );
-  // The session routes (always `/auth/me`, plus the OIDC redirect handshake
-  // when an `auth { oidc }` block is present) are emitted whenever a
-  // backend has auth — the frontend `auth: ui` guard probes `/auth/me`,
-  // which works for both the OIDC verifier and the dev stub.
-  out.set(authFile("handshake"), renderHandshake(oidc));
-  out.set(authFile("principal.wire"), renderPrincipalWire(sys.user, !!oidc, membership));
+  // The session routes: the redirect handshake, and `/auth/me`, which the
+  // frontend `auth: ui` guard probes.
+  out.set(authFile("handshake"), renderHandshake(auth));
+  out.set(authFile("principal.wire"), renderPrincipalWire(sys.user, membership));
   out.set(authFile("session-cookie"), kitFile("node", authFile("session-cookie")));
-  // Only the OIDC sign-in issues a cookie, so only it needs the origin check.
-  if (oidc) out.set(authFile("cookie-origin"), kitFile("node", authFile("cookie-origin")));
-  if (oidc) out.set(authFile("provider"), kitFile("node", authFile("provider")));
-  if (oidc) out.set(authFile("oidc"), renderOidcVerifier(sys.user, oidc, usesTestClock(sys)));
-  // The dev stub gets its own module for the same reason the OIDC verifier
-  // does: anything that boots this project WITHOUT running `index.ts` — the
-  // behavioural harness and the playground preview boot `createApp` directly —
-  // must be able to register the SAME identity instead of hand-writing a copy
-  // (a hand-written `{ id, tenantId }` copy that ignored the declared
-  // `user { … }` shape is how a recorded `/api/auth/me` once carried a
-  // principal no generated backend produces).
-  //
-  // Emitted under `auth { oidc }` as well, for the playground preview alone:
-  // it runs this backend in a browser worker with no IdP reachable, so the
-  // OIDC verifier cannot verify anything there and the preview registers the
-  // stub instead.  `index.ts` registers ONLY the OIDC verifier in that case,
-  // so the stub is inert in every real run — the compose stack's bundled dev
-  // IdP is what local testing signs in with.
-  out.set(authFile("dev-stub"), renderDevStubVerifier(sys.user, !!oidc));
+  // The sign-in issues a cookie, so a request that carries it has its origin checked.
+  out.set(authFile("cookie-origin"), kitFile("node", authFile("cookie-origin")));
+  out.set(authFile("provider"), kitFile("node", authFile("provider")));
+  // Its own module, so a host that boots this project without `index.ts` (the
+  // behavioural harness boots `createApp`) registers the same verifier.
+  out.set(authFile("oidc"), renderOidcVerifier(sys.user, auth, usesTestClock(sys)));
 }
 
 /** `auth/openapi-security.ts` — what the served OpenAPI document says about
@@ -232,9 +200,9 @@ export function emitAuthFiles(
  *  route outside \`ANONYMOUS_ROUTES\` (a refused one is the 401 below), so the
  *  document marks exactly those operations: the security requirement, and the
  *  401 problem the middleware answers.  A 403 is declared by the operation's
- *  own route, where a gate can refuse it.  The scheme is a bearer token; under
- *  \`auth { oidc }\` the verifier also reads the \`session\` cookie the
- *  handshake issues, so that is a second, alternative scheme.  The enforcement
+ *  own route, where a gate can refuse it.  The scheme is a bearer token; the
+ *  verifier also reads the \`session\` cookie the handshake issues, so that is a
+ *  second, alternative scheme.  The enforcement
  *  posture (\`denyByDefault\` / \`opt\`) decides which authorization checks
  *  exist, not whether a caller is authenticated, so it does not enter here.
  *
@@ -243,7 +211,6 @@ export function emitAuthFiles(
  *  authenticates and refuses a tenant outside the caller's scope with a 403, so
  *  each of those operations also lists the optional header and a 403. */
 function renderOpenApiSecurity(
-  oidc: boolean,
   tenantContext: boolean,
   closable: boolean,
   linkPaths: readonly string[],
@@ -252,15 +219,6 @@ function renderOpenApiSecurity(
   const forbids = tenantContext || closable;
   const links = tenantContext ? linkPaths : [];
   const status = wireStatus("unauthenticated");
-  const schemes = oidc
-    ? `{
-  bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
-  sessionCookie: { type: "apiKey", in: "cookie", name: "session" },
-}`
-    : `{
-  bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
-}`;
-  const requirement = oidc ? `[{ bearerAuth: [] }, { sessionCookie: [] }]` : `[{ bearerAuth: [] }]`;
   const linkDoc =
     links.length > 0
       ? `/** Routes a browser follows as links: they read the tenant from the query. */
@@ -289,9 +247,12 @@ type Document = {
 
 const METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"] as const;
 
-const SECURITY_SCHEMES = ${schemes};
+const SECURITY_SCHEMES = {
+  bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+  sessionCookie: { type: "apiKey", in: "cookie", name: "session" },
+};
 
-const SECURITY = ${requirement};
+const SECURITY = [{ bearerAuth: [] }, { sessionCookie: [] }];
 
 ${
   tenantContext
@@ -364,133 +325,6 @@ export function withOpenApiSecurity<D extends object>(document: D): D {
   return document;
 }
 `;
-}
-
-/** The permissive dev-stub verifier: accepts every request as a built-in
- *  identity filling every field the `user { … }` block declares, with an
- *  optional base64-JSON `x-dev-claims` override merged over it. */
-function renderDevStubVerifier(user: UserIR, oidc: boolean): string {
-  // The header is read through the shared classifier (src/util/dev-claims.ts):
-  // a key it does not carry (undeclared, or declared with another shape) is
-  // ignored, and a carried claim whose value does not have its declared shape
-  // leaves the header describing no principal, so the stub refuses it (401, as
-  // the OIDC verifier answers a token that lacks a required claim).  Keeping
-  // the built-in value instead would run the request as the admin-shaped
-  // identity.
-  const carried = nodeDevClaimFields(user.fields);
-  const carriedTable =
-    carried.length > 0
-      ? `
-/** The declared shape of a carried claim. */
-type ClaimKind = "string" | "stringList" | "bool";
-
-/** The claims the \`${RUNTIME_HEADERS.devClaims}\` header carries: the declared
- *  \`string\`, \`string[]\` and \`bool\` ones.  Any other key in it is ignored. */
-const CARRIED_CLAIMS: readonly { name: string; kind: ClaimKind; optional: boolean }[] = [
-${carried
-  .map(
-    (c) =>
-      `  { name: ${JSON.stringify(c.field.name)}, kind: ${JSON.stringify(c.kind)}, optional: ${c.optional} },`,
-  )
-  .join("\n")}
-];
-
-/** Whether a claim value has its declared shape.  A JSON null is the claim
- *  absent, which only an optional one may be. */
-function hasClaimShape(value: unknown, kind: ClaimKind, optional: boolean): boolean {
-  if (value === null) return optional;
-  if (kind === "stringList") return Array.isArray(value) && value.every((v) => typeof v === "string");
-  return typeof value === (kind === "bool" ? "boolean" : "string");
-}
-`
-      : "";
-  const mergeClaims =
-    carried.length > 0
-      ? `
-    const claims = new Map<string, unknown>(Object.entries(decoded));
-    const sent = CARRIED_CLAIMS.filter((c) => claims.has(c.name));
-    // A wrong-shaped value describes no principal: refuse the request rather
-    // than run it as the built-in identity.
-    if (sent.some((c) => !hasClaimShape(claims.get(c.name), c.kind, c.optional))) return null;
-    return { ...base, ...Object.fromEntries(sent.map((c) => [c.name, claims.get(c.name)])) };`
-      : `
-    // No declared claim is carryable, but a malformed header still refuses.
-    return base;`;
-  const usage = oidc
-    ? ` *  PREVIEW-ONLY under this system's \`auth { oidc }\` block: \`bootApp\` registers
- *  the OIDC verifier and calls this only under \`verifier: "dev-stub"\`, which
- *  \`index.ts\` never passes, so a running server ignores \`${RUNTIME_HEADERS.devClaims}\`.
- *  It is for a host that reaches no identity provider.  Locally,
- *  sign in through the compose stack's bundled dev IdP.`
-    : ` *  Dev-only: a client can override the claims by sending a
- *  base64-encoded JSON object in \`${RUNTIME_HEADERS.devClaims}\`; absent the header the
- *  built-in identity is used, and a header that is present but does not decode
- *  to a JSON object is refused with 400.
- *
- *  REPLACE for production by calling \`registerUserVerifier(...)\` with a real
- *  JWT-decoding implementation, or declare an \`auth { oidc { … } }\` block to
- *  get the generated OIDC verifier instead.`;
-  return `// Auto-generated.
-${tsImportSlot(barrel("ids"))}
-${tsImportSlot(barrel("value-objects"))}
-import type { UserClaims } from "${authModule("user-types")}";
-import { registerUserVerifier } from "${authModule("verifier")}";
-${carriedTable}
-/** Register the DEV-STUB verifier.  \`enabled\` (\`bootApp\` passes it from
- *  ${DEV_AUTH_ENV}=1 or the host's \`verifier: "dev-stub"\`): accept every request
- *  as a built-in identity carrying one value per field the system's
- *  \`user { … }\` block declares, so \`/auth/me\` answers the full declared
- *  shape.  Not enabled: refuse every request.
- *
-${usage} */
-export function registerDevStubVerifier(enabled: boolean): void {
-  registerUserVerifier((req) => {
-    // Off: refuse every request (401), a forged dev-claims header included.
-    if (!enabled) return null;
-    const base = devStubClaims();
-    const injected = req.headers.get("${RUNTIME_HEADERS.devClaims}");
-    if (!injected) return base;
-    let decoded: unknown;
-    try {
-      decoded = JSON.parse(Buffer.from(injected, "base64").toString("utf8"));
-    } catch {
-      throw new MalformedDevClaimsError();
-    }
-    // A present header that does not decode to a JSON OBJECT is refused (400,
-    // see the auth middleware) rather than ignored: falling back to the
-    // built-in identity let a test that meant to run as a narrow principal
-    // run as this one instead.
-    if (decoded === null || typeof decoded !== "object" || Array.isArray(decoded)) {
-      throw new MalformedDevClaimsError();
-    }${mergeClaims}
-  });
-}
-
-/** The built-in dev-stub identity: one value per declared \`user { … }\` field.
- *  Also the principal a context integration test runs as, with its
- *  \`as { … }\` claims spread over it.
- *
- *  ANNOTATED on purpose: the return type checks the literal against the
- *  declared claim shape, so a raw \`"0000…"\` string in a
- *  \`customerId: Ids.CustomerId\` slot fails \`tsc --noEmit\`. */
-export function devStubClaims(): UserClaims {
-  return ${indentBy(renderStubUserLiteral(user), "  ")};
-}
-
-/** Thrown by the dev stub for a present-but-undecodable \`${RUNTIME_HEADERS.devClaims}\`
- *  header; the auth middleware answers it 400, not 401. */
-export class MalformedDevClaimsError extends Error {
-  constructor() {
-    super(${JSON.stringify(MALFORMED_DEV_CLAIMS_DETAIL)});
-    this.name = "MalformedDevClaimsError";
-  }
-}
-`;
-}
-
-/** Re-indent a multi-line literal's continuation lines under `pad`. */
-function indentBy(s: string, pad: string): string {
-  return s.split("\n").join(`\n${pad}`);
 }
 
 /** The principal's id key — the claim named `id`, else the first declared
@@ -669,7 +503,6 @@ function linkPattern(path: string): string {
 
 function renderMiddleware(
   user: UserIR,
-  oidc: boolean,
   tenantClaim: string | undefined,
   plan: TenantContextPlan,
   anonymous: readonly string[],
@@ -953,26 +786,6 @@ function tenantContextForbidden(c: Context, requested: string, homeTenant: strin
   // that secret) and every route whose only gate is `requires true`.
   // `/api/auth/me` (the session probe the frontend guard reads) is not one, so
   // the middleware populates `currentUser` or rejects with 401.
-  // Ruling D6 (#23): the dev stub refuses a present-but-undecodable
-  // `x-dev-claims` header; this is the 400 it answers with.  Not emitted
-  // under OIDC — there is no dev stub to throw it.
-  const malformedDevClaimsFn = `
-/** RFC 7807 400 for a present-but-undecodable \`${DEV_CLAIMS_HEADER}\` header
- *  (dev stub only).  Refused rather than ignored: ignoring it ran the request
- *  as the built-in identity, so a test meant for a narrow principal could pass
- *  as the broad one. */
-function malformedDevClaims(c: Context, detail: string) {
-  return answerProblem(
-    c,
-    400,
-    {
-      title: "Bad Request",
-      detail,
-      code: ${JSON.stringify(wireCode("malformed-body"))},
-    },
-  );
-}
-`;
   // `currentUser.role` in a system with a membership aggregate: the role of the
   // caller's active membership in the operating tenant.  The lookup is the
   // deployable's (`createApp` passes it, bound to its db).  This middleware runs
@@ -1082,7 +895,7 @@ import { matchedRoutes } from "hono/route";
 import { ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
 import { baseLogger } from "${obsModule("log")}";
 import { answerProblem } from "${NODE_MODULES.wire}";
-${oidc ? "" : `import { MalformedDevClaimsError } from "${authModule("dev-stub")}";\n`}import { principalCopy } from "${authModule("principal-copy")}";
+import { principalCopy } from "${authModule("principal-copy")}";
 import type { User, UserClaims } from "${authModule("user-types")}";
 import { verifyUserOrThrow } from "${authModule("verifier")}";
 
@@ -1126,7 +939,6 @@ function unauthorized(c: Context) {
     { "www-authenticate": 'Bearer realm="api", error="invalid_token"' },
   );
 }
-${oidc ? "" : malformedDevClaimsFn}
 export const authMiddleware = createMiddleware<{
   Variables: { currentUser: User${accessVar} };
 }>(async (c, next) => {
@@ -1150,7 +962,8 @@ export const authMiddleware = createMiddleware<{
   try {
     claims = await verifyUserOrThrow(c.req.raw);
   } catch (err) {
-${oidc ? `    if (err instanceof ${T.ProviderUnavailable}) return err.answer(c);\n` : "    if (err instanceof MalformedDevClaimsError) return malformedDevClaims(c, err.message);\n"}    return unauthorized(c);
+    if (err instanceof ${T.ProviderUnavailable}) return err.answer(c);
+    return unauthorized(c);
   }
   ${granted(buildUser)}
   // Attach the principal to the ambient frame (read by non-HTTP code via
@@ -1307,8 +1120,7 @@ ${fn} withRole(user: User, role: string | null): User {
 
 /** `systemPrincipal()` — the principal an event reactor runs as (ruling D1,
  *  `docs/decisions.md` D-REACTOR-SYSTEM-PRINCIPAL).  Every claim is EMPTY (so
- *  a claims gate cannot pass by accident — the dev stub's `"admin"` strings
- *  are deliberately not reused), `isSystem` is true, the tenant claim (and the
+ *  a claims gate cannot pass by accident), `isSystem` is true, the tenant claim (and the
  *  operating tenant, when the switch gate is emitted) is the triggering event's
  *  tenant (read off the dispatching request's principal — the event was raised
  *  inside it), and `causedBy` is
@@ -1636,19 +1448,38 @@ function systemValueFor(f: FieldIR): string {
   const t = f.type;
   if (t.kind === "primitive" && t.name === "string") return `""`;
   // An id claim is a branded string: the empty id, cast to the claim's own
-  // type — `middleware.ts` has no `Ids` import, and the dev stub's zero GUID
-  // would be a real-looking id rather than "no claim".
+  // type — `middleware.ts` has no `Ids` import, and any real-looking id would
+  // not say "no claim".
   if (t.kind === "id") return `"" as UserClaims["${snakeToCamel(f.name)}"]`;
-  if (t.kind === "enum") return noEnumClaim(f);
-  return stubValueForType(t);
+  // The declared enum has no null member, so the null is cast; a gate comparing
+  // the claim to a member never matches it.
+  if (t.kind === "enum") return `null as unknown as UserClaims["${snakeToCamel(f.name)}"]`;
+  if (t.kind === "array") return "[]";
+  if (t.kind !== "primitive") return "null";
+  switch (t.name) {
+    case "int":
+    case "long":
+      return "0";
+    case "decimal":
+    case "money":
+      return `"0"`;
+    case "bool":
+      return "false";
+    case "datetime":
+      return "new Date(0)";
+    case "date":
+      return `"1970-01-01"`;
+    case "guid":
+      return `"00000000-0000-0000-0000-000000000000"`;
+    default:
+      return `""`;
+  }
 }
 
 // ---------------------------------------------------------------------------
 // OIDC verifier (D-AUTH-OIDC) — the batteries-included fill-in for the
 // verifier seam.  Validates the bearer token's signature against the
-// issuer's JWKS (discovered lazily), checks `iss` / `exp` (and `aud` only
-// when the model declares `auth { oidc { audience: … } }` — see the
-// conditional below), and
+// issuer's JWKS (discovered lazily), checks `iss`, `aud` and `exp`, and
 // projects the configured claims onto the typed User shape.  Loom owns no
 // auth runtime beyond "validate a token"; the IdP owns everything else.
 // ---------------------------------------------------------------------------
@@ -1665,52 +1496,12 @@ function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): str
   // Deploy env overrides the declared value — see envOverridableExpr (the
   // 401-from-the-bundled-IdP failure mode caught live by the parity 403 test).
   const issuerExpr = envOverridableExpr("OIDC_ISSUER", auth.oidc.issuer);
-  // Audience is ALWAYS env-reachable, declared or not (CR1-b / P0-4).  The
-  // other four backends read OIDC_AUDIENCE even with no `audience:` in the
-  // `.ddd`, so node used to be the one deployment where an operator could set
-  // OIDC_AUDIENCE in compose and get no `aud` check, no error, no log line —
-  // the same model shipping enforceable isolation on four backends and an
-  // unenforceable one on the fifth.  `envOverridableExpr` already collapses
-  // both cases: declared → `process.env.OIDC_AUDIENCE ?? "<declared>"`,
-  // undeclared → `process.env.OIDC_AUDIENCE ?? ""`.  An EMPTY value skips the
-  // `aud` check only when nothing is declared; under a declared `audience:` it
-  // rejects every token (see `_auth/audience.ts`).
-  const declared = audienceDeclared(auth);
   const audienceConst = `\nconst AUDIENCE = ${envOverridableExpr("OIDC_AUDIENCE", auth.oidc.audience)};`;
-  // The doc comment must describe the options actually emitted above — a
-  // comment asserting a control the file does not implement is worse than no
-  // comment, and reading the generated source is how an engineer audits this.
-  // The "not verified" wording is deliberately the thing a reviewer greps for.
-  //
-  // COMPOSED with the honesty fix that landed on main while this branch was
-  // open (both sides answered the same finding; neither alone is right now).
-  // That fix split the doc on `auth.oidc.audience` — a COMPILE-time question —
-  // because when it was written an undeclared audience meant the check could
-  // not be turned on at all.  CR1-b made it a RUNTIME one: `AUDIENCE` is now
-  // always emitted, so an undeclared audience is off *by default* rather than
-  // off *by construction*, and the remedy is no longer only "edit the .ddd".
-  // Keeping main's two arms verbatim would now state something false on the
-  // undeclared arm — it would send an operator to the `.ddd` when setting
-  // OIDC_AUDIENCE in the deploy env is enough.
-  const verifierDoc = auth.oidc.audience
-    ? `/** Generated OIDC verifier — validates signature (JWKS), issuer and
+  const verifierDoc = `/** Generated OIDC verifier — validates signature (JWKS), issuer and
  *  audience, then maps claims onto User.  Returns null to reject (→ 401).
  *
- *  \`audience:\` is declared, so the \`aud\` check is always ON —
- *  \`OIDC_AUDIENCE\` replaces the declared value, and an audience that
- *  resolves EMPTY rejects every token (fail closed), it never skips the check. */`
-    : `/** Generated OIDC verifier — validates signature (JWKS) and issuer, then
- *  maps claims onto User.  Returns null to reject (→ 401).
- *
- *  The \`aud\` claim is NOT verified BY DEFAULT: this system's
- *  \`auth { oidc { … } }\` block declares no \`audience:\`, so unless the deploy
- *  env sets one, any token this issuer minted is accepted here — including one
- *  issued to a DIFFERENT client of the same realm, carrying that client's
- *  roles.  Where one IdP realm serves several applications (the shape the
- *  generated Keycloak realm sets up), turn the check on EITHER by setting
- *  \`OIDC_AUDIENCE\` in this service's environment — no regeneration needed,
- *  \`AUDIENCE\` above already reads it — or by declaring
- *  \`audience: env("OIDC_AUDIENCE")\` in the \`oidc { … }\` block. */`;
+ *  \`OIDC_AUDIENCE\` replaces a declared audience, and one that resolves EMPTY
+ *  rejects every token (fail closed): it never skips the check. */`;
   // One `field: <read> as <T>` line per user field.
   //
   // `claim()` answers `undefined` for a claim the token does not carry, and a
@@ -1805,18 +1596,10 @@ function assertAuthEnv(): void {
   }
   if (missing.length > 0) process.exit(1);
 }
-${
-  declared
-    ? `// The model declares an audience, so \`aud\` is always validated: a token minted
+// \`aud\` is always validated: a token minted
 // for a DIFFERENT client of the same issuer is rejected, and an EMPTY AUDIENCE
 // (OIDC_AUDIENCE unset or "") rejects every token rather than skip the check.
-const VERIFY_OPTIONS = { issuer: ISSUER, audience: AUDIENCE };`
-    : `// \`aud\` is validated only when an audience is actually configured — an empty
-// AUDIENCE (nothing declared and OIDC_AUDIENCE unset, or an explicit
-// OIDC_AUDIENCE="") skips the check, which is the documented opt-out.  With one
-// set, a token minted for a DIFFERENT client of the same issuer is rejected.
-const VERIFY_OPTIONS = AUDIENCE ? { issuer: ISSUER, audience: AUDIENCE } : { issuer: ISSUER };`
-}
+const VERIFY_OPTIONS = { issuer: ISSUER, audience: AUDIENCE };
 
 /** Does a failed key lookup say something about the token (no key matches it),
  *  or only that the keys could not be read?  jose has a class or code of its
@@ -1898,16 +1681,12 @@ ${toUserLines.join("\n")}
 ${verifierDoc}
 export const oidcVerifier = async (req: Request): Promise<UserClaims | null> => {
   const token = bearer(req);
-  if (!token) return null;${
-    declared
-      ? `
-  // A declared audience that resolves empty fails closed: jose skips the
+  if (!token) return null;
+  // An audience that resolves empty fails closed: jose skips the
   // \`aud\` check for an empty \`audience\` option, so refuse here instead.
   if (!AUDIENCE) {
     ${renderHonoStoreLogCall("authTokenRejected", `reason: ${JSON.stringify(audienceUnsetReason(auth))}`)}
     return null;
-  }`
-      : ""
   }
   try {
     const { payload } = await jwtVerify(token, await getJwks(), ${
@@ -1945,7 +1724,7 @@ export function registerOidcVerifier(): void {
  *  acknowledgement.  The principal object also carries server-side members (the
  *  derived `operatingTenant`, the system principal's slots) that are no part of
  *  the contract, so each answered field is named here. */
-function renderPrincipalWire(user: UserIR, oidc: boolean, membership: boolean): string {
+function renderPrincipalWire(user: UserIR, membership: boolean): string {
   // A membership system's `role` is the active membership row's, so the probe
   // reports it (null for a caller with none) whether or not `user` declares it.
   const fields = user.fields.map((f) => f.name);
@@ -1960,13 +1739,11 @@ function renderPrincipalWire(user: UserIR, oidc: boolean, membership: boolean): 
     fields.map((f) => `    ${f}: user.${f} ?? null,`),
     "  });",
     "}",
-    oidc && [
-      "",
-      "/** `POST /auth/refresh` renewed the session. */",
-      "export function sessionRenewedWire() {",
-      "  return wire({ ok: true });",
-      "}",
-    ],
+    "",
+    "/** `POST /auth/refresh` renewed the session. */",
+    "export function sessionRenewedWire() {",
+    "  return wire({ ok: true });",
+    "}",
   );
 }
 
@@ -1977,13 +1754,8 @@ function renderPrincipalWire(user: UserIR, oidc: boolean, membership: boolean): 
 // hosts the credential pages.
 // ---------------------------------------------------------------------------
 
-function renderHandshake(auth?: AuthIR): string {
-  // `/auth/me` (the session probe the frontend guard reads) is always
-  // emitted when a backend has auth — it works for both the OIDC verifier
-  // and the dev stub.  The OIDC redirect handshake (login/callback/logout)
-  // is added only when an `auth { oidc }` block is present; the dev-stub
-  // path (e.g. the in-browser playground, where no IdP is reachable) has
-  // no IdP to redirect to.
+function renderHandshake(auth: AuthIR): string {
+  // `/auth/me` is the session probe the frontend guard reads.
   const meRoute = `  // Session probe for the frontend guard — NOT bypassed, so the auth
   // middleware has already verified the principal (or returned 401) by
   // the time this runs.  Answers the declared \`user { … }\` shape as plain
@@ -1996,23 +1768,6 @@ function renderHandshake(auth?: AuthIR): string {
     if (!user) return answer(c, null, 200);
     return answer(c, principalWire(user), 200);
   });`;
-
-  if (!auth) {
-    return `// Auto-generated.
-import { Hono } from "hono";
-import { principalWire } from "${authModule("principal.wire")}";
-import { answer } from "${NODE_MODULES.wire}";
-
-/** Auth session routes.  Mounted at "/auth" by createApp. */
-export function authRoutes(): Hono {
-  const app = new Hono();
-
-${meRoute}
-
-  return app;
-}
-`;
-  }
 
   // Env override first (12-factor) — same contract as the verifier's ISSUER:
   // the generated compose repoints OIDC_ISSUER at the bundled dev Keycloak.
@@ -2359,63 +2114,6 @@ ${meRoute}
   return app;
 }
 `;
-}
-
-/** Build a TS object literal matching the system's `user {}` shape, with
- *  sensible defaults per primitive type — used as the body of the dev-stub
- *  user verifier so a generated app boots without the caller having to wire
- *  a JWT decoder. */
-function renderStubUserLiteral(userShape: UserIR): string {
-  const entries = userShape.fields.map((f) => `  ${snakeToCamel(f.name)}: ${stubValueFor(f)}`);
-  return `{\n${entries.join(",\n")},\n}`;
-}
-
-/** "No claim" for an enum-typed field: the declared type has no null member,
- *  so the null is cast to the claim's own type.  A gate comparing the claim to
- *  an enum value never matches it. */
-function noEnumClaim(f: FieldIR): string {
-  return `null as unknown as UserClaims["${snakeToCamel(f.name)}"]`;
-}
-
-function stubValueFor(f: FieldIR): string {
-  if (f.optional) return "null";
-  if (f.type.kind === "enum") return noEnumClaim(f);
-  return stubValueForType(f.type);
-}
-
-function stubValueForType(t: TypeIR): string {
-  switch (t.kind) {
-    case "primitive":
-      switch (t.name) {
-        case "string":
-          return `"admin"`;
-        case "int":
-        case "long":
-          return "0";
-        case "decimal":
-        case "money":
-          return `"0"`;
-        case "bool":
-          return "false";
-        case "datetime":
-          return `new Date(0)`;
-        case "date":
-          return `"1970-01-01"`;
-        case "guid":
-          return `"00000000-0000-0000-0000-000000000000"`;
-        default:
-          return `""`;
-      }
-    // The id is a BRANDED string (`domain/ids.ts`), so a raw literal is
-    // `TS2322: Type 'string' is not assignable to type 'CustomerId'` — it must
-    // go through the emitted factory.
-    case "id":
-      return `${T.Ids}.${devStubIdExpr(t, "ts")}`;
-    case "array":
-      return "[]";
-    default:
-      return "null";
-  }
 }
 
 function snakeToCamel(name: string): string {

@@ -443,6 +443,7 @@ describe("the backend only registers the reset route when told to", () => {
     const out = await files(`
       system Shop {
         user { id: string  role: string }
+        auth { provider: keycloak  enforcement: opt }
         subdomain Sales {
           context Orders has handlers {
             aggregate Order has crud { code: string }

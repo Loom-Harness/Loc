@@ -5,8 +5,7 @@
 // @Primary OidcUserVerifier (Nimbus JWKS validation + dotted-path claim
 // mapping onto the typed User), an AuthController with the /auth/* redirect
 // handshake + the /auth/me probe, the handshake-path bypass on UserFilter, and
-// pulls the Nimbus dep into build.gradle.kts.  Non-OIDC `auth: required`
-// projects keep only the dev stub + /auth/me (no verifier, no Nimbus).
+// pulls the Nimbus dep into build.gradle.kts.
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
@@ -53,35 +52,6 @@ system Helpdesk {
 }
 `;
 
-// Same system, no `auth { oidc }` block — `auth: required` with the dev stub.
-const PLAIN_AUTH_SRC = `
-system Helpdesk {
-  user {
-    id: string
-    role: string
-  }
-  subdomain Support {
-    context Tickets has handlers {
-      aggregate Ticket is optimisticallyConcurrent, has crud {
-        subject: string
-        open: bool
-      }
-    }
-  }
-  storage primary { type: postgres }
-  resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi has routes(of: Support)
-  deployable api {
-    platform: java
-    contexts: [Tickets]
-    serves: SupportApi
-    dataSources: [ticketState]
-    port: 8080
-    auth: required
-  }
-}
-`;
-
 describe("java generator — OIDC verifier (D-AUTH-OIDC)", () => {
   it("emits a @Primary OidcUserVerifier that validates JWKS + iss/exp", async () => {
     const f = await generateSystemFiles(OIDC_SRC);
@@ -94,7 +64,7 @@ describe("java generator — OIDC verifier (D-AUTH-OIDC)", () => {
     expect(v).toContain('System.getenv("OIDC_ISSUER")');
     expect(v).toContain('"/.well-known/openid-configuration"');
     expect(v).toContain("JWKSourceBuilder.create");
-    // Issuer + expiry are enforced; audience is opt-in (null → skipped).
+    // Issuer + expiry are enforced.
     expect(v).toContain("new JWTClaimsSet.Builder().issuer(ISSUER).build()");
     expect(v).toContain('Set.of("exp")');
   });
@@ -165,21 +135,5 @@ describe("java generator — /auth/* handshake + /auth/me (D-AUTH-OIDC)", () => 
     // Pinned version (NOT BOM-managed) — a version-less coordinate fails to
     // resolve against Maven Central.
     expect(gradle).toMatch(/implementation\("com\.nimbusds:nimbus-jose-jwt:\d/);
-  });
-});
-
-describe("java generator — plain auth: required (no oidc block)", () => {
-  it("keeps the dev stub + /auth/me but emits no verifier / Nimbus / handshake", async () => {
-    const f = await generateSystemFiles(PLAIN_AUTH_SRC);
-    // The session probe is still emitted (frontend guard parity).
-    const c = javaFile(f, `${ROOT}/auth/AuthController.java`)!;
-    expect(c).toContain('@GetMapping("/api/auth/me")');
-    expect(c).not.toContain('@GetMapping("/api/auth/login")');
-    // No OIDC verifier, no Nimbus dep, no handshake bypass.
-    expect(javaFile(f, `${ROOT}/auth/OidcUserVerifier.java`)).toBeUndefined();
-    expect(f.get("api/build.gradle.kts")!).not.toContain("nimbus-jose-jwt");
-    expect(javaFile(f, `${ROOT}/auth/UserFilter.java`)!).not.toContain('"/api/auth/login"');
-    // The dev stub is still there for a verifier-less boot.
-    expect(javaFile(f, `${ROOT}/auth/DevStubUserVerifier.java`)).toBeDefined();
   });
 });

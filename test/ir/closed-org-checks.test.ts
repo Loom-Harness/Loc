@@ -18,6 +18,7 @@ const source = (o: {
 }): string => `
 system S {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org
     context Dir has handlers {

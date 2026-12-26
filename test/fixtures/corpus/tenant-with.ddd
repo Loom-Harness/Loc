@@ -25,6 +25,7 @@
 // The deployable platform is substituted per leg.
 system TenantWith {
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin auditor }
   user Janitor { role: admin }
 

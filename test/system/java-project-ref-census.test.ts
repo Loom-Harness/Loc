@@ -59,7 +59,7 @@ vi.mock("../../src/generator/_imports/java.js", async (importOriginal) => {
 const FIXTURES: readonly string[] = [
   "java-shadowed-type-names",
   "acronym-names",
-  "auth-id-claim-stub",
+  "auth-id-claim-required",
   "channels-broker-projection",
   "channels-broker-workflow",
   "collection-op-shapes",

@@ -341,6 +341,7 @@ const fieldMaskDdd = (platform: string): string => `
 system Masked {
   roles { admin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain People {
     context Staff has handlers {
       aggregate Employee {

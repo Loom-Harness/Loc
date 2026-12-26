@@ -4,6 +4,7 @@ system Denials {
     id: string
     level: int
   }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Sales has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {

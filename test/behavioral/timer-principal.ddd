@@ -2,6 +2,7 @@
 // it runs as the system principal, which a caller-filtered read answers for.
 system TimerPrincipal {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Chores {
     context Chores has handlers {
       aggregate Task has crud { title: string  owner: string  filter this.owner == currentUser.id }

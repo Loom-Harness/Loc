@@ -46,6 +46,7 @@ const REPO = "ops_svc/app/db/repositories/work_order_repository.py";
 function system(body: string): string {
   return `system Acme {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     context Ops has handlers {
       aggregate Tech has crud { name: string }

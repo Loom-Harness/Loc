@@ -8,9 +8,7 @@
 // Svelte).  Each is pack-agnostic — inline styles, no design-system imports —
 // so a single file works under every design pack.  The guard probes the
 // backend's
-// `/auth/me` session route (which works for both the OIDC verifier and
-// the in-browser playground dev stub) and gates the app on a verified
-// session; "Sign in" redirects to the backend's `/auth/login` (→ IdP).
+// `/auth/me` session route and gates the app on a verified session; "Sign in" redirects to the backend's `/auth/login` (→ IdP).
 //
 // The guard renders NO "Sign out" control of its own: an overlay floating
 // over the page would sit on top of table rows and form buttons.  Sign out is

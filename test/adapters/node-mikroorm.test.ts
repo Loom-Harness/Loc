@@ -1149,6 +1149,7 @@ describe("mikroorm — persist-time audit stamping", () => {
   // (a `currentUser` stamp needs a request-scoped principal).
   const AUDIT_SRC = `system M {
   user { id: guid  name: string }
+  auth { provider: keycloak  enforcement: opt }
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
@@ -1639,6 +1640,7 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
 describe("mikroorm — a `mask unless` repository imports the User its signature names", () => {
   const masked = (header: string, layout = "") => `system M {
   user { id: guid  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   api A has routes(of: S)
   subdomain S {
     permissions { unmask }
@@ -1669,6 +1671,7 @@ language Domain { term Doc { plural: Docs } term Note { plural: Notes } }
   // spells its own create/apply pair.
   const MASKED_ES = `system M {
   user { id: guid  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   api A has routes(of: S)
   subdomain S {
     permissions { unmask }

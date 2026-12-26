@@ -168,6 +168,7 @@ const UNSCOPED: Record<string, string> = {
   "src/api/evolve.ts diffModels": "derives nothing itself: `evolveSystem` scopes each side",
   "src/api/migrate.ts migrationStatusModels": "delegates to `migrationStatus`",
   "src/api/migrate.ts recordMigrationModels": "delegates to `recordPendingMigrations`",
+  "src/api/sign-in.ts signInPlan": "spells claims and principals, no plural",
   "src/system/deployable-view.ts systemForSchema": "copies the system and marks audited members",
   "src/system/deployable-view.ts viewForEmission":
     "rewrites authorization predicates, which spell no plural",

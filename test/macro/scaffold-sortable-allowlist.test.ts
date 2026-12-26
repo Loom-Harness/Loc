@@ -14,6 +14,7 @@ const DDD = `
 system SortShop {
   roles { admin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales { context Orders has handlers {
     enum Tier { Gold, Silver }
     aggregate Customer is optimisticallyConcurrent has crud {

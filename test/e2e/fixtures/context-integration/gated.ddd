@@ -5,6 +5,7 @@
 system Desk {
   roles { clerk, chief }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Money {
     context Till has handlers {
       aggregate Slip is attributed, optimisticallyConcurrent {

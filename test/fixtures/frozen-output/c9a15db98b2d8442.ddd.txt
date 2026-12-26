@@ -2,6 +2,7 @@
 system Cached {
   roles { manager admin }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Catalog has handlers {

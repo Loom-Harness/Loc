@@ -18,6 +18,7 @@ const system = (policy: string, founded = false) => `
 system S {
   roles { admin boss }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
     context C has handlers {

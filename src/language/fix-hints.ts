@@ -189,6 +189,47 @@ function missingUiFix(
   };
 }
 
+/** Sign callers in (default-deny, or without it for a model whose reads and
+ *  writes have no gates yet), or serve without sign-in. */
+function authBlockFix(
+  _d: Diagnostic,
+  _doc: LangiumDocument,
+  node: AstNode,
+): JsonFixHint | undefined {
+  if (!isDeployable(node) || !node.$cstNode) return undefined;
+  const target = addressOf(node);
+  const word = GrammarUtils.findNodeForKeyword(node.$cstNode, "auth");
+  const value = GrammarUtils.findNodeForProperty(node.$cstNode, "auth");
+  if (!target || !word || !value) return undefined;
+  const block = (source: string, summary: string) => ({
+    summary,
+    patch: { op: "insert" as const, target, position: "before" as const, source },
+  });
+  const base = node.$cstNode.offset;
+  return {
+    kind: "choose",
+    summary: "Sign callers in, or serve without sign-in.",
+    options: [
+      block(
+        "auth { provider: keycloak }",
+        "Add `auth { provider: keycloak }`: sign-in, and a gate on every read and write.",
+      ),
+      block(
+        "auth { provider: keycloak  enforcement: opt }",
+        "Add the block with `enforcement: opt`: sign-in, with gates only where the model writes them.",
+      ),
+      {
+        summary: "Drop `auth: required`: every caller is served without sign-in.",
+        patch: {
+          op: "replace",
+          target,
+          source: cutOut(node.$cstNode.text, word.offset - base, value.end - base),
+        },
+      },
+    ],
+  };
+}
+
 /** Write the `ui:` clause that binds every api the hosted ui names, in place of
  *  the mount the deployable has (`ui: Web`, `ui: Web { … }`, `hosts: Web`). */
 function unboundApiFix(
@@ -490,6 +531,8 @@ const PROVIDERS: Record<string, FixHintProvider> = {
   "loom.web-deployable-missing-ui": missingUiFix,
 
   "loom.removed-scaffold": removedScaffoldFix,
+
+  "loom.auth-block-required": authBlockFix,
 
   // A leading body `requires` run → header clauses, one per statement, in
   // order (`requires a requires b`): each clause lowers to the same leading

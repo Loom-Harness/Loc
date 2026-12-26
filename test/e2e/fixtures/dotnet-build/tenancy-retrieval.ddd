@@ -10,6 +10,7 @@
 // /warnaserror` — the regression guard for the bug.
 system DotnetTenancyRetrieval {
   user { id: guid  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
     context Ledger has handlers {

@@ -221,6 +221,7 @@ system S {
     const src = `
 system S {
   user { id: guid  org: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Tenant
     context Orders has handlers {

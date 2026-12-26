@@ -36,6 +36,7 @@ const maskedSortDdd = (platform: Backend): string => `
 system MaskedSort {
   roles { admin }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain People {
     context Staff has handlers {
       aggregate Employee has crud {

@@ -14,6 +14,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string) => `
   system Shop {
     user { id: string  role: string  permissions: string[] }
+    auth { provider: keycloak  enforcement: opt }
     subdomain Sales {
       permissions { approve, manage }
       context Orders has handlers {

@@ -16,6 +16,7 @@ const model = (
 ) => `
 system Folds {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain S {
     tenancy using Org
     context Sales has handlers {

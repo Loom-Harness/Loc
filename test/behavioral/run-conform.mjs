@@ -90,7 +90,7 @@ async function conformCase(c) {
       setDeclaredPlurals(new Map(parsed.loom.language.flatMap((t) => (t.plural ? [[t.name, t.plural]] : []))));
       const report = await conform(parsed.loom, {
         config: {
-          harnessContract: 1,
+          harnessContract: 5,
           deployable: d.name,
           // What the model itself asks of a token.
           issuer: { audience: "conform-api", ...literal("clientId", parsed.loom), ...literal("audience", parsed.loom) },

@@ -23,6 +23,7 @@ const SRC = `
 system S {
   roles { ops manager admin }
   user { id: guid  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     context Customers has handlers {
       aggregate Customer is tenantOwned, optimisticallyConcurrent has crud {

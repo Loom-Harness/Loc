@@ -5,6 +5,7 @@
 system CanWriteScope {
   roles { admin auditor }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Care {
     tenancy using Org
     context Directory has handlers {

@@ -1,6 +1,7 @@
 
 system H {
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Field {
     context Work has handlers, pagedHandler(of: Mine), pagedHandler(of: ByTitle) {
       aggregate WorkOrder is optimisticallyConcurrent, has crud {

@@ -96,6 +96,7 @@ describe("node embedded capability filter (DEBT-02 slice 2)", () => {
 const PRINCIPAL_SOURCE = `
 system EmbTenancy {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context Shop has handlers {
       aggregate Order is optimisticallyConcurrent {

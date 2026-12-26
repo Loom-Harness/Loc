@@ -137,6 +137,7 @@ describe("validator: a web deployable of an `auth: required` backend", () => {
   const app = (guard: string): string => `
     system S {
       user { id: string }
+      auth { provider: keycloak  enforcement: opt }
       ${BASE}
       ui WebApp { }
       deployable api { platform: node, contexts: [C], auth: required, port: 3000, serves: none }

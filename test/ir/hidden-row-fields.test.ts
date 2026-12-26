@@ -18,6 +18,7 @@ import { theSystem } from "../_helpers/system-view.js";
 
 const model = (context: string, system = "", sources = "", routes = "", stores = "") => `system S {
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core { context Work has handlers {
     published event Rung { note: Note id  text: string  tone: string secret  volume: int internal }
     aggregate Note has crud { text: string

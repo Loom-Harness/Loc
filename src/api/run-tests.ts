@@ -19,8 +19,10 @@ import { e2eBaseEnvVar } from "../system/e2e-render.js";
 import type { SystemEmission } from "../system/index.js";
 import { inLanguageOf } from "../util/naming.js";
 import { serviceSlug } from "../util/service-slug.js";
+import type { SignInPlan } from "../util/sign-in-plan.js";
 import { attributeResults, computeVerification } from "../verify/verification.js";
 import { loadMigratableSource } from "./evolve.js";
+import { signInPlan } from "./sign-in.js";
 
 /** One test's outcome.  A `TestOutcome` with detail, so a report's `results`
  *  is what `ddd verify --results` reads. */
@@ -50,7 +52,8 @@ export interface RunTestsReport {
 
 /** What a caller may say beyond the model. */
 export interface RunTestsInput {
-  /** Claims merged over the development sign-in's built-in user. */
+  /** Claims of the caller a test that names none runs as, by `user` field,
+   *  merged over the default test principal's. */
   claims?: Record<string, unknown>;
   /** The hand-written extern implementations, by output-relative path. */
   implementations?: readonly { path: string; content: string }[];
@@ -72,6 +75,8 @@ export interface ApiPlan {
   /** The variable the suite reads the deployable's base URL from. */
   baseEnv: string;
   suites: string[];
+  /** Whose tokens the requests carry, when the app signs its callers in. */
+  signIn?: SignInPlan;
 }
 
 export interface TestRunPlan {
@@ -135,7 +140,14 @@ function planOf(
   if (reason !== undefined) return { ...plan, apiSkipped: reason };
   const root = roots[0]!;
   const slug = root.split("/").at(-1)!;
-  return { ...plan, api: { root, slug, baseEnv: e2eBaseEnvVar(slug), suites } };
+  const of = (s: EnrichedLoomModel["systems"][number]) =>
+    s.deployables.find((d) => serviceSlug(d.name) === slug);
+  const sys = loom.systems.find(of);
+  const signIn = sys && of(sys)?.auth?.required ? signInPlan(sys, input.claims) : undefined;
+  return {
+    ...plan,
+    api: { root, slug, baseEnv: e2eBaseEnvVar(slug), suites, ...(signIn ? { signIn } : {}) },
+  };
 }
 
 /** Why the model's backend cannot boot in one process, or undefined. */

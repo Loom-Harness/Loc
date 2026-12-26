@@ -31,6 +31,7 @@ const model = (leases: string, ledgers: string, migration = "", secondDb = false
 system Mv {
   roles { admin }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Directory has handlers {

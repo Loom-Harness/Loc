@@ -12,6 +12,7 @@ system Sales {
     id: string
     role: string
   }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Sales {
     context Sales has handlers {

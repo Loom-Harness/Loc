@@ -296,6 +296,7 @@ describe("a hand-written body changes a row through the gated functions alone", 
 system S {
   roles { agent lead }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     aggregate Order is optimisticallyConcurrent {
       code: string

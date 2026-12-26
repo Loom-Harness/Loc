@@ -41,6 +41,7 @@ language Domain { term Order { plural: Orders } }
 // auth deployable with a system `user { id: guid }` block.
 const PRINCIPAL = `system PS {
   user { id: guid  name: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context Shop has handlers {
       aggregate Order is timestamped, attributed, optimisticallyConcurrent has crud { code: string }
@@ -115,6 +116,7 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
     // caller that didn't thread an actor stamps nil instead of raising.
     const claim = `system TS {
       user { id: guid  tenantId: string }
+      auth { provider: keycloak  enforcement: opt }
       subdomain D { context Ledger has handlers {
         stamp onCreate { tenantId := currentUser.tenantId }
         aggregate Account is optimisticallyConcurrent {

@@ -19,6 +19,7 @@ const SOURCE = `
 system Clinic {
   roles { medic }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Care {
     sensitivity { pii, phi }
     context Wards has handlers {

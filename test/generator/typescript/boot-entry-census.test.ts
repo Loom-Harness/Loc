@@ -30,7 +30,6 @@ const repoRoot = path.resolve(here, "../../..");
 const STARTUP_SYMBOLS = [
   "createApp",
   "runSeeds",
-  "registerDevStubVerifier",
   "registerOidcVerifier",
   "createInProcessDispatcher",
   "createOutboxDispatcher",

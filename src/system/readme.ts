@@ -202,9 +202,9 @@ function signingIn(sys: DeclaredSystemIR, ctx: SystemReadmeContext): string[] {
     `curl -H "Authorization: Bearer $TOKEN" http://localhost:${probe.port}/api/auth/me`,
     "```",
     "",
-    `There is no fake-login header on this stack: \`${RUNTIME_HEADERS.devClaims}\` is ignored once the model declares \`auth { oidc }\`. To sign in with the real provider instead, set \`OIDC_ISSUER\` and \`OIDC_CLIENT_ID\` on the backend services${
+    `Every caller needs a token: this stack has no login that skips the identity provider. To sign in with the real provider instead, set \`OIDC_ISSUER\` and \`OIDC_CLIENT_ID\` on the backend services${
       sys.auth?.oidc.audience?.kind === "env"
-        ? ", plus `OIDC_AUDIENCE` (the value that provider puts in `aud`): the model declares an env-bound `audience:`, so a backend whose audience resolves empty rejects every token"
+        ? ", plus `OIDC_AUDIENCE` (the value that provider puts in `aud`): no backend starts without it, and one refuses a token minted for anyone else"
         : ""
     }.`,
     "",

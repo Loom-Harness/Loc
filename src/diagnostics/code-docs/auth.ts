@@ -1,4 +1,3 @@
-import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 // The `auth` family of the code → docs-anchor map: the `loom.*` codes whose
 // first segment the `auth` message family owns (`../messages/auth.ts`).
 // `../code-docs.ts` merges every family into `CODE_DOCS_ANCHORS`, and
@@ -33,11 +32,11 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
   "loom.auth-missing-issuer": "17-auth.md#auth-----oidc-config",
   "loom.auth-unknown-claim-field": "17-auth.md#auth-----oidc-config",
-  "loom.auth-oidc-no-audience": "17-auth.md#auth-----oidc-config",
   "loom.auth-without-user": "17-auth.md#auth-required--per-deployable-middleware--verifier-seam",
   "loom.currentuser-not-in-request-scope": "17-auth.md#currentuser--claim-access-in-domain-logic",
   "loom.auth-ui-missing": "17-auth.md#auth-required--per-deployable-middleware--verifier-seam",
   "loom.auth-unknown-provider": "17-auth.md#errors",
+  "loom.auth-provider-unsupported": "17-auth.md#errors",
   "loom.default-deny-ungated": "17-auth.md#requires--the-authorization-gate-http-403",
   "loom.policy-read-gate-not-current-user": "17-auth.md#read--who-may-read-an-aggregate",
   "loom.policy-unknown-rule": "17-auth.md#read--who-may-read-an-aggregate",
@@ -55,7 +54,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.default-deny-es-create-ungateable": "17-auth.md#requires--the-authorization-gate-http-403",
   "loom.user-duplicate-field": "17-auth.md#user--the-principal-claim-shape",
   "loom.user-reserved-field": "17-auth.md#user--the-principal-claim-shape",
-  "loom.auth-dev-login-only": `17-auth.md#dev-stub-verifier-${RUNTIME_HEADERS.devClaims}`,
+  "loom.auth-block-required": "17-auth.md#oidc-or-no-auth",
   "loom.with-provider": "17-auth.md#the-with-statement",
   "loom.with-placement": "17-auth.md#the-with-statement",
   "loom.with-operation": "17-auth.md#the-with-statement",

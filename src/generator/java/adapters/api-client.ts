@@ -43,7 +43,6 @@ import { responseWireIn } from "../../../ir/util/response-wire.js";
 import { escapeJavaIdent, lowerFirst, upperFirst } from "../../../util/naming.js";
 import { CURRENT_TENANT_HEADER } from "../../../util/principal.js";
 import { resourceEnvUrlVar } from "../../../util/resource-env.js";
-import { RUNTIME_HEADERS } from "../../../util/runtime-wire-names.js";
 import { type PolymorphicRow, polymorphicRowOf } from "../../_api/polymorphic-row.js";
 import { SCHEMA_NAMES } from "../../_symbols/plan.js";
 // `API_CLIENT_CLASS` lives in `render-expr.ts` for the same reason as on .NET:
@@ -400,8 +399,7 @@ export function emitJavaApiClients(
 
 /** The caller's credential, copied per call from the inbound request: the
  *  bearer token the auth filter accepted (an `Authorization` header, or the
- *  HttpOnly `session` cookie the OIDC handshake sets) and, under the dev-stub
- *  verifier, the `x-dev-claims` override, plus the requested operating-tenant
+ *  HttpOnly `session` cookie the OIDC handshake sets), plus the requested operating-tenant
  *  switch the callee re-gates. */
 function callerCredentialForwarding(): string[] {
   return [
@@ -421,10 +419,6 @@ function callerCredentialForwarding(): string[] {
     "                    break;",
     "                }",
     "            }",
-    "        }",
-    `        var devClaims = inbound.getHeader("${RUNTIME_HEADERS.devClaims}");`,
-    "        if (devClaims != null && !devClaims.isEmpty()) {",
-    `            req.header("${RUNTIME_HEADERS.devClaims}", devClaims);`,
     "        }",
     `        var tenantContext = inbound.getHeader("${CURRENT_TENANT_HEADER}");`,
     "        if (tenantContext != null && !tenantContext.isEmpty()) {",

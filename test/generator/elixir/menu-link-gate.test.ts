@@ -31,7 +31,9 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 /** Auth (or no-auth) Phoenix LiveView app with two pages — one gated by a
  *  currentUser-only `requires`, one ungated — both sidebar links. */
 function system(opts: { auth: boolean; gate?: string }): string {
-  const authBits = opts.auth ? `  user { id: string  role: string }\n` : "";
+  const authBits = opts.auth
+    ? `  user { id: string  role: string }\n  auth { provider: keycloak  enforcement: opt }\n`
+    : "";
   const deployAuth = opts.auth ? "    auth: required\n" : "";
   const gateClause = opts.gate ?? "requires currentUser.role == agent";
   return bindUiApis(`

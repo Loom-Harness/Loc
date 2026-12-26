@@ -15,6 +15,7 @@ import type {
   DispatchResult,
   SerializedRequest,
 } from "../runtime/protocol.js";
+import { type SignInPlan, signInEnv } from "../../../src/util/sign-in-plan.js";
 import type { VirtualFile } from "../build/protocol.js";
 import { MOCK } from "../layout/vocabulary.js";
 
@@ -42,14 +43,20 @@ export function findApiTestFile(files: VirtualFile[]): VirtualFile | null {
 const VITEST_IMPORT_RE =
   /^[ \t]*import\s*\{[^}]*\}\s*from\s*["']vitest["'];?[ \t]*$/m;
 
+export interface SuiteSignIn {
+  callers: SignInPlan;
+  mint: (claims: Record<string, unknown>) => Promise<string>;
+}
+
 export interface RunApiTestsOpts {
   /** Contents of the generated `e2e/<System>.e2e.test.ts`. */
   source: string;
   compile: TsCompile;
   dispatch: (req: SerializedRequest) => Promise<DispatchResult>;
-  /** Values exposed to the suite as `process.env` — the emitted `__authHeaders`
-   *  reads `E2E_DEV_CLAIMS` (dev-stub principal) / `E2E_BEARER_TOKEN` (OIDC) from
-   *  here.  `E2E_DEV_IDP` defaults to `"off"` (see `loadApiTests`). */
+  /** Whom the suite's requests are signed in as, and the identity provider that
+   *  mints their tokens.  Null for a system that signs nobody in. */
+  signIn?: SuiteSignIn | null;
+  /** Values exposed to the suite as `process.env`. */
   env?: Record<string, string | undefined>;
 }
 
@@ -61,6 +68,7 @@ export async function loadApiTests(opts: RunApiTestsOpts): Promise<TestCase[]> {
   const stripped = opts.source.replace(VITEST_IMPORT_RE, "");
   const js = await opts.compile(stripped);
   const harness = createHarness();
+  const tokens = opts.signIn ? await signInEnv(opts.signIn.callers, opts.signIn.mint) : {};
   const fetchImpl = makeDispatchFetch(opts.dispatch);
   const runSuite = new Function(
     "describe",
@@ -77,11 +85,9 @@ export async function loadApiTests(opts: RunApiTestsOpts): Promise<TestCase[]> {
     process: { env: Record<string, string | undefined> },
   ) => void;
   runSuite(harness.describe, harness.it, harness.expect, fetchImpl, {
-    // The preview backend runs the dev stub, so a suite generated for an
-    // `auth { oidc }` system must not try to mint a token from the compose
-    // stack's dev IdP — its `fetch` here is the in-worker dispatch, which would
-    // route the token request to the app itself.  The caller can override.
-    env: { E2E_DEV_IDP: "off", ...opts.env },
+    // `E2E_DEV_IDP=off`: the suite's `fetch` is the in-worker dispatch, which
+    // reaches no identity provider.
+    env: { E2E_DEV_IDP: "off", ...tokens, ...opts.env },
   });
   return harness.tests;
 }

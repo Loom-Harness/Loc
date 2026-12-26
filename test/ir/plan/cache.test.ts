@@ -18,6 +18,7 @@ const SRC = `
 system C {
   roles { manager clerk admin }
   user { id: string  tenantId: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     context Main has handlers {

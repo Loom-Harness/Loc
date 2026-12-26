@@ -19,12 +19,21 @@ import { theSystem } from "../_helpers/system-view.js";
 //     base's keys were read).  It now lands on the shared table, partial on the
 //     concrete's `kind`.
 
-const tenancyHead = "user { id: guid  tenantId: string }";
+const signIn = "auth { provider: keycloak  enforcement: opt }";
+const tenancyHead = `user { id: guid  tenantId: string }
+  ${signIn}`;
 
 function src(accountWith: string, opts: { tenancy?: boolean; auth?: boolean } = {}): string {
   return `
 system Bank {
-  ${opts.tenancy ? tenancyHead : opts.auth ? "user { id: guid }" : ""}
+  ${
+    opts.tenancy
+      ? tenancyHead
+      : opts.auth
+        ? `user { id: guid }
+  ${signIn}`
+        : ""
+  }
   subdomain Banking {
     ${opts.tenancy ? "tenancy using Org" : ""}
     context Accounts has handlers {

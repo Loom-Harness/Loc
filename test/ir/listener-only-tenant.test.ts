@@ -13,6 +13,7 @@ import { theSystem } from "../_helpers/system-view.js";
 const model = (portalTenant: string, listener: string, ref = "", platform = "node"): string => `
 system S {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org
     context Dir has handlers {

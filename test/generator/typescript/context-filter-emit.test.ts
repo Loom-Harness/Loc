@@ -191,6 +191,7 @@ system T {
 const PRINCIPAL_SRC = `
 system Bank {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     context Ledger has handlers {
       aggregate Account is optimisticallyConcurrent {

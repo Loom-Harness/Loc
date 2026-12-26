@@ -299,7 +299,7 @@ function frontendSystem(t: FrontendTarget): string {
       ${SIGN_OUT_FRAMEWORKS.has(t.framework ?? "") ? "auth: ui" : ""}
     }`;
   const user = SIGN_OUT_FRAMEWORKS.has(t.framework ?? "")
-    ? "\n  user { id: string  role: string }"
+    ? "\n  user { id: string  role: string }\n  auth { provider: keycloak  enforcement: opt }"
     : "";
   return bindUiApis(`system Shop { roles { agent }${user}${DOMAIN}${uiBlock(t)}
     ${deployables}

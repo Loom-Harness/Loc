@@ -2,6 +2,7 @@
 system S {
   roles { clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sub { context C has handlers {
     aggregate Booking has crud { room: string }
     policy { read Booking requires currentUser.role == clerk }

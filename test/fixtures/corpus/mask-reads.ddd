@@ -13,6 +13,7 @@
 system MaskReads {
   roles { hr staff }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain People {
     context Staff has handlers {
       event Paid { employee: Employee id, amount: int }

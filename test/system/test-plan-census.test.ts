@@ -17,8 +17,7 @@
 //   - no test emitter re-derives a comparison: it does not dispatch on a
 //     matcher's name, read a matcher's subject type, or sniff a primitive type
 //     name;
-//   - no test emitter builds a principal from its own value table: the dev-stub
-//     tables of the app's auth layer are not read, and no claim value is
+//   - no test emitter builds a principal from its own value table: no claim value is
 //     spelled outside the principal leaf table;
 //   - no test emitter accepts any error for a `toThrow`, reads a statement's
 //     throw kind around the plan, or keeps its own domain-rejection class list;
@@ -77,9 +76,7 @@ const GATE_REDERIVATION: Readonly<Record<string, RegExp>> = {
 
 /** Building a principal outside the plan. */
 const PRINCIPAL_REDERIVATION: Readonly<Record<string, RegExp>> = {
-  "reads an auth layer's dev-stub value table":
-    /\b(stubUserValue|renderPyStubUserKwargs|elixirStubValueFor|renderCsDevStubUserArgs|devStubClaims|DEV_STUB_ID_GUID)\b/,
-  "spells a dev-stub claim value": /"admin"|00000000-0000-0000-0000-00000000000[01]/,
+  "spells a default claim value": /"admin"|00000000-0000-0000-0000-00000000000[01]/,
 };
 
 describe("generated-test plan census", () => {

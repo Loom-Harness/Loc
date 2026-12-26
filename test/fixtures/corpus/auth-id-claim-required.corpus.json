@@ -1,0 +1,10 @@
+{
+  "title": "A required id-typed user claim (`customerId: Customer id`): the token verifier and the system principal build the id type",
+  "doc": "auth",
+  "backends": "ALL",
+  "note": "`auth-id-claim` covers the optional spelling, which is null before its type is read",
+  "apiCaller": {
+    "e2eLess": "COMPILE-TIER WITNESS: a raw scalar against the nominal id type does not compile on node (TS2322) and .NET (CS0029). Nothing in this fixture reads `customerId`, so no route answers differently for its value."
+  },
+  "behaviouralAbsent": "compile-visible, like its sibling `auth-id-claim`: a raw scalar against the nominal id type fails the compile tier that gates every cell. A behavioural block would boot the round-trip `auth-simple` already boots."
+}

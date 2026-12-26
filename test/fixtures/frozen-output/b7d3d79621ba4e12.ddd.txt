@@ -54,6 +54,7 @@
 system FieldOps {
   roles { agent }
   user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Field {
     context Work has handlers, getHandler(of: MineTitled) {
       aggregate WorkOrder is optimisticallyConcurrent, has crud {

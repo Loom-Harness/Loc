@@ -5,6 +5,7 @@
 system HandlerPartAnswer {
   roles { manager clerk }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     context Sales has handlers {
       aggregate Order {

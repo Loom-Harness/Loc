@@ -11,6 +11,7 @@ import { nodeFile } from "../_helpers/node-layout.js";
 const SRC = `
   system Billder {
     user { id: guid  tenantId: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain Platform {
       tenancy using Organization
       context Accounts has handlers {

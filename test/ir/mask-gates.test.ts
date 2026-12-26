@@ -22,6 +22,7 @@ async function contextOf({ agg = "", ctx = "", beside = "" }: Shape): Promise<Bo
   const { model, errors } = await parseString(`system S {
   roles { hr }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M {
     context C has handlers {
       aggregate P has crud {

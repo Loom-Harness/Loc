@@ -6,6 +6,7 @@
 // platform is substituted per leg.
 system EsTenantBypass {
   user { id: string  tenantId: string }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Sales {
     tenancy using Organization

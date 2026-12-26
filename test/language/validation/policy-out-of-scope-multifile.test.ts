@@ -39,6 +39,7 @@ ${root}
 system Shop {
   roles { admin root }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Fulfilment has handlers {
       ${members}
@@ -154,6 +155,7 @@ describe("loom.policy-out-of-scope — the same-file controls", () => {
     system Shop {
       roles { admin }
       user { id: string  role: string }
+      auth { provider: keycloak  enforcement: opt }
       subdomain Sales {
         context Orders has handlers {
           policy IsAdmin(): bool = currentUser.role == admin

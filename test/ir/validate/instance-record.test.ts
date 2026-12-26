@@ -11,6 +11,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const refused = async (fields: string, platform = "node", observe = "") => {
   const { model, errors } = await parseString(`system S {
   user { id: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain M { context C {
     ${observe}
     aggregate Order { code: string  create(code: string) { code := code } }

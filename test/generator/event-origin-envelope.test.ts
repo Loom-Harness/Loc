@@ -20,6 +20,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const fixture = (platform: string, auth = true): string => `
 system Acme {
   user { id: guid  tenantId: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Organization
     permissions { found }
@@ -89,6 +90,7 @@ system Acme {
 const authless = (platform: string): string =>
   fixture(platform, false)
     .replace("  user { id: guid  tenantId: string  permissions: string[] }\n", "")
+    .replace("  auth { provider: keycloak  enforcement: opt }\n", "")
     .replace("    tenancy using Organization\n", "")
     .replaceAll("is tenantOwned has crud", "has crud")
     .replace(" requires currentUser.isSystem", "")

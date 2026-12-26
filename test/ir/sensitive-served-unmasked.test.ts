@@ -400,6 +400,7 @@ system S {
     }
   }
   user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
   roles { admin }
   api A has routes(of: D)
   storage db { type: postgres }

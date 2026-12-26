@@ -168,6 +168,7 @@ describe.skipIf(!RUN)(
               ConnectionStrings__Default: `Host=127.0.0.1;Port=${pgPort};Database=api;Username=postgres;Password=postgres`,
               OIDC_ISSUER: `${kcBase}/realms/helpdesk`,
               OIDC_CLIENT_ID: "helpdesk-app",
+              OIDC_AUDIENCE: "helpdesk-app",
               ...extraEnv,
             },
             stdio: ["ignore", "pipe", "pipe"],
@@ -280,13 +281,8 @@ describe.skipIf(!RUN)(
         // Unauthenticated hitting the gated route → 401 (authn precedes authz;
         // the unscoped call is rejected before the gate is even reached).
         expect((await fetch(`${apiBase}/api/projections/admin_scoped`)).status).toBe(401);
-        // --- Audience enforcement (CR1-b / P0-4).  The primary backend ran with
-        // no OIDC_AUDIENCE, so it accepted this token.  All five backends resolve
-        // the audience as "declared value, overridden by OIDC_AUDIENCE, empty =>
-        // skip" — this boots one more instance of the SAME build with the
-        // variable set to an audience the token cannot carry, and asserts the
-        // SAME token is now rejected.  (node emitted no audience term at all
-        // before CR1-b; this row is what would have caught that.)
+        // The token is for `helpdesk-app`: one more instance of the same build that
+        // expects another audience must refuse it.
         await expectAudienceEnforced({ start: startBackend, token, readyTimeoutMs: 120_000 });
       } catch (err) {
         console.error(`\n===== backend log =====\n${backendLog}\n=======================\n`);

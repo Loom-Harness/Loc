@@ -4,7 +4,7 @@
 // A block's `as { role: "clerk" }` clause is literal claims in the IR, so
 // every distinct principal the blocks declare is known before the run: one
 // token is minted for each (the default identity with the clause's claims over
-// it, the same identity a dev-stub system gives that block), and the suite
+// it, the same identity every host gives that block), and the suite
 // finds its block's token by the claims' JSON (`E2E_PRINCIPAL_TOKENS`).  A
 // block with no clause runs as the default identity, `E2E_BEARER_TOKEN`.
 

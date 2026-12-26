@@ -14,6 +14,7 @@ function sys(readClause: string): string {
   system Sys {
     roles { agent }
     user { id: string role: string }
+    auth { provider: keycloak  enforcement: opt }
     subdomain S {
       context Tickets has handlers, getHandler(of: BySubject) {
         aggregate Ticket { subject: string open: bool }

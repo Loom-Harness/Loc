@@ -6,7 +6,7 @@
 // the string an outbox row / CloudEvents envelope carries (`tenantid`), so each
 // backend's `systemPrincipalFor(origin)` must turn that string back into the
 // claim's DECLARED type.  One table, five construction syntaxes — the same
-// shape `./dev-stub-id.ts` uses for the dev-stub's zero identity, and for the
+// shape `./zero-id.ts` uses for the zero identity, and for the
 // same reason: five hand-written copies would drift five ways.
 //
 // A claim type with no sensible string form (a bool, a datetime, a list — none

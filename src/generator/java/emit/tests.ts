@@ -48,7 +48,7 @@ export function renderJavaTestsFile(
   pkg: string,
   /** System user-block fields — when ops referencing currentUser are
    *  invoked from a test body, a stub test user is materialised with the
-   *  dev-stub claim values and threaded as the trailing argument. */
+   *  default claim values and threaded as the trailing argument. */
   userFields?: TestPrincipalShape,
   /** Package holding another aggregate's root class, resolved through the SAME
    *  layout router this file's own package came from — so the sibling import

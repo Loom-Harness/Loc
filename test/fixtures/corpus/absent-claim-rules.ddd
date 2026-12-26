@@ -12,6 +12,7 @@
 system AbsentClaimRules {
   roles { clerk  manager }
   user { id: string  tenantId: string  role: string  desk: string?  trusted: bool? }
+  auth { provider: keycloak  enforcement: opt }
 
   subdomain Shop {
     tenancy using Org

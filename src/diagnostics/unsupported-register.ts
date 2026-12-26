@@ -903,6 +903,14 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#3375",
     verified: true,
   },
+  {
+    code: "loom.auth-provider-unsupported",
+    kind: "scope",
+    site: "src/language/validators/auth.ts#checkAuthBlock",
+    what: "`provider: cognito` (its access token names the client in `client_id`, not `aud`) and `provider: google` (an opaque access token)",
+    mission: "#8760",
+    verified: true,
+  },
 ];
 
 /** Rows that are actual work.  The sprint backlog; empty is the target state. */

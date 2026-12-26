@@ -13,6 +13,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string, gate: string) => `
 system S {
   user { id: guid  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     permissions { close }
     context Ord {
@@ -73,7 +74,7 @@ describe("reactor binds the system principal (ruling D1)", () => {
     const mw = files.get("api/platform/auth/middleware.ts") ?? "";
     expect(mw).toContain("export function systemPrincipal(): User {");
     expect(mw).toContain("    isSystem: true,");
-    // Every claim is EMPTY on the system principal — never the dev stub's grant.
+    // Every claim is EMPTY on the system principal.
     expect(mw).toContain("    permissions: [],");
     for (const dir of honoProjectDirs(files)) expect(unboundSymbols(files, dir)).toEqual([]);
   });
@@ -89,11 +90,11 @@ describe("reactor binds the system principal (ruling D1)", () => {
   });
 
   it("node: a NON-optional id claim is the empty id, cast — no unbound `Ids`", async () => {
-    // corpus `auth-id-claim-stub.ddd`: the dev-stub zero-id arm emitted
-    // `Ids.CustomerId(...)` into middleware.ts, which imports no `Ids` (TS2304).
+    // middleware.ts imports no `Ids`, so an `Ids.CustomerId(...)` there is TS2304.
     const files = await generateSystemFiles(`
 system S {
   user { id: string  permissions: string[]  customerId: Customer id }
+  auth { provider: keycloak  enforcement: opt }
   subdomain D {
     context Shop has handlers {
       aggregate Customer is optimisticallyConcurrent, has crud { name: string }

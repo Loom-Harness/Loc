@@ -3,6 +3,7 @@
 // instance; and a `create` reads the signed-in caller.
 system WorkflowStateValues {
   user { id: string  name: string }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Shop {
     context Sales has handlers {
       valueObject Place { row: int  shelf: string  invariant row > 0 }
