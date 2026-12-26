@@ -85,9 +85,9 @@ system WithChanges {
 
   test e2e "a value that may be absent changes once it is known to be there" against d {
     let h = A.createHome(addr: { street: "a", tags: [], geo: { lat: 1, lng: 2 } }, past: [])
-    expect(A.zipSpareHome(id: h.id, zip: "9")).toThrow(422)
-    A.keepSpareHome(id: h.id)
-    A.zipSpareHome(id: h.id, zip: "9")
+    expect(A.zipSpare(id: h.id, zip: "9")).toThrow(422)
+    A.keepSpare(id: h.id)
+    A.zipSpare(id: h.id, zip: "9")
     expect(A.getHomeById(id: h.id).spare.street).toBe("spare")
     expect(A.getHomeById(id: h.id).spare.zip).toBe("9")
   }
