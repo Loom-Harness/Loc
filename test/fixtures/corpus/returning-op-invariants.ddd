@@ -36,9 +36,9 @@ system ReturningOpInvariants {
   test e2e "a returning operation refuses a state that breaks an invariant" against d {
     let c = StockApi.createCounter(qty: 5)
     StockApi.shrinkCounter(id: c.id, by: 1)
-    expect(StockApi.shrinkAndReadCounter(id: c.id, by: 1)).toBe(3)
+    expect(StockApi.shrinkAndRead(id: c.id, by: 1)).toBe(3)
     expect(StockApi.shrinkCounter(id: c.id, by: 10)).toThrow(422)
-    expect(StockApi.shrinkAndReadCounter(id: c.id, by: 10)).toThrow(422)
+    expect(StockApi.shrinkAndRead(id: c.id, by: 10)).toThrow(422)
     expect(StockApi.getCounterById(id: c.id).qty).toBe(3)
 
     // The rest of the crud surface, so every derived route has a caller.

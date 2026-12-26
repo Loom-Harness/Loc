@@ -98,7 +98,7 @@ export function system(p: Point): string {
   ${p.other ? `context C2 has handlers { ${p.other} }` : ""}
   }
   api A has routes(of: D) { ${p.routes ?? ""} }
-  ${p.pages ? `ui W { ${p.pages} }` : p.ui ? "ui W has scaffold(subdomains: [D], api: [A]) { }" : ""}
+  ${p.pages ? `ui W { ${p.pages} }` : p.ui ? "ui W has pages(of: [A]), home { }" : ""}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg${p.resource ? `, ${p.resource}` : ""} }
   ${p.other ? "resource st2 { for: C2, kind: state, use: pg }" : ""}

@@ -1567,7 +1567,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
           emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          send MarkTrackedShipment { id: s.shipment }
+          send MarkTracked { id: s.shipment }
         }
       }
     }

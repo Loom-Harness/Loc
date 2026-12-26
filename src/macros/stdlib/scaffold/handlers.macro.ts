@@ -63,6 +63,7 @@ import {
   targetRecordName,
   unpagedListTargets,
 } from "./_handlers-shared.js";
+import { operationBaseName } from "./_operation-names.js";
 
 /** Emit an application-layer `commandHandler` / `queryHandler` for every
  * eligible source of every aggregate in the host context
@@ -167,16 +168,16 @@ export default defineMacro({
       );
     const canTargets = permissionQueryTargets(ctx).filter(
       ({ agg, op }) =>
-        !taken.has(canHandlerName(op.name, agg.name)) &&
-        !taken.has(canRecordName(op.name, agg.name)),
+        !taken.has(canHandlerName(operationBaseName(op.name, agg))) &&
+        !taken.has(canRecordName(operationBaseName(op.name, agg))),
     );
     const canRecords = canTargets.map(({ agg, op }) =>
-      query(canRecordName(op.name, agg.name), [idField(agg.name)]),
+      query(canRecordName(operationBaseName(op.name, agg)), [idField(agg.name)]),
     );
     const cans = canTargets.map(({ agg, repo, op }) =>
       queryHandler(
-        canHandlerName(op.name, agg.name),
-        [param(QUERY, namedType(canRecordName(op.name, agg.name)))],
+        canHandlerName(operationBaseName(op.name, agg)),
+        [param(QUERY, namedType(canRecordName(operationBaseName(op.name, agg))))],
         namedType(CAN_RESULT),
         [
           loadById(agg.name, repo.name, QUERY),

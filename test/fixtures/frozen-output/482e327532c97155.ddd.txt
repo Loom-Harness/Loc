@@ -42,7 +42,7 @@ system EsWorkflowBody {
         noted: bool
         create(p: OrderPlaced) by p.order {
           let o = Order.get(p.order)
-          send MarkBilledOrder { id: p.order }
+          send MarkBilled { id: p.order }
           let oNow = Order.get(p.order)
           precondition oNow.total < 100
           emit Billed { order: p.order, amount: oNow.total }

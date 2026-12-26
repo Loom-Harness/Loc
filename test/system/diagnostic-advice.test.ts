@@ -50,7 +50,7 @@ const STALE: readonly (readonly [RegExp, string])[] = [
   [/`?crossTenant`? data/, "shared data is an aggregate that is not `tenantOwned`"],
   [/`with [a-z]\w*`/, "a header applies a capability with `is` / `has`"],
   [/\bString\[\]/, "`string[]`"],
-  [/ui <UiName> \{ has /, "`ui <UiName> has scaffold(…) { }`"],
+  [/ui <UiName> \{ has /, "`ui <UiName> has pages(of: [...]), home { }`"],
   [/<Agg(regate)?>\.<\w+> = </, "a backfill is assigned with `:=`"],
 ];
 

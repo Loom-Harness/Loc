@@ -16,7 +16,7 @@ A ui declares no api: a page names the system's api where it calls it (`SalesApi
 
 Every frontend deployable **must** name a ui — its absence is a hard error (`loom.web-deployable-missing-ui` and the `feliz`/`flutter` siblings); a frontend deployable without a ui is a host with no mount point. The deployable side of the binding (`platform:`, `targets:`, `auth:`, `design:`) belongs to [2. Systems & topology](02-systems-and-topology.md), which also owns the system-level `theme { … }` block.
 
-A frontend is generated against the ONE backend its `targets:` names, so every aggregate the ui's pages read must belong to a context that backend serves. A page reading any other — typically a `has scaffold(subdomains: [A, B])` whose target serves only `A` — is `loom.ui-aggregate-unserved` (the error names the ui, the subdomain and the `targets:` deployable); binding an api to any other backend is `loom.ui-binding-source-not-target`.
+A frontend is generated against the ONE backend its `targets:` names, so every aggregate the ui's pages read must belong to a context that backend serves. A page reading any other — typically one of a `has pages(of: [AApi, BApi])` whose target serves only `A` — is `loom.ui-aggregate-unserved` (the error names the ui, the subdomain and the `targets:` deployable); binding an api to any other backend is `loom.ui-binding-source-not-target`.
 
 ```ddd
 system Frontends {
@@ -780,9 +780,9 @@ Anchor { "Export", href: SalesApi.exportOrders(since: d) }
 <a href={tenantHref(`${API_BASE_URL}/orders.csv?${new URLSearchParams({ "since": String(d) })}`)}>Export</a>
 ```
 
-## `has scaffold(...)`
+## `has pages(of: [Api])` and `has home`
 
-`ui Web has pages(of: [SalesApi]), home { … }` is compile-time sugar that synthesises full pages from the apis a ui calls. `pages(of:)` takes apis and gives every aggregate they route an `area` with List, New and Detail pages; `home` adds the landing page at `/`; both write the ui's `frame:`. The bodies are **walker-stdlib bodies identical to hand-written ones**, so `unfold` ejects real `.ddd`. An unknown or mistyped argument is a `loom.macro-arg-*` error.
+`ui Web has pages(of: [SalesApi]), home { … }` is compile-time sugar that synthesises full pages from the apis a ui calls. `pages(of:)` takes apis and gives every aggregate they route an `area` with List, New and Detail pages, and each workflow the form that starts it and the list and detail of its instances; `home` adds the landing page at `/`; both write the ui's `frame:`. The bodies are **walker-stdlib bodies identical to hand-written ones**, so `unfold` ejects real `.ddd`. An unknown or mistyped argument is a `loom.macro-arg-*` error.
 
 ```ddd
 ui Web has pages(of: [SalesApi]), home { framework: react }
@@ -794,7 +794,7 @@ ui Web has pages(of: [SalesApi]), home { framework: react }
 | New | Breadcrumbs · heading · `Card { CreateForm { SalesApi.createOrder } }` — one input per writable field, client-side validation. |
 | Detail | Breadcrumbs · heading · `QueryView { of: SalesApi.getOrderById(id: id), single: true }` → field rows + one operation control per `public operation` + a related-entity list per `contains`. |
 
-`has scaffold(subdomains:, contexts:, aggregates:, workflows:, api:)` picks the same pages by domain declaration instead of by api; on React with the shadcn pack it must name the api it reads through (`loom.scaffold-api-required`), and it fans out to `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow`, so `unfold` drills in one level at a time. The List page (React, shadcn), with no `language` block declaring a plural:
+A frozen ui renders no api call, so it builds the same pages from the domain with `has scaffold(subdomains:, contexts:, aggregates:, workflows:)`, which fans out to `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow`, so `unfold` drills in one level at a time. On React with `shadcn` that form is refused (`loom.removed-scaffold`), and the message prints the line to write instead. The List page (React, shadcn), with no `language` block declaring a plural:
 
 ```tsx
 // src/pages/order/list.tsx (excerpt) — synthesised by the scaffold macro

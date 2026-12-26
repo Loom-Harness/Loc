@@ -28,7 +28,7 @@ system NamesAsWritten {
       }
       workflow restock {
         create(box: Box id, position: int) {
-          send AddSlotBox { id: box, position: position }
+          send AddSlot { id: box, position: position }
         }
       }
     }
@@ -47,7 +47,7 @@ system NamesAsWritten {
   test e2e "names as written round-trip" against d {
     let category = ShelvingApi.createCategory(title: "Tools")
     let box = ShelvingApi.createBox(label: "A", category: category.id)
-    ShelvingApi.addSlotBox(id: box.id, position: 1)
+    ShelvingApi.addSlot(id: box.id, position: 1)
     ShelvingApi.startRestock(box: box.id, position: 2)
     expect(ShelvingApi.getBoxById(id: box.id).slots.length).toBe(2)
     let listed = ShelvingApi.listBox()

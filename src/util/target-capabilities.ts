@@ -4,7 +4,7 @@
 // A model that passes validation must never be degraded, misgenerated or crash
 // a generator.  That only holds if the validator knows, before emission, what
 // every target can render — so the knowledge lives HERE, once, rather than in
-// each emitter's `default:` arm, a `loom:unrendered` give-up, or a membership
+// each emitter's `default:` arm, a `unrendered:` give-up, or a membership
 // Set private to one validator check.
 //
 // SHAPE.  Every target (a `Platform`) carries a `TargetCapabilityTable`: for

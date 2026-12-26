@@ -17,6 +17,7 @@ import {
   isRegisteredBackendRef,
   parseBuiltinPlatformRef,
 } from "../../platform/metadata.js";
+import { hostReadsThroughApis } from "../../platform/reads-through-apis.js";
 import { frameworkFacts } from "../../platform/target-facts.js";
 import {
   BUILTIN_PACK_LATEST,
@@ -86,11 +87,14 @@ function uiMountingPlatformMenu(): string {
  *  only records a site whose `code:` is statically known).  Both the key and the code are spelled out here, once per platform. */
 const SPA_MISSING_UI: Record<string, (d: Deployable, accept: ValidationAcceptor) => void> = {
   web: (d, accept) =>
-    accept("error", diagMessage("loom.web-deployable-missing-ui", { name: d.name }), {
-      node: d,
-      property: "name",
-      code: "loom.web-deployable-missing-ui",
-    }),
+    accept(
+      "error",
+      diagMessage("loom.web-deployable-missing-ui", {
+        name: d.name,
+        callsApis: hostReadsThroughApis({ platform: "web", design: d.design }),
+      }),
+      { node: d, property: "name", code: "loom.web-deployable-missing-ui" },
+    ),
   // Feliz and Flutter are frontends too, building through their own
   // toolchains; without a ui the Feliz generator has nothing to render and
   // Flutter would emit a placeholder app.

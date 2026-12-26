@@ -12,7 +12,7 @@
 // `src/util/walker-primitive-names.ts`), and each page must:
 //
 //   * be emitted, with a non-trivial body;
-//   * carry no give-up sentinel — `loom:unrendered` (M-T9.55's single marker)
+//   * carry no give-up sentinel — `codegen:unrendered` (M-T9.55's single marker)
 //     or one of the older walker/pack placeholders; and
 //   * carry the probe's own witness text, when the probe authors one (a pack
 //     that renders the primitive's shell and drops its content is caught).

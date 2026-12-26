@@ -4,10 +4,12 @@ import type {
   EnrichedAggregateIR,
   ExprIR,
   InvariantIR,
+  PayloadIR,
   TypeIR,
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
 import { emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
+import { operationNameOf } from "../../../ir/util/declared-request.js";
 import {
   type ClassifyContext,
   classifyForWire,
@@ -170,6 +172,7 @@ function voRequestFields(
 function commandSpecs(
   agg: EnrichedAggregateIR,
   voByName: ReadonlyMap<string, ValueObjectIR>,
+  payloads: readonly PayloadIR[],
 ): CommandSpec[] {
   const specs: CommandSpec[] = [];
   const createInputs = createInputFields(agg);
@@ -207,7 +210,7 @@ function commandSpecs(
     }
     specs.push({
       className: `${upperFirst(op.name)}${agg.name}Validator`,
-      requestType: `${upperFirst(op.name)}${agg.name}Request`,
+      requestType: `${operationNameOf(payloads, agg, op.name)}Request`,
       // RS-26: an operation body BOXES every non-optional param, so even an
       // `int qty` slot is an `Integer` that can arrive null.
       params: op.params.map((p) => ({
@@ -241,10 +244,11 @@ export function renderJavaCommandValidators(
    *  invariant nest-invokes a `<VO>Validator` (VO→422).  Defaults to none for
    *  callers predating the VO path (behaviour-preserving). */
   vos: readonly ValueObjectIR[] = [],
+  payloads: readonly PayloadIR[] = [],
 ): JavaCommandValidator[] {
   const voByName = voLookup(vos);
   const out: JavaCommandValidator[] = [];
-  for (const spec of commandSpecs(agg, voByName)) {
+  for (const spec of commandSpecs(agg, voByName, payloads)) {
     const content = renderValidatorClass(spec, pkg, basePkg);
     if (content) out.push({ className: spec.className, requestType: spec.requestType, content });
   }
@@ -260,6 +264,7 @@ export function renderJavaVoValidators(
   vos: readonly ValueObjectIR[],
   pkg: string,
   basePkg: string,
+  payloads: readonly PayloadIR[] = [],
 ): JavaCommandValidator[] {
   const voByName = voLookup(vos);
   const wanted = new Set<string>();
@@ -270,7 +275,8 @@ export function renderJavaVoValidators(
     const vo = voByName.get(name);
     if (vo) for (const f of voRequestFields(vo.fields, voByName)) want(f.voClass);
   };
-  for (const spec of commandSpecs(agg, voByName)) for (const f of spec.voFields) want(f.voClass);
+  for (const spec of commandSpecs(agg, voByName, payloads))
+    for (const f of spec.voFields) want(f.voClass);
   const out: JavaCommandValidator[] = [];
   for (const name of wanted) {
     const vo = voByName.get(name);
@@ -380,11 +386,14 @@ export function renderJavaWorkflowValidators(
 export function javaCommandValidatorNames(
   agg: EnrichedAggregateIR,
   vos: readonly ValueObjectIR[] = [],
+  payloads: readonly PayloadIR[] = [],
 ): { className: string; requestType: string }[] {
-  return renderJavaCommandValidators(agg, "_", "_", vos).map(({ className, requestType }) => ({
-    className,
-    requestType,
-  }));
+  return renderJavaCommandValidators(agg, "_", "_", vos, payloads).map(
+    ({ className, requestType }) => ({
+      className,
+      requestType,
+    }),
+  );
 }
 
 /** The `<VO>Validator` nested-invoke blocks for a command's VO-typed fields —

@@ -123,7 +123,7 @@ describe("gateway apps — `Apps {}` in a React frame", () => {
     const src = model("")
       .replace(
         "  ui Back has scaffold(subdomains: [Catalog]) { }",
-        `  ui Back has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
+        `  ui Back has pages(of: [CatalogApi]), home {
     frame: Frame { banner: { start: Apps {} } }
   }`,
       )

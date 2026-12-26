@@ -54,7 +54,7 @@ system OutboxSys {
 
         // Continuation: routes to the started instance by order; marks shipment.
         on(s: ShipmentRequested) by s.order {
-          send MarkTrackedShipment { id: s.shipment }
+          send MarkTracked { id: s.shipment }
         }
       }
     }

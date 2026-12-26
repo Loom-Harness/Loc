@@ -66,7 +66,7 @@ describe("react generator", () => {
     expect(orderApi).toMatch(/export function useOrderById/);
     expect(orderApi).toMatch(/export function useCreateOrder/);
     // One hook per public DSL operation.
-    expect(orderApi).toMatch(/export function useAddLineOrder/);
+    expect(orderApi).toMatch(/export function useAddLine/);
     expect(orderApi).toMatch(/export function useConfirmOrder/);
   });
 
@@ -172,9 +172,9 @@ describe("react generator", () => {
     expect(orderPo).toMatch(/export class OrderDetailPage/);
     // Typed input contract.
     expect(orderPo).toMatch(/Partial<CreateOrderRequest>/);
-    expect(orderPo).toMatch(/AddLineOrderRequest/);
+    expect(orderPo).toMatch(/AddLineRequest/);
     // One method per public op.
-    expect(orderPo).toMatch(/async addLine\(input: AddLineOrderRequest\)/);
+    expect(orderPo).toMatch(/async addLine\(input: AddLineRequest\)/);
     expect(orderPo).toMatch(/async confirm\(\): Promise<this>/);
     // Locator helper for the contained collection's rows (assert via
     // toHaveCount).
@@ -767,7 +767,7 @@ describe("react generator", () => {
       const orderApi = files.get("web_app/src/api/order.ts")!;
       // acme Order.addLine: precondition qty > 0 (int qty).
       expect(orderApi).toMatch(
-        /AddLineOrderRequest = z\.object\(\{[\s\S]*qty: formNumber\("int"\)\.refine\(\(v: any\) => v >= 1, \{ message: "Qty must be at least 1", params: \{ code: "field\.min", values: \{"min":1\} \} \}\)/,
+        /AddLineRequest = z\.object\(\{[\s\S]*qty: formNumber\("int"\)\.refine\(\(v: any\) => v >= 1, \{ message: "Qty must be at least 1", params: \{ code: "field\.min", values: \{"min":1\} \} \}\)/,
       );
     });
 
