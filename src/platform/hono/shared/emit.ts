@@ -1483,14 +1483,13 @@ export function generateTypeScriptForContexts(
     // One schema per context (its own tables), the platform's (the
     // deployable's runtime and history tables, the values of enums no hosted
     // context declares), and the host's namespace of all of them.
+    const declaredEnums = contexts.flatMap((c) =>
+      c.enums.filter((e) => !isKernelDecl(e)).map((e) => [e.name, c.name] as const),
+    );
     // A built-in enum two contexts hold belongs to neither.
-    const enumHolders = (name: string) =>
-      contexts.filter((c) => c.enums.some((e) => e.name === name));
     const enumOwner = new Map(
-      contexts.flatMap((c) =>
-        c.enums
-          .filter((e) => !isKernelDecl(e) && enumHolders(e.name).length === 1)
-          .map((e) => [e.name, c.name] as const),
+      declaredEnums.filter(
+        ([name]) => declaredEnums.filter(([other]) => other === name).length === 1,
       ),
     );
     // The enums a column names and no hosted context declares.
