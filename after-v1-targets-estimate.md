@@ -206,3 +206,19 @@ Where it lives: lessons in `experience_gathered.md`; the cards as references of 
 Size: a script (2–3 pull requests), then about 8–10 digesting sessions by theme over one week, 5–10 prose-only pull requests. It costs almost no CI, so it can start before the v1 cut. Test before trusting it: give a fresh agent one card and one construct on one frozen backend, and record what it still had to rediscover.
 
 Expected saving: unknown until the pilot; the target is the "30–50% more bugs than are filed" assumption in section 3.
+
+## 8. Architecture work before the targets
+
+A few narrow changes pay for themselves; a broad rework first does not, because a seam extracted from one implementation guesses wrong.
+
+| Change | Why (evidence) | When | Size |
+|---|---|---|---|
+| Split the one `frozen` switch into per-capability facts | A frozen backend gets a different view of the model (`src/system/deployable-view.ts`) and reads 33–35 plan modules against node's 80+; with one flag a target must adopt everything at once. `durableListeners` already works as a fact. | Before the wave | 5–10 pull requests |
+| Enforce the tenant floor in the database (row-level security from the shared migrations) | Isolation predicates are rendered per ORM in every backend, twice on node (Drizzle and MikroORM). The database is the one runtime all targets share, and it would also guard hand-written servers. Proposed in #6518, folded into #7080 as low-priority defence in depth. | Owner decision first | First slice (tenant filter, node) perhaps 15–30 |
+| Typed contracts for repository, gates, answers and stores | Expressions, statements, types and workflows have leaf tables the typecheck completes; these four do not and live in node-only builders (`emit.ts` 4,318 lines, `auth-emit.ts` 2,708, `repository-find-predicate.ts` 1,382). | During the first target, not before | Part of that target's work |
+| Move decisions still made inside node's builders into `src/ir/plan` | Each one is a place a second target would decide differently. How many exist is unknown; the digest (section 7) should flag them per card. | With the digest | Unknown |
+| Split the .NET and Java behaviour legs | Both hit their 80–90 minute limits nightly. | Before the wave | 2–4 |
+
+Not worth doing first: per-language runtime kits, restructuring frozen emitters, or unifying ORMs. They are the port itself.
+
+A caution from node's own second persistence adapter: MikroORM sits behind the existing seams on the same target and still passes 373 of 405 fixtures with 32 expected failures. Seams shorten a port; they do not finish it.
