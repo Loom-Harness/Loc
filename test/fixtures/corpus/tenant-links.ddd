@@ -29,7 +29,7 @@
 // so a principal's tenant claim names a real tenant.  The deployable platform is
 // substituted per leg.
 system TenantLinks {
-  user { id: string  tenantId: string  role: string  permissions: string[]  sentFrom: string?  causeCopy: string? }
+  user { id: string  tenantId: string  role: string  permissions: string[]  sentFrom: string?  causeCopy: string?  desk_code: string? }
 
   subdomain Ops {
     permissions { manage }
@@ -212,7 +212,7 @@ system TenantLinks {
 
   test e2e "a delivery between tenants carries the sending tenant and no user" against d {
     // Claims that take the names of the system principal's own members.
-    as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk", sentFrom: "claimed", causeCopy: "claimed" }
+    as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk", sentFrom: "claimed", causeCopy: "claimed", desk_code: "d1" }
     expect(OpsApi.pingHandler(to: "a0000000-0000-4000-8000-000000000003", text: "who")).toBe(1)
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
     let n = OpsApi.listNotices().items.where(x => x.text == "who").first()

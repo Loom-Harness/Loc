@@ -1309,7 +1309,7 @@ function renderSystemPrincipal(
       f.name === tenantClaim
         ? `(origin?.tenant ?? "") as unknown as UserClaims["${f.name}"]`
         : systemValueFor(f);
-    return `    ${snakeToCamel(f.name)}: ${v},`;
+    return `    ${f.name}: ${v},`;
   });
   const tenantSlots = [...(tenantContext ? ['    operatingTenant: origin?.tenant ?? "",'] : [])];
   // The event's tenant is the OPERATING tenant of the raising request: a reactor
@@ -1494,7 +1494,7 @@ function renderSystemPrincipal(
       ? `    next = systemPrincipalFor({ tenant: target, ...${copyFn("enteringCause")}(before, before?.tenant ?? null, target) });`
       : "    next = systemPrincipalFor({ tenant: target, causedBy, cause: before?.cause ?? null });",
     "  } else {",
-    `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${tenantContext ? ", operatingTenant: target" : ""} };`,
+    `    next = { ...user${tenantClaim ? `, ${tenantClaim}: target as unknown as UserClaims["${tenantClaim}"]` : ""}${tenantContext ? ", operatingTenant: target" : ""} };`,
     ...(principals.keepsHome
       ? [
           `    ${copyFn("keepHomeTenant")}(next, ${copyFn("homeTenantOf")}(user as unknown as Record<string, unknown>));`,
@@ -1566,7 +1566,7 @@ function tenantOfUser(tenantClaim: string | undefined, operating: boolean): stri
 function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean): CallersPlan {
   const user = sys.user!;
   const claim = sys.tenancy?.claimField;
-  const member = claim === undefined ? undefined : snakeToCamel(claim);
+  const member = claim;
   const id = actorIdField(user);
   const named = (name: string) => user.fields.some((f) => f.name === name);
   return {
@@ -1575,7 +1575,7 @@ function callersPlan(sys: SystemIR, plan: TenantContextPlan, closable: boolean):
       ...(member ? [{ name: member, cast: ` as unknown as UserClaims["${member}"]` }] : []),
       ...(plan.gate ? [{ name: "operatingTenant", cast: "" }] : []),
     ],
-    idField: id === null ? null : snakeToCamel(id),
+    idField: id === null ? null : id,
     membership: membershipRole(sys) !== undefined,
     grants: effectivePermissions(sys)?.source,
     closable,
@@ -1600,7 +1600,7 @@ function systemValueFor(f: FieldIR): string {
   // An id claim is a branded string: the empty id, cast to the claim's own
   // type — `middleware.ts` has no `Ids` import, and the dev stub's zero GUID
   // would be a real-looking id rather than "no claim".
-  if (t.kind === "id") return `"" as UserClaims["${snakeToCamel(f.name)}"]`;
+  if (t.kind === "id") return `"" as UserClaims["${f.name}"]`;
   if (t.kind === "enum") return noEnumClaim(f);
   return stubValueForType(t);
 }
@@ -2324,7 +2324,7 @@ ${meRoute}
  *  user verifier so a generated app boots without the caller having to wire
  *  a JWT decoder. */
 function renderStubUserLiteral(userShape: UserIR): string {
-  const entries = userShape.fields.map((f) => `  ${snakeToCamel(f.name)}: ${stubValueFor(f)}`);
+  const entries = userShape.fields.map((f) => `  ${f.name}: ${stubValueFor(f)}`);
   return `{\n${entries.join(",\n")},\n}`;
 }
 
@@ -2332,7 +2332,7 @@ function renderStubUserLiteral(userShape: UserIR): string {
  *  so the null is cast to the claim's own type.  A gate comparing the claim to
  *  an enum value never matches it. */
 function noEnumClaim(f: FieldIR): string {
-  return `null as unknown as UserClaims["${snakeToCamel(f.name)}"]`;
+  return `null as unknown as UserClaims["${f.name}"]`;
 }
 
 function stubValueFor(f: FieldIR): string {
@@ -2376,10 +2376,6 @@ function stubValueForType(t: TypeIR): string {
   }
 }
 
-function snakeToCamel(name: string): string {
-  return name.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
-}
-
 /** The service principals the middleware module carries, and whether a body
  *  runs a `with currentUser = …` frame. */
 interface PrincipalsSeam {
@@ -2415,7 +2411,7 @@ function renderRunAsPrincipal(
   const permsField = user.fields.find((f) => f.name === "permissions");
   const hasRole = user.fields.some((f) => f.name === PRINCIPAL_ROLE);
   const setId = idField
-    ? `    (next as unknown as Record<string, unknown>)["${snakeToCamel(idField)}"] = id;`
+    ? `    (next as unknown as Record<string, unknown>)["${idField}"] = id;`
     : "    void id;";
   const setRole =
     hasRole || grants?.source === "membership"
@@ -2526,7 +2522,7 @@ function renderCauseRecheck(
   const idField = actorIdField(user) ?? undefined;
   const slot = (claim: string | undefined, from: string): string[] =>
     claim && user.fields.some((f) => f.name === claim)
-      ? [`  (home as unknown as Record<string, unknown>)["${snakeToCamel(claim)}"] = ${from};`]
+      ? [`  (home as unknown as Record<string, unknown>)["${claim}"] = ${from};`]
       : [];
   return [
     "",

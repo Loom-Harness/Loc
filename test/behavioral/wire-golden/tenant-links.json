@@ -704,6 +704,7 @@
       "status": 200,
       "body": {
         "causeCopy": null,
+        "desk_code": null,
         "id": "<volatile:key>",
         "permissions": [],
         "role": "admin",

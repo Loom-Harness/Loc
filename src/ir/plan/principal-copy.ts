@@ -60,7 +60,7 @@ export interface SystemSlots {
 }
 
 export function systemSlots(user: UserIR | undefined): SystemSlots {
-  const taken = new Set((user?.fields ?? []).flatMap((f) => [f.name, lowerCamel(f.name)]));
+  const taken = new Set((user?.fields ?? []).map((f) => f.name));
   const slot = (name: keyof SystemSlots): string => (taken.has(name) ? `$${name}` : name);
   return { causeCopy: slot("causeCopy"), sentFrom: slot("sentFrom") };
 }
@@ -155,9 +155,6 @@ export function claimOutsideCopy(
   });
   return found;
 }
-
-const lowerCamel = (name: string): string =>
-  name.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 
 const homeOf = (s: CopySource): CopySource => (s.kind === "member" ? { ...s, kind: "home" } : s);
 
