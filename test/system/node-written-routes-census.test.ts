@@ -1,10 +1,6 @@
 // A live backend serves only the routes an api writes: every operation of a node
 // deployable's wire contract is a `route` of an api it serves (`routes(of:)`
 // writes them; `unfold` shows them).  A frozen backend still derives.
-//
-// The one read with no written form is a query-time projection with a
-// value-object parameter (`isUnwritableProjectionRead`);
-// no model below declares one (issue #8611).
 
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";

@@ -448,6 +448,29 @@ export type DomainErrorKind = "precondition" | "invariant";
 
 `;
 
+/** `InvariantError` and the check that raises it.  It is not a `DomainError`, so
+ *  every router's catch-all answers it: the rule goes to the log, and the 500
+ *  body says nothing about it. */
+const INVARIANT_ERROR_TS = `/** The model's own code left an aggregate in a state its \`invariant\` forbids:
+ *  a bug, answered 500.  The rule it broke is \`cause\`; it is for the log and
+ *  never reaches a response. */
+export class InvariantError extends Error {
+  declare readonly cause: DomainError;
+  constructor(during: string, cause: DomainError) {
+    super(\`\${during} broke an invariant: \${cause.message}\`, { cause });
+    this.name = "InvariantError";
+  }
+}
+/** Run \`check\` on the state \`during\` left behind. */
+export function assertKept(during: string, check: () => void): void {
+  try {
+    check();
+  } catch (err) {
+    throw err instanceof DomainError && err.kind === "invariant" ? new InvariantError(during, err) : err;
+  }
+}
+`;
+
 /** The base `DomainError`.  It carries the refusing rung as `kind`; with the
  *  domain-floor code carriage on a named invariant / field
  *  check / precondition also throws its wire `<Ctx>.<Owner>.rule.<name>` code and RFC 6901
@@ -576,7 +599,7 @@ function errorsTs(
   // source, so the body never carries it, under any verifier.
   const forbiddenDetailInit = JSON.stringify(CONSTANT_FORBIDDEN_DETAIL);
   return `// Auto-generated.
-${domainErrorTs(emitDomainFloorCodes)}${emitValueObjectInvariant ? valueObjectInvariantErrorTs(emitDomainFloorCodes) : ""}${emitWithoutParams ? withoutParamsTs(emitDomainFloorCodes) : ""}export class AggregateNotFoundError extends Error {
+${domainErrorTs(emitDomainFloorCodes)}${emitValueObjectInvariant ? valueObjectInvariantErrorTs(emitDomainFloorCodes) : ""}${INVARIANT_ERROR_TS}${emitWithoutParams ? withoutParamsTs(emitDomainFloorCodes) : ""}export class AggregateNotFoundError extends Error {
   constructor(message: string) { super(message); this.name = "AggregateNotFoundError"; }
 }
 /** Authorization failure — raised by \`requires\` expressions in
@@ -1417,9 +1440,8 @@ export function generateTypeScriptForContexts(
     return owningCtx ? resolveContextSchema(owningCtx, system.sys) : undefined;
   };
   // Per-stream OWNING-context name — maps an event-sourced aggregate / workflow
-  // to the context that declares it, so the merged multi-context schema names
-  // each `<ctx>_events` log after its owner (matching the per-aggregate
-  // repository + migrations), not the merged context name.
+  // to the context that declares it, whose `<ctx>_events` log
+  // holds the stream.
   const resolveStreamContext = (streamName: string): string | undefined =>
     contexts.find(
       (c) =>
@@ -1512,31 +1534,25 @@ export function generateTypeScriptForContexts(
         c.enums.filter((e) => !isKernelDecl(e)).map((e) => [e.name, c.name] as const),
       ),
     );
-    const ownEnums = new Set(enumOwner.keys());
+    // The enums a column names and no hosted context declares.
+    const platformEnums = new Set<string>();
     const contextSchemas = contexts.map((c) => {
       const text = renderSchema(c, {
         systemTables,
         resolveDataSource,
         resolveWorkflowSchema,
         resolveProjectionSchema,
-        resolveStreamContext,
-        context: {
-          ownEnum: (n) => enumOwner.get(n) === c.name,
-          enumModule: (n) => {
-            const owner = enumOwner.get(n);
-            return owner ? contextModules(owner).schema : NODE_MODULES.platformSchema;
-          },
+        ownEnum: (n) => enumOwner.get(n) === c.name,
+        enumModule: (n) => {
+          const owner = enumOwner.get(n);
+          if (owner) return contextModules(owner).schema;
+          platformEnums.add(n);
+          return NODE_MODULES.platformSchema;
         },
       });
       return { c, text };
     });
-    const sharedEnums = enumPool(merged).filter(
-      (e) =>
-        !ownEnums.has(e.name) &&
-        contextSchemas.some(({ text }) =>
-          new RegExp(`\\b${lowerFirst(e.name)}Values\\b`).test(text),
-        ),
-    );
+    const sharedEnums = enumPool(merged).filter((e) => platformEnums.has(e.name));
     out.set(
       NODE_FILES.platformSchema,
       asModule(

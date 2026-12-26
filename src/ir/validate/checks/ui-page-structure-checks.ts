@@ -420,6 +420,8 @@ export function checkDestroyFormOf(
       const names = e.argNames ?? [];
       let of: ExprIR | undefined;
       for (let i = 0; i < e.args.length; i++) if (names[i] === "of") of = e.args[i];
+      // `DestroyForm { SalesApi.destroyOrdr }` is `loom.api-call-unknown-operation`'s.
+      if (of === undefined && e.args[0]?.kind === "member") return;
       if (of === undefined || of.kind !== "ref") {
         const shape = destroyFormOfShape(of);
         push(`shape:${shape}`, {

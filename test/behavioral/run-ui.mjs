@@ -73,6 +73,7 @@ import {
   readPolicy,
   seedCoverage,
   seedFormSpec,
+  signedIn,
   withThemeFont,
 } from "./form-spec-ui.mjs";
 import { claimsHeader, frameProbe, navGateProbe } from "./frame-ui.mjs";
@@ -87,7 +88,7 @@ import { judgeMoneyCompare, MONEY_COMPARE_ROUTE } from "./money-compare-ui.mjs";
 import { judgeSortOrder, SORT_ORDER_ROUTE } from "./sort-order-ui.mjs";
 import { judgeStringUnits, STRING_UNITS_ROUTE } from "./string-units-ui.mjs";
 import { NUMERIC_FIELDS, numericSeedBody } from "./numeric-ui-contract.mjs";
-import { startLoginIssuer } from "./oidc-mock.mjs";
+import { startLoginIssuer, startMockIssuer } from "./oidc-mock.mjs";
 import {
   buildFrontend,
   buildServerModule,
@@ -587,7 +588,7 @@ async function formSpecProbe(origin, themeFont) {
   const why = [];
   try {
     const before = await seedFormSpec(origin);
-    const page = await browser.newPage();
+    const page = await browser.newPage({ extraHTTPHeaders: signedIn() });
     const errors = [];
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     why.push(...(await judgeCreatePrefill(browser, origin)));
@@ -741,12 +742,10 @@ async function runCase(c) {
         SECURE_TRANSPORT: "off",
       });
     }
-    // A `devStub` case boots its `auth: required` backend on the generated dev
-    // stub, so the browser's `x-dev-claims` picks the session principal.
-    const { startServer } = await buildServerModule(deplDir, workDir, {
-      oidc: !!c.oidcLogin,
-      devStub: !!c.devStub,
-    });
+    // A `signedIn` case has no login page: the browser sends a signed token
+    // with every request, which picks the session principal.
+    if (c.signedIn) issuer = await startMockIssuer();
+    const { startServer } = await buildServerModule(deplDir, workDir);
     server = await startServer({ distDir, port });
     process.stdout.write(`    stack on :${server.port}\n`);
 

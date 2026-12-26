@@ -216,21 +216,16 @@ export function preserveArtifacts(genDir, workDir) {
 }
 
 /** The bundled boot: createApp on PGlite, served (static dist + /api) over one HTTP origin. */
-function serverEntrySource({ deplDir, devStub = false, oidc = false }) {
+function serverEntrySource({ deplDir }) {
   const J = JSON.stringify;
-  // `devStub`: register the backend's OWN dev-stub verifier (`platform/auth/dev-stub.ts`,
-  // the module its `host/index.ts` calls) before `createApp` — an `auth: required`
-  // backend booted through `createApp` alone has no verifier and answers every
-  // request 401.  run.mjs does the same for its API tier; run-ui-auth.mjs is the
-  // UI-tier caller.  Off by default, so the auth-less cases are byte-identical.
-  // `oidc`: register the backend's OWN OIDC verifier (`auth/oidc.ts`) instead,
-  // against the issuer the caller put in OIDC_ISSUER before building — its
-  // module-level config is read when the bundle is imported.
-  const auth = devStub
-    ? `import { registerDevStubVerifier } from ${J(join(deplDir, "platform", "auth", "dev-stub.ts"))};\nregisterDevStubVerifier(true);\n`
-    : oidc
-      ? `import { registerOidcVerifier } from ${J(join(deplDir, "platform", "auth", "oidc.ts"))};\nregisterOidcVerifier();\n`
-      : "";
+  // A backend that signs callers in, booted through `createApp` alone, has no
+  // verifier and answers every request 401: register its own, against the
+  // issuer the caller put in the environment before building (it is read when
+  // the bundle is imported).
+  const oidcPath = join(deplDir, "platform", "auth", "oidc.ts");
+  const auth = existsSync(oidcPath)
+    ? `import { registerOidcVerifier } from ${J(oidcPath)};\nregisterOidcVerifier();\n`
+    : "";
   // The tenant switch gate reads the registry and writes the access record
   // through what `bootApp` binds (`registerOrgRegistry`), as in run.mjs: a
   // deployable that has one boots like its entrypoint, which also runs the
@@ -247,12 +242,6 @@ import { PGlite } from "@electric-sql/pglite";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
-
-// Every behavioral leg authenticates a no-\`auth { oidc }\` backend through the
-// generated dev stub, which answers only when DEV_AUTH=1 (401 otherwise).
-// Set once on import, so the in-process node app and every backend a leg
-// spawns with \`{ ...process.env }\` inherit it.
-process.env.DEV_AUTH = "1";
 
 // \`.wasm\` MUST be \`application/wasm\`: \`WebAssembly.instantiateStreaming\`
 // REJECTS any other content-type, and CanvasKit (the Flutter web renderer)
@@ -302,10 +291,10 @@ export async function startServer({ distDir, port = 0 }) {
 }
 
 /** Bundle + import the boot module; returns { startServer }. */
-export async function buildServerModule(deplDir, workDir, { devStub = false, oidc = false } = {}) {
+export async function buildServerModule(deplDir, workDir) {
   const entry = join(workDir, "server-entry.mts");
   const bundle = join(workDir, "server-bundle.mjs");
-  writeFileSync(entry, serverEntrySource({ deplDir, devStub, oidc }));
+  writeFileSync(entry, serverEntrySource({ deplDir }));
   const { build } = await import("esbuild");
   await build({
     entryPoints: [entry],

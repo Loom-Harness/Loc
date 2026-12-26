@@ -7,13 +7,11 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { resetDatabase } from "./cases.mjs";
 import { stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-
-/** An `x-dev-claims` header value. */
-export const devClaims = (claims) => Buffer.from(JSON.stringify(claims)).toString("base64");
 
 /** Generate the model at `model` with its node deployable `d` on MikroORM, boot it
  *  and hand `body` the ways in; returns the checks `body` made.  The schemas of
@@ -30,7 +28,7 @@ export async function runOnMikroApp({ model, databaseUrl, port }, body) {
     const forced = source.replace("platform: node", "platform: node { persistence: mikroorm }");
     if (forced === source) throw new Error(`${model} has no \`platform: node\` to force mikroorm onto`);
     const src = join(genDir, "system.ddd");
-    writeFileSync(src, forced);
+    writeFileSync(src, withAuthBlock(forced));
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", join(genDir, "out")], { stdio: "pipe" });
     const deplDir = join(genDir, "out", "d");
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deplDir, stdio: "pipe" });
@@ -54,7 +52,7 @@ export async function runOnMikroApp({ model, databaseUrl, port }, body) {
     const send = async (who, method, path, payload) => {
       const r = await fetch(`http://127.0.0.1:${port}${path}`, {
         method,
-        headers: { "content-type": "application/json", "x-dev-claims": who },
+        headers: { "content-type": "application/json", authorization: who },
         body: payload === undefined ? undefined : JSON.stringify(payload),
       });
       const text = await r.text();

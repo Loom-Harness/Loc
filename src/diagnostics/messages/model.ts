@@ -144,6 +144,8 @@ export const messages = {
   // src/language/validators/inheritance.ts
   // ----------------------------------------------------------------------
   "loom.extends-self": (p: { name: unknown }) => `Aggregate '${p.name}' cannot extend itself.`,
+  "loom.extends-cross-context": (p: { name: unknown; base: unknown }) =>
+    `aggregate '${p.name}' extends '${p.base}' of another context. A base and its subtypes live in one context: move one of them.`,
   "loom.extends-non-abstract": (p: { name: unknown; baseName: unknown }) =>
     `Aggregate '${p.name}' extends '${p.baseName}', which is not abstract. ` +
     `Only an 'abstract aggregate' may be extended.`,

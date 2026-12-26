@@ -141,25 +141,27 @@
       "seq": 12,
       "method": "GET",
       "path": "/api/auth/me",
-      "status": 200,
+      "status": 401,
       "body": {
-        "id": "<volatile:key>",
-        "permissions": [],
-        "role": "admin"
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
       }
     },
     {
       "seq": 13,
-      "method": "POST",
-      "path": "/api/orders/{id}/close",
-      "status": 403,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/orders/{id}/close",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
+        "id": "<volatile:key>",
+        "permissions": [
+          "ops.manage"
+        ],
+        "role": "agent"
       }
     },
     {
@@ -193,6 +195,20 @@
     {
       "seq": 16,
       "method": "POST",
+      "path": "/api/orders/{id}/close",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/close",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
       "path": "/api/orders",
       "status": 201,
       "body": {
@@ -200,7 +216,21 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/orders/{id}/close",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/orders/{id}/close",
+        "instance": "/api/orders/{id}/close",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
       "method": "POST",
       "path": "/api/orders/{id}/close",
       "status": 403,
@@ -214,7 +244,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 20,
       "method": "POST",
       "path": "/api/orders/{id}/close",
       "status": 403,

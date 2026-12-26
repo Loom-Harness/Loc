@@ -7,6 +7,7 @@
 system HistoryStore {
   roles { admin }
   user { id: string  tenantId: string  role: string  email: string? }
+  auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
     sensitivity { pii }
